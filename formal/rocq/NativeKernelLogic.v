@@ -6,7 +6,7 @@
    the code makes on unknown data, and the facts the specification asks for. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine
-  NativeCxxSemantics NativeCxxLogic NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues.
+  NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues.
 Import ListNotations.
 Local Open Scope exec_scope.
 
@@ -72,19 +72,31 @@ Ltac range :=
   end.
 
 (* What a store reads at a place. *)
-Ltac extends_tac :=
+Ltac lookup_tac :=
   lazymatch goal with
-  | |- extends ?M ?M => apply extends_refl
-  | H : extends ?M ?M' |- extends ?M ?M' => exact H
-  | |- extends _ (_ :: _) => eapply extends_cons; [extends_tac | eassumption | lia]
-  | H : extends ?M1 ?M' |- extends ?M ?M' => apply (extends_trans _ M1); [extends_tac | exact H]
+  | |- lookup ?a ((?a, _) :: _) = _ => cbn [lookup]; rewrite Nat.eqb_refl; reflexivity
+  | |- lookup _ ((_, _) :: _) = _ => apply lookup_there; [lookup_tac | lia]
+  | |- lookup ?a (update ?a _ _) = _ => eapply update_same; lookup_tac
+  | |- lookup _ (update _ _ _) = _ => erewrite update_other; [lookup_tac | lookup_tac | lia]
+  | H : lookup ?a ?M = _ |- lookup ?a ?M = _ => exact H
   end.
 Ltac below_tac :=
   match goal with
   | H : below ?n ?M |- below ?n ?M => exact H
   | |- below _ (_ :: _) => apply below_cons; [below_tac | lia]
+  | |- below _ (update _ _ _) => apply below_update; below_tac
   | H : below _ ?M |- below _ ?M => eapply below_later; [exact H | lia]
   | |- below _ [] => apply below_nil
+  end.
+Ltac extends_tac :=
+  lazymatch goal with
+  | |- extends ?M ?M => apply extends_refl
+  | H : extends ?M ?M' |- extends ?M ?M' => exact H
+  | |- extends ?M (_ :: _) =>
+      match goal with B : below ?n M |- _ => apply (extends_cons M _ _ _ n); [extends_tac | exact B | lia] end
+  | |- extends ?M (update _ _ _) =>
+      match goal with B : below ?n M |- _ => eapply (extends_update M _ n); [extends_tac | exact B | lia | lookup_tac] end
+  | H : extends ?M1 ?M' |- extends ?M ?M' => apply (extends_trans _ M1); [extends_tac | exact H]
   end.
 Ltac fetch_tac :=
   lazymatch goal with
@@ -98,6 +110,9 @@ Ltac fetch_tac :=
   | |- fetch ((_, _) :: _) (Place _ _ _) = _ => rewrite fetch_there by (cbn [root]; lia); fetch_tac
   | H : fetch ?M ?p = Some _ |- fetch ?M ?p = _ => exact H
   | H : fetch ?M ?p = Some _ |- fetch _ ?p = _ => refine (fetch_extends M _ p _ H _); extends_tac
+  | |- fetch _ (at_cell _) = _ => eapply fetch_cell; lookup_tac
+  | |- fetch _ (Place _ None _) = _ =>
+      erewrite fetch_cell_path; [cbn [path_get step_get field_get Pos.eqb nth_error Nat.eqb]; reflexivity | lookup_tac]
   end.
 Ltac gives_tac :=
   lazymatch goal with
@@ -150,11 +165,32 @@ Lemma wp_differ_decides : forall refuse x y P (Q : state -> value -> Prop) E s,
   wp (binary refuse BNe x y) Q E s.
 Proof. intros refuse x y P Q E s H [r [Er R]] K. eapply wp_differ_values; eauto. Qed.
 
+(* A function that returns a reference: to an object of its caller, which is
+   known by what it reads in the store M. *)
+Definition refers (M : heap) (v : value) (r : rv) : Prop := exists q, r = RLoc q /\ fetch M q = Some v.
+
 (* Specifications of kernel functions, found by the number of the function. *)
 Create HintDb kernel_specs discriminated.
 #[export] Hint Extern 1 (below _ _) => below_tac : kernel_specs.
 #[export] Hint Extern 1 (gives _ _ _) => gives_tac : kernel_specs.
-Ltac fits_tac := first [assumption | unfold fits_byte, fits_width, fits_index, fits_size, fits_wide, fits_long, fits_word in *; numerals; lia].
+Ltac fits_tac := first [assumption | cbn [fits_type fits_term fits_prop fits_certificate fits_evid every fst snd]; repeat split; first [assumption | exact Logic.I | numerals; cbn [List.length String.length] in *; lia]
+  | unfold fits_byte, fits_width, fits_index, fits_size, fits_wide, fits_long, fits_word in *; numerals; lia].
+Ltac base_place p := lazymatch p with member ?q _ => base_place q | _ => p end.
+(* The store that a caller's object is known in. *)
+Ltac known_tac :=
+  lazymatch goal with
+  | |- fetch ?M ?p = Some _ =>
+      let b := base_place p in match goal with H : fetch ?N b = Some _ |- _ => first [constr_eq M N | is_evar M; unify M N]; fetch_tac end
+  end.
+#[export] Hint Extern 1 (fetch _ _ = Some _) => known_tac : kernel_specs.
+#[export] Hint Extern 2 (fits_type _) => fits_tac : kernel_specs.
+#[export] Hint Extern 2 (fits_term _) => fits_tac : kernel_specs.
+#[export] Hint Extern 2 (fits_prop _) => fits_tac : kernel_specs.
+#[export] Hint Extern 2 (fits_width _) => fits_tac : kernel_specs.
+#[export] Hint Extern 2 (fits_byte _) => fits_tac : kernel_specs.
+#[export] Hint Extern 2 (fits_wide _) => fits_tac : kernel_specs.
+#[export] Hint Extern 2 (fits_index _) => fits_tac : kernel_specs.
+#[export] Hint Extern 1 (extends _ _) => extends_tac : kernel_specs.
 
 (* Conversions and constructions of objects computed on their shape, with the
    parts that are unknown trees or numbers left alone. *)
@@ -233,6 +269,10 @@ Ltac assign_tac :=
       apply assign_here_at; cbn [path_set step_get step_set field_get field_set option_map list_set Pos.eqb Nat.eqb]; reflexivity
   | |- assign _ ((_, _) :: _) (at_cell _) _ = _ => apply assign_there; [cbn [root at_cell]; lia | assign_tac]
   | |- assign _ ((_, _) :: _) (Place _ _ _) _ = _ => apply assign_there; [cbn [root]; lia | assign_tac]
+  | |- assign _ _ (at_cell _) _ = _ =>
+      unfold at_cell; eapply assign_cell; [lookup_tac | cbn [path_set step_get step_set field_get field_set option_map list_set Pos.eqb]; reflexivity]
+  | |- assign _ _ (Place _ None _) _ = _ =>
+      eapply assign_cell; [lookup_tac | cbn [path_set step_get step_set field_get field_set option_map list_set Pos.eqb]; reflexivity]
   end.
 Create HintDb copies.
 Ltac copying_tac := first [reflexivity | solve [eauto with copies]].
@@ -272,6 +312,7 @@ Ltac constructed y :=
   end.
 Ltac look_at x m Q E s :=
   let y := eval hnf in x in constructed y;
+  let y := eval fold enc_type enc_term enc_prop enc_certificate enc_evid in y in
   let m1 := eval pattern x in m in
   lazymatch m1 with
   | ?f _ => let m2 := eval cbv beta iota in (f y) in change (wp m2 Q E s)
@@ -288,7 +329,12 @@ Ltac compute_test b m Q E s :=
   lazymatch m1 with ?f _ => let m2 := eval cbv beta iota in (f c) in change (wp m2 Q E s) end.
 Ltac result_tac :=
   let n := fresh "n" in let r := fresh "r" in let L := fresh "L" in let Y := fresh "Y" in
-  intros n r L Y; cbv beta in Y; unfold yields in Y; try subst r; cbv beta iota.
+  intros n r L Y; cbv beta in Y; unfold yields in Y;
+  lazymatch type of Y with
+  | refers _ _ _ => let q := fresh "q" in let F := fresh "F" in destruct Y as [q [Y F]]
+  | _ => idtac
+  end;
+  try subst r; cbv beta iota.
 Ltac divided := eapply wp_arith_ints; [arith_tac | exact I | cbv beta iota].
 (* The bounds of a mask or a union stay known. *)
 Ltac masked :=
@@ -298,17 +344,29 @@ Ltac masked :=
   let R := fresh "R" in intros R; apply in_kind_range in R; cbn [lowest highest] in R;
   repeat match type of R with context [(2 ^ ?e)%Z] => literal e; let r := eval vm_compute in (2 ^ e)%Z in change (2 ^ e)%Z with r in R end;
   cbv beta iota.
+(* A part of a caller's object, which is known by what it reads. *)
+Ltac part_tac q F R :=
+  lazymatch goal with
+  | |- wp (part ?p _) _ _ _ =>
+      let b := base_place p in
+      match goal with H : fetch ?M b = Some _ |- _ =>
+        eapply (wp_part M); [fetch_tac | cbn [memory]; extends_tac
+                            | cbn [step_get enc_type_node enc_term_node enc_prop_node enc_certificate_node enc_evid_node nth_error Nat.eqb];
+                              fold enc_type enc_term enc_prop enc_certificate enc_evid; reflexivity
+                            | intros q F R; cbv beta iota] end
+  end.
 Ltac gives_here := match goal with H : gives _ ?r _ |- gives _ ?r _ => exact H end.
 Ltac step :=
   lazymatch goal with
   | |- wp ?m ?Q ?E ?s =>
     lazymatch m with
     | chain (ret _) _ => apply wp_chain_ret; cbv beta iota
-    | chain _ _ => apply wp_chain
+    | chain (elements _) _ => fail
+    | chain _ _ => apply wp_chain_later; let K := fresh "K" in let HK := fresh "HK" in intros K HK
     | ret _ => apply wp_ret; cbv beta iota
     | raise _ => apply wp_raise; cbv beta iota
     | diverge => apply wp_diverge
-    | then_ _ _ => apply wp_then
+    | then_ _ _ => apply wp_then_later; let K := fresh "K" in let HK := fresh "HK" in intros K HK
     | of_option (Some _) => apply wp_ret; cbv beta iota
     | catching _ _ => apply wp_catching
     | quiet _ => apply wp_quiet
@@ -316,7 +374,7 @@ Ltac step :=
     | allocate _ => apply wp_allocate; cbv beta
     | load _ => eapply wp_load; [cbn [memory]; fetch_tac | reflexivity | cbv beta iota]
     | peek _ => eapply wp_peek; [cbn [memory]; fetch_tac | cbv beta iota]
-    | store _ _ _ => eapply wp_store; [assign_tac | cbv beta iota]
+    | store _ _ _ => eapply wp_store; [assign_tac | rewrite ?update_update; cbv beta iota]
     | copy _ ?v =>
         lazymatch eval lazy in (is_scalar v) with
         | true => change (wp (ret v) Q E s); apply wp_ret; cbv beta iota
@@ -334,6 +392,8 @@ Ltac step :=
               | eapply wp_obtain; [gives_here | extends_tac | reflexivity | copying_tac | | |]; cbv beta iota ]
     | truth _ _ _ (RVal (VBool _)) => apply wp_truth_bool; cbv beta iota
     | truthy (VBool _) => apply wp_truthy_bool; cbv beta iota
+    | binary ?r ?op (VSize ?x) ?y => change (wp (binary r op (VInt (KU 64) (Z.of_nat x)) y) Q E s); rewrite ?length_map
+    | binary ?r ?op ?x (VSize ?y) => change (wp (binary r op x (VInt (KU 64) (Z.of_nat y))) Q E s); rewrite ?length_map
     | binary _ BNe (VBool _) (VBool _) => apply wp_differ_bools; cbv beta iota
     | binary _ BEq (VBool _) (VBool _) => apply wp_equal_bools; cbv beta iota
     | binary _ BDiv (VInt _ ?x) (VInt _ ?y) =>
@@ -373,16 +433,19 @@ Ltac step :=
                                    | unfold current; cbn [version generation at_cell]; rewrite ?Nat.eqb_refl; reflexivity
                                    | cbn [extend is_dynamic root version path at_cell generation List.app]; cbv beta iota ]
               | let q := fresh "q" in let F := fresh "F" in let R := fresh "R" in
-                eapply wp_part; [eassumption | extends_tac | cbn [step_get nth_error Nat.eqb]; reflexivity
-                                | intros q F R; cbv beta iota] ]
+                part_tac q F R ]
+    | kernel ?r ?f (fst (?i, _)) ?args => change (wp (kernel r f i args) Q E s)
     | kernel _ _ _ _ =>
-        eapply wp_pure; [solve [eauto with kernel_specs] | result_tac; shapes | cbv beta; intros]
+        eapply wp_pure; [solve [eauto with kernel_specs] | result_tac; shapes
+                        | cbv beta; intros; try match goal with H : nothing _ |- _ => destruct H end]
     | (if ?b then _ else _) => compute_test b m Q E s
     | (match ?x with _ => _ end) => look_at x m Q E s
     | repeat _ _ _ _ => fail
+    | unrolled _ _ _ => fail
     | for_each _ _ => fail
     | _ _ => open m Q E s
     end
+  | HK : forall t a, _ -> ?K t a |- ?K _ _ => apply HK; clear HK K; cbv beta iota
   | |- pure _ _ _ _ _ => unfold pure
   | |- popping _ _ _ _ => cbn [popping memory next]; split; [reflexivity|]
   | |- ?a = ?a /\ _ => split; [reflexivity|]
@@ -430,9 +493,25 @@ Ltac decide_comparison b :=
   | Nat.eqb ?x ?y => destruct (Nat.eqb_spec x y)
   | _ => let H := fresh "D" in destruct b eqn:H
   end.
+(* A decided comparison as a fact about what it compares. *)
+Ltac decided_fact D :=
+  lazymatch type of D with
+  | (_ <=? _)%Z = true => apply Z.leb_le in D | (_ <=? _)%Z = false => apply Z.leb_gt in D
+  | (_ <? _)%Z = true => apply Z.ltb_lt in D | (_ <? _)%Z = false => apply Z.ltb_ge in D
+  | (_ =? _)%Z = true => apply Z.eqb_eq in D | (_ =? _)%Z = false => apply Z.eqb_neq in D
+  | Nat.leb _ _ = true => apply Nat.leb_le in D | Nat.leb _ _ = false => apply Nat.leb_gt in D
+  | Nat.ltb _ _ = true => apply Nat.ltb_lt in D | Nat.ltb _ _ = false => apply Nat.ltb_ge in D
+  | Nat.eqb _ _ = true => apply Nat.eqb_eq in D | Nat.eqb _ _ = false => apply Nat.eqb_neq in D
+  | _ => idtac
+  end.
 Ltac split_if :=
   lazymatch goal with
-  | |- wp (if ?b then _ else _) _ _ _ => decide_comparison b; cbn [negb]; cbv iota
+  | |- wp (if negb _ then _ else _) _ _ _ => apply wp_branch_not; split_if
+  | |- wp (if (if _ then _ else _) then _ else _) _ _ _ => apply wp_branch_both; split_if
+  | |- wp (if andb ?b _ then _ else _) _ _ _ => decide_comparison b; cbn [negb andb]; cbv iota
+  | |- wp (if orb ?b _ then _ else _) _ _ _ => decide_comparison b; cbn [negb orb]; cbv iota
+  | |- wp (if ?b then _ else _) _ _ _ =>
+      apply wp_branch; let D := fresh "D" in intros D; rewrite ?D; decided_fact D
   | |- if ?b then _ else _ => decide_comparison b; cbn [negb]; cbv iota
   end.
 Ltac run := repeat (go; try (split_if; try (exfalso; congruence))).
@@ -466,7 +545,7 @@ Ltac report_facts :=
   try match goal with
   | H : ?T |- _ =>
       lazymatch type of T with Prop => idtac | _ => fail end;
-      lazymatch T with below _ _ => fail | extends _ _ => fail | gives _ _ _ => fail | _ => idtac H ":" T end; fail
+      lazymatch T with forall _ : state, _ => fail | below _ _ => fail | extends _ _ => fail | gives _ _ _ => fail | _ => idtac H ":" T end; fail
   end.
 Ltac report :=
   lazymatch goal with
@@ -483,3 +562,9 @@ Ltac decided :=
   | |- context [if ?b then _ else _] => decide_comparison b; cbn [negb andb orb]; try (exfalso; first [lia | congruence])
   end.
 Ltac leave_choice := leave; f_equal; f_equal; cbn [andb orb negb]; decided; first [reflexivity | arithmetic].
+(* What an object's members are, as separate facts. *)
+Ltac known_members :=
+  cbn [fits_type fits_term fits_prop fits_certificate fits_evid every fst snd] in *;
+  repeat match goal with H : _ /\ _ |- _ => destruct H end; numerals.
+(* A change of one object of the caller, after other changes of it. *)
+Ltac settle := rewrite ?update_cons by lia; rewrite ?update_update.

@@ -1,7 +1,7 @@
 (* The functions of kernel/src/types.cpp and types.hpp, run from their source. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
-  NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeKernelProgram NativeKernelObjects
+  NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelObjects
   NativeKernelEncoding NativeKernelValues NativeKernelLogic.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -11,9 +11,6 @@ Local Open Scope exec_scope.
 Abbreviation here name nth := ltac:(function_number "kernel/src/types.cpp" name nth) (only parsing).
 Abbreviation header name nth := ltac:(function_number "kernel/include/cppl/kernel/types.hpp" name nth) (only parsing).
 
-#[export] Hint Extern 2 (fits_width _) => fits_tac : kernel_specs.
-#[export] Hint Extern 2 (fits_byte _) => fits_tac : kernel_specs.
-#[export] Hint Extern 2 (fits_wide _) => fits_tac : kernel_specs.
 
 Definition machine (w s : nat) : bool := int_ok w && Nat.ltb s 2.
 Definition unbounded (w s : nat) : bool := Nat.eqb w 0 && Nat.eqb s 0.
@@ -111,8 +108,8 @@ Proof.
   all: go; rewrite land_low in *; rewrite <- Ed in *; rewrite lor_bit in * by lia.
   all: pose proof (long_division (x / 2 ^ k) y d ltac:(lia) Bd) as [S1 S2]; cbv zeta in S1, S2; rewrite <- Ex, <- Ea in S1, S2.
   all: split_if; go; (eexists (k - 1)%Z, _, _, n'); (split; [lia|]); (split; [|split; [|split; [lia | f_equal; repeat f_equal]]]).
-  all: rewrite ?(proj2 (Z.leb_le y (a * 2 + d)) H0), ?(proj2 (Z.leb_gt y (a * 2 + d)) H0) in S1, S2; rewrite ?S1, ?S2; try reflexivity.
-  2, 4: rewrite Ec, P2; lia.
+  all: destruct (Z.leb_spec y (a * 2 + d)); try lia; rewrite ?S1, ?S2; try reflexivity.
+  all: try (rewrite Ec, P2; lia).
   all: rewrite Z.mul_1_l, Z.mod_small by (pose proof (Z.pow_le_mono_r 2 (k - 1) 127 ltac:(lia) ltac:(lia)); power_numeral; lia).
   all: rewrite Ec, P2, Z.mul_assoc, lor_low_power by lia; lia.
 Qed.
@@ -146,7 +143,7 @@ Proof.
   intros refuse fuel a b x y M n B A1 A2 X Y N. rewrite signed_remainder by exact N. numerals. enter. repeat bind. unfold pure. run.
   eapply divide_magnitudes_spec; [ | | | | reflexivity | reflexivity | ]; [power_numeral; lia | power_numeral; lia | lia | lia | intros n' Hn].
   pose proof (Z.mod_pos_bound (Z.abs x) (Z.abs y) ltac:(lia)) as Q. run.
-  all: set (r := (Z.abs x mod Z.abs y)%Z) in *; clearbody r; leave_number.
+  all: set (r := (Z.abs x mod Z.abs y)%Z) in *; clearbody r; leave_choice.
 Qed.
 #[export] Hint Resolve divide_spec remainder_spec : kernel_specs.
 
@@ -217,3 +214,114 @@ Proof.
   - run. leave_choice.
 Qed.
 #[export] Hint Resolve is_representable_spec wrap_into_spec : kernel_specs.
+
+(* The alternative a type holds. *)
+Definition form (T : raw_type) : nat :=
+  match T with RawInt _ _ => 0 | RawValue _ _ => 1 | RawIndexed _ _ => 2 | RawFloat _ => 3 | RawInvalid => 4 end.
+Ltac member_test := intros refuse fuel p T M n B A W; enter; cbn [gives] in A; destruct T; try contradiction; go; leave; reflexivity.
+Lemma is_integer_spec : forall refuse fuel p T M n,
+  below n M -> gives M (RLoc p) (enc_type T) -> fits_type T ->
+  pure (kernel refuse fuel (header "Type::is_integer" 0) [RLoc p]) M n (yields (VBool (Nat.eqb (form T) 0))) nothing.
+Proof. member_test. Qed.
+Lemma is_value_spec : forall refuse fuel p T M n,
+  below n M -> gives M (RLoc p) (enc_type T) -> fits_type T ->
+  pure (kernel refuse fuel (header "Type::is_value" 0) [RLoc p]) M n (yields (VBool (Nat.eqb (form T) 1))) nothing.
+Proof. member_test. Qed.
+Lemma is_indexed_spec : forall refuse fuel p T M n,
+  below n M -> gives M (RLoc p) (enc_type T) -> fits_type T ->
+  pure (kernel refuse fuel (header "Type::is_indexed" 0) [RLoc p]) M n (yields (VBool (Nat.eqb (form T) 2))) nothing.
+Proof. member_test. Qed.
+Lemma is_float_spec : forall refuse fuel p T M n,
+  below n M -> gives M (RLoc p) (enc_type T) -> fits_type T ->
+  pure (kernel refuse fuel (header "Type::is_float" 0) [RLoc p]) M n (yields (VBool (Nat.eqb (form T) 3))) nothing.
+Proof. member_test. Qed.
+#[export] Hint Resolve is_integer_spec is_value_spec is_indexed_spec is_float_spec : kernel_specs.
+(* A reference to the integer type inside. *)
+Lemma integer_type_spec : forall refuse fuel p w s M0 M n,
+  fetch M0 p = Some (enc_type (RawInt w s)) -> extends M0 M -> below n M ->
+  pure (kernel refuse fuel (header "Type::integer_type" 0) [RLoc p]) M n (refers M0 (enc_int w s)) only_allocation.
+Proof. intros refuse fuel p w s M0 M n F X B. enter. go. leave. eexists. eauto. Qed.
+#[export] Hint Resolve integer_type_spec : kernel_specs.
+
+Lemma supported_int_decodes : forall w s, supported_int w s = match decode_int_type w s with Some _ => true | None => false end.
+Proof.
+  intros w s. unfold supported_int, machine, unbounded, decode_int_type, int_ty_ok, int_ok.
+  destruct s as [|[|s]]; cbn [Nat.ltb Nat.leb Nat.eqb]; destruct w; cbn [Nat.eqb andb orb];
+    rewrite ?andb_true_r, ?andb_false_r, ?orb_false_r; cbn; try reflexivity; destruct (w <=? 63)%nat; reflexivity.
+Qed.
+Lemma is_supported_type_spec : forall refuse fuel a T M n,
+  below n M -> gives M a (enc_type T) -> fits_type T ->
+  pure (kernel refuse fuel (here "is_supported" 1) [a]) M n
+    (yields (VBool match admit_native_type T with Some _ => true | None => false end)) only_allocation.
+Proof.
+  intros refuse fuel a T M n B A W. enter. repeat bind. go.
+  match goal with |- wp (unrolled _ ?b _) _ _ _ => set (body := b) end.
+  assert (S : forall k T d c p N n' l, fetch M0 p = Some (enc_type T) -> fits_type T -> extends M0 N -> below n' N ->
+    lookup n0 N = Some (Cell 0 (VInt (KU 64) c)) -> (0 <= c <= 4096)%Z -> (0 <= d <= 65)%Z ->
+    wp (unrolled k body [RLoc p; RVal (VInt l d)])
+      (fun t r => exists v c', r = RVal (VBool v) /\ memory t = update n0 (Cell 0 (VInt (KU 64) c')) N /\ n' <= next t /\
+         match decode_native_type (65 - Z.to_nat d) (4096 - Z.to_nat c) T with
+         | Some (_, rem) => v = true /\ c' = (4096 - Z.of_nat rem)%Z | None => v = false end)
+      (fun t e => exists c', memory t = update n0 (Cell 0 (VInt (KU 64) c')) N /\ n' <= next t /\ only_allocation e) (State N n')).
+  { rename T into T0. induction k as [|k IH]; intros T d c q N n' l F1 W1 XN BN LN Hc Hd; [exact Logic.I|].
+    pose proof (BN _ _ LN) as Ln. cbn [unrolled]. unfold body at 1.
+    destruct (Z.le_gt_cases 4096 c); [replace (4096 - Z.to_nat c) with 0 by lia | destruct (Z.lt_ge_cases 64 d); [replace (65 - Z.to_nat d) with 0 by lia |]].
+    1, 2: replace (decode_native_type _ _ T) with (@None (ty * nat)) by (try destruct (65 - Z.to_nat d); reflexivity);
+      run; try (exfalso; lia); eexists _, _; repeat split; lia.
+    replace (65 - Z.to_nat d) with (S (65 - Z.to_nat (d + 1))) by lia.
+    replace (4096 - Z.to_nat c) with (S (4096 - Z.to_nat (c + 1))) by lia.
+    set (decode := decode_native_type (65 - Z.to_nat (d + 1))) in *. set (budget := 4096 - Z.to_nat (c + 1)) in *.
+    destruct T as [w s | i ts | x ts | f |]; try contradiction; cbn [decode_native_type]; fold decode.
+    3: destruct ts as [|T [|T' ts]].
+    all: known_members; run.
+    all: try (exfalso; cbn [List.length map form] in *; first [lia | congruence]).
+    all: try (eexists; split; [reflexivity | split; [lia | assumption]]).
+    all: try (eexists _, _; split; [reflexivity | split; [reflexivity | split; [lia | ]]]).
+    all: try reflexivity.
+    all: try (replace ((0 <? String.length i)%nat && (String.length i <=? 4096)%nat && (List.length ts <=? 256)%nat) with false
+      by (symmetry; autorewrite with truths; lia); reflexivity).
+    all: try (replace (0 <? x)%Z with false by (symmetry; apply Z.ltb_ge; lia); reflexivity).
+    - rewrite supported_int_decodes. destruct (decode_int_type w s); cbn [pack_type]; [split; [reflexivity | lia] | reflexivity].
+    - assert (Eb : ((0 <? String.length i)%nat && (String.length i <=? 4096)%nat && (List.length ts <=? 256)%nat) = true) by (autorewrite with truths; lia).
+      eapply (wp_each_element (fun j t => exists rem u, t = State ((n', Cell 0 (VInt (KU 32) d)) :: update n0 (Cell 0 (VInt (KU 64) (4096 - Z.of_nat rem))) N) u /\
+        n' < u /\ rem <= budget /\
+        match decode_type_vector decode budget ts with
+        | Some (_, f) => exists us, decode_type_vector decode rem (skipn j ts) = Some (us, f)
+        | None => decode_type_vector decode rem (skipn j ts) = None end) M0); [known_tac | cbn [memory]; extends_tac | | |].
+      + exists budget. eexists. replace (4096 - Z.of_nat budget)%Z with (c + 1)%Z by lia. split; [reflexivity | split; [lia | split; [lia |]]].
+        cbn [skipn]. destruct (decode_type_vector decode budget ts) as [[us f]|]; eauto.
+      + intros j v p' s Hj Fp _ (rem & u & -> & Hu & Hrem & V). rewrite nth_error_map in Hj.
+        destruct (nth_error ts j) as [T|] eqn:Et; [|discriminate]. injection Hj as <-.
+        assert (Sk : skipn j ts = T :: skipn (S j) ts) by (clear - Et; revert ts Et; induction j; intros [|x ts] Et; try discriminate; cbn in *; [congruence | auto]).
+        rewrite Sk in V. cbn [decode_type_vector] in V.
+        run. eapply wp_mono; [eapply IH; [known_tac | eapply every_nth; eassumption | extends_tac | below_tac | lookup_tac | lia | lia] | |]; cbn [memory next].
+        * intros [m u'] r (v & c' & -> & Em & Hn & G). cbn [memory next] in *. subst m. settle.
+          fold decode in G. replace (4096 - Z.to_nat (4096 - Z.of_nat rem)) with rem in G by lia.
+          destruct (decode rem T) as [[U k']|] eqn:ED.
+          -- destruct G as [-> ->]. pose proof (proj2 (native_type_admission_refines _ _ _ _ _ ED)). run.
+             exists k', u'. split; [reflexivity | split; [lia | split; [lia | ]]].
+             destruct (decode_type_vector decode budget ts) as [[us f]|].
+             ++ destruct V as [us' V]. destruct (decode_type_vector decode k' (skipn (S j) ts)) as [[us'' f']|]; [|discriminate]. injection V as _ <-. eauto.
+             ++ destruct (decode_type_vector decode k' (skipn (S j) ts)) as [[us'' f']|]; [discriminate | reflexivity].
+          -- subst v. run. eexists _, _. split; [reflexivity | split; [reflexivity | split; [lia | ]]]. rewrite Eb.
+             destruct (decode_type_vector decode budget ts) as [[us f]|]; [destruct V; discriminate | reflexivity].
+        * intros [m u'] r (c' & Em & Hn & G). cbn [memory next] in *. subst m. settle. run.
+          eexists. split; [reflexivity | split; [lia | assumption]].
+      + intros s (rem & u & -> & Hu & Hrem & V). rewrite length_map, skipn_all in V. cbn [decode_type_vector] in V. run.
+        eexists _, _. split; [reflexivity | split; [reflexivity | split; [lia | ]]]. rewrite Eb.
+        destruct (decode_type_vector decode budget ts) as [[us f]|]; [|discriminate]. destruct V as [us' V]. injection V as _ <-.
+        split; reflexivity.
+    - assert (Eb : (0 <? x)%Z = true) by (apply Z.ltb_lt; lia).
+      eapply wp_mono; [eapply IH; [known_tac | assumption | extends_tac | below_tac | lookup_tac | lia | lia] | |]; cbn [memory next].
+      + intros [m u] r (v & c' & -> & Em & Hn & G). cbn [memory next] in *. subst m. settle. run.
+        eexists _, _. split; [reflexivity | split; [reflexivity | split; [lia |]]]. rewrite Eb.
+        fold decode budget in G. destruct (decode budget T) as [[U rem]|]; assumption.
+      + intros [m u] r (c' & Em & Hn & G). cbn [memory next] in *. subst m. settle. run.
+        eexists. split; [reflexivity | split; [lia | assumption]].
+    - destruct f as [|f]; [|discriminate]. split; [reflexivity | lia].
+    - destruct f as [|[|f]]; cbn [decode_float_type pack_type]; [exfalso; cbn in *; lia | split; [reflexivity | lia] | apply Z.eqb_neq; lia]. }
+  eapply wp_mono; [eapply S; [known_tac | exact W | extends_tac | below_tac | lookup_tac | lia | lia] | |]; cbn [memory next].
+  - intros [m u] r (v & c' & -> & Em & Hn & G). cbn [memory next update] in *. rewrite Nat.eqb_refl in Em. subst m. run.
+    leave. unfold admit_native_type. destruct (decode_native_type _ _ T) as [[U rem]|]; cbn [option_map fst]; [destruct G as [-> _] | subst v]; reflexivity.
+  - intros [m u] r (c' & Em & Hn & G). cbn [memory next update] in *. rewrite Nat.eqb_refl in Em. subst m. run.
+Qed.
