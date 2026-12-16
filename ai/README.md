@@ -34,6 +34,17 @@ canonical docs. Hosting `/llms.txt` and `/llms-full.txt` on a website is a
 separate deployment task; ensure links resolve at that deployment's URL and
 publish from a pinned release. The repository index is usable offline today.
 
+To take the toolkit, the skills and the documents to a machine without the
+repository, export one committed revision as an archive:
+
+```sh
+sh ai/export-toolkit.sh HEAD /tmp/cppl-toolkit.tar
+git get-tar-commit-id < /tmp/cppl-toolkit.tar
+```
+
+It holds the files named in the script and nothing of the working tree, never
+replaces an archive, and is neither signed nor a compiler: install that separately.
+
 ## 2. Verify a known baseline
 
 With the matching C++L compiler installed:
