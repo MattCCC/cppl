@@ -49,6 +49,14 @@ verified bool carried(double x, double y)
     return y < 2.0;
 }
 
+// An equality of floating values in scope keeps no fact of integers from use.
+verified unsigned scaled(double x, double y, unsigned a, unsigned b)
+    expects (Eq<double>(x, y) && a <= 100u && b <= 100u)
+    ensures (result <= 10000u)
+{
+    return a * b;
+}
+
 law equal_values_compare_alike(double x, double y, double z)
     proves (Eq<double>(x, y) -> (x < z <-> y < z));
 
@@ -56,5 +64,5 @@ int main() {
     const double nan = kept(std::numeric_limits<double>::quiet_NaN());
     std::printf("%.1f %d %.1f %.1f\n", kept(-0.0), nan != nan, static_cast<double>(chosen(true, 1.5F, 2.5F)),
                 static_cast<double>(chosen(false, 1.5F, 2.5F)));
-    std::printf("%.2f %d %d\n", raised(0.25), below(0.5), carried(0.5, 0.5));
+    std::printf("%.2f %d %d %u\n", raised(0.25), below(0.5), carried(0.5, 0.5), scaled(0.5, 0.5, 12u, 11u));
 }

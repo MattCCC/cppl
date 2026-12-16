@@ -1235,7 +1235,7 @@ std::optional<k::ProofTerm> generalized(Refuter& refuter, std::span<const k::Typ
     // of it, one more hypothesis.
     std::vector<k::Type> under(binders.begin(), binders.end());
     under.emplace_back(type);
-    const std::size_t supposing = holding.empty() ? 0 : 1;
+    const auto supposing = static_cast<std::size_t>(!holding.empty());
     std::vector<k::ArithmeticFact> there;
     for (std::size_t position = 0; position < premises.size(); ++position) {
         there.push_back(
@@ -1248,7 +1248,7 @@ std::optional<k::ProofTerm> generalized(Refuter& refuter, std::span<const k::Typ
             premise = conjunction(holding[index], std::move(premise));
         }
         for (Known& side : supposed({premise})) {
-            if (std::holds_alternative<k::Eq>(side.proposition.node)) {
+            if (detail::arithmetic_reads(side.proposition)) {
                 there.push_back(k::ArithmeticFact{std::move(side.proposition),
                                                   k::Box<k::ProofTerm>{std::move(side.evidence).proof()}});
             }

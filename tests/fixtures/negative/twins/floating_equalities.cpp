@@ -33,6 +33,14 @@ verified double unordered(double x, double y)
     return y;
 }
 
+// 100 * 100 is 10000, whatever the two floating values are.
+verified unsigned overscaled(double x, double y, unsigned a, unsigned b)
+    expects (Eq<double>(x, y) && a <= 100u && b <= 100u)
+    ensures (result <= 9999u)
+{
+    return a * b;
+}
+
 int main() {
     return 0;
 }

@@ -84,6 +84,11 @@ struct Known {
 // `lhs <= rhs` at `type`, stated as the comparison holding.
 [[nodiscard]] kernel::Proposition at_most(const kernel::IntType& type, kernel::Term lhs, kernel::Term rhs);
 
+// Whether linear arithmetic reads `proposition` as a fact: an equality at an
+// integer type. The kernel refuses a step that cites any other, such as one of
+// floating or of structured values.
+[[nodiscard]] bool arithmetic_reads(const kernel::Proposition& proposition);
+
 // `proposition` and, by conjunction elimination, each side of it.
 void split(const kernel::Proposition& proposition, const Held& evidence, std::vector<Known>& into);
 

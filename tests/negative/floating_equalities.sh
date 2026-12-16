@@ -23,7 +23,7 @@ for standard in c++17 c++20 c++23; do
     fi
     [ ! -e "$run/program" ] || fail "a program was produced in $standard"
     ! grep -qE 'PROVEN|C\+\+L Trust Report' "$log" || fail "something was described as proven in $standard"
-    for name in replaced reflexive unordered; do
+    for name in replaced reflexive unordered overscaled; do
         grep -Eq "error \[(kernel-rejection|proof-failure)\]: (verified function|return path) '$name( path [0-9]+)?' does not satisfy its contract" \
             "$log" || fail "'$name' was not refused for its false claim in $standard"
     done
