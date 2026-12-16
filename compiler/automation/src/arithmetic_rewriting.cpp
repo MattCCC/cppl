@@ -134,9 +134,13 @@ std::vector<Equality> Prover::converted_values(const std::vector<k::ArithmeticFa
 std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goal) {
     const auto facts_in_scope = facts();
     std::vector<Equality> known = converted_values(*facts_in_scope);
+    // A truth value known only as an integer is one no other pass replaces, so
+    // what is computed from it is followed here.
+    const bool truths =
+        std::ranges::contains(known, k::Type{k::kBoolean}, [](const Equality& value) { return value.type; });
     for (const auto& fact : *facts_in_scope) {
         const auto& equality = std::get<k::Eq>(fact.proposition.node);
-        if (equality.type == k::Type{k::kBoolean})
+        if (equality.type == k::Type{k::kBoolean} && !truths)
             continue;
         known.push_back(Equality{equality.type, equality.lhs, equality.rhs, *fact.evidence});
     }
