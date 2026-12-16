@@ -3,7 +3,7 @@
    promises and may take those of the components below it as hypotheses; the
    final theorem discharges all of them, so nothing here is assumed. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
-From CppL Require Import Syntax Typing Certificate Linear Normalize FloatFacts IntFacts CheckedSubstitution
+From CppL Require Import Syntax Typing Certificate Linear LinearCanonical Normalize FloatFacts IntFacts CheckedSubstitution
   NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine
   NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelObjects NativeKernelEncoding
   NativeKernelValues NativeKernelTrees NativeKernelLogic.
@@ -175,15 +175,16 @@ Definition system_object (s : system) (v : value) : Prop :=
        (F_constraints, VVec (RClass C_LinearConstraint) (map enc_constraint (constraints s)));
        (F_disjunctions, VVec (RVec (RClass C_LinearConstraint)) (map enc_disjunction (disjunctions s)))].
 Definition system_fits (s : system) : Prop :=
-  fits_index (nvars s) /\ fits_size (List.length (constraints s)) /\ every constraint_fits (constraints s) /\
+  (Z.of_nat (nvars s) <= 2 ^ 32)%Z /\ fits_size (List.length (constraints s)) /\ every constraint_fits (constraints s) /\
   fits_size (List.length (disjunctions s)) /\ every (fun d => constraint_fits (fst d) /\ constraint_fits (snd d)) (disjunctions s).
-(* The translation has a result for every fuel of the model from some point on. *)
+(* The translation has a result for every fuel of the model from some point on.
+   The kernel keeps each constraint in canonical form. *)
 Definition arithmetic_system_refines : Prop := forall refuse fuel a b c d e ds Fs P L G M n,
   below n M -> context_at M a ds -> shows M b (map enc_of_prop Fs) -> gives M c (enc_of_prop P) ->
   limits_at M d L -> locals_at M e G -> fits_size (List.length Fs) -> every prop_fits Fs -> prop_fits P ->
   pure (kernel refuse fuel (linear_function "arithmetic_system" 0) [a; b; c; d; e]) M n
-    (fun r => (exists s v, r = RVal (VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) true v) /\ system_object s v /\
-                 system_fits s /\
+    (fun r => (exists s v, r = RVal (VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) true v) /\ system_object (canonical_system s) v /\
+                 system_fits (canonical_system s) /\
                  exists l, forall l', (l <= l')%nat ->
                    arithmetic_system_at (signature_of ds) (body_of ds) G (S (max_term_depth L)) l' Fs P = Some s) \/
               (exists v, r = RVal (VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) false v) /\ core_error v))
