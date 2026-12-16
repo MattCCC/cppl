@@ -75,4 +75,34 @@ test ! -s "$tmp/partial"
 if sh ai/generate-context.sh unknown HEAD > "$tmp/partial" 2> "$tmp/log"; then
     printf 'Context generator accepted invalid profile\n' >&2; exit 1
 fi
+# The offline archive, from a revision that holds what it names and one that does not.
+cp "$root/export-toolkit.sh" ai/
+mkdir -p docs skills tools/cppl-dev tools/cppl-mcp
+for path in LICENSE.md README.md SECURITY.md llms.txt skills/README.md \
+    docs/COMPATIBILITY.md docs/COOKBOOK.md docs/DEVELOPER_GUIDE.md docs/FAQ.md \
+    docs/FOUNDATIONS.md docs/GRAMMAR.md docs/INSTALL.md docs/KERNEL.md \
+    docs/QUICKSTART.md docs/SPEC.md docs/STATUS.md docs/TROUBLESHOOTING.md \
+    docs/TRUST.md tools/cppl-dev/README.md tools/cppl-mcp/README.md; do
+    printf 'committed\n' > "$path"
+done
+git add .
+git -c user.name=Test -c user.email=test@example.invalid commit -qm toolkit
+printf 'dirty\n' > docs/SPEC.md
+printf 'private\n' > ai/untracked
+sh ai/export-toolkit.sh HEAD "$tmp/toolkit.tar" 2> "$tmp/log"
+test "$(git get-tar-commit-id < "$tmp/toolkit.tar")" = "$(git rev-parse HEAD)"
+mkdir "$tmp/extracted"
+tar -xf "$tmp/toolkit.tar" -C "$tmp/extracted"
+grep -qx committed "$tmp/extracted/cppl-toolkit/docs/SPEC.md"
+test ! -e "$tmp/extracted/cppl-toolkit/ai/untracked"
+test ! -e "$tmp/extracted/cppl-toolkit/a.md"
+cp "$tmp/toolkit.tar" "$tmp/kept.tar"
+if sh ai/export-toolkit.sh HEAD "$tmp/toolkit.tar" 2> "$tmp/log"; then
+    printf 'Export replaced an archive\n' >&2; exit 1
+fi
+cmp "$tmp/toolkit.tar" "$tmp/kept.tar"
+if sh ai/export-toolkit.sh "$rev" "$tmp/incomplete.tar" 2> "$tmp/log"; then
+    printf 'Export accepted a revision without the toolkit\n' >&2; exit 1
+fi
+test ! -e "$tmp/incomplete.tar"
 printf 'Toolkit self-tests passed (mock compiler only).\n'
