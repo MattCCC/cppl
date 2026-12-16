@@ -127,6 +127,15 @@ verified void doubled(Counter& counter)
     counter.laps <<= 1;
 }
 
+// The same promotion makes this remainder a signed one, 1; at `unsigned int`, the
+// declared type, the divisor would be 4294967294 and the remainder 3.
+verified void remaining(Counter& counter)
+    expects (counter.laps == 3u)
+    ensures (counter.laps == 1u)
+{
+    counter.laps %= -2;
+}
+
 // A bit-field as wide as `unsigned int` wraps there, and one wider than `int`
 // computes at its declared type.
 verified void wide_fields(Counter& counter)
@@ -190,5 +199,12 @@ int main() {
     }
     Counter next{3u, 4u, 0, 0u, 0};
     lap(next);
-    return before_tick(next) == 3u && next.ticks == 4u && next.laps == 6u ? 0 : 5;
+    if (before_tick(next) != 3u || next.ticks != 4u || next.laps != 6u) {
+        return 5;
+    }
+    Counter last{0u, 3u, 0, 0u, 0};
+    Counter written = last;
+    remaining(last);
+    written.laps %= -2;
+    return last.laps == written.laps ? 0 : 6;
 }

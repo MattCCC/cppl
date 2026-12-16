@@ -349,6 +349,15 @@ for standard in c++17 c++20 c++23; do
         fail "a unit compiled as C was admitted under the profile ($standard)"
     fi
     expect_line "$out/plain.err" "plain_value\\.cpp' is refused: it is compiled as 'c', selected by '-x c', a language the profile does not read"
+    # What the profile covers in a C++ unit it does not in an Objective-C++ one.
+    "$CPPL" "-std=$standard" --cppl-profile=memory-safe -c "$FIXTURES/covered_value.cpp" -o "$out/covered.o" ||
+        fail "a covered definition was refused under the profile ($standard)"
+    if "$CPPL" "-std=$standard" --cppl-profile=memory-safe -x objective-c++ -c "$FIXTURES/covered_value.cpp" \
+        -o "$out/objective.o" 2> "$out/objective.err"; then
+        fail "an Objective-C++ definition was admitted under the profile ($standard)"
+    fi
+    [ ! -e "$out/objective.o" ] || fail "a refused Objective-C++ unit wrote an object ($standard)"
+    expect_line "$out/objective.err" "covered_value.cpp:4:19: error \\[unsupported-semantics\\]: memory-safe profile: function 'covered_value' is not covered: its runtime operations are not modeled"
     # A configuration file the driver reads may add any option.
     printf '%s\n' -O1 > "$out/extra.cfg"
     if "$CPPL" "-std=$standard" --cppl-profile=memory-safe "--config=$out/extra.cfg" -c "$FIXTURES/no_runtime.cpp" \

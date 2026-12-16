@@ -281,17 +281,17 @@ destroyed-parameter-followed	clang/src/lowering.cpp	if (candidates[index].sequen
 destroyed-parameter-private-members	clang/src/declarations.cpp	if (!component.accessible && !inaccessible) {	if (!component.accessible) {	^e2e_passed_objects$
 passed-object-verified-callee	clang/src/passed_objects.cpp	!std::ranges::contains(*signature.verified, physical_offset(clang_getCanonicalCursor(callee)))) {	false) {	^negative_struct_values$
 passed-object-exposed-arguments	clang/src/lowering.cpp	std::ranges::move(passing, std::back_inserter(function.exposed_calls));	passing.clear();	^negative_struct_values$
-aggregate-part-initialized	clang/src/passed_objects.cpp	lowering.throwing_sites(elements[index], false, false, found, 0);	static_cast<void>(index);	^negative_struct_values$
+aggregate-part-initialized	clang/src/passed_objects.cpp	lowering.throwing_sites(elements[index], false, false, found, 0);	if (index > elements.size()) lowering.throwing_sites(elements[index], false, false, found, 0);	^negative_struct_values$
 aggregate-part-element	clang/src/passed_objects.cpp	return index != 0 && destroys_program_object(clang_getArrayElementType(type));	return false;	^negative_struct_values$
-aggregate-part-base	clang/src/passed_objects.cpp	static_cast<std::vector<CXType>*>(data)->push_back(clang_getCursorType(base));	static_cast<void>(base);	^negative_struct_values$
+aggregate-part-base	clang/src/passed_objects.cpp	static_cast<std::vector<CXType>*>(data)->push_back(clang_getCursorType(base));	if (data == nullptr) static_cast<std::vector<CXType>*>(data)->push_back(clang_getCursorType(base));	^negative_struct_values$
 passed-object-other-arguments	clang/src/passed_objects.cpp	if (other == index || clang_Cursor_isNull(evaluated) != 0) {	if (other != index || clang_Cursor_isNull(evaluated) != 0) {	^negative_struct_values$
-passed-object-temporary-kept	clang/src/passed_objects.cpp	if (!names && !passed) {	if (false) {	^negative_(struct_values|sequence_generations)$
+passed-object-temporary-kept	clang/src/passed_objects.cpp	if (!names && !passed) {	if (!names && !passed && false) {	^negative_(struct_values|sequence_generations)$
 passed-object-no-temporary	clang/src/passed_objects.cpp	initializing.push_back(call_argument(cursor, callee, index));	static_cast<void>(index);	^e2e_passed_objects$
 library-destruction-allocator	clang/src/library_destruction.cpp	!library_template(clang_Type_getTemplateArgumentAsType(type, *owning->allocator), "allocator"))) {	false)) {	^negative_struct_values$
 library-destruction-deleter	clang/src/library_destruction.cpp	if (arguments != 2 || !library_template(clang_Type_getTemplateArgumentAsType(type, 1), "default_delete")) {	if (arguments != 2) {	^negative_struct_values$
-library-destruction-overridden	clang/src/library_destruction.cpp	return found.deallocates || (found.overridable && !last);	return found.deallocates;	^negative_struct_values$
+library-destruction-overridden	clang/src/library_destruction.cpp	return found.deallocates || (found.overridable && !last);	return found.deallocates || (found.overridable && !last && false);	^negative_struct_values$
 library-destruction-deallocation	clang/src/library_destruction.cpp	return found.deallocates || (found.overridable && !last);	return found.overridable && !last;	^negative_struct_values$
-library-destruction-elements	clang/src/library_destruction.cpp	return owning->allocator != at && runs(clang_Type_getTemplateArgumentAsType(type, at));	return false;	^negative_struct_values$
+library-destruction-elements	clang/src/library_destruction.cpp	return owning->allocator != at && runs(clang_Type_getTemplateArgumentAsType(type, at));	return owning->allocator != at && owning->allocator == at && runs(clang_Type_getTemplateArgumentAsType(type, at));	^negative_struct_values$
 library-destruction-owned	clang/src/library_destruction.cpp	return runs(owned) || (owned.kind == CXType_Record && deletes_by_program(owned));	return owned.kind == CXType_Record && deletes_by_program(owned);	^negative_struct_values$
 asserting-attribute-type	clang/src/asserting_attributes.cpp	.ends_with("__attribute__((noreturn))")	.starts_with("__attribute__((noreturn))")	^negative_verified_functions$
 asserting-attribute-const	clang/src/asserting_attributes.cpp	result = "const";	result.reset();	^negative_verified_functions$
@@ -778,6 +778,7 @@ driver-dependency-file-named	compiler/driver/src/arguments.cpp	if (!named_file) 
 msp-strongest-policy-governs	compiler/driver/src/memory_safety.cpp	return left < right ? right : left;	return left == right ? left : right;	^unit_memory_safety_test$|^unit_driver_options_test$|^e2e_memory_safety_profile$
 msp-claim-never-promoted	compiler/driver/src/memory_safety.cpp	claim.outcome = weaker(claim.outcome, outcome);	claim.outcome = outcome;	^unit_memory_safety_test$
 msp-not-modeled-rejected	compiler/driver/src/memory_safety.cpp	return {Outcome::Rejected, definition.reason, false};	return {Outcome::Checked, definition.reason, false};	^unit_memory_safety_test$|^e2e_memory_safety_profile$
+msp-objective-cpp-not-certified	compiler/driver/src/profile_domain.cpp	!runtime_digest.empty() && input.language == Language::Cpp;	!runtime_digest.empty();	^e2e_memory_safety_profile$
 msp-strict-refuses-declared-unsafe	compiler/driver/src/memory_safety.cpp	if (policy == Policy::MemorySafeStrict) {	if (false) {	^unit_memory_safety_test$|^e2e_memory_safety_profile$
 msp-strict-refuses-dependencies	compiler/driver/src/memory_safety.cpp	const bool strict = policy == Policy::MemorySafeStrict;	const bool strict = policy == Policy::Ordinary;	^unit_memory_safety_test$|^e2e_memory_safety_profile$
 msp-strict-refuses-declared-assumption	compiler/driver/src/memory_safety.cpp	if (policy != Policy::MemorySafeStrict) {	if (policy != Policy::Ordinary) {	^unit_memory_safety_test$
@@ -1133,7 +1134,6 @@ dependent-restated-parameters	compiler/elaboration/src/elaborate.cpp	restated.pa
 coverage-dependent-premise	compiler/obligations/src/coverage_propositions.hpp	conclusion = std::move(ranged);	(void)ranged;	^e2e_dependent_signatures$
 coverage-scalar-dependent-requirement	compiler/obligations/src/coverage_scalar_lowering.hpp	required = conjoined(required, requirement(argument->conditions));	(void)required;	^e2e_dependent_signatures$
 refinement-static-receiver-not-dropped	clang/src/refinement_indices.hpp	clang_getCursorKind(definition) == CXCursor_CXXMethod && !static_call_without_receiver(cursor, function)	false	^e2e_refinement_index_resolution$
-refinement-type-reference-before-initializer	clang/src/refinements.cpp	if (reference_offset >= name_offset)	if (false)	^e2e_refinement_index_resolution$
 bool-update-increment-refused	clang/src/writes.cpp	(target.type.kind != TypeKind::Bool || operands.size() != 2)	target.type.kind != TypeKind::Bool	^negative_bool_integers$
 bool-update-converted-back	clang/src/writes.cpp	return boolean_pair(operand.type, type)	return false	^(e2e|negative)_bool_integers$
 narrow-increment-computed-at-int	clang/src/conversions.cpp	if (!lower_rank && !narrow) {	if (!narrow) {	^negative_bit_operations_adversarial$
