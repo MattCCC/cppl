@@ -66,7 +66,7 @@ for standard in c++17 c++20 c++23; do
     "$run/products.erased"
     "$CPPL" "-std=$standard" "$FIXTURES/integer_domains.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    grep -Eq '^Laws proven: +14$' "$run/report"
+    grep -Eq '^Laws proven: +16$' "$run/report"
     grep -Eq '^Proof declarations proven: +1$' "$run/report"
     grep -Eq '^Function contracts proven: +4$' "$run/report"
     grep -Eq '^Defined operations proven: +1$' "$run/report"

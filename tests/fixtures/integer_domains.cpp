@@ -50,6 +50,17 @@ law natural_subtract_cancels(@N n, @N m)
 law natural_witness()
     proves (exists (@N n) { n + 1 == 4 });
 
+// An equality of naturals owes that each of its sides is one.
+law naturals_agree(@N a)
+    proves (Eq<@N>(a, a))
+{
+    refl;
+}
+
+law successors_agree(@N a, @N b)
+    expects (a == b)
+    proves (Eq<@N>(a + 1, b + 1));
+
 proof sum_commutes_by_computation(@Z x, @Z y)
     proves (x + y == y + x)
 {

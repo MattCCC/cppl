@@ -1193,6 +1193,7 @@ dependent-index-modifiable	clang/src/formal.cpp	if ((!clang_isConstQualifiedType
 dependent-index-by-value	clang/src/formal.cpp	designates_storage(type)) &&	false) &&	^negative_dependent_signatures$
 dependent-restated-parameters	compiler/elaboration/src/elaborate.cpp	restated.parameters = converted.parameters;	(void)restated.parameters;	^e2e_dependent_signatures$
 coverage-dependent-premise	compiler/obligations/src/coverage_propositions.hpp	conclusion = std::move(ranged);	(void)ranged;	^e2e_dependent_signatures$
+coverage-scalar-natural-equality	compiler/obligations/src/coverage_scalar_lowering.hpp	if (natural_type(equal->operand_type))	if (false && natural_type(equal->operand_type))	^e2e_integer_domains$
 coverage-scalar-dependent-requirement	compiler/obligations/src/coverage_scalar_lowering.hpp	required = conjoined(required, requirement(argument->conditions));	(void)required;	^e2e_dependent_signatures$
 refinement-static-receiver-not-dropped	clang/src/refinement_indices.hpp	clang_getCursorKind(definition) == CXCursor_CXXMethod && !static_call_without_receiver(cursor, function)	false	^e2e_refinement_index_resolution$
 bool-update-increment-refused	clang/src/writes.cpp	(target.type.kind != TypeKind::Bool || operands.size() != 2)	target.type.kind != TypeKind::Bool	^negative_bool_integers$
