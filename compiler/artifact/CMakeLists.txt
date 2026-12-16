@@ -15,8 +15,8 @@
 #     15.1);
 #   - proof-search cache entries: evidence an earlier search found for one
 #     goal, keyed by everything its answer depends on, which the kernel checks
-#     again before it is used (TRUST.md 32.4). They, and the laws a verification
-#     interface records, are written as portable evidence, numbered by content.
+#     again before it is used (TRUST.md 32.4). They are written as portable
+#     evidence, whose definitions are numbered by content.
 #
 # A leaf above `source`, the kernel, the resource calculus and its library
 # models: it knows the formats and nothing about what a contract means or how

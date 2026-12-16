@@ -249,6 +249,31 @@ CPPL_TEST(an_entry_answers_the_same_question_of_a_unit_that_numbers_its_definiti
                                        entry(made, searched(made)));
 }
 
+// The search orders terms by the definitions they call, in the order the unit
+// admitted them, so a unit that admits them the other way round is not given the
+// answer: what its own search finds may be another proof (TCB-CACHE-009).
+CPPL_TEST(an_entry_is_refused_by_a_unit_that_admits_its_definitions_in_another_order) {
+    const auto admitting = [](std::uint32_t low, std::uint32_t high) {
+        k::Context made;
+        for (std::uint32_t id = 0; id < 2; ++id) {
+            CPPL_CHECK(made.define(id == low ? constant(low, "low", number(3)) : constant(high, "high", number(4)))
+                           .has_value());
+        }
+        return made;
+    };
+    // forall x. x < low() -> x < high()
+    const auto asking = [](std::uint32_t low, std::uint32_t high) {
+        const k::Term x = k::Term::variable(k::VarIndex{0});
+        return k::Proposition::for_all(u32(), k::Proposition::implication(less(x, call(low)), less(x, call(high))));
+    };
+    const k::Context made = admitting(0, 1);
+    const k::Context other = admitting(1, 0);
+    CPPL_CHECK(key(made, asking(0, 1)) != key(other, asking(1, 0)));
+    const std::string text = entry(made, searched(made, asking(0, 1)), asking(0, 1));
+    CPPL_CHECK(artifact::read_search_entry(text, identity(), made, asking(0, 1)).has_value());
+    CPPL_CHECK(!artifact::read_search_entry(text, identity(), other, asking(1, 0)).has_value());
+}
+
 // The same numbers with one definition changed ask another question, and the
 // entry of the first is refused for it.
 CPPL_TEST(an_entry_is_refused_by_a_unit_whose_definition_of_the_same_name_differs) {
