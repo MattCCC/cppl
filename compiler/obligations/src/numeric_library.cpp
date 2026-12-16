@@ -136,7 +136,8 @@ kernel::Proposition first_of(const Values& values, std::size_t count, bool least
     std::optional<kernel::Proposition> cases;
     for (std::size_t chosen = count; chosen-- > 0;) {
         const kernel::Term value = variable(binders, chosen);
-        kernel::Proposition holds = values.same(result, value);
+        // No value compared is a NaN, so the result is at most itself.
+        kernel::Proposition holds = both(values.same(result, value), values.at_most(result, result));
         for (std::size_t other = 0; other < count; ++other) {
             if (other == chosen) {
                 continue;
@@ -264,8 +265,9 @@ std::optional<std::string> numeric_summary(LibrarySummary& summary) {
             const kernel::Term value = variable(4, 0);
             const kernel::Term low = variable(4, 1);
             const kernel::Term high = variable(4, 2);
+            // None of the three is a NaN, so the result is at most itself.
             summary.postcondition =
-                both(values.at_most(low, high),
+                both(both(values.at_most(low, high), values.at_most(result, result)),
                      either(both(values.less(value, low), values.same(result, low)),
                             either(both(values.less(high, value), values.same(result, high)),
                                    both(both(values.at_most(low, value), values.at_most(value, high)),

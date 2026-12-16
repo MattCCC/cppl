@@ -41,6 +41,10 @@ class FloatOrders {
     // What `atom`, a comparison, equals where the orders in scope decide it.
     [[nodiscard]] std::optional<FloatDecision> decide(const kernel::Term& atom);
 
+    // That `atom`, `a < b` or `a <= b`, is false, where the orders in scope put `b`
+    // first. They may state `atom` as well: no value is then in all of them.
+    [[nodiscard]] std::optional<FloatDecision> refute(const kernel::Term& atom);
+
     // What `atom`, a classification, equals where a premise decides it, or the
     // classification of `x` it equals where it is of `-x`.
     [[nodiscard]] std::optional<FloatDecision> classify(const kernel::Term& atom);
