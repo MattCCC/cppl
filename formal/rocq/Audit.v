@@ -4211,3 +4211,10 @@ Print Assumptions NativeCxxRepresentation.value_settles.
 Print Assumptions NativeCxxRepresentation.native_representable.
 Print Assumptions NativeCxxRepresentation.spells_exists.
 Print Assumptions NativeCxxRepresentation.laid_out_native.
+
+From CppL Require NativeCxxOperands.
+Print Assumptions NativeCxxOperands.heap_same_iff.
+
+From CppL Require NativeCxxOrder.
+Print Assumptions NativeCxxOrder.wp_tried.
+Print Assumptions NativeCxxOrder.wp_among.
