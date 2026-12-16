@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "call_objects.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
@@ -281,8 +282,9 @@ Expr held_error(CXCursor constructed, Expr value) {
     if (same_modeled_value(error, held.type)) {
         return held;
     }
-    return unsupported_expression(constructed, "a std::unexpected holding '" + error.spelling + "' is constructed from '" +
-                                                   held.type.spelling + "', a conversion that is not modeled");
+    return unsupported_expression(constructed, "a std::unexpected holding '" + error.spelling +
+                                                   "' is constructed from '" + held.type.spelling +
+                                                   "', a conversion that is not modeled");
 }
 
 // `value` as the type of an integer or `bool` payload it is compared with,
@@ -438,13 +440,13 @@ std::optional<SumCall> sum_call(CXCursor cursor) {
         }
         if (clang_getCursorKind(children.front()) == CXCursor_MemberRefExpr &&
             clang_equalCursors(clang_getCursorReferenced(children.front()), callee) != 0) {
-            // The object is the member reference's first child; an explicit
-            // template argument list, as in `emplace<0>`, follows it.
-            const std::vector<CXCursor> member = children_of(children.front());
-            if (member.empty() || clang_isExpression(clang_getCursorKind(member.front())) == 0) {
+            // An explicit template argument list, as in `emplace<0>`, is no
+            // part of the object.
+            const std::optional<CXCursor> object = accessed_object(children.front());
+            if (!object.has_value() || clang_Cursor_isNull(*object) != 0) {
                 return std::nullopt;
             }
-            call.object = member.front();
+            call.object = *object;
         } else {
             if (count < 1) {
                 return std::nullopt;
@@ -594,9 +596,10 @@ Expr sum_comparison(const SumCall& call, Expr subject, CXCursor cursor, const Si
                 !compared_by_program(payload_type(call.written, static_cast<std::uint32_t>(position))));
     };
     const auto refused = [&](const Type& payload) {
-        return unsupported_expression(cursor, "'" + qualified + "' compares a payload of type '" + payload.spelling +
-                                                  "', which is modeled only for integers, 'bool' and enumerations "
-                                                  "the program declares no 'operator==' or '!=' of (TRUST.md TCB-LIB-013)");
+        return unsupported_expression(cursor,
+                                      "'" + qualified + "' compares a payload of type '" + payload.spelling +
+                                          "', which is modeled only for integers, 'bool' and enumerations "
+                                          "the program declares no 'operator==' or '!=' of (TRUST.md TCB-LIB-013)");
     };
     if (clang_equalTypes(given, call.written) != 0) {
         for (std::size_t position = 1; position < container.projections.size(); ++position) {

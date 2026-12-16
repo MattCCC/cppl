@@ -265,13 +265,17 @@ Walk::Target Walk::target_of(CXCursor place, unsigned depth) const {
         return target_of(component->object, depth + 1);
     }
     if (kind == CXCursor_MemberRefExpr) {
-        if (operands.empty() || clang_getCursorKind(unwrapped(operands.front())) == CXCursor_CXXThisExpr) {
+        const std::optional<CXCursor> object = accessed_object(place);
+        if (!object.has_value()) {
+            return {};
+        }
+        if (clang_Cursor_isNull(*object) != 0 || clang_getCursorKind(unwrapped(*object)) == CXCursor_CXXThisExpr) {
             return Target{Key{true, 0}, clang_getNullCursor(), false};
         }
-        if (clang_getCanonicalType(clang_getCursorType(operands.front())).kind == CXType_Pointer) {
+        if (clang_getCanonicalType(clang_getCursorType(*object)).kind == CXType_Pointer) {
             return Target{std::nullopt, clang_getNullCursor(), true};
         }
-        return target_of(operands.front(), depth + 1);
+        return target_of(*object, depth + 1);
     }
     if (kind == CXCursor_ArraySubscriptExpr && !operands.empty()) {
         const CXCursor base = unwrapped(operands.front());
@@ -578,12 +582,15 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
         return;
     }
     if (kind == CXCursor_MemberRefExpr) {
-        const auto base = std::ranges::find_if(
-            children, [](CXCursor child) { return clang_isExpression(clang_getCursorKind(child)) != 0; });
-        if (base == children.end()) {
+        const std::optional<CXCursor> object = accessed_object(cursor);
+        if (!object.has_value()) {
+            unresolved_ = true;
+            return;
+        }
+        if (clang_Cursor_isNull(*object) != 0) {
             touches_.push_back(Touch{Key{true, 0}, here_, cursor, clang_getNullCursor(), std::nullopt, false, early});
-        } else if (clang_getCanonicalType(clang_getCursorType(*base)).kind == CXType_Pointer &&
-                   clang_getCursorKind(unwrapped(*base)) != CXCursor_CXXThisExpr) {
+        } else if (clang_getCanonicalType(clang_getCursorType(*object)).kind == CXType_Pointer &&
+                   clang_getCursorKind(unwrapped(*object)) != CXCursor_CXXThisExpr) {
             pointers_ = true;
         }
     }
@@ -925,8 +932,7 @@ void Walk::finish() {
         }
         for (const Touch& other : touches_) {
             // One call's own writes are ordered by its body.
-            if (&other == &write || !(other.key == write.key) ||
-                (other.call.has_value() && other.call == write.call) ||
+            if (&other == &write || !(other.key == write.key) || (other.call.has_value() && other.call == write.call) ||
                 (other.write.has_value() && *other.write == effect)) {
                 continue;
             }
