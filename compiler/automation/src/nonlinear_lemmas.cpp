@@ -83,6 +83,71 @@ void drawn_on(const k::ArithmeticCertificate& certificate, std::size_t stated, s
     }
 }
 
+// Which facts contributed a constraint or disjunction the certificate draws on.
+// A system states its facts in order, so a prefix of them says where each one's
+// part ends. Only the prefixes that separate drawn parts are built.
+class FactsDrawnOn {
+  public:
+    FactsDrawnOn(const k::Context& context, std::span<const k::Type> binders, std::span<const k::Proposition> facts,
+                 const std::vector<bool>& constraints, const std::vector<bool>& disjunctions)
+        : context_(context),
+          binders_(binders),
+          facts_(facts),
+          constraints_(constraints),
+          disjunctions_(disjunctions) {}
+
+    // In the facts' order; empty when a prefix has no system.
+    std::vector<std::size_t> indices() {
+        // What the system states past the last fact is the goal's.
+        if (!collect(0, {}, facts_.size() + 1, {constraints_.size(), disjunctions_.size()})) {
+            return {};
+        }
+        return std::move(drawn_);
+    }
+
+  private:
+    struct End {
+        std::size_t constraints = 0;
+        std::size_t disjunctions = 0;
+    };
+
+    std::optional<End> end_of(std::size_t count) const {
+        const auto system =
+            k::arithmetic_system(context_, facts_.first(count), k::Proposition::falsity(), k::CoreLimits{}, binders_);
+        if (!system) {
+            return std::nullopt;
+        }
+        return End{system->constraints.size(), system->disjunctions.size()};
+    }
+
+    static bool any(const std::vector<bool>& drawn, std::size_t from, std::size_t to) {
+        return std::ranges::any_of(std::views::iota(from, to), [&](std::size_t position) { return drawn[position]; });
+    }
+
+    bool collect(std::size_t first, End begin, std::size_t last, End end) {
+        if (!any(constraints_, begin.constraints, end.constraints) &&
+            !any(disjunctions_, begin.disjunctions, end.disjunctions)) {
+            return true;
+        }
+        if (last - first == 1) {
+            if (first < facts_.size()) {
+                drawn_.push_back(first);
+            }
+            return true;
+        }
+        const std::size_t middle = first + (last - first) / 2;
+        const auto between = end_of(middle);
+        return between && collect(first, begin, middle, *between) && collect(middle, *between, last, end);
+    }
+
+    const k::Context& context_;
+    std::span<const k::Type> binders_;
+    std::span<const k::Proposition> facts_;
+    const std::vector<bool>& constraints_;
+    const std::vector<bool>& disjunctions_;
+    std::vector<std::size_t> drawn_;
+};
+
 } // namespace
 
 // The facts a step is given are kept only where its certificate draws on
@@ -110,33 +175,15 @@ std::optional<k::ProofTerm> linear(Refuter& refuter, std::span<const k::Type> bi
     if (!certificate) {
         return std::nullopt;
     }
-    const auto system = k::arithmetic_system(refuter.context(), propositions, goal, k::CoreLimits{}, binders);
+    const auto& system = refuter.system(binders, propositions, goal);
     if (!system) {
         return std::nullopt;
     }
     std::vector<bool> constraints(system->constraints.size(), false);
     std::vector<bool> disjunctions(system->disjunctions.size(), false);
     drawn_on(*certificate, system->constraints.size(), constraints, disjunctions);
-    std::vector<std::size_t> needed;
-    std::size_t constraint_end = 0;
-    std::size_t disjunction_end = 0;
-    for (std::size_t index = 0; index < propositions.size(); ++index) {
-        const auto prefix = k::arithmetic_system(refuter.context(), std::span{propositions}.first(index + 1),
-                                                 k::Proposition::falsity(), k::CoreLimits{}, binders);
-        if (!prefix) {
-            needed.clear();
-            break;
-        }
-        const bool drawn = std::ranges::any_of(std::views::iota(constraint_end, prefix->constraints.size()),
-                                               [&](std::size_t position) { return constraints[position]; }) ||
-                           std::ranges::any_of(std::views::iota(disjunction_end, prefix->disjunctions.size()),
-                                               [&](std::size_t position) { return disjunctions[position]; });
-        if (drawn) {
-            needed.push_back(index);
-        }
-        constraint_end = prefix->constraints.size();
-        disjunction_end = prefix->disjunctions.size();
-    }
+    const std::vector<std::size_t> needed =
+        FactsDrawnOn(refuter.context(), binders, propositions, constraints, disjunctions).indices();
     if (!needed.empty() && needed.size() < propositions.size()) {
         std::vector<k::Proposition> narrowed;
         narrowed.reserve(needed.size());
