@@ -17,6 +17,7 @@
 #include "enumerations.hpp"
 #include "floating.hpp"
 #include "library_functions.hpp"
+#include "passed_objects.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -512,8 +513,12 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             return std::move(*whole);
         }
         if (const std::optional<std::uint32_t> position = signature.position_of(referenced)) {
+            // One the body destroys is read there only member by member: whole,
+            // it would be the object as passed, whatever the body wrote since.
+            const bool observed = signature.clause && destroyed_as_passed(referenced);
             Expr expr;
-            expr.type = convert_type(clang_getCursorType(cursor));
+            expr.type = convert_type(clang_getCursorType(cursor), 0, ReferenceModel::Opaque, nullptr,
+                                     observed ? DestructorModel::Scoped : DestructorModel::Refused);
             if (auto collection = collection_type(clang_getCursorType(referenced), 0, &signature.refinements))
                 expr.type = std::move(*collection);
             expr.location = presumed_location(clang_getCursorLocation(cursor));
@@ -874,6 +879,11 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                 call.arguments.push_back(library_call({data->family, source::LibraryOperation::DataOf}, container,
                                                       library_name(data->family, "data"), {std::move(subject)},
                                                       convert_type(clang_getCursorType(argument)), argument));
+                continue;
+            }
+            if (std::optional<Expr> passed =
+                    passed_object(referenced, static_cast<unsigned>(index), argument, signature, locals)) {
+                call.arguments.push_back(std::move(*passed));
                 continue;
             }
             call.arguments.push_back(build_expression(argument, signature, locals, depth + 1));

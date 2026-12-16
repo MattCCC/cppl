@@ -1,5 +1,6 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "bit_fields.hpp"
 #include "cppl/clang/ast.hpp"
 #include "lowering.hpp"
 #include "nested_effects.hpp"
@@ -19,6 +20,7 @@
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
+using bridge::strip_parens;
 
 std::optional<Expr> BodyLowering::lower_loop_condition(CXCursor condition, const Branch& when_true,
                                                        const Branch& when_false, const Locals& locals, unsigned depth) {
@@ -101,10 +103,14 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
         // the object held before.
         const AfterWrite then = [&](const Locals& after, std::size_t written,
                                     const Expr& previous) -> std::optional<Expr> {
+            // A bit-field holds it at its width and yields it at its declared type.
+            const CXCursor target = strip_parens(children_of(event.cursor).front());
             if (effect_of(event.cursor) == Effect::Postfix) {
-                return yielding(after, previous);
+                return yielding(after, widened_bit_field(previous, target, signature.refinements));
             }
-            return yielding(after, carried_value(after, after[written].referent.value_or(written), event.cursor));
+            return yielding(
+                after, widened_bit_field(carried_value(after, after[written].referent.value_or(written), event.cursor),
+                                         target, signature.refinements));
         };
         return forming(event.cursor, [&] {
             return effect_of(event.cursor) == Effect::Assignment ? assign_then(event.cursor, locals, then)
@@ -116,8 +122,10 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
     // owing its refinement there (braced_values.cpp, SPEC.md REFINEOBL-002).
     if (event.kind == EffectEvent::Kind::Braced) {
         return forming(event.cursor, [&]() -> std::optional<Expr> {
-            return lower_braced(aggregates::braced_list(event.cursor), "argument", locals, event.cursor,
-                                [&](Expr whole, const Locals& state) { return yielding(state, std::move(whole)); });
+            return lower_braced(
+                aggregates::braced_list(event.cursor), "argument", locals, event.cursor,
+                [&](Expr whole, const Locals& state) { return yielding(state, std::move(whole)); },
+                event.passed ? DestructorModel::Scoped : DestructorModel::Refused);
         });
     }
     // A call computing a subscript's index is a step of its own: bound, with

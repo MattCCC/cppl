@@ -8,6 +8,7 @@
 #include "defaulted_members.hpp"
 #include "domains.hpp"
 #include "enumerations.hpp"
+#include "library_destruction.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 
@@ -310,7 +311,9 @@ bool requires_program_destruction(CXType type) {
 // Whether destroying an object of `type` may run a destructor the program
 // provides. A standard library class modeled runs only its payloads' or its
 // elements', whatever its own destructor does (TRUST.md TCB-LIB-002,
-// TCB-LIB-014); any other class whose destructor is provided counts as one.
+// TCB-LIB-014), and one that owns what it is instantiated with only that of
+// those types (library_destruction.cpp); any other class whose destructor is
+// provided counts as one.
 bool destroys_program_object(CXType type, unsigned depth) {
     using K = source::RepresentationKind;
     type = clang_getCanonicalType(type);
@@ -324,6 +327,10 @@ bool destroys_program_object(CXType type, unsigned depth) {
     }
     if (depth > kMaxPlaceDepth) {
         return true;
+    }
+    if (const std::optional<bool> library =
+            library_destruction(type, [&](CXType part) { return destroys_program_object(part, depth + 1); })) {
+        return *library;
     }
     const CXCursor declaration = clang_getTypeDeclaration(type);
     const K kind = library_kind(declaration);
@@ -397,29 +404,6 @@ std::optional<std::string> destroyed_part(CXCursor record, bool include_bases) {
 std::string describe_location(CXCursor at) {
     const source::SourceLocation where = presumed_location(clang_getCursorLocation(at));
     return where.file + ":" + std::to_string(where.line);
-}
-
-// Whether every temporary a full expression creates is destroyed without
-// running code of the program's, so that the cleanup Clang wraps the statement
-// in has no effect to model: no expression in it is of a class type whose
-// destruction runs a user-provided destructor (SPEC.md STDMODEL-023).
-bool temporaries_destroy_silently(CXCursor statement) {
-    bool silent = true;
-    clang_visitChildren(
-        statement,
-        [](CXCursor cursor, CXCursor, CXClientData data) {
-            if (clang_isExpression(clang_getCursorKind(cursor)) == 0) {
-                return CXChildVisit_Recurse;
-            }
-            const CXType type = clang_getCanonicalType(clang_getCursorType(cursor));
-            if (type.kind == CXType_Record && destruction_runs_user_code(clang_getTypeDeclaration(type))) {
-                *static_cast<bool*>(data) = false;
-                return CXChildVisit_Break;
-            }
-            return CXChildVisit_Recurse;
-        },
-        &silent);
-    return silent;
 }
 
 source::RepresentationKind library_kind(CXCursor declaration) {

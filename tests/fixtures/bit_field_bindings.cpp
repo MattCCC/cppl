@@ -137,12 +137,34 @@ verified unsigned counted(unsigned n)
     return bits.low;
 }
 
+// SPEC: ARITH-013
+// An update through a name is the bit-field's: computed at `int`, as its width
+// promotes it, and stored back into the width.
+verified unsigned incremented(Bits bits)
+    expects (bits.high < 15u)
+    ensures (result == bits.high + 1u)
+{
+    auto [low, high] = bits;
+    ++high;
+    return high;
+}
+
+verified unsigned added(unsigned x)
+    expects (x < 15u)
+    ensures (result == x + 1u)
+{
+    Bits bits{x, 0u};
+    auto& [low, high] = bits;
+    low += 1u;
+    return bits.low;
+}
+
 int main() {
     Bits bits{5u, 9u};
     set_high(bits, 12u);
     const Flags flags{true, Mode::on, -7};
-    std::printf("%u %u %u %u %u %d %u %u %d %d %u\n", low_of(11u), written(14u), copied(9u), copy_read(9u),
+    std::printf("%u %u %u %u %u %d %u %u %d %d %u %u %u\n", low_of(11u), written(14u), copied(9u), copy_read(9u),
                 promoted(bits), sum(bits), bits.high, through_temporary(bits), flagged(flags), signed_store(-16),
-                counted(15u));
+                counted(15u), incremented(bits), added(14u));
     return 0;
 }

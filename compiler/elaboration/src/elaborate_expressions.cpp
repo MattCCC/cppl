@@ -474,20 +474,13 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
             return std::nullopt;
         }
         // C++ computes nothing in a bit-field's storage: a read widens it to
-        // its declared type first. An operation stated there is a compound
-        // assignment, an increment or a decrement of the bit-field, which C++
-        // computes in the type its width promotes it to, a type libclang does
-        // not expose for an update (SPEC.md ARITH-013, DECLCOVER-011).
+        // its declared type first, and an update computes in the type its width
+        // promotes it to (SPEC.md ARITH-013, DECLCOVER-011).
         const bool at_storage = expr.type.bit_width != 0 || binary->operands[0].type.bit_width != 0 ||
                                 binary->operands[1].type.bit_width != 0;
         if (at_storage) {
-            const auto* place = std::get_if<clangbridge::PlaceRef>(&binary->operands[0].node);
-            const std::string updated =
-                place != nullptr ? "'" + place->place.spelling + "' of type '" + binary->operands[0].type.spelling + "'"
-                                 : "of type '" + expr.type.spelling + "'";
-            failure_ = Failure{"updating the bit-field " + updated +
-                                   " computes in the type its width promotes it to and stores the result back, which "
-                                   "is not modeled; assign it instead (SPEC.md ARITH-013, DECLCOVER-011)",
+            failure_ = Failure{"an operation is stated at the width of a bit-field's storage, where C++ computes "
+                               "nothing (SPEC.md DECLCOVER-011)",
                                expr.location};
             return std::nullopt;
         }

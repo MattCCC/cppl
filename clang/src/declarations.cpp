@@ -152,9 +152,13 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
 // this implementation does not model is refused rather than tracked, since
 // an untracked member would read as an unconstrained value while still
 // carrying its declared refinement.
+//
+// What a value is assembled from, or read out of, is named by its members, so
+// an inaccessible one is refused unless `inaccessible`: an object whose
+// destructor the body runs is tracked whole, whoever may name its members.
 std::optional<std::string> BodyLowering::collect_type_leaves(const Type& type, const std::string& written,
                                                              const std::vector<PlaceStep>& prefix,
-                                                             std::vector<AggregateLeaf>& leaves) {
+                                                             std::vector<AggregateLeaf>& leaves, bool inaccessible) {
     const auto& components = type.representation.components;
     const bool array = type.representation.kind == source::RepresentationKind::Array ||
                        type.representation.kind == source::RepresentationKind::StdArray;
@@ -175,7 +179,7 @@ std::optional<std::string> BodyLowering::collect_type_leaves(const Type& type, c
         return "'" + written + "' nests deeper than this implementation tracks";
     }
     for (const auto& component : components) {
-        if (!component.accessible) {
+        if (!component.accessible && !inaccessible) {
             return "'" + written + "' has type '" + type.spelling +
                    "' with an inaccessible member, whose value this body cannot state";
         }
@@ -191,7 +195,7 @@ std::optional<std::string> BodyLowering::collect_type_leaves(const Type& type, c
         path.push_back(
             PlaceStep{array ? PlaceStep::Kind::Element : PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)});
         if (member_type.kind == TypeKind::Value) {
-            if (auto refusal = collect_type_leaves(member_type, member_written, path, leaves)) {
+            if (auto refusal = collect_type_leaves(member_type, member_written, path, leaves, inaccessible)) {
                 return refusal;
             }
             continue;
@@ -511,20 +515,8 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     Type type = convert_type(value_type, 0, ReferenceModel::Opaque, refinements,
                              destruction->empty() ? DestructorModel::Refused : DestructorModel::Scoped);
     if (!destruction->empty()) {
-        std::vector<std::vector<PlaceStep>> paths;
-        const bool empty_record =
-            type.kind == TypeKind::Value && type.representation.kind == source::RepresentationKind::Record &&
-            type.representation.rejection.empty() && type.representation.components.empty() &&
-            type.projections.empty() && bridge::record_fields(clang_getCanonicalType(value_type)).empty() &&
-            !bridge::record_has_base(clang_getCanonicalType(value_type));
-        if (!empty_record && (!aggregates::structural(type) || !aggregates::leaf_paths(type, {}, paths)))
-            return reject("local '" + name + "' has destruction but no tracked receiver representation");
-        for (const auto& step : *destruction) {
-            for (const auto& leaf : step.embedded) {
-                if (!std::ranges::contains(paths, leaf.path))
-                    return reject("local '" + name + "' does not contain a destructor's receiver leaf");
-            }
-        }
+        if (auto untracked = untracked_receiver(value_type, type, *destruction))
+            return reject("local '" + name + "' " + *untracked);
         if (auto refused = schedule_destruction(declaration, std::move(*destruction), name, next))
             return reject(std::move(*refused));
     }

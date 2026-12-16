@@ -382,15 +382,24 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
     // while the two lists agree, so a probe whose list does not is refused:
     // reading its clause could bind a parameter to another one, or `result` to
     // a parameter.
+    // The membership of one parameter is stated over the parameters up to it.
+    enum class Restated : std::uint8_t { Parameters, ParametersAndResult, UpToOne };
     const auto restates_parameters = [&](std::string_view probe_name, const source::SourceLocation& written,
-                                         bool states_result, const std::string& subject) {
+                                         Restated restated, const std::string& subject) {
         const clangbridge::Function* probe = proposition_function(request, probe_name, written, arguments);
         if (probe == nullptr) {
             return true; // not resolved, which reading it reports
         }
-        const std::size_t count = function.parameters.size();
-        bool agrees = probe->parameters.size() ==
-                      count + (states_result && function.result.kind != clangbridge::TypeKind::Void ? 1 : 0);
+        const std::size_t declared_count = function.parameters.size();
+        const std::size_t stated_count = probe->parameters.size();
+        const std::size_t count = std::min(declared_count, stated_count);
+        bool agrees =
+            restated == Restated::UpToOne
+                ? stated_count != 0 && stated_count <= declared_count
+                : stated_count == declared_count + (restated == Restated::ParametersAndResult &&
+                                                            function.result.kind != clangbridge::TypeKind::Void
+                                                        ? 1
+                                                        : 0);
         // A member function's probe takes its implicit object's leaves first,
         // as the function does, read-only where the function may write them.
         // Types are compared by what they denote, never by how a declaration
@@ -409,14 +418,15 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         }
         return agrees;
     };
-    if (!restates_parameters(projected.postcondition_name, postcondition_location, true,
+    if (!restates_parameters(projected.postcondition_name, postcondition_location, Restated::ParametersAndResult,
                              "the postcondition of verified function '" + function.qualified_name + "'")) {
         return;
     }
     const std::vector<const frontend::Clause*> written_preconditions = declaration.preconditions();
     for (std::size_t index = 0; index < projected.precondition_names.size() && index < written_preconditions.size();
          ++index) {
-        if (!restates_parameters(projected.precondition_names[index], written_preconditions[index]->location, false,
+        if (!restates_parameters(projected.precondition_names[index], written_preconditions[index]->location,
+                                 Restated::Parameters,
                                  "the precondition of verified function '" + function.qualified_name + "'")) {
             return;
         }
@@ -494,16 +504,16 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
     contract.range.begin = postcondition_location;
     if (!projected.dependent_result.name.empty()) {
         if (converted.result.is_void() ||
-            !restates_parameters(projected.dependent_result.name, projected.dependent_result.location, true,
-                                 "dependent result membership"))
+            !restates_parameters(projected.dependent_result.name, projected.dependent_result.location,
+                                 Restated::ParametersAndResult, "dependent result membership"))
             return;
         auto membership =
             convert_projected(request, projected.dependent_result.name, projected.dependent_result.location,
                               next_expression_id, "dependent result membership", engine, arguments);
         if (!membership)
             return;
-        const auto* call = std::get_if<vir::Call>(&membership->node);
-        const auto* self =
+        auto* call = std::get_if<vir::Call>(&membership->node);
+        auto* self =
             call && !call->arguments.empty() ? std::get_if<vir::ParameterRef>(&call->arguments.back().node) : nullptr;
         if (!call || !call->formal_membership || call->dependent_equality || !self ||
             self->parameter != converted.parameters.size() ||
@@ -512,6 +522,7 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
                    "dependent result membership does not name this function's result carrier");
             return;
         }
+        self->name = "result"; // the probe binds the value under a generated name
         vir::Expr both;
         both.id = vir::ExprId{next_expression_id++};
         both.type = vir::Type::proposition();
@@ -521,7 +532,7 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         contract.postcondition = std::move(both);
     }
     for (const auto& [name, location] : projected.dependent_parameters) {
-        if (!restates_parameters(name, location, false, "dependent parameter membership"))
+        if (!restates_parameters(name, location, Restated::UpToOne, "dependent parameter membership"))
             return;
     }
     auto dependent_inputs = convert_dependent_parameters(request, projected.dependent_parameters, converted.parameters,
@@ -617,7 +628,7 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
             return;
         }
         for (const std::string& name : projected.measure_names) {
-            if (!restates_parameters(name, measure->location, false,
+            if (!restates_parameters(name, measure->location, Restated::Parameters,
                                      "the measure of verified function '" + function.qualified_name + "'")) {
                 return;
             }
@@ -784,8 +795,8 @@ std::optional<std::vector<vir::Expr>> convert_dependent_parameters(
                                             "dependent parameter membership", engine, arguments);
         if (!membership)
             return std::nullopt;
-        const auto* call = std::get_if<vir::Call>(&membership->node);
-        const auto* self =
+        auto* call = std::get_if<vir::Call>(&membership->node);
+        auto* self =
             call && !call->arguments.empty() ? std::get_if<vir::ParameterRef>(&call->arguments.back().node) : nullptr;
         if (!call || !call->formal_membership || call->dependent_equality || !self ||
             self->parameter >= parameters.size() || (previous && self->parameter <= *previous) ||
@@ -796,6 +807,7 @@ std::optional<std::vector<vir::Expr>> convert_dependent_parameters(
             return std::nullopt;
         }
         previous = self->parameter;
+        self->name = parameters[self->parameter].name; // the probe binds it under a generated name
         memberships.push_back(std::move(*membership));
     }
     return memberships;

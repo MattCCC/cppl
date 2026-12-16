@@ -755,6 +755,13 @@ struct Function {
         // `for`, an object's construction. Empty for a call.
         std::string construct = {};
         std::uint32_t try_line = 0;
+        // What may already be initialized there and no modeled lifetime holds
+        // yet, whose destructor the program provides and the exception would
+        // run: "parameter 'p' of 'f'", an object passed by value, where this is
+        // another argument of the same call (SPEC.md CLASS-020), or a part of
+        // an aggregate, where this is a later part's initializer (SPEC.md
+        // CLASS-005).
+        std::string initialized = {};
     };
     std::vector<ExposedCall> exposed_calls;
 

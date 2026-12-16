@@ -5,9 +5,7 @@
 # or signed; a claim past its width; a claim that a store through a copy's name
 # reaches the original, or that one through a reference's name reaches another
 # member. Refused by name: a name bound to a bit-field the model does not
-# cover, one declared with a refinement or one wider than its type, and an
-# increment or a compound assignment through a name bound to a narrow
-# bit-field, computed in the type the width promotes it to. The accepted
+# cover, one declared with a refinement or one wider than its type. The accepted
 # counterpart is `fixtures/bit_field_bindings.cpp`, driven by
 # `e2e/bit_field_bindings.sh`.
 set -euo pipefail
@@ -56,9 +54,6 @@ body() {
 store() {
     echo "error [kernel-rejection]: an operation in verified function '$1' is not shown to have defined behavior: unrepresentable bit-field store: 'x' of type '$2' is not shown to be a value of the $3 bit-field it is stored into"
 }
-updating() {
-    echo "updating the bit-field '$1' of type 'unsigned int : 4' computes in the type its width promotes it to and stores the result back, which is not modeled; assign it instead (SPEC.md ARITH-013, DECLCOVER-011)"
-}
 
 for standard in c++17 c++20 c++23; do
     refuse bit_field_bindings_claims "$standard" \
@@ -68,9 +63,7 @@ for standard in c++17 c++20 c++23; do
         "bit_field_bindings_claims.cpp:52:17: error [kernel-rejection]: return path 'copy_reaches path 1' does not satisfy its contract" \
         "bit_field_bindings_claims.cpp:61:2: error [kernel-rejection]: return path 'neighbour path 1' does not satisfy its contract"
     refuse bit_field_bindings_unmodeled "$standard" \
-        "bit_field_bindings_unmodeled.cpp:23:19: $(body level_of "structured binding '[level]' is not modeled: bit-field 'level' is declared with the refinement 'Small', whose predicate is stated of its declared type rather than of its width (SPEC.md DECLCOVER-011)")" \
-        "bit_field_bindings_unmodeled.cpp:30:19: $(body code_of "structured binding '[code]' is not modeled: bit-field 'code' is 9 bits wide, wider than its type 'unsigned char' of 8 bits, whose extra bits are padding (SPEC.md DECLCOVER-011)")" \
-        "bit_field_bindings_unmodeled.cpp:37:19: $(body incremented "$(updating '[low, high].high')")" \
-        "bit_field_bindings_unmodeled.cpp:46:19: $(body added "$(updating bits.low)")"
+        "bit_field_bindings_unmodeled.cpp:16:19: $(body level_of "structured binding '[level]' is not modeled: bit-field 'level' is declared with the refinement 'Small', whose predicate is stated of its declared type rather than of its width (SPEC.md DECLCOVER-011)")" \
+        "bit_field_bindings_unmodeled.cpp:23:19: $(body code_of "structured binding '[code]' is not modeled: bit-field 'code' is 9 bits wide, wider than its type 'unsigned char' of 8 bits, whose extra bits are padding (SPEC.md DECLCOVER-011)")"
 done
 echo 'names bound to bit-fields refused where a store does not fit, a claim does not hold, or the bit-field is not modeled'

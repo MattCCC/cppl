@@ -232,12 +232,13 @@ struct Projector {
                    const source::SourceLocation& begin, std::uint32_t end_line, std::size_t* name_offset = nullptr,
                    std::string* proposition_name = nullptr, bool contract_clause = false,
                    const FormulaProjection* prepared = nullptr);
-    Generated formal_parameters(source::ByteSpan written,
-                                const std::vector<DependentParameterProjection>& dependent) const;
-    Generated dependent_parameter_probes(const Generated& parameters,
+    Generated formal_parameters(source::ByteSpan written, const std::vector<DependentParameterProjection>& dependent,
+                                const std::vector<source::ByteSpan>& defaults = {}) const;
+    Generated dependent_parameter_probes(source::ByteSpan written,
                                          const std::vector<DependentParameterProjection>& dependent,
-                                         std::string_view suffix, std::uint32_t end_line,
-                                         std::vector<MembershipProbe>& names);
+                                         const std::vector<source::ByteSpan>& defaults, std::string_view suffix,
+                                         std::uint32_t end_line, std::vector<MembershipProbe>& names,
+                                         std::vector<std::string>* lists = nullptr);
 
     // A directive written inside the declaration follows the namespace, in the
     // namespace the declaration stands in, as it does in the program.

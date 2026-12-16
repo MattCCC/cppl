@@ -5,6 +5,7 @@
 #include "lowering.hpp"
 #include "nested_effects.hpp"
 #include "overflow_builtins.hpp"
+#include "passed_objects.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"

@@ -527,7 +527,6 @@ void BodyLowering::expose_calls(CXCursor statement, const Continuation& next, co
         }
     }
 }
-
 // What may end one of `blocks`, unsafe blocks of this body, by an exception:
 // each site `throwing_sites` finds in them, read closed, a `throw` included
 // (SPEC.md EXCEPT-001). Asked what may leave the function, none for one

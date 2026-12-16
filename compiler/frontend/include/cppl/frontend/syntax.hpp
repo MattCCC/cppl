@@ -556,6 +556,23 @@ struct ExplicitInstantiation {
     std::uint32_t insertion_line = 0;
 };
 
+// One namespace of the path a declaration stands in: its name, or nothing for
+// an unnamed namespace, and whether ordinary C++ makes its members visible in
+// the namespace enclosing it, as it does for an unnamed or an inline one.
+struct NamespaceStep {
+    std::string name;
+    bool transparent = false;
+
+    friend bool operator==(const NamespaceStep&, const NamespaceStep&) = default;
+};
+
+// What stands between the braces of one namespace definition, and the path of
+// that namespace, outermost first.
+struct NamespaceScope {
+    source::ByteSpan body;
+    std::vector<NamespaceStep> path;
+};
+
 struct Syntax {
     std::vector<LawDeclaration> laws;
     std::vector<ProofDeclaration> proofs;
@@ -570,6 +587,7 @@ struct Syntax {
     std::vector<UnsafeFunction> unsafe_functions;
     std::vector<GhostDeclaration> ghost_declarations;
     std::vector<ValidationExpression> validations;
+    std::vector<NamespaceScope> namespaces; // in the order opened
 
     // A specification clause written on a function that is not 'verified'
     // (GRAMMAR.md 6 permits the syntax; this implementation does not check

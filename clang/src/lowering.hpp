@@ -634,7 +634,7 @@ struct BodyLowering {
                                               const std::vector<PlaceStep>& prefix, std::vector<AggregateLeaf>& leaves);
     std::optional<std::string> collect_type_leaves(const Type& type, const std::string& written,
                                                    const std::vector<PlaceStep>& prefix,
-                                                   std::vector<AggregateLeaf>& leaves);
+                                                   std::vector<AggregateLeaf>& leaves, bool inaccessible = false);
     // The members an aggregate initializer gives, by position or by name, and
     // those it leaves out, which C++ value-initializes (value_initialization.cpp),
     // and the first value of a leaf.
@@ -661,7 +661,8 @@ struct BodyLowering {
     // bound at its declared type, in order, then `rest` of the value assembled
     // from them (braced_values.cpp).
     std::optional<Expr> lower_braced(CXCursor list, const std::string& written, const Locals& locals, CXCursor at,
-                                     const std::function<std::optional<Expr>(Expr, const Locals&)>& rest);
+                                     const std::function<std::optional<Expr>(Expr, const Locals&)>& rest,
+                                     DestructorModel destructors = DestructorModel::Refused);
     std::optional<Expr> lower_aggregate(CXCursor declaration, const std::string& name, const Type& type,
                                         const std::vector<CXCursor>& declared, std::size_t index,
                                         const Continuation& next, const Locals& locals, unsigned depth);
@@ -752,6 +753,14 @@ struct BodyLowering {
     };
     std::vector<Destruction> destructions;
     std::vector<Function::ExposedCall> exposed_calls;
+    // A parameter passed by value whose destruction runs a destructor of the
+    // program's, alive until the function ends (passed_objects.cpp).
+    std::optional<std::string> schedule_parameter(CXCursor parameter, const Type& type, const std::string& name,
+                                                  const std::vector<CXCursor>& body);
+    [[nodiscard]] bool scheduled(CXCursor declaration) const;
+    [[nodiscard]] static std::optional<std::string> untracked_receiver(CXType written, const Type& type,
+                                                                       const std::vector<DestructionStep>& steps);
+    [[nodiscard]] std::vector<Function::ExposedCall> argument_sites(CXCursor definition) const;
     [[nodiscard]] bool needs_destruction_plan(CXType declared) const;
     [[nodiscard]] std::expected<std::vector<DestructionStep>, std::string> destruction_plan(
         CXType declared, bool include_self = true) const;
@@ -894,8 +903,11 @@ struct BodyLowering {
     // subscript's index, and a lambda's call.
     struct EffectEvent {
         enum class Kind : std::uint8_t { Write, Discard, Value, Element, Assigned, Braced, Index, Closure, Overflow };
-        Kind kind;
-        CXCursor cursor;
+        Kind kind = Kind::Write;
+        CXCursor cursor = clang_getNullCursor();
+        // A braced list initializing a parameter taken by value, which the
+        // callee destroys (passed_objects.cpp).
+        bool passed = false;
     };
     [[nodiscard]] std::optional<std::vector<EffectEvent>> nested_effects(CXCursor statement, const Locals& locals);
     [[nodiscard]] std::optional<std::vector<EffectEvent>> condition_effects(CXCursor condition, const Locals& locals);

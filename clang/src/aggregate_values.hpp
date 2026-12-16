@@ -62,9 +62,13 @@ bool leaf_paths(const Type& type, const std::vector<PlaceStep>& prefix, std::vec
 // an array (`member_value`), and the implicit object or such a member of it
 // (`receiver_value`). Nothing when the expression names no such object; an
 // `Unsupported` expression when it names one this body cannot state whole.
+// Where the value initializes an object whose destruction its function runs,
+// `destructors` lets its class have a destructor (passed_objects.cpp).
 [[nodiscard]] std::optional<Expr> object_value(CXCursor cursor, CXCursor declaration, const Locals& locals,
-                                               const Frame& frame);
-[[nodiscard]] std::optional<Expr> member_value(CXCursor cursor, const Locals& locals, const Frame& frame);
+                                               const Frame& frame,
+                                               DestructorModel destructors = DestructorModel::Refused);
+[[nodiscard]] std::optional<Expr> member_value(CXCursor cursor, const Locals& locals, const Frame& frame,
+                                               DestructorModel destructors = DestructorModel::Refused);
 [[nodiscard]] std::optional<Expr> receiver_value(CXCursor cursor, const ResolvedAccess& access, const Locals& locals,
                                                  const Frame& frame);
 
@@ -96,7 +100,8 @@ enum class Copying : std::uint8_t { Construction, Assignment };
 
 // The operand of `construction`, a constructor call, when the constructor copies
 // or moves a value C++ defines memberwise; otherwise why it is not modeled.
-[[nodiscard]] std::expected<CXCursor, std::string> copied_operand(CXCursor construction);
+[[nodiscard]] std::expected<CXCursor, std::string> copied_operand(
+    CXCursor construction, DestructorModel destructors = DestructorModel::Refused);
 
 // The value a copy or move expression copies, through every copy or move C++
 // defines memberwise that wraps it; `cursor` itself when it is no such copy.

@@ -282,7 +282,7 @@ std::optional<RuntimeLowering> canonical_dependent_result(const TokenStream& str
 std::vector<RuntimeLowering> canonical_dependent_parameters(const TokenStream& stream, const Syntax& syntax,
                                                             const VerifiedFunction& function) {
     std::vector<RuntimeLowering> lowerings;
-    if (function.member || function.parameters.offset > stream.text().size() ||
+    if (function.parameters.offset > stream.text().size() ||
         function.parameters.length > stream.text().size() - function.parameters.offset)
         return lowerings;
     for (const auto& parameter :

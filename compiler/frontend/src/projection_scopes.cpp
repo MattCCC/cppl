@@ -7,6 +7,7 @@
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
+#include "namespaces.hpp"
 #include "projector.hpp"
 
 #include <algorithm>
@@ -20,64 +21,7 @@
 
 namespace cppl::frontend {
 
-namespace {
-
-// One namespace of the path a declaration stands in: its name, or nothing for
-// an unnamed namespace, and whether ordinary C++ makes its members visible in
-// the namespace enclosing it, as it does for an unnamed or an inline one.
-struct NamespaceStep {
-    std::string name;
-    bool transparent = false;
-};
-
-// The namespaces `{` at `brace` opens, outermost first, or nothing when it opens
-// any other scope. Read back to the `;`, `{` or `}` before it, as the
-// recognizer classifies a scope: `namespace a::inline b {` opens `a` and the
-// inline `b`, `inline namespace v {` the inline `v`, `namespace {` an unnamed
-// one, and an attribute names none of them.
-std::optional<std::vector<NamespaceStep>> namespace_opened(const std::vector<Token>& tokens, std::size_t brace) {
-    std::size_t begin = brace;
-    while (begin > 0 && !tokens[begin - 1].is_punctuator(";") && !tokens[begin - 1].is_punctuator("{") &&
-           !tokens[begin - 1].is_punctuator("}")) {
-        --begin;
-    }
-    std::size_t keyword = begin;
-    while (keyword < brace && !tokens[keyword].is_identifier("namespace")) {
-        ++keyword;
-    }
-    if (keyword == brace) {
-        return std::nullopt;
-    }
-    bool inline_next = keyword > begin && tokens[keyword - 1].is_identifier("inline");
-    std::vector<NamespaceStep> steps;
-    int attribute = 0;
-    for (std::size_t index = keyword + 1; index < brace; ++index) {
-        const Token& token = tokens[index];
-        if (token.is_punctuator("[")) {
-            ++attribute;
-            continue;
-        }
-        if (token.is_punctuator("]")) {
-            --attribute;
-            continue;
-        }
-        if (attribute != 0 || token.kind != TokenKind::Identifier) {
-            continue;
-        }
-        if (token.text == "inline") {
-            inline_next = true;
-            continue;
-        }
-        steps.push_back(NamespaceStep{std::string(token.text), inline_next});
-        inline_next = false;
-    }
-    if (steps.empty()) {
-        steps.push_back(NamespaceStep{std::string{}, true});
-    }
-    return steps;
-}
-
-} // namespace
+using detail::namespace_opened;
 
 namespace detail::projector {
 

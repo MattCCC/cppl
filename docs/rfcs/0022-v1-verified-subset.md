@@ -266,10 +266,9 @@ What it still refuses, and why that conforms:
 | a cast to an enumeration whose fixed type is not read from its declaration, or whose enumerators are all 0 | refused where named | ARITH-008: its values are not computed |
 | `wchar_t` where the analysis is not given the width the Clang driver reports | refused where named | its promotion is not modeled (ARITH-008 forbids deriving it anew) |
 | a bit-field wider than its type, refined, of a union or with a default member initializer | refused where named | DECLCOVER-011: none is modeled |
-| an increment, decrement or compound assignment of a narrow bit-field | refused | ARITH-013: computed in its promoted type, which is not exposed |
-| compound assignment of a `bool`, a `char`, `signed char`, `unsigned char` or a short type whose right operand is an `int` or `unsigned int` | verified | computed at the promoted type and converted back (ARITH-013) |
-| increment and decrement of those types but `bool` | verified | computed at `int` or `unsigned int`, at the width the Clang driver reports (ARITH-013) |
-| any other update of a promoted type | refused | ARITH-013: the computation type is not established |
+| an increment, decrement or compound assignment of a narrow bit-field | verified | computed at the type its width promotes to and stored owing the width (ARITH-013) |
+| compound assignment of a modeled integer type narrower than its computation type, whatever the width of the right operand | verified | computed at the type C++ converts both operands to and converted back (ARITH-013) |
+| increment and decrement of those types but `bool` | verified | computed at the promoted type, at the width of `int` the Clang driver reports (ARITH-013) |
 
 Shifts and bitwise operators were left out of V1 because verifying them seemed
 to need either bit-level reasoning or new kernel primitives, and either would

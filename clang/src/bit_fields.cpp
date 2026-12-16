@@ -51,12 +51,11 @@
 // refused whole (`convert_type`); and a bit-field's default member initializer,
 // which libclang does not expose (`left_out`). A compound assignment, an
 // increment or a decrement of a narrow bit-field computes in the type its
-// width promotes it to, which libclang does not expose; the arithmetic it
-// would be lowered to, at the storage's type, is refused where it is
-// elaborated, as such an update of any promoted type is (ARITH-013). Taking a
-// bit-field's address, or binding a non-const reference to one, is ill-formed
-// C++ that Clang refuses first; a `const` reference binds a temporary holding
-// its value (`is_prvalue`).
+// width promotes it to (`promoted_type`) or the common type with the right
+// operand, converts the result to the declared type and stores it (ARITH-013).
+// Taking a bit-field's address, or binding a non-const reference to one, is
+// ill-formed C++ that Clang refuses first; a `const` reference binds a
+// temporary holding its value (`is_prvalue`).
 namespace cppl::clangbridge::detail {
 
 using bridge::presumed_location;

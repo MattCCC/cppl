@@ -5,11 +5,13 @@
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
+#include "namespaces.hpp"
 #include "recognizer_state.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -50,6 +52,46 @@ using detail::recognizer::try_refinement_type;
 using detail::recognizer::try_verified;
 using detail::recognizer::written_between;
 
+void Recognizer::open_scope(std::size_t brace) {
+    const std::optional<std::vector<NamespaceStep>> opened =
+        scopes.back() == ScopeKind::Namespace ? detail::namespace_opened(tokens, brace) : std::nullopt;
+    if (!opened.has_value()) {
+        open_namespaces.emplace_back();
+        return;
+    }
+    NamespaceScope scope;
+    const std::size_t begin = tokens[brace].span.end();
+    scope.body = source::ByteSpan{begin, stream.text().size() - begin}; // until its `}` is read
+    for (const std::optional<std::size_t>& around : std::views::reverse(open_namespaces)) {
+        if (around) {
+            scope.path = syntax.namespaces[*around].path;
+            break;
+        }
+    }
+    for (const NamespaceStep& step : *opened) {
+        scope.path.push_back(step);
+        // A namespace reopened without `inline` stays inline.
+        if (!step.transparent && std::ranges::any_of(inline_namespaces, [&](const std::vector<NamespaceStep>& seen) {
+                return seen.size() == scope.path.size() &&
+                       std::ranges::equal(seen, scope.path, {}, &NamespaceStep::name, &NamespaceStep::name);
+            })) {
+            scope.path.back().transparent = true;
+        } else if (step.transparent && !step.name.empty()) {
+            inline_namespaces.push_back(scope.path);
+        }
+    }
+    open_namespaces.emplace_back(syntax.namespaces.size());
+    syntax.namespaces.push_back(std::move(scope));
+}
+
+void Recognizer::close_scope(std::size_t brace) {
+    if (const std::optional<std::size_t> scope = open_namespaces.back(); scope.has_value()) {
+        source::ByteSpan& body = syntax.namespaces[*scope].body;
+        body.length = tokens[brace].span.offset - body.offset;
+    }
+    open_namespaces.pop_back();
+}
+
 void Recognizer::read_declarations() {
     // A linkage specification, or a GNU or Microsoft attribute, applies to the
     // function or variable declared after it. A law, a proof, a refinement
@@ -73,6 +115,7 @@ void Recognizer::read_declarations() {
             scopes.push_back(scope_kind_before(tokens, index));
             scope_names.push_back(scopes.back() == ScopeKind::Class ? class_name_before(tokens, index)
                                                                     : std::string_view{});
+            open_scope(index);
             ++index;
             continue;
         }
@@ -80,6 +123,7 @@ void Recognizer::read_declarations() {
             if (!scopes.empty()) {
                 scopes.pop_back();
                 scope_names.pop_back();
+                close_scope(index);
             }
             ++index;
             continue;

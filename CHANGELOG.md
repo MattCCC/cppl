@@ -39,15 +39,22 @@ the only assurance for production code (`README.md`, "Status").
 - An index and an extent of different integer types are compared as exact integers,
   and a stated count owes that it is defined and nonnegative (VERIFIED-047).
   `readable(s)` of a span without a count covers the span's own elements.
-- Compound assignment of a `bool`, `char` or `short` type with an `int` or `unsigned
-  int` operand, and `++` and `--` of a `char` or `short` type (ARITH-013).
+- Compound assignment, `++` and `--` of every modeled integer type narrower than the type
+  C++ computes at: character types, `wchar_t`, enumerations and bit-fields included, with
+  a right operand of any width, through a name, a pointer or an element (ARITH-013).
 - Verified virtual functions may write their object and state measures; overrides are
   compared by effects and measure, and recursion through dispatch is verified when
   every override has a measure; one that states none is refused (CLASS-021).
 - Verified constructors may delegate and may initialize bases, members of nonvirtual
   polymorphic bases are tracked, and objects whose members, elements or
   bases have verified destructors are destroyed in C++ order (CLASS-019, CLASS-020).
-  A delegating or base call may rely on a default argument that is a pure value.
+  An argument of a delegating or base call, default arguments included, may read constants
+  and call functions that write nothing.
+- A verified function may take by value an object whose class has a verified destructor: it
+  owes the destructor's precondition wherever it ends (CLASS-020). A parameter of a
+  standard library class whose destruction runs none of the program's code is admitted.
+- Refinement indices in the signatures of member functions, beside default arguments,
+  over families of equal spelling and past a name a later parameter hides (DEP-006).
 
 Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 - Memory safety profile: activation, policy, runtime domain and claim (RFC

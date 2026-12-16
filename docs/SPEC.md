@@ -2812,10 +2812,12 @@ application with a symbolic index may be written as:
 - the type of a quantifier binder, over the binders before it;
 - the type of a parameter of a Law or of a proof, over the parameters before it;
 - the type argument of `Eq`;
-- the type of a parameter of a verified non-member function, over the by-value
-  parameters before it that the body cannot modify, when the parameter is itself
-  by value and `const`;
-- the trailing result type of a verified non-member function, over such parameters.
+- the type of a parameter of a verified function, over the by-value parameters
+  before it that the body cannot modify, when the parameter is itself by value and
+  `const`;
+- the trailing result type of a verified function, over such parameters.
+
+A member function's object is no such parameter, so an index never reads it.
 
 The index expression is resolved in the scope that stands before the binder it
 types, so a binder is never in scope in its own index. It MUST be proven defined in
@@ -7195,7 +7197,9 @@ its postcondition, and establishes as initialized exactly the members that const
 initializes on every normal return. A member it leaves uninitialized is owed by the calling
 constructor (CLASS-004). A target that is not verified, or whose effects are not known, is
 refused. Arguments are evaluated before any member of the object is initialized, so an
-argument that reads the object under construction is refused.
+argument that reads the object under construction is refused. C++ leaves the order of
+the arguments open, so one that writes storage is refused too; an argument may read the
+constructor's parameters and constants and call functions that write none.
 
 ## F.7 Destructors
 
@@ -7218,8 +7222,16 @@ of a verified destructor describes the state after its members and bases are des
 well. A subobject whose destruction cannot be modeled, or whose destructor has effects and
 is not verified, refuses the destruction of the whole object. Whether a parameter is
 destroyed when its function returns or at the end of the calling expression is left to the
-implementation, so a parameter passed by value whose destruction may run a destructor the
-program provides is refused, whether or not the body names it.
+implementation. Its function is the last code that writes it, so the function owes the
+precondition of the parameter's destructor in the state in which it ends, at every return
+and wherever an exception leaves it, whether or not the body names the parameter; the
+caller owes nothing for it. An argument of the same call that may end by an exception is
+refused, since the exception could destroy the parameter before its function runs. An
+initializer in a list that may end by an exception is refused for the same reason where a
+part of the object before it, a base, a member or an element, runs a destructor the program
+provides: the exception would destroy that part before the object is complete. A
+parameter passed by value whose destruction runs a destructor the program provides that
+cannot be modeled so, or that no verified function accounts for, is refused.
 
 ## F.8 Copy/move special members
 

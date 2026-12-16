@@ -259,8 +259,9 @@ std::string spelled_access(CXCursor declaration, const std::vector<PlaceStep>& p
 // An aggregate local, or a by-value aggregate parameter the body writes, is read
 // as the value its leaves hold here, not as the one it was declared or passed
 // with.
-std::optional<Expr> object_value(CXCursor cursor, CXCursor declaration, const Locals& locals, const Frame& frame) {
-    const Type whole = convert_type(clang_getCursorType(cursor));
+std::optional<Expr> object_value(CXCursor cursor, CXCursor declaration, const Locals& locals, const Frame& frame,
+                                 DestructorModel destructors) {
+    const Type whole = convert_type(clang_getCursorType(cursor), 0, ReferenceModel::Opaque, nullptr, destructors);
     if (!structural(whole) || !tracked_inside(locals, declaration, {})) {
         return std::nullopt;
     }
@@ -278,8 +279,9 @@ std::optional<Expr> designated_value(CXCursor parameter, const Locals& locals, c
     return assemble_object(locals, frame, parameter, {}, whole, take(clang_getCursorSpelling(parameter)), at);
 }
 
-std::optional<Expr> member_value(CXCursor cursor, const Locals& locals, const Frame& frame) {
-    const Type type = convert_type(clang_getCursorType(cursor));
+std::optional<Expr> member_value(CXCursor cursor, const Locals& locals, const Frame& frame,
+                                 DestructorModel destructors) {
+    const Type type = convert_type(clang_getCursorType(cursor), 0, ReferenceModel::Opaque, nullptr, destructors);
     if (!structural(type)) {
         return std::nullopt;
     }
@@ -396,7 +398,7 @@ CXCursor braced_list(CXCursor initializer) {
 // member by member whose members' are all defined by C++ as well. Such a copy
 // is the value it copies, member for member, so it is read as that value (C++
 // [class.copy.ctor], TRUST.md TCB-AGGREGATE-001).
-std::expected<CXCursor, std::string> copied_operand(CXCursor construction) {
+std::expected<CXCursor, std::string> copied_operand(CXCursor construction, DestructorModel destructors) {
     const CXCursor constructor = clang_getCursorReferenced(construction);
     const CXType constructed = clang_getCursorType(construction);
     const std::string name = take(clang_getTypeSpelling(clang_getCanonicalType(constructed)));
@@ -408,7 +410,7 @@ std::expected<CXCursor, std::string> copied_operand(CXCursor construction) {
                                "body only by an aggregate initializer, a copy or a move (SPEC.md CLASS-015)");
     }
     const std::string what = copy ? "copying" : "moving";
-    const Type type = convert_type(constructed);
+    const Type type = convert_type(constructed, 0, ReferenceModel::Opaque, nullptr, destructors);
     if (!structural(type)) {
         return std::unexpected(what + " '" + name +
                                "' is not modeled: only a record or an array whose members are all modeled is copied "
@@ -420,7 +422,7 @@ std::expected<CXCursor, std::string> copied_operand(CXCursor construction) {
         return std::unexpected(*user);
     }
     const CXCursor operand = designated_object(clang_Cursor_getArgument(construction, 0));
-    const Type copied = convert_type(clang_getCursorType(operand));
+    const Type copied = convert_type(clang_getCursorType(operand), 0, ReferenceModel::Opaque, nullptr, destructors);
     if (!same_modeled_value(type, copied)) {
         return std::unexpected(what + " '" + name + "' from a value of type '" + copied.spelling + "' is not modeled");
     }

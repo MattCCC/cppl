@@ -2737,13 +2737,12 @@ verified unsigned placement_ref_after_fill_call()
 }
 
 CPP
-# A call statement that copies a container into a by-value parameter stands
-# inside the node destroying that temporary, whose destructor is the library's
-# own code, and only a container mutator is modeled there (STDMODEL-023). The
-# accepted twins bind the call's result.
-refused placement_copy_call_statement "a call statement creates a temporary whose destruction at the statement's end runs a user-provided destructor" <<'CPP'
+# A call statement may copy a container into a by-value parameter, whose
+# destruction runs none of the program's code (CLASS-020): the element read
+# after it is the caller's own, unchanged, so a claim that it changed is false.
+refused placement_copy_call_statement "return path 'placement_copy_call_statement path 1' does not satisfy its contract" <<'CPP'
 verified unsigned placement_copy_call_statement()
-    ensures (result == 1u)
+    ensures (result == 2u)
 {
     std::vector<unsigned> v{1u, 2u};
     unsigned& r = v[0];
@@ -2752,14 +2751,28 @@ verified unsigned placement_copy_call_statement()
 }
 
 CPP
-refused placement_copy_call_statement_span "a call statement creates a temporary whose destruction at the statement's end runs a user-provided destructor" <<'CPP'
+refused placement_copy_call_statement_span "return path 'placement_copy_call_statement_span path 1' does not satisfy its contract" <<'CPP'
 verified unsigned placement_copy_call_statement_span()
-    ensures (result == 1u)
+    ensures (result == 2u)
 {
     std::vector<unsigned> v{1u, 2u};
     std::span<unsigned> s(v);
     keep_copy(v);
     return s[0];
+}
+
+CPP
+# A container the statement itself creates and binds to a reference stands
+# inside the node destroying that temporary, and only a container mutator is
+# modeled there (STDMODEL-023).
+refused placement_temporary_call_statement "a call statement creates a temporary whose destruction at the statement's end runs a user-provided destructor" <<'CPP'
+verified unsigned placement_temporary_call_statement()
+    ensures (result == 1u)
+{
+    std::vector<unsigned> v{1u, 2u};
+    unsigned& r = v[0];
+    keep(std::vector<unsigned>{4u});
+    return r;
 }
 
 CPP

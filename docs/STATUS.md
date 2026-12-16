@@ -150,14 +150,16 @@ is proven in the scope of the use, and the arguments are proven defined
 Both are `PROTOTYPE` (`fixtures/refined_evidence_consumers.cpp`,
 `negative_quantified_propositions`).
 A parameter of a Law or proof, and a `const` by-value parameter or the trailing result
-type of a verified non-member function, template specializations included, may be
-refined by an index over the parameters before it: the body supposes the membership of
-each parameter, a caller owes it for the arguments it passes, and the index is proven
+type of a verified function, template specializations and member functions included, may
+be refined by an index over the parameters before it: the body supposes the membership
+of each parameter, a caller owes it for the arguments it passes, and the index is proven
 defined (`SPEC.md` DEP-002, DEP-006). In a verified function the index reads only
-`const` by-value parameters. Refused: such a signature on a member function, with a
-default argument, over families of equal spelling, and an index naming a global that a
-later parameter hides. This is `PROTOTYPE` (`e2e_dependent_signatures`,
-`negative_dependent_signatures`).
+`const` by-value parameters, never the object of a member function. A parameter beside
+it may have a default argument, whose value owes the membership at each call that relies
+on it; families of equal spelling are told apart by the scope that declares each; and an
+index names what stands before its binder, so a name a later parameter hides is the one
+it hides. This is `PROTOTYPE` (`e2e_dependent_signatures`,
+`e2e_dependent_signature_scopes`, `negative_dependent_signatures`).
 Until this was so, a binder ranged over the whole base type, so a quantified
 premise was stronger than written and a trusted law over a refined parameter
 was assumed of every base value; both proved false claims (`TRUST.md` 36.3).
@@ -420,7 +422,7 @@ of its type, since what an earlier call left is not followed (`SPEC.md` E.20,
 CONSTRUCT-107); every other thread-local local is refused by name, and so is a
 `pure` function that declares one (`SPEC.md` PURE-002). Other
 uninitialized declarations,
-reference, pointer and `volatile` declarations, other compound assignments,
+reference, pointer and `volatile` declarations,
 assignment to a parameter, self-initialization, and initializer conversions
 other than integral ones are rejected. Every value is modeled where it is written, read or not. Each read repeats its
 local's value, so bodies whose stated terms exceed a fixed size are rejected
@@ -1858,9 +1860,8 @@ temporary holding its value (`e2e_bit_field_bindings`,
 class the standard library declares (`std::pair`, `std::tuple`, `std::array`)
 and any class in a program that specializes `std::tuple_size`, since either may
 be decomposed through `get`; a class with a base; a name bound to a bit-field
-the model does not cover (a refined one, one wider than its type), and an
-increment or compound assignment through a name bound to a narrow bit-field,
-as through the member; a name bound to a member that is an object of its own;
+the model does not cover (a refined one, one wider than its type); a name bound to a
+member that is an object of its own;
 a decomposition with static or
 thread storage, or of an object reached through a pointer or the implicit
 object; a range-based for whose loop variable is a structured binding; and an
@@ -2183,9 +2184,12 @@ the unit (`SPEC.md` CLASS-019). The constructor called is a call on the matching
 places of the object; what it leaves uninitialized the caller still owes. The
 arguments are scalar expressions without side effects over the constructor's own
 parameters, without reading the object, and at most 32 constructors delegate in a
-chain. A default argument such a call relies on is evaluated as if written there, where
-it is such an expression itself; one that calls a function, reads a global or has an
-effect is refused (`negative_constructors`). This is `PROTOTYPE`.
+chain. An argument may also read a constant of static storage and call functions that
+write no storage and run on no object, each owing its precondition there and stating what
+its contract states; a default argument such a call relies on is evaluated as if written
+there and may do the same. One that reads the object, writes, or reads a global that is
+no constant, whose value any code may change (CONCUR-002), is refused
+(`e2e_constructor_argument_calls`, `negative_constructors`). This is `PROTOTYPE`.
 
 Refused by name: inherited constructors; a base that is virtual or polymorphic,
 and one whose provided constructor no mem-initializer names; a delegation to a
@@ -2233,12 +2237,31 @@ may write, the destruction of a library class, a union or a template specializat
 that has effects, more than 256 elements of an array, and a provided destructor of
 an intermediate base of a class with virtual bases. This is `PROTOTYPE`.
 
+A parameter passed by value whose class, or a member or base of it, has such a
+destructor is the function's own object, alive from entry: the function owes the
+destructor's precondition wherever it ends, at each return, past its last statement and
+where an exception leaves it, at the values the parameter's members hold there, private
+ones included (CLASS-020). A call initializes the parameter by an implicit copy or move
+of an object the caller tracks, or from a braced list, and owes nothing for its end.
+Another argument of the call that may end by an exception is refused by name, as is a
+callee that is not verified. The elements, members and bases a braced list initializes
+before one that may end by an exception are held to the same rule: such an exception
+would run their destructors where nothing shows the precondition (`Pair p{Guard{1u},
+Guard{h(x)}}`). A parameter of a standard library class is admitted, unread,
+where its destruction runs none of the program's code: the containers and adaptors with
+`std::allocator`, `std::unique_ptr` with `std::default_delete` of a type that shows what
+its `delete` runs, and the exception classes, over such types. Refused: a standard
+wrapper of a class with a destructor of the program's, `std::shared_ptr` and every other
+class that erases what it owns, and a program's allocator or deleter. This is
+`PROTOTYPE` (`e2e_passed_objects`, `negative_struct_values`).
+
 Refused by
 name: a virtual destructor (CLASS-015); a destructor that may throw
 or calls a function not declared not to throw, since it is declared not to
 throw (DEFINEDBEHAVIOR-026); a local of such a class declared by an
-init-statement or a condition, of static storage, a temporary, a copy, a parameter taken by value or
-by reference, and an explicit destructor call; and a site that may end a
+init-statement or a condition, of static storage, a temporary, a local copied from
+another, a whole object reached through a reference parameter, and an explicit
+destructor call; and a site that may end a
 statement's condition by an exception while such a local is alive, or a
 `throw` or such a site in an unsafe block then (EXCEPT-001, `TRUST.md`
 TCB-EXCEPT-003). An exception leaving such a local's scope, by a `throw` or by
@@ -2958,12 +2981,11 @@ store 9 in a 3-bit bit-field and claim it holds 1, or 9; ordinary code may, and
 the e2e test prints the 1 Clang stores. A full-width bit-field and a `bool` of
 one bit are their declared type. An unnamed bit-field is not a member and is
 passed over, as C++ does. A `const` reference to a bit-field binds a temporary
-holding its value. Refused by name: a bit-field wider than its type, a refined
-one, one of a union, a bit-field's default member initializer, which libclang
-does not expose (it shows the width in its place), and an increment, decrement
-or compound assignment of
-a narrow bit-field, whose promoted computation type libclang does not expose
-(ARITH-013); assigning the computed value is verified. Taking a bit-field's
+holding its value. An increment, decrement or compound assignment computes at the type
+the bit-field promotes to by its width and owes that the width holds the result
+(ARITH-013). Refused by name: a bit-field wider than its type, a refined
+one, one of a union, and a bit-field's default member initializer, which libclang
+does not expose (it shows the width in its place). Taking a bit-field's
 address and binding a non-const reference to one are ill-formed C++ that Clang
 refuses first (`TRUST.md` TCB-AGGREGATE-005, `e2e_bit_fields`,
 `negative_bit_fields`, a refused twin, `negative_signed_arithmetic`).
@@ -3183,17 +3205,17 @@ defines only under a condition owing it where it is evaluated (RFC 0019).
 Signed arithmetic and division are `PARTIAL` because a product of unknowns is
 decided only where their types bound it or the path bounds each factor by
 constants, and a quotient by an unknown divisor is left unknown; conversions
-are `PARTIAL` because an update of a promoted type is verified only where its
-computation type is established (ARITH-013): a compound assignment of a `bool`,
-`char`, `signed char`, `unsigned char`, `short` or `unsigned short` whose right
-operand, after promotion, is an `int` or an `unsigned int`, and `++` and `--` on each
-of them but `bool`, at the width of `int` the Clang driver reports for the target
-(`PROTOTYPE`). The update is computed at the promoted type and converted back, each
-operation and the conversion owing its condition (`e2e_bit_operations`,
-`e2e_bool_integers`, `negative_bit_operations_adversarial`). Every other promotion, of
-`char8_t`, `char16_t`, `char32_t`, `wchar_t` or an enumeration, a `long` right operand
-and the update of a narrow bit-field are refused, since libclang does not expose the
-computation type. `|=`, `&=` and `^=` on two unconstrained `bool` values are modeled
+are `PARTIAL` because a claim past the bounds automation finds stays unproven. A
+compound assignment, `++` and `--` of any modeled integer type, `bool`, every character
+type, an enumeration whose promotion Clang gives and a narrow bit-field included,
+computes where C++ does (ARITH-013): at the type the operands convert to, a right
+operand wider than the target among them, or at the target's promoted type for a shift,
+`++` and `--`, at the width of `int` the Clang driver reports. The result is converted
+back, each operation and the conversion owing its condition, through a pointer or an
+element as through a name (`PROTOTYPE`; `e2e_bit_operations`, `e2e_bool_integers`,
+`e2e_compound_integer_types`, `e2e_pointer_updates`, `negative_compound_integer_types`,
+`negative_pointer_updates`, `negative_bit_operations_adversarial`). `|=`, `&=` and
+`^=` on two unconstrained `bool` values are modeled
 but automation does not find their proof. A bit-field promotes by its width as Clang records
 (`negative_signed_arithmetic`). An integer cast to an enumeration whose
 underlying type is fixed, scoped or written `: T`, is the integral conversion to
@@ -5481,7 +5503,7 @@ in `KERNEL.md` against the version header without freezing its contents.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `65bf1d2fd610b10b51de18df1cb28a5229bfff76ceccf1ea5f3c2c7ba4c6cbb8` |
+| `docs/SPEC.md` | `ebac204e7cec994df7fa2b157e0ccda2cbdfe165d0efd61540fc5df4186ad205` |
 | `docs/GRAMMAR.md` | `d6cb31a55923fbfb34d7669f369d5c105e970dc7c271d01643eb31d1d99975f4` |
 
 The release history and RFCs remain recorded in `CHANGELOG.md`. The M5/M6

@@ -6,7 +6,6 @@
 #include <clang-c/Index.h>
 #include <cstdint>
 #include <optional>
-#include <utility>
 #include <vector>
 
 // What the walk over a full-expression's side effects asks of one node
@@ -55,7 +54,13 @@ struct CallWrites {
 // that copy-list-initialize a parameter of class type taken by value, or the
 // temporary a `const` lvalue reference parameter binds (C++ [dcl.init.list],
 // [expr.call], [dcl.init.ref]): each argument as the call holds it, with the
-// list, or the `T{...}` holding it, the call reads as its value.
-[[nodiscard]] std::vector<std::pair<CXCursor, CXCursor>> braced_arguments(CXCursor call);
+// list, or the `T{...}` holding it, the call reads as its value, and whether
+// it initializes the parameter itself, which the callee destroys.
+struct BracedArgument {
+    CXCursor argument = clang_getNullCursor();
+    CXCursor list = clang_getNullCursor();
+    bool passed = false;
+};
+[[nodiscard]] std::vector<BracedArgument> braced_arguments(CXCursor call);
 
 } // namespace cppl::clangbridge::detail

@@ -270,3 +270,9 @@ twin	mathematical_collections.cpp	negative/twins/mathematical_collections.cpp	er
 twin	refinement_collection_membership.cpp	negative/twins/refinement_collection_membership.cpp	error \[kernel-rejection\]: law 'valid_mapped_value' is not proven	-	-
 twin	refined_evidence_consumers.cpp	negative/twins/refined_evidence_consumers.cpp	note: every application premise must be proven here, and an observation equality must match the goal: \(Eq<u1>\(lt:u32\(#0, 10:u32\), 1:u1\)	-	-
 twin	scoped_formal_invariants.cpp	negative/twins/scoped_formal_invariants.cpp	error \[kernel-rejection\]: loop invariant 'count loop at line [0-9]+ invariant 1' does not hold on entry	-	-
+covered	compound_integer_types.cpp	negative/compound_integer_claims.cpp	negative/compound_integer_types.sh	-	-
+covered	constructor_argument_calls.cpp	negative/constructor_argument_calls.cpp	negative/constructors.sh	-	-
+twin	dependent_signature_scopes.cpp	negative/twins/dependent_signature_scopes.cpp	error \[proof-failure\]: verified function 'outer::farthest' does not satisfy its contract	-	-
+twin	passed_objects.cpp	negative/twins/passed_objects.cpp	error \[kernel-rejection\]: call-site precondition for 'released -> Lock::~Lock' is not proven	-	-
+covered	pointer_updates.cpp	negative/pointer_update_claims.cpp	negative/pointer_updates.sh	-	-
+covered	refinement_index_resolution.cpp	negative/refinement_index_wrong_static.cpp	e2e/refinement_index_resolution.sh	-	-

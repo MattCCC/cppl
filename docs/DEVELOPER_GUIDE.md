@@ -3024,18 +3024,17 @@ A few things to know:
   values are added as `int`, not wrapped at 8 bits, and two `unsigned short`
   values multiply in `int`, where `65535 * 65535` overflows. Two `short` values
   are added in `int`, so the sum always fits there, and returning it as `short`
-  is the conversion that owes the bound. `char16_t`, `char32_t` and `wchar_t`
-  are not modeled and are refused where they appear. A bit-field holds the
+  is the conversion that owes the bound. A bit-field holds the
   values of its width and promotes by it: a 3-bit `unsigned` bit-field
   promotes to `int`, so `flags.count - 8` is negative. Storing a value it
   cannot hold leaves one the implementation chooses, so every store into a
   bit-field owes that the value fits, unsigned as well as signed, and
-  `flags.count = 9u` is refused where nothing bounds it. Increment and
-  compound assignment of a bit-field compute in its promoted type and are
-  refused; write `flags.count = flags.count + 1u` instead.
-- A compound assignment of a `char` or `short` type computes in the promoted type and
-  converts back, and it is admitted where the right operand is an `int` or an
-  `unsigned int`. `++` and `--` on these types are refused; write the assignment out.
+  `flags.count = 9u` is refused where nothing bounds it.
+- A compound assignment, `++` or `--` of a `char`, `short`, `wchar_t` or `char16_t`
+  type, of an enumeration or of a bit-field computes in the promoted type and converts
+  back, and a wider right operand, as in `byte += 300l`, makes it compute at that
+  operand's type. Where the result does not fit a signed type or a bit-field, the
+  conversion back is what fails to prove.
 - The obligation belongs to each evaluation: in a loop it is owed on every
   iteration, under the invariant; in a template it is owed per
   specialization, so `a + b` owes representability for `int` and nothing for
@@ -4224,8 +4223,10 @@ struct Span {
 
 Members, array elements and bases with verified destructors are destroyed after the
 body of the object's destructor, in C++ order, and each owes its precondition there
-(CLASS-020). Copy, move and inherited constructors, and virtual destructors, are
-refused. `STATUS.md`, "Function contracts status", lists every restriction.
+(CLASS-020). An object passed by value ends with the function it is passed to, so that
+function owes the precondition of the object's destructor at each of its returns, as if
+the parameter were a local of its outermost block. Copy, move and inherited
+constructors, and virtual destructors, are refused. `STATUS.md`, "Function contracts status", lists every restriction.
 
 ## 17. Formatting and editor fixes
 
