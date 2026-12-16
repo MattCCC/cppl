@@ -2,6 +2,7 @@
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
 #include "closures.hpp"
+#include "constructors.hpp"
 #include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
 #include "nested_effects.hpp"
@@ -42,7 +43,18 @@ std::optional<CXCursor> program_callee(CXCursor call) {
     return callee;
 }
 
+// The constructor of the program `construction` runs on the object it initializes.
+std::optional<CXCursor> program_constructor(CXCursor construction) {
+    const CXCursor constructor = clang_getCursorReferenced(construction);
+    if (clang_getCursorKind(constructor) != CXCursor_Constructor || !provided_construction(construction).has_value() ||
+        declared_in_std(constructor) || clang_Location_isInSystemHeader(clang_getCursorLocation(constructor)) != 0) {
+        return std::nullopt;
+    }
+    return constructor;
+}
+
 } // namespace
+
 
 Effect effect_of(CXCursor cursor) {
     const CXCursorKind kind = clang_getCursorKind(cursor);
@@ -184,7 +196,10 @@ std::optional<CallWrites> writes_of(CXCursor call, UnsafeEffects* unsafe) {
 // write through, is not modeled (C++ [dcl.init.list], [dcl.init.ref]).
 std::vector<BracedArgument> braced_arguments(CXCursor call) {
     std::vector<BracedArgument> lists;
-    const std::optional<CXCursor> callee = program_callee(call);
+    std::optional<CXCursor> callee = program_callee(call);
+    if (!callee) {
+        callee = program_constructor(call);
+    }
     if (!callee) {
         return lists;
     }
@@ -192,6 +207,15 @@ std::vector<BracedArgument> braced_arguments(CXCursor call) {
     for (unsigned index = 0; index < parameters.size(); ++index) {
         const CXCursor argument = call_argument(call, *callee, index);
         if (clang_Cursor_isNull(argument) != 0 || is_default_argument(argument)) {
+            continue;
+        }
+        // An assignment of a derived object copies its base subobject, which the
+        // conversion to the base reads from the value the list forms.
+        if (const std::optional<CXCursor> derived = bridge::handed_upcast(argument)) {
+            const CXCursor object = designated_object(*derived);
+            if (aggregates::assigns_whole(call) && clang_Cursor_isNull(aggregates::braced_list(object)) == 0) {
+                lists.push_back(BracedArgument{argument, object, false});
+            }
             continue;
         }
         // `T{a, b}` initializes the parameter as `{a, b}` does; the node the

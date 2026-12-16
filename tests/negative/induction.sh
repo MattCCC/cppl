@@ -187,7 +187,7 @@ proof q(unsigned x) proves (l(x)) {
     }
 }
 CPP
-reject premise_at_the_predecessor "'small' has no matching premise to stand for" <<'CPP'
+reject premise_at_the_predecessor "'small' does not name the premise this goal supposes" <<'CPP'
 law l(unsigned x) expects (x < 5u) proves (add(x, 0u) == x);
 proof q(unsigned x) proves (l(x)) {
     assume small : x < 5u;
