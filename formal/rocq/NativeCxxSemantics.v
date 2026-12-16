@@ -12,22 +12,30 @@
    Operands and arguments are evaluated left to right and an assignment's
    right side first. FrameBuffer and OrderedTable are a vector and an ordered
    map at this level; their own sources are the subject of NativeCxxHeap. *)
-From Stdlib Require Import ZArith List String Ascii Bool Arith.
+From Stdlib Require Import ZArith List String Ascii Bool Arith FMapPositive.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
 
-(* Interned names. std::pair and its members come first. *)
-Definition names_of (P : program) : list string :=
-  (["std::pair"; "first"; "second"]
-   ++ map cls_name (prg_classes P) ++ map enum_name (prg_enums P)
-   ++ List.concat (map (fun c => map fld_name (cls_fields c)) (prg_classes P)))%list.
-Fixpoint index_of (s : string) (l : list string) (i : positive) : option positive :=
-  match l with
-  | [] => None
-  | x :: l => if String.eqb s x then Some i else index_of s l (Pos.succ i)
+(* Dictionaries with string keys. *)
+Fixpoint key_of (s : string) : positive :=
+  match s with
+  | EmptyString => 1
+  | String (Ascii a b c d e f g h) s =>
+      let bit (x : bool) (p : positive) := if x then xI p else xO p in
+      bit a (bit b (bit c (bit d (bit e (bit f (bit g (bit h (key_of s))))))))
   end.
+Definition dictionary (A : Type) := PositiveMap.t A.
+Definition look {A} (d : dictionary A) (s : string) : option A := PositiveMap.find (key_of s) d.
+(* The first entry of a name wins. *)
+Definition dictionary_of {A} (l : list (string * A)) : dictionary A :=
+  fold_right (fun e d => PositiveMap.add (key_of (fst e)) (snd e) d) (PositiveMap.empty A) l.
+(* All the entries of a name, in order. *)
+Definition groups_of {A} (l : list (string * A)) : dictionary (list A) :=
+  fold_right (fun e d => PositiveMap.add (key_of (fst e))
+                           (snd e :: match look d (fst e) with Some r => r | None => [] end) d) (PositiveMap.empty _) l.
+
 Fixpoint deduplicate (l seen : list string) : list string :=
   match l with
   | [] => []
@@ -113,18 +121,37 @@ Definition library_methods : list (string * method) :=
 Definition is_literal (e : expr) : bool := match e with EInt _ _ => true | _ => false end.
 Definition is_lambda (i : init) : bool := match i with IEq (ELambda _ _ _ _) => true | _ => false end.
 
+(* What the names of a program stand for, computed once. Every field, class and
+   enumeration has a number; std::pair and its members have the first three. *)
+Record names := Names {
+  nm_syms : dictionary sym;
+  nm_classes : dictionary class;
+  nm_enums : dictionary enum;
+  nm_aliases : dictionary cty;
+  nm_enumerators : dictionary value }.
+Fixpoint number {A} (l : list A) (i : positive) : list (A * positive) :=
+  match l with [] => [] | x :: l => ((x, i) :: number l (Pos.succ i))%list end.
+Definition names_of (P : program) : names :=
+  let syms := dictionary_of (number (deduplicate (["std::pair"; "first"; "second"]
+    ++ map cls_name (prg_classes P) ++ map enum_name (prg_enums P)
+    ++ List.concat (map (fun c => map fld_name (cls_fields c)) (prg_classes P)))%list []) 1) in
+  Names syms (dictionary_of (map (fun c => (cls_name c, c)) (prg_classes P)))
+    (dictionary_of (map (fun e => (enum_name e, e)) (prg_enums P))) (dictionary_of (prg_aliases P))
+    (dictionary_of (([("std::strong_ordering::less", VOrder Lt); ("std::strong_ordering::equal", VOrder Eq);
+                      ("std::strong_ordering::greater", VOrder Gt); ("std::nullopt", VInit [])]
+     ++ List.concat (map (fun e => match look syms (enum_name e) with
+          | Some s => map (fun i => ((enum_name e ++ "::" ++ fst i)%string, VEnum s (Zpos (snd i) - 1))) (number (enum_items e) 1)
+          | None => [] end) (prg_enums P)))%list)).
+
 Section Program.
 
 Variable P : program.
-Variable names : list string.
+Variable N : names.
 Variable global : string -> option value.
 Variable layout : sym -> option (list (sym * rty * option value)).
 Variable refuse : nat -> bool.
 
-Definition intern (s : string) : option sym := index_of s names 1.
-
-Definition find_class (c : string) : option class :=
-  find (fun x => String.eqb (cls_name x) c) (prg_classes P).
+Definition intern (s : string) : option sym := look (nm_syms N) s.
 Definition scoped_lookup {A} (f : string -> option A) (sc : scope) (n : string) : option A :=
   first_some (fun p => f (p ++ n)) (sc_enclosing sc).
 
@@ -182,13 +209,10 @@ Fixpoint resolve (fuel : nat) (sc : scope) (t : cty) : option rty :=
                 end
               else
                 scoped_lookup (fun full =>
-                  match find_class full with
-                  | Some _ => option_map RClass (intern full)
-                  | None =>
-                      match find (fun e => String.eqb (enum_name e) full) (prg_enums P) with
-                      | Some _ => option_map REnum (intern full)
-                      | None => match assoc full (prg_aliases P) with Some t => go t | None => None end
-                      end
+                  match look (nm_classes N) full, look (nm_enums N) full with
+                  | Some _, _ => option_map RClass (intern full)
+                  | None, Some _ => option_map REnum (intern full)
+                  | None, None => match look (nm_aliases N) full with Some t => go t | None => None end
                   end) sc n
           end
       end
@@ -257,7 +281,6 @@ Definition takes (n : nat) (f : signature) : bool := Nat.leb (sg_required f) n &
 Definition member_names : list string :=
   deduplicate (map (fun f => last_component (fn_name f) "")
     (filter (fun f => negb (String.eqb (fn_class f) "")) (prg_functions P))) [].
-Definition member_index := list (string * list (sym * list signature)).
 Definition members_by_class (signatures : list signature) (m : string) : list (sym * list signature) :=
   List.concat (map (fun c =>
     if member_of (cls_name c) container_classes then []
@@ -267,20 +290,31 @@ Definition members_by_class (signatures : list signature) (m : string) : list (s
          | (_ :: _) as fs, Some s => [(s, fs)]
          | _, _ => []
          end) (prg_classes P)).
-Definition member_table (signatures : list signature) : member_index :=
+Definition member_table (signatures : list signature) : list (string * list (sym * list signature)) :=
   map (fun m => (m, members_by_class signatures m)) member_names.
 
-Variable signatures : list signature.
-Variable members : member_index.
+(* Everything name lookup needs, computed once for the program. *)
+Definition users := list (sym * list candidate).
+Record tables := Tables {
+  functions : dictionary (list signature);
+  members : dictionary (list (sym * list signature));
+  functors : users;       (* the classes with operator(), and their overloads *)
+  stars : users;          (* operator* *)
+  arrows : users;         (* operator-> *)
+  casts : users;          (* operator bool *)
+  reference_fields : list string   (* names some class gives to a reference member *)
+}.
+Variable T : tables.
 
 Definition candidates (sc : scope) (full : string) (n : nat) : list candidate :=
   map sg_candidate
-    (filter (fun f => String.eqb (fn_name (sg_function f)) full && takes n f && visible sc (sg_function f)) signatures).
+    (filter (fun f => takes n f && visible sc (sg_function f))
+      (match look (functions T) full with Some fs => fs | None => [] end)).
 Definition scoped_candidates (sc : scope) (name : string) (n : nat) : list candidate :=
-  let look name := scoped_lookup (fun full => match candidates sc full n with [] => None | cs => Some cs end) sc name in
-  match look name with
+  let found name := scoped_lookup (fun full => match candidates sc full n with [] => None | cs => Some cs end) sc name in
+  match found name with
   | Some cs => cs
-  | None => match assoc name (prg_aliases P) with
+  | None => match look (nm_aliases N) name with
             | Some (TyName full _) => candidates sc full n
             | _ => []
             end
@@ -289,42 +323,24 @@ Definition scoped_candidates (sc : scope) (name : string) (n : nat) : list candi
 Fixpoint for_class {A} (c : sym) (l : list (sym * A)) : option A :=
   match l with [] => None | (d, a) :: l => if Pos.eqb c d then Some a else for_class c l end.
 Definition member_signatures (c : sym) (m : string) : list signature :=
-  match assoc m members with
+  match look (members T) m with
   | Some cs => match for_class c cs with Some fs => fs | None => [] end
   | None => []
   end.
 Definition class_functions (c : sym) (m : string) (n : nat) : list candidate :=
   map sg_candidate (filter (takes n) (member_signatures c m)).
 (* Every class with such a member. *)
-Definition member_functions (m : string) (n : nat) : list (sym * list candidate) :=
-  match assoc m members with
+Definition member_functions (m : string) (n : nat) : users :=
+  match look (members T) m with
   | Some cs => List.concat (map (fun c => match filter (takes n) (snd c) with
                                           | [] => [] | fs => [(fst c, map sg_candidate fs)] end) cs)
   | None => []
   end.
 
-(* Names some class gives to a reference member; which one is meant shows in
-   the object. *)
-Definition reference_fields : list string :=
-  List.concat (map (fun c => map fld_name (filter (fun f => is_reference (fld_type f)) (cls_fields c))) (prg_classes P)).
 Definition fields_of_class (c : string) : list field :=
-  match find_class c with Some c => cls_fields c | None => [] end.
+  match look (nm_classes N) c with Some c => cls_fields c | None => [] end.
 
-Definition enumerator (sc : scope) (name : string) : option value :=
-  match first_some (fun e =>
-    first_some (fun p =>
-      match NativeCxxLexer.strip_prefix (p ++ name) (p ++ name) with
-      | Some _ =>
-          match NativeCxxLexer.strip_prefix (enum_name e ++ "::") (p ++ name) with
-          | Some item => option_map (fun i => (enum_name e, i)) (index_of item (enum_items e) 1)
-          | None => None
-          end
-      | None => None
-      end) (sc_enclosing sc)) (prg_enums P) with
-  | Some (e, i) => option_map (fun s => VEnum s (Zpos i - 1)) (intern e)
-  | None => assoc name [("std::strong_ordering::less", VOrder Lt); ("std::strong_ordering::equal", VOrder Eq);
-                        ("std::strong_ordering::greater", VOrder Gt); ("std::nullopt", VInit [])]
-  end.
+Definition enumerator (sc : scope) (name : string) : option value := scoped_lookup (look (nm_enumerators N)) sc name.
 
 (* Running another function, by number. *)
 Variable call : positive -> list rv -> exec rv.
@@ -353,32 +369,28 @@ Definition choose (cs : list candidate) (args : list rv) : exec positive :=
                    | [c] => ret (fst c) | _ => undefined end
          end
   end.
-Definition invoke (cs : list candidate) (args : list rv) : exec rv := i <- choose cs args ; call i args.
+Definition invoke (cs : list candidate) (args : list rv) : exec rv :=
+  match cs with [c] => call (fst c) args | _ => i <- choose cs args ; call i args end.
 Definition invoke_method (cs : list candidate) (object : rv) (args : list rv) : exec rv :=
-  i <- choose cs args ; call i (object :: args).
+  match cs with [c] => call (fst c) (object :: args) | _ => i <- choose cs args ; call i (object :: args) end.
 
-Definition functors : list (sym * list candidate) := member_functions "operator()" 2.
-Definition stars : list (sym * list candidate) := member_functions "operator*" 0.
-Definition arrows : list (sym * list candidate) := member_functions "operator->" 0.
-Definition casts : list (sym * list candidate) := member_functions "operator bool" 0.
-
-Definition truth (r : rv) : exec bool :=
+Definition truth (us : users) (r : rv) : exec bool :=
   v <- read r ;
   match v with
-  | VObj c _ => match for_class c casts with
+  | VObj c _ => match for_class c us with
                 | Some cs => r <- invoke_method cs r [] ; w <- read r ; truthy w | None => undefined end
   | _ => truthy v
   end.
-Definition dereference (r : rv) : exec rv :=
+Definition dereference (us : users) (r : rv) : exec rv :=
   v <- read r ;
   match v with
-  | VObj c _ => match for_class c stars with Some cs => invoke_method cs r [] | None => undefined end
+  | VObj c _ => match for_class c us with Some cs => invoke_method cs r [] | None => undefined end
   | _ => q <- pointee r ; ret match r with RMove _ => RMove q | _ => RLoc q end
   end.
-Definition arrow (r : rv) : exec rv :=
+Definition arrow (us : users) (r : rv) : exec rv :=
   v <- read r ;
   match v with
-  | VObj c _ => match for_class c arrows with
+  | VObj c _ => match for_class c us with
                 | Some cs => a <- invoke_method cs r [] ; q <- pointee a ; ret (RLoc q) | None => undefined end
   | _ => q <- pointee r ; ret (RLoc q)
   end.
@@ -394,26 +406,26 @@ Definition field_access (reference : bool) (f : sym) (r : rv) : exec rv :=
   | RMove p => through p (RMove (member p f))
   end.
 
-Definition map_order (o : option sym) : precedes :=
+Definition map_order (us : users) (o : option sym) : precedes :=
   match o with
   | None => natural_order
   | Some c => fun a b =>
-      match for_class c functors with
+      match for_class c us with
       | Some cs => r <- invoke_method cs (RVal (VObj c [])) [RVal a; RVal b] ; v <- read r ; truthy v
       | None => undefined
       end
   end.
-Definition with_order {A} (p : place) (k : precedes -> exec A) : exec A :=
-  m <- as_map p ; k (map_order (fst (fst (fst m)))).
-Definition index_any (r i : rv) : exec rv :=
+Definition with_order {A} (us : users) (p : place) (k : precedes -> exec A) : exec A :=
+  m <- as_map p ; k (map_order us (fst (fst (fst m)))).
+Definition index_any (us : users) (r i : rv) : exec rv :=
   v <- read r ;
   match v, r with
-  | VMap _ _ _ _, (RLoc p | RMove p) => key <- obtain refuse i ; with_order p (fun less => map_subscript refuse layout less p key)
+  | VMap _ _ _ _, (RLoc p | RMove p) => key <- obtain refuse i ; with_order us p (fun less => map_subscript refuse layout less p key)
   | _, _ => n <- read i ; subscript r n
   end.
-Definition map_method (m : string) (object : rv) (args : list rv) : exec rv :=
+Definition map_method (us : users) (m : string) (object : rv) (args : list rv) : exec rv :=
   located object (fun p =>
-    with_order p (fun less =>
+    with_order us p (fun less =>
       match args with
       | [a] => key <- obtain refuse a ;
                if String.eqb m "find" then map_find layout less p key
@@ -423,19 +435,19 @@ Definition map_method (m : string) (object : rv) (args : list rv) : exec rv :=
                      map_emplace refuse layout less p key (ret (VInit [v; w]))
       | _ => undefined
       end)).
-Definition library_method (m : string) (object : rv) (args : list rv) : exec rv :=
-  if member_of m ["find"; "erase"; "emplace"; "try_emplace"] then map_method m object args
+Definition library_method (us : users) (m : string) (object : rv) (args : list rv) : exec rv :=
+  if member_of m ["find"; "erase"; "emplace"; "try_emplace"] then map_method us m object args
   else match assoc m library_methods with
        | Some k => call_method refuse layout k object args | None => undefined end.
 (* A member call: of the program's class, or of the library. *)
-Definition method_call (users : list (sym * list candidate)) (library : rv -> list rv -> exec rv)
+Definition method_call (us : users) (library : rv -> list rv -> exec rv)
     (object : rv) (args : list rv) : exec rv :=
-  match users with
+  match us with
   | [] => library object args
   | _ =>
       v <- match object with RVal v => ret v | RLoc p | RMove p => peek p end ;
       match v with
-      | VObj c _ => match for_class c users with
+      | VObj c _ => match for_class c us with
                     | Some cs => invoke_method cs object args | None => undefined end
       | _ => library object args
       end
@@ -447,8 +459,8 @@ Definition constructors (t : rty) (n : nat) : list candidate :=
   | RClass c => class_functions c "constructor" n
   | _ => []
   end.
-Definition construct (t : rty) (braces : bool) (args : list rv) : exec value :=
-  match constructors t (List.length args) with
+Definition construct (own : list candidate) (t : rty) (braces : bool) (args : list rv) : exec value :=
+  match own with
   | (_ :: _) as cs => r <- invoke cs args ; read r
   | [] =>
       match args with
@@ -590,7 +602,7 @@ Definition variable_named (sc : scope) (env : environment) (x : string) : exec r
   | None =>
       if existsb (fun f => String.eqb (fld_name f) x) (fields_of_class (sc_class sc)) then
         match this_place env, intern x with
-        | Some p, Some f => field_access (member_of x reference_fields) f (RLoc p)
+        | Some p, Some f => field_access (member_of x (reference_fields T)) f (RLoc p)
         | _, _ => undefined
         end
       else match enumerator sc x with
@@ -617,24 +629,24 @@ Definition local_type (sc : scope) (env : environment) (t : cty) : option rty :=
   | _ => resolved sc t
   end.
 (* Type arguments; `Node` is the class of the object it was taken from. *)
-Fixpoint type_arguments (sc : scope) (env : environment) (ts : list cty) : exec (list (option rty)) :=
+Fixpoint type_arguments {A} (sc : scope) (env : environment) (ts : list cty) (k : list (option rty) -> exec A) : exec A :=
   match ts with
-  | [] => ret []
+  | [] => k []
   | t :: ts =>
       match match t with TyName n [] => assoc n env | _ => None end with
       | Some (BTypeOf p) =>
-          v <- peek p ; us <- type_arguments sc env ts ;
-          ret (match v with VObj c _ => Some (RClass c) | _ => None end :: us)
-      | Some (BType u) => us <- type_arguments sc env ts ; ret (Some u :: us)
-      | _ => us <- type_arguments sc env ts ; ret (resolved sc t :: us)
+          v <- peek p ;
+          type_arguments sc env ts (fun us => k (match v with VObj c _ => Some (RClass c) | _ => None end :: us))
+      | Some (BType u) => type_arguments sc env ts (fun us => k (Some u :: us))
+      | _ => type_arguments sc env ts (fun us => k (resolved sc t :: us))
       end
   end%list.
 
 Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :=
-  let evals := fix evals (es : list expr) : exec (list rv) := match es with
-    | [] => ret []
-    | e :: es => if drops_self env e then evals es
-                 else r <- eval sc env e ; rs <- evals es ; ret (r :: rs) end%list in
+  let evals := fix evals (es : list expr) (k : list rv -> exec rv) : exec rv := match es with
+    | [] => k []
+    | e :: es => if drops_self env e then evals es k
+                 else r <- eval sc env e ; evals es (fun rs => k (r :: rs)) end%list in
   let values := fix values (es : list expr) : exec (list value) := match es with
     | [] => ret []
     | e :: es => r <- eval sc env e ; v <- obtain refuse r ; vs <- values es ; ret (v :: vs) end%list in
@@ -658,32 +670,32 @@ Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :
       else variable_named sc env x
   | EMember a f =>
       r <- eval sc env a ;
-      match intern f with Some s => field_access (member_of f reference_fields) s r | None => undefined end
+      match intern f with Some s => field_access (member_of f (reference_fields T)) s r | None => undefined end
   | EArrow a f =>
-      r <- eval sc env a ; q <- arrow r ;
-      match intern f with Some s => field_access (member_of f reference_fields) s q | None => undefined end
-  | EIndex a i => r <- eval sc env a ; j <- eval sc env i ; index_any r j
+      r <- eval sc env a ; q <- arrow (arrows T) r ;
+      match intern f with Some s => field_access (member_of f (reference_fields T)) s q | None => undefined end
+  | EIndex a i => r <- eval sc env a ; j <- eval sc env i ; index_any (functors T) r j
   | EList es => vs <- values es ; ret (RVal (VInit vs))
   | EBraced t es =>
       match resolved sc t with
-      | Some u => rs <- evals es ; v <- construct u true rs ; ret (RVal v)
+      | Some u => evals es (fun rs => v <- construct (constructors u (List.length rs)) u true rs ; ret (RVal v))
       | None => undefined
       end
-  | EUn UDeref a => r <- eval sc env a ; dereference r
+  | EUn UDeref a => r <- eval sc env a ; dereference (stars T) r
   | EUn UAddr a => r <- eval sc env a ;
       match r with RLoc p => ret (RVal (VPtr (Some p))) | _ => undefined end
   | EUn UPreInc a => r <- eval sc env a ;
       match r with RLoc p => compound refuse layout BAdd p (RVal (VInt (KI 32) 1)) | _ => undefined end
   | EUn UPreDec a => r <- eval sc env a ;
       match r with RLoc p => compound refuse layout BSub p (RVal (VInt (KI 32) 1)) | _ => undefined end
-  | EUn UNot a => r <- eval sc env a ; b <- truth r ; ret (RVal (VBool (negb b)))
+  | EUn UNot a => r <- eval sc env a ; b <- truth (casts T) r ; ret (RVal (VBool (negb b)))
   | EUn op a => r <- eval sc env a ; v <- read r ; w <- prefix_unary op v ; ret (RVal w)
   | EBin BLogAnd a b =>
-      r <- eval sc env a ; x <- truth r ;
-      if x then r <- eval sc env b ; y <- truth r ; ret (RVal (VBool y)) else ret (RVal (VBool false))
+      r <- eval sc env a ; x <- truth (casts T) r ;
+      if x then r <- eval sc env b ; y <- truth (casts T) r ; ret (RVal (VBool y)) else ret (RVal (VBool false))
   | EBin BLogOr a b =>
-      r <- eval sc env a ; x <- truth r ;
-      if x then ret (RVal (VBool true)) else r <- eval sc env b ; y <- truth r ; ret (RVal (VBool y))
+      r <- eval sc env a ; x <- truth (casts T) r ;
+      if x then ret (RVal (VBool true)) else r <- eval sc env b ; y <- truth (casts T) r ; ret (RVal (VBool y))
   | EBin op a b =>
       r <- eval sc env a ; x <- read r ; r <- eval sc env b ; y <- read r ; v <- binary refuse op x y ; ret (RVal v)
   | EAssign a b =>
@@ -693,7 +705,7 @@ Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :
       r <- eval sc env b ; q <- eval sc env a ;
       match q with RLoc p => compound refuse layout op p r | _ => undefined end
   | ECond c a b =>
-      r <- eval sc env c ; x <- truth r ;
+      r <- eval sc env c ; x <- truth (casts T) r ;
       let literal (mine other : expr) (r : rv) : exec rv :=
         if is_literal mine && negb (is_literal other)
         then match r with RVal (VInt _ z) => ret (RVal (VInt KLiteral z)) | _ => undefined end else ret r in
@@ -705,7 +717,7 @@ Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :
       end
   | ECall (EId f targs) es =>
       match assoc f env with
-      | Some (BFun g) => rs <- evals es ; g rs
+      | Some (BFun g) => evals es g
       | Some _ => undefined
       | None =>
           if String.eqb f "std::visit" then
@@ -728,32 +740,32 @@ Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :
                   r <- bind_params sc ps [RLoc p; RLoc q] env (fun env =>
                     c <- exec_stmt sc (ByValue (RInt KBool)) None env body (fun _ => ret CNext) ;
                     returned (ByValue (RInt KBool)) c) ;
-                  truth r) x y z
+                  truth (casts T) r) x y z
             | _ => undefined
             end
           else if is_library f && negb (String.eqb f "std::string") then
-            us <- type_arguments sc env targs ; rs <- evals es ; library_function f us rs
+            type_arguments sc env targs (fun us => evals es (library_function f us))
           else match resolved sc (TyName f targs) with
-          | Some t => rs <- evals es ; v <- construct t false rs ; ret (RVal v)
+          | Some t => evals es (fun rs => v <- construct (constructors t (List.length rs)) t false rs ; ret (RVal v))
           | None =>
               let n := List.length es in
               let mine := match intern (sc_class sc) with Some c => member_signatures c f | None => [] end in
               if existsb (fun _ => true) mine then
                 let cs := map sg_candidate (filter (takes n) mine) in
-                if existsb (fun g => fn_static (sg_function g)) mine then rs <- evals es ; invoke cs rs
+                if existsb (fun g => fn_static (sg_function g)) mine then evals es (invoke cs)
                 else match this_place env with
-                     | Some p => rs <- evals es ; invoke_method cs (RLoc p) rs
+                     | Some p => evals es (invoke_method cs (RLoc p))
                      | None => undefined
                      end
-              else rs <- evals es ; invoke (scoped_candidates sc f n) rs
+              else evals es (invoke (scoped_candidates sc f n))
           end
       end
   | ECall (EMember a m) es =>
-      r <- eval sc env a ; rs <- evals es ;
-      method_call (member_functions m (List.length es)) (library_method m) r rs
+      r <- eval sc env a ;
+      evals es (method_call (member_functions m (List.length es)) (library_method (functors T) m) r)
   | ECall (EArrow a m) es =>
-      r <- eval sc env a ; q <- arrow r ; rs <- evals es ;
-      method_call (member_functions m (List.length es)) (library_method m) q rs
+      r <- eval sc env a ; q <- arrow (arrows T) r ;
+      evals es (method_call (member_functions m (List.length es)) (library_method (functors T) m) q)
   | ECall _ _ | EExpand _ | ELambda _ _ _ _ => undefined
   end
 
@@ -822,12 +834,12 @@ with exec_stmt (sc : scope) (kind : result_kind) (current : option exception_kin
           if x then exec_stmt sc kind current env a (fun _ => ret CNext)
           else exec_stmt sc kind current env b (fun _ => ret CNext)))) (k env)
   | SWhile (CExpr c) a =>
-      then_ (repeat fuel (r <- eval sc env c ; truth r)
+      then_ (repeat fuel (r <- eval sc env c ; truth (casts T) r)
                (exec_stmt sc kind current env a (fun _ => ret CNext)) (ret CNext)) (k env)
   | SWhile (CDecl _ _ _) _ => undefined
   | SFor first c e a =>
       then_ (exec_stmt sc kind current env first (fun env =>
-        repeat fuel (r <- eval sc env c ; truth r)
+        repeat fuel (r <- eval sc env c ; truth (casts T) r)
           (exec_stmt sc kind current env a (fun _ => ret CNext))
           (_ <- eval sc env e ; ret CNext))) (k env)
   | SForRange t xs e a =>
@@ -873,40 +885,40 @@ with exec_stmt (sc : scope) (kind : result_kind) (current : option exception_kin
   end
 
 with init_value (sc : scope) (env : environment) (t : rty) (i : init) {struct i} : exec value :=
-  let evals := fix evals (es : list expr) : exec (list rv) := match es with
-    | [] => ret []
-    | e :: es => r <- eval sc env e ; rs <- evals es ; ret (r :: rs) end%list in
+  let evals := fix evals (es : list expr) (k : list rv -> exec value) : exec value := match es with
+    | [] => k []
+    | e :: es => r <- eval sc env e ; evals es (fun rs => k (r :: rs)) end%list in
   match i with
   | INone => match constructors t 0 with
              | [] => of_option (fresh layout 8 t)
              | cs => r <- invoke cs [] ; read r
              end
   | IEq e => r <- eval sc env e ; into refuse layout t r
-  | IParen es => rs <- evals es ; construct t false rs
-  | IBrace es => rs <- evals es ; construct t true rs
+  | IParen es => evals es (fun rs => construct (constructors t (List.length rs)) t false rs)
+  | IBrace es => evals es (fun rs => construct (constructors t (List.length rs)) t true rs)
   end
 
 with test (sc : scope) (env : environment) (c : condition)
     (k : environment -> bool -> exec control) {struct c} : exec control :=
   match c with
-  | CExpr e => r <- eval sc env e ; x <- truth r ; k env x
+  | CExpr e => r <- eval sc env e ; x <- truth (casts T) r ; k env x
   | CDecl t x e =>
       r <- eval sc env e ;
       declare sc t x r env (fun env =>
         match env with
-        | (_, (BObj p | BRef p)) :: _ => b <- truth (RLoc p) ; k env b
+        | (_, (BObj p | BRef p)) :: _ => b <- truth (casts T) (RLoc p) ; k env b
         | _ => undefined
         end)
   end.
 
 (* Missing arguments are the declared defaults. *)
-Definition complete (sc : scope) (f : func) (args : list rv) : exec (list rv) :=
-  (fix go (ds : list (option expr)) (args : list rv) : exec (list rv) := match ds, args with
-   | [], [] => ret []
-   | _ :: ds, a :: args => rs <- go ds args ; ret (a :: rs)
-   | Some e :: ds, [] => r <- eval sc [] e ; rs <- go ds [] ; ret (r :: rs)
+Definition complete {A} (sc : scope) (f : func) (args : list rv) (k : list rv -> exec A) : exec A :=
+  (fix go (ds : list (option expr)) (args : list rv) (k : list rv -> exec A) : exec A := match ds, args with
+   | [], [] => k []
+   | _ :: ds, a :: args => go ds args (fun rs => k (a :: rs))
+   | Some e :: ds, [] => r <- eval sc [] e ; go ds [] (fun rs => k (r :: rs))
    | _, _ => undefined
-   end%list) (fn_defaults f) args.
+   end%list) (fn_defaults f) args k.
 
 (* Members in declaration order, from the initializer list or their default. *)
 Fixpoint init_members (sc : scope) (env : environment) (this : place) (inits : list (string * init))
@@ -937,23 +949,23 @@ Definition run_function (f : func) (args : list rv) : exec rv :=
   let guarded (m : exec rv) := if fn_noexcept f then quiet m else m in
   match fn_body f, kind_of sc (fn_return f) with
   | Some body, Some kind =>
-      let run env args := args <- complete sc f args ;
+      let run env args := complete sc f args (fun args =>
         bind_params sc (fn_params f) args env (fun env =>
-          c <- exec_stmt sc kind None env body (fun _ => ret CNext) ; returned kind c) in
+          c <- exec_stmt sc kind None env body (fun _ => ret CNext) ; returned kind c)) in
       guarded
         (if String.eqb (fn_class f) "" || fn_static f then run [] args
          else if String.eqb (fn_name f) (fn_class f ++ "::constructor") then
            match intern (fn_class f) with
            | Some c =>
                let fields := fields_of_class (fn_class f) in
-               args <- complete sc f args ;
+               complete sc f args (fun args =>
                with_cell (VObj c (map (fun x => (match intern (fld_name x) with Some s => s | None => 1%positive end, VMoved)) fields))
                  (fun this =>
                    bind_params sc (fn_params f) args [("this", BRef this)] (fun env =>
                      init_members sc env this (fn_inits f) fields ;;
                      c <- exec_stmt sc (ByValue RUnit) None env body (fun _ => ret CNext) ;
                      _ <- returned (ByValue RUnit) c ;
-                     v <- peek this ; ret (RVal v)))
+                     v <- peek this ; ret (RVal v))))
            | None => undefined
            end
          else match args with
@@ -965,6 +977,18 @@ Definition run_function (f : func) (args : list rv) : exec rv :=
 
 End Program.
 
+(* The tables of a program. *)
+Definition program_tables (P : program) (N : names) : tables :=
+  let signatures := signature_table P N in
+  let functions := groups_of (map (fun f => (fn_name (sg_function f), f)) signatures) in
+  let members := dictionary_of (member_table P N signatures) in
+  let own := Tables functions members [] [] [] [] [] in
+  Tables functions members
+    (member_functions own "operator()" 2) (member_functions own "operator*" 0)
+    (member_functions own "operator->" 0) (member_functions own "operator bool" 0)
+    (List.concat (map (fun c => map fld_name (filter (fun f => is_reference (fld_type f)) (cls_fields c))) (prg_classes P))).
+Definition no_tables : tables := Tables (PositiveMap.empty _) (PositiveMap.empty _) [] [] [] [] [].
+
 (* Constants and member defaults are initializers evaluated on their own. *)
 Definition no_call : positive -> list rv -> exec rv := fun _ _ => undefined.
 Definition never : nat -> bool := fun _ => false.
@@ -973,28 +997,28 @@ Definition closed_value (m : exec value) : option value :=
 Definition file_scope (file name class : string) (templates : list string) : scope :=
   Scope (enclosing name) class file templates.
 
-Definition member_layout (P : program) (names : list string) (global : string -> option value)
+Definition member_layout (N : names) (global : string -> option value)
     (layout : sym -> option (list (sym * rty * option value))) (c : class) : list (sym * rty * option value) :=
   let sc := file_scope "" (cls_name c ++ "::") (cls_name c) (cls_template c) in
   map (fun f =>
-    let t := match resolved P names sc (fld_type f) with Some t => t | None => RUnit end in
-    (match intern names (fld_name f) with Some s => s | None => 1%positive end, t,
+    let t := match resolved N sc (fld_type f) with Some t => t | None => RUnit end in
+    (match intern N (fld_name f) with Some s => s | None => 1%positive end, t,
      match fld_init f with
      | INone => None
-     | i => closed_value (init_value P names global layout never [] [] no_call 0 sc [] t i)
+     | i => closed_value (init_value N global layout never no_tables no_call 0 sc [] t i)
      end)) (cls_fields c).
 Fixpoint table_lookup {A} (c : sym) (t : list (sym * A)) : option A :=
   match t with [] => None | (d, a) :: t => if Pos.eqb c d then Some a else table_lookup c t end.
-Definition layout_table (P : program) (names : list string) (global : string -> option value)
+Definition layout_table (P : program) (N : names) (global : string -> option value)
     (layout : sym -> option (list (sym * rty * option value))) : list (sym * list (sym * rty * option value)) :=
-  map (fun c => (match intern names (cls_name c) with Some s => s | None => 1%positive end,
-                 member_layout P names global layout c)) (prg_classes P).
-Definition global_table (P : program) (names : list string)
+  map (fun c => (match intern N (cls_name c) with Some s => s | None => 1%positive end,
+                 member_layout N global layout c)) (prg_classes P).
+Definition global_table (P : program) (N : names)
     (layout : sym -> option (list (sym * rty * option value))) : list (string * value) :=
   let one file name class t i :=
     let sc := file_scope file name class [] in
-    match resolved P names sc t with
-    | Some u => match closed_value (init_value P names (fun _ => None) layout never [] [] no_call 0 sc [] u i) with
+    match resolved N sc t with
+    | Some u => match closed_value (init_value N (fun _ => None) layout never no_tables no_call 0 sc [] u i) with
                 | Some v => [(name, v)] | None => [] end
     | None => []
     end in
