@@ -62,6 +62,26 @@ for standard in c++17 c++20 c++23; do
     fi
 done
 
+# Induction over a variable already introduced: the premises that mention it are
+# supposed again of the value each arm proves, the others keep standing, and the
+# trusted law one proof names stays outside all of them.
+for standard in c++17 c++20 c++23; do
+    base="$run/restated-$standard"
+    "$CPPL" "-std=$standard" "$FIXTURES/induction_restated.cpp" -o "$base" --cppl-trust-report > "$base.report"
+    expect '^Laws proven: +8$' "$base.report"
+    expect '^  by a written proof: +8$' "$base.report"
+    expect '^  assumption-free: +7$' "$base.report"
+    expect '^  relative to trusted laws: +1$' "$base.report"
+    expect '^Proof declarations proven: +1$' "$base.report"
+    expect '^Laws trusted: +1$' "$base.report"
+    expect '^Unresolved obligations: +0$' "$base.report"
+    output=$("$base")
+    if [ "$output" != "5 18" ]; then
+        echo "expected the verified program to print '5 18', got '$output' ($standard)" >&2
+        exit 1
+    fi
+done
+
 for standard in c++17 c++20 c++23; do
     base="$run/equivalence-$standard"
     "$CPPL" "-std=$standard" "$FIXTURES/equivalence/induction.cpp" -o "$base.cppl" --cppl-trust-report \

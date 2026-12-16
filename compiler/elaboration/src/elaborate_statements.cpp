@@ -135,8 +135,13 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
         std::uint32_t subject = 0;
         std::string name;
         bool zero = false;
-        // The alias standing for the predecessor, in a successor arm.
-        std::optional<std::size_t> predecessor;
+        // How many aliases stood where the induction was written. Each states
+        // the subject's position as the subject; the predecessor and every
+        // alias a successor arm adds after it state it as the predecessor.
+        std::size_t enclosing = 0;
+        bool successor_binds(std::size_t alias) const {
+            return !zero && alias == enclosing;
+        }
     };
     std::vector<InductionFrame> inductions;
     std::optional<std::string> out_of_scope;
@@ -166,10 +171,9 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                 const auto index = parameter->parameter - parameter_count;
                 if (index < aliases.size()) {
                     // A binder's value that mentions an induction subject would
-                    // carry the subject into an arm where it is out of scope; the
-                    // predecessor is the one alias that stands for that position.
+                    // carry the subject into an arm where it is out of scope.
                     for (const InductionFrame& frame : inductions) {
-                        if (frame.predecessor != index && mentions(mentions, aliases[index], frame.subject))
+                        if (index < frame.enclosing && mentions(mentions, aliases[index], frame.subject))
                             out_of_scope = frame.name;
                     }
                     expression = aliases[index];
@@ -532,11 +536,11 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
 
             // `induction x { zero => ... successor(pred) => ... }` or
             // `induction x;` (GRAMMAR.md 5.8, SPEC.md 21). The subject is a
-            // parameter of the proof, which is a quantifier the claim states;
-            // Clang resolves the name, and which parameter it resolved to is
-            // what is recorded. Its type must have a principle: the unsigned
-            // machine integers are the only domain this implementation gives
-            // one (INDUCT-002, INDUCT-004).
+            // parameter of the proof, which is a quantifier the claim states, or
+            // the predecessor an enclosing successor arm binds in its place;
+            // Clang resolves the name, and the position it stands at is what is
+            // recorded. Its type must have a principle (INDUCT-001, INDUCT-002,
+            // INDUCT-004).
             if (statement.kind == frontend::ProofStatementKind::Induction) {
                 if (next_case >= projected.case_names.size()) {
                     return std::nullopt;
@@ -548,16 +552,35 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     return std::nullopt;
                 }
                 const auto* named = std::get_if<vir::ParameterRef>(&resolved->node);
-                if (named == nullptr || named->parameter >= parameter_count) {
+                std::optional<std::uint32_t> subject;
+                // The aliases standing where the subject was bound: an induction
+                // written since over the same position consumed it.
+                std::size_t bound = 0;
+                if (named != nullptr && named->parameter < parameter_count) {
+                    subject = named->parameter;
+                } else if (named != nullptr) {
+                    const std::size_t alias = named->parameter - parameter_count;
+                    const auto binds = [alias](const InductionFrame& frame) {
+                        return frame.successor_binds(alias);
+                    };
+                    if (const auto frame = std::ranges::find_if(inductions, binds); frame != inductions.end()) {
+                        subject = frame->subject;
+                        bound = alias + 1;
+                    }
+                }
+                if (!subject.has_value()) {
                     report(engine, diagnostics::Category::Elaboration, statement.location,
-                           "induction is over a parameter of proof '" + declaration.name + "', and '" +
-                               statement.reference + "' is not one",
-                           "an induction principle applies to a quantifier the claim states; an arm binder, a "
-                           "quantifier binder or any other expression has none (SPEC.md INDUCT-004)");
+                           "induction is over a parameter of proof '" + declaration.name +
+                               "' or the predecessor an enclosing induction binds, and '" + statement.reference +
+                               "' is neither",
+                           "an induction principle applies to a quantifier the claim states; a case or component "
+                           "binder, a quantifier binder or any other expression has none (SPEC.md INDUCT-004)");
                     return std::nullopt;
                 }
-                const std::uint32_t position = named->parameter;
-                if (std::ranges::find(inductions, position, &InductionFrame::subject) != inductions.end()) {
+                const std::uint32_t position = *subject;
+                if (std::ranges::any_of(inductions, [&](const InductionFrame& frame) {
+                        return frame.subject == position && frame.enclosing >= bound;
+                    })) {
                     report(engine, diagnostics::Category::Elaboration, statement.location,
                            "'" + statement.reference + "' is not in scope inside the arms of its own induction",
                            "name the predecessor the successor arm binds (SPEC.md 21.4)");
@@ -636,14 +659,13 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
 
                     const auto enclosing_assumed = assumed.size();
                     const auto enclosing_aliases = aliases.size();
-                    InductionFrame frame{position, statement.reference, zero, std::nullopt};
+                    InductionFrame frame{position, statement.reference, zero, aliases.size()};
                     if (!zero) {
                         // The predecessor stands at the subject's own position.
                         vir::Expr predecessor;
                         predecessor.type = type;
                         predecessor.provenance.range.begin = arm.location;
                         predecessor.node = vir::ParameterRef{position, arm.binders[0]};
-                        frame.predecessor = aliases.size();
                         aliases.push_back(std::move(predecessor));
                         value_names.push_back(arm.binders[0]);
                     }
