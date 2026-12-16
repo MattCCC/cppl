@@ -74,8 +74,7 @@ bool derives_from(CXType record, const std::string& owner, unsigned depth) {
     if (usr_of(clang_getCanonicalCursor(clang_getTypeDeclaration(record))) == owner) {
         return true;
     }
-    return std::ranges::any_of(base_types(record),
-                               [&](CXType base) { return derives_from(base, owner, depth + 1); });
+    return std::ranges::any_of(base_types(record), [&](CXType base) { return derives_from(base, owner, depth + 1); });
 }
 
 void collect_overridden_destructors(CXType record, unsigned depth, std::vector<CXCursor>& found) {

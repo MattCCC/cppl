@@ -523,6 +523,20 @@ CXCursor beneath_upcasts(CXCursor operand) {
     return operand;
 }
 
+// The object `argument` hands on: beneath its conversions to bases of its class
+// and the calls and casts that name an object as an rvalue. A copy is an object
+// of its own, so nothing beneath one is looked for.
+CXCursor handed_object(CXCursor argument) {
+    for (unsigned depth = 0; depth < kMaxBaseDepth; ++depth) {
+        const CXCursor designated = designated_object(beneath_upcasts(argument));
+        if (clang_equalCursors(designated, argument) != 0) {
+            break;
+        }
+        argument = designated;
+    }
+    return argument;
+}
+
 // Whether the object `origin` names is a most-derived object, so its dynamic
 // type is the class its expression has ([intro.object]): a variable or a
 // parameter that is no reference, or a member, which no object holds as a

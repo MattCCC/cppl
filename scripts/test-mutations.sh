@@ -315,6 +315,13 @@ unsafe-closure-through-calls	compiler/obligations/src/trust.cpp	regions[index].e
 unsafe-not-assumption-free	compiler/driver/src/trust_report.cpp	!obligations::rests_on_unsafe_code(claim) && !obligations::rests_on_library_models(claim) &&	!obligations::rests_on_library_models(claim) &&	^e2e_unsafe_boundary$
 unsafe-operator-object-rebinds	clang/src/unsafe.cpp	if (as_operator && rooted_in(clang_Cursor_getArgument(root, 0), declaration) &&	if (false && rooted_in(clang_Cursor_getArgument(root, 0), declaration) &&	^negative_unsafe_boundary$
 unsafe-operator-arguments-follow-object	clang/src/unsafe.cpp	const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;	const int skipped = static_operator_form(root, callee) ? 1 : 0;	^negative_unsafe_boundary$
+unsafe-cast-place-rooted	clang/src/unsafe.cpp	return (is_cast(kind) || comma) && rooted_in(operands.back(), declaration, depth + 1);	return comma && rooted_in(operands.back(), declaration, depth + 1);	^negative_unsafe_boundary$
+unsafe-chosen-place-rooted	clang/src/unsafe.cpp	if (kind == CXCursor_ConditionalOperator) {	if (false) {	^negative_unsafe_boundary$
+unsafe-range-elements-rebound	clang/src/unsafe.cpp	if (kind == CXCursor_CXXForRangeStmt &&	if (false &&	^negative_unsafe_boundary$
+unsafe-decomposition-rebinds	clang/src/unsafe.cpp	if ((kind == CXCursor_VarDecl || is_decomposition(root)) && writable(root)) {	if (kind == CXCursor_VarDecl && writable(root)) {	^negative_unsafe_boundary$
+unsafe-const-binding-cast-away	clang/src/unsafe.cpp	return source::may_write(passing) || (casting && source::aliases_storage(passing));	return source::may_write(passing);	^negative_unsafe_boundary$
+unsafe-const-argument-opaque	clang/src/unsafe.cpp	const bool opaque = writes_unsafely(effects, callee);	const bool opaque = false;	^negative_unsafe_boundary$
+unsafe-function-pointer-argument	clang/src/unsafe.cpp	const bool unresolved = clang_Cursor_getNumArguments(callee) < 0;	const bool unresolved = false;	^negative_unsafe_boundary$
 unsafe-library-const-subscript-kept	clang/src/unsafe.cpp	!library_const_subscript(callee)) {	(true || !library_const_subscript(callee))) {	^negative_unsafe_callees$
 library-model-not-assumption-free	compiler/driver/src/trust_report.cpp	!obligations::rests_on_library_models(claim) &&	true &&	^e2e_containers$
 xtu-external-dependency-listed	compiler/driver/src/trust_report_text.cpp	std::cout << "    rests on the " << imported_from(imported) << ", "	std::cout << ""	^e2e_cross_tu$|^negative_cross_tu$
@@ -324,8 +331,8 @@ xtu-provenance-unused-interfaces	compiler/driver/src/trust_report.cpp	summary.im
 xtu-provenance-interfaces-counted	compiler/driver/src/driver.cpp	summary.interfaces_imported = imported_interfaces.size();	(void)imported_interfaces;	^e2e_trust_report_json$
 trust-json-closure-flag	compiler/driver/src/trust_report.cpp	json.boolean(!obligations::rests_on_trusted_laws(claim));	json.boolean(true);	^unit_trust_report_test$|^e2e_trust_report_json$
 trust-json-assumption-free-flag	compiler/driver/src/trust_report.cpp	json.boolean(assumption_free(claim));	json.boolean(true);	^unit_trust_report_test$|^e2e_trust_report_json$
-trust-json-escaped	compiler/driver/src/trust_report.cpp	if (character == '"' || character == '\\') {	if (false) {	^unit_trust_report_test$
-trust-json-displayed	compiler/driver/src/trust_report.cpp	for (const char character : artifact::displayed(value)) {	for (const char character : std::string(value)) {	^unit_trust_report_test$
+trust-json-escaped	compiler/driver/src/report_json.hpp	if (character == '"' || character == '\\') {	if (false) {	^unit_trust_report_test$
+trust-json-displayed	compiler/driver/src/report_json.hpp	for (const char character : artifact::displayed(value)) {	for (const char character : std::string(value)) {	^unit_trust_report_test$
 trust-json-withdrawn-on-failure	compiler/driver/src/withdrawal.cpp	        withdraw_trust_report(options.emit_trust_report);	        (void)options.emit_trust_report;	^e2e_trust_report_json$
 trust-json-withdraws-only-reports	compiler/driver/src/trust_report.cpp	if (first != kTrustReportPrefix) {	if (false) {	^unit_trust_report_test$|^e2e_trust_report_json$
 trust-translation-stated-text	compiler/driver/src/trust_report_text.cpp	std::cout << "Trusted translation:         not verified: C++ semantics as Clang resolves them, the bridge, "	std::cout << ""	^e2e_trust_report_json$
@@ -644,12 +651,19 @@ base-prefix-member-access	clang/src/expressions.cpp	        const CXCursor objec
 base-prefix-reference-cast	clang/src/expressions.cpp	            if (kind != CXCursor_CXXFunctionalCastExpr && upcast_operand(*operand).has_value()) {	            if (kind != CXCursor_CXXFunctionalCastExpr && false) {	^e2e_base_conversion$
 base-prefix-initializer-offset	clang/src/declarations.cpp	            positional_leaves(type, clang_getCursorType(list), elements, next, offset, written, prefix, leaves)) {	            positional_leaves(type, clang_getCursorType(list), elements, next, (static_cast<void>(offset), 0), written, prefix, leaves)) {	^e2e_base_conversion$|^e2e_multiple_inheritance$
 base-decomposed-initializer-braces	clang/src/declarations.cpp	            if (given && clang_getCursorKind(strip_parens(elements[first])) != CXCursor_InitListExpr) {	            if (false) {	^negative_base_conversion$
-base-prefix-handed-written	clang/src/calls.cpp	            if (source::may_write(passing) || unsafe_callee) {	            if (false) {	^negative_base_conversion$
+base-prefix-handed-written	clang/src/calls.cpp	        if (derived.has_value()) {	        if (false) {	^negative_base_conversion$
+base-handed-to-unsafe-code	clang/src/calls.cpp	if (derived.has_value() && unsafe_callee) {	if (false) {	^negative_base_conversion$
+base-group-member-positions	clang/src/aggregate_effects.cpp	reached.front().index = static_cast<std::uint32_t>(member - group.base->begin());	(void)member;	^e2e_base_objects$|^negative_base_objects$
+base-group-own-members-apart	clang/src/aggregate_effects.cpp	if (!inside(group, entry.path).has_value()) {	if (false) {	^e2e_base_objects$
+base-assigned-from-derived	clang/src/aggregate_effects.cpp	: body.evaluate(bridge::handed_upcast(given).has_value() ? given : designated_object(given), state,	: body.evaluate(designated_object(given), state,	^e2e_base_objects$|^negative_base_objects$
+base-copied-from-derived	clang/src/aggregate_values.cpp	depth < kMaxExpressionDepth && !bridge::handed_upcast(current).has_value(); ++depth) {	depth < kMaxExpressionDepth; ++depth) {	^e2e_base_objects$|^negative_base_objects$
+base-call-write-scanned	clang/src/write_scan.cpp	bridge::handed_object(call_argument(cursor, callee, static_cast<unsigned>(index)));	strip_parens(call_argument(cursor, callee, static_cast<unsigned>(index)));	^e2e_base_objects$|^negative_base_objects$
+base-assignment-scanned	clang/src/write_scan.cpp	resolve_access(bridge::handed_object(clang_Cursor_getArgument(cursor, 0)));	resolve_access(clang_Cursor_getArgument(cursor, 0));	^negative_base_objects$
 base-prefix-handed-reached	clang/src/calls.cpp	        if (reached || !tracked) {	        if (!tracked) {	^negative_base_conversion$
 member-refinement-kept	clang/src/signature.cpp	converted.refinements = std::move(*declared);	(void)declared;	^negative_verified_methods$
 container-element-refinement-kept	clang/src/refinements.cpp	auto refinements = refinements_of(declared, element, *known);	auto refinements = decltype(refinements_of(declared, element, *known)){};	^negative_containers$|^negative_integration_ledger$
 reference-aggregate-witness	clang/src/lowering.cpp	if (parameter.type.kind == TypeKind::Value && source::aliases_storage(parameter.passing) &&	if (false && parameter.type.kind == TypeKind::Value && source::aliases_storage(parameter.passing) &&	^negative_verified_storage$|^negative_member_storage$
-unsafe-member-write-rooted	clang/src/unsafe.cpp	return access.has_value() && !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;	return access.has_value() && access->path.empty() && !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;	^negative_unsafe_boundary$
+unsafe-member-write-rooted	clang/src/unsafe.cpp	return !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;	return access->path.empty() && !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;	^negative_unsafe_boundary$
 alias-write-charged	clang/src/writes.cpp	        require(locals[index].type);	        (void)index;	^negative_verified_methods$
 alias-write-validity-from-prior	clang/src/writes.cpp	const bool valid = valid_versions.contains(locals[index].version);	const bool valid = true;	^negative_verified_methods$
 return-charges-unestablished	clang/src/lowering.cpp	if (!valid_versions.contains(locals[local].version) && carries_refinement(locals[local].type)) {	if (false) {	^negative_verified_methods$|^negative_cross_feature$
@@ -888,7 +902,7 @@ lsp-unverifiable-requested	src/lsp/src/server.cpp	compile_commands_.unpassed_opt
 aggregate-leaf-equations	compiler/obligations/src/aggregates.cpp	supposed.push_back(kernel::Proposition::equality(*type, std::move(projected), kernel::shift(*value, 1)));	(void)value;	^e2e_struct_values$|^negative_struct_values$
 aggregate-leaf-order	compiler/obligations/src/aggregates.cpp	kernel::Term projected = kernel::Term::project(domain, static_cast<std::uint32_t>(index), subject);	kernel::Term projected = kernel::Term::project(domain, static_cast<std::uint32_t>(signature.size() - 1 - index), subject);	^negative_struct_values$
 struct-group-effect	clang/src/aggregate_effects.cpp	effects.push_back(CallEffect{group.argument, *version, group.type});	(void)effects;	^e2e_struct_values$|^negative_struct_values$
-struct-group-rebound-member	clang/src/aggregate_effects.cpp	std::optional<Expr> member = member_at(std::move(post), inside(group, state[leaf]));	std::optional<Expr> member = member_at(std::move(post), [&] { std::vector<PlaceStep> swapped = inside(group, state[leaf]); swapped.back().index ^= 1u; return swapped; }());	^negative_struct_values$
+struct-group-rebound-member	clang/src/aggregate_effects.cpp	return path.has_value() ? member_at(std::move(whole), *path) : std::nullopt;	if (!path.has_value()) { return std::nullopt; } std::vector<PlaceStep> swapped = *path; swapped.back().index ^= 1u; return member_at(std::move(whole), swapped);	^negative_struct_values$
 struct-group-unsafe-writes	clang/src/aggregate_effects.cpp	const bool written = group.writable || call.unsafe_callee;	const bool written = group.writable;	^negative_struct_values$
 struct-group-writes-reach-aliases	clang/src/aggregate_effects.cpp	written_storage.insert(written_storage.end(), group.leaves.begin(), group.leaves.end());	(void)group.leaves;	^negative_struct_values$
 struct-group-leaf-coverage	clang/src/aggregate_effects.cpp	if (std::ranges::none_of(group.leaves, [&](std::size_t leaf) { return state[leaf].path == path; })) {	if (false && std::ranges::none_of(group.leaves, [&](std::size_t leaf) { return state[leaf].path == path; })) {	^negative_struct_values$

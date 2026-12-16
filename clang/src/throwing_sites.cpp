@@ -540,9 +540,8 @@ void BodyLowering::expose_calls(CXCursor statement, const Continuation& next, co
 // which would end the program (SPEC.md CLASS-004, CLASS-005,
 // DEFINEDBEHAVIOR-026).
 std::vector<Function::ExposedCall> BodyLowering::construction_sites(const ConstructionPlan& plan) const {
-    const bool terminates =
-        declared_non_throwing(function) || clang_getCursorExceptionSpecificationType(function) ==
-                                               CXCursor_ExceptionSpecificationKind_ComputedNoexcept;
+    const bool terminates = declared_non_throwing(function) || clang_getCursorExceptionSpecificationType(function) ==
+                                                                   CXCursor_ExceptionSpecificationKind_ComputedNoexcept;
     std::vector<Function::ExposedCall> exposed;
     for (const ConstructionStep& step : plan.steps) {
         const CXCursor evaluated = step.subobject_call.value_or(step.written);
@@ -601,7 +600,8 @@ std::vector<Function::ExposedCall> BodyLowering::body_throwing_sites(CXCursor ro
             auto& found = *static_cast<Scan*>(data);
             const std::string& prefix = found.lowering->invariant_prefix;
             const CXCursorKind kind = clang_getCursorKind(cursor);
-            if (unsafe_marker_of(cursor, prefix).has_value() || kind == CXCursor_UnaryExpr || kind == CXCursor_ParmDecl ||
+            if (unsafe_marker_of(cursor, prefix).has_value() || kind == CXCursor_UnaryExpr ||
+                kind == CXCursor_ParmDecl ||
                 (kind == CXCursor_VarDecl && !prefix.empty() &&
                  take(clang_getCursorSpelling(cursor)).starts_with(prefix))) {
                 return CXChildVisit_Continue;

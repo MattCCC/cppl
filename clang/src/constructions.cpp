@@ -211,8 +211,8 @@ std::optional<std::string> value_refusal(CXCursor cursor, ArgumentScan& scan, un
         // A member of a parameter's object; one named alone is the receiver's.
         case CXCursor_MemberRefExpr: {
             const std::vector<CXCursor> parts = children_of(cursor);
-            const auto object =
-                std::ranges::find_if(parts, [](CXCursor part) { return clang_isExpression(clang_getCursorKind(part)) != 0; });
+            const auto object = std::ranges::find_if(
+                parts, [](CXCursor part) { return clang_isExpression(clang_getCursorKind(part)) != 0; });
             if (clang_getCursorKind(clang_getCursorReferenced(cursor)) != CXCursor_FieldDecl || object == parts.end() ||
                 clang_getCanonicalType(clang_getCursorType(*object)).kind != CXType_Record) {
                 return other;
@@ -444,9 +444,8 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
         for (int i = 0; i < count; ++i) {
             if (std::optional<std::string> refused =
                     argument_refusal(construction, target, static_cast<unsigned>(i), scan, 0))
-                return std::unexpected(
-                    "a subobject constructor argument may access the receiver or have an effect: " + *refused +
-                    " (SPEC.md CLASS-019)");
+                return std::unexpected("a subobject constructor argument may access the receiver or have an effect: " +
+                                       *refused + " (SPEC.md CLASS-019)");
         }
         auto target_plan = plan_construction(target_definition, *subobject, delegation_depth + 1);
         if (!target_plan || target_plan->initialized.size() != subobject->leaves.size())
@@ -459,7 +458,8 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
             const auto& leaf = subobject->leaves[i];
             auto path = leaf.path;
             if (member) {
-                path.insert(path.begin(), PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(positions.front())});
+                path.insert(path.begin(),
+                            PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(positions.front())});
             } else {
                 if (path.empty() || path.front().kind != PlaceStep::Kind::Field ||
                     path.front().index >= positions.size())
@@ -747,8 +747,8 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
 // only on normal return. Bind each initialization flag after the call so
 // the existing read and return checks see exactly the lifetime transition.
 std::optional<Expr> BodyLowering::lower_subobject_construction(const ConstructionPlan& plan, std::size_t step,
-                                                          const std::vector<CXCursor>& statements,
-                                                          const Locals& locals) {
+                                                               const std::vector<CXCursor>& statements,
+                                                               const Locals& locals) {
     const auto* action = step < plan.steps.size() ? &plan.steps[step] : nullptr;
     if (!signature.receiver || action == nullptr || !action->subobject_call)
         return reject("a subobject construction step has no resolved receiver");
@@ -845,16 +845,15 @@ std::optional<Expr> BodyLowering::lower_whole_member(const ConstructionPlan& pla
     const Receiver& receiver = *signature.receiver;
     std::vector<std::size_t> places;
     for (const std::size_t leaf : member.whole) {
-        const std::optional<std::size_t> place =
-            leaf < receiver.leaves.size() ? find_local(locals, receiver.record, receiver.leaves[leaf].path)
-                                          : std::nullopt;
+        const std::optional<std::size_t> place = leaf < receiver.leaves.size()
+                                                     ? find_local(locals, receiver.record, receiver.leaves[leaf].path)
+                                                     : std::nullopt;
         if (!place.has_value()) {
             return reject("a member's place is not tracked where its constructor initializes it");
         }
         places.push_back(*place);
     }
-    const std::vector<CXCursor> fields =
-        record_fields(clang_getCanonicalType(clang_getCursorType(receiver.record)));
+    const std::vector<CXCursor> fields = record_fields(clang_getCanonicalType(clang_getCursorType(receiver.record)));
     const std::uint32_t index = receiver.leaves[member.whole.front()].path.front().index;
     if (index >= fields.size()) {
         return reject("a member's place names no member of its object");

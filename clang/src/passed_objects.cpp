@@ -77,6 +77,13 @@ std::optional<Expr> passed_object(CXCursor callee, unsigned index, CXCursor argu
     if (!operand) {
         return unsupported_expression(argument, operand.error());
     }
+    if (bridge::handed_upcast(*operand).has_value()) {
+        return unsupported_expression(
+            argument,
+            "copying '" + take(clang_getTypeSpelling(clang_getCanonicalType(clang_getCursorType(written)))) +
+                "' from an object of a class deriving from it is not modeled where the copy's destruction runs "
+                "a destructor the program provides (SPEC.md CLASS-020)");
+    }
     const CXCursor object = strip_parens(*operand);
     std::optional<Expr> value;
     if (clang_getCursorKind(object) == CXCursor_DeclRefExpr) {

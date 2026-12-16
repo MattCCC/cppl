@@ -283,14 +283,14 @@ std::optional<std::string> BodyLowering::default_initialized_member(const Constr
             continue;
         }
         const std::optional<std::size_t> leaf = signature.receiver->leaf_at(entry.path);
-        const bool initialized = leaf.has_value() && std::ranges::any_of(plan.steps, [&](const ConstructionStep& step) {
-                                     if (step.subobject_call)
-                                         return std::ranges::any_of(step.receiver_embedding, [&](const auto& embedded) {
-                                             return embedded.first == *leaf && embedded.second;
-                                         });
-                                     return step.whole.empty() ? step.leaf == *leaf
-                                                               : std::ranges::contains(step.whole, *leaf);
-                                 });
+        const bool initialized =
+            leaf.has_value() && std::ranges::any_of(plan.steps, [&](const ConstructionStep& step) {
+                if (step.subobject_call)
+                    return std::ranges::any_of(step.receiver_embedding, [&](const auto& embedded) {
+                        return embedded.first == *leaf && embedded.second;
+                    });
+                return step.whole.empty() ? step.leaf == *leaf : std::ranges::contains(step.whole, *leaf);
+            });
         entry.refinement_owed = initialized ? std::optional<std::uint32_t>(entry.version) : std::nullopt;
     }
     auto gathered = unowed_objects(given);

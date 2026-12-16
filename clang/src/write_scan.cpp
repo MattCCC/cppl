@@ -129,7 +129,7 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
         if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_Cursor_getNumArguments(cursor) == 2 &&
             (clang_CXXMethod_isCopyAssignmentOperator(callee) != 0 ||
              clang_CXXMethod_isMoveAssignmentOperator(callee) != 0)) {
-            if (const auto access = resolve_access(designated_object(clang_Cursor_getArgument(cursor, 0)));
+            if (const auto access = resolve_access(bridge::handed_object(clang_Cursor_getArgument(cursor, 0)));
                 access && !access->dereferenced) {
                 mark_access(*access, scan);
             }
@@ -147,14 +147,8 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
             for (std::size_t index = 0; index < parameters.size(); ++index) {
                 if (!source::aliases_storage(passing_of(clang_getCursorType(parameters[index]))))
                     continue;
-                auto argument = call_argument(cursor, callee, static_cast<unsigned>(index));
-                while (clang_getCursorKind(argument) == CXCursor_UnexposedExpr ||
-                       clang_getCursorKind(argument) == CXCursor_ParenExpr) {
-                    const auto inner = children_of(argument);
-                    if (inner.size() != 1)
-                        break;
-                    argument = inner.front();
-                }
+                const auto argument =
+                    bridge::handed_object(call_argument(cursor, callee, static_cast<unsigned>(index)));
                 if (auto storage = written_storage(clang_getCursorReferenced(argument), *scan.locals)) {
                     (*scan.written)[*storage] = true;
                 } else if (const auto access = resolve_access(argument); access && !access->dereferenced) {

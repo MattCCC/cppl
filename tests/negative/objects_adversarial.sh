@@ -157,7 +157,7 @@ for standard in c++17 c++20; do
     # A base handed beside a reference the callee writes may be that storage.
     refuse objects_adv_base_alias "$standard" \
         "objects_adv_base_alias.cpp:23:2: error [kernel-rejection]: return path 'add_into path 1' does not satisfy its contract" \
-        "objects_adv_base_alias.cpp:25:19: error [unsupported-semantics]: verified function 'into_base' has a body this implementation cannot state as a value: 'add_into' reads 't' as its base 'Pair', and a write the call makes may reach it; the post-state of a base subobject is not modeled (SPEC.md CLASS-015)"
+        "objects_adv_base_alias.cpp:38:12: error [kernel-rejection]: return path 'into_base path 1' does not satisfy its contract"
 done
 
 for standard in c++20 c++23; do

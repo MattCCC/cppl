@@ -236,7 +236,7 @@ std::optional<Walk::Target> Walk::storage_of(CXCursor declaration) const {
 }
 
 Walk::Target Walk::target_of(CXCursor place, unsigned depth) const {
-    place = unwrapped(place);
+    place = unwrapped(bridge::handed_object(place));
     if (depth > kMaxExpressionDepth) {
         return {};
     }

@@ -776,7 +776,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             continue;
         }
         for (const CXCursor block : unsafe_blocks) {
-            if (may_rebind(block, parameter)) {
+            if (may_rebind(block, parameter, &unsafe_effects)) {
                 const source::SourceLocation at = presumed_location(clang_getCursorLocation(block));
                 function.body_rejection = "the unsafe block at " + at.file + ":" + std::to_string(at.line) +
                                           " may change parameter '" + take(clang_getCursorSpelling(parameter)) +

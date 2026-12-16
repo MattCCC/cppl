@@ -1118,6 +1118,7 @@ cppl_add_script_test(e2e_destructors e2e/destructors.sh)
 # Derived-to-base conversion to a base holding only data (SPEC.md CLASS-015).
 cppl_add_script_test(e2e_base_conversion e2e/base_conversion.sh)
 cppl_add_script_test(e2e_multiple_inheritance e2e/multiple_inheritance.sh)
+cppl_add_script_test(e2e_base_objects e2e/base_objects.sh)
 cppl_add_script_test(e2e_downcasts e2e/downcasts.sh)
 # Whole struct values initialized, passed, returned and assigned
 # (TRUST.md TCB-AGGREGATE-001).
@@ -1263,6 +1264,7 @@ cppl_add_script_test(negative_constructors negative/constructors.sh)
 cppl_add_script_test(negative_destructors negative/destructors.sh)
 cppl_add_script_test(negative_base_conversion negative/base_conversion.sh)
 cppl_add_script_test(negative_multiple_inheritance negative/multiple_inheritance.sh)
+cppl_add_script_test(negative_base_objects negative/base_objects.sh)
 cppl_add_script_test(negative_downcasts negative/downcasts.sh)
 cppl_add_script_test(negative_struct_values negative/struct_values.sh)
 cppl_add_script_test(negative_member_storage negative/member_storage.sh)

@@ -361,6 +361,7 @@ std::optional<CXCursor> upcast_operand(CXCursor cursor);
 std::optional<CXCursor> handed_upcast(CXCursor argument);
 std::optional<CXCursor> downcast_operand(CXCursor cast);
 CXCursor beneath_upcasts(CXCursor operand);
+CXCursor handed_object(CXCursor argument);
 bool most_derived_object(CXCursor origin);
 std::optional<CXCursor> downcast_origin(CXCursor cast);
 CXCursor strip_parens(CXCursor cursor);

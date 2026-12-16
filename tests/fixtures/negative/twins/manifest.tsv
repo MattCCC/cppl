@@ -229,6 +229,7 @@ twin	verified_pure_explicit_object.cpp	negative/twins/verified_pure_explicit_obj
 covered	cross_tu/guarded.cpp	negative/xtu_guard_differs.cpp	negative/cross_tu.sh	-	-
 covered	cross_tu/guarded_client.cpp	negative/xtu_nested_guard_differs.cpp	negative/cross_tu.sh	-	-
 covered	multiple_inheritance.cpp	negative/multiple_inheritance_claims.cpp	negative/multiple_inheritance.sh	-	-
+covered	base_objects.cpp	negative/base_objects_claims.cpp	negative/base_objects.sh	-	-
 covered	downcasts.cpp	negative/downcasts_claims.cpp	negative/downcasts.sh	-	-
 twin	shared_headers/half.cpp	negative/twins/shared_headers_half.cpp	error \[kernel-rejection\]: return path 'half path [0-9]+' does not satisfy its contract	-	-
 twin	shared_headers/consumer.cpp	negative/twins/shared_headers_consumer.cpp	error \[kernel-rejection\]: return path 'halved path [0-9]+' does not satisfy its contract	shared_headers/half.cpp	-

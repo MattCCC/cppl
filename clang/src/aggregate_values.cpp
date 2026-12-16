@@ -405,7 +405,7 @@ std::optional<std::string> user_provided_copy(CXType type, Copying copying, unsi
 // type everywhere but a scoped local, which such a list initializes directly
 // (types.cpp, DestructorModel::Scoped).
 CXCursor braced_list(CXCursor initializer) {
-    if (clang_Cursor_isNull(initializer) != 0) {
+    if (clang_Cursor_isNull(initializer) != 0 || bridge::handed_upcast(initializer).has_value()) {
         return clang_getNullCursor();
     }
     const CXCursor stripped = strip_parens(initializer);
@@ -452,7 +452,13 @@ std::expected<CXCursor, std::string> copied_operand(CXCursor construction, Destr
     if (std::optional<std::string> user = user_provided_copy(constructed)) {
         return std::unexpected(*user);
     }
-    const CXCursor operand = designated_object(clang_Cursor_getArgument(construction, 0));
+    // A copy of an object of a class deriving from this one copies its base
+    // subobject, which is the value the conversion to the base has.
+    const CXCursor argument = clang_Cursor_getArgument(construction, 0);
+    if (bridge::handed_upcast(argument).has_value()) {
+        return argument;
+    }
+    const CXCursor operand = designated_object(argument);
     const Type copied = convert_type(clang_getCursorType(operand), 0, ReferenceModel::Opaque, nullptr, destructors);
     if (!same_modeled_value(type, copied)) {
         return std::unexpected(what + " '" + name + "' from a value of type '" + copied.spelling + "' is not modeled");
@@ -464,7 +470,7 @@ std::expected<CXCursor, std::string> copied_operand(CXCursor construction, Destr
 // recorded is never discarded here.
 CXCursor copied_value(CXCursor cursor) {
     CXCursor current = cursor;
-    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+    for (unsigned depth = 0; depth < kMaxExpressionDepth && !bridge::handed_upcast(current).has_value(); ++depth) {
         const CXCursor stripped = strip_parens(current);
         if (!constructs(stripped)) {
             return current;

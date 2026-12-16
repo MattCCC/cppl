@@ -973,7 +973,7 @@ Normative sources: `CLASS-015` (Annex F.5.1), `CONSTRUCT-148`–`CONSTRUCT-151`
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
-| bridge | Decide whether a class decomposes, or why it does not (`base_decomposition`, `decomposed_bases`): every base holds only data, a polymorphic class has no virtual base, no base is a subobject twice, and no two members, its bases' included, share a name; list its members as one list, each virtual base's first in initialization order, then each other base's in the order Clang lays them out, then its own, checked against the offsets Clang reports (`decomposed_fields`, `record_fields`); refuse a class that does not decompose where it is converted (`convert_type`); find a base member's position in a derived class's list by its declaration (`base_positions`) and renumber an access through it (`field_index_of`, `enclosing_object_class`, `finish_receiver`); assemble the base's value from a derived object's components at those positions at a conversion to a reference to the base, implicit, written or a `dynamic_cast` (`base_upcast`, `upcast_value`, `class_cast_value`, `implicit_upcast_value`); model a downcast only where the object beneath its upcasts is of the class cast to or derives from it, and refuse every other downcast, dynamic_cast and typeid by name (`downcast_origin`, `most_derived_object`, `unknown_dynamic_type`, `dynamic_cast_refusal`); initialize a derived aggregate's bases from their own braced elements, value-initializing a base left out, and value-initialize a class `T{}` or `T()` initializes without a constructor (`collect_leaves`, `implicitly_value_initializes`, `value_initialized`); take a derived class's members as its receiver's places (`base_storage`); hand a base to a call by reference only where the call may write none of the derived object (`handed_upcast`, `evaluate`). | `clang/src/base_subobjects.cpp`, `clang/src/places.hpp`, `clang/src/types.cpp`, `clang/src/access.cpp`, `clang/src/signature.cpp`, `clang/src/expressions.cpp`, `clang/src/base_upcasts.cpp`, `clang/src/refused_casts.cpp`, `clang/src/calls.cpp`, `clang/src/declarations.cpp`, `clang/src/value_initialization.cpp`, `clang/src/aggregate_values.cpp` |
+| bridge | Decide whether a class decomposes, or why it does not (`base_decomposition`, `decomposed_bases`): every base holds only data, a polymorphic class has no virtual base, no base is a subobject twice, and no two members, its bases' included, share a name; list its members as one list, each virtual base's first in initialization order, then each other base's in the order Clang lays them out, then its own, checked against the offsets Clang reports (`decomposed_fields`, `record_fields`); refuse a class that does not decompose where it is converted (`convert_type`); find a base member's position in a derived class's list by its declaration (`base_positions`) and renumber an access through it (`field_index_of`, `enclosing_object_class`, `finish_receiver`); assemble the base's value from a derived object's components at those positions at a conversion to a reference to the base, implicit, written or a `dynamic_cast` (`base_upcast`, `upcast_value`, `class_cast_value`, `implicit_upcast_value`); model a downcast only where the object beneath its upcasts is of the class cast to or derives from it, and refuse every other downcast, dynamic_cast and typeid by name (`downcast_origin`, `most_derived_object`, `unknown_dynamic_type`, `dynamic_cast_refusal`); initialize a derived aggregate's bases from their own braced elements, value-initializing a base left out, and value-initialize a class `T{}` or `T()` initializes without a constructor (`collect_leaves`, `implicitly_value_initializes`, `value_initialized`); take a derived class's members as its receiver's places (`base_storage`); hand a base to a call by reference as the places of its members, and copy it out of a derived object as their value (`handed_object`, `argument_group`, `copied_operand`, `lower_whole_assignment`); hand a base of an object followed whole only where the call may write none of it (`handed_upcast`, `evaluate`). | `clang/src/base_subobjects.cpp`, `clang/src/places.hpp`, `clang/src/types.cpp`, `clang/src/access.cpp`, `clang/src/signature.cpp`, `clang/src/expressions.cpp`, `clang/src/base_upcasts.cpp`, `clang/src/refused_casts.cpp`, `clang/src/calls.cpp`, `clang/src/declarations.cpp`, `clang/src/value_initialization.cpp`, `clang/src/aggregate_values.cpp`, `clang/src/aggregate_effects.cpp`, `clang/src/write_scan.cpp` |
 | kernel, erasure | Unchanged. | — |
 
 ### Required behavior
@@ -994,12 +994,15 @@ a downcast to D&             modeled where the object beneath its upcasts is
 an aggregate initializer     gives each base its own braced element, and
                              value-initializes a base it leaves out
 T{} and T()                  value-initialize a class without a constructor
-a base handed by reference   read at the value it had; refused where the call
-                             may write it or a write of the call may reach it
+a base handed by reference   the places of its members, which the call may
+                             write and no others; refused to unsafe code and,
+                             of an object followed whole, to a call that may
+                             write it
+a copy of a base             its members' values, never the object's first
+                             ones
 a base member call           runs on the places of the base subobject
 other bases, pointer         a repeated base, a polymorphic class with a
-upcasts and downcasts,       virtual base and typeid are refused
-copies of a base
+upcasts and downcasts        virtual base and typeid are refused
 ```
 
 ### Existing surface
@@ -1009,6 +1012,8 @@ tests/fixtures/base_conversion.cpp      one base: every accepted form
 tests/fixtures/multiple_inheritance.cpp several bases, virtual bases, a diamond,
                                         constructors and value-initialization
 tests/fixtures/downcasts.cpp            downcasts and the dynamic_cast upcast
+tests/fixtures/base_objects.cpp         bases written by calls, assigned and copied;
+                                        tests/e2e/base_objects.sh, tests/negative/base_objects.sh
 tests/e2e/base_conversion.sh            counts, output, erasure in c++17/20/23
 tests/e2e/multiple_inheritance.sh       counts, output, erasure in c++17/20/23
 tests/e2e/downcasts.sh                  counts, output, erasure in c++17/20/23
@@ -1019,9 +1024,7 @@ tests/fixtures/subset/x148..x151        Annex X rows with their refused twins
 ```
 
 Not built: a `dynamic_cast` that tests a dynamic type, `typeid`, a polymorphic
-class with a virtual base, a repeated base, pointer upcasts and downcasts,
-copies of a base,
-and a base handed to a call that may write it.
+class with a virtual base, a repeated base, and pointer upcasts and downcasts.
 
 ---
 

@@ -356,8 +356,8 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     // of places one reference parameter designates (TRUST.md
     // TCB-AGGREGATE-001).
     std::vector<aggregates::ArgumentGroup> groups;
-    // The arguments handing the callee a derived object as one of its bases,
-    // each with that object.
+    // The arguments handing the callee to read, as one of its bases, a derived
+    // object this body does not track member by member, each with that object.
     std::vector<std::pair<CXCursor, CXCursor>> upcasts;
     // The locals declared without an initializer the call is handed by
     // mutable reference while they hold no value yet, each with its position
@@ -407,24 +407,35 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
                           " binds storage this call does not name, which is not modeled (SPEC.md R.16)");
         }
         // A derived object handed on as a base of its class is the base's
-        // value assembled from its members the base's are (TRUST.md
-        // TCB-OBJ-013), whose post-state no place of this body states: the
-        // callee may not write it, and no write of the call may reach it.
-        if (const std::optional<CXCursor> derived = bridge::handed_upcast(argument)) {
-            if (source::may_write(passing) || unsafe_callee) {
-                return reject("'" + qualified_name_of(callee) + "' may write the derived object handed to it as " +
-                              "its base '" + handed_base(argument) +
-                              "', and the post-state of a base subobject is not modeled (SPEC.md CLASS-015)");
-            }
-            upcasts.emplace_back(argument, *derived);
+        // value assembled from its members the base's are, which the callee may
+        // write and no others (CLASS-021, TRUST.md TCB-OBJ-013); unsafe code
+        // may write the rest of the object too.
+        const CXType bound = clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(params[index])));
+        const std::optional<CXCursor> derived = bridge::handed_upcast(argument);
+        if (derived.has_value() && unsafe_callee) {
+            return reject("'" + qualified_name_of(callee) + "' has unsafe code that may write the derived object " +
+                          "handed to it as its base '" + handed_base(argument) +
+                          "' beyond that base, which is not modeled (SPEC.md CLASS-015)");
+        }
+        // A base with no member holds nothing a call could change.
+        if (derived.has_value() && bridge::record_fields(bound).empty() &&
+            bridge::base_upcast(bound, clang_getCursorType(bridge::handed_object(argument)))) {
             continue;
         }
-        if (std::optional<aggregates::ArgumentGroup> group = aggregates::argument_group(
-                argument, clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(params[index]))), state,
-                frame_of(signature))) {
+        if (std::optional<aggregates::ArgumentGroup> group =
+                aggregates::argument_group(argument, bound, state, frame_of(signature))) {
             group->argument = offset + static_cast<std::uint32_t>(index);
             group->writable = source::may_write(passing);
             groups.push_back(std::move(*group));
+            continue;
+        }
+        if (derived.has_value()) {
+            if (source::may_write(passing)) {
+                return reject("'" + qualified_name_of(callee) + "' may write the derived object handed to it as " +
+                              "its base '" + handed_base(argument) +
+                              "', which this body does not track member by member (SPEC.md CLASS-015)");
+            }
+            upcasts.emplace_back(argument, *derived);
             continue;
         }
         std::optional<std::size_t> target;
@@ -726,7 +737,9 @@ std::optional<Expr> BodyLowering::lower_call(CXCursor statement, const Continuat
         // `a = {x, y}` and `a = T{x, y}` form the value the list initializes,
         // every member of it, before the assignment reads any (C++
         // [expr.assign]).
-        const CXCursor list = aggregates::braced_list(designated_object(clang_Cursor_getArgument(statement, 1)));
+        const CXCursor given = clang_Cursor_getArgument(statement, 1);
+        const CXCursor list =
+            aggregates::braced_list(bridge::handed_upcast(given).has_value() ? given : designated_object(given));
         if (clang_Cursor_isNull(list) == 0) {
             return lower_braced(list, "assigned value", locals, statement,
                                 [&](const Expr& whole, const Locals& state) -> std::optional<Expr> {

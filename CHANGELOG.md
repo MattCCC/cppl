@@ -66,6 +66,10 @@ the only assurance for production code (`README.md`, "Status").
   destructor; a verified virtual destructor is checked against the one it overrides. A
   virtual call in a constructor or a destructor, and one on a variable, a parameter or a
   member, is verified whatever another unit declares (CLASS-016, CLASS-017, CLASS-019).
+- A call may write a base of a derived object it is handed, implicitly or by a cast, and
+  a derived object may be copied into an object of a base's class by initialization,
+  assignment, argument or return; the other members keep their values (CLASS-015,
+  CLASS-021).
 - A verified constructor may throw, catch and call what may throw: an exception leaving its
   body destroys the members and bases it constructed, each destructor proven there
   (CLASS-004, CLASS-020, EXCEPT-001).
@@ -614,6 +618,14 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   provides, with nothing owed and none of its effects stated. An operation of a
   `std::optional`, `std::variant` or `std::expected` that may destroy such a payload is
   refused (CLASS-020; `negative_sum_type_operations`).
+- Soundness: `right = both;`, with `both` of a class deriving from that of `right`, took
+  the first members of `both`, not those of the base assigned, so a function returning
+  `right.right` was proven to return `both.left` (CLASS-015; `negative_base_objects`).
+- Soundness: an `unsafe` block could change a parameter the body does not follow member by
+  member through a cast, a conditional expression, a range `for`, a structured binding, a
+  `const` reference whose `const` it casts away, a function pointer or a callee with
+  unsafe code, and the parameter kept its value after it. Such a block is refused as one
+  naming the member is (UNSAFE-005; `negative_unsafe_boundary`).
 - Soundness: attributes Clang compiles a function by were accepted on verified
   functions with nothing proving them. With `[[gnu::pure]]` on a function that writes
   its argument, a caller proven to return 2 printed 1. `noreturn`, `const`, `pure`,
