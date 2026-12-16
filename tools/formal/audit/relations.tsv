@@ -1,0 +1,31 @@
+# The relations that say one model refines or corresponds to another and that
+# some audited theorem takes as a premise. Found by name (relations.awk), so a
+# new one is refused until it is recorded here.
+#
+# discharged   the named theorem concludes it, under no such relation that is
+#              not itself discharged, and never under itself
+# parameter    a theory over any relation of the kind. Only the modules named
+#              may assume it, so nothing about the kernel can be conditional
+#              on it
+# open         assumed and not proven; keeps --complete from passing
+#
+#relation	status	by	why
+value_step_refines	discharged	NativeWitnesses.builder_value_step	the recursion of the arithmetic builder, closed on its fuel
+variable_step_refines	discharged	NativeWitnesses.builder_variable_step	the same
+conversion_step_refines	discharged	NativeWitnesses.builder_conversion_step	the same
+division_step_refines	discharged	NativeWitnesses.builder_division_step	the same
+value_corresponds	discharged	NativeRecursiveBuilder.recursive_value_with_terms_corresponds	the whole value procedure
+builder_correspondence	discharged	NativeAtomicBuilder.atomic_builder_correspondence	for the builder over atoms; the full one is at an explicit depth
+builder_correspondence_at	discharged	NativeBooleanBuilder.boolean_builder_with_terms_correspondence	the builder as configured
+physical_refines	discharged	NativePhysicalFrames.physical_under_refines	the checker over the physical frames, closed on its fuel
+frame_contract	discharged	NativeCheckerFrames.frame_guard_contract	each frame action; the theorem is the one for the depth guard
+primitive_contract	discharged	NativePrimitiveExecution.extended_primitive_contract	the primitives the normalizer is run with
+step_refines	discharged	NativeNormalizerExecution.normalize_run_refines	the normalizer, closed on its fuel
+decode_contract	discharged	NativeTypeAdmission.native_type_admission_refines	the decoder of types
+refines_contract	parameter	NativeDispatchContracts	overriding of virtual members; the kernel has none
+site_refines	parameter	RefinementTranslation	translation validation, per site
+simulation	parameter	RefinementTrace	simulation between any two transition systems
+backward_simulation	parameter	RefinementTrace	the same, backwards
+contract	parameter	RefinementComputation	contracts of any computation
+body_contract	parameter	RefinementModules	contracts of any module
+local_recursive_contract	parameter	RefinementModules	the same, under recursion
