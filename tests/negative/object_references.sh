@@ -7,7 +7,7 @@
 # names an object, the value a body that lost the aliasing would have: one from
 # before a write through the other name, a sibling's, or the source's of a
 # temporary. `object_references_refused` binds a reference to an object chosen
-# by a condition, a refined or unreadable pointee, a base subobject, shared
+# by a condition, an unreadable pointee, a base subobject, shared
 # storage, an object without the refinement the reference states, itself, or an
 # element past the array's last,
 # copies the object into a lambda, and writes and reads it unsequenced. Each is
@@ -97,7 +97,8 @@ for standard in c++17 c++20 c++23; do
         "$(unmet captured 126 136)" \
         "$(unmet Meter::reset 142 147)" \
         "claims\\.cpp:158:5: $owed" \
-        "claims\\.cpp:166:20: $owed"
+        "claims\\.cpp:166:20: $owed" \
+        "claims\\.cpp:175:5: $owed"
 
     refuse object_references_refused "$standard" \
         "$(unstated chosen 24:19 "$unbound")" \

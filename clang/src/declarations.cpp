@@ -415,6 +415,9 @@ std::optional<Expr> BodyLowering::lower_object_reference(CXCursor declaration, c
             return reject(stated.error().message);
         }
         auto held = declared_refinements(bound->named, *refinements);
+        if (held && held->empty()) {
+            held = selected_refinements(object);
+        }
         if (!held) {
             return reject(held.error());
         }

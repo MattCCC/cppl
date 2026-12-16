@@ -296,8 +296,8 @@ std::optional<Expr> member_at(Expr whole, const std::vector<PlaceStep>& path) {
 }
 
 Expr object_at(const Locals& locals, const Frame& frame, CXCursor declaration, const std::vector<PlaceStep>& path,
-               const Type& type, CXCursor at) {
-    return assemble_object(locals, frame, declaration, path, {}, type, spelled_access(declaration, path), at);
+               const Type& type, CXCursor at, const std::vector<Expr>& terms) {
+    return assemble_object(locals, frame, declaration, path, terms, type, spelled_access(declaration, path), at);
 }
 
 // Its name, then each member or element the path selects, `[?]` for one selected

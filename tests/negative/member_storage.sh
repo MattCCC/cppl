@@ -308,10 +308,10 @@ verified void set(Gauge& g, unsigned x)
 int main() { return 0; }
 CPP
 
-# A refinement of the whole object is not followed member by member, where a
-# write to one member would never be charged the object's predicate: no member
-# of it is storage this body writes.
-refused refined_object_written "this member's object is not tracked storage of this body" <<'CPP'
+# SPEC: REFINEOBL-002
+# A write to a member of an object refined whole owes the object's predicate of
+# what it leaves, though it names only the member.
+refused refined_object_written "not shown to satisfy refinement type 'Ordered'" <<'CPP'
 struct Range {
     unsigned lo;
     unsigned hi;
@@ -326,9 +326,8 @@ verified void invert(Ordered& r)
 int main() { return 0; }
 CPP
 
-# Kept as one place, the refined object is still caller storage: a write through
-# another reference may reach it, and its member is not read at the value it
-# arrived with afterwards.
+# The refined object is caller storage: a write through another reference may
+# reach it, and its member is not read at the value it arrived with afterwards.
 refused refined_object_stale "$false_claim" <<'CPP'
 struct Range {
     unsigned lo;

@@ -668,8 +668,34 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     // A struct handed by reference leaves one post-state value, of which only
     // the callee's postcondition is supposed (TRUST.md TCB-AGGREGATE-001).
     const aggregates::GroupCall struct_call{cursor, callee, unsafe_callee, &groups, &targets, reached_by_a_write};
+    std::vector<std::uint32_t> entered;
+    entered.reserve(state.size());
+    for (const Local& entry : state) {
+        entered.push_back(entry.version);
+    }
     if (StructHooks hooks(*this); !aggregates::post_states(hooks, struct_call, state, invalidated, call->effects)) {
         return std::nullopt;
+    }
+    // What `reached` owes after the call (refined_objects.cpp), where the
+    // places at `written` are the ones of it the callee writes. One that may
+    // write through a pointer, or through unsafe code, may reach it otherwise.
+    const auto settle = [&](const std::vector<std::size_t>& written, std::size_t reached, std::uint32_t before) {
+        std::vector<const Local*> writers;
+        for (const std::size_t place : written) {
+            if (!through_pointer && !unsafe_callee && may_alias(state[place], state[reached])) {
+                writers.push_back(&state[place]);
+            }
+        }
+        settle_reached(writers, state[reached], before);
+    };
+    // An element formed at a term inside a struct the callee may write is one
+    // of the struct's own.
+    for (const aggregates::ArgumentGroup& group : groups) {
+        for (const std::size_t other : group.others) {
+            if (state[other].version != entered[other]) {
+                settle(group.leaves, other, entered[other]);
+            }
+        }
     }
     // Every other place of the object may have been written as well: the
     // callee's leaves are the storage its contract speaks of, and whatever
@@ -687,7 +713,9 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
                 !std::equal(object->path.begin(), object->path.end(), entry.path.begin())) {
                 continue;
             }
+            const std::uint32_t before = state[other].version;
             state[other].version = next_version++;
+            settle(written_storage, other, before);
             invalidated.push_back(other);
         }
     }
@@ -701,7 +729,9 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
             continue;
         if (std::ranges::any_of(written_storage,
                                 [&](std::size_t written) { return may_alias(state[written], state[other]); })) {
+            const std::uint32_t before = state[other].version;
             state[other].version = next_version++;
+            settle(written_storage, other, before);
             invalidated.push_back(other);
         }
     }

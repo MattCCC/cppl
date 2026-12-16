@@ -86,6 +86,7 @@ add_library(cppl_clang STATIC
     src/range_elements.cpp
     src/range_for.cpp
     src/refined_objects.cpp
+    src/refined_pointees.cpp
     src/refinements.cpp
     src/refused_casts.cpp
     src/resource_admission.cpp

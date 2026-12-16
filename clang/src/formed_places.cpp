@@ -116,29 +116,6 @@ bool runs_along(const Local& candidate, CXCursor declaration, const std::vector<
 
 } // namespace
 
-// Why a write of part of the object `pointer` designates, or by a member
-// function called on it, could leave a refinement its type states of the whole
-// object unowed: nothing follows that object member by member, so nothing owes
-// it of what the write leaves (SPEC.md Annex I.6, REFINEOBL-002).
-std::optional<std::string> BodyLowering::refined_pointee(CXCursor pointer) const {
-    if (refinements == nullptr) {
-        return std::nullopt;
-    }
-    const CXType pointee = clang_getPointeeType(clang_getCursorType(pointer));
-    Type object = convert_type(pointee, 0, ReferenceModel::Opaque, refinements);
-    auto stated = refinements_of(pointer, pointee, *refinements);
-    const std::string spelled = take(clang_getCursorSpelling(pointer));
-    if (!stated) {
-        return "the pointee of '" + spelled + "' has " + stated.error().message;
-    }
-    object.refinements = std::move(*stated);
-    if (!refines_an_object(object)) {
-        return std::nullopt;
-    }
-    return "'" + spelled + "' designates an object of type '" + take(clang_getTypeSpelling(pointee)) +
-           "', which states a refinement of a whole object; writing a part of one through a pointer is not modeled, "
-           "since the refinement could not be owed of what the write leaves";
-}
 
 // What the subscripts of `access`, an access through a pointer under the
 // capability `stated`, select at and owe.
@@ -307,8 +284,8 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
     }
     const bool region = access->indexes_region;
     if (required == Capability::Kind::Writable && access->path.size() > (region ? 1U : 0U)) {
-        if (std::optional<std::string> unowed = refined_pointee(declaration)) {
-            rejection = std::move(*unowed);
+        const std::vector<Expr> indices = existing ? state[*existing].index_value : bounds->indices;
+        if (!form_refined_pointee(*access, terms, root, version, indices, state)) {
             return std::nullopt;
         }
     }
@@ -382,6 +359,7 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
     entry.pointer = root;
     entry.pointer_version = version;
     entry.spelling = "*" + spelled;
+    entry.refinement_owed = entry.version;
     entry.symbolic = !bounds->indices.empty();
     entry.index_value = std::move(bounds->indices);
     entry.extent = std::move(bounds->extents);
@@ -495,7 +473,9 @@ std::uint64_t BodyLowering::tracked_extent(const Locals& state, CXCursor declara
 // The place `path` leads to in the object `declaration` names, whose steps that
 // select at a term select at `terms`: one this path formed already at those
 // terms, or a new one owing each of them below the extent of the array it
-// indexes.
+// indexes. Inside an element whose type states a refinement of it whole, every
+// place of that element is formed, since a write to one owes it of them all
+// (refined_objects.cpp).
 std::optional<std::size_t> BodyLowering::symbolic_element_at(Locals& state, CXCursor declaration,
                                                              const std::vector<PlaceStep>& path,
                                                              std::vector<Expr> terms) {
@@ -535,39 +515,65 @@ std::optional<std::size_t> BodyLowering::symbolic_element_at(Locals& state, CXCu
         }
         extents.push_back(extent);
     }
-    const auto leaf = std::ranges::find_if(state, [&](const Local& candidate) {
-        return candidate.path.size() == path.size() && runs_along(candidate, declaration, path, path.size());
-    });
-    Local entry;
-    entry.declaration = declaration;
-    entry.version = next_version++;
-    entry.type = leaf != state.end() ? leaf->type : declared_place_type(declaration, path, state);
-    entry.path = path;
-    entry.spelling = aggregates::spelled_access(declaration, path);
-    entry.symbolic = true;
-    // The obligation compares an index against the extent, so the extent
-    // is stated at the index's own type: this array's extent is a count
-    // Clang resolved, and it enters the comparison as the literal it is
-    // rather than as a separately typed quantity (SPEC.md STORAGE-005).
-    for (std::size_t step = 0; step < terms.size(); ++step) {
-        entry.extent.push_back(count_of(extents[step], terms[step]));
+    const auto placed = [&](const std::vector<PlaceStep>& to) {
+        const auto leaf = std::ranges::find_if(state, [&](const Local& candidate) {
+            return candidate.path.size() == to.size() && runs_along(candidate, declaration, to, to.size());
+        });
+        Local entry;
+        entry.declaration = declaration;
+        entry.version = next_version++;
+        entry.type = leaf != state.end() ? leaf->type : declared_place_type(declaration, to, state);
+        entry.path = to;
+        entry.spelling = aggregates::spelled_access(declaration, to);
+        entry.symbolic = true;
+        entry.refinement_owed = entry.version;
+        // The obligation compares an index against the extent, so the extent
+        // is stated at the index's own type: this array's extent is a count
+        // Clang resolved, and it enters the comparison as the literal it is
+        // rather than as a separately typed quantity (SPEC.md STORAGE-005).
+        for (std::size_t step = 0; step < terms.size(); ++step) {
+            entry.extent.push_back(count_of(extents[step], terms[step]));
+        }
+        entry.index_value = terms;
+        // An element of caller storage -- the implicit object's, above all --
+        // is caller storage too: another reference may reach it, and nothing
+        // closes the accounting of its writes here (SPEC.md CLASS-010).
+        entry.external = std::ranges::any_of(state, [&](const Local& candidate) {
+            return candidate.external && clang_equalCursors(candidate.declaration, declaration) != 0;
+        });
+        entry.read_only = std::ranges::any_of(state, [&](const Local& candidate) {
+            return candidate.read_only && clang_equalCursors(candidate.declaration, declaration) != 0;
+        });
+        // An element of an array some of whose elements are not yet assigned is
+        // assigned exactly when the element its index selects is (SPEC.md
+        // DEFINEDBEHAVIOR-010).
+        entry.assigned = !selects_unassigned(state, entry);
+        return entry;
+    };
+    const std::optional<RefinedElement> element = refined_element(declaration, path);
+    std::vector<Local> formed;
+    if (element && std::ranges::none_of(element->leaves, [&](const std::vector<PlaceStep>& leaf) {
+            return find_symbolic(state, declaration, leaf, terms).has_value();
+        })) {
+        for (const std::vector<PlaceStep>& leaf : element->leaves) {
+            formed.push_back(placed(leaf));
+        }
+        // The first one formed owes the bounds for all.
+        for (std::size_t leaf = 1; leaf < formed.size(); ++leaf) {
+            formed[leaf].extent.clear();
+        }
+        hold_refinement(*element, placed(element->prefix), state, formed);
+    } else {
+        formed.push_back(placed(path));
     }
-    entry.index_value = std::move(terms);
-    // An element of caller storage -- the implicit object's, above all -- is
-    // caller storage too: another reference may reach it, and nothing
-    // closes the accounting of its writes here (SPEC.md CLASS-010).
-    entry.external = std::ranges::any_of(state, [&](const Local& candidate) {
-        return candidate.external && clang_equalCursors(candidate.declaration, declaration) != 0;
-    });
-    entry.read_only = std::ranges::any_of(state, [&](const Local& candidate) {
-        return candidate.read_only && clang_equalCursors(candidate.declaration, declaration) != 0;
-    });
-    // An element of an array some of whose elements are not yet assigned is
-    // assigned exactly when the element its index selects is (SPEC.md
-    // DEFINEDBEHAVIOR-010).
-    entry.assigned = !selects_unassigned(state, entry);
-    state.push_back(std::move(entry));
-    return state.size() - 1;
+    std::size_t reached = state.size();
+    for (Local& entry : formed) {
+        if (entry.path == path) {
+            reached = state.size();
+        }
+        state.push_back(std::move(entry));
+    }
+    return reached;
 }
 
 std::optional<std::size_t> BodyLowering::find_symbolic(const Locals& locals, CXCursor declaration,
@@ -748,8 +754,7 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
         std::vector<Capability::Kind> required{Capability::Kind::Readable};
         if (source::may_write(receiver->passing(leaf))) {
             required.push_back(Capability::Kind::Writable);
-            if (std::optional<std::string> unowed = refined_pointee(object->declaration)) {
-                rejection = std::move(*unowed);
+            if (!register_refined_pointee(object->declaration)) {
                 return std::nullopt;
             }
         }
@@ -775,6 +780,7 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
         entry.path = std::move(*path);
         entry.pointer = root->first;
         entry.pointer_version = root->second;
+        entry.refinement_owed = entry.version;
         entry.symbolic = !bounds->indices.empty();
         entry.index_value = std::move(bounds->indices);
         constexpr std::string_view implicit = "this->";

@@ -80,10 +80,12 @@ bool leaf_paths(const Type& type, const std::vector<PlaceStep>& prefix, std::vec
 [[nodiscard]] bool repeatable(const Expr& value);
 
 // The value the object `declaration` designates at `path`, of `type`, holds
-// where `at` stands, assembled from the places this body tracks it as; an
+// where `at` stands, assembled from the places this body tracks it as, those
+// selected at `terms` where steps of `path` select at a term; an
 // `Unsupported` expression naming the member it cannot state where it cannot.
 [[nodiscard]] Expr object_at(const Locals& locals, const Frame& frame, CXCursor declaration,
-                             const std::vector<PlaceStep>& path, const Type& type, CXCursor at);
+                             const std::vector<PlaceStep>& path, const Type& type, CXCursor at,
+                             const std::vector<Expr>& terms = {});
 
 // How the storage `declaration` designates at `path` is written, for a
 // diagnostic.

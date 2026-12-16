@@ -698,7 +698,9 @@ std::optional<Expr> BodyLowering::lower_unsafe(CXCursor block, CXCursor marker, 
     for (const std::size_t index : reached) {
         // The block may have replaced or ended a container's storage: every
         // view of it formed before is stale (STDMODEL-015).
+        const std::uint32_t before = state[index].version;
         new_generation(state[index], "the unsafe block at " + at);
+        settle_reached({}, state[index], before);
     }
     consumed_unsafe.push_back(name);
     const std::optional<source::SourceLocation> enclosing = revoked_by;
