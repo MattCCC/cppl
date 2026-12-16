@@ -547,10 +547,12 @@ void Projector::assemble() {
         projection.runtime.replace(lowering.span.offset, lowering.span.length, lowering.text);
     }
 
-    std::ranges::sort(edits, [](const Edit& lhs, const Edit& rhs) {
+    std::ranges::stable_sort(edits, [](const Edit& lhs, const Edit& rhs) {
         if (lhs.span.offset != rhs.span.offset)
             return lhs.span.offset < rhs.span.offset;
-        return lhs.span.length < rhs.span.length; // insert before replacing adjacent text
+        if (lhs.span.length != rhs.span.length)
+            return lhs.span.length < rhs.span.length; // insert before replacing adjacent text
+        return !lhs.opens_declaration && rhs.opens_declaration;
     });
 
     std::vector<std::size_t> declarations;

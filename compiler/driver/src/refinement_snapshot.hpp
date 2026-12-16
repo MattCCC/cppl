@@ -648,9 +648,9 @@ inline std::vector<std::vector<std::string>> contract_probe_rows(const frontend:
         if (projected.function_index >= syntax.verified_functions.size())
             continue;
         const auto& declaration = syntax.verified_functions[projected.function_index];
-        if (declaration.member || declaration.constructor || declaration.destructor ||
-            declaration.template_header.length != 0 || !projected.dependent_result.name.empty() ||
-            !projected.dependent_parameters.empty() || !projected.measure_names.empty())
+        if (declaration.member || declaration.constructor || declaration.destructor || declaration.templated() ||
+            !projected.dependent_result.name.empty() || !projected.dependent_parameters.empty() ||
+            !projected.measure_names.empty())
             continue;
         const auto* post = declaration.postcondition();
         if (post == nullptr)

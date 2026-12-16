@@ -261,6 +261,17 @@ struct ProofDeclaration {
     std::vector<ProofStatement> statements;
 };
 
+// A parameter's type written with a placeholder, the `C auto` of
+// `const C auto&... xs`.
+struct PlaceholderType {
+    // From the type-constraint, where one is written, to the end of `auto`.
+    source::ByteSpan span;
+    // The type-constraint alone, and empty where none is written.
+    source::ByteSpan constraint;
+    // Whether the parameter is a pack.
+    bool pack = false;
+};
+
 // verified [pure] T f(params) [expects (P)] ensures (Q) { body }  (GRAMMAR.md 6)
 //
 // The contract is carried here as spans. What it means is decided once Clang
@@ -327,6 +338,20 @@ struct VerifiedFunction {
     // is checked directly and its probes are ordinary functions (SPEC.md
     // TEMPLATE-001).
     bool explicit_specialization = false;
+
+    // Where the declaration begins, its specifiers and attributes included and
+    // its template header left out.
+    std::size_t declaration_offset = 0;
+
+    // Each parameter declared with a placeholder, in order. One makes the
+    // function a template whatever its declaration says, with a type parameter
+    // after those of its header, if it has one (C++ [dcl.fct]).
+    std::vector<PlaceholderType> placeholders;
+
+    // Whether the declaration is a template's, or a specialization's of one.
+    [[nodiscard]] bool templated() const {
+        return template_header.length != 0 || !placeholders.empty();
+    }
 
     // The clauses, and the region of text they occupy between the parameter
     // list and the body. The region is removed from both projections: a

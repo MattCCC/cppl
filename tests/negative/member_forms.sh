@@ -9,9 +9,10 @@
 # from `auto` after one is refused as any deduced one is. A static member
 # function called through an object whose evaluation is not modeled -- the
 # result of a call, an element, a thread-local variable, a conditional -- is
-# refused by name rather than read with the object dropped. An explicit object
-# parameter whose type is deduced is refused by name, and so is one whose type
-# names a template parameter no call fixes. A static operator and an explicit object member function are
+# refused by name rather than read with the object dropped. A member whose
+# explicit object parameter's type is deduced, or names a template parameter, is
+# checked at each specialization a call makes, and refused where none does. A
+# static operator and an explicit object member function are
 # verified as the calls they are, so a claim their contracts do not support is
 # refused like any other: an argument read at another parameter's position, a
 # write through a reference, in an unsafe block too, a default argument, a
@@ -229,10 +230,11 @@ check
 
 # SPEC: CLASS-003, CLASS-015
 # An explicit object parameter whose type is deduced makes the member a
-# function template without a header naming what its contract is checked at.
+# function template, whose contract is checked at each specialization a call
+# makes, and these are never called.
 begin deduced
 
-case_of forwarding 'this auto&&' "unsupported-semantics]: a verified member function whose explicit object parameter has a deduced type is not verified by this implementation" <<'CPP'
+case_of forwarding 'bump(this auto' "unsupported-semantics]: verified function template 'bump' is not instantiated in this translation unit" <<'CPP'
 struct Counter {
     unsigned count;
 
@@ -246,7 +248,7 @@ struct Counter {
 
 CPP
 
-case_of by_value 'this auto self' "unsupported-semantics]: a verified member function whose explicit object parameter has a deduced type is not verified by this implementation" <<'CPP'
+case_of by_value 'get(this auto' "unsupported-semantics]: verified function template 'get' is not instantiated in this translation unit" <<'CPP'
 struct Reading {
     unsigned value;
 

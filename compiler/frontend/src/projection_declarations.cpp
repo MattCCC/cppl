@@ -74,9 +74,10 @@ ResultType result_type(const TokenStream& stream, const VerifiedFunction& verifi
 
 } // namespace
 
-// The parameters `written` states, each default argument left out and each
-// dependent type replaced by its carrier. Everything kept is copied from the
-// scanned text, comments and attributes included. A dependent type or a default
+// The parameters `written` states, each default argument left out, each
+// dependent type replaced by its carrier and each placeholder by the type
+// parameter it stands for. Everything kept is copied from the scanned text,
+// comments and attributes included. A dependent type, a placeholder or a default
 // past the end of `written` belongs to a parameter it does not state.
 Generated Projector::formal_parameters(source::ByteSpan written,
                                        const std::vector<detail::DependentParameterProjection>& dependent,
@@ -86,9 +87,11 @@ Generated Projector::formal_parameters(source::ByteSpan written,
         std::string_view replacement;
     };
     std::vector<Cut> cuts;
-    cuts.reserve(dependent.size() + defaults.size());
+    cuts.reserve(dependent.size() + placeholders.size() + defaults.size());
     for (const auto& parameter : dependent)
         cuts.push_back({parameter.type_span, parameter.carrier});
+    for (const auto& placeholder : placeholders)
+        cuts.push_back({placeholder.span, placeholder.name});
     for (const auto& value : defaults)
         cuts.push_back({value, {}});
     std::ranges::sort(cuts, {}, [](const Cut& cut) { return cut.span.offset; });
@@ -377,11 +380,37 @@ void Projector::project_contracts() {
         // repeat. A member needs no such declaration: a body sees every member
         // of its class.
         const bool defines = verified.body_open != 0;
-        const detail::templates::Header header = verified.template_header.length == 0
-                                                     ? detail::templates::Header{}
-                                                     : detail::templates::read_header(stream, verified.template_header);
+        const std::string suffix = std::to_string(index) + (options.unit_key.empty() ? "" : "_" + options.unit_key);
+        // C++ gives each placeholder of the parameter list an unnamed type
+        // parameter of the function, after those of its header. The analysis
+        // text declares the same template with that parameter written out, so
+        // that the probes and the body can name it (C++ [dcl.fct]). The program
+        // keeps what its author wrote.
+        placeholders.clear();
+        std::vector<detail::templates::AddedParameter> added;
+        for (const PlaceholderType& placeholder : verified.placeholders) {
+            std::string name = options.generated_prefix + "auto_" + suffix + "_" + std::to_string(added.size());
+            added.push_back({name, spelled_tokens(stream, placeholder.constraint), placeholder.pack});
+            edits.push_back(Edit{placeholder.span, name + resume_at(stream, placeholder.span.end())});
+            placeholders.push_back({placeholder.span, std::move(name)});
+        }
+        const detail::templates::Header header =
+            verified.templated() ? detail::templates::read_header(stream, verified.template_header, added)
+                                 : detail::templates::Header{};
+        // Where the declaration begins, its header included.
+        const std::size_t opening =
+            verified.template_header.length != 0 ? verified.template_header.offset : verified.declaration_offset;
+        if (!added.empty()) {
+            const std::size_t at = verified.template_header.length != 0 ? header.list_close : opening;
+            Edit introduced{source::ByteSpan{at, 0},
+                            verified.template_header.length != 0
+                                ? ", " + detail::templates::parameter_list(added) + resume_at(stream, at)
+                                : header.declared + resume_at(stream, at)};
+            introduced.opens_declaration = true;
+            edits.push_back(std::move(introduced));
+        }
         template_header = defines && !verified.member ? header.defined : header.declared;
-        template_parameters = verified.template_header.length != 0 && !verified.explicit_specialization;
+        template_parameters = verified.templated() && !verified.explicit_specialization;
         // A member with an explicit object parameter has no implicit object:
         // its probes are static members taking the object as the parameter it
         // is, without the `this` that only a member function's own declaration
@@ -394,7 +423,6 @@ void Projector::project_contracts() {
                 : source::ByteSpan{verified.explicit_object.end(),
                                    verified.parameters.end() - verified.explicit_object.end()};
 
-        const std::string suffix = std::to_string(index) + (options.unit_key.empty() ? "" : "_" + options.unit_key);
         std::string_view parameters = stream.spelling(probe_span);
         const std::size_t first = parameters.find_first_not_of(" \t\r\n");
         const std::size_t last = parameters.find_last_not_of(" \t\r\n");
@@ -654,8 +682,8 @@ void Projector::project_contracts() {
                     for (const std::string& measure : projected.measure_names) {
                         declare("auto", measure, parameter_list.text);
                     }
-                    declared += resume_at(stream, verified.template_header.offset);
-                    edits.push_back(Edit{source::ByteSpan{verified.template_header.offset, 0}, std::move(declared)});
+                    declared += resume_at(stream, opening);
+                    edits.push_back(Edit{source::ByteSpan{opening, 0}, std::move(declared)});
                 }
                 entry += forced_probes(verified, probes, header.arguments, verified.function_location);
             }
@@ -686,6 +714,7 @@ void Projector::project_contracts() {
     }
     template_header.clear();
     template_parameters = false;
+    placeholders.clear();
     implicit_object = false;
     static_probe = false;
 }

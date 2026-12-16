@@ -290,7 +290,47 @@ std::optional<std::string_view> parameter_name(const std::vector<Token>& tokens,
 
 } // namespace
 
-Header read_header(const TokenStream& stream, const source::ByteSpan& header) {
+std::string parameter_list(const std::vector<AddedParameter>& added) {
+    std::string list;
+    for (const AddedParameter& parameter : added) {
+        if (!list.empty()) {
+            list += ", ";
+        }
+        list += parameter.constraint.empty() ? "typename" : parameter.constraint;
+        list += parameter.pack ? "... " : " ";
+        list += parameter.name;
+    }
+    return list;
+}
+
+Header read_header(const TokenStream& stream, const source::ByteSpan& header,
+                   const std::vector<AddedParameter>& added) {
+    // A pack takes every argument written after it, so a parameter that follows
+    // one is fixed only by deduction, which naming a template does not do.
+    bool packed = false;
+    bool named = true;
+    std::string arguments;
+    const auto name = [&](std::string_view parameter, bool pack) {
+        named = named && !packed;
+        packed = packed || pack;
+        if (!arguments.empty()) {
+            arguments += ", ";
+        }
+        arguments += parameter;
+        arguments += pack ? "..." : "";
+    };
+    if (header.length == 0) {
+        Header stated;
+        stated.declared = "template <" + parameter_list(added) + ">";
+        stated.defined = stated.declared;
+        for (const AddedParameter& parameter : added) {
+            name(parameter.name, parameter.pack);
+        }
+        if (named) {
+            stated.arguments = std::move(arguments);
+        }
+        return stated;
+    }
     const std::vector<Token>& tokens = stream.tokens();
     const auto index_of = [&](std::size_t offset) {
         const auto at =
@@ -307,19 +347,22 @@ Header read_header(const TokenStream& stream, const source::ByteSpan& header) {
         return read;
     }
     const std::size_t close = *past - 1;
+    read.list_close = tokens[close].span.end() - 1;
     // A `>>` closing the header's own list closes one of the last parameter's
     // first, which goes with that parameter or with the default it ends.
     const bool shared = tokens[close].is_punctuator(">>");
     const std::vector<Parameter> parameters = parameters_between(tokens, first + 2, close);
 
+    std::string declared;
     std::string defined;
-    std::string arguments;
     bool omitted = false;
-    bool named = true;
     for (const Parameter& parameter : parameters) {
         if (!defined.empty()) {
+            declared += ", ";
             defined += ", ";
         }
+        declared += joined(tokens, parameter.begin, parameter.end);
+        declared += shared && parameter.end == close ? " >" : "";
         defined += joined(tokens, parameter.begin, parameter.value);
         if (shared && !parameter.defaulted() && parameter.end == close) {
             defined += " >";
@@ -329,25 +372,29 @@ Header read_header(const TokenStream& stream, const source::ByteSpan& header) {
                           (parameter.value >= parameter.begin + 2 && tokens[parameter.value - 2].is_punctuator("..."));
         // The closing `>` of a type constraint's arguments ends the parameter,
         // so nothing after them names it.
-        const std::optional<std::string_view> name = shared && !parameter.defaulted() && parameter.end == close
-                                                         ? std::nullopt
-                                                         : parameter_name(tokens, parameter);
-        if (!omitted && name.has_value()) {
-            if (!arguments.empty()) {
-                arguments += ", ";
-            }
-            arguments += *name;
-            arguments += pack ? "..." : "";
+        const std::optional<std::string_view> written = shared && !parameter.defaulted() && parameter.end == close
+                                                            ? std::nullopt
+                                                            : parameter_name(tokens, parameter);
+        if (!omitted && written.has_value()) {
+            name(*written, pack);
         } else if (parameter.defaulted() || pack) {
             omitted = true;
         } else {
             named = false;
         }
     }
-    read.defined = "template <" + defined + ">";
-    if (*past < last) {
-        read.defined += " " + joined(tokens, *past, last);
+    for (const AddedParameter& parameter : added) {
+        named = named && !omitted;
+        name(parameter.name, parameter.pack);
     }
+    if (!added.empty()) {
+        const std::string list = (parameters.empty() ? "" : ", ") + parameter_list(added);
+        declared += list;
+        defined += list;
+    }
+    const std::string constraint = *past < last ? " " + joined(tokens, *past, last) : std::string();
+    read.declared = "template <" + declared + ">" + constraint;
+    read.defined = "template <" + defined + ">" + constraint;
     if (named) {
         read.arguments = std::move(arguments);
     }

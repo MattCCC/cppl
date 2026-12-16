@@ -316,8 +316,9 @@ void Projector::project_path_splits() {
         // then refuses by name.
         if (split.function_index < syntax.verified_functions.size() && helped.insert(split.function_index).second) {
             const VerifiedFunction& verified = syntax.verified_functions[split.function_index];
-            const std::size_t before =
-                verified.template_header.length != 0 ? verified.template_header.offset : verified.keyword.offset;
+            const std::size_t before = verified.template_header.length != 0 ? verified.template_header.offset
+                                       : verified.placeholders.empty()      ? verified.keyword.offset
+                                                                            : verified.declaration_offset;
             std::string declared = "\n";
             declared += line_directive(verified.function_location.line, verified.function_location.file);
             declared += "template<class T, class = void> struct ";
@@ -455,8 +456,8 @@ void Projector::project_explicit_instantiations() {
             std::ranges::any_of(syntax.verified_functions, [&](const VerifiedFunction& candidate) {
                 // An instantiated member is found by the body instantiated for
                 // it, whatever access its name has here.
-                return candidate.template_header.length != 0 && !candidate.explicit_specialization &&
-                       !candidate.member && candidate.function_name == instantiation.function_name;
+                return candidate.templated() && !candidate.explicit_specialization && !candidate.member &&
+                       candidate.function_name == instantiation.function_name;
             });
         if (!verified_here) {
             continue;

@@ -278,8 +278,8 @@ CPPL_TEST(a_trailing_return_type_is_the_type_of_result) {
 // A member function whose first parameter is an explicit object parameter,
 // `this C& self` (C++23), has no implicit object: the `this` opening it is
 // recorded, and the parameters are the list as written. One whose explicit
-// object's type is deduced is a member function template, and is refused.
-CPPL_TEST(an_explicit_object_parameter_is_recorded_and_a_deduced_one_refused) {
+// object's type is deduced is a member function template.
+CPPL_TEST(an_explicit_object_parameter_is_recorded_and_a_deduced_one_is_a_template) {
     const std::string text =
         "struct C {\n"
         "    unsigned n;\n"
@@ -304,9 +304,48 @@ CPPL_TEST(an_explicit_object_parameter_is_recorded_and_a_deduced_one_refused) {
                                 "ensures (result == k) { return k; } };\n"}) {
         Recognized result;
         recognize(deduced, result);
-        CPPL_CHECK(result.engine.has_errors());
-        CPPL_CHECK(result.syntax.verified_functions.empty());
+        CPPL_CHECK(!result.engine.has_errors());
+        CPPL_CHECK_EQ(result.syntax.verified_functions.size(), std::size_t{1});
+        if (result.syntax.verified_functions.size() == 1) {
+            const auto& member = result.syntax.verified_functions[0];
+            CPPL_CHECK(member.explicit_object.length != 0);
+            CPPL_CHECK(member.templated());
+            CPPL_CHECK_EQ(member.placeholders.size(), std::size_t{1});
+        }
     }
+}
+
+// SPEC: TEMPLATE-001
+// Each parameter whose type holds a placeholder is recorded with its
+// type-constraint. An `auto` introducing a trailing return type, or written in a
+// default argument, is none, and a constraint naming an earlier parameter, which
+// the analysis text could not write before the list, is refused.
+CPPL_TEST(a_placeholder_parameter_makes_a_function_a_template) {
+    const std::string text = "verified unsigned f(const C<int> auto& a, auto (*g)(int) -> int, auto&&... rest, int n = "
+                             "pick([](auto v) { return v; })) ensures (result == 0u) { return 0u; }\n";
+    const cppl::frontend::TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+    cppl::diagnostics::Engine engine;
+    const cppl::frontend::Syntax syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK_EQ(syntax.verified_functions.size(), std::size_t{1});
+    if (syntax.verified_functions.size() == 1) {
+        const auto& placeholders = syntax.verified_functions[0].placeholders;
+        CPPL_CHECK(syntax.verified_functions[0].templated());
+        CPPL_CHECK_EQ(placeholders.size(), std::size_t{2});
+        if (placeholders.size() == 2) {
+            CPPL_CHECK_EQ(std::string(stream.spelling(placeholders[0].span)), std::string("C<int> auto"));
+            CPPL_CHECK_EQ(std::string(stream.spelling(placeholders[0].constraint)), std::string("C<int>"));
+            CPPL_CHECK(!placeholders[0].pack);
+            CPPL_CHECK_EQ(std::string(stream.spelling(placeholders[1].span)), std::string("auto"));
+            CPPL_CHECK_EQ(placeholders[1].constraint.length, std::size_t{0});
+            CPPL_CHECK(placeholders[1].pack);
+        }
+    }
+
+    Recognized refused;
+    recognize("verified unsigned f(unsigned x, C<decltype(x)> auto y) ensures (result == x) { return x; }\n", refused);
+    CPPL_CHECK(refused.engine.has_errors());
+    CPPL_CHECK(refused.syntax.verified_functions.empty());
 }
 
 // SPEC: CONTRACT-011, CLASS-004, WORD-015

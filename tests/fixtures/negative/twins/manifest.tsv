@@ -175,6 +175,7 @@ covered	const_access_paths.cpp	negative/const_access_paths.cpp	negative/const_ac
 covered	termination.cpp	negative/termination_false_base_case.cpp	negative/termination.sh	-	-
 covered	termination_definedness.cpp	negative/termination_definedness.cpp	negative/termination_definedness.sh	-	-
 twin	template_members.cpp	negative/twins/template_members.cpp	'Window::clamped( path [0-9]+)?' does not satisfy its contract	-	-
+twin	abbreviated_templates.cpp	negative/twins/abbreviated_templates.cpp	'counts_up( path [0-9]+)?' does not satisfy its contract	-	-
 covered	termination_templates.cpp	negative/termination_template_measure.cpp	negative/termination.sh	-	-
 covered	unsafe_boundary.cpp	negative/unsafe_false_postcondition.cpp	negative/unsafe_boundary.sh	-	-
 covered	unsafe_exits.cpp	negative/unsafe_exit_claims.cpp	negative/unsafe_boundary.sh	-	-

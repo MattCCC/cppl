@@ -160,7 +160,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         // performs that substitution; what is checked here is each
         // specialization it produced, with its own instantiated contract and
         // its own proof identity.
-        if ((declaration.template_header.length != 0 || declaration.class_template) && offset.has_value()) {
+        if ((declaration.templated() || declaration.class_template) && offset.has_value()) {
             const std::vector<const clangbridge::Function*> specializations =
                 request.unit.find_specializations_at_offset(*offset);
             const std::string subject = declaration.class_template
