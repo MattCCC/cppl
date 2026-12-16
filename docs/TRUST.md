@@ -367,8 +367,8 @@ operation contracts and rerunning the matching and proof gates.
 
 The constructive entry and publication path is specified by
 `NativeBuilderScopeExecution`, `NativeBoxHistory`, `NativePublicInputExecution`
-and `NativePreparedPublication`. The intended claims, subject to the ordinary
-mechanical audit, are that the complete pinned BuilderFuel header's admitted
+and `NativePreparedPublication`. What they prove, audited with the rest of the
+model, is that the complete pinned BuilderFuel header's admitted
 scope trace restores its word counter without wrap; Box's represented live
 ownership and temporal non-reuse follow from an empty heap and admitted method
 steps; and the physical public-source interpreter's input representation and
@@ -394,7 +394,7 @@ allocator implementation, or universal native execution correspondence.
 
 `NativeDecimalExecution` interprets the complete captured `describe(Wide)`
 body: 128-bit magnitude, decimal quotient/remainder, ordered appends, sign and
-reverse-iterator result construction. Its intended proof establishes termination
+reverse-iterator result construction. Its proof establishes termination
 within 39 digit iterations, unique canonical digit values, and defined completed
 or exceptional outcomes under the represented byte-string operations. The
 character encoding and linked string/allocator behavior remain external to this

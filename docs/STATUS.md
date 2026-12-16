@@ -4882,13 +4882,90 @@ candidate of 1.2.0 exists yet. This table says where the work stands.
 | Production readiness | Open. No release candidate has been chosen. |
 | Semantic completeness of the core | Implemented as `PROTOTYPE` or `PARTIAL` in the sections above; validation is open. |
 | M5 and M6 | `PARTIAL`; their [closure record](#mathematical-foundation-status) is open. |
-| M7 | `PARTIAL`; the universal native refinement is open ([record](#native-kernel-refinement-m7)). |
-| Mechanical verification in Rocq | `PARTIAL`. The soundness of the calculus, its normalizer, arithmetic and replay, models of the surrounding layers and the certification of the scalar fragment are stated and audited as theorems about models. The audit of the current sources is open. |
+| M7 | `PARTIAL`; `make ci-m7` passes, and the universal native refinement is open ([record](#native-kernel-refinement-m7)). |
+| Mechanical verification in Rocq | `PARTIAL`. The soundness of the calculus, its normalizer, arithmetic and replay, models of the surrounding layers and the certification of the scalar fragment are stated and audited as theorems about models. `formal_*` passes on the development tree (26 tests); the audit of the release commit is open. |
 | Regression and adversarial tests | Open for the new features: full suite, sanitizers, fuzzing and mutation entries. |
-| Compatibility, ABI, interoperability | Erased declarations are compared with the analysed ones for each exported verified function (`TRUST.md` 30.1, `PROTOTYPE`); the record for the release is open. |
+| Compatibility, ABI, interoperability | Erased declarations are compared with the analysed ones for each exported verified function (`TRUST.md` 30.1, `PROTOTYPE`). The [RFC 0032 matrix](#rfc-0032-acceptance-matrix) is shown on Linux except its macOS and iOS rows; the record for the release is open. |
 | Performance | Open. No measurement is defined. |
 | Diagnostics, reproducible release | Implemented as in earlier releases; the record for the release is open. |
-| Validation on real projects | Open. No record exists. |
+| Validation on real projects | One small external program is [recorded](#validation-on-an-external-project); larger ones are open. |
+
+## Evidence so far
+
+Recorded on the development tree, not on a release candidate, so no box of the roadmap
+is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal image.
+
+### RFC 0032 acceptance matrix
+
+State of each row of [RFC 0032](rfcs/0032-clang-language-interoperability.md#7-acceptance-matrix)
+on this host, whose GNU Objective-C runtime links and runs the programs.
+
+| Row | Evidence | State |
+| --- | --- | --- |
+| Ordinary `.mm` with classes, selectors and messages | `e2e_objective_cpp`, `e2e_objective_cpp_programs` | Shown |
+| `.mm` with a verified C++ function | `e2e_objective_cpp`, `e2e_objective_cpp_programs`, `e2e_objective_cpp_arc` | Shown |
+| False postcondition in `.mm` | `negative_objective_cpp` | Shown |
+| Selectors named as C++L words; C++L words in strings and comments | `e2e_objective_cpp`, `unit_objective_cpp_recognition_test` | Shown |
+| Explicit `-x objective-c++` | `e2e_objective_cpp`, `negative_objective_cpp` | Shown |
+| ARC enabled and disabled | `e2e_objective_cpp_arc`: same code as native for the GNUstep ABI, not run | Shown for the code; run on macOS only |
+| Message send, ARC-qualified local, foreign callback or block in checked code | `negative_objective_c_in_checked_code` | Shown, refused by name |
+| Unchecked caller violating a precondition | `e2e_objective_cpp_programs`, `e2e_objective_cpp_c_linkage` | Shown, no guarantee asserted |
+| Objective-C and C++ exceptional cleanup | `e2e_objective_cpp_programs`, `negative_objective_c_in_checked_code` | Shown |
+| Framework headers, macros and shared C++ headers | `e2e_erased_headers`, `e2e_objective_cpp_programs` | Shown for shared headers and macros; a framework on macOS only |
+| Changed target, mode or ARC configuration | `negative_objective_cpp_interfaces` | Shown, refused |
+| Memory safety profile over native code | `e2e_memory_safety_profile`: a definition covered in a C++ unit is refused in an Objective-C++ one | Shown, fails closed |
+| Mixed `.cpp`, `.mm` and `.m` build | `e2e_objective_cpp_programs` | Shown |
+| macOS SDK compile, link and run | `e2e_objective_cpp_foundation_macos` | Not shown here: needs macOS |
+| Verified `extern "C"` function | `e2e_objective_cpp_c_linkage`, `e2e_objective_cpp_programs` | Shown |
+| Libraries built from C++L objects | `e2e_library_binding`, `negative_library_binding` | Shown for static and shared ELF libraries; frameworks and DLLs are not supported |
+| Interface record of another, rebuilt or missing object | `negative_library_binding`, `negative_interface_integrity`, `negative_interface_fields` | Shown, refused |
+| Header with C++L read by a C compiler | `e2e_erased_headers`, `negative_erased_headers`, `unit_header_erasure_test` | Shown |
+| Swift through an Objective-C++ bridge | `e2e_objective_cpp_swift_macos`, `e2e_objective_cpp_swift_ios_simulator` | Not shown here: needs macOS |
+| Existing C++ suite | `make test` | Shown |
+
+The two rows not shown, and the parts marked macOS only, are decided by the hosted macOS
+job. Its result belongs to the release record.
+
+### Validation on an external project
+
+The C++ example `userPropagator` of Z3 5.5.0 (Microsoft, MIT license): an n-queens solver
+of 1038 lines with its own CMake build. It was taken because its sources were installed on
+the host, not for what it would show. One small program says little about large ones.
+
+| Step | Result |
+| --- | --- |
+| Build unchanged with `CMAKE_CXX_COMPILER=cppl` | Builds; its object code is identical to Clang's. |
+| `log2i` with the contract that it returns the least `k` with `n <= 2^k` | Refused: the loop's invariant is not preserved and its measure is not shown to decrease. The refusal is right. For `n > 2^31` the doubled value wraps to 0 and the original never returns, confirmed by running it on 2147483649. |
+| The same with `n > 2^31` answered before the loop | Proven, termination included, assumption-free. No input that returned before returns another value. |
+| `std::hash` of a board: the index reads within the vector and the loop ends | Refused as written: a 32-bit index is compared with a 64-bit size, so a vector of more than 2^32 - 1 elements is never left. Proven with a `std::size_t` index. |
+| `user_propagator::bvToInt`, `checkValidPlacement` | Refused by name: they call into Z3's own classes, whose bases and members are not modeled. |
+| Program built from the verified source | Same answers as the original for each of the four methods on boards 4 to 10 (2, 10, 4, 40, 92, 352 and 724 solutions). |
+
+What the contract cost: the invariant and the postcondition of `log2i` had to be written
+one case per power of two. The shorter `l == 1u << i` is refused, since the search does not
+decide a symbolic shift under that many cases. The proof is most of the unit's compile
+time and memory.
+
+### Skills evaluation
+
+The tasks of [`skills/EVALS.md`](../skills/EVALS.md) were worked through once, by one
+agent that had the skills, against this compiler. It shows what the compiler does on each
+task, not that the skills help: the protocol compares fresh sessions with and without the
+skill, and no control session was run.
+
+| Task | Outcome |
+| --- | --- |
+| W1, W2 | Proven, with the runtime results the contracts state; the withdrawal checks its external input at run time. |
+| P1 | The wrong last path is refused with a counterexample; the repaired body is proven under the original contract. |
+| P2 | Both undefined cases, a zero divisor and the least value over -1, are reported; the checked division is proven. |
+| P3 | The invariant that fails after one iteration is refused, the repaired one is proven, and a loop without `decreases` is reported as partial correctness. |
+| M1 | `log2i` of the external project above: same signature, callers unchanged, rest of the project unverified. |
+| R1 | Accepted, and not flagged: the compiler does not report that a precondition excludes every input. The report of contracts that hold vacuously covers only bodies that never return. A reviewer has to find it. |
+| R2 | Refused: a null check gives no right to read the object. |
+| R3 | Proven relative to one trusted law, which the report names. |
+| B1 | A changed contract and a stale interface are refused; the matching pair builds and runs. |
+| B2 | The false Law stays refused with a counterexample. |
+| V1 | Refused by name as not modeled. |
 
 ---
 
@@ -5355,7 +5432,7 @@ M5/M6 and the original G13 guarantee retain their independent scope.
 | Area | Checkpoint evidence / remaining obligation |
 | --- | --- |
 | Scalars, typing, substitutions, normalization, recursive Builder and certificate traversal | Extended executable models and refinement scripts; actual native operations and all resource configurations still require correspondence. |
-| Checker frames and publication | All 19 logical rule branches, stack operations and owned Acceptance are modeled. The complete `check_under` body is compiled into an ordered restricted instruction program, used by the physical-frame interpreter at each recursive call. The candidate universal source-interpreter refinement derives the exact mathematical verdict, the published copy and retirement invariants; Arithmetic facts now occupy a private reserved arena for the full translation/refutation scope, with partial-copy failure and ordered retirement modeled. The consumer now checks each fact root against its live represented layout before using the proposition; the completeness proof derives this check from the storage invariant. Locals and assumptions now own recursive roots in one shared logical lifetime heap; copy failure rolls back publication, reads check live representations, pop and clear destroy roots, and retirement checks the payload heap is empty. The checker uses a dedicated `FrameBuffer` for locals, assumptions and arithmetic facts: exact-capacity growth, checked access, explicit placement construction, nonthrowing relocation, reverse destruction and atomic failure. Its full template is pinned and admitted by the source gate; the represented move loop refines the existing vector projection and is used in allocated frame push/pop/clear/read and arithmetic-fact reservation. The native build has explicit nonthrowing move/destruction trait gates for its kernel payload types. The represented ascending index loop and descending retirement loop now execute each checked slot transition; append and reserve decode the resulting destination instead of constructing the abstract vector result directly. Candidate universally quantified loop and destination theorems are included in Audit.v and the generated source certificate. The read-only FrameBuffer interface now has an explicit read-only aliasing model (candidate theorems listed for Rocq audit): std::move(buffer[i]) cannot invoke a mutable move, and allocation failure leaves an aliased source unchanged. The payload move-preservation obligation is now explicit, with a counterexample theorem awaiting Rocq compilation for a lossy move. The exceptional const-copy path is now explicitly split between structural rollback and deep payload purity; an adversarial mutable-copy counterexample prevents treating the latter as automatic. The compiler/allocator realization remains a host obligation. The allocator, individual payload move/copy/destruction, object representation and compiler realization remain open, as do the other native STL uses. Exact growth can increase relocation work; no performance result is asserted. |
+| Checker frames and publication | All 19 logical rule branches, stack operations and owned Acceptance are modeled. The complete `check_under` body is compiled into an ordered restricted instruction program, used by the physical-frame interpreter at each recursive call. The candidate universal source-interpreter refinement derives the exact mathematical verdict, the published copy and retirement invariants; Arithmetic facts now occupy a private reserved arena for the full translation/refutation scope, with partial-copy failure and ordered retirement modeled. The consumer now checks each fact root against its live represented layout before using the proposition; the completeness proof derives this check from the storage invariant. Locals and assumptions now own recursive roots in one shared logical lifetime heap; copy failure rolls back publication, reads check live representations, pop and clear destroy roots, and retirement checks the payload heap is empty. The checker uses a dedicated `FrameBuffer` for locals, assumptions and arithmetic facts: exact-capacity growth, checked access, explicit placement construction, nonthrowing relocation, reverse destruction and atomic failure. Its full template is pinned and admitted by the source gate; the represented move loop refines the existing vector projection and is used in allocated frame push/pop/clear/read and arithmetic-fact reservation. The native build has explicit nonthrowing move/destruction trait gates for its kernel payload types. The represented ascending index loop and descending retirement loop now execute each checked slot transition; append and reserve decode the resulting destination instead of constructing the abstract vector result directly. Universally quantified loop and destination theorems are included in Audit.v and the generated source certificate. The read-only FrameBuffer interface has an explicit, audited read-only aliasing model: std::move(buffer[i]) cannot invoke a mutable move, and allocation failure leaves an aliased source unchanged. The payload move-preservation obligation is now explicit, with an audited counterexample theorem for a lossy move. The exceptional const-copy path is now explicitly split between structural rollback and deep payload purity; an adversarial mutable-copy counterexample prevents treating the latter as automatic. The compiler/allocator realization remains a host obligation. The allocator, individual payload move/copy/destruction, object representation and compiler realization remain open, as do the other native STL uses. Exact growth can increase relocation work; no performance result is asserted. |
 | Acceptance lifetime after publication | Capability copy assignment constructs a whole replacement before the nonthrowing commit; moves invalidate the source and erase its moved-from payload. An invalid capability cannot produce a verdict or enter contract composition. The complete header is source-pinned and its represented handle-trace theorem composes with the restricted checker soundness theorem. Nine stale comment-path pins from the Rocq migration have been repaired. Actual host object and library correspondence is still open. |
 | Context revision provenance | An Acceptance retains the committed definition revision. Verdict, contract composition and artifact recheck refuse a foreign revision even for the same syntactic goal; context copy assignment and definition publication are transactional. The polymorphic capability model now carries revision and proposition together, and an append-only revision trace composes with the represented native acceptance theorem. Actual shared-pointer/allocator and source execution refinement remain open. |
 | Builder admission | The public arithmetic-system entry requires supported integer equalities with both terms typed in the actual binder environment; only the goal may be falsity. All inputs are admitted before constructing a Builder. The configured Rocq execution uses the same admission gate and proves validity of every successful result. Native entry recognition and typed refinement do not establish C++ library correspondence. |
@@ -5364,7 +5441,8 @@ M5/M6 and the original G13 guarantee retain their independent scope.
 | Storage and ordering | All 41 payload alternatives, comparator/cache models, logical lifetimes and partial-copy cleanup; compiler/STL/allocator representation correspondence is open. |
 | Restricted source execution | Independent loop semantics for lookup and wide division, scalar and Builder fragments, plus full checker-body grammar and instruction traces. Compound instruction semantics still rely on represented primitives. The universal claim for actual C++ execution is open. |
 | Context admission | Bounded typing, dependency rank, vector commit and single-source signature/body tables; native context realization remains open. |
-| Mechanical validation | Open for the release commit: compilation of all modules, the complete assumption audit, the full host kernel build, the generated source, fact and typing certificates and the full formal CI. |
+| Type admission, decimal printing, storage and the public entry | The recursive walk of `types.cpp`, short circuits, refused node charges and the valueless variant included, the whole body of `describe(Wide)`, the method history of `Box` over laid-out objects, the scopes of `BuilderFuel`, the frame spans and the prefix of the public entry up to publication are executable models bound to the captured source lines: a changed line is refused by the recognizer of its body, and for the type walk and `describe(Wide)` a theorem states so for every line (`NativeTypeTraversal`, `NativeDecimalExecution`, `NativeLaidBoxExecution`, `NativeBoxHistory`, `NativeBuilderScopeExecution`, `NativeFrameSpanExecution`, `NativeFrameAllocationStages`, `NativePublicInputExecution`, `NativePreparedPublication`). They are models of those bodies: the standard library, the allocator, object representation and the compiled code are not derived. |
+| Mechanical validation | `make ci-m7` passes on the development tree: every module compiles, the 3768 audited theorems and the 231 certificates generated from the captured sources are closed under the global context, and the 32 source identities match. The gate reports `M7 PARTIAL`. The record of the release commit is open. |
 
 Authoring evidence for the checkpoint based on `dev` at
 `48ddae372c541bb81f3e4124782ed33519fefb42` includes isolated native builds
@@ -5403,7 +5481,7 @@ attributed to its own case by source location and each accepted twin run:
 - the sequence subset: every storage event against every view kind, every
   bound, alias, call form, unmodeled member and content invariant
   (`negative_sequence_generations`, `negative_sequence_boundaries` and their
-  e2e twins; 327 refusals and 402 accepted twins, each proven and run);
+  e2e twins; 328 refusals and 404 accepted twins, each proven and run);
 - runtime validation: every admitted position, every route, write, call, alias
   and loop after which a validation's fact no longer holds, and every position
   and predicate no program can run (`e2e_runtime_validation_matrix`,
