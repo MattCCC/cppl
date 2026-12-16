@@ -89,6 +89,22 @@ Inductive rv : Type :=
 Definition VBool (b : bool) : value := VInt KBool (Z.b2z b).
 Definition VSize (n : nat) : value := VInt (KU 64) (Z.of_nat n).
 
+(* The type of an object as its value tells it. An object owned by a unique_ptr
+   is of a class everywhere in the kernel, whose value names it. *)
+Definition object_type (v : value) : rty :=
+  match v with
+  | VInt k _ | VUninit k => RInt k
+  | VEnum e _ => REnum e
+  | VStr _ => RStr
+  | VObj c _ => RClass c
+  | VVec t _ => RVec t
+  | VOpt t _ => ROpt t
+  | VExp t e _ _ => RExp t e
+  | VMap o k w _ => RMap o k w
+  | VShared _ => RShared
+  | _ => RAny
+  end.
+
 Section Machine.
 
 Variable refuse : nat -> nat -> bool.

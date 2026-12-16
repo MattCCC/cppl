@@ -4202,3 +4202,12 @@ Print Assumptions NativeCxxPlatform.existing_copy.
 Print Assumptions NativeCxxPlatform.existing_reserve.
 Print Assumptions NativeCxxPlatform.existing_sum.
 Print Assumptions NativeCxxPlatform.existing_distance.
+
+From CppL Require NativeCxxRepresentation.
+Print Assumptions NativeCxxRepresentation.spells_in_kind.
+Print Assumptions NativeCxxRepresentation.disjoint_total.
+Print Assumptions NativeCxxRepresentation.disjoint_extent.
+Print Assumptions NativeCxxRepresentation.value_settles.
+Print Assumptions NativeCxxRepresentation.native_representable.
+Print Assumptions NativeCxxRepresentation.spells_exists.
+Print Assumptions NativeCxxRepresentation.laid_out_native.
