@@ -1,6 +1,7 @@
 #include "domain_preprocessing.hpp"
 
 #include "arguments.hpp"
+#include "cppl/driver/dependencies.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/driver/process.hpp"
 #include "cppl/driver/scratch.hpp"
@@ -9,11 +10,14 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <expected>
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <iostream>
 #include <map>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -37,6 +41,16 @@ std::optional<std::string> bytes(const std::filesystem::path& path) {
 
 ProcessResult failure(std::string reason) {
     return ProcessResult{.error = "protecting mathematical domain tokens (SPEC.md CXXTYPE-008): " + std::move(reason)};
+}
+
+std::optional<Options> split(const std::vector<std::string>& command) {
+    std::vector<const char*> argv{"cppl"};
+    for (const auto& word : command)
+        argv.push_back(word.c_str());
+    auto options = parse(static_cast<int>(argv.size()), argv.data());
+    if (options.arguments != command || options.option_value.size() != command.size())
+        return std::nullopt;
+    return options;
 }
 
 // A pp-number cannot name a macro, including a parameter of the macro
@@ -83,17 +97,11 @@ struct Domains {
     bool protect_defines(std::vector<std::string>& command) {
         if (std::ranges::none_of(command, [](const auto& word) { return word.contains('@'); }))
             return true;
-        std::vector<const char*> argv{"cppl"};
-        for (const auto& word : command) {
-            if (word.contains(marker))
-                return false;
-            argv.push_back(word.c_str());
-        }
-        const auto options = parse(static_cast<int>(argv.size()), argv.data());
-        if (options.arguments != command || options.option_value.size() != command.size())
+        const auto options = split(command);
+        if (!options || std::ranges::any_of(command, [&](const auto& word) { return word.contains(marker); }))
             return false;
         for (std::size_t i = 0; i < command.size(); ++i) {
-            if (options.option_value[i] || !command[i].starts_with("-D"))
+            if (options->option_value[i] || !command[i].starts_with("-D"))
                 continue;
             if (command[i] == "-D" && ++i == command.size())
                 return false;
@@ -105,16 +113,83 @@ struct Domains {
         return true;
     }
 
-    ProcessResult expand(const std::string& clang, const std::vector<std::string>& arguments) const {
+    ProcessResult expand(const std::string& clang, std::vector<std::string> command,
+                         const std::filesystem::path& diagnostics = {}) const {
+        const auto invoke = [&] {
+            return diagnostics.empty() ? run(clang, command) : run_capturing_stderr(clang, command, diagnostics);
+        };
         if (files.empty())
-            return run(clang, arguments);
+            return invoke();
         const auto overlay = file_overlay(files);
         const auto path = scratch / "domains.json";
         if (!overlay || !write_scratch_file(path, *overlay))
             return failure("could not write Clang's source overlay");
-        auto command = arguments;
         command.insert(command.begin(), {"-vfsoverlay", path.string()});
-        return run(clang, command);
+        return invoke();
+    }
+
+    // Expand directives (including conditional includes) without expanding
+    // ordinary tokens. Even a function-like macro of the wrong arity for
+    // @Z(x) cannot prevent discovery of the header that wrote it. Intersect
+    // real dependencies with entered files. A line marker alone grants no
+    // access to a path, and a binary resource of #embed is not source.
+    std::optional<std::string> protect_headers(const std::string& clang, const std::vector<std::string>& command,
+                                                const std::string& input) {
+        const auto options = split(command);
+        if (!options)
+            return "could not identify the preprocessor options";
+        std::vector<std::string> probe;
+        for (std::size_t i = 0; i < command.size();) {
+            const auto& arg = command[i];
+            const auto end = i + option_span(*options, i);
+            if (arg != "-o" && arg != "-P" && arg != "-M" && arg != "-MM" && arg != "-MD" && arg != "-MMD" &&
+                arg != "-MP" && arg != "-MG" && arg != "-MV" && !arg.starts_with("-MF") && !arg.starts_with("-MQ") &&
+                !arg.starts_with("-MT") && !arg.starts_with("-MJ")) {
+                for (auto j = i; j < end; ++j)
+                    probe.push_back(command[j]);
+            }
+            i = end;
+        }
+        const auto rule = scratch / "headers.d";
+        const auto listing = scratch / "headers.i";
+        probe.insert(probe.end(), {"-fdirectives-only", "-MD", "-MF", rule.string(), "-MT", "cppl-domains",
+                                   "-o", listing.string()});
+        const auto listed = expand(clang, std::move(probe), scratch / "headers.err");
+        if (!listed.started || listed.signaled || listed.exit_code != 0)
+            return "Clang could not list the included files of '" + input + "'";
+        const auto dependencies = bytes(rule);
+        const auto source = bytes(listing);
+        if (!dependencies || !source)
+            return "could not read Clang's include list";
+        const std::expected<std::vector<std::string>, std::string> names =
+            make_prerequisites(*dependencies, "cppl-domains");
+        if (!names)
+            return "could not parse Clang's include list: " + names.error();
+        const auto unit = frontend::lex(*source, input);
+        // A dependency rule can omit a leading ./ printed by a line
+        // marker. Compare names consistently, open only rule entries.
+        const auto key = [](const std::filesystem::path& path) {
+            std::error_code error;
+            const auto absolute = std::filesystem::absolute(path, error);
+            return error ? path : absolute.lexically_normal();
+        };
+        std::set<std::filesystem::path> entered;
+        for (const auto& file : unit.files()) {
+            if (!file.empty() && file.front() != '<' && unit.included_at(file))
+                entered.insert(key(file));
+        }
+        entered.erase(key(input));
+        for (const auto& file : *names) {
+            if (files.contains(file) || !entered.contains(key(file)))
+                continue;
+            std::error_code error;
+            if (!std::filesystem::is_regular_file(file, error))
+                return "could not read included file '" + file + "' as source";
+            const auto header = bytes(file);
+            if (!header || !protect(file, *header))
+                return "could not protect included file '" + file + "'";
+        }
+        return std::nullopt;
     }
 };
 
@@ -138,34 +213,37 @@ ProcessResult preprocess_domains(const std::string& clang, const std::vector<std
     auto command = arguments;
     if (!domains.protect_defines(command))
         return failure("could not identify command-line macro definitions");
-    auto process = domains.expand(clang, command);
-    if (!process.started || process.signaled || process.exit_code != 0)
+    // Delay diagnostics until we know which preprocessing describes the
+    // unit. In particular do not print errors about macros in a header
+    // whose domain spellings have yet to be protected.
+    const auto diagnostics = scratch.path() / "preprocess.err";
+    auto process = domains.expand(clang, command, diagnostics);
+    const auto replay = [&] {
+        std::ifstream log(diagnostics, std::ios::binary);
+        if (log && log.peek() != std::char_traits<char>::eof())
+            std::cerr << log.rdbuf();
         return process;
-    auto text = bytes(output);
-    if (!text)
-        return failure("could not read Clang's output for '" + input + "'");
-    if (!text->contains('@'))
-        return process;
-
-    // An expanded @ followed by another name is still an @. Use Clang's
-    // actual include stack, including forced and transitive headers, to
-    // collect their original spellings before accepting any expanded text.
-    // Plain #line renames do not enter a file. Never open devices or pipes.
+    };
+    if (!process.started || process.signaled)
+        return replay();
     const auto prefix = "@" + domains.marker;
-    const auto initial = domains.files.size();
-    for (auto at = text->find('@'); at != std::string::npos; at = text->find('@', at + 1)) {
-        if (text->compare(at, prefix.size(), prefix) == 0)
-            continue;
-        const auto unit = frontend::lex(*text, input);
-        for (const auto& file : unit.files()) {
-            if (file == input || file.empty() || file.front() == '<' || !unit.included_at(file) ||
-                domains.files.contains(file) || !std::filesystem::is_regular_file(file, error))
-                continue;
-            const auto header = bytes(file);
-            if (!header || !domains.protect(file, *header))
-                return failure("could not protect included file '" + file + "'");
+    std::optional<std::string> text;
+    bool discover = process.exit_code != 0;
+    if (!discover) {
+        text = bytes(output);
+        if (!text)
+            return failure("could not read Clang's output for '" + input + "'");
+        for (auto at = text->find('@'); at != std::string::npos; at = text->find('@', at + 1)) {
+            if (text->compare(at, prefix.size(), prefix) != 0) {
+                discover = true;
+                break;
+            }
         }
-        break;
+    }
+    const auto initial = domains.files.size();
+    if (discover) {
+        if (const auto reason = domains.protect_headers(clang, command, input))
+            return process.exit_code == 0 ? failure(*reason) : replay();
     }
     if (domains.files.size() != initial) {
         process = domains.expand(clang, command);
@@ -174,7 +252,13 @@ ProcessResult preprocess_domains(const std::string& clang, const std::vector<std
         text = bytes(output);
         if (!text)
             return failure("could not read the protected preprocessing of '" + input + "'");
+    } else {
+        replay();
+        if (process.exit_code != 0)
+            return process;
     }
+    if (!text)
+        return failure("missing preprocessed text for '" + input + "'");
     if (domains.files.empty() && !domains.command_defines)
         return process;
     // Stringization may have copied a protected spelling into a literal.
