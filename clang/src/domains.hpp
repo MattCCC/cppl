@@ -35,6 +35,9 @@ std::optional<Type> collection_type(CXType written, unsigned depth, const std::v
 std::optional<Expr> domain_expression(CXCursor cursor, const Signature& signature, const Locals& locals,
                                       unsigned depth);
 
+// Whether the declaration `declaration` of a variable writes `constexpr`.
+bool declared_constexpr(CXCursor declaration);
+
 // Whether C++ checks the initializer of the constant `variable` to be a
 // constant expression, so that the value Clang computes for it is the one it
 // holds.

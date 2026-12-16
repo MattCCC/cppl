@@ -6,6 +6,7 @@
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
 #include "constructors.hpp"
+#include "constants.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
@@ -509,9 +510,9 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         // A namespace-scope or static constant, `constexpr` or `const` and not
         // `volatile`, holds the value its constant initializer gives it for the
         // whole run: writing it is undefined behavior. That value is the one
-        // Clang computes, where C++ checks it is a constant expression. One
-        // whose initializer Clang cannot compute, or C++ does not check, is not
-        // a constant here and is refused.
+        // Clang computes, where C++ checks it is a constant expression, and the
+        // one its initializer computes, owing what that owes, where it does not
+        // (constants.cpp). One whose initializer Clang cannot compute is refused.
         if (clang_getCursorKind(referenced) == CXCursor_VarDecl &&
             clang_Cursor_hasVarDeclGlobalStorage(referenced) != 0) {
             const CXType declared = clang_getCursorType(referenced);
@@ -522,10 +523,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                                                               "' is a constant whose value Clang cannot compute");
                 }
                 if (!initializer_is_checked(referenced)) {
-                    return unsupported_expression(
-                        cursor, "'" + take(clang_getCursorSpelling(referenced)) +
-                                    "' is a constant whose initializer is neither 'constexpr' nor a literal, so C++ "
-                                    "does not check that it is a constant expression; declare it 'constexpr'");
+                    return computed_constant(cursor, referenced, constant.type, signature, depth);
                 }
                 return constant;
             }

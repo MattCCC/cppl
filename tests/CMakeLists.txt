@@ -896,6 +896,7 @@ cppl_add_script_test(negative_termination_definedness negative/termination_defin
 cppl_add_script_test(negative_ghost_state negative/ghost_state.sh)
 cppl_add_script_test(negative_unsafe_boundary negative/unsafe_boundary.sh)
 cppl_add_script_test(negative_unsafe_callees negative/unsafe_callees.sh)
+cppl_add_script_test(e2e_computed_constants e2e/computed_constants.sh)
 cppl_add_script_test(negative_global_constants negative/global_constants.sh)
 cppl_add_script_test(negative_boolean_conversions negative/boolean_conversions.sh)
 cppl_add_script_test(negative_contradictions negative/contradictions.sh)

@@ -118,14 +118,55 @@ CPP
 
 # A plain 'const' whose initializer is not a literal is not checked to be a
 # constant expression: Clang folds 2147483647 + 1 to INT_MIN, although the
-# addition overflows and the initialization is undefined.
-refuse overflowing_constant "'kOver' is a constant whose initializer is neither 'constexpr' nor a literal" <<'CPP'
+# addition overflows and the initialization is undefined. A read of one owes
+# what its initializer does, in a body and in a clause.
+refuse overflowing_constant "signed overflow: '2147483647 + 1' on the signed type 'int'" <<'CPP'
 const int kOver = 2147483647 + 1;
 verified int read_over() ensures (result == -2147483647 - 1) { return kOver; }
 CPP
-refuse computed_constant "'kSum' is a constant whose initializer is neither 'constexpr' nor a literal" <<'CPP'
+refuse overflowing_constant_in_a_clause "does not satisfy its contract" <<'CPP'
+const int kOver = 2147483647 + 1;
+verified int zero() ensures (result != kOver) { return 0; }
+CPP
+refuse overflow_reached_through_another_constant "signed overflow: '2147483647 + 1' on the signed type 'int'" <<'CPP'
+const int kOver = 2147483647 + 1;
+const int kZero = kOver * 0;
+verified int read_zero() ensures (result == 0) { return kZero; }
+CPP
+refuse unrepresentable_constant "unrepresentable conversion" <<'CPP'
+const signed char kByte = 100 + 100;
+verified int read_byte() ensures (result == -56) { return kByte; }
+CPP
+refuse false_claim_about_a_computed_constant "does not satisfy its contract" <<'CPP'
+const unsigned kSum = 2u + 3u;
+verified unsigned read_sum() ensures (result == 6u) { return kSum; }
+CPP
+# An initializer that is not a constant expression runs when the program starts:
+# code running earlier reads 0, whatever Clang folds it to.
+refuse constant_reading_a_floating_one "reads 'kHalf', which is neither an integer nor declared 'constexpr'" <<'CPP'
+const double kHalf = 2.5;
+const int kTwo = static_cast<int>(kHalf);
+verified int read_two() ensures (result == 2) { return kTwo; }
+CPP
+refuse constant_reading_a_later_one "'kNext' is a constant whose" <<'CPP'
+extern const int kBase;
+const int kNext = kBase + 1;
+const int kBase = 4;
+verified int read_next() ensures (result == 5) { return kNext; }
+CPP
+refuse constant_calling_a_function "'kTwice' is a constant whose initializer calls 'twice'" <<'CPP'
+constexpr int twice(int x) { return 2 * x; }
+const int kTwice = twice(2);
+verified int read_twice() ensures (result == 4) { return kTwice; }
+CPP
+accept computed_constant "5" <<'CPP'
+#include <cstdio>
 const unsigned kSum = 2u + 3u;
 verified unsigned read_sum() ensures (result == 5u) { return kSum; }
+int main() {
+    std::printf("%u\n", read_sum());
+    return 0;
+}
 CPP
 accept checked_constant_forms "5 -5 2" <<'CPP'
 #include <cstdio>

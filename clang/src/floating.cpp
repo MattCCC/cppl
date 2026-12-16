@@ -22,6 +22,7 @@
 
 #include "floating.hpp"
 
+#include "constants.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "domains.hpp"
@@ -278,8 +279,9 @@ bool writes_out_of_range(CXCursor expression, unsigned depth = 0) {
 // The constant `cursor` names: a variable of static storage, `const` and not
 // `volatile`, of a modeled floating type. It holds the value its initializer
 // gives it for the whole run, which is the one Clang computes where C++ checks
-// that initializer to be a constant expression, or it is a literal.
-std::optional<Expr> named_constant(CXCursor cursor, const Type& type) {
+// that initializer to be a constant expression, or it is a literal, and the one
+// the initializer computes, owing what that owes, otherwise (constants.cpp).
+std::optional<Expr> named_constant(CXCursor cursor, const Type& type, const Signature& signature, unsigned depth) {
     const CXCursor variable = clang_getCursorReferenced(cursor);
     if (clang_getCursorKind(variable) != CXCursor_VarDecl || clang_Cursor_hasVarDeclGlobalStorage(variable) == 0) {
         return std::nullopt;
@@ -290,9 +292,7 @@ std::optional<Expr> named_constant(CXCursor cursor, const Type& type) {
     }
     const std::string name = "'" + take(clang_getCursorSpelling(variable)) + "'";
     if (!initializer_is_checked(variable)) {
-        return unsupported_expression(cursor, name + " is a constant whose initializer is neither 'constexpr' nor a "
-                                                     "literal, so C++ does not check that it is a constant "
-                                                     "expression; declare it 'constexpr'");
+        return computed_constant(cursor, variable, type, signature, depth);
     }
     CXCursor definition = clang_getCursorDefinition(variable);
     if (clang_Cursor_isNull(definition) != 0) {
@@ -503,7 +503,7 @@ std::optional<Expr> read_floating(CXCursor cursor, const Signature& signature, c
 
     if (kind == CXCursor_DeclRefExpr && floating_type(written)) {
         const Type type = convert_type(written);
-        return type.kind == TypeKind::Float ? named_constant(cursor, type) : std::nullopt;
+        return type.kind == TypeKind::Float ? named_constant(cursor, type, signature, depth) : std::nullopt;
     }
 
     // A braced floating value is its one element converted as an initializer is,
