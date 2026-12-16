@@ -124,19 +124,20 @@ kernel::Proposition held_state(const SumState& held, const kernel::Type& type, k
                                  kernel::Term::literal(held.tag, held.state));
 }
 
-// A payload's integer leaves, each with the projections that reach it: the
-// payload itself where it is an integer, and every integer member at any depth
-// of a struct payload. False where some member is neither, as an empty value.
+// A payload's scalar leaves, each with the projections that reach it: the
+// payload itself where it is an integer or a floating value, and every such
+// member at any depth of a struct payload. False where some member is neither,
+// as an empty value.
 struct PayloadLeaf {
     std::vector<std::uint32_t> path;
-    kernel::IntType type;
+    kernel::Type type;
 };
 
 constexpr std::size_t kMaxPayloadDepth = 16;
 
 bool payload_leaves(const kernel::Type& type, std::vector<std::uint32_t>& path, std::vector<PayloadLeaf>& leaves) {
-    if (type.is_integer()) {
-        leaves.push_back(PayloadLeaf{path, type.integer_type()});
+    if (type.is_integer() || type.is_float()) {
+        leaves.push_back(PayloadLeaf{path, type});
         return true;
     }
     const auto* value = std::get_if<kernel::ValueType>(&type.node);
@@ -164,11 +165,13 @@ kernel::Term leaf_of(const kernel::Type& type, kernel::Term term, const std::vec
     return term;
 }
 
-// Two values of the payload type `type` agree on every integer leaf. The core
+// Two values of the payload type `type` agree on every scalar leaf. The core
 // builds no struct value from its members, so a payload read, or one a
 // construction stores, is stated member by member: what holds of the payload
 // itself holds of each of its members (TRUST.md TCB-LIB-012, TCB-LIB-014).
-// Nothing where the payload has a member that is no integer.
+// Floating leaves are the same datum, which C++'s `==` does not say: it does
+// not hold of a NaN and holds of the two zeros (SPEC.md FLOAT-001). Nothing
+// where the payload has a member that is no scalar.
 std::optional<kernel::Proposition> same_payload(const kernel::Type& type, const kernel::Term& lhs,
                                                 const kernel::Term& rhs) {
     std::vector<std::uint32_t> path;
@@ -178,8 +181,12 @@ std::optional<kernel::Proposition> same_payload(const kernel::Type& type, const 
     }
     std::optional<kernel::Proposition> agreed;
     for (const PayloadLeaf& leaf : leaves) {
-        kernel::Proposition equal = SummaryTerms::compare(kernel::PrimOp::Equal, leaf.type,
-                                                          leaf_of(type, lhs, leaf.path), leaf_of(type, rhs, leaf.path));
+        kernel::Term left = leaf_of(type, lhs, leaf.path);
+        kernel::Term right = leaf_of(type, rhs, leaf.path);
+        kernel::Proposition equal = leaf.type.is_integer()
+                                        ? SummaryTerms::compare(kernel::PrimOp::Equal, leaf.type.integer_type(),
+                                                                std::move(left), std::move(right))
+                                        : kernel::Proposition::equality(leaf.type, std::move(left), std::move(right));
         agreed = agreed ? both(std::move(*agreed), std::move(equal)) : std::move(equal);
     }
     return agreed;
@@ -455,8 +462,8 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
                                     kernel::Term::project(summary.parameters[0], projection, post.variable(0)));
             }
             if (!held.has_value() || !read.has_value()) {
-                return refuse("a payload is read of one value, and only a payload of integers, or of a struct of "
-                              "them, is modeled");
+                return refuse("a payload is read of one value, and only a payload of integers or floating values, or "
+                              "of a struct of them, is modeled");
             }
             summary.preconditions.push_back(held_state(*held, summary.parameters[0], pre.variable(0)));
             summary.postcondition = std::move(*read);
@@ -475,7 +482,8 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
                                  post.variable(0));
             }
             if (!held.has_value() || !stored.has_value()) {
-                return refuse("a value is given one payload of its own type, of integers or a struct of them");
+                return refuse("a value is given one payload of its own type, of integers or floating values or a "
+                              "struct of them");
             }
             summary.postcondition = both(held_state(*held, summary.result, post.variable(count)), std::move(*stored));
             break;

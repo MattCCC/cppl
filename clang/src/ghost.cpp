@@ -63,8 +63,9 @@ bool ghost_scalar(CXType type) {
             return true;
         default:
             // `@Z` and `@N` are ghost state by nature: no runtime has them
-            // (SPEC.md 19.1, GHOST-001).
-            return mathematical_domain(canonical).has_value();
+            // (SPEC.md 19.1, GHOST-001). `float` and `double` are scalars
+            // where the target models them (SPEC.md FLOAT-004).
+            return mathematical_domain(canonical).has_value() || convert_type(canonical).kind == TypeKind::Float;
     }
 }
 
@@ -192,7 +193,7 @@ void GhostScan::admit(CXCursor declaration) {
     const CXType type = clang_getCursorType(declaration);
     if (!ghost_scalar(type)) {
         error("ghost '" + name + "' has type '" + take(clang_getTypeSpelling(type)) +
-                  "'; ghost state is an integer or a Boolean value, or a modeled mathematical collection",
+                  "'; ghost state is an integer, a floating or a Boolean value, or a modeled mathematical collection",
               "a class, a pointer, a reference or an array could construct, destroy or alias runtime objects, "
               "and a volatile object is read by an effect (SPEC.md GHOST-001, GHOST-002)",
               declaration);
@@ -311,7 +312,7 @@ std::optional<Expr> BodyLowering::lower_ghost_declaration(const std::vector<CXCu
     const CXType written = clang_getCursorType(declaration);
     Type type = convert_type(written, 0, ReferenceModel::Opaque, refinements);
     const bool collection = type.kind == TypeKind::Value && source::is_math_collection(type.representation.identity);
-    if (type.kind != TypeKind::Int && type.kind != TypeKind::Bool && !collection) {
+    if (!scalar_type(type) && !collection) {
         return reject("ghost '" + name + "' has type '" + type.spelling + "', which is not modeled");
     }
     if (refinements != nullptr) {

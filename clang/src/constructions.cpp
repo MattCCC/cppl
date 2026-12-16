@@ -899,10 +899,7 @@ std::optional<Expr> BodyLowering::lower_construction(const ConstructionPlan& pla
     Locals state = locals;
     Expr value;
     if (initialization.constant.has_value()) {
-        value.type = leaf.type;
-        value.type.refinements.clear(); // a value is not the storage's type
-        value.location = presumed_location(clang_getCursorLocation(initialization.at));
-        value.node = IntLiteral{*initialization.constant};
+        value = scalar_constant(leaf.type, *initialization.constant, initialization.at);
     } else {
         std::vector<std::size_t> invalidated;
         std::optional<Expr> evaluated = evaluate(initialization.written, state, invalidated);
@@ -914,15 +911,14 @@ std::optional<Expr> BodyLowering::lower_construction(const ConstructionPlan& pla
                           "' makes a call with uncertain aliases, which is not modeled there");
         }
         if (!std::holds_alternative<Unsupported>(evaluated->node) && !same_modeled_value(leaf.type, evaluated->type)) {
-            if (!integral(leaf.type) || !integral(evaluated->type))
+            const std::string given = evaluated->type.spelling;
+            if (scalar_type(leaf.type)) {
+                evaluated = scalar_conversion(std::move(*evaluated), leaf.type, initialization.written);
+            }
+            if (!evaluated || (!std::holds_alternative<Unsupported>(evaluated->node) &&
+                               !same_modeled_value(leaf.type, evaluated->type)))
                 return reject("initializing '" + leaf.spelling + "' of type '" + leaf.type.spelling + "' from '" +
-                              evaluated->type.spelling + "' is a conversion that is not modeled");
-            Type member = leaf.type;
-            member.refinements.clear();
-            member.bit_width = 0;
-            evaluated = integral_conversion(std::move(*evaluated), std::move(member), initialization.written, false);
-            if (!evaluated)
-                return std::nullopt;
+                              given + "' is a conversion that is not modeled");
         }
         value = std::move(*evaluated);
     }

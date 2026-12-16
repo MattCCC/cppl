@@ -2,6 +2,7 @@
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
 #include "closures.hpp"
+#include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "default_arguments.hpp"
@@ -54,9 +55,8 @@ constexpr const char* kSpecificationLambda =
     "lambda is followed only in a verified body's statements (SPEC.md CONSTRUCT-078)";
 
 bool scalar(const Type& type) {
-    return (type.kind == TypeKind::Int || type.kind == TypeKind::Bool) &&
-           (type.representation.kind == source::RepresentationKind::None ||
-            type.representation.kind == source::RepresentationKind::ScopedEnum);
+    return scalar_type(type) && (type.representation.kind == source::RepresentationKind::None ||
+                                 type.representation.kind == source::RepresentationKind::ScopedEnum);
 }
 
 std::string lambda_at(CXCursor cursor) {
@@ -65,12 +65,14 @@ std::string lambda_at(CXCursor cursor) {
 
 std::string unmodeled_copy_message(const std::string& lambda, const std::string& name, const std::string& type) {
     return lambda + " captures '" + name + "' by copy, of type '" + type +
-           "'; a copy is modeled for an integer, 'bool' or an enumeration only (SPEC.md CONSTRUCT-078)";
+           "'; a copy is modeled for an integer, a floating value, 'bool' or an enumeration only (SPEC.md "
+           "CONSTRUCT-078)";
 }
 
 std::string unmodeled_parameter_message(const std::string& lambda, const std::string& name, const std::string& type) {
     return lambda + " has parameter '" + name + "' of type '" + type +
-           "'; a lambda's parameter is modeled for an integer, 'bool' or an enumeration, or a reference to one, only "
+           "'; a lambda's parameter is modeled for an integer, a floating value, 'bool' or an enumeration, or a "
+           "reference to one, only "
            "(SPEC.md CONSTRUCT-078)";
 }
 
@@ -213,7 +215,8 @@ std::optional<Expr> BodyLowering::lower_closure(const std::vector<CXCursor>& dec
         const Type type = convert_type(clang_getCursorType(variable), 0, ReferenceModel::Opaque, refinements);
         if (!scalar(type)) {
             return reject(lambda_at(*lambda) + " declares init-capture '" + spelled + "' of type '" + type.spelling +
-                          "'; an init-capture is modeled for an integer, 'bool' or an enumeration only (SPEC.md "
+                          "'; an init-capture is modeled for an integer, a floating value, 'bool' or an enumeration "
+                          "only (SPEC.md "
                           "CONSTRUCT-078)");
         }
         std::vector<std::size_t> invalidated;

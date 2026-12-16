@@ -21,12 +21,15 @@
 
 // A three-way comparison (C++ [expr.spaceship], SPEC.md CONSTRUCT-044,
 // COVERAGE-017). The result of a built-in `<=>` on two integers, `bool`
-// values or enumerations is a `std::strong_ordering`, and a program observes
-// it by comparing it with literal 0, through the comparison operators the
-// library declares for the category, or by `std::is_lt` and its kin. Each
-// such test holds exactly when the same relation holds between the operands
-// as Clang converted them, so it is lowered to that comparison: `(a <=> b) <
-// 0` to `a < b`, and with the 0 on the left, `0 < (a <=> b)` to `b < a`.
+// values or enumerations is a `std::strong_ordering`, and of two floating
+// values a `std::partial_ordering`; a program observes it by comparing it with
+// literal 0, through the comparison operators the library declares for the
+// category, or by `std::is_lt` and its kin. Each such test holds exactly when
+// the same relation holds between the operands as Clang converted them, so it
+// is lowered to that comparison: `(a <=> b) < 0` to `a < b`, and with the 0 on
+// the left, `0 < (a <=> b)` to `b < a`. So it is for floating values too: with
+// a NaN the ordering is `unordered`, of which only `!= 0` holds, as only `a !=
+// b` holds of the operands ([cmp.partialord]).
 // Nothing about the ordering's representation is modeled, so any other use of
 // one -- stored, passed, returned, compared with anything but literal 0, or
 // produced by a class's `operator<=>` -- is refused.
@@ -154,12 +157,14 @@ std::expected<std::pair<CXCursor, CXCursor>, std::string> compared(CXCursor orde
     if (operands.size() != 2) {
         return std::unexpected("the operands of this three-way comparison could not be resolved");
     }
+    const bool floating = convert_type(clang_getCursorType(operands[0])).kind == TypeKind::Float &&
+                          convert_type(clang_getCursorType(operands[1])).kind == TypeKind::Float;
     for (const CXCursor operand : operands) {
-        if (!integral(convert_type(clang_getCursorType(operand)))) {
+        if (!floating && !integral(convert_type(clang_getCursorType(operand)))) {
             return std::unexpected("a three-way comparison of '" +
                                    take(clang_getTypeSpelling(clang_getCursorType(operand))) +
-                                   "' values is not modeled: only integers, 'bool' values and enumerations are "
-                                   "(SPEC.md CONSTRUCT-044)");
+                                   "' values is not modeled: only integers, 'bool' values, enumerations and modeled "
+                                   "floating values are (SPEC.md CONSTRUCT-044)");
         }
     }
     return std::pair{operands[0], operands[1]};
@@ -194,6 +199,24 @@ Expr compared_value(CXCursor operand, const Signature& signature, const Locals& 
         }
     }
     return build_expression(operand, signature, locals, depth + 1);
+}
+
+// The comparison of two floating values `op` names.
+FloatOperation floating_relation(BinaryOp op) {
+    switch (op) {
+        case BinaryOp::Less:
+            return FloatOperation::Less;
+        case BinaryOp::LessEqual:
+            return FloatOperation::LessEqual;
+        case BinaryOp::Greater:
+            return FloatOperation::Greater;
+        case BinaryOp::GreaterEqual:
+            return FloatOperation::GreaterEqual;
+        case BinaryOp::NotEqual:
+            return FloatOperation::NotEqual;
+        default:
+            return FloatOperation::Equal;
+    }
 }
 
 } // namespace
@@ -252,14 +275,25 @@ std::optional<std::expected<ThreeWayTest, std::string>> three_way_test(CXCursor 
 // The test, as the comparison of the two operands it holds exactly when.
 Expr build_three_way_test(const ThreeWayTest& test, CXCursor call, const Signature& signature, const Locals& locals,
                           unsigned depth) {
-    Binary binary;
-    binary.op = test.op;
-    binary.operands.push_back(compared_value(test.left, signature, locals, depth));
-    binary.operands.push_back(compared_value(test.right, signature, locals, depth));
+    Expr left = compared_value(test.left, signature, locals, depth);
+    Expr right = compared_value(test.right, signature, locals, depth);
     Expr expr;
     expr.type = convert_type(clang_getCursorType(call));
     expr.location = presumed_location(clang_getCursorLocation(call));
-    expr.node = std::move(binary);
+    // The operands have one type, the one Clang converted both to.
+    if (left.type.kind == TypeKind::Float || right.type.kind == TypeKind::Float) {
+        for (Expr* operand : {&left, &right}) {
+            if (std::holds_alternative<Unsupported>(operand->node)) {
+                return std::move(*operand);
+            }
+        }
+        if (!same_modeled_value(left.type, right.type)) {
+            return unsupported_expression(call, "malformed three-way comparison: its operands have two types");
+        }
+        expr.node = Floating{floating_relation(test.op), 0, {std::move(left), std::move(right)}};
+        return expr;
+    }
+    expr.node = Binary{test.op, {std::move(left), std::move(right)}};
     return expr;
 }
 

@@ -2,9 +2,9 @@
 #include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
-#include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "defaulted_members.hpp"
+#include "floating.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "types.hpp"
@@ -14,6 +14,7 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <limits>
 #include <optional>
 #include <string>
@@ -23,14 +24,14 @@
 
 // The members an aggregate initializer leaves out (C++ [dcl.init.aggr]): each is
 // copy-initialized from an empty initializer list, which for a scalar is its
-// zero and for an aggregate is the same rule again, member by member. A member
-// with a default member initializer takes that initializer instead, and a class
-// with a constructor of its own runs it; neither is modeled, so each is refused
-// by name rather than read as a zero it may not hold.
+// zero, +0 for a floating one, and for an aggregate is the same rule again,
+// member by member. A member with a default member initializer takes that
+// initializer instead, and a class with a constructor of its own runs it;
+// neither is modeled, so each is refused by name rather than read as a zero it
+// may not hold.
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
-using bridge::presumed_location;
 using bridge::record_fields;
 using bridge::take;
 
@@ -62,7 +63,7 @@ std::optional<CXCursor> default_member_expression(CXCursor field) {
         !has_default_member_initializer(field))
         return std::nullopt;
     const auto model = convert_type(clang_getCursorType(field));
-    if (model.kind != TypeKind::Int && model.kind != TypeKind::Bool)
+    if (!scalar_type(model))
         return std::nullopt;
     std::optional<CXCursor> initializer;
     for (const auto child : children_of(field)) {
@@ -84,11 +85,13 @@ std::optional<CXCursor> default_member_expression(CXCursor field) {
 }
 
 // The value the default member initializer of `field` gives a scalar member of
-// type `model`: a constant Clang evaluates, which the member's type holds.
-// Anything else -- one that reads the object, calls, or names a scalar the
-// member's type cannot hold -- is not modeled.
+// type `model`: a constant Clang evaluates, which the member's type holds, as
+// `scalar_constant` carries it. Anything else -- one that reads the object,
+// calls, or names a scalar the member's type cannot hold -- is not modeled; of a
+// floating member, only a literal or a checked constant is, since an operation
+// Clang folds owes its conditions (SPEC.md FLOAT-003).
 std::optional<std::int64_t> constant_member_initializer(CXCursor field, const Type& model) {
-    if (model.kind != TypeKind::Int && model.kind != TypeKind::Bool) {
+    if (!scalar_type(model)) {
         return std::nullopt;
     }
     std::optional<CXCursor> initializer;
@@ -99,6 +102,13 @@ std::optional<std::int64_t> constant_member_initializer(CXCursor field, const Ty
     }
     if (!initializer.has_value()) {
         return std::nullopt;
+    }
+    if (model.kind == TypeKind::Float) {
+        if (!literal_floating_value(*initializer)) {
+            return std::nullopt;
+        }
+        const std::expected<std::uint64_t, std::string> encoded = floating_constant(*initializer, model);
+        return encoded ? std::optional{static_cast<std::int64_t>(*encoded)} : std::nullopt;
     }
     CXEvalResult result = clang_Cursor_Evaluate(*initializer);
     if (result == nullptr) {
@@ -370,7 +380,7 @@ std::optional<std::string> BodyLowering::designated_leaves(CXCursor list, const 
             }
             continue;
         }
-        if (member_type.kind != TypeKind::Int && member_type.kind != TypeKind::Bool) {
+        if (!scalar_type(member_type)) {
             return "member '" + member_written + "' has type '" + member_type.spelling + "', which is not modeled";
         }
         leaves.push_back(
@@ -461,7 +471,7 @@ std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& 
         if (leaves.size() >= kMaxTrackedLeaves) {
             return "'" + written + "' has more tracked members than the proof resource limit allows";
         }
-        if (next.model->kind == TypeKind::Int || next.model->kind == TypeKind::Bool) {
+        if (scalar_type(*next.model)) {
             if (member_initializer.has_value()) {
                 leaves.push_back(AggregateLeaf{next.path, *next.model, clang_getNullCursor(), next.spelling, false,
                                                false, member_initializer});
@@ -513,24 +523,17 @@ std::optional<Expr> BodyLowering::initial_value(const AggregateLeaf& leaf, Local
         // the list Clang shows is the one written, without the integral
         // conversion it performs there: `T{0, s}` gives a `long` member an
         // `int`. That conversion is the one Clang's own tree records, the
-        // integral conversion of SPEC.md ARITH-008.
+        // conversion of SPEC.md ARITH-008 or FLOAT-003.
         std::optional<Expr> value = evaluate(leaf.initializer, state, invalidated);
-        if (value && !std::holds_alternative<Unsupported>(value->node) && !same_modeled_value(leaf.type, value->type) &&
-            integral(leaf.type) && integral(value->type)) {
-            Type member = leaf.type;
-            member.refinements.clear();
-            member.bit_width = 0;
-            return integral_conversion(std::move(*value), std::move(member), leaf.initializer, false);
+        if (value && scalar_type(leaf.type)) {
+            Expr given = *value;
+            if (std::optional<Expr> converted = scalar_conversion(std::move(given), leaf.type, leaf.initializer)) {
+                return converted;
+            }
         }
         return value;
     }
-    Expr first;
-    first.type = leaf.type;
-    first.type.refinements.clear(); // a value is not the storage's type
-    first.type.bit_width = 0;       // nor its width: it is stored into it
-    first.location = presumed_location(clang_getCursorLocation(at));
-    first.node = IntLiteral{leaf.member_initializer.value_or(0)};
-    return first;
+    return scalar_constant(leaf.type, leaf.member_initializer.value_or(0), at);
 }
 
 // A class declaring no constructor is value-initialized by `T x = T()`, and by

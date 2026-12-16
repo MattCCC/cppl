@@ -213,7 +213,7 @@ refuse constructor_aggregate_initializer \
 # SPEC: CLASS-015
 # Storage and parameters the model does not track.
 refuse constructor_pointer_member \
-    "constructor_pointer_member.cpp:8:23: $unmodeled: its class's member 'source' has type 'unsigned int *', which a verified constructor does not initialize: only integer and boolean members, and arrays and classes of them, are tracked as storage of its object"
+    "constructor_pointer_member.cpp:8:23: $unmodeled: its class's member 'source' has type 'unsigned int *', which a verified constructor does not initialize: only integer, boolean and floating members, and arrays and classes of them, are tracked as storage of its object"
 refuse constructor_reference_parameter \
     "constructor_reference_parameter.cpp:7:23: $unmodeled: its parameter 'value' has type 'unsigned int &', and a verified constructor takes scalars, records, arrays and library sums by value or by reference to const only (SPEC.md CLASS-015)"
 refuse constructor_unsafe_reference \

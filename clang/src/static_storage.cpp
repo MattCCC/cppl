@@ -2,6 +2,7 @@
 
 #include "domains.hpp"
 #include "places.hpp"
+#include "types.hpp"
 
 #include <clang-c/Index.h>
 #include <optional>
@@ -28,10 +29,11 @@ std::optional<std::string> static_local_refusal(CXCursor declaration, const std:
                        "without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-106)";
     }
     const CXType canonical = clang_getCanonicalType(declared);
-    if ((canonical.kind < CXType_Bool || canonical.kind > CXType_Int128) && canonical.kind != CXType_Enum) {
+    if ((canonical.kind < CXType_Bool || canonical.kind > CXType_Int128) && canonical.kind != CXType_Enum &&
+        convert_type(declared).kind != TypeKind::Float) {
         return local + " and type '" + take(clang_getTypeSpelling(declared)) +
-               "'; a constant of static storage is modeled for an integer, 'bool' or an enumeration only "
-               "(SPEC.md CONSTRUCT-106)";
+               "'; a constant of static storage is modeled for an integer, a floating value, 'bool' or an enumeration "
+               "only (SPEC.md CONSTRUCT-106)";
     }
     if (!initializer_is_checked(declaration)) {
         return local + " and an initializer that is neither 'constexpr' nor a literal, so C++ does not check that it "

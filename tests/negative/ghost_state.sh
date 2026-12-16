@@ -90,7 +90,7 @@ refuse ghost_verified_call \
 # Ghost state is an integer or a Boolean local with a value: no class with a
 # destructor, no reference, no static, no declaration without a value.
 refuse ghost_class_type \
-    "ghost_class_type.cpp:16:17: error [cppl-syntax]: ghost 'n' has type 'Noisy'; ghost state is an integer or a Boolean value"
+    "ghost_class_type.cpp:16:17: error [cppl-syntax]: ghost 'n' has type 'Noisy'; ghost state is an integer, a floating or a Boolean value"
 refuse ghost_reference \
     "ghost_reference.cpp:7:21: error [cppl-syntax]: ghost 'r' has type 'unsigned int &'"
 refuse ghost_static "ghost_static.cpp:7:27: error [cppl-syntax]: ghost 'g' is not a local with automatic storage"

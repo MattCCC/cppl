@@ -1,5 +1,6 @@
 #include "refinements.hpp"
 
+#include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/refinement_index.hpp"
@@ -488,7 +489,7 @@ std::expected<Type, std::string> sequence_element(CXCursor declared, CXType writ
         return std::unexpected("its element type could not be read from how its type is written");
     }
     Type converted = convert_type(element);
-    if (converted.kind != TypeKind::Int && converted.kind != TypeKind::Bool) {
+    if (!scalar_type(converted)) {
         return std::unexpected("its element type '" + converted.spelling + "' is not modeled");
     }
     if (known != nullptr) {

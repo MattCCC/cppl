@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
+#include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/representation.hpp"
@@ -120,12 +121,12 @@ std::optional<std::string> untracked_type(CXType written, const std::string& nam
         return untracked_members(canonical, name + ".", depth + 1);
     }
     const Type converted = convert_type(written);
-    if (converted.kind == TypeKind::Int || converted.kind == TypeKind::Bool) {
+    if (scalar_type(converted)) {
         return std::nullopt;
     }
     return "member '" + name + "' has type '" + spelled +
-           "', which a verified constructor does not initialize: only integer and boolean members, and arrays and "
-           "classes of them, are tracked as storage of its object";
+           "', which a verified constructor does not initialize: only integer, boolean and floating members, and "
+           "arrays and classes of them, are tracked as storage of its object";
 }
 
 // Why a data member of class type `record`, spelled after `owner`, is not one
@@ -184,8 +185,7 @@ bool takes_parameter(CXType written, const std::vector<Selection::Refinement>& k
     }
     const Type type =
         convert_type(reference ? reference_value_type(written) : written, 0, ReferenceModel::Opaque, &known);
-    return type.kind == TypeKind::Int || type.kind == TypeKind::Bool || type.kind == TypeKind::Float ||
-           aggregates::structural(type) ||
+    return scalar_type(type) || aggregates::structural(type) ||
            (source::is_sum(type.representation.kind) && type.representation.rejection.empty());
 }
 

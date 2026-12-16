@@ -166,11 +166,10 @@ std::optional<Expr> BodyLowering::lower_range_for(CXCursor statement, const Cont
         }
         if (element == nullptr) {
             const CXType held = clang_getArrayElementType(clang_getCanonicalType(clang_getCursorType(named)));
-            if (const Type elements = convert_type(held);
-                held.kind != CXType_Invalid && elements.kind != TypeKind::Int && elements.kind != TypeKind::Bool) {
+            if (const Type elements = convert_type(held); held.kind != CXType_Invalid && !scalar_type(elements)) {
                 return reject("the elements of '" + range.range + "' are '" + elements.spelling +
-                              "', which a range-based for does not bind: an integer, enumeration or Boolean "
-                              "element is modeled");
+                              "', which a range-based for does not bind: an integer, floating, enumeration or "
+                              "Boolean element is modeled");
             }
             return reject("array '" + range.range + "', the range of the range-based for at " + where +
                           ", is not storage of this body whose elements a subscript forms places of");
@@ -196,7 +195,7 @@ std::optional<Expr> BodyLowering::lower_range_for(CXCursor statement, const Cont
     range.writable = range.reference && grants_write(clang_getPointeeType(canonical));
     const CXType value_type = range.reference ? reference_value_type(written) : written;
     Type type = convert_type(value_type, 0, ReferenceModel::Opaque, refinements);
-    if (type.kind != TypeKind::Int && type.kind != TypeKind::Bool) {
+    if (!scalar_type(type)) {
         return reject("loop variable '" + variable + "' has type '" + type.spelling + "', which is not modeled");
     }
     if (refinements != nullptr) {

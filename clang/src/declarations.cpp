@@ -727,7 +727,8 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
             return unknown(declaring, declaring.size() - 1, std::move(*body), declaration);
         }
     }
-    if (clang_getCursorKind(initializer) == CXCursor_InitListExpr) {
+    const bool listed = clang_getCursorKind(initializer) == CXCursor_InitListExpr;
+    if (listed) {
         // `T x{}` is the zero of its type, which the list itself evaluates to.
         const std::vector<CXCursor> elements = children_of(initializer);
         if (elements.size() > 1) {
@@ -742,6 +743,14 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     if (!evaluated)
         return std::nullopt;
     Expr value = std::move(*evaluated);
+    // The element of a braced list is shown as written, without the conversion
+    // its initialization performs, as an aggregate's elements are.
+    if (listed && scalar_type(type)) {
+        Expr given = value;
+        if (std::optional<Expr> converted = scalar_conversion(std::move(given), type, initializer)) {
+            value = std::move(*converted);
+        }
+    }
     if (!std::holds_alternative<Unsupported>(value.node) && !same_modeled_value(type, value.type)) {
         return reject("initializing '" + name + "' of type '" + type.spelling + "' from '" + value.type.spelling +
                       "' is a conversion that is not modeled");
@@ -772,9 +781,8 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
 std::optional<Expr> BodyLowering::lower_unassigned(CXCursor declaration, const std::string& name, const Type& type,
                                                    const std::vector<CXCursor>& declared, std::size_t index,
                                                    const Continuation& next, const Locals& locals, unsigned depth) {
-    if ((type.kind != TypeKind::Int && type.kind != TypeKind::Bool) ||
-        (type.representation.kind != source::RepresentationKind::None &&
-         type.representation.kind != source::RepresentationKind::ScopedEnum)) {
+    if (!scalar_type(type) || (type.representation.kind != source::RepresentationKind::None &&
+                               type.representation.kind != source::RepresentationKind::ScopedEnum)) {
         return reject("local '" + name + "' is declared without an initializer and has type '" + type.spelling +
                       "', which is not modeled before its first assignment");
     }

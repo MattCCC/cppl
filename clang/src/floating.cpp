@@ -24,14 +24,17 @@
 
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
+#include "domains.hpp"
 #include "expressions.hpp"
 #include "places.hpp"
 #include "signature.hpp"
 #include "types.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <clang-c/Index.h>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <string>
 #include <utility>
@@ -130,39 +133,132 @@ std::optional<std::uint32_t> exact_binary32(std::uint64_t bits) {
     return std::nullopt;
 }
 
-// The encoding of the literal `cursor` denotes, its sign flipped where
-// `negated`, at the modeled floating type `type`. Clang evaluates the literal
-// in its type and gives the value as a binary64, which holds a binary32 value
-// exactly; its encoding is read as it is.
-Expr literal(CXCursor at, CXCursor cursor, const Type& type, bool negated) {
+// The encoding at `type` of the value Clang evaluates `cursor` to in its type, a
+// NaN as the one a literal of the core has, or why it has none. Clang gives the
+// value as a binary64, which holds a binary32 value exactly; its encoding is
+// read as it is.
+std::expected<std::uint64_t, std::string> evaluated_encoding(CXCursor cursor, const Type& type) {
     CXEvalResult evaluated = clang_Cursor_Evaluate(cursor);
     if (evaluated == nullptr) {
-        return unsupported_expression(at, "Clang could not evaluate this floating literal");
+        return std::unexpected("Clang could not evaluate this floating constant");
     }
     const bool is_float = clang_EvalResult_getKind(evaluated) == CXEval_Float;
     const auto value = std::bit_cast<std::uint64_t>(is_float ? clang_EvalResult_getAsDouble(evaluated) : 0.0);
     clang_EvalResult_dispose(evaluated);
     if (!is_float) {
-        return unsupported_expression(at, "this floating literal does not evaluate to a floating value");
+        return std::unexpected("this floating constant does not evaluate to a floating value");
+    }
+    const bool single = type.width == 32;
+    const std::uint64_t magnitude = value & ~(std::uint64_t{1} << 63U);
+    constexpr std::uint64_t kInfinity = std::uint64_t{0x7FF} << 52U;
+    // A NaN has no sign and no payload here: the core has one (KERNEL.md 4).
+    if (magnitude > kInfinity) {
+        return single ? std::uint64_t{0x7FC0'0000U} : std::uint64_t{0x7FF8'0000'0000'0000U};
+    }
+    if (!single) {
+        return value;
+    }
+    if (magnitude == kInfinity) {
+        return ((value >> 63U) << 31U) | std::uint64_t{0x7F80'0000U};
+    }
+    const std::optional<std::uint32_t> narrowed = exact_binary32(value);
+    if (!narrowed.has_value()) {
+        return std::unexpected("Clang's value of this 'float' constant is not a 'float' value");
+    }
+    return std::uint64_t{*narrowed};
+}
+
+// Whether `bits` encodes an infinity or a NaN in the format of `type`.
+bool not_finite(std::uint64_t bits, const Type& type) {
+    return type.width == 32 ? ((bits >> 23U) & 0xFFU) == 0xFFU : ((bits >> 52U) & 0x7FFU) == 0x7FFU;
+}
+
+// The literal `cursor` is, its sign flipped where `negated`, at the modeled
+// floating type `type`.
+Expr literal(CXCursor at, CXCursor cursor, const Type& type, bool negated) {
+    const std::expected<std::uint64_t, std::string> encoded = evaluated_encoding(cursor, type);
+    if (!encoded) {
+        return unsupported_expression(at, encoded.error());
     }
     // A literal whose value is outside its type's range is ill-formed
     // ([lex.fcon]); Clang gives it an infinity and only warns.
-    if (((value >> 52U) & 0x7FFU) == 0x7FFU) {
+    if (not_finite(*encoded, type)) {
         return unsupported_expression(at, "the value of this floating literal is not in the range of '" +
                                               type.spelling + "', which makes the program ill-formed ([lex.fcon])");
     }
-    std::uint64_t bits = value;
-    if (type.width == 32) {
-        const std::optional<std::uint32_t> narrowed = exact_binary32(value);
-        if (!narrowed.has_value()) {
-            return unsupported_expression(at, "Clang's value of this 'float' literal is not a 'float' value");
-        }
-        bits = *narrowed;
-    }
+    std::uint64_t bits = *encoded;
     if (negated) {
         bits ^= std::uint64_t{1} << (type.width == 32 ? 31U : 63U);
     }
     return floating(at, type, Floating{FloatOperation::Literal, bits, {}});
+}
+
+// Whether a floating literal stands anywhere in `expression`, or it nests deeper
+// than is read.
+bool writes_literal(CXCursor expression, unsigned depth = 0) {
+    return depth > kMaxExpressionDepth || clang_getCursorKind(expression) == CXCursor_FloatingLiteral ||
+           std::ranges::any_of(children_of(expression),
+                               [depth](CXCursor child) { return writes_literal(child, depth + 1); });
+}
+
+// Whether a literal its type does not hold stands anywhere in `expression`, or
+// it nests deeper than is read.
+bool writes_out_of_range(CXCursor expression, unsigned depth = 0) {
+    if (depth > kMaxExpressionDepth) {
+        return true;
+    }
+    if (clang_getCursorKind(expression) == CXCursor_FloatingLiteral) {
+        const Type type = convert_type(clang_getCursorType(expression));
+        if (type.kind != TypeKind::Float) {
+            return true;
+        }
+        const std::expected<std::uint64_t, std::string> encoded = evaluated_encoding(expression, type);
+        return !encoded || not_finite(*encoded, type);
+    }
+    return std::ranges::any_of(children_of(expression),
+                               [depth](CXCursor child) { return writes_out_of_range(child, depth + 1); });
+}
+
+// The constant `cursor` names: a variable of static storage, `const` and not
+// `volatile`, of a modeled floating type. It holds the value its initializer
+// gives it for the whole run, which is the one Clang computes where C++ checks
+// that initializer to be a constant expression, or it is a literal.
+std::optional<Expr> named_constant(CXCursor cursor, const Type& type) {
+    const CXCursor variable = clang_getCursorReferenced(cursor);
+    if (clang_getCursorKind(variable) != CXCursor_VarDecl || clang_Cursor_hasVarDeclGlobalStorage(variable) == 0) {
+        return std::nullopt;
+    }
+    const CXType declared = clang_getCursorType(variable);
+    if (clang_isConstQualifiedType(declared) == 0 || clang_isVolatileQualifiedType(declared) != 0) {
+        return std::nullopt;
+    }
+    const std::string name = "'" + take(clang_getCursorSpelling(variable)) + "'";
+    if (!initializer_is_checked(variable)) {
+        return unsupported_expression(cursor, name + " is a constant whose initializer is neither 'constexpr' nor a "
+                                                     "literal, so C++ does not check that it is a constant "
+                                                     "expression; declare it 'constexpr'");
+    }
+    CXCursor definition = clang_getCursorDefinition(variable);
+    if (clang_Cursor_isNull(definition) != 0) {
+        definition = variable;
+    }
+    if (writes_out_of_range(definition)) {
+        return unsupported_expression(cursor, name + " is a constant whose initializer writes a literal not in the "
+                                                     "range of its type, which makes the program ill-formed "
+                                                     "([lex.fcon])");
+    }
+    const std::expected<std::uint64_t, std::string> encoded = evaluated_encoding(cursor, type);
+    if (!encoded) {
+        return unsupported_expression(cursor, name + " is a constant whose value Clang cannot compute");
+    }
+    // Every literal here is finite, so an infinity or a NaN beside one is the
+    // result of an operation C++ leaves undefined (SPEC.md FLOAT-003), which
+    // Clang computes as IEC 559 defines it.
+    if (not_finite(*encoded, type) && writes_literal(definition)) {
+        return unsupported_expression(cursor, name + " is a constant whose initializer overflows or is invalid, "
+                                                     "which C++ leaves undefined (SPEC.md FLOAT-003)");
+    }
+    return floating(cursor, type, Floating{FloatOperation::Literal, *encoded, {}});
 }
 
 // The floating literal `cursor` is, possibly beneath a written minus, or
@@ -183,6 +279,14 @@ std::optional<std::pair<CXCursor, bool>> written_literal(CXCursor cursor) {
         }
     }
     return std::nullopt;
+}
+
+// Why a conversion between a floating type and one this does not pair with it is
+// refused.
+Expr unmodeled_conversion(CXCursor at, const Type& from, const Type& to) {
+    return unsupported_expression(at, "a conversion from '" + from.spelling + "' to '" + to.spelling +
+                                          "' is not modeled: only a built-in integer type, 'bool' or another floating "
+                                          "type converts to or from a floating type here");
 }
 
 std::optional<FloatOperation> binary_operation(CXBinaryOperatorKind kind) {
@@ -216,49 +320,94 @@ std::optional<FloatOperation> binary_operation(CXBinaryOperatorKind kind) {
 // one of them floating, as Clang resolved it at `at`.
 Expr conversion(CXCursor at, CXCursor operand, const Type& from, const Type& to, const Signature& signature,
                 const Locals& locals, unsigned depth) {
-    if (from.kind != TypeKind::Float && from.kind != TypeKind::Int && from.kind != TypeKind::Bool) {
-        return unsupported_expression(at, "a conversion from '" + from.spelling + "' to '" + to.spelling +
-                                              "' is not modeled");
-    }
-    if (to.kind == TypeKind::Unsupported) {
-        return unsupported_expression(at, "a conversion from '" + from.spelling + "' to '" + to.spelling +
-                                              "' is not modeled");
-    }
-    FloatOperation op = FloatOperation::Convert;
-    if (to.kind == TypeKind::Float && from.kind == TypeKind::Float) {
-        if (to.width == from.width) {
-            return build_expression(operand, signature, locals, depth + 1);
-        }
-    } else if (to.kind == TypeKind::Float) {
-        // An integer of at most 64 bits, or a `bool`, converts to a value
-        // in either format's range, rounded where it is not exact
-        // ([conv.fpint]).
-        if (from.kind == TypeKind::Int && !integral(from)) {
-            return unsupported_expression(at, "a conversion from '" + from.spelling + "' to '" + to.spelling +
-                                                  "' is not modeled: only a built-in integer type or 'bool' converts "
-                                                  "to a floating type here");
-        }
-        op = FloatOperation::FromInteger;
-    } else if (to.kind == TypeKind::Bool) {
-        return unsupported_expression(at, "a conversion from '" + from.spelling +
-                                              "' to 'bool' is not modeled: a floating value's truth is not read here");
-    } else if (integral(to)) {
-        op = FloatOperation::Truncate;
-    } else {
-        return unsupported_expression(at, "a conversion from '" + from.spelling + "' to '" + to.spelling +
-                                              "' is not modeled: a floating value converts only to a built-in integer "
-                                              "type or another floating type here");
+    if (!floating_pair(from, to)) {
+        return unmodeled_conversion(at, from, to);
     }
     Expr value = build_expression(operand, signature, locals, depth + 1);
     if (std::holds_alternative<Unsupported>(value.node)) {
         return value;
     }
-    std::vector<Expr> operands;
-    operands.push_back(std::move(value));
-    return floating(at, to, Floating{op, 0, std::move(operands)});
+    return floating_conversion(std::move(value), to, at);
 }
 
 } // namespace
+
+bool floating_pair(const Type& from, const Type& to) {
+    const auto arithmetic = [](const Type& type) {
+        return type.kind == TypeKind::Float || type.kind == TypeKind::Bool || integral(type);
+    };
+    return (from.kind == TypeKind::Float || to.kind == TypeKind::Float) && arithmetic(from) && arithmetic(to);
+}
+
+Expr floating_conversion(Expr operand, const Type& to, CXCursor at) {
+    if (std::holds_alternative<Unsupported>(operand.node)) {
+        return operand;
+    }
+    if (!floating_pair(operand.type, to)) {
+        return unmodeled_conversion(at, operand.type, to);
+    }
+    Type target = to;
+    target.refinements.clear();
+    if (to.kind == TypeKind::Float && operand.type.kind == TypeKind::Float && to.width == operand.type.width) {
+        return operand;
+    }
+    if (to.kind == TypeKind::Bool) {
+        // Whether the value is other than a zero, +0 or -0, which a NaN and an
+        // infinity are ([conv.bool]): `!=` with +0 holds of exactly those.
+        Expr zero = scalar_constant(operand.type, 0, at);
+        return floating(at, std::move(target),
+                        Floating{FloatOperation::NotEqual, 0, {std::move(operand), std::move(zero)}});
+    }
+    // An integer of at most 64 bits, or a `bool`, converts to a value in either
+    // format's range, rounded where it is not exact ([conv.fpint]).
+    const FloatOperation op = to.kind != TypeKind::Float             ? FloatOperation::Truncate
+                              : operand.type.kind == TypeKind::Float ? FloatOperation::Convert
+                                                                     : FloatOperation::FromInteger;
+    return floating(at, std::move(target), Floating{op, 0, {std::move(operand)}});
+}
+
+std::expected<std::uint64_t, std::string> floating_constant(CXCursor expression, const Type& type) {
+    if (writes_out_of_range(expression)) {
+        return std::unexpected("it writes a literal not in the range of its type, which makes the program ill-formed "
+                               "([lex.fcon])");
+    }
+    std::expected<std::uint64_t, std::string> encoded = evaluated_encoding(expression, type);
+    if (encoded && not_finite(*encoded, type)) {
+        return std::unexpected("its value is an infinity or a NaN, which a conversion that overflows gives as well "
+                               "(SPEC.md FLOAT-003)");
+    }
+    return encoded;
+}
+
+bool literal_floating_value(CXCursor expression) {
+    CXCursor value = expression;
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        const CXCursorKind kind = clang_getCursorKind(value);
+        if (kind == CXCursor_FloatingLiteral || kind == CXCursor_IntegerLiteral) {
+            return true;
+        }
+        if (kind == CXCursor_DeclRefExpr) {
+            const CXCursor named = clang_getCursorReferenced(value);
+            const CXType declared = clang_getCursorType(named);
+            return clang_getCursorKind(named) == CXCursor_VarDecl && clang_Cursor_hasVarDeclGlobalStorage(named) != 0 &&
+                   clang_isConstQualifiedType(declared) != 0 && clang_isVolatileQualifiedType(declared) == 0 &&
+                   initializer_is_checked(named);
+        }
+        const std::vector<CXCursor> inner = children_of(value);
+        if (kind == CXCursor_InitListExpr && inner.empty()) {
+            return true;
+        }
+        const bool sign =
+            kind == CXCursor_UnaryOperator && (clang_getCursorUnaryOperatorKind(value) == CXUnaryOperator_Minus ||
+                                               clang_getCursorUnaryOperatorKind(value) == CXUnaryOperator_Plus);
+        if ((kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr && kind != CXCursor_InitListExpr && !sign) ||
+            inner.size() != 1) {
+            return false;
+        }
+        value = inner.front();
+    }
+    return false;
+}
 
 std::optional<Expr> floating_expression(CXCursor cursor, const Signature& signature, const Locals& locals,
                                         unsigned depth) {
@@ -272,6 +421,32 @@ std::optional<Expr> floating_expression(CXCursor cursor, const Signature& signat
             return unsupported_expression(cursor, unmodeled(type));
         }
         return literal(cursor, found->first, type, found->second);
+    }
+
+    if (kind == CXCursor_DeclRefExpr && floating_type(written)) {
+        const Type type = convert_type(written);
+        return type.kind == TypeKind::Float ? named_constant(cursor, type) : std::nullopt;
+    }
+
+    // A braced floating value is its one element converted as an initializer is,
+    // or, empty, +0 ([dcl.init.list]); Clang refuses a narrowing one of anything
+    // but a constant the type holds.
+    if (kind == CXCursor_InitListExpr && floating_type(written)) {
+        const Type type = convert_type(written);
+        const std::vector<CXCursor> elements = children_of(cursor);
+        if (type.kind != TypeKind::Float) {
+            return unsupported_expression(cursor, unmodeled(type));
+        }
+        if (elements.empty()) {
+            return scalar_constant(type, 0, cursor);
+        }
+        if (elements.size() != 1) {
+            return unsupported_expression(cursor, "a braced list of '" + type.spelling + "' has more than one element");
+        }
+        Expr value = build_expression(elements.front(), signature, locals, depth + 1);
+        const Type given = value.type;
+        std::optional<Expr> converted = scalar_conversion(std::move(value), type, cursor);
+        return converted ? std::move(*converted) : unmodeled_conversion(cursor, given, type);
     }
 
     if (kind == CXCursor_UnaryOperator && floating_type(written)) {

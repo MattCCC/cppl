@@ -612,14 +612,19 @@ bool initializer_is_checked(CXCursor variable) {
         const bool sign =
             kind == CXCursor_UnaryOperator && (clang_getCursorUnaryOperatorKind(initializer) == CXUnaryOperator_Minus ||
                                                clang_getCursorUnaryOperatorKind(initializer) == CXUnaryOperator_Plus);
-        if ((kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr && !sign) || inner.size() != 1) {
+        if ((kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr && kind != CXCursor_InitListExpr && !sign) ||
+            inner.size() != 1) {
             break;
         }
         initializer = inner.front();
     }
     const CXCursorKind kind = clang_getCursorKind(initializer);
+    // A floating literal is the value of a floating constant, finite where a
+    // conversion between the two formats does not overflow, which floating.cpp
+    // checks; converted to an integer, it may be one the type does not hold.
+    const bool floating = convert_type(clang_getCursorType(declaration)).kind == TypeKind::Float;
     return kind == CXCursor_IntegerLiteral || kind == CXCursor_CharacterLiteral ||
-           kind == CXCursor_CXXBoolLiteralExpr ||
+           kind == CXCursor_CXXBoolLiteralExpr || (floating && kind == CXCursor_FloatingLiteral) ||
            (kind == CXCursor_DeclRefExpr &&
             clang_getCursorKind(clang_getCursorReferenced(initializer)) == CXCursor_EnumConstantDecl);
 }
