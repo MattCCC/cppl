@@ -192,6 +192,16 @@ verified std::int64_t scaled_or_zero(std::int64_t count, std::int64_t factor)
     return count * factor;
 }
 
+// SPEC: ARITH-007
+// A divisor of at most 3 leaves at least a third of a dividend that is not
+// negative (row 4): the least literal at least the divisor bounds the quotient.
+verified pure std::int64_t shared_among_few(std::int64_t value, std::int64_t divisor)
+    expects (value >= 0 && divisor >= 1 && divisor <= 3)
+    ensures (result >= value / 3)
+{
+    return value / divisor;
+}
+
 int main() {
     std::int64_t product = 0;
     if (!product_fits(3037000499, 3037000499, product) || product != 9223372030926249001)
@@ -229,5 +239,7 @@ int main() {
         return 12;
     if (scaled_or_zero(INT64_MAX_VALUE, 2) != 0 || scaled_or_zero(1000, 7) != 7000)
         return 13;
+    if (shared_among_few(100, 3) != 33 || shared_among_few(INT64_MAX_VALUE, 2) != INT64_MAX_VALUE / 2)
+        return 15;
     return 0;
 }

@@ -6,6 +6,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "evidence_size.hpp"
 #include "nonlinear_detail.hpp"
 #include "refuter.hpp"
 
@@ -150,9 +151,13 @@ class Search {
         if (!used) {
             return false;
         }
-        if (std::ranges::none_of(facts_, [&](const Known& known) { return known.proposition == used->proposition; })) {
-            facts_.push_back(std::move(*used));
+        if (std::ranges::any_of(facts_, [&](const Known& known) { return known.proposition == used->proposition; })) {
+            return true;
         }
+        if (!kept_.take(used->evidence)) {
+            return false;
+        }
+        facts_.push_back(std::move(*used));
         return true;
     }
 
@@ -278,6 +283,7 @@ class Search {
     std::span<const k::Type> binders_;
     std::vector<Known> facts_;
     std::size_t given_ = 0;
+    EvidenceBudget kept_{kMaxKeptEvidence};
 };
 
 } // namespace

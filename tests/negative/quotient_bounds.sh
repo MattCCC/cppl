@@ -92,6 +92,11 @@ refuse quotient_unhalved_divisor \
     "quotient_unhalved_divisor.cpp:15:12: error [kernel-rejection]: an operation in verified function 'quotient_minus_one_any' is not shown to have defined behavior: signed overflow: '(value / divisor) - (long)1' on the signed type 'long' is not shown to stay within 'long'" \
     "quotient_unhalved_divisor.cpp:15:12: note: counterexample: the goal is false when value = -9223372036854775808, divisor = 1"
 
+# SPEC: ARITH-007
+# A divisor of 4 leaves less than a third of the dividend.
+refuse quotient_wide_share \
+    "quotient_wide_share.cpp:10:12: error [kernel-rejection]: return path 'shared_among_more path 1' does not satisfy its contract"
+
 # SPEC: ARITH-006, LOOP-001
 # A table one row past int64: 10^18 * 10 does not fit.
 refuse power_of_ten_past_int64 \
