@@ -30,7 +30,12 @@ enum class RepresentationKind : std::uint8_t {
     // Not a representation: the model of `std::clamp` over one integer type,
     // whose value a library summary states (SPEC.md STDOBL-043). It names
     // what a claim resting on that summary rests on.
-    Clamp
+    Clamp,
+    // The models of `std::min`, `std::max` and `std::midpoint` over one integer
+    // type, likewise functions whose value a library summary states.
+    Min,
+    Max,
+    Midpoint
 };
 
 // Whether a representation is one of the modeled standard sequences whose
@@ -46,6 +51,13 @@ constexpr bool is_sequence(RepresentationKind kind) {
 constexpr bool is_sum(RepresentationKind kind) {
     return kind == RepresentationKind::Optional || kind == RepresentationKind::Variant ||
            kind == RepresentationKind::Expected;
+}
+
+// Whether a model is of a library function of scalar values alone, which reads
+// and writes no storage: what it returns is all its summary states.
+constexpr bool is_value_function(RepresentationKind kind) {
+    return kind == RepresentationKind::Clamp || kind == RepresentationKind::Min || kind == RepresentationKind::Max ||
+           kind == RepresentationKind::Midpoint;
 }
 
 // An operation of a modeled standard sequence that changes or constructs its
@@ -72,6 +84,9 @@ enum class LibraryOperation : std::uint8_t {
     Reset,   // an optional holding nothing
     // `std::clamp(v, lo, hi)` over one integer type, owing `!(hi < lo)`.
     Clamp,
+    Min,      // the least of several values of one integer type
+    Max,      // the greatest of them
+    Midpoint, // half the sum of two, rounded towards the first
 };
 
 constexpr std::string_view describe(LibraryOperation operation) {
@@ -108,6 +123,12 @@ constexpr std::string_view describe(LibraryOperation operation) {
             return "reset";
         case LibraryOperation::Clamp:
             return "clamp";
+        case LibraryOperation::Min:
+            return "min";
+        case LibraryOperation::Max:
+            return "max";
+        case LibraryOperation::Midpoint:
+            return "midpoint";
     }
     return "operation";
 }
@@ -131,6 +152,12 @@ constexpr std::string_view describe_model(RepresentationKind kind) {
             return "std::expected";
         case RepresentationKind::Clamp:
             return "std::clamp";
+        case RepresentationKind::Min:
+            return "std::min";
+        case RepresentationKind::Max:
+            return "std::max";
+        case RepresentationKind::Midpoint:
+            return "std::midpoint";
         case RepresentationKind::None:
         case RepresentationKind::ScopedEnum:
         case RepresentationKind::Pointer:

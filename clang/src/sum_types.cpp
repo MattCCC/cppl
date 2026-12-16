@@ -598,7 +598,7 @@ Expr sum_value(const SumCall& call, CXCursor cursor, const Signature& signature,
 void note_sum_models(const Expr& expr, std::set<source::RepresentationKind>& models) {
     if (const auto* call = std::get_if<Call>(&expr.node);
         call != nullptr && call->library.has_value() &&
-        (source::is_sum(call->library->container) || call->library->container == source::RepresentationKind::Clamp)) {
+        (source::is_sum(call->library->container) || source::is_value_function(call->library->container))) {
         models.insert(call->library->container);
     }
     std::visit(

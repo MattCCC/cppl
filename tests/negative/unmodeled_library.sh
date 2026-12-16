@@ -370,7 +370,7 @@ refused larger 'std::max(' std::max 'a standard algorithm' STDOBL-043 <<'CPP'
 verified int larger(int x)
     ensures (true)
 {
-    return std::max(x, 0);
+    return std::max(x, 0, Counting{});
 }
 
 CPP

@@ -7,6 +7,7 @@
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
+#include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
@@ -40,6 +41,7 @@ using detail::elaborator::elaborate_refinements;
 using detail::elaborator::ExpressionElaborator;
 using detail::elaborator::find_projected;
 using detail::elaborator::first_unmodeled_call;
+using detail::elaborator::refuse_value_function;
 using detail::elaborator::report;
 using detail::elaborator::report_conjoined_capabilities;
 using detail::elaborator::ResolvedClaim;
@@ -624,6 +626,14 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                 collect_models(precondition, models);
             }
             collect_models(converted.contract->postcondition, models);
+            for (const vir::Expr& measure : converted.contract->measures) {
+                collect_models(measure, models);
+            }
+            for (const vir::Capability& capability : converted.contract->capabilities) {
+                for (const vir::Expr& extent : capability.extent) {
+                    collect_models(extent, models);
+                }
+            }
         }
         converted.library_models.assign(models.begin(), models.end());
 
@@ -739,13 +749,19 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                    "law '" + declaration.name + "' cannot be given formal meaning: " + reason);
             continue;
         }
+        if (refuse_value_function(*proposition, declaration.proposition()->location, "law '" + declaration.name + "'",
+                                  engine)) {
+            continue;
+        }
 
         vir::Law law;
         if (const frontend::Clause* written = declaration.premise(); written != nullptr) {
             std::optional<vir::Expr> premise =
                 convert_projected(request, specification.premise_name, written->location, next_expression_id,
                                   "the precondition of law '" + declaration.name + "'", engine);
-            if (!premise.has_value()) {
+            if (!premise.has_value() ||
+                refuse_value_function(*premise, written->location, "the precondition of law '" + declaration.name + "'",
+                                      engine)) {
                 continue;
             }
             law.premise = std::move(*premise);

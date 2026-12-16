@@ -345,9 +345,10 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         if (const std::optional<SumCall> call = sum_call(cursor)) {
             return sum_expression(*call, cursor, signature, locals, depth);
         }
-        // `std::clamp` over one integer type (SPEC.md STDOBL-043).
-        if (const std::optional<ClampCall> clamp = clamp_call(cursor)) {
-            return clamp_expression(*clamp, cursor, signature, locals, depth);
+        // `std::clamp`, `std::min`, `std::max` or `std::midpoint` over one
+        // integer type (SPEC.md STDOBL-043).
+        if (const std::optional<ValueCall> function = value_call(cursor)) {
+            return value_expression(*function, cursor, signature, locals, depth);
         }
         // A three-way comparison's result tested against literal 0 is the
         // comparison of its operands (SPEC.md CONSTRUCT-044).

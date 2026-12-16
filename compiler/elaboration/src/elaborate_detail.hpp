@@ -221,6 +221,14 @@ inline const clangbridge::Function* proposition_function(
     return find_projected(request.unit, generated, written, arguments);
 }
 
+// Refuses a claim apart from any function's that calls a library function of
+// values. A function's report names the library models its body and contract
+// rest on; a law, a refinement or a proof names none, so it may not rest on
+// one unsaid (TRUST.md TCB-LIB-015).
+// Defined in elaborate_contracts.cpp.
+bool refuse_value_function(const vir::Expr& stated, const source::SourceLocation& written, const std::string& subject,
+                           diagnostics::Engine& engine);
+
 // Defined in elaborate_contracts.cpp.
 bool conjoins_capabilities(const clangbridge::Function& function);
 

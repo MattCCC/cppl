@@ -10,7 +10,7 @@
 # `clamped_values_refusals` holds the forms still refused: a clamp with a
 # comparison, one over `bool`, one over `char32_t`, one in a contract clause,
 # a reference bound to a clamp's result, and a clamp whose argument calls
-# `std::max`, which is not modeled. `clamped_values_lookalike` holds a
+# `std::max` with a comparison, which is not modeled. `clamped_values_lookalike` holds a
 # function template named `clamp` in a namespace `std` nested in another
 # namespace, inside a linkage block, which is not the library's and is called
 # as an unverified function. Every error is pinned: a unit refused for more

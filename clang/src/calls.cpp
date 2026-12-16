@@ -271,10 +271,12 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
     auto* call = std::get_if<Call>(&value.node);
     if (!call)
         return value;
-    // A payload read or a value constructed by a case-analysis summary has
-    // no effect on any storage: its object is read as a value (SPEC.md
-    // STDMODEL-003 to STDMODEL-005).
-    if (call->library.has_value() && source::is_sum(call->library->container))
+    // A payload read, a value constructed by a case-analysis summary and a
+    // library function of values have no effect on any storage: what each is
+    // handed is read as a value (SPEC.md STDMODEL-003 to STDMODEL-005,
+    // STDOBL-043).
+    if (call->library.has_value() &&
+        (source::is_sum(call->library->container) || source::is_value_function(call->library->container)))
         return value;
     const auto callee = clang_getCursorReferenced(cursor);
     const auto params = parameters_of(callee);

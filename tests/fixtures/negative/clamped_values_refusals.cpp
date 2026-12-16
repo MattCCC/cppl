@@ -41,12 +41,12 @@ verified int kept(int value)
     return within;
 }
 
-// An argument that calls an algorithm this implementation does not model:
-// a modeled clamp is searched in its arguments.
+// An argument that calls an algorithm with a comparison, which no model
+// states: a modeled clamp is searched in its arguments.
 verified int raised(int value)
     ensures (result >= 0 && result <= 9)
 {
-    return std::clamp(std::max(value, 1), 0, 9);
+    return std::clamp(std::max(value, 1, std::less<int>{}), 0, 9);
 }
 
 int main() {

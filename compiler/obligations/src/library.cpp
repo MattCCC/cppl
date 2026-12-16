@@ -7,8 +7,10 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
+#include "exact_counts.hpp"
 #include "lowering.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -181,6 +183,58 @@ std::optional<kernel::Proposition> same_payload(const kernel::Type& type, const 
         agreed = agreed ? both(std::move(*agreed), std::move(equal)) : std::move(equal);
     }
     return agreed;
+}
+
+// Whether a summary is of values of one integer type, its result's.
+bool one_integer_type(const LibrarySummary& summary) {
+    return summary.result.is_integer() && std::ranges::all_of(summary.parameters, [&](const kernel::Type& parameter) {
+               return parameter == summary.result;
+           });
+}
+
+// The result is one of `count` values, and none is below the least or above
+// the greatest of them: one case for each value, the disjunction of them all.
+kernel::Proposition selected(const SummaryTerms& terms, std::size_t count, const kernel::IntType& type, bool least) {
+    const kernel::PrimOp bounds = least ? kernel::PrimOp::LessEqual : kernel::PrimOp::GreaterEqual;
+    std::optional<kernel::Proposition> cases;
+    for (std::size_t chosen = count; chosen-- > 0;) {
+        kernel::Proposition holds =
+            SummaryTerms::compare(kernel::PrimOp::Equal, type, terms.variable(count), terms.variable(chosen));
+        for (std::size_t other = 0; other < count; ++other) {
+            if (other != chosen) {
+                holds = both(std::move(holds),
+                             SummaryTerms::compare(bounds, type, terms.variable(count), terms.variable(other)));
+            }
+        }
+        cases = cases ? kernel::Proposition::disjunction(std::move(holds), std::move(*cases)) : std::move(holds);
+    }
+    return std::move(*cases);
+}
+
+// `middle` is half the sum of `from` and `to`, rounded towards `from`, in the
+// case where `from` is not above `to`, or else the case where it is above it.
+// The bounds are stated at the type itself, and the exact half over the
+// integers, where the sum cannot overflow.
+kernel::Proposition halfway(const kernel::IntType& type, const kernel::Term& from, const kernel::Term& to,
+                            const kernel::Term& middle, bool ascending) {
+    const kernel::IntType exact = kernel::kMathInteger;
+    const auto sum = [&exact](kernel::Term lhs, kernel::Term rhs) {
+        return kernel::Term::primitive(kernel::PrimOp::AddWrap, exact, {std::move(lhs), std::move(rhs)});
+    };
+    const auto at_most = [](const kernel::IntType& at, kernel::Term lhs, kernel::Term rhs) {
+        return SummaryTerms::compare(kernel::PrimOp::LessEqual, at, std::move(lhs), std::move(rhs));
+    };
+    const kernel::Term whole = sum(exact_counts::value(type, from), exact_counts::value(type, to));
+    const kernel::Term twice = sum(exact_counts::value(type, middle), exact_counts::value(type, middle));
+    const kernel::Term one = kernel::Term::literal(exact, 1);
+    if (ascending) {
+        return both(at_most(type, from, to),
+                    both(both(at_most(type, from, middle), at_most(type, middle, to)),
+                         both(at_most(exact, twice, whole), at_most(exact, whole, sum(twice, one)))));
+    }
+    return both(SummaryTerms::compare(kernel::PrimOp::Less, type, to, from),
+                both(both(at_most(type, to, middle), at_most(type, middle, from)),
+                     both(at_most(exact, whole, twice), at_most(exact, twice, sum(whole, one)))));
 }
 
 } // namespace
@@ -455,6 +509,34 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
                 kernel::Proposition::disjunction(
                     both(kernel::predicate(below, false), both(kernel::predicate(above, true), returns(2))),
                     both(kernel::predicate(below, false), both(kernel::predicate(above, false), returns(0)))));
+            break;
+        }
+        // `std::min` or `std::max` of values of one integer type, as the
+        // standard's Returns element states it ([alg.min.max]): one of the
+        // values, and no other is past it. Which of several equal values it
+        // is makes no difference to an integer, and neither owes anything.
+        case Op::Min:
+        case Op::Max: {
+            const bool least = call.library->operation == Op::Min;
+            if (call.library->container !=
+                    (least ? source::RepresentationKind::Min : source::RepresentationKind::Max) ||
+                count == 0 || !one_integer_type(summary)) {
+                return refuse("values of one integer type are compared, and one of them is returned");
+            }
+            summary.postcondition = selected(post, count, summary.result.integer_type(), least);
+            break;
+        }
+        // `std::midpoint(a, b)` over one integer type: half the sum, without
+        // overflow, rounded towards `a` ([numeric.ops.midpoint]).
+        case Op::Midpoint: {
+            if (call.library->container != source::RepresentationKind::Midpoint || count != 2 ||
+                !one_integer_type(summary)) {
+                return refuse("a midpoint is of two values of one integer type, and of that type");
+            }
+            const kernel::IntType type = summary.result.integer_type();
+            summary.postcondition = kernel::Proposition::disjunction(
+                halfway(type, post.variable(0), post.variable(1), post.variable(count), true),
+                halfway(type, post.variable(0), post.variable(1), post.variable(count), false));
             break;
         }
         // An optional holding nothing: default construction, `std::nullopt`,

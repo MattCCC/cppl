@@ -1075,6 +1075,7 @@ cppl_add_script_test(e2e_ranged_cases e2e/ranged_cases.sh)
 cppl_add_script_test(negative_ranged_cases negative/ranged_cases.sh)
 cppl_add_script_test(e2e_clamped_values e2e/clamped_values.sh)
 cppl_add_script_test(negative_clamped_values negative/clamped_values.sh)
+cppl_add_script_test(e2e_library_values e2e/library_values.sh)
 cppl_add_script_test(e2e_trailing_zeros e2e/trailing_zeros.sh)
 cppl_add_script_test(negative_trailing_zeros negative/trailing_zeros.sh)
 # A unit is verified for the target its program is compiled for, whatever

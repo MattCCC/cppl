@@ -245,6 +245,8 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                                             "statement of proof '" + declaration.name + "'", engine);
         if (!expression)
             return expression;
+        if (refuse_value_function(*expression, location, "a statement of proof '" + declaration.name + "'", engine))
+            return std::nullopt;
         out_of_scope.reset();
         remap(remap, *expression);
         if (restated)

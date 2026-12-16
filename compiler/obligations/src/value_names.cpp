@@ -114,6 +114,9 @@ std::vector<Observation> spellings_of(const vir::Type& type) {
             case Kind::None:
             case Kind::ScopedEnum:
             case Kind::Clamp:
+            case Kind::Min:
+            case Kind::Max:
+            case Kind::Midpoint:
                 break;
         }
         observations.push_back(std::move(observation));
