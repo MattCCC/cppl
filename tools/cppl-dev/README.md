@@ -44,3 +44,34 @@ an old one in its place. To check the proofs themselves again, use
 
 A report is read as untrusted input: one over 8 MiB, of an unknown version, with
 a member named twice or with a field that is not what it should be is refused.
+
+## Snapshots of several units
+
+A snapshot keeps the reports of a named set of units in one file. Name them in a
+manifest; paths are relative to the directory the command runs in:
+
+```json
+[
+  {"id": "account", "path": "build/account.trust.json"},
+  {"id": "client", "path": "build/client.trust.json"}
+]
+```
+
+```sh
+cppl-dev snapshot manifest.json before.snapshot.json
+# ... change the project, and compile every unit again ...
+cppl-dev snapshot manifest.json after.snapshot.json
+cppl-dev snapshot-summary after.snapshot.json
+cppl-dev snapshot-diff before.snapshot.json after.snapshot.json
+```
+
+- `snapshot` writes a new file and never replaces one. It refuses a report that is
+  missing, malformed or named twice, more than 128 units, and more than 8 MiB.
+- `snapshot-summary` gives the totals of each unit.
+- `snapshot-diff` compares unit by unit as `diff` does. It exits 1 when a unit was
+  added, removed or changed, or when either snapshot has an unresolved obligation.
+
+Each report is stored with its SHA-256, which shows damage and not forgery. There
+is no total over units, because two units can report the same claim, and nothing
+here shows that the manifest names every unit of a program or that the reports are
+fresh.

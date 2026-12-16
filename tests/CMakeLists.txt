@@ -524,6 +524,8 @@ if(NOT WIN32)
     target_link_libraries(devtools_files_test PRIVATE cppl_devtools)
     cppl_add_unit_test(devtools_report_test unit/devtools_report_test.cpp)
     target_link_libraries(devtools_report_test PRIVATE cppl_devtools)
+    cppl_add_unit_test(devtools_snapshot_test unit/devtools_snapshot_test.cpp)
+    target_link_libraries(devtools_snapshot_test PRIVATE cppl_devtools)
 endif()
 
 cppl_add_unit_test(lsp_transport_test unit/lsp_transport_test.cpp)

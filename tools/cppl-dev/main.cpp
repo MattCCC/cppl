@@ -1,4 +1,6 @@
+#include "cppl/devtools/files.hpp"
 #include "cppl/devtools/report.hpp"
+#include "cppl/devtools/snapshot.hpp"
 #include "cppl/json/json.hpp"
 
 #include <algorithm>
@@ -26,6 +28,9 @@ Trust reports, as 'cppl --cppl-emit-trust-report=<file>' writes them:
   summary <report>                       Summarize one report.
   diff <before> <after>                  Compare two reports, record by record.
   badge <report>                         Write an SVG badge of a report's counts.
+  snapshot <manifest> <output>           Keep the reports of several units in a file.
+  snapshot-summary <snapshot>            Summarize each unit of a snapshot.
+  snapshot-diff <before> <after>         Compare two snapshots, unit by unit.
 
 Options:
   -h, --help                             Print this help.
@@ -60,6 +65,25 @@ int badge(const Request& request) {
     return 0;
 }
 
+int snapshot(const Request& request) {
+    const cppl::json::Value captured = dev::capture_snapshot(request.arguments[0]);
+    dev::write_new(request.arguments[1], captured.dump() + "\n");
+    print(dev::summarize_snapshot(captured));
+    return 0;
+}
+
+int snapshot_summary(const Request& request) {
+    print(dev::summarize_snapshot(dev::load_snapshot(request.arguments[0])));
+    return 0;
+}
+
+int snapshot_diff(const Request& request) {
+    const dev::SnapshotComparison comparison =
+        dev::compare_snapshots(dev::load_snapshot(request.arguments[0]), dev::load_snapshot(request.arguments[1]));
+    print(comparison.details);
+    return comparison.review_required ? kReview : 0;
+}
+
 struct Command {
     std::string_view name;
     std::size_t arguments;
@@ -70,6 +94,9 @@ constexpr std::array kCommands = {
     Command{"summary", 1, summary},
     Command{"diff", 2, diff},
     Command{"badge", 1, badge},
+    Command{"snapshot", 2, snapshot},
+    Command{"snapshot-summary", 1, snapshot_summary},
+    Command{"snapshot-diff", 2, snapshot_diff},
 };
 
 int usage(const std::string& problem) {

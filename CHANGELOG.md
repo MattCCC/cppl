@@ -709,6 +709,7 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
 - `cppl-dev`, installed beside the compiler except on Windows: utilities that read
   trust reports (`tools/cppl-dev/README.md`). `summary` gives one report's totals,
   `diff` the claims and trust boundaries that changed between two, and `badge` an SVG.
+  `snapshot`, `snapshot-summary` and `snapshot-diff` do so for a named set of units.
 - Agent skills for writing applications in C++L (`skills/`), and a toolkit with checked
   examples, a documentation bundle and a starter project (`ai/`, `llms.txt`).
 - Erased headers for native consumers (RFC 0032 CLI-032; `SPEC.md` 44.1,
