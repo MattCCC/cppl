@@ -253,7 +253,13 @@ bool calls_through_member_pointer(CXCursor call) {
 // the name is the object (SPEC.md CLASS-011).
 std::optional<CXCursor> accessed_object(CXCursor access) {
     const CXSourceLocation name = clang_getCursorLocation(access);
+    const auto placed = [](CXSourceLocation location) {
+        return clang_equalLocations(location, clang_getNullLocation()) == 0;
+    };
+    // An access the program does not write, as a conversion's, has no place and
+    // no template arguments written either.
     const bool specialized =
+        placed(name) &&
         clang_Cursor_isNull(clang_getSpecializedCursorTemplate(clang_getCursorReferenced(access))) == 0;
     CXCursor object = clang_getNullCursor();
     for (const CXCursor child : children_of(access)) {
@@ -264,6 +270,9 @@ std::optional<CXCursor> accessed_object(CXCursor access) {
         }
         if (specialized) {
             const CXSourceLocation written = clang_getRangeStart(clang_getCursorExtent(child));
+            if (!placed(written)) {
+                return std::nullopt;
+            }
             if (clang_isBeforeInTranslationUnit(name, written) != 0) {
                 continue;
             }
