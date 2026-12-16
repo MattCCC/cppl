@@ -1008,6 +1008,9 @@ STATUS.md
 docs/DEVELOPER_GUIDE.md
     how to work in the language and extend the compiler
 
+docs/QUICKSTART.md
+    a first proof, from an installed compiler
+
 docs/COOKBOOK.md
     where the developer guide shows each common task
 

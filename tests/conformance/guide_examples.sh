@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The developer guide marks the examples it promises verify:
+# A document, such as the developer guide, marks the examples it promises verify:
 #
 #   <!-- cppl-example: verify -->
 #
@@ -20,7 +20,7 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/guide.XXXXXX")
 
-awk -v dir="$run" '
+awk -v dir="$run" -v document="$(basename "$GUIDE")" '
 /<!-- cppl-example: verify -->/ {
     if (pending) { print "marker at line " pending " has no C++ example" > "/dev/stderr"; failed = 1 }
     pending = NR
@@ -35,7 +35,7 @@ awk -v dir="$run" '
         } else {
             count++
             out = dir "/example-" count ".cpp"
-            printf "#line %d \"DEVELOPER_GUIDE.md\"\n", NR + 1 > out
+            printf "#line %d \"%s\"\n", NR + 1, document > out
             inblock = 1
         }
     }
@@ -56,7 +56,7 @@ for source in "$run"/example-*.cpp; do
     [ -e "$source" ] || continue
     examples=$((examples + 1))
     if ! "$CPPL" -std=c++17 -c "$source" -o "$source.o" > "$source.log" 2>&1; then
-        echo "a developer guide example marked to verify was refused:" >&2
+        echo "an example of $GUIDE marked to verify was refused:" >&2
         cat "$source" >&2
         cat "$source.log" >&2
         exit 1
@@ -64,8 +64,8 @@ for source in "$run"/example-*.cpp; do
 done
 
 if [ "$examples" -eq 0 ]; then
-    echo "no developer guide example is marked to verify" >&2
+    echo "no example of $GUIDE is marked to verify" >&2
     exit 1
 fi
 
-echo "developer guide examples: $examples verified"
+echo "$(basename "$GUIDE"): $examples examples verified"
