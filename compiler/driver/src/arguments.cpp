@@ -305,14 +305,22 @@ std::string json_string(std::string_view text) {
 
 std::optional<std::string> runtime_overlay(const Options& options,
                                            const std::map<std::size_t, std::string>& replacements) {
-    std::string roots;
+    std::map<std::string, std::string> files;
     for (const auto& [index, runtime] : replacements) {
         const auto input = std::ranges::find(options.inputs, index, &Input::argument_index);
         if (input == options.inputs.end() || input->language != Language::ObjectiveCpp) {
             continue;
         }
+        files.emplace(input->path, runtime);
+    }
+    return file_overlay(files);
+}
+
+std::optional<std::string> file_overlay(const std::map<std::string, std::string>& files) {
+    std::string roots;
+    for (const auto& [name, runtime] : files) {
         std::error_code error;
-        const std::filesystem::path original = std::filesystem::absolute(input->path, error).lexically_normal();
+        const std::filesystem::path original = std::filesystem::absolute(name, error).lexically_normal();
         if (error) {
             return std::nullopt;
         }

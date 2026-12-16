@@ -7,6 +7,7 @@
 #include "cppl/driver/scratch.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/obligations/interface.hpp"
+#include "domain_preprocessing.hpp"
 #include "interface_io.hpp"
 #include "pipeline.hpp"
 
@@ -151,7 +152,12 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
     preprocess.emplace_back("-w");
 
     const std::string clang = request.clang.empty() ? std::string{CPPL_DEFAULT_CLANG} : request.clang;
-    const ProcessResult preprocessing = run(clang, preprocess);
+    const Input input = language_of(request);
+    bool restored = false;
+    const ProcessResult preprocessing =
+        input.language == Language::Unsupported
+            ? run(clang, preprocess)
+            : detail::preprocess_domains(clang, preprocess, source_path.string(), preprocessed_path, restored);
     if (!preprocessing.started || preprocessing.signaled) {
         report_internal(engine, "could not run the C++ preprocessor for '" + request.virtual_path +
                                     "': " + preprocessing.error);
@@ -191,7 +197,6 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
     // C, Objective-C or another language C++L does not verify is verified in
     // none: its C++L is refused as `cppl` refuses it, and nothing of it is
     // checked as C++ (RFC 0032 CLI-001, CLI-024).
-    const Input input = language_of(request);
     const bool verifiable = input.language != Language::Unsupported;
 
     // What other units proved, from the interfaces the build imports into this

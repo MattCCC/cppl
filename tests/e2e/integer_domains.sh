@@ -9,7 +9,34 @@ WORK="$3"
 CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/integer-domains.XXXXXX")
+# SPEC: CXXTYPE-008, WORD-009
+cat > "$run/domain-types.hpp" <<'CPP'
+#define NATURAL @N
+law member(@Set<@Z> s, @Z x) proves (contains(s, x) == contains(s, x));
+law mapping(@Map<@N, int> m) expects (contains(m, 0)) proves (at(m, 0) == at(m, 0));
+CPP
+cat > "$run/domain-macros.cpp" <<'CPP'
+#define Z N
+#define N 42
+#define Set unsigned
+#define Map char
+#define Seq long
+#include "domain-types.hpp"
+#define PRINT_RAW(x) #x
+#define PRINT(x) PRINT_RAW(x)
+#define RANGE(Z) @Z
+law size_is_natural(@Seq<int> xs) proves (size(xs) >= 0);
+law successor(RANGE(unsigned) x, NATURAL n, EXACT y) proves (x + 1 > x && n >= 0 && y + 1 > y);
+static_assert(N == 42 && Z == 42);
+static_assert(sizeof(Seq) == sizeof(long) && sizeof(Set) == sizeof(unsigned) && sizeof(Map) == 1);
+static_assert(sizeof(PRINT(@Map)) == sizeof("@Map"));
+int main() { return PRINT(@Z)[1] == 'Z' && PRINT(N)[0] == '4' ? 0 : 1; }
+CPP
 for standard in c++17 c++20 c++23; do
+    "$CPPL" "-std=$standard" '-DEXACT=@Z' "$run/domain-macros.cpp" --cppl-trust-report -o "$run/macros" > "$run/macro.report"
+    grep -Eq '^Laws proven: +4$' "$run/macro.report"
+    "$run/macros"
+
     "$CPPL" "-std=$standard" -ffp-contract=off "$FIXTURES/exact_products.cpp" -o "$run/products" \
         --cppl-trust-report "--cppl-emit-projection=$run/products.cpp" > "$run/products.report"
     grep -Eq '^Laws proven: +3$' "$run/products.report"

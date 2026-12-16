@@ -52,6 +52,9 @@ meaning() {
     echo "error [unsupported-semantics]: law '$1' cannot be given formal meaning: $2"
 }
 
+# SPEC: CXXTYPE-008
+refuse domain_macro "law 'signed_is_not_natural' is not proven"
+
 # SPEC: CXXTYPE-004, CXXTYPE-013
 # Where the program run has text, a domain is refused at each place it is written.
 refuse domain_runtime_use \

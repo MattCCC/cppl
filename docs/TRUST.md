@@ -242,6 +242,16 @@ goal. Traversing an implication premise or dropping a different guard could
 admit false theorems. `tests/kernel/induction_test.cpp` exercises both refusals.
 The producer's choice of binder carries no authority.
 
+The correspondence for CXXTYPE-008 includes the frontend's identification
+of domain names and the driver's preprocessing overlay. A macro that changes
+`@Z` to `@N` could make a false Law about negative integers pass. Clang reads
+the domain name behind a preprocessing number, and the driver removes the
+marker from the preprocessed text, including stringized copies. Files entered
+by Clang can require a second pass with protected headers. The checker sees
+only the resulting domain. No kernel rule or assumption changes. Regressions
+include `negative_integer_domains` and `e2e_integer_domains`, with mutations
+`domain-protect-name` and `domain-protect-includes`.
+
 TCB-CORE-001 and TCB-CORE-004 now include keyed observations on the nominal
 `cppl:math:lookup` domain. The checker requires the exact two-type signature
 and matching subject and key. Normalization preserves the observation.

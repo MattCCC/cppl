@@ -770,6 +770,8 @@ dependency-escaped-space	compiler/driver/src/dependencies.cpp	name.push_back(' '
 dependency-escaped-hash	compiler/driver/src/dependencies.cpp	name.push_back('#');	(void)0;	^unit_dependencies_test$
 dependency-escaped-dollar	compiler/driver/src/dependencies.cpp	name.push_back('$');	(void)0;	^unit_dependencies_test$
 driver-language-reset-for-any-input	compiler/driver/src/arguments.cpp	std::ranges::any_of(options.positional, [index](std::size_t later) { return later > index; });	std::ranges::any_of(options.inputs, [index](const Input& later) { return later.argument_index > index; });	^integration_driver_inputs$
+domain-protect-name	compiler/driver/src/domain_preprocessing.cpp	copy += marker;	if (text[offset + 1] != 'Z') copy += marker;	^negative_integer_domains$
+domain-protect-includes	compiler/driver/src/domain_preprocessing.cpp	if (domains.files.size() != initial) {	if (false && domains.files.size() != initial) {	^e2e_integer_domains$
 driver-every-input-out-of-preprocessing	compiler/driver/src/arguments.cpp	if (index < is_input.size()) {	if (index < is_input.size() && std::ranges::any_of(options.inputs, [index](const Input& input) { return input.argument_index == index; })) {	^integration_driver_inputs$
 driver-every-cpp-extension	compiler/driver/src/options.cpp	{".cpp", ".CPP", ".cc", ".CC", ".cp", ".cxx", ".CXX", ".c++", ".C++", ".C", ".cppl"}	{".cpp", ".cc", ".cxx", ".c++", ".C", ".cppl"}	^integration_driver_inputs$
 driver-preprocessing-options-unread	compiler/driver/src/arguments.cpp	if (!replacements.empty() && !preprocessing) {	if (false && !replacements.empty() && !preprocessing) {	^integration_driver_inputs$

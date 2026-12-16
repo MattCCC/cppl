@@ -15,6 +15,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/location.hpp"
+#include "domain_preprocessing.hpp"
 #include "explain.hpp"
 #include "header_erasure.hpp"
 #include "help.hpp"
@@ -125,7 +126,11 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     preprocess.emplace_back("-w");
 
     const Stage preprocessing_stage{"preprocessing"};
-    const ProcessResult preprocessing = run(options.clang, preprocess);
+    bool restored = false;
+    const ProcessResult preprocessing =
+        input.language == Language::Unsupported
+            ? run(options.clang, preprocess)
+            : detail::preprocess_domains(options.clang, preprocess, input.path, preprocessed_path, restored);
     // A preprocessor that died from a signal wrote no reason to stderr, so
     // unlike an ordinary non-zero status it needs one reported here, and its
     // `128 + signal` must not become this process's own exit status.
@@ -192,8 +197,8 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     };
 
     const detail::PipelineOutcome result = detail::run_pipeline(request, engine);
-    outcome.has_cppl = result.has_cppl;
-    outcome.runtime_path = result.runtime_path;
+    outcome.has_cppl = result.has_cppl || restored;
+    outcome.runtime_path = restored && !result.has_cppl ? preprocessed_path.string() : result.runtime_path;
     outcome.failed = result.failed;
     outcome.files = result.files;
     outcome.exported = result.exported;

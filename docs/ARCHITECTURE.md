@@ -2215,6 +2215,12 @@ They do not acquire storage, lifetime, ABI or allocator semantics.
 Bridges from runtime structures to mathematical abstractions require explicit
 formal correspondence defined by `SPEC.md`/library models.
 
+The command line, editor and header eraser use the same Clang preprocessing
+step in `compiler/driver/src/domain_preprocessing.cpp`. The frontend identifies
+domain tokens in source and macro replacement lists. Clang reads protected
+copies under their original names, and the driver restores the tokens before
+recognition and projection (CXXTYPE-008).
+
 The realized flow of the domains:
 
 ```text

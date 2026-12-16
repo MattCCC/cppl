@@ -9,6 +9,7 @@
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
+#include "domain_preprocessing.hpp"
 
 #include <array>
 #include <cstddef>
@@ -163,6 +164,10 @@ ProcessResult clang_reads(const Options& options, const Mode& mode, const std::s
     if (output != nullptr) {
         arguments.emplace_back("-o");
         arguments.push_back(output->string());
+        if (mode.cxx && replacement == nullptr) {
+            bool restored = false;
+            return preprocess_domains(options.clang, arguments, header, *output, restored);
+        }
     }
     return run(options.clang, arguments);
 }

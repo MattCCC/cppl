@@ -29,6 +29,17 @@ const Token* find(const TokenStream& stream, std::string_view text) {
 
 } // namespace
 
+// SPEC: CXXTYPE-008, WORD-009
+CPPL_TEST(domain_tokens_in_code_and_replacement_lists) {
+    const std::string text = "#define TYPE(N) @N\n"
+                             "#include <@Z>\n"
+                             "// @Seq\n"
+                             "R\"abc(@Set)abc\" \"@Map\" /* @Z */ @ Z @Not @MapType\n"
+                             "@Z a; @Se\\\nq<int> b;";
+    const std::vector<std::size_t> offsets{text.find("@N"), text.find("@Z a"), text.find("@Se\\")};
+    CPPL_CHECK(cppl::frontend::domain_offsets(text) == offsets);
+}
+
 CPPL_TEST(line_markers_give_tokens_their_user_visible_position) {
     const std::string text = "# 1 \"main.cpp\"\n"
                              "int first;\n"

@@ -1,6 +1,7 @@
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstddef>
@@ -473,6 +474,54 @@ source::SourceLocation TokenStream::location_of(const Token& token) const {
     location.line = token.line;
     location.column = token.column;
     return location;
+}
+
+std::vector<std::size_t> domain_offsets(std::string_view text) {
+    std::vector<std::size_t> offsets;
+    if (!text.contains('@'))
+        return offsets;
+    // Translation phase 2 precedes tokenization. Retain the original byte
+    // positions so inserting a marker never changes a physical line break.
+    std::string joined;
+    std::vector<std::size_t> positions;
+    if (text.contains("\\\n") || text.contains("\\\r\n")) {
+        for (std::size_t i = 0; i < text.size(); ++i) {
+            if (text[i] == '\\' && text.substr(i + 1).starts_with("\r\n")) {
+                i += 2;
+            } else if (text[i] == '\\' && text.substr(i + 1).starts_with('\n')) {
+                ++i;
+            } else {
+                positions.push_back(i);
+                joined.push_back(text[i]);
+            }
+        }
+        text = joined;
+    }
+    const auto scan = [&](const TokenStream& stream, std::size_t start) {
+        const auto& tokens = stream.tokens();
+        for (std::size_t i = 1; i < tokens.size(); ++i) {
+            const auto& sigil = tokens[i - 1];
+            const auto& name = tokens[i];
+            if (sigil.is_punctuator("@") && sigil.span.end() == name.span.offset &&
+                name.is(TokenKind::Identifier) && domain_name(name.text)) {
+                const auto offset = start + sigil.span.offset;
+                offsets.push_back(positions.empty() ? offset : positions[offset]);
+            }
+        }
+    };
+    const auto source = lex(text, {});
+    scan(source, 0);
+    for (const auto& directive : source.directives()) {
+        const auto line = text.substr(directive.span.offset, directive.span.length);
+        const auto hash = line.find('#');
+        if (hash == std::string_view::npos || !line.contains('@'))
+            continue;
+        const auto body = lex(line.substr(hash + 1), {});
+        if (!body.tokens().empty() && body.tokens().front().is_identifier("define"))
+            scan(body, directive.span.offset + hash + 1);
+    }
+    std::ranges::sort(offsets);
+    return offsets;
 }
 
 TokenStream lex(std::string_view text, std::string_view initial_file, Dialect dialect) {

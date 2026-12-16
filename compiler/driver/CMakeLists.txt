@@ -9,6 +9,7 @@ add_library(cppl_driver STATIC
     src/buffer_compile.cpp
     src/crash.cpp
     src/dependencies.cpp
+    src/domain_preprocessing.cpp
     src/driver.cpp
     src/evidence_io.cpp
     src/explain.cpp

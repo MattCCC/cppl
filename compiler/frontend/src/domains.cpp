@@ -28,11 +28,18 @@
 #include <utility>
 #include <vector>
 
+namespace cppl::frontend {
+
+bool domain_name(std::string_view name) {
+    constexpr auto kDomains = std::to_array<std::string_view>({"Z", "N", "Seq", "Set", "Map"});
+    return std::ranges::contains(kDomains, name);
+}
+
+} // namespace cppl::frontend
+
 namespace cppl::frontend::detail::projector {
 
 namespace {
-
-constexpr auto kDomains = std::to_array<std::string_view>({"Z", "N", "Seq", "Set", "Map"});
 
 bool adjacent(const Token& first, const Token& second) {
     return first.span.end() == second.span.offset;
@@ -41,7 +48,7 @@ bool adjacent(const Token& first, const Token& second) {
 // The domain `@` and the identifier after it write, when they write one.
 bool is_domain(const Token& at, const Token& name) {
     return at.is_punctuator("@") && adjacent(at, name) && name.is(TokenKind::Identifier) &&
-           std::ranges::contains(kDomains, name.text);
+           domain_name(name.text);
 }
 
 void refuse(std::vector<diagnostics::Diagnostic>& diagnostics, diagnostics::Category category,
@@ -69,7 +76,7 @@ bool written_domains(const TokenStream& stream, std::vector<diagnostics::Diagnos
             continue;
         }
         // The analysis-only domain names cannot be supplied by the program.
-        if (first.is_punctuator("$") && (std::ranges::contains(kDomains, name.text) || name.text == "math")) {
+        if (first.is_punctuator("$") && (domain_name(name.text) || name.text == "math")) {
             refuse(diagnostics, diagnostics::Category::CpplSyntax, stream.location_of(first),
                    "'$" + std::string(name.text) + "' is how C++L writes @" + std::string(name.text) +
                        " for Clang, so a program cannot name it",

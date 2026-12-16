@@ -2,6 +2,7 @@
 
 #include "cppl/source/location.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -149,6 +150,12 @@ class TokenStream {
     std::vector<Directive> directives_;
     Dialect dialect_ = Dialect::Cpp;
 };
+
+// SPEC: CXXTYPE-008. The same recognizer is used on either side of preprocessing.
+[[nodiscard]] bool domain_name(std::string_view name);
+
+// Offsets of domain sigils in source, including macro replacement lists.
+[[nodiscard]] std::vector<std::size_t> domain_offsets(std::string_view text);
 
 // Lexes preprocessed C++ text.
 //
