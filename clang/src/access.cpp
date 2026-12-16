@@ -502,7 +502,133 @@ std::optional<CXCursor> this_record(CXCursor cursor) {
     return clang_getCanonicalCursor(clang_getTypeDeclaration(pointee));
 }
 
+namespace {
+
+// The expression a reference local of class or array type is bound by, where
+// that names an object of the very type the reference refers to: the reference
+// then is another name for that object for as long as it exists, since nothing
+// binds it again (C++ [dcl.ref], [dcl.init.ref]). One bound to a temporary
+// names an object of its own, one bound to a base names part of an object at
+// another type, and a library's class other than `std::array` is one value
+// rather than a place per member: none of them is named here.
+std::optional<CXCursor> binding_expression(CXCursor declaration) {
+    if (clang_getCursorKind(declaration) != CXCursor_VarDecl ||
+        clang_Cursor_hasVarDeclGlobalStorage(declaration) != 0 || clang_getCursorTLSKind(declaration) != CXTLS_None) {
+        return std::nullopt;
+    }
+    const CXType written = clang_getCanonicalType(clang_getCursorType(declaration));
+    if (written.kind != CXType_LValueReference && written.kind != CXType_RValueReference) {
+        return std::nullopt;
+    }
+    const auto unqualified = [](CXType type) {
+        return clang_getUnqualifiedType(clang_getCanonicalType(type));
+    };
+    const CXType referenced = unqualified(clang_getPointeeType(written));
+    if (referenced.kind == CXType_Record) {
+        const CXCursor record = clang_getTypeDeclaration(referenced);
+        const source::RepresentationKind family = library_kind(record);
+        if (clang_getCursorKind(record) == CXCursor_UnionDecl ||
+            (family != source::RepresentationKind::Record && family != source::RepresentationKind::StdArray)) {
+            return std::nullopt;
+        }
+    } else if (referenced.kind != CXType_ConstantArray) {
+        return std::nullopt;
+    }
+    const CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
+    if (clang_Cursor_isNull(initializer) != 0 || is_prvalue(initializer)) {
+        return std::nullopt;
+    }
+    const auto names_one = [&](CXCursor expression) {
+        return clang_equalTypes(unqualified(clang_getCursorType(expression)), referenced) != 0;
+    };
+    CXCursor named = designated_object(initializer);
+    // `T& r{o}` binds the one object its list names (C++ [dcl.init.list]).
+    if (clang_getCursorKind(named) == CXCursor_InitListExpr) {
+        const std::vector<CXCursor> elements = children_of(named);
+        if (elements.size() != 1 || !names_one(elements.front()) || is_prvalue(elements.front())) {
+            return std::nullopt;
+        }
+        named = designated_object(elements.front());
+    }
+    if (!names_one(named)) {
+        return std::nullopt;
+    }
+    return named;
+}
+
+// Whether `expression` selects an element of a vector, a string or a span on
+// the way to the object it names: that storage lasts no longer than the
+// generation it is read at (STDMODEL-015).
+bool selects_sequence_element(CXCursor expression) {
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        expression = strip_parens(expression);
+        if (const std::optional<SequenceCall> call = sequence_call(expression)) {
+            if (source::is_sequence(call->family) || clang_Cursor_isNull(call->object) != 0) {
+                return true;
+            }
+            expression = call->object;
+            continue;
+        }
+        const CXCursorKind kind = clang_getCursorKind(expression);
+        const std::vector<CXCursor> children = children_of(expression);
+        if ((kind != CXCursor_MemberRefExpr && kind != CXCursor_ArraySubscriptExpr) || children.empty()) {
+            return false;
+        }
+        expression = children.front();
+    }
+    return true;
+}
+
+std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed);
+
+// The object `declaration` names, where it is one the resolver names without
+// reading anything that may change: a local, a parameter or the implicit
+// object, or a member or an element of one at a constant position. What a
+// pointer designates, and an element selected at a term, are the ones their
+// values named where the reference was bound, which no later access can ask.
+std::optional<BoundObject> bound_through(CXCursor declaration, unsigned followed) {
+    if (followed > kMaxPlaceDepth) {
+        return std::nullopt;
+    }
+    const std::optional<CXCursor> named = binding_expression(declaration);
+    if (!named || selects_sequence_element(*named)) {
+        return std::nullopt;
+    }
+    std::optional<ResolvedAccess> access = resolve_through(*named, followed + 1);
+    if (!access || access->dereferenced || !access->symbolic_indices.empty()) {
+        return std::nullopt;
+    }
+    return BoundObject{*named, std::move(*access)};
+}
+
+} // namespace
+
+std::optional<BoundObject> bound_object(CXCursor declaration) {
+    return bound_through(declaration, 0);
+}
+
+CXCursor referenced_object(CXCursor cursor) {
+    for (std::size_t followed = 0; followed <= kMaxPlaceDepth; ++followed) {
+        const CXCursor name = strip_parens(cursor);
+        if (clang_getCursorKind(name) != CXCursor_DeclRefExpr) {
+            break;
+        }
+        const std::optional<BoundObject> bound = bound_object(clang_getCursorReferenced(name));
+        if (!bound) {
+            break;
+        }
+        cursor = bound->named;
+    }
+    return cursor;
+}
+
 std::optional<ResolvedAccess> resolve_access(CXCursor cursor) {
+    return resolve_through(cursor, 0);
+}
+
+namespace {
+
+std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed) {
     std::vector<PlaceStep> path;
     std::vector<CXCursor> symbolic;
     bool dereferenced = false;
@@ -560,7 +686,22 @@ std::optional<ResolvedAccess> resolve_access(CXCursor cursor) {
     for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
         const auto kind = clang_getCursorKind(cursor);
         if (kind == CXCursor_DeclRefExpr) {
-            return finish(cursor, dereferenced);
+            // A reference to an object is that object: the access is the one
+            // its members and elements would be reached by there.
+            std::optional<BoundObject> bound = bound_through(clang_getCursorReferenced(cursor), followed);
+            if (!bound) {
+                return finish(cursor, dereferenced);
+            }
+            if (dereferenced && bound->access.receiver) {
+                return std::nullopt;
+            }
+            std::ranges::reverse(path);
+            std::ranges::reverse(symbolic);
+            ResolvedAccess reached = std::move(bound->access);
+            reached.path.insert(reached.path.end(), path.begin(), path.end());
+            reached.dereferenced = dereferenced;
+            reached.symbolic_indices = std::move(symbolic);
+            return reached;
         }
         // A dereference roots the access in the pointee. Nothing may stand
         // between it and the declaration holding the pointer: a pointer
@@ -668,6 +809,8 @@ std::optional<ResolvedAccess> resolve_access(CXCursor cursor) {
     }
     return std::nullopt;
 }
+
+} // namespace
 
 // Whether two index terms are one term read at one set of versions.
 //

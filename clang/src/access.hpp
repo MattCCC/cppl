@@ -57,6 +57,19 @@ std::optional<CXCursor> original_this_record(CXCursor cursor);
 
 std::optional<ResolvedAccess> resolve_access(CXCursor cursor);
 
+// The object a reference local of class or array type is another name for: the
+// expression that names it, and the storage that expression resolves to.
+struct BoundObject {
+    CXCursor named = clang_getNullCursor();
+    ResolvedAccess access;
+};
+
+std::optional<BoundObject> bound_object(CXCursor declaration);
+
+// The expression naming the object `cursor` does, where `cursor` is the name
+// of a reference local to an object; `cursor` itself otherwise.
+CXCursor referenced_object(CXCursor cursor);
+
 bool same_term(const Expr& lhs, const Expr& rhs);
 
 std::optional<std::size_t> find_deref(const Locals& locals, std::size_t pointer, std::uint32_t version,

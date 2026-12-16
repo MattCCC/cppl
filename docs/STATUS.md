@@ -1827,9 +1827,14 @@ or to any reference when the callee may run unsafe code, leaves one post-state
 value of which only the callee's `ensures` is known, and each of its leaves is
 rebound to its own member of that value; every leaf must be tracked there, or
 the call is refused. Copy and move assignment are verified constructs of the
-subset (CONSTRUCT-144, CONSTRUCT-145). Still refused: a conditional expression
-choosing between two structs; a reference local of struct type, one bound to a
-temporary included; a struct-typed global; a constructor other than a copy, a
+subset (CONSTRUCT-144, CONSTRUCT-145). A reference local to a struct or an array
+is another name for the local, parameter, implicit object, or member or element
+of one at a constant position it is bound to, and one bound to a temporary names
+an object of its own (`TRUST.md` TCB-AGGREGATE-007; `e2e_object_references`,
+`negative_object_references`). Still refused: a conditional expression
+choosing between two structs; a reference local to a struct chosen by a
+condition, a term or a pointer, to a base subobject, or at a refinement the
+struct is not declared with; a struct-typed global; a constructor other than a copy, a
 move or a verified constructor initializing a local (see constructors below); a
 class with a base whose members it does not hold as its own (see base
 classes below), a union, an unmodeled member or a user-provided

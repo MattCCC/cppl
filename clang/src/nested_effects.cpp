@@ -1,5 +1,6 @@
 #include "nested_effects.hpp"
 
+#include "access.hpp"
 #include "aggregate_values.hpp"
 #include "closures.hpp"
 #include "lowering.hpp"
@@ -214,6 +215,11 @@ class Walk {
 };
 
 std::optional<Walk::Target> Walk::storage_of(CXCursor declaration) const {
+    // A reference to an object names the object's storage.
+    if (const std::optional<BoundObject> bound = bound_object(declaration)) {
+        return bound->access.receiver ? Target{Key{true, 0}, clang_getNullCursor(), false}
+                                      : storage_of(bound->access.declaration);
+    }
     for (const Local& entry : locals_) {
         if (entry.tracks_initialization || clang_equalCursors(entry.declaration, declaration) == 0) {
             continue;

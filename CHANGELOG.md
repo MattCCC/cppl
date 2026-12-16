@@ -72,6 +72,8 @@ the only assurance for production code (`README.md`, "Status").
   destructor; a verified virtual destructor is checked against the one it overrides. A
   virtual call in a constructor or a destructor, and one on a variable, a parameter or a
   member, is verified whatever another unit declares (CLASS-016, CLASS-017, CLASS-019).
+- A reference local may name an object: a local, a parameter, the implicit object, or a
+  member or an element of one, or a temporary it keeps alive (SPEC 12.9).
 - A call may write a base of a derived object it is handed, implicitly or by a cast, and
   a derived object may be copied into an object of a base's class by initialization,
   assignment, argument or return; the other members keep their values (CLASS-015,

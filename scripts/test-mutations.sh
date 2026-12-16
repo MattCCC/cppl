@@ -665,6 +665,14 @@ base-assigned-from-derived	clang/src/aggregate_effects.cpp	: body.evaluate(bridg
 base-copied-from-derived	clang/src/aggregate_values.cpp	depth < kMaxExpressionDepth && !bridge::handed_upcast(current).has_value(); ++depth) {	depth < kMaxExpressionDepth; ++depth) {	^e2e_base_objects$|^negative_base_objects$
 base-call-write-scanned	clang/src/write_scan.cpp	bridge::handed_object(call_argument(cursor, callee, static_cast<unsigned>(index)));	strip_parens(call_argument(cursor, callee, static_cast<unsigned>(index)));	^e2e_base_objects$|^negative_base_objects$
 base-assignment-scanned	clang/src/write_scan.cpp	resolve_access(bridge::handed_object(clang_Cursor_getArgument(cursor, 0)));	resolve_access(clang_Cursor_getArgument(cursor, 0));	^negative_base_objects$
+object-reference-resolved	clang/src/access.cpp	std::optional<BoundObject> bound = bound_through(clang_getCursorReferenced(cursor), followed);	std::optional<BoundObject> bound = false ? bound_through(clang_getCursorReferenced(cursor), followed) : std::nullopt;	^e2e_object_references$
+object-reference-fixed	clang/src/access.cpp	if (!access || access->dereferenced || !access->symbolic_indices.empty()) {	if (!access) {	^negative_object_references$
+object-reference-own-type	clang/src/access.cpp	if (!names_one(named)) {	if (false) {	^negative_object_references$
+object-reference-refinement	clang/src/declarations.cpp	if (!stated->empty() && *stated != *held) {	if (false) {	^negative_object_references$
+object-reference-unsequenced	clang/src/nested_effects.cpp	if (const std::optional<BoundObject> bound = bound_object(declaration)) {	if (const std::optional<BoundObject> bound = std::nullopt) {	^negative_object_references$
+object-reference-unsafe	clang/src/unsafe.cpp	found.insert(clang_hashCursor(bound->access.declaration));	(void)bound;	^negative_object_references$
+object-reference-read-whole	clang/src/expressions.cpp	return build_expression(bound->named, signature, locals, depth + 1);	(void)bound;	^e2e_object_references$
+object-reference-member-written	clang/src/write_scan.cpp	return find_local(locals, access->declaration, access->path);	return std::nullopt;	^e2e_object_references$
 base-prefix-handed-reached	clang/src/calls.cpp	        if (reached || !tracked) {	        if (!tracked) {	^negative_base_conversion$
 member-refinement-kept	clang/src/signature.cpp	converted.refinements = std::move(*declared);	(void)declared;	^negative_verified_methods$
 container-element-refinement-kept	clang/src/refinements.cpp	auto refinements = refinements_of(declared, element, *known);	auto refinements = decltype(refinements_of(declared, element, *known)){};	^negative_containers$|^negative_integration_ledger$
