@@ -22,6 +22,8 @@ CXType reference_value_type(CXType written);
 
 bool grants_write(CXType designated);
 
+bool has_mutable_member(CXType type);
+
 bool may_write_object(CXCursor method);
 
 source::ParameterPassing passing_of(CXType written);

@@ -257,6 +257,12 @@ bool grants_write(CXType designated) {
     return clang_isConstQualifiedType(clang_getCanonicalType(designated)) == 0 || holds_mutable(designated, seen, 0);
 }
 
+// Whether an object of `type` has a member a `const` access path may write.
+bool has_mutable_member(CXType type) {
+    std::vector<CXCursor> seen;
+    return holds_mutable(type, seen, 0);
+}
+
 // Whether the non-static member function `method` may write the object it is
 // called on, whatever else it writes (SPEC.md CLASS-009).
 bool may_write_object(CXCursor method) {

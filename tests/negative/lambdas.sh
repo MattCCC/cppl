@@ -138,10 +138,10 @@ refuse lambda_refusals \
     "lambda_refusals.cpp:68:14: error [unsupported-semantics]: verified function 'recursive_closure' has a body this implementation cannot state as a value: closure 'count' is named at line 75 other than to call it: a closure copied, passed, returned or stored may be called where what it captured no longer exists, which is not modeled (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:79:14: error [unsupported-semantics]: verified function 'unsafe_call' has a body this implementation cannot state as a value: closure 'same' is named inside the unsafe block at line 87, which may change what it holds; a closure is followed only where every use of it is a call (SPEC.md CONSTRUCT-078, UNSAFE-003)" \
     "lambda_refusals.cpp:94:14: error [unsupported-semantics]: verified function 'returned_closure' has a body this implementation cannot state as a value: the lambda at line 98 returns '" \
-    "lambda_refusals.cpp:108:14: error [unsupported-semantics]: verified function 'reference_init_capture' has a body this implementation cannot state as a value: the lambda at line 113 declares 'r' by an init-capture by reference, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:108:14: error [unsupported-semantics]: verified function 'reference_init_capture' has a body this implementation cannot state as a value: the lambda at line 113 binds its init-capture '&r' to something other than a variable, a member or an element at a constant index, which is not modeled; bind a reference local to it before the lambda and capture that (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:119:14: error [unsupported-semantics]: verified function 'acting_init_capture' has a body this implementation cannot state as a value: the lambda at line 123 initializes its init-capture 'n' with an expression that does more than compute a value, which is not modeled (SPEC.md CONSTRUCT-078)" \
-    "lambda_refusals.cpp:132:18: error [unsupported-semantics]: verified function 'Counter::peek' has a body this implementation cannot state as a value: the lambda at line 136 captures '*this', a copy of the object it is written in, which is not modeled (SPEC.md CONSTRUCT-078)" \
-    "lambda_refusals.cpp:144:14: error [unsupported-semantics]: verified function 'pack_capture' has a body this implementation cannot state as a value: the lambda at line 147 captures a pack, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:132:18: error [unsupported-semantics]: verified function 'Counter::peek' has a body this implementation cannot state as a value: the lambda at line 136 captures '*this' by copy, which holds a 'mutable' member: what a call writes to it is kept for the next call, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:144:14: error [unsupported-semantics]: verified function 'pack_capture' has a body this implementation cannot state as a value: the lambda at line 147 initializes its init-capture 'held' with an expression that does more than compute a value, which is not modeled (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:154:14: error [unsupported-semantics]: verified function 'aliased_class_copy' has a body this implementation cannot state as a value: the lambda at line 159 captures 'alias' by copy, of type 'Pair &'; a copy is modeled for an integer, a floating value, 'bool', an enumeration or an object tracked member by member only (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:166:14: error [unsupported-semantics]: verified function 'uninitialized_copy' has a body this implementation cannot state as a value: the lambda at line 171 captures 'y' by copy where it may not hold a value yet, which is not modeled (SPEC.md DEFINEDBEHAVIOR-010)" \
     "lambda_refusals.cpp:179:14: error [unsupported-semantics]: verified function 'array_reference' has a body this implementation cannot state as a value: reference parameter 'cells' of the lambda at line 183 binds a base of an object, or an object that is or holds an array, which is not modeled; capture the object by reference instead (SPEC.md CONSTRUCT-078)" \
@@ -166,6 +166,7 @@ refuse lambda_refusals \
     "lambda_refusals.cpp:422:14: error [unsupported-semantics]: verified function 'std_function' has a body this implementation cannot state as a value: it uses 'std::function' at line 426, a type-erased callable (SPEC.md STDOBL-027), which this implementation does not model" \
     "lambda_refusals.cpp:433:14: error [unsupported-semantics]: verified function 'copied_and_aliased' has a body this implementation cannot state as a value: the lambda at line 438 captures 'pair' by copy and names the variable itself through a reference or a structured binding, which is not modeled (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:445:22: error [unsupported-semantics]: verified function 'copied_container' has a body this implementation cannot state as a value: the lambda at line 451 captures 'cells' by copy, of type '" \
+    "lambda_refusals.cpp:458:14: error [unsupported-semantics]: verified function 'copied_and_bound' has a body this implementation cannot state as a value: the lambda at line 462 captures 'pair' by copy and names the variable itself through a reference or a structured binding, which is not modeled (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:408:24: error [unsupported-semantics]: verified function 'pure_lambda' cannot be stated to the formal core: 'identity' is not available to the formal core as a definition" \
     "lambda_refusals.cpp:408:24: note: 'identity' was not admitted because a lambda's call operator is not modeled in a contract clause or in the definition of a 'pure' function: a lambda is followed only in a verified body's statements (SPEC.md CONSTRUCT-078)"
 
@@ -211,5 +212,14 @@ refuse_claims lambda_statement_claims looped_twice written_through_capture writt
 refuse_claims lambda_object_claims copied_before_write copied_by_default copied_at_call initialized_objects \
     copy_beside_original copied_before_loop passed_by_value passed_list written_by_reference \
     assigned_by_reference read_by_reference returned_object returned_copy
+
+# SPEC: CONSTRUCT-078, EXPR-029, 12.9, CONTRACT-009
+# The twins of `fixtures/lambda_captures.cpp`: a write through a reference an
+# init-capture declares claimed not to reach what it is bound to, or to reach a
+# copy of it, a copy of `*this` claimed to see a later write of the object, and
+# a pack captured claimed to hold more than its elements.
+refuse_claims lambda_capture_claims bound_by_name bound_to_parameter bound_members bound_object copied_and_bound \
+    bound_before_loop bound_in_loop Meter::copied_then_written Meter::replaced Meter::called_on_copy copied_pack \
+    referenced_pack initialized_pack bound_pack
 
 echo 'false lambda claims and unmodeled lambda forms refused'

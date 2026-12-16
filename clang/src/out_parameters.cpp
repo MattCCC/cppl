@@ -1,5 +1,6 @@
 #include "out_parameters.hpp"
 
+#include "closures.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
@@ -51,9 +52,10 @@ bool names(CXCursor cursor, CXCursor declaration) {
     } search{declaration};
     clang_visitChildren(
         cursor,
-        [](CXCursor child, CXCursor, CXClientData data) {
+        [](CXCursor child, CXCursor parent, CXClientData data) {
             auto& found = *static_cast<Search*>(data);
-            if (refers_to(child, found.declaration)) {
+            if (refers_to(child, found.declaration) ||
+                refers_to(strip_parens(capture_initializer(child, parent)), found.declaration)) {
                 found.found = true;
                 return CXChildVisit_Break;
             }

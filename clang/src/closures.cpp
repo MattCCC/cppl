@@ -164,6 +164,35 @@ bool acts(CXCursor expression, unsigned depth) {
     return std::ranges::any_of(children_of(expression), [depth](CXCursor child) { return acts(child, depth + 1); });
 }
 
+// Whether `expression` does nothing but name storage that no value selects: a
+// variable, the object `this` points to, or a member or an element at a
+// constant index of one.
+bool names_storage(CXCursor expression, unsigned depth) {
+    if (depth > kMaxExpressionDepth) {
+        return false;
+    }
+    const std::vector<CXCursor> children = children_of(expression);
+    switch (clang_getCursorKind(expression)) {
+        case CXCursor_DeclRefExpr:
+        case CXCursor_CXXThisExpr:
+            return true;
+        case CXCursor_MemberRefExpr:
+            // A member named without an object is `this`'s.
+            return children.empty() || (children.size() == 1 && names_storage(children.front(), depth + 1));
+        case CXCursor_ParenExpr:
+        case CXCursor_UnexposedExpr:
+            return children.size() == 1 && names_storage(children.front(), depth + 1);
+        case CXCursor_ArraySubscriptExpr:
+            return children.size() == 2 && constant_index_of(children.back()).has_value() &&
+                   names_storage(children.front(), depth + 1);
+        case CXCursor_UnaryOperator:
+            return clang_getCursorUnaryOperatorKind(expression) == CXUnaryOperator_Deref && children.size() == 1 &&
+                   this_record(children.front()).has_value();
+        default:
+            return false;
+    }
+}
+
 // The statement inside a lambda's body that this implementation does not
 // lower where the lambda is called, if there is one; a lambda written inside
 // it is checked where it is called.
@@ -204,6 +233,11 @@ std::optional<std::string> unmodeled_statement_in(CXCursor cursor, const std::st
     return std::nullopt;
 }
 
+bool is_reference(CXCursor variable) {
+    const CXTypeKind kind = clang_getCanonicalType(clang_getCursorType(variable)).kind;
+    return kind == CXType_LValueReference || kind == CXType_RValueReference;
+}
+
 bool same_declaration(CXCursor lhs, CXCursor rhs) {
     return clang_equalCursors(clang_getCanonicalCursor(lhs), clang_getCanonicalCursor(rhs)) != 0;
 }
@@ -211,6 +245,52 @@ bool same_declaration(CXCursor lhs, CXCursor rhs) {
 // The closure class a lambda expression creates an object of.
 CXCursor closure_class(CXCursor lambda) {
     return clang_getCanonicalCursor(clang_getTypeDeclaration(clang_getCanonicalType(clang_getCursorType(lambda))));
+}
+
+// Whether `captures` declares `variable` as a reference, `&r = e`: a name of
+// what `e` names, which is declared outside the lambda.
+bool refers_outside(const Captures& captures, CXCursor variable) {
+    return is_reference(variable) && std::ranges::any_of(captures.initialized, [&](CXCursor initialized) {
+               return same_declaration(initialized, variable);
+           });
+}
+
+// The expression a closure's copy is made from, under the conversions and the
+// constructor of its class that copy it; null where none is found.
+CXCursor copied_expression(CXCursor copy) {
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        const CXCursorKind kind = clang_getCursorKind(copy);
+        if (kind == CXCursor_CallExpr) {
+            // An object of class type is copied by a constructor of its class.
+            if (clang_getCursorKind(clang_getCursorReferenced(copy)) != CXCursor_Constructor ||
+                clang_Cursor_getNumArguments(copy) < 1) {
+                return clang_getNullCursor();
+            }
+            copy = clang_Cursor_getArgument(copy, 0);
+            continue;
+        }
+        if (kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr) {
+            return copy;
+        }
+        const std::vector<CXCursor> children = children_of(copy);
+        if (children.size() != 1) {
+            return clang_getNullCursor();
+        }
+        copy = children.front();
+    }
+    return clang_getNullCursor();
+}
+
+// The class of the object `*this` that `copy`, an expression of a lambda's
+// captures, copies, if it copies one.
+std::optional<CXCursor> copied_object(CXCursor copy) {
+    const CXCursor copied = copied_expression(copy);
+    if (clang_getCursorKind(copied) != CXCursor_UnaryOperator ||
+        clang_getCursorUnaryOperatorKind(copied) != CXUnaryOperator_Deref) {
+        return std::nullopt;
+    }
+    const std::vector<CXCursor> operand = children_of(copied);
+    return operand.size() == 1 ? this_record(operand.front()) : std::nullopt;
 }
 
 void collect_instantiated(CXCursor root, std::vector<CXCursor>& found, unsigned depth) {
@@ -243,30 +323,88 @@ void collect_instantiated(CXCursor root, std::vector<CXCursor>& found, unsigned 
     }
 }
 
+struct ReachScan {
+    const ClosureCall* call = nullptr;
+    const Captures* captures = nullptr;
+    ClosureReach reach;
+};
+
+// What one expression of a lambda's body adds to what the body may reach, and
+// then each inside it.
+CXChildVisitResult reach_into(CXCursor cursor, CXCursor parent, CXClientData data) {
+    auto& state = *static_cast<ReachScan*>(data);
+    const std::vector<CXCursor> children = children_of(cursor);
+    switch (clang_getCursorKind(cursor)) {
+        case CXCursor_CallExpr:
+        case CXCursor_CXXNewExpr:
+        case CXCursor_CXXDeleteExpr:
+        case CXCursor_CXXThisExpr:
+            state.reach.unnamed = true;
+            break;
+        case CXCursor_UnaryOperator:
+            state.reach.unnamed =
+                state.reach.unnamed || clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_Deref;
+            break;
+        case CXCursor_MemberRefExpr: {
+            const auto base = std::ranges::find_if(
+                children, [](CXCursor child) { return clang_isExpression(clang_getCursorKind(child)) != 0; });
+            state.reach.unnamed = state.reach.unnamed || base == children.end() ||
+                                  clang_getCanonicalType(clang_getCursorType(*base)).kind == CXType_Pointer;
+            break;
+        }
+        case CXCursor_ArraySubscriptExpr:
+            state.reach.unnamed = state.reach.unnamed || children.empty() ||
+                                  clang_getCanonicalType(clang_getCursorType(strip_parens(children.front()))).kind !=
+                                      CXType_ConstantArray;
+            break;
+        case CXCursor_VariableRef:
+            // What a lambda inside this one binds its own captures to.
+            if (const CXCursor bound = capture_initializer(cursor, parent); clang_Cursor_isNull(bound) == 0) {
+                reach_into(bound, cursor, data);
+                clang_visitChildren(bound, reach_into, data);
+            }
+            break;
+        case CXCursor_DeclRefExpr: {
+            const CXCursor declaration = clang_getCursorReferenced(cursor);
+            const CXCursorKind declared = clang_getCursorKind(declaration);
+            const bool variable =
+                declared == CXCursor_ParmDecl ||
+                (declared == CXCursor_VarDecl && clang_Cursor_hasVarDeclGlobalStorage(declaration) == 0);
+            const auto same = [&](CXCursor other) {
+                return same_declaration(other, declaration);
+            };
+            const bool outside =
+                !written_inside(declaration, state.call->lambda) || refers_outside(*state.captures, declaration);
+            if (variable && outside &&
+                std::ranges::none_of(state.captures->copied,
+                                     [&](const CapturedCopy& copied) { return same(copied.name); }) &&
+                std::ranges::none_of(state.reach.named, same)) {
+                state.reach.named.push_back(declaration);
+            }
+            break;
+        }
+        default:
+            break;
+    }
+    return CXChildVisit_Recurse;
+}
+
 } // namespace
 
 CXCursor captured_name(CXCursor copy) {
-    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
-        const CXCursorKind kind = clang_getCursorKind(copy);
-        if (kind == CXCursor_DeclRefExpr) {
-            return clang_getCursorReferenced(copy);
-        }
-        if (kind == CXCursor_CallExpr) {
-            // An object of class type is copied by a constructor of its class.
-            if (clang_getCursorKind(clang_getCursorReferenced(copy)) != CXCursor_Constructor ||
-                clang_Cursor_getNumArguments(copy) < 1) {
-                break;
-            }
-            copy = clang_Cursor_getArgument(copy, 0);
-            continue;
-        }
-        const std::vector<CXCursor> children = children_of(copy);
-        if ((kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr) || children.size() != 1) {
-            break;
-        }
-        copy = children.front();
+    const CXCursor copied = copied_expression(copy);
+    return clang_getCursorKind(copied) == CXCursor_DeclRefExpr ? clang_getCursorReferenced(copied)
+                                                               : clang_getNullCursor();
+}
+
+CXCursor capture_initializer(CXCursor capture, CXCursor lambda) {
+    if (clang_getCursorKind(capture) != CXCursor_VariableRef || clang_getCursorKind(lambda) != CXCursor_LambdaExpr) {
+        return clang_getNullCursor();
     }
-    return clang_getNullCursor();
+    const CXCursor variable = clang_getCursorReferenced(capture);
+    return clang_getCursorKind(variable) == CXCursor_VarDecl && written_inside(variable, lambda)
+               ? clang_Cursor_getVarDeclInitializer(variable)
+               : clang_getNullCursor();
 }
 
 std::optional<CXCursor> closure_lambda(CXCursor declaration) {
@@ -341,7 +479,9 @@ std::optional<ClosureCall> closure_call(CXCursor call) {
 // [expr.prim.lambda.capture]). Clang lists the variables a capture names and
 // the initializer of each copy it makes; a copy the `=` default makes stands
 // at that default, and is told apart from an init-capture's initializer by
-// where it stands.
+// where it stands. A pack captured is one capture as written and, where the
+// lambda's function is instantiated, one for each of its elements, each a
+// variable of its own ([temp.variadic]), none among them.
 std::expected<Captures, std::string> captures_of(CXCursor lambda) {
     const std::string lambda_at = "the lambda at " + line_of(lambda);
     const std::optional<std::vector<CaptureItem>> items = capture_items(lambda);
@@ -367,55 +507,94 @@ std::expected<Captures, std::string> captures_of(CXCursor lambda) {
         return found == copies.end() ? clang_getNullCursor() : *found;
     };
     Captures captures;
+    // What an init-capture declares: a copy of a value, or a reference, which
+    // is a name of the storage its initializer names for as long as the closure
+    // exists (C++ [expr.prim.lambda.capture]).
+    const auto initialize = [&](CXCursor variable, const std::string& spelled) -> std::optional<std::string> {
+        const CXCursor initializer = clang_Cursor_getVarDeclInitializer(variable);
+        if (is_reference(variable) && !names_storage(initializer, 0)) {
+            return lambda_at + " binds its init-capture '&" + spelled +
+                   "' to something other than a variable, a member or an element at a constant index, which is not "
+                   "modeled; bind a reference local to it before the lambda and capture that (SPEC.md "
+                   "CONSTRUCT-078)";
+        }
+        if (acts(initializer, 0)) {
+            return lambda_at + " initializes its init-capture '" + spelled +
+                   "' with an expression that does more than compute a value, which is not modeled (SPEC.md "
+                   "CONSTRUCT-078)";
+        }
+        captures.initialized.push_back(variable);
+        return std::nullopt;
+    };
+    // What the capture of `variable`, by its own name at `offset`, adds.
+    const auto capture = [&](CXCursor variable, const std::string& spelled, bool reference,
+                             unsigned offset) -> std::optional<std::string> {
+        const CXCursorKind kind = clang_getCursorKind(variable);
+        if (kind != CXCursor_VarDecl && kind != CXCursor_ParmDecl) {
+            return lambda_at + " captures '" + spelled +
+                   "', which is not a variable, and is not modeled (SPEC.md CONSTRUCT-078)";
+        }
+        if (reference) {
+            return std::nullopt;
+        }
+        const CXCursor copy = copy_at(offset, variable);
+        if (clang_Cursor_isNull(copy) != 0) {
+            return "how " + lambda_at + " copies '" + spelled + "' could not be read";
+        }
+        captures.copied.push_back(CapturedCopy{variable, copy});
+        return std::nullopt;
+    };
     std::optional<unsigned> default_copy;
     std::size_t next = 0;
     for (const CaptureItem& item : *items) {
         const std::vector<std::string>& spelled = item.spelled;
-        if (std::ranges::contains(spelled, "...")) {
-            return std::unexpected(lambda_at + " captures a pack, which is not modeled (SPEC.md CONSTRUCT-078)");
-        }
         if (spelled.size() == 1 && (spelled[0] == "=" || spelled[0] == "&" || spelled[0] == "this")) {
             if (spelled[0] == "=") {
                 default_copy = item.offset;
             }
             continue;
         }
+        // `[*this]` copies the object whole, and the body's `this` is the copy
+        // ([expr.prim.lambda.capture]).
         if (spelled.size() == 2 && spelled[0] == "*" && spelled[1] == "this") {
-            return std::unexpected(lambda_at + " captures '*this', a copy of the object it is written in, which is not "
-                                               "modeled (SPEC.md CONSTRUCT-078)");
-        }
-        const bool reference = spelled[0] == "&";
-        const std::size_t name = reference ? 1 : 0;
-        if (spelled.size() <= name || next == named.size() ||
-            take(clang_getCursorSpelling(named[next])) != spelled[name]) {
-            return std::unexpected("the capture list of " + lambda_at + " could not be read");
-        }
-        const CXCursor variable = named[next++];
-        if (spelled.size() > name + 1) {
-            if (reference) {
-                return std::unexpected(lambda_at + " declares '" + spelled[name] +
-                                       "' by an init-capture by reference, which is not modeled (SPEC.md "
-                                       "CONSTRUCT-078)");
+            const std::vector<CXCursor> children = children_of(lambda);
+            const auto copy = std::ranges::find_if(children, [&](CXCursor child) {
+                return offset_of(clang_getCursorLocation(child)) == item.offset && copied_object(child).has_value();
+            });
+            if (copy == children.end()) {
+                return std::unexpected("how " + lambda_at + " copies '*this' could not be read");
             }
-            if (acts(clang_Cursor_getVarDeclInitializer(variable), 0)) {
-                return std::unexpected(lambda_at + " initializes its init-capture '" + spelled[name] +
-                                       "' with an expression that does more than compute a value, which is not "
-                                       "modeled (SPEC.md CONSTRUCT-078)");
-            }
-            captures.initialized.push_back(variable);
+            captures.copied.push_back(CapturedCopy{*copied_object(*copy), *copy});
             continue;
         }
-        const CXCursorKind kind = clang_getCursorKind(variable);
-        if (kind != CXCursor_VarDecl && kind != CXCursor_ParmDecl) {
-            return std::unexpected(lambda_at + " captures '" + spelled[name] +
-                                   "', which is not a variable, and is not modeled (SPEC.md CONSTRUCT-078)");
+        // `x`, `&x`, `x...`, `&x...`, and `x`, `&x`, `...x` or `&...x` before
+        // an initializer.
+        std::size_t name = 0;
+        const auto skip = [&](const char* token) {
+            const bool found = name < spelled.size() && spelled[name] == token;
+            name += found ? 1 : 0;
+            return found;
+        };
+        const bool reference = skip("&");
+        bool pack = skip("...");
+        if (name == spelled.size()) {
+            return std::unexpected("the capture list of " + lambda_at + " could not be read");
         }
-        if (!reference) {
-            const CXCursor copy = copy_at(item.offset, variable);
-            if (clang_Cursor_isNull(copy) != 0) {
-                return std::unexpected("how " + lambda_at + " copies '" + spelled[name] + "' could not be read");
+        const std::string variable = spelled[name++];
+        pack = skip("...") || pack;
+        const bool initialized = name < spelled.size();
+        const std::size_t first = next;
+        while (next < named.size() && (pack || next == first) &&
+               take(clang_getCursorSpelling(named[next])) == variable) {
+            if (std::optional<std::string> refused = initialized
+                                                         ? initialize(named[next], variable)
+                                                         : capture(named[next], variable, reference, item.offset)) {
+                return std::unexpected(std::move(*refused));
             }
-            captures.copied.push_back(CapturedCopy{variable, copy});
+            ++next;
+        }
+        if (!pack && next == first) {
+            return std::unexpected("the capture list of " + lambda_at + " could not be read");
         }
     }
     if (next != named.size()) {
@@ -460,64 +639,8 @@ std::optional<std::string> unmodeled_lambda(CXCursor call_operator, const std::s
 }
 
 ClosureReach closure_reach(const ClosureCall& call, const Captures& captures) {
-    struct Scan {
-        const ClosureCall* call = nullptr;
-        const Captures* captures = nullptr;
-        ClosureReach reach;
-    } scan{&call, &captures, {}};
-    clang_visitChildren(
-        body_of(call.call_operator),
-        [](CXCursor cursor, CXCursor, CXClientData data) {
-            auto& state = *static_cast<Scan*>(data);
-            const CXCursorKind kind = clang_getCursorKind(cursor);
-            const std::vector<CXCursor> children = children_of(cursor);
-            switch (kind) {
-                case CXCursor_CallExpr:
-                case CXCursor_CXXNewExpr:
-                case CXCursor_CXXDeleteExpr:
-                case CXCursor_CXXThisExpr:
-                    state.reach.unnamed = true;
-                    break;
-                case CXCursor_UnaryOperator:
-                    state.reach.unnamed =
-                        state.reach.unnamed || clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_Deref;
-                    break;
-                case CXCursor_MemberRefExpr: {
-                    const auto base = std::ranges::find_if(
-                        children, [](CXCursor child) { return clang_isExpression(clang_getCursorKind(child)) != 0; });
-                    state.reach.unnamed = state.reach.unnamed || base == children.end() ||
-                                          clang_getCanonicalType(clang_getCursorType(*base)).kind == CXType_Pointer;
-                    break;
-                }
-                case CXCursor_ArraySubscriptExpr:
-                    state.reach.unnamed =
-                        state.reach.unnamed || children.empty() ||
-                        clang_getCanonicalType(clang_getCursorType(strip_parens(children.front()))).kind !=
-                            CXType_ConstantArray;
-                    break;
-                case CXCursor_DeclRefExpr: {
-                    const CXCursor declaration = clang_getCursorReferenced(cursor);
-                    const CXCursorKind declared = clang_getCursorKind(declaration);
-                    const bool variable =
-                        declared == CXCursor_ParmDecl ||
-                        (declared == CXCursor_VarDecl && clang_Cursor_hasVarDeclGlobalStorage(declaration) == 0);
-                    const auto same = [&](CXCursor other) {
-                        return same_declaration(other, declaration);
-                    };
-                    if (variable && !written_inside(declaration, state.call->lambda) &&
-                        std::ranges::none_of(state.captures->copied,
-                                             [&](const CapturedCopy& copied) { return same(copied.name); }) &&
-                        std::ranges::none_of(state.reach.named, same)) {
-                        state.reach.named.push_back(declaration);
-                    }
-                    break;
-                }
-                default:
-                    break;
-            }
-            return CXChildVisit_Recurse;
-        },
-        &scan);
+    ReachScan scan{&call, &captures, {}};
+    clang_visitChildren(body_of(call.call_operator), reach_into, &scan);
     return std::move(scan.reach);
 }
 
@@ -535,8 +658,13 @@ std::optional<CXCursor> copied_by_another_name(const ClosureCall& call, const Ca
         body_of(call.call_operator),
         [](CXCursor cursor, CXCursor, CXClientData data) {
             auto& state = *static_cast<Scan*>(data);
-            if (clang_getCursorKind(cursor) != CXCursor_DeclRefExpr ||
-                written_inside(clang_getCursorReferenced(cursor), state.call->lambda)) {
+            if (clang_getCursorKind(cursor) != CXCursor_DeclRefExpr) {
+                return CXChildVisit_Recurse;
+            }
+            // A reference the lambda's own capture declares was bound where the
+            // closure was made, outside the body.
+            if (const CXCursor declared = clang_getCursorReferenced(cursor);
+                written_inside(declared, state.call->lambda) && !refers_outside(*state.captures, declared)) {
                 return CXChildVisit_Recurse;
             }
             const std::optional<ResolvedAccess> access = resolve_access(cursor);
@@ -559,8 +687,16 @@ std::vector<std::pair<unsigned, unsigned>> bound_parameters(CXCursor root) {
     std::vector<std::pair<unsigned, unsigned>> bound;
     clang_visitChildren(
         root,
-        [](CXCursor cursor, CXCursor, CXClientData data) {
+        [](CXCursor cursor, CXCursor parent, CXClientData data) {
             auto& found = *static_cast<std::vector<std::pair<unsigned, unsigned>>*>(data);
+            if (const CXCursor bound = capture_initializer(cursor, parent);
+                clang_Cursor_isNull(bound) == 0 && is_reference(clang_getCursorReferenced(cursor))) {
+                if (const auto access = resolve_access(bound)) {
+                    found.emplace_back(clang_hashCursor(clang_getCursorReferenced(cursor)),
+                                       clang_hashCursor(access->declaration));
+                }
+                return CXChildVisit_Recurse;
+            }
             const std::optional<ClosureCall> call = closure_call(cursor);
             for (std::size_t index = 0; call && index < call->arguments.size(); ++index) {
                 const CXCursor parameter = clang_Cursor_getArgument(call->call_operator, static_cast<unsigned>(index));

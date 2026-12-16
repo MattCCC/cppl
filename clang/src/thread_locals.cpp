@@ -1,6 +1,9 @@
+#include "access.hpp"
+#include "closures.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
+#include "cppl/source/storage.hpp"
 #include "domains.hpp"
 #include "lowering.hpp"
 #include "nested_effects.hpp"
@@ -144,6 +147,16 @@ bool escapes(CXCursor cursor, std::vector<Around>& around, CXCursor variable, un
     }
     const std::vector<CXCursor> children = children_of(cursor);
     for (std::size_t index = 0; index < children.size(); ++index) {
+        // An init-capture of a lambda may declare a reference, which the
+        // closure keeps, bound to it.
+        if (const CXCursor bound = capture_initializer(children[index], cursor);
+            clang_Cursor_isNull(bound) == 0 &&
+            source::aliases_storage(passing_of(clang_getCursorType(clang_getCursorReferenced(children[index]))))) {
+            const std::optional<ResolvedAccess> access = resolve_access(bound);
+            if (!access || clang_equalCursors(access->declaration, variable) != 0) {
+                return true;
+            }
+        }
         around.push_back(Around{cursor, index});
         const bool escaped = escapes(children[index], around, variable, depth + 1);
         around.pop_back();

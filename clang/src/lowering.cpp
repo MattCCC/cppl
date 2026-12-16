@@ -895,9 +895,13 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             root,
             [](CXCursor child, CXCursor, CXClientData data) {
                 const auto& scan = *static_cast<const WriteScan*>(data);
-                if (clang_getCursorKind(child) == CXCursor_VarDecl &&
-                    source::aliases_storage(passing_of(clang_getCursorType(child)))) {
-                    mark_named(child, scan);
+                // A lambda's init-capture `&r = e` declares a reference, which
+                // the lambda lists as the capture it is.
+                const CXCursor declared =
+                    clang_getCursorKind(child) == CXCursor_VariableRef ? clang_getCursorReferenced(child) : child;
+                if (clang_getCursorKind(declared) == CXCursor_VarDecl &&
+                    source::aliases_storage(passing_of(clang_getCursorType(declared)))) {
+                    mark_named(declared, scan);
                 }
                 mark_iterated(child, scan);
                 // A name a reference decomposition binds designates the member it

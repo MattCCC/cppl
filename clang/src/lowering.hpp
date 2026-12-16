@@ -1037,6 +1037,8 @@ struct BodyLowering {
     std::optional<std::string> make_copies(CXCursor lambda, const Captures& captures, Locals& declaring);
     std::optional<Expr> make_initialized(CXCursor lambda, const std::vector<CXCursor>& variables, std::size_t index,
                                          const Locals& locals, const Branch& rest, unsigned depth);
+    std::optional<Expr> make_reference(CXCursor lambda, CXCursor variable, const Locals& locals, const Branch& rest,
+                                       unsigned depth);
     std::optional<Expr> bind_arguments(const ClosureCall& call, unsigned position, const Locals& locals,
                                        const Branch& rest, unsigned depth);
     std::optional<Expr> bind_object(CXCursor parameter, CXCursor argument, const Type& type, const std::string& called,

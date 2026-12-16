@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
+#include "closures.hpp"
 #include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
@@ -419,6 +420,33 @@ bool writes_unsafely(UnsafeEffects* effects, CXCursor callee) {
     return hands && effects->of(callee);
 }
 
+namespace {
+
+CXChildVisitResult collect_named(CXCursor cursor, CXCursor parent, CXClientData data) {
+    auto& found = *static_cast<std::unordered_set<unsigned>*>(data);
+    // What an init-capture binds or copies is named where the lambda is made.
+    if (const CXCursor bound = capture_initializer(cursor, parent); clang_Cursor_isNull(bound) == 0) {
+        collect_named(bound, cursor, data);
+        clang_visitChildren(bound, collect_named, data);
+        return CXChildVisit_Recurse;
+    }
+    if (clang_getCursorKind(cursor) != CXCursor_DeclRefExpr) {
+        return CXChildVisit_Recurse;
+    }
+    const CXCursor declaration = clang_getCursorReferenced(cursor);
+    const CXCursorKind kind = clang_getCursorKind(declaration);
+    if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl || decomposition_of(declaration).has_value()) {
+        found.insert(clang_hashCursor(declaration));
+    }
+    if (const std::optional<BoundObject> bound = bound_object(declaration)) {
+        found.insert(clang_hashCursor(bound->access.declaration));
+    }
+    record_storage(cursor, found);
+    return CXChildVisit_Recurse;
+}
+
+} // namespace
+
 // The variables and parameters a subtree names, by Clang's resolution. A name
 // a structured binding declares counts: it designates a member or element of
 // the object the decomposition makes or designates, which `unsafe_reach`
@@ -426,25 +454,7 @@ bool writes_unsafely(UnsafeEffects* effects, CXCursor callee) {
 // as well.
 std::unordered_set<unsigned> named_declarations(CXCursor root) {
     std::unordered_set<unsigned> named;
-    clang_visitChildren(
-        root,
-        [](CXCursor cursor, CXCursor, CXClientData data) {
-            auto& found = *static_cast<std::unordered_set<unsigned>*>(data);
-            if (clang_getCursorKind(cursor) != CXCursor_DeclRefExpr) {
-                return CXChildVisit_Recurse;
-            }
-            const CXCursor declaration = clang_getCursorReferenced(cursor);
-            const CXCursorKind kind = clang_getCursorKind(declaration);
-            if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl || decomposition_of(declaration).has_value()) {
-                found.insert(clang_hashCursor(declaration));
-            }
-            if (const std::optional<BoundObject> bound = bound_object(declaration)) {
-                found.insert(clang_hashCursor(bound->access.declaration));
-            }
-            record_storage(cursor, found);
-            return CXChildVisit_Recurse;
-        },
-        &named);
+    clang_visitChildren(root, collect_named, &named);
     return named;
 }
 
