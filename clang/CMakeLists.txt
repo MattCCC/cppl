@@ -111,6 +111,7 @@ add_library(cppl_clang STATIC
     src/switches.cpp
     src/three_way.cpp
     src/types.cpp
+    src/unconstructed_members.cpp
     src/unmodeled_library.cpp
     src/unsafe.cpp
     src/unwinding.cpp

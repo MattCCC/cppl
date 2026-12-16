@@ -33,6 +33,7 @@
 #include "sum_types.hpp"
 #include "three_way.hpp"
 #include "types.hpp"
+#include "unconstructed_members.hpp"
 #include "unsafe.hpp"
 
 #include <algorithm>
@@ -777,6 +778,10 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             if (!resolved) {
                 return unsupported_expression(cursor, resolved.error());
             }
+            if (std::optional<std::string> early =
+                    unconstructed_for_override(*resolved, referenced, signature, locals)) {
+                return unsupported_expression(cursor, std::move(*early));
+            }
             callee_receiver = std::move(*receiver);
             object = std::move(*resolved);
         }
@@ -842,6 +847,11 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         }
         for (int index = 0; index < argument_count; ++index) {
             const CXCursor argument = call_argument(cursor, referenced, static_cast<unsigned>(index));
+            if (std::optional<std::string> early = unconstructed_for_override(
+                    argument, clang_Cursor_getArgument(referenced, static_cast<unsigned>(index)), referenced, signature,
+                    locals)) {
+                return unsupported_expression(cursor, std::move(*early));
+            }
             // An argument the call does not write is its parameter's default,
             // evaluated here as though written here (SPEC.md R.16).
             if (is_default_argument(argument)) {

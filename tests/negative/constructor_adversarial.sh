@@ -285,6 +285,96 @@ struct S {
 };
 CPP
 
+# A call that is all of a mem-initializer runs a member function writing `a`,
+# which is constructed only after `b`.
+refuse initializer_call_writes_later \
+    "may write 'this->b' before the construction gives it a value: no object lives there yet, so the write is undefined (C++ [basic.life], SPEC.md CLASS-004, DEFINEDBEHAVIOR-010)" <<'CPP'
+struct S {
+    unsigned b;
+    unsigned a;
+
+    verified explicit S(unsigned v)
+        ensures (a == v && b == 2u) : b(set_a()), a(v)
+    {
+    }
+
+    verified unsigned set_a()
+        ensures (a == 4u && result == 2u)
+    {
+        a = 4u;
+        return 2u;
+    }
+};
+CPP
+
+# An object of an empty class has no place a read of it would owe assigned, but
+# a member function may not be called on it before it is constructed.
+refuse initializer_calls_later_empty \
+    "'this->scale' is used in the initializer at line" \
+    "before it is constructed: no object lives there yet" <<'CPP'
+struct Scale {
+    verified unsigned factor() const
+        ensures (result == 3u)
+    {
+        return 3u;
+    }
+};
+
+struct S {
+    unsigned a;
+    Scale scale;
+
+    verified S()
+        ensures (a == 3u) : a(scale.factor())
+    {
+    }
+};
+CPP
+
+# A member function of the base makes a virtual call, which runs the override
+# of the class constructed: it reads `a`, constructed only after `b`.
+refuse initializer_override_reads \
+    "is handed the object under construction as its base" \
+    "a virtual call made on that base runs the override of the class constructed, which may read it" <<'CPP'
+namespace {
+
+struct Base {
+    unsigned base = 0u;
+
+    virtual ~Base() = default;
+
+    virtual verified unsigned reading() const
+        ensures (result <= 100u)
+    {
+        return 0u;
+    }
+
+    verified unsigned read() const
+        ensures (result <= 100u)
+    {
+        return reading();
+    }
+};
+
+struct S final : Base {
+    unsigned b;
+    unsigned a;
+
+    verified explicit S(unsigned v)
+        ensures (b <= 100u) : b(read()), a(v)
+    {
+    }
+
+    verified unsigned reading() const override
+        ensures (result <= 100u)
+    {
+        return a > 100u ? 100u : a;
+    }
+};
+
+} // namespace
+CPP
+
 # A mem-initializer calls a member function that reads `a` before its
 # initialization.
 refuse initializer_helper_reads \
