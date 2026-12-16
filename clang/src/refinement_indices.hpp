@@ -735,6 +735,86 @@ inline StatementResult execute(CXCursor statement, Bindings& bindings, Budget& b
         return Flow{};
     return std::unexpected(false);
 }
+
+// What a conversion, an operator or a selection computes exactly from its
+// operands, each of which `value_of` gives, where C++ defines it.
+// An operand C++ does not evaluate is never asked for.
+template <class Operand>
+std::optional<Index> operation(CXCursor cursor, Integer result, const Operand& value_of) {
+    const auto kind = clang_getCursorKind(cursor);
+    const auto children = bridge::children_of(cursor);
+    const auto read = [&](std::size_t i) {
+        return value_of(children[i]);
+    };
+    if (kind == CXCursor_ParenExpr || kind == CXCursor_UnexposedExpr || kind == CXCursor_CXXStaticCastExpr ||
+        kind == CXCursor_CStyleCastExpr || kind == CXCursor_CXXFunctionalCastExpr) {
+        // A cast can contain a TypeRef as well as an expression. Read exactly
+        // one expression operand and refuse all other shapes.
+        std::optional<std::size_t> operand;
+        for (std::size_t i = 0; i < children.size(); ++i) {
+            if (clang_isExpression(clang_getCursorKind(children[i]))) {
+                if (operand)
+                    return std::nullopt;
+                operand = i;
+            } else if (clang_getCursorKind(children[i]) != CXCursor_TypeRef &&
+                       clang_getCursorKind(children[i]) != CXCursor_NamespaceRef)
+                return std::nullopt;
+        }
+        if (!operand)
+            return std::nullopt;
+        const auto value = read(*operand);
+        return value ? convert(result, *value) : std::nullopt;
+    }
+    if (kind == CXCursor_ConditionalOperator && children.size() == 3) {
+        const auto condition = read(0);
+        if (!condition)
+            return std::nullopt;
+        const auto selected = read(truth(*condition) ? 1u : 2u);
+        return selected ? convert(result, *selected) : std::nullopt;
+    }
+    if (kind == CXCursor_UnaryOperator && children.size() == 1) {
+        auto value = read(0);
+        if (!value)
+            return std::nullopt;
+        const auto op = clang_getCursorUnaryOperatorKind(cursor);
+        if (op != CXUnaryOperator_LNot)
+            value = convert(result, *value);
+        return value ? unary(op, result, *value) : std::nullopt;
+    }
+    if (kind != CXCursor_BinaryOperator || children.size() != 2)
+        return std::nullopt;
+    const auto op = clang_getCursorBinaryOperatorKind(cursor);
+    auto left = read(0);
+    if (!left)
+        return std::nullopt;
+    // Do not evaluate an unselected operand, including a zero divisor.
+    if (op == CXBinaryOperator_LAnd && !truth(*left))
+        return result.boolean ? std::optional{Index::from_unsigned(0)} : std::nullopt;
+    if (op == CXBinaryOperator_LOr && truth(*left))
+        return result.boolean ? std::optional{Index::from_unsigned(1)} : std::nullopt;
+    auto right = read(1);
+    const auto a = type(children[0]);
+    const auto b = type(children[1]);
+    if (!right || !a || !b)
+        return std::nullopt;
+    if (op == CXBinaryOperator_LAnd || op == CXBinaryOperator_LOr)
+        return binary(op, result, *a, *left, *right);
+    if (op == CXBinaryOperator_Shl || op == CXBinaryOperator_Shr) {
+        left = convert(result, *left);
+        return left ? binary(op, result, result, *left, *right) : std::nullopt;
+    }
+    if (result.boolean) {
+        // Clang must expose the common promoted type for comparisons. Do
+        // not guess a usual arithmetic conversion from mixed source types.
+        if (!same(*a, *b))
+            return std::nullopt;
+        return binary(op, result, *a, *left, *right);
+    }
+    left = convert(result, *left);
+    right = convert(result, *right);
+    return left && right ? binary(op, result, result, *left, *right) : std::nullopt;
+}
+
 inline std::optional<Index> evaluate(CXCursor cursor, const Bindings& bindings, Budget& budget, unsigned depth = 0) {
     if (!budget.take(depth))
         return std::nullopt;
@@ -833,77 +913,7 @@ inline std::optional<Index> evaluate(CXCursor cursor, const Bindings& bindings, 
             return std::nullopt;
         return convert(*result, *flow->value);
     }
-    const auto children = bridge::children_of(cursor);
-    const auto read = [&](std::size_t i) {
-        return evaluate(children[i], bindings, budget, depth + 1);
-    };
-    if (kind == CXCursor_ParenExpr || kind == CXCursor_UnexposedExpr || kind == CXCursor_CXXStaticCastExpr ||
-        kind == CXCursor_CStyleCastExpr || kind == CXCursor_CXXFunctionalCastExpr) {
-        // A cast can contain a TypeRef as well as an expression. Read exactly
-        // one expression operand and refuse all other shapes.
-        std::optional<std::size_t> operand;
-        for (std::size_t i = 0; i < children.size(); ++i) {
-            if (clang_isExpression(clang_getCursorKind(children[i]))) {
-                if (operand)
-                    return std::nullopt;
-                operand = i;
-            } else if (clang_getCursorKind(children[i]) != CXCursor_TypeRef &&
-                       clang_getCursorKind(children[i]) != CXCursor_NamespaceRef)
-                return std::nullopt;
-        }
-        if (!operand)
-            return std::nullopt;
-        const auto value = read(*operand);
-        return value ? convert(*result, *value) : std::nullopt;
-    }
-    if (kind == CXCursor_ConditionalOperator && children.size() == 3) {
-        const auto condition = read(0);
-        if (!condition)
-            return std::nullopt;
-        const auto selected = read(truth(*condition) ? 1u : 2u);
-        return selected ? convert(*result, *selected) : std::nullopt;
-    }
-    if (kind == CXCursor_UnaryOperator && children.size() == 1) {
-        auto value = read(0);
-        if (!value)
-            return std::nullopt;
-        const auto op = clang_getCursorUnaryOperatorKind(cursor);
-        if (op != CXUnaryOperator_LNot)
-            value = convert(*result, *value);
-        return value ? unary(op, *result, *value) : std::nullopt;
-    }
-    if (kind != CXCursor_BinaryOperator || children.size() != 2)
-        return std::nullopt;
-    const auto op = clang_getCursorBinaryOperatorKind(cursor);
-    auto left = read(0);
-    if (!left)
-        return std::nullopt;
-    // Do not evaluate an unselected operand, including a zero divisor.
-    if (op == CXBinaryOperator_LAnd && !truth(*left))
-        return result->boolean ? std::optional{Index::from_unsigned(0)} : std::nullopt;
-    if (op == CXBinaryOperator_LOr && truth(*left))
-        return result->boolean ? std::optional{Index::from_unsigned(1)} : std::nullopt;
-    auto right = read(1);
-    const auto a = type(children[0]);
-    const auto b = type(children[1]);
-    if (!right || !a || !b)
-        return std::nullopt;
-    if (op == CXBinaryOperator_LAnd || op == CXBinaryOperator_LOr)
-        return binary(op, *result, *a, *left, *right);
-    if (op == CXBinaryOperator_Shl || op == CXBinaryOperator_Shr) {
-        left = convert(*result, *left);
-        return left ? binary(op, *result, *result, *left, *right) : std::nullopt;
-    }
-    if (result->boolean) {
-        // Clang must expose the common promoted type for comparisons. Do
-        // not guess a usual arithmetic conversion from mixed source types.
-        if (!same(*a, *b))
-            return std::nullopt;
-        return binary(op, *result, *a, *left, *right);
-    }
-    left = convert(*result, *left);
-    right = convert(*result, *right);
-    return left && right ? binary(op, *result, *result, *left, *right) : std::nullopt;
+    return operation(cursor, *result, [&](CXCursor operand) { return evaluate(operand, bindings, budget, depth + 1); });
 }
 
 inline std::optional<Index> evaluate(CXCursor cursor, const Bindings& bindings) {

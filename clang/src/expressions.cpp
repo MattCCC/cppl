@@ -5,11 +5,13 @@
 #include "base_upcasts.hpp"
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
+#include "constant_values.hpp"
 #include "constants.hpp"
 #include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
@@ -235,20 +237,14 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             }
             Expr subject = build_expression(strip(children[0]), signature, locals, depth + 1);
             if (subject.type.representation.kind == source::RepresentationKind::Array) {
-                bool constant = false;
-                if (CXEvalResult evaluated = clang_Cursor_Evaluate(children[1])) {
-                    const bool integral = clang_EvalResult_getKind(evaluated) == CXEval_Int;
-                    const auto index = integral ? clang_EvalResult_getAsLongLong(evaluated) : -1;
-                    clang_EvalResult_dispose(evaluated);
-                    constant = integral;
-                    if (index >= 0 && static_cast<std::size_t>(index) < subject.type.projections.size())
-                        return make_projection(std::move(subject), static_cast<std::uint32_t>(index));
-                }
-                // An index Clang already folded to a constant is not symbolic.
-                // One outside the extent selects no element of this array, and
-                // observing it at a term would turn a decided out-of-bounds
-                // access into an obligation that merely fails to prove.
-                if (constant) {
+                // An index decided to be a constant is not symbolic. One outside
+                // the extent selects no element of this array, and observing it
+                // at a term would turn a decided out-of-bounds access into an
+                // obligation that merely fails to prove.
+                if (const std::optional<source::RefinementIndex> index = constant_value(children[1])) {
+                    if (!index->negative() && index->magnitude() < subject.type.projections.size()) {
+                        return make_projection(std::move(subject), static_cast<std::uint32_t>(index->magnitude()));
+                    }
                     return unsupported_expression(cursor,
                                                   "proof array index must be a constant within the resolved extent");
                 }
