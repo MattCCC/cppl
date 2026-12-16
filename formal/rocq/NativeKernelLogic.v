@@ -31,7 +31,7 @@ Proof. intros refuse [|k] i args Q E s H; [exact I | rewrite kernel_step; auto].
 
 (* The machine operations stay; everything the compiler decides is computed. *)
 Declare Reduction residual := lazy -[
-  kernel ret undefined diverge raise chain catching quiet with_cell destroying allocate load peek store part read located
+  kernel ret undefined diverge raise chain catching quiet with_cell destroying allocate grow load peek store part read located
   copy obtain initialize into bind_reference store_converted assign_from truthy equality binary compound prefix_unary cast pointee
   subscript holds get_if get_alternative visit map_emplace map_find map_erase map_subscript call_method observe to_string
   make_unique make_shared ordering bit_width limit_max extremum overflowing swap merge repeat for_each elements members_of
@@ -267,7 +267,7 @@ Ltac known_tac :=
 (* Conversions and constructions of objects computed on their shape, with the
    parts that are unknown trees or numbers left alone. *)
 Declare Reduction objects := lazy -[
-  ret undefined enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number diverge raise chain allocate load peek store part copy obtain located with_cell of_option
+  ret undefined enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number diverge raise chain allocate grow load peek store part copy obtain located with_cell of_option
   enc_type_node enc_term_node enc_prop_node enc_certificate_node enc_evid_node enc_row
   Z.of_nat Z.to_nat Z.pow Z.leb Z.ltb Z.eqb Nat.leb Nat.ltb Nat.eqb negb andb orb Z.add Z.mul Z.sub Z.opp Z.quot Z.rem Z.modulo Z.div Z.land Z.lor Z.lxor Z.shiftl Z.shiftr
   convert in_kind map List.length List.app firstn skipn String.append String.length VBool VSize kernel].
@@ -472,6 +472,7 @@ Ltac step :=
     | quiet _ => apply wp_quiet
     | with_cell _ _ => apply wp_cell; cbv beta
     | allocate _ => apply wp_allocate; cbv beta
+    | grow _ _ => apply wp_grow; [let G := fresh "G" in intros G; lazymatch type of G with (Z.of_nat ?m < _)%Z => change (fits_size m) in G end; rewrite ?length_map in G | ]; cbv beta
     | load _ => eapply wp_load; [cbn [memory]; fetch_tac | first [reflexivity | assumption] | cbv beta iota]
     | peek _ => eapply wp_peek; [cbn [memory]; fetch_tac | cbv beta iota]
     | store _ _ _ => eapply wp_store; [assign_tac | rewrite ?update_update; cbv beta iota]
@@ -636,6 +637,20 @@ Ltac split_if :=
   | |- if ?b then _ else _ => decide_comparison b; cbn [negb]; cbv iota
   end.
 Ltac run := repeat (go; try (split_if; try (exfalso; congruence))).
+(* A copy that may have taken storage or not, followed as one path: `run`
+   follows two, which is twice as many for every copy. *)
+Lemma wp_copy_once : forall refuse v (Q : state -> value -> Prop) (E : state -> exception_kind -> Prop) M n,
+  copying v = CopyOk -> (forall m, n <= m -> Q (State M m) v) -> (forall m, n <= m -> E (State M m) AllocationFailure) ->
+  wp (copy refuse v) Q E (State M n).
+Proof. intros refuse v Q E M n C HQ HE. apply wp_copy; [exact C | apply HQ | apply HQ | apply HE]; lia. Qed.
+Ltac copy_once :=
+  lazymatch goal with |- wp (copy _ ?v) _ _ _ =>
+    lazymatch eval lazy in (is_scalar v) with
+    | true => fail
+    | _ => let m := fresh "m" in let L := fresh "L" in
+           apply wp_copy_once; [copying_tac | |]; intros m L; cbv beta iota
+    end end.
+Ltac run_once := repeat (repeat first [copy_once | step]; try (split_if; try (exfalso; congruence))).
 Ltac booleans :=
   repeat match goal with
   | |- context [(?x <=? ?y)%Z] => destruct (Z.leb_spec x y)

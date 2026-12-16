@@ -208,6 +208,13 @@ Qed.
 Lemma wp_allocate : forall refuse (Q : state -> unit -> Prop) (E : state -> exception_kind -> Prop) M n,
   Q (State M (S n)) tt -> E (State M (S n)) AllocationFailure -> wp (allocate refuse) Q E (State M n).
 Proof. unfold wp, allocate. cbn. intros refuse Q E M n HQ HE. destruct (refuse n); assumption. Qed.
+Lemma wp_grow : forall refuse m (Q : state -> unit -> Prop) (E : state -> exception_kind -> Prop) M n,
+  ((Z.of_nat m < 2 ^ 62)%Z -> Q (State M (S n)) tt) -> E (State M (S n)) AllocationFailure ->
+  wp (grow refuse m) Q E (State M n).
+Proof.
+  intros refuse m Q E M n HQ HE. unfold grow. destruct (Z.ltb_spec (Z.of_nat m) max_elements) as [L|L]; [|exact I].
+  apply wp_allocate; [apply HQ, L | exact HE].
+Qed.
 Lemma wp_copy : forall refuse v (Q : state -> value -> Prop) (E : state -> exception_kind -> Prop) M n,
   copying v = CopyOk -> Q (State M n) v -> Q (State M (S n)) v -> E (State M (S n)) AllocationFailure ->
   wp (copy refuse v) Q E (State M n).

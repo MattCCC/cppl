@@ -816,6 +816,133 @@ Definition declared_type (sc : scope) (env : environment) (t : rty) (i : init) :
   | _, _ => t
   end.
 
+(* The value category of an expression ([basic.lval]), where it is known here.
+   A string literal is the std::string it gives, as in static_type. *)
+Inductive category : Type := Prvalue | Lvalue | Xvalue.
+Definition category_eqb (a b : category) : bool :=
+  match a, b with Prvalue, Prvalue | Lvalue, Lvalue | Xvalue, Xvalue => true | _, _ => false end.
+Fixpoint category_of_type (t : cty) : category :=
+  match t with
+  | TyRef _ => Lvalue
+  | TyRRef _ => Xvalue
+  | TyConst t | TyPack t => category_of_type t
+  | _ => Prvalue
+  end.
+(* The category of a call that all the candidates agree on. *)
+Fixpoint static_categories (gs : list signature) : option category :=
+  match gs with
+  | [] => None
+  | [g] => Some (category_of_type (fn_return (sg_function g)))
+  | g :: gs => match static_categories gs with
+               | Some c => if category_eqb (category_of_type (fn_return (sg_function g))) c then Some c else None
+               | None => None
+               end
+  end.
+(* A part of an object that is not a reference: an lvalue of an lvalue, else an xvalue. *)
+Definition part_category (object : option category) : option category :=
+  match object with Some Lvalue => Some Lvalue | Some _ => Some Xvalue | None => None end.
+Definition library_category (f : string) (argument : option category) : option category :=
+  if String.eqb f "std::move" then Some Xvalue
+  else if String.eqb f "std::get" then part_category argument
+  else if String.eqb f "std::min" || String.eqb f "std::max" then Some Lvalue
+  else if String.eqb f "std::forward" then None
+  else Some Prvalue.
+Definition library_method_category (m : string) (object : option category) : option category :=
+  if String.eqb m "front" then Some Lvalue
+  else if String.eqb m "error" then part_category object
+  else if member_of m (["find"; "erase"; "emplace"; "try_emplace"] ++ map fst library_methods) then Some Prvalue
+  else None.
+(* A member call goes to the program's class of the object, else to the library. *)
+Definition method_category (object : option rty) (own : option category) (m : string) (n : nat) : option category :=
+  match member_functions m n, object with
+  | [], _ | _, Some (RInt _ | REnum _ | RStr | RVec _ | ROpt _ | RExp _ _ | RMap _ _ _ | RUniq _ | RSpan) =>
+      library_method_category m own
+  | _, Some (RClass c) => static_categories (filter (takes n) (member_signatures c m))
+  | _, _ => None
+  end.
+(* [expr.cond]/5-6: glvalues of one category and type give a glvalue of it,
+   everything else a prvalue. Types not known here are taken to agree. *)
+Definition conditional_category (ta tb : option rty) (ca cb : option category) : option category :=
+  match ca, cb with
+  | Some Prvalue, _ | _, Some Prvalue => Some Prvalue
+  | Some x, Some y =>
+      let different := match ta, tb with Some t, Some u => negb (rty_eqb t u) | _, _ => false end in
+      if category_eqb x y && negb different then ca else Some Prvalue
+  | _, _ => None
+  end.
+
+Fixpoint static_category (sc : scope) (env : environment) (e : expr) {struct e} : option category :=
+  let go := static_category sc env in
+  let type := static_type sc env in
+  let named x := match enumerator sc x with
+    | Some (VOrder _) => Some Lvalue    (* a static member of std::strong_ordering *)
+    | Some _ => Some Prvalue            (* an enumerator, or std::nullopt: converted to the other arm's type *)
+    | None => match scoped_lookup global sc x with Some _ => Some Lvalue | None => None end
+    end in
+  match e with
+  | EInt _ _ | EBool _ | EChr _ | EStr _ | ENull | EThis | EBraced _ _ | ELambda _ _ _ _ => Some Prvalue
+  | EUn (UAddr | UNot | UNeg | UCompl) _ | EBin _ _ _ => Some Prvalue
+  | EUn (UPreInc | UPreDec) _ | EAssign _ _ | EOpAssign _ _ _ | EArrow _ _ | EIndex _ _ => Some Lvalue
+  | ECast t _ => Some (category_of_type t)
+  | EId x _ =>
+      if String.eqb x "std::is_same_v" then Some Prvalue
+      else match assoc x env with
+      | Some (BObj _ _) | Some (BRef _ _) => Some Lvalue
+      | Some _ => None
+      | None => if existsb (fun f => String.eqb (fld_name f) x) (fields_of_class (sc_class sc)) then Some Lvalue
+                else named x
+      end
+  | EMember a f =>
+      match go a, type a with
+      | Some Lvalue, _ => Some Lvalue
+      | Some _, Some (RClass c) =>
+          match option_map cls_fields (class_of_sym c) with
+          | Some fs => match find (fun x => String.eqb (fld_name x) f) fs with
+                       | Some x => if is_reference (fld_type x) then Some Lvalue else Some Xvalue
+                       | None => None
+                       end
+          | None => None
+          end
+      | _, _ => None
+      end
+  | EUn UDeref a =>
+      match type a, go a with
+      | Some (RPtr | RUniq _ | RShared), _ => Some Lvalue
+      | Some (ROpt _ | RExp _ _), c => part_category c
+      | Some (RClass c), _ => static_categories (filter (takes 0) (member_signatures c "operator*"))
+      | None, Some Lvalue =>
+          (* of an lvalue the library gives one, and so must every operator* of the program *)
+          match List.concat (map (fun u => filter (takes 0) (snd u))
+                  match look (members T) "operator*" with Some us => us | None => [] end) with
+          | [] => Some Lvalue
+          | gs => match static_categories gs with Some Lvalue => Some Lvalue | _ => None end
+          end
+      | _, _ => None
+      end
+  | ECond _ a b => conditional_category (type a) (type b) (go a) (go b)
+  | ECall (EId f targs) es =>
+      match assoc f env with
+      | Some _ => None
+      | None =>
+          if String.eqb f "std::visit" || String.eqb f "std::ranges::merge" then None
+          else if is_library f && negb (String.eqb f "std::string") then
+            library_category f (match es with [a] => go a | _ => None end)
+          else match resolved sc (TyName f targs) with
+          | Some _ => Some Prvalue
+          | None =>
+              let n := List.length es in
+              let mine := match intern (sc_class sc) with Some c => member_signatures c f | None => [] end in
+              if existsb (fun _ => true) mine then static_categories (filter (takes n) mine)
+              else static_categories (scoped_signatures sc f n)
+          end
+      end
+  | ECall (EMember a m) es => method_category (type a) (go a) m (List.length es)
+  | ECall (EArrow a m) es =>
+      method_category (match type a with Some (ROpt t | RUniq t | RExp t _) => Some t | _ => None end)
+        (Some Lvalue) m (List.length es)
+  | EList _ | ECall _ _ | EExpand _ => None
+  end.
+
 (* What [expr.cond] does to the arm it takes, given the types of both arms. *)
 Inductive arm_rule : Type :=
 | ArmSame                         (* no conversion: one type, or neither is arithmetic *)
@@ -838,16 +965,34 @@ Definition arm_rule_of (e : expr) (mine other : option rty) : arm_rule :=
   | Some _, Some _ => if arithmetic_type mine || arithmetic_type other then ArmRefused else ArmSame
   | _, _ => if arithmetic_type mine || arithmetic_type other then ArmRefused else ArmUnknown
   end.
-Definition take_arm (rule : arm_rule) (m : exec rv) : exec rv :=
+(* The arm taken becomes of the conditional's category: a glvalue arm of a
+   prvalue conditional is copied or moved from. A prvalue is a value here, so
+   an arm of a category not known here is copied too; where the conditional's
+   category is not known, only a value is taken. *)
+Inductive arm_copy : Type := CopyNone | CopyValue | CopyUnknown.
+Definition arm_copy_of (mine other : option rty) (ca cb : option category) : arm_copy :=
+  match ca, conditional_category mine other ca cb with
+  | Some Prvalue, _ => CopyNone
+  | _, Some Prvalue => CopyValue
+  | Some _, Some _ => CopyNone
+  | _, _ => CopyUnknown
+  end.
+Definition take_arm (rule : arm_rule) (copy : arm_copy) (m : exec rv) : exec rv :=
+  let settle (r : rv) :=
+    match copy, r with
+    | CopyNone, _ | CopyUnknown, RVal _ => ret r
+    | CopyValue, _ => v <- obtain refuse r ; ret (RVal v)
+    | CopyUnknown, _ => undefined
+    end in
   match rule with
-  | ArmSame => m
+  | ArmSame => match copy with CopyNone => m | _ => r <- m ; settle r end
   | ArmValue v => ret (RVal v)
   | ArmConvert k c =>
       r <- m ; v <- read r ;
       match v with VInt l z => if ikind_eqb k l then ret (RVal (VInt c (convert c z))) else undefined | _ => undefined end
   | ArmUnknown =>
       r <- m ; v <- match r with RVal v => ret v | RLoc p | RMove p => peek p end ;
-      match v with VInt _ _ | VEnum _ _ | VUninit _ => undefined | _ => ret r end
+      match v with VInt _ _ | VEnum _ _ | VUninit _ => undefined | _ => settle r end
   | ArmRefused => undefined
   end.
 
@@ -916,7 +1061,9 @@ Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :
   | ECond c a b =>
       r <- eval sc env c ; x <- truth (casts T) r ;
       let ta := static_type sc env a in let tb := static_type sc env b in
-      if x then take_arm (arm_rule_of a ta tb) (eval sc env a) else take_arm (arm_rule_of b tb ta) (eval sc env b)
+      let ca := static_category sc env a in let cb := static_category sc env b in
+      if x then take_arm (arm_rule_of a ta tb) (arm_copy_of ta tb ca cb) (eval sc env a)
+      else take_arm (arm_rule_of b tb ta) (arm_copy_of tb ta cb ca) (eval sc env b)
   | ECast t a =>
       match resolved sc t with
       | Some u => r <- eval sc env a ; v <- read r ; w <- cast u v ; ret (RVal w)
