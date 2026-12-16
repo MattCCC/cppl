@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "call_objects.hpp"
 #include "closures.hpp"
 #include "constructors.hpp"
 #include "cppl/source/storage.hpp"
