@@ -6,6 +6,7 @@ add_library(cppl_devtools STATIC
     src/compiler.cpp
     src/doctor.cpp
     src/files.cpp
+    src/mcp.cpp
     src/process.cpp
     src/report.cpp
     src/reproduce.cpp

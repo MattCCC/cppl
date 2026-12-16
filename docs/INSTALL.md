@@ -15,6 +15,7 @@ implementation provides is in [`STATUS.md`](./STATUS.md).
 | `bin/cppl-format`  | the canonical formatter                                         |
 | `bin/cppl-recheck` | the checker of proof evidence, with the kernel alone            |
 | `bin/cppl-dev`     | developer utilities ([README](../tools/cppl-dev/README.md))     |
+| `bin/cppl-mcp`     | the compiler for agents ([README](../tools/cppl-mcp/README.md)) |
 | `share/doc/cppl/`  | this guide, the README and the licence                          |
 
 Nothing else is installed: no library, header, model file or script. The

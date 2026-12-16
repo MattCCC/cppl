@@ -733,7 +733,7 @@ intercepts.
 
 A flag that is set is not a mitigation that is present, so
 `architecture_hardening` reads the linked `cppl`, `cppl-lsp`, `cppl-format`,
-`cppl-spec-rules` and `cppl-dev` with `llvm-readobj` and `llvm-nm`. It fails when an ELF file
+`cppl-spec-rules`, `cppl-dev` and `cppl-mcp` with `llvm-readobj` and `llvm-nm`. It fails when an ELF file
 is not PIE, lacks RELRO or BIND_NOW, has an executable stack, or never calls
 `__stack_chk_fail`, and when a Mach-O file lacks `MH_PIE` or the stack
 protector. A target that stops linking `cppl_project_options` loses its flags
@@ -753,6 +753,7 @@ report":
 | --- | --- | --- |
 | `lsp_message` | the language server's standard input | only `json::Error` refuses a stream; no allocation above 16 MiB, whatever a header states |
 | `json` | every JSON-RPC body | only `json::Error` refuses a body; what `dump` writes parses back to itself |
+| `mcp` | `cppl-mcp`'s standard input | every message is answered by one well-formed response or by none, and no input ends the server |
 | `lsp_uri` | the `file://` URI of each document | a path holds no NUL; a path's URI converts back to the path |
 | `frontend` | any source text: lex, recognize, project, erase | tokens tile the input; projection is deterministic and only blanks characters; erasure only deletes and keeps lines |
 | `interface` | every verification interface a unit imports, as written and with its checksum recomputed | a refusal says why; only canonical text is accepted, so what was read is what the writer produces for it, and it reads back the same |
