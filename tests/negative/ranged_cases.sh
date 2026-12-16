@@ -35,9 +35,9 @@ for standard in c++17 c++20 c++23; do
         exit 1
     fi
     for refused in \
-        "$name.cpp:21:12: error \[[a-z-]*\]: return path 'named_band_with_gap path 1' does not satisfy its contract" \
-        "$name.cpp:41:12: error \[[a-z-]*\]: return path 'three_bands path 1' does not satisfy its contract" \
-        "$name.cpp:57:12: error \[[a-z-]*\]: return path 'bounded_share_inside path 1' does not satisfy its contract"; do
+        "$name.cpp:21:12: error \[[a-z-]*\]: verified function 'named_band_with_gap' does not satisfy its contract" \
+        "$name.cpp:41:12: error \[[a-z-]*\]: verified function 'three_bands' does not satisfy its contract" \
+        "$name.cpp:57:12: error \[[a-z-]*\]: verified function 'bounded_share_inside' does not satisfy its contract"; do
         if ! grep -q -- "$refused" "$run/$name.log"; then
             echo "$name did not fail in $standard for the stated reason: $refused" >&2
             cat "$run/$name.log" >&2
