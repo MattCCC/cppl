@@ -541,6 +541,8 @@ struct BodyLowering {
     // A write of a std::optional, std::variant or std::expected (sum_types.cpp).
     std::optional<Expr> lower_sum_statement(const SumCall& call, CXCursor statement, const Continuation& next,
                                             const Locals& locals, unsigned depth);
+    std::optional<Expr> lower_sum_swap(const SumCall& call, CXCursor statement, const Continuation& next,
+                                       const Locals& locals, unsigned depth);
     [[nodiscard]] static std::optional<CXCursor> moved_operand(CXCursor cursor);
     [[nodiscard]] static std::optional<std::string> refinement_gap(const Local& target, const Local& source);
     [[nodiscard]] Expr read_root(const Locals& state, std::size_t root, CXCursor at) const;
@@ -911,6 +913,7 @@ struct BodyLowering {
     std::optional<std::optional<std::size_t>> read_reference(CXCursor argument, Locals& locals, CXCursor callee,
                                                              bool unsafe_callee);
     std::optional<std::size_t> written_local(CXCursor target, Locals& locals);
+    std::optional<std::size_t> updated_local(CXCursor target, Locals& state);
     std::optional<Expr> write(std::size_t local, Expr value, CXCursor statement, const Continuation& next,
                               const Locals& locals, unsigned depth);
     std::optional<Expr> write_then(std::size_t local, Expr value, CXCursor statement, const Locals& locals,
@@ -920,8 +923,9 @@ struct BodyLowering {
     std::optional<Expr> lower_update(CXCursor statement, const Continuation& next, const Locals& locals,
                                      unsigned depth);
     // What follows a write an assignment or an update makes: the state it
-    // leaves, the entry it wrote and the value that entry held before it.
-    using AfterWrite = std::function<std::optional<Expr>(const Locals&, std::size_t, const Expr&)>;
+    // leaves, and the value the expression yields there, the one the place now
+    // holds or, for `x++` and `x--`, the one it held before.
+    using AfterWrite = std::function<std::optional<Expr>(const Locals&, const Expr&)>;
     // What follows a step that yields a value, read where the step stood.
     using Yield = std::function<std::optional<Expr>(const Locals&, Expr)>;
     // `__builtin_add_overflow(a, b, &r)` and its kin: `r` written, then `rest`
@@ -929,6 +933,23 @@ struct BodyLowering {
     std::optional<Expr> overflow_then(CXCursor call, const Locals& locals, const Yield& rest);
     std::optional<Expr> assign_then(CXCursor statement, const Locals& locals, const AfterWrite& rest);
     std::optional<Expr> update_then(CXCursor statement, const Locals& locals, const AfterWrite& rest);
+    // The operation a compound assignment, `++` or `--` applies, and the value
+    // it leaves in the place it updates, of type `stored` and named `name`,
+    // which held `previous`.
+    std::optional<BinaryOp> update_operation(CXCursor statement);
+    std::optional<Expr> updated_value(CXCursor statement, BinaryOp op, const Type& stored, const std::string& name,
+                                      const Expr& previous, Locals& state);
+
+    // A write of the payload a std::optional, a std::variant or a std::expected
+    // holds, or of a member or an element of it (payload_writes.cpp).
+    std::optional<Expr> assign_payload(const PayloadAccess& target, CXCursor statement, CXCursor given,
+                                       const Locals& locals, const AfterWrite& rest);
+    std::optional<Expr> update_payload(const PayloadAccess& target, CXCursor statement, const Locals& locals,
+                                       const AfterWrite& rest);
+    std::optional<Expr> write_payload(const PayloadAccess& target, CXCursor statement, Expr value, const Locals& before,
+                                      const AfterWrite& rest);
+    std::optional<Expr> store_payload(const PayloadAccess& target, std::size_t object, Expr payload, CXCursor statement,
+                                      const Locals& state, const Branch& rest);
 
     // Side effects inside a full-expression, performed in an order C++
     // allows before the statement that holds them (nested_effects.cpp): a

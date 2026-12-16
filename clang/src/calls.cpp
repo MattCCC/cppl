@@ -732,6 +732,22 @@ std::optional<Expr> BodyLowering::lower_call(CXCursor statement, const Continuat
         return lower_sum_statement(*call, statement, next, locals, depth);
     }
     if (aggregates::assigns_whole(statement)) {
+        // A struct payload assigned whole is a write of the value holding it
+        // (payload_writes.cpp).
+        if (const std::optional<PayloadAccess> payload = payload_access(clang_Cursor_getArgument(statement, 0))) {
+            const AfterWrite after = [&](const Locals& assigned, const Expr&) {
+                return lower_statements(next, assigned, depth + 1);
+            };
+            const CXCursor given = clang_Cursor_getArgument(statement, 1);
+            const CXCursor value = bridge::handed_upcast(given).has_value() ? given : designated_object(given);
+            const CXCursor list = aggregates::braced_list(value);
+            if (clang_Cursor_isNull(list) != 0) {
+                return assign_payload(*payload, statement, value, locals, after);
+            }
+            return lower_braced(list, "assigned value", locals, statement, [&](Expr whole, const Locals& state) {
+                return write_payload(*payload, statement, std::move(whole), state, after);
+            });
+        }
         StructHooks hooks(*this);
         const aggregates::Rest rest = [&](const Locals& assigned) {
             return lower_statements(next, assigned, depth + 1);

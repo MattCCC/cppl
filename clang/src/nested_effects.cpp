@@ -9,6 +9,7 @@
 #include "places.hpp"
 #include "sequences.hpp"
 #include "statements.hpp"
+#include "sum_types.hpp"
 #include "unsafe.hpp"
 
 #include <algorithm>
@@ -233,6 +234,11 @@ Walk::Target Walk::target_of(CXCursor place, unsigned depth) const {
     }
     if (kind == CXCursor_CXXThisExpr) {
         return Target{Key{true, 0}, clang_getNullCursor(), false};
+    }
+    // A payload of a std::optional, a std::variant or a std::expected is part
+    // of the value holding it (payload_writes.cpp).
+    if (const std::optional<PayloadAccess> payload = payload_access(place)) {
+        return target_of(payload->call.object, depth + 1);
     }
     if (kind == CXCursor_MemberRefExpr) {
         if (operands.empty() || clang_getCursorKind(unwrapped(operands.front())) == CXCursor_CXXThisExpr) {
