@@ -1008,6 +1008,9 @@ STATUS.md
 docs/DEVELOPER_GUIDE.md
     how to work in the language and extend the compiler
 
+docs/FAQ.md
+    short answers, each naming the document that decides
+
 docs/TROUBLESHOOTING.md
     what to do about a problem, by symptom
 
