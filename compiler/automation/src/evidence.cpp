@@ -9,6 +9,7 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
 #include "refuter.hpp"
@@ -374,13 +375,22 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
             for (std::size_t line = headline ? 1 : 0; line < obligation.explanation.size(); ++line) {
                 diagnostic.notes.push_back(diagnostics::Note{obligation.explanation[line], location});
             }
-            diagnostic.notes.push_back(diagnostics::Note{"goal: " + kernel::describe(obligation.goal), location});
+            auto& detail = diagnostic.proof.emplace();
+            detail.obligation = obligation.id.text();
+            detail.status = obligations::describe(verdict.status());
+            detail.goal = kernel::describe(obligation.goal);
+            detail.reason = verdict.reason();
+            diagnostic.notes.push_back(diagnostics::Note{"goal: " + detail.goal, location});
             // Values that make the goal false, when a bounded search finds
             // them. A diagnostic only: the verdict above is already decided,
             // and finding none establishes nothing (SPEC.md CEX-001, CEX-002).
             if (const std::optional<Counterexample> refuted =
                     find_counterexample(program.context, obligation.goal, obligation.binder_names)) {
                 counterexample = describe(*refuted);
+                auto& values = detail.counterexample.emplace();
+                for (const auto& assignment : refuted->assignments) {
+                    values.push_back({assignment.name, kernel::describe(assignment.type), assignment.displayed_value()});
+                }
                 diagnostic.notes.push_back(diagnostics::Note{"counterexample: " + counterexample, location});
             }
             diagnostic.notes.push_back(

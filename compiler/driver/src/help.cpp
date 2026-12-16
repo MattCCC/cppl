@@ -26,6 +26,7 @@ Options:
   --cppl-version                      Print what C++L's results are bound to, its version first.
   --cppl-clang=<path>                 Use this Clang driver.
   --cppl-trust-report                 Print what the results rest on.
+  --cppl-json                         Print diagnostics and goals as JSON with check, prove or explain.
   --cppl-profile=<name>               Hold the command to a memory safety profile:
                                       memory-safe or memory-safe-strict.
   --cppl-import-interface=<file>      Read another unit's verification interface.
@@ -84,6 +85,7 @@ counterexample when one was found. Exits 0 only when everything is verified.
 Options:
   --cppl-obligation=<id>    Explain only this obligation, proven or not. Its
                             diagnostic names the id.
+  --cppl-json               Print structured goals and diagnostics on stdout.
   -h, --help                Print this help. 'cppl --help' lists the other options.
 
 Example:

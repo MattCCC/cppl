@@ -304,6 +304,32 @@ CPPL_TEST(a_definition_is_unfolded_by_the_kernel_normalizer) {
     CPPL_CHECK(!a::find_counterexample(context, holds_everywhere, {"x"}).has_value());
 }
 
+// SPEC: CEX-001, FLOAT-001. NaN makes the C++ equality false. Logical
+// equality is still reflexive at the same encoding.
+CPPL_TEST(float_witnesses_use_the_canonical_encoding_and_the_requested_comparison) {
+    for (const auto format : {k::FloatFormat::Binary32, k::FloatFormat::Binary64}) {
+        const auto type = k::Type::floating(format);
+        const auto cpp_equal = k::Term::float_primitive(k::FloatOp::FEq, type, {var(0), var(0)});
+        const auto formula = k::Proposition::equality(k::Type{k::kBoolean}, cpp_equal, lit(k::kBoolean, 1));
+        const auto found = search(k::Proposition::for_all(type, formula), {"input"});
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK_EQ(found->assignments.size(), std::size_t{1});
+        CPPL_CHECK(found->assignments.front().type == type);
+        const auto bits = format == k::FloatFormat::Binary32 ? 0x7fc00000ULL : 0x7ff8000000000000ULL;
+        CPPL_CHECK(found->assignments.front().value == k::Wide{bits});
+        CPPL_CHECK(!search(k::Proposition::for_all(type, k::Proposition::equality(type, var(0), var(0)))));
+    }
+}
+
+CPPL_TEST(mathematical_integer_candidates_do_not_overflow_at_the_representation_limit) {
+    for (const auto endpoint : {-k::kUnboundedMagnitude, k::kUnboundedMagnitude}) {
+        const auto z = k::kMathInteger;
+        const auto found = search(over(z, holds(k::PrimOp::NotEqual, z, var(0), lit(z, endpoint))));
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK(found->assignments.front().value == endpoint);
+    }
+}
+
 // Through verification: an unproven obligation's diagnostic carries the
 // counterexample, its verdict stays UNRESOLVED, and a proven one gets none.
 // SPEC: CEX-001, CEX-002
@@ -329,6 +355,12 @@ CPPL_TEST(a_counterexample_is_a_note_and_never_a_verdict) {
     CPPL_CHECK(results[1].counterexample.empty());
 
     CPPL_CHECK_EQ(engine.diagnostics().size(), std::size_t{1});
+    const auto& detail = engine.diagnostics().front().proof;
+    CPPL_CHECK(detail.has_value());
+    CPPL_CHECK_EQ(detail->status, std::string("UNRESOLVED"));
+    CPPL_CHECK(detail->counterexample.has_value());
+    CPPL_CHECK_EQ(detail->counterexample->size(), std::size_t{1});
+    CPPL_CHECK_EQ(detail->counterexample->front().value, std::string("2147483647"));
     bool noted = false;
     for (const cppl::diagnostics::Note& note : engine.diagnostics().front().notes) {
         noted = noted || note.message == "counterexample: the goal is false when x = 2147483647";

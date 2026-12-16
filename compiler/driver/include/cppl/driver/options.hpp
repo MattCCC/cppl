@@ -97,6 +97,7 @@ struct Options {
     std::vector<std::string> positional_type;
     std::string clang;
     bool trust_report = false;
+    bool json_diagnostics = false;
     // Where to write the trust report as a JSON document, for tools rather
     // than people (TRUST.md 36, Annex C). Empty means none.
     std::string emit_trust_report;

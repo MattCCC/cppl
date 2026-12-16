@@ -456,6 +456,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         record.status = obligations::Status::Trusted;
         record.strategy = "explicit trusted assumption";
         record.goal = assumption.statement;
+        record.memory_assumption_id = assumption.identity.text();
         outcome.obligations.push_back(std::move(record));
     }
 
@@ -574,6 +575,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
             if (!(record.location == claim.location)) {
                 continue;
             }
+            record.floating_environment |= obligations::rests_on_floating_environment(claim);
             for (const obligations::TrustedPremise& premise : claim.premises) {
                 add(record.premises, premise.name);
             }

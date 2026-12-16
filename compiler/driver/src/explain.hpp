@@ -8,6 +8,8 @@
 // This header is a private implementation detail of cppl_driver.
 
 #include "cppl/driver/buffer_compile.hpp"
+#include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/driver/options.hpp"
 #include "cppl/obligations/status.hpp"
 
 #include <ostream>
@@ -21,6 +23,9 @@ namespace cppl::driver::detail {
 // beneath them and the conclusion they are stated for, the obligation's own
 // explanation, and the counterexample verification found, if any.
 void describe_goal(const obligations::ObligationResult& result, ObligationRecord& record);
+
+[[nodiscard]] bool print_json(const std::vector<ObligationRecord>& records, const diagnostics::Engine& engine,
+                              const Options& options, std::ostream& out);
 
 // `cppl prove`: one line per obligation, in the order verified, with its status,
 // what it is, its identity and how it was decided, then a count of each status.

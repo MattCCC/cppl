@@ -1,11 +1,14 @@
 #include "explain.hpp"
 
+#include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/buffer_compile.hpp"
+#include "cppl/driver/options.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/source/location.hpp"
+#include "report_json.hpp"
 
 #include <algorithm>
 #include <array>
@@ -13,6 +16,7 @@
 #include <ostream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -48,6 +52,9 @@ std::vector<std::string> rests_on(const ObligationRecord& record) {
     }
     for (const std::string& validation : record.validations) {
         grounds.push_back("the validation of " + validation);
+    }
+    if (record.floating_environment) {
+        grounds.emplace_back("the default floating-point environment");
     }
     return grounds;
 }
@@ -120,6 +127,7 @@ void describe_goal(const obligations::ObligationResult& result, ObligationRecord
     for (std::size_t index = 0; index < binders.size(); ++index) {
         const bool named = index < obligation.binder_names.size() && !obligation.binder_names[index].empty();
         const std::string name = named ? obligation.binder_names[index] : "binder " + std::to_string(index + 1);
+        record.variables.push_back({name, kernel::describe(*binders[index])});
         record.binders.push_back(name + ": " + kernel::describe(*binders[index]) + " (#" +
                                  std::to_string(binders.size() - 1 - index) + ")");
     }
@@ -128,6 +136,146 @@ void describe_goal(const obligations::ObligationResult& result, ObligationRecord
         body = &*implication->conclusion;
     }
     record.conclusion = kernel::describe(*body);
+}
+
+bool print_json(const std::vector<ObligationRecord>& records, const diagnostics::Engine& engine, const Options& options,
+                std::ostream& out) {
+    Writer json;
+    json.begin_object();
+    json.key("schema");
+    json.string("cppl-diagnostics-1");
+    json.key("command");
+    json.string(describe(options.command));
+    json.key("diagnostics");
+    json.begin_array();
+    for (const auto& diagnostic : engine.diagnostics()) {
+        json.begin_object();
+        json.key("severity");
+        json.string(diagnostics::describe(diagnostic.severity));
+        json.key("category");
+        json.string(diagnostics::describe(diagnostic.category));
+        json.key("location");
+        location(json, diagnostic.location);
+        json.key("message");
+        json.string(diagnostic.message);
+        json.key("notes");
+        json.begin_array();
+        for (const auto& note : diagnostic.notes) {
+            json.begin_object();
+            json.key("message");
+            json.string(note.message);
+            json.key("location");
+            location(json, note.location);
+            json.end_object();
+        }
+        json.end_array();
+        if (diagnostic.proof) {
+            const auto& proof = *diagnostic.proof;
+            json.key("obligation");
+            json.string(proof.obligation);
+            json.key("status");
+            json.string(proof.status);
+            json.key("reason");
+            json.string(proof.reason);
+            json.key("goal");
+            json.string(proof.goal);
+            json.key("counterexample");
+            if (!proof.counterexample) {
+                json.null();
+            } else {
+                json.begin_array();
+                for (const auto& assignment : *proof.counterexample) {
+                    json.begin_object();
+                    json.key("name");
+                    json.string(assignment.name);
+                    json.key("type");
+                    json.string(assignment.type);
+                    json.key("value");
+                    json.string(assignment.value);
+                    json.end_object();
+                }
+                json.end_array();
+            }
+        }
+        json.end_object();
+    }
+    json.end_array();
+    const auto list = [&](std::string_view key, const std::vector<std::string>& values) {
+        json.key(key);
+        json.begin_array();
+        for (const auto& value : values) {
+            json.string(value);
+        }
+        json.end_array();
+    };
+    bool found = options.obligation.empty();
+    json.key("obligations");
+    json.begin_array();
+    for (const auto& record : records) {
+        if (options.command == Command::Explain &&
+            (options.obligation.empty() ? !unproven(record) : record.id != options.obligation)) {
+            continue;
+        }
+        found = true;
+        json.begin_object();
+        json.key("id");
+        optional_string(json, record.id);
+        json.key("memory_assumption_id");
+        optional_string(json, record.memory_assumption_id);
+        json.key("origin");
+        json.string(obligations::describe(record.origin));
+        json.key("subject");
+        json.string(record.subject);
+        json.key("location");
+        location(json, record.location);
+        json.key("status");
+        json.string(obligations::describe(record.status));
+        json.key("strategy");
+        optional_string(json, record.strategy);
+        json.key("reason");
+        optional_string(json, record.reason);
+        json.key("binders");
+        json.begin_array();
+        for (const auto& binder : record.variables) {
+            json.begin_object();
+            json.key("name");
+            json.string(binder.name);
+            json.key("type");
+            json.string(binder.type);
+            json.end_object();
+        }
+        json.end_array();
+        list("hypotheses", record.hypotheses);
+        json.key("goal");
+        json.string(record.goal);
+        json.key("conclusion");
+        optional_string(json, record.conclusion);
+        list("context", record.explanation);
+        list("trusted_laws", record.premises);
+        list("library_models", record.models);
+        list("unsafe_blocks", record.unsafe);
+        list("runtime_validations", record.validations);
+        json.key("default_floating_environment");
+        json.boolean(record.floating_environment);
+        json.key("imports");
+        json.begin_array();
+        for (const auto& imported : record.imported) {
+            json.begin_object();
+            json.key("name");
+            json.string(imported.name);
+            json.key("origin");
+            json.string(imported.origin);
+            json.end_object();
+        }
+        json.end_array();
+        json.end_object();
+    }
+    json.end_array();
+    json.key("selection_found");
+    json.boolean(found);
+    json.end_object();
+    out << std::move(json).take();
+    return found;
 }
 
 void print_proof_status(const std::vector<ObligationRecord>& records, std::ostream& out) {

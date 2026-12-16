@@ -345,6 +345,7 @@ void Linter::check_proof_statements(const std::vector<frontend::ProofStatement>&
 Diagnostic Linter::convert_diagnostic(const diagnostics::Diagnostic& diag, const PositionMapper& mapper,
                                       const PublishedDocument& document) const {
     Diagnostic lsp_diag;
+    lsp_diag.proof = diag.proof;
 
     // Map severity
     switch (diag.severity) {
