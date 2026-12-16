@@ -1996,9 +1996,35 @@ proof natural_commutes(@N n, @N m)
 
 A signed integer and `@Z` have no least value and are refused.
 
-The subject may already stand introduced, by an earlier `assume` or as the `pred` of an
-enclosing arm. Each premise that mentions it is then supposed of the value an arm proves,
-and is named there again with `assume`.
+You can also start an induction after you have already assumed something about the
+variable. Suppose a proof begins like this:
+
+```text
+assume small : n < 11u;
+induction n { ... }
+```
+
+The `successor(pred)` arm proves the claim for `pred + 1`, not for `n`, so `small` has to
+talk about `pred + 1` as well. Write the assumption again inside the arm, for the new
+value:
+
+```text
+successor(pred) => {
+    assume below : pred < UINT_MAX;
+    assume ih : pred < 11u -> /* the claim for pred */;
+    assume small : pred + 1u < 11u;
+    // ...
+}
+```
+
+This is the same assumption, not an extra one. The hypothesis carries it too: before you
+can use `ih`, you must show that `pred < 11u`.
+
+Which assumptions do you repeat? Those that mention `n`, and those about parameters
+declared after `n`. All others stay available under the name you gave them.
+
+Inductions can also be nested: inside `successor(pred)` you may write `induction pred`.
+For complete proofs, see `tests/fixtures/induction_restated.cpp`.
 
 `pred` binds the predecessor value.
 
