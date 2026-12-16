@@ -242,7 +242,9 @@ std::optional<CXCursor> closure_lambda(CXCursor declaration) {
     if (clang_getCursorKind(declaration) != CXCursor_VarDecl) {
         return std::nullopt;
     }
-    const CXType type = clang_getCanonicalType(clang_getCursorType(declaration));
+    // `const auto f = ...` holds the closure as `auto f` does; its calls run
+    // the same body.
+    const CXType type = clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(declaration)));
     const CXCursor initializer = strip_parens(clang_Cursor_getVarDeclInitializer(declaration));
     if (type.kind != CXType_Record || clang_getCursorKind(initializer) != CXCursor_LambdaExpr ||
         clang_equalTypes(type, clang_getCanonicalType(clang_getCursorType(initializer))) == 0) {

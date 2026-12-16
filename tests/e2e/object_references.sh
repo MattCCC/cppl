@@ -15,12 +15,12 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/object_references.XXXXXX")
 
-expected=$'8 9 3\n4 11 2 12\n13 14 30 16\n17 18 19 20\n21 22 23 24\n25 26\n27 27 3 28 30'
+expected=$'8 9 3\n4 11 2 12\n13 14 30 16\n17 18 19 20\n21 22 23 24\n25 26\n27 27 3 28 30\n31'
 
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/object_references.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    for line in 'Function contracts proven: +29' '  partial correctness only: +0' 'Call preconditions proven: +1' \
+    for line in 'Function contracts proven: +31' '  partial correctness only: +0' 'Call preconditions proven: +1' \
         'Unresolved obligations: +0' 'Trusted external axioms: +0' 'Unsafe regions: +0'; do
         if ! grep -Eq "^$line\$" "$run/report"; then
             echo "object_references ($standard) does not report '$line'" >&2
@@ -30,7 +30,7 @@ for standard in c++17 c++20 c++23; do
     done
     for claim in through_name through_object sibling read_member write_member own_parameter chained listed_and_moved \
         called copied in_loop element array_member standard_array from_call from_list own_temporary copied_temporary \
-        decomposed captured Meter::reset Meter::level guarded refined; do
+        decomposed captured Meter::reset Meter::level guarded refined Twice::Twice constructed; do
         if ! grep -qF "contract of $claim (" "$run/report"; then
             echo "object_references ($standard) does not prove the contract of $claim" >&2
             cat "$run/report" >&2
