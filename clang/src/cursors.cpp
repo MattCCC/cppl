@@ -69,16 +69,25 @@ std::vector<CXCursor> children_of(CXCursor cursor) {
 
 namespace {
 
+// Whether the text of `cursor` ends with the brace that closes a class's body.
+bool ends_its_body(CXCursor cursor) {
+    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(cursor);
+    CXToken* tokens = nullptr;
+    unsigned count = 0;
+    clang_tokenize(unit, clang_getCursorExtent(cursor), &tokens, &count);
+    const bool closed = count != 0 && take(clang_getTokenSpelling(unit, tokens[count - 1])) == "}";
+    clang_disposeTokens(unit, tokens, count);
+    return closed;
+}
+
 // Whether the class `definition` was instantiated from `pattern`, implicitly or
 // by `template struct S<T>;`, and not written out as a specialization of its own.
 // An implicit instantiation stands where its pattern does. An explicit one stands
-// where it was requested, and its body ends where the body of its pattern does.
+// where it was requested, and no body of its own is written there; a macro that
+// writes one out is taken to instantiate its pattern too, which only adds members.
 bool instantiated_from(CXCursor definition, CXCursor pattern) {
-    const CXCursor written = clang_getCursorDefinition(pattern);
-    const CXCursor body = clang_Cursor_isNull(written) != 0 ? pattern : written;
     return clang_equalLocations(clang_getCursorLocation(definition), clang_getCursorLocation(pattern)) != 0 ||
-           clang_equalLocations(clang_getRangeEnd(clang_getCursorExtent(definition)),
-                                clang_getRangeEnd(clang_getCursorExtent(body))) != 0;
+           !ends_its_body(definition);
 }
 
 } // namespace
