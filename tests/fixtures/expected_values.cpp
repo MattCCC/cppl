@@ -29,7 +29,7 @@ verified long or_zero(std::expected<long, Fault> read)
 }
 
 verified bool is_four(std::expected<long, Fault> read)
-    ensures (result -> read.has_value())
+    ensures (result == true -> read.has_value())
 {
     return read == 4L;
 }
