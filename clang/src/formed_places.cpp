@@ -639,6 +639,18 @@ bool BodyLowering::materialize(CXCursor cursor, Locals& state) {
     return true;
 }
 
+// Forms what the subscripts of the place `target` names read, before the place
+// itself, so each index is a term over places already formed.
+bool BodyLowering::materialize_indices(CXCursor target, Locals& state) {
+    if (is_sequence_subscript(target)) {
+        const std::optional<SequenceCall> subscript = sequence_call(strip_parens(target));
+        return !subscript || subscript->arguments.empty() || materialize(subscript->arguments.front(), state);
+    }
+    const auto access = resolve_access(target);
+    return !access ||
+           std::ranges::all_of(access->symbolic_indices, [&](CXCursor index) { return materialize(index, state); });
+}
+
 // Whether `cursor` is a subscript of a vector, a string or a span.
 bool BodyLowering::is_sequence_subscript(CXCursor cursor) {
     const std::optional<SequenceCall> call = sequence_call(strip_parens(cursor));

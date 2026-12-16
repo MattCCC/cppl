@@ -514,6 +514,7 @@ struct BodyLowering {
                                                    const std::vector<PlaceStep>& path, Expr index, Expr length,
                                                    std::string spelling);
     bool materialize(CXCursor cursor, Locals& state);
+    bool materialize_indices(CXCursor target, Locals& state);
     [[nodiscard]] static bool is_sequence_subscript(CXCursor cursor);
     std::optional<bool> form_pointee_receiver(CXCursor call, Locals& state, unsigned depth);
     bool materialize_derefs(CXCursor cursor, Locals& state, unsigned depth = 0);

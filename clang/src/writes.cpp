@@ -91,11 +91,10 @@ std::optional<std::size_t> BodyLowering::written_local(CXCursor target, Locals& 
     // An element of a vector, a string or a span is written through its
     // element place at the current generation, owing its bound and the
     // element type's refinement (RFC 0020 §3, §6).
+    if (!materialize_indices(target, locals)) {
+        return std::nullopt;
+    }
     if (is_sequence_subscript(target)) {
-        if (const std::optional<SequenceCall> subscript = sequence_call(target);
-            subscript && !subscript->arguments.empty() && !materialize(subscript->arguments.front(), locals)) {
-            return std::nullopt;
-        }
         const std::size_t before = locals.size();
         const auto element = resolve_sequence_element(target, locals, Capability::Kind::Writable);
         for (std::size_t index = before; index < locals.size(); ++index) {
@@ -104,17 +103,8 @@ std::optional<std::size_t> BodyLowering::written_local(CXCursor target, Locals& 
         return element;
     }
     const auto access = resolve_access(target);
-    if (access) {
-        if (access->library_array) {
-            library_models.insert(source::RepresentationKind::StdArray);
-        }
-        // What the indices read is formed first, so each is a term over places
-        // already formed.
-        for (const CXCursor index : access->symbolic_indices) {
-            if (!materialize(index, locals)) {
-                return std::nullopt;
-            }
-        }
+    if (access && access->library_array) {
+        library_models.insert(source::RepresentationKind::StdArray);
     }
     // A write through a pointer is a write to the pointee place, and owes
     // `writable` there. `readable` does not suffice: an output buffer may
@@ -405,6 +395,9 @@ std::optional<BinaryOp> BodyLowering::update_operation(CXCursor statement) {
 // container element read here is formed at the current generation and bound
 // before the statement, like any element the statement reads (RFC 0020 §3).
 std::optional<std::size_t> BodyLowering::updated_local(CXCursor target, Locals& state) {
+    if (!materialize_indices(target, state)) {
+        return std::nullopt;
+    }
     const std::size_t before = state.size();
     if (is_sequence_subscript(target)) {
         if (!resolve_sequence_element(target, state, Capability::Kind::Readable)) {
