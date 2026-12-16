@@ -1311,8 +1311,8 @@ unscoped-enumeration-only-zero-refused	clang/src/enumerations.cpp	if (unfixed_va
 unscoped-enumeration-bit-field-holds	clang/src/bit_fields.cpp	width > declared.width && enumeration.kind == CXType_Enum &&	false && enumeration.kind == CXType_Enum &&	^e2e_unscoped_enumerations$
 bit-bounds-hook	compiler/automation/src/nonlinear.cpp	if (auto bits = bitwise_evidence(refuter, binders, facts, goal)) {	if (auto bits = std::optional<k::ProofTerm>{}) {	^(e2e_bit_bounds|unit_bit_bounds_test)$
 bit-bounds-sum-fits	compiler/automation/src/bit_bounds.cpp	known.push_back(std::move(*fitted));	static_cast<void>(fitted);	^(e2e_bit_bounds|unit_bit_bounds_test)$
-bit-bounds-merge-weight	compiler/automation/src/bit_bounds.cpp	return plus(type_, lower, detail::times(type_, literal(power(length)), upper));	return plus(type_, lower, detail::times(type_, literal(power(length) / 2), upper));	^(e2e_bit_bounds|unit_bit_bounds_test)$
-bit-bounds-capacity	compiler/automation/src/bit_bounds.cpp	return literal(power(length) - 1);	return literal(power(length) - 2);	^(e2e_bit_bounds|unit_bit_bounds_test)$
+bit-bounds-merge-weight	compiler/automation/src/bit_lemmas.cpp	return plus(type_, lower, detail::times(type_, literal(power(length)), upper));	return plus(type_, lower, detail::times(type_, literal(power(length) / 2), upper));	^(e2e_bit_bounds|unit_bit_bounds_test)$
+bit-bounds-capacity	compiler/automation/src/bit_lemmas.cpp	return literal(power(length) - 1);	return literal(power(length) - 2);	^(e2e_bit_bounds|unit_bit_bounds_test)$
 shift-count-split-bound	compiler/automation/src/arithmetic_prover.hpp	constexpr std::size_t kMaxCountSplits = 128;	constexpr std::size_t kMaxCountSplits = 16;	^e2e_bit_bounds$
 shift-count-root	compiler/automation/src/selections.cpp	if (counting && counts_root(term, *counting)) {	if (counting && false && counts_root(term, *counting)) {	^e2e_bit_bounds$
 shift-count-excluded-case	compiler/automation/src/arithmetic_premises.cpp	auto excluded = by_arithmetic(k::Proposition::falsity());	std::optional<k::ProofTerm> excluded;	^unit_arithmetic_test$
