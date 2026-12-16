@@ -309,6 +309,27 @@ verified unsigned refined(unsigned v)
     return pair.b;
 }
 
+// A constructor's body gives a member its value through a reference to it.
+struct Twice {
+    unsigned a;
+    unsigned b;
+
+    verified Twice(unsigned v)
+        ensures (a == v && b == v) : a(v)
+    {
+        unsigned& other = b;
+        other = v;
+    }
+};
+
+verified unsigned constructed(unsigned v)
+    ensures (result == v)
+{
+    const Twice twice(v);
+    const Twice& same = twice;
+    return same.b;
+}
+
 int main() {
     std::printf("%u %u %u\n", through_name(8u), through_object(9u), sibling(10u));
     Outer outer{{1u, 2u}, {3u, 4u}, {5u, 6u, 7u}};
@@ -321,5 +342,6 @@ int main() {
     Meter meter{1u, {2u, 3u}};
     meter.reset(27u);
     std::printf("%u %u %u %u %u\n", meter.level(), meter.held.a, meter.held.b, guarded(28u), refined(29u));
+    std::printf("%u\n", constructed(31u));
     return 0;
 }

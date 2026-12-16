@@ -9,6 +9,7 @@
 #include "decompositions.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
+#include "sequences.hpp"
 #include "signature.hpp"
 
 #include <algorithm>
@@ -168,6 +169,31 @@ std::vector<CXCursor> operands_of(CXCursor expression) {
     return operands;
 }
 
+// Whether `expression` names an element a view selects, or a member of one:
+// storage of what the view designates, never of the view.
+bool selects_viewed_element(CXCursor expression) {
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        expression = strip_parens(expression);
+        if (const std::optional<SequenceCall> call = sequence_call(expression)) {
+            if (call->constructor || call->name != "operator[]") {
+                return false;
+            }
+            if (call->family == source::RepresentationKind::Span) {
+                return true;
+            }
+            expression = call->object;
+            continue;
+        }
+        const CXCursorKind kind = clang_getCursorKind(expression);
+        const std::vector<CXCursor> operands = operands_of(expression);
+        if ((kind != CXCursor_MemberRefExpr && kind != CXCursor_ArraySubscriptExpr) || operands.empty()) {
+            return false;
+        }
+        expression = operands.front();
+    }
+    return false;
+}
+
 // Whether `cursor` names storage of `declaration`: the declaration itself, or a
 // member or an element of it, parentheses, casts and value-preserving
 // conversions aside. A dereference names what a pointer designates rather than
@@ -184,6 +210,9 @@ bool rooted_in(CXCursor cursor, CXCursor declaration, unsigned depth = 0) {
         return true;
     }
     cursor = strip_parens(cursor);
+    if (selects_viewed_element(cursor)) {
+        return false;
+    }
     if (const auto access = resolve_access(cursor)) {
         return !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;
     }

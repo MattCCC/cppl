@@ -625,9 +625,10 @@ verified unsigned probe(unsigned x)
 }
 CPP
 
-# The body writes `b` through a reference, which the summary does not count.
+# The body writes `b` through a reference, so the construction gives it a value;
+# what value is for the contract to say, and this one does not.
 refuse caller_reference_write \
-    "an operation in verified function 'probe' is not shown to have defined behavior: read of a member its constructor left uninitialized: 's.b' is not shown to have been assigned on every path that reaches this read" <<'CPP'
+    "return path 'probe path 1' does not satisfy its contract" <<'CPP'
 struct S {
     unsigned a;
     unsigned b;
@@ -649,6 +650,67 @@ verified unsigned probe(unsigned x)
     return s.b;
 }
 CPP
+
+# A write through the reference on one path only: each return owes the member
+# assigned, whatever the contracts say of it.
+refuse reference_write_on_one_path \
+    "an operation in verified function 'S::S' is not shown to have defined behavior: member 'this->b', which this constructor initializes, is not shown to have been assigned on every path by which it returns" <<'CPP'
+struct S {
+    unsigned a;
+    unsigned b;
+
+    verified S(unsigned v)
+        expects (v < 100u)
+        ensures (a == v) : a(v)
+    {
+        unsigned& r = b;
+        if (v > 5u) {
+            r = v;
+        }
+    }
+};
+CPP
+
+# Naming the member by a reference gives it no value. The contract of `probe`
+# holds of every value the read could give, and the read is refused all the
+# same, through each name of the object.
+for read in 'const S& t = s; return t.b * 0u + x;' 'S& t = s; unsigned& r = t.b; return r * 0u + x;' \
+    'S& t = s; S& u = t; return read_b(u) * 0u + x;' 'const S& t = s; return read_value_b(t) * 0u + x;' \
+    'const S& t = s; S copy = t; return copy.a * 0u + x;'; do
+    refuse caller_object_reference \
+        "an operation in verified function 'probe' is not shown to have defined behavior: read of a member its constructor left uninitialized: 's.b' is not shown to have been assigned on every path that reaches this read" <<CPP
+struct S {
+    unsigned a;
+    unsigned b;
+
+    verified S(unsigned v)
+        ensures (a == v) : a(v)
+    {
+        unsigned& r = b;
+    }
+};
+
+verified unsigned read_b(const S& s)
+    ensures (result == s.b)
+{
+    return s.b;
+}
+
+verified unsigned read_value_b(S s)
+    ensures (result == s.b)
+{
+    return s.b;
+}
+
+verified unsigned probe(unsigned x)
+    expects (x < 100u)
+    ensures (result == x)
+{
+    S s(x);
+    $read
+}
+CPP
+done
 
 # SPEC: EXPR-020, CONTRACT-011
 # The C++17 assignment order and a comma operator inside the body.
