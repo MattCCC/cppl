@@ -743,6 +743,8 @@ unverified ≠ proven
 
 A theorem may depend on trusted premises, but that dependency remains part of its provenance.
 
+The same discipline applies to the proof kernel itself. Its C++ source is captured byte for byte into Rocq, pinned by Git object IDs, and interpreted by a formal C++ semantics, against which the refinement to the mechanically proved mathematical kernel is stated. The step from that refinement to native soundness is proved; the refinement and termination themselves are still open, so native kernel refinement is `PARTIAL`. The chain, what is closed, and what stays trusted are described in [Source-bound native kernel verification](docs/KERNEL.md#source-bound-native-kernel-verification).
+
 ---
 
 ## 14. Unsafe code cannot manufacture proof facts
