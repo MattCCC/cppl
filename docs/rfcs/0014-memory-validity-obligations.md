@@ -6,7 +6,7 @@
 
 ## Status
 
-Accepted, implementation in progress. Supersedes this RFC's first revision,
+Accepted. `STATUS.md`: `PARTIAL` (Memory model status, "Memory verifier"). Supersedes this RFC's first revision,
 which proposed `readable(p)` / `writable(p)` as bare predicates over a pointer
 value and deferred storage identity, regions, extent, projections and effects to
 "unresolved questions". Those questions are the design, and they are settled

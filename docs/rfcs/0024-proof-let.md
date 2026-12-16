@@ -2,8 +2,7 @@
 
 ## Status
 
-Accepted for C++L 1.1.0. `IMPLEMENTED` (`STATUS.md`, Core
-language status, "proof `let`"). Normative text: `SPEC.md` WORD-002 and 15.6.7
+Accepted. `STATUS.md`: `IMPLEMENTED` (Core language status, "proof `let`"). Introduced in C++L 1.1.0. Normative text: `SPEC.md` WORD-002 and 15.6.7
 (`PROOF-012` to `PROOF-015`); syntax: `GRAMMAR.md` 5.10.
 
 ## Summary

@@ -1,6 +1,6 @@
 # RFC 0015: Canonical language surface
 
-Status: Accepted (owner-directed syntax standardization)
+Status: Accepted (owner-directed syntax standardization). `STATUS.md` has no row for it; `GRAMMAR.md` governs the surface it standardizes.
 
 This RFC supersedes surface spellings and formatting examples in RFCs 0001–0014.
 [SPEC.md](../SPEC.md) owns semantics; [the grammar](../GRAMMAR.md) owns concrete

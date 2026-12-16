@@ -6,7 +6,7 @@
 
 ## Status
 
-Implemented initial fragment.
+Accepted. `STATUS.md`: `PROTOTYPE` (Core language status, "`expects` on functions", "`ensures` on functions").
 
 ## Decision
 

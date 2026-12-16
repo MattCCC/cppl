@@ -2,9 +2,9 @@
 
 ## Status
 
-Accepted; implemented as `PARTIAL` (`STATUS.md`, Machine arithmetic status: a
+Accepted. `STATUS.md`: `PARTIAL` (Machine arithmetic status). A
 product of two unknowns and a quotient by an unknown divisor are decided only as
-§"Unresolved questions" states, and the conversions it lists are refused).
+§"Unresolved questions" states, and the conversions it lists are refused.
 Extends [RFC 0006](0006-machine-arithmetic.md), whose
 refusal of signed arithmetic, division and remainder it replaces. The normative
 rules are `SPEC.md` 29 (`ARITH-003`, `ARITH-006` to `ARITH-013`), with Annex T

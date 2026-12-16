@@ -2,9 +2,8 @@
 
 ## Status
 
-Accepted. Its rules are `SPEC.md` 30 (FLOAT-001 to FLOAT-004) as 1.1.0 froze
-them, and 1.2.0 implements them as `PARTIAL` (`STATUS.md`, "Floating point is
-`PARTIAL`"). The model this RFC rests on is written and checked:
+Accepted. `STATUS.md`: `PARTIAL` (Machine arithmetic status, "Floating point (binary32/64)"). Its rules are `SPEC.md` 30 (FLOAT-001 to FLOAT-004) as 1.1.0 froze
+them. The model this RFC rests on is written and checked:
 `formal/rocq/FloatRound.v`, `formal/rocq/FloatOps.v`, `formal/rocq/FloatEncode.v`
 (the kernel's literal encoding), `formal/rocq/FloatCell.v` and
 `formal/rocq/FloatKernel.v` (the kernel's evaluation) and

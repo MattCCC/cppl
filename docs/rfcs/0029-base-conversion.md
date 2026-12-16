@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. This RFC covers a chain of single, non-virtual bases holding only
+Accepted. `STATUS.md`: `PARTIAL` (Contracts status, "Base classes: multiple, virtual, downcasts"). This RFC covers a chain of single, non-virtual bases holding only
 data. Later work, described in `docs/STATUS.md` ("Verified base conversion"),
 models the members of multiple, virtual and nonvirtual polymorphic bases by the
 declaration of each member rather than by position, and admits member functions

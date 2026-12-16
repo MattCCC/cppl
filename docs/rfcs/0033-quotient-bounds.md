@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, implemented in C++L 1.2.0 at `cppl-kernel-0.14.0` and
+Accepted. `STATUS.md`: `IMPLEMENTED` (V1 closure: Laws and kernel-checked proofs (G2), rule 19 `int_fact`; no row of its own). Implemented in C++L 1.2.0 at `cppl-kernel-0.14.0` and
 `cppl-core-0.14.0`. The kernel's rule 19, `int_fact`, concludes a row of a
 table of six closed propositions about a signed machine type's truncated
 quotient and the representability of a product (`KERNEL.md` 11), each proven

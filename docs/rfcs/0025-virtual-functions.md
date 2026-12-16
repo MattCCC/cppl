@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, implemented in a world closed at the translation unit. Virtual functions
+Accepted. `STATUS.md`: `PARTIAL` (Contracts status, "Virtual-function contracts and overrides"). Implemented in a world closed at the translation unit. Virtual functions
 that may write their object, measures on virtual functions and recursion closed by a
 dispatched call were left out at first and are implemented by comparing effects and
 measures (`SPEC.md` CLASS-021; "Effects and termination" below). A call on an object

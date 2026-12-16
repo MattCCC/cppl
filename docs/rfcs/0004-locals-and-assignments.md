@@ -4,7 +4,7 @@
 > [RFC 0015](0015-canonical-language-surface.md) and the
 > [normative grammar](../GRAMMAR.md). Semantic rationale remains applicable.
 
-Status: implemented by this slice; normative rules are SPEC.md 12.8.
+Status: Accepted. `STATUS.md`: `PROTOTYPE` (Contracts status, "Local versioning (declarations/assignments)"). Normative rules are SPEC.md 12.8.
 
 A verified body may declare locals and assign to them. Each write gives the
 local its next logical version; a read denotes the version current where it

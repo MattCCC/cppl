@@ -1,6 +1,6 @@
 # RFC 0031: Memory Safety Profile and Verified Resource Capabilities
 
-- **Status:** Accepted
+- **Status:** Accepted. `STATUS.md`: `PARTIAL` (Memory model status, "Profile and claim (RFC 0031)"; the calculus is `PROTOTYPE`, intrinsics and library models `SPECIFIED`).
 - **Author:** Matt Czapliński
 - **Target version:** C++L 1.3.0, for the entire normative scope. C++L 1.2.0 contains the parts that are implemented and claims nothing beyond the coverage its reports state. What a release claims is set by the evidence and acceptance gates it has passed (MSP-055, section 12): every operation not yet supported is refused by name, and every requirement not yet met is tracked in `STATUS.md`.
 - **RFC number:** 0031

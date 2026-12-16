@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, implemented for destructors of classes whose members are tracked
+Accepted. `STATUS.md`: `PARTIAL` (Contracts status, "Destructor contracts and scope-exit destruction"). Implemented for destructors of classes whose members are tracked
 places, run on a local a statement of a block declares. Members, array elements
 and bases whose verified destructors run code are destroyed in C++ order as part
 of the object (`SPEC.md` CLASS-020; "Destruction of members and bases" below).

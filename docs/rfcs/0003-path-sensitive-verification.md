@@ -4,7 +4,7 @@
 > [RFC 0015](0015-canonical-language-surface.md) and the
 > [normative grammar](../GRAMMAR.md). Semantic rationale remains applicable.
 
-Status: implemented by this slice; normative rules are SPEC.md 12.7.
+Status: Accepted. `STATUS.md`: `PROTOTYPE` (Core language status, "path-sensitive `if`/`else`"). Normative rules are SPEC.md 12.7.
 
 Clang-resolved `if` statements, blocks, and returns form a finite return tree.
 Sequential fallthrough becomes the continuation of each arm that falls through.

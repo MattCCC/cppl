@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, implemented as the subset stated in §9. The normative text is
+Accepted. `STATUS.md`: `PARTIAL` (Memory model status, "Standard container models"). Implemented as the subset stated in §9. The normative text is
 `SPEC.md` Annex J, J.17 (`STDMODEL-010` onward); what is trusted is
 `TRUST.md` §28.1.
 

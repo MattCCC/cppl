@@ -1,6 +1,6 @@
 # RFC 0032: Clang Language Interoperability and Mixed-Language Verification
 
-- **Status:** Accepted
+- **Status:** Accepted. `STATUS.md`: `PROTOTYPE` (C++ integration status, "Objective-C++ interoperability"; C, JNI and N-API `SPECIFIED`).
 - **Author:** Matt Czapliński
 - **Target version:** C++L 1.2.0
 - **RFC number:** 0032

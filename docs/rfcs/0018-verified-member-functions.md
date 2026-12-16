@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, prototype implemented for statically bound member functions, and
+Accepted. `STATUS.md`: `PROTOTYPE` (Contracts status, "Member-function contracts (non-virtual)"). Implemented for statically bound member functions, and
 revised after the production review recorded under "Revision" below.
 Constructors, destructors and members of class templates remain refused.
 Virtual functions, refused here at first, are verified with their overrides

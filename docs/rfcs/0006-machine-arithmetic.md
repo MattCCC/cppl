@@ -12,7 +12,7 @@
 > conversions, is unsigned (SPEC.md ARITH-003): two `unsigned char` or
 > `unsigned short` operands promote to `int` and are a signed operation.
 
-Status: implemented by this slice; normative rules are SPEC.md 7.1, 7.5, 12.5
+Status: Accepted. `STATUS.md`: `PROTOTYPE` (Machine arithmetic status, "Unsigned `+` `-` `*` (modular)"). Normative rules are SPEC.md 7.1, 7.5, 12.5
 and 29.
 
 ## Summary
