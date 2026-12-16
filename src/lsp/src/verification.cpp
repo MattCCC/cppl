@@ -281,8 +281,13 @@ std::string verification_markdown(const Document& document, const CpplDeclaratio
             markdown += "," + relative;
         }
         markdown += "  \n";
-        if (!record.goal.empty()) {
-            markdown += "Goal: `" + record.goal + "`  \n";
+        // The goal as its author would write it; the kernel's own rendering
+        // only where there is no other.
+        for (const std::string& assumption : record.assumptions) {
+            markdown += "Assuming: `" + assumption + "`  \n";
+        }
+        if (const std::string& goal = record.claim.empty() ? record.goal : record.claim; !goal.empty()) {
+            markdown += "Goal: `" + goal + "`  \n";
         }
         if (!record.reason.empty()) {
             markdown += "Why: " + record.reason + "  \n";

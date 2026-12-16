@@ -12,6 +12,7 @@
 #include "cppl/lsp/linter.hpp"
 #include "cppl/lsp/position.hpp"
 #include "cppl/lsp/proof_names.hpp"
+#include "cppl/lsp/proof_state_view.hpp"
 #include "cppl/lsp/protocol.hpp"
 #include "cppl/lsp/rename.hpp"
 #include "cppl/lsp/semantic_tokens.hpp"
@@ -725,8 +726,13 @@ std::optional<Hover> Server::text_document_hover(const TextDocumentIdentifier& i
     }
     if (doc->syntax() != nullptr) {
         const PositionMapper mapper(doc->text());
-        const std::optional<CaseSite> site =
-            enclosing_case_site(*doc->syntax(), doc->subject_states(), mapper.position_to_byte_offset(position));
+        const std::size_t offset = mapper.position_to_byte_offset(position);
+        // A proof statement's own keyword shows the goal it was given, inside
+        // an arm as anywhere else; the rest of the arms show the cases.
+        if (std::optional<Hover> state = proof_state_hover(*doc, offset)) {
+            return state;
+        }
+        const std::optional<CaseSite> site = enclosing_case_site(*doc->syntax(), doc->subject_states(), offset);
         if (site) {
             return case_site_hover(*site);
         }
