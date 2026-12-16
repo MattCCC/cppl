@@ -10,9 +10,9 @@ proof constant_from_steps_by_induction(unsigned k, unsigned n)
         }
 
         successor(pred) => {
-            assume steps : forall (unsigned m) { scaled_square(k, m + 1u) == scaled_square(k, m) };
-            assume hypothesis : (forall (unsigned m) { scaled_square(k, m + 1u) == scaled_square(k, m) }) ->
-            scaled_square(k, pred) == scaled_square(k, 0u);
+            assume steps : forall (unsigned m) { scaled_oblong(k, m + 1u) == scaled_oblong(k, m) };
+            assume hypothesis : (forall (unsigned m) { scaled_oblong(k, m + 1u) == scaled_oblong(k, m) }) ->
+            scaled_oblong(k, pred) == scaled_oblong(k, 0u);
             rewrite steps(pred);
             apply hypothesis;
             exact steps;
@@ -21,5 +21,5 @@ proof constant_from_steps_by_induction(unsigned k, unsigned n)
 }
 
 unsigned proven_here() {
-    return scaled_square(2u, 3u);
+    return scaled_oblong(2u, 3u);
 }
