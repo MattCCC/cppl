@@ -282,11 +282,15 @@ std::string verification_markdown(const Document& document, const CpplDeclaratio
         }
         markdown += "  \n";
         // The goal as its author would write it; the kernel's own rendering
-        // only where there is no other.
-        for (const std::string& assumption : record.assumptions) {
+        // only where there is no other. A trusted memory proposition has no
+        // goal: it admits accesses, under what it supposes.
+        const bool admitted = !record.memory_assumption_id.empty();
+        for (const std::string& assumption : admitted ? record.hypotheses : record.assumptions) {
             markdown += "Assuming: `" + assumption + "`  \n";
         }
-        if (const std::string& goal = record.claim.empty() ? record.goal : record.claim; !goal.empty()) {
+        if (admitted) {
+            markdown += "Admits: `" + record.conclusion + "`  \nNo proof statement can use it.  \n";
+        } else if (const std::string& goal = record.claim.empty() ? record.goal : record.claim; !goal.empty()) {
             markdown += "Goal: `" + goal + "`  \n";
         }
         if (!record.reason.empty()) {
