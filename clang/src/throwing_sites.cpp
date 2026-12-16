@@ -141,9 +141,7 @@ bool declares_constructor_template(CXCursor record) {
         return clang_getCursorKind(part) == CXCursor_FunctionTemplate &&
                clang_getTemplateCursorKind(part) == CXCursor_Constructor;
     };
-    const CXCursor pattern = clang_getSpecializedCursorTemplate(record);
-    return std::ranges::any_of(children_of(record), templated) ||
-           (clang_Cursor_isNull(pattern) == 0 && std::ranges::any_of(children_of(pattern), templated));
+    return std::ranges::any_of(bridge::class_members(record), templated);
 }
 
 // Whether destroying an object of `type` may end by an exception: its class's
