@@ -211,6 +211,17 @@ Wide span_bounds(Wide size, Wide index, Wide) {
     return static_cast<Wide>(view[static_cast<std::size_t>(index)]) * 256 + static_cast<Wide>(view.size());
 }
 
+// The span keeps the length its vector had, also where the vector grew in place.
+Wide span_keeps_length(Wide size, Wide index, Wide) {
+    std::vector<std::uint32_t> items;
+    items.reserve(8);
+    for (std::uint32_t i = 0; i < size; ++i)
+        items.push_back(i + 10U);
+    const std::span<const std::uint32_t> view = items;
+    items.push_back(99U);
+    return static_cast<Wide>(view[static_cast<std::size_t>(index)]) * 256 + static_cast<Wide>(view.size());
+}
+
 // The span views the storage its vector had when it was made.
 Wide span_after_growth(Wide grow, Wide, Wide) {
     std::vector<std::uint32_t> items;

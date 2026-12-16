@@ -86,6 +86,7 @@ language	map_iterator_validity	pointer-validity	associative.reqmts.general	value
 language	map_script	containers	map.modifiers associative.reqmts.general	value	exact	-
 language	map_lookup	containers	associative.reqmts.general	value	exact	-
 language	span_bounds	pointer-validity	span.elem	value,undefined	exact	detected
+language	span_keeps_length	pointer-validity	span.elem vector.modifiers	value,undefined	exact	detected
 language	span_after_growth	pointer-validity	vector.modifiers	value,undefined	exact	detected
 language	string_operations	containers	basic.string	value	exact	-
 language	decimal_string	containers	string.conversions	value	exact	-
