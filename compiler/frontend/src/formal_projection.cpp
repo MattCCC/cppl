@@ -438,6 +438,116 @@ std::optional<FormulaProjection> indexed_quantifier(const TokenStream& stream, s
 }
 
 FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression, unsigned depth,
+                          FormulaContext context);
+
+// Whether a projected shape states a memory capability or a resource anywhere
+// in it.
+bool states_resource(const source::ProjectionShape& shape, unsigned depth = 0) {
+    switch (shape.kind) {
+        case Kind::Readable:
+        case Kind::Writable:
+        case Kind::Capabilities:
+        case Kind::NullableCapability:
+            return true;
+        default:
+            break;
+    }
+    if (is_intrinsic(shape.kind) || depth > 128) {
+        return true;
+    }
+    return std::ranges::any_of(shape.children,
+                               [&](const source::ProjectionShape& child) { return states_resource(child, depth + 1); });
+}
+
+// `!P` of a proposition P that states formal syntax (GRAMMAR.md 25, SPEC.md
+// LOOP-009, B.4). `!(P || Q)` is stated as `!P && !Q`, `!(P && Q)` as
+// `P -> !Q` and `!(exists (x) { P })` as `forall (x) { !P }`, each equivalent
+// without excluded middle (SPEC.md 7.8); any other P as `P -> false`. A C++
+// condition is negated by C++'s own `!`.
+FormulaProjection negation(const TokenStream& stream, source::ByteSpan operand, unsigned depth,
+                           FormulaContext context) {
+    if (depth > 128)
+        return {{}, {}, "proposition nesting exceeds the supported limit"};
+    const auto& tokens = stream.tokens();
+    auto [begin, end] = token_range(stream, operand);
+    if (begin < end &&
+        (parenthesized_member_access(tokens, begin, end) || !contains_formal_syntax(stream, operand, context)))
+        return {{Kind::Expression, {}}, "!(" + copied(stream, operand) + ")", {}};
+    const auto joined = [](Kind kind, const FormulaProjection& left,
+                           const FormulaProjection& right) -> FormulaProjection {
+        if (left.failure)
+            return left;
+        if (right.failure)
+            return right;
+        return {
+            {kind, {left.shape, right.shape}}, "[=]() { (" + left.expression + "); (" + right.expression + "); }", {}};
+    };
+    const auto stated = [&](std::size_t first, std::size_t last) -> FormulaProjection {
+        auto projected = formula(stream, span_of(tokens, first, last), depth + 1, context);
+        if (!projected.failure && states_resource(projected.shape)) {
+            return {{},
+                    {},
+                    "a memory capability or a resource stands only as a top-level conjunct of the clause, never "
+                    "under '!' (SPEC.md MEM-028)"};
+        }
+        return projected;
+    };
+    const auto negated = [&](std::size_t first, std::size_t last) {
+        return negation(stream, span_of(tokens, first, last), depth + 1, context);
+    };
+    const std::size_t written = begin;
+    const std::size_t after = end;
+    strip_parentheses(tokens, begin, end);
+    if (connective_operator(tokens, begin, end, Kind::Equivalence) == end &&
+        implication_operator(tokens, begin, end) == end) {
+        if (const std::size_t at = connective_operator(tokens, begin, end, Kind::Disjunction);
+            at != end && at != kUnbalanced)
+            return joined(Kind::Conjunction, negated(begin, at), negated(at + 1, end));
+        if (const std::size_t at = connective_operator(tokens, begin, end, Kind::Conjunction);
+            at != end && at != kUnbalanced)
+            return joined(Kind::Implication, stated(begin, at), negated(at + 1, end));
+        if (begin < end && tokens[begin].is_identifier("exists") && quantifier_form(tokens, begin, end) == end) {
+            const auto close = matching(tokens, begin + 1, end);
+            if (close == begin + 2)
+                return {{}, {}, "exists requires at least one binder"};
+            auto body = negated(close + 2, end - 1);
+            if (body.failure)
+                return body;
+            if (auto dependent = indexed_quantifier(stream, begin + 2, close, Kind::Universal, body, context))
+                return *dependent;
+            return {{Kind::Universal, {body.shape}},
+                    "[=](" + copied(stream, span_of(tokens, begin + 2, close)) + ") { return (" + body.expression +
+                        "); }",
+                    {}};
+        }
+    }
+    return joined(Kind::Implication, stated(written, after), {{Kind::Expression, {}}, "false", {}});
+}
+
+// What a proposition whose formal syntax C++ would have to read states, by the
+// first such form in it.
+std::string misplaced_form(const TokenStream& stream, source::ByteSpan expression) {
+    const auto& tokens = stream.tokens();
+    const auto [begin, end] = token_range(stream, expression);
+    std::string_view written = "a formal proposition";
+    for (std::size_t index = equality_syntax(stream, expression) ? begin + 1 : begin; index < end; ++index) {
+        if (quantifier_form(tokens, index, end) != index) {
+            written = tokens[index].is_identifier("exists") ? "'exists (...) { ... }'" : "'forall (...) { ... }'";
+        } else if (capability_form(tokens, index, end) != index) {
+            written = tokens[index].is_identifier("readable") ? "'readable(...)'" : "'writable(...)'";
+        } else if (tokens[index].is_identifier("Eq") && index + 1 < end && tokens[index + 1].text == "<") {
+            written = "'Eq<T>(a, b)'";
+        } else {
+            continue;
+        }
+        break;
+    }
+    return "nested or malformed formal syntax is not supported in this proposition: " + std::string(written) +
+           " stands whole, alone or under '!', '&&', '||', '->', '<->' or a quantifier, never inside a C++ "
+           "expression (SPEC.md SPECEXPR-005)";
+}
+
+FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression, unsigned depth,
                           FormulaContext context) {
     if (depth > 128)
         return {{}, {}, "proposition nesting exceeds the supported limit"};
@@ -686,7 +796,9 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
             if (at != end && at != kUnbalanced)
                 return paired(kind, at, at + 1);
         }
-        return {{}, {}, "nested or malformed formal syntax is not supported in this proposition"};
+        if (tokens[begin].is_punctuator("!"))
+            return negation(stream, span_of(tokens, begin + 1, end), depth + 1, context);
+        return {{}, {}, misplaced_form(stream, expression)};
     }
     return {{Kind::Expression, {}}, copied(stream, expression), {}};
 }
@@ -735,9 +847,14 @@ bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned 
         }
         if (!last && tokens[index].text != "&&" && tokens[index].text != "||")
             continue;
-        if (operand < index && tokens[operand].text == "(" && matching(tokens, operand, index) == index - 1 &&
-            (operand != begin || index != end) &&
-            formal_at(stream, span_of(tokens, operand, index), depth + 1, context))
+        // So does a negated one: `!(a > 0 -> b > 0)`.
+        std::size_t group = operand;
+        while (group < index && tokens[group].is_punctuator("!"))
+            ++group;
+        if (group < index && tokens[group].text == "(" && matching(tokens, group, index) == index - 1 &&
+            (group != begin || index != end) &&
+            (group == operand || !parenthesized_member_access(tokens, group, index)) &&
+            formal_at(stream, span_of(tokens, group, index), depth + 1, context))
             return true;
         operand = index + 1;
     }

@@ -243,10 +243,14 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
 }
 
 // What is tried once nothing else closed a goal: an implication in scope
-// whose premise is proven, then a case analysis on a premise's selection.
+// whose premise is proven, then a premise something in scope refutes, then a
+// case analysis on a premise's selection.
 std::optional<k::ProofTerm> Prover::by_implied_or_selection(const k::Proposition& goal) {
     if (auto implied = by_implied_premise(goal)) {
         return implied;
+    }
+    if (auto excluded = by_refuted_premise(goal)) {
+        return excluded;
     }
     if (auto selected = by_premise_selection(goal)) {
         return selected;
