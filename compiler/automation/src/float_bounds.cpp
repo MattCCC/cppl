@@ -1,19 +1,18 @@
 #include "float_bounds.hpp"
 
-#include "cppl/kernel/check.hpp"
-#include "cppl/kernel/context.hpp"
-#include "cppl/kernel/floating.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
-#include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "float_lemmas.hpp"
+#include "float_order.hpp"
 #include "float_rows.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -28,7 +27,7 @@ namespace k = kernel;
 // table gives each (kernel/src/float_facts.cpp).
 constexpr std::uint32_t kFaddLeft = 13;      // x <= y gives x + z <= y + z
 constexpr std::uint32_t kFmulLeft = 14;      // 0 <= z gives x * z <= y * z
-constexpr std::uint32_t kFromInteger = 15;  // x <= y gives round(x) <= round(y)
+constexpr std::uint32_t kFromInteger = 15;   // x <= y gives round(x) <= round(y)
 constexpr std::uint32_t kTotal = 19;         // x <= y or y <= x, neither a NaN
 constexpr std::uint32_t kNotNan = 23;        // finite gives no NaN
 constexpr std::uint32_t kNotInf = 24;        // finite gives no infinity
@@ -53,52 +52,14 @@ constexpr std::uint32_t kFdivPosNonpos = 46; // z <= 0, 0 < x give z / x <= z / 
 constexpr std::uint32_t kFdivNegative = 47;  // 0 <= z, y < 0 give z / y <= z / x
 constexpr std::uint32_t kFdivNegNonpos = 48; // z <= 0, y < 0 give z / x <= z / y
 
-// The rows one decision instantiates, and the cases taken at once. A cost
-// threshold of the search, not a statement about floating values.
-constexpr std::size_t kMaxRowUses = 512;
+// The cases taken at once, and the truth values of premises decided for one
+// goal. Cost thresholds of the search, not statements about floating values.
 constexpr std::size_t kMaxOpenCases = 2;
-
-k::Term bit(std::int64_t value) {
-    return k::Term::literal(k::kBoolean, value);
-}
-
-k::Proposition is1(k::Term term) {
-    return k::Proposition::equality(k::Type{k::kBoolean}, std::move(term), bit(1));
-}
-
-k::Term f1(k::FloatOp op, const k::Type& type, k::Term operand) {
-    return k::Term::float_primitive(op, type, {std::move(operand)});
-}
-
-k::Term f2(k::FloatOp op, const k::Type& type, k::Term lhs, k::Term rhs) {
-    return k::Term::float_primitive(op, type, {std::move(lhs), std::move(rhs)});
-}
+constexpr std::size_t kMaxPremiseAtoms = 16;
 
 k::Term zero(const k::Type& type) {
     return k::Term::float_literal(std::get<k::FloatType>(type.node).format, 0);
 }
-
-// Whether `term` is built of float literals alone, so the kernel's
-// evaluation decides any comparison of it.
-bool closed(const k::Term& term) {
-    if (std::holds_alternative<k::FloatLiteral>(term.node)) {
-        return true;
-    }
-    const auto* operation = std::get_if<k::FloatPrim>(&term.node);
-    return operation != nullptr && operation->type.is_float() && std::ranges::all_of(operation->arguments, closed);
-}
-
-// `lower <= term <= upper` for literal bounds, with the evidence for each and
-// for the term's finiteness. A strict premise is read as its `<=`: an order a
-// strict premise gives is the generic row search's, which chains the premise
-// with `fle_flt_trans` or `flt_fle_trans` and asks these bounds for the rest.
-struct Range {
-    k::Term lower;
-    k::ProofTerm below;
-    k::Term upper;
-    k::ProofTerm above;
-    k::ProofTerm finite;
-};
 
 // `low <= term <= high` where each bound is an operation at a literal
 // operand, `low_at` and `high_at`.
@@ -117,42 +78,45 @@ struct Sign {
     k::ProofTerm evidence;
 };
 
-using Available = std::vector<std::pair<k::Proposition, k::ProofTerm>>;
-
-void offer(const k::Proposition& proposition, k::ProofTerm evidence, Available& available) {
-    if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
-        offer(*conjunction->left, k::ProofTerm::conjunction_elimination(proposition, evidence, false), available);
-        offer(*conjunction->right, k::ProofTerm::conjunction_elimination(proposition, evidence, true), available);
-    }
-    available.emplace_back(proposition, std::move(evidence));
-}
-
-// The comparison `is1(op(lhs, rhs))` a premise states, if it states one.
-const k::FloatPrim* comparison(const k::Proposition& proposition) {
-    const auto* equality = std::get_if<k::Eq>(&proposition.node);
-    if (equality == nullptr || equality->rhs != bit(1)) {
-        return nullptr;
-    }
-    const auto* operation = std::get_if<k::FloatPrim>(&equality->lhs.node);
-    if (operation == nullptr || (operation->op != k::FloatOp::FLt && operation->op != k::FloatOp::FLe) ||
-        operation->arguments.size() != 2) {
-        return nullptr;
-    }
-    return operation;
-}
-
 class Bounds {
   public:
-    explicit Bounds(const FloatSearch& search) : search_(search) {
-        const std::vector<k::Proposition> premises = search.premises();
-        for (std::size_t index = 0; index < premises.size(); ++index) {
-            offer(premises[index],
-                  k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises.size() - 1 - index)}),
-                  available_);
-        }
+    explicit Bounds(const FloatSearch& search)
+        : search_(search),
+          lemmas_(*search.context),
+          available_(float_premises(search.premises())),
+          orders_(lemmas_, available_, [this](const k::Term& term, const k::Type& type) { return range(term, type); }) {
     }
 
+    Bounds(const Bounds&) = delete;
+    Bounds& operator=(const Bounds&) = delete;
+    Bounds(Bounds&&) = delete;
+    Bounds& operator=(Bounds&&) = delete;
+    ~Bounds() = default;
+
+    // By the literal bounds of its operands, or else by the orders in scope
+    // between them (float_order.hpp).
     std::optional<FloatDecision> decide(const k::Term& atom) {
+        std::optional<FloatDecision> bounded = by_bounds(atom);
+        return bounded.has_value() ? bounded : orders_.decide(atom);
+    }
+
+    const FloatPremises& premises() const {
+        return available_;
+    }
+
+    std::optional<FloatCases> cases() const {
+        return cases_;
+    }
+
+  private:
+    static std::optional<FloatDecision> decided(const k::Term& atom, bool value, std::optional<k::ProofTerm> evidence) {
+        if (!evidence.has_value()) {
+            return std::nullopt;
+        }
+        return FloatDecision{atom, truth(value), std::move(*evidence)};
+    }
+
+    std::optional<FloatDecision> by_bounds(const k::Term& atom) {
         const auto& operation = std::get<k::FloatPrim>(atom.node);
         const k::Type& type = operation.type;
         const std::vector<k::Term>& operands = operation.arguments;
@@ -160,27 +124,27 @@ class Bounds {
             case k::FloatOp::IsFinite:
             case k::FloatOp::IsInf:
             case k::FloatOp::IsNan: {
-                const std::optional<Range> bounded = range(operands[0], type);
+                const std::optional<FloatRange> bounded = range(operands[0], type);
                 if (!bounded.has_value()) {
                     return std::nullopt;
                 }
                 if (operation.op == k::FloatOp::IsFinite) {
-                    return FloatDecision{atom, bit(1), bounded->finite};
+                    return FloatDecision{atom, truth(true), bounded->finite};
                 }
                 std::optional<k::ProofTerm> excluded = apply(operation.op == k::FloatOp::IsInf ? kNotInf : kNotNan,
                                                              type, {operands[0]}, {bounded->finite});
-                return decided(atom, 0, std::move(excluded));
+                return decided(atom, false, std::move(excluded));
             }
             case k::FloatOp::FLt:
-                return decided(atom, 1, less(operands[0], operands[1], type));
+                return decided(atom, true, less(operands[0], operands[1], type));
             case k::FloatOp::FLe:
-                return decided(atom, 1, at_most(operands[0], operands[1], type));
+                return decided(atom, true, at_most(operands[0], operands[1], type));
             case k::FloatOp::FEq:
                 if (std::optional<k::ProofTerm> ordered = less(operands[0], operands[1], type)) {
-                    return decided(atom, 0, apply(kLessDiffers, type, operands, {std::move(*ordered)}));
+                    return decided(atom, false, apply(kLessDiffers, type, operands, {std::move(*ordered)}));
                 }
                 if (std::optional<k::ProofTerm> ordered = less(operands[1], operands[0], type)) {
-                    return decided(atom, 0,
+                    return decided(atom, false,
                                    apply(kGreaterDiff, type, {operands[1], operands[0]}, {std::move(*ordered)}));
                 }
                 return std::nullopt;
@@ -189,72 +153,22 @@ class Bounds {
         }
     }
 
-    std::optional<FloatCases> cases() const {
-        return cases_;
-    }
-
-  private:
-    static std::optional<FloatDecision> decided(const k::Term& atom, std::int64_t value,
-                                                std::optional<k::ProofTerm> evidence) {
-        if (!evidence.has_value()) {
-            return std::nullopt;
-        }
-        return FloatDecision{atom, bit(value), std::move(*evidence)};
-    }
-
-    // Whether the kernel's evaluation decides `proposition`, a closed one,
-    // to hold.
-    bool holds(const k::Proposition& proposition) const {
-        return k::check(*search_.context, proposition, k::ProofTerm::reflexivity(), k::CoreLimits{}).has_value();
-    }
-
-    bool holds_le(const k::Term& lhs, const k::Term& rhs, const k::Type& type) const {
-        return holds(is1(f2(k::FloatOp::FLe, type, lhs, rhs)));
-    }
-
-    bool holds_lt(const k::Term& lhs, const k::Term& rhs, const k::Type& type) const {
-        return holds(is1(f2(k::FloatOp::FLt, type, lhs, rhs)));
-    }
-
-    // Row `row` at `type`, instantiated at `arguments`, the outermost
-    // quantifier's first, and applied to `premises` in order.
     std::optional<k::ProofTerm> apply(std::uint32_t row, const k::Type& type, const std::vector<k::Term>& arguments,
                                       std::vector<k::ProofTerm> premises,
                                       std::optional<k::IntType> source = std::nullopt) {
-        if (++uses_ > kMaxRowUses) {
-            return std::nullopt;
-        }
-        std::vector<k::Type> types{type};
-        if (source) {
-            types.emplace_back(*source);
-        }
-        std::optional<k::Proposition> current = k::float_row(row, types);
-        if (!current.has_value()) {
-            return std::nullopt;
-        }
-        k::ProofTerm proof = k::ProofTerm::float_fact(row, std::move(types));
-        for (const k::Term& argument : arguments) {
-            const auto* quantified = std::get_if<k::Forall>(&current->node);
-            if (quantified == nullptr) {
-                return std::nullopt;
-            }
-            k::Proposition body = k::instantiate(*quantified->body, argument);
-            proof = k::ProofTerm::forall_elimination(*current, std::move(proof), argument);
-            current = std::move(body);
-        }
-        for (k::ProofTerm& premise : premises) {
-            const auto* implication = std::get_if<k::Implies>(&current->node);
-            if (implication == nullptr) {
-                return std::nullopt;
-            }
-            k::Proposition conclusion = *implication->conclusion;
-            proof = k::ProofTerm::implication_elimination(*current, std::move(proof), std::move(premise));
-            current = std::move(conclusion);
-        }
-        if (!std::holds_alternative<k::Eq>(current->node) && !std::holds_alternative<k::Or>(current->node)) {
-            return std::nullopt;
-        }
-        return proof;
+        return lemmas_.apply(row, type, arguments, std::move(premises), source);
+    }
+
+    bool holds(const k::Proposition& proposition) const {
+        return lemmas_.holds(proposition);
+    }
+
+    bool holds_le(const k::Term& lhs, const k::Term& rhs, const k::Type& type) const {
+        return lemmas_.holds_le(lhs, rhs, type);
+    }
+
+    bool holds_lt(const k::Term& lhs, const k::Term& rhs, const k::Type& type) const {
+        return lemmas_.holds_lt(lhs, rhs, type);
     }
 
     // `a <= c` from `a <= b` and `b <= c`.
@@ -266,30 +180,30 @@ class Bounds {
         return apply(kTransitive, type, {a, b, c}, {std::move(*ab), std::move(*bc)});
     }
 
-    std::optional<Range> range(const k::Term& term, const k::Type& type) {
+    std::optional<FloatRange> range(const k::Term& term, const k::Type& type) {
         for (const auto& [known, bounded] : ranges_) {
             if (known == term) {
                 return bounded;
             }
         }
-        std::optional<Range> bounded = compute(term, type);
+        std::optional<FloatRange> bounded = compute(term, type);
         ranges_.emplace_back(term, bounded);
         return bounded;
     }
 
-    std::optional<Range> compute(const k::Term& term, const k::Type& type) {
-        if (closed(term)) {
-            if (!holds(is1(f1(k::FloatOp::IsFinite, type, term))) || !holds_le(term, term, type)) {
+    std::optional<FloatRange> compute(const k::Term& term, const k::Type& type) {
+        if (closed_float(term)) {
+            if (!holds(is_true(float_operation(k::FloatOp::IsFinite, type, term))) || !holds_le(term, term, type)) {
                 return std::nullopt;
             }
             const k::ProofTerm same = k::ProofTerm::reflexivity();
-            return Range{term, same, term, same, same};
+            return FloatRange{term, same, term, same, same};
         }
         return premised(term, type, through_operands(term, type));
     }
 
     // The range an operation's operands give it, where `term` is one.
-    std::optional<Range> through_operands(const k::Term& term, const k::Type& type) {
+    std::optional<FloatRange> through_operands(const k::Term& term, const k::Type& type) {
         const auto* operation = std::get_if<k::FloatPrim>(&term.node);
         if (operation == nullptr || !(operation->type == type)) {
             return std::nullopt;
@@ -316,25 +230,26 @@ class Bounds {
     // SPEC: FLOAT-002. Monotonicity carries the two integer inequalities
     // through rounding. Even when two endpoints round to the same value,
     // no strict inequality or exact conversion is inferred.
-    std::optional<Range> from_integer(const k::Term& term, const k::Term& operand, const k::Type& type) {
+    std::optional<FloatRange> from_integer(const k::Term& term, const k::Term& operand, const k::Type& type) {
         auto bounds = search_.integer_bounds(operand);
         if (!bounds) {
             return std::nullopt;
         }
         // The bounds stay as the row states them, which the kernel matches as written.
-        const k::Term low = f1(k::FloatOp::FOfInt, type, bounds->low);
-        const k::Term high = f1(k::FloatOp::FOfInt, type, bounds->high);
+        const k::Term low = float_operation(k::FloatOp::FOfInt, type, bounds->low);
+        const k::Term high = float_operation(k::FloatOp::FOfInt, type, bounds->high);
         auto below = apply(kFromInteger, type, {bounds->low, operand}, {std::move(bounds->below)}, bounds->type);
         auto above = apply(kFromInteger, type, {operand, bounds->high}, {std::move(bounds->above)}, bounds->type);
         return finish(term, type, low, std::move(below), high, std::move(above));
     }
 
     // `term`'s finiteness from its bounds, once both are finite literals.
-    std::optional<Range> finish(const k::Term& term, const k::Type& type, const k::Term& lower,
-                                std::optional<k::ProofTerm> below, const k::Term& upper,
-                                std::optional<k::ProofTerm> above) {
-        if (!below.has_value() || !above.has_value() || !holds(is1(f1(k::FloatOp::IsFinite, type, lower))) ||
-            !holds(is1(f1(k::FloatOp::IsFinite, type, upper)))) {
+    std::optional<FloatRange> finish(const k::Term& term, const k::Type& type, const k::Term& lower,
+                                     std::optional<k::ProofTerm> below, const k::Term& upper,
+                                     std::optional<k::ProofTerm> above) {
+        if (!below.has_value() || !above.has_value() ||
+            !holds(is_true(float_operation(k::FloatOp::IsFinite, type, lower))) ||
+            !holds(is_true(float_operation(k::FloatOp::IsFinite, type, upper)))) {
             return std::nullopt;
         }
         const k::ProofTerm same = k::ProofTerm::reflexivity();
@@ -342,12 +257,12 @@ class Bounds {
         if (!finite.has_value()) {
             return std::nullopt;
         }
-        return Range{lower, std::move(*below), upper, std::move(*above), std::move(*finite)};
+        return FloatRange{lower, std::move(*below), upper, std::move(*above), std::move(*finite)};
     }
 
     // The tightest literal bounds of `term`: those its operands give it, if
     // any, and those premises in scope state of it, among them a case taken.
-    std::optional<Range> premised(const k::Term& term, const k::Type& type, std::optional<Range> base) {
+    std::optional<FloatRange> premised(const k::Term& term, const k::Type& type, std::optional<FloatRange> base) {
         struct Side {
             std::optional<k::Term> bound;
             std::optional<k::ProofTerm> evidence;
@@ -361,7 +276,7 @@ class Bounds {
         bool changed = false;
         const auto consider = [&](Side& side, const k::Term& bound, bool strict, const k::ProofTerm& evidence,
                                   bool is_lower) {
-            if (!closed(bound)) {
+            if (!closed_float(bound)) {
                 return;
             }
             if (side.bound.has_value()) {
@@ -390,10 +305,10 @@ class Bounds {
                 std::optional<k::ProofTerm> proof;
             };
             std::vector<Path> paths{{term, std::nullopt}};
-            for (std::size_t next = 0; next < paths.size() && uses_ < kMaxRowUses; ++next) {
+            for (std::size_t next = 0; next < paths.size() && !lemmas_.spent(); ++next) {
                 const Path path = paths[next];
                 for (const auto& [proposition, evidence] : available_) {
-                    const auto* stated = comparison(proposition);
+                    const auto* stated = stated_float_order(proposition);
                     if (!stated || stated->type != type || stated->arguments[below ? 1 : 0] != path.end) {
                         continue;
                     }
@@ -402,7 +317,7 @@ class Bounds {
                         continue;
                     }
                     const bool strict = stated->op == k::FloatOp::FLt;
-                    if (!path.proof && closed(end)) {
+                    if (!path.proof && closed_float(end)) {
                         consider(below ? lower : upper, end, strict, evidence, below);
                         continue;
                     }
@@ -414,7 +329,7 @@ class Bounds {
                         edge = below ? chain(type, end, path.end, term, std::move(edge), path.proof)
                                      : chain(type, term, path.end, end, path.proof, std::move(edge));
                     }
-                    if (edge && closed(end)) {
+                    if (edge && closed_float(end)) {
                         consider(below ? lower : upper, end, false, *edge, below);
                     } else if (edge && paths.size() < 32) {
                         paths.push_back({end, std::move(edge)});
@@ -431,22 +346,23 @@ class Bounds {
         return finish(term, type, *lower.bound, lower.evidence, *upper.bound, upper.evidence);
     }
 
-    std::optional<Range> negation(const k::Term& term, const k::Term& operand, const k::Type& type) {
-        const std::optional<Range> inner = range(operand, type);
+    std::optional<FloatRange> negation(const k::Term& term, const k::Term& operand, const k::Type& type) {
+        const std::optional<FloatRange> inner = range(operand, type);
         if (!inner.has_value()) {
             return std::nullopt;
         }
-        return finish(term, type, f1(k::FloatOp::FNeg, type, inner->upper),
+        return finish(term, type, float_operation(k::FloatOp::FNeg, type, inner->upper),
                       apply(kFneg, type, {operand, inner->upper}, {inner->above}),
-                      f1(k::FloatOp::FNeg, type, inner->lower),
+                      float_operation(k::FloatOp::FNeg, type, inner->lower),
                       apply(kFneg, type, {inner->lower, operand}, {inner->below}));
     }
 
     // A monotonicity row at `x`, `y` and `z`: each finite, `extras`, and
     // `x <= y`.
     std::optional<k::ProofTerm> monotone(std::uint32_t row, const k::Type& type, const k::Term& x, const k::Term& y,
-                                         const k::Term& z, const Range& at_x, const Range& at_y, const Range& at_z,
-                                         std::vector<k::ProofTerm> extras, const k::ProofTerm& ordered) {
+                                         const k::Term& z, const FloatRange& at_x, const FloatRange& at_y,
+                                         const FloatRange& at_z, std::vector<k::ProofTerm> extras,
+                                         const k::ProofTerm& ordered) {
         std::vector<k::ProofTerm> premises{at_x.finite, at_y.finite, at_z.finite};
         for (k::ProofTerm& extra : extras) {
             premises.push_back(std::move(extra));
@@ -455,27 +371,27 @@ class Bounds {
         return apply(row, type, {x, y, z}, std::move(premises));
     }
 
-    std::optional<Range> literal(const k::Term& term, const k::Type& type) {
-        return closed(term) ? range(term, type) : std::nullopt;
+    std::optional<FloatRange> literal(const k::Term& term, const k::Type& type) {
+        return closed_float(term) ? range(term, type) : std::nullopt;
     }
 
-    std::optional<Range> sum(const k::Term& term, const k::Term& a, const k::Term& b, const k::Type& type) {
-        const std::optional<Range> ra = range(a, type);
-        const std::optional<Range> rb = range(b, type);
+    std::optional<FloatRange> sum(const k::Term& term, const k::Term& a, const k::Term& b, const k::Type& type) {
+        const std::optional<FloatRange> ra = range(a, type);
+        const std::optional<FloatRange> rb = range(b, type);
         if (!ra.has_value() || !rb.has_value()) {
             return std::nullopt;
         }
-        const std::optional<Range> lo_a = literal(ra->lower, type);
-        const std::optional<Range> lo_b = literal(rb->lower, type);
-        const std::optional<Range> hi_a = literal(ra->upper, type);
-        const std::optional<Range> hi_b = literal(rb->upper, type);
+        const std::optional<FloatRange> lo_a = literal(ra->lower, type);
+        const std::optional<FloatRange> lo_b = literal(rb->lower, type);
+        const std::optional<FloatRange> hi_a = literal(ra->upper, type);
+        const std::optional<FloatRange> hi_b = literal(rb->upper, type);
         if (!lo_a || !lo_b || !hi_a || !hi_b) {
             return std::nullopt;
         }
-        const k::Term lower = f2(k::FloatOp::FAdd, type, ra->lower, rb->lower);
-        const k::Term low_middle = f2(k::FloatOp::FAdd, type, a, rb->lower);
-        const k::Term upper = f2(k::FloatOp::FAdd, type, ra->upper, rb->upper);
-        const k::Term high_middle = f2(k::FloatOp::FAdd, type, a, rb->upper);
+        const k::Term lower = float_operation(k::FloatOp::FAdd, type, ra->lower, rb->lower);
+        const k::Term low_middle = float_operation(k::FloatOp::FAdd, type, a, rb->lower);
+        const k::Term upper = float_operation(k::FloatOp::FAdd, type, ra->upper, rb->upper);
+        const k::Term high_middle = float_operation(k::FloatOp::FAdd, type, a, rb->upper);
         return finish(term, type, lower,
                       chain(type, lower, low_middle, term,
                             monotone(kFaddLeft, type, ra->lower, a, rb->lower, *lo_a, *ra, *lo_b, {}, ra->below),
@@ -486,23 +402,23 @@ class Bounds {
                             monotone(kFaddLeft, type, a, ra->upper, rb->upper, *ra, *hi_a, *hi_b, {}, ra->above)));
     }
 
-    std::optional<Range> difference(const k::Term& term, const k::Term& a, const k::Term& b, const k::Type& type) {
-        const std::optional<Range> ra = range(a, type);
-        const std::optional<Range> rb = range(b, type);
+    std::optional<FloatRange> difference(const k::Term& term, const k::Term& a, const k::Term& b, const k::Type& type) {
+        const std::optional<FloatRange> ra = range(a, type);
+        const std::optional<FloatRange> rb = range(b, type);
         if (!ra.has_value() || !rb.has_value()) {
             return std::nullopt;
         }
-        const std::optional<Range> lo_a = literal(ra->lower, type);
-        const std::optional<Range> lo_b = literal(rb->lower, type);
-        const std::optional<Range> hi_a = literal(ra->upper, type);
-        const std::optional<Range> hi_b = literal(rb->upper, type);
+        const std::optional<FloatRange> lo_a = literal(ra->lower, type);
+        const std::optional<FloatRange> lo_b = literal(rb->lower, type);
+        const std::optional<FloatRange> hi_a = literal(ra->upper, type);
+        const std::optional<FloatRange> hi_b = literal(rb->upper, type);
         if (!lo_a || !lo_b || !hi_a || !hi_b) {
             return std::nullopt;
         }
-        const k::Term lower = f2(k::FloatOp::FSub, type, ra->lower, rb->upper);
-        const k::Term low_middle = f2(k::FloatOp::FSub, type, a, rb->upper);
-        const k::Term upper = f2(k::FloatOp::FSub, type, ra->upper, rb->lower);
-        const k::Term high_middle = f2(k::FloatOp::FSub, type, a, rb->lower);
+        const k::Term lower = float_operation(k::FloatOp::FSub, type, ra->lower, rb->upper);
+        const k::Term low_middle = float_operation(k::FloatOp::FSub, type, a, rb->upper);
+        const k::Term upper = float_operation(k::FloatOp::FSub, type, ra->upper, rb->lower);
+        const k::Term high_middle = float_operation(k::FloatOp::FSub, type, a, rb->lower);
         return finish(term, type, lower,
                       chain(type, lower, low_middle, term,
                             monotone(kFsubLeft, type, ra->lower, a, rb->upper, *lo_a, *ra, *hi_b, {}, ra->below),
@@ -514,18 +430,18 @@ class Bounds {
     }
 
     // A literal bound of `term` decides its sign.
-    std::optional<Sign> sign(const k::Term& term, const Range& bounded, const k::Type& type) {
+    std::optional<Sign> sign(const k::Term& term, const FloatRange& bounded, const k::Type& type) {
         const k::Term origin = zero(type);
         const k::ProofTerm same = k::ProofTerm::reflexivity();
         if (holds_le(origin, bounded.lower, type)) {
-            if (closed(term)) {
+            if (closed_float(term)) {
                 return Sign{true, same};
             }
             std::optional<k::ProofTerm> evidence = chain(type, origin, bounded.lower, term, same, bounded.below);
             return evidence ? std::optional{Sign{true, std::move(*evidence)}} : std::nullopt;
         }
         if (holds_le(bounded.upper, origin, type)) {
-            if (closed(term)) {
+            if (closed_float(term)) {
                 return Sign{false, same};
             }
             std::optional<k::ProofTerm> evidence = chain(type, term, bounded.upper, origin, bounded.above, same);
@@ -536,19 +452,19 @@ class Bounds {
 
     // A literal bound of `term` past zero decides its sign strictly: `0 < term`
     // where positive, `term < 0` where negative.
-    std::optional<Sign> strict_sign(const k::Term& term, const Range& bounded, const k::Type& type) {
+    std::optional<Sign> strict_sign(const k::Term& term, const FloatRange& bounded, const k::Type& type) {
         const k::Term origin = zero(type);
         const k::ProofTerm same = k::ProofTerm::reflexivity();
         const auto signed_by = [](bool positive, std::optional<k::ProofTerm> evidence) {
             return evidence ? std::optional{Sign{positive, std::move(*evidence)}} : std::nullopt;
         };
         if (holds_lt(origin, bounded.lower, type)) {
-            return closed(term)
+            return closed_float(term)
                        ? Sign{true, same}
                        : signed_by(true, apply(kLtLe, type, {origin, bounded.lower, term}, {same, bounded.below}));
         }
         if (holds_lt(bounded.upper, origin, type)) {
-            return closed(term)
+            return closed_float(term)
                        ? Sign{false, same}
                        : signed_by(false, apply(kLeLt, type, {term, bounded.upper, origin}, {bounded.above, same}));
         }
@@ -558,14 +474,14 @@ class Bounds {
     // `op(fixed, v)`, or `op(v, fixed)` where `fixed_left` is false, between
     // its values at `v`'s bounds, by a monotonicity row in `v`.
     std::optional<Between> vary(std::uint32_t row, bool increasing, k::FloatOp op, bool fixed_left,
-                                const k::Term& fixed, const Range& at_fixed, const k::Term& varied,
-                                const Range& at_varied, std::vector<k::ProofTerm> first_extras,
+                                const k::Term& fixed, const FloatRange& at_fixed, const k::Term& varied,
+                                const FloatRange& at_varied, std::vector<k::ProofTerm> first_extras,
                                 std::vector<k::ProofTerm> second_extras, const k::Type& type) {
         const auto at = [&](const k::Term& operand) {
-            return fixed_left ? f2(op, type, fixed, operand) : f2(op, type, operand, fixed);
+            return fixed_left ? float_operation(op, type, fixed, operand) : float_operation(op, type, operand, fixed);
         };
-        const std::optional<Range> low = literal(at_varied.lower, type);
-        const std::optional<Range> high = literal(at_varied.upper, type);
+        const std::optional<FloatRange> low = literal(at_varied.lower, type);
+        const std::optional<FloatRange> high = literal(at_varied.upper, type);
         if (!low || !high) {
             return std::nullopt;
         }
@@ -586,14 +502,14 @@ class Bounds {
 
     // `x * y` between literals, one operand's sign fixing the other's
     // direction, then each bound's literal operand fixing its own.
-    std::optional<Range> product(const k::Term& term, const k::Term& a, const k::Term& b, const k::Type& type) {
-        const std::optional<Range> ra = range(a, type);
-        const std::optional<Range> rb = range(b, type);
+    std::optional<FloatRange> product(const k::Term& term, const k::Term& a, const k::Term& b, const k::Type& type) {
+        const std::optional<FloatRange> ra = range(a, type);
+        const std::optional<FloatRange> rb = range(b, type);
         if (!ra.has_value() || !rb.has_value()) {
             return std::nullopt;
         }
-        const auto scaled = [&](const k::Term& fixed, const Range& at_fixed, bool fixed_left, const k::Term& varied,
-                                const Range& at_varied) -> std::optional<Between> {
+        const auto scaled = [&](const k::Term& fixed, const FloatRange& at_fixed, bool fixed_left,
+                                const k::Term& varied, const FloatRange& at_varied) -> std::optional<Between> {
             const std::optional<Sign> sense = sign(fixed, at_fixed, type);
             if (!sense.has_value()) {
                 return std::nullopt;
@@ -611,15 +527,15 @@ class Bounds {
         // The signed operand is held, the other varied to its literal bounds,
         // and each bound's literal is then held while the signed one varies.
         const k::Term& held = right_signed ? b : a;
-        const Range& at_held = right_signed ? *rb : *ra;
+        const FloatRange& at_held = right_signed ? *rb : *ra;
         const k::Term& moved = right_signed ? a : b;
-        const Range& at_moved = right_signed ? *ra : *rb;
+        const FloatRange& at_moved = right_signed ? *ra : *rb;
         const std::optional<Between> outer = scaled(held, at_held, !right_signed, moved, at_moved);
         if (!outer.has_value()) {
             return std::nullopt;
         }
-        const std::optional<Range> low_at = literal(outer->low_at, type);
-        const std::optional<Range> high_at = literal(outer->high_at, type);
+        const std::optional<FloatRange> low_at = literal(outer->low_at, type);
+        const std::optional<FloatRange> high_at = literal(outer->high_at, type);
         if (!low_at || !high_at) {
             return std::nullopt;
         }
@@ -634,9 +550,9 @@ class Bounds {
     }
 
     // `x / y` between literals for a divisor of one strict sign.
-    std::optional<Range> quotient(const k::Term& term, const k::Term& a, const k::Term& b, const k::Type& type) {
-        const std::optional<Range> ra = range(a, type);
-        const std::optional<Range> rb = range(b, type);
+    std::optional<FloatRange> quotient(const k::Term& term, const k::Term& a, const k::Term& b, const k::Type& type) {
+        const std::optional<FloatRange> ra = range(a, type);
+        const std::optional<FloatRange> rb = range(b, type);
         if (!ra.has_value() || !rb.has_value()) {
             return std::nullopt;
         }
@@ -658,7 +574,7 @@ class Bounds {
         const k::ProofTerm same = k::ProofTerm::reflexivity();
         const bool bound_signed = positive ? holds_lt(origin, rb->lower, type) : holds_lt(rb->upper, origin, type);
         const auto over = [&](const k::Term& numerator) -> std::optional<Between> {
-            const std::optional<Range> at_numerator = literal(numerator, type);
+            const std::optional<FloatRange> at_numerator = literal(numerator, type);
             const std::optional<Sign> sense = at_numerator ? sign(numerator, *at_numerator, type) : std::nullopt;
             if (!sense.has_value() || !bound_signed) {
                 return std::nullopt;
@@ -685,7 +601,7 @@ class Bounds {
     // Where neither operand of a product has a sign its bounds decide, the
     // goal may be taken by cases on one's: `y <= 0` or `0 <= y`, by row 19
     // for a finite `y`.
-    void note_cases(const k::Term& operand, const Range& bounded, const k::Type& type) {
+    void note_cases(const k::Term& operand, const FloatRange& bounded, const k::Type& type) {
         if (cases_.has_value()) {
             return;
         }
@@ -699,15 +615,16 @@ class Bounds {
         if (!total.has_value()) {
             return;
         }
-        cases_ = FloatCases{k::Proposition::disjunction(is1(f2(k::FloatOp::FLe, type, operand, origin)),
-                                                        is1(f2(k::FloatOp::FLe, type, origin, operand))),
-                            std::move(*total)};
+        cases_ =
+            FloatCases{k::Proposition::disjunction(is_true(float_operation(k::FloatOp::FLe, type, operand, origin)),
+                                                   is_true(float_operation(k::FloatOp::FLe, type, origin, operand))),
+                       std::move(*total)};
     }
 
     // `a < b`, from bounds that separate them.
     std::optional<k::ProofTerm> less(const k::Term& a, const k::Term& b, const k::Type& type) {
-        const std::optional<Range> ra = range(a, type);
-        const std::optional<Range> rb = range(b, type);
+        const std::optional<FloatRange> ra = range(a, type);
+        const std::optional<FloatRange> rb = range(b, type);
         if (!ra.has_value() || !rb.has_value()) {
             return std::nullopt;
         }
@@ -724,8 +641,8 @@ class Bounds {
 
     // `a <= b`, from bounds that order them.
     std::optional<k::ProofTerm> at_most(const k::Term& a, const k::Term& b, const k::Type& type) {
-        const std::optional<Range> ra = range(a, type);
-        const std::optional<Range> rb = range(b, type);
+        const std::optional<FloatRange> ra = range(a, type);
+        const std::optional<FloatRange> rb = range(b, type);
         if (!ra.has_value() || !rb.has_value() || !holds_le(ra->upper, rb->lower, type)) {
             return std::nullopt;
         }
@@ -734,31 +651,16 @@ class Bounds {
     }
 
     const FloatSearch& search_;
-    Available available_;
-    std::vector<std::pair<k::Term, std::optional<Range>>> ranges_;
+    FloatLemmas lemmas_;
+    FloatPremises available_;
+    FloatOrders orders_;
+    std::vector<std::pair<k::Term, std::optional<FloatRange>>> ranges_;
     std::optional<FloatCases> cases_;
-    std::size_t uses_ = 0;
 };
-
-bool decidable(const k::FloatPrim& operation) {
-    switch (operation.op) {
-        case k::FloatOp::IsFinite:
-        case k::FloatOp::IsInf:
-        case k::FloatOp::IsNan:
-            return operation.arguments.size() == 1;
-        case k::FloatOp::FLt:
-        case k::FloatOp::FLe:
-        case k::FloatOp::FEq:
-            return operation.arguments.size() == 2;
-        default:
-            return false;
-    }
-}
 
 void atoms(const k::Term& term, std::vector<k::Term>& found) {
     if (const auto* operation = std::get_if<k::FloatPrim>(&term.node)) {
-        if (operation->type.is_float() && decidable(*operation) && !closed(term) &&
-            std::ranges::find(found, term) == found.end()) {
+        if (is_float_test(term) && !closed_float(term) && !std::ranges::contains(found, term)) {
             found.push_back(term);
         }
         for (const k::Term& argument : operation->arguments) {
@@ -800,6 +702,28 @@ FloatDecisions float_decisions(const k::Proposition& goal, const FloatSearch& se
         }
     }
     decisions.cases = bounds.cases();
+    return decisions;
+}
+
+std::vector<FloatDecision> float_premise_decisions(const FloatSearch& search) {
+    std::vector<k::Term> found;
+    for (const k::Proposition& premise : search.premises()) {
+        atoms(premise, found);
+    }
+    std::vector<FloatDecision> decisions;
+    if (found.empty()) {
+        return decisions;
+    }
+    Bounds bounds(search);
+    for (const k::Term& atom : found | std::views::take(kMaxPremiseAtoms)) {
+        std::optional<FloatDecision> decided = bounds.decide(atom);
+        if (decided.has_value() &&
+            !std::ranges::contains(bounds.premises(),
+                                   k::Proposition::equality(k::Type{k::kBoolean}, atom, decided->value),
+                                   &FloatPremises::value_type::first)) {
+            decisions.push_back(std::move(*decided));
+        }
+    }
     return decisions;
 }
 

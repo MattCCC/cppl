@@ -19,6 +19,8 @@ add_library(cppl_automation STATIC
     src/bit_bounds.cpp
     src/float_rows.cpp
     src/float_bounds.cpp
+    src/float_lemmas.cpp
+    src/float_order.cpp
     src/nonlinear.cpp
     src/nonlinear_lemmas.cpp
     src/quotients.cpp
