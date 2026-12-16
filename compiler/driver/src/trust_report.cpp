@@ -636,9 +636,27 @@ std::string render_trust_report(const TrustSummary& summary, const BuildRecord& 
     // claim rests on a contract it records; `imported_contracts` says which do.
     // What this compile relies on of another unit holds of a program only
     // where a link cppl drives binds each record to what it links (SPEC.md
-    // BIND-005); a compile never establishes that.
+    // BIND-005); a compile never establishes that, and a command that compiled
+    // and linked did, under what its link assumes (BIND-007, BIND-008).
     json.key("implementation_binding");
-    json.string(summary.imports.empty() ? "none_relied" : "conditional");
+    if (summary.link.has_value() && !summary.imports.empty()) {
+        json.string("validated");
+    } else {
+        json.string(summary.imports.empty() ? "none_relied" : "conditional");
+    }
+    if (summary.link.has_value()) {
+        json.key("link_binding");
+        json.begin_object();
+        json.key("records_bound");
+        json.number(summary.link->records);
+        json.key("records_relied_on");
+        json.number(summary.link->relied);
+        json.key("records_assumed_of_loaded_libraries");
+        json.number(summary.link->loaded);
+        json.key("unchecked_link_inputs");
+        json.string("assumed_not_to_define_a_bound_symbol");
+        json.end_object();
+    }
     json.key("interface_provenance");
     json.string(summary.imports.empty() && summary.interfaces_imported == 0 ? "none_imported" : "unauthenticated");
     // Only a build under a memory safety profile reports one, and only one

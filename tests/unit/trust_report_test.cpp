@@ -415,6 +415,34 @@ CPPL_TEST(imported_contracts_carry_what_their_interface_recorded) {
     CPPL_CHECK(count(report, "function_contracts_imported") == 1.0);
 }
 
+// SPEC: BIND-004, BIND-007, BIND-008 -- a command that linked what it compiled
+// says its link was validated, what it bound and what it assumes; one that
+// links nothing says nothing of a link.
+CPPL_TEST(a_validated_link_is_reported_with_what_it_assumes) {
+    d::TrustSummary summary;
+    summary.interfaces_imported = 1;
+    o::ImportedDependency record;
+    record.name = "withdraw";
+    record.symbol = "c:@F@withdraw#i#";
+    record.entry = cppl::source::hash_bytes("entry");
+    summary.imports.push_back(record);
+    CPPL_CHECK(document(summary).find("link_binding") == nullptr);
+
+    summary.link = d::LinkValidation{3, 2, 1};
+    const j::Value report = document(summary);
+    CPPL_CHECK(member(report, "implementation_binding").as_string() == "validated");
+    const j::Value& link = member(report, "link_binding");
+    CPPL_CHECK(member(link, "records_bound").as_number() == 3.0);
+    CPPL_CHECK(member(link, "records_relied_on").as_number() == 2.0);
+    CPPL_CHECK(member(link, "records_assumed_of_loaded_libraries").as_number() == 1.0);
+    CPPL_CHECK(member(link, "unchecked_link_inputs").as_string() == "assumed_not_to_define_a_bound_symbol");
+    CPPL_CHECK(member(report, "interface_provenance").as_string() == "unauthenticated");
+
+    // A link that relies on nothing has nothing validated.
+    summary.imports.clear();
+    CPPL_CHECK(member(document(summary), "implementation_binding").as_string() == "none_relied");
+}
+
 // A report is written whole, and only a report is withdrawn: the path is the
 // build's choice, and a mistyped one must not cost the file it names.
 CPPL_TEST(a_report_is_written_whole_and_only_a_report_is_withdrawn) {

@@ -24,6 +24,7 @@
 #include "link_binding.hpp"
 #include "memory_safety_report.hpp"
 #include "native_files.hpp"
+#include "one_step_link.hpp"
 #include "pipeline.hpp"
 #include "profile_artifacts.hpp"
 #include "profile_domain.hpp"
@@ -412,6 +413,17 @@ int run_driver(int argc, const char* const* argv) {
         return status;
     };
 
+    // A command that compiles units and links them sees what it links, so it
+    // relies on the interfaces it imports only where its own link is validated
+    // (SPEC.md BIND-004).
+    const bool one_step = detail::links_in_one_step(options);
+    if (one_step) {
+        if (const std::optional<std::string> refused = detail::one_step_problem(options)) {
+            std::cerr << "cppl: error: " << *refused << "\n";
+            return fail_with(1);
+        }
+    }
+
     const ScratchDirectory scratch;
     if (scratch.path().empty()) {
         std::cerr << "cppl: error: could not create an isolated compilation directory\n";
@@ -484,6 +496,9 @@ int run_driver(int argc, const char* const* argv) {
     std::vector<artifact::Entry> exported;
     std::vector<artifact::LawRecord> laws;
     std::vector<artifact::Dependency> relies;
+    // What each unit relies on, by its place in Options::arguments, for a
+    // link the same command validates.
+    std::map<std::size_t, std::vector<artifact::Dependency>> relied;
     // A command that only verifies reports every unit, so each unit is verified
     // with diagnostics of its own, as if it were compiled alone, and they are
     // gathered after it. A build stops at the first unit that fails, and so
@@ -515,6 +530,9 @@ int run_driver(int argc, const char* const* argv) {
         files = std::move(outcome.files);
         exported = std::move(outcome.exported);
         laws = std::move(outcome.laws);
+        if (one_step) {
+            relied.emplace(input.argument_index, outcome.relies);
+        }
         relies = std::move(outcome.relies);
     }
 
@@ -563,7 +581,9 @@ int run_driver(int argc, const char* const* argv) {
         return 1;
     }
 
-    if (options.trust_report && options.command != Command::TrustReport) {
+    // Where the command's own link is validated, the report is printed once it
+    // was, and says so.
+    if (options.trust_report && options.command != Command::TrustReport && !one_step) {
         detail::print_trust_report(options, summary);
     }
 
@@ -576,21 +596,28 @@ int run_driver(int argc, const char* const* argv) {
         std::cerr << "cppl: error: could not write the overlay naming each Objective-C++ unit's runtime program\n";
         return fail_with(1);
     }
-    const std::vector<std::string> arguments =
-        compile_arguments(options, replacements, overlay->empty() ? std::string{} : overlay_path.string());
+    const std::string overlay_file = overlay->empty() ? std::string{} : overlay_path.string();
 
     const Stage compiling{"running the C++ compiler"};
-    const ProcessResult result = run(options.clang, arguments);
-    // A signalled compiler is reported, not impersonated. Returning its
-    // `128 + signal` as this process's own status is indistinguishable from
-    // `cppl` itself crashing, so the crash report never runs and a build
-    // system sees a silent fault with no reason attached (`AGENTS.md` 23).
-    if (!result.started || result.signaled) {
-        std::cerr << "cppl: error: " << result.error << "\n";
-        return fail_with(1);
-    }
-    if (result.exit_code != 0) {
-        return fail_with(result.exit_code);
+    if (one_step) {
+        if (const int status =
+                detail::run_one_step_link(options, replacements, overlay_file, relied, scratch.path(), summary);
+            status != 0) {
+            return fail_with(status);
+        }
+    } else {
+        const ProcessResult result = run(options.clang, compile_arguments(options, replacements, overlay_file));
+        // A signalled compiler is reported, not impersonated. Returning its
+        // `128 + signal` as this process's own status is indistinguishable from
+        // `cppl` itself crashing, so the crash report never runs and a build
+        // system sees a silent fault with no reason attached (`AGENTS.md` 23).
+        if (!result.started || result.signaled) {
+            std::cerr << "cppl: error: " << result.error << "\n";
+            return fail_with(1);
+        }
+        if (result.exit_code != 0) {
+            return fail_with(result.exit_code);
+        }
     }
 
     // `cppl trust-report` prints one report, and only of what verified and what

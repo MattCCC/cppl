@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <expected>
 #include <filesystem>
+#include <iostream>
 #include <optional>
 #include <ostream>
 #include <set>
@@ -37,21 +38,25 @@ std::string short_digest(const source::Digest& digest) {
     return digest.to_short_hex(16);
 }
 
-// Every input the link names as a file, read; or why one cannot be.
-std::expected<std::vector<LinkInput>, std::string> link_inputs(const Options& options, SymbolReader& symbols) {
+// Every input the link names as a file, read; or why one cannot be. An object
+// the command compiled itself, one of `compiled`, is named by its source.
+std::expected<std::vector<LinkInput>, std::string> link_inputs(const Options& options, SymbolReader& symbols,
+                                                               const std::vector<CompiledInput>& compiled) {
     std::vector<LinkInput> inputs;
     for (const std::size_t index : options.positional) {
-        const std::string& argument = options.arguments[index];
+        const std::string& file = options.arguments[index];
+        const auto own = std::ranges::find(compiled, index, &CompiledInput::argument);
+        const std::string& argument = own != compiled.end() ? own->source : file;
         const std::string named = "the input '" + argument + "' of this link cannot be checked: ";
-        const std::expected<NativeKind, std::string> kind = native_kind(argument);
+        const std::expected<NativeKind, std::string> kind = native_kind(file);
         if (!kind) {
             return std::unexpected(named + kind.error());
         }
-        const std::optional<source::Digest> digest = digest_of_regular_file(argument, kMaxNativeBytes);
+        const std::optional<source::Digest> digest = digest_of_regular_file(file, kMaxNativeBytes);
         if (!digest.has_value()) {
             return std::unexpected(named + "it cannot be read whole");
         }
-        std::expected<SymbolTable, std::string> defined = symbols.defined(argument, *kind);
+        std::expected<SymbolTable, std::string> defined = symbols.defined(file, *kind);
         if (!defined) {
             return std::unexpected(named + defined.error());
         }
@@ -303,7 +308,8 @@ std::expected<void, std::string> bind_to_object(artifact::Interface& recorded, c
     return {};
 }
 
-std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options& options, SymbolReader& symbols) {
+std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options& options, SymbolReader& symbols,
+                                                                   const std::vector<CompiledInput>& compiled) {
     std::vector<std::string> failures;
     // What a response file holds is linked and never seen here.
     for (const std::string& argument : options.arguments) {
@@ -313,12 +319,13 @@ std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options
                 "', and the records it imports are bound only to inputs it names on its command line"});
         }
     }
-    std::expected<std::vector<LinkInput>, std::string> inputs = link_inputs(options, symbols);
+    std::expected<std::vector<LinkInput>, std::string> inputs = link_inputs(options, symbols, compiled);
     if (!inputs) {
         return std::unexpected(std::vector<std::string>{inputs.error()});
     }
 
     LinkBinding binding;
+    binding.compiled = compiled.size();
     for (const LinkInput& input : *inputs) {
         binding.inputs.push_back(input.file);
     }
@@ -388,26 +395,48 @@ std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options
     }
 
     // Each record a claim of a linked unit rests on is held by an interface
-    // of this link (SPEC.md BIND-004).
+    // of this link (SPEC.md BIND-004). A unit this command compiled was
+    // verified against the interfaces as they were read then, so one replaced
+    // since holds another record, and is refused here.
     std::set<std::pair<std::string, std::string>> relied;
-    for (const BoundInterface& bound : binding.interfaces) {
-        for (const artifact::Dependency& record : bound.recorded.relies) {
+    const auto rest = [&](const std::string& unit, const std::vector<artifact::Dependency>& records) {
+        for (const artifact::Dependency& record : records) {
             if (!relied.emplace(record.symbol, record.entry.to_hex()).second) {
                 continue;
             }
             if (!holds.contains({record.symbol, record.entry.to_hex()})) {
-                failures.push_back("the claims of '" + bound.origin + "' rest on the record of '" +
+                failures.push_back("the claims of '" + unit + "' rest on the record of '" +
                                    artifact::displayed(record.symbol) + "', entry " + short_digest(record.entry) +
                                    ", and no interface this link imports binds that record to an input it links");
                 continue;
             }
             ++binding.relied;
         }
+    };
+    for (const BoundInterface& bound : binding.interfaces) {
+        rest(bound.origin, bound.recorded.relies);
+    }
+    for (const CompiledInput& unit : compiled) {
+        rest(unit.source, unit.relies);
     }
     if (!failures.empty()) {
         return std::unexpected(std::move(failures));
     }
     return binding;
+}
+
+std::optional<LinkBinding> validate_or_report(const Options& options, SymbolReader& symbols,
+                                              const std::vector<CompiledInput>& compiled) {
+    std::expected<LinkBinding, std::vector<std::string>> binding = validate_link(options, symbols, compiled);
+    if (binding) {
+        return std::move(*binding);
+    }
+    for (const std::string& failure : binding.error()) {
+        std::cerr << "cppl: error: " << failure << "\n";
+    }
+    std::cerr << "cppl: note: a link relies on a record only where it links the object or library the record is "
+                 "bound to (SPEC.md BIND-004)\n";
+    return std::nullopt;
 }
 
 void print_link_binding(const LinkBinding& binding, std::ostream& out) {
@@ -422,8 +451,9 @@ void print_link_binding(const LinkBinding& binding, std::ostream& out) {
             << (record.exported ? "), which defines '" : "), which keeps to itself '")
             << artifact::displayed(record.linkage) << "'\n";
     }
-    out << "Records relied on:           " << binding.relied
-        << " that the claims of the units with interfaces here rest on, each bound above\n";
+    out << "Records relied on:           " << binding.relied << " that the claims of the units "
+        << (binding.compiled == 0 ? "with interfaces here" : "compiled here or with interfaces here")
+        << " rest on, each bound above\n";
     const auto shared = std::ranges::count_if(binding.records, &BoundRecord::shared);
     if (shared == 0) {
         out << "Loaded implementation:       none relied on is loaded at run time: each is linked into the output\n";

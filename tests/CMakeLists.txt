@@ -1183,6 +1183,10 @@ cppl_add_script_test(e2e_law_exchange e2e/law_exchange.sh)
 cppl_add_script_test(e2e_link_binding e2e/link_binding.sh)
 cppl_add_script_test(negative_link_binding negative/link_binding.sh)
 cppl_add_script_test(negative_link_binding_formats negative/link_binding_formats.sh)
+# A command that compiles and links in one step validates the link it runs
+# (SPEC.md BIND-004).
+cppl_add_script_test(e2e_one_step_link e2e/one_step_link.sh)
+cppl_add_script_test(negative_one_step_link negative/one_step_link.sh)
 # Libraries bound to the records of the units they are built from (RFC 0032
 # CLI-030): ELF static and shared libraries. On a host whose toolchain builds
 # no ELF libraries these exit 77 and are reported skipped, never passed.

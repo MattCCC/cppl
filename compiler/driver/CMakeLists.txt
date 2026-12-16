@@ -24,6 +24,7 @@ add_library(cppl_driver STATIC
     src/memory_safety.cpp
     src/memory_safety_report.cpp
     src/native_files.cpp
+    src/one_step_link.cpp
     src/options.cpp
     src/pipeline.cpp
     src/result_json.cpp
