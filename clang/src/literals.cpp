@@ -1,6 +1,7 @@
 #include "cppl/clang/ast.hpp"
 #include "expressions.hpp"
 #include "places.hpp"
+#include "refused_constructs.hpp"
 #include "types.hpp"
 
 #include <clang-c/Index.h>
@@ -26,7 +27,9 @@ std::string unmodeled_expression(CXCursor cursor, CXCursorKind kind) {
                 return "dereferencing a pointer requires the memory-validity obligations of RFC 0014, which are not "
                        "implemented; 'p != nullptr' alone does not establish that 'p' may be dereferenced";
             return "operator '" + take(clang_getUnaryOperatorKindSpelling(clang_getCursorUnaryOperatorKind(cursor))) +
-                   "' is not modeled";
+                   "' is not modeled" +
+                   (clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_AddrOf ? " (SPEC.md CONSTRUCT-022)"
+                                                                                       : "");
         case CXCursor_CStyleCastExpr:
         case CXCursor_CXXFunctionalCastExpr:
         case CXCursor_CXXStaticCastExpr:
@@ -44,7 +47,8 @@ std::string unmodeled_expression(CXCursor cursor, CXCursorKind kind) {
             return "'this' is not modeled";
         case CXCursor_CXXNewExpr:
         case CXCursor_CXXDeleteExpr:
-            return "dynamic allocation is not modeled";
+        case CXCursor_StringLiteral:
+            return refused_construct(cursor).value_or("this construct") + "; it has no value here";
         case CXCursor_CXXThrowExpr:
             return "a 'throw' inside an expression is not modeled: a 'throw' is modeled as a statement of its own";
         default:

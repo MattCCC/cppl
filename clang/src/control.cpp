@@ -8,6 +8,7 @@
 #include "overflow_builtins.hpp"
 #include "passed_objects.hpp"
 #include "places.hpp"
+#include "refused_constructs.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
@@ -78,9 +79,6 @@ std::string statement_name(CXCursorKind kind) {
             return "a 'throw' that is not a statement of its own";
         case CXCursor_NullStmt:
             return "an empty statement";
-        case CXCursor_GCCAsmStmt:
-        case CXCursor_MSAsmStmt:
-            return "inline assembly";
         case CXCursor_CXXDeleteExpr:
             return "a 'delete', which destroys an object no place of this body holds, through the destructor its "
                    "dynamic type selects where that is virtual (SPEC.md EXPR-027, CLASS-015)";
@@ -447,7 +445,10 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
     if (kind == CXCursor_CXXForRangeStmt) {
         return lower_range_for(statement, next, locals, depth);
     }
-    return reject(unmodeled_statement(statement_name(kind)));
+    // A delete keeps the name `statement_name` gives it, which says more of it.
+    const std::optional<std::string> construct =
+        kind == CXCursor_CXXDeleteExpr ? std::nullopt : refused_construct(strip_parens(statement));
+    return reject(unmodeled_statement(construct ? *construct : statement_name(kind)));
 }
 
 std::optional<Expr> BodyLowering::lower_for(CXCursor statement, const Continuation& next, const Locals& locals,

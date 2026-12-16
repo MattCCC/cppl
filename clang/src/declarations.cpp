@@ -11,6 +11,7 @@
 #include "lowering.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
+#include "refused_constructs.hpp"
 #include "sequences.hpp"
 #include "statements.hpp"
 #include "static_storage.hpp"
@@ -724,7 +725,7 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         return lower_aggregate(declaration, name, type, declared, index, next, locals, depth);
     }
     if (type.kind == TypeKind::Unsupported || (type.kind == TypeKind::Value && !sum)) {
-        return reject("local '" + name + "' has type '" + type.spelling + "', which is not modeled");
+        return reject(unmodeled_local(declaration, name, type.spelling));
     }
     if (refinements != nullptr) {
         auto resolved = refinements_of(declaration, value_type, *refinements);

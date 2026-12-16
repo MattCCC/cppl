@@ -25,6 +25,7 @@
 #include "places.hpp"
 #include "product_comparison.hpp"
 #include "product_types.hpp"
+#include "refused_constructs.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
@@ -714,7 +715,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                                               "a call through a pointer to member function is not modeled: which "
                                               "function it runs is a value, not a declaration (SPEC.md CLASS-015)");
             }
-            return unsupported_expression(cursor, "call does not resolve to an ordinary function");
+            return unsupported_expression(cursor, unresolved_call(cursor));
         }
         // A copy or a move C++ defines memberwise is the value it copies. Any
         // other construction is refused by what it would run (TRUST.md
@@ -731,7 +732,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         const bool member = clang_getCursorKind(referenced) == CXCursor_CXXMethod ||
                             clang_getCursorKind(referenced) == CXCursor_ConversionFunction;
         if (clang_getCursorKind(referenced) != CXCursor_FunctionDecl && !member) {
-            return unsupported_expression(cursor, "call does not resolve to an ordinary function");
+            return unsupported_expression(cursor, unresolved_call(cursor));
         }
         // A member function called on an object is the verified callable its
         // declaration is, with the object's leaves as the arguments of its
