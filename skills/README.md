@@ -31,28 +31,15 @@ into the project's skill discovery location:
 | Claude Code | `.claude/skills/` |
 | Other Agent Skills clients | The skill directory configured by that client |
 
-For example, from the application root, set `CPPL_SOURCE` to the absolute path
-of the selected C++L checkout. Use the appropriate destination for your client.
-The following POSIX shell commands refuse to overwrite existing skills:
+`cppl-dev` ([README](../tools/cppl-dev/README.md#agent-skills)) copies them from a
+checkout, never over a skill that is already there, and later updates or removes
+them:
 
 ```sh
-DEST=.agents/skills # or .claude/skills
-(
-    set -eu
-    : "${CPPL_SOURCE:?Set CPPL_SOURCE to the C++L checkout path}"
-    for name in cppl-write-code cppl-prove-code cppl-migrate-code cppl-review-code cppl-build-code; do
-        test -f "$CPPL_SOURCE/skills/$name/SKILL.md"
-        if [ -e "$DEST/$name" ] || [ -L "$DEST/$name" ]; then
-            printf 'Already exists: %s\n' "$DEST/$name" >&2
-            exit 1
-        fi
-    done
-    mkdir -p "$DEST"
-    for name in cppl-write-code cppl-prove-code cppl-migrate-code cppl-review-code cppl-build-code; do
-        cp -R "$CPPL_SOURCE/skills/$name" "$DEST/$name"
-    done
-)
+cppl-dev skills install path/to/project claude --from="$CPPL_SOURCE/skills" # or codex
 ```
+
+Without it, copy the five directories by hand.
 
 Keep the matching C++L documentation available locally, or tell the agent which
 release/source revision to consult. Do not copy the compiler repository's

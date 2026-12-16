@@ -113,3 +113,21 @@ Each report is stored with its SHA-256, which shows damage and not forgery. Ther
 is no total over units, because two units can report the same claim, and nothing
 here shows that the manifest names every unit of a program or that the reports are
 fresh.
+
+## Agent skills
+
+[`skills/`](../../skills/README.md) teaches coding agents to write C++L. Install
+the skills of the release that matches the compiler into a project:
+
+```sh
+cppl-dev skills install path/to/project claude --from=path/to/cppl/skills
+cppl-dev skills update path/to/project claude --from=path/to/newer-cppl/skills
+cppl-dev skills uninstall path/to/project claude
+```
+
+The client is `claude`, for `.claude/skills`, or `codex`, for `.agents/skills`.
+`cppl-skills.json` beside that directory records the SHA-256 of every file
+installed. A skill of the same name that is already there is never replaced, and
+`update` and `uninstall` stop when an installed file was changed, added or removed.
+Each command does all of its work or none of it, unless it is killed midway: what
+it moved is then in a `.cppl-*` directory beside the skills.
