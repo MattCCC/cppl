@@ -203,13 +203,24 @@ proof following_adds_one_holds(unsigned x)
     refl;
 }
 
+// A Law whose name and proposition Clang gives two declarations.
+law small_follows(unsigned x)
+    proves (x < 10u -> following(x) == 1u + x);
+
+proof small_follows_holds(unsigned x)
+    proves (small_follows(x))
+{
+    assume small : x < 10u;
+    refl;
+}
+
 proof unchanged_is_itself(unsigned x)
     proves (following(x) == following(x))
 {
     refl;
 }
 SOURCE
-certify stated_propositions 5 1
+certify stated_propositions 7 1
 refuse_changed stated_propositions 'the proposition Clang resolved' 's/(R CImplication /(R CConnective (N 1) /'
 refuse_changed stated_propositions 'the proposition the VIR states' 's/(R VImplication /(R VConnective (N 1) /'
 refuse_changed stated_propositions 'the proposition on both sides' \
