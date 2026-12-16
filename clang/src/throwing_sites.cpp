@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <clang-c/Index.h>
 #include <expected>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -539,6 +540,50 @@ void BodyLowering::expose_calls(CXCursor statement, const Continuation& next, co
     }
 }
 
+// Every site of the initializer of `step`, a `throw` included, that may end it
+// by an exception. A constructor call no expression makes is one where the
+// subobject is declared, unless the constructor is declared not to throw, and
+// its default arguments are evaluated there too; what the constructor itself
+// runs is read from its own definition.
+std::vector<Function::ExposedCall> BodyLowering::initializer_sites(const ConstructionStep& step) const {
+    std::vector<Function::ExposedCall> sites;
+    const CXCursor evaluated = step.subobject_call ? step.subobject_call->construction : step.written;
+    if (clang_Cursor_isNull(evaluated) == 0) {
+        throwing_sites(evaluated, true, false, sites, 0);
+        return sites;
+    }
+    if (!step.subobject_call) {
+        return sites;
+    }
+    const CXCursor constructor = step.subobject_call->constructor;
+    if (!declared_non_throwing(constructor)) {
+        sites.push_back(Function::ExposedCall{take(clang_getCursorUSR(constructor)), qualified_name_of(constructor),
+                                              std::string(), presumed_location(clang_getCursorLocation(step.at))});
+    }
+    for (const CXCursor parameter : parameters_of(constructor)) {
+        for (const CXCursor part : children_of(parameter)) {
+            if (clang_isExpression(clang_getCursorKind(part)) != 0) {
+                throwing_sites(part, true, false, sites, 1);
+            }
+        }
+    }
+    return sites;
+}
+
+// The sites of the initializers `plan` runs that the constructor's definition
+// does not show: a default member initializer stands in the class, and a
+// default constructor C++ calls stands nowhere.
+std::vector<Function::ExposedCall> BodyLowering::unwritten_sites(const ConstructionPlan& plan) const {
+    std::vector<Function::ExposedCall> sites;
+    for (const ConstructionStep& step : plan.steps) {
+        if (clang_getCursorKind(step.at) == CXCursor_FieldDecl ||
+            (step.subobject_call && clang_Cursor_isNull(step.subobject_call->construction) != 0)) {
+            std::ranges::move(initializer_sites(step), std::back_inserter(sites));
+        }
+    }
+    return sites;
+}
+
 // The sites of the initializers of `plan` that may end the construction by an
 // exception no continuation lowers: one leaving where a base or a member
 // already constructed has a destructor of the program's, which C++ then runs
@@ -549,12 +594,10 @@ std::vector<Function::ExposedCall> BodyLowering::construction_sites(const Constr
     const bool terminates = ends_the_program(function);
     std::vector<Function::ExposedCall> exposed;
     for (const ConstructionStep& step : plan.steps) {
-        const CXCursor evaluated = step.subobject_call.value_or(step.written);
-        if ((!step.unwinds && !terminates) || clang_Cursor_isNull(evaluated) != 0) {
+        if (!step.unwinds && !terminates) {
             continue;
         }
-        std::vector<Function::ExposedCall> found;
-        throwing_sites(evaluated, true, false, found, 0);
+        std::vector<Function::ExposedCall> found = initializer_sites(step);
         for (Function::ExposedCall& site : found) {
             if (step.unwinds) {
                 site.initialized = "an earlier base or member of the object it constructs";
