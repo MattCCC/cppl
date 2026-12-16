@@ -395,8 +395,8 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
                 diagnostic.notes.push_back(diagnostics::Note{
                     "assuming: " + std::to_string(omitted) + " earlier facts, which 'cppl explain' lists", location});
             }
-            for (std::size_t index = omitted; index < stated.assumptions.size(); ++index) {
-                diagnostic.notes.push_back(diagnostics::Note{"assuming: " + stated.assumptions[index], location});
+            for (std::size_t assumption = omitted; assumption < stated.assumptions.size(); ++assumption) {
+                diagnostic.notes.push_back(diagnostics::Note{"assuming: " + stated.assumptions[assumption], location});
             }
             diagnostic.notes.push_back(diagnostics::Note{"to prove: " + stated.claim, location});
             // Values that make the goal false, when a bounded search finds
