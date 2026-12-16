@@ -55,6 +55,8 @@ refuse() {
 # SPEC: CONTRACT-014, CLASS-006, BOUNDARYEX-006, CORPUS-030
 # An override's precondition must follow from the overridden function's, and a
 # caller through the dispatched call relies on the override that failed.
+refuse virtual_rank_sibling "override 'Larger::down' does not state a measure at most that of 'Ranked::down'"
+
 refuse virtual_precondition_strengthened \
     "virtual_precondition_strengthened.cpp:21:9: error [kernel-rejection]: override 'Derived::f' requires more than 'Base::f', which it overrides: its precondition is not shown to follow from the overridden function's" \
     "virtual_precondition_strengthened.cpp:21:9: note: a call through 'Base::f' establishes its precondition only, so the override may require no more (SPEC.md CONTRACT-014)" \

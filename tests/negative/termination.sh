@@ -60,6 +60,7 @@ refuse termination_mismatched_measures \
 # SPEC: TERMINATION-005, TERMINATION-006
 # A recursive call at the same, a larger, a wrapped or an unknown measure does
 # not descend, and the diagnostic names both measures.
+refuse termination_natural_tie "recursive call 'stalled -> stalled' is not shown to be made at a smaller measure"
 refuse termination_same_measure \
     "termination_same_measure.cpp:9:12: error [kernel-rejection]: recursive call 'forever -> forever' is not shown to be made at a smaller measure than its caller was entered with" \
     "note: 'forever' was entered at measure (n); 'forever' is called with arguments (n), at its measure (n)"

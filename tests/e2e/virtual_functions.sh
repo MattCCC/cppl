@@ -21,7 +21,46 @@ run=$(mktemp -d "$WORK/virtual-functions.XXXXXX")
 
 expected=$'3 4 4\n5 6\n4 4\n4 4 5\n7 9\n1 0 6 0\n7 0'
 
+# SPEC: CLASS-021, TERMINATION-005, TERMINATION-007
+cat > "$run/ranked.cpp" <<'CPP'
+namespace {
+struct Ranked {
+    virtual ~Ranked() = default;
+    virtual verified unsigned down(unsigned n, unsigned k) const
+        expects (k <= n)
+        ensures (result == 0u)
+        decreases (@N(n), n) = 0;
+};
+struct Concrete final : Ranked {
+    verified unsigned down(unsigned n, unsigned k) const override
+        expects (k <= n)
+        ensures (result == 0u)
+        decreases (n, @N(k))
+    {
+        if (k == 0u) { return 0u; }
+        return down(n, k - 1u);
+    }
+};
+verified unsigned through(const Ranked& object, unsigned n, unsigned k)
+    expects (k <= n)
+    ensures (result == 0u)
+    decreases (n, n)
+{
+    return object.down(n, k);
+}
+}
+int main() {
+    Concrete c;
+    return through(c, 0u, 0u) == 0u && through(c, 5u, 5u) == 0u && through(c, 9u, 3u) == 0u ? 0 : 1;
+}
+CPP
 for standard in c++17 c++20 c++23; do
+    "$CPPL" "-std=$standard" "$run/ranked.cpp" -o "$run/ranked" --cppl-trust-report \
+        "--cppl-emit-projection=$run/ranked.ii" > "$run/ranked.report"
+    grep -Eq '^Recursive call measures proven: +1$' "$run/ranked.report"
+    grep -Eq '^  partial correctness only: +0$' "$run/ranked.report"
+    "$run/ranked"
+    if grep -Eq 'decreases|@N' "$run/ranked.ii"; then exit 1; fi
     "$CPPL" "-std=$standard" "$FIXTURES/virtual_functions.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +28' '  partial correctness only: +0' 'Call preconditions proven: +4' \

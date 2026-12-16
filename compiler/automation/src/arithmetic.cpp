@@ -55,15 +55,20 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
         // Its successor introduces a synthetic predecessor binder; that
         // binder is not itself a new induction target. The floor is set
         // independently in the base and successor branch below.
-        const bool root_induction = induction_at_ && !induction_used_ && binders_.size() == *induction_at_;
+        // A conjunction may contain independent universal claims. Their
+        // induction hypotheses have disjoint scopes. Never select the
+        // synthetic predecessor introduced inside a step as another root.
+        const bool root_induction = induction_at_ && induction_active_ == 0 && induction_roots_ < 8 &&
+                                    binders_.size() >= *induction_at_;
         const bool nested_induction = induction_active_ > 0 && induction_active_ < 4 &&
                                       induction_nested_attempts_ < 12 && binders_.size() >= induction_floor_;
         const auto motive = (root_induction || nested_induction) && searching_ == 0 && quantified->binder.is_integer()
                                 ? k::induction_motive(quantified->binder.integer_type(), *quantified->body)
                                 : std::nullopt;
         if (motive) {
-            induction_used_ = true;
-            if (nested_induction)
+            if (root_induction)
+                ++induction_roots_;
+            else
                 ++induction_nested_attempts_;
             ++induction_active_;
             const auto saved_floor = induction_floor_;
@@ -78,12 +83,8 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
             --induction_active_;
             if (zero && successor)
                 return k::ProofTerm::unsigned_induction(quantified->binder, std::move(*zero), std::move(*successor));
-            // A failed nested strategy is not a failure of the original
-            // outer proof. Ordinary quantifier introduction can still
-            // establish the motive. The root pass remains a separate
-            // bounded attempt and is replayed by the caller.
-            if (root_induction)
-                return std::nullopt;
+            // The chosen binder may be irrelevant to this conjunct. Try
+            // introduction and continue looking beneath it within budget.
         }
         binders_.push_back(quantified->binder);
         auto body = prove(*quantified->body);
@@ -204,6 +205,10 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
     // proofs. Nesting those trees under each speculative induction branch
     // repeatedly duplicates subproofs before the search budget is charged.
     if (induction_at_) {
+        if (!rewriting_) {
+            if (auto bounded = by_operand_cases(goal))
+                return bounded;
+        }
         if (auto specialized = by_quantified_premise(goal))
             return specialized;
         return by_implied_or_selection(goal);
@@ -467,32 +472,31 @@ std::optional<kernel::ProofTerm> arithmetic_evidence(Refuter& refuter, const ker
 }
 
 std::optional<kernel::ProofTerm> inductive_evidence(Refuter& refuter, const kernel::Proposition& goal) {
-    // A quantified goal may sit below an earlier refinement or contract
-    // premise. The checker already permits induction under ambient
-    // assumptions. Traverse only the introduction spine: never select an
-    // induction target inside a disjunction, implication premise or case.
+    // Only positive introductions give us a goal on which to use the
+    // rule. Look under both sides of a conjunction and the conclusion
+    // of an implication, never inside a supposed premise.
     constexpr std::size_t max_binders = 16;
-    constexpr std::size_t max_spine = 64;
     constexpr std::size_t max_candidates = 8;
-    const kernel::Proposition* current = &goal;
+    std::size_t remaining = 128;
     std::vector<std::size_t> candidates;
-    std::size_t depth = 0;
-    for (std::size_t walked = 0; walked < max_spine && depth < max_binders; ++walked) {
-        if (const auto* implication = std::get_if<kernel::Implies>(&current->node)) {
-            current = &*implication->conclusion;
-            continue;
+    const auto collect = [&](auto&& self, const kernel::Proposition& current, std::size_t depth) -> void {
+        if (remaining == 0 || depth >= max_binders)
+            return;
+        --remaining;
+        if (const auto* implication = std::get_if<kernel::Implies>(&current.node)) {
+            self(self, *implication->conclusion, depth);
+        } else if (const auto* both = std::get_if<kernel::And>(&current.node)) {
+            self(self, *both->left, depth);
+            self(self, *both->right, depth);
+        } else if (const auto* quantified = std::get_if<kernel::Forall>(&current.node)) {
+            if (quantified->binder.is_integer() && !std::ranges::contains(candidates, depth) &&
+                kernel::induction_motive(quantified->binder.integer_type(), *quantified->body))
+                candidates.push_back(depth);
+            self(self, *quantified->body, depth + 1);
         }
-        const auto* quantified = std::get_if<kernel::Forall>(&current->node);
-        if (quantified == nullptr) {
-            break;
-        }
-        if (quantified->binder.is_integer() &&
-            kernel::induction_motive(quantified->binder.integer_type(), *quantified->body).has_value()) {
-            candidates.push_back(depth);
-        }
-        ++depth;
-        current = &*quantified->body;
-    }
+    };
+    collect(collect, goal, 0);
+    std::ranges::sort(candidates);
     // Alternate from both ends of the introduction spine: a large prefix
     // of unrelated parameters must not starve the innermost induction target.
     // Each attempt still has its own hard proof-search budget, and the total

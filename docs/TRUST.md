@@ -1212,6 +1212,13 @@ Recognition by spelling alone is insufficient where aliases, namespaces, templat
 
 **[TCB-TERM-005]** Comparing measures across an override MUST use the mapping of receiver and parameters TCB-DISPATCH-003 uses, and a recursion that a dispatched call closes MUST be admitted only where every override in the cycle is so compared (`SPEC.md` CLASS-021). Measures of different types are compared by exact value (TERMINATION-008); a comparison at either machine type would admit a descent that wraps.
 
+The shared tuple comparison uses strict order at the first differing component.
+Only an override may tie the interface on the last component after an equal
+prefix. Every continuing iteration and recursive edge still owes strict descent.
+Mixed components use exact integer embeddings after their own definedness and
+membership obligations. The mutations `override-measure-last` and
+`lexicographic-last-falls-strictly` distinguish the two judgments.
+
 **[TCB-INDUCT-002]** `decreases` is not itself induction evidence and induction is not itself runtime termination evidence.
 
 ---

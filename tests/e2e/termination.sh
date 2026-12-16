@@ -17,6 +17,30 @@ WORK="$3"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/termination.XXXXXX")
 
+# SPEC: CXXTYPE-012, TERMINATION-005, TERMINATION-007
+cat > "$run/natural.cpp" <<'CPP'
+unsigned other(unsigned n);
+verified unsigned first(unsigned n) ensures (result == 0u) decreases (@N(n)) {
+    if (n == 0u) { return 0u; }
+    return other(n - 1u);
+}
+verified unsigned other(unsigned n) ensures (result == 0u) decreases (n) {
+    if (n == 0u) { return 0u; }
+    return first(n - 1u);
+}
+verified unsigned sweep(unsigned n) ensures (result == 0u) {
+    while (n > 0u) invariant (n >= 0u) decreases (@N(n)) { --n; }
+    return n;
+}
+int main() { return first(3u) == 0u && other(4u) == 0u && sweep(8u) == 0u ? 0 : 1; }
+CPP
+"$CPPL" -std=c++20 "$run/natural.cpp" -o "$run/natural" --cppl-trust-report \
+    "--cppl-emit-projection=$run/natural.ii" > "$run/natural.report"
+grep -Eq '^Loop measures proven: +1$' "$run/natural.report"
+grep -Eq '^Recursive call measures proven: +2$' "$run/natural.report"
+if grep -Eq 'decreases|@N' "$run/natural.ii"; then exit 1; fi
+"$run/natural"
+
 binary="$run/termination"
 report="$run/termination.report"
 runtime="$run/runtime.ii"
