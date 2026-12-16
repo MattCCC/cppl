@@ -1155,6 +1155,7 @@ cppl_add_script_test(e2e_virtual_functions e2e/virtual_functions.sh)
 # User-provided constructors, their initialization order and their summaries
 # at construction sites (SPEC.md CONTRACT-011, CLASS-004, REFINEOBL-007).
 cppl_add_script_test(e2e_constructors e2e/constructors.sh)
+cppl_add_script_test(e2e_object_lifetimes e2e/object_lifetimes.sh)
 # Verified destructors, run where each local's lifetime ends on every path
 # (SPEC.md CONTRACT-012, CLASS-005).
 cppl_add_script_test(e2e_destructors e2e/destructors.sh)
