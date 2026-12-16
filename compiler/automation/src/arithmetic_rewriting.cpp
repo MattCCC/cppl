@@ -87,12 +87,16 @@ std::optional<k::ProofTerm> Prover::by_arithmetic(const k::Proposition& goal,
 }
 
 // Evidence for `goal` by linear arithmetic from the facts of `known` that
-// `chosen` marks.
+// `chosen` marks. One equating floating or structured values states nothing
+// linear arithmetic reads, and the kernel refuses a step that cites it.
 std::optional<k::ProofTerm> Prover::refuted(const std::vector<k::ArithmeticFact>& known,
                                             const std::vector<bool>& chosen, const k::Proposition& goal) const {
+    const auto cited = [&](std::size_t index) {
+        return chosen[index] && std::get<k::Eq>(known[index].proposition.node).type.is_integer();
+    };
     std::vector<k::Proposition> propositions;
     for (std::size_t index = 0; index < known.size(); ++index) {
-        if (chosen[index]) {
+        if (cited(index)) {
             propositions.push_back(known[index].proposition);
         }
     }
@@ -102,7 +106,7 @@ std::optional<k::ProofTerm> Prover::refuted(const std::vector<k::ArithmeticFact>
     }
     std::vector<k::ArithmeticFact> used;
     for (std::size_t index = 0; index < known.size(); ++index) {
-        if (chosen[index]) {
+        if (cited(index)) {
             used.push_back(known[index]);
         }
     }
