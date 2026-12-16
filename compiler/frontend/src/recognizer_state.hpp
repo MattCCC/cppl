@@ -338,19 +338,9 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         body = mem_initializers_end(tokens, cursor + 1);
     }
     // The handlers of a function-try-block belong to the body, which they
-    // follow. Those of a constructor or a destructor run once the bases and
-    // members of its object are destroyed and throw the exception again where
-    // they end (C++ [except.handle]), which no statement of a body does
-    // (SPEC.md EXCEPT-001).
+    // follow. A constructor's mem-initializers then stand between the `try` and
+    // the block's `{` (C++ [dcl.fct.def.general]).
     verified.function_try = body < tokens.size() && tokens[body].is_identifier("try");
-    if (verified.function_try && refuse_unsupported && (constructor || destructor)) {
-        report(engine, stream, tokens[body], diagnostics::Category::UnsupportedSemantics,
-               std::string("a function-try-block is not modeled on a verified ") +
-                   (constructor ? "constructor" : "destructor"),
-               "its handlers run after the bases and members of the object are destroyed, and throw the exception "
-               "again where they end; write the 'try' statement inside the body (SPEC.md EXCEPT-001, CLASS-015)");
-        return false;
-    }
     if (body >= tokens.size() || (!tokens[body].is_punctuator("{") && !verified.function_try && !declaration_only)) {
         report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
                "verified function '" + declarator_name_text(tokens, *name) + "' is declared but not defined here",
@@ -423,9 +413,17 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     verified.body_end_line = tokens[body_close].line;
     verified.body_end_column = tokens[body_close].column + 1;
     if (!declaration_only) {
-        verified.body_open = verified.function_try ? tokens[body].span.offset : tokens[body].span.end();
-        verified.body_open_line = tokens[body].line;
-        verified.body_open_column = tokens[body].column + (verified.function_try ? 0 : 1);
+        // A constructor's or a destructor's handlers do what no statement of a
+        // body does (C++ [except.handle]), so its function-try-block reaches
+        // Clang as it is written, and what a body opens with stands inside the
+        // block's own `{`, which `handlers_end` has matched.
+        const bool block = verified.function_try && (constructor || destructor);
+        const bool initializes = block && tokens[body + 1].is_punctuator(":");
+        const std::size_t brace = initializes ? mem_initializers_end(tokens, body + 2) : block ? body + 1 : body;
+        const bool inside = block || !verified.function_try;
+        verified.body_open = inside ? tokens[brace].span.end() : tokens[brace].span.offset;
+        verified.body_open_line = tokens[brace].line;
+        verified.body_open_column = tokens[brace].column + (inside ? 1 : 0);
     }
 
     // The body is walked as usual, so anything inside it is recognized exactly

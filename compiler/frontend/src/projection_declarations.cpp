@@ -673,9 +673,11 @@ void Projector::project_contracts() {
         // body whose one statement is that `try` statement: its handlers see
         // the parameters, whose lifetime ends after them, and the function
         // returns where one ends (C++ [except.pre], [except.handle]). The
-        // analysis text writes that body; the program's own is unchanged.
+        // analysis text writes that body; the program's own is unchanged. A
+        // constructor's or a destructor's stays as it is written: its handlers
+        // run once the object is gone, and throw the exception again.
         std::string entry;
-        if (verified.function_try) {
+        if (verified.function_try && !verified.constructor && !verified.destructor) {
             Generated closing;
             closing += "}";
             closing += replacement;

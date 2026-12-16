@@ -268,10 +268,13 @@ refuse constructor_exceptions_claims \
     "error [kernel-rejection]: call-site precondition for 'Conditioned::Conditioned -> Lock::~Lock' is not proven" \
     "$(construction 121:23 Quiet 123 "in a function declared not to throw" "end the program through std::terminate, not an exit any path models (SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002)")"
 
-# SPEC: EXCEPT-001, CLASS-015
+# SPEC: EXCEPT-001, CLASS-004, CLASS-015, DEFINEDBEHAVIOR-026
+# The handlers of a constructor's function-try-block run once the members of its
+# object are destroyed, so none may name one, and throw the exception again
+# where they end, which a constructor declared not to throw may not let happen.
 refuse constructor_try_block \
-    "constructor_try_block.cpp:10:5: error [unsupported-semantics]: a function-try-block is not modeled on a verified constructor" \
-    "constructor_try_block.cpp:10:5: note: its handlers run after the bases and members of the object are destroyed, and throw the exception again where they end; write the 'try' statement inside the body (SPEC.md EXCEPT-001, CLASS-015)"
+    "constructor_try_block.cpp:9:23: error [unsupported-semantics]: verified function 'Meter::Meter' has a body this implementation cannot state as a value: a handler of its function-try-block names 'reading' at line 13, and the bases and members of the object are destroyed before the handler runs, so referring to them there is undefined behavior (C++ [except.handle], SPEC.md EXCEPT-001, CLASS-015)" \
+    "constructor_try_block.cpp:20:23: error [unsupported-semantics]: verified function 'Quiet::Quiet' has a body this implementation cannot state as a value: it throws at line 24, and 'Quiet' is declared not to throw"
 
 # SPEC: CLASS-006, CLASS-015
 # During construction the object's dynamic type is the constructor's class.

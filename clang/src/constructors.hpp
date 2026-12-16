@@ -64,7 +64,7 @@ struct BaseInitializer {
 
 // What a constructor's definition consists of: its mem-initializers, in the
 // order written, the constructor calls C++ makes where it writes none, and its
-// body.
+// body, a block or a function-try-block (function_try.hpp).
 struct ConstructorParts {
     std::vector<MemberInitializer> members;
     std::vector<BaseInitializer> bases;
@@ -119,7 +119,7 @@ struct ConstructionPlan {
 };
 
 // The parts of the constructor definition `definition`, or why one of them is
-// not modeled: a base or delegating initializer, or a function-try-block.
+// not modeled.
 std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definition);
 
 // The constructor C++ calls on an object of class type `record` that nothing
