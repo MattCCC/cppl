@@ -54,6 +54,8 @@ endif
 	test-integration \
 	check \
 	check-full \
+	ci-fast \
+	ci-affected \
 	format \
 	format-check \
 	tidy \
@@ -113,6 +115,8 @@ help:
 		'  test-failed       Rerun only the tests that failed in the last run' \
 		'  check             Fast local verification (incremental)' \
 		'  check-full        As check, with whole-repository static analysis' \
+		'  ci-fast           Build and test what the diff affects; Rocq -vos/-vok (BASE_REF, SCOPE)' \
+		'  ci-affected       ci-fast, plus full .vo of affected modules, audit and native gates' \
 		'' \
 		'Local CI (docs/CI.md):' \
 		'  ci                Native CI profile for this host, clean build' \
@@ -254,6 +258,23 @@ check: format-check lint-changed spec-rules-check test
 
 ## check-full: The `check` set with whole-repository static analysis
 check-full: format-check lint spec-rules-check test
+
+# Fast tiers (docs/CI.md, Fast tiers). Each selects from the diff against
+# BASE_REF what to rebuild in the existing tree, which tests to run and which
+# Rocq modules to compile; tools/ci/affected.sh reads the selection from Ninja,
+# CTest and the Rocq dependency graph. They run checks early and replace none:
+# `check`, `ci`, `coq`, `ci-native-kernel` and `ci-formal` still gate.
+AFFECTED_RUN = BUILD_DIR="$(BUILD_DIR)" JOBS="$(JOBS)" \
+	CPPL_COQ_JOBS="$(JOBS)" CPPL_COQ_BUILD_DIR="$(COQ_BUILD_DIR)" CPPL_COQ_CACHE_DIR="$(COQ_CACHE_DIR)" \
+	CPPL_COQ_KEEP_GOING="$(COQ_KEEP_GOING)" bash tools/ci/affected.sh
+
+## ci-fast: Build and test what the diff against BASE_REF affects; Rocq quick tier (-vos, -vok)
+ci-fast:
+	$(AFFECTED_RUN) fast
+
+## ci-affected: ci-fast, plus full .vo of the affected Rocq modules, the audit and native gates when affected
+ci-affected:
+	$(AFFECTED_RUN) affected
 
 ## spec-rules-check: Validate normative rule IDs and citations in docs/SPEC.md
 spec-rules-check: configure
