@@ -586,9 +586,11 @@ established only when every member's conditions and descents are proven, and a
 recursive function without a measure is refused (TERMINATION-007). A measure, and the
 count of a capability, may divide, shift or apply a verified pure function that states
 a precondition, and owes that each is defined (TERMINATION-008;
-`e2e_termination_definedness`, `negative_termination_definedness`). A function
-template's measure is refused, since nothing yet forces it at each
-specialization.
+`e2e_termination_definedness`, `negative_termination_definedness`). The measure of
+a function template is checked at each specialization, at its own arguments, so
+one specialization that does not descend is refused beside another that does
+(`e2e_termination`, `negative_termination`). A measure that states a proposition,
+such as a quantifier, is refused.
 
 A contract is **total** when every loop its paths enter states a measure, it
 passes through no unsafe block, and every contract it calls is total, its

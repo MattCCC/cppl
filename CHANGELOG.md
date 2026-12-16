@@ -84,6 +84,8 @@ the only assurance for production code (`README.md`, "Status").
   a derived object may be copied into an object of a base's class by initialization,
   assignment, argument or return; the other members keep their values (CLASS-015,
   CLASS-021).
+- A function template may state `decreases`. Each specialization must descend at its own
+  arguments (TERMINATION-007, TEMPLATE-001).
 - A verified constructor may throw, catch and call what may throw: an exception leaving its
   body destroys the members and bases it constructed, each destructor proven there
   (CLASS-004, CLASS-020, EXCEPT-001).
