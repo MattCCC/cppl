@@ -429,12 +429,12 @@ Generated Projector::emit(std::string_view name, const Generated& parameters, co
                                 formula.shape.kind == source::ProjectionKind::Aliases ||
                                 formula.shape.kind == source::ProjectionKind::Disjoint ||
                                 formula.shape.kind == source::ProjectionKind::Borrows;
-        replacement += capability ? ")" + qualifier + " { " + formula.expression + "; }\n"
-                                  : ")" + qualifier + " { return (" + formula.expression + "); }\n";
+        replacement += ")" + qualifier + " { " + body_directives;
+        replacement += capability ? formula.expression + "; }\n" : "return (" + formula.expression + "); }\n";
         replacement += line_directive(end_line, begin.file);
         return replacement;
     }
-    replacement += ")" + qualifier + " { return (";
+    replacement += ")" + qualifier + " { " + body_directives + "return (";
     replacement += at_written_position(stream, expression);
     replacement += "); }\n";
     replacement += line_directive(end_line, begin.file);

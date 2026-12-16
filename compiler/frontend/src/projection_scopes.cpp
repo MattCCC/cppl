@@ -30,20 +30,24 @@ FormalScopes formal_scopes(const TokenStream& stream, const Syntax& syntax, cons
         std::size_t offset = 0;
         bool law = false;
         std::size_t index = 0;
+        bool member = false; // declared in a class
     };
     std::vector<Site> sites;
     sites.reserve(syntax.laws.size() + syntax.proofs.size());
     for (std::size_t index = 0; index < syntax.laws.size(); ++index) {
-        sites.push_back(Site{syntax.laws[index].range.span.offset, true, index});
+        sites.push_back(Site{syntax.laws[index].range.span.offset, true, index, syntax.laws[index].owner.has_value()});
     }
     for (std::size_t index = 0; index < syntax.proofs.size(); ++index) {
-        sites.push_back(Site{syntax.proofs[index].range.span.offset, false, index});
+        sites.push_back(
+            Site{syntax.proofs[index].range.span.offset, false, index, syntax.proofs[index].owner.has_value()});
     }
     std::ranges::sort(sites, [](const Site& lhs, const Site& rhs) { return lhs.offset < rhs.offset; });
 
     FormalScopes scopes;
     scopes.laws.resize(syntax.laws.size());
     scopes.proofs.resize(syntax.proofs.size());
+    scopes.law_directives.resize(syntax.laws.size());
+    scopes.proof_directives.resize(syntax.proofs.size());
 
     // The path of each formal namespace created so far, in the order created.
     std::vector<std::vector<NamespaceStep>> created;
@@ -71,8 +75,9 @@ FormalScopes formal_scopes(const TokenStream& stream, const Syntax& syntax, cons
     };
 
     // Each scope the walk has entered, and the namespaces it opened if it is a
-    // namespace. A Law or a proof stands only at namespace scope, where every
-    // entry is one; anything else leaves the site with no formal namespace to
+    // namespace. A Law or a proof stands at namespace scope, where every entry
+    // is one, or in a class there, where the scopes after the namespaces are
+    // classes; anything else leaves the site with no formal namespace to
     // nominate, never with a wrong one.
     std::vector<std::optional<std::vector<NamespaceStep>>> open;
     // Whether each namespace path seen is transparent, which only its first
@@ -92,9 +97,12 @@ FormalScopes formal_scopes(const TokenStream& stream, const Syntax& syntax, cons
         }
         std::vector<NamespaceStep> path;
         bool namespaces_only = true;
-        for (const auto& scope : open) {
+        for (std::size_t depth = 0; depth < open.size(); ++depth) {
+            const auto& scope = open[depth];
             if (!scope.has_value()) {
-                namespaces_only = false;
+                namespaces_only =
+                    site.member && std::none_of(open.begin() + static_cast<std::ptrdiff_t>(depth), open.end(),
+                                                [](const auto& inner) { return inner.has_value(); });
                 break;
             }
             for (const NamespaceStep& step : *scope) {
@@ -108,6 +116,23 @@ FormalScopes formal_scopes(const TokenStream& stream, const Syntax& syntax, cons
                     transparent.push_back(path);
                 }
             }
+        }
+
+        // A class can hold no namespace, so what a Law or a proof in one states
+        // nominates, in each function body, the formal namespaces a declaration
+        // of its class would see: lookup finds a member of the class first, and
+        // then a Law where an ordinary declaration of the namespace would be
+        // (C++ [namespace.udir], SPEC.md LAW-008).
+        if (site.member) {
+            std::string directives;
+            for (const std::vector<NamespaceStep>& other : created) {
+                if (namespaces_only && sees(path, other)) {
+                    directives += "using namespace " + name_of(other) + "; ";
+                }
+            }
+            (site.law ? scopes.law_directives[site.index] : scopes.proof_directives[site.index]) =
+                std::move(directives);
+            continue;
         }
 
         std::string text = "\nnamespace " + name_of(path) + " {";

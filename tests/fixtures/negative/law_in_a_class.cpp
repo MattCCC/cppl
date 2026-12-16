@@ -1,9 +1,9 @@
 // SPEC: LAW-005, LAW-008
-// A Law in a class would be a member that member lookup could find: the
-// detection idiom below would see it in the program verified and not in the
-// program run, and the specialization of `g` verified would not be the one run.
-// This implementation recognizes Laws at namespace scope only, where they are
-// projected out of ordinary lookup, so one in a class is refused by name.
+// A Law in a class is no member that member lookup finds. The detection idiom
+// below would otherwise see it in the program verified and not in the program
+// run, and the specialization of `g` verified would not be the one run. The
+// Law is stated under a name ordinary C++ cannot write, so `g<2>` is verified,
+// which is what runs, and its contract is false.
 #include <cstdio>
 #include <type_traits>
 #include <utility>

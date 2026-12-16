@@ -80,6 +80,14 @@ enum class Completeness : std::uint8_t {
     UnterminatedBody,
 };
 
+// The class a Law or a proof is declared in, where it is declared in one
+// (GRAMMAR.md 36, 37). What it states is stated of an object of that class,
+// through `this` and ordinary member lookup (SPEC.md LAW-006).
+struct ClassScope {
+    std::size_t body = 0; // the byte after the `{` of the class, which no other class shares
+    std::string name;
+};
+
 // law name(parameters) proves (proposition);   (SPEC.md 10.1, GRAMMAR.md 3)
 struct LawDeclaration {
     std::string name;
@@ -97,6 +105,8 @@ struct LawDeclaration {
     // Whether the author wrote `trusted law` (SPEC.md 27): the proposition is
     // assumed, not proved, and is reported as an explicit trusted assumption.
     bool trusted = false;
+
+    std::optional<ClassScope> owner;
 
     [[nodiscard]] const Clause* proposition() const;
 
@@ -259,6 +269,7 @@ struct ProofDeclaration {
     source::ByteSpan proposition;
     source::SourceLocation proposition_location;
     std::vector<ProofStatement> statements;
+    std::optional<ClassScope> owner;
 };
 
 // A parameter's type written with a placeholder, the `C auto` of

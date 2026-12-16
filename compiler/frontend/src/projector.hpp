@@ -133,6 +133,13 @@ std::string spelled_indices(const TokenStream& stream, const RefinementType& ref
 struct FormalScopes {
     std::vector<std::string> laws;   // the text opening each Law's namespace
     std::vector<std::string> proofs; // and each proof's
+
+    // A Law or a proof declared in a class stands in no formal namespace: it is
+    // a member of its class, and what it states sees the formal namespaces its
+    // class would. Its text here opens nothing, and these are the
+    // using-directives the body of each of its declarations begins with.
+    std::vector<std::string> law_directives;
+    std::vector<std::string> proof_directives;
 };
 
 // Defined in projection_scopes.cpp.
@@ -239,6 +246,20 @@ struct Projector {
     [[nodiscard]] std::string probe_qualifier() const {
         return implicit_object ? std::string(" const") : std::string();
     }
+
+    // The using-directives every generated body begins with: those of a
+    // class-scope Law or proof (`FormalScopes`), and none for any other.
+    std::string body_directives;
+
+    // Defined in class_laws.cpp: the laws of a class a declaration of it may
+    // name, the name the projection of one has, and the text of a declaration
+    // naming them so.
+    [[nodiscard]] std::vector<std::string_view> class_laws(const std::optional<ClassScope>& owner,
+                                                           std::size_t offset) const;
+    [[nodiscard]] std::string class_law_name(std::string_view name) const;
+    Generated naming_class_laws(const Generated& text, const std::vector<std::string_view>& names,
+                                const source::SourceLocation& at);
+    [[nodiscard]] Generated in_class_scope(const Generated& declarations, const source::ByteSpan& span) const;
 
     // A declaration becomes an ordinary C++ function stating the proposition it
     // carries, emitted where the declaration stood. Everything after this point

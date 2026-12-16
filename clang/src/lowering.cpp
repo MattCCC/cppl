@@ -449,7 +449,10 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     }
     function.hidden_state = thread_local_in(members[body_index]);
 
-    const std::vector<CXCursor> statements = children_of(members[body_index]);
+    const std::vector<CXCursor> statements =
+        !invariant_prefix.empty() && !executable_state && function.name.starts_with(invariant_prefix)
+            ? stated_statements(members[body_index])
+            : children_of(members[body_index]);
     // The body reads a selection as the arm the route being lowered chose.
     Signature routed = signature;
     BodyLowering lowering{.signature = routed,

@@ -501,13 +501,10 @@ struct Recognizer {
         return std::ranges::all_of(scopes, [](ScopeKind kind) { return kind == ScopeKind::Namespace; });
     }
     // GRAMMAR.md 36/38: Laws, proofs and verified member contracts also have
-    // class scope. This implementation verifies a member function's contract
-    // (`at_member_scope` below) but not a Law or a proof declared in a class -
-    // Compile mode keeps rejecting those exactly as before, unchanged by this
-    // predicate - while the formatter (Edit mode) still needs to see and
-    // canonically lay out the construct a developer wrote, the same way it
-    // lays out any other syntactically well-formed but semantically
-    // unsupported input.
+    // class scope, directly in a class (`at_member_scope` below). The formatter
+    // (Edit mode) also lays out a construct Compile mode refuses where it
+    // stands, a trusted Law in a class say, the way it lays out any other
+    // syntactically well-formed but semantically unsupported input.
     [[nodiscard]] bool at_layout_scope() const {
         return std::ranges::all_of(
             scopes, [](ScopeKind kind) { return kind == ScopeKind::Namespace || kind == ScopeKind::Class; });
@@ -566,6 +563,8 @@ struct Recognizer {
     // Whether each scope is a class template's, or a class's nested in one,
     // beside `scopes`: a member function there is instantiated with its class.
     std::vector<bool> scope_templates;
+    // The byte after each scope's `{`, beside `scopes`: which scope it is.
+    std::vector<std::size_t> scope_bodies;
     // Where each template is declared at namespace scope, by its first
     // `template`. Only a verified template declared without its body has them
     // read, for the definition that supplies it.

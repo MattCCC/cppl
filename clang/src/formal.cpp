@@ -719,7 +719,7 @@ void extract_formal(Function& function, CXCursor cursor, const Signature& signat
             function.written_effect = std::move(*effect);
             return;
         }
-        const auto statements = children_of(child);
+        const auto statements = stated_statements(child);
         if (statements.size() != 1)
             return;
         // A capability probe states no value, so its body is the projected call

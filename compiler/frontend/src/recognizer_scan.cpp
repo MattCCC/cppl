@@ -111,6 +111,36 @@ void Recognizer::read_declarations() {
                                    "it without them (RFC 0032 CLI-029)");
         return true;
     };
+    // A Law and a proof stand at namespace scope or directly in a class that
+    // does (GRAMMAR.md 36). One in a class is stated of an object of that class,
+    // which is recorded, so that class has to be one: a class template's members
+    // are stated for no object until it is specialized, and a claim about a
+    // class with no name could not be told apart from another's.
+    const auto admitted_at = [&](std::size_t keyword, const std::string& subject, std::optional<ClassScope>& owner) {
+        if (at_namespace_scope()) {
+            return true;
+        }
+        if (!at_member_scope()) {
+            report(engine, stream, tokens[keyword], diagnostics::Category::UnsupportedSemantics,
+                   subject + " is declared outside namespace scope and class scope",
+                   "Laws and proofs stand at namespace scope, or directly in a class declared there (GRAMMAR.md 36)");
+            return false;
+        }
+        if (scope_templates.back()) {
+            report(engine, stream, tokens[keyword], diagnostics::Category::UnsupportedSemantics,
+                   subject + " is declared in a class template, whose objects exist only for each specialization",
+                   "this implementation states a class-scope Law of the objects of one class; declare it in an "
+                   "explicit specialization, or at namespace scope over a specialization's object");
+            return false;
+        }
+        if (scope_names.back().empty()) {
+            report(engine, stream, tokens[keyword], diagnostics::Category::UnsupportedSemantics,
+                   subject + " is declared in a class with no name", "name the class whose objects it is stated of");
+            return false;
+        }
+        owner = ClassScope{scope_bodies.back(), std::string(scope_names.back())};
+        return true;
+    };
     std::size_t index = 0;
     while (index < tokens.size() && tokens[index].kind != TokenKind::EndOfFile) {
         if (tokens[index].is_punctuator("{")) {
@@ -120,6 +150,7 @@ void Recognizer::read_declarations() {
             const bool in_template = !scope_templates.empty() && scope_templates.back();
             scope_templates.push_back(scopes.back() == ScopeKind::Class &&
                                       (in_template || class_template_before(tokens, index)));
+            scope_bodies.push_back(tokens[index].span.end());
             open_scope(index);
             ++index;
             continue;
@@ -129,6 +160,7 @@ void Recognizer::read_declarations() {
                 scopes.pop_back();
                 scope_names.pop_back();
                 scope_templates.pop_back();
+                scope_bodies.pop_back();
                 close_scope(index);
             }
             ++index;
@@ -360,14 +392,10 @@ void Recognizer::read_declarations() {
             std::size_t next = index + 1;
             if (try_law(stream, index, engine, law, next, body, mode)) {
                 if (!law.name.empty() && !refused_linkage(index, "a law")) {
-                    if (!at_namespace_scope()) {
-                        report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
-                               "law '" + law.name + "' is declared outside namespace scope",
-                               "this implementation recognizes laws at namespace scope only");
-                    }
-                    if (at_namespace_scope() || (tolerant && at_layout_scope())) {
+                    if (admitted_at(index, "law '" + law.name + "'", law.owner) || (tolerant && at_layout_scope())) {
                         if (!body.name.empty()) {
                             body.inline_law = syntax.laws.size();
+                            body.owner = law.owner;
                             syntax.proofs.push_back(std::move(body));
                         }
                         syntax.laws.push_back(std::move(law));
@@ -387,12 +415,8 @@ void Recognizer::read_declarations() {
             std::size_t next = index + 1;
             if (try_proof(stream, index, engine, proof, next, mode)) {
                 if (!proof.name.empty() && !refused_linkage(index, "a proof")) {
-                    if (!at_namespace_scope()) {
-                        report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
-                               "proof '" + proof.name + "' is declared outside namespace scope",
-                               "this implementation recognizes proofs at namespace scope only");
-                    }
-                    if (at_namespace_scope() || (tolerant && at_layout_scope())) {
+                    if (admitted_at(index, "proof '" + proof.name + "'", proof.owner) ||
+                        (tolerant && at_layout_scope())) {
                         syntax.proofs.push_back(std::move(proof));
                     }
                 }

@@ -13,6 +13,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cppl::frontend {
@@ -25,6 +26,12 @@ struct MembershipProbe {
     source::SourceLocation location;
 };
 
+// What the name of the member function a class-scope Law is projected into has
+// between the generated prefix and the Law's own name. Ordinary C++ cannot write
+// the whole, so member lookup never finds the Law (SPEC.md LAW-008), and the
+// bridge names the Law as it was written.
+inline constexpr std::string_view kClassLawWord = "law_";
+
 // The ordinary C++ function a Law is projected into so that Clang resolves its
 // specification expression: name lookup, overload resolution, conversions and
 // canonical types all come from Clang rather than from C++L (SPEC.md 7.3).
@@ -32,7 +39,9 @@ struct MembershipProbe {
 // It carries the Law's own name, so a proof can name it through C++ lookup, but
 // it is declared in a formal namespace nested in its C++ scope that only the
 // projections of Laws and proofs look into: ordinary C++ never finds a Law
-// (GRAMMAR.md 46, SPEC.md LAW-008).
+// (GRAMMAR.md 46, SPEC.md LAW-008). A Law declared in a class is projected into
+// a `const` member function of that class, under a name of its own
+// (`kClassLawWord`).
 struct SpecificationFunction {
     std::string name;
     std::size_t law_index = 0;
@@ -64,6 +73,12 @@ struct ProofFunction {
     // Subjects and named labels of cases, in depth-first source order.
     std::vector<std::string> case_names;
     std::vector<MembershipProbe> dependent_parameters = {};
+
+    // For a proof declared in a class, a member function of it with no
+    // parameters: those the bridge gives it are the places of the object the
+    // proof is stated of, which stand before the written ones in every function
+    // above (SPEC.md LAW-006). Empty for a proof at namespace scope.
+    std::string object_probe = {};
 };
 
 // The ordinary C++ functions a verified function's contract is projected into.

@@ -6,6 +6,7 @@
 # (SPEC.md 3.2).
 add_library(cppl_frontend STATIC
     src/admissible.cpp
+    src/class_laws.cpp
     src/domains.cpp
     src/entry_values.cpp
     src/formal_projection.cpp

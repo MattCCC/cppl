@@ -91,6 +91,18 @@ bool conjoins_capabilities(const clangbridge::Function& function) {
     return !function.capabilities.empty() && function.returned_value.has_value();
 }
 
+bool refuse_refined_object(const clangbridge::Function& function, const source::SourceLocation& written,
+                           const std::string& subject, diagnostics::Engine& engine) {
+    if (function.object_premises.empty()) {
+        return false;
+    }
+    report(engine, diagnostics::Category::UnsupportedSemantics, written,
+           subject + " is stated of an object with a member whose type states a refinement of the whole",
+           "this implementation states no premise of that member's validity for a Law; state the Law at namespace "
+           "scope over the members it names (SPEC.md LAW-006)");
+    return true;
+}
+
 void report_conjoined_capabilities(diagnostics::Engine& engine, const source::SourceLocation& written,
                                    const std::string& subject) {
     report(engine, diagnostics::Category::UnsupportedSemantics, written,
@@ -913,7 +925,8 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
 
         const std::optional<std::vector<vir::Parameter>> parameters =
             convert_parameters(*function, engine, "proof '" + declaration.name + "'");
-        if (!parameters.has_value()) {
+        if (!parameters.has_value() || refuse_refined_object(*function, declaration.proposition_location,
+                                                             "proof '" + declaration.name + "'", engine)) {
             continue;
         }
 

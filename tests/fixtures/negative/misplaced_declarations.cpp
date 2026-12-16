@@ -1,4 +1,4 @@
-// Specification declarations are recognized at namespace scope only.
+// Specification declarations are not recognized in a block.
 //
 // A Law, proof, refinement type, pure function or verified function is a
 // unit-level declaration, so that the trust report can name what it covers. One

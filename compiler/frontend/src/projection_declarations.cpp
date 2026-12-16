@@ -150,11 +150,18 @@ void Projector::project_laws(const FormalScopes& formal) {
             continue;
         }
 
+        // A Law of a class is a `const` member of it, stating its proposition
+        // of the object it is called on (class_laws.cpp).
+        implicit_object = law.owner.has_value();
+        body_directives = formal.law_directives[index];
+        const std::vector<std::string_view> applied = class_laws(law.owner, law.range.span.offset);
+
         SpecificationFunction projected{law.name, index, {}};
         const auto dependent = detail::dependent_parameters(
             stream, law.parameters, {false, &syntax, options.generated_prefix, options.unit_key});
         const auto parameters = formal_parameters(law.parameters, dependent);
-        Generated replacement = emit(law.name, parameters, proposition->expression, law.keyword_location, law.end_line,
+        Generated replacement = emit(implicit_object ? class_law_name(law.name) : law.name, parameters,
+                                     proposition->expression, law.keyword_location, law.end_line,
                                      &projected.analysis_offset, &projected.proposition_probe);
         const auto suffix = "law_" + std::to_string(index) + (options.unit_key.empty() ? "" : "_" + options.unit_key);
         replacement += dependent_parameter_probes(law.parameters, dependent, {}, suffix, law.end_line,
@@ -170,11 +177,21 @@ void Projector::project_laws(const FormalScopes& formal) {
                 emit(projected.premise_name, parameters, premise->expression, premise->location, law.end_line);
         }
 
-        projected.analysis_offset += formal.laws[index].size();
-        edits.push_back(generated_edit(law.range.span, in_formal_scope(formal.laws[index], replacement, law.range.span),
-                                       projection.specification_functions.size()));
+        if (implicit_object) {
+            // The name of the Law's own function stands before everything the
+            // Law writes, so naming other laws there moves it nowhere.
+            replacement =
+                in_class_scope(naming_class_laws(replacement, applied, law.keyword_location), law.range.span);
+        } else {
+            replacement = in_formal_scope(formal.laws[index], replacement, law.range.span);
+            projected.analysis_offset += formal.laws[index].size();
+        }
+        edits.push_back(
+            generated_edit(law.range.span, std::move(replacement), projection.specification_functions.size()));
         projection.specification_functions.push_back(std::move(projected));
     }
+    implicit_object = false;
+    body_directives.clear();
 }
 
 void Projector::project_proofs(const FormalScopes& formal) {
@@ -185,11 +202,11 @@ void Projector::project_proofs(const FormalScopes& formal) {
     const auto emit_expression = [this](std::string_view name, const Generated& parameters,
                                         const source::ByteSpan& expression) {
         Generated head;
-        head += "[[maybe_unused]] static decltype(auto) ";
+        head += declaration_prefix() + "decltype(auto) ";
         head += name;
         head += "(";
         head += parameters;
-        head += ") { return (";
+        head += ")" + probe_qualifier() + " { " + body_directives + "return (";
         head += at_written_position(stream, expression);
         head += "); }\n";
         return head;
@@ -198,6 +215,15 @@ void Projector::project_proofs(const FormalScopes& formal) {
     for (std::size_t index = 0; index < syntax.proofs.size(); ++index) {
         const ProofDeclaration& proof = syntax.proofs[index];
         blank(projection.runtime, proof.range.span, stream);
+
+        // A proof of a class is stated of the object its `const` members are
+        // called on, as a Law of it is (class_laws.cpp).
+        implicit_object = proof.owner.has_value();
+        body_directives = formal.proof_directives[index];
+        const std::vector<std::string_view> applied = class_laws(proof.owner, proof.range.span.offset);
+        const auto naming_laws = [&](const Generated& stated) {
+            return naming_class_laws(stated, applied, proof.keyword_location);
+        };
 
         const std::string suffix = std::to_string(index) + (options.unit_key.empty() ? "" : "_" + options.unit_key);
 
@@ -217,16 +243,25 @@ void Projector::project_proofs(const FormalScopes& formal) {
         const std::string completion_helper = options.generated_prefix + "completes_" + suffix;
         replacement += "template<class F, class = void> struct ";
         replacement += completion_helper;
-        replacement += " { static constexpr bool value = false; };\ntemplate<class R, class... A> struct ";
+        replacement += " { static constexpr bool value = false; };\n";
+        replacement += implicit_object ? "template<class R, class C, class... A> struct "
+                                       : "template<class R, class... A> struct ";
         replacement += completion_helper;
-        replacement += "<R (*)(A...), decltype(void(sizeof(R)))> { static constexpr bool value = true; };\n";
+        replacement += implicit_object ? "<R (C::*)(A...) const" : "<R (*)(A...)";
+        replacement += ", decltype(void(sizeof(R)))> { static constexpr bool value = true; };\n";
+        if (implicit_object) {
+            projected.object_probe = options.generated_prefix + "object_" + suffix;
+            replacement += line_directive(proof.keyword_location.line, proof.keyword_location.file);
+            replacement += declaration_prefix() + "bool " + projected.object_probe + "()" + probe_qualifier() +
+                           " { return true; }\n";
+        }
         const auto dependent = detail::dependent_parameters(
             stream, proof.parameters, {false, &syntax, options.generated_prefix, options.unit_key});
         const auto proof_parameters = formal_parameters(proof.parameters, dependent);
-        replacement +=
-            emit(projected.name, proof_parameters, proof.proposition, proof.keyword_location, proof.end_line);
-        replacement += dependent_parameter_probes(proof.parameters, dependent, {}, "proof_" + suffix, proof.end_line,
-                                                  projected.dependent_parameters);
+        replacement += naming_laws(
+            emit(projected.name, proof_parameters, proof.proposition, proof.keyword_location, proof.end_line));
+        replacement += naming_laws(dependent_parameter_probes(proof.parameters, dependent, {}, "proof_" + suffix,
+                                                              proof.end_line, projected.dependent_parameters));
 
         const auto emit_steps = [&](auto&& self, const std::vector<ProofStatement>& statements,
                                     const Generated& parameters) -> void {
@@ -235,19 +270,31 @@ void Projector::project_proofs(const FormalScopes& formal) {
                                                   std::vector<std::string>& names, std::string_view kind) {
                     std::string name =
                         options.generated_prefix + std::string(kind) + suffix + "_" + std::to_string(names.size());
-                    replacement += line_directive(at.line, proof.keyword_location.file);
-                    replacement += emit_expression(name, parameters, span);
-                    replacement += line_directive(proof.end_line, proof.keyword_location.file);
+                    Generated probe;
+                    probe += line_directive(at.line, proof.keyword_location.file);
+                    probe += emit_expression(name, parameters, span);
+                    probe += line_directive(proof.end_line, proof.keyword_location.file);
+                    replacement += naming_laws(probe);
                     names.push_back(std::move(name));
                 };
                 if (statement.kind == ProofStatementKind::Cases || statement.kind == ProofStatementKind::Decompose) {
                     expression_probe(statement.proposition, statement.location, projected.case_names, "case_");
                     const std::string subject_probe = projected.case_names.back();
-                    replacement += "static_assert(";
-                    replacement += completion_helper;
-                    replacement += "<decltype(&";
-                    replacement += subject_probe;
-                    replacement += ")>::value || true);\n";
+                    if (implicit_object) {
+                        // Inside a class the probe's deduced type is known only
+                        // once the class is complete, which it is in the body of
+                        // a member declared after it.
+                        replacement += "[[maybe_unused]] static bool " + options.generated_prefix + "completed_" +
+                                       suffix + "_" + std::to_string(projected.case_names.size()) + "() { return " +
+                                       completion_helper + "<decltype(&" + proof.owner->name + "::" + subject_probe +
+                                       ")>::value; }\n";
+                    } else {
+                        replacement += "static_assert(";
+                        replacement += completion_helper;
+                        replacement += "<decltype(&";
+                        replacement += subject_probe;
+                        replacement += ")>::value || true);\n";
+                    }
                     for (const ProofArm& arm : statement.arms) {
                         // A label that is a C++ expression is resolved by Clang,
                         // like every other expression a proof mentions. A
@@ -311,12 +358,14 @@ void Projector::project_proofs(const FormalScopes& formal) {
                 std::string name = options.generated_prefix + "assumption_" + suffix + "_" +
                                    std::to_string(projected.assumption_names.size());
                 if (detail::contains_formal_syntax(stream, statement.proposition)) {
-                    replacement +=
-                        emit(name, parameters, statement.proposition, statement.proposition_location, proof.end_line);
+                    replacement += naming_laws(
+                        emit(name, parameters, statement.proposition, statement.proposition_location, proof.end_line));
                 } else {
-                    replacement += line_directive(statement.proposition_location.line, proof.keyword_location.file);
-                    replacement += emit_expression(name, parameters, statement.proposition);
-                    replacement += line_directive(proof.end_line, proof.keyword_location.file);
+                    Generated probe;
+                    probe += line_directive(statement.proposition_location.line, proof.keyword_location.file);
+                    probe += emit_expression(name, parameters, statement.proposition);
+                    probe += line_directive(proof.end_line, proof.keyword_location.file);
+                    replacement += naming_laws(probe);
                 }
                 projected.assumption_names.push_back(std::move(name));
                 // A `let` body is read after the proposition it proves, so its
@@ -327,10 +376,14 @@ void Projector::project_proofs(const FormalScopes& formal) {
         };
         emit_steps(emit_steps, proof.statements, proof_parameters);
 
-        edits.push_back(
-            generated_edit(proof.range.span, in_formal_scope(formal.proofs[index], replacement, proof.range.span)));
+        edits.push_back(generated_edit(proof.range.span,
+                                       implicit_object
+                                           ? in_class_scope(replacement, proof.range.span)
+                                           : in_formal_scope(formal.proofs[index], replacement, proof.range.span)));
         projection.proof_functions.push_back(std::move(projected));
     }
+    implicit_object = false;
+    body_directives.clear();
 }
 
 // The declarations that name `probes` inside the body of `verified`, each
