@@ -38,6 +38,14 @@ bool declared_non_throwing(CXCursor function) {
     }
 }
 
+// Whether an exception leaving `function`, whose body is lowered, is taken to
+// end the program: one declared not to throw, a computed specification taken
+// to be so.
+bool ends_the_program(CXCursor function) {
+    return declared_non_throwing(function) || clang_getCursorExceptionSpecificationType(function) ==
+                                                  CXCursor_ExceptionSpecificationKind_ComputedNoexcept;
+}
+
 // A site at `cursor` itself that may end by an exception: a call of a
 // function not declared not to throw, a `new`, which may throw
 // std::bad_alloc, a `dynamic_cast` to a reference, which may throw
@@ -540,8 +548,7 @@ void BodyLowering::expose_calls(CXCursor statement, const Continuation& next, co
 // which would end the program (SPEC.md CLASS-004, CLASS-005,
 // DEFINEDBEHAVIOR-026).
 std::vector<Function::ExposedCall> BodyLowering::construction_sites(const ConstructionPlan& plan) const {
-    const bool terminates = declared_non_throwing(function) || clang_getCursorExceptionSpecificationType(function) ==
-                                                                   CXCursor_ExceptionSpecificationKind_ComputedNoexcept;
+    const bool terminates = ends_the_program(function);
     std::vector<Function::ExposedCall> exposed;
     for (const ConstructionStep& step : plan.steps) {
         const CXCursor evaluated = step.subobject_call.value_or(step.written);
@@ -615,6 +622,15 @@ std::vector<Function::ExposedCall> BodyLowering::body_throwing_sites(CXCursor ro
     Scan scan{this, {}};
     clang_visitChildren(root, Scan::visit, &scan);
     return std::move(scan.sites);
+}
+
+// The sites of the definition `root` of a function declared not to throw, any
+// of which would end the program by an exception reaching the function's end:
+// elaboration refuses each not shown not to end by one, so such a function
+// calls a verified one only where the callee's own body shows that no
+// exception leaves it (SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002).
+std::vector<Function::ExposedCall> BodyLowering::terminating_sites(CXCursor root) const {
+    return ends_the_program(function) ? body_throwing_sites(root) : std::vector<Function::ExposedCall>{};
 }
 
 } // namespace cppl::clangbridge::detail
