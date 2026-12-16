@@ -1,14 +1,32 @@
 # cppl-dev
 
 Utilities for projects that use **C++L - C++ with Laws**. `cppl-dev` is a client
-of the compiler: it reads the documents `cppl` writes and decides nothing about
-a proof. It is installed beside the compiler, except on Windows.
+of the compiler: it runs `cppl`, reads the documents it writes, and decides nothing
+about a proof. It is installed beside the compiler, except on Windows.
 
 Every command writes JSON to standard output unless it says otherwise, and exits
 0 on success, 1 when it found something to review, and 2 when the command line
 is wrong or the command could not be carried out.
 
+A command that runs the compiler runs the `cppl` on `PATH`, or the one
+`--cppl=<path>` names.
+
 ---
+
+## Checking an installation
+
+```sh
+cppl-dev doctor
+cppl-dev doctor --matrix --cppl=/opt/cppl/bin/cppl
+```
+
+`doctor` gives the compiler a function that keeps its contract and one that breaks
+it, and exits 1 unless the first is proven and the second refused. `--matrix` does
+so in C++17, C++20 and C++23 instead of C++20 alone. It also says whether
+`cppl-format`, `cppl-lsp` and `cppl-recheck` answer, beside the compiler when that
+was named by a path; a missing one is reported and is no failure.
+
+It shows that the installation works. It does not test the compiler.
 
 ## Trust reports
 

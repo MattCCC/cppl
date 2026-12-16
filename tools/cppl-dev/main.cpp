@@ -1,4 +1,7 @@
+#include "cppl/devtools/compiler.hpp"
+#include "cppl/devtools/doctor.hpp"
 #include "cppl/devtools/files.hpp"
+#include "cppl/devtools/process.hpp"
 #include "cppl/devtools/report.hpp"
 #include "cppl/devtools/snapshot.hpp"
 #include "cppl/json/json.hpp"
@@ -8,6 +11,7 @@
 #include <cstddef>
 #include <exception>
 #include <iostream>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,6 +19,11 @@
 namespace {
 
 namespace dev = cppl::devtools;
+
+// Options a command takes beyond --help and --version.
+constexpr unsigned kNone = 0;
+constexpr unsigned kCompiler = 1U << 0U;
+constexpr unsigned kMatrix = 1U << 1U;
 
 constexpr int kReview = 1;
 constexpr int kError = 2;
@@ -32,16 +41,25 @@ Trust reports, as 'cppl --cppl-emit-trust-report=<file>' writes them:
   snapshot-summary <snapshot>            Summarize each unit of a snapshot.
   snapshot-diff <before> <after>         Compare two snapshots, unit by unit.
 
+The installation:
+  doctor [--matrix]                      Check that the compiler accepts a kept
+                                         contract and refuses a broken one, with
+                                         --matrix in C++17, C++20 and C++23.
+
 Options:
+  --cppl=<path>                          The compiler to run (default: 'cppl' on PATH).
   -h, --help                             Print this help.
   --version                              Print the version.
 
-Exits 0 on success, 1 if a comparison found something to review, and 2 if the
+Exits 0 on success, 1 if a comparison found something to review or the compiler
+failed a check, and 2 if the
 command line is wrong or the command could not be carried out.
 )";
 
 struct Request {
     std::vector<std::string> arguments;
+    unsigned options = kNone;
+    std::string compiler = "cppl";
 };
 
 void print(const cppl::json::Value& value) {
@@ -84,19 +102,29 @@ int snapshot_diff(const Request& request) {
     return comparison.review_required ? kReview : 0;
 }
 
+int doctor(const Request& request) {
+    const std::span<const std::string_view> all = dev::kStandards;
+    const dev::Diagnosis diagnosis =
+        dev::diagnose(dev::Compiler(request.compiler), (request.options & kMatrix) != 0 ? all : all.subspan(1, 1));
+    print(diagnosis.details);
+    return diagnosis.healthy ? 0 : kReview;
+}
+
 struct Command {
     std::string_view name;
     std::size_t arguments;
+    unsigned options;
     int (*run)(const Request&);
 };
 
 constexpr std::array kCommands = {
-    Command{"summary", 1, summary},
-    Command{"diff", 2, diff},
-    Command{"badge", 1, badge},
-    Command{"snapshot", 2, snapshot},
-    Command{"snapshot-summary", 1, snapshot_summary},
-    Command{"snapshot-diff", 2, snapshot_diff},
+    Command{"summary", 1, kNone, summary},
+    Command{"diff", 2, kNone, diff},
+    Command{"badge", 1, kNone, badge},
+    Command{"snapshot", 2, kNone, snapshot},
+    Command{"snapshot-summary", 1, kNone, snapshot_summary},
+    Command{"snapshot-diff", 2, kNone, snapshot_diff},
+    Command{"doctor", 0, kCompiler | kMatrix, doctor},
 };
 
 int usage(const std::string& problem) {
@@ -116,10 +144,17 @@ int run(int argc, char** argv) {
             std::cout << "cppl-dev " CPPL_VERSION "\n";
             return 0;
         }
-        if (argument.starts_with("-")) {
+        constexpr std::string_view kCompilerOption = "--cppl=";
+        if (argument.starts_with(kCompilerOption) && argument.size() > kCompilerOption.size()) {
+            request.compiler = argument.substr(kCompilerOption.size());
+            request.options |= kCompiler;
+        } else if (argument == "--matrix") {
+            request.options |= kMatrix;
+        } else if (argument.starts_with("-")) {
             return usage("unknown option '" + argument + "'");
+        } else {
+            request.arguments.push_back(argument);
         }
-        request.arguments.push_back(argument);
     }
     if (request.arguments.empty()) {
         return usage("no command");
@@ -134,6 +169,9 @@ int run(int argc, char** argv) {
         return usage("'" + name + "' takes " + std::to_string(command->arguments) + " argument" +
                      (command->arguments == 1 ? "" : "s"));
     }
+    if ((request.options & ~command->options) != 0) {
+        return usage("'" + name + "' does not take an option given");
+    }
     return command->run(request);
 }
 
@@ -141,6 +179,7 @@ int run(int argc, char** argv) {
 
 int main(int argc, char** argv) {
     try {
+        dev::forward_interrupts();
         return run(argc, argv);
     } catch (const std::exception& error) {
         std::cerr << "cppl-dev: " << error.what() << '\n';
