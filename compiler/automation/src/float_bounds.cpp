@@ -321,17 +321,12 @@ class Bounds {
         if (!bounds) {
             return std::nullopt;
         }
-        const auto rounded = [&](const k::Term& endpoint) {
-            return k::normalize(*search_.context, f1(k::FloatOp::FOfInt, type, endpoint), k::CoreLimits{});
-        };
-        auto low = rounded(bounds->low);
-        auto high = rounded(bounds->high);
-        if (!low || !high || !closed(*low) || !closed(*high)) {
-            return std::nullopt;
-        }
+        // The bounds stay as the row states them, which the kernel matches as written.
+        const k::Term low = f1(k::FloatOp::FOfInt, type, bounds->low);
+        const k::Term high = f1(k::FloatOp::FOfInt, type, bounds->high);
         auto below = apply(kFromInteger, type, {bounds->low, operand}, {std::move(bounds->below)}, bounds->type);
         auto above = apply(kFromInteger, type, {operand, bounds->high}, {std::move(bounds->above)}, bounds->type);
-        return finish(term, type, *low, std::move(below), *high, std::move(above));
+        return finish(term, type, low, std::move(below), high, std::move(above));
     }
 
     // `term`'s finiteness from its bounds, once both are finite literals.
