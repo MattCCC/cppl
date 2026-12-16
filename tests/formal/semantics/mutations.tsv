@@ -1,0 +1,52 @@
+# Deliberate errors the semantics gate has to find, run by
+# tools/formal/test_native_semantics.sh on copies. Each changes one place: the
+# anchor occurs once in the file (\n is a line break, \t a tab), the changed
+# tree builds, and the named probe, which agrees without the change, does not
+# agree with it.
+#
+# side: native changes the kernel or a probe, formal the definition of C++.
+#
+#id	side	file	suite	probe	anchor	replacement
+divide-sign	native	kernel/src/types.cpp	kernel	kernel_divide	(numerator < 0) != (denominator < 0)	(numerator < 0)
+remainder-sign	native	kernel/src/types.cpp	kernel	kernel_remainder	numerator < 0 ? ~rest + 1 : rest	denominator < 0 ? ~rest + 1 : rest
+division-step	native	kernel/src/types.cpp	kernel	kernel_divide	if (rest >= denominator) {	if (rest > denominator) {
+width-bound	native	kernel/src/types.cpp	kernel	kernel_type_classes	type.width <= 64	type.width <= 65
+minimum-exponent	native	kernel/src/types.cpp	kernel	kernel_minimum	return -(Wide{1} << (type.width - 1));	return -(Wide{1} << (type.width - 1)) + 1;
+maximum-unsigned	native	kernel/src/types.cpp	kernel	kernel_maximum	return (Wide{1} << type.width) - 1;	return (Wide{1} << type.width);
+representable-bound	native	kernel/src/types.cpp	kernel	kernel_representable	value <= kUnboundedMagnitude	value < kUnboundedMagnitude
+builder-fuel-leaks	native	kernel/include/cppl/kernel/builder_fuel.hpp	kernel	builder_fuel	++fuel_.remaining_;	(void)fuel_;
+frame-read-past-end	native	kernel/include/cppl/kernel/frame_buffer.hpp	kernel	frame_bounds	if (index >= size_)	if (index > size_)
+frame-keeps-removed	native	kernel/include/cppl/kernel/frame_buffer.hpp	kernel	frame_script	if (size_ == 0)\n            throw InvalidFrameAccess{};	if (size_ == 0)\n            return;
+table-ignores-order	native	kernel/include/cppl/kernel/ordered_table.hpp	kernel	table_script	if (Less{}(key, root->row.first)) {\n            result = 	if (!Less{}(key, root->row.first) && Less{}(root->row.first, key)) {\n            result = 
+table-loses-subtree	native	kernel/include/cppl/kernel/ordered_table.hpp	kernel	table_script	root->left = std::move(old->left);\n                root->right	root->right
+shift-cutoff	native	kernel/src/substitution.cpp	kernel	shift_under_binder	shift(*quantified->body, amount, checked_index_add(cutoff, 1))	shift(*quantified->body, amount, cutoff)
+instantiate-lift	native	kernel/src/substitution.cpp	kernel	instantiate_variable	return shift(argument, depth, 0);	return shift(argument, 0, 0);
+box-shares	native	kernel/include/cppl/kernel/box.hpp	language	box_copies_deeply	Box(const Box& other) : value_(std::make_unique<T>(other.get())) {}	Box(const Box& other) : value_(const_cast<Box&>(other).value_.release()) {}
+scope-ends-late	native	probes/lifetime.cpp	language	block_scopes	        {\n            const Guard inner(log, i + 8U);\n            if (i + 1U == a)\n                continue;	        const Guard inner(log, i + 8U);\n        {\n            if (i + 1U == a)\n                continue;
+signed-overflow-wraps	formal	NativeCxxInteger	arithmetic	arithmetic_i32_i32	| _ => if in_kind k z then Some (k, z) else None	| _ => if in_kind k z then Some (k, z) else Some (k, convert k z)
+equal-rank-signed	formal	NativeCxxInteger	arithmetic	arithmetic_i32_u32	if x <=? y then KU y else KI x	if x <? y then KU y else KI x
+floored-division	formal	NativeCxxInteger	arithmetic	arithmetic_i32_i32	BDiv => if y =? 0 then None else represent c (Z.quot x y)	BDiv => if y =? 0 then None else represent c (Z.div x y)
+remainder-of-minimum	formal	NativeCxxInteger	arithmetic	arithmetic_i32_i32	match represent c (Z.quot x y) with Some _ => represent c (Z.rem x y) | None => None end	represent c (Z.rem x y)
+shift-by-width	formal	NativeCxxInteger	arithmetic	arithmetic_u32_u32	(0 <=? n) && (n <? b)	(0 <=? n) && (n <=? b)
+narrow-promotion	formal	NativeCxxInteger	arithmetic	arithmetic_u8_u8	| KU b => Some (if b <? 32 then KI 32 else k)	| KU b => Some k
+complement-of-signed	formal	NativeCxxInteger	arithmetic	unary_i32	| Some a => represent a (Z.lnot x)	| Some a => represent a (- x)
+allocation-never-fails	formal	NativeCxxMachine	language	vector_copy_refused	if refuse (next s) then Some (Raised t AllocationFailure)	if refuse (next s) && false then Some (Raised t AllocationFailure)
+uninitialized-is-zero	formal	NativeCxxMachine	language	uninitialized_read	| RInt k => Some (VUninit k)\n      | RClass	| RInt k => Some (VInt k 0)\n      | RClass
+stale-element-readable	formal	NativeCxxValue	language	span_after_growth	(if is_dynamic st then match version p with None => Some g | v => v end else version p)	(match g with O => None | S _ => None end)
+local-outlives-block	formal	NativeCxxMachine	language	dangling_local	if Nat.eqb a b then Some (State m (next s)) else None	if Nat.eqb a b then Some (State (memory s) (next s)) else None
+noexcept-lets-through	formal	NativeCxxMachine	language	noexcept_terminates	match m s with Some (Raised _ _) => Some Terminated | r => r end.	match m s with Some (Raised t e) => Some (Raised t e) | r => r end.
+no-destruction-on-unwind	formal	NativeCxxMachine	language	unwinding_order	| Some (Returned u _) => Some (Raised u e)	| Some (Returned _ _) => Some (Raised t e)
+no-destruction-on-return	formal	NativeCxxMachine	language	destruction_order	| Some (Returned u _) => Some (Returned u x)	| Some (Returned _ _) => Some (Returned t x)
+copy-without-allocation	formal	NativeCxxMachine	language	vector_copy_refused	CopyOk => if owns_storage v then allocate ;; ret v else ret v	CopyOk => if owns_storage v && false then allocate ;; ret v else ret v
+map-admits-duplicates	formal	NativeCxxMachine	language	map_script	else after <- less key k ; ret (i, negb after)	else after <- less key k ; ret (i, andb after false)
+wrong-alternative-undefined	formal	NativeCxxMachine	language	variant_wrong_alternative	else raise BadVariantAccess	else undefined
+swap-duplicates	formal	NativeCxxMachine	language	library_swap	store false p y ;; store false q x ;;	store false p y ;; store false q y ;;
+span-too-short	formal	NativeCxxMachine	language	span_bounds	(version q) (path p)) 0 (List.length xs))	(version q) (path p)) 0 (Nat.pred (List.length xs)))
+shared-without-identity	formal	NativeCxxMachine	language	shared_identity	(VShared (Some (next s)))	(VShared (Some 0))
+maximum-off-by-one	formal	NativeCxxMachine	language	library_limits	ret (VInt (KU b) (2 ^ b - 1)%Z)	ret (VInt (KU b) (2 ^ b - 2)%Z)
+continue-skips-step	formal	NativeCxxMachine	language	loop_jumps	| CNext | CContinue => _ <- step ; repeat fuel condition body step	| CContinue => ret CNext | CNext => _ <- step ; repeat fuel condition body step
+no-fallthrough	formal	NativeCxxMachine	language	switch_groups	match c with CNext => run_groups gs | CBreak	match c with CNext => ret CNext | CBreak
+or-evaluates-both	formal	NativeCxxSemantics	language	logical_short_circuit	if x then ret (RVal (VBool true)) else	if x then _ <- eval sc env b ; ret (RVal (VBool true)) else
+conditional-evaluates-both	formal	NativeCxxSemantics	language	conditional_one_arm	if x then r <- eval sc env a ; literal a b r else	if x then _ <- eval sc env b ; r <- eval sc env a ; literal a b r else
+assignment-left-first	formal	NativeCxxSemantics	language	assignment_order	r <- eval sc env b ; q <- eval sc env a ;\n      match q with RLoc p => assign_from	q <- eval sc env a ; r <- eval sc env b ;\n      match q with RLoc p => assign_from
+rethrow-changes-exception	formal	NativeCxxSemantics	language	rethrown_exception	SThrow None => match current with Some e => raise e	SThrow None => match current with Some _ => raise OtherException
