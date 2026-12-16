@@ -117,6 +117,10 @@ std::vector<Observation> spellings_of(const vir::Type& type) {
             case Kind::Min:
             case Kind::Max:
             case Kind::Midpoint:
+            case Kind::IsNan:
+            case Kind::IsInf:
+            case Kind::IsFinite:
+            case Kind::Magnitude:
                 break;
         }
         observations.push_back(std::move(observation));

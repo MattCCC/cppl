@@ -63,12 +63,12 @@ std::string Projector::class_law_name(std::string_view name) const {
 //
 // The generated name is longer than the written one, so the text after it
 // resumes at the column it had (SPEC.md ERASE-018).
-Generated Projector::naming_class_laws(const Generated& text, const std::vector<std::string_view>& names,
+Generated Projector::naming_class_laws(const Generated& stated, const std::vector<std::string_view>& names,
                                        const source::SourceLocation& at) {
     if (names.empty()) {
-        return text;
+        return stated;
     }
-    const TokenStream analysis = lex(text.text, {}, stream.dialect());
+    const TokenStream analysis = lex(stated.text, {}, stream.dialect());
     const std::vector<Token>& tokens = analysis.tokens();
     std::vector<source::ByteSpan> applications;
     std::vector<std::string_view> applied;
@@ -78,9 +78,9 @@ Generated Projector::naming_class_laws(const Generated& text, const std::vector<
         if (token.kind != TokenKind::Identifier || std::ranges::find(names, token.text) == names.end()) {
             continue;
         }
-        if (index > 0 && (tokens[index - 1].text == "::" || tokens[index - 1].text == "." ||
-                          tokens[index - 1].text == "->" || tokens[index - 1].text == ".*" ||
-                          tokens[index - 1].text == "->*")) {
+        if (index > 0 &&
+            (tokens[index - 1].text == "::" || tokens[index - 1].text == "." || tokens[index - 1].text == "->" ||
+             tokens[index - 1].text == ".*" || tokens[index - 1].text == "->*")) {
             continue;
         }
         if (index + 1 < tokens.size() && tokens[index + 1].is_punctuator("(")) {
@@ -98,34 +98,34 @@ Generated Projector::naming_class_laws(const Generated& text, const std::vector<
         diagnostic.location = at;
         diagnostic.message = "'" + std::string(*misused) +
                              "' names a law of this class, and is written here both as an application and as a value";
-        diagnostic.notes.push_back(diagnostics::Note{
-            "rename the law, or the parameter, binder or member of its name (SPEC.md LAW-008)", at});
+        diagnostic.notes.push_back(
+            diagnostics::Note{"rename the law, or the parameter, binder or member of its name (SPEC.md LAW-008)", at});
         projection.diagnostics.push_back(std::move(diagnostic));
-        return text;
+        return stated;
     }
 
     Generated named;
     std::size_t from = 0;
     const auto keep = [&](std::size_t end) {
-        for (const Projection::Copy& copy : text.copies) {
+        for (const Projection::Copy& copy : stated.copies) {
             const std::size_t begin = std::max(from, copy.analysis);
             const std::size_t stop = std::min(end, copy.analysis + copy.original.length);
             if (begin < stop) {
-                named.copies.push_back(Projection::Copy{
-                    named.text.size() + (begin - from),
-                    source::ByteSpan{copy.original.offset + (begin - copy.analysis), stop - begin}});
+                named.copies.push_back(
+                    Projection::Copy{named.text.size() + (begin - from),
+                                     source::ByteSpan{copy.original.offset + (begin - copy.analysis), stop - begin}});
             }
         }
-        named.text.append(text.text, from, end - from);
+        named.text.append(stated.text, from, end - from);
         from = end;
     };
     for (const source::ByteSpan& application : applications) {
         keep(application.offset);
-        named += class_law_name(std::string_view(text.text).substr(application.offset, application.length));
+        named += class_law_name(std::string_view(stated.text).substr(application.offset, application.length));
         named += resume_at(analysis, application.end());
         from = application.end();
     }
-    keep(text.text.size());
+    keep(stated.text.size());
     return named;
 }
 
