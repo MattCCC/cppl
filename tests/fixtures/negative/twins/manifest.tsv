@@ -338,3 +338,4 @@ refused	law_exchange/user_changed.cpp	law_exchange/user.cpp	e2e/law_exchange.sh	
 refused	law_exchange/user_stronger.cpp	law_exchange/user.cpp	e2e/law_exchange.sh	-	-
 refused	law_exchange/relative_user.cpp	law_exchange/relative_trusting.cpp	e2e/law_exchange.sh	-	-
 refused	law_exchange/relative_altered.cpp	law_exchange/relative_trusting.cpp	e2e/law_exchange.sh	-	-
+twin	special_member_try_blocks.cpp	negative/twins/special_member_try_blocks.cpp	error \[kernel-rejection\]: call-site precondition for 'Meter::Meter -> Lock::~Lock' is not proven	-	-

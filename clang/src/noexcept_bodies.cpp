@@ -1,6 +1,7 @@
 #include "noexcept_bodies.hpp"
 
 #include "library_functions.hpp"
+#include "function_try.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "unsafe.hpp"
@@ -57,6 +58,7 @@ bool is_function(CXCursorKind kind) {
 struct Scan {
     const std::string* prefix = nullptr;
     const std::vector<std::size_t>* verified = nullptr;
+    CXCursor declaration = clang_getNullCursor();
     std::string function;
     std::optional<std::string> refusal;
 };
@@ -79,7 +81,7 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
          take(clang_getCursorSpelling(cursor)).starts_with(*scan.prefix))) {
         return CXChildVisit_Continue;
     }
-    if (scan_caught(cursor, visit, data)) {
+    if (scan_caught(scan.declaration, cursor, visit, data)) {
         return CXChildVisit_Continue;
     }
     const std::string ends = "' is declared not to throw: an exception reaching its end would end the program "
@@ -105,10 +107,10 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
 
 } // namespace
 
-bool scan_caught(CXCursor statement, CXCursorVisitor visitor, CXClientData data) {
+bool scan_caught(CXCursor function, CXCursor statement, CXCursorVisitor visitor, CXClientData data) {
     const std::vector<CXCursor> parts =
         clang_getCursorKind(statement) == CXCursor_CXXTryStmt ? children_of(statement) : std::vector<CXCursor>{};
-    if (parts.size() < 2) {
+    if (parts.size() < 2 || throws_again(function, statement)) {
         return false;
     }
     const std::vector<CXCursor> last = children_of(parts.back());
@@ -138,8 +140,9 @@ bool scan_caught(CXCursor statement, CXCursorVisitor visitor, CXClientData data)
     return true;
 }
 
-std::vector<CXCursor> uncaught_unsafe_blocks(CXCursor body, const std::string& prefix) {
+std::vector<CXCursor> uncaught_unsafe_blocks(CXCursor function, CXCursor body, const std::string& prefix) {
     struct Search {
+        CXCursor function;
         const std::string* prefix;
         std::vector<CXCursor> found;
 
@@ -149,10 +152,10 @@ std::vector<CXCursor> uncaught_unsafe_blocks(CXCursor body, const std::string& p
                 search.found.push_back(cursor);
                 return CXChildVisit_Continue;
             }
-            return scan_caught(cursor, visit, data) ? CXChildVisit_Continue : CXChildVisit_Recurse;
+            return scan_caught(search.function, cursor, visit, data) ? CXChildVisit_Continue : CXChildVisit_Recurse;
         }
     };
-    Search search{&prefix, {}};
+    Search search{function, &prefix, {}};
     if (Search::visit(body, clang_getNullCursor(), &search) == CXChildVisit_Recurse) {
         clang_visitChildren(body, Search::visit, &search);
     }
@@ -164,7 +167,10 @@ std::optional<std::string> noexcept_escape(CXCursor function, CXCursor body, con
     if (!declared_non_throwing(function, true)) {
         return std::nullopt;
     }
-    Scan scan{.prefix = &prefix, .verified = verified, .function = take(clang_getCursorSpelling(function))};
+    Scan scan{.prefix = &prefix,
+              .verified = verified,
+              .declaration = function,
+              .function = take(clang_getCursorSpelling(function))};
     clang_visitChildren(body, visit, &scan);
     return std::move(scan.refusal);
 }

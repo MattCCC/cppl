@@ -123,6 +123,11 @@ struct Continuation {
     // In place of statements: the end of a lambda's body lowered where a call
     // of it stands, from which the caller resumes.
     InlineFrame* inlined = nullptr;
+
+    // Where the function ends after a handler of a constructor's or a
+    // destructor's function-try-block: the statements of that handler, whose
+    // end throws the exception it caught again (function_try.hpp).
+    const std::vector<CXCursor>* rethrows = nullptr;
 };
 
 // A lambda's body being lowered where a call of it stands (SPEC.md EXPR-029,
@@ -855,15 +860,17 @@ struct BodyLowering {
     // exception leaves the construction (construction_unwinding.cpp): the
     // bases, members and elements constructed so far or, where it delegated
     // and its target returned, the whole object ([except.ctor], SPEC.md
-    // CLASS-004, CLASS-020); or why that destruction is not modeled. Empty for
-    // any other function.
+    // CLASS-004, CLASS-020); or why that destruction is not modeled. From a
+    // destructor whose handlers may catch the exception, the bases and members
+    // it has yet to destroy. Empty for any other function.
     struct Unwinding {
         std::vector<DestructionStep> subobjects;
         std::optional<std::string> refusal;
+        bool ended = false; // an exception has destroyed the object already
     };
     Unwinding unwinding;      // from where lowering stands
     Unwinding body_unwinding; // from the body, every initialization done
-    void plan_unwinding(const ConstructionPlan& plan);
+    void plan_unwinding(bool whole);
     [[nodiscard]] Unwinding unwinding_at(const ConstructionPlan& plan, std::size_t step) const;
     [[nodiscard]] bool unwinds_object() const;
     std::optional<Expr> unwind_object(const Locals& locals, CXCursor at, const Branch& then);
@@ -948,10 +955,15 @@ struct BodyLowering {
         std::size_t switches = 0;
         std::size_t lambdas = 0;
         unsigned entered = 0; // the routes into its handlers lowered so far
+        // The body of a constructor or a destructor: an exception destroys the
+        // object before a handler is entered, and one that runs to its end
+        // throws it again (function_try.hpp).
+        bool whole_function = false;
     };
     struct Handling {
         const std::vector<CXCursor>* body = nullptr;
         const Thrown* thrown = nullptr;
+        CXCursor handler = clang_getNullCursor();
     };
     std::vector<TryFrame*> tries;
     std::vector<Handling> handling;
@@ -960,7 +972,12 @@ struct BodyLowering {
     [[nodiscard]] bool excepting(const Continuation& next, const Locals& locals) const;
     std::optional<Expr> unwind(const Locals& locals, CXCursor at, const Continuation* from, const Thrown& thrown,
                                unsigned depth);
+    // Opens `frame` for the `try` statement `statement`, whose block holds the
+    // statements `block` and which `next` follows; or why it is not modeled.
+    [[nodiscard]] std::optional<std::string> open_try(TryFrame& frame, CXCursor statement,
+                                                      const std::vector<CXCursor>& block, const Continuation& next);
     std::optional<Expr> lower_try(CXCursor statement, const Continuation& next, const Locals& locals, unsigned depth);
+    std::optional<Expr> end_handler(const Continuation& from, const Locals& locals, unsigned depth);
     std::optional<Expr> dispatch(TryFrame& frame, std::size_t index, const Locals& locals, CXCursor at,
                                  const Thrown& thrown, unsigned depth);
     std::optional<Expr> enter_handler(TryFrame& frame, std::size_t index, const Locals& locals, const Thrown& thrown,

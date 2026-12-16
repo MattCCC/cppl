@@ -538,13 +538,9 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
             ++index;
             continue;
         }
-        if (kind == CXCursor_CompoundStmt) {
+        if (kind == CXCursor_CompoundStmt || kind == CXCursor_CXXTryStmt) {
             parts.body = child;
             continue;
-        }
-        if (kind == CXCursor_CXXTryStmt) {
-            return std::unexpected("its body is a function-try-block, whose handlers are not modeled (SPEC.md "
-                                   "EXCEPT-001, CLASS-015)");
         }
         return std::unexpected("its definition holds '" + take(clang_getCursorKindSpelling(kind)) +
                                "', which is not modeled");

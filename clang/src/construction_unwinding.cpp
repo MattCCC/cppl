@@ -21,7 +21,9 @@
 // and that subobject's own constructor destroys what it constructed. From the
 // body every part is destroyed, and after a target a constructor delegated to
 // has returned, the whole object. Each destructor owes its precondition at
-// what its object holds there.
+// what its object holds there. All of it runs before a handler of the
+// constructor's own function-try-block, and so do the destructors of the bases
+// and members of an object whose destructor has one (function_try.cpp).
 namespace cppl::clangbridge::detail {
 
 using bridge::presumed_location;
@@ -37,10 +39,11 @@ bool destroys(const BodyLowering::DestructionStep& destruction, const Constructe
 
 } // namespace
 
-// What an exception leaving the body of the constructor `plan` is of destroys.
-void BodyLowering::plan_unwinding(const ConstructionPlan& plan) {
-    auto destroyed =
-        destruction_plan(clang_getCursorType(signature.receiver->record), /*include_self=*/plan.delegation.has_value());
+// What an exception leaving the body of a constructor or a destructor destroys
+// of its object: the `whole` of it where a constructor delegated, and otherwise
+// its bases and members.
+void BodyLowering::plan_unwinding(bool whole) {
+    auto destroyed = destruction_plan(clang_getCursorType(signature.receiver->record), /*include_self=*/whole);
     if (destroyed) {
         body_unwinding.subobjects = std::move(*destroyed);
     } else {
@@ -85,7 +88,9 @@ bool BodyLowering::unwinds_object() const {
 }
 
 // The destruction an exception leaving here makes of the parts of the object
-// this function constructs, at `at` in the state `locals`, then `then`.
+// this function constructs, at `at` in the state `locals`, then `then`, in
+// which nothing is left of the object: no later exit destroys a part of it, nor
+// owes what its type states of the whole.
 std::optional<Expr> BodyLowering::unwind_object(const Locals& locals, CXCursor at, const Branch& then) {
     if (unwinding.refusal.has_value()) {
         return reject("an exception leaving this constructor at line " +
@@ -93,9 +98,20 @@ std::optional<Expr> BodyLowering::unwind_object(const Locals& locals, CXCursor a
                       " destroys the bases and members it constructed, which is not modeled: " + *unwinding.refusal +
                       " (SPEC.md CLASS-004, CLASS-020)");
     }
-    const std::vector<DestructionStep> destroyed = unwinding.subobjects;
     const CXCursor object = signature.receiver.has_value() ? signature.receiver->record : clang_getNullCursor();
-    return run_destruction(destroyed, 0, object, locals, at, then);
+    const Unwinding destroyed = std::exchange(unwinding, Unwinding{{}, std::nullopt, true});
+    std::optional<Expr> unwound =
+        run_destruction(destroyed.subobjects, 0, object, locals, at, [&](const Locals& /*dead*/) {
+            Locals left = locals;
+            for (Local& entry : left) {
+                if (clang_equalCursors(entry.declaration, object) != 0) {
+                    entry.refinement_owed = entry.version;
+                }
+            }
+            return then(left);
+        });
+    unwinding = destroyed;
+    return unwound;
 }
 
 // Records the sites of the initializer of `step` where this body goes on from

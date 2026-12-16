@@ -185,6 +185,9 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
         // Where a block ends, the lifetime of each local it declares ends,
         // and the destructor of each that has one runs (SPEC.md CLASS-005).
         if (from.outer == nullptr) {
+            if (from.rethrows != nullptr) {
+                return end_handler(from, locals, depth);
+            }
             if (result_type.kind == TypeKind::Void) {
                 const CXCursor at = clang_getNullCursor();
                 return returning(void_value(at), locals, at);

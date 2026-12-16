@@ -405,8 +405,9 @@ struct VerifiedFunction {
     std::uint32_t body_open_column = 0;
 
     // Whether the body is a function-try-block (C++ [dcl.fct.def.general]).
-    // It has no brace of its own, so `body_open` is where its `try` stands and
-    // `body_end` past its last handler.
+    // `body_end` is past its last handler. It has no brace of its own, so
+    // `body_open` is where its `try` stands, but for a constructor or a
+    // destructor, where it is just inside the brace of the block tried.
     bool function_try = false;
 
     [[nodiscard]] const Clause* postcondition() const;

@@ -12,6 +12,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "decompositions.hpp"
+#include "function_try.hpp"
 #include "ghost.hpp"
 #include "noexcept_bodies.hpp"
 #include "out_parameters.hpp"
@@ -432,9 +433,14 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     const std::vector<CXCursor>& parameters = signature.parameters;
     const std::vector<CXCursor> members = children_of(cursor);
 
+    // A constructor's or a destructor's body may be a function-try-block: the
+    // block it tries is then what runs, and its handlers what an exception
+    // leaving that block or an initialization enters (function_try.cpp).
+    const std::optional<CXCursor> tried = function_try_block(cursor);
     std::size_t body_index = members.size();
     for (std::size_t index = 0; index < members.size(); ++index) {
-        if (clang_getCursorKind(members[index]) == CXCursor_CompoundStmt) {
+        if (clang_getCursorKind(members[index]) == CXCursor_CompoundStmt ||
+            (tried.has_value() && clang_equalCursors(members[index], *tried) != 0)) {
             body_index = index;
         }
     }
@@ -448,11 +454,28 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         function.written_effect = specification_effect(members[body_index]);
     }
     function.hidden_state = thread_local_in(members[body_index]);
+    const std::vector<CXCursor> tried_parts = tried.has_value() ? children_of(*tried) : std::vector<CXCursor>{};
+    if (tried.has_value()) {
+        if (!executable_state || !signature.receiver.has_value() || tried_parts.empty()) {
+            function.body_rejection = "its body is a function-try-block this implementation could not resolve";
+            return;
+        }
+        if (std::optional<std::string> named = names_destroyed_object(*tried)) {
+            function.body_rejection = std::move(*named);
+            return;
+        }
+    }
 
+    const CXCursor entered = tried.has_value() ? tried_parts.front() : members[body_index];
     const std::vector<CXCursor> statements =
         !invariant_prefix.empty() && !executable_state && function.name.starts_with(invariant_prefix)
-            ? stated_statements(members[body_index])
-            : children_of(members[body_index]);
+            ? stated_statements(entered)
+            : children_of(entered);
+    // A parameter outlives the handlers of a function-try-block ([except.handle]),
+    // so the scope it ends with is one around the block and them, which no
+    // statement stands in.
+    const std::vector<CXCursor> outermost{};
+    const std::vector<CXCursor>& parameter_scope = tried.has_value() ? outermost : statements;
     // The body reads a selection as the arm the route being lowered chose.
     Signature routed = signature;
     BodyLowering lowering{.signature = routed,
@@ -466,7 +489,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     routed.chosen = &lowering.chosen_arms;
     lowering.function = cursor;
     lowering.invariant_forms = &invariant_forms;
-    lowering.completion_location = presumed_location(clang_getRangeEnd(clang_getCursorExtent(members[body_index])));
+    lowering.completion_location = presumed_location(clang_getRangeEnd(clang_getCursorExtent(entered)));
     // A constructor runs its mem-initializers before its body, so what either
     // does to its parameters is read from the whole definition, and what it
     // initializes is planned in the order C++ runs it (SPEC.md CONTRACT-011).
@@ -482,7 +505,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         construction = std::move(*planned);
         function.initialized_members = construction.initialized;
         lowering.initialized_members = &construction.initialized;
-        lowering.plan_unwinding(construction);
+        lowering.plan_unwinding(construction.delegation.has_value());
         const CXType constructed = clang_getCursorType(signature.receiver->record);
         for (const CXCursor parameter : parameters) {
             if (source::aliases_storage(passing_of(clang_getCursorType(parameter))) &&
@@ -491,7 +514,17 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             }
         }
     }
-    const CXCursor scanned = constructing ? cursor : members[body_index];
+    // A handler of a destructor runs once the bases and members it had yet to
+    // destroy are destroyed, as they are where it returns.
+    const bool destroying = tried.has_value() && clang_getCursorKind(cursor) == CXCursor_Destructor;
+    if (destroying) {
+        lowering.plan_unwinding(false);
+        if (lowering.body_unwinding.refusal.has_value()) {
+            function.body_rejection = std::move(*lowering.body_unwinding.refusal);
+            return;
+        }
+    }
+    const CXCursor scanned = constructing || destroying ? cursor : members[body_index];
     lowering.escaped = escaped_locals(scanned);
     lowering.unconfined = unconfined_locals(scanned);
     // A generic lambda's body is instantiated apart from the body calling it,
@@ -538,7 +571,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         }
     }
     function.unsafe_throwing =
-        lowering.unsafe_throwing(uncaught_unsafe_blocks(members[body_index], invariant_prefix), true);
+        lowering.unsafe_throwing(uncaught_unsafe_blocks(cursor, members[body_index], invariant_prefix), true);
     function.throwing_sites = lowering.body_throwing_sites(scanned);
     std::ranges::move(lowering.unwritten_sites(construction), std::back_inserter(function.throwing_sites));
     // Ghost state is decided for the whole body before any path is lowered: a
@@ -569,9 +602,11 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     }
     // A function declared not to throw neither throws nor calls what may; a
     // verified callee is shown not to once every body is known
-    // (`terminating_sites`; SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002).
-    if (std::optional<std::string> escape =
-            noexcept_escape(cursor, members[body_index], invariant_prefix, signature.verified)) {
+    // (`terminating_sites`; SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002). The
+    // handlers of a destructor's own `try` may catch each exception, which the
+    // scan of its definition reads as it reads any other `try` statement.
+    if (std::optional<std::string> escape = noexcept_escape(cursor, destroying ? cursor : members[body_index],
+                                                            invariant_prefix, signature.verified)) {
         function.body_rejection = std::move(*escape);
         return;
     }
@@ -653,7 +688,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             const std::string name = take(clang_getCursorSpelling(parameters[index]));
             if (std::optional<std::string> unmodeled = lowering.schedule_parameter(
                     parameters[index], parameter.type, name.empty() ? "parameter " + std::to_string(index + 1) : name,
-                    statements)) {
+                    parameter_scope)) {
                 function.body_rejection =
                     (name.empty() ? "unnamed parameter " + std::to_string(index + 1) : "parameter '" + name + "'") +
                     " is passed by value, and destroying its type '" + take(clang_getTypeSpelling(passed)) +
@@ -913,9 +948,19 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         anchor.tracks_initialization = true;
         entry.push_back(std::move(anchor));
     }
-    const Continuation body{nullptr, &statements, 0};
+    const Continuation ended{nullptr, &outermost, 0};
+    const Continuation body{tried.has_value() ? &ended : nullptr, &statements, 0};
+    BodyLowering::TryFrame frame;
+    if (tried.has_value()) {
+        frame.whole_function = true;
+        if (std::optional<std::string> refused = lowering.open_try(frame, *tried, statements, ended)) {
+            function.body_rejection = std::move(*refused);
+            return;
+        }
+    }
     function.returned_value = constructing ? lowering.lower_construction(construction, 0, body, entry)
                                            : lowering.lower_statements(body, entry, 0);
+    std::erase(lowering.tries, &frame);
     if (function.returned_value) {
         for (std::size_t index = entry.size(); index > 0; --index) {
             const Local& local = entry[index - 1];

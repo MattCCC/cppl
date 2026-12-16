@@ -38,6 +38,7 @@ using detail::recognizer::linkage_or_attribute_before;
 using detail::recognizer::LoopClauses;
 using detail::recognizer::matching_brace;
 using detail::recognizer::matching_parenthesis;
+using detail::recognizer::mem_initializers_end;
 using detail::recognizer::Recognizer;
 using detail::recognizer::record_unchecked_clauses;
 using detail::recognizer::report;
@@ -516,6 +517,11 @@ void Recognizer::read_declarations() {
                     } else if (syntax.verified_functions.back().function_try) {
                         verified_bodies.push_back(
                             VerifiedBody{next, handlers_end(tokens, next), syntax.verified_functions.size() - 1});
+                        // A constructor's mem-initializers are no statements,
+                        // so the walk goes on at the block they stand before.
+                        if (tokens[next + 1].is_punctuator(":")) {
+                            next = mem_initializers_end(tokens, next + 2);
+                        }
                     }
                 }
             }

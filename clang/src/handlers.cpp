@@ -269,16 +269,22 @@ bool BodyLowering::excepting(const Continuation& next, const Locals& locals) con
 
 // The exception `thrown` leaving `at`, in the state `locals`, where what would
 // follow is `from`: the destructor of every local declared inside the
-// innermost `try` block open there runs, the latest declared first, then its
-// handlers are tried; with none open, the destructor of every local alive
-// runs, then those of the bases and members a constructor constructed, and
-// the exception leaves the function, evaluating its value.
+// innermost `try` block open there runs, the latest declared first, then, where
+// that block is the whole body of a constructor or a destructor, those of its
+// object's bases and members, and its handlers are tried; with none open, the
+// destructor of every local alive runs, then those of the bases and members a
+// constructor constructed, and the exception leaves the function, evaluating
+// its value.
 std::optional<Expr> BodyLowering::unwind(const Locals& locals, CXCursor at, const Continuation* from,
                                          const Thrown& thrown, unsigned depth) {
     TryFrame* frame = catching(from);
     if (frame != nullptr) {
-        return leave_scopes(frame->next, locals, at,
-                            [&](const Locals& state) { return dispatch(*frame, 0, state, at, thrown, depth); });
+        const Branch handle = [&](const Locals& state) {
+            return dispatch(*frame, 0, state, at, thrown, depth);
+        };
+        return leave_scopes(frame->next, locals, at, [&](const Locals& state) {
+            return frame->whole_function ? unwind_object(state, at, handle) : handle(state);
+        });
     }
     // A lambda's body lowered where it is called ends where its call stands,
     // so the `try` blocks of its caller are not open on its chain.
@@ -297,38 +303,62 @@ std::optional<Expr> BodyLowering::unwind(const Locals& locals, CXCursor at, cons
     });
 }
 
-// A `try` statement (C++ [except.pre]): its block runs, then what follows
-// the statement, and an exception thrown inside the block goes to its
-// handlers. Each handler is read first, so one this implementation does not
-// model is refused whether or not the block may throw.
-std::optional<Expr> BodyLowering::lower_try(CXCursor statement, const Continuation& next, const Locals& locals,
-                                            unsigned depth) {
+// Each handler is read first, so one this implementation does not model is
+// refused whether or not the block may throw.
+std::optional<std::string> BodyLowering::open_try(TryFrame& frame, CXCursor statement,
+                                                  const std::vector<CXCursor>& block, const Continuation& next) {
     const std::vector<CXCursor> parts = children_of(statement);
     if (parts.size() < 2 || clang_getCursorKind(parts.front()) != CXCursor_CompoundStmt) {
-        return reject("the parts of this 'try' statement could not be resolved");
+        return "the parts of this 'try' statement could not be resolved";
     }
-    TryFrame frame;
-    frame.statement = statement;
-    frame.next = &next;
     for (std::size_t index = 1; index < parts.size(); ++index) {
         const std::optional<HandlerParts> handled = handler_parts(parts[index]);
         if (!handled.has_value()) {
-            return reject("the handlers of this 'try' statement could not be resolved");
+            return "the handlers of this 'try' statement could not be resolved";
         }
         if (const auto parameter = caught_parameter(parts[index], handled->parameter); !parameter.has_value()) {
-            return reject(parameter.error());
+            return parameter.error();
         }
         frame.handlers.push_back(parts[index]);
     }
-    const std::vector<CXCursor> block = children_of(parts.front());
+    frame.statement = statement;
+    frame.next = &next;
     frame.block = &block;
     frame.loops = frames.size();
     frame.switches = switch_frames.size();
     frame.lambdas = inlines.size();
     tries.push_back(&frame);
+    return std::nullopt;
+}
+
+// A `try` statement (C++ [except.pre]): its block runs, then what follows
+// the statement, and an exception thrown inside the block goes to its
+// handlers.
+std::optional<Expr> BodyLowering::lower_try(CXCursor statement, const Continuation& next, const Locals& locals,
+                                            unsigned depth) {
+    const std::vector<CXCursor> parts = children_of(statement);
+    const std::vector<CXCursor> block = parts.empty() ? std::vector<CXCursor>{} : children_of(parts.front());
+    TryFrame frame;
+    if (std::optional<std::string> refused = open_try(frame, statement, block, next)) {
+        return reject(std::move(*refused));
+    }
     std::optional<Expr> lowered = lower_statements(Continuation{&next, &block, 0}, locals, depth + 1);
     std::erase(tries, &frame);
     return lowered;
+}
+
+// The end of a handler of a constructor's or a destructor's function-try-block,
+// at `from`: the exception it caught is thrown again ([except.handle]), out of
+// the function, whose parameters are destroyed as it leaves.
+std::optional<Expr> BodyLowering::end_handler(const Continuation& from, const Locals& locals, unsigned depth) {
+    const auto ending =
+        std::ranges::find_if(handling, [&](const Handling& open) { return open.body == from.rethrows; });
+    if (ending == handling.end()) {
+        return reject("the handler whose end throws its exception again could not be resolved");
+    }
+    const CXCursor handler = ending->handler;
+    const Thrown again = *ending->thrown;
+    return unwind(locals, handler, &from, again, depth + 1);
 }
 
 // The exception `thrown` at the handlers of `frame` from the one at `index`
@@ -382,8 +412,9 @@ std::optional<Expr> BodyLowering::dispatch(TryFrame& frame, std::size_t index, c
 // parameter, where its block reads it, holds the thrown value where the
 // handler names the type of a `throw` that states one, and otherwise a value
 // of its type no fact describes. Its block runs, then what follows the `try`
-// statement: a `break` or a `continue` there belongs to a loop around the
-// `try` statement, a rethrow to this handler, and nothing it does is what a
+// statement, or where that is the whole body of a constructor or a destructor,
+// the exception again: a `break` or a `continue` there belongs to a loop around
+// the `try` statement, a rethrow to this handler, and nothing it does is what a
 // statement whose exceptional continuation is being lowered wrote before its
 // exception.
 std::optional<Expr> BodyLowering::enter_handler(TryFrame& frame, std::size_t index, const Locals& locals,
@@ -422,8 +453,11 @@ std::optional<Expr> BodyLowering::enter_handler(TryFrame& frame, std::size_t ind
     const std::vector<const SwitchFrame*> switches = switch_frames;
     frames.resize(std::min(frames.size(), frame.loops));
     switch_frames.resize(std::min(switch_frames.size(), frame.switches));
-    handling.push_back(Handling{&statements, &thrown});
-    std::optional<Expr> body = lower_statements(Continuation{frame.next, &statements, 0}, state, depth + 1);
+    handling.push_back(Handling{&statements, &thrown, handler});
+    Continuation ended = *frame.next;
+    ended.rethrows = &statements;
+    std::optional<Expr> body = lower_statements(
+        Continuation{frame.whole_function ? &ended : frame.next, &statements, 0}, state, depth + 1);
     std::erase_if(handling, [&](const Handling& open) { return open.body == &statements; });
     frames = loops;
     switch_frames = switches;

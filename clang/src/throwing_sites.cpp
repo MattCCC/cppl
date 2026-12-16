@@ -643,7 +643,7 @@ std::vector<Function::ExposedCall> BodyLowering::body_throwing_sites(CXCursor ro
                  take(clang_getCursorSpelling(cursor)).starts_with(prefix))) {
                 return CXChildVisit_Continue;
             }
-            if (scan_caught(cursor, visit, data)) {
+            if (scan_caught(found.lowering->function, cursor, visit, data)) {
                 return CXChildVisit_Continue;
             }
             return found.lowering->throwing_at(cursor, true, false, found.sites, 0);

@@ -575,6 +575,30 @@ CPPL_TEST(a_function_try_block_reaches_clang_as_the_statement_of_a_body) {
     CPPL_CHECK_EQ(tries, std::size_t{2});
 }
 
+// The handlers of a constructor's or a destructor's function-try-block do what
+// no statement of a body does, so it reaches Clang as it is written.
+CPPL_TEST(a_special_member_keeps_its_function_try_block) {
+    const std::string text = "struct Meter {\n"
+                             "    verified Meter(unsigned v) ensures (value == v) try : value(v) {\n"
+                             "    } catch (...) {}\n"
+                             "    verified ~Meter() ensures (true) try {\n"
+                             "    } catch (...) { return; }\n"
+                             "    unsigned value;\n"
+                             "};\n";
+    cppl::diagnostics::Engine engine;
+    const auto stream = cppl::frontend::lex(text, "members.cpp");
+    const auto syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK_EQ(syntax.verified_functions.size(), std::size_t{2});
+    const auto projection = cppl::frontend::project(stream, syntax, {});
+    const std::string& analysis = projection.analysis;
+    CPPL_CHECK(analysis.find("try : value(v) {\n    } catch (...) {}") != std::string::npos);
+    CPPL_CHECK(analysis.find("catch (...) {}}") == std::string::npos);
+    CPPL_CHECK(analysis.find("try {\n    } catch (...) { return; }") != std::string::npos);
+    CPPL_CHECK(analysis.find("return; }}") == std::string::npos);
+    CPPL_CHECK_EQ(std::ranges::count(analysis, '{'), std::ranges::count(analysis, '}'));
+}
+
 CPPL_TEST(an_init_statement_in_a_head_reaches_clang_as_a_statement_before_it) {
     const std::string text = "verified unsigned f(unsigned x, unsigned n) ensures (true) {\n"
                              "    unsigned i = 0u;\n"

@@ -327,8 +327,8 @@ std::expected<ResourceProgram, ResourceRefusal> ResourceLowering::lower(CXCursor
         if (child_kind == CXCursor_CompoundStmt) {
             body = child;
         } else if (child_kind == CXCursor_CXXTryStmt) {
-            // The recognizer refuses a verified function-try-block first
-            // (SPEC.md EXCEPT-001); this stands for any other route here.
+            // Only a constructor's or a destructor's reaches Clang as one
+            // (function_try.hpp); any other is a statement of a body.
             return std::unexpected(resource_refusal(child, std::string(kUnmodeled),
                                                     "a function-try-block is not modeled by the resource program"));
         }

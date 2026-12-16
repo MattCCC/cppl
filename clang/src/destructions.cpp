@@ -540,9 +540,11 @@ std::optional<Expr> BodyLowering::destroy_each(const std::vector<Destruction>& l
 // of its contract. The terminal ReturnState records the logical snapshot at
 // body end: the source postcondition is independently restricted to old(...)
 // for its receiver, and no subsequent C++ expression can read this snapshot.
-// All base obligations are checked before the terminal return is reached.
+// All base obligations are checked before the terminal return is reached. A
+// handler of the destructor's function-try-block returns with each of them
+// already destroyed, by the exception it caught (function_try.cpp).
 std::optional<Expr> BodyLowering::finish_return(Expr value, const Locals& locals, CXCursor at) {
-    if (clang_getCursorKind(function) != CXCursor_Destructor)
+    if (clang_getCursorKind(function) != CXCursor_Destructor || unwinding.ended)
         return completed(std::move(value), locals, at);
     if (!signature.receiver || value.type.kind != TypeKind::Void)
         return reject("a destructor has no resolved receiver or has a nonvoid result");

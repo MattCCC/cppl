@@ -476,16 +476,35 @@ CPPL_TEST(a_verified_destructor_after_ordinary_specifiers_is_recognized) {
     }
 }
 
-// SPEC: CONTRACT-005, CONTRACT-012, CLASS-015, EXCEPT-001, WORD-015
+// SPEC: EXCEPT-001, CLASS-004, CLASS-005, CLASS-015
+// The body of a constructor or a destructor may be a function-try-block, a
+// constructor's mem-initializers standing between its `try` and its block: it
+// opens inside that block's brace and closes past the last handler.
+CPPL_TEST(a_verified_special_member_takes_a_function_try_block) {
+    for (const char* written :
+         {"struct Meter { verified Meter(unsigned v) try : value{v}, other(v) {/*in*/} catch (int) {} catch (...) {}"
+          "/*out*/ unsigned value; unsigned other; };\n",
+          "struct Zero { verified ~Zero() expects (true) try {/*in*/} catch (...) { return; }/*out*/ };\n"}) {
+        const std::string text = written;
+        Recognized result;
+        recognize(text, result);
+        CPPL_CHECK(!result.engine.has_errors());
+        CPPL_CHECK_EQ(result.syntax.verified_functions.size(), std::size_t{1});
+        for (const cppl::frontend::VerifiedFunction& member : result.syntax.verified_functions) {
+            CPPL_CHECK(member.function_try);
+            CPPL_CHECK_EQ(member.body_open, text.find("/*in*/"));
+            CPPL_CHECK_EQ(member.body_end, text.find("/*out*/"));
+        }
+    }
+}
+
+// SPEC: CONTRACT-005, CONTRACT-012, CLASS-015, WORD-015
 // A constructor or a destructor defined outside its class inherits the contract
-// its declaration states, and the handlers of its function-try-block run once
-// its object is gone: each is refused, after any ordinary specifier, rather than
-// handed to Clang as an unknown type.
-CPPL_TEST(a_verified_out_of_line_special_member_or_function_try_block_is_refused) {
+// its declaration states: each is refused, after any ordinary specifier, rather
+// than handed to Clang as an unknown type.
+CPPL_TEST(a_verified_out_of_line_special_member_is_refused) {
     for (const char* text :
-         {"struct Meter { verified Meter(unsigned v) try : value(v) {} catch (...) {} unsigned value; };\n",
-          "struct Zero { verified ~Zero() try {} catch (...) {} };\n",
-          "struct Meter { Meter(unsigned v); unsigned value; };\nverified Meter::Meter(unsigned v) : value(v) {}\n",
+         {"struct Meter { Meter(unsigned v); unsigned value; };\nverified Meter::Meter(unsigned v) : value(v) {}\n",
           "namespace n { struct M { M(); int v; }; }\nverified inline n::M::M() : v(0) {}\n",
           "struct Zero { ~Zero(); };\nverified Zero::~Zero() {}\n"}) {
         Recognized result;

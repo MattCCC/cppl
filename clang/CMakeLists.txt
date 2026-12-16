@@ -49,6 +49,7 @@ add_library(cppl_clang STATIC
     src/literals.cpp
     src/floating.cpp
     src/formal.cpp
+    src/function_try.cpp
     src/formed_places.cpp
     src/ghost.cpp
     src/handlers.cpp
