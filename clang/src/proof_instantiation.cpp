@@ -57,11 +57,19 @@ void Checker::walk(CXCursor root) {
 }
 
 void Checker::walk_specialization(CXCursor specialization) {
+    CXCursor scope = clang_getCursorSemanticParent(specialization);
+    for (unsigned depth = 0; depth < kMaxDepth && !is_null(scope) && is_record(kind_of(scope)); ++depth) {
+        if (!is_null(clang_getSpecializedCursorTemplate(scope))) {
+            completed_.insert(usr(scope));
+        }
+        scope = clang_getCursorSemanticParent(scope);
+    }
     if (contract_probe(spelling(specialization))) {
         enter_probe(specialization);
-        return;
+    } else {
+        walk(specialization);
     }
-    walk(specialization);
+    completed_.clear();
 }
 
 std::vector<Diagnostic> Checker::take_findings() {
@@ -186,9 +194,24 @@ void Checker::enter_probe(CXCursor probe) {
 void Checker::check(CXCursor cursor, CXCursorKind kind) {
     if (clang_isExpression(kind) != 0) {
         report(cursor, type_hazard(clang_getCursorType(cursor), 0));
+        // Any other expression of class type may make an object of it.
+        if (kind != CXCursor_DeclRefExpr && kind != CXCursor_MemberRefExpr && kind != CXCursor_ArraySubscriptExpr &&
+            kind != CXCursor_UnaryOperator && kind != CXCursor_ParenExpr && kind != CXCursor_UnexposedExpr &&
+            kind != CXCursor_ConditionalOperator) {
+            report(cursor, held_value_hazard(clang_getCursorType(cursor)));
+        }
         const CXCursor referenced = clang_getCursorReferenced(cursor);
         if (!is_null(referenced) && clang_equalCursors(referenced, cursor) == 0) {
             report(cursor, reference_hazard(referenced, 0));
+            // A call of the function makes what it takes and returns by value,
+            // a default argument Clang shows no expression of included.
+            if (is_function(kind_of(referenced))) {
+                const CXType signature = clang_getCanonicalType(clang_getCursorType(referenced));
+                report(cursor, held_value_hazard(clang_getResultType(signature)));
+                for (int index = 0; index < clang_getNumArgTypes(signature); ++index) {
+                    report(cursor, held_value_hazard(clang_getArgType(signature, static_cast<unsigned>(index))));
+                }
+            }
         }
         if (kind == CXCursor_CallExpr) {
             check_call(cursor, referenced);
@@ -204,12 +227,14 @@ void Checker::check(CXCursor cursor, CXCursorKind kind) {
         case CXCursor_ParmDecl:
         case CXCursor_FieldDecl:
             report(cursor, type_hazard(clang_getCursorType(cursor), 0));
+            report(cursor, held_value_hazard(clang_getCursorType(cursor)));
             return;
         case CXCursor_FunctionDecl:
         case CXCursor_CXXMethod:
         case CXCursor_FunctionTemplate:
         case CXCursor_ConversionFunction:
             report(cursor, type_hazard(clang_getCursorResultType(cursor), 0));
+            report(cursor, held_value_hazard(clang_getCursorResultType(cursor)));
             return;
         case CXCursor_TypeRef:
         case CXCursor_TemplateRef:

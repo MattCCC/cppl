@@ -14,6 +14,7 @@
 #include "cppl/source/storage.hpp"
 #include "dispatch.hpp"
 #include "formal.hpp"
+#include "instantiations.hpp"
 #include "lowering.hpp"
 #include "objective_c.hpp"
 #include "passed_objects.hpp"
@@ -34,10 +35,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -102,12 +104,13 @@ Place anonymous_place(std::string spelling) {
 namespace {
 using detail::abstract_member;
 using detail::collect;
-using detail::collect_specializations;
+using detail::collect_instantiations;
 using detail::Collector;
 using detail::convert_type;
 using detail::DispatchIndex;
 using detail::extract_body;
 using detail::extract_formal;
+using detail::in_class_template;
 using detail::member_standing;
 using detail::MemberStanding;
 using detail::mixes_capabilities;
@@ -127,6 +130,8 @@ using detail::refinement_use;
 using detail::refinements_of;
 using detail::Signature;
 using detail::specialized_template;
+using detail::stated_declaration;
+using detail::stated_offset;
 using detail::StatedCapability;
 using detail::template_arguments_of;
 using detail::UnsafeEffects;
@@ -197,61 +202,6 @@ std::vector<const Function*> TranslationUnit::find_specializations_at_offset(std
         }
     }
     return found;
-}
-
-// Every specialization of a verified function template the unit references, by
-// USR with one cursor for it, as Clang's indexer reports references from every
-// body it instantiated, implicit instantiations included: a destructor's, a
-// conversion's, or a template's reached only through another template. The
-// cursor search in `collect_specializations` sees only what an expression of
-// the written program names, and no instantiated body (SPEC.md TEMPLATE-001).
-// Nothing when the indexer fails, which the caller refuses.
-std::optional<std::vector<std::pair<std::string, CXCursor>>> indexed_specializations(CXIndex index,
-                                                                                     CXTranslationUnit unit,
-                                                                                     const Selection& selection) {
-    struct Found {
-        const Selection* selection = nullptr;
-        std::vector<std::pair<std::string, CXCursor>> specializations;
-    } found{&selection, {}};
-    IndexerCallbacks callbacks{};
-    callbacks.indexEntityReference = [](CXClientData data, const CXIdxEntityRefInfo* reference) {
-        if (reference == nullptr || reference->referencedEntity == nullptr) {
-            return;
-        }
-        auto& into = *static_cast<Found*>(data);
-        // The indexer names a specialization by its template; the reference
-        // itself, in the instantiated body, resolves to the specialization.
-        const CXCursor referenced = clang_getCursorReferenced(reference->cursor);
-        if (clang_Cursor_isNull(referenced) != 0) {
-            return;
-        }
-        const auto primary = specialized_template(referenced);
-        if (!primary.has_value()) {
-            return;
-        }
-        const std::string name = take(clang_getCursorSpelling(referenced));
-        const bool generated =
-            !into.selection->specification_prefix.empty() && name.starts_with(into.selection->specification_prefix);
-        if (!generated &&
-            std::ranges::find(into.selection->offsets, physical_offset(*primary)) == into.selection->offsets.end()) {
-            return;
-        }
-        std::string usr = take(clang_getCursorUSR(referenced));
-        if (std::ranges::none_of(into.specializations, [&](const auto& known) { return known.first == usr; })) {
-            into.specializations.emplace_back(std::move(usr), referenced);
-        }
-    };
-    CXIndexAction action = clang_IndexAction_create(index);
-    if (action == nullptr) {
-        return std::nullopt;
-    }
-    const int status = clang_indexTranslationUnit(action, &found, &callbacks, sizeof(callbacks),
-                                                  CXIndexOpt_IndexImplicitTemplateInstantiations, unit);
-    clang_IndexAction_dispose(action);
-    if (status != 0) {
-        return std::nullopt;
-    }
-    return std::move(found.specializations);
 }
 
 namespace {
@@ -406,48 +356,23 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
     Collector collector;
     collector.selection = &request.selection;
     clang_visitChildren(clang_getTranslationUnitCursor(unit), collect, &collector);
-    // A second pass for template specializations, which are reached from their
-    // uses rather than from the declaration list (SPEC.md 42).
-    clang_visitChildren(clang_getTranslationUnitCursor(unit), collect_specializations, &collector);
-    // Every specialization of a verified function template the unit
-    // instantiates is verified: one the search above did not reach, from an
-    // implicit call it cannot see, is refused rather than left unverified
-    // (SPEC.md TEMPLATE-001).
-    const bool verified_templates = std::ranges::any_of(collector.functions, [&](CXCursor function) {
-        return clang_getCursorKind(function) == CXCursor_FunctionTemplate &&
-               std::ranges::find(request.selection.offsets, physical_offset(function)) !=
-                   request.selection.offsets.end();
-    });
-    if (verified_templates) {
-        const auto indexed = indexed_specializations(index, unit, request.selection);
-        if (!indexed.has_value()) {
-            // libclang's indexer failed on a unit Clang accepted: the bridge
-            // could not run, which says nothing about the program.
-            result.has_errors = true;
-            result.diagnostics.push_back(
-                {Severity::Error, Category::Internal,
-                 "the instantiations of this unit's verified function templates could not be enumerated, so which "
-                 "of them are verified cannot be shown (SPEC.md TEMPLATE-001)",
-                 presumed_location(clang_getCursorLocation(clang_getTranslationUnitCursor(unit)))});
-        } else {
-            // A specialization the cursor search did not reach, such as one a
-            // class template's destructor uses, is verified as every other is,
-            // with whatever its own body instantiates.
-            for (const auto& [usr, specialization] : *indexed) {
-                if (std::ranges::any_of(collector.specializations, [&, usr = std::string_view(usr)](CXCursor known) {
-                        return take(clang_getCursorUSR(known)) == usr;
-                    })) {
-                    continue;
-                }
-                collector.specializations.push_back(specialization);
-                clang_visitChildren(specialization, collect_specializations, &collector);
-            }
-        }
+    // The specializations of verified templates this unit instantiates, which
+    // are reached from their uses rather than from the declaration list
+    // (SPEC.md 42). One that cannot be shown to have been found is refused
+    // rather than left unverified (SPEC.md TEMPLATE-001).
+    for (Diagnostic& refusal : collect_instantiations(index, unit, collector)) {
+        result.has_errors = true;
+        result.diagnostics.push_back(std::move(refusal));
     }
     // In a verified declaration or body, every declaration and reference that
     // names a template outside the standard library at a refined argument
-    // (SPEC.md STDMODEL-020).
-    for (const CXCursor& function : collector.selected) {
+    // (SPEC.md STDMODEL-020). A template's are looked for where it is written.
+    std::vector<CXCursor> authored = collector.selected;
+    std::ranges::copy_if(collector.functions, std::back_inserter(authored), [&](CXCursor function) {
+        return (clang_getCursorKind(function) == CXCursor_FunctionTemplate || in_class_template(function)) &&
+               std::ranges::contains(request.selection.offsets, physical_offset(function));
+    });
+    for (const CXCursor& function : authored) {
         if (const auto refined = refined_template_argument(function, request.selection)) {
             collector.refused_arguments.emplace_back(refined_template_argument_refusal(*refined), function);
         }
@@ -505,7 +430,10 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         // Recover only canonical void return identities, never bodies, layout,
         // obligations or facts from an erroneous AST. The corrected projection
         // must pass a fresh Clang analysis before verification can proceed.
-        for (const auto cursor : collector.selected) {
+        // A template's are its own, whether or not anything instantiated it.
+        std::vector<CXCursor> declared = collector.functions;
+        declared.insert(declared.end(), collector.selected.begin(), collector.selected.end());
+        for (const auto cursor : declared) {
             const auto offset = physical_offset(cursor);
             if (std::ranges::find(request.selection.verified_offsets, offset) ==
                     request.selection.verified_offsets.end() ||
@@ -540,9 +468,9 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         // each reports the primary's location rather than its own. The
         // declaration the author marked `verified` is therefore the primary, so
         // a specialization is matched through it (SPEC.md TEMPLATE-001).
-        const auto declared_offset = [](CXCursor candidate) {
+        const auto declared_offset = [&](CXCursor candidate) {
             const auto primary = specialized_template(candidate);
-            return physical_offset(primary.value_or(candidate));
+            return primary.has_value() ? stated_offset(*primary, request.selection) : physical_offset(candidate);
         };
         const bool verified =
             std::ranges::find(request.selection.verified_offsets, declared_offset(cursor)) !=
@@ -588,8 +516,14 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
     // constrains. A body may rely only on what its own contract states
     // (SPEC.md VERIFIED-043).
     // Keyed by the analysis offset of the verified function the clause belongs
-    // to, so a body may rely only on its own contract.
-    std::unordered_map<std::size_t, std::vector<StatedCapability>> stated_capabilities;
+    // to, and the arguments a template's was instantiated at, so a body may
+    // rely only on its own contract.
+    struct StatedContract {
+        std::size_t offset = 0;
+        std::vector<TemplateArgument> arguments;
+        std::vector<StatedCapability> capabilities;
+    };
+    std::vector<StatedContract> stated_capabilities;
     UnsafeEffects unsafe_effects(request.selection.specification_prefix, request.selection.unsafe_symbols);
     // Every virtual member function of the unit with what overrides it, and
     // every override with what it overrides, whether verified or not: a call
@@ -625,37 +559,57 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             probe.shape.kind != source::ProjectionKind::NullableCapability && !mixes_capabilities(probe.shape)) {
             continue;
         }
-        const auto at = std::ranges::find_if(collector.functions, [&](CXCursor candidate) {
-            return take(clang_getCursorSpelling(candidate)) == probe.name;
-        });
-        if (at == collector.functions.end()) {
-            continue;
-        }
-        Function resolved;
-        // A member function's probe is a member too, so a pointer it names
-        // stands past the implicit object's leaves (SPEC.md CLASS-008).
-        MemberStanding standing = member_standing(*at, request.selection.refinements);
-        extract_formal(resolved, *at,
-                       Signature{parameters_of(*at), std::move(standing.receiver), true, request.selection.refinements},
-                       probe.shape);
-        if (resolved.capabilities.empty()) {
-            continue;
-        }
-        // The probe's parameters mirror the verified function's, so the index
-        // each capability resolved against is the function's own parameter.
         const auto owner = std::ranges::find_if(request.selection.clause_owners,
                                                 [&](const auto& candidate) { return candidate.probe == probe.owner; });
         if (owner == request.selection.clause_owners.end()) {
             continue;
         }
-        for (const Capability& capability : resolved.capabilities) {
-            StatedCapability stated;
-            stated.parameter = capability.pointer.root.id;
-            stated.kind = capability.kind;
-            stated.extent = capability.extent;
-            stated.nullable = capability.nullable;
-            stated.spelling = capability.pointer.spelling;
-            stated_capabilities[owner->function_offset].push_back(stated);
+        // A template's probe states nothing until it is instantiated, and each
+        // specialization's states its own specialization's contract. A probe
+        // declared before it is defined is found at both.
+        std::unordered_set<std::string> stating_probes;
+        for (const CXCursor& at : collector.selected) {
+            if (take(clang_getCursorSpelling(at)) != probe.name ||
+                !stating_probes.insert(take(clang_getCursorUSR(at))).second) {
+                continue;
+            }
+            const CXCursor defined = clang_getCursorDefinition(at);
+            const CXCursor stating = clang_Cursor_isNull(defined) != 0 ? at : defined;
+            Function resolved;
+            // A member function's probe is a member too, so a pointer it names
+            // stands past the implicit object's leaves (SPEC.md CLASS-008).
+            MemberStanding standing = member_standing(at, request.selection.refinements);
+            extract_formal(
+                resolved, stating,
+                Signature{parameters_of(stating), std::move(standing.receiver), true, request.selection.refinements},
+                probe.shape);
+            if (resolved.capabilities.empty()) {
+                continue;
+            }
+            StatedContract contract{owner->function_offset, {}, {}};
+            if (specialized_template(at).has_value()) {
+                contract.arguments = template_arguments_of(at, collector);
+            }
+            // The probe's parameters mirror the verified function's, so the
+            // index each capability resolved against is the function's own
+            // parameter.
+            for (const Capability& capability : resolved.capabilities) {
+                StatedCapability stated;
+                stated.parameter = capability.pointer.root.id;
+                stated.kind = capability.kind;
+                stated.extent = capability.extent;
+                stated.nullable = capability.nullable;
+                stated.spelling = capability.pointer.spelling;
+                contract.capabilities.push_back(std::move(stated));
+            }
+            const auto known = std::ranges::find_if(stated_capabilities, [&](const StatedContract& other) {
+                return other.offset == contract.offset && other.arguments == contract.arguments;
+            });
+            if (known == stated_capabilities.end()) {
+                stated_capabilities.push_back(std::move(contract));
+            } else {
+                std::ranges::move(contract.capabilities, std::back_inserter(known->capabilities));
+            }
         }
     }
 
@@ -672,8 +626,15 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         // that. Comparing the two is what separates them: the C API exposes no
         // specialization-kind predicate.
         const std::optional<CXCursor> primary = specialized_template(cursor);
+        //
+        // One the template defines apart from its declaration reports that
+        // definition's, which is the template's own too.
+        const CXCursor primary_definition =
+            primary.has_value() ? clang_getCursorDefinition(*primary) : clang_getNullCursor();
         const bool explicit_specialization =
             primary.has_value() && physical_offset(cursor) != physical_offset(*primary) &&
+            (clang_Cursor_isNull(primary_definition) != 0 ||
+             physical_offset(cursor) != physical_offset(primary_definition)) &&
             std::ranges::find(request.selection.verified_offsets, physical_offset(cursor)) !=
                 request.selection.verified_offsets.end();
         // An instantiation is emitted by every unit using it, as an inline
@@ -706,9 +667,10 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         // it was instantiated at. Its `usr` already differs per specialization,
         // so this identifies which declaration's contract it carries without
         // ever merging two of them (SPEC.md TEMPLATE-001, TEMPLATE-003).
+        std::optional<CXCursor> contract_declaration;
         if (primary.has_value()) {
             function.primary_usr = take(clang_getCursorUSR(*primary));
-            function.template_arguments = template_arguments_of(cursor);
+            function.template_arguments = template_arguments_of(cursor, collector);
             // An implicit instantiation carries the contract written on the
             // primary, so it is keyed to the primary's declaration: the
             // contract written once is found for every specialization of it.
@@ -719,8 +681,9 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             // contract written for a different body and would collide with the
             // primary's own declaration (SPEC.md TEMPLATE-001, TEMPLATE-003).
             if (!explicit_specialization) {
-                function.analysis_offset = physical_offset(*primary);
-                function.location = presumed_location(clang_getCursorLocation(*primary));
+                contract_declaration = stated_declaration(*primary, request.selection);
+                function.analysis_offset = physical_offset(*contract_declaration);
+                function.location = presumed_location(clang_getCursorLocation(*contract_declaration));
             }
         }
 
@@ -755,7 +718,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             }
             function.dispatch = std::move(dispatch);
         }
-        MemberStanding standing = member_standing(cursor, request.selection.refinements);
+        MemberStanding standing = member_standing(cursor, request.selection.refinements, contract_declaration);
         // A constructor's leading parameters are the places of the object it
         // constructs (SPEC.md CONTRACT-011, CLASS-004).
         const bool constructor = clang_getCursorKind(cursor) == CXCursor_Constructor;
@@ -903,7 +866,11 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             // metadata; the resolved definition supplies the executable body.
             const CXCursor definition = clang_getCursorDefinition(cursor);
             const CXCursor body_cursor = clang_Cursor_isNull(definition) ? cursor : definition;
-            const auto stated = stated_capabilities.find(function.analysis_offset);
+            const auto stated = std::ranges::find_if(stated_capabilities, [&](const StatedContract& contract) {
+                return contract.offset == function.analysis_offset &&
+                       contract.arguments ==
+                           (explicit_specialization ? std::vector<TemplateArgument>{} : function.template_arguments);
+            });
             // A body a verified function states is lowered as a body; anything
             // else selected here is a clause or a definition the formal core
             // may use, which reads a member of the implicit object as the
@@ -919,7 +886,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                          request.selection.specification_prefix.empty() ? std::string()
                                                                         : request.selection.specification_prefix,
                          request.selection.refinements, executable,
-                         stated == stated_capabilities.end() ? nullptr : &stated->second, unsafe_effects,
+                         stated == stated_capabilities.end() ? nullptr : &stated->capabilities, unsafe_effects,
                          request.selection.invariant_forms);
             // Under the memory safety profile, a verified body this unit
             // defines is lowered to its modeled program as well (SPEC.md

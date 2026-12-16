@@ -134,8 +134,9 @@ std::vector<Diagnostic> asserting_attribute_refusals(const Collector& collector)
     // every redeclaration through the function they declare.
     const auto marked = [&](CXCursor function) {
         const auto& offsets = collector.selection->verified_offsets;
-        return std::ranges::find(offsets, physical_offset(specialized_template(function).value_or(function))) !=
-               offsets.end();
+        const std::optional<CXCursor> primary = specialized_template(function);
+        return std::ranges::contains(offsets, primary.has_value() ? stated_offset(*primary, *collector.selection)
+                                                                  : physical_offset(function));
     };
     std::vector<CXCursor> declarations = collector.functions;
     declarations.insert(declarations.end(), collector.selected.begin(), collector.selected.end());

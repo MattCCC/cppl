@@ -7,14 +7,14 @@
 #include "cppl/source/location.hpp"
 #include "formal_projection.hpp"
 #include "projector.hpp"
+#include "template_headers.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <set>
-#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -70,93 +70,6 @@ ResultType result_type(const TokenStream& stream, const VerifiedFunction& verifi
     }
     keep(source::ByteSpan{from, verified.return_type.end() - from});
     return type;
-}
-
-// The names a template header introduces, as an argument list: from
-// `template <unsigned N, typename T>` this yields `N, T`.
-//
-// A probe declared under that header is a template too, and a template is
-// instantiated only where it is used. Naming the probe at these arguments
-// inside the body is what makes C++ instantiate it alongside each
-// specialization of the function, at the same arguments (SPEC.md TEMPLATE-001).
-//
-// The name of each parameter is the last identifier before the `,` or `>` that
-// ends it, which is where C++ puts it in every form this implementation
-// accepts. A parameter pack, `typename... Ts`, is named expanded, `Ts...`, so the
-// probe is instantiated at exactly the pack the function was (SPEC.md
-// TEMPLATE-001, G.9). A defaulted parameter is not one of those forms, and
-// yields no name, so the caller emits nothing rather than something wrong.
-std::optional<std::string> template_parameter_names(const TokenStream& stream, const source::ByteSpan& header) {
-    const std::string_view text = stream.spelling(header);
-    const std::size_t open = text.find('<');
-    if (open == std::string_view::npos) {
-        return std::nullopt;
-    }
-    const std::size_t close = text.rfind('>');
-    if (close == std::string_view::npos || close <= open) {
-        return std::nullopt;
-    }
-    const std::string_view inside = text.substr(open + 1, close - open - 1);
-    std::string names;
-    std::string candidate;
-    bool pack = false;
-    int depth = 0;
-    const auto flush = [&] {
-        if (candidate.empty()) {
-            return false;
-        }
-        if (!names.empty()) {
-            names += ", ";
-        }
-        names += candidate;
-        if (pack) {
-            names += "...";
-        }
-        candidate.clear();
-        pack = false;
-        return true;
-    };
-    for (std::size_t index = 0; index <= inside.size(); ++index) {
-        const char character = index < inside.size() ? inside[index] : ',';
-        if (character == '<' || character == '(') {
-            ++depth;
-            continue;
-        }
-        if (character == '>' || character == ')') {
-            --depth;
-            continue;
-        }
-        if (depth != 0) {
-            continue;
-        }
-        if (character == ',') {
-            if (!flush()) {
-                return std::nullopt;
-            }
-            continue;
-        }
-        // `...` introduces a pack, named with its expansion; `=` a default
-        // argument, which is not a form whose instantiation can be forced by
-        // naming the parameters.
-        if (character == '.') {
-            if (inside.substr(index, 3) != "..." || pack) {
-                return std::nullopt;
-            }
-            pack = true;
-            index += 2;
-            candidate.clear();
-            continue;
-        }
-        if (character == '=') {
-            return std::nullopt;
-        }
-        if ((std::isalnum(static_cast<unsigned char>(character)) != 0) || character == '_') {
-            candidate += character;
-            continue;
-        }
-        candidate.clear();
-    }
-    return names.empty() ? std::nullopt : std::optional<std::string>{names};
 }
 
 } // namespace
@@ -417,6 +330,30 @@ void Projector::project_proofs(const FormalScopes& formal) {
     }
 }
 
+// The declarations that name `probes` inside the body of `verified`, each
+// taking one's address into an unused variable: it calls nothing, the bridge
+// passes over it, and the runtime text never sees it. A probe that is itself a
+// template is named at `arguments`, and a member's through its class, whose own
+// name inside a class template is the specialization being instantiated.
+std::string Projector::forced_probes(const VerifiedFunction& verified, const std::vector<std::string>& probes,
+                                     const std::optional<std::string>& arguments,
+                                     const source::SourceLocation& at) const {
+    std::string forced = "\n";
+    forced += line_directive(at.line, at.file);
+    const std::string scope = verified.member ? verified.class_name + "::" : std::string();
+    for (const std::string& probe : probes) {
+        forced += "[[maybe_unused]] auto " + options.generated_prefix + "force_" + probe + " = &" + scope;
+        if (templated()) {
+            forced += verified.member ? "template " : "";
+            forced += probe + "<" + arguments.value_or(std::string()) + ">";
+        } else {
+            forced += probe;
+        }
+        forced += "; ";
+    }
+    return forced;
+}
+
 void Projector::project_contracts() {
     // A contract is not C++, so it leaves both texts. What Clang is given
     // instead is an ordinary function per clause, emitted after the body so
@@ -435,14 +372,22 @@ void Projector::project_contracts() {
 
         // Every probe for this function is declared under the function's own
         // template header, so a clause naming a template parameter resolves.
-        template_header = verified.template_header.length == 0 ? std::string()
-                                                               : std::string(stream.spelling(verified.template_header));
+        // Where the body names the probes, each is declared before the function
+        // with the header's default arguments, which its definition then may not
+        // repeat. A member needs no such declaration: a body sees every member
+        // of its class.
+        const bool defines = verified.body_open != 0;
+        const detail::templates::Header header = verified.template_header.length == 0
+                                                     ? detail::templates::Header{}
+                                                     : detail::templates::read_header(stream, verified.template_header);
+        template_header = defines && !verified.member ? header.defined : header.declared;
         template_parameters = verified.template_header.length != 0 && !verified.explicit_specialization;
         // A member with an explicit object parameter has no implicit object:
         // its probes are static members taking the object as the parameter it
         // is, without the `this` that only a member function's own declaration
         // may write (SPEC.md CLASS-003, CLASS-012).
         implicit_object = verified.member && !verified.static_member && verified.explicit_object.length == 0;
+        static_probe = verified.member && !implicit_object;
         const source::ByteSpan probe_span =
             verified.explicit_object.length == 0
                 ? verified.parameters
@@ -552,9 +497,20 @@ void Projector::project_contracts() {
         // Absence of an explicit ensures is legal only when elaboration resolves
         // a refined result. Membership supplies the actual postcondition there.
         Generated replacement;
+        // A clause that is a formal proposition, `a -> b` or a membership, is
+        // stated by a proposition probe of its own: each one's parameters, in
+        // the order the probes are emitted.
+        const std::size_t first_proposition = projection.proposition_probes.size();
+        std::vector<std::string> proposition_parameters;
+        const auto stated_over = [&](const Generated& parameters_of_probe) {
+            if (first_proposition + proposition_parameters.size() < projection.proposition_probes.size()) {
+                proposition_parameters.push_back(parameters_of_probe.text);
+            }
+        };
         if (postcondition != nullptr) {
             replacement = emit(projected.postcondition_name, result_parameter, postcondition->expression,
                                postcondition->location, verified.body_end_line, nullptr, nullptr, true);
+            stated_over(result_parameter);
             // Each entry value the postcondition writes is written for Clang
             // as `$ol(...)`, never as a call of whatever `old` is visible
             // (SPEC.md 11.4, WORD-001; entry_values.cpp). The probe copies
@@ -579,11 +535,9 @@ void Projector::project_contracts() {
             replacement += result_parameter;
             replacement += ")" + probe_qualifier() + " { return true; }\n";
         }
-        const std::size_t first_membership = projection.proposition_probes.size();
-        std::vector<std::string> membership_parameters; // of each membership probe, in order
         replacement +=
             dependent_parameter_probes(probe_span, dependent_inputs, defaults.spans, "contract_" + suffix,
-                                       verified.body_end_line, projected.dependent_parameters, &membership_parameters);
+                                       verified.body_end_line, projected.dependent_parameters, &proposition_parameters);
         if (dependent) {
             projected.dependent_result = {options.generated_prefix + "dependent_result_" + suffix, dependent->location};
             Generated bound;
@@ -595,9 +549,8 @@ void Projector::project_contracts() {
                      detail::bound_value_name({false, &syntax, options.generated_prefix, options.unit_key});
             replacement += emit(projected.dependent_result.name, bound, {}, dependent->location, verified.body_end_line,
                                 nullptr, nullptr, true, &dependent->membership);
-            membership_parameters.push_back(std::move(bound.text));
+            stated_over(bound);
         }
-        const std::size_t last_membership = projection.proposition_probes.size();
         for (const Clause* precondition : verified.preconditions()) {
             std::string name = options.generated_prefix + "expects_" + suffix;
             if (!projected.precondition_names.empty()) {
@@ -605,6 +558,7 @@ void Projector::project_contracts() {
             }
             replacement += emit(name, parameter_list, precondition->expression, precondition->location,
                                 verified.body_end_line, nullptr, nullptr, true);
+            stated_over(parameter_list);
             projected.precondition_names.push_back(std::move(name));
         }
         // Each component of a `decreases` measure is a function of the
@@ -654,82 +608,74 @@ void Projector::project_contracts() {
         }
         edits.push_back(generated_edit(source::ByteSpan{verified.body_end, 0}, std::move(replacement)));
 
-        // A templated function's probes are templates, and nothing has used
-        // them: the specializations that would carry this specialization's
-        // contract would never exist. The body names each probe at its own
-        // template arguments so that instantiating the function instantiates
-        // its contract with it, at the very arguments Clang substituted.
+        // A template is instantiated only where it is used, and nothing uses the
+        // probes of a function template or of a member of a class template: the
+        // specializations that would carry this specialization's contract would
+        // never exist. The body names each probe, a template's at its own
+        // template arguments, so that instantiating the function instantiates
+        // its contract with it, at the very arguments Clang substituted (SPEC.md
+        // TEMPLATE-001).
         //
-        // The probes are defined after the body, so a declaration of each is
-        // emitted before the function for the body to name. The reference
-        // itself takes the probe's address into an unused variable: it calls
-        // nothing, and the runtime text never sees it (SPEC.md TEMPLATE-001).
-        if (!template_header.empty() && verified.body_open != 0) {
-            if (const auto names = template_parameter_names(stream, verified.template_header); names.has_value()) {
-                // An explicit specialization, `template <>`, declares no
-                // parameters. Its arguments are already fixed, so its probes
-                // are ordinary functions: there is no primary to specialize,
-                // and nothing has to be forced into existence because the
-                // declaration itself is the instantiation (SPEC.md
-                // TEMPLATE-001).
-                const bool specialization = !templated();
-                const std::string probe_header = specialization ? std::string{} : template_header + " ";
-                std::string declared = "\n";
-                declared += line_directive(verified.function_location.line, verified.function_location.file);
-                declared += probe_header;
-                declared += "bool ";
-                declared += projected.postcondition_name;
-                declared += "(";
-                declared += result_parameter.text;
-                declared += ");";
-                for (const std::string& precondition : projected.precondition_names) {
-                    declared += " ";
-                    declared += probe_header;
-                    declared += "bool ";
-                    declared += precondition;
-                    declared += "(";
-                    declared += parameter_list.text;
-                    declared += ");";
-                }
-                // A membership is stated by its proposition probe, whose result
-                // type is deduced, so naming it instantiates its body.
-                const std::span<const PropositionProbe> memberships = std::span{projection.proposition_probes}.subspan(
-                    first_membership, specialization ? 0 : last_membership - first_membership);
-                for (std::size_t position = 0; position < memberships.size(); ++position) {
-                    declared += " " + probe_header + "auto " + memberships[position].name + "(" +
-                                membership_parameters[position] + ");";
-                }
-                // A measure's type is deduced the same way.
-                if (!specialization) {
-                    for (const std::string& measure : projected.measure_names) {
-                        declared += " " + probe_header + "auto " + measure + "(" + parameter_list.text + ");";
+        // An explicit specialization, `template <>`, declares no parameters. Its
+        // arguments are already fixed, so its probes are ordinary functions and
+        // nothing has to be forced into existence.
+        if ((templated() || verified.class_template) && (!verified.member || !verified.class_name.empty())) {
+            std::vector<std::string> probes{projected.postcondition_name};
+            std::ranges::copy(projected.precondition_names, std::back_inserter(probes));
+            for (std::size_t at = first_proposition; at < projection.proposition_probes.size(); ++at) {
+                probes.push_back(projection.proposition_probes[at].name);
+            }
+            std::ranges::copy(projected.measure_names, std::back_inserter(probes));
+            // A parameter neither named nor left out cannot be written, so the
+            // probes are named nowhere and elaboration finds none.
+            if (defines && (!templated() || header.arguments.has_value())) {
+                // A namespace-scope probe is defined after the body, so each is
+                // declared before the function for the body to name.
+                if (!verified.member) {
+                    std::string declared = "\n";
+                    declared += line_directive(verified.function_location.line, verified.function_location.file);
+                    const auto declare = [&](std::string_view result, const std::string& name,
+                                             const std::string& list) {
+                        declared += header.declared;
+                        declared += " ";
+                        declared += result;
+                        declared += " " + name + "(" + list + "); ";
+                    };
+                    declare("bool", projected.postcondition_name, result_parameter.text);
+                    for (const std::string& precondition : projected.precondition_names) {
+                        declare("bool", precondition, parameter_list.text);
                     }
-                }
-                const std::size_t before =
-                    verified.template_header.length != 0 ? verified.template_header.offset : verified.keyword.offset;
-                declared += resume_at(stream, before);
-                edits.push_back(Edit{source::ByteSpan{before, 0}, std::move(declared)});
-
-                if (!specialization) {
-                    std::string forced = "\n";
-                    forced += line_directive(verified.function_location.line, verified.function_location.file);
-                    forced += "[[maybe_unused]] auto " + options.generated_prefix + "force_" + suffix + " = &" +
-                              projected.postcondition_name + "<" + *names + ">;";
-                    for (std::size_t position = 0; position < projected.precondition_names.size(); ++position) {
-                        forced += " [[maybe_unused]] auto " + options.generated_prefix + "force_" + suffix + "_" +
-                                  std::to_string(position) + " = &" + projected.precondition_names[position] + "<" +
-                                  *names + ">;";
-                    }
-                    for (const auto& membership : memberships) {
-                        forced += " [[maybe_unused]] auto " + options.generated_prefix + "force_" + membership.name +
-                                  " = &" + membership.name + "<" + *names + ">;";
+                    // A proposition's type and a measure's are deduced, so
+                    // naming one instantiates its body.
+                    for (std::size_t at = 0; at < proposition_parameters.size(); ++at) {
+                        declare("auto", projection.proposition_probes[first_proposition + at].name,
+                                proposition_parameters[at]);
                     }
                     for (const std::string& measure : projected.measure_names) {
-                        forced += " [[maybe_unused]] auto " + options.generated_prefix + "force_" + measure + " = &" +
-                                  measure + "<" + *names + ">;";
+                        declare("auto", measure, parameter_list.text);
                     }
-                    entry += forced;
+                    declared += resume_at(stream, verified.template_header.offset);
+                    edits.push_back(Edit{source::ByteSpan{verified.template_header.offset, 0}, std::move(declared)});
                 }
+                entry += forced_probes(verified, probes, header.arguments, verified.function_location);
+            }
+            // A definition written apart from this declaration has the body that
+            // names them. Its parameters may be spelled otherwise, and stand for
+            // this declaration's in their order.
+            for (const TemplateDefinition& definition : syntax.template_definitions) {
+                if (defines || definition.function_name != verified.function_name ||
+                    definition.class_name != verified.class_name) {
+                    continue;
+                }
+                const std::optional<std::string> arguments =
+                    templated() ? detail::templates::read_header(stream, definition.template_header).arguments
+                                : std::nullopt;
+                if (templated() && !arguments.has_value()) {
+                    continue;
+                }
+                edits.push_back(Edit{source::ByteSpan{definition.body_open, 0},
+                                     forced_probes(verified, probes, arguments, verified.function_location) +
+                                         resume_at(stream, definition.body_open)});
             }
         }
         if (!entry.empty()) {
@@ -741,6 +687,7 @@ void Projector::project_contracts() {
     template_header.clear();
     template_parameters = false;
     implicit_object = false;
+    static_probe = false;
 }
 
 } // namespace cppl::frontend

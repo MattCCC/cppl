@@ -24,6 +24,7 @@ using instantiation::Hazard;
 using instantiation::inert_alias;
 using instantiation::inert_member;
 using instantiation::is_null;
+using instantiation::is_operator_name;
 using instantiation::is_record;
 using instantiation::is_template;
 using instantiation::is_template_parameter;
@@ -100,6 +101,12 @@ std::optional<Hazard> Checker::reference_hazard(CXCursor referenced, unsigned de
         !generated(pattern)) {
         return outside_template(pattern, "a specialization of '" + qualified(pattern) + "'");
     }
+    // A friend a class template defines is instantiated where it is used.
+    if (!is_null(pattern) && kind_of(pattern) == CXCursor_FunctionDecl && !standard(pattern)) {
+        return Hazard{usr(pattern), "'" + qualified(referenced) +
+                                        "', a friend a template declared outside the "
+                                        "standard library defines"};
+    }
     if (auto hazard = member_hazard(referenced, depth)) {
         return hazard;
     }
@@ -149,7 +156,17 @@ std::optional<Hazard> Checker::member_hazard(CXCursor member, unsigned depth) {
         const CXCursor pattern = clang_getSpecializedCursorTemplate(scope);
         if (is_record(scope_kind) && !is_null(pattern) && !standard(pattern) && !generated(pattern)) {
             const CXType type = clang_getCursorType(scope);
-            if (data) {
+            // Completing a class instantiates its data members, its member
+            // types and its unscoped enumerations; a scoped one's enumerators
+            // are instantiated where they are used (C++ [temp.inst]).
+            const bool scoped = clang_EnumDecl_isScoped(member) != 0 ||
+                                clang_EnumDecl_isScoped(clang_getCursorSemanticParent(member)) != 0;
+            if (data && !scoped && completed_.contains(usr(scope))) {
+                ++provisional_;
+                scope = clang_getCursorSemanticParent(scope);
+                continue;
+            }
+            if (data && !completed_.contains(usr(scope))) {
                 return declaration_hazard(scope, type, depth + 1);
             }
             return outside_template(pattern, "'" + spelling(member) + "', a member of '" + named(type) +
@@ -256,16 +273,82 @@ std::optional<Hazard> Checker::type_hazard(CXType type, unsigned depth) {
 std::optional<Hazard> Checker::arguments_hazard(CXType type, unsigned depth) {
     const CXType canonical = clang_getCanonicalType(type);
     const int count = clang_Type_getNumTemplateArguments(canonical);
-    for (int index = 0; index < count; ++index) {
+    // A template instantiated at a class may ask anything of it, whatever the
+    // class's own completion instantiated, so none is taken as completed.
+    std::set<std::string> completed = std::exchange(completed_, {});
+    std::optional<Hazard> hazard;
+    for (int index = 0; index < count && !hazard.has_value(); ++index) {
         const CXType argument = clang_Type_getTemplateArgumentAsType(canonical, static_cast<unsigned>(index));
-        if (argument.kind == CXType_Invalid) {
-            continue;
-        }
-        if (auto hazard = type_hazard(argument, depth + 1)) {
-            return hazard;
+        if (argument.kind != CXType_Invalid) {
+            hazard = type_hazard(argument, depth + 1);
         }
     }
-    return std::nullopt;
+    completed_ = std::move(completed);
+    return hazard;
+}
+
+std::optional<Hazard> Checker::completed_hazard(CXCursor declaration, CXType type, unsigned depth) {
+    // What is decided here holds only where the class is completed, so nothing
+    // that rests on it is kept (`declaration_hazard`).
+    ++provisional_;
+    const std::string name = named(type);
+    const CXCursor pattern = clang_getSpecializedCursorTemplate(declaration);
+    const CXCursor definition = clang_getCursorDefinition(pattern);
+    for (const CXCursor member : children_of(is_null(definition) ? pattern : definition)) {
+        const CXCursorKind kind = kind_of(member);
+        const std::string spelled = spelling(member);
+        if (clang_isDeclaration(kind) == 0 || is_template_parameter(kind) || generated_name(spelled)) {
+            continue;
+        }
+        const bool templated = kind == CXCursor_FunctionTemplate;
+        const CXCursorKind function = templated ? clang_getTemplateCursorKind(member) : kind;
+        if (function == CXCursor_CXXMethod && !is_operator_name(spelled)) {
+            continue;
+        }
+        if (templated || kind == CXCursor_ClassTemplate) {
+            return Hazard{usr(member), "'" + qualified(member) + "', a member template of '" + name + "'"};
+        }
+        if (kind == CXCursor_FriendDecl && std::ranges::any_of(children_of(member), [](CXCursor befriended) {
+                return is_template(kind_of(befriended));
+            })) {
+            return Hazard{usr(member), "a template '" + name + "' befriends"};
+        }
+        if (states_constraint(member)) {
+            return Hazard{usr(member), "a constraint of '" + qualified(member) + "', which overload resolution for '" +
+                                           name + "' considers"};
+        }
+    }
+    std::vector<CXCursor> bases;
+    clang_visitCXXBaseClasses(
+        clang_getCanonicalType(type),
+        [](CXCursor base, CXClientData data) {
+            static_cast<std::vector<CXCursor>*>(data)->push_back(base);
+            return CXVisit_Continue;
+        },
+        &bases);
+    for (const CXCursor base : bases) {
+        if (auto hazard = type_hazard(clang_getCursorType(base), depth + 1)) {
+            return through(std::move(hazard), name);
+        }
+    }
+    return through(arguments_hazard(type, depth), name);
+}
+
+std::optional<Hazard> Checker::held_value_hazard(CXType type) {
+    CXType held = clang_getCanonicalType(type);
+    while (held.kind == CXType_ConstantArray || held.kind == CXType_IncompleteArray) {
+        held = clang_getCanonicalType(clang_getArrayElementType(held));
+    }
+    if (held.kind != CXType_Record) {
+        return std::nullopt;
+    }
+    const CXCursor declaration = clang_getTypeDeclaration(held);
+    if (!completed_.contains(usr(declaration))) {
+        return std::nullopt;
+    }
+    const CXCursor pattern = clang_getSpecializedCursorTemplate(declaration);
+    return outside_template(pattern, "what makes, copies or destroys an object of '" + named(held) +
+                                         "', a specialization of '" + qualified(template_of(pattern)) + "'");
 }
 
 std::optional<Hazard> Checker::declaration_hazard(CXCursor declaration, CXType type, unsigned depth) {
@@ -286,6 +369,9 @@ std::optional<Hazard> Checker::declaration_hazard(CXCursor declaration, CXType t
         return std::nullopt;
     }
     std::string key = usr(declaration);
+    if (completed_.contains(key)) {
+        return completed_hazard(declaration, type, depth);
+    }
     if (key.empty()) {
         key = type_spelling(clang_getCanonicalType(type));
     }

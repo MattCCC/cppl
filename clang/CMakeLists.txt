@@ -49,6 +49,7 @@ add_library(cppl_clang STATIC
     src/formed_places.cpp
     src/ghost.cpp
     src/handlers.cpp
+    src/instantiations.cpp
     src/intrinsics.cpp
     src/jumps.cpp
     src/library_destruction.cpp

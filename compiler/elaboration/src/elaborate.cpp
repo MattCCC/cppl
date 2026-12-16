@@ -61,6 +61,17 @@ using detail::note_model;
 using detail::shown;
 using detail::unchanged_object_value;
 
+// Whether this unit instantiates a verified member of the class template that
+// `declaration` is one of, by the class's own name.
+bool instantiates_a_member(const Request& request, const frontend::VerifiedFunction& declaration) {
+    return declaration.class_template &&
+           std::ranges::any_of(request.syntax.verified_functions, [&](const frontend::VerifiedFunction& member) {
+               const auto offset = request.projection.declaration_offset(member.function_offset);
+               return member.class_template && member.class_name == declaration.class_name && offset.has_value() &&
+                      !request.unit.find_specializations_at_offset(*offset).empty();
+           });
+}
+
 } // namespace
 
 const FunctionRejection* Result::rejection(const vir::SymbolId& symbol) const {
@@ -118,15 +129,25 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
 
     for (const frontend::PureMarker& marker : request.syntax.pure_markers) {
         const auto offset = request.projection.declaration_offset(marker.function_offset);
-        const clangbridge::Function* function = offset.has_value() ? request.unit.find_at_offset(*offset) : nullptr;
-        if (function == nullptr) {
+        // The marker of a template is a claim about each specialization of it.
+        std::vector<const clangbridge::Function*> marked = offset.has_value()
+                                                               ? request.unit.find_specializations_at_offset(*offset)
+                                                               : std::vector<const clangbridge::Function*>{};
+        if (marked.empty() && offset.has_value()) {
+            if (const clangbridge::Function* function = request.unit.find_at_offset(*offset)) {
+                marked.push_back(function);
+            }
+        }
+        if (marked.empty()) {
             report(engine, diagnostics::Category::Elaboration, marker.function_location,
                    "the declaration of '" + marker.function_name + "' marked pure was not resolved",
                    "Clang did not report a function declaration at this location");
             continue;
         }
-        pure_symbols.insert(function->usr);
-        candidate_for(function).pure = true;
+        for (const clangbridge::Function* function : marked) {
+            pure_symbols.insert(function->usr);
+            candidate_for(function).pure = true;
+        }
     }
 
     for (const frontend::ContractFunctions& projected : request.projection.contract_functions) {
@@ -139,17 +160,33 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         // performs that substitution; what is checked here is each
         // specialization it produced, with its own instantiated contract and
         // its own proof identity.
-        if (declaration.template_header.length != 0 && offset.has_value()) {
+        if ((declaration.template_header.length != 0 || declaration.class_template) && offset.has_value()) {
             const std::vector<const clangbridge::Function*> specializations =
                 request.unit.find_specializations_at_offset(*offset);
+            const std::string subject = declaration.class_template
+                                            ? "verified member '" + declaration.function_name +
+                                                  "' of class template '" + declaration.class_name + "'"
+                                            : "verified function template '" + declaration.function_name + "'";
+            if (specializations.empty() && instantiates_a_member(request, declaration)) {
+                // C++ instantiates each member function of a class where it is
+                // used. One this unit uses nowhere has no specialization
+                // here, and nothing in the unit rests on its contract.
+                diagnostics::Diagnostic unused;
+                unused.severity = diagnostics::Severity::Warning;
+                unused.category = diagnostics::Category::UnsupportedSemantics;
+                unused.location = declaration.function_location;
+                unused.message = subject + " is not instantiated in this translation unit, so nothing is proven of it";
+                engine.report(std::move(unused));
+                ++result.uninstantiated_members;
+                continue;
+            }
             if (specializations.empty()) {
                 // A template nothing instantiated has no specialization to
                 // check. There is no obligation, and equally nothing was
                 // proven: it must not be counted as a verified function
                 // (SPEC.md TEMPLATE-001).
                 report(engine, diagnostics::Category::UnsupportedSemantics, declaration.function_location,
-                       "verified function template '" + declaration.function_name +
-                           "' is not instantiated in this translation unit",
+                       subject + " is not instantiated in this translation unit",
                        "a contract on a template is checked for each specialization, so a template that is never "
                        "used states nothing this unit can discharge");
                 continue;
@@ -171,8 +208,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             }
             if (restated) {
                 report(engine, diagnostics::Category::UnsupportedSemantics, declaration.function_location,
-                       "verified function template '" + declaration.function_name +
-                           "' is declared verified more than once",
+                       subject + " is declared verified more than once",
                        "a template's contract is read from the one declaration that defines it; state it there "
                        "only (SPEC.md TU-003)");
             }

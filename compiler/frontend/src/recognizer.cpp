@@ -5,6 +5,7 @@
 #include "objective_c.hpp"
 #include "recognition.hpp"
 #include "recognizer_state.hpp"
+#include "template_headers.hpp"
 
 #include <algorithm>
 #include <array>
@@ -153,38 +154,82 @@ bool linkage_or_attribute_before(const std::vector<Token>& tokens, std::size_t i
     return false;
 }
 
+} // namespace detail::recognizer
+
+namespace {
+
+// How many tokens back a template header is looked for. One longer is not
+// recognized, so a C++L word after it stays the ordinary name Clang refuses.
+constexpr std::size_t kMaxHeaderTokens = 4096;
+
+// The words and the attribute bracket that begin a declaration a requires-clause
+// may precede and C++L reads: `template <C T> requires D<T> verified ...`.
+constexpr std::array<std::string_view, 15> kAfterConstraint = {
+    "verified", "pure",  "unsafe", "static", "inline", "constexpr",     "consteval", "virtual",
+    "extern",   "class", "struct", "union",  "friend", "__attribute__", "__declspec"};
+
+// Whether the braces opened at `open` hold the requirements of a
+// requires-expression, `requires { ... }` or `requires (T a) { ... }`, rather
+// than a body, which no template header reaches back over.
+bool holds_requirements(const std::vector<Token>& tokens, std::size_t open) {
+    if (open == 0) {
+        return false;
+    }
+    if (tokens[open - 1].is_identifier("requires")) {
+        return true;
+    }
+    if (!tokens[open - 1].is_punctuator(")")) {
+        return false;
+    }
+    const std::optional<std::size_t> parameters = detail::templates::bracket_start(tokens, open - 1, kMaxHeaderTokens);
+    return parameters.has_value() && *parameters > 0 && tokens[*parameters - 1].is_identifier("requires");
+}
+
+} // namespace
+
+namespace detail::recognizer {
+
 // The `template` token of the header introducing the declaration at `index`,
 // where there is one (GRAMMAR.md 39: "C++ owns template syntax"). The header
 // precedes the declaration it introduces, e.g. `template <typename T>\nverified
-// ...`, so this scans back over one balanced `template < ... >`.
+// ...`, and ends with its parameter list or with a requires-clause. The scan
+// back only finds a `template` to read from; the header it introduces has to
+// end exactly at `index`.
 //
 // The span matters beyond recognition: a contract probe for a templated
 // function names the template's parameters, so it has to be emitted under the
 // same header the author wrote (SPEC.md 42).
 std::optional<std::size_t> template_header_start(const std::vector<Token>& tokens, std::size_t index) {
-    if (index == 0 || !tokens[index - 1].is_punctuator(">")) {
+    if (index == 0 || index >= tokens.size()) {
         return std::nullopt;
     }
-    std::size_t depth = 0;
-    std::size_t scan = index - 1;
-    std::size_t matched = tokens.size(); // the '<' balancing the initial '>'
-    while (true) {
-        if (tokens[scan].is_punctuator(">")) {
-            ++depth;
-        } else if (tokens[scan].is_punctuator("<")) {
-            --depth;
-            if (depth == 0) {
-                matched = scan;
-                break;
-            }
-        }
-        if (scan == 0) {
-            break; // no matching '<': not a template header
-        }
-        --scan;
+    const Token& previous = tokens[index - 1];
+    const bool list = previous.is_punctuator(">") || previous.is_punctuator(">>");
+    const bool constraint =
+        !list &&
+        (previous.kind == TokenKind::Identifier || previous.is_punctuator(")") || previous.is_punctuator("}")) &&
+        (tokens[index].is_punctuator("[") || is_one_of(tokens[index], kAfterConstraint));
+    if (!list && !constraint) {
+        return std::nullopt;
     }
-    if (matched < tokens.size() && matched > 0 && tokens[matched - 1].is_identifier("template")) {
-        return matched - 1;
+    for (std::size_t scan = index; scan > 0 && index - scan < kMaxHeaderTokens;) {
+        --scan;
+        const Token& token = tokens[scan];
+        if (token.is_punctuator(";") || token.is_punctuator("(") || token.is_punctuator("[") ||
+            token.is_punctuator("{")) {
+            return std::nullopt;
+        }
+        if (token.is_punctuator(")") || token.is_punctuator("]") || token.is_punctuator("}")) {
+            const std::optional<std::size_t> open = templates::bracket_start(tokens, scan, kMaxHeaderTokens);
+            if (!open.has_value() || (constraint && token.is_punctuator("}") && !holds_requirements(tokens, *open))) {
+                return std::nullopt;
+            }
+            scan = *open;
+            continue;
+        }
+        if (token.is_identifier("template") && templates::header_end(tokens, scan) == index) {
+            return scan;
+        }
     }
     return std::nullopt;
 }
@@ -195,9 +240,10 @@ std::optional<std::size_t> template_header_start(const std::vector<Token>& token
 // has no syntax for (RFC 0032 CLI-007).
 bool at_declaration_start(const std::vector<Token>& tokens, std::size_t index, Dialect dialect) {
     index = specifiers_start(tokens, index);
-    // Skip back over a template header before applying the usual "previous
-    // token ends a declaration/statement/label" rule.
-    if (const std::optional<std::size_t> header = template_header_start(tokens, index); header.has_value()) {
+    // Skip back over each template header before applying the usual "previous
+    // token ends a declaration/statement/label" rule: a member template defined
+    // outside a class template has two.
+    while (const std::optional<std::size_t> header = template_header_start(tokens, index)) {
         index = *header;
     }
     if (index == 0) {
@@ -609,6 +655,7 @@ Syntax recognize(const TokenStream& stream, diagnostics::Engine& engine, Recogni
     recognizer.settle_ghosts();
     recognizer.refuse_proof_syntax_in_unsafe();
     recognizer.read_validations();
+    recognizer.find_template_definitions();
     return std::move(recognizer.syntax);
 }
 

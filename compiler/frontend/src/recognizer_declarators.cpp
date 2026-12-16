@@ -3,6 +3,7 @@
 
 #include "cppl/frontend/token.hpp"
 #include "recognizer_state.hpp"
+#include "template_headers.hpp"
 
 #include <algorithm>
 #include <array>
@@ -400,6 +401,14 @@ std::size_t skip_ordinary_declarator_suffix(const std::vector<Token>& tokens, st
         }
         if (nesting == 0 && token.is_punctuator(":")) {
             break;
+        }
+        // A trailing requires-clause ends where its constraint does, whatever
+        // braces its requirements are written in.
+        if (nesting == 0 && !awaiting_return_type && token.is_identifier("requires")) {
+            if (const std::optional<std::size_t> end = templates::constraint_end(tokens, cursor)) {
+                cursor = *end;
+                continue;
+            }
         }
         if (nesting == 0 && !awaiting_return_type && !tokens[cursor - 1].is_punctuator("::") &&
             is_specification_clause(token) && cursor + 1 < tokens.size() && tokens[cursor + 1].is_punctuator("(")) {

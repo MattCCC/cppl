@@ -192,14 +192,18 @@ struct Projector {
     // the ordinary `static` prefix already declares inside a class.
     bool implicit_object = false;
 
+    // Whether the declaration being projected is a member function without one:
+    // a static member, or one with an explicit object parameter.
+    bool static_probe = false;
+
     // Whether some postcondition's probe writes an entry value, `$ol(...)`,
     // whose declaration the analysis text then needs (entry_values.cpp).
     bool writes_entry_values = false;
 
-    // What every generated declaration is introduced by. A templated probe
-    // cannot be `static`: it is a template, and its header has to precede the
-    // declaration it introduces. Nor can a probe of a member function with an
-    // implicit object: it has one too.
+    // What every generated declaration is introduced by. A templated probe at
+    // namespace scope is not `static`: it is declared before the function and
+    // defined after it, under the header that precedes both. Nor can a probe of
+    // a member function with an implicit object be: it has one too.
     [[nodiscard]] bool templated() const {
         return template_parameters;
     }
@@ -207,7 +211,7 @@ struct Projector {
         std::string prefix;
         if (templated()) {
             prefix += template_header;
-            prefix += " [[maybe_unused]] ";
+            prefix += static_probe ? " [[maybe_unused]] static " : " [[maybe_unused]] ";
             return prefix;
         }
         if (implicit_object) {
@@ -234,6 +238,9 @@ struct Projector {
                    const FormulaProjection* prepared = nullptr);
     Generated formal_parameters(source::ByteSpan written, const std::vector<DependentParameterProjection>& dependent,
                                 const std::vector<source::ByteSpan>& defaults = {}) const;
+    [[nodiscard]] std::string forced_probes(const VerifiedFunction& verified, const std::vector<std::string>& probes,
+                                            const std::optional<std::string>& arguments,
+                                            const source::SourceLocation& at) const;
     Generated dependent_parameter_probes(source::ByteSpan written,
                                          const std::vector<DependentParameterProjection>& dependent,
                                          const std::vector<source::ByteSpan>& defaults, std::string_view suffix,
