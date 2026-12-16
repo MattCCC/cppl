@@ -198,6 +198,8 @@ class Prover {
     bool can_instantiate(const k::Proposition& body, const k::Term& argument);
     bool rewrite(k::Proposition& current, const std::vector<Equality>& known, std::vector<Rewrite>& steps);
 
+    std::vector<Equality> converted_values(const std::vector<k::ArithmeticFact>& known) const;
+
     std::vector<Equality> derive(const k::Proposition& current, const std::vector<Equality>& known,
                                  std::size_t& derivations) const;
 

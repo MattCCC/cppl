@@ -102,12 +102,38 @@ k::Type Prover::type_of_variable(std::uint32_t index) const {
     return binders_[binders_.size() - 1 - index];
 }
 
+// The values premises give through a conversion: `int(x) == 178` says that `x`
+// is 178, which a goal that converts `x` to another type needs.
+std::vector<Equality> Prover::converted_values(const std::vector<k::ArithmeticFact>& known) const {
+    std::vector<Equality> values;
+    for (const k::ArithmeticFact& fact : known) {
+        const auto& equality = std::get<k::Eq>(fact.proposition.node);
+        const auto* conversion = std::get_if<k::Prim>(&equality.lhs.node);
+        if (conversion == nullptr || conversion->op != k::PrimOp::Convert) {
+            continue;
+        }
+        const k::Term& converted = conversion->arguments.front();
+        const auto value = k::normalize(context_, equality.rhs, k::CoreLimits{});
+        const auto* literal = value ? std::get_if<k::Literal>(&value->node) : nullptr;
+        const auto type = k::type_of(context_, binders_, converted);
+        if (literal == nullptr || std::holds_alternative<k::Literal>(converted.node) || !type || !type->is_integer() ||
+            !k::is_representable(type->integer_type(), literal->value)) {
+            continue;
+        }
+        k::Term own = k::Term::literal(type->integer_type(), literal->value);
+        if (auto proof = by_arithmetic(k::Proposition::equality(*type, converted, own), known)) {
+            values.push_back(Equality{*type, converted, std::move(own), std::move(*proof)});
+        }
+    }
+    return values;
+}
+
 // Rewrites with the premises' equalities, and with equalities between
 // variables that arithmetic establishes, until nothing applies; then closes
 // what is left definitionally or by arithmetic.
 std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goal) {
-    std::vector<Equality> known;
     const auto facts_in_scope = facts();
+    std::vector<Equality> known = converted_values(*facts_in_scope);
     for (const auto& fact : *facts_in_scope) {
         const auto& equality = std::get<k::Eq>(fact.proposition.node);
         if (equality.type == k::Type{k::kBoolean})
