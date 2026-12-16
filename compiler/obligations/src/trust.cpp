@@ -205,16 +205,17 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
     // contract that is is kept until those are known.
     std::vector<Premises> contracts(program.contracts.size());
     std::vector<std::pair<std::size_t, std::size_t>> path_claims;
-    // The written proofs each claim's evidence names (TRUST.md Annex C.2). A
-    // law's is that of the proof that closes it, a proof declaration's its own,
-    // and an omitted case's or impossible path's the one its contradiction
-    // names; a contract's, those its body's claims name.
+    // The written proofs and laws each claim's evidence names (TRUST.md Annex
+    // C.2). A law's is that of the proof that closes it, a proof declaration's
+    // its own, and an omitted case's or impossible path's the one its
+    // contradiction names; a contract's, those its body's claims name.
     const auto proofs_used = [](const std::vector<ProofUse>& named, std::vector<ClaimUse>& uses) {
         for (const ProofUse& use : named) {
-            if (std::ranges::none_of(uses, [&use](const ClaimUse& known) {
-                    return known.kind == ClaimKind::Proof && known.name == use.name;
+            const ClaimKind kind = use.law ? ClaimKind::Law : ClaimKind::Proof;
+            if (std::ranges::none_of(uses, [&use, kind](const ClaimUse& known) {
+                    return known.kind == kind && known.name == use.name;
                 })) {
-                uses.push_back(ClaimUse{ClaimKind::Proof, use.name, use.location});
+                uses.push_back(ClaimUse{kind, use.name, use.location});
             }
         }
     };

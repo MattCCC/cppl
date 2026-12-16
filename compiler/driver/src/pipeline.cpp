@@ -22,6 +22,7 @@
 #include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/generate.hpp"
 #include "cppl/obligations/interface.hpp"
+#include "cppl/obligations/law_exchange.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/proof_states.hpp"
 #include "cppl/obligations/status.hpp"
@@ -39,7 +40,6 @@
 #include "evidence_io.hpp"
 #include "explain.hpp"
 #include "floating_target.hpp"
-#include "law_exchange.hpp"
 #include "pipeline_diagnostics.hpp"
 #include "refinement_snapshot.hpp"
 #include "target.hpp"
@@ -399,9 +399,8 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     // only for an optional --cppl-emit-evidence sidecar. A successful verdict
     // alone is not a certificate and cannot authorize erasure/code generation.
     std::vector<std::optional<kernel::ProofTerm>> accepted;
-    const ImportedLaws imported_laws(request.imports != nullptr ? request.imports->laws : none.laws);
-    const std::vector<obligations::ObligationResult> results = automation::verify(
-        program, engine, nullptr, &accepted, request.search_cache, imported_laws.empty() ? nullptr : &imported_laws);
+    const std::vector<obligations::ObligationResult> results =
+        automation::verify(program, engine, nullptr, &accepted, request.search_cache);
     if (!engine.has_errors()) {
         auto recorded = record_evidence(program, results, accepted);
         if (!recorded) {
@@ -758,7 +757,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     }
 
     if (request.emit.laws) {
-        outcome.laws = exported_laws(program, results, accepted);
+        outcome.laws = obligations::exported_laws(program, results, accepted);
     }
 
     // A trusted law admitting a memory proposition is accounted for by its

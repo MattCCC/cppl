@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: TU-004, LAW-002, LAW-007
+# SPEC: TU-004, LAW-002, LAW-003, LAW-007, TRUSTED-002
 #
 # A law proven in one translation unit and stated in another (Annex L.2): the
 # proving unit's verification interface carries the evidence its kernel
@@ -13,8 +13,11 @@
 #     unit, and records the law in its own interface for the next one.
 #
 # And the proof is not taken where one thing differs: a definition the law
-# depends on, what the law states, the evidence itself, or a trusted law the
-# proof rests on.
+# depends on, what the law states or the evidence itself.
+#
+# A proof that supposes trusted laws is taken only by a unit that states each of
+# them itself, and every claim there names them: never where one is missing,
+# assumes less under the same name, or was taken out of the interface.
 set -euo pipefail
 
 CPPL="$1"
@@ -63,6 +66,33 @@ refuse() {
         { tail -30 "$name.err" >&2; fail "$name was refused, but not because '$law' is not proven ($standard)"; }
 }
 
+# resealed <from> <to> <sed expression>: <to> is the interface <from> with its
+# evidence edited and the checksum recomputed, as an edit that knows the format
+# leaves it. What refuses it is the kernel, not the checksum.
+resealed() {
+    sed '$d' "$1" > "$2.unedited"
+    sed "/^evidence /$3" "$2.unedited" > "$2.body"
+    if cmp -s "$2.body" "$2.unedited"; then
+        fail "the edit of the evidence in $1 changed nothing ($standard)"
+    fi
+    { cat "$2.body"; printf 'checksum %s\n' "$(sha256 < "$2.body")"; } > "$2"
+}
+
+# rests <report> <claim> <trusted law>...: the claim rests on these and no more.
+rests() {
+    local report="$1" claim="$2"
+    shift 2
+    awk -v claim="  $claim (" '
+        index($0, claim) == 1 { inside = 1; next }
+        !/^    / { inside = 0 }
+        inside && /^    rests on / { print $3 }
+    ' "$report" | sort > "$report.rests"
+    if ! printf '%s\n' "$@" | sort | cmp -s - "$report.rests"; then
+        cat "$report" >&2
+        fail "'$claim' is not reported as resting on exactly: $* ($standard)"
+    fi
+}
+
 in_standard() {
     standard="$1"
     mkdir "$run/$standard"
@@ -92,22 +122,43 @@ in_standard() {
     # SPEC: TU-004 -- one thing changed, and the evidence is none.
     refuse user_changed constant_from_steps --cppl-import-interface=prover.cppli
     refuse user_stronger constant_from_steps --cppl-import-interface=prover.cppli
-    # The evidence edited and the checksum recomputed, as an edit that knows the
-    # format leaves it: the kernel, not the checksum, refuses the proof.
-    sed '$d' prover.cppli | sed '/^evidence /s/(refl)/(hyp%200)/' > edited.body
-    sed '$d' prover.cppli > unedited.body
-    if cmp -s edited.body unedited.body; then
-        fail "the edit of the evidence changed nothing ($standard)"
-    fi
-    { cat edited.body; printf 'checksum %s\n' "$(sha256 < edited.body)"; } > edited.cppli
+    resealed prover.cppli edited.cppli 's/(refl)/(hyp%200)/'
     refuse user constant_from_steps --cppl-import-interface=edited.cppli
 
-    # A law proven only from a trusted law is offered to no other unit.
+    # SPEC: LAW-003 -- the law is named as evidence, and is some only with it.
+    refuse user_names constant_from_steps
+    compile user_names --cppl-import-interface=prover.cppli --cppl-trust-report
+    grep -Eq '^Proof declarations proven: +1$' user_names.out ||
+        { cat user_names.out >&2; fail "user_names did not prove its proof ($standard)"; }
+    grep -Eq '^Trust-dependent claims: +0$' user_names.out || fail "user_names rests on a trusted law ($standard)"
+
+    # SPEC: TRUSTED-002 -- the assumptions cross with the proof. A unit that does
+    # not make them has no proof, and is told which one is missing.
     compile relative --cppl-emit-interface=relative.cppli
-    if grep -q '^law ' relative.cppli; then
-        fail "a law resting on a trusted law was recorded ($standard)"
-    fi
+    [ "$(grep -c '^law ' relative.cppli)" = 2 ] || fail "relative did not record its two laws ($standard)"
     refuse relative_user reads_seven --cppl-import-interface=relative.cppli
+    grep -Fq "the proof recorded in 'relative.cppli' rests on trusted law 'assumed_seven'" relative_user.err ||
+        { cat relative_user.err >&2; fail "relative_user is not told the assumption it lacks ($standard)"; }
+    refuse relative_altered reads_seven --cppl-import-interface=relative.cppli
+    if grep -Fq "law 'steps_to_nine' is not proven" relative_altered.err; then
+        fail "relative_altered was refused a law all of whose assumptions it states ($standard)"
+    fi
+    # One that makes them rests on each, as its own, directly and through what
+    # names the law.
+    refuse relative_trusting reads_seven
+    compile relative_trusting --cppl-import-interface=relative.cppli --cppl-emit-interface=trusting.cppli \
+        --cppl-trust-report --cppl-emit-evidence=trusting.evidence
+    rests relative_trusting.out 'law reads_seven' assumed_seven
+    rests relative_trusting.out 'law steps_to_nine' three_steps_to_nine nothing_is_added
+    rests relative_trusting.out 'proof seven_again' assumed_seven
+    # What it records in turn still holds them: the next unit is asked the same.
+    refuse relative_user steps_to_nine --cppl-import-interface=trusting.cppli
+    refuse relative_user reads_seven --cppl-import-interface=trusting.cppli
+    # The assumptions taken out of the interface leave a proof of something else,
+    # for a unit that makes them as for one that does not.
+    resealed relative.cppli hidden.cppli 's/(premises%20(premise.*)%20(proof%20/(premises)%20(proof%20/'
+    refuse relative_user reads_seven --cppl-import-interface=hidden.cppli
+    refuse relative_trusting reads_seven --cppl-import-interface=hidden.cppli
 }
 
 cases_begin "$run/cases"

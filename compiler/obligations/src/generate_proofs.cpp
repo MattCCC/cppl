@@ -19,6 +19,7 @@
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
 #include "generate_detail.hpp"
+#include "law_evidence.hpp"
 #include "lowering.hpp"
 
 #include <algorithm>
@@ -458,7 +459,7 @@ std::optional<std::optional<kernel::ProofTerm>> use_in_range(Body& body, const v
 namespace detail::generation {
 
 // The evidence a statement names, before it is instantiated: a proof this unit
-// has already built, or a premise standing in scope.
+// has already built, what stands for a law, or a premise standing in scope.
 std::optional<Instantiation> named_evidence(const Body& body, const vir::ProofStep& step,
                                             const vir::Reference& reference, diagnostics::Engine& engine) {
     if (const auto* assumed = std::get_if<vir::HypothesisRef>(&reference.node)) {
@@ -502,26 +503,42 @@ std::optional<Instantiation> named_evidence(const Body& body, const vir::ProofSt
         return Instantiation{premise.proposition, kernel::ProofTerm::hypothesis(*index)};
     }
 
-    const auto source = body.built_index.find(std::get<vir::ProofRef>(reference.node).proof.value);
-    const WrittenProof& used = body.built[source->second];
-
-    // A proof established relative to trusted laws is used relative to the
+    // Evidence established relative to trusted laws is used relative to the
     // same ones: each premise it supposes is discharged by this body's own
     // supposition of that law, so the dependency carries over and is never
     // dropped on the way (TRUST.md TCB-TRUST-003).
-    kernel::ProofTerm term = used.term;
-    kernel::Proposition current = relative_to(used.assumptions, used.goal);
-    for (const TrustedPremise& premise : used.assumptions) {
-        const std::optional<kernel::HypothesisIndex> index = trusted_hypothesis(body, premise.law);
-        if (!index.has_value()) {
-            return unaccounted(premise.name);
+    const auto carried = [&](kernel::ProofTerm term, const std::vector<TrustedPremise>& assumptions,
+                             const kernel::Proposition& goal) -> std::optional<Instantiation> {
+        kernel::Proposition current = relative_to(assumptions, goal);
+        for (const TrustedPremise& premise : assumptions) {
+            const std::optional<kernel::HypothesisIndex> index = trusted_hypothesis(body, premise.law);
+            if (!index.has_value()) {
+                return unaccounted(premise.name);
+            }
+            kernel::Proposition conclusion = *std::get<kernel::Implies>(current.node).conclusion;
+            term = kernel::ProofTerm::implication_elimination(std::move(current), std::move(term),
+                                                              kernel::ProofTerm::hypothesis(*index));
+            current = std::move(conclusion);
         }
-        kernel::Proposition conclusion = *std::get<kernel::Implies>(current.node).conclusion;
-        term = kernel::ProofTerm::implication_elimination(std::move(current), std::move(term),
-                                                          kernel::ProofTerm::hypothesis(*index));
-        current = std::move(conclusion);
+        return Instantiation{goal, std::move(term)};
+    };
+
+    // A law is evidence only as what was found to establish it. One nothing was
+    // found for refused this proof before it was lowered, so one missing here
+    // is a fault in that, and is refused (SPEC.md LAW-002).
+    if (const auto* law = std::get_if<vir::LawRef>(&reference.node)) {
+        if (body.laws == nullptr || !body.laws->contains(law->law)) {
+            report(engine, diagnostics::Category::Internal, step.location,
+                   "law '" + reference.name + "' is used by proof '" + body.proof.name + "' without evidence");
+            return std::nullopt;
+        }
+        const EstablishedLaw& used = body.laws->at(law->law);
+        return carried(used.term, used.assumptions, used.goal);
     }
-    return Instantiation{used.goal, std::move(term)};
+
+    const auto source = body.built_index.find(std::get<vir::ProofRef>(reference.node).proof.value);
+    const WrittenProof& used = body.built[source->second];
+    return carried(used.term, used.assumptions, used.goal);
 }
 
 } // namespace detail::generation

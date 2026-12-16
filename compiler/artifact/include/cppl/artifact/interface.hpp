@@ -212,13 +212,15 @@ struct Entry {
     friend bool operator==(const Entry&, const Entry&) = default;
 };
 
-// A law the producing unit proved outright, resting on no trusted law, with the
-// evidence its kernel accepted (SPEC.md TU-004, LAW-007).
+// A law the producing unit proved, with the evidence its kernel accepted (SPEC.md
+// TU-004, LAW-007).
 //
 // Unlike an entry, it is no result to rely on: a unit stating the same law puts
 // the evidence to its own kernel, and the law is proven there by that check or
 // not at all. So nothing here says what the law states, and nothing about where
-// it came from has to be trusted or reported.
+// it came from has to be trusted or reported. A proof that supposes trusted laws
+// holds each as a premise, and proves the law only where the reader supposes it
+// too, as a trusted law of its own (TRUSTED-002).
 struct LawRecord {
     // The identity of what the law states, by content: its proposition and every
     // definition it depends on (portable_question). A reader computes it of its

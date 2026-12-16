@@ -3,7 +3,6 @@
 #include "arithmetic.hpp"
 #include "composition.hpp"
 #include "counterexample.hpp"
-#include "cppl/automation/law_source.hpp"
 #include "cppl/automation/search_cache.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/kernel/check.hpp"
@@ -163,7 +162,7 @@ std::optional<Evidence> propose(const kernel::Context& context, const kernel::Pr
 std::vector<obligations::ObligationResult> verify(const obligations::Program& program, diagnostics::Engine& engine,
                                                   std::size_t* transitions,
                                                   std::vector<std::optional<kernel::ProofTerm>>* accepted,
-                                                  SearchCache* cache, const LawSource* laws) {
+                                                  SearchCache* cache) {
     std::vector<obligations::ObligationResult> results;
     results.reserve(program.obligations.size());
     if (accepted != nullptr) {
@@ -180,6 +179,9 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
         // that the kernel refuses is a failure of that proof; it never falls
         // back to a strategy that might close the goal another way.
         const obligations::WrittenProof* written = program.proof_for(obligation);
+        // Nor does evidence another unit recorded for a law, which was taken
+        // only because nothing this unit has proves it.
+        const obligations::RecordedLaw* recorded_law = written == nullptr ? program.recorded_law(obligation) : nullptr;
 
         // An explicit assumption is not proved and never looks for evidence
         // (SPEC.md 27). It is recorded as TRUSTED so the trust report can name
@@ -261,6 +263,8 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
             evidence = Evidence{*obligation.evidence, "written contradiction"};
         } else if (written != nullptr) {
             evidence = Evidence{written->term, "written proof '" + written->name + "'"};
+        } else if (recorded_law != nullptr) {
+            evidence = Evidence{recorded_law->term, recorded_law->source};
         } else if (obligation.origin == obligations::Origin::OmittedCase ||
                    obligation.origin == obligations::Origin::ImpossiblePath) {
             // A claim that a context cannot occur with no written evidence. The
@@ -269,29 +273,17 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
             failure = "an impossibility is established only by the contradiction written for it";
         } else {
             evidence = propose(program.context, obligation.goal, cache);
-            // A law this unit leaves to automation, and automation does not
-            // prove, may have been proven by the unit that wrote its proof. That
-            // evidence is one more candidate: the kernel decides it for the law
-            // as it is stated here.
-            if (laws != nullptr && obligation.origin == obligations::Origin::LawProposition &&
-                !(evidence.has_value() && kernel_accepts(program.context, obligation.goal, evidence->proof))) {
-                for (Evidence& recorded : laws->candidates(program.context, obligation.goal)) {
-                    if (kernel_accepts(program.context, obligation.goal, recorded.proof)) {
-                        evidence = std::move(recorded);
-                        break;
-                    }
-                }
-            }
         }
 
-        // Written evidence may rest on trusted laws. It is checked relative to
-        // exactly those, and the verdict names them (SPEC.md TRUSTED-002); no
-        // strategy ever supposes one.
+        // Written and recorded evidence may rest on trusted laws. It is checked
+        // relative to exactly those, and the verdict names them (SPEC.md
+        // TRUSTED-002); no strategy ever supposes one.
         static const std::vector<obligations::TrustedPremise> outright;
         const std::vector<obligations::TrustedPremise>& premises = obligation.evidence.has_value()
                                                                        ? obligation.assumptions
-                                                                   : written != nullptr ? written->assumptions
-                                                                                        : outright;
+                                                                   : written != nullptr      ? written->assumptions
+                                                                   : recorded_law != nullptr ? recorded_law->assumptions
+                                                                                             : outright;
 
         obligations::Verdict verdict = obligations::Verdict::unresolved(failure);
         std::string strategy;

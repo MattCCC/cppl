@@ -822,7 +822,7 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
         program.obligations.push_back(std::move(obligation));
     }
 
-    detail::generation::lower_proofs(module, elaborated, definitions, program, engine, automation, traces);
+    detail::generation::lower_proofs(module, elaborated, definitions, imports, program, engine, automation, traces);
     discharge_path_claims(program, engine, automation);
     detail::report_obligation_coverage(module, program, definitions, engine);
     return program;

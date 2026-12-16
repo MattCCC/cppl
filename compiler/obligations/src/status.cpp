@@ -130,6 +130,14 @@ const WrittenProof* Program::proof_for(vir::LawId law) const {
     return nullptr;
 }
 
+const RecordedLaw* Program::recorded_law(const Obligation& obligation) const {
+    if (obligation.origin != Origin::LawProposition || obligation.trusted || !obligation.law.has_value()) {
+        return nullptr;
+    }
+    const auto found = std::ranges::find(recorded_laws, *obligation.law, &RecordedLaw::law);
+    return found == recorded_laws.end() ? nullptr : &*found;
+}
+
 bool Program::proof_refused(vir::LawId law) const {
     return std::ranges::find(refused_proofs, law) != refused_proofs.end();
 }

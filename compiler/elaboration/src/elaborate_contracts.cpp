@@ -878,16 +878,12 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
                    "an earlier proof in this translation unit already has this name");
         }
     }
-    // Only laws given formal meaning are here, so a trusted law whose
-    // proposition could not be stated cannot be named as evidence either.
-    std::map<std::string, std::vector<const vir::Law*>> trusted_laws;
+    NamedLaws laws{{}, {}, {}, admitted_laws};
     for (const vir::Law& law : result.module.laws) {
-        if (law.trusted)
-            trusted_laws[law.name].push_back(&law);
+        (law.trusted ? laws.trusted : laws.ordinary)[law.name].push_back(&law);
     }
-    std::set<std::string> memory_laws;
     for (const vir::MemoryAssumption& assumption : result.module.memory_assumptions) {
-        memory_laws.insert(assumption.name);
+        laws.memory.insert(assumption.name);
     }
 
     for (const frontend::ProofFunction& projected : request.projection.proof_functions) {
@@ -994,8 +990,8 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
         // their types; which proposition they state is worked out where the
         // law's own proposition is known, by instantiating it at them.
         std::optional<std::vector<vir::ProofStep>> steps =
-            convert_statements(request, declaration, projected, declared, trusted_laws, memory_laws, *parameters,
-                               next_expression_id, engine, &result.subject_states, &result.names);
+            convert_statements(request, declaration, projected, declared, laws, *parameters, next_expression_id, engine,
+                               &result.subject_states, &result.names);
         if (!steps.has_value()) {
             if (law)
                 result.laws_with_refused_proofs.push_back(*law);

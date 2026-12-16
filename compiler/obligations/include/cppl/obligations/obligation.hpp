@@ -109,14 +109,16 @@ struct TrustedPremise {
 // goal itself.
 [[nodiscard]] kernel::Proposition relative_to(const std::vector<TrustedPremise>& premises, kernel::Proposition goal);
 
-// A written proof whose evidence a claim's own evidence names: a proof
-// statement's `exact`, `apply`, `rewrite` or `contradiction`, or the
-// `contradiction` an omitted case or a runtime path claimed not to occur is
+// A written proof or an ordinary law whose evidence a claim's own evidence
+// names: a proof statement's `exact`, `apply`, `rewrite` or `contradiction`, or
+// the `contradiction` an omitted case or a runtime path claimed not to occur is
 // closed by (TRUST.md Annex C.2, proof dependencies). Trusted laws are
 // premises, kept apart.
 struct ProofUse {
     std::string name;
     source::SourceLocation location;
+    // Whether the name is an ordinary law's, whatever evidence the law has.
+    bool law = false;
 };
 
 struct Obligation {
@@ -226,6 +228,23 @@ struct WrittenProof {
 
     kernel::ProofTerm term;
     source::SourceRange range;
+};
+
+// The evidence another translation unit recorded for a law this unit states and
+// writes no proof of (SPEC.md TU-004, LAW-007).
+//
+// Nothing of the other unit is relied on. This unit's kernel accepted `term` for
+// the law as it is stated here, under the definitions this unit has, and checks
+// it again where the law is verified. What the other unit's proof supposed is
+// supposed here only as trusted laws this unit states itself, and `assumptions`
+// names each, so no assumption crosses a unit unnamed (TRUSTED-002).
+struct RecordedLaw {
+    vir::LawId law;
+    // Which interface recorded it, in words, for a report.
+    std::string source;
+    // Ordered by declaration. `term` proves `relative_to(assumptions, goal)`.
+    std::vector<TrustedPremise> assumptions;
+    kernel::ProofTerm term;
 };
 
 // Everything the kernel needs in order to decide the obligations of one
@@ -343,6 +362,9 @@ struct Program {
 
     std::vector<TrustedMemoryAssumption> memory_assumptions;
     std::vector<WrittenProof> proofs;
+    // At most one for a law, and none for one a written proof is for.
+    std::vector<RecordedLaw> recorded_laws = {};
+    [[nodiscard]] const RecordedLaw* recorded_law(const Obligation& obligation) const;
     std::vector<ContractVerification> contracts;
     std::vector<RefinementPredicate> refinements;
 

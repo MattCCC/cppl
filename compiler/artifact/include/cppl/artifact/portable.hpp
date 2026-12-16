@@ -37,8 +37,9 @@ struct PortableEvidence {
     std::string id;
     std::string origin;
     std::string subject;
-    // What the proof supposes, the first outermost. A reader uses the proof only
-    // where it makes each of these assumptions itself.
+    // What the proof supposes, the first outermost, by the name its writer gives
+    // it. A reader uses the proof only where it makes each of these assumptions
+    // itself.
     std::vector<EvidencePremise> premises;
     std::string strategy;
     kernel::ProofTerm proof;

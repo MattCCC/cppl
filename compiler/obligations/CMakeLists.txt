@@ -32,6 +32,8 @@ add_library(cppl_obligations STATIC
     src/float_definedness.cpp
     src/float_terms.cpp
     src/interface.cpp
+    src/law_evidence.cpp
+    src/law_exchange.cpp
     src/definedness.cpp
     src/definedness_diagnostics.cpp
     src/specification_connectives.cpp

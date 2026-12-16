@@ -279,11 +279,22 @@ inline std::optional<vir::Expr> convert_projected(const Request& request, std::s
     return converted;
 }
 
+// The laws a proof statement may name as its evidence (SPEC.md LAW-003,
+// TRUSTED-006), by the name it writes. Only a law given formal meaning is among
+// them, so one whose proposition could not be stated is evidence of nothing.
+struct NamedLaws {
+    std::map<std::string, std::vector<const vir::Law*>> trusted;
+    std::map<std::string, std::vector<const vir::Law*>> ordinary;
+    // The trusted laws admitting a memory proposition, which no statement uses.
+    std::set<std::string> memory;
+    // Each law by the identity Clang gave its declaration.
+    const std::map<std::string, vir::LawId>& symbols;
+};
+
 // Defined in elaborate_statements.cpp.
 std::optional<std::vector<vir::ProofStep>> convert_statements(
     const Request& request, const frontend::ProofDeclaration& declaration, const frontend::ProofFunction& projected,
-    const std::map<std::string, std::size_t>& declared,
-    const std::map<std::string, std::vector<const vir::Law*>>& trusted_laws, const std::set<std::string>& memory_laws,
+    const std::map<std::string, std::size_t>& declared, const NamedLaws& laws,
     const std::vector<vir::Parameter>& parameters, std::uint32_t& next_expression_id, diagnostics::Engine& engine,
     std::vector<SubjectStates>* subject_states, std::vector<ResolvedName>* names);
 

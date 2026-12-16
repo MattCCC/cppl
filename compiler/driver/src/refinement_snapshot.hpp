@@ -364,6 +364,7 @@ class Writer {
     void write(const vir::ProofRef& x);
     void write(const vir::HypothesisRef& x);
     void write(const vir::TrustedLawRef& x);
+    void write(const vir::LawRef& x);
     void write(const vir::Reference& x);
     void write(const vir::ReflexivityStep&);
     void write(const vir::ExactStep& x);
@@ -433,6 +434,7 @@ class Writer {
     void write(const obligations::Obligation& x);
     void write(const obligations::PathClaim& x);
     void write(const obligations::WrittenProof& x);
+    void write(const obligations::RecordedLaw& x);
     void write(const obligations::RefinementPredicate& x);
     void write(const obligations::TrustedMemoryAssumption& x);
     void write(const obligations::GuardedDefinition& x);
