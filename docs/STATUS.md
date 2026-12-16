@@ -4882,7 +4882,7 @@ candidate of 1.2.0 exists yet. This table says where the work stands.
 | Production readiness | Open. No release candidate has been chosen. |
 | Semantic completeness of the core | Implemented as `PROTOTYPE` or `PARTIAL` in the sections above; validation is open. |
 | M5 and M6 | `PARTIAL`; their [closure record](#mathematical-foundation-status) is open. |
-| M7 | `PARTIAL`; `make ci-m7` passes, and the universal native refinement is open ([record](#native-kernel-refinement-m7)). |
+| M7 | `PARTIAL`; `make ci-native-kernel` passes, and the universal native refinement is open ([record](#native-kernel-refinement-m7)). |
 | Mechanical verification in Rocq | `PARTIAL`. The soundness of the calculus, its normalizer, arithmetic and replay, models of the surrounding layers and the certification of the scalar fragment are stated and audited as theorems about models. `formal_*` passes on the development tree (26 tests); the audit of the release commit is open. |
 | Regression and adversarial tests | Open. The full suite, the sanitizers, the fuzz searches and the mutations of the code changed last [pass](#test-runs) on the development tree; the complete mutation suite was not run. |
 | Compatibility, ABI, interoperability | Erased declarations are compared with the analysed ones for each exported verified function (`TRUST.md` 30.1, `PROTOTYPE`). The [RFC 0032 matrix](#rfc-0032-acceptance-matrix) is shown on Linux except its macOS and iOS rows; the record for the release is open. |
@@ -4905,7 +4905,7 @@ On the commit `098c4af9`, except where a row says otherwise.
 | `make asan-ubsan`, both sanitizers in one build | No failure in 518 tests, the same three skipped; no report. |
 | `make tsan`, the tests that use threads | 28 of 28 pass; no report. |
 | `make ci-fuzz`, 200000 inputs a target, on `30f534a7` | 13 of 13 searches end without a finding. |
-| `formal_*` in the pinned image | 26 of 26 pass. `make ci-m7`, run on `c1126ba7`, whose model and kernel are the same, checks 3768 theorems and reports `M7 PARTIAL`. |
+| `formal_*` in the pinned image | 26 of 26 pass. `tools/formal/verify_native_source.sh`, run on `c1126ba7`, whose model and kernel are the same, checks 3768 theorems and reports `M7 PARTIAL`. |
 | Mutations of the newest code: updates, by-value parameters, constructor defaults, dependent indices, the refinement probes and the proof search | 78 entries of `scripts/test-mutations.sh`, each caught, on the trees that added them. The other entries, about 1450, were not run again. |
 
 An independent audit of compound updates and increments asks the compiler to prove the
@@ -5488,7 +5488,7 @@ M5/M6 and the original G13 guarantee retain their independent scope.
 | Restricted source execution | Independent loop semantics for lookup and wide division, scalar and Builder fragments, plus full checker-body grammar and instruction traces. Compound instruction semantics still rely on represented primitives. The universal claim for actual C++ execution is open. |
 | Context admission | Bounded typing, dependency rank, vector commit and single-source signature/body tables; native context realization remains open. |
 | Type admission, decimal printing, storage and the public entry | The recursive walk of `types.cpp`, short circuits, refused node charges and the valueless variant included, the whole body of `describe(Wide)`, the method history of `Box` over laid-out objects, the scopes of `BuilderFuel`, the frame spans and the prefix of the public entry up to publication are executable models bound to the captured source lines: a changed line is refused by the recognizer of its body, and for the type walk and `describe(Wide)` a theorem states so for every line (`NativeTypeTraversal`, `NativeDecimalExecution`, `NativeLaidBoxExecution`, `NativeBoxHistory`, `NativeBuilderScopeExecution`, `NativeFrameSpanExecution`, `NativeFrameAllocationStages`, `NativePublicInputExecution`, `NativePreparedPublication`). They are models of those bodies: the standard library, the allocator, object representation and the compiled code are not derived. |
-| Mechanical validation | `make ci-m7` passes on the development tree: every module compiles, the 3768 audited theorems and the 231 certificates generated from the captured sources are closed under the global context, and the 32 source identities match. The gate reports `M7 PARTIAL`. The record of the release commit is open. |
+| Mechanical validation | `make ci-native-kernel` passes on the development tree: every module compiles, the 3768 audited theorems and the 231 certificates generated from the captured sources are closed under the global context, and the 32 source identities match. The semantics of C++ the refinement reads the kernel through agrees with the reference as `primitives.tsv` accounts for it, the registered theorems have the statements required of them, and the mutation tests of both gates find every listed change ([NATIVE_VALIDATION.md](../tools/formal/NATIVE_VALIDATION.md)). The source gate reports `M7 PARTIAL`, and the obligations gate lists what is open. The record of the release commit is open. |
 
 Authoring evidence for the checkpoint based on `dev` at
 `48ddae372c541bb81f3e4124782ed33519fefb42` includes isolated native builds

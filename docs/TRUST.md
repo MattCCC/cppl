@@ -429,6 +429,15 @@ ordinary semantic-model hypotheses of the existing logical soundness theorem
 are not removed by M7. No extra axiom or external solver is an authority for
 M7's intended mathematical proofs.
 
+The interpretation of C++ the correspondence is stated over is itself a
+definition, and a theorem about it is worth no more than its agreement with
+ISO C++. That agreement is tested, not proven: within stated bounds, against
+a reference written from the standard and against compiled code. A separate
+audit checks that each registered theorem has the statement required of it,
+with premises that can be met and no unrecorded assumption. Both are described
+in [NATIVE_VALIDATION.md](../tools/formal/NATIVE_VALIDATION.md); what remains
+trusted is listed in `tools/formal/audit/residual_trust.tsv`.
+
 Finite native captures, differential testing, sanitizers, source recognition,
 model-level soundness and `Print Assumptions` are separate evidence. Even a
 closed model theorem does not prove that native execution realizes its
