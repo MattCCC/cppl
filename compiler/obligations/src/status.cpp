@@ -102,6 +102,11 @@ const GuardedDefinition* Program::guarded_definition(std::string_view function) 
     return found == guarded.end() ? nullptr : &*found;
 }
 
+const LawStatement* Program::law_statement(std::string_view symbol) const {
+    const auto found = std::ranges::find(law_statements, symbol, &LawStatement::symbol);
+    return found == law_statements.end() ? nullptr : &*found;
+}
+
 const Characterization* Program::characterization(std::string_view function) const {
     const auto found = std::ranges::find(characterized, function, &Characterization::function);
     return found == characterized.end() ? nullptr : &*found;

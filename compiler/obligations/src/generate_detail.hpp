@@ -136,6 +136,10 @@ bool owes_definedness(const Program& program, const DefinitionMap& definitions, 
 std::expected<kernel::Proposition, Failure> range_dependent_parameters(
     const Program& program, const DefinitionMap& definitions, const std::vector<vir::Parameter>& parameters,
     const std::vector<vir::Expr>& memberships, kernel::Proposition body, bool reuse_existing = false);
+// What applying `law` requires to be defined, closed over its parameters as
+// its goal is, or nothing where every operation it evaluates always is.
+std::expected<std::optional<kernel::Proposition>, Failure> law_requirements(const vir::Law& law, const Program& program,
+                                                                            const DefinitionMap& definitions);
 
 // The same for a contract clause that applies characterized functions (SPEC.md
 // SPECEXPR-006): `calls` binds each application to its binder, which

@@ -41,8 +41,6 @@ kernel::Proposition requiring(std::optional<kernel::Proposition> requirement, ke
     return kernel::Proposition::conjunction(std::move(*requirement), std::move(stated));
 }
 
-namespace {
-
 // The nodes of `proposition` and of every term it states, counted no further
 // than `cap`, so that measuring an operand already past the bound costs no
 // more than the bound. The walk keeps its own stack, since a proposition may
@@ -77,6 +75,8 @@ std::uint64_t proposition_nodes(const kernel::Proposition& proposition, std::uin
     }
     return std::min(counted, cap);
 }
+
+namespace {
 
 std::string_view spelled(Combination combination) {
     switch (combination) {

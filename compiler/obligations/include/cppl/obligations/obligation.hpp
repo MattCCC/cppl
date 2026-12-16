@@ -299,6 +299,21 @@ struct Characterization {
     std::size_t contract = 0; // index into Program::contracts
 };
 
+// What an application of a Law inside a proposition denotes: the Law's own
+// proposition, closed over its parameters (SPEC.md LAW-003, PROOF-009). It is
+// a statement and never evidence that the Law holds.
+struct LawStatement {
+    vir::LawId law;
+    std::string symbol; // USR
+    std::string name;
+    std::size_t parameters = 0;
+    // Nothing until the Law has been stated to the formal core, so a Law's
+    // own proposition cannot apply it.
+    std::optional<kernel::Proposition> statement;
+    // What stating it requires to be defined, closed over the same parameters.
+    std::optional<kernel::Proposition> required;
+};
+
 struct Program {
     kernel::Context context;
     std::vector<Obligation> obligations;
@@ -309,6 +324,10 @@ struct Program {
     // of these refuses an application rather than owing nothing for it.
     std::vector<GuardedDefinition> guarded;
     [[nodiscard]] const GuardedDefinition* guarded_definition(std::string_view function) const;
+
+    // Every Law of the unit that was given formal meaning.
+    std::vector<LawStatement> law_statements;
+    [[nodiscard]] const LawStatement* law_statement(std::string_view symbol) const;
 
     // The verified pure functions whose bodies the formal core does not unfold
     // only because each is not one return expression, by USR: the candidates

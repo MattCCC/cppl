@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+CPPL="$1"
+FIXTURES="$2"
+WORK="$3"
+CLANG="$4"
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/applied-laws.XXXXXX")
+for standard in c++17 c++20 c++23; do
+    "$CPPL" "-std=$standard" "$FIXTURES/applied_laws.cpp" -o "$run/program" \
+        --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
+    grep -Eq '^Laws proven: +5$' "$run/report"
+    grep -Eq '^Proof declarations proven: +4$' "$run/report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/report"
+    test "$("$run/program")" = 5
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/runtime.cpp" -o "$run/erased"
+    test "$("$run/erased")" = 5
+done
+
+reject() {
+    local name="$1" expected="$2"
+    {
+        echo 'pure unsigned identity(unsigned x) { return x; }'
+        echo 'law kept(unsigned x) expects (x == 0u) proves (identity(x) == 0u);'
+        cat
+        echo 'int main() { return 0; }'
+    } > "$run/$name.cpp"
+    if "$CPPL" -std=c++17 "$run/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1; then
+        echo "a law application was accepted: $name" >&2
+        exit 1
+    fi
+    test ! -e "$run/$name"
+    if ! grep -qF -- "$expected" "$run/$name.log"; then
+        echo "$name was not refused for the reason it fails" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+}
+
+reject used_as_a_value \
+    "law 'kept' is applied inside a C++ expression, and a Law application states a proposition and has no value" <<'CPP'
+law wrong(unsigned x) proves (kept(x) == true);
+CPP
+# The application states an implication, never its conclusion.
+reject conclusion_alone "'h' does not prove what proof 'wrong' claims" <<'CPP'
+proof wrong(unsigned x) proves (kept(x) -> identity(x) == 0u) {
+    assume h : kept(x);
+    exact h;
+}
+CPP
+reject negated_truth "law 'wrong' is not proven" <<'CPP'
+law wrong(unsigned x) proves (!kept(x));
+CPP
+# A division by zero states nothing, so supposing it proves nothing.
+reject undefined_premise "law 'wrong' is not proven" <<'CPP'
+trusted law quotient(unsigned x, unsigned d) proves (x / d <= x);
+law wrong(unsigned x) proves (quotient(x, 0u) -> x == 1u);
+CPP
+
+echo 'laws applied inside propositions checked'

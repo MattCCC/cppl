@@ -1,6 +1,7 @@
 // Lowering VIR propositions into core propositions, with the memberships
 // their refined quantified variables carry.
 
+#include "bits.hpp"
 #include "contracts_conditions.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
@@ -210,6 +211,113 @@ namespace {
 using detail::Combination;
 using detail::Specification;
 
+// The first application of a Law anywhere in `expression`, or null.
+const vir::Expr* law_application(const vir::Expr& expression, const Program& program) {
+    if (program.law_statements.empty())
+        return nullptr;
+    if (const auto* applied = std::get_if<vir::Call>(&expression.node);
+        applied && !applied->formal_membership && program.law_statement(applied->callee.usr))
+        return &expression;
+    return std::visit(
+        [&](const auto& node) -> const vir::Expr* {
+            using Node = std::decay_t<decltype(node)>;
+            const vir::Expr* found = nullptr;
+            [[maybe_unused]] const auto search = [&](const auto& children) {
+                for (const auto& child : children)
+                    if (found == nullptr)
+                        found = law_application(child, program);
+            };
+            if constexpr (requires { node.operands; })
+                search(node.operands);
+            if constexpr (requires { node.arguments; })
+                search(node.arguments);
+            if constexpr (std::is_same_v<Node, vir::Universal> || std::is_same_v<Node, vir::Existential>)
+                search(node.body);
+            return found;
+        },
+        expression.node);
+}
+
+// A Law application states a proposition and has no value (SPEC.md 10.4), so
+// none may stand where a C++ expression is evaluated.
+std::unexpected<Failure> applied_as_value(const vir::Expr& application, const Program& program) {
+    const auto* law = program.law_statement(std::get<vir::Call>(application.node).callee.usr);
+    return fail("law '" + law->name +
+                    "' is applied inside a C++ expression, and a Law application states a proposition and has no "
+                    "value: it stands whole, or under '!', '&&', '||', '->', '<->' and quantifiers (SPEC.md LAW-003)",
+                application.provenance.range.begin);
+}
+
+// What an application of a Law denotes: the Law's own proposition at the
+// arguments (SPEC.md LAW-003, PROOF-009), each owing what defines its value.
+// Nothing here supposes the Law: applying one states what it claims, proven,
+// unproven or trusted.
+std::expected<Specification, Failure> applied_law(const vir::Expr& expression, const vir::Call& applied,
+                                                  const LawStatement& law, const Program& program,
+                                                  const DefinitionMap& definitions, std::size_t parameter_count,
+                                                  const Reach& reach) {
+    const source::SourceLocation& location = expression.provenance.range.begin;
+    if (!law.statement)
+        return fail("it applies law '" + law.name +
+                        "', which is not stated to the formal core before it, and a proposition applies only laws "
+                        "stated before it (SPEC.md LAW-008)",
+                    location);
+    if (!expression.type.is_boolean() || applied.library || applied.validation || !applied.effects.empty() ||
+        !applied.dispatch.empty() || applied.arguments.size() != law.parameters)
+        return fail("malformed application of law '" + law.name + "'", location);
+
+    auto lower = specification_terms(definitions, parameter_count, reach);
+    std::vector<kernel::Term> arguments;
+    std::optional<kernel::Proposition> required;
+    std::uint64_t written = 1;
+    for (const vir::Expr& argument : applied.arguments) {
+        if (const auto* nested = law_application(argument, program))
+            return applied_as_value(*nested, program);
+        auto term = lower(argument);
+        if (!term)
+            return std::unexpected(term.error());
+        auto defined = detail::definedness_of(argument, lower, reach.guarded, &program);
+        if (!defined)
+            return std::unexpected(defined.error());
+        required = detail::conjoined(std::move(required), std::move(*defined));
+        written += detail::term_nodes(*term, detail::kMaxSpecificationNodes);
+        arguments.push_back(std::move(*term));
+    }
+
+    // A law applying laws restates each of them, so a chain of laws grows with
+    // every link. Measured before the arguments are copied into it.
+    const std::uint64_t stated =
+        detail::proposition_nodes(*law.statement, detail::kMaxSpecificationNodes) +
+        (law.required ? detail::proposition_nodes(*law.required, detail::kMaxSpecificationNodes) : std::uint64_t{0});
+    if (stated * written > detail::kMaxSpecificationNodes)
+        return fail("applying law '" + law.name + "' here would state more than " +
+                        std::to_string(detail::kMaxSpecificationNodes) +
+                        " nodes, and it is refused rather than built; apply it in several smaller propositions",
+                    location);
+
+    const auto instance = [&](kernel::Proposition closed) -> std::optional<kernel::Proposition> {
+        for (std::size_t index = 0; index < arguments.size(); ++index) {
+            const auto* quantified = std::get_if<kernel::Forall>(&closed.node);
+            const auto type = lower_type(applied.arguments[index].type);
+            if (quantified == nullptr || !type || *type != quantified->binder)
+                return std::nullopt;
+            closed = kernel::instantiate(*quantified->body, arguments[index]);
+        }
+        return closed;
+    };
+    auto truth = instance(*law.statement);
+    if (!truth)
+        return fail("an argument of law '" + law.name + "' is not a value of the type the law quantifies over",
+                    location);
+    if (law.required) {
+        auto owed = instance(*law.required);
+        if (!owed)
+            return fail("malformed application of law '" + law.name + "'", location);
+        required = detail::conjoined(std::move(required), std::move(owed));
+    }
+    return Specification{detail::requiring(required, *truth), std::move(required), std::move(*truth)};
+}
+
 // Lowers a proposition with its requirement beside it (`detail::combine`).
 std::expected<Specification, Failure> lowered(const vir::Expr& expression, const Program& program,
                                               const DefinitionMap& definitions, std::size_t parameter_count,
@@ -274,6 +382,24 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
             truth = std::move(*equality);
         }
         return Specification{detail::requiring(required, truth), std::move(required), std::move(truth)};
+    }
+    if (const auto* applied = std::get_if<vir::Call>(&expression.node)) {
+        if (const auto* law = program.law_statement(applied->callee.usr))
+            return applied_law(expression, *applied, *law, program, definitions, parameter_count, reach);
+    }
+    // `!` of what a Law states is its negation: no C++ value is there to
+    // invert, so the operand's proposition is refuted, and what it requires is
+    // still owed (SPEC.md SPECEXPR-002).
+    if (const auto* negation = std::get_if<vir::Negation>(&expression.node);
+        negation && negation->operands.size() == 1 && law_application(expression, program)) {
+        if (!expression.type.is_boolean() || !negation->operands[0].type.is_boolean())
+            return fail("malformed negation", location);
+        auto operand = lowered(negation->operands[0], program, definitions, parameter_count, reach);
+        if (!operand)
+            return operand;
+        auto truth = kernel::Proposition::implication(std::move(operand->truth), kernel::Proposition::falsity());
+        return Specification{detail::requiring(operand->required, truth), std::move(operand->required),
+                             std::move(truth)};
     }
     const auto joined = [&](Combination combination, const vir::Expr& left,
                             const vir::Expr& right) -> std::expected<Specification, Failure> {
@@ -408,6 +534,8 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
         return joined(Combination::Implication, implication->operands[0], implication->operands[1]);
     }
 
+    if (const auto* application = law_application(expression, program))
+        return applied_as_value(*application, program);
     if (const auto* equality = std::get_if<vir::FormalEquality>(&expression.node)) {
         const auto type = lower_type(equality->operand_type);
         if (!expression.type.is_proposition() || !type || equality->operands.size() != 2 ||
@@ -638,6 +766,47 @@ std::optional<kernel::Proposition> quantify_over(const Program& program, const s
         body = kernel::Proposition::for_all(*binder, std::move(body));
     }
     return body;
+}
+
+std::expected<std::optional<kernel::Proposition>, Failure> law_requirements(const vir::Law& law, const Program& program,
+                                                                            const DefinitionMap& definitions) {
+    const Reach reach{nullptr, &program.guarded};
+    const std::size_t parameters = law.parameters.size();
+    auto stated = lowered(law.proposition, program, definitions, parameters, reach);
+    if (!stated)
+        return std::unexpected(stated.error());
+    if (law.premise) {
+        auto premise = lowered(*law.premise, program, definitions, parameters, reach);
+        if (!premise)
+            return std::unexpected(premise.error());
+        stated = detail::combine(detail::Combination::Implication, std::move(*premise), std::move(*stated),
+                                 law.proposition.provenance.range.begin);
+        if (!stated)
+            return std::unexpected(stated.error());
+    }
+    auto required = std::move(stated->required);
+    for (const auto& membership : law.dependent_parameters) {
+        if (required)
+            break;
+        auto indexed = lowered(membership, program, definitions, parameters, reach);
+        if (!indexed)
+            return std::unexpected(indexed.error());
+        // What an index owes is owed in front of its membership, whatever
+        // stands behind it.
+        if (indexed->required)
+            required = kernel::predicate(kernel::Term::literal(kernel::kBoolean, 1), true);
+    }
+    if (!required)
+        return std::nullopt;
+    auto ranged = range_dependent_parameters(program, definitions, law.parameters, law.dependent_parameters,
+                                             std::move(*required));
+    if (!ranged)
+        return std::unexpected(ranged.error());
+    std::string unrepresented;
+    auto closed = quantify_over(program, law.parameters, std::move(*ranged), unrepresented);
+    if (!closed)
+        return fail("it quantifies over '" + unrepresented + "'", law.range.begin);
+    return closed;
 }
 
 std::expected<kernel::Proposition, Failure> lower_in_scope(const vir::Expr& expression, const Program& program,
