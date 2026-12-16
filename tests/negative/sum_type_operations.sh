@@ -23,7 +23,7 @@ refuse() {
     local name="$1"
     shift
     local status=0
-    "$CPPL" -std=c++23 --cppl-trust-report "$FIXTURES/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1 ||
+    "$CPPL" -std=c++23 -ffp-contract=off --cppl-trust-report "$FIXTURES/$name.cpp" -o "$run/$name" > "$run/$name.log" 2>&1 ||
         status=$?
 
     if [ "$status" -eq 0 ]; then
@@ -100,16 +100,38 @@ refuse optional_payload_in_definition "optional_payload_in_definition.cpp:12:12:
 # Two reference parameters written with payloads may be one object.
 refuse optional_payload_aliased_outputs \
     "optional_payload_aliased_outputs.cpp:36:5: error [kernel-rejection]: return path 'matched path 1' does not satisfy its contract"
+# SPEC: STDMODEL-003, STDMODEL-004, STDMODEL-005, DEFINEDBEHAVIOR-014
+# A write reads what it is given after it destroyed the payload held.
+gone() {
+    echo "verified function '$1' has a body this implementation cannot state as a value: '$2' destroys the payload held before it constructs the new one from its argument"
+}
+refuse sum_destroyed_operands \
+    "$(gone emplaced std::optional::emplace)" \
+    "$(gone emplaced_members std::optional::emplace)" \
+    "$(gone emplaced_largest std::optional::emplace)" \
+    "$(gone switched std::variant::emplace)" \
+    "$(gone assigned 'std::variant::operator=')" \
+    "$(gone recovered 'std::expected::operator=')" \
+    "$(gone through_reference std::optional::emplace)"
+# SPEC: STDMODEL-003, STDMODEL-005, ARITH-008
+# An error is the one the std::unexpected holds, converted to its type, and a
+# comparison a program declares for a payload is not the payload's own.
+refuse sum_false_values \
+    "'narrowed path 1' does not satisfy its contract" \
+    "'compared path 1' does not satisfy its contract" \
+    "'std::optional::operator!=' compares a payload of type 'Shade'" \
+    "'std::variant::operator!=' compares a payload of type 'Shade'" \
+    "'std::optional::operator==' compares a payload of type 'Box<int>::Kind'"
 refuse sum_write_as_value "'std::optional::emplace' is modeled only as a statement of its own"
 
 # SPEC: STDMODEL-003, STDMODEL-004, EDGECASE-012
 # Forms whose value the model does not state.
 refuse sum_unmodeled_forms \
-    "'std::optional::constructor' is given 'float' for a payload of type 'long', a conversion that is not modeled" \
+    "an operation in verified function 'converted' is not shown to have defined behavior" \
     "verified function 'written_through' has a body this implementation cannot state as a value: only a local variable is assigned" \
     "'std::optional::operator*' reads a payload of type 'Counted', which is not modeled: the copy constructor of 'Counted' is user-provided" \
     "the postcondition of verified function 'measured' is not modeled by this implementation: 'std::optional::operator*' reads a payload of type 'Measured', which is not modeled: only a scalar, or a struct whose members are all such payloads, is" \
-    "verified function 'paired' has a body this implementation cannot state as a value: 'std::optional::operator*' reads a payload of type 'Pair', which is not modeled: only a scalar, or a struct whose members are all such payloads, is" \
+    "verified function 'paired' has a body this implementation cannot state as a value: local 'p.text' has type 'const char *', which is not modeled" \
     "the alternative 'std::variant::emplace' constructs is not one alternative of 'std::variant<int, int>'"
 
 # SPEC: STDMODEL-003, STDMODEL-004, CLASS-020

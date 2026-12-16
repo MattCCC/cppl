@@ -59,6 +59,11 @@ struct PayloadAccess {
 
 std::optional<PayloadAccess> payload_access(CXCursor cursor);
 
+// The position of the payload an assignment from one value establishes, where
+// that value is a payload: none where it is a whole value copied, `std::nullopt`,
+// a `std::unexpected`, or no one alternative of a variant.
+std::optional<std::uint32_t> assigned_payload(const SumCall& call);
+
 // The payload `access` names of the value `holder`, which owes its state, and
 // `holder` with that payload holding `payload` instead, which owes it as well
 // and keeps it (TRUST.md TCB-LIB-012, TCB-LIB-014).

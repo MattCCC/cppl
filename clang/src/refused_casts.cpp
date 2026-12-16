@@ -450,4 +450,13 @@ std::optional<std::string> refused_cast(CXCursor body, const std::string& prefix
     return scan.refusal;
 }
 
+bool casts_to_value(CXCursor cast) {
+    for (const CXCursor child : bridge::children_of(cast)) {
+        if (clang_isExpression(clang_getCursorKind(child)) != 0) {
+            return written_type(cast, child) == Written::Value;
+        }
+    }
+    return false;
+}
+
 } // namespace cppl::clangbridge::detail
