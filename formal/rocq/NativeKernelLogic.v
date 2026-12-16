@@ -454,6 +454,12 @@ Ltac step :=
   lazymatch goal with
   | |- wp ?m ?Q ?E ?s =>
     lazymatch m with
+    | ?f (extend ?g ?p ?st) =>
+        let q := eval unfold extend, is_dynamic, at_cell in (extend g p st) in
+        let q := eval cbn [root version path List.app] in q in change (wp (f q) Q E s)
+    | ?f (extend ?g ?p ?st) ?v =>
+        let q := eval unfold extend, is_dynamic, at_cell in (extend g p st) in
+        let q := eval cbn [root version path List.app] in q in change (wp (f q v) Q E s)
     | chain (ret _) _ => apply wp_chain_ret; cbv beta iota
     | chain (elements _) _ => fail
     | chain _ _ => apply wp_chain_later; let K := fresh "K" in let HK := fresh "HK" in intros K HK

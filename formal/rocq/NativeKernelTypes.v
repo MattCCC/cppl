@@ -2,7 +2,7 @@
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
   NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelObjects
-  NativeKernelEncoding NativeKernelValues NativeKernelLogic.
+  NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -325,3 +325,28 @@ Proof.
     leave. unfold admit_native_type. destruct (decode_native_type _ _ T) as [[U rem]|]; cbn [option_map fst]; [destruct G as [-> _] | subst v]; reflexivity.
   - intros [m u] r (c' & Em & Hn & G). cbn [memory next update] in *. rewrite Nat.eqb_refl in Em. subst m. run.
 Qed.
+
+(* The same questions about the types of the model. *)
+Ltac model_type known := intros; eapply pure_weaken; [eapply known; [eassumption | eassumption | apply ty_fits_iff; assumption] |
+  intros ? Y; match goal with T : ty |- _ => destruct T end; exact Y | auto].
+Lemma is_integer_type_spec : forall refuse fuel p T M n, below n M -> gives M (RLoc p) (enc_ty T) -> ty_fits T ->
+  pure (kernel refuse fuel (header "Type::is_integer" 0) [RLoc p]) M n
+    (yields (VBool match T with TInt _ _ => true | _ => false end)) nothing.
+Proof. model_type is_integer_spec. Qed.
+Lemma is_value_type_spec : forall refuse fuel p T M n, below n M -> gives M (RLoc p) (enc_ty T) -> ty_fits T ->
+  pure (kernel refuse fuel (header "Type::is_value" 0) [RLoc p]) M n
+    (yields (VBool match T with TValue _ _ => true | _ => false end)) nothing.
+Proof. model_type is_value_spec. Qed.
+Lemma is_indexed_type_spec : forall refuse fuel p T M n, below n M -> gives M (RLoc p) (enc_ty T) -> ty_fits T ->
+  pure (kernel refuse fuel (header "Type::is_indexed" 0) [RLoc p]) M n
+    (yields (VBool match T with TIndexed _ _ => true | _ => false end)) nothing.
+Proof. model_type is_indexed_spec. Qed.
+Lemma is_float_type_spec : forall refuse fuel p T M n, below n M -> gives M (RLoc p) (enc_ty T) -> ty_fits T ->
+  pure (kernel refuse fuel (header "Type::is_float" 0) [RLoc p]) M n
+    (yields (VBool match T with TFloat _ => true | _ => false end)) nothing.
+Proof. model_type is_float_spec. Qed.
+Lemma integer_of_type_spec : forall refuse fuel p w s M0 M n,
+  fetch M0 p = Some (enc_ty (TInt w s)) -> extends M0 M -> below n M ->
+  pure (kernel refuse fuel (header "Type::integer_type" 0) [RLoc p]) M n (refers M0 (V_int w s)) only_allocation.
+Proof. intros. eapply integer_type_spec; eassumption. Qed.
+#[export] Hint Resolve is_integer_type_spec is_value_type_spec is_indexed_type_spec is_float_type_spec integer_of_type_spec : kernel_specs.
