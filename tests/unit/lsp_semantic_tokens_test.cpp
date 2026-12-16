@@ -8,6 +8,7 @@
 #include "cppl/lsp/protocol.hpp"
 #include "cppl/lsp/semantic_tokens.hpp"
 #include "cppl/lsp/server.hpp"
+#include "cppl/source/location.hpp"
 #include "cppl/testing/test.hpp"
 
 #include <algorithm>
@@ -327,6 +328,52 @@ CPPL_TEST(overlapping_tokens_keep_the_first_and_positions_are_relative) {
                       text) == (std::vector<std::uint32_t>{0, 0, 2, static_cast<std::uint32_t>(TokenType::Keyword), 0,
                                                            0, 3, 2, static_cast<std::uint32_t>(TokenType::Variable), 1,
                                                            1, 0, 2, static_cast<std::uint32_t>(TokenType::Macro), 0}));
+}
+
+CPPL_TEST(a_range_holds_the_tokens_the_whole_document_has_there) {
+    const std::string text = "ab cd\nef\n";
+    const std::vector<SemanticToken> tokens = {
+        SemanticToken{{0, 2}, TokenType::Keyword, 0}, SemanticToken{{1, 3}, TokenType::Function, 0},
+        SemanticToken{{3, 2}, TokenType::Variable, 1}, SemanticToken{{6, 2}, TokenType::Macro, 0}};
+    const auto variable = static_cast<std::uint32_t>(TokenType::Variable);
+    const auto macro = static_cast<std::uint32_t>(TokenType::Macro);
+    // The token the first one covers is dropped here as it is from the whole,
+    // although the range does not reach the first.
+    CPPL_CHECK(encode(tokens, text, source::ByteSpan{3, 4}) ==
+               (std::vector<std::uint32_t>{0, 3, 2, variable, 1, 1, 0, 2, macro, 0}));
+    CPPL_CHECK(encode(tokens, text, source::ByteSpan{8, 1}).empty());
+}
+
+CPPL_TEST(a_difference_replaces_whole_tokens_and_rebuilds_the_new_ones) {
+    const std::vector<std::uint32_t> before = {0, 0, 2, 13, 0, 0, 3, 2, 7, 1, 1, 0, 2, 12, 0};
+    const std::vector<std::vector<std::uint32_t>> others = {
+        {},
+        {0, 0, 2, 13, 0},
+        {0, 3, 2, 7, 1, 1, 0, 2, 12, 0},
+        {0, 0, 2, 13, 0, 0, 3, 4, 7, 1, 1, 0, 2, 12, 0},
+        {0, 0, 2, 13, 0, 0, 0, 2, 13, 0, 0, 3, 2, 7, 1, 1, 0, 2, 12, 0},
+    };
+    CPPL_CHECK(!difference(before, before).has_value());
+    for (const std::vector<std::uint32_t>& after : others) {
+        const std::optional<TokensEdit> edit = difference(before, after);
+        CPPL_CHECK(edit.has_value());
+        if (!edit.has_value()) {
+            continue;
+        }
+        CPPL_CHECK_EQ(edit->start % 5, std::size_t{0});
+        CPPL_CHECK_EQ(edit->removed % 5, std::size_t{0});
+        std::vector<std::uint32_t> rebuilt;
+        for (std::size_t index = 0; index < edit->start; ++index) {
+            rebuilt.push_back(before[index]);
+        }
+        for (const std::uint32_t value : edit->data) {
+            rebuilt.push_back(value);
+        }
+        for (std::size_t index = edit->start + edit->removed; index < before.size(); ++index) {
+            rebuilt.push_back(before[index]);
+        }
+        CPPL_CHECK(rebuilt == after);
+    }
 }
 
 CPPL_TEST(each_cpp_name_is_the_kind_of_thing_clang_says_it_names) {

@@ -122,6 +122,14 @@ class Dispatcher {
     std::uint64_t sent_ = 0;
     // Progress tokens asked for and not yet created, by the id of the request.
     std::map<std::string, std::string> pending_tokens_;
+    // The semantic tokens last sent for each open document, which a client asks
+    // for the difference from by their id.
+    struct SentTokens {
+        std::string id;
+        std::vector<std::uint32_t> data;
+    };
+    std::map<std::string, SentTokens> sent_tokens_;
+    std::uint64_t token_results_ = 0;
 
     void write(const json::Value& message);
 
@@ -211,7 +219,12 @@ class Dispatcher {
 
     void handle_code_lens(const json::Value* id, const json::Value* params);
 
-    void handle_semantic_tokens(const json::Value* id, const json::Value* params);
+    // Every token of the document, or with `delta` what changed since the
+    // result the client names. One this server no longer holds is answered
+    // with every token, as LSP allows.
+    void handle_semantic_tokens(const json::Value* id, const json::Value* params, bool delta);
+
+    void handle_semantic_tokens_range(const json::Value* id, const json::Value* params);
 
     void handle_code_action(const json::Value* id, const json::Value* params);
 

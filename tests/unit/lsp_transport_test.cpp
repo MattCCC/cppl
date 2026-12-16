@@ -151,7 +151,8 @@ CPPL_TEST(initialize_advertises_whole_document_tokens_for_every_kind_of_name) {
         output.str().find(R"("semanticTokensProvider":{"legend":{"tokenTypes":["namespace","type","class","enum",)"
                           R"("struct","typeParameter","parameter","variable","property","enumMember","function",)"
                           R"("method","macro","keyword"],"tokenModifiers":["declaration","readonly","static",)"
-                          R"("deprecated","defaultLibrary"]},"full":true})") != std::string::npos);
+                          R"("deprecated","defaultLibrary"]},"range":true,"full":{"delta":true}})") !=
+        std::string::npos);
 }
 
 CPPL_TEST(initialize_advertises_every_navigation_request) {
@@ -397,8 +398,50 @@ CPPL_TEST(semantic_tokens_answer_with_the_encoded_tokens) {
     std::ostringstream log;
 
     [[maybe_unused]] const int exit_code = run_transport(server, input, output, log);
-    CPPL_CHECK(output.str().find(R"("id":2,"result":{"data":[0,0,5,13,0,0,6,1,10,1,1,4,6,13,0,2,4,4,13,0]})") !=
-               std::string::npos);
+    CPPL_CHECK(
+        output.str().find(
+            R"("id":2,"result":{"data":[0,0,5,13,0,0,6,1,10,1,1,4,6,13,0,2,4,4,13,0],"resultId":"1"})") !=
+        std::string::npos);
+}
+
+CPPL_TEST(semantic_tokens_answer_with_what_changed_or_what_a_range_holds) {
+    // The same proof, then with a second `refl` on the line after the first: one
+    // token is added at the end. Against a result the server does not hold, the
+    // answer is every token, never edits to a text the client may not have.
+    Server server;
+    const std::string document = R"("params":{"textDocument":{"uri":"file:///st.cpp"})";
+    std::istringstream input(
+        framed(R"({"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":)"
+               R"({"uri":"file:///st.cpp","languageId":"cpp","version":1,)"
+               R"("text":"proof p()\n    proves (true)\n{\n    refl;\n}\n"}}})") +
+        framed(R"({"jsonrpc":"2.0","id":2,"method":"textDocument/semanticTokens/full",)" + document + "}}") +
+        framed(R"({"jsonrpc":"2.0","id":3,"method":"textDocument/semanticTokens/full/delta",)" + document +
+               R"(,"previousResultId":"1"}})") +
+        framed(R"({"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":)"
+               R"({"uri":"file:///st.cpp","version":2},"contentChanges":[)"
+               R"({"text":"proof p()\n    proves (true)\n{\n    refl;\n    refl;\n}\n"}]}})") +
+        framed(R"({"jsonrpc":"2.0","id":4,"method":"textDocument/semanticTokens/full/delta",)" + document +
+               R"(,"previousResultId":"2"}})") +
+        framed(R"({"jsonrpc":"2.0","id":5,"method":"textDocument/semanticTokens/full/delta",)" + document +
+               R"(,"previousResultId":"1"}})") +
+        framed(R"({"jsonrpc":"2.0","id":6,"method":"textDocument/semanticTokens/full/delta",)" + document + "}}") +
+        framed(R"({"jsonrpc":"2.0","id":7,"method":"textDocument/semanticTokens/range",)" + document +
+               R"(,"range":{"start":{"line":1,"character":0},"end":{"line":2,"character":0}}}})") +
+        framed(R"({"jsonrpc":"2.0","id":8,"method":"textDocument/semanticTokens/range",)" + document + "}}") +
+        framed(R"({"jsonrpc":"2.0","method":"exit"})"));
+    std::ostringstream output;
+    std::ostringstream log;
+
+    [[maybe_unused]] const int exit_code = run_transport(server, input, output, log);
+    const std::string answers = output.str();
+    CPPL_CHECK(answers.find(R"("id":3,"result":{"edits":[],"resultId":"2"})") != std::string::npos);
+    CPPL_CHECK(answers.find(R"("id":4,"result":{"edits":[{"start":20,"deleteCount":0,"data":[1,4,4,13,0]}],)"
+                            R"("resultId":"3"})") != std::string::npos);
+    CPPL_CHECK(answers.find(R"("id":5,"result":{"data":[0,0,5,13,0,0,6,1,10,1,1,4,6,13,0,2,4,4,13,0,1,4,4,13,0],)"
+                            R"("resultId":"4"})") != std::string::npos);
+    CPPL_CHECK(answers.find(R"("id":6,"error":{"code":-32602)") != std::string::npos);
+    CPPL_CHECK(answers.find(R"("id":7,"result":{"data":[1,4,6,13,0]})") != std::string::npos);
+    CPPL_CHECK(answers.find(R"("id":8,"error":{"code":-32602)") != std::string::npos);
 }
 
 CPPL_TEST(semantic_tokens_of_an_unknown_document_answer_null) {
