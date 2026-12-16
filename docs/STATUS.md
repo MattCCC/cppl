@@ -4886,7 +4886,7 @@ candidate of 1.2.0 exists yet. This table says where the work stands.
 | Mechanical verification in Rocq | `PARTIAL`. The soundness of the calculus, its normalizer, arithmetic and replay, models of the surrounding layers and the certification of the scalar fragment are stated and audited as theorems about models. `formal_*` passes on the development tree (26 tests); the audit of the release commit is open. |
 | Regression and adversarial tests | Open for the new features: full suite, sanitizers, fuzzing and mutation entries. |
 | Compatibility, ABI, interoperability | Erased declarations are compared with the analysed ones for each exported verified function (`TRUST.md` 30.1, `PROTOTYPE`). The [RFC 0032 matrix](#rfc-0032-acceptance-matrix) is shown on Linux except its macOS and iOS rows; the record for the release is open. |
-| Performance | Open. No measurement is defined. |
+| Performance | Open. `CI.md` defines the method of a comparison with an earlier release. By the maintainer's decision it was not run; the compiler's own cost was [measured and its slowest searches were made faster](#compile-time-and-memory) instead, on the development tree. |
 | Diagnostics, reproducible release | Implemented as in earlier releases; the record for the release is open. |
 | Validation on real projects | One small external program is [recorded](#validation-on-an-external-project); larger ones are open. |
 
@@ -4894,6 +4894,33 @@ candidate of 1.2.0 exists yet. This table says where the work stands.
 
 Recorded on the development tree, not on a release candidate, so no box of the roadmap
 is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal image.
+
+### Compile time and memory
+
+Each of the 1567 C++ sources under `tests/fixtures` and `examples` compiled once to an
+object with `-std=c++20` by the release build, eight at a time, under a cap of 4 GiB a
+process. Times are user and system CPU seconds of one compile, read from one sample, so
+differences of a tenth mean nothing.
+
+Before the work on it, all took 184 s together with a median of 0.06 s; 43 of them took
+more than half a second and 63 s of the total. Those 43 were measured again afterwards
+and took 35 s. No source changed its exit status.
+
+| Source | Before | After |
+| --- | --- | --- |
+| `bit_bounds.cpp` | 6.3 s, 1614 MiB | 4.7 s, 1584 MiB |
+| `negative/called_implications_claims.cpp` | 5.2 s, 137 MiB | 2.4 s, 133 MiB |
+| `negative/integer_divisibility_claims.cpp` | 4.2 s, 90 MiB | 1.1 s, 85 MiB |
+| `negative/exponent_tables_claims.cpp` | 3.5 s, 639 MiB | 1.1 s, 232 MiB |
+| `exponent_tables.cpp` | 3.4 s, 713 MiB | 0.8 s, 307 MiB |
+| `called_implications.cpp` | 3.2 s, 144 MiB | 1.3 s, 143 MiB |
+| `nonlinear_arithmetic.cpp` | 2.9 s, 1108 MiB | 0.5 s, 264 MiB |
+| `nonlinear_adversarial.cpp` | 2.3 s, 1129 MiB | 0.3 s, 185 MiB |
+
+What remains of `bit_bounds.cpp` is the kernel's normalization of its lemmas, which was
+not changed. Of the other sources above half a second, most spend their time in Clang
+reading standard headers. The comparison with an earlier release that `CI.md` describes
+was not made, so nothing here says how 1.2.0 compares with 1.1.0.
 
 ### RFC 0032 acceptance matrix
 
