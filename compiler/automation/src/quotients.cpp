@@ -184,6 +184,14 @@ class Search {
         }
     }
 
+    // `quotient * factor` fits because `factor` lies between zero and the
+    // divisor, whose product with `quotient` fits (`quotient_product`).
+    void toward_divisor(const Quotient& quotient, const k::Term& factor) {
+        if (!suppose(kTowardZeroNonnegative, quotient.type, {factor, quotient.divisor, quotient.term})) {
+            suppose(kTowardZeroNonpositive, quotient.type, {factor, quotient.divisor, quotient.term});
+        }
+    }
+
     // Compares `quotient` with the quotients of its dividend by other divisors,
     // by the row for the dividend's sign, in both directions. Of the literal
     // divisors only the greatest shown to be at most its own and the least
@@ -192,21 +200,16 @@ class Search {
     // has no positive literal at all.
     void compare_divisors(const Quotient& quotient, std::span<const Quotient> all) {
         const k::IntType& type = quotient.type;
-        if (k::maximum_value(type) < 1) {
+        const std::optional<std::uint32_t> row = antitone(quotient);
+        if (!row) {
             return;
         }
-        const k::Term zero = k::Term::literal(type, 0);
         const auto established = [&](const k::Term& lhs, const k::Term& rhs) {
-            return detail::follows(refuter_, binders_, facts_, detail::at_most(type, lhs, rhs));
+            return follows_order(type, lhs, rhs);
         };
-        const bool nonnegative = established(zero, quotient.dividend);
-        if (!nonnegative && !established(quotient.dividend, zero)) {
-            return;
-        }
-        const std::uint32_t row = nonnegative ? kAntitoneNonnegative : kAntitoneNonpositive;
         const auto ordered = [&](const k::Term& lesser, const k::Term& greater) {
             return facts_.size() < k::CoreLimits{}.max_arithmetic_facts &&
-                   suppose(row, type, {quotient.dividend, lesser, greater});
+                   suppose(*row, type, {quotient.dividend, lesser, greater});
         };
         // A literal at most the divisor is so with every lesser one, and one at
         // least it with every greater.
@@ -231,6 +234,16 @@ class Search {
         }
     }
 
+    // Keeps `quotient` on its dividend's side of zero, where the quotient by
+    // the greatest value of its type lies.
+    bool keep_sign(const Quotient& quotient) {
+        const std::optional<std::uint32_t> row = antitone(quotient);
+        return row && facts_.size() < k::CoreLimits{}.max_arithmetic_facts &&
+               suppose(*row, quotient.type,
+                       {quotient.dividend, quotient.divisor,
+                        k::Term::literal(quotient.type, k::maximum_value(quotient.type))});
+    }
+
     [[nodiscard]] bool grew() const {
         return facts_.size() > given_;
     }
@@ -240,6 +253,26 @@ class Search {
     }
 
   private:
+    [[nodiscard]] bool follows_order(const k::IntType& type, const k::Term& lhs, const k::Term& rhs) const {
+        return detail::follows(refuter_, binders_, facts_, detail::at_most(type, lhs, rhs));
+    }
+
+    // The row ordering the quotients of `quotient`'s dividend, by the sign
+    // shown for it.
+    [[nodiscard]] std::optional<std::uint32_t> antitone(const Quotient& quotient) const {
+        if (k::maximum_value(quotient.type) < 1) {
+            return std::nullopt;
+        }
+        const k::Term zero = k::Term::literal(quotient.type, 0);
+        if (follows_order(quotient.type, zero, quotient.dividend)) {
+            return kAntitoneNonnegative;
+        }
+        if (follows_order(quotient.type, quotient.dividend, zero)) {
+            return kAntitoneNonpositive;
+        }
+        return std::nullopt;
+    }
+
     // The literal divisors a quotient at `type` is compared with, the least
     // first: small powers of two, and the positive literals the facts compare
     // with, which can bound a divisor more tightly.
@@ -322,15 +355,39 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
             if (quotient.divisor == operands.second) {
                 search.toward_zero(quotient, operands.first);
             }
+            if (quotient.term == operands.first) {
+                search.toward_divisor(quotient, operands.second);
+            }
+            if (quotient.term == operands.second) {
+                search.toward_divisor(quotient, operands.first);
+            }
         }
     }
     for (const Quotient& quotient : quotients) {
         search.compare_divisors(quotient, quotients);
     }
-    if (!search.grew()) {
-        return std::nullopt;
+    if (auto closed = search.grew() ? search.close(goal) : std::nullopt) {
+        return closed;
     }
-    return search.close(goal);
+    bool signs = false;
+    for (const Quotient& quotient : quotients) {
+        signs = search.keep_sign(quotient) || signs;
+    }
+    return signs ? search.close(goal) : std::nullopt;
+}
+
+std::vector<std::pair<kernel::IntType, kernel::Term>> quotient_dividends(const kernel::Context& context,
+                                                                         const kernel::Proposition& goal) {
+    std::vector<Quotient> quotients;
+    collect(context, goal, quotients);
+    std::vector<std::pair<k::IntType, k::Term>> found;
+    for (Quotient& quotient : quotients) {
+        if (!std::holds_alternative<k::Literal>(quotient.dividend.node) &&
+            std::ranges::none_of(found, [&](const auto& known) { return known.second == quotient.dividend; })) {
+            found.emplace_back(quotient.type, std::move(quotient.dividend));
+        }
+    }
+    return found;
 }
 
 } // namespace cppl::automation

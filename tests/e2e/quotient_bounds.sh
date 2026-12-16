@@ -29,10 +29,10 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/quotient_bounds.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" "--cppl-emit-evidence=$run/evidence" > "$run/report"
     # SPEC: ARITH-006, ARITH-007, DEFINEDBEHAVIOR-001, LOOP-001
-    expect '^Function contracts proven: +10$'
+    expect '^Function contracts proven: +16$'
     expect '^  partial correctness only: +0$'
-    expect '^  assumption-free: +10$'
-    expect '^Defined operations proven: +48$'
+    expect '^  assumption-free: +16$'
+    expect '^Defined operations proven: +64$'
     expect '^Loop invariants proven: +2$'
     expect '^Loop measures proven: +1$'
     expect '^Unresolved obligations: +0$'
@@ -57,7 +57,8 @@ for standard in c++17 c++20 c++23; do
         'x < INT64_MAX_VALUE / y' 'return doubled >= divisor ? truncated + 1 : truncated;' \
         'return doubled <= -divisor ? truncated - 1 : truncated;' 'power = power * 10;' \
         'return value < 0 ? truncated - 1 : truncated + 1;' 'return value / divisor * divisor;' 'return value / divisor - 1;' 'return value / divisor + 1;' \
-        'return count * factor;'; do
+        'return count * factor;' 'return value / whole * part;' 'return part * (value / whole);' \
+        'return value / more;'; do
         if ! grep -Fq -e "$written" "$run/runtime.cpp"; then
             echo "the runtime program lost: $written" >&2
             exit 1

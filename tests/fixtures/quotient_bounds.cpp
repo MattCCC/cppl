@@ -179,6 +179,40 @@ verified pure std::int64_t quotient_plus_one(std::int64_t value, std::int64_t di
     return value / divisor + 1;
 }
 
+// SPEC: ARITH-006
+// The same steps for a dividend of either sign, which each case of that sign
+// keeps within half of int64.
+verified pure std::int64_t quotient_less_one(std::int64_t value, std::int64_t divisor)
+    expects (divisor >= 2)
+    ensures (result == value / divisor - 1)
+{
+    return value / divisor - 1;
+}
+
+verified pure std::int64_t quotient_and_one(std::int64_t value, std::int64_t divisor)
+    expects (divisor >= 2)
+    ensures (result == value / divisor + 1)
+{
+    return value / divisor + 1;
+}
+
+// SPEC: ARITH-006
+// A quotient times a part of its divisor: the part lies between zero and the
+// divisor, whose product with the quotient fits (rows 0 to 3).
+verified pure std::int64_t part_of_share(std::int64_t value, std::int64_t whole, std::int64_t part)
+    expects (whole > 0 && 0 <= part && part <= whole)
+    ensures (result == value / whole * part)
+{
+    return value / whole * part;
+}
+
+verified pure std::int64_t part_of_negative_share(std::int64_t value, std::int64_t whole, std::int64_t part)
+    expects (whole < -1 && whole <= part && part <= 0)
+    ensures (result == part * (value / whole))
+{
+    return part * (value / whole);
+}
+
 // SPEC: ARITH-006, DEFINEDBEHAVIOR-001
 // A count scaled by a factor, or zero where the product would leave int64: the
 // guard through a quotient by the factor.
@@ -200,6 +234,23 @@ verified pure std::int64_t shared_among_few(std::int64_t value, std::int64_t div
     ensures (result >= value / 3)
 {
     return value / divisor;
+}
+
+// SPEC: ARITH-007
+// Two unknown divisors of one dividend: the greater leaves no more of it
+// (row 4), and no less of a negative one (row 5).
+verified pure std::int64_t shared_among_more(std::int64_t value, std::int64_t fewer, std::int64_t more)
+    expects (value >= 0 && fewer >= 1 && fewer <= more)
+    ensures (0 <= result && result <= value / fewer)
+{
+    return value / more;
+}
+
+verified pure std::int64_t owed_among_more(std::int64_t value, std::int64_t fewer, std::int64_t more)
+    expects (value <= 0 && fewer >= 1 && fewer <= more)
+    ensures (value / fewer <= result && result <= 0)
+{
+    return value / more;
 }
 
 int main() {
@@ -241,5 +292,15 @@ int main() {
         return 13;
     if (shared_among_few(100, 3) != 33 || shared_among_few(INT64_MAX_VALUE, 2) != INT64_MAX_VALUE / 2)
         return 15;
+    if (quotient_less_one(INT64_MIN_VALUE, 2) != INT64_MIN_VALUE / 2 - 1 || quotient_less_one(7, 2) != 2 ||
+        quotient_and_one(INT64_MAX_VALUE, 2) != INT64_MAX_VALUE / 2 + 1 || quotient_and_one(-7, 2) != -2)
+        return 16;
+    if (part_of_share(INT64_MIN_VALUE, 3, 3) != INT64_MIN_VALUE / 3 * 3 || part_of_share(100, 7, 0) != 0 ||
+        part_of_negative_share(INT64_MIN_VALUE, -2, -2) != INT64_MIN_VALUE ||
+        part_of_negative_share(100, -7, -3) != 42)
+        return 17;
+    if (shared_among_more(100, 3, 7) != 14 || owed_among_more(-100, 3, 7) != -14 ||
+        shared_among_more(INT64_MAX_VALUE, 1, 1) != INT64_MAX_VALUE)
+        return 18;
     return 0;
 }

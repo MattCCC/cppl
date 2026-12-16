@@ -8,6 +8,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "decided_cases.hpp"
 #include "premise_matching.hpp"
+#include "quotients.hpp"
 #include "scope.hpp"
 #include "selections.hpp"
 #include "witnesses.hpp"
@@ -207,9 +208,11 @@ std::optional<k::ProofTerm> Prover::specialize(const k::Proposition& goal, const
 }
 
 // Sign-sensitive bounds for signed multiplication need not be expressible
-// by a single narrowed machine type. Split on a factor's sign only when
-// neither outcome is already established. Both cases are checked using
-// ordinary conditional elimination, never by assuming a sign globally.
+// by a single narrowed machine type, and the order of two quotients of one
+// dividend holds by the dividend's sign. Split on the sign of a factor, or of
+// such a dividend, only when neither outcome is already established. Both cases
+// are checked using ordinary conditional elimination, never by assuming a sign
+// globally.
 std::optional<k::ProofTerm> Prover::by_product_sign(const k::Proposition& goal) {
     constexpr std::size_t max_splits = 6;
     constexpr std::size_t max_open = 2;
@@ -222,20 +225,27 @@ std::optional<k::ProofTerm> Prover::by_product_sign(const k::Proposition& goal) 
     }
     const auto* product = std::get_if<k::Prim>(&equality->lhs.node);
     const auto* expected = std::get_if<k::Literal>(&equality->rhs.node);
-    if (product == nullptr || expected == nullptr || expected->value != 1 || product->op != k::PrimOp::MulFits ||
-        product->arguments.size() != 2 || !k::is_machine(product->type) ||
-        product->type.signedness != k::Signedness::Signed) {
+    if (product == nullptr || expected == nullptr || expected->value != 1) {
         return std::nullopt;
     }
-    for (const auto& factor : product->arguments) {
+    std::vector<std::pair<k::IntType, k::Term>> operands;
+    if (product->op == k::PrimOp::MulFits && product->arguments.size() == 2 && k::is_machine(product->type) &&
+        product->type.signedness == k::Signedness::Signed) {
+        for (const k::Term& factor : product->arguments) {
+            if (!std::holds_alternative<k::Literal>(factor.node)) {
+                operands.emplace_back(product->type, factor);
+            }
+        }
+    }
+    for (auto& dividend : quotient_dividends(context_, goal)) {
+        operands.push_back(std::move(dividend));
+    }
+    for (const auto& [type, operand] : operands) {
         if (product_splits_ >= max_splits) {
             break;
         }
-        if (std::holds_alternative<k::Literal>(factor.node)) {
-            continue;
-        }
-        const auto zero = k::Term::literal(product->type, 0);
-        const auto condition = k::Term::primitive(k::PrimOp::LessEqual, product->type, {zero, factor});
+        const auto zero = k::Term::literal(type, 0);
+        const auto condition = k::Term::primitive(k::PrimOp::LessEqual, type, {zero, operand});
         const auto positive = k::predicate(condition, true);
         const auto negative = k::predicate(condition, false);
         if (by_assumption(positive) || by_assumption(negative) || by_arithmetic(positive) || by_arithmetic(negative)) {

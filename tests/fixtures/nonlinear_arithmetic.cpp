@@ -75,6 +75,15 @@ verified long long wide_product(long long x, long long y)
     return x * y;
 }
 
+// The widest symmetric range whose products fit `int`: each case of the two
+// signs bounds the product by the corner its ranges give.
+verified int widest_product(int x, int y)
+    expects (x >= -46340 && x <= 46340 && y >= -46340 && y <= 46340)
+    ensures (result == x * y)
+{
+    return x * y;
+}
+
 // ---- squares and products of three -----------------------------------------
 
 verified int square(int x)
@@ -202,6 +211,7 @@ int main() {
     check(signed_product(-100, 50) == -5000);
     check(opposite_signs(-100, 100) == -10000);
     check(wide_product(-1000000000LL, 1000000000LL) == -1000000000000000000LL);
+    check(widest_product(-46340, 46340) == -2147395600);
     check(square(-1000) == 1000000);
     check(square_unsigned(65535u) == 4294836225u);
     check(cube(100u) == 1000000u);

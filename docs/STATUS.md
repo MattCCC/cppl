@@ -3994,12 +3994,11 @@ the operands converted through the narrowest types holding those ranges, which
 the kernel's representability rule decides. Each range is guessed by bound
 propagation over the facts and kept only where a linear step proves it. Bounded:
 products of at most four factors, six products and four orderings per goal,
-factors bounded by constants, machine types only (a product of `@Z` values is
-not related), lemmas whose every product fits the type, and the range of a
-signed operand rounded out to a power of two, so two `int` factors within
-`[-46340, 46340]` are not shown to fit. A quotient by an unknown divisor is
-read as an unknown (`e2e_nonlinear_arithmetic`, `negative_nonlinear_arithmetic`,
-`unit_nonlinear_arithmetic_test`). This moved the verification semantics to
+factors bounded by constants at machine types, and lemmas whose every product
+fits the type. Where the rounded ranges are too wide, as for two `int` factors
+within `[-46340, 46340]`, cases on the sign of each factor bound the product by
+the corners of its ranges (`e2e_nonlinear_arithmetic`,
+`negative_nonlinear_arithmetic`, `unit_nonlinear_arithmetic_test`). This moved the verification semantics to
 `cppl-verification-12`.
 
 Bounds through a quotient by an unknown divisor are `PROTOTYPE`, on the
@@ -4011,8 +4010,10 @@ quotient moves toward zero as a positive divisor grows.
 `compiler/automation/src/quotients.cpp` instantiates them at the quotients a
 goal and its facts mention, each premise a linear step: a product guarded by
 `a <= INT64_MAX / b`, `b < INT64_MIN / a` or their mirror images in each sign
-case is shown within `int64`, and `x / d + 1` and `x / d - 1` where `d >= 2`
-and the sign of `x` is known. `compiler/automation/src/tables.cpp` takes cases
+case is shown within `int64`, as are a quotient times a factor between zero and
+its divisor, and `x / d + 1` and `x / d - 1` where `d >= 2`, by cases on the
+sign of `x` where it is unknown. Two quotients of one dividend by unknown
+divisors of known order are ordered by the dividend's sign. `compiler/automation/src/tables.cpp` takes cases
 on `x <= c` for each value `c` a table of implications in scope, `(x == c) ->
 P`, is premised on, such as a loop invariant stating `power` for each step,
 using each implication where a linear step proves its premise; tables of 2 to
@@ -4023,10 +4024,9 @@ cites a fact by such a hypothesis rather than through the conjunctions above
 it, which keeps the evidence of a 19-row table at about 6 MB rather than past
 what `cppl-recheck` reads. A use of an implication whose premise is not proven
 gives back the case and selection splits it spent. Bounded: signed machine
-types, at most six quotients a goal; the product of a quotient with anything
-but its divisor, a quotient by `d >= 2` moved by one where the dividend's sign
-is unknown, and a quotient compared with one by another unknown divisor, stay
-unrelated. A table premised on `x > c` as well as `x == c`, such as `(i ==
+types, at most six quotients a goal, the rows being stated at signed machine
+types only: a quotient of an unsigned type, `@Z` or `@N` by an unknown divisor
+stays unrelated to its operands. A table premised on `x > c` as well as `x == c`, such as `(i ==
 offset -> v == 0) && (i > offset -> v >= 0)`, is not taken cases on
 (`e2e_quotient_bounds`, `negative_quotient_bounds`, `kernel_int_facts_test`).
 This leaves the verification semantics at `cppl-verification-13`.

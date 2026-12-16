@@ -1133,6 +1133,10 @@ quotient-greatest-literal	compiler/automation/src/quotients.cpp	            orde
 quotient-least-literal	compiler/automation/src/quotients.cpp	                ordered(quotient.divisor, k::Term::literal(type, *least));	                ordered(quotient.divisor, k::Term::literal(type, literals.back()));	^e2e_quotient_bounds$
 quotient-toward-zero-first	compiler/automation/src/quotients.cpp	search.toward_zero(quotient, operands.second);	static_cast<void>(operands);	^e2e_quotient_bounds$
 quotient-toward-zero-second	compiler/automation/src/quotients.cpp	search.toward_zero(quotient, operands.first);	static_cast<void>(operands);	^e2e_quotient_bounds$
+quotient-part-first	compiler/automation/src/quotients.cpp	search.toward_divisor(quotient, operands.second);	static_cast<void>(operands);	^e2e_quotient_bounds$
+quotient-part-second	compiler/automation/src/quotients.cpp	search.toward_divisor(quotient, operands.first);	static_cast<void>(operands);	^e2e_quotient_bounds$
+quotient-keeps-sign	compiler/automation/src/quotients.cpp	signs = search.keep_sign(quotient) || signs;	static_cast<void>(quotient);	^e2e_quotient_bounds$
+quotient-dividend-sign	compiler/automation/src/arithmetic_premises.cpp	    for (auto& dividend : quotient_dividends(context_, goal)) {	    for (auto& dividend : std::vector<std::pair<k::IntType, k::Term>>{}) {	^e2e_quotient_bounds$
 table-hook	compiler/automation/src/boolean_cases.cpp	return table_case_split(goal, search, budget);	return std::nullopt;	^e2e_quotient_bounds$
 table-relevant	compiler/automation/src/tables.cpp	if (!share_a_variable(mentioned, table->stated) &&	if (false && !share_a_variable(mentioned, table->stated) &&	^unit_table_cases_test$
 table-sides	compiler/automation/src/tables.cpp	under_sides(search, goal, std::move(conjunctions), [&] { return Chain(*table, goal, search).from(0); });	under_sides(search, goal, {}, [&] { return Chain(*table, goal, search).from(0); });	^unit_table_cases_test$
