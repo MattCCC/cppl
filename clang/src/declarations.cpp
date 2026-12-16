@@ -154,12 +154,13 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
 // an untracked member would read as an unconstrained value while still
 // carrying its declared refinement.
 //
-// What a value is assembled from, or read out of, is named by its members, so
-// an inaccessible one is refused unless `inaccessible`: an object whose
-// destructor the body runs is tracked whole, whoever may name its members.
+// A member the body may not name is a place as any other: an object is copied,
+// passed and handed on whole, and the functions of its class write what its
+// private members hold. Where the body names a member, Clang has checked that
+// it may.
 std::optional<std::string> BodyLowering::collect_type_leaves(const Type& type, const std::string& written,
                                                              const std::vector<PlaceStep>& prefix,
-                                                             std::vector<AggregateLeaf>& leaves, bool inaccessible) {
+                                                             std::vector<AggregateLeaf>& leaves) {
     const auto& components = type.representation.components;
     const bool array = type.representation.kind == source::RepresentationKind::Array ||
                        type.representation.kind == source::RepresentationKind::StdArray;
@@ -179,12 +180,6 @@ std::optional<std::string> BodyLowering::collect_type_leaves(const Type& type, c
     if (prefix.size() >= kMaxPlaceDepth) {
         return "'" + written + "' nests deeper than this implementation tracks";
     }
-    for (const auto& component : components) {
-        if (!component.accessible && !inaccessible) {
-            return "'" + written + "' has type '" + type.spelling +
-                   "' with an inaccessible member, whose value this body cannot state";
-        }
-    }
     for (std::size_t member = 0; member < components.size(); ++member) {
         if (leaves.size() >= kMaxTrackedLeaves) {
             return "'" + written + "' has more tracked members than the proof resource limit allows";
@@ -196,7 +191,7 @@ std::optional<std::string> BodyLowering::collect_type_leaves(const Type& type, c
         path.push_back(
             PlaceStep{array ? PlaceStep::Kind::Element : PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)});
         if (member_type.kind == TypeKind::Value) {
-            if (auto refusal = collect_type_leaves(member_type, member_written, path, leaves, inaccessible)) {
+            if (auto refusal = collect_type_leaves(member_type, member_written, path, leaves)) {
                 return refusal;
             }
             continue;

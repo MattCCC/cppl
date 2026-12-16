@@ -641,7 +641,7 @@ struct BodyLowering {
                                               const std::vector<PlaceStep>& prefix, std::vector<AggregateLeaf>& leaves);
     std::optional<std::string> collect_type_leaves(const Type& type, const std::string& written,
                                                    const std::vector<PlaceStep>& prefix,
-                                                   std::vector<AggregateLeaf>& leaves, bool inaccessible = false);
+                                                   std::vector<AggregateLeaf>& leaves);
     // The members an aggregate initializer gives, by position or by name, and
     // those it leaves out, which C++ value-initializes (value_initialization.cpp),
     // and the first value of a leaf.

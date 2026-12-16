@@ -716,8 +716,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             lowering.register_refined_object(parameters[index], parameter.type);
             std::vector<BodyLowering::AggregateLeaf> leaves;
             const std::string name = take(clang_getCursorSpelling(parameters[index]));
-            if (!lowering.collect_type_leaves(parameter.type, name, {}, leaves,
-                                              lowering.scheduled(parameters[index]))) {
+            if (!lowering.collect_type_leaves(parameter.type, name, {}, leaves)) {
                 for (BodyLowering::AggregateLeaf& leaf : leaves) {
                     candidates.push_back(Local{.declaration = parameters[index],
                                                .type = leaf.type,
