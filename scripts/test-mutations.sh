@@ -584,6 +584,9 @@ handlers-frames-outside	clang/src/handlers.cpp	    frames.resize(std::min(frames
 handlers-pause-watches	clang/src/handlers.cpp	        if (watch->active) {	        if (false) {	^e2e_exception_handlers$
 handlers-rethrow	clang/src/exceptions.cpp	        const Thrown* again = rethrown(&next);	        const Thrown* again = nullptr;	^e2e_exception_handlers$
 handlers-route-bound	clang/src/handlers.cpp	    if (++frame.entered > kMaxHandlerRoutes) {	    if (++frame.entered > kMaxHandlerRoutes * 4) {	^negative_exception_handlers$
+noexcept-catch-all-only	clang/src/noexcept_bodies.cpp	    const std::vector<CXCursor> last = children_of(parts.back());	    const std::vector<CXCursor> last{children_of(parts.back()).back()};	^negative_noexcept_bodies$
+noexcept-handlers-scanned	clang/src/noexcept_bodies.cpp	        clang_visitChildren(parts[index], visitor, data);	        static_cast<void>(parts[index]);	^negative_noexcept_bodies$
+throwing-caught-call	compiler/elaboration/src/throwing.cpp	                return site.callee_usr == call->callee_usr && site.location == node.location;	                return false && site.location == node.location;	^negative_noexcept_bodies$
 throwing-typeid	clang/src/throwing_sites.cpp	    if (kind == CXCursor_CXXTypeidExpr) {	    if (false) {	^negative_unsafe_exits_adversarial$
 throwing-dispatch-overrides	clang/src/throwing_sites.cpp	                sites.push_back(Function::ExposedCall{target, site->callee, std::string(), at});	                static_cast<void>(target);	^negative_unsafe_exits_adversarial$
 throwing-default-arguments	clang/src/throwing_sites.cpp	                    throwing_sites(part, throws, closed, sites, depth + 1);	                    static_cast<void>(part);	^negative_unsafe_exits_adversarial$

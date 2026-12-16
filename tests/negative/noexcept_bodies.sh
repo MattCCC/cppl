@@ -123,6 +123,33 @@ verified unsigned long allocates(unsigned x) noexcept
 
 CPP
 
+# A handler that names a type catches only that type, and one that catches
+# everything may throw again.
+refused caught_by_type 'return throwing(x);' "it calls 'throwing' at line @, which is not declared not to throw" <<'CPP'
+verified int caught_by_type(int x) noexcept
+    ensures (true)
+{
+    try {
+        return throwing(x);
+    } catch (int) {
+        return 0;
+    }
+}
+
+CPP
+refused thrown_again 'throw;' "it throws at line @" <<'CPP'
+verified int thrown_again(int x) noexcept
+    ensures (true)
+{
+    try {
+        return throwing(x);
+    } catch (...) {
+        throw;
+    }
+}
+
+CPP
+
 echo 'int main() { return 0; }' >> "$unit"
 log="$run/bodies.log"
 status=0
@@ -141,7 +168,8 @@ errors=$(grep -c 'error \[' "$log")
 [ "$errors" -eq "${#expected[@]}" ] || { cat "$log" >&2; fail "$errors errors for ${#expected[@]} refused cases"; }
 
 # What a function declared not to throw may do: loop, ask `noexcept(...)`,
-# and call what is declared not to throw.
+# call what is declared not to throw, and throw or call what may where a
+# `catch (...)` catches it; so may a destructor (CLASS-005).
 cat > "$run/kept.cpp" <<'CPP'
 verified unsigned same(unsigned x) noexcept
     ensures (result == x)
@@ -166,13 +194,56 @@ verified unsigned counted(unsigned n) noexcept
     return i;
 }
 
+verified unsigned checked(unsigned x)
+    ensures (result == x && x <= 8u)
+{
+    if (x > 8u) {
+        throw 1;
+    }
+    return x;
+}
+
+verified unsigned small(unsigned x) noexcept
+    ensures (result <= 8u)
+{
+    try {
+        if (x == 3u) {
+            throw x;
+        }
+        return checked(x);
+    } catch (...) {
+        return 0u;
+    }
+}
+
+struct Settling {
+    unsigned held;
+
+    verified ~Settling()
+        ensures (true)
+    {
+        try {
+            held = checked(held);
+        } catch (...) {
+            held = 0u;
+        }
+    }
+};
+
+verified unsigned settled(unsigned x)
+    ensures (result == x)
+{
+    Settling settling{x};
+    return x;
+}
+
 int main() {
-    return counted(3u) == 3u ? 0 : 1;
+    return counted(3u) == 3u && small(9u) == 0u && small(3u) == 0u && small(7u) == 7u && settled(9u) == 9u ? 0 : 1;
 }
 CPP
 (cd "$run" && "$CPPL" -std=c++20 kept.cpp -o kept --cppl-trust-report) > "$run/kept.log" 2>&1 ||
     { cat "$run/kept.log" >&2; fail "kept was refused"; }
-grep -Eq "^Function contracts proven: +2$" "$run/kept.log" || { cat "$run/kept.log" >&2; fail "kept is not proven"; }
+grep -Eq "^Function contracts proven: +6$" "$run/kept.log" || { cat "$run/kept.log" >&2; fail "kept is not proven"; }
 "$run/kept" || fail "kept did not run to what its contract states"
 
 echo "${#expected[@]} ways an exception could reach a function declared not to throw were refused, and the rest kept"

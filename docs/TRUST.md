@@ -1383,7 +1383,8 @@ operation throws an object of a standard exception class. Regressions:
 `unwinding-later-declarator` extended to it.
 
 A verified function declared not to throw neither throws nor calls a function
-that is not declared not to throw: either is refused by name in its body
+that is not declared not to throw, but in a `try` block whose `catch (...)`
+catches each (`scan_caught`): either is refused by name elsewhere in its body
 (`clang/src/noexcept_bodies.cpp`, `negative_noexcept_bodies`). An exception
 reaching its end would end the program through `std::terminate`, which is no
 exit a path models, and no exception freedom is proven (TCB-EXCEPT-002,

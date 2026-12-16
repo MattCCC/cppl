@@ -17,8 +17,9 @@ namespace cppl::elaboration::detail {
 // nothing here shows, and one that calls any of them, through dispatch too.
 std::set<std::string> may_throw(const std::vector<clangbridge::Function>& functions);
 
-// The first call `expr` makes that may run a function of `throwing`, for a
-// diagnostic to name; null when it makes none.
+// The first call `expr` makes that may run a function of `throwing` and whose
+// exception no handler of `expr` catches, for a diagnostic to name; null when it
+// makes none.
 const clangbridge::Call* first_throwing_call(const clangbridge::Expr& expr, const std::set<std::string>& throwing);
 
 // Whether `expr` ends a path by an exception, a `throw` on it. The
