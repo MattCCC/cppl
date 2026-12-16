@@ -91,6 +91,9 @@ bool scalar_type(const Type& type) {
 }
 
 Expr scalar_constant(const Type& type, std::int64_t value, CXCursor at) {
+    if (!scalar_type(type)) {
+        return bridge::unsupported_expression(at, "a constant of type '" + type.spelling + "' is not modeled");
+    }
     Expr constant;
     constant.type = type;
     constant.type.refinements.clear(); // a value is not the storage's type

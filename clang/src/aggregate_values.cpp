@@ -5,6 +5,7 @@
 #include "cppl/source/storage.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
+#include "sum_types.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -123,7 +124,7 @@ Expr assemble_object(const Locals& locals, const Frame& frame, CXCursor declarat
         reached.push_back(component_step(type, member));
         const std::string written = component_spelling(spelling, type, member);
         const Type& member_type = type.projections[member];
-        if (member_type.kind == TypeKind::Value) {
+        if (nests(member_type)) {
             Expr nested =
                 assemble_object(locals, frame, declaration, reached, terms, member_type, written, at, depth + 1);
             if (std::holds_alternative<Unsupported>(nested.node)) {
@@ -214,6 +215,14 @@ bool structural(const Type& type) {
            type.projections.size() == type.representation.components.size();
 }
 
+bool held_whole(const Type& type) {
+    return type.kind == TypeKind::Value && source::is_sum(type.representation.kind) && modeled_payload(type);
+}
+
+bool nests(const Type& type) {
+    return type.kind == TypeKind::Value && !held_whole(type);
+}
+
 // These are the places a body tracks such an object as (SPEC.md 12.10).
 bool leaf_paths(const Type& type, const std::vector<PlaceStep>& prefix, std::vector<std::vector<PlaceStep>>& paths) {
     if (!structural(type) || prefix.size() >= kMaxPlaceDepth) {
@@ -226,7 +235,7 @@ bool leaf_paths(const Type& type, const std::vector<PlaceStep>& prefix, std::vec
         std::vector<PlaceStep> reached = prefix;
         reached.push_back(component_step(type, member));
         const Type& member_type = type.projections[member];
-        if (member_type.kind == TypeKind::Value) {
+        if (nests(member_type)) {
             if (!leaf_paths(member_type, reached, paths)) {
                 return false;
             }

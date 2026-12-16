@@ -495,6 +495,7 @@ struct BodyLowering {
         // The type that value has before it converts to the leaf's, where a pair
         // or a tuple is constructed from one of other components.
         std::optional<Type> through = std::nullopt;
+        CXType written{CXType_Invalid, {nullptr, nullptr}}; // of a leaf held whole: its C++ type
     };
 
     // The lowering's own state: the capabilities it may rely on, the one write, a
