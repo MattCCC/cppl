@@ -153,6 +153,31 @@ refused by the compiler; units with very large arithmetic proofs reach them.
 
 ## Native M7 gate remains separate
 
+The chain and its status are in
+[KERNEL.md](../../docs/KERNEL.md#source-bound-native-kernel-verification); this
+section is the maintainers' reference for the mechanics.
+
+- **Extraction.** `capture_native_sources.sh program` emits each file of
+  `native-source.blobs`, in manifest order, as a list of lines in
+  `NativeKernelText.v`, after `native_inventory` has checked every Git blob ID
+  (and SHA-256 digest where present). The fragment modes (`source`, `storage`,
+  `layout`, `induction`, `builder`, `certificate`, `substitution`, `frames`,
+  `typing`) emit line slices into the `Native*Input.v` audits run by
+  `verify_native_source.sh`.
+- **Interpretation.** `NativeCxxParser.parse_files` turns `kernel_sources` into
+  `NativeKernelProgram.kernel_program`; `NativeCxxSemantics.v` runs it from
+  the entry `check` with the four arguments of a `call`.
+- **Termination.** The interpreter is a function of its depth; a run that has
+  not finished returns `None`, which `ends_well` accepts. Termination is the
+  separate obligation `native_kernel_terminates`: some depth reaches an
+  outcome and every larger depth keeps it.
+- **Composition.** `refinement_suffices` derives `native_kernel_soundness`
+  from `native_kernel_refinement` through `kernel_check_at_normal_sound`.
+  Statements are fixed in `audit/statements.lock`; obligations and trust are
+  in `audit/obligations.tsv` and `audit/residual_trust.tsv`.
+  `verify_native_obligations.sh` lists open rows; `--complete` fails while one
+  is open.
+
 Follow the existing native host and source gates in `docs/CI.md`. The universal
 native acceptance theorem still needs a simulation relating actual native C++
 execution to the configured Rocq interpreter and resource invariants derived

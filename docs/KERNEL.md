@@ -1601,6 +1601,73 @@ the M5/M6 replay architecture. The following modules are in `formal/rocq/`;
 their new proof scripts and source certificates are subject to the closure
 conditions in [STATUS.md](STATUS.md#native-kernel-refinement-m7).
 
+#### Source-bound native kernel verification
+
+The refinement is stated about the kernel's C++ source as it is in the
+repository, not about a separately written model of it. The chain has six
+links; each is listed with what checks it.
+
+1. **Captured text.** `tools/formal/capture_native_sources.sh program` writes
+   every file of the inventory, whole and byte for byte, into the generated
+   module `NativeKernelText.v` (`kernel_sources`); `tools/formal/check.sh`
+   regenerates it on every run. The other capture modes write line slices of
+   the same files into the source-fragment inputs (`Native*Input.v.in`) used by
+   the earlier fragment proofs.
+2. **Pinned identity.** `tools/formal/native-source.blobs` lists the 32 kernel
+   files with their Git blob object IDs, which this repository computes with
+   SHA-1 (`git hash-object`); twelve rows also carry a SHA-256 digest of the
+   file contents. `tools/formal/verify_native_source.sh` refuses any file whose
+   identity differs and recaptures after the run to detect drift. The pin
+   detects change to the reviewed text; it is evidence of identity, not of
+   meaning, and it is no stronger than those hash functions.
+3. **Formal execution.** `NativeCxxLexer.v` and `NativeCxxParser.v` read the
+   captured text; `source-is-parsed` proves that the parse of `kernel_sources`
+   is exactly the program interpreted (`NativeKernelProgram.v`), and
+   `entry-point` that the function called is `check` of
+   `kernel/src/check.cpp`. `NativeCxxSemantics.v` and the other `NativeCxx*.v`
+   modules give that program an execution: values, a heap with lifetimes,
+   frames, integer arithmetic, exceptions, and the outcomes `Returned`,
+   `Raised`, `Undefined` and `Terminated`, run to a given interpreter depth.
+4. **Refinement statement.** `tools/formal/audit/NativeObligations.v` states,
+   for every admitted call (`callable`), that the run ends well
+   (`native_kernel_refinement`): an acceptance publishes exactly the goal given
+   and the mathematical checker accepts it; the caller's goal and evidence are
+   unchanged; the only exception that may escape is a refused allocation, and
+   only when the allocator refused one; no run reaches undefined behaviour or
+   terminates abnormally. `native_kernel_terminates` states that every call
+   ends at some depth and keeps its outcome at every larger one.
+5. **Composition with the model.** `refinement_suffices` is proved: the
+   refinement implies `native_kernel_soundness`, that what the native kernel
+   publishes holds in every model of the context, by the mechanized soundness
+   of the mathematical checker (`Linear.kernel_sound`, section 17).
+   `native-consistent` then follows from `Linear.kernel_consistent`.
+6. **Trusted computing base.** What the statements rest on besides proofs is
+   listed in `tools/formal/audit/residual_trust.tsv`: the Rocq kernel, the
+   transport of the source text, the adequacy of the parser and of
+   `NativeCxxSemantics.v` for ISO C++, the documented contracts of the
+   standard library and of the `FrameBuffer` and `OrderedTable` primitives, the
+   host compiler, single-threaded use and the stack depth the limits assume.
+   The operating system and hardware remain trusted as for every C++L binary;
+   see [TRUST.md](TRUST.md#55-native-kernel-correspondence-m7).
+
+`tools/formal/audit/obligations.tsv` records each link as an obligation.
+Mechanically closed today: the captured text and pinned identity checks, the
+parse and entry-point theorems, `refinement_suffices`, the model's soundness
+and consistency, the certificate, reachability, rule-coverage and integrity
+rows. Open: `refinement`, `termination`, `native-sound` and
+`native-consistent`; the last two follow once the first is proved. Agreement
+of the semantics with ISO C++ is tested, not proved
+([NATIVE_VALIDATION.md](../tools/formal/NATIVE_VALIDATION.md)), and stays in the
+trusted computing base.
+
+The recurring gate is `make ci-native-kernel` (`verify_native_kernel.sh`:
+source, semantics and obligations gates with their mutation tests); the full
+model audit is `tools/formal/check.sh`. Neither claims completion. The
+completion gate is `tools/formal/verify_native_obligations.sh --complete`, which
+fails while any obligation is open. Native refinement stays `PARTIAL` until it
+passes on the release commit. The workflow is described in
+[REFINEMENT.md](../tools/formal/REFINEMENT.md#native-m7-gate-remains-separate).
+
 #### Mathematical acceptance and resource bounds
 
 `NativeArithmeticCertificate.v`, `BoundedKernel.v`, `NativeRuleControl.v`,

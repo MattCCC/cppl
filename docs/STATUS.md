@@ -5505,6 +5505,19 @@ as a premise. The source inventory `native-source.blobs` matches the kernel of c
 modeled, and the native source gate checks their captured fragments (`CI.md`,
 native kernel refinement checks).
 M5/M6 and the original G13 guarantee retain their independent scope.
+The chain is described in
+[KERNEL.md](KERNEL.md#source-bound-native-kernel-verification).
+
+| Link | State (`STATUS.md` legend or `obligations.tsv`) |
+| --- | --- |
+| Whole-file capture into `NativeKernelText.v`, 32 pinned identities | `IMPLEMENTED`, checked by `verify_native_source.sh` |
+| Parse of the captured text, entry point `check` | `PROVEN` (`source-is-parsed`, `entry-point`) |
+| Formal C++ execution (`NativeCxx*.v`) | `IMPLEMENTED`; adequacy for ISO C++ tested, trusted |
+| Refinement implies native soundness | `PROVEN` (`refinement-suffices`) |
+| Model soundness and consistency | `PROVEN` |
+| `refinement`, `termination` | `UNRESOLVED` |
+| `native-sound`, `native-consistent` | `UNRESOLVED`; follow from `refinement` |
+| Completion gate `verify_native_obligations.sh --complete` | fails while any row above is open |
 
 | Area | Checkpoint evidence / remaining obligation |
 | --- | --- |

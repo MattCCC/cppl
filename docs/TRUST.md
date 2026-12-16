@@ -327,6 +327,17 @@ Smallness is a design objective, not a semantic claim.
 
 ## 5.5 Native kernel correspondence (M7)
 
+The chain from the pinned kernel source to the model's soundness is described
+once, in [KERNEL.md](KERNEL.md#source-bound-native-kernel-verification). The
+split is:
+
+| Proved in Rocq today | Stated, open | Trusted |
+| --- | --- | --- |
+| The interpreted program is the parse of the captured text; its entry is `check`; refinement implies native soundness (`refinement_suffices`); soundness and consistency of the mathematical checker; certificate, reachability, rule-coverage and integrity rows of `obligations.tsv` | `refinement`, `termination`, `native-sound`, `native-consistent` | The rows of `tools/formal/audit/residual_trust.tsv` (Rocq kernel, text transport, parser and semantics adequacy, standard library and primitive contracts, host compiler, single thread, stack depth), and the operating system and hardware |
+
+Source identity rests on Git's SHA-1 blob IDs (and SHA-256 digests where the
+manifest gives them); it establishes which text was reviewed, not what it does.
+
 M7 targets a universally quantified refinement from actual C++ execution to
 the existing mechanized checker, not a second production checker. A native
 acceptance theorem must identify the actual context, input proposition and
