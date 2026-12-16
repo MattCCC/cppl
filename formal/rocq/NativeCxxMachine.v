@@ -1,0 +1,788 @@
+(* The machine of the C++ subset: a computation reads and changes the store
+   and ends in one of the outcomes of NativeExecution, or in nothing when the
+   evaluator's own fuel ran out, which is no C++ outcome at all.
+
+   An allocation asks `refuse` whether the allocator throws, at the store's
+   counter, so one function quantifies over every pattern of allocation
+   failure. The library operations are the ones the kernel uses, each stated
+   on the value of its container; NativeCxxSemantics says which source
+   expression is which operation. *)
+From Stdlib Require Import ZArith List String Ascii Bool Arith Lia DecimalString DecimalZ.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger.
+Import ListNotations.
+
+Definition exec (A : Type) : Type := state -> option (outcome state A).
+
+Definition ret {A} (a : A) : exec A := fun s => Some (Returned s a).
+Definition undefined {A} : exec A := fun _ => Some Undefined.
+Definition diverge {A} : exec A := fun _ => None.
+Definition raise {A} (e : exception_kind) : exec A := fun s => Some (Raised s e).
+Definition chain {A B} (m : exec A) (f : A -> exec B) : exec B := fun s =>
+  match m s with
+  | Some (Returned t a) => f a t
+  | Some (Raised t e) => Some (Raised t e)
+  | Some Undefined => Some Undefined
+  | Some Terminated => Some Terminated
+  | None => None
+  end.
+Declare Scope exec_scope.
+Delimit Scope exec_scope with exec.
+Notation "x <- m ; k" := (chain m (fun x => k)) (at level 61, m at next level, right associativity) : exec_scope.
+Notation "m ;; k" := (chain m (fun _ => k)) (at level 61, right associativity) : exec_scope.
+Local Open Scope exec_scope.
+
+Definition of_option {A} (o : option A) : exec A :=
+  match o with Some a => ret a | None => undefined end.
+Definition catching {A} (m : exec A) (h : exception_kind -> option (exec A)) : exec A := fun s =>
+  match m s with
+  | Some (Raised t e) => match h e with Some k => k t | None => Some (Raised t e) end
+  | r => r
+  end.
+Definition quiet {A} (m : exec A) : exec A := fun s =>
+  match m s with Some (Raised _ _) => Some Terminated | r => r end.
+
+(* An object for the time of k. Its cell is the newest again at the end, both
+   when k returns and when it throws. *)
+Definition release (a : nat) (s : state) : option state :=
+  match memory s with
+  | (b, _) :: m => if Nat.eqb a b then Some (State m (next s)) else None
+  | [] => None
+  end.
+Definition with_cell {A} (v : value) (k : place -> exec A) : exec A := fun s =>
+  let a := next s in
+  match k (at_cell a) (State ((a, Cell 0 v) :: memory s) (S a)) with
+  | Some (Returned t x) => match release a t with Some t' => Some (Returned t' x) | None => Some Undefined end
+  | Some (Raised t e) => match release a t with Some t' => Some (Raised t' e) | None => Some Undefined end
+  | r => r
+  end.
+(* The same with a user-written destructor, which runs on both ways out. *)
+Definition destroying {A} (d : exec unit) (m : exec A) : exec A := fun s =>
+  match m s with
+  | Some (Returned t x) =>
+      match d t with
+      | Some (Returned u _) => Some (Returned u x)
+      | Some (Raised _ _) => Some Terminated
+      | Some Undefined => Some Undefined
+      | Some Terminated => Some Terminated
+      | None => None
+      end
+  | Some (Raised t e) =>
+      match d t with
+      | Some (Returned u _) => Some (Raised u e)
+      | Some (Raised _ _) => Some Terminated
+      | Some Undefined => Some Undefined
+      | Some Terminated => Some Terminated
+      | None => None
+      end
+  | r => r
+  end.
+
+Inductive rv : Type :=
+| RVal (v : value)      (* a prvalue *)
+| RLoc (p : place)      (* an lvalue *)
+| RMove (p : place).    (* an xvalue *)
+
+Definition VBool (b : bool) : value := VInt KBool (Z.b2z b).
+Definition VSize (n : nat) : value := VInt (KU 64) (Z.of_nat n).
+
+Section Machine.
+
+Variable refuse : nat -> bool.
+
+Definition allocate : exec unit := fun s =>
+  let t := State (memory s) (S (next s)) in
+  if refuse (next s) then Some (Raised t AllocationFailure) else Some (Returned t tt).
+
+(* Reading an object that is gone, uninitialized or moved from is undefined. *)
+Definition load (p : place) : exec value := fun s =>
+  match fetch (memory s) p with
+  | Some VMoved | Some (VUninit _) | None => Some Undefined
+  | Some v => Some (Returned s v)
+  end.
+Definition peek (p : place) : exec value := fun s =>
+  match fetch (memory s) p with Some v => Some (Returned s v) | None => Some Undefined end.
+Definition store (structural : bool) (p : place) (v : value) : exec unit := fun s =>
+  match assign structural (memory s) p v with
+  | Some m => Some (Returned (State m (next s)) tt)
+  | None => Some Undefined
+  end.
+Definition part (p : place) (st : step) : exec place := fun s =>
+  match lookup (root p) (memory s) with
+  | Some c => if current p c then Some (Returned s (extend (generation c) p st)) else Some Undefined
+  | None => Some Undefined
+  end.
+
+Definition read (r : rv) : exec value :=
+  match r with RVal v => ret v | RLoc p | RMove p => load p end.
+(* The object itself, for an operation that reads it in place. *)
+Definition located {A} (r : rv) (k : place -> exec A) : exec A :=
+  match r with RVal v => with_cell v k | RLoc p | RMove p => k p end.
+
+Definition copy (v : value) : exec value :=
+  match copying v with
+  | CopyOk => if owns_storage v then allocate ;; ret v else ret v
+  | CopyEmptyBox => raise InvalidBoxFailure
+  | CopyMoved => undefined
+  end.
+(* Initialization from an expression: a prvalue becomes the object, an lvalue
+   is copied, an xvalue is moved from. A place below a moved-from object reads
+   as nothing, so its neighbours keep their version. *)
+Definition obtain (r : rv) : exec value :=
+  match r with
+  | RVal v => ret v
+  | RLoc p => v <- load p ; copy v
+  | RMove p => v <- load p ; if is_scalar v then ret v else store false p VMoved ;; ret v
+  end.
+
+(* Types of values, by the outermost constructor. *)
+Definition has_type (t : rty) (v : value) : bool :=
+  match t, v with
+  | RAny, _ => true
+  | RInt k, VInt l _ => ikind_eqb k l
+  | RInt k, VUninit l => ikind_eqb k l
+  | REnum e, VEnum f _ => Pos.eqb e f
+  | RStr, VStr _ => true
+  | RClass c, VObj d _ => Pos.eqb c d
+  | RPair _ _, VObj d _ => Pos.eqb s_pair d
+  | RVec _, VVec _ _ => true
+  | ROpt _, VOpt _ _ => true
+  | RExp _ _, VExp _ _ _ _ => true
+  | RVariant _, VAlt _ _ => true
+  | RMap _ _ _, VMap _ _ _ _ => true
+  | RPtr, VPtr _ => true
+  | RSpan, VSpan _ _ _ => true
+  | RUniq _, VUniq _ => true
+  | RShared, VShared _ => true
+  | ROrder, VOrder _ => true
+  | RUnit, VUnit => true
+  | _, _ => false
+  end.
+
+Fixpoint alternative (i : nat) (ts : list rty) (v : value) : option (nat * rty) :=
+  match ts with
+  | [] => None
+  | t :: ts => if has_type t v then Some (i, t) else alternative (S i) ts v
+  end.
+
+(* The members of each class with their types and default initializers. *)
+Variable layout : sym -> option (list (sym * rty * option value)).
+
+(* The value of T{}. *)
+Fixpoint blank (fuel : nat) (t : rty) : option value :=
+  match fuel with
+  | O => None
+  | S fuel =>
+      let fields := fix fields (fs : list (sym * rty * option value)) := match fs with
+        | [] => Some []
+        | (f, u, d) :: fs =>
+            match match d with Some v => Some v | None => blank fuel u end, fields fs with
+            | Some v, Some vs => Some ((f, v) :: vs)
+            | _, _ => None
+            end end in
+      match t with
+      | RInt k => Some (VInt k 0)
+      | REnum e => Some (VEnum e 0)
+      | RStr => Some (VStr "")
+      | RClass c => match layout c with Some fs => option_map (VObj c) (fields fs) | None => None end
+      | RPair a b => match blank fuel a, blank fuel b with Some x, Some y => Some (VPair x y) | _, _ => None end
+      | RVec u => Some (VVec u [])
+      | ROpt u => Some (VOpt u None)
+      | RExp u e => option_map (VExp u e true) (blank fuel u)
+      | RVariant (u :: _) => option_map (VAlt 0) (blank fuel u)
+      | RMap o k v => Some (VMap o k v [])
+      | RPtr => Some (VPtr None)
+      | RUniq _ => Some (VUniq None)
+      | RShared => Some (VShared None)
+      | RUnit => Some VUnit
+      | _ => None
+      end
+  end.
+(* The object `T x;` creates: integers without an initializer have no value. *)
+Fixpoint fresh (fuel : nat) (t : rty) : option value :=
+  match fuel with
+  | O => None
+  | S fuel =>
+      let fields := fix fields (fs : list (sym * rty * option value)) := match fs with
+        | [] => Some []
+        | (f, u, d) :: fs =>
+            match match d with Some v => Some v | None => fresh fuel u end, fields fs with
+            | Some v, Some vs => Some ((f, v) :: vs)
+            | _, _ => None
+            end end in
+      match t with
+      | RInt k => Some (VUninit k)
+      | RClass c => match layout c with Some fs => option_map (VObj c) (fields fs) | None => None end
+      | _ => blank (S fuel) t
+      end
+  end.
+
+(* Conversion of an initializer to the type it initializes. *)
+Fixpoint coerce (fuel : nat) (t : rty) (v : value) : option value :=
+  match fuel with
+  | O => None
+  | S fuel =>
+      let all := fix all (u : rty) (vs : list value) := match vs with
+        | [] => Some []
+        | v :: vs => match coerce fuel u v, all u vs with Some x, Some xs => Some (x :: xs) | _, _ => None end end in
+      let fields := fix fields (fs : list (sym * rty * option value)) (vs : list value) := match fs, vs with
+        | [], [] => Some []
+        | (f, u, _) :: fs, v :: vs =>
+            match coerce fuel u v, fields fs vs with Some x, Some xs => Some ((f, x) :: xs) | _, _ => None end
+        | (f, u, d) :: fs, [] =>
+            match match d with Some v => Some v | None => blank 8 u end, fields fs [] with
+            | Some x, Some xs => Some ((f, x) :: xs)
+            | _, _ => None
+            end
+        | [], _ :: _ => None end in
+      match t, v with
+      | RAny, VInit _ => None
+      | RAny, _ => Some v
+      | RInt k, VInt _ z => Some (VInt k (convert k z))
+      | RInt k, VInit [VInt l z] => if in_kind k z then Some (VInt k z) else None
+      | RVec u, VInit vs => option_map (VVec u) (all u vs)
+      | ROpt u, VOpt _ o => Some (VOpt u o)
+      | ROpt u, VInit [] => Some (VOpt u None)
+      | ROpt u, VInit [w] => option_map (fun x => VOpt u (Some x)) (coerce fuel u w)
+      | ROpt u, _ => option_map (fun x => VOpt u (Some x)) (coerce fuel u v)
+      | RExp u e, VExp u' e' g w => if g then Some (VExp u e g w) else Some (VExp u e g w)
+      | RExp u e, VUnexpected w => option_map (VExp u e false) (coerce fuel e w)
+      | RExp u e, VInit [] => blank (S (S fuel)) t
+      | RExp u e, VInit [w] => option_map (VExp u e true) (coerce fuel u w)
+      | RExp u e, _ => option_map (VExp u e true) (coerce fuel u v)
+      | RVariant _, VAlt _ _ => Some v
+      | RVariant ts, _ => option_map (fun r => VAlt (fst r) v) (alternative 0 ts v)
+      | RClass c, VInit vs =>
+          match vs with
+          | [w] => if has_type t w then Some w
+                   else match layout c with Some fs => option_map (VObj c) (fields fs vs) | None => None end
+          | _ => match layout c with Some fs => option_map (VObj c) (fields fs vs) | None => None end
+          end
+      | RPair a b, VInit [x; y] =>
+          match coerce fuel a x, coerce fuel b y with Some x, Some y => Some (VPair x y) | _, _ => None end
+      | RMap o k w, VInit [] => Some (VMap o k w [])
+      | RStr, VInit [VStr s] => Some (VStr s)
+      | _, VInit [w] => if has_type t w then Some w else None
+      | _, _ => if has_type t v then Some v else None
+      end
+  end.
+Definition conversion_depth : nat := 12.
+
+(* A conversion that reads the store: a range, and a span over a vector. *)
+Fixpoint reversed (s acc : string) : string :=
+  match s with EmptyString => acc | String c s => reversed s (String c acc) end.
+Definition initialize (t : rty) (v : value) : exec value :=
+  match t, v with
+  | RStr, VInit [VIter p O; VIter _ _] =>
+      w <- load p ; match w with VStr s => allocate ;; ret (VStr (reversed s "")) | _ => undefined end
+  | RVec u, VInit [VIter p O; VIter _ _] =>
+      w <- load p ;
+      match w with
+      | VMap _ _ _ rows => w <- copy w ; ret (VVec u (map (fun r => VPair (fst r) (snd r)) rows))
+      | VVec _ xs => _ <- copy w ; ret (VVec u xs)
+      | _ => undefined
+      end
+  | RVec u, VInit (_ :: _) => allocate ;; of_option (coerce conversion_depth t v)
+  | _, _ => of_option (coerce conversion_depth t v)
+  end.
+(* Copy or move the argument into an object of the type. *)
+Definition into (t : rty) (r : rv) : exec value :=
+  match t, r with
+  | RSpan, RLoc p | RSpan, RMove p =>
+      v <- load p ;
+      match v with
+      | VVec _ xs => q <- part p (PIdx 0) ;
+          ret (VSpan (Place (root p) (version q) (path p)) 0 (List.length xs))
+      | VSpan _ _ _ => ret v
+      | _ => undefined
+      end
+  | _, _ => v <- obtain r ; initialize t v
+  end.
+
+(* Binding a reference. The referenced object must have the declared type:
+   a conversion would bind a temporary instead, and no place is given. *)
+Definition bind_reference {A} (t : rty) (r : rv) (k : place -> exec A) : exec A :=
+  match r with
+  | RVal v => w <- initialize t v ; with_cell w k
+  | RLoc p | RMove p =>
+      match t with
+      | RAny => k p
+      | _ => v <- peek p ; if has_type t v || match v with VMoved => true | _ => false end then k p else undefined
+      end
+  end.
+
+Definition adapt (old new : value) : option value :=
+  match old, new with
+  | VInt k _, VInt _ z | VUninit k, VInt _ z => Some (VInt k (convert k z))
+  | VOpt t _, _ => coerce conversion_depth (ROpt t) new
+  | VExp t e _ _, _ => coerce conversion_depth (RExp t e) new
+  | VVec t _, _ => coerce conversion_depth (RVec t) new
+  | VMap o k v _, VMap _ _ _ _ => Some new
+  | VObj c _, _ => coerce conversion_depth (if Pos.eqb c s_pair then RPair RAny RAny else RClass c) new
+  | VStr _, VStr _ | VPtr _, VPtr _ | VSpan _ _ _, VSpan _ _ _ | VIter _ _, VIter _ _ => Some new
+  | VEnum e _, VEnum f _ => if Pos.eqb e f then Some new else None
+  | VShared _, VShared _ | VAlt _ _, VAlt _ _ | VOrder _, VOrder _ => Some new
+  | VMoved, (VObj _ _ | VStr _ | VVec _ _ | VOpt _ _ | VMap _ _ _ _ | VAlt _ _) => Some new
+  | _, _ => None
+  end.
+Definition store_converted (p : place) (v : value) : exec unit :=
+  old <- peek p ; w <- of_option (adapt old v) ; store (negb (is_scalar w)) p w.
+Definition assign_from (p : place) (r : rv) : exec rv :=
+  v <- obtain r ; store_converted p v ;; ret (RLoc p).
+
+Definition truthy (v : value) : exec bool :=
+  match v with
+  | VInt KLiteral _ => undefined
+  | VInt _ z => ret (negb (Z.eqb z 0))
+  | VPtr p => ret match p with Some _ => true | None => false end
+  | VOpt _ o => ret match o with Some _ => true | None => false end
+  | VExp _ _ g _ => ret g
+  | VUniq o => ret match o with Some _ => true | None => false end
+  | _ => undefined
+  end.
+
+Definition integer (o : option (ikind * Z)) : exec value :=
+  match o with Some (k, z) => ret (VInt k z) | None => undefined end.
+
+Definition order_int (k : ikind) (x : Z) (l : ikind) (y : Z) : exec value :=
+  match both k l with
+  | Some c => ret (VOrder (Z.compare (convert c x) (convert c y)))
+  | None => undefined
+  end.
+Definition same_place (p q : place) : bool :=
+  Nat.eqb (root p) (root q) &&
+  (fix go (a b : list step) := match a, b with
+     | [], [] => true
+     | x :: a, y :: b => match x, y with
+         | PField f, PField g => Pos.eqb f g
+         | PAlt i, PAlt j | PIdx i, PIdx j | PRow i, PRow j => Nat.eqb i j
+         | PSome, PSome | PError, PError | POwn, POwn => true
+         | _, _ => false
+         end && go a b
+     | _, _ => false
+     end) (path p) (path q).
+
+Definition equality (x y : value) : exec bool :=
+  match x, y with
+  | VInt k a, VInt l b =>
+      match arith BEq k a l b with Some (_, z) => ret (Z.eqb z 1) | None => undefined end
+  | VPtr a, VPtr b =>
+      ret match a, b with Some p, Some q => same_place p q | None, None => true | _, _ => false end
+  | VIter p i, VIter q j => if same_place p q then ret (Nat.eqb i j) else undefined
+  | VOpt _ (Some a), VOpt _ (Some b) => of_option (same_value a b)
+  | VOpt _ a, VOpt _ b => ret match a, b with None, None => true | _, _ => false end
+  | VOpt _ o, _ => match o with Some a => of_option (same_value a y) | None => ret false end
+  | _, _ => of_option (same_value x y)
+  end.
+
+Definition binary (op : binop) (x y : value) : exec value :=
+  match op with
+  | BEq => b <- equality x y ; ret (VBool b)
+  | BNe => b <- equality x y ; ret (VBool (negb b))
+  | BSpaceship =>
+      match x, y with
+      | VInt k a, VInt l b => order_int k a l b
+      | VStr a, VStr b => ret (VOrder (String.compare a b))
+      | VEnum e a, VEnum f b => if Pos.eqb e f then ret (VOrder (Z.compare a b)) else undefined
+      | _, _ => undefined
+      end
+  | _ =>
+      match x, y with
+      | VInt k a, VInt l b => integer (arith op k a l b)
+      | VStr a, VStr b => match op with BAdd => allocate ;; ret (VStr (a ++ b)) | _ => undefined end
+      | _, _ => undefined
+      end
+  end.
+
+Definition compound (op : binop) (p : place) (r : rv) : exec rv :=
+  y <- read r ; x <- load p ; z <- binary op x y ; store_converted p z ;; ret (RLoc p).
+
+Definition prefix_unary (op : unop) (v : value) : exec value :=
+  match op, v with
+  | UNeg, VInt k z => integer (negate k z)
+  | UCompl, VInt k z => integer (complement k z)
+  | UNot, _ => b <- truthy v ; ret (VBool (negb b))
+  | _, _ => undefined
+  end.
+
+(* static_cast. An enumeration converts from and to integers. *)
+Definition cast (t : rty) (v : value) : exec value :=
+  match t, v with
+  | RInt k, VInt KLiteral _ => undefined
+  | RInt k, VInt _ z | RInt k, VEnum _ z => ret (VInt k (convert k z))
+  | _, _ => undefined
+  end.
+
+(* Dereferencing what is stored at p, or a prvalue pointer. *)
+Definition pointee (r : rv) : exec place :=
+  v <- read r ;
+  match v, r with
+  | VPtr (Some q), _ => ret q
+  | VOpt _ (Some _), (RLoc p | RMove p) | VExp _ _ true _, (RLoc p | RMove p) => part p PSome
+  | VUniq (Some _), (RLoc p | RMove p) => part p POwn
+  | VIter p i, _ =>
+      w <- load p ;
+      match w with
+      | VVec _ _ => part p (PIdx i)
+      | VMap _ _ _ _ => part p (PRow i)
+      | _ => undefined
+      end
+  | _, _ => undefined
+  end.
+
+Definition index_value (v : value) : option nat :=
+  match v with VInt (KI _ | KU _) z => if Z.leb 0 z then Some (Z.to_nat z) else None | _ => None end.
+Definition subscript (r : rv) (i : value) : exec rv :=
+  n <- of_option (index_value i) ;
+  match r with
+  | RVal (VSpan p f c) => if Nat.ltb n c then q <- part p (PIdx (f + n)) ; ret (RLoc q) else undefined
+  | RVal (VStr s) => match String.get n s with
+                     | Some c => ret (RVal (VInt KChar (Z.of_N (N_of_ascii c)))) | None => undefined end
+  | RVal _ => undefined
+  | RLoc p | RMove p =>
+      v <- load p ;
+      match v with
+      | VVec _ xs => if Nat.ltb n (List.length xs) then q <- part p (PIdx n) ; ret (RLoc q) else undefined
+      | VSpan q f c => if Nat.ltb n c then q <- part q (PIdx (f + n)) ; ret (RLoc q) else undefined
+      | VStr s => match String.get n s with
+                  | Some c => ret (RVal (VInt KChar (Z.of_N (N_of_ascii c)))) | None => undefined end
+      | _ => undefined
+      end
+  end.
+
+(* Library functions over a variant. *)
+Definition holds (t : rty) (r : rv) : exec bool :=
+  v <- read r ; match v with VAlt _ w => ret (has_type t w) | _ => undefined end.
+Definition get_if (t : rty) (r : rv) : exec rv :=
+  v <- read r ;
+  match v with
+  | VPtr (Some p) =>
+      w <- load p ;
+      match w with
+      | VAlt i u => if has_type t u then q <- part p (PAlt i) ; ret (RVal (VPtr (Some q)))
+                    else ret (RVal (VPtr None))
+      | _ => undefined
+      end
+  | VPtr None => ret (RVal (VPtr None))
+  | _ => undefined
+  end.
+Definition get_alternative (t : rty) (r : rv) : exec rv :=
+  v <- read r ;
+  match v with
+  | VAlt i u =>
+      if has_type t u then
+        match r with
+        | RVal _ => ret (RVal u)
+        | RLoc p => q <- part p (PAlt i) ; ret (RLoc q)
+        | RMove p => q <- part p (PAlt i) ; ret (RMove q)
+        end
+      else raise BadVariantAccess
+  | _ => undefined
+  end.
+Definition visit {A} (f : place -> exec A) (r : rv) : exec A :=
+  located r (fun p =>
+    v <- load p ; match v with VAlt i _ => q <- part p (PAlt i) ; f q | _ => undefined end).
+
+(* Maps. The order is < on integers or a comparison the program supplies. *)
+Definition precedes := value -> value -> exec bool.
+Definition natural_order : precedes := fun a b =>
+  match a, b with VInt k x, VInt l y => if ikind_eqb k l then ret (Z.ltb x y) else undefined | _, _ => undefined end.
+Fixpoint position (less : precedes) (key : value) (rows : list (value * value)) (i : nat)
+    : exec (nat * bool) :=
+  match rows with
+  | [] => ret (i, false)
+  | (k, _) :: rows =>
+      before <- less k key ;
+      if before then position less key rows (S i)
+      else after <- less key k ; ret (i, negb after)
+  end.
+Definition insert_at {A} (i : nat) (a : A) (l : list A) : list A := firstn i l ++ a :: skipn i l.
+Definition remove_at {A} (i : nat) (l : list A) : list A := firstn i l ++ skipn (S i) l.
+
+Definition as_map (p : place) : exec (option sym * rty * rty * list (value * value)) :=
+  v <- load p ; match v with VMap o k w rows => ret (o, k, w, rows) | _ => undefined end.
+(* Insert when the key is absent; the iterator and whether it inserted. *)
+Definition map_emplace (less : precedes) (p : place) (key : value) (row : exec value) : exec rv :=
+  m <- as_map p ;
+  let '(o, k, w, rows) := m in
+  key <- of_option (coerce conversion_depth k key) ;
+  at_ <- position less key rows 0 ;
+  if snd at_ then ret (RVal (VPair (VIter p (fst at_)) (VBool false)))
+  else
+    v <- row ; v <- of_option (coerce conversion_depth w v) ;
+    allocate ;; store true p (VMap o k w (insert_at (fst at_) (key, v) rows)) ;;
+    ret (RVal (VPair (VIter p (fst at_)) (VBool true))).
+Definition map_subscript (less : precedes) (p : place) (key : value) : exec rv :=
+  m <- as_map p ;
+  let '(o, k, w, rows) := m in
+  key <- of_option (coerce conversion_depth k key) ;
+  at_ <- position less key rows 0 ;
+  (if snd at_ then ret tt
+   else v <- of_option (blank 8 w) ;
+        allocate ;; store true p (VMap o k w (insert_at (fst at_) (key, v) rows))) ;;
+  q <- part p (PRow (fst at_)) ; ret (RLoc (member q s_second)).
+Definition map_find (less : precedes) (p : place) (key : value) : exec rv :=
+  m <- as_map p ;
+  let '(_, k, _, rows) := m in
+  key <- of_option (coerce conversion_depth k key) ;
+  at_ <- position less key rows 0 ;
+  ret (RVal (VIter p (if snd at_ then fst at_ else List.length rows))).
+Definition map_erase (less : precedes) (p : place) (x : value) : exec rv :=
+  m <- as_map p ;
+  let '(o, k, w, rows) := m in
+  match x with
+  | VIter _ i => if Nat.ltb i (List.length rows)
+                 then store true p (VMap o k w (remove_at i rows)) ;; ret (RVal VUnit) else undefined
+  | _ =>
+      key <- of_option (coerce conversion_depth k x) ;
+      at_ <- position less key rows 0 ;
+      if snd at_ then store true p (VMap o k w (remove_at (fst at_) rows)) ;; ret (RVal (VSize 1))
+      else ret (RVal (VSize 0))
+  end.
+
+Inductive method : Type :=
+| MSize | MEmpty | MPushBack | MEmplaceBack | MClear | MReserve | MPopBack | MFront
+| MBegin | MEnd | MRBegin | MREnd | MHasValue | MError | MGet | MIndex | MReset.
+
+Definition size_of (v : value) : option nat :=
+  match v with
+  | VVec _ xs => Some (List.length xs)
+  | VMap _ _ _ rows => Some (List.length rows)
+  | VSpan _ _ n => Some n
+  | VStr s => Some (String.length s)
+  | _ => None
+  end.
+
+(* Members that only read the object. *)
+Definition observe (m : method) (v : value) : exec value :=
+  match m, v with
+  | MSize, _ => n <- of_option (size_of v) ; ret (VSize n)
+  | MEmpty, _ => n <- of_option (size_of v) ; ret (VBool (Nat.eqb n 0))
+  | MHasValue, VOpt _ o => ret (VBool match o with Some _ => true | None => false end)
+  | MHasValue, VExp _ _ g _ => ret (VBool g)
+  | MIndex, VAlt i _ => ret (VSize i)
+  | _, _ => undefined
+  end.
+
+Definition append (p : place) (row : rty -> exec value) : exec rv :=
+  v <- load p ;
+  match v with
+  | VVec t xs => x <- row t ; allocate ;; store true p (VVec t (xs ++ [x])) ;; ret (RVal VUnit)
+  | VStr s => x <- row (RInt KChar) ;
+      match x with
+      | VInt KChar z => allocate ;; store true p (VStr (s ++ String (ascii_of_N (Z.to_N z)) "")) ;; ret (RVal VUnit)
+      | _ => undefined
+      end
+  | _ => undefined
+  end.
+
+Definition call_method (m : method) (obj : rv) (args : list rv) : exec rv :=
+  match m, args with
+  | (MSize | MEmpty | MHasValue | MIndex), [] => v <- read obj ; w <- observe m v ; ret (RVal w)
+  | MPushBack, [a] => located obj (fun p => append p (fun t => into t a))
+  | MEmplaceBack, [a] => located obj (fun p => append p (fun t => into t a))
+  | MEmplaceBack, [a; b] =>
+      located obj (fun p => append p (fun t => x <- obtain a ; y <- obtain b ; initialize t (VInit [x; y])))
+  | MClear, [] =>
+      located obj (fun p => v <- load p ;
+        match v with
+        | VVec t _ => store true p (VVec t []) ;; ret (RVal VUnit)
+        | VMap o k w _ => store true p (VMap o k w []) ;; ret (RVal VUnit)
+        | _ => undefined
+        end)
+  | MReserve, [a] =>
+      _ <- read a ; located obj (fun p => v <- load p ;
+        match v with VVec _ _ => allocate ;; store true p v ;; ret (RVal VUnit) | _ => undefined end)
+  | MPopBack, [] =>
+      located obj (fun p => v <- load p ;
+        match v with
+        | VVec t (x :: xs) => store true p (VVec t (removelast (x :: xs))) ;; ret (RVal VUnit)
+        | _ => undefined
+        end)
+  | MFront, [] => subscript obj (VSize 0)
+  | (MBegin | MEnd | MRBegin | MREnd), [] =>
+      match obj with
+      | RVal _ => undefined
+      | RLoc p | RMove p =>
+          v <- load p ;
+          match m, v with
+          | MBegin, (VVec _ _ | VMap _ _ _ _) => ret (RVal (VIter p 0))
+          | MEnd, (VVec _ _ | VMap _ _ _ _) => n <- of_option (size_of v) ; ret (RVal (VIter p n))
+          | MRBegin, VStr _ => ret (RVal (VIter p 0))
+          | MREnd, VStr s => ret (RVal (VIter p (String.length s)))
+          | _, _ => undefined
+          end
+      end
+  | MError, [] =>
+      v <- read obj ;
+      match v, obj with
+      | VExp _ _ false e, RVal _ => ret (RVal e)
+      | VExp _ _ false _, (RLoc p | RMove p) => q <- part p PError ; ret (RLoc q)
+      | _, _ => undefined
+      end
+  | MGet, [] =>
+      v <- read obj ;
+      match v, obj with
+      | VUniq None, _ => ret (RVal (VPtr None))
+      | VUniq (Some _), (RLoc p | RMove p) => q <- part p POwn ; ret (RVal (VPtr (Some q)))
+      | _, _ => undefined
+      end
+  | MReset, [] => located obj (fun p => v <- peek p ;
+      match v with VShared _ => store false p (VShared None) ;; ret (RVal VUnit) | _ => undefined end)
+  | _, _ => undefined
+  end.
+
+(* Free functions. *)
+Definition to_string (v : value) : exec value :=
+  match v with
+  | VInt (KI _ | KU _) z => allocate ;; ret (VStr (NilZero.string_of_int (Z.to_int z)))
+  | _ => undefined
+  end.
+Definition make_unique (t : rty) (r : rv) : exec value := v <- into t r ; allocate ;; ret (VUniq (Some v)).
+(* A shared_ptr is only an identity here; the counter makes it new. *)
+Definition make_shared : exec value :=
+  allocate ;; fun s => Some (Returned (State (memory s) (S (next s))) (VShared (Some (next s)))).
+Definition ordering (f : comparison -> bool) (v : value) : exec value :=
+  match v with VOrder c => ret (VBool (f c)) | _ => undefined end.
+Definition bit_width (v : value) : exec value :=
+  match v with
+  | VInt (KU _) z => ret (VInt (KI 32) (if Z.eqb z 0 then 0 else Z.log2 z + 1)%Z)
+  | _ => undefined
+  end.
+Definition limit_max (t : rty) : exec value :=
+  match t with
+  | RInt (KU b) => ret (VInt (KU b) (2 ^ b - 1)%Z)
+  | RInt (KI b) => ret (VInt (KI b) (2 ^ (b - 1) - 1)%Z)
+  | _ => undefined
+  end.
+Definition extremum (larger : bool) (x y : value) : exec value :=
+  match x, y with
+  | VInt k a, VInt l b =>
+      if ikind_eqb k l then ret (VInt k (if larger then Z.max a b else Z.min a b)) else undefined
+  | _, _ => undefined
+  end.
+(* __builtin_*_overflow: the exact result, wrapped into the output object. *)
+Definition overflowing (op : binop) (a b out : value) : exec value :=
+  match a, b, out with
+  | VInt _ x, VInt _ y, VPtr (Some p) =>
+      old <- peek p ;
+      match old with
+      | VInt k _ | VUninit k =>
+          let z := match op with BAdd => x + y | BSub => x - y | _ => x * y end%Z in
+          store false p (VInt k (convert k z)) ;; ret (VBool (negb (in_kind k z)))
+      | _ => undefined
+      end
+  | _, _, _ => undefined
+  end.
+Definition swap (a b : rv) : exec rv :=
+  match a, b with
+  | RLoc p, RLoc q =>
+      x <- load p ; y <- load q ;
+      store false p y ;; store false q x ;; ret (RVal VUnit)
+  | _, _ => undefined
+  end.
+(* std::ranges::merge into a back_inserter: the first range wins ties. *)
+Fixpoint merged (fuel : nat) (less : place -> place -> exec bool) (p q : place) (i j : nat)
+    (xs ys : list value) : exec (list value) :=
+  match fuel with
+  | O => undefined
+  | S fuel =>
+      match xs, ys with
+      | [], _ => ret ys
+      | _, [] => ret xs
+      | x :: xs', y :: ys' =>
+          a <- part p (PIdx i) ; b <- part q (PIdx j) ;
+          c <- less b a ;
+          if c then r <- merged fuel less p q i (S j) xs ys' ; ret (y :: r)
+          else r <- merged fuel less p q (S i) j xs' ys ; ret (x :: r)
+      end
+  end.
+Definition merge (less : place -> place -> exec bool) (a b out : rv) : exec rv :=
+  match a, b, out with
+  | RLoc p, RLoc q, RVal (VPtr (Some o)) =>
+      x <- load p ; y <- load q ; z <- load o ;
+      match x, y, z with
+      | VVec _ xs, VVec _ ys, VVec t zs =>
+          r <- merged (S (List.length xs + List.length ys)) less p q 0 0 xs ys ;
+          _ <- copy x ; _ <- copy y ; allocate ;;
+          store true o (VVec t (zs ++ r)) ;; ret (RVal VUnit)
+      | _, _, _ => undefined
+      end
+  | _, _, _ => undefined
+  end.
+
+(* Statements end normally or leave: by break, continue or return. *)
+Inductive control : Type := CNext | CBreak | CContinue | CReturn (r : rv).
+
+Fixpoint repeat (fuel : nat) (condition : exec bool) (body step : exec control) : exec control :=
+  match fuel with
+  | O => diverge
+  | S fuel =>
+      go <- condition ;
+      if go then
+        c <- body ;
+        match c with
+        | CBreak => ret CNext
+        | CReturn r => ret (CReturn r)
+        | CNext | CContinue => _ <- step ; repeat fuel condition body step
+        end
+      else ret CNext
+  end.
+Fixpoint for_each (ps : list place) (body : place -> exec control) : exec control :=
+  match ps with
+  | [] => ret CNext
+  | p :: ps =>
+      c <- body p ;
+      match c with
+      | CBreak => ret CNext
+      | CReturn r => ret (CReturn r)
+      | CNext | CContinue => for_each ps body
+      end
+  end.
+(* The elements of a range, as places, in order. *)
+Definition elements (r : rv) : exec (list place) :=
+  match r with
+  | RVal (VSpan p f n) => q <- part p (PIdx 0) ;
+      ret (map (fun i => Place (root p) (version q) (path p ++ [PIdx i])) (seq f n))
+  | RVal _ => undefined
+  | RLoc p | RMove p =>
+      v <- load p ; q <- part p (PIdx 0) ;
+      match v with
+      | VVec _ xs => ret (map (fun i => Place (root p) (version q) (path p ++ [PIdx i])) (seq 0 (List.length xs)))
+      | VMap _ _ _ rows => ret (map (fun i => Place (root p) (version q) (path p ++ [PRow i])) (seq 0 (List.length rows)))
+      | VSpan o f n => q <- part o (PIdx 0) ;
+          ret (map (fun i => Place (root o) (version q) (path o ++ [PIdx i])) (seq f n))
+      | _ => undefined
+      end
+  end.
+(* Names bound by `auto [a, b]` are the members in order. *)
+Definition members_of (p : place) : exec (list place) :=
+  v <- load p ; match v with VObj _ fs => ret (map (fun f => member p (fst f)) fs) | _ => undefined end.
+
+Definition then_ (m : exec control) (k : exec control) : exec control :=
+  c <- m ; match c with CNext => k | _ => ret c end.
+Fixpoint run_groups (groups : list (exec control)) : exec control :=
+  match groups with
+  | [] => ret CNext
+  | g :: gs => c <- g ; match c with CNext => run_groups gs | CBreak => ret CNext | _ => ret c end
+  end.
+(* Enter at the first group whose label matches, else at default. *)
+Fixpoint select (v : value) (groups : list (list (option value) * exec control))
+    : option (list (exec control)) :=
+  match groups with
+  | [] => None
+  | (ls, g) :: gs =>
+      if existsb (fun l => match l with
+           | Some w => match same_value v w with Some true => true | _ => false end | None => false end) ls
+      then Some (g :: map snd gs) else select v gs
+  end.
+Fixpoint select_default (groups : list (list (option value) * exec control)) : list (exec control) :=
+  match groups with
+  | [] => []
+  | (ls, g) :: gs =>
+      if existsb (fun l => match l with None => true | Some _ => false end) ls
+      then g :: map snd gs else select_default gs
+  end.
+Definition switch (v : value) (groups : list (list (option value) * exec control)) : exec control :=
+  match select v groups with Some gs => run_groups gs | None => run_groups (select_default groups) end.
+
+End Machine.
