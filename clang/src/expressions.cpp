@@ -521,6 +521,10 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         if (std::optional<Expr> whole = aggregates::object_value(cursor, referenced, locals, frame_of(signature))) {
             return std::move(*whole);
         }
+        // A reference to an object is read as the object it names.
+        if (const std::optional<BoundObject> bound = bound_object(referenced)) {
+            return build_expression(bound->named, signature, locals, depth + 1);
+        }
         if (const std::optional<std::uint32_t> position = signature.position_of(referenced)) {
             // One the body destroys is read there only member by member: whole,
             // it would be the object as passed, whatever the body wrote since.

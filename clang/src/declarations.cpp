@@ -275,6 +275,107 @@ std::optional<Expr> BodyLowering::lower_aggregate(CXCursor declaration, const st
         [&](const Locals& declaring) { return lower_declaration(declared, index + 1, next, declaring, depth); }, depth);
 }
 
+namespace {
+
+// The refinements the object `named` names is declared with, where its name or
+// its member's states them.
+std::expected<std::vector<Refinement>, std::string> declared_refinements(
+    CXCursor named, const std::vector<Selection::Refinement>& known) {
+    const CXCursorKind kind = clang_getCursorKind(named);
+    if (kind != CXCursor_DeclRefExpr && kind != CXCursor_MemberRefExpr) {
+        return std::vector<Refinement>{};
+    }
+    const CXCursor declared = clang_getCursorReferenced(named);
+    const CXType written = clang_getCursorType(declared);
+    const CXTypeKind spelled = clang_getCanonicalType(written).kind;
+    const bool reference = spelled == CXType_LValueReference || spelled == CXType_RValueReference;
+    auto resolved = refinements_of(declared, reference ? reference_value_type(written) : written, known);
+    if (!resolved) {
+        return std::unexpected(std::move(resolved.error().message));
+    }
+    return std::move(*resolved);
+}
+
+// Whether `initializer` makes a new object: a prvalue, a braced list, or a
+// construction written `T(a)`. A functional cast that runs no constructor may
+// be one to a reference type, which names the object it converts.
+bool makes_object(CXCursor initializer) {
+    if (is_prvalue(initializer) || clang_Cursor_isNull(aggregates::braced_list(initializer)) == 0) {
+        return true;
+    }
+    const CXCursor cast = strip_parens(initializer);
+    if (clang_getCursorKind(cast) != CXCursor_CXXFunctionalCastExpr) {
+        return false;
+    }
+    return std::ranges::any_of(children_of(cast), [](CXCursor child) {
+        const CXCursor made = strip_parens(child);
+        return clang_getCursorKind(made) == CXCursor_CallExpr &&
+               clang_getCursorKind(clang_getCursorReferenced(made)) == CXCursor_Constructor;
+    });
+}
+
+} // namespace
+
+// A reference to an object holds no storage of its own: every access through
+// it resolves to the object it is bound to (`bound_object`), which this body
+// tracks or reads as the parameter it is. A reference bound to a temporary
+// extends the temporary's lifetime to its own, so it names an object of its
+// own, initialized as a local is (C++ [dcl.init.ref], [class.temporary],
+// SPEC.md 12.9).
+std::optional<Expr> BodyLowering::lower_object_reference(CXCursor declaration, const std::string& name,
+                                                         const Type& type, const Locals& locals, const Branch& rest,
+                                                         unsigned depth) {
+    const CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
+    const std::optional<BoundObject> bound = bound_object(declaration);
+    if (!bound) {
+        const auto unqualified = [](CXType written) {
+            return clang_getUnqualifiedType(clang_getCanonicalType(written));
+        };
+        const bool temporary =
+            clang_Cursor_isNull(initializer) == 0 && !bridge::handed_upcast(initializer).has_value() &&
+            makes_object(initializer) &&
+            clang_equalTypes(
+                unqualified(clang_getCursorType(strip_parens(initializer))),
+                unqualified(clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(declaration))))) != 0;
+        if (!temporary) {
+            return reject("reference '" + name +
+                          "' must bind a local, a parameter or the implicit object, or a member or an element of one "
+                          "at a constant position, of its own type; this reference binding is not modeled");
+        }
+        return lower_object(declaration, name, type, locals, rest, depth);
+    }
+    const ResolvedAccess& object = bound->access;
+    const bool tracked = object.receiver || signature.position_of(object.declaration).has_value() ||
+                         find_local(locals, object.declaration).has_value() ||
+                         aggregates::tracked_inside(locals, object.declaration, object.path);
+    if (!tracked) {
+        if (std::optional<std::string> shared = shared_storage_refusal(object.declaration)) {
+            return reject(std::move(*shared));
+        }
+        return reject("reference '" + name + "' names '" + aggregates::spelled_access(object.declaration, object.path) +
+                      "', which is not an object this body tracks member by member");
+    }
+    if (refinements != nullptr) {
+        auto stated = refinements_of(declaration, reference_value_type(clang_getCursorType(declaration)), *refinements);
+        if (!stated) {
+            return reject(stated.error().message);
+        }
+        auto held = declared_refinements(bound->named, *refinements);
+        if (!held) {
+            return reject(held.error());
+        }
+        // The object owes what its own declaration states, at every write
+        // through either name. What only the reference states is nothing a
+        // write through the object's name would owe.
+        if (!stated->empty() && *stated != *held) {
+            return reject("reference '" + name +
+                          "' states a refinement the object it names is not declared with, which is not modeled; "
+                          "declare the object itself at that type (SPEC.md Annex I.6)");
+        }
+    }
+    return rest(locals);
+}
+
 // The aggregate object `declaration` declares, its leaves tracked from its
 // initializer, then `rest` with them in scope.
 std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::string& name, const Type& type,
@@ -285,7 +386,10 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
     // refined_objects.cpp).
     Type object = type;
     if (refinements != nullptr) {
-        auto resolved = refinements_of(declaration, clang_getCursorType(declaration), *refinements);
+        const CXType written = clang_getCursorType(declaration);
+        const CXTypeKind spelled = clang_getCanonicalType(written).kind;
+        const bool reference = spelled == CXType_LValueReference || spelled == CXType_RValueReference;
+        auto resolved = refinements_of(declaration, reference ? reference_value_type(written) : written, *refinements);
         if (!resolved) {
             return reject(resolved.error().message);
         }
@@ -512,8 +616,12 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         destruction = destruction_plan(written);
     if (!destruction)
         return reject("local '" + name + "': " + destruction.error());
-    Type type = convert_type(value_type, 0, ReferenceModel::Opaque, refinements,
-                             destruction->empty() ? DestructorModel::Refused : DestructorModel::Scoped);
+    // A reference to an object destroys nothing, whatever its class does where
+    // the object's own lifetime ends.
+    const bool names_object = reference && bound_object(declaration).has_value();
+    Type type =
+        convert_type(value_type, 0, ReferenceModel::Opaque, refinements,
+                     destruction->empty() && !names_object ? DestructorModel::Refused : DestructorModel::Scoped);
     if (!destruction->empty()) {
         if (auto untracked = untracked_receiver(value_type, type, *destruction))
             return reject("local '" + name + "' " + *untracked);
@@ -535,6 +643,12 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     // whole by the summaries of its constructions and writes (SPEC.md
     // STDMODEL-003 to STDMODEL-005).
     const bool sum = source::is_sum(type.representation.kind);
+    if (type.kind == TypeKind::Value && reference && aggregates::structural(type)) {
+        return lower_object_reference(
+            declaration, name, type, locals,
+            [&](const Locals& declaring) { return lower_declaration(declared, index + 1, next, declaring, depth); },
+            depth);
+    }
     if (sum && !type.representation.rejection.empty()) {
         return reject("local '" + name + "' has type '" + type.spelling +
                       "', which is not modeled: " + type.representation.rejection);

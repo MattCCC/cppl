@@ -950,8 +950,11 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
                                                     CXCursor construction, const Locals& locals, const Branch& rest,
                                                     unsigned depth) {
     const CXCursor constructor = clang_getCursorReferenced(construction);
-    const CXCursor constructed =
-        clang_getCanonicalCursor(clang_getTypeDeclaration(clang_getCanonicalType(clang_getCursorType(declaration))));
+    // A reference bound to the temporary the constructor makes names it.
+    const CXType written = clang_getCanonicalType(clang_getCursorType(declaration));
+    const bool reference = written.kind == CXType_LValueReference || written.kind == CXType_RValueReference;
+    const CXCursor constructed = clang_getCanonicalCursor(
+        clang_getTypeDeclaration(reference ? clang_getCanonicalType(clang_getPointeeType(written)) : written));
     // A constructor a class inherits is declared in it, `using B::B;`, under
     // its base's name rather than its own.
     const std::string record_name = take(clang_getCursorSpelling(constructed));

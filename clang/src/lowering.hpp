@@ -672,6 +672,10 @@ struct BodyLowering {
                                         const Continuation& next, const Locals& locals, unsigned depth);
     std::optional<Expr> lower_object(CXCursor declaration, const std::string& name, const Type& type,
                                      const Locals& locals, const Branch& rest, unsigned depth);
+    // A reference local of class or array type: another name for the object it
+    // is bound to, or an object of its own where that is a temporary.
+    std::optional<Expr> lower_object_reference(CXCursor declaration, const std::string& name, const Type& type,
+                                               const Locals& locals, const Branch& rest, unsigned depth);
 
     // Objects whose type states a refinement over the whole (refined_objects.cpp):
     // each one a write left at a version its refinement was not owed of owes it

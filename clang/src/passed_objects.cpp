@@ -1,5 +1,6 @@
 #include "passed_objects.hpp"
 
+#include "access.hpp"
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
@@ -84,7 +85,7 @@ std::optional<Expr> passed_object(CXCursor callee, unsigned index, CXCursor argu
                 "' from an object of a class deriving from it is not modeled where the copy's destruction runs "
                 "a destructor the program provides (SPEC.md CLASS-020)");
     }
-    const CXCursor object = strip_parens(*operand);
+    const CXCursor object = strip_parens(referenced_object(*operand));
     std::optional<Expr> value;
     if (clang_getCursorKind(object) == CXCursor_DeclRefExpr) {
         value = aggregates::object_value(object, clang_getCursorReferenced(object), locals, frame_of(signature),

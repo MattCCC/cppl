@@ -350,9 +350,15 @@ std::optional<std::size_t> written_storage(CXCursor declaration, const Locals& l
             return std::nullopt;
         initializer = inner[0];
     }
-    return clang_getCursorKind(initializer) == CXCursor_DeclRefExpr
-               ? written_storage(clang_getCursorReferenced(initializer), locals, depth + 1)
-               : std::nullopt;
+    if (clang_getCursorKind(initializer) == CXCursor_DeclRefExpr) {
+        return written_storage(clang_getCursorReferenced(initializer), locals, depth + 1);
+    }
+    // A reference to a scalar member or element writes that member or element.
+    const auto access = resolve_access(initializer);
+    if (!access || access->dereferenced || !access->symbolic_indices.empty()) {
+        return std::nullopt;
+    }
+    return find_local(locals, access->declaration, access->path);
 }
 
 void mark_writes(CXCursor root, const Locals& locals, std::vector<bool>& written) {

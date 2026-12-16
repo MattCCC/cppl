@@ -1014,6 +1014,9 @@ tests/fixtures/multiple_inheritance.cpp several bases, virtual bases, a diamond,
 tests/fixtures/downcasts.cpp            downcasts and the dynamic_cast upcast
 tests/fixtures/base_objects.cpp         bases written by calls, assigned and copied;
                                         tests/e2e/base_objects.sh, tests/negative/base_objects.sh
+tests/fixtures/object_references.cpp    reference locals to objects, resolved by
+                                        `bound_object` in clang/src/access.cpp;
+                                        tests/{e2e,negative}/object_references.sh
 tests/e2e/base_conversion.sh            counts, output, erasure in c++17/20/23
 tests/e2e/multiple_inheritance.sh       counts, output, erasure in c++17/20/23
 tests/e2e/downcasts.sh                  counts, output, erasure in c++17/20/23
