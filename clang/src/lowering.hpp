@@ -560,6 +560,7 @@ struct BodyLowering {
 
     // Which places a write may reach (aliasing.cpp).
     [[nodiscard]] bool may_alias(const Local& target, const Local& other) const;
+    [[nodiscard]] bool may_be_pointee(const Local& place) const;
     // What replacing a payload reads after it is gone (payload_lifetimes.cpp).
     [[nodiscard]] bool may_share(CXCursor first, CXCursor second, const Locals& locals) const;
     [[nodiscard]] std::optional<std::string> destroyed_operand(const SumCall& call, const Locals& locals) const;

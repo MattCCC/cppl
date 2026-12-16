@@ -32,6 +32,7 @@ bool reads_by_const_reference(CXType written);
 
 // Defined beside the effects of a call (effect_calls.cpp).
 source::ParameterPassing passing_at(CXCursor callee, CXCursor parameter);
+bool writes_through_argument(CXCursor callee, CXCursor parameter);
 
 bool may_write_through(CXType written);
 

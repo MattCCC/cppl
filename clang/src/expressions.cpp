@@ -797,6 +797,19 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                 return unsupported_expression(
                     cursor, "a mutating call requires a sequenced statement, initializer or assignment");
         }
+        // What a callee may write through a pointer or a view it is handed is
+        // followed only where the call is a step of its own too; anywhere else
+        // it would keep reading the value it held before (SPEC.md VERIFIED-040).
+        for (int index = 0; !sequenced_call && !signature.clause && index < clang_Cursor_getNumArguments(referenced);
+             ++index) {
+            if (writes_through_argument(referenced,
+                                        clang_Cursor_getArgument(referenced, static_cast<unsigned>(index)))) {
+                return unsupported_expression(cursor, "'" + qualified_name_of(referenced) +
+                                                          "' may write through a pointer or a view it is handed, so a "
+                                                          "call to it requires a statement, initializer or "
+                                                          "assignment of its own (SPEC.md VERIFIED-040)");
+            }
+        }
         // A callee whose unsafe code may write what it is handed writes, as far
         // as this body can tell, every reference, pointer and view it is handed
         // and its object (TRUST.md TCB-UNSAFE-004). That write is followed only

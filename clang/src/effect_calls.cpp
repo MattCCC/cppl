@@ -148,6 +148,16 @@ source::ParameterPassing passing_at(CXCursor callee, CXCursor parameter) {
     return passing;
 }
 
+// Whether a call of `callee` may write through the pointer or the view
+// `parameter` takes by value: as its type says, save that a function whose
+// definition writes nothing only reads it.
+bool writes_through_argument(CXCursor callee, CXCursor parameter) {
+    const CXType declared = clang_getCursorType(parameter);
+    std::vector<CXCursor> seen;
+    return !source::aliases_storage(passing_of(declared)) && may_write_through(declared) &&
+           !definition_only_reads(callee, seen, 0);
+}
+
 // A parameter bound by mutable reference is written where the call returns
 // (SPEC.md VERIFIED-030, CLASS-011); one that designates storage by value, a
 // pointer to non-const or a span of non-const elements, may be written through

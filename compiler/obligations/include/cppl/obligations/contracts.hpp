@@ -215,8 +215,8 @@ struct ContractVerification {
 
     // Whether `postcondition` and `owed_at_return` are stated over the entry
     // values as well: set where the postcondition writes `old(...)` and the
-    // function may write a parameter, so that an entry value may differ from
-    // the value the call leaves. Instantiate either only through
+    // function receives storage by reference, so that an entry value may differ
+    // from the value the call leaves. Instantiate either only through
     // `contracts::postcondition_at` or `contracts::owed_at_return`, which supply
     // the entry values exactly when this is set.
     bool entry_values = false;
