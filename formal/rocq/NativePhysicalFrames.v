@@ -12,6 +12,7 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeFactStorage NativeFramePayloads NativeAcceptance NativeLayoutInjectivity NativeRecursiveValue NativeRecursiveLifetime NativeCheckerFrames NativeFrameProgram NativeCheckerGrammar NativeCheckerProgram NativeCheckerTrace NativeFrameSafety NativeFrameAllocation
   NativeDepthChecker NativeValidatorSource NativeControlExecution NativeTypingExecution
   NativeStackExecution CheckedSubstitution NativeConfiguredCheck NativeBudget NativePublicLifecycle NativePublicSource KernelFuel.
+From CppL Require Import NativeFrameSpanExecution.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -419,9 +420,11 @@ Variable arith_accept : list ty -> list prop -> prop -> certificate -> bool.
 Variables m facts : nat.
 Local Abbreviation policy := (abi_frame_policy l h).
 Definition physical_type t T : physical_action := fun s =>
-  if payload_locals_readable (physical_payloads s) (local_values (project_frames s)) then
-    physical_guard (fun L _ => teq (infer_native_public sig L limit t) T) s
-  else Some Undefined.
+  match read_frame_span (physical_locals s) with
+  | Some L => if payload_locals_readable (physical_payloads s) L then
+      physical_const (teq (infer_native_public sig L limit t) T) s
+    else Some Undefined
+  | None => Some Undefined end.
 Definition physical_motive (validate : prop -> physical_action) T P := physical_local l place T (validate P).
 Local Infix ";;" := physical_then (at level 50, left associativity).
 (* A single ELin scope owns the reserved buffer and the copied facts until
@@ -486,7 +489,10 @@ Lemma physical_type_refines : forall t T, physical_refines l h (physical_type t 
 Proof.
   intros t T s W. unfold physical_type, frame_type.
   destruct W as [L [H [D [P M]]]].
-  pose proof (payload_locals_readable_complete _ _ _ P M) as Read. rewrite Read.
+  assert (Span : read_frame_span (physical_locals s) = Some (local_values (project_frames s))).
+  { eapply frame_span_exact; exact L. }
+  pose proof (payload_locals_readable_complete _ _ _ P M) as Read.
+  rewrite Span, Read.
   apply physical_guard_refines. exact (conj L (conj H (conj D (conj P M)))).
 Qed.
 Lemma physical_motive_refines : forall v w T P,
@@ -735,6 +741,144 @@ Proof.
 Qed.
 Theorem physical_public_no_undefined : forall fuel P e, physical_public fuel P e <> Some Undefined.
 Proof. intros fuel P e Bad. pose proof (physical_public_contract fuel P e) as R. now rewrite Bad in R. Qed.
+
+(* The outer public entry has its own PC trace, in addition to the per-rule
+   traces above. Every executed statement appears, including the two
+   declarations and the clear between validation and proof checking. No
+   abstract checker result is used to manufacture the instruction events. *)
+Definition physical_entry_trace code fuel P e ss s :=
+  trace_instructions physical_frames 0
+    (map (physical_entry_instruction_code code fuel P e) ss) s.
+
+Lemma physical_entry_trace_at_exact : forall code fuel P e ss pc s,
+  snd (trace_instructions physical_frames pc
+    (map (physical_entry_instruction_code code fuel P e) ss) s) =
+  physical_entry_program_code code fuel P e ss s.
+Proof.
+  intros code fuel P e ss. induction ss as [|stmt rest IH]; intros pc s.
+  - reflexivity.
+  - cbn [map trace_instructions physical_entry_program_code]. unfold physical_then.
+    destruct (physical_entry_instruction_code code fuel P e stmt s) as [[t [|]|t ex| |]|]; try reflexivity.
+    specialize (IH (S pc) t).
+    destruct (trace_instructions physical_frames (S pc)
+      (map (physical_entry_instruction_code code fuel P e) rest) t);
+      cbn [snd] in IH |- *; exact IH.
+Qed.
+Theorem physical_entry_trace_exact : forall code fuel P e ss s,
+  snd (physical_entry_trace code fuel P e ss s) =
+  physical_entry_program_code code fuel P e ss s.
+Proof. intros; apply physical_entry_trace_at_exact. Qed.
+Theorem physical_entry_trace_prefix : forall code fuel P e ss s,
+  exists n, n <= List.length ss /\
+    map fst (fst (physical_entry_trace code fuel P e ss s)) = seq 0 n.
+Proof.
+  intros. unfold physical_entry_trace.
+  destruct (instruction_trace_prefix physical_frames
+    (map (physical_entry_instruction_code code fuel P e) ss) 0 s) as [n [N E]].
+  exists n. rewrite length_map in N. auto.
+Qed.
+Theorem physical_entry_trace_complete : forall code fuel P e ss s t,
+  snd (physical_entry_trace code fuel P e ss s) = Some (Returned t true) ->
+  map fst (fst (physical_entry_trace code fuel P e ss s)) = seq 0 (List.length ss).
+Proof.
+  intros. unfold physical_entry_trace in *.
+  replace (List.length ss) with (List.length (map (physical_entry_instruction_code code fuel P e) ss)) by now rewrite length_map.
+  eapply instruction_trace_success_complete; exact H.
+Qed.
+
+(* Invariants of all completed instruction states, not just of the final
+   successful result. Termination and fuel exhaustion are not normal states;
+   UB is explicitly disallowed. *)
+Definition physical_event_ok (r : option (outcome physical_frames bool)) : Prop :=
+  match r with
+  | Some (Returned t _) | Some (Raised t _) => physical_wf l h t
+  | Some Undefined => False | Some Terminated | None => True end.
+Lemma physical_result_event_ok : forall r g s,
+  physical_result l h r g s -> physical_event_ok r.
+Proof. intros [[t b|t ex| |]|] g s R; cbn [physical_result physical_event_ok] in *; tauto. Qed.
+Lemma entry_trace_continue : forall pc (a : physical_action) rest s t,
+  a s = Some (Returned t true) ->
+  fst (trace_instructions physical_frames pc (a::rest) s) =
+  (pc,Some (Returned t true)) :: fst (trace_instructions physical_frames (S pc) rest t).
+Proof.
+  intros pc a rest s t E. cbn [trace_instructions]. rewrite E.
+  destruct (trace_instructions physical_frames (S pc) rest t); reflexivity.
+Qed.
+Lemma entry_trace_stopped_safe : forall pc (a : physical_action) rest s r,
+  a s = r -> physical_event_ok r -> (forall t, r <> Some (Returned t true)) ->
+  Forall (fun ev => physical_event_ok (snd ev))
+    (fst (trace_instructions physical_frames pc (a::rest) s)).
+Proof.
+  intros pc a rest s r E W N. cbn [trace_instructions]. rewrite E.
+  destruct r as [[t [|]|t ex| |]|]; try (exfalso; now apply (N t));
+    constructor; [exact W|constructor|exact W|constructor|exact W|constructor|exact W|constructor|exact W|constructor].
+Qed.
+
+Theorem physical_public_trace_exact : forall fuel P e,
+  snd (physical_entry_trace canonical_code fuel P e (tl public_statements) (physical_empty l h)) =
+  physical_public fuel P e.
+Proof. intros; apply physical_entry_trace_exact. Qed.
+
+Theorem physical_public_trace_all_states : forall fuel P e,
+  Forall (fun ev => physical_event_ok (snd ev))
+    (fst (physical_entry_trace canonical_code fuel P e (tl public_statements) (physical_empty l h))).
+Proof.
+  intros fuel P e.
+  change (Forall (fun ev => physical_event_ok (snd ev))
+    (fst (trace_instructions physical_frames 0
+      [physical_declare_local; physical_validator_at 0 P; physical_clear_action;
+       physical_declare_assumption; physical_under fuel 0 P e; physical_const true]
+      (physical_empty l h)))).
+  assert (D : physical_declare_local (physical_empty l h) = Some (Returned (physical_empty l h) true)) by reflexivity.
+  rewrite (entry_trace_continue _ _ _ _ _ D). constructor; [apply physical_empty_wf|].
+  pose proof (physical_validator_refines (validator_remaining limit 0) P
+    (physical_empty l h) (physical_empty_wf l h)) as V.
+  change (physical_result l h (physical_validator_at 0 P (physical_empty l h))
+    (validator_at sig limit policy 0 P) (physical_empty l h)) in V.
+  destruct (physical_validator_at 0 P (physical_empty l h)) as [[t [|]|t ex| |]|] eqn:Run.
+  - cbn [physical_result] in V. destruct V as [W [_ Same]].
+    rewrite (entry_trace_continue _ _ _ _ _ Run). constructor; [exact W|].
+    assert (Empty : local_values (project_frames t) = []) by (destruct Same as [A B]; symmetry; exact A).
+    assert (Assumptions : assumption_values (project_frames t) = []) by (destruct Same as [A B]; symmetry; exact B).
+    destruct (physical_clear_empty_projection l h t W Empty) as [u [Clear [Wu Project]]].
+    assert (Cleared : physical_clear_action t = Some (Returned u true))
+      by (unfold physical_clear_action; now rewrite Clear).
+    rewrite (entry_trace_continue _ _ _ _ _ Cleared). constructor; [exact Wu|].
+    assert (Declared : physical_declare_assumption u = Some (Returned u true))
+      by (unfold physical_declare_assumption; now rewrite Project, Assumptions).
+    rewrite (entry_trace_continue _ _ _ _ _ Declared). constructor; [exact Wu|].
+    pose proof (physical_under_refines fuel 0 P e u Wu) as U.
+    destruct (physical_under fuel 0 P e u) as [[v [|]|v ex| |]|] eqn:Checked.
+    + cbn [physical_result] in U. destruct U as [Wv _].
+      rewrite (entry_trace_continue _ _ _ _ _ Checked). constructor; [exact Wv|].
+      cbn [trace_instructions physical_const]. constructor; [exact Wv|constructor].
+    + eapply entry_trace_stopped_safe; [exact Checked|eapply physical_result_event_ok; exact U|discriminate].
+    + eapply entry_trace_stopped_safe; [exact Checked|eapply physical_result_event_ok; exact U|discriminate].
+    + cbn [physical_result] in U. contradiction.
+    + eapply entry_trace_stopped_safe; [exact Checked|exact I|discriminate].
+    + eapply entry_trace_stopped_safe; [exact Checked|exact I|discriminate].
+  - eapply entry_trace_stopped_safe; [exact Run|eapply physical_result_event_ok; exact V|discriminate].
+  - eapply entry_trace_stopped_safe; [exact Run|eapply physical_result_event_ok; exact V|discriminate].
+  - cbn [physical_result] in V. contradiction.
+  - eapply entry_trace_stopped_safe; [exact Run|exact I|discriminate].
+  - eapply entry_trace_stopped_safe; [exact Run|exact I|discriminate].
+Qed.
+
+Theorem physical_public_trace_complete : forall fuel P e t,
+  physical_public fuel P e = Some (Returned t true) ->
+  map fst (fst (physical_entry_trace canonical_code fuel P e (tl public_statements) (physical_empty l h))) = seq 0 6.
+Proof.
+  intros. change 6 with (List.length (tl public_statements)).
+  apply physical_entry_trace_complete with (t := t). now rewrite physical_public_trace_exact.
+Qed.
+
+Theorem physical_public_trace_no_undefined : forall fuel P e pc r,
+  In (pc,r) (fst (physical_entry_trace canonical_code fuel P e (tl public_statements) (physical_empty l h))) ->
+  r <> Some Undefined.
+Proof.
+  intros fuel P e pc r E Bad. pose proof (physical_public_trace_all_states fuel P e) as W.
+  rewrite Forall_forall in W. specialize (W (pc,r) E). subst r. exact W.
+Qed.
 End PhysicalDispatch.
 
 (* The public operation retires both local containers on ordinary return or
@@ -1001,4 +1145,107 @@ Proof.
   apply physical_source_execution_exact in E.
   apply (physical_owned_scope_releases_all C L allowed l h place budget heap goal evidence P e retired).
   rewrite <- E. reflexivity.
+Qed.
+
+(* Only a decoded source entry that actually starts its local frames has a
+   trace. Syntax refusal, the public depth guard and invalid input roots
+   cannot be confused with an empty successful trace. *)
+Definition physical_source_entry_trace ps vs cs C L allowed l h place heap goal evidence P e :=
+  match compile_public_source ps, compile_checker_program cs with
+  | Some ss, Some code =>
+      if compile_validator vs then
+        if configured_depth_admitted L then
+          if live_matches heap goal (prop_layout P) && live_matches heap evidence (evid_layout e) then
+            Some (physical_entry_trace l h place (c_sig C) (configured_depth L)
+              (configured_normal C L) (configured_arithmetic C L allowed)
+              (configured_index L) (configured_facts L) code (configured_proof_fuel L)
+              P e (tl ss) (physical_empty l h))
+          else None
+        else None
+      else None
+  | _,_ => None
+  end.
+
+Theorem physical_source_trace_publication_exact : forall ps vs cs C L allowed l h place budget heap goal evidence P e events raw,
+  physical_source_entry_trace ps vs cs C L allowed l h place heap goal evidence P e = Some (events,raw) ->
+  execute_physical_source ps vs cs C L allowed l h place budget heap goal evidence P e =
+    PhysicalExecuted (physical_scope_finish budget goal heap raw).
+Proof.
+  intros ps vs cs C L allowed l h place budget heap goal evidence P e events raw T.
+  unfold physical_source_entry_trace in T. unfold execute_physical_source.
+  destruct (compile_public_source ps) as [ss|]; [|discriminate].
+  destruct (compile_checker_program cs) as [code|]; [|discriminate].
+  destruct (compile_validator vs); [|discriminate].
+  destruct (configured_depth_admitted L); [|discriminate].
+  destruct (live_matches heap goal (prop_layout P) && live_matches heap evidence (evid_layout e)); [|discriminate].
+  pose proof (f_equal (option_map snd) T) as R. cbn [option_map snd] in R.
+  injection R as R. rewrite physical_entry_trace_exact in R. now rewrite R.
+Qed.
+
+Theorem physical_source_trace_all_states : forall ps vs cs C L allowed l h place heap goal evidence P e events raw,
+  physical_source_entry_trace ps vs cs C L allowed l h place heap goal evidence P e = Some (events,raw) ->
+  Forall (fun ev => physical_event_ok l h (snd ev)) events /\
+  (exists n, n <= 6 /\ map fst events = seq 0 n) /\ raw <> Some Undefined.
+Proof.
+  intros ps vs cs C L allowed l h place heap goal evidence P e events raw T.
+  unfold physical_source_entry_trace in T.
+  destruct (compile_public_source ps) as [ss|] eqn:S; [|discriminate].
+  destruct (compile_checker_program cs) as [code|] eqn:Code; [|discriminate].
+  destruct (compile_validator vs); [|discriminate].
+  destruct (configured_depth_admitted L); [|discriminate].
+  destruct (live_matches heap goal (prop_layout P) && live_matches heap evidence (evid_layout e)); [|discriminate].
+  apply compile_public_source_exact in S as [-> _]. apply compiled_checker_exact in Code as [-> _].
+  pose proof (f_equal (option_map fst) T) as Events.
+  pose proof (f_equal (option_map snd) T) as Raw.
+  cbn [option_map fst snd] in Events,Raw.
+  injection Events as Events. injection Raw as Raw. subst events raw.
+  split.
+  - apply physical_public_trace_all_states.
+  - split.
+    + change 6 with (List.length (tl public_statements)). apply physical_entry_trace_prefix.
+    + rewrite physical_public_trace_exact. apply physical_public_no_undefined.
+Qed.
+
+Theorem physical_source_acceptance_has_trace : forall ps vs cs C L allowed l h place budget heap goal evidence P e after copy retired,
+  execute_physical_source ps vs cs C L allowed l h place budget heap goal evidence P e =
+    PhysicalExecuted (Some (Returned after (Some copy)),Some retired) ->
+  exists events frames,
+    physical_source_entry_trace ps vs cs C L allowed l h place heap goal evidence P e = Some (events,Some (Returned frames true)) /\
+    map fst events = seq 0 6 /\ Forall (fun ev => physical_event_ok l h (snd ev)) events /\
+    retired = physical_retire frames /\ checked_recursive_copy budget goal heap = Returned after copy.
+Proof.
+  intros ps vs cs C L allowed l h place budget heap goal evidence P e after copy retired E.
+  unfold execute_physical_source in E. unfold physical_source_entry_trace.
+  destruct (compile_public_source ps) as [ss|] eqn:S; [|discriminate].
+  destruct (compile_checker_program cs) as [code|] eqn:Code; [|discriminate].
+  destruct (compile_validator vs); [|discriminate].
+  destruct (configured_depth_admitted L); [|discriminate].
+  destruct (live_matches heap goal (prop_layout P) && live_matches heap evidence (evid_layout e)); [|discriminate].
+  apply compile_public_source_exact in S as [-> _]. apply compiled_checker_exact in Code as [-> _].
+  change (PhysicalExecuted (physical_scope_finish budget goal heap
+    (physical_public l h place (c_sig C) (configured_depth L)
+      (configured_normal C L) (configured_arithmetic C L allowed)
+      (configured_index L) (configured_facts L) (configured_proof_fuel L) P e)) =
+    PhysicalExecuted (Some (Returned after (Some copy)),Some retired)) in E.
+  remember (physical_public l h place (c_sig C) (configured_depth L)
+      (configured_normal C L) (configured_arithmetic C L allowed)
+      (configured_index L) (configured_facts L) (configured_proof_fuel L) P e) as raw eqn:Run in E.
+  assert (PubRet : physical_scope_finish budget goal heap raw =
+    (Some (Returned after (Some copy)),Some retired)) by congruence.
+  pose proof (f_equal fst PubRet) as Pub. unfold physical_scope_finish in Pub. cbn [fst] in Pub.
+  apply publication_requires_success in Pub as [f [R Copy]].
+  destruct raw as [[frames b|frames ex| |]|]; cbn [project_physical_outcome] in R; try discriminate.
+  inversion R; subst b f.
+  unfold physical_scope_finish, project_physical_outcome, publish_acceptance, publish_copy in PubRet. rewrite Copy in PubRet.
+  inversion PubRet; subst retired. symmetry in Run.
+  set (trace := physical_entry_trace l h place (c_sig C) (configured_depth L)
+    (configured_normal C L) (configured_arithmetic C L allowed) (configured_index L) (configured_facts L)
+    canonical_code (configured_proof_fuel L) P e (tl public_statements) (physical_empty l h)).
+  assert (T : snd trace = Some (Returned frames true)).
+  { unfold trace. rewrite physical_public_trace_exact. exact Run. }
+  exists (fst trace), frames. split.
+  - destruct trace as [events result]. cbn in T. now subst result.
+  - split.
+    + unfold trace. eapply physical_public_trace_complete; exact Run.
+    + split; [unfold trace; apply physical_public_trace_all_states|auto].
 Qed.

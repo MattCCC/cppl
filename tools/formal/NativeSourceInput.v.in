@@ -127,3 +127,65 @@ Proof. intros. eapply signed_wrappers_refine;
 Print Assumptions captured_quotient_wrapper_parsed.
 Print Assumptions captured_remainder_wrapper_parsed.
 Print Assumptions captured_signed_wrappers_universal.
+
+(* The complete recursive lambda, including failed node charges and the
+   valueless-variant exception, is checked against the pinned source. *)
+From CppL Require Import NativeTypeTraversal NativeTypeAdmission Syntax.
+Definition captured_type_walk := firstn 29%nat (skipn 75%nat cpp_source).
+Example captured_type_walk_parsed : TypeTraversal.compile_walk captured_type_walk = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_type_walk_mutations :
+  forallb (fun i => negb (TypeTraversal.compile_walk (replace_line i captured_type_walk)))
+    (seq 0 (List.length captured_type_walk)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_type_walk_acceptance : forall x r,
+  TypeTraversal.execute_walk captured_type_walk x = Some r ->
+  TypeTraversal.visit_code r = TypeTraversal.VisitAccepted ->
+  exists T, admit_native_type x = Some T /\ ty_ok T = true /\ encode_native_type T = x.
+Proof. intros. eapply TypeTraversal.source_walk_accepts; eauto. Qed.
+Theorem captured_type_walk_counter_bound : forall x r,
+  TypeTraversal.execute_walk captured_type_walk x = Some r ->
+  (Z.of_nat (TypeTraversal.visits 4096 r) < 2 ^ 32)%Z.
+Proof. intros. apply TypeTraversal.source_walk_exact in H as [_ ->]. apply TypeTraversal.public_counter_word_safe. Qed.
+Example captured_type_walk_exception :
+  TypeTraversal.execute_walk captured_type_walk RawInvalid = Some (TypeTraversal.VisitResult TypeTraversal.VisitBadVariant 4095).
+Proof. vm_compute. reflexivity. Qed.
+Print Assumptions captured_type_walk_parsed.
+Print Assumptions captured_type_walk_mutations.
+Print Assumptions captured_type_walk_acceptance.
+Print Assumptions captured_type_walk_counter_bound.
+Print Assumptions captured_type_walk_exception.
+
+(* The decimal loop, including the sign and reverse-iterator construction,
+   is bound to the exact captured body. No decimal oracle is used in the
+   digit computation. String allocation remains the represented STL interface. *)
+From CppL Require Import NativeDecimalExecution NativeLibraryComposition.
+Definition captured_wide_description := firstn 15%nat (skipn 149%nat cpp_source).
+Example captured_wide_description_parsed : DecimalExecution.compile_describe captured_wide_description = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_wide_description_mutations :
+  forallb (fun i => negb (DecimalExecution.compile_describe (replace_line i captured_wide_description)))
+    (seq 0 (List.length captured_wide_description)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example captured_wide_description_truncated :
+  DecimalExecution.compile_describe (removelast captured_wide_description) = false.
+Proof. vm_compute. reflexivity. Qed.
+Theorem captured_wide_description_total : forall x plan failure scratch id r,
+  DecimalExecution.wide_domain x ->
+  DecimalExecution.execute_describe captured_wide_description x plan failure scratch id = DecimalExecution.DecimalExecuted r ->
+  DecimalExecution.completed_string r.
+Proof. intros; eapply DecimalExecution.source_describe_defined; eauto. Qed.
+Theorem captured_wide_description_exact : forall x plan failure scratch id t,
+  DecimalExecution.wide_domain x ->
+  DecimalExecution.execute_describe captured_wide_description x plan failure scratch id =
+    DecimalExecution.DecimalExecuted (Some (NativeExecution.Returned t tt)) ->
+  exists ds, DecimalExecution.digit_loop 39 (native_magnitude x) = Some ds /\
+    DecimalExecution.little_value ds = Z.abs x /\ DecimalExecution.canonical ds /\
+    NativeLibraryComposition.NativeLibraryComposition.string_values t = DecimalExecution.signed_bytes x ds /\
+    NativeLibraryComposition.NativeLibraryComposition.string_wf t.
+Proof. intros; eapply DecimalExecution.source_describe_value; eauto. Qed.
+Print Assumptions captured_wide_description_parsed.
+Print Assumptions captured_wide_description_mutations.
+Print Assumptions captured_wide_description_truncated.
+Print Assumptions captured_wide_description_total.
+Print Assumptions captured_wide_description_exact.

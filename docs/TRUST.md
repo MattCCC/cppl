@@ -365,6 +365,60 @@ source line is evidence of identity, not proof of C++ execution semantics.
 Updating a source pin requires re-establishing the surrounding source and
 operation contracts and rerunning the matching and proof gates.
 
+The constructive entry and publication path is specified by
+`NativeBuilderScopeExecution`, `NativeBoxHistory`, `NativePublicInputExecution`
+and `NativePreparedPublication`. The intended claims, subject to the ordinary
+mechanical audit, are that the complete pinned BuilderFuel header's admitted
+scope trace restores its word counter without wrap; Box's represented live
+ownership and temporal non-reuse follow from an empty heap and admitted method
+steps; and the physical public-source interpreter's input representation and
+native-word bounds follow from construction, rather than public hypotheses.
+The prepared publication path derives its semantic Context from the existing
+revision history, seeds a capability only after a successful represented check,
+and resolves later reads against that same committed revision. The generated
+source certificates exercise these endpoints. They do not model execution of
+arbitrary linked C++ input objects, real allocator/STL/ABI behavior, or a full
+compiler simulation. The universal host-native theorem and its external
+correspondence obligations remain distinct; no component is removed from the
+TCB by these represented-execution claims.
+
+`NativeTypeTraversal` adds an explicit recursive type-admission walk,
+including short-circuiting, the final refused node charge, and the
+valueless-variant exception. `NativeLaidBoxExecution` connects ownership
+transitions to complete-object layouts, checks copy placement against all
+live objects before commit, and states non-revival of retired provenance
+through completed operation histories. The generated source gate binds
+the walk and Box header to the captured inputs. These are represented
+execution claims; they do not prove the host variant/vector/string or
+allocator implementation, or universal native execution correspondence.
+
+`NativeDecimalExecution` interprets the complete captured `describe(Wide)`
+body: 128-bit magnitude, decimal quotient/remainder, ordered appends, sign and
+reverse-iterator result construction. Its intended proof establishes termination
+within 39 digit iterations, unique canonical digit values, and defined completed
+or exceptional outcomes under the represented byte-string operations. The
+character encoding and linked string/allocator behavior remain external to this
+model. This does not yet establish correspondence for every `describe(Type)`
+operation or the entire types.cpp translation unit.
+
+The physical public-entry interpreter now exposes the reached instruction
+prefix, including local declaration, validation, clear, assumption declaration,
+proof checking and the return boundary. The prefix invariant and publication
+trace are proved from the existing represented instruction semantics. They
+are not claims about arbitrary C++ source execution, or a full machine trace;
+the unresolved host-native execution correspondence remains required by M7.
+
+The frame-span path now reads the local type range through the live allocation
+and element stamps before invoking represented native inference. Every successful
+range read is backed by the current buffer and the observed element generation;
+empty ranges do not dereference a pointer. The captured FrameBuffer allocation
+count contract distinguishes the native size_t/ptrdiff_t bound from the separate
+physical address-space bound. The represented relocation proof exposes a state
+with both owners live and disjoint, and the raw reservation rollback releases
+its temporary token without modifying the old slots, cells or layout. These
+are additional operational obligations in the existing model, not verification
+of the linked allocator, C++ object lifetimes or arbitrary span aliases.
+
 The represented heaps and containers use mathematical tokens, ordered
 values and explicit lifetimes. The correspondence to the actual C++ object
 model, iterator/reference validity, allocations, STL and exceptions must

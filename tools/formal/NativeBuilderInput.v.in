@@ -422,3 +422,21 @@ Print Assumptions captured_builder_fuel_header_mutations.
 Print Assumptions captured_builder_fuel_prologue_mutations.
 Print Assumptions captured_builder_fuel_exact.
 Print Assumptions captured_builder_fuel_restoration.
+
+(* Run the complete header's explicit constructor/destructor trace, not just
+   the previously modeled call-program counter. The capture still binds the
+   exact same reviewed source; no new native source pin is introduced. *)
+From CppL Require Import NativeBuilderScopeExecution.
+Theorem captured_builder_scope_execution : forall limit ops t os,
+  BuilderScopeExecution.execute_header captured_builder_fuel_header captured_builder_fuel_prologues limit ops = Some (t,os) ->
+  BuilderScopeExecution.counter_wf limit t /\ List.length os = List.length ops.
+Proof.
+  intros. apply BuilderScopeExecution.header_trace_invariants in H. tauto.
+Qed.
+Theorem captured_builder_scope_call_refinement : forall limit p r t,
+  BuilderScopeExecution.execute_header_call captured_builder_fuel_header captured_builder_fuel_prologues limit p = Some (r,t) ->
+  (r,BuilderScopeExecution.remaining t) = execute_call_program p limit /\
+  t = BuilderScopeExecution.initial limit /\ (Z.of_nat limit <= NativeBudget.uint32_max)%Z.
+Proof. intros. apply BuilderScopeExecution.header_call_refines in H. tauto. Qed.
+Print Assumptions captured_builder_scope_execution.
+Print Assumptions captured_builder_scope_call_refinement.

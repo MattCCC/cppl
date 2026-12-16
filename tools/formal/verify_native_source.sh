@@ -52,15 +52,15 @@ COQC="$coqc" bash tools/formal/check.sh "$out" --native-inputs
         local_modules=$((local_modules + 1))
         local_closed=$((local_closed + closed))
     }
-    audit_input NativeSourceInput 20
+    audit_input NativeSourceInput 30
     audit_input NativeFactRowsInput 6
-    audit_input NativeStorageInput 4
+    audit_input NativeStorageInput 8
     audit_input NativeLayoutInput 17
     audit_input NativeInductionInput 7
-    audit_input NativeBuilderInput 69
+    audit_input NativeBuilderInput 71
     audit_input NativeCertificateInput 9
     audit_input NativeSubstitutionInput 6
-    audit_input NativeCheckerFrameInput 47
+    audit_input NativeCheckerFrameInput 58
     audit_input NativeTypingRowsInput 3
     audit_input NativeTypingInput 16
     echo "Native Rocq assumption audit: $local_closed closed in $local_modules modules; details: $out/Native*Input.audit"

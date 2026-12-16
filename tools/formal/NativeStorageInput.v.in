@@ -23,3 +23,30 @@ Print Assumptions box_input_exact.
 Print Assumptions predicate_input_exact.
 Print Assumptions box_mutation_refused.
 Print Assumptions predicate_mutation_refused.
+
+From CppL Require Import NativeBoxHistory NativeOwnedStorage.
+Theorem captured_box_history : forall A eqb (calls : list (invocation A)) t es,
+  BoxHistory.execute_source_history box_input eqb calls = Some (t,es) ->
+  memory_wf t /\ List.length es = List.length calls.
+Proof. intros. apply BoxHistory.source_history_derived_invariants in H. tauto. Qed.
+Print Assumptions captured_box_history.
+
+From CppL Require Import NativeLaidBoxExecution NativeMemoryAccess NativeExecution.
+Theorem captured_laid_box_step : forall A (s t : laid_memory A) op,
+  laid_wf s ->
+  (LaidBoxExecution.execute_header box_input op s = Some (Returned t tt) \/
+   exists ex, LaidBoxExecution.execute_header box_input op s = Some (Raised t ex)) ->
+  laid_wf t /\ LaidBoxExecution.progresses s t.
+Proof. intros. eapply LaidBoxExecution.header_completed_wf in H0; [tauto|exact H]. Qed.
+Theorem captured_laid_box_stale_reference : forall A (s t : laid_memory A) i p access ops,
+  laid_wf s -> owns (laid_heap s) i (pointer_token p) ->
+  LaidBoxExecution.history (laid_drop s i) ops t -> laid_read p access t = Undefined.
+Proof. intros. eapply LaidBoxExecution.stale_pointer_never_revives; eauto. Qed.
+Example captured_laid_box_reuse :
+  laid_read LaidBoxExecution.pointer0 LaidBoxExecution.word_access LaidBoxExecution.example_reused = Undefined /\
+  laid_read LaidBoxExecution.pointer1 LaidBoxExecution.word_access LaidBoxExecution.example_reused =
+    Returned LaidBoxExecution.example_reused 13.
+Proof. split; reflexivity. Qed.
+Print Assumptions captured_laid_box_step.
+Print Assumptions captured_laid_box_stale_reference.
+Print Assumptions captured_laid_box_reuse.
