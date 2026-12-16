@@ -26,7 +26,6 @@
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
-using bridge::qualified_name_of;
 using bridge::take;
 
 namespace {
