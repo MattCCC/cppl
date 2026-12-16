@@ -8,10 +8,11 @@
 # before a write through the other name, a sibling's, or the source's of a
 # temporary. `object_references_refused` binds a reference to an object chosen
 # at run time, a base subobject, shared storage, an object without the
-# refinement the reference states, or itself, copies the object into a lambda,
-# and writes and reads it unsequenced. Each is refused where it is written,
-# with no error of another function, and none may be described as proven. The
-# accepted half is driven by `e2e/object_references.sh`.
+# refinement the reference states, itself, or an element past the array's last,
+# copies the object into a lambda, and writes and reads it unsequenced. Each is
+# refused where it is written, with no error of another function, and none may
+# be described as proven. The accepted half is driven by
+# `e2e/object_references.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -90,7 +91,7 @@ for standard in c++17 c++20 c++23; do
         "$(unmet unbound_assignment 65 73)" \
         "$(unmet stale_element 76 83)" \
         "$(unmet live_copy 87 94)" \
-        "claims\\.cpp:103:5: error \\[(kernel-rejection|proof-failure)\\]: loop invariant 'in_loop loop at line 103 invariant 1' is not preserved by an iteration" \
+        "claims\\.cpp:103:5: error \\[(kernel-rejection|proof-failure)\\]: loop invariant 'in_loop loop at line 103 invariant 2' is not preserved by an iteration" \
         "$(unmet unsafe_write 115 123)" \
         "$(unmet captured 126 136)" \
         "$(unmet Meter::reset 142 147)" \
@@ -106,5 +107,7 @@ for standard in c++17 c++20 c++23; do
         "$(unstated refined_name 65:19 "reference 'ordered' states a refinement the object it names is not declared with")" \
         "$(unstated own_name 75:19 "reference 'pair' names 'pair', which is not an object this body tracks")" \
         "$(unstated copied_capture 82:19 "the lambda at line 87 captures 'pair' by copy, of type 'Pair &'")" \
-        "$(unstated unsequenced 94:19 "a side effect inside this expression writes storage the same expression also reads or writes")"
+        "$(unstated unsequenced 94:19 "a side effect inside this expression writes storage the same expression also reads or writes")" \
+        "$(unstated past_the_end 107:19 "reference 'pair' names an element of 'pairs' outside its extent")" \
+        "$(unstated past_the_row 114:19 "reference 'row' names an element of 'table\\.cells' outside its extent")"
 done

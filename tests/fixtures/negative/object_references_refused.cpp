@@ -3,8 +3,8 @@
 // object chosen at run time, by a condition, a term or a pointer; a base
 // subobject; storage the function does not own; a refinement only the
 // reference states; the reference itself; a copy of the object a lambda
-// captures; and a write through one name unsequenced with a read through the
-// other.
+// captures; a write through one name unsequenced with a read through the other;
+// and a position the array has no element at.
 
 #include <cstdio>
 
@@ -98,6 +98,24 @@ verified unsigned unsequenced(unsigned v)
     Pair source{1u, 2u};
     Pair& pair = source;
     return source.a + (pair.a = v);
+}
+
+struct Table {
+    unsigned cells[2][3];
+};
+
+verified unsigned past_the_end(const Pair (&pairs)[2])
+    ensures (result == 7u)
+{
+    [[maybe_unused]] const Pair& pair = pairs[2];
+    return 7u;
+}
+
+verified unsigned past_the_row(const Table& table)
+    ensures (result == 7u)
+{
+    [[maybe_unused]] const unsigned(&row)[3] = table.cells[2];
+    return 7u;
 }
 
 int main() {
