@@ -87,7 +87,7 @@ namespace {
 struct Meter {
     unsigned reading;
 
-    virtual verified unsigned scale() const
+    virtual verified unsigned scale() const noexcept
         ensures (result == 2u)
     {
         return 2u;
@@ -125,7 +125,7 @@ struct Fine : Meter {
         expects (value < 100u)
         ensures (reading == value + 2u && held == 0u) : Meter(value), held(0u) {}
 
-    verified unsigned scale() const override
+    verified unsigned scale() const noexcept override
         ensures (result == 2u)
     {
         return 2u;

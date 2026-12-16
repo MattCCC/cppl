@@ -1,6 +1,7 @@
 #include "sequences.hpp"
 
 #include "access.hpp"
+#include "aggregate_values.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
@@ -427,6 +428,13 @@ Expr sequence_expression(const SequenceCall& call, CXCursor cursor, const Signat
         }
         if (call.family == K::Span && call.arguments.size() == 1) {
             return view_argument(call.arguments.front(), resolved, locals, cursor);
+        }
+        // A copy of a `std::array` is the value it copies, element for element
+        // (TRUST.md TCB-AGGREGATE-001).
+        if (call.family == K::StdArray) {
+            if (const std::expected<CXCursor, std::string> copied_array = aggregates::copied_operand(cursor)) {
+                return build_expression(*copied_array, signature, locals, depth + 1);
+            }
         }
         // A copy of a tracked container, or the implicit move of a local a
         // return statement makes, is a container with the same value: the
