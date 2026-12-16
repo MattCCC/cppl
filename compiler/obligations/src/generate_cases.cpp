@@ -27,7 +27,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
-#include <limits>
 #include <map>
 #include <optional>
 #include <ranges>
@@ -295,7 +294,6 @@ std::optional<kernel::ProofTerm> prove_cases(Body& body, const vir::ProofStep& s
     const std::size_t splits = residual_required ? sum->cases.size() : sum->cases.size() - 1;
     const vir::CaseArm& tail = residual_required ? *residual : *claimed.back();
 
-    constexpr auto anonymous = std::numeric_limits<std::uint32_t>::max();
     const auto arm_proof = [&](Body context, const vir::CaseArm& arm) -> std::optional<kernel::ProofTerm> {
         context.steps = &arm.steps;
         context.cursor = 0;
@@ -340,7 +338,7 @@ std::optional<kernel::ProofTerm> prove_cases(Body& body, const vir::ProofStep& s
                     std::move(evidence),
                     kernel::ProofTerm::hypothesis({static_cast<std::uint32_t>(position - index - 1)}));
             }
-            context.assumptions.emplace_back(anonymous, fact);
+            context.assumptions.emplace_back(kUnnamed, fact);
             auto arm = arm_proof(context, tail);
             if (!arm)
                 return std::nullopt;
@@ -353,11 +351,11 @@ std::optional<kernel::ProofTerm> prove_cases(Body& body, const vir::ProofStep& s
         const auto positive = kernel::predicate(condition, true);
         const auto negative = kernel::predicate(condition, false);
         Body holds = context;
-        holds.assumptions.emplace_back(anonymous, positive);
+        holds.assumptions.emplace_back(kUnnamed, positive);
         auto at_case = arm_proof(holds, *claimed[position]);
         if (!at_case)
             return std::nullopt;
-        context.assumptions.emplace_back(anonymous, negative);
+        context.assumptions.emplace_back(kUnnamed, negative);
         auto otherwise = self(self, context, position + 1);
         if (!otherwise)
             return std::nullopt;
@@ -516,14 +514,13 @@ std::optional<kernel::ProofTerm> prove_induction(Body& body, const vir::ProofSte
         const auto& stepped = std::get<kernel::Forall>(successor.node);
         const auto& range = std::get<kernel::Implies>(stepped.body->node);
         const auto& hypothesis = std::get<kernel::Implies>(range.conclusion->node);
-        constexpr auto anonymous = std::numeric_limits<std::uint32_t>::max();
         Body under = scoped;
         under.depth += 1;
         under.binders.push_back(stepped.binder);
         for (auto& assumption : under.assumptions)
             assumption.second = kernel::shift(assumption.second, 1);
-        under.assumptions.emplace_back(anonymous, *range.premise);
-        under.assumptions.emplace_back(anonymous, *hypothesis.premise);
+        under.assumptions.emplace_back(kUnnamed, *range.premise);
+        under.assumptions.emplace_back(kUnnamed, *hypothesis.premise);
         auto closed = arm(under, induction.successor, induction.successor_location, *hypothesis.conclusion);
         if (!closed)
             return std::nullopt;

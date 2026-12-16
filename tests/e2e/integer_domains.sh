@@ -121,5 +121,17 @@ for standard in c++17 c++20 c++23; do
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror \
         "$run/membership.cpp" -o "$run/membership.erased"
     "$run/membership.erased"
+    # SPEC: PROOF-008, PROOF-011, PROOF-016, PROOFSRC-005
+    # Written proofs over the same parameters.
+    "$CPPL" "-std=$standard" "$FIXTURES/collection_proofs.cpp" -o "$run/written" \
+        --cppl-trust-report "--cppl-emit-projection=$run/written.cpp" > "$run/written.report"
+    grep -Eq '^Laws proven: +1$' "$run/written.report"
+    grep -Eq '^ +by a written proof: +1$' "$run/written.report"
+    grep -Eq '^Proof declarations proven: +10$' "$run/written.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/written.report"
+    grep -Eq '^Trusted external axioms: +0$' "$run/written.report"
+    "$run/written"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/written.cpp" -o "$run/written.erased"
+    "$run/written.erased"
 done
 echo 'exact integer and collection reasoning verified with no runtime representation'

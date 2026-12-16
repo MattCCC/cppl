@@ -9,6 +9,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
+#include "cppl/vir/types.hpp"
 #include "generate_detail.hpp"
 #include "lowering.hpp"
 #include "walks.hpp"
@@ -38,8 +39,10 @@ using detail::generation::identify;
 using detail::generation::lower_proposition;
 using detail::generation::lower_type;
 using detail::generation::make_rewrite_context;
+using detail::generation::owes_definedness;
 using detail::generation::prove;
 using detail::generation::quantify_over;
+using detail::generation::ranged_types;
 using detail::generation::report;
 using detail::generation::TermLowering;
 
@@ -82,6 +85,14 @@ void detail::generation::lower_proofs(const vir::Module& module, const elaborati
     // The omitted cases admitted proofs established. They join the program's
     // obligations only after the loop, which holds pointers into that list.
     std::vector<Obligation> established_omissions;
+    const std::vector<vir::Type> ranged = ranged_types(module);
+    const auto partial = [&](const vir::Proof& proof) {
+        if (!proof.law)
+            return owes_definedness(program, definitions, proof.proposition, proof.parameters.size());
+        const auto law = std::ranges::find(module.laws, *proof.law, &vir::Law::id);
+        return law != module.laws.end() &&
+               owes_definedness(program, definitions, law->proposition, law->parameters.size());
+    };
 
     bool progress = true;
     while (progress) {
@@ -218,6 +229,8 @@ void detail::generation::lower_proofs(const vir::Module& module, const elaborati
             body.omissions = &omissions;
             body.trusted = &assumptions;
             body.automation = &automation;
+            body.ranged = &ranged;
+            body.partial = partial(proof);
             std::optional<kernel::ProofTerm> term = prove(body, *claimed, engine);
             // The proof is closed over the trusted laws it rests on, so what the
             // kernel checks is its claim relative to exactly those.

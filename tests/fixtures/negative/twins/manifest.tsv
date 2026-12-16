@@ -279,6 +279,7 @@ covered	compound_integer_types.cpp	negative/compound_integer_claims.cpp	negative
 covered	constructor_argument_calls.cpp	negative/constructor_argument_calls.cpp	negative/constructors.sh	-	-
 covered	constructor_parameters.cpp	negative/constructor_parameters_claims.cpp	negative/constructors.sh	-	-
 covered	constructor_exceptions.cpp	negative/constructor_exceptions_claims.cpp	negative/constructors.sh	-	-
+twin	collection_proofs.cpp	negative/twins/collection_proofs.cpp	error \[kernel-rejection\]: proof 'same_element' does not establish what it claims	-	-
 twin	dependent_signature_scopes.cpp	negative/twins/dependent_signature_scopes.cpp	error \[proof-failure\]: verified function 'outer::farthest' does not satisfy its contract	-	-
 twin	passed_objects.cpp	negative/twins/passed_objects.cpp	error \[kernel-rejection\]: call-site precondition for 'released -> Lock::~Lock' is not proven	-	-
 covered	pointer_updates.cpp	negative/pointer_update_claims.cpp	negative/pointer_updates.sh	-	-

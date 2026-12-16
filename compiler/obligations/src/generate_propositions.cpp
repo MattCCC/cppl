@@ -463,6 +463,18 @@ std::expected<kernel::Proposition, Failure> lower_proposition(const vir::Expr& e
     return std::move(proposition->stated);
 }
 
+std::expected<kernel::Proposition, Failure> lower_truth(const vir::Expr& expression, const Program& program,
+                                                        const DefinitionMap& definitions, std::size_t parameter_count) {
+    std::size_t expansion_budget = 16384;
+    if (!fits_proposition(expression, 1, expansion_budget))
+        return fail("logical proposition expansion exceeds the supported limit", expression.provenance.range.begin);
+    const Reach reach{nullptr, &program.guarded};
+    auto proposition = lowered(expression, program, definitions, parameter_count, reach);
+    if (!proposition)
+        return std::unexpected(proposition.error());
+    return std::move(proposition->truth);
+}
+
 std::expected<std::optional<kernel::Proposition>, Failure> lower_proposition_requirements(
     const vir::Expr& expression, const Program& program, const DefinitionMap& definitions,
     std::size_t parameter_count) {
@@ -474,6 +486,12 @@ std::expected<std::optional<kernel::Proposition>, Failure> lower_proposition_req
     if (!proposition)
         return std::unexpected(proposition.error());
     return std::move(proposition->required);
+}
+
+bool owes_definedness(const Program& program, const DefinitionMap& definitions, const vir::Expr& expression,
+                      std::size_t parameter_count) {
+    const auto required = lower_proposition_requirements(expression, program, definitions, parameter_count);
+    return required.has_value() && required->has_value();
 }
 
 std::expected<kernel::Proposition, Failure> range_dependent_parameters(const Program& program,

@@ -126,6 +126,25 @@ refuse domain_reserved_name \
     "domain_reserved_name.cpp:3:5: error [cppl-syntax]: '\$Z' is how C++L writes @Z for Clang, so a program cannot name it" \
     "domain_reserved_name.cpp:9:12: error [cppl-syntax]: '\$Z' is how C++L writes @Z for Clang, so a program cannot name it"
 
+# SPEC: PROOF-008, PROOF-016
+# What a written proof over ranged parameters cannot do: name a premise behind
+# one its law writes, use evidence outside its parameter's type, suppose a
+# premise whose operation is undefined, or rewrite an element at another index.
+refuse collection_proofs_claims \
+    "error [proof-failure]: 'nonempty' does not name the premise this goal supposes" \
+    "error [proof-failure]: 'bounded' does not prove what proof 'every_unsigned_is_small' claims" \
+    "error [proof-failure]: an operation in the goal of proof 'unchecked_division' is not shown to be defined here" \
+    "note: what the goal states requires Eq<u1>(eq:u32(#0, 0:u32), 0:u1)" \
+    "error [kernel-rejection]: proof 'another_index' does not establish what it claims"
+
+# SPEC: CASE-007, INDUCT-004
+# A collection is an opaque value: it has no cases, no components and no
+# induction principle of its own.
+refuse domain_collection_structure \
+    "error [unsupported-semantics]: proof decomposition is not defined for '@Seq<int>'" \
+    "error [unsupported-semantics]: proof decomposition is not defined for '@Map<@Z, int>'" \
+    "error [proof-failure]: induction over 's' has no principle: its type '@Set<@N>' is not @N or an unsigned machine integer type"
+
 # CXXTYPE-006: observing the same undefined lookup twice is not a proof.
 refuse domain_sequence_unchecked_at "not proven"
 refuse domain_map_unchecked_at "not proven"

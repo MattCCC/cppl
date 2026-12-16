@@ -2749,7 +2749,7 @@ RFC 0005).
 | `@Seq` `@Set` `@Map` domains                | `PARTIAL`     |
 | Machine-to-domain conversions               | `IMPLEMENTED` |
 | Domain-to-machine conversions               | `NOT PLANNED` |
-| Domain spellings protected from macros      | `NOT STARTED` |
+| Domain spellings protected from macros      | `PARTIAL`     |
 | Wildcard arms                               | `NOT PLANNED` |
 | General-purpose algebraic data types        | `NOT PLANNED` |
 | Runtime pattern matching (`match`)          | `NOT PLANNED` |
@@ -2791,9 +2791,8 @@ other `@` spelling and a program's `$Z`, `$N`, `$Seq`, `$Set`, `$Map` or `$math`
 refused, and both domains erase completely (`e2e_integer_domains`,
 `negative_integer_domains`, a refused twin, `kernel_integer_domain_test`). The
 kernel represents integers of magnitude at most `2^127 - 1` and rejects a proof
-that needs more (CXXTYPE-014). Not provided: protection of the domain spellings from macros named
-`Z`, `N`, `Seq`, `Set` or `Map` (CXXTYPE-008), since C++L reads the program after preprocessing: such
-a macro turns `@Z` into another `@` spelling, which is refused, or into `@N`.
+that needs more (CXXTYPE-014). A macro named `Z`, `N`, `Seq`, `Set` or `Map` does not change a
+domain spelling written in the program or a header it includes (CXXTYPE-008).
 
 The collections `@Seq<T>`, `@Set<T>` and `@Map<K, V>` (RFC 0036, `SPEC.md`
 CXXTYPE-005, CXXTYPE-006, CXXTYPE-015, CXXTYPE-016) are `PARTIAL`. In place: their
@@ -2809,9 +2808,12 @@ most, and a type beyond either bound, or with no defined equality, is refused
 `fixtures/collection_laws.cpp`,
 `fixtures/refinement_collection_membership.cpp`, the negative fixtures `domain_*`).
 Not in place: a proof that the generated propositions describe a concrete finite
-collection, the protection from macros above, and any operation that builds or
-changes a collection, for which `SPEC.md` defines no syntax. Evidence of equality of two collections is
-evidence about their observations, and `rewrite` does not replace one by the other.
+collection, and any operation that builds or changes a collection, for which `SPEC.md` defines no
+syntax. Evidence of equality of two collections is evidence about their observations: `rewrite`
+with it replaces every reading the goal makes of the left one, and no other use of it. A written
+proof names the premises its declaration writes behind the memberships its parameters supply, and
+establishes the membership its arguments owe (`fixtures/collection_proofs.cpp`). A collection has no
+cases, components or induction principle, and each is refused by name.
 
 ---
 

@@ -36,6 +36,10 @@ the only assurance for production code (`README.md`, "Status").
   `const` value parameters of verified functions (DEP-006, DEP-007). Equality at a
   refinement type, and evidence over refined parameters in `rewrite`, `let` and
   `contradiction`, owe the membership of each value (PROOF-016).
+- Written proofs over parameters of `@N`, collections and refinements name the premises their
+  declaration writes, `exact` and `apply` establish the memberships their arguments owe, `refl` closes
+  an equality of partial operations that are defined there, and `rewrite` with an equality of
+  collections rewrites every reading of the left one (PROOF-008, PROOF-011, PROOF-016).
 - A loop invariant may be any proposition about values, and a carried value owes the
   membership of its type at entry and on each continuing path (LOOP-008, LOOP-009).
 - An index and an extent of different integer types are compared as exact integers,
