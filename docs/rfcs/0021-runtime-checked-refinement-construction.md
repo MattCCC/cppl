@@ -2,8 +2,7 @@
 
 ## Status
 
-Accepted. Implemented as described in `docs/STATUS.md` ("Runtime checked
-refinement construction", "Runtime refinement validation"). Normative text:
+Accepted. `STATUS.md`: `IMPLEMENTED` (Refinement status, "Runtime checked refinement construction"). Normative text:
 `docs/SPEC.md` §28, RUNTIMECHECK-001 to RUNTIMECHECK-021, and WORD-013; syntax:
 `docs/GRAMMAR.md` 16.1; trust impact: `docs/TRUST.md` §26.3 and §31.1.
 

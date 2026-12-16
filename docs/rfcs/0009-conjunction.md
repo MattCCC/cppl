@@ -4,7 +4,7 @@
 > [RFC 0015](0015-canonical-language-surface.md) and the
 > [normative grammar](../GRAMMAR.md). Semantic rationale remains applicable.
 
-Status: implemented by this checkpoint. Normative rules: SPEC.md 7.6;
+Status: Accepted. `STATUS.md`: `PROTOTYPE` (Core language status, "conjunction"). Normative rules: SPEC.md 7.6;
 precedence: GRAMMAR.md 33.
 
 ## Capability and rules

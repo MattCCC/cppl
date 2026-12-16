@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted; implemented as `PROTOTYPE` (see "Implementation" below, and
-`SPEC.md` Annex L.2.1, TUBOUND-002 to TUBOUND-009).
+Accepted. `STATUS.md`: `PROTOTYPE` (Contracts status, "Contract reuse across translation units"; `IMPLEMENTED` within V1, G8). See "Implementation" below, and
+`SPEC.md` Annex L.2.1, TUBOUND-002 to TUBOUND-009.
 
 ## Summary
 

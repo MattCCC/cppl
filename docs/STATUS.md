@@ -130,7 +130,7 @@ on it. `exact` uses a proof or an assumed premise that states the existential.
 A refined binder's membership is conjoined with the body. No source statement
 names or opens a witness (EXISTS-003), and the quantifier erases completely
 (EXISTS-002; `e2e_existential`, `negative_existential`,
-`kernel_existential_test`).
+`kernel_existential_test`). Existential quantification is `IMPLEMENTED`.
 A binder of a refinement type, and a Law's or proof's parameter of one, ranges
 over that refinement's values only (FORALL-001): `forall (Small s) { P }` is the
 kernel's `forall u32. s < 10 -> P`, each refined binder's membership stated after
@@ -882,7 +882,7 @@ The project should not claim broad language implementation before the proof sema
 | multi-statement proof bodies  | `PROTOTYPE`   |
 | proof `let`                   | `IMPLEMENTED` |
 | proof case analysis `cases`   | `PROTOTYPE`   |
-| case splits in verified code  | `PROTOTYPE`   |
+| case splits in verified code  | `IMPLEMENTED` |
 | proposition types             | `PROTOTYPE`   |
 | explicit `Eq<T>` propositions | `PROTOTYPE`   |
 | direct proposition proofs     | `PROTOTYPE`   |
@@ -891,7 +891,7 @@ The project should not claim broad language implementation before the proof sema
 | conjunction                   | `PROTOTYPE`   |
 | logical equivalence           | `PROTOTYPE`   |
 | disjunction                   | `PROTOTYPE`   |
-| existential quantification    | `PROTOTYPE`   |
+| existential quantification    | `IMPLEMENTED` |
 | dependent types               | `PROTOTYPE`   |
 | symbolic refinement indices   | `PROTOTYPE`   |
 | refinement types              | `PROTOTYPE`   |
@@ -902,7 +902,7 @@ The project should not claim broad language implementation before the proof sema
 | definitional equality         | `PROTOTYPE`   |
 | propositional equality        | `PROTOTYPE`   |
 | normalization                 | `PROTOTYPE`   |
-| `induction`                   | `PROTOTYPE`   |
+| `induction`                   | `PARTIAL`     |
 | well-founded recursion        | `IMPLEMENTED` |
 | termination checking          | `IMPLEMENTED` |
 | `expects` on functions        | `PROTOTYPE`   |
@@ -970,7 +970,7 @@ refusal, edge-table, generated-derivation and mutation tests.
 | Conjunction introduction/elimination | `PROTOTYPE`   |
 | Disjunction introduction/elimination | `PROTOTYPE`   |
 | Falsity elimination                  | `PROTOTYPE`   |
-| Existential introduction/elimination | `PROTOTYPE`   |
+| Existential introduction/elimination | `IMPLEMENTED` |
 | Induction checking                   | `PARTIAL`     |
 | Dedicated refinement kernel rules    | `NOT PLANNED` |
 | Normalization engine                 | `PROTOTYPE`   |
@@ -2873,7 +2873,7 @@ A theorem about C++ execution is not meaningful if undefined behavior or incorre
 | Division-by-zero reasoning            | `PARTIAL`     |
 | Shift validity                        | `PROTOTYPE`   |
 | Bounds checking                       | `PROTOTYPE`   |
-| Nullability reasoning                 | `SPECIFIED`   |
+| Nullability reasoning                 | `PARTIAL`     |
 | Object lifetime model                 | `PARTIAL`     |
 | Reference validity                    | `PARTIAL`     |
 | Pointer arithmetic                    | `SPECIFIED`   |
@@ -2914,7 +2914,9 @@ the call at the value the callee's contract states (`VERIFIED-041`,
 `VERIFIED-033`; `TRUST.md` TCB-EFFECT-007; `e2e_out_parameters`,
 `negative_out_parameters`). A callee that reads the parameter first, assigns it
 on some paths or in an unsafe block, the local handed twice to one call, and a
-local whose address is taken are refused at the call. Unverified code is not
+local whose address is taken are refused at the call. Nullability is the
+capabilities a precondition holds under a null test (RFC 0035, [Memory model
+status](#memory-model-status)). Unverified code is not
 analysed, the
 casts the lowering does not model are refused in verified bodies, and every
 other row stays `SPECIFIED`.
@@ -3212,7 +3214,7 @@ The exact formal memory calculus is not yet frozen.
 | Division, remainder              | `PARTIAL`     |
 | Integral conversions             | `PARTIAL`     |
 | Shifts, bitwise operators        | `PROTOTYPE`   |
-| Checked arithmetic               | `SPECIFIED`   |
+| Checked arithmetic               | `PARTIAL`     |
 | Checked arithmetic builtins      | `PROTOTYPE`   |
 | Wrapping arithmetic              | `SPECIFIED`   |
 | Saturating arithmetic            | `SPECIFIED`   |
@@ -3343,7 +3345,8 @@ a literal, a negated literal or an enumerator. Writing one is undefined
 behavior, and any other, one whose initializer overflows or Clang cannot
 compute included, is refused by name (`negative_global_constants`). `Wrapping arithmetic`
 above means the explicit `Wrapping<T>` facility of the roadmap, which is not the
-same as C++ unsigned arithmetic.
+same as C++ unsigned arithmetic. Checked arithmetic is `PARTIAL`: only the
+builtins below are implemented.
 
 Checked arithmetic builtins are `PROTOTYPE` (RFC 0034; `SPEC.md` 29.8,
 ARITH-015 to ARITH-017; `TRUST.md` TCB-EFFECT-008; implemented, awaiting

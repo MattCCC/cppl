@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Records the scope of V1: which C++ constructs a verified body may use,
+Accepted. `STATUS.md`: `IMPLEMENTED` (Verified C++ subset status). Records the scope of V1: which C++ constructs a verified body may use,
 and three scope decisions -- arithmetic, induction and dependent reasoning. It
 changes no normative rule: each refusal it records is one `SPEC.md` already
 permits or requires. Implementation status: `docs/STATUS.md` ("Verified C++

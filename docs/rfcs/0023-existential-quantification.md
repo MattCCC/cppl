@@ -2,8 +2,7 @@
 
 ## Status
 
-Accepted. Implemented as described in `docs/STATUS.md` ("existential
-quantification", "Existential introduction/elimination"). Normative text:
+Accepted. `STATUS.md`: `IMPLEMENTED` (Core language status, "existential quantification"). Normative text:
 `docs/SPEC.md` §9, EXISTS-001 to EXISTS-005; the calculus: `docs/KERNEL.md`
 sections 7, 10 and 11, rules 16 and 17; semantics: `docs/FOUNDATIONS.md` 25;
 syntax: `docs/GRAMMAR.md` §28, unchanged; trust impact: `docs/TRUST.md`

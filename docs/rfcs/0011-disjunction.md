@@ -4,7 +4,7 @@
 > [RFC 0015](0015-canonical-language-surface.md) and the
 > [normative grammar](../GRAMMAR.md). Semantic rationale remains applicable.
 
-Status: implemented. Semantics are SPEC.md 7.8 and GRAMMAR.md 33.
+Status: Accepted. `STATUS.md`: `PROTOTYPE` (Core language status, "disjunction"). Semantics are SPEC.md 7.8 and GRAMMAR.md 33.
 
 `P || Q` is a proposition of the formal core, not a Boolean value and not an
 encoding over one. It is established by evidence for one of its sides, and

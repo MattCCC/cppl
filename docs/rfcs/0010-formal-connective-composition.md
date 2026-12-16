@@ -4,7 +4,7 @@
 > [RFC 0015](0015-canonical-language-surface.md) and the
 > [normative grammar](../GRAMMAR.md). Semantic rationale remains applicable.
 
-Status: implemented. Semantics are SPEC.md 7.6-7.7 and GRAMMAR.md 30, 33.
+Status: Accepted. `STATUS.md`: `PROTOTYPE` (Core language status, "logical equivalence"). Semantics are SPEC.md 7.6-7.7 and GRAMMAR.md 30, 33.
 
 Formal equalities and quantified propositions may compose through conjunction.
 Equivalence means both implications and requires evidence for each direction.

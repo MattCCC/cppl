@@ -6,7 +6,7 @@
 
 ## Status
 
-Implemented initial fragment. Extends RFC 0001 before control-flow verification.
+Accepted. `STATUS.md`: `PROTOTYPE` (Core language status, "verified-call composition"). Extends RFC 0001 before control-flow verification.
 
 ## Decision
 

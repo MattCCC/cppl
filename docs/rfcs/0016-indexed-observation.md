@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft
+Accepted. `STATUS.md`: `IMPLEMENTED` (V1 closure: dependent and indexed relationships (G3)). Normative semantics: `FOUNDATIONS.md` 45.
 
 ## Summary
 

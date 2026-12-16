@@ -2,8 +2,7 @@
 
 ## Status
 
-Accepted. Its rule is `SPEC.md` VERIFIED-046, and 1.2.0 implements it
-(`STATUS.md`, "Memory model status"). No kernel primitive, rule or formal model
+Accepted. `STATUS.md`: `PROTOTYPE` (Memory model status, "Capabilities under a null test"). Its rule is `SPEC.md` VERIFIED-046. No kernel primitive, rule or formal model
 is added: a capability is tracked where the body is lowered and owed where a
 call is made, never as a kernel proposition (RFC 0014 §10).
 

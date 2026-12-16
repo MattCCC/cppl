@@ -4,7 +4,7 @@
 > [RFC 0015](0015-canonical-language-surface.md) and the
 > [normative grammar](../GRAMMAR.md). Semantic rationale remains applicable.
 
-Status: implemented by this slice; normative rules are SPEC.md 23 and 24.
+Status: Accepted. `STATUS.md`: `PROTOTYPE` (Contracts status, "Loop invariants"). Normative rules are SPEC.md 23 and 24.
 
 ## Meaning
 
