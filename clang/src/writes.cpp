@@ -137,6 +137,11 @@ std::optional<std::size_t> BodyLowering::written_local(CXCursor target, Locals& 
         if (!storage) {
             return rejection.empty() ? reject("this subscript does not name tracked storage") : std::nullopt;
         }
+        if (locals[*storage].read_only) {
+            return reject("parameter '" + take(clang_getCursorSpelling(access->declaration)) +
+                          "' has no modeled writable storage: the object it designates is read here, and its "
+                          "post-state is not stated member by member");
+        }
         for (std::size_t index = before; index < locals.size(); ++index) {
             if (locals[index].symbolic) {
                 formed_derefs.push_back(locals[index]);
@@ -399,6 +404,12 @@ std::optional<std::size_t> BodyLowering::updated_local(CXCursor target, Locals& 
         return std::nullopt;
     }
     const std::size_t before = state.size();
+    if (const CXCursor named = strip_parens(target); clang_getCursorKind(named) == CXCursor_DeclRefExpr) {
+        if (const auto binding = find_binding(state, clang_getCursorReferenced(named));
+            binding && state[*binding].unreadable.has_value()) {
+            return reject(*state[*binding].unreadable);
+        }
+    }
     if (is_sequence_subscript(target)) {
         if (!resolve_sequence_element(target, state, Capability::Kind::Readable)) {
             return std::nullopt;

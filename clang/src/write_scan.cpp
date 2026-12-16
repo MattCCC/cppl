@@ -50,16 +50,44 @@ bool paths_overlap(const std::vector<PlaceStep>& lhs, const std::vector<PlaceSte
 
 namespace {
 
-// Marks every entry a write to the storage `access` names may land on: the
-// entries of its object whose path runs through the storage written or into
-// it. A sibling member is distinct storage and is left alone.
-void mark_access(const ResolvedAccess& access, const WriteScan& scan) {
+// Marks every entry a write to the storage at `path` of the object
+// `declaration` names may land on: the entries of the object whose path runs
+// through the storage written or into it. A sibling member is distinct storage
+// and is left alone.
+void mark_storage(CXCursor declaration, const std::vector<PlaceStep>& path, const WriteScan& scan) {
     for (std::size_t index = 0; index < scan.locals->size(); ++index) {
         const Local& entry = (*scan.locals)[index];
-        if (clang_equalCursors(entry.declaration, access.declaration) != 0 && paths_overlap(entry.path, access.path)) {
+        if (clang_equalCursors(entry.declaration, declaration) != 0 && paths_overlap(entry.path, path)) {
             (*scan.written)[index] = true;
         }
     }
+}
+
+void mark_access(const ResolvedAccess& access, const WriteScan& scan) {
+    mark_storage(access.declaration, access.path, scan);
+}
+
+// What the reference `declaration` is bound to, where a value selects it: an
+// element at a term, or what a pointer designates. An element of a vector, a
+// string or a span is the alias analysis's to reach (`mark_sequence_writes`).
+std::optional<ResolvedAccess> selected_storage(CXCursor declaration, unsigned depth = 0) {
+    if (depth > kMaxExpressionDepth || clang_getCursorKind(declaration) != CXCursor_VarDecl) {
+        return std::nullopt;
+    }
+    const CXTypeKind kind = clang_getCanonicalType(clang_getCursorType(declaration)).kind;
+    const CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
+    if ((kind != CXType_LValueReference && kind != CXType_RValueReference) || clang_Cursor_isNull(initializer) != 0) {
+        return std::nullopt;
+    }
+    const CXCursor named = strip_parens(initializer);
+    if (clang_getCursorKind(named) == CXCursor_DeclRefExpr) {
+        return selected_storage(clang_getCursorReferenced(named), depth + 1);
+    }
+    std::optional<ResolvedAccess> access = resolve_access(named);
+    if (!access || selects_sequence_element(named) || (!access->dereferenced && access->symbolic_indices.empty())) {
+        return std::nullopt;
+    }
+    return access;
 }
 
 // Marks the object `object` names whole. A payload of a std::optional, a
@@ -75,9 +103,7 @@ void mark_object(CXCursor object, const WriteScan& scan) {
         object = strip_parens(payload->call.object);
     }
     if (clang_getCursorKind(object) == CXCursor_DeclRefExpr) {
-        if (const auto local = written_storage(clang_getCursorReferenced(object), *scan.locals)) {
-            (*scan.written)[*local] = true;
-        }
+        mark_named(clang_getCursorReferenced(object), scan);
     }
     if (const auto access = resolve_access(object); access && !access->dereferenced) {
         mark_access(*access, scan);
@@ -133,9 +159,7 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
     // (SPEC.md ARITH-017).
     if (const std::optional<OverflowBuiltin> builtin = overflow_builtin(cursor);
         builtin && clang_Cursor_isNull(builtin->object) == 0) {
-        if (const auto local = written_storage(clang_getCursorReferenced(builtin->object), *scan.locals)) {
-            (*scan.written)[*local] = true;
-        }
+        mark_named(clang_getCursorReferenced(builtin->object), scan);
     }
     if (kind == CXCursor_CallExpr) {
         const auto callee = clang_getCursorReferenced(cursor);
@@ -154,7 +178,7 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
             const CXCursor assigned = bridge::handed_object(clang_Cursor_getArgument(cursor, 0));
             if (payload_access(assigned)) {
                 mark_object(assigned, scan);
-            } else if (const auto access = resolve_access(assigned); access && !access->dereferenced) {
+            } else if (const auto access = resolve_access(assigned)) {
                 mark_access(*access, scan);
             }
         }
@@ -173,9 +197,10 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
                     continue;
                 const auto argument =
                     bridge::handed_object(call_argument(cursor, callee, static_cast<unsigned>(index)));
-                if (auto storage = written_storage(clang_getCursorReferenced(argument), *scan.locals)) {
-                    (*scan.written)[*storage] = true;
-                } else if (const auto access = resolve_access(argument); access && !access->dereferenced) {
+                if (mark_named(clang_getCursorReferenced(argument), scan)) {
+                    continue;
+                }
+                if (const auto access = resolve_access(argument)) {
                     mark_access(*access, scan);
                 }
             }
@@ -219,12 +244,26 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
         }
         return;
     }
-    if (const auto local = written_storage(clang_getCursorReferenced(target), *scan.locals)) {
-        (*scan.written)[*local] = true;
-    }
+    mark_named(clang_getCursorReferenced(target), scan);
 }
 
 } // namespace
+
+bool mark_named(CXCursor declaration, const WriteScan& scan) {
+    if (const std::optional<std::size_t> local = written_storage(declaration, *scan.locals)) {
+        (*scan.written)[*local] = true;
+        // An element or a pointee is storage other entries may name too.
+        if (const Local& entry = (*scan.locals)[*local]; entry.is_deref() || !entry.path.empty()) {
+            mark_storage(entry.declaration, entry.path, scan);
+        }
+        return true;
+    }
+    const std::optional<ResolvedAccess> selected = selected_storage(declaration);
+    if (selected) {
+        mark_access(*selected, scan);
+    }
+    return selected.has_value();
+}
 
 // The locals whose address this body takes, by Clang's resolution of `&x` and
 // of an array decaying to a pointer.

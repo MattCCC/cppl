@@ -554,7 +554,7 @@ std::vector<std::size_t> BodyLowering::unsafe_reach(const Locals& locals) const 
     std::vector<bool> reached(locals.size(), false);
     for (std::size_t index = 0; index < locals.size(); ++index) {
         const Local& entry = locals[index];
-        if (entry.binder.has_value()) {
+        if (entry.binder.has_value() || entry.fixes_indices) {
             continue;
         }
         const bool reachable =
@@ -699,6 +699,7 @@ std::optional<Expr> BodyLowering::lower_unsafe(CXCursor block, CXCursor marker, 
     if (!revoked_by.has_value()) {
         revoked_by = where;
     }
+    revoke_references(state);
     const auto leaving = [&](CXCursor exit) -> std::optional<Expr> {
         if (clang_getCursorKind(exit) != CXCursor_ReturnStmt) {
             return lower_statement(exit, next, state, depth + 1);

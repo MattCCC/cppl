@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# SPEC: 12.9, 12.10, STORAGE-005, STORAGE-010, VERIFIED-038
+#
+# References bound to an element selected at a term and to what a pointer
+# designates (`fixtures/selected_references.cpp`). In each standard every
+# contract is proven with nothing unresolved and the program prints what it
+# computes. The refused half is in `negative/selected_references.sh`.
+set -euo pipefail
+CPPL="$1"
+FIXTURES="$2"
+WORK="$3"
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/selected_references.XXXXXX")
+
+expected=$'11 12 13 14 16 17\n18 19 18 19\n20 20 21\n0 0 4'
+
+for standard in c++17 c++20 c++23; do
+    "$CPPL" "-std=$standard" "$FIXTURES/selected_references.cpp" -o "$run/program" --cppl-trust-report > "$run/report"
+    for line in 'Function contracts proven: +13' '  partial correctness only: +0' 'Unresolved obligations: +0' \
+        'Trusted external axioms: +0' 'Unsafe regions: +0'; do
+        if ! grep -Eq "^$line\$" "$run/report"; then
+            echo "selected_references ($standard) does not report '$line'" >&2
+            cat "$run/report" >&2
+            exit 1
+        fi
+    done
+    output=$("$run/program")
+    if [ "$output" != "$expected" ]; then
+        printf 'selected_references (%s) printed\n%s\nexpected\n%s\n' "$standard" "$output" "$expected" >&2
+        exit 1
+    fi
+done

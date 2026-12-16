@@ -178,8 +178,9 @@ std::optional<Expr> BodyLowering::lower_excepting(CXCursor at, const Continuatio
         written.push_back(index);
     }
     const std::optional<source::SourceLocation> enclosing = revoked_by;
-    if (watch.unsafe.has_value() && !revoked_by.has_value()) {
-        revoked_by = watch.unsafe->second;
+    if (watch.unsafe.has_value()) {
+        revoked_by = revoked_by.value_or(watch.unsafe->second);
+        revoke_references(state);
     }
     std::optional<Expr> exceptional = unwind(state, at, &next, Thrown{}, depth);
     revoked_by = enclosing;

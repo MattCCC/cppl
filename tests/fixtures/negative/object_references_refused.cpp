@@ -1,7 +1,7 @@
 // Every way a reference local to an object is bound that this implementation
-// does not follow, one function each, refused by name (SPEC.md 12.9): an
-// object chosen at run time, by a condition, a term or a pointer; a base
-// subobject; storage the function does not own; a refinement only the
+// does not follow, one function each, refused by name (SPEC.md 12.9): an object
+// chosen by a condition; a pointee in a refined object or without a capability;
+// a base subobject; storage the function does not own; a refinement only the
 // reference states; the reference itself; a copy of the object a lambda
 // captures; a write through one name unsequenced with a read through the other;
 // and a position the array has no element at.
@@ -30,17 +30,17 @@ verified unsigned chosen(bool first)
     return pair.a;
 }
 
-verified unsigned at_term(unsigned i)
-    expects (i < 2u)
-    ensures (result >= 1u)
+verified unsigned refined_pointee(Ordered* p)
+    expects (readable(p) && writable(p))
+    ensures (result == 5u)
 {
-    Pair pairs[2] = {{1u, 2u}, {3u, 4u}};
-    Pair& pair = pairs[i];
+    Pair& pair = *p;
+    pair.a = 5u;
     return pair.a;
 }
 
 verified unsigned pointed(const Pair* p)
-    expects (readable(p))
+    expects (p != nullptr)
     ensures (result == result)
 {
     const Pair& pair = *p;

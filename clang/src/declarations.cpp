@@ -379,13 +379,15 @@ std::optional<Expr> BodyLowering::lower_object_reference(CXCursor declaration, c
                 unqualified(clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(declaration))))) != 0;
         if (!temporary) {
             return reject("reference '" + name +
-                          "' must bind a local, a parameter or the implicit object, or a member or an element of one "
-                          "at a constant position, of its own type; this reference binding is not modeled");
+                          "' must bind a local, a parameter, the implicit object or what a pointer parameter "
+                          "designates, or a member or an element of one, of its own type; this reference binding is "
+                          "not modeled");
         }
         return lower_object(declaration, name, type, locals, rest, depth);
     }
     const ResolvedAccess& object = bound->access;
-    const bool tracked = object.receiver || signature.position_of(object.declaration).has_value() ||
+    const bool tracked = bound->selected() || object.receiver ||
+                         signature.position_of(object.declaration).has_value() ||
                          find_local(locals, object.declaration).has_value() ||
                          aggregates::tracked_inside(locals, object.declaration, object.path);
     if (!tracked) {
@@ -395,7 +397,7 @@ std::optional<Expr> BodyLowering::lower_object_reference(CXCursor declaration, c
         return reject("reference '" + name + "' names '" + aggregates::spelled_access(object.declaration, object.path) +
                       "', which is not an object this body tracks member by member");
     }
-    if (outside_extent(bound->named)) {
+    if (!bound->selected() && outside_extent(bound->named)) {
         return reject("reference '" + name + "' names an element of '" +
                       aggregates::spelled_access(object.declaration, object.path) +
                       "' outside its extent, which is undefined (SPEC.md DEFINEDBEHAVIOR-006)");
@@ -418,7 +420,7 @@ std::optional<Expr> BodyLowering::lower_object_reference(CXCursor declaration, c
                           "declare the object itself at that type (SPEC.md Annex I.6)");
         }
     }
-    return rest(locals);
+    return bound->selected() ? lower_selected_reference(declaration, name, *bound, locals, rest) : rest(locals);
 }
 
 // The aggregate object `declaration` declares, its leaves tracked from its
@@ -716,6 +718,7 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     }
     std::optional<std::size_t> referent;
     std::optional<Local::Generation> borrows;
+    std::optional<std::string> unreadable;
     Locals declaring = locals;
     // A reference bound to a temporary extends the temporary's lifetime to
     // its own: it names a new object holding the initializer's value, which
@@ -750,21 +753,28 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     } else if (reference && !binds_temporary) {
         // A reference denotes existing storage (SPEC.md 12.9), so it binds
         // whatever place its initializer names, through the one access
-        // resolver: a local, a member, an element, or a member of one.
-        referent = tracked_place(initializer, locals, signature);
+        // resolver: a local, a member, an element, or a member of one, or a
+        // scalar of what a pointer designates.
+        if (!form_referent(initializer, clang_isConstQualifiedType(clang_getPointeeType(canonical)) != 0, declaring)) {
+            return std::nullopt;
+        }
+        referent = tracked_place(initializer, declaring, signature);
         if (!referent) {
             return reject("reference '" + name +
                           "' must bind a tracked local object; this reference binding is not modeled");
         }
-        if (!same_modeled_value(type, locals[*referent].type))
+        if (!same_modeled_value(type, declaring[*referent].type))
             return reject("reference binding changes the modeled value type");
         // Binding a reference names storage and reads nothing, so a local not
-        // yet assigned may be bound; a read through the reference is a read of
-        // the local, and owes what one owes (C++ [dcl.init.ref]).
-        if (!locals[*referent].assigned) {
+        // yet assigned, or storage no capability lets the body read, may be
+        // bound; a read through the reference is a read of it, and owes what
+        // one owes (C++ [dcl.init.ref]).
+        unreadable = unreadable_referent(declaring[*referent]);
+        if (!declaring[*referent].assigned || unreadable.has_value()) {
             const std::uint32_t version = next_version++;
             declaring.push_back(Local{
                 .declaration = declaration, .version = version, .type = type, .referent = referent, .spelling = name});
+            declaring.back().unreadable = unreadable;
             std::optional<Expr> body = lower_declaration(declared, index + 1, next, declaring, depth);
             if (!body) {
                 return std::nullopt;

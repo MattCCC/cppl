@@ -222,6 +222,17 @@ struct Local {
     };
     std::optional<Capture> capture = std::nullopt;
 
+    // Not storage: the values `index_value` the indices of the object reference
+    // `declaration` had where it was bound, in step order.
+    bool fixes_indices = false;
+
+    // A reference to what a pointer designates: why the storage is not read
+    // through it, where the body holds no capability to read it, and why
+    // nothing is reached through it any more, once an unsafe block ended every
+    // capability of the pointer (SPEC.md VERIFIED-038, VERIFIED-043).
+    std::optional<std::string> unreadable = std::nullopt;
+    std::optional<std::string> revoked = std::nullopt;
+
     [[nodiscard]] bool is_deref() const {
         return pointer.has_value();
     }

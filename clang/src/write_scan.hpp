@@ -29,6 +29,10 @@ std::unordered_set<unsigned> unconfined_locals(CXCursor body);
 
 std::optional<std::size_t> written_storage(CXCursor declaration, const Locals& locals, unsigned depth = 0);
 
+// Marks the storage the variable, the reference or the structured binding
+// `declaration` names, and whether `scan` holds any of it.
+bool mark_named(CXCursor declaration, const WriteScan& scan);
+
 void mark_writes(CXCursor root, const Locals& locals, std::vector<bool>& written);
 
 } // namespace cppl::clangbridge::detail

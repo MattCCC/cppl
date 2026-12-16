@@ -812,18 +812,16 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         clang_visitChildren(
             root,
             [](CXCursor child, CXCursor, CXClientData data) {
-                auto& scan = *static_cast<WriteScan*>(data);
+                const auto& scan = *static_cast<const WriteScan*>(data);
                 if (clang_getCursorKind(child) == CXCursor_VarDecl &&
                     source::aliases_storage(passing_of(clang_getCursorType(child)))) {
-                    if (auto target = written_storage(child, *scan.locals))
-                        (*scan.written)[*target] = true;
+                    mark_named(child, scan);
                 }
                 // A name a reference decomposition binds designates the member it
                 // names as a reference local does.
                 if (is_decomposition(child)) {
                     for (const CXCursor binding : children_of(child)) {
-                        if (auto target = written_storage(binding, *scan.locals))
-                            (*scan.written)[*target] = true;
+                        mark_named(binding, scan);
                     }
                 }
                 return CXChildVisit_Recurse;

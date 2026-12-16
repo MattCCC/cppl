@@ -1146,6 +1146,7 @@ cppl_add_script_test(e2e_base_objects e2e/base_objects.sh)
 # Reference locals to objects (SPEC.md 12.9).
 cppl_add_script_test(e2e_object_references e2e/object_references.sh)
 cppl_add_script_test(e2e_selected_elements e2e/selected_elements.sh)
+cppl_add_script_test(e2e_selected_references e2e/selected_references.sh)
 cppl_add_script_test(e2e_downcasts e2e/downcasts.sh)
 # Whole struct values initialized, passed, returned and assigned
 # (TRUST.md TCB-AGGREGATE-001).
@@ -1295,6 +1296,7 @@ cppl_add_script_test(negative_multiple_inheritance negative/multiple_inheritance
 cppl_add_script_test(negative_base_objects negative/base_objects.sh)
 cppl_add_script_test(negative_object_references negative/object_references.sh)
 cppl_add_script_test(negative_selected_elements negative/selected_elements.sh)
+cppl_add_script_test(negative_selected_references negative/selected_references.sh)
 cppl_add_script_test(negative_downcasts negative/downcasts.sh)
 cppl_add_script_test(negative_struct_values negative/struct_values.sh)
 cppl_add_script_test(negative_member_storage negative/member_storage.sh)

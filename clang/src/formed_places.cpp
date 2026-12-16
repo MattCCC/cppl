@@ -69,13 +69,18 @@ CXType element_type(CXType array) {
 }
 
 // Whether `cursor` selects an element, by a subscript or the `operator[]` of a
-// library class, on the way to the object it names.
+// library class, on the way to the object it names, or names that object by a
+// reference to one a value selected.
 bool selects_element(CXCursor cursor) {
     for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
-        cursor = strip_parens(cursor);
+        cursor = original_base_object(cursor);
         const CXCursorKind kind = clang_getCursorKind(cursor);
         if (kind == CXCursor_ArraySubscriptExpr || kind == CXCursor_CallExpr) {
             return true;
+        }
+        if (kind == CXCursor_DeclRefExpr) {
+            const std::optional<BoundObject> bound = bound_object(clang_getCursorReferenced(cursor));
+            return bound && bound->selected();
         }
         const std::vector<CXCursor> children = children_of(cursor);
         if (kind != CXCursor_MemberRefExpr || children.empty()) {
@@ -202,6 +207,30 @@ std::optional<BodyLowering::PointeeBounds> BodyLowering::pointee_bounds(const Re
             return reject("element " + std::to_string(taken.index) + " of an array of " + std::to_string(*extent) +
                           " inside what '" + spelled + "' designates is outside the array");
         }
+    }
+    return bounds;
+}
+
+// Naming the object `access` selects through a pointer, whatever is then done
+// with it: the capability `required` of the pointer, and the bound of every
+// subscript.
+std::optional<BodyLowering::PointeeBounds> BodyLowering::reach_pointee(const ResolvedAccess& access,
+                                                                       Capability::Kind required,
+                                                                       const std::vector<Expr>& terms) {
+    const std::optional<std::uint32_t> position = signature.position_of(access.declaration);
+    const StatedCapability* stated = position.has_value() ? granted_capability(*position, required) : nullptr;
+    if (stated == nullptr) {
+        return reject(capability_refusal(take(clang_getCursorSpelling(access.declaration)), required));
+    }
+    std::optional<PointeeBounds> bounds = pointee_bounds(access, *stated, required, terms);
+    if (!bounds) {
+        return std::nullopt;
+    }
+    if (!access.indexes_region) {
+        owe_extent(*stated);
+    }
+    for (std::size_t step = 0; step < bounds->indices.size(); ++step) {
+        owe_bound(bounds->indices[step], bounds->extents[step]);
     }
     return bounds;
 }
@@ -519,6 +548,9 @@ std::optional<std::size_t> BodyLowering::symbolic_element_at(Locals& state, CXCu
     entry.external = std::ranges::any_of(state, [&](const Local& candidate) {
         return candidate.external && clang_equalCursors(candidate.declaration, declaration) != 0;
     });
+    entry.read_only = std::ranges::any_of(state, [&](const Local& candidate) {
+        return candidate.read_only && clang_equalCursors(candidate.declaration, declaration) != 0;
+    });
     // An element of an array some of whose elements are not yet assigned is
     // assigned exactly when the element its index selects is (SPEC.md
     // DEFINEDBEHAVIOR-010).
@@ -647,8 +679,9 @@ bool BodyLowering::materialize_indices(CXCursor target, Locals& state) {
         return !subscript || subscript->arguments.empty() || materialize(subscript->arguments.front(), state);
     }
     const auto access = resolve_access(target);
-    return !access ||
-           std::ranges::all_of(access->symbolic_indices, [&](CXCursor index) { return materialize(index, state); });
+    return !access || std::ranges::all_of(access->symbolic_indices, [&](CXCursor index) {
+        return fixed_index(index) || materialize(index, state);
+    });
 }
 
 // Whether `cursor` is a subscript of a vector, a string or a span.
@@ -688,36 +721,16 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
         return false;
     }
     const std::string pointer = take(clang_getCursorSpelling(object->declaration));
-    const auto at = std::ranges::find_if(
-        parameters, [&](CXCursor candidate) { return clang_equalCursors(candidate, object->declaration) != 0; });
-    const std::uint32_t position = signature.position(static_cast<std::size_t>(at - parameters.begin()));
     if (!form_indices(object->access, state, depth)) {
         return std::nullopt;
     }
-    const std::vector<Expr> terms = index_terms(object->access, signature, state);
     // `p[i].f()` selects the object, and owes every subscript its bound.
-    const auto reached = [&](Capability::Kind kind) -> std::optional<PointeeBounds> {
-        const StatedCapability* stated = granted_capability(position, kind);
-        if (stated == nullptr) {
-            return reject(capability_refusal(pointer, kind));
-        }
-        std::optional<PointeeBounds> bounds = pointee_bounds(object->access, *stated, kind, terms);
-        if (!bounds) {
-            return std::nullopt;
-        }
-        if (!object->access.indexes_region) {
-            owe_extent(*stated);
-        }
-        for (std::size_t step = 0; step < bounds->indices.size(); ++step) {
-            owe_bound(bounds->indices[step], bounds->extents[step]);
-        }
-        return bounds;
-    };
+    const std::vector<Expr> terms = index_terms(object->access, signature, state);
     // A call made on what the pointer designates reads that object even when
     // the callee has no place of it to read: a virtual call reads what its
     // dispatch selects by, and C++ defines a member call only on a live
     // object (SPEC.md CLASS-011, CLASS-016).
-    if (receiver->leaves.empty() && !reached(Capability::Kind::Readable)) {
+    if (receiver->leaves.empty() && !reach_pointee(object->access, Capability::Kind::Readable, terms)) {
         return std::nullopt;
     }
     for (const ReceiverLeaf& leaf : receiver->leaves) {
@@ -731,7 +744,7 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
         }
         std::optional<PointeeBounds> bounds;
         for (const Capability::Kind kind : required) {
-            bounds = reached(kind);
+            bounds = reach_pointee(object->access, kind, terms);
             if (!bounds) {
                 return std::nullopt;
             }
@@ -764,8 +777,9 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
 // Forms what the indices of `access` that are terms read, so each is a term
 // over places already formed.
 bool BodyLowering::form_indices(const ResolvedAccess& access, Locals& state, unsigned depth) {
-    return std::ranges::all_of(access.symbolic_indices,
-                               [&](CXCursor index) { return materialize_derefs(index, state, depth + 1); });
+    return std::ranges::all_of(access.symbolic_indices, [&](CXCursor index) {
+        return fixed_index(index) || materialize_derefs(index, state, depth + 1);
+    });
 }
 
 bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned depth) {
@@ -800,8 +814,9 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
     // `std::array` is its element exactly as a built-in array's is. What a
     // pointer designates is a dereference place, formed under a capability
     // whichever element is selected, and an element of a `std::array` there
-    // forms none at a term.
-    if (kind == CXCursor_MemberRefExpr || kind == CXCursor_ArraySubscriptExpr || kind == CXCursor_CallExpr) {
+    // forms none at a term. A reference to such an object names the same places.
+    if (kind == CXCursor_MemberRefExpr || kind == CXCursor_ArraySubscriptExpr || kind == CXCursor_CallExpr ||
+        kind == CXCursor_DeclRefExpr) {
         const auto access =
             selects_element(cursor) && !selects_sequence_element(cursor) ? resolve_access(cursor) : std::nullopt;
         const bool at_term = access && !access->symbolic_indices.empty();
@@ -811,7 +826,7 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
         if (access && !form_indices(*access, state, depth)) {
             return false;
         }
-        if (access && access->dereferenced && std::ranges::any_of(access->path, is_element)) {
+        if (access && access->dereferenced) {
             return resolve_storage(cursor, state, Capability::Kind::Readable).has_value();
         }
         if (at_term) {

@@ -87,7 +87,8 @@ std::optional<Expr> passed_object(CXCursor callee, unsigned index, CXCursor argu
     }
     const CXCursor object = strip_parens(referenced_object(*operand));
     std::optional<Expr> value;
-    if (clang_getCursorKind(object) == CXCursor_DeclRefExpr) {
+    if (clang_getCursorKind(object) == CXCursor_DeclRefExpr &&
+        !bound_object(clang_getCursorReferenced(object)).has_value()) {
         value = aggregates::object_value(object, clang_getCursorReferenced(object), locals, frame_of(signature),
                                          DestructorModel::Scoped);
     } else {
