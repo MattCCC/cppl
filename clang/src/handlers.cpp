@@ -295,7 +295,7 @@ std::optional<Expr> BodyLowering::unwind(const Locals& locals, CXCursor at, cons
     return leave_scopes(nullptr, locals, at, [&](const Locals& state) {
         return run_destruction(unwound_subobjects, 0, object, state, at, [&](const Locals&) -> std::optional<Expr> {
             Expr ended;
-            ended.type = result_type;
+            ended.type = outcome_type();
             ended.location = presumed_location(clang_getCursorLocation(at));
             ended.node = ExceptionalExit{thrown.value};
             return ended;

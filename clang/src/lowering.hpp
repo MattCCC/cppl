@@ -135,6 +135,11 @@ struct InlineFrame {
     // The arms chosen on the other side: the caller's while the body runs,
     // the body's while the caller resumes.
     std::vector<ChosenArm> arms;
+    // The entries, the loops and the switches the call stands in: those past
+    // them are the body's own, which the caller resumes outside of.
+    std::size_t locals_outside = 0;
+    std::size_t loops_outside = 0;
+    std::size_t switches_outside = 0;
 };
 
 // A loop about to be entered.
@@ -926,6 +931,11 @@ struct BodyLowering {
     std::optional<Expr> leave_closure(Expr value, const Locals& locals, CXCursor at);
     std::optional<Expr> give_back(Expr value, const Locals& locals, CXCursor at);
     [[nodiscard]] CXCursor returning_from() const;
+    // The type of what every path of the function leads to, which is not the
+    // type a lambda's body being lowered returns: a path through that body goes
+    // on in the caller.
+    [[nodiscard]] const Type& outcome_type() const;
+    void end_body_of(const InlineFrame& frame, Locals& after) const;
 
     // Ghost state (ghost.cpp).
     std::optional<Expr> lower_ghost(const Continuation& from, const Locals& locals, unsigned depth);

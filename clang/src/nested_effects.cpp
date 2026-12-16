@@ -2,8 +2,10 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "call_objects.hpp"
 #include "closures.hpp"
 #include "constructors.hpp"
+#include "cppl/source/storage.hpp"
 #include "effect_events.hpp"
 #include "lowering.hpp"
 #include "overflow_builtins.hpp"
@@ -669,7 +671,24 @@ void Walk::lambda_call(const ClosureCall& call, Evaluation evaluation, bool earl
     for (const CXCursor variable : reach.named) {
         touch(variable, id);
     }
-    if (reach.unnamed) {
+    // What a parameter binds by a reference the body may write through is
+    // written where the body runs, as what it names is.
+    bool unnamed = reach.unnamed;
+    for (std::size_t index = 0; index < call.arguments.size(); ++index) {
+        const CXCursor parameter = clang_Cursor_getArgument(call.call_operator, static_cast<unsigned>(index));
+        if (!source::may_write(passing_of(clang_getCursorType(parameter))) || is_prvalue(call.arguments[index])) {
+            continue;
+        }
+        const Target bound = target_of(call.arguments[index], 0);
+        if (bound.key) {
+            touches_.push_back(Touch{*bound.key, here_, call.call, bound.declaration, id, false, early});
+        } else if (bound.through_pointer) {
+            unnamed = true;
+        } else {
+            unresolved_ = true;
+        }
+    }
+    if (unnamed) {
         unbounded_.push_back(id);
     }
     events.push_back(EffectEvent{EffectEvent::Kind::Closure, call.call});
@@ -887,7 +906,10 @@ void Walk::finish() {
             return;
         }
         for (const Touch& other : touches_) {
-            if (&other == &write || !(other.key == write.key) || (other.call.has_value() && other.call == write.call)) {
+            // One call's own writes are ordered by its body.
+            if (&other == &write || !(other.key == write.key) ||
+                (other.call.has_value() && other.call == write.call) ||
+                (other.write.has_value() && *other.write == effect)) {
                 continue;
             }
             bool sequenced = false;

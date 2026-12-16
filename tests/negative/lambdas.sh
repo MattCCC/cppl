@@ -146,11 +146,11 @@ refuse lambda_refusals \
     "lambda_refusals.cpp:164:14: error [unsupported-semantics]: verified function 'uninitialized_copy' has a body this implementation cannot state as a value: the lambda at line 169 captures 'y' by copy where it may not hold a value yet, which is not modeled (SPEC.md DEFINEDBEHAVIOR-010)" \
     "lambda_refusals.cpp:177:14: error [unsupported-semantics]: verified function 'class_parameter' has a body this implementation cannot state as a value: the lambda at line 181 has parameter 'p' of type 'Pair'; a lambda's parameter is modeled for an integer, a floating value, 'bool' or an enumeration, or a reference to one, only (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:187:14: error [unsupported-semantics]: verified function 'class_result' has a body this implementation cannot state as a value: the lambda at line 191 returns 'Pair'; a lambda is modeled where it returns an integer, 'bool', an enumeration or nothing (SPEC.md CONSTRUCT-078)" \
-    "lambda_refusals.cpp:199:19: error [unsupported-semantics]: verified function 'looping_body' has a body this implementation cannot state as a value: the lambda at line 203 has a loop in its body, which is not modeled where a lambda is called (SPEC.md CONSTRUCT-078)" \
-    "lambda_refusals.cpp:213:14: error [unsupported-semantics]: verified function 'switching_body' has a body this implementation cannot state as a value: the lambda at line 217 has a 'switch' in its body, which is not modeled where a lambda is called (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:199:19: error [unsupported-semantics]: verified function 'written_argument' has a body this implementation cannot state as a value: a side effect inside this expression writes storage the same expression also reads or writes, and this implementation does not establish that C++ orders the two (C++ [intro.execution]); write it as a statement of its own (SPEC.md EXPR-002)" \
+    "lambda_refusals.cpp:213:14: error [unsupported-semantics]: verified function 'switching_body' has a body this implementation cannot state as a value: the lambda called at line 225 reaches the end of its body without returning a value, which is undefined behavior (C++ [stmt.return])" \
     "lambda_refusals.cpp:228:14: error [unsupported-semantics]: verified function 'throwing_body' has a body this implementation cannot state as a value: the lambda at line 232 has a 'throw' or a 'try' in its body, which is not modeled where a lambda is called (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:241:14: error [unsupported-semantics]: verified function 'jumping_body' has a body this implementation cannot state as a value: the lambda at line 245 has a 'goto' or a label in its body, which is not modeled where a lambda is called (SPEC.md CONSTRUCT-078)" \
-    "lambda_refusals.cpp:253:14: error [unsupported-semantics]: verified function 'unsafe_body' has a body this implementation cannot state as a value: the lambda at line 257 has a loop clause, a ghost declaration, an unsafe block or a path marker in its body, which is not modeled where a lambda is called (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:253:14: error [unsupported-semantics]: verified function 'unsafe_body' has a body this implementation cannot state as a value: the lambda at line 257 has a ghost declaration, an unsafe block or a path marker in its body, which is not modeled where a lambda is called (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:267:14: error [unsupported-semantics]: verified function 'c_variadic' has a body this implementation cannot state as a value: the lambda at line 271 takes a C variadic argument list, which is not modeled (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:279:14: error [unsupported-semantics]: verified function 'invoked_init_capture' has a body this implementation cannot state as a value: the lambda at line 283 is called where it is written and declares an init-capture, which is not modeled (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:288:14: error [unsupported-semantics]: verified function 'invoked_writing_argument' has a body this implementation cannot state as a value: an argument of a lambda called where it is written has a side effect, which is not modeled; write it as a statement of its own (SPEC.md CONSTRUCT-078)" \
@@ -168,5 +168,40 @@ refuse lambda_refusals \
     "lambda_refusals.cpp:441:14: error [unsupported-semantics]: verified function 'invoked_parameter_copy' has a body this implementation cannot state as a value: the lambda at line 446 captures 'pair' by copy, and its copy is not modeled here (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:403:24: error [unsupported-semantics]: verified function 'pure_lambda' cannot be stated to the formal core: 'identity' is not available to the formal core as a definition" \
     "lambda_refusals.cpp:403:24: note: 'identity' was not admitted because a lambda's call operator is not modeled in a contract clause or in the definition of a 'pure' function: a lambda is followed only in a verified body's statements (SPEC.md CONSTRUCT-078)"
+
+# refuse_claims <unit> <function>...: each function's claim is refused as false,
+# none for a form the implementation does not model.
+refuse_claims() {
+    local name="$1"
+    shift
+    local status=0 function
+    (cd "$FIXTURES" && "$CPPL" "-std=${STANDARD:-c++20}" --cppl-trust-report "$name.cpp" -o "$run/$name") \
+        > "$run/$name.log" 2>&1 || status=$?
+    if [ "$status" -ne 1 ] || [ -e "$run/$name" ]; then
+        echo "$name ended with status $status, not a refusal" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    if grep 'error \[' "$run/$name.log" | grep -qvE 'error \[(kernel-rejection|proof-failure)\]'; then
+        echo "$name was refused for something other than its claims" >&2
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+    for function in "$@"; do
+        if ! grep -qE "error \[(kernel-rejection|proof-failure)\]: .*'$function[ ']" "$run/$name.log"; then
+            echo "the claim of $function in $name was not refused" >&2
+            cat "$run/$name.log" >&2
+            exit 1
+        fi
+    done
+}
+
+# SPEC: CONSTRUCT-078, EXPR-029, LOOP-005
+# The twins of `fixtures/lambda_statements.cpp`: one call's loop taken for
+# another's, an invariant that does not hold where a later call enters the loop,
+# a return or a `break` inside a loop or a `switch` passed over, and one call's
+# array read by the next.
+refuse_claims lambda_statement_claims looped_twice written_through_capture written_through_parameter \
+    returned_inside_loop broken_around_call switched switched_around_call kept_apart generic_loop
 
 echo 'false lambda claims and unmodeled lambda forms refused'

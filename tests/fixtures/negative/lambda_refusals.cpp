@@ -194,20 +194,20 @@ verified int class_result(int x)
     return make().a;
 }
 
-// Statements a lambda's body is not followed through: a loop, a switch, a
-// throw.
-verified unsigned looping_body(unsigned x)
+// What a parameter binds by reference is written where the body runs, in an
+// order C++ does not fix; and a `switch` a body leaves by its end.
+verified unsigned written_argument(unsigned x)
     expects (x < 100u)
-    ensures (result == x)
+    ensures (result == x + x + 1u)
 {
-    auto count = [](unsigned n) {
-        unsigned total = 0u;
-        for (unsigned i = 0u; i < n; ++i) {
-            total = total + 1u;
-        }
-        return total;
+    auto bump = [](unsigned& n) {
+        n = n + 1u;
+        return n;
     };
-    return count(x);
+    unsigned total = x;
+    // The right operand may be read before the call's write of 'total' or
+    // after it.
+    return bump(total) + total;
 }
 
 verified int switching_body(int x)
@@ -219,7 +219,7 @@ verified int switching_body(int x)
             case 0:
                 return 1;
             default:
-                return v;
+                break;
         }
     };
     return pick(x);
