@@ -48,7 +48,7 @@ for bytes in 'a' 'a\r\n' '\377\n' '\000\n' '\t\n'; do
     reject native_ascii "$work/text"
 done
 # All generated Coq certificates must be deterministic and keep their audit count.
-for row in 'source 30' 'storage 8' 'layout 17' 'induction 7' 'builder 71' 'certificate 9' 'substitution 6' 'frames 58' 'typing 16'; do
+for row in 'source 30' 'storage 8' 'layout 17' 'induction 7' 'builder 71' 'certificate 9' 'substitution 6' 'frames 58' 'typing 16' 'program 0'; do
     read -r mode count <<< "$row"
     bash "$native_tools/capture_native_sources.sh" "$mode" "$source_root" "$work/first.v"
     bash "$native_tools/capture_native_sources.sh" "$mode" "$source_root" "$work/second.v"
@@ -74,6 +74,7 @@ for row in 'source 30' 'storage 8' 'layout 17' 'induction 7' 'builder 71' 'certi
         substitution) paths=(kernel/src/substitution.cpp kernel/include/cppl/kernel/{substitution,term,proposition,types,box,term_rebuild}.hpp) ;;
         frames) paths=(kernel/src/check.cpp kernel/include/cppl/kernel/{check,context,proof,proposition,types,term,box,substitution,frame_buffer}.hpp) ;;
         typing) paths=(kernel/src/{context,float_terms,term}.cpp kernel/include/cppl/kernel/{context,term,types,floating,term_rebuild}.hpp) ;;
+        program) mapfile -t paths < <(awk '{print $2}' "$native_manifest") ;;
     esac
     for path in "${paths[@]}"; do
         mkdir -p "$work/copy/$(dirname "$path")"

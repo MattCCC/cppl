@@ -498,9 +498,11 @@ with p_stmt (n : nat) : parser stmt :=
   end.
 
 (* Declarations. *)
-Record context := Cxt {
+(* Where a declaration stands. *)
+Record nesting := Nesting {
   cx_prefix : string;             (* "detail::", "" *)
-  cx_unit : string;               (* the file, inside an unnamed namespace *)
+  cx_file : string;
+  cx_internal : bool;             (* inside an unnamed namespace *)
   cx_class : string;              (* the enclosing class, qualified *)
   cx_template : list string
 }.
@@ -585,7 +587,7 @@ Fixpoint p_enum_items (n : nat) : parser (list string) :=
         (x <-- identifier ;; accept "," >> xs <-- p_enum_items n ;; ret (x :: xs))
   end.
 
-Definition class_qualified (cx : context) (name : string) : string :=
+Definition class_qualified (cx : nesting) (name : string) : string :=
   if String.eqb (cx_class cx) "" then cx_prefix cx ++ name else cx_class cx ++ "::" ++ name.
 
 Definition single_function f := Program [f] [] [] [] [].
@@ -622,14 +624,14 @@ Fixpoint owner_of (s : string) : string :=
   | None => match s with String a r => String a (owner_of r) | EmptyString => "" end
   end.
 
-Definition function_of (cx : context) (sp : specifiers) (templates : list string) (name : string)
+Definition function_of (cx : nesting) (sp : specifiers) (templates : list string) (name : string)
     (ps : list param * list (option expr)) (r : cty) (t : tail) : func :=
-  Func (class_qualified cx name) (cx_unit cx)
+  Func (class_qualified cx name) (cx_file cx) (cx_internal cx)
     (if sp_friend sp then "" else cx_class cx)
     (sp_static sp) (tl_const t) (tl_noexcept t) (cx_template cx ++ templates)%list
     (fst ps) (snd ps) r (tl_inits t) (tl_body t).
 
-Fixpoint p_member (n : nat) (cx : context) : parser members :=
+Fixpoint p_member (n : nat) (cx : nesting) : parser members :=
   match n with
   | O => fail "fuel: member"
   | S n =>
@@ -675,18 +677,18 @@ Fixpoint p_member (n : nat) (cx : context) : parser members :=
                    (let outside := owner_of name in
                     let cx' := if String.eqb outside name || negb (String.eqb (cx_class cx) "") then cx
                                else if String.eqb outside "Context"
-                               then Cxt (cx_prefix cx) (cx_unit cx) outside (cx_template cx) else cx in
+                               then Nesting (cx_prefix cx) (cx_file cx) (cx_internal cx) outside (cx_template cx) else cx in
                     function_of cx' sp templates (if String.eqb (cx_class cx') (cx_class cx) then name
                                                   else last_component name "") ps t k))))
                 (i <-- p_init n ;; more <-- p_more_names n ;;
                  let fields := map (fun x => Field t (fst x) (snd x)) ((name, i) :: more) in
                  ret (if String.eqb (cx_class cx) ""
                       then only_program (Program [] [] [] (map (fun f =>
-                             Global (cx_prefix cx ++ fld_name f) (cx_unit cx) t (fld_init f)) fields) [])
+                             Global (cx_prefix cx ++ fld_name f) (cx_file cx) (cx_internal cx) t (fld_init f)) fields) [])
                       else if sp_static sp then ([], fields, false, empty_program)
                       else (fields, [], false, empty_program))))) ts))
   end
-with p_class (n : nat) (cx : context) (sp : specifiers) (templates : list string) : parser members :=
+with p_class (n : nat) (cx : nesting) (sp : specifiers) (templates : list string) : parser members :=
   match n with
   | O => fail "fuel: class"
   | S n =>
@@ -694,13 +696,13 @@ with p_class (n : nat) (cx : context) (sp : specifiers) (templates : list string
       when_punct ";" (ret no_members)
         (expect "{" >>
          let full := class_qualified cx name in
-         all <-- p_members n (Cxt (cx_prefix cx) (cx_unit cx) full (cx_template cx ++ templates)) ;;
+         all <-- p_members n (Nesting (cx_prefix cx) (cx_file cx) (cx_internal cx) full (cx_template cx ++ templates)) ;;
          expect ";" >>
          let '(fields, statics, eq, inner) := all in
          ret (only_program (append_program
            (Program [] [Class full (cx_template cx ++ templates) fields statics eq] [] [] []) inner)))
   end
-with p_members (n : nat) (cx : context) : parser members :=
+with p_members (n : nat) (cx : nesting) : parser members :=
   match n with
   | O => fail "fuel: members"
   | S n => when_punct "}" (ret no_members)
@@ -723,7 +725,7 @@ Fixpoint namespace_prefix (path : list string) : string :=
   end.
 
 (* Declarations to the end of the namespace (nested) or of the file. *)
-Fixpoint p_declarations (n : nat) (nested : bool) (file : string) (cx : context) : parser program :=
+Fixpoint p_declarations (n : nat) (nested : bool) (file : string) (cx : nesting) : parser program :=
   match n with
   | O => fail "fuel: declarations"
   | S n => fun ts =>
@@ -735,11 +737,11 @@ Fixpoint p_declarations (n : nat) (nested : bool) (file : string) (cx : context)
       (on_word
         [("namespace",
           when_punct "{"
-            (a <-- p_declarations n true file (Cxt (cx_prefix cx) file "" []) ;;
+            (a <-- p_declarations n true file (Nesting (cx_prefix cx) file true "" []) ;;
              b <-- p_declarations n nested file cx ;; ret (append_program a b))
             (path <-- namespace_path n [] ;; expect "{" >>
              a <-- p_declarations n true file
-                     (Cxt (cx_prefix cx ++ namespace_prefix path) (cx_unit cx) "" []) ;;
+                     (Nesting (cx_prefix cx ++ namespace_prefix path) file (cx_internal cx) "" []) ;;
              b <-- p_declarations n nested file cx ;; ret (append_program a b)));
          ("enum", accept_word "class" >>
           x <-- identifier ;;
@@ -754,7 +756,7 @@ Fixpoint p_declarations (n : nat) (nested : bool) (file : string) (cx : context)
 
 Definition parse_file (file : string) (lines : list string) : parsed program :=
   match lex lines with
-  | Some ts => p_declarations 6000 false file (Cxt "" "" "" []) ts
+  | Some ts => p_declarations 6000 false file (Nesting "" file false "" []) ts
   | None => PErr "not a token" []
   end.
 

@@ -99,7 +99,8 @@ with label : Type :=
 
 Record func := Func {
   fn_name : string;              (* qualified inside cppl::kernel *)
-  fn_unit : string;              (* the file of an internal-linkage function, "" if external *)
+  fn_file : string;
+  fn_internal : bool;            (* in an unnamed namespace: only its own file sees it *)
   fn_class : string;             (* the class of a member, "" for a free function *)
   fn_static : bool;
   fn_const : bool;
@@ -125,7 +126,7 @@ Record class := Class {
 Record enum := Enum { enum_name : string; enum_underlying : cty; enum_items : list string }.
 
 #[warnings="-register-all"]
-Record global := Global { var_name : string; var_unit : string; var_type : cty; var_init : init }.
+Record global := Global { var_name : string; var_file : string; var_internal : bool; var_type : cty; var_init : init }.
 
 (* Everything one set of sources declares, in source order. *)
 Record program := Program {
