@@ -83,6 +83,7 @@ add_library(cppl_clang STATIC
     src/resource_places.cpp
     src/resource_values.cpp
     src/runtime_domain.cpp
+    src/selected_references.cpp
     src/selections.cpp
     src/sequence_statements.cpp
     src/sequences.cpp

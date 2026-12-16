@@ -7,8 +7,9 @@
 # names an object, the value a body that lost the aliasing would have: one from
 # before a write through the other name, a sibling's, or the source's of a
 # temporary. `object_references_refused` binds a reference to an object chosen
-# at run time, a base subobject, shared storage, an object without the
-# refinement the reference states, itself, or an element past the array's last,
+# by a condition, a refined or unreadable pointee, a base subobject, shared
+# storage, an object without the refinement the reference states, itself, or an
+# element past the array's last,
 # copies the object into a lambda, and writes and reads it unsequenced. Each is
 # refused where it is written, with no error of another function, and none may
 # be described as proven. The accepted half is driven by
@@ -77,8 +78,8 @@ unstated() {
         "this implementation cannot state as a value: $3"
 }
 
-unbound="reference 'pair' must bind a local, a parameter or the implicit object, or a member or an element of one at \
-a constant position, of its own type; this reference binding is not modeled"
+unbound="reference 'pair' must bind a local, a parameter, the implicit object or what a pointer parameter designates, \
+or a member or an element of one, of its own type; this reference binding is not modeled"
 owed="error \\[(kernel-rejection|proof-failure)\\]: this value is not shown to satisfy refinement type 'Ordered'"
 
 for standard in c++17 c++20 c++23; do
@@ -100,8 +101,8 @@ for standard in c++17 c++20 c++23; do
 
     refuse object_references_refused "$standard" \
         "$(unstated chosen 24:19 "$unbound")" \
-        "$(unstated at_term 33:19 "$unbound")" \
-        "$(unstated pointed 42:19 "reference 'pair' must bind")" \
+        "$(unstated refined_pointee 33:19 "'p' designates an object of type 'Ordered', which states a refinement")" \
+        "$(unstated pointed 42:19 "reading 'p' requires 'readable\\(p\\)'")" \
         "$(unstated base_part 50:19 "$unbound")" \
         "$(unstated shared_object 58:19 "'configured' has static storage and is not a constant")" \
         "$(unstated refined_name 65:19 "reference 'ordered' states a refinement the object it names is not declared with")" \

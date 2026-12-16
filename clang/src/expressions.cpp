@@ -439,6 +439,9 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             if (std::optional<std::string> stale = stale_borrow(locals, *binding)) {
                 return unsupported_expression(cursor, std::move(*stale));
             }
+            if (const std::optional<std::string>& unreadable = locals[*binding].unreadable) {
+                return unsupported_expression(cursor, *unreadable);
+            }
         }
         if (const std::optional<std::size_t> local = find_local(locals, referenced)) {
             if (const std::optional<CaseBinder>& binder = locals[*local].binder) {
@@ -458,9 +461,21 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         if (std::optional<Expr> whole = aggregates::object_value(cursor, referenced, locals, frame_of(signature))) {
             return std::move(*whole);
         }
-        // A reference to an object is read as the object it names.
+        // A reference to an object is read as the object it names, which, where
+        // a value selects it, is the one selected where the reference was bound.
         if (const std::optional<BoundObject> bound = bound_object(referenced)) {
-            return build_expression(bound->named, signature, locals, depth + 1);
+            if (!bound->selected()) {
+                return build_expression(bound->named, signature, locals, depth + 1);
+            }
+            if (const std::optional<std::size_t> whole = tracked_place(cursor, locals, signature)) {
+                return read_place(locals, *whole, cursor);
+            }
+            std::optional<Expr> assembled =
+                bound->access.receiver ? aggregates::receiver_value(cursor, bound->access, locals, frame_of(signature))
+                                       : aggregates::member_value(cursor, locals, frame_of(signature));
+            return assembled ? std::move(*assembled)
+                             : unsupported_expression(cursor, "'" + take(clang_getCursorSpelling(referenced)) +
+                                                                  "' names an object this body does not track whole");
         }
         if (const std::optional<std::uint32_t> position = signature.position_of(referenced)) {
             // One the body destroys is read there only member by member: whole,

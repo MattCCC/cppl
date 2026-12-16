@@ -197,6 +197,9 @@ class Walk {
 std::optional<Walk::Target> Walk::storage_of(CXCursor declaration) const {
     // A reference to an object names the object's storage.
     if (const std::optional<BoundObject> bound = bound_object(declaration)) {
+        if (bound->access.dereferenced) {
+            return Target{std::nullopt, clang_getNullCursor(), true};
+        }
         return bound->access.receiver ? Target{Key{true, 0}, clang_getNullCursor(), false}
                                       : storage_of(bound->access.declaration);
     }
@@ -207,6 +210,9 @@ std::optional<Walk::Target> Walk::storage_of(CXCursor declaration) const {
         const Local& storage =
             entry.referent.has_value() && *entry.referent < locals_.size() ? locals_[*entry.referent] : entry;
         const CXCursorKind kind = clang_getCursorKind(storage.declaration);
+        if (entry.referent.has_value() && storage.is_deref()) {
+            return Target{std::nullopt, clang_getNullCursor(), true};
+        }
         if (storage.external || storage.is_deref() || (kind != CXCursor_VarDecl && kind != CXCursor_ParmDecl)) {
             return Target{Key{true, 0}, storage.declaration, false};
         }
@@ -535,6 +541,10 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
         const CXCursorKind named = clang_getCursorKind(declaration);
         if (named == CXCursor_VarDecl || named == CXCursor_ParmDecl) {
             const std::optional<Target> storage = storage_of(declaration);
+            if (storage && storage->through_pointer) {
+                pointers_ = true;
+                return;
+            }
             if (!storage || !storage->key) {
                 unresolved_ = true;
                 return;

@@ -73,16 +73,23 @@ struct CallAccess {
 std::optional<CallAccess> call_access(CXCursor cursor);
 
 // The object a reference local of class or array type is another name for: the
-// expression that names it, and the storage that expression resolves to.
+// expression that names it, and the storage that expression resolves to, whose
+// indices that are terms had their values where the reference was bound and are
+// each given as the reference itself (`index_terms`).
 struct BoundObject {
     CXCursor named = clang_getNullCursor();
     ResolvedAccess access;
+
+    // Whether a value selects the object: the index of an element, or a pointer.
+    [[nodiscard]] bool selected() const {
+        return access.dereferenced || !access.symbolic_indices.empty();
+    }
 };
 
 std::optional<BoundObject> bound_object(CXCursor declaration);
 
 // The expression naming the object `cursor` does, where `cursor` is the name
-// of a reference local to an object; `cursor` itself otherwise.
+// of a reference local to an object no value selects; `cursor` itself otherwise.
 CXCursor referenced_object(CXCursor cursor);
 
 // Whether `cursor` selects an element of a vector, a string or a span on the
@@ -92,7 +99,12 @@ bool selects_sequence_element(CXCursor cursor);
 bool same_term(const Expr& lhs, const Expr& rhs);
 bool same_terms(const std::vector<Expr>& lhs, const std::vector<Expr>& rhs);
 
-// The value each index of `access` that is a term has here, in step order.
+// Whether `index`, one of an access, is the one a reference was bound at, given
+// as that reference.
+bool fixed_index(CXCursor index);
+
+// The value each index of `access` that is a term has here, in step order, or
+// had where the reference it is named through was bound.
 std::vector<Expr> index_terms(const ResolvedAccess& access, const Signature& signature, const Locals& locals);
 
 std::optional<std::size_t> find_deref(const Locals& locals, std::size_t pointer, std::uint32_t version,

@@ -242,6 +242,8 @@ struct StatedCapability {
 [[nodiscard]] std::expected<std::vector<Expr>, std::string> receiver_premises(
     const Receiver& receiver, const std::vector<Selection::Refinement>* known, CXCursor at);
 
+struct BoundObject;
+
 // Lowers a resolved function body into the value it returns.
 //
 // Statements are taken in program order, threading the logical version of each
@@ -505,6 +507,8 @@ struct BodyLowering {
     };
     std::optional<PointeeBounds> pointee_bounds(const ResolvedAccess& access, const StatedCapability& stated,
                                                 Capability::Kind required, const std::vector<Expr>& terms);
+    std::optional<PointeeBounds> reach_pointee(const ResolvedAccess& access, Capability::Kind required,
+                                               const std::vector<Expr>& terms);
     [[nodiscard]] std::optional<std::string> refined_pointee(CXCursor pointer) const;
     std::optional<std::size_t> resolve_symbolic_element(Locals& state, const ResolvedAccess& access);
     bool form_elements(CXCursor cursor, Locals& state, const ResolvedAccess& access);
@@ -708,6 +712,12 @@ struct BodyLowering {
     // is bound to, or an object of its own where that is a temporary.
     std::optional<Expr> lower_object_reference(CXCursor declaration, const std::string& name, const Type& type,
                                                const Locals& locals, const Branch& rest, unsigned depth);
+    // References bound to storage a value selects (selected_references.cpp).
+    std::optional<Expr> lower_selected_reference(CXCursor declaration, const std::string& name,
+                                                 const BoundObject& bound, const Locals& locals, const Branch& rest);
+    bool form_referent(CXCursor named, bool constant, Locals& state);
+    [[nodiscard]] std::optional<std::string> unreadable_referent(const Local& entry) const;
+    void revoke_references(Locals& state) const;
 
     // Objects whose type states a refinement over the whole (refined_objects.cpp):
     // each one a write left at a version its refinement was not owed of owes it

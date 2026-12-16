@@ -179,6 +179,9 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
             revoked_by = presumed_location(clang_getCursorLocation(*marker));
         }
     }
+    if (!unsafe_inside.empty()) {
+        revoke_references(frame.head);
+    }
     for (std::size_t index = 0; index < locals.size(); ++index) {
         if (written[index]) {
             frame.carried.push_back(index);

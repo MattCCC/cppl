@@ -363,6 +363,8 @@ std::optional<std::string> stale_borrow(const Locals& locals, std::size_t bindin
     const Local& entry = locals[binding];
     if (entry.destroyed)
         return "'" + entry.spelling + "' has ended its lifetime";
+    if (entry.revoked.has_value())
+        return entry.revoked;
     const bool untracked =
         entry.referent && (*entry.referent >= locals.size() || !generation_current(locals, locals[*entry.referent]));
     const auto untracked_storage = [&] {
@@ -612,11 +614,11 @@ std::optional<CXCursor> binding_expression(CXCursor declaration) {
 
 std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed);
 
-// The object `declaration` names, where it is one the resolver names without
-// reading anything that may change: a local, a parameter or the implicit
-// object, or a member or an element of one at a constant position. What a
-// pointer designates, and an element selected at a term, are the ones their
-// values named where the reference was bound, which no later access can ask.
+// The object `declaration` names: a local, a parameter, the implicit object or
+// what a pointer designates, or a member or an element of one. An element
+// selected at a term is the one its index selected where the reference was
+// bound, so the reference stands for that index: a later access has the value
+// the index had there, never the one it has where the access stands.
 std::optional<BoundObject> bound_through(CXCursor declaration, unsigned followed) {
     if (followed > kMaxPlaceDepth) {
         return std::nullopt;
@@ -626,9 +628,10 @@ std::optional<BoundObject> bound_through(CXCursor declaration, unsigned followed
         return std::nullopt;
     }
     std::optional<ResolvedAccess> access = resolve_through(*named, followed + 1);
-    if (!access || access->dereferenced || !access->symbolic_indices.empty()) {
+    if (!access) {
         return std::nullopt;
     }
+    std::ranges::fill(access->symbolic_indices, declaration);
     return BoundObject{*named, std::move(*access)};
 }
 
@@ -667,7 +670,7 @@ CXCursor referenced_object(CXCursor cursor) {
             break;
         }
         const std::optional<BoundObject> bound = bound_object(clang_getCursorReferenced(name));
-        if (!bound) {
+        if (!bound || bound->selected()) {
             break;
         }
         cursor = bound->named;
@@ -780,14 +783,15 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
             if (!bound) {
                 return finish(cursor, dereferenced);
             }
-            if (dereferenced && bound->access.receiver) {
+            if (dereferenced && (bound->access.receiver || bound->access.dereferenced)) {
                 return std::nullopt;
             }
             in_step_order();
             ResolvedAccess reached = std::move(bound->access);
             reached.path.insert(reached.path.end(), path.begin(), path.end());
-            reached.dereferenced = dereferenced;
-            reached.symbolic_indices = std::move(symbolic);
+            number_symbolic_steps(reached.path);
+            reached.dereferenced = reached.dereferenced || dereferenced;
+            reached.symbolic_indices.insert(reached.symbolic_indices.end(), symbolic.begin(), symbolic.end());
             reached.extents.insert(reached.extents.end(), extents.begin(), extents.end());
             reached.library_array = reached.library_array || library_array;
             if (clang_Cursor_isNull(selected) == 0) {
@@ -1008,11 +1012,28 @@ bool same_term(const Expr& lhs, const Expr& rhs) {
     return false;
 }
 
+bool fixed_index(CXCursor index) {
+    return clang_getCursorKind(index) == CXCursor_VarDecl;
+}
+
 std::vector<Expr> index_terms(const ResolvedAccess& access, const Signature& signature, const Locals& locals) {
     std::vector<Expr> terms;
     terms.reserve(access.symbolic_indices.size());
-    for (const CXCursor index : access.symbolic_indices) {
-        terms.push_back(build_expression(index, signature, locals, 0));
+    for (std::size_t position = 0; position < access.symbolic_indices.size(); ++position) {
+        const CXCursor index = access.symbolic_indices[position];
+        if (!fixed_index(index)) {
+            terms.push_back(build_expression(index, signature, locals, 0));
+            continue;
+        }
+        // The indices a reference was bound at come first of the access's.
+        const auto bound = std::ranges::find_if(locals.rbegin(), locals.rend(), [&](const Local& entry) {
+            return entry.fixes_indices && clang_equalCursors(entry.declaration, index) != 0;
+        });
+        terms.push_back(bound != locals.rend() && position < bound->index_value.size()
+                            ? bound->index_value[position]
+                            : unsupported_expression(index, "reference '" +
+                                                                bridge::take(clang_getCursorSpelling(index)) +
+                                                                "' is not bound where it is used"));
     }
     return terms;
 }
