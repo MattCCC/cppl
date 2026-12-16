@@ -36,8 +36,7 @@ Local Open Scope exec_scope.
 #[local] Arguments put : simpl never.
 #[local] Arguments drop : simpl never.
 #[local] Arguments pointed : simpl never.
-#[local] Arguments function_named : simpl never.
-#[local] Arguments class_of : simpl never.
+#[local] Arguments call_member : simpl never.
 #[local] Arguments hmethod : simpl never.
 #[local] Arguments dereference_heap : simpl never.
 
@@ -46,7 +45,6 @@ Local Open Scope exec_scope.
 #[local] Arguments refreshed : simpl never.
 #[local] Arguments forwarding : simpl never.
 #[local] Arguments class_templates : simpl never.
-#[local] Arguments named : simpl never.
 #[local] Arguments blank : simpl never.
 
 (* A key after the node's: insert into the right subtree, then rebalance. *)

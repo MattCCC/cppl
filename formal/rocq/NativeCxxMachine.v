@@ -391,19 +391,6 @@ Definition order_int (k : ikind) (x : Z) (l : ikind) (y : Z) : exec value :=
   | Some c => ret (VOrder (Z.compare (convert c x) (convert c y)))
   | None => undefined
   end.
-Definition same_place (p q : place) : bool :=
-  Nat.eqb (root p) (root q) &&
-  (fix go (a b : list step) := match a, b with
-     | [], [] => true
-     | x :: a, y :: b => match x, y with
-         | PField f, PField g => Pos.eqb f g
-         | PAlt i, PAlt j | PIdx i, PIdx j | PRow i, PRow j => Nat.eqb i j
-         | PSome, PSome | PError, PError | POwn, POwn => true
-         | _, _ => false
-         end && go a b
-     | _, _ => false
-     end) (path p) (path q).
-
 Definition equality (x y : value) : exec bool :=
   match x, y with
   | VInt k a, VInt l b =>

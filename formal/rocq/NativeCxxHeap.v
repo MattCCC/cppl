@@ -1,7 +1,7 @@
 (* Raw storage: the meaning of the constructs of frame_buffer.hpp and
-   ordered_table.hpp, run on their trees in the parsed program, below the level
-   at which NativeCxxSemantics treats the two containers as a vector and an
-   ordered map.
+   ordered_table.hpp, run on their trees in the elaborated program, below the
+   level at which NativeCxxSemantics treats the two containers as a vector and
+   an ordered map. A call names the function that overload resolution chose.
 
    Storage from an allocator is a cell of its own, added at the oldest end of
    the store so that the cells of locals stay a stack. Its slots are `vacant`
@@ -81,9 +81,6 @@ Definition henv := list (string * hbinding).
 Definition this_of (env : henv) : option place :=
   match assoc "this" env with Some (HLvalue _ p) => Some p | _ => None end.
 Definition is_pack (p : param) : bool := match par_type p with TyPack _ => true | _ => false end.
-Definition takes_args (f : func) (n : nat) : bool :=
-  if existsb is_pack (fn_params f) then Nat.leb (List.length (fn_params f) - 1) n
-  else Nat.eqb (List.length (fn_params f)) n.
 Fixpoint bind_all (xs : list string) (ps : list place) (env : henv) : option henv :=
   match xs, ps with
   | [], [] => Some env
@@ -103,13 +100,22 @@ Variable less : precedes.               (* Less{}(a, b) *)
 Variable functions : list (positive * func).
 Variable call : positive -> list rv -> exec rv.
 
+(* [temp.local]/1: in a class template its own name, without arguments, is the
+   instance at hand; so it is in the classes inside it. *)
+Definition injected (sc : scope) (n : string) : option sym :=
+  if String.eqb (sc_class sc) n || String.prefix (n ++ "::") (sc_class sc) then intern N n else None.
 Fixpoint htype (depth : nat) (sc : scope) (t : cty) : option rty :=
   match depth with
   | O => None
   | S d =>
       match t with
       | TyConst u | TyRef u | TyRRef u | TyPack u => htype d sc u
-      | TyName n [] => match assoc n inst with Some u => Some u | None => resolved N sc t end
+      | TyName n [] =>
+          match assoc n inst, injected sc n with
+          | Some u, _ => Some u
+          | None, Some c => Some (RClass c)
+          | None, None => resolved N sc t
+          end
       | TyName "std::pair" [a; b] =>
           match htype d sc a, htype d sc b with Some a, Some b => Some (RPair a b) | _, _ => None end
       | _ => resolved N sc t
@@ -131,31 +137,6 @@ Definition forwarding (f : func) (t : cty) : bool :=
   | TyRRef (TyName u []) | TyPack (TyRRef (TyName u [])) =>
       member_of u (fn_template f) && negb (member_of u (class_templates (fn_class f)))
   | _ => false
-  end.
-(* Overloads: an lvalue prefers T&, an rvalue T&&. *)
-Definition prefers (f : func) (t : cty) (r : rv) : bool :=
-  match t, r with
-  | TyRef _, RLoc _ => true
-  | TyRef _, _ => false
-  | TyRRef _, RLoc _ => forwarding f t
-  | _, _ => true
-  end.
-Fixpoint prefers_all (f : func) (ps : list param) (rs : list rv) : bool :=
-  match ps, rs with
-  | p :: ps, r :: rs => if is_pack p then true else prefers f (par_type p) r && prefers_all f ps rs
-  | _, _ => true
-  end.
-Definition named (name : string) (n : nat) : list (positive * func) :=
-  filter (fun g => String.eqb (fn_name (snd g)) name && defined (snd g) && takes_args (snd g) n) functions.
-Definition choose_function (cs : list (positive * func)) (args : list rv) : option (positive * func) :=
-  match cs with
-  | [c] => Some c
-  | _ => find (fun c => prefers_all (snd c) (fn_params (snd c)) args) cs
-  end.
-Definition function_named (sc : scope) (f : string) (n : nat) : list (positive * func) :=
-  match first_some (fun pre => match named (pre ++ f) n with [] => None | l => Some l end) (sc_enclosing sc) with
-  | Some l => l
-  | None => []
   end.
 Definition class_of (c : sym) : option class :=
   find (fun k => match intern N (cls_name k) with Some d => Pos.eqb c d | None => false end) (prg_classes P).
@@ -215,12 +196,22 @@ Definition construct_at (p : value) (r : rv) : exec value :=
 Definition destroy_at (p : value) : exec unit :=
   q <- pointed p ; old <- peek q ; if is_vacant old then undefined else store false q vacant.
 
+(* An object with a std::unique_ptr in it, full or empty: the language makes no
+   copy of it. A copy that a class writes itself is a call of its constructor,
+   which the elaboration puts in the tree. *)
+Fixpoint holds_unique_ptr (v : value) : bool :=
+  match v with
+  | VUniq None | VUniq (Some (VPtr _)) => true
+  | VObj _ fs => (fix any (fs : list (sym * value)) : bool := match fs with [] => false | (_, x) :: fs => holds_unique_ptr x || any fs end) fs
+  | _ => false
+  end.
 (* Initialization from an expression; moving a unique_ptr leaves it empty. *)
 Definition hobtain (r : rv) : exec value :=
   match r with
   | RMove p => v <- load p ;
                match v with VUniq _ => store false p (VUniq None) ;; ret v | _ => obtain refuse r end
-  | _ => obtain refuse r
+  | RLoc p => v <- load p ; if holds_unique_ptr v then undefined else copy refuse v
+  | RVal v => ret v
   end.
 Definition hinto (t : rty) (r : rv) : exec value := v <- hobtain r ; initialize refuse layout t v.
 Definition htruth (r : rv) : exec bool := v <- read r ; truthy v.
@@ -265,26 +256,12 @@ Definition name (sc : scope) (env : henv) (x : string) : exec rv :=
 Definition dereference_heap (r : rv) : exec rv :=
   v <- read r ;
   match v with
-  | VObj c _ =>
-      match class_of c with
-      | Some k => match named (cls_name k ++ "::operator*") 0 with [(i, _)] => call i [r] | _ => undefined end
-      | None => undefined
-      end
+  | VObj _ _ => undefined      (* a class's operator* is called by its number *)
   | _ => q <- pointed v ; ret (RLoc q)
   end.
-(* new Node(args...): the allocation, then the constructor. *)
-Definition make_node (sc : scope) (t : cty) (rs : list rv) : exec value :=
-  match htyped sc t with
-  | Some (RClass c) =>
-      match class_of c with
-      | Some k => match choose_function (named (cls_name k ++ "::constructor") (List.length rs)) rs with
-                  | Some (i, _) => allocate refuse ;; r <- call i rs ; v <- read r ; a <- new_cell v ; ret (owner a)
-                  | None => undefined
-                  end
-      | None => undefined
-      end
-  | _ => undefined
-  end.
+(* new Node(args...): the allocation, then constructor i. *)
+Definition make_node (i : positive) (rs : list rv) : exec value :=
+  allocate refuse ;; r <- call i rs ; v <- read r ; a <- new_cell v ; ret (owner a).
 (* The element type of a std::allocator member. *)
 Definition allocator_of (t : option cty) : option cty :=
   match t with Some (TyName n [u]) => if String.eqb n "std::allocator" then Some u else None | _ => None end.
@@ -309,17 +286,10 @@ Definition hmethod (m : string) (r : rv) (rs : list rv) : exec rv :=
         | _, _ => undefined
         end
       else undefined
-  | VObj c _ =>
-      match class_of c with
-      | Some k => match choose_function (named (cls_name k ++ "::" ++ m) (List.length rs)) rs with
-                  | Some (i, _) => call i (r :: rs)
-                  | None => undefined
-                  end
-      | None => undefined
-      end
   | _ => undefined
   end.
-Definition hcall_named (sc : scope) (env : henv) (f : string) (targs : list cty) (rs : list rv) : exec rv :=
+(* The library functions the two headers call. *)
+Definition hcall_named (sc : scope) (f : string) (targs : list cty) (rs : list rv) : exec rv :=
   if String.eqb f "std::construct_at" then
     match rs with [a; b] => p <- read a ; v <- construct_at p b ; ret (RVal v) | _ => undefined end
   else if String.eqb f "std::destroy_at" then
@@ -339,22 +309,7 @@ Definition hcall_named (sc : scope) (env : henv) (f : string) (targs : list cty)
     match rs with [RLoc p] => ret (RVal (VPtr (Some p))) | _ => undefined end
   else if String.eqb f "assert" then
     match rs with [a] => b <- htruth a ; if b then ret (RVal VUnit) else terminate | _ => undefined end
-  else if String.eqb f "std::make_unique" then
-    match targs with [t] => v <- make_node sc t rs ; ret (RVal v) | _ => undefined end
-  else
-    match choose_function (function_named sc f (List.length rs)) rs with
-    | Some (i, g) =>
-        if String.eqb (fn_class g) "" || fn_static g then call i rs
-        else match this_of env with Some p => call i (RLoc p :: rs) | None => undefined end
-    | None =>
-        match scoped_lookup (fun full => look (nm_classes N) full) sc f with
-        | Some k => match choose_function (named (cls_name k ++ "::constructor") (List.length rs)) rs with
-                    | Some (i, _) => call i rs
-                    | None => undefined
-                    end
-        | None => undefined
-        end
-    end.
+  else undefined.
 Definition span_of (p n : value) : exec value :=
   match p, n with
   | VPtr (Some (Place a None [PIdx i])), VInt _ z =>
@@ -489,7 +444,17 @@ Fixpoint heval (sc : scope) (env : henv) (e : expr) {struct e} : exec rv :=
             end
         | _ => undefined
         end
-      else rs <- args es ; hcall_named sc env f targs rs
+      else if String.eqb f "std::make_unique" then
+        match es with
+        | [ECall (EFunction i) es] => rs <- args es ; v <- make_node i rs ; ret (RVal v)
+        | _ => undefined
+        end
+      else rs <- args es ; hcall_named sc f targs rs
+  | ECall (EFunction i) es => rs <- args es ; call i rs
+  | ECall (EMethod a through c i) es =>
+      r <- heval sc env a ;
+      o <- (if through then v <- read r ; q <- pointed v ; ret (RLoc q) else ret r) ;
+      rs <- args es ; call_member call c i o rs
   | ECall (EMember a m) es =>
       match a with
       | EId x _ =>
@@ -520,11 +485,13 @@ Fixpoint hstmt (sc : scope) (kind : result_kind) (current : option exception_kin
   | SBlock a => then_ (hstmt sc kind current env a (fun _ => ret CNext)) (k env)
   | SExpr e => _ <- heval sc env e ; k env
   | SDecl t x i =>
+      if is_reference t then undefined else    (* no container declares a local reference *)
       match htyped sc t with
       | Some u => v <- hinit sc env u i ; local v (fun p => k ((x, HObj (declared u v) p) :: env))
       | None => undefined
       end
-  | SBind _ xs e =>
+  | SBind t xs e =>
+      if is_reference t then undefined else
       r <- heval sc env e ; v <- hobtain r ;
       with_cell v (fun p => ps <- members_of p ;
         match bind_all xs ps env with Some env => k env | None => undefined end)
@@ -696,6 +663,9 @@ Definition hrun (f : func) (args : list rv) : exec rv :=
   | _, _ => undefined
   end.
 
+(* A class has one destructor. *)
+Definition destructor_of (c : string) : option positive :=
+  option_map fst (find (fun g => String.eqb (fn_name (snd g)) (c ++ "::~") && defined (snd g)) functions).
 (* The implicit end of an object's lifetime: its destructor, then its members in reverse. *)
 Definition destroy (p : place) : exec unit :=
   v <- peek p ;
@@ -703,7 +673,7 @@ Definition destroy (p : place) : exec unit :=
   | VObj c _ =>
       match class_of c with
       | Some k =>
-          (match named (cls_name k ++ "::~") 0 with [(i, _)] => _ <- call i [RLoc p] ; ret tt | _ => ret tt end) ;;
+          (match destructor_of (cls_name k) with Some i => _ <- call i [RLoc p] ; ret tt | None => ret tt end) ;;
           w <- peek p ;
           match w with
           | VObj _ gs =>
@@ -732,19 +702,18 @@ Definition move_members (p : place) : exec value :=
 End Heap.
 
 (* The functions of a program, each call one deeper. *)
-Fixpoint heap_at (P : program) (N : names) (layout : sym -> option (list (sym * rty * option value)))
+Fixpoint heap_at (N : names) (layout : sym -> option (list (sym * rty * option value)))
     (refuse : nat -> nat -> bool) (inst : list (string * rty)) (width : Z) (less : precedes)
     (functions : list (positive * func)) (depth : nat) (i : positive) (args : list rv) : exec rv :=
   match depth with
   | O => diverge
   | S depth =>
       match table_lookup i functions with
-      | Some f => hrun P N layout refuse inst width less functions
-                    (heap_at P N layout refuse inst width less functions depth) f args
+      | Some f => hrun N layout refuse inst width less (heap_at N layout refuse inst width less functions depth) f args
       | None => undefined
       end
   end.
-Definition heap_run (P : program) (N : names) (layout : sym -> option (list (sym * rty * option value)))
+Definition heap_run (N : names) (layout : sym -> option (list (sym * rty * option value)))
     (refuse : nat -> nat -> bool) (inst : list (string * rty)) (width : Z) (less : precedes)
     (functions : list (positive * func)) (i : positive) (args : list rv) : exec rv := fun d =>
-  heap_at P N layout refuse inst width less functions d i args d.
+  heap_at N layout refuse inst width less functions d i args d.

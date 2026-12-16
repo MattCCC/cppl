@@ -25,10 +25,10 @@ Proof. intros refuse i args M n P X H. apply wp_enter, H. Qed.
 Declare Reduction residual := lazy -[
   kernel ret undefined diverge raise chain catching quiet with_cell destroying allocate grow load peek store part read located
   copy obtain moved_from initialize into bind_reference store_converted assign_from truthy equality binary compound prefix_unary cast pointee
-  subscript holds get_if get_alternative visit map_emplace map_find map_erase map_subscript call_method observe to_string
+  subscript holds get_if get_alternative visit_instances map_emplace map_find map_erase map_subscript call_method observe to_string
   make_unique make_shared ordering bit_width limit_max extremum overflowing swap merge repeat for_each elements members_of
   then_ anchor run_groups select_default switch recursive kernel_layout coerce blank fresh has_type
-  field_access member truth dereference arrow index_any method_call finish with_order argument_values choose construct
+  field_access member truth dereference arrow index_any call_member finish with_order construct
   VBool VSize enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number].
 
 (* The body of a function for any arguments; then the arguments. *)
@@ -179,8 +179,8 @@ Ltac gives_tac :=
   | H : gives ?M ?r _ |- gives _ ?r _ => refine (gives_extends M _ r _ H _); extends_tac
   end.
 
-Lemma wp_truth_bool : forall layout call us b (Q : state -> bool -> Prop) E s,
-  Q s b -> wp (truth layout call us (RVal (VBool b))) Q E s.
+Lemma wp_truth_bool : forall call us b (Q : state -> bool -> Prop) E s,
+  Q s b -> wp (truth call us (RVal (VBool b))) Q E s.
 Proof. intros. unfold truth. apply wp_chain_ret. apply wp_truthy_bool. assumption. Qed.
 
 Lemma wp_equal_enums : forall refuse e x y (Q : state -> value -> Prop) E s,
@@ -379,6 +379,15 @@ Ltac open m Q E s :=
 Lemma wp_initialize_same : forall refuse t v (Q : state -> value -> Prop) E s,
   initialize refuse kernel_layout t v = ret v -> Q s v -> wp (initialize refuse kernel_layout t v) Q E s.
 Proof. intros refuse t v Q E s H K. rewrite H. apply wp_ret, K. Qed.
+(* A call of a member function on an object of the class the function belongs to. *)
+Definition has_class (M : heap) (p : place) (c : sym) : Prop := exists fs, fetch M p = Some (VObj c fs).
+Lemma wp_call_object : forall call c i p args (Q : state -> rv -> Prop) E M n,
+  has_class M p c -> wp (call i (RLoc p :: args)) Q E (State M n) -> wp (call_member call c i (RLoc p) args) Q E (State M n).
+Proof.
+  intros call c i p args Q E M n [fs F] H. unfold call_member. apply wp_chain. eapply wp_peek; [exact F|].
+  cbv beta iota. rewrite Pos.eqb_refl. exact H.
+Qed.
+Create HintDb kernel_objects.
 Ltac whole v := lazymatch v with enc_ty _ => idtac | enc_of_term _ => idtac | enc_of_prop _ => idtac | VVec _ _ => idtac end.
 Ltac initialize_tac t v Q E s refuse :=
   let r := eval objects in (initialize refuse kernel_layout t v) in
@@ -498,7 +507,7 @@ Ltac step :=
     | obtain _ ?r => is_var r;
         first [ eapply wp_obtain_scalar; [gives_here | cbn [memory]; extends_tac | reflexivity | reflexivity | cbv beta iota]
               | eapply wp_obtain; [gives_here | extends_tac | reflexivity | copying_tac | | |]; cbv beta iota ]
-    | truth _ _ _ (RVal (VBool _)) => apply wp_truth_bool; cbv beta iota
+    | truth _ _ (RVal (VBool _)) => apply wp_truth_bool; cbv beta iota
     | truthy (VBool _) => apply wp_truthy_bool; cbv beta iota
     | binary ?r ?op (VSize ?x) ?y => change (wp (binary r op (VInt (KU 64) (Z.of_nat x)) y) Q E s); rewrite ?length_map
     | binary ?r ?op ?x (VSize ?y) => change (wp (binary r op x (VInt (KU 64) (Z.of_nat y))) Q E s); rewrite ?length_map
@@ -561,6 +570,8 @@ Ltac step :=
                   eapply (wp_anchor M); [fetch_tac | cbn [memory]; extends_tac
                     | let q := fresh "q" in let F := fresh "F" in let R := fresh "R" in let P := fresh "P" in
                       intros q F R P; cbv beta iota] end ]
+    | call_member _ _ _ _ _ =>
+        first [eapply wp_call_object; [cbn [memory]; solve [auto 1 with kernel_objects nocore] | cbv beta iota] | open m Q E s]
     | kernel ?r (fst (?i, _)) ?args => change (wp (kernel r i args) Q E s)
     | kernel _ ?i _ =>
         first [ let H := fresh in assert (H : inlined i) by solve [auto 1 with inlined_functions nocore]; clear H; enter | 

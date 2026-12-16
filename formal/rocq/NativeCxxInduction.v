@@ -31,6 +31,8 @@ Hypothesis HCond : forall c a b, E c -> E a -> E b -> E (ECond c a b).
 Hypothesis HCast : forall t a, E a -> E (ECast t a).
 Hypothesis HExpand : forall a, E a -> E (EExpand a).
 Hypothesis HLambda : forall cs ps r b, S b -> E (ELambda cs ps r b).
+Hypothesis HFunction : forall i, E (EFunction i).
+Hypothesis HMethod : forall a t c i, E a -> E (EMethod a t c i).
 
 Hypothesis HSkip : S SSkip.
 Hypothesis HSeq : forall a b, S a -> S b -> S (SSeq a b).
@@ -85,6 +87,8 @@ Fixpoint expr_cases (e : expr) : E e :=
   | ECast t a => HCast t a (expr_cases a)
   | EExpand a => HExpand a (expr_cases a)
   | ELambda cs ps r b => HLambda cs ps r b (stmt_cases b)
+  | EFunction i => HFunction i
+  | EMethod a t c i => HMethod a t c i (expr_cases a)
   end
 with stmt_cases (s : stmt) : S s :=
   let all := fix all (es : list expr) : Forall E es :=

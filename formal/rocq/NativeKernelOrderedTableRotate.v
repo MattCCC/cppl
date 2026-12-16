@@ -36,8 +36,7 @@ Local Open Scope exec_scope.
 #[local] Arguments put : simpl never.
 #[local] Arguments drop : simpl never.
 #[local] Arguments pointed : simpl never.
-#[local] Arguments function_named : simpl never.
-#[local] Arguments class_of : simpl never.
+#[local] Arguments call_member : simpl never.
 #[local] Arguments hmethod : simpl never.
 #[local] Arguments dereference_heap : simpl never.
 
@@ -120,15 +119,15 @@ Proof.
   change (put a v ((b, c) :: M)) with (if Nat.eqb a b then (b, Cell (generation c) v) :: M else (b, c) :: put a v M).
   destruct (Nat.eqb a b); cbn; f_equal; auto.
 Qed.
-Lemma wp_get_owner : forall P N fs call M q a (Q : state -> rv -> Prop) E n,
+Lemma wp_get_owner : forall M q a (Q : state -> rv -> Prop) E n,
   fetch M q = Some (owner a) -> Q (State M n) (RVal (VPtr (Some (at_cell a)))) ->
-  wp (hmethod P N fs call "get" (RLoc q) []) Q E (State M n).
+  wp (hmethod "get" (RLoc q) []) Q E (State M n).
 Proof.
   intros. unfold hmethod. apply wp_chain. eapply wp_read_place; [exact H | reflexivity |]. cbn. apply wp_ret. exact H0.
 Qed.
-Lemma wp_deref_owner : forall P N fs call M q a (Q : state -> rv -> Prop) E n,
+Lemma wp_deref_owner : forall M q a (Q : state -> rv -> Prop) E n,
   fetch M q = Some (owner a) -> Q (State M n) (RLoc (at_cell a)) ->
-  wp (dereference_heap P N fs call (RLoc q)) Q E (State M n).
+  wp (dereference_heap (RLoc q)) Q E (State M n).
 Proof.
   intros. unfold dereference_heap. apply wp_chain. eapply wp_read_place; [exact H | reflexivity |]. cbn.
   apply wp_chain. apply wp_pointed_owner. apply wp_ret. exact H0.
@@ -200,9 +199,9 @@ Ltac ostep1 :=
   | |- wp (hassign _ _ _ (RMove _)) _ _ _ => eapply wp_hassign_owner_move; [ofetch | oassign | ofetch | oassign |]
   | |- wp (deleting (VUniq None)) _ _ _ => apply wp_deleting_none
   | |- wp (hassign _ _ _ (RLoc _)) _ _ _ => eapply wp_hassign_pointer; [ofetch | ofetch | oassign |]
-  | |- wp (hmethod _ _ _ _ "get" (RLoc _) []) _ _ _ => first [eapply wp_get_owner; [ofetch |] | eapply wp_get; [ofetch |]]
+  | |- wp (hmethod "get" (RLoc _) []) _ _ _ => first [eapply wp_get_owner; [ofetch |] | eapply wp_get; [ofetch |]]
   | |- wp (hassign _ _ _ (RVal (VPtr _))) _ _ _ => eapply wp_hassign_pointer_value; [ofetch | oassign |]
-  | |- wp (dereference_heap _ _ _ _ (RLoc _)) _ _ _ => eapply wp_deref_owner; [ofetch |]
+  | |- wp (dereference_heap (RLoc _)) _ _ _ => eapply wp_deref_owner; [ofetch |]
   | |- wp (copy _ (VInt _ _)) _ _ _ => apply wp_copy_any; unfold copied
   | |- wp (peek _) _ _ _ => eapply wp_peek; [ofetch |]
   | |- popping _ _ _ _ => repeat (first [rewrite put_cons_ne by lia | rewrite put_cons_eq]); cbn [popping memory next generation]; split; [reflexivity|]
@@ -211,7 +210,7 @@ Ltac ostep1 :=
       eapply wp_compare_ints; [exact (eq_refl (Some (KI 32))) | apply in_i32; lia | apply in_i32; lia | reflexivity |]
   | _ => tgo1'
   end.
-Ltac tstep := repeat (first [ostep1 | progress resolve_calls]; cbn).
+Ltac tstep := repeat (ostep1; cbn).
 (* The root of t, if any, is a node with the recorded height of t. *)
 Definition heighted (M : heap) (t : tree) : Prop :=
   match t with

@@ -15,14 +15,12 @@ Hypothesis others : forall e, e <> AllocationFailure -> allowed e.
 Hypothesis throwing : allowed AllocationFailure.
 Variables near far : nat.
 Hypothesis nearer : near <= far.
-Variable P : program.
 Variable N : names.
 Variable layout : sym -> option (list (sym * rty * option value)).
 Variable inst : list (string * rty).
 Variable width : Z.
 Variable less : precedes.
 Hypothesis ordered : forall a b, follows allowed near far (less a b) (less a b).
-Variable functions : list (positive * func).
 Variables call call' : positive -> list rv -> exec rv.
 Hypothesis calls : forall i args, follows allowed near far (call i args) (call' i args).
 
@@ -85,29 +83,29 @@ Lemma follows_name : forall sc env x, follows allowed near far (name N sc env x)
 Proof. intros sc env x. unfold name. follow. Qed.
 Local Hint Resolve follows_hinto follows_htruth follows_hassign follows_combine follows_select follows_name : runs.
 Lemma follows_dereference_heap : forall r,
-  follows allowed near far (dereference_heap P N functions call r) (dereference_heap P N functions call' r).
+  follows allowed near far (dereference_heap r) (dereference_heap r).
 Proof. intros r. unfold dereference_heap. follow. Qed.
-Lemma follows_make_node : forall sc t rs,
-  follows allowed near far (make_node P N refuse inst functions call sc t rs) (make_node P N refuse inst functions call' sc t rs).
-Proof. intros sc t rs. unfold make_node. follow. Qed.
+Lemma follows_make_node : forall i rs, follows allowed near far (make_node refuse call i rs) (make_node refuse call' i rs).
+Proof. intros i rs. unfold make_node. follow. Qed.
 Lemma follows_hallocator : forall sc u m rs,
   follows allowed near far (hallocator N refuse inst width sc u m rs) (hallocator N refuse inst width sc u m rs).
 Proof. intros sc u m rs. unfold hallocator. follow. Qed.
 Lemma follows_hmethod : forall m r rs,
-  follows allowed near far (hmethod P N functions call m r rs) (hmethod P N functions call' m r rs).
+  follows allowed near far (hmethod m r rs) (hmethod m r rs).
 Proof. intros m r rs. unfold hmethod. follow. Qed.
 Local Hint Resolve follows_dereference_heap follows_make_node follows_hallocator follows_hmethod : runs.
-Lemma follows_hcall_named : forall sc env f ts rs,
-  follows allowed near far (hcall_named P N layout refuse inst functions call sc env f ts rs)
-    (hcall_named P N layout refuse inst functions call' sc env f ts rs).
-Proof. intros sc env f ts rs. unfold hcall_named. follow. Qed.
+Lemma follows_hcall_named : forall sc f ts rs,
+  follows allowed near far (hcall_named N layout refuse inst sc f ts rs) (hcall_named N layout refuse inst sc f ts rs).
+Proof. intros sc f ts rs. unfold hcall_named. follow. Qed.
+Lemma follows_call_member_heap : forall c i o rs, follows allowed near far (call_member call c i o rs) (call_member call' c i o rs).
+Proof. intros c i o rs. unfold call_member. follow. Qed.
 Lemma follows_span_of : forall p n, follows allowed near far (span_of p n) (span_of p n).
 Proof. intros p n. unfold span_of, block_length. follow. Qed.
-Local Hint Resolve follows_hcall_named follows_span_of : runs.
+Local Hint Resolve follows_hcall_named follows_call_member_heap follows_span_of : runs.
 
 Definition heap_evaluates (e : expr) : Prop := forall sc env,
-  follows allowed near far (heval P N layout refuse inst width less functions call sc env e)
-    (heval P N layout refuse inst width less functions call' sc env e).
+  follows allowed near far (heval N layout refuse inst width less call sc env e)
+    (heval N layout refuse inst width less call' sc env e).
 
 Lemma heap_arguments : forall sc env es, Forall heap_evaluates es ->
   follows allowed near far
@@ -116,33 +114,33 @@ Lemma heap_arguments : forall sc env es, Forall heap_evaluates es ->
       | [] => ret []
       | EExpand (ECall (EId _ _) [EId x _]) :: es =>
           match assoc x env with Some (HPack rs) => rest <- args es ; ret (rs ++ rest)%list | _ => undefined end
-      | e :: es => r <- heval P N layout refuse inst width less functions call sc env e ; rest <- args es ; ret (r :: rest)
+      | e :: es => r <- heval N layout refuse inst width less call sc env e ; rest <- args es ; ret (r :: rest)
       end) es)
     ((fix args (es : list expr) : exec (list rv) :=
       match es with
       | [] => ret []
       | EExpand (ECall (EId _ _) [EId x _]) :: es =>
           match assoc x env with Some (HPack rs) => rest <- args es ; ret (rs ++ rest)%list | _ => undefined end
-      | e :: es => r <- heval P N layout refuse inst width less functions call' sc env e ; rest <- args es ; ret (r :: rest)
+      | e :: es => r <- heval N layout refuse inst width less call' sc env e ; rest <- args es ; ret (r :: rest)
       end) es).
 Proof.
   intros sc env es H. induction H as [|e es He Hs IH]; [apply follows_ret|].
   assert (Step : follows allowed near far
-    (r <- heval P N layout refuse inst width less functions call sc env e ;
+    (r <- heval N layout refuse inst width less call sc env e ;
      rest <- (fix args (es : list expr) : exec (list rv) :=
       match es with
       | [] => ret []
       | EExpand (ECall (EId _ _) [EId x _]) :: es =>
           match assoc x env with Some (HPack rs) => rest <- args es ; ret (rs ++ rest)%list | _ => undefined end
-      | e :: es => r <- heval P N layout refuse inst width less functions call sc env e ; rest <- args es ; ret (r :: rest)
+      | e :: es => r <- heval N layout refuse inst width less call sc env e ; rest <- args es ; ret (r :: rest)
       end) es ; ret (r :: rest))
-    (r <- heval P N layout refuse inst width less functions call' sc env e ;
+    (r <- heval N layout refuse inst width less call' sc env e ;
      rest <- (fix args (es : list expr) : exec (list rv) :=
       match es with
       | [] => ret []
       | EExpand (ECall (EId _ _) [EId x _]) :: es =>
           match assoc x env with Some (HPack rs) => rest <- args es ; ret (rs ++ rest)%list | _ => undefined end
-      | e :: es => r <- heval P N layout refuse inst width less functions call' sc env e ; rest <- args es ; ret (r :: rest)
+      | e :: es => r <- heval N layout refuse inst width less call' sc env e ; rest <- args es ; ret (r :: rest)
       end) es ; ret (r :: rest))).
   { apply follows_chain; [apply He|]. intros r. apply follows_chain; [exact IH | intros rest; apply follows_ret]. }
   destruct e; try exact Step. destruct e; try exact Step. destruct e; try exact Step.
@@ -154,11 +152,11 @@ Ltac heap_pieces := repeat (cbv beta iota zeta; first [assumption | solve [eauto
 
 (* The callee of a member call is evaluated on its own. *)
 Definition heap_expression (e : expr) : Prop :=
-  heap_evaluates e /\ match e with EMember a _ => heap_evaluates a | _ => True end.
+  heap_evaluates e /\ match e with EMember a _ | EMethod a _ _ _ => heap_evaluates a | ECall _ es => Forall heap_evaluates es | _ => True end.
 
 Ltac sub_eval := lazymatch goal with
-  | H : heap_expression ?a |- follows _ _ _ (heval _ _ _ _ _ _ _ _ _ _ _ ?a) _ => apply (proj1 H)
-  | H : forall x, In x _ -> heap_expression x |- follows _ _ _ (heval _ _ _ _ _ _ _ _ _ _ _ ?a) _ =>
+  | H : heap_expression ?a |- follows _ _ _ (heval _ _ _ _ _ _ _ _ _ ?a) _ => apply (proj1 H)
+  | H : forall x, In x _ -> heap_expression x |- follows _ _ _ (heval _ _ _ _ _ _ _ _ _ ?a) _ =>
       apply (proj1 (H a ltac:(cbn [In]; tauto)))
   end.
 Ltac heap_step := first [assumption | sub_eval | apply follows_undefined | apply follows_ret | apply follows_take_arm | follow_step].
@@ -172,36 +170,44 @@ Proof.
   enough (H : (forall e, heap_expression e) /\ (forall s : stmt, True) /\ (forall i : init, True) /\ (forall c : condition, True))
     by (intros e; exact (proj1 (proj1 H e))).
   apply syntax_induction; intros; try exact I;
-    (split; [unfold heap_evaluates; intros sc env; cbn [heval] | first [exact I | exact (proj1 H)]]).
+    (split; [unfold heap_evaluates; intros sc env; cbn [heval] | first [exact I | exact (proj1 H) | exact (heap_expressions _ H0)]]).
   (* EInt EBool EStr EChr ENull EThis EId EMember EArrow EIndex *)
   1-10: heap_cheap.
   (* ECall *)
   1: { pose proof (heap_expressions _ H0) as He. rewrite Forall_forall in H0. destruct f; try apply follows_undefined.
     + destruct (String.eqb s "std::move"); [heap_cheap|]. destruct (String.eqb s "std::forward"); [heap_cheap|].
+      destruct (String.eqb s "std::make_unique").
+      { destruct es as [|e [|]]; try apply follows_undefined; destruct e as [| | | | | | | | | |g qs| | | | | | | | | | | |]; try apply follows_undefined;
+          destruct g; try apply follows_undefined.
+        pose proof (proj2 (H0 _ (or_introl eq_refl))) as Hq. cbn beta iota in Hq.
+        apply follows_chain; [apply heap_arguments; exact Hq|]. intros rs. apply follows_chain; [apply follows_make_node | intros v; apply follows_ret]. }
       apply follows_chain; [apply heap_arguments; exact He | intros rs; apply follows_hcall_named].
     + assert (Hf : heap_evaluates f) by exact (proj2 H).
       assert (M : follows allowed near far
-        (r <- heval P N layout refuse inst width less functions call sc env f ;
+        (r <- heval N layout refuse inst width less call sc env f ;
          rs <- (fix args (es : list expr) : exec (list rv) :=
             match es with
             | [] => ret []
             | EExpand (ECall (EId _ _) [EId x _]) :: es =>
                 match assoc x env with Some (HPack rs) => rest <- args es ; ret (rs ++ rest)%list | _ => undefined end
-            | e :: es => r <- heval P N layout refuse inst width less functions call sc env e ; rest <- args es ; ret (r :: rest)
-            end) es ; hmethod P N functions call s r rs)
-        (r <- heval P N layout refuse inst width less functions call' sc env f ;
+            | e :: es => r <- heval N layout refuse inst width less call sc env e ; rest <- args es ; ret (r :: rest)
+            end) es ; hmethod s r rs)
+        (r <- heval N layout refuse inst width less call' sc env f ;
          rs <- (fix args (es : list expr) : exec (list rv) :=
             match es with
             | [] => ret []
             | EExpand (ECall (EId _ _) [EId x _]) :: es =>
                 match assoc x env with Some (HPack rs) => rest <- args es ; ret (rs ++ rest)%list | _ => undefined end
-            | e :: es => r <- heval P N layout refuse inst width less functions call' sc env e ; rest <- args es ; ret (r :: rest)
-            end) es ; hmethod P N functions call' s r rs)).
+            | e :: es => r <- heval N layout refuse inst width less call' sc env e ; rest <- args es ; ret (r :: rest)
+            end) es ; hmethod s r rs)).
       { apply follows_chain; [apply Hf|]. intros r. apply follows_chain; [apply heap_arguments; exact He | intros rs; apply follows_hmethod]. }
       clear H. destruct f; try exact M.
       destruct (assoc s0 env); [exact M|]. destruct (allocator_of _) as [u|]; [|exact M].
       apply follows_chain; [apply heap_arguments; exact He | intros rs; apply follows_hallocator].
-    + destruct l; try apply follows_undefined. heap_cheap. }
+    + destruct l; try apply follows_undefined. heap_cheap.
+    + apply follows_chain; [apply heap_arguments; exact He | intros rs; apply calls].
+    + apply follows_chain; [apply (proj2 H)|]. intros r. apply follows_chain; [destruct through; heap_cheap|]. intros o.
+      apply follows_chain; [apply heap_arguments; exact He | intros rs; apply follows_call_member_heap]. }
   (* The rest. *)
   all: try apply follows_undefined.
   all: try (apply follows_chain; [apply (proj1 H)|]; intros r; apply follows_chain; [apply follows_htruth|];
@@ -212,26 +218,26 @@ Local Hint Resolve heap_evaluation_follows : runs.
 Ltac heap_pieces ::= repeat (cbv beta iota zeta; first [assumption | apply follows_ret | apply follows_undefined | exact (heap_evaluation_follows _ _ _) | apply follows_hobtain | apply follows_take_arm | follow_step]).
 
 Lemma follows_hinit : forall sc env t i,
-  follows allowed near far (hinit P N layout refuse inst width less functions call sc env t i)
-    (hinit P N layout refuse inst width less functions call' sc env t i).
+  follows allowed near far (hinit N layout refuse inst width less call sc env t i)
+    (hinit N layout refuse inst width less call' sc env t i).
 Proof. intros sc env t i. unfold hinit. destruct i as [|e|[|e [|]]|[|e [|]]]; repeat (cbv beta iota zeta; first [apply follows_ret | apply follows_undefined | apply follows_chain; [exact (heap_evaluation_follows _ _ _) | intros ?] | follow_step]). Qed.
 Local Hint Resolve follows_hinit : runs.
 
 Definition heap_continues {A} (k k' : henv -> exec A) : Prop := forall env, follows allowed near far (k env) (k' env).
 Definition heap_executes (s : stmt) : Prop := forall sc kind current env k k', heap_continues k k' ->
   (forall x, current = Some x -> allowed x) ->
-  follows allowed near far (hstmt P N layout refuse inst width less functions call sc kind current env s k)
-    (hstmt P N layout refuse inst width less functions call' sc kind current env s k').
+  follows allowed near far (hstmt N layout refuse inst width less call sc kind current env s k)
+    (hstmt N layout refuse inst width less call' sc kind current env s k').
 
 Lemma heap_values : forall sc env es,
   follows allowed near far
     ((fix values (es : list expr) : exec (list value) := match es with
       | [] => ret []
-      | e :: es => r <- heval P N layout refuse inst width less functions call sc env e ; v <- hobtain refuse r ;
+      | e :: es => r <- heval N layout refuse inst width less call sc env e ; v <- hobtain refuse r ;
                    vs <- values es ; ret (v :: vs) end) es)
     ((fix values (es : list expr) : exec (list value) := match es with
       | [] => ret []
-      | e :: es => r <- heval P N layout refuse inst width less functions call' sc env e ; v <- hobtain refuse r ;
+      | e :: es => r <- heval N layout refuse inst width less call' sc env e ; v <- hobtain refuse r ;
                    vs <- values es ; ret (v :: vs) end) es).
 Proof. intros sc env es. induction es as [|e es IH]; heap_pieces. Qed.
 Local Hint Resolve heap_values : runs.
@@ -244,6 +250,7 @@ Proof.
   enough (H : (forall e : expr, True) /\ (forall s, heap_executes s) /\ (forall i : init, True) /\ (forall c : condition, True))
     by exact (proj1 (proj2 H)).
   apply syntax_induction; intros; try exact I; unfold heap_executes in *; intros sc kind current env kk kk' K Cur; cbn [hstmt].
+  all: try match goal with |- follows _ _ _ (if is_reference ?t then _ else _) _ => destruct (is_reference t); [apply follows_undefined|] end.
   all: try solve [heap_pieces].
   all: first
   [ solve [apply H; [|exact Cur]; intros env'; apply H0; assumption]
@@ -283,20 +290,20 @@ Qed.
 
 Lemma follows_hstmt : forall s sc kind current env (k k' : henv -> exec control), heap_continues k k' ->
   (forall x, current = Some x -> allowed x) ->
-  follows allowed near far (hstmt P N layout refuse inst width less functions call sc kind current env s k)
-    (hstmt P N layout refuse inst width less functions call' sc kind current env s k').
+  follows allowed near far (hstmt N layout refuse inst width less call sc kind current env s k)
+    (hstmt N layout refuse inst width less call' sc kind current env s k').
 Proof. intros s. exact (heap_execution_follows s). Qed.
 
 Lemma follows_hargs : forall sc env es,
-  follows allowed near far (hargs P N layout refuse inst width less functions call sc env es)
-    (hargs P N layout refuse inst width less functions call' sc env es).
+  follows allowed near far (hargs N layout refuse inst width less call sc env es)
+    (hargs N layout refuse inst width less call' sc env es).
 Proof.
   intros sc env es. induction es as [|e es IH]; cbn [hargs]; [apply follows_ret|].
   assert (Step : follows allowed near far
-    (r <- heval P N layout refuse inst width less functions call sc env e ;
-     rest <- hargs P N layout refuse inst width less functions call sc env es ; ret (r :: rest))
-    (r <- heval P N layout refuse inst width less functions call' sc env e ;
-     rest <- hargs P N layout refuse inst width less functions call' sc env es ; ret (r :: rest))).
+    (r <- heval N layout refuse inst width less call sc env e ;
+     rest <- hargs N layout refuse inst width less call sc env es ; ret (r :: rest))
+    (r <- heval N layout refuse inst width less call' sc env e ;
+     rest <- hargs N layout refuse inst width less call' sc env es ; ret (r :: rest))).
   { apply follows_chain; [exact (heap_evaluation_follows _ _ _)|]. intros r. apply follows_chain; [exact IH | intros rest; apply follows_ret]. }
   destruct e; try exact Step. destruct e; try exact Step. destruct e; try exact Step.
   destruct l as [|a l]; try exact Step. destruct a; try exact Step. destruct l; [|exact Step].
@@ -307,16 +314,16 @@ Lemma follows_hconstruct : forall t rs, follows allowed near far (hconstruct lay
 Proof. intros t rs. unfold hconstruct. heap_pieces. Qed.
 Local Hint Resolve follows_hconstruct : runs.
 Lemma follows_hinit_member : forall sc env t i,
-  follows allowed near far (hinit_member P N layout refuse inst width less functions call sc env t i)
-    (hinit_member P N layout refuse inst width less functions call' sc env t i).
+  follows allowed near far (hinit_member N layout refuse inst width less call sc env t i)
+    (hinit_member N layout refuse inst width less call' sc env t i).
 Proof.
   intros sc env t i. unfold hinit_member.
   destruct (piecewise i) as [[xs ys]|]; [destruct t|]; heap_pieces.
 Qed.
 Local Hint Resolve follows_hinit_member : runs.
 Lemma follows_hinit_members : forall sc env this inits fields,
-  follows allowed near far (hinit_members P N layout refuse inst width less functions call sc env this inits fields)
-    (hinit_members P N layout refuse inst width less functions call' sc env this inits fields).
+  follows allowed near far (hinit_members N layout refuse inst width less call sc env this inits fields)
+    (hinit_members N layout refuse inst width less call' sc env this inits fields).
 Proof. intros sc env this inits fields. induction fields as [|f fields IH]; cbn [hinit_members]; heap_pieces. Qed.
 Local Hint Resolve follows_hinit_members : runs.
 
@@ -334,8 +341,8 @@ Proof.
 Qed.
 
 Theorem follows_hrun : forall f args,
-  follows allowed near far (hrun P N layout refuse inst width less functions call f args)
-    (hrun P N layout refuse inst width less functions call' f args).
+  follows allowed near far (hrun N layout refuse inst width less call f args)
+    (hrun N layout refuse inst width less call' f args).
 Proof.
   intros f args. unfold hrun. cbv zeta. destruct (fn_body f) as [body|]; [|apply follows_undefined].
   destruct (hkind _ _ _) as [kind|]; [|apply follows_undefined].
@@ -354,7 +361,6 @@ End HeapRuns.
 
 Section HeapDepths.
 
-Variable P : program.
 Variable N : names.
 Variable layout : sym -> option (list (sym * rty * option value)).
 Variable refuse : nat -> nat -> bool.
@@ -365,37 +371,37 @@ Hypothesis steady_less : forall near far, near <= far -> forall a b, follows (fu
 Variable functions : list (positive * func).
 
 Lemma heap_at_follows : forall near far, near <= far -> forall m m' i args, m <= m' ->
-  follows (fun _ => True) near far (heap_at P N layout refuse inst width less functions m i args)
-    (heap_at P N layout refuse inst width less functions m' i args).
+  follows (fun _ => True) near far (heap_at N layout refuse inst width less functions m i args)
+    (heap_at N layout refuse inst width less functions m' i args).
 Proof.
   intros near far L m. induction m as [|m IH]; intros [|m'] i args M; cbn [heap_at]; try apply follows_diverge; [lia|].
   destruct (table_lookup i functions) as [f|]; [|apply follows_undefined].
-  apply (follows_hrun refuse (fun _ => True) (fun _ _ _ => I) (fun _ _ => I) I near far L P N layout inst width less (steady_less near far L)).
+  apply (follows_hrun refuse (fun _ => True) (fun _ _ _ => I) (fun _ _ => I) I near far L N layout inst width less (steady_less near far L)).
   intros j bs. apply IH. lia.
 Qed.
 Theorem heap_deeper : forall i args s d d' o, d <= d' ->
-  heap_run P N layout refuse inst width less functions i args d s = Some o ->
-  heap_run P N layout refuse inst width less functions i args d' s = Some o.
+  heap_run N layout refuse inst width less functions i args d s = Some o ->
+  heap_run N layout refuse inst width less functions i args d' s = Some o.
 Proof.
   intros i args s d d' o L H. pose proof (heap_at_follows d d' L d d' i args L s) as F. unfold heap_run in H |- *. rewrite H in F.
   destruct o; [exact F | exact (proj1 F) | exact F | exact F].
 Qed.
 (* A heap function ends as its body does. *)
 Theorem heap_ends : forall i f args s o, table_lookup i functions = Some f ->
-  ends (hrun P N layout refuse inst width less functions (heap_run P N layout refuse inst width less functions) f args) s o ->
-  ends (heap_run P N layout refuse inst width less functions i args) s o.
+  ends (hrun N layout refuse inst width less (heap_run N layout refuse inst width less functions) f args) s o ->
+  ends (heap_run N layout refuse inst width less functions i args) s o.
 Proof.
   intros i f args s o T [n R]. exists (S n). intros [|d] L; [lia|]. unfold heap_run. cbn [heap_at]. rewrite T.
   assert (Nd : d <= S d) by lia.
-  pose proof (follows_hrun refuse (fun _ => True) (fun _ _ _ => I) (fun _ _ => I) I d (S d) Nd P N layout inst width less
-    (steady_less d (S d) Nd) functions (heap_run P N layout refuse inst width less functions)
-    (heap_at P N layout refuse inst width less functions d)
+  pose proof (follows_hrun refuse (fun _ => True) (fun _ _ _ => I) (fun _ _ => I) I d (S d) Nd N layout inst width less
+    (steady_less d (S d) Nd) (heap_run N layout refuse inst width less functions)
+    (heap_at N layout refuse inst width less functions d)
     (fun j bs u => heap_at_follows d (S d) Nd d d j bs (le_n d) u) f args s) as F.
   rewrite (R d ltac:(lia)) in F. destruct o; [exact F | exact (proj1 F) | exact F | exact F].
 Qed.
 Lemma wp_heap_enter : forall i f args Q E s, table_lookup i functions = Some f ->
-  wp (hrun P N layout refuse inst width less functions (heap_run P N layout refuse inst width less functions) f args) Q E s ->
-  wp (heap_run P N layout refuse inst width less functions i args) Q E s.
+  wp (hrun N layout refuse inst width less (heap_run N layout refuse inst width less functions) f args) Q E s ->
+  wp (heap_run N layout refuse inst width less functions i args) Q E s.
 Proof.
   intros i f args Q E s T [o [H K]]. exists o. split; [exact (heap_ends i f args s o T H) | exact K].
 Qed.

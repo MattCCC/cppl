@@ -54,7 +54,7 @@ Proof. reflexivity. Qed.
 Lemma eval_member : forall a f, eval sc env (EMember a f) = (r <- eval sc env a ;
   match intern N f with Some s => field_access (member_of f (reference_fields T)) s r | None => undefined end).
 Proof. reflexivity. Qed.
-Lemma eval_arrow : forall a f, eval sc env (EArrow a f) = (r <- eval sc env a ; q <- arrow layout call (arrows T) r ;
+Lemma eval_arrow : forall a f, eval sc env (EArrow a f) = (r <- eval sc env a ; q <- arrow call (arrows T) r ;
   match intern N f with Some s => field_access (member_of f (reference_fields T)) s q | None => undefined end).
 Proof. reflexivity. Qed.
 Lemma eval_index : forall a i, eval sc env (EIndex a i) =
@@ -63,22 +63,22 @@ Proof. reflexivity. Qed.
 Lemma eval_list : forall es, eval sc env (EList es) = (vs <- argument_list (eval sc env) es ; ret (RVal (VInit vs))).
 Proof. reflexivity. Qed.
 Lemma eval_braced : forall t es, eval sc env (EBraced t es) = match resolved N sc t with
-  | Some u => evals sc env es (fun rs => v <- construct layout refuse call (constructors T u (List.length rs)) u true rs ; ret (RVal v))
+  | Some u => evals sc env es (fun rs => v <- constructed layout refuse T u true rs ; ret (RVal v))
   | None => undefined end.
 Proof. reflexivity. Qed.
 Lemma eval_unary : forall o a, eval sc env (EUn o a) = (r <- eval sc env a ; match o with
-  | UDeref => dereference layout call (stars T) r
+  | UDeref => dereference call (stars T) r
   | UAddr => match r with RLoc p => ret (RVal (VPtr (Some p))) | _ => undefined end
   | UPreInc => match r with RLoc p => compound refuse layout BAdd p (RVal (VInt (KI 32) 1)) | _ => undefined end
   | UPreDec => match r with RLoc p => compound refuse layout BSub p (RVal (VInt (KI 32) 1)) | _ => undefined end
-  | UNot => b <- truth layout call (casts T) r ; ret (RVal (VBool (negb b)))
+  | UNot => b <- truth call (casts T) r ; ret (RVal (VBool (negb b)))
   | _ => v <- read r ; w <- prefix_unary o v ; ret (RVal w) end).
 Proof. intros []; reflexivity. Qed.
 Lemma eval_binary : forall o a b, eval sc env (EBin o a b) = match o with
-  | BLogAnd => r <- eval sc env a ; x <- truth layout call (casts T) r ;
-      if x then r <- eval sc env b ; y <- truth layout call (casts T) r ; ret (RVal (VBool y)) else ret (RVal (VBool false))
-  | BLogOr => r <- eval sc env a ; x <- truth layout call (casts T) r ;
-      if x then ret (RVal (VBool true)) else r <- eval sc env b ; y <- truth layout call (casts T) r ; ret (RVal (VBool y))
+  | BLogAnd => r <- eval sc env a ; x <- truth call (casts T) r ;
+      if x then r <- eval sc env b ; y <- truth call (casts T) r ; ret (RVal (VBool y)) else ret (RVal (VBool false))
+  | BLogOr => r <- eval sc env a ; x <- truth call (casts T) r ;
+      if x then ret (RVal (VBool true)) else r <- eval sc env b ; y <- truth call (casts T) r ; ret (RVal (VBool y))
   | _ => r <- eval sc env a ; x <- read r ; r <- eval sc env b ; y <- read r ; v <- binary refuse o x y ; ret (RVal v) end.
 Proof. intros []; reflexivity. Qed.
 Lemma eval_assign : forall a b, eval sc env (EAssign a b) = (r <- eval sc env b ; q <- eval sc env a ;
@@ -87,34 +87,70 @@ Proof. reflexivity. Qed.
 Lemma eval_compound : forall o a b, eval sc env (EOpAssign o a b) = (r <- eval sc env b ; q <- eval sc env a ;
   match q with RLoc p => compound refuse layout o p r | _ => undefined end).
 Proof. reflexivity. Qed.
-Lemma eval_conditional : forall c a b, eval sc env (ECond c a b) = (r <- eval sc env c ; x <- truth layout call (casts T) r ;
-  let ta := static_type N global T sc env a in let tb := static_type N global T sc env b in
+Lemma eval_conditional : forall c a b, eval sc env (ECond c a b) = (r <- eval sc env c ; x <- truth call (casts T) r ;
+  let ta := arm_type N global T sc env a b in let tb := arm_type N global T sc env b a in
   let ca := static_category N global T sc env a in let cb := static_category N global T sc env b in
   if x then take_arm refuse (arm_rule_of a ta tb) (arm_copy_of ta tb ca cb) (eval sc env a)
   else take_arm refuse (arm_rule_of b tb ta) (arm_copy_of tb ta cb ca) (eval sc env b)).
 Proof. reflexivity. Qed.
+(* [expr.cond]/4: beside an arm of type std::optional<t>, std::nullopt is
+   converted to it. The conditional has that type, and the arm std::nullopt
+   is the empty std::optional<t>, whichever side it stands on. *)
+Section Nullopt.
+  Variables (c a : expr) (targs : list cty) (t : rty).
+  Hypothesis optional : static_type N global T sc env a = Some (ROpt t).
+  Hypothesis other : is_nullopt a = false.
+  Let nullopt := EId "std::nullopt" targs.
+  Lemma arm_type_nullopt : arm_type N global T sc env nullopt a = Some (ROpt t).
+  Proof. unfold arm_type, converted_arm, nullopt. cbn [is_nullopt String.eqb Ascii.eqb Bool.eqb]. rewrite optional. reflexivity. Qed.
+  Lemma arm_type_optional : arm_type N global T sc env a nullopt = Some (ROpt t).
+  Proof. unfold arm_type, converted_arm. rewrite other. exact optional. Qed.
+  Lemma static_type_nullopt : rty_eqb t t = true -> static_type N global T sc env (ECond c a nullopt) = Some (ROpt t)
+    /\ static_type N global T sc env (ECond c nullopt a) = Some (ROpt t).
+  Proof.
+    intros K. pose proof arm_type_nullopt as L. pose proof arm_type_optional as R. unfold arm_type in L, R.
+    assert (conditional_type (Some (ROpt t)) (Some (ROpt t)) = Some (ROpt t)) as C by (cbn; rewrite K; reflexivity).
+    split; cbn [static_type]; rewrite L, R; exact C.
+  Qed.
+  (* The other arm keeps its value; as a glvalue it is copied or moved from,
+     because std::nullopt makes the conditional a prvalue. *)
+  Let copy := arm_copy_of (Some (ROpt t)) (Some (ROpt t)) (static_category N global T sc env a) (static_category N global T sc env nullopt).
+  Lemma eval_conditional_nullopt :
+    eval sc env (ECond c a nullopt) = (r <- eval sc env c ; x <- truth call (casts T) r ;
+      if x then take_arm refuse ArmSame copy (eval sc env a) else ret (RVal (VOpt t None))) /\
+    eval sc env (ECond c nullopt a) = (r <- eval sc env c ; x <- truth call (casts T) r ;
+      if x then ret (RVal (VOpt t None)) else take_arm refuse ArmSame copy (eval sc env a)).
+  Proof.
+    pose proof arm_type_nullopt as L. pose proof arm_type_optional as R.
+    rewrite !eval_conditional, L, R. cbv zeta. fold copy.
+    assert (arm_rule_of a (Some (ROpt t)) (Some (ROpt t)) = ArmSame) as A by (unfold arm_rule_of; rewrite other; reflexivity).
+    assert (arm_rule_of nullopt (Some (ROpt t)) (Some (ROpt t)) = ArmValue (VOpt t None)) as O by reflexivity.
+    rewrite A, O. split; reflexivity.
+  Qed.
+  (* It initializes an std::optional<t> as the empty one. *)
+  Lemma coerce_nullopt : coerce layout 64 (ROpt t) (VOpt t None) = Some (VOpt t None).
+  Proof. reflexivity. Qed.
+End Nullopt.
+
 Lemma eval_cast : forall t a, eval sc env (ECast t a) = match resolved N sc t with
   | Some u => r <- eval sc env a ; v <- read r ; w <- cast u v ; ret (RVal w) | None => undefined end.
 Proof. reflexivity. Qed.
 
 (* A call of a name that the block does not declare. *)
+Definition instances : list expr -> list (place -> exec rv) :=
+  fix instances fs := match fs with
+    | [] => []
+    | ELambda _ ps r body :: fs =>
+        match result_of sc r with
+        | Some kind => fun q => closure sc kind ps body env [RLoc q] | None => fun _ => undefined end :: instances fs
+    | _ :: fs => (fun _ => undefined) :: instances fs end%list.
 Definition visit_call (es : list expr) : exec rv := match es with
-  | [ELambda _ ps r body; a] => match result_of sc r with
-      | Some kind => x <- eval sc env a ; visit (fun q => closure sc kind ps body env [RLoc q]) x
-      | None => undefined end
-  | _ => undefined end.
+  | a :: fs => x <- eval sc env a ; visit_instances (instances fs) x
+  | [] => undefined end.
 Definition merge_call (es : list expr) : exec rv := match es with
   | [a; b; o; ELambda _ ps _ body] => x <- eval sc env a ; y <- eval sc env b ; z <- eval sc env o ;
-      merge refuse (fun p q => r <- closure sc (ByValue (RInt KBool)) ps body env [RLoc p; RLoc q] ; truth layout call (casts T) r) x y z
+      merge refuse (fun p q => r <- closure sc (ByValue (RInt KBool)) ps body env [RLoc p; RLoc q] ; truth call (casts T) r) x y z
   | _ => undefined end.
-Definition scoped_call (f : string) (es : list expr) : exec rv :=
-  let n := List.length es in
-  let mine := match intern N (sc_class sc) with Some c => member_signatures T c f | None => [] end in
-  if existsb (fun _ => true) mine then
-    let cs := map sg_candidate (filter (takes n) mine) in
-    if existsb (fun g => fn_static (sg_function g)) mine then evals sc env es (invoke layout call cs)
-    else match this_place env with Some p => evals sc env es (invoke_method layout call cs (RLoc p)) | None => undefined end
-  else evals sc env es (invoke layout call (scoped_candidates N T sc f n)).
 Lemma eval_call : forall f ts es, eval sc env (ECall (EId f ts) es) = match assoc f env with
   | Some (BFun g) => evals sc env es g
   | Some _ => undefined
@@ -123,14 +159,19 @@ Lemma eval_call : forall f ts es, eval sc env (ECall (EId f ts) es) = match asso
       else if is_library f && negb (String.eqb f "std::string")
       then type_arguments N sc env ts (fun us => evals sc env es (library_function layout refuse f us))
       else match resolved N sc (TyName f ts) with
-      | Some t => evals sc env es (fun rs => v <- construct layout refuse call (constructors T t (List.length rs)) t false rs ; ret (RVal v))
-      | None => scoped_call f es end end.
+      | Some t => evals sc env es (fun rs => v <- constructed layout refuse T t false rs ; ret (RVal v))
+      | None => undefined end end.
+Proof. reflexivity. Qed.
+Lemma eval_function : forall i es, eval sc env (ECall (EFunction i) es) = evals sc env es (call i).
+Proof. reflexivity. Qed.
+Lemma eval_member_function : forall a t c i es, eval sc env (ECall (EMethod a t c i) es) = (r <- eval sc env a ;
+  if t then q <- arrow call (arrows T) r ; evals sc env es (call_member call c i q) else evals sc env es (call_member call c i r)).
 Proof. reflexivity. Qed.
 Lemma eval_method : forall a m es, eval sc env (ECall (EMember a m) es) = (r <- eval sc env a ;
-  evals sc env es (method_call layout call (member_functions T m (List.length es)) (library_method layout refuse call (functors T) m) r)).
+  evals sc env es (library_method layout refuse call (functors T) m r)).
 Proof. reflexivity. Qed.
-Lemma eval_arrow_method : forall a m es, eval sc env (ECall (EArrow a m) es) = (r <- eval sc env a ; q <- arrow layout call (arrows T) r ;
-  evals sc env es (method_call layout call (member_functions T m (List.length es)) (library_method layout refuse call (functors T) m) q)).
+Lemma eval_arrow_method : forall a m es, eval sc env (ECall (EArrow a m) es) = (r <- eval sc env a ; q <- arrow call (arrows T) r ;
+  evals sc env es (library_method layout refuse call (functors T) m q)).
 Proof. reflexivity. Qed.
 
 Variables (kind : result_kind) (current : option exception_kind) (k : environment -> exec control).
@@ -141,7 +182,7 @@ Definition plain_declaration (t : cty) (x : string) (i : init) : exec control :=
   else match local_type N sc env t with
   | None => undefined
   | Some u => v <- init_value sc env u i ;
-      with_object layout T call u v (fun p => k ((x, BObj (declared_type N global T sc env u i) p) :: env)%list) end.
+      with_object T call u v (fun p => k ((x, BObj (declared_type N global T sc env u i) p) :: env)%list) end.
 Definition lambda_declaration (x : string) (ps : list param) (r : option cty) (body : stmt) : exec control :=
   match result_of sc r with
   | None => undefined
@@ -167,14 +208,14 @@ Lemma exec_if : forall b f c s s', exec_stmt sc kind current env (SIf b f c s s'
   then_ (exec_stmt sc kind current env f (fun env => test sc env c (fun env x => if x then inner env s else inner env s'))) (k env).
 Proof. reflexivity. Qed.
 Lemma exec_while : forall e s, exec_stmt sc kind current env (SWhile (CExpr e) s) k =
-  then_ (repeat (r <- eval sc env e ; truth layout call (casts T) r) (inner env s) (ret CNext)) (k env).
+  then_ (repeat (r <- eval sc env e ; truth call (casts T) r) (inner env s) (ret CNext)) (k env).
 Proof. reflexivity. Qed.
 Lemma exec_while_declaring : forall t x e s, exec_stmt sc kind current env (SWhile (CDecl t x e) s) k =
   then_ (repeat (ret true) (test sc env (CDecl t x e) (fun env x => if x then inner env s else ret CBreak)) (ret CNext)) (k env).
 Proof. reflexivity. Qed.
 Lemma exec_for : forall f c e s, exec_stmt sc kind current env (SFor f c e s) k =
   then_ (exec_stmt sc kind current env f (fun env =>
-    repeat (r <- eval sc env c ; truth layout call (casts T) r) (inner env s) (_ <- eval sc env e ; ret CNext))) (k env).
+    repeat (r <- eval sc env c ; truth call (casts T) r) (inner env s) (_ <- eval sc env e ; ret CNext))) (k env).
 Proof. reflexivity. Qed.
 
 (* A range-based for: the body on one element, and the two orders. *)
@@ -188,10 +229,9 @@ Definition forwards (e : expr) (body : place -> exec control) : exec control :=
   | RVal (VSpan _ _ _) | RLoc _ | RMove _ => over r
   | RVal (VInit vs) => with_cell (VVec RAny vs) (fun p => over (RLoc p))
   | RVal v => with_cell v (fun p => over (RLoc p)) end.
-Lemma exec_range : forall t xs e s, exec_stmt sc kind current env (SForRange t xs e s) k = then_ match e with
-    | ECall (EId f _) [a] => if String.eqb f "std::views::reverse"
-        then r <- eval sc env a ; ps <- elements r ; for_each (rev ps) (element_body t xs s) else forwards e (element_body t xs s)
-    | _ => forwards e (element_body t xs s) end (k env).
+Lemma exec_range : forall t xs e s, exec_stmt sc kind current env (SForRange t xs e s) k =
+  then_ (on_reversed e (fun a => r <- eval sc env a ; ps <- elements r ; for_each (rev ps) (element_body t xs s))
+    (forwards e (element_body t xs s))) (k env).
 Proof. reflexivity. Qed.
 
 (* The groups of a switch, and the handler of an exception. *)
@@ -215,7 +255,7 @@ Proof. reflexivity. Qed.
 
 Lemma test_declaration : forall t x e (j : environment -> bool -> exec control), test sc env (CDecl t x e) j =
   (r <- eval sc env e ; declare N layout refuse sc t x r env (fun env => match env with
-     | (_, (BObj _ p | BRef _ p)) :: _ => b <- truth layout call (casts T) (RLoc p) ; j env b
+     | (_, (BObj _ p | BRef _ p)) :: _ => b <- truth call (casts T) (RLoc p) ; j env b
      | _ => undefined end)).
 Proof. reflexivity. Qed.
 

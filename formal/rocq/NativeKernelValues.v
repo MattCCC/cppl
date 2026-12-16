@@ -174,8 +174,9 @@ Lemma copies_field : forall f v fs, copying v = CopyOk -> copying_fields fs = Co
 Proof. intros f v fs H. cbn [copying_fields]. rewrite H. auto. Qed.
 Lemma copies_alternative : forall i v, copying v = CopyOk -> copying (VAlt i v) = CopyOk.
 Proof. intros i v H. exact H. Qed.
-Lemma copies_box : forall v, copying v = CopyOk -> copying (box v) = CopyOk.
-Proof. intros v H. unfold box. apply copies_object, copies_field; [exact H | reflexivity]. Qed.
+Definition is_pointer (v : value) : bool := match v with VPtr _ => true | _ => false end.
+Lemma copies_box : forall v, is_pointer v = false -> copying v = CopyOk -> copying (box v) = CopyOk.
+Proof. intros v N H. unfold box. apply copies_object, copies_field; [destruct v; try exact H; discriminate | reflexivity]. Qed.
 Lemma copies_vector : forall A (enc : A -> value) (P : A -> Prop) t l,
   Forall (fun a => P a -> copying (enc a) = CopyOk) l -> every P l -> copying (VVec t (map enc l)) = CopyOk.
 Proof.
@@ -185,7 +186,7 @@ Qed.
 Lemma copies_vector_all : forall A (enc : A -> value) (P : A -> Prop) t l,
   (forall a, P a -> copying (enc a) = CopyOk) -> every P l -> copying (VVec t (map enc l)) = CopyOk.
 Proof. intros A enc P t l H F. eapply copies_vector; [|exact F]. rewrite Forall_forall. auto. Qed.
-Ltac copy_with known := repeat first [reflexivity | known | apply copies_alternative | apply copies_object | apply copies_nil | apply copies_field | apply copies_box].
+Ltac copy_with known := repeat first [reflexivity | known | apply copies_alternative | apply copies_object | apply copies_nil | apply copies_field | apply copies_box; [reflexivity|]].
 
 Lemma int_copies : forall w s, copying (enc_int w s) = CopyOk.
 Proof. reflexivity. Qed.

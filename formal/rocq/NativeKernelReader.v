@@ -29,11 +29,11 @@ Definition factors_fit (k : list term) : Prop := every term_fits k /\ fits_size 
 (* An argument may be a part of an object that a called function has changed. *)
 #[local] Hint Extern 0 (gives _ (RLoc _) _) => cbn [gives memory]; own_fetch : kernel_specs.
 
-Lemma factor_map_order : forall refuse us ts,
-  @for_class (list candidate) C_FactorOrder us = Some [(here "FactorOrder::operator()" 0, ts)] ->
-  compares_by (list term) enc_factors factors_fit flt (map_order kernel_layout (kernel refuse) us (Some C_FactorOrder)).
+Lemma factor_map_order : forall refuse us,
+  for_class C_FactorOrder us = Some (here "FactorOrder::operator()" 0) ->
+  compares_by (list term) enc_factors factors_fit flt (map_order (kernel refuse) us (Some C_FactorOrder)).
 Proof.
-  intros refuse us ts F a b M n B [A La] [A' Lb]. unfold map_order. cbv beta iota. rewrite F. unfold invoke_method. cbn [fst].
+  intros refuse us F a b M n B [A La] [A' Lb]. unfold map_order. cbv beta iota. rewrite F.
   unfold pure. apply wp_chain. eapply wp_pure; [apply (factor_order_spec describe_type_spec); assumption | |].
   - intros n' r L ->. apply wp_chain. unfold read. apply wp_ret. apply wp_truthy_bool.
     unfold returns. cbn [memory next]. split; [reflexivity | split; [exact L | reflexivity]].

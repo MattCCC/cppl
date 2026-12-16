@@ -185,14 +185,13 @@ Lemma member_scope : forall N n c0 r St t good FAIL (REST : place -> exec contro
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> refuses t FAIL ->
   (forall r' M0 M m p, r = S r' -> moved c0 M0 M -> below m M -> c0 < m -> n <= m -> away c0 N M -> builder_at M c0 ds L G r' St ->
      wp (REST p) (returns_well M0 m c0 r' t good) (ends_badly M0 m c0 r') (State M m)) ->
-  wp (c <- then_ (v <- (r <- field_access true F_fuel_ (RLoc (at_cell c0)) ;
-            construct kernel_layout refuse (kernel refuse) [(in_fuel "detail::BuilderFuel::Scope::constructor" 0, [(RClass C_BuilderFuel, ByLvalue)])]
-              (RClass C_Scope) false [r]) ;
+  wp (c <- then_ (v <- (r <- (r <- field_access true F_fuel_ (RLoc (at_cell c0)) ; kernel refuse (in_fuel "detail::BuilderFuel::Scope::constructor" 0) [r]) ;
+            into refuse kernel_layout (RClass C_Scope) r) ;
       with_cell v (fun p2 => destroying (kernel refuse (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc p2] ;; ret tt)
         (then_ (r <- (r <- ret (RLoc p2) ;
-                      b <- truth kernel_layout (kernel refuse) [(C_Scope, [(in_fuel "detail::BuilderFuel::Scope::operator bool" 0, [])])] r ;
+                      b <- truth (kernel refuse) [(C_Scope, in_fuel "detail::BuilderFuel::Scope::operator bool" 0)] r ;
                       ret (RVal (VBool (if b then false else true)))) ;
-                x <- truth kernel_layout (kernel refuse) [(C_Scope, [(in_fuel "detail::BuilderFuel::Scope::operator bool" 0, [])])] r ;
+                x <- truth (kernel refuse) [(C_Scope, in_fuel "detail::BuilderFuel::Scope::operator bool" 0)] r ;
                 if x then FAIL else ret CNext)
                (REST p2)))) TAIL ; AFTER c)
     (ends_well N n c0 r t good) (ends_badly N n c0 r) (State N n).
