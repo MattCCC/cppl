@@ -33,13 +33,15 @@ using model_detail::table_of;
 
 namespace {
 
-// Instances of one whose range is longer. They may refute it, never show it.
+// Instances of a quantifier too wide to be evaluated whole (`kMaxInstances`).
+// They may refute it, never show it.
 constexpr std::size_t kMaxSamples = 16;
 constexpr std::size_t kMaxRenamings = 64;
 // Values a quantifier is evaluated at beside the regions between them, at most.
 constexpr std::size_t kMaxPoints = 64;
 // Keys of one set or map a witness of its finiteness lists, at most.
 constexpr std::size_t kMaxHeld = 32;
+
 // What comparing each value of `left` with each of `right` answers, where every
 // pair answers alike.
 std::optional<bool> compared(kernel::PrimOp op, const Region& left, const Region& right) {
