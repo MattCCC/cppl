@@ -9,16 +9,17 @@
 #include <cstdint>
 #include <optional>
 #include <ranges>
-#include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace cppl::artifact {
 
 using detail::Writer;
 
-std::string write_evidence(const EvidenceDocument& document) {
+std::string detail::document_text(const EvidenceDocument& document, const detail::Numbers* numbers) {
     Writer writer;
+    writer.numbers = numbers;
     writer.open(kEvidenceMagic);
     writer.number(kEvidenceVersion);
     writer.line();
@@ -35,7 +36,7 @@ std::string write_evidence(const EvidenceDocument& document) {
     for (const kernel::Definition& definition : document.definitions) {
         writer.line();
         writer.open("define");
-        writer.number(definition.id.value);
+        writer.number(writer.number_of(definition.id.value));
         writer.string(definition.name);
         writer.open("params");
         for (const kernel::Type& parameter : definition.parameters) {
@@ -86,8 +87,12 @@ std::string write_evidence(const EvidenceDocument& document) {
     return std::move(writer.text);
 }
 
-std::set<std::uint32_t> called_definitions(const kernel::Proposition& goal, const kernel::ProofTerm* proof) {
-    std::set<std::uint32_t> callees;
+std::string write_evidence(const EvidenceDocument& document) {
+    return detail::document_text(document, nullptr);
+}
+
+std::vector<std::uint32_t> called_definitions(const kernel::Proposition& goal, const kernel::ProofTerm* proof) {
+    std::vector<std::uint32_t> callees;
     Writer writer;
     writer.callees = &callees;
     writer.proposition(goal);
@@ -97,8 +102,8 @@ std::set<std::uint32_t> called_definitions(const kernel::Proposition& goal, cons
     return callees;
 }
 
-std::set<std::uint32_t> called_definitions(const kernel::Definition& definition) {
-    std::set<std::uint32_t> callees;
+std::vector<std::uint32_t> called_definitions(const kernel::Definition& definition) {
+    std::vector<std::uint32_t> callees;
     Writer writer;
     writer.callees = &callees;
     for (const kernel::Type& parameter : definition.parameters) {

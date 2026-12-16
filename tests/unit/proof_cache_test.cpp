@@ -220,6 +220,45 @@ CPPL_TEST(the_dependencies_of_a_goal_are_its_callees_closed_in_admission_order) 
     }
 }
 
+// What else a unit admits, and where, numbers a definition and changes nothing it
+// means: another unit asking the same question finds the answer, and its proof
+// calls the definitions as that unit numbers them.
+k::Context elsewhere(k::Wide base) {
+    k::Context made;
+    CPPL_CHECK(made.define(constant(0, "first", number(3))).has_value());
+    CPPL_CHECK(made.define(constant(4, "base", number(base))).has_value());
+    CPPL_CHECK(made.define(constant(5, "second", number(4))).has_value());
+    CPPL_CHECK(made.define(constant(9, "bound", call(4))).has_value());
+    return made;
+}
+
+k::Proposition goal_elsewhere() {
+    const k::Term x = k::Term::variable(k::VarIndex{0});
+    return k::Proposition::for_all(u32(), k::Proposition::implication(less(x, call(9)), less(x, number(11))));
+}
+
+CPPL_TEST(an_entry_answers_the_same_question_of_a_unit_that_numbers_its_definitions_otherwise) {
+    const k::Context made = context();
+    const k::Context other = elsewhere(10);
+    CPPL_CHECK_EQ(key(made), key(other, goal_elsewhere()));
+    const auto read = artifact::read_search_entry(entry(made, searched(made)), identity(), other, goal_elsewhere());
+    CPPL_CHECK(read.has_value());
+    CPPL_CHECK(read.has_value() && accepted(other, goal_elsewhere(), read->proof));
+    // Written from there, the entry is the same text.
+    CPPL_CHECK(read.has_value() && entry(other, automation::Evidence{read->proof, read->strategy}, goal_elsewhere()) ==
+                                       entry(made, searched(made)));
+}
+
+// The same numbers with one definition changed ask another question, and the
+// entry of the first is refused for it.
+CPPL_TEST(an_entry_is_refused_by_a_unit_whose_definition_of_the_same_name_differs) {
+    const k::Context made = context();
+    const k::Context other = elsewhere(9);
+    CPPL_CHECK(key(made) != key(other, goal_elsewhere()));
+    CPPL_CHECK(
+        !artifact::read_search_entry(entry(made, searched(made)), identity(), other, goal_elsewhere()).has_value());
+}
+
 // ---- entries --------------------------------------------------------------
 
 CPPL_TEST(an_entry_reads_back_as_the_answer_written) {
