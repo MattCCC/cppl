@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <vector>
 
 namespace cppl::obligations::detail {
 
@@ -31,5 +32,13 @@ namespace cppl::obligations::detail {
 [[nodiscard]] std::optional<kernel::Proposition> payload_state(source::RepresentationKind kind,
                                                                const kernel::Type& type, std::uint32_t projection,
                                                                kernel::Term value);
+
+// The value a reading library operation other than a payload read has in a
+// specification, as its summary states it: `o.value_or(x)`, `o == x` and
+// `a == b`, over integer payloads, of `arguments` at the core types
+// `parameters`. Nothing where the operation is another, or the payload is.
+[[nodiscard]] std::optional<kernel::Term> specified_value(const source::LibraryCall& library,
+                                                          const std::vector<kernel::Type>& parameters,
+                                                          const std::vector<kernel::Term>& arguments);
 
 } // namespace cppl::obligations::detail

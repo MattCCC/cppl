@@ -243,9 +243,13 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         if (std::optional<Expr> whole = aggregates::member_value(cursor, locals, frame_of(signature))) {
             return whole;
         }
+        // `o->m` of a std::optional or a std::expected is the member of the
+        // payload `*o` is, and owes its state as that does (sum_types.cpp).
+        const std::optional<CXCursor> arrow = payload_arrow(cursor);
         // A base member read through a derived object is its member of that name.
         const CXCursor object = upcast_operand(children[0]).value_or(children[0]);
-        Expr subject = build_expression(object, signature, locals, depth + 1);
+        Expr subject = arrow ? arrow_payload(*arrow, signature, locals, depth + 1)
+                             : build_expression(object, signature, locals, depth + 1);
         const auto& components = subject.type.representation.components;
         const auto name = take(clang_getCursorSpelling(field));
         // Clang resolved this access, access control included, so a member the

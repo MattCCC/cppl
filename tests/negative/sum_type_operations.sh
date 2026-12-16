@@ -105,8 +105,7 @@ refuse sum_write_as_value "'std::optional::emplace' is modeled only as a stateme
 # SPEC: STDMODEL-003, STDMODEL-004, EDGECASE-012
 # Forms whose value the model does not state.
 refuse sum_unmodeled_forms \
-    "moving from a value of 'std::optional<int>' is not modeled; copy it instead" \
-    "'std::optional::constructor' is given 'bool' for a payload of type 'long', a conversion that is not modeled" \
+    "'std::optional::constructor' is given 'float' for a payload of type 'long', a conversion that is not modeled" \
     "verified function 'written_through' has a body this implementation cannot state as a value: only a local variable is assigned" \
     "'std::optional::operator*' reads a payload of type 'Counted', which is not modeled: the copy constructor of 'Counted' is user-provided" \
     "the postcondition of verified function 'measured' is not modeled by this implementation: 'std::optional::operator*' reads a payload of type 'Measured', which is not modeled: only a scalar, or a struct whose members are all such payloads, is" \

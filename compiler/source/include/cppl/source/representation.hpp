@@ -87,6 +87,12 @@ enum class LibraryOperation : std::uint8_t {
     Min,      // the least of several values of one integer type
     Max,      // the greatest of them
     Midpoint, // half the sum of two, rounded towards the first
+    // Of a std::optional, a std::variant or a std::expected, each reading it
+    // without changing it, but for a write of the payload it holds.
+    ValueOr,    // a payload where it is held, or else the value given
+    HoldsValue, // whether a payload is held and equals the value given
+    SameValue,  // whether two hold the same payload and it is equal, or hold none
+    Store,      // the value holding another payload in the state it is in
 };
 
 constexpr std::string_view describe(LibraryOperation operation) {
@@ -129,6 +135,14 @@ constexpr std::string_view describe(LibraryOperation operation) {
             return "max";
         case LibraryOperation::Midpoint:
             return "midpoint";
+        case LibraryOperation::ValueOr:
+            return "value_or";
+        case LibraryOperation::HoldsValue:
+            return "holds";
+        case LibraryOperation::SameValue:
+            return "equal";
+        case LibraryOperation::Store:
+            return "store";
     }
     return "operation";
 }

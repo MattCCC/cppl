@@ -6,6 +6,7 @@
 #include "signature.hpp"
 
 #include <clang-c/Index.h>
+#include <cstdint>
 #include <optional>
 #include <set>
 #include <string>
@@ -28,6 +29,10 @@ struct SumCall {
     Type type;
     std::string name;
     bool constructor = false;
+    // The payload a construction in place names, `std::optional<T>(std::in_place,
+    // ...)` or `std::make_optional<T>(...)`: `arguments` are then the ones it is
+    // constructed from.
+    std::optional<std::uint32_t> in_place;
 };
 
 std::optional<SumCall> sum_call(CXCursor cursor);
@@ -36,7 +41,16 @@ std::optional<SumCall> sum_call(CXCursor cursor);
 // `emplace` or `reset`. It is modeled only as a statement of its own.
 bool is_sum_write(const SumCall& call);
 
-// A read: the state observed, or a payload, which owes its state.
+// The call of `operator->` a member access `o->m` selects a payload's member
+// through, where `o` is a case-analysis value.
+std::optional<CXCursor> payload_arrow(CXCursor member);
+
+// The payload `o->` of such an access designates, which owes its state as `*o`
+// does.
+Expr arrow_payload(CXCursor arrow, const Signature& signature, const Locals& locals, unsigned depth);
+
+// A read: the state observed, or a payload, which owes its state, or a
+// comparison of the value with another or with a payload.
 Expr sum_expression(const SumCall& call, CXCursor cursor, const Signature& signature, const Locals& locals,
                     unsigned depth);
 
