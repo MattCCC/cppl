@@ -31,6 +31,11 @@ struct Observation {
     friend auto operator<=>(const Observation&, const Observation&) = default;
 };
 
+// What tells one key of a collection from another: its value where it is an
+// integer, its bits where it is a float, and those of every part of an object,
+// in the order the object observes them.
+using Key = std::vector<kernel::Wide>;
+
 // An observation with the type of its value, and one whose value is a literal.
 struct Place {
     Observation at;
@@ -43,7 +48,7 @@ struct Reading {
     kernel::Term value;
     // `at.path` as the source counts it: the key of a collection where a step
     // is one, and the position of any other.
-    std::vector<kernel::Wide> written = {};
+    std::vector<Key> written = {};
 };
 
 // Every integer between two a quantifier was evaluated at, both ends within. An
@@ -64,6 +69,10 @@ struct Region {
 // nothing is supposed of is an observation like any other until the model is
 // closed: then no collection holds such a key, so each is finite and what a
 // quantifier over every key states of it can be evaluated.
+//
+// The variable of a nested quantifier over an object, an array or a float is
+// observed as the goal's own are, and given values only where its body reads it
+// (model_objects.cpp).
 class Model {
   public:
     // `binders` are the types of the variables, outermost first. They,
@@ -94,9 +103,10 @@ class Model {
         return Place{Observation{binder, {}}, binders_[binder]};
     }
     // The observation a term under every variable names where nothing is
-    // supposed of it yet, and the term that names one.
+    // supposed of it yet, and the term that names one, where one does: no
+    // literal is a key that is an object.
     [[nodiscard]] std::optional<Place> unsettled(const kernel::Term& term);
-    [[nodiscard]] kernel::Term term_of(const Place& place) const;
+    [[nodiscard]] std::optional<kernel::Term> term_of(const Place& place) const;
     // The literals supposed, by variable and then by path.
     [[nodiscard]] std::vector<Reading> readings() const;
 
@@ -130,11 +140,40 @@ class Model {
         kernel::Wide greatest = 0;
     };
 
+    // What a quantifier is evaluated at one value after another of: its
+    // variable, which is the innermost, or a part of that.
+    struct Ranged {
+        const kernel::Type* type = nullptr;
+        std::optional<Observation> at;
+    };
+
+    // The variable of a nested quantifier, observed as one after the goal's.
+    struct Witness {
+        const kernel::Type* type = nullptr;
+        // It is a key supposed of some collection, so one that has the parts of
+        // another is that other.
+        bool exact = false;
+        // It is every value but those keys, so a collection that holds no
+        // others does not hold it.
+        bool fresh = false;
+        // Its own collections hold no key but those supposed of them.
+        bool closed = false;
+    };
+
+    // One scalar an object is told apart by: the path to it, and its type.
+    struct Part {
+        std::vector<std::uint64_t> path;
+        const kernel::Type* type = nullptr;
+    };
+
     [[nodiscard]] const kernel::Type* type_at(const Observation& at) const;
-    [[nodiscard]] std::vector<kernel::Wide> written(const Observation& at) const;
+    [[nodiscard]] std::vector<Key> written(const Observation& at) const;
     [[nodiscard]] bool is_membership_table(const Observation& at) const;
     [[nodiscard]] bool supposed_within(const Observation& table, const Region& keys) const;
-    std::uint64_t step_of(kernel::Wide key);
+    std::uint64_t step_of(const Key& key);
+    [[nodiscard]] bool closed_at(std::size_t binder) const;
+    [[nodiscard]] bool same_key(const Place& one, const Place& other) const;
+    [[nodiscard]] Value reading_of(Place place) const;
     [[nodiscard]] Place resolved(Place place) const;
     [[nodiscard]] bool touched(const Observation& at) const;
     bool bind(const Value& open, const Value& known);
@@ -160,14 +199,35 @@ class Model {
     Truth same(const Value& left, const Value& right, std::size_t depth);
     Truth quantified(const kernel::Type& binder, const kernel::Proposition& body, Environment environment,
                      bool universal, std::size_t depth);
+    Truth ranged(const Ranged& subject, const kernel::Proposition& body, std::vector<std::optional<Value>>& inner,
+                 bool universal, std::size_t depth);
     Truth supported(const kernel::Exists& existential, Environment environment, std::size_t depth);
+
+    // Defined in model_objects.cpp.
+    Truth over_object(const kernel::Type& binder, const kernel::Proposition& body, Environment environment,
+                      bool universal, std::size_t depth);
+    Truth split(const kernel::Proposition& body, std::vector<std::optional<Value>>& inner, bool universal,
+                std::size_t depth);
+    Truth supposing(const Observation& at, Value value, const kernel::Proposition& body,
+                    std::vector<std::optional<Value>>& inner, bool universal, std::size_t depth);
+    void leave(std::size_t binder, const std::optional<Place>& wanted);
+    [[nodiscard]] static std::optional<std::vector<Part>> parts_of(const kernel::Type& type);
+    std::optional<Key> key_of(const Value& value, const kernel::Type& type);
+    [[nodiscard]] std::vector<Key> keys_of(const kernel::Type& type) const;
+    [[nodiscard]] bool is_certain(const Value& value) const;
+    [[nodiscard]] bool is_fresh(const Value& value) const;
+    [[nodiscard]] bool is_another(std::size_t binder) const;
+    bool list(const Observation& at, const std::vector<Part>& parts, const Key& key);
+    void unlist(const Observation& at, const std::vector<Part>& parts);
+
     bool gather(std::vector<kernel::Wide>& points, const Range& range, Environment environment) const;
     [[nodiscard]] static std::vector<Region> regions(const std::vector<kernel::Wide>& points, const Range& range,
                                                      const kernel::IntType& type);
-    void narrow(Range& range, const kernel::IntType& type, const kernel::Proposition& body, Environment environment,
+    void narrow(Range& range, const Ranged& subject, const kernel::Proposition& body, Environment environment,
                 bool universal, std::size_t depth);
-    void tighten(Range& range, const kernel::IntType& type, const kernel::Proposition& leaf, Environment environment,
+    void tighten(Range& range, const Ranged& subject, const kernel::Proposition& leaf, Environment environment,
                  std::size_t depth);
+    bool ranges_over(const kernel::Term& term, const Ranged& subject, Environment environment, std::size_t depth);
 
     const kernel::Context& context_;
     const std::vector<const kernel::Type*>& binders_;
@@ -182,9 +242,15 @@ class Model {
     std::map<Observation, std::vector<kernel::Wide>> suggestions_;
     std::optional<Place> wanted_;
     // The keys observed of collections, each a step of a path by its position.
-    std::vector<kernel::Wide> keys_;
-    // The types of the witnesses being evaluated, as variables after the last.
-    std::vector<const kernel::Type*> witnesses_;
+    std::vector<Key> keys_;
+    // The witnesses being evaluated, as variables after the last, and the parts
+    // of them taken over a range at once.
+    std::vector<Witness> witnesses_;
+    std::map<Observation, Region> spans_;
+    // Quantifiers over objects being evaluated, one inside another, and the
+    // values the outermost was evaluated at.
+    std::size_t objects_ = 0;
+    std::size_t splits_ = 0;
     std::size_t regions_ = 0;
     bool tabled_ = false;
     bool closed_ = false;

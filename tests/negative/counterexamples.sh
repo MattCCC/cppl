@@ -88,6 +88,10 @@ states negative/counterexample_call_result.cpp "$false_when limit = ([0-9]+), co
 states negative/counterexample_sequence.cpp "$false_when size\(s\) = [1-9][0-9]*, at\(s, 0\) = (0|-[0-9]+)"
 states negative/counterexample_set.cpp \
     "$false_when .*contains\(b, (-?[0-9]+)\) = 1, binder 3 = \1, where no set or map holds another key"
+# A premise about every object, and a set whose keys are objects.
+states negative/counterexample_object_premise.cpp "$false_when bound = (1[0-9]|20)"
+states negative/counterexample_object_key.cpp \
+    "$false_when contains\(cells, \{1, (-?[0-9]+)\}\) = 1, cell\.row = 1, cell\.column = \1, where no set or map holds another key"
 
 for command in check prove explain; do
     "$CPPL" "$command" --cppl-json -std=c++20 negative/counterexample_law_at_max.cpp \

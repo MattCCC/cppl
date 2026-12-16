@@ -58,4 +58,13 @@ names="$FIXTURES/counterexample_names.cpp"
 grep -Eqx "[0-9]+ obligations: [0-9]+ PROVEN, 0 TRUSTED, 0 UNRESOLVED" "$run/names.out" ||
     fail "not every claim about members, loops and calls is proven"
 
+# The accepted halves of the claims about every object and about a set of them.
+objects="$FIXTURES/counterexample_objects.cpp"
+"$CPPL" prove -std=c++20 "$objects" > "$run/objects.out" 2> "$run/objects.err" || {
+    cat "$run/objects.err" >&2
+    fail "the claims about every object were refused"
+}
+grep -Eqx "[0-9]+ obligations: [0-9]+ PROVEN, 0 TRUSTED, 0 UNRESOLVED" "$run/objects.out" ||
+    fail "not every claim about objects is proven"
+
 echo "claims at the edge of their types are proven, and no counterexample is reported for them"

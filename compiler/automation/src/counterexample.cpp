@@ -331,9 +331,11 @@ class Guided {
         ++solved_;
         std::vector<kernel::Proposition> facts = facts_;
         for (const Reading& reading : model_.readings()) {
-            if (reading.type->is_integer() && facts.size() < kMaxFacts) {
-                facts.push_back(kernel::Proposition::equality(
-                    *reading.type, model_.term_of(Place{reading.at, reading.type}), reading.value));
+            if (!reading.type->is_integer() || facts.size() >= kMaxFacts) {
+                continue;
+            }
+            if (auto term = model_.term_of(Place{reading.at, reading.type})) {
+                facts.push_back(kernel::Proposition::equality(*reading.type, std::move(*term), reading.value));
             }
         }
         const auto system =
@@ -511,6 +513,35 @@ class Guided {
     bool closed_ = false;
 };
 
+// A key as C++ initializes a value of `type`: `3`, `1.5`, or `{3, {4, 5}}` for an
+// object. `next` is the first of its parts not written yet.
+std::string displayed_key(const kernel::Type& type, const Key& key, std::size_t& next) {
+    if (type.is_integer() || type.is_float()) {
+        const auto literal = next < key.size() ? literal_at(type, key[next]) : std::nullopt;
+        ++next;
+        if (!literal) {
+            return "?";
+        }
+        return type.is_integer() ? kernel::describe(key[next - 1]) : kernel::describe(*literal);
+    }
+    const auto* record = std::get_if<kernel::ValueType>(&type.node);
+    const auto* domain = std::get_if<kernel::IndexedType>(&type.node);
+    std::string text = "{";
+    const auto add = [&](const kernel::Type& part) {
+        text += (text.size() > 1 ? ", " : "") + displayed_key(part, key, next);
+    };
+    if (record != nullptr) {
+        std::ranges::for_each(record->projections, add);
+    } else if (domain != nullptr) {
+        // An element with no parts leaves `next` where it is, and has no end of
+        // its own to stop at.
+        for (kernel::Wide index = 0; index < domain->extent && next < key.size(); ++index) {
+            add(domain->element.front());
+        }
+    }
+    return text + "}";
+}
+
 // `x`, `x.count`, `x.cells[3]` and `at(x, 3)`: a variable, a part of it, an
 // element of that one and what a collection holds at a key.
 std::string displayed(std::string name, const kernel::Type& type, const Reading& reading,
@@ -527,7 +558,8 @@ std::string displayed(std::string name, const kernel::Type& type, const Reading&
         }
         const auto domain = source::math_domain(record->identity);
         if (domain == source::MathDomain::Lookup) {
-            const std::string key = kernel::describe(reading.written[position]);
+            std::size_t next = 0;
+            const std::string key = displayed_key(record->projections.front(), reading.written[position], next);
             name = read_by.empty() ? name + "[" + key + "]" : std::string(read_by) + "(" + name + ", " + key + ")";
             current = &record->projections.back();
             continue;

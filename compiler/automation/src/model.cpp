@@ -7,6 +7,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/source/math_domain.hpp"
+#include "model_detail.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -22,11 +23,16 @@
 
 namespace cppl::automation {
 
+using model_detail::begins;
+using model_detail::beneath;
+using model_detail::holds_table;
+using model_detail::kMaxInstances;
+using model_detail::part;
+using model_detail::record_of;
+using model_detail::table_of;
+
 namespace {
 
-// Instances of a nested quantifier evaluated, and elements of two arrays
-// compared, at most. A range of no more than these is evaluated whole.
-constexpr std::size_t kMaxInstances = 64;
 // Instances of one whose range is longer. They may refute it, never show it.
 constexpr std::size_t kMaxSamples = 16;
 constexpr std::size_t kMaxRenamings = 64;
@@ -34,39 +40,6 @@ constexpr std::size_t kMaxRenamings = 64;
 constexpr std::size_t kMaxPoints = 64;
 // Keys of one set or map a witness of its finiteness lists, at most.
 constexpr std::size_t kMaxHeld = 32;
-
-// The signature of a table a mathematical collection is observed through: its
-// key and its result.
-const kernel::ValueType* table_of(const kernel::Type& type) {
-    const auto* table = std::get_if<kernel::ValueType>(&type.node);
-    return table != nullptr && table->identity == source::kMathLookup && table->projections.size() == 2 ? table
-                                                                                                        : nullptr;
-}
-
-bool holds_table(const kernel::Type& type, unsigned depth) {
-    if (table_of(type) != nullptr) {
-        return true;
-    }
-    if (depth > 32) {
-        return false;
-    }
-    if (const auto* record = std::get_if<kernel::ValueType>(&type.node)) {
-        return std::ranges::any_of(record->projections,
-                                   [&](const kernel::Type& part) { return holds_table(part, depth + 1); });
-    }
-    const auto* domain = std::get_if<kernel::IndexedType>(&type.node);
-    return domain != nullptr && domain->element.size() == 1 && holds_table(domain->element.front(), depth + 1);
-}
-
-// The type of what one step of a path observes of a value of `type`.
-const kernel::Type& beneath(const kernel::Type& type, std::uint64_t step) {
-    if (const auto* table = table_of(type)) {
-        return table->projections[1];
-    }
-    const auto* record = std::get_if<kernel::ValueType>(&type.node);
-    return record != nullptr ? record->projections[step] : std::get<kernel::IndexedType>(type.node).element.front();
-}
-
 // What comparing each value of `left` with each of `right` answers, where every
 // pair answers alike.
 std::optional<bool> compared(kernel::PrimOp op, const Region& left, const Region& right) {
@@ -114,39 +87,23 @@ const kernel::Term* supported_collection(const kernel::Proposition& body) {
     return table != nullptr && table->arguments.size() == 1 ? &table->arguments.front() : nullptr;
 }
 
-// The signature of a value whose every projection is an observation of it. A
-// lookup of a mathematical collection is observed at its keys instead.
-const kernel::ValueType* record_of(const kernel::Type& type) {
-    const auto* record = std::get_if<kernel::ValueType>(&type.node);
-    return record != nullptr && record->identity != source::kMathLookup ? record : nullptr;
-}
-
-bool begins(const Observation& at, const Observation& with) {
-    return at.binder == with.binder && at.path.size() >= with.path.size() &&
-           std::equal(with.path.begin(), with.path.end(), at.path.begin());
-}
-
-Place part(const Place& whole, std::uint64_t step, const kernel::Type& type) {
-    Place place{whole.at, &type};
-    place.at.path.push_back(step);
-    return place;
-}
-
-// Whether `term` is the innermost variable, of `type`, or a conversion of it
-// that keeps every one of its values.
-bool is_bound_variable(const kernel::Term& term, kernel::IntType type) {
-    if (const auto* variable = std::get_if<kernel::Var>(&term.node)) {
-        return variable->index.value == 0;
+// What `term` converts by conversions that keep every value of `type`, or
+// nothing where one of them does not.
+const kernel::Term* unconverted(const kernel::Term& term, const kernel::IntType& type) {
+    const kernel::Term* read = &term;
+    for (const auto* conversion = std::get_if<kernel::Prim>(&read->node);
+         conversion != nullptr && conversion->op == kernel::PrimOp::Convert && conversion->arguments.size() == 1;
+         conversion = std::get_if<kernel::Prim>(&read->node)) {
+        const bool kept =
+            kernel::is_unbounded(conversion->type) ||
+            (kernel::is_machine(type) && kernel::is_representable(conversion->type, kernel::minimum_value(type)) &&
+             kernel::is_representable(conversion->type, kernel::maximum_value(type)));
+        if (!kept) {
+            return nullptr;
+        }
+        read = &conversion->arguments.front();
     }
-    const auto* conversion = std::get_if<kernel::Prim>(&term.node);
-    if (conversion == nullptr || conversion->op != kernel::PrimOp::Convert || conversion->arguments.size() != 1) {
-        return false;
-    }
-    const bool kept =
-        kernel::is_unbounded(conversion->type) ||
-        (kernel::is_machine(type) && kernel::is_representable(conversion->type, kernel::minimum_value(type)) &&
-         kernel::is_representable(conversion->type, kernel::maximum_value(type)));
-    return kept && is_bound_variable(conversion->arguments.front(), type);
+    return read;
 }
 
 bool is_comparison_of_two(const kernel::Term& operation) {
@@ -170,7 +127,7 @@ Model::Model(const kernel::Context& context, const std::vector<const kernel::Typ
     for (std::size_t binder = 0; binder < binders.size(); ++binder) {
         variables_.emplace_back(variable(binder));
     }
-    tabled_ = std::ranges::any_of(binders, [](const kernel::Type* binder) { return holds_table(*binder, 0); });
+    tabled_ = std::ranges::any_of(binders, [](const kernel::Type* binder) { return holds_table(*binder); });
 }
 
 Truth Model::evaluate(const kernel::Proposition& proposition, std::size_t scope) {
@@ -221,14 +178,18 @@ std::optional<Place> Model::unsettled(const kernel::Term& term) {
     return found;
 }
 
-kernel::Term Model::term_of(const Place& place) const {
+std::optional<kernel::Term> Model::term_of(const Place& place) const {
     const kernel::Type* type = binders_[place.at.binder];
     kernel::Term term =
         kernel::Term::variable(kernel::VarIndex{static_cast<std::uint32_t>(binders_.size() - 1 - place.at.binder)});
     for (const std::uint64_t step : place.at.path) {
         if (const auto* table = table_of(*type)) {
-            auto key = kernel::Term::literal(table->projections[0].integer_type(), keys_[step]);
-            term = kernel::Term::element(*type, std::move(term), std::move(key));
+            const Key& key = keys_[step];
+            auto literal = key.size() == 1 ? literal_at(table->projections[0], key.front()) : std::nullopt;
+            if (!literal) {
+                return std::nullopt;
+            }
+            term = kernel::Term::element(*type, std::move(term), std::move(*literal));
         } else if (record_of(*type) != nullptr) {
             term = kernel::Term::project(*type, static_cast<std::uint32_t>(step), std::move(term));
         } else {
@@ -258,12 +219,12 @@ std::vector<Reading> Model::readings() const {
     return read;
 }
 
-std::vector<kernel::Wide> Model::written(const Observation& at) const {
-    std::vector<kernel::Wide> steps;
+std::vector<Key> Model::written(const Observation& at) const {
+    std::vector<Key> steps;
     steps.reserve(at.path.size());
     const kernel::Type* type = type_at(Observation{at.binder, {}});
     for (const std::uint64_t step : at.path) {
-        steps.push_back(table_of(*type) != nullptr ? keys_[step] : static_cast<kernel::Wide>(step));
+        steps.push_back(table_of(*type) != nullptr ? keys_[step] : Key{static_cast<kernel::Wide>(step)});
         type = &beneath(*type, step);
     }
     return steps;
@@ -290,19 +251,49 @@ bool Model::is_membership(const Observation& at) const {
     return is_membership_table(table);
 }
 
-// Whether something is supposed of what `table` answers at one of `keys`.
+// Whether something is supposed of what `table`, read at integers, answers at
+// one of `keys`.
 bool Model::supposed_within(const Observation& table, const Region& keys) const {
     const auto within = [&](const auto& entry) {
         if (!begins(entry.first, table) || entry.first.path.size() == table.path.size()) {
             return false;
         }
-        const kernel::Wide key = keys_[entry.first.path[table.path.size()]];
-        return (!keys.least || key >= *keys.least) && (!keys.greatest || key <= *keys.greatest);
+        return std::ranges::any_of(keys_[entry.first.path[table.path.size()]], [&](kernel::Wide key) {
+            return (!keys.least || key >= *keys.least) && (!keys.greatest || key <= *keys.greatest);
+        });
     };
     return std::ranges::any_of(values_, within) || std::ranges::any_of(aliases_, within);
 }
 
-std::uint64_t Model::step_of(kernel::Wide key) {
+// Whether the collections of one variable hold no key nothing is supposed of.
+bool Model::closed_at(std::size_t binder) const {
+    return binder < binders_.size() ? closed_ : witnesses_[binder - binders_.size()].closed;
+}
+
+// Whether two objects with the same parts are one. Nothing observed says so,
+// and it is so where one was chosen to be a key supposed of a collection and
+// the other is such a key too, or a value of the goal's own variables.
+bool Model::same_key(const Place& one, const Place& other) const {
+    const auto chosen = [&](const Place& place) {
+        return place.at.binder >= binders_.size() && witnesses_[place.at.binder - binders_.size()].exact;
+    };
+    const auto supposed = [&](const Place& place) {
+        return place.at.binder < binders_.size() || chosen(place);
+    };
+    return (chosen(one) || chosen(other)) && supposed(one) && supposed(other);
+}
+
+// `place`, or where it lies while it is taken over a range at once.
+Model::Value Model::reading_of(Place place) const {
+    if (!spans_.empty()) {
+        if (const auto span = spans_.find(resolved(place).at); span != spans_.end()) {
+            return Value{span->second};
+        }
+    }
+    return Value{std::move(place)};
+}
+
+std::uint64_t Model::step_of(const Key& key) {
     const auto found = std::ranges::find(keys_, key);
     if (found != keys_.end()) {
         return static_cast<std::uint64_t>(found - keys_.begin());
@@ -319,7 +310,7 @@ const std::vector<kernel::Wide>& Model::suggested(const Observation& at) const {
 
 const kernel::Type* Model::type_at(const Observation& at) const {
     const kernel::Type* type =
-        at.binder < binders_.size() ? binders_[at.binder] : witnesses_[at.binder - binders_.size()];
+        at.binder < binders_.size() ? binders_[at.binder] : witnesses_[at.binder - binders_.size()].type;
     for (const std::uint64_t step : at.path) {
         type = &beneath(*type, step);
     }
@@ -393,7 +384,7 @@ std::optional<kernel::Term> Model::settled(const Value& value) {
     if (const auto known = values_.find(place.at); known != values_.end()) {
         return known->second;
     }
-    if (closed_ && is_membership(place.at)) {
+    if (closed_at(place.at.binder) && is_membership(place.at)) {
         return kernel::Term::literal(kernel::kBoolean, 0);
     }
     if (!wanted_ && (place.type->is_integer() || place.type->is_float())) {
@@ -447,7 +438,7 @@ std::optional<Model::Value> Model::projected(const kernel::Projection& projectio
     if (record == nullptr || projection.index >= record->projections.size()) {
         return std::nullopt;
     }
-    return Value{part(*place, projection.index, record->projections[projection.index])};
+    return reading_of(part(*place, projection.index, record->projections[projection.index]));
 }
 
 // An element past the extent is some value, and which one is not stated, so
@@ -469,30 +460,46 @@ std::optional<Model::Value> Model::element_of(const kernel::Element& element, En
         position->value >= domain->extent || position->value > std::numeric_limits<std::uint64_t>::max()) {
         return std::nullopt;
     }
-    return Value{part(*place, static_cast<std::uint64_t>(position->value), domain->element.front())};
+    return reading_of(part(*place, static_cast<std::uint64_t>(position->value), domain->element.front()));
 }
 
 // What a collection's table answers at `key`. In a closed model a set or a map
-// holds no key nothing is supposed of, so none of a region without one.
+// holds no key nothing is supposed of, so none of a region without one and none
+// that is every other key.
 std::optional<Model::Value> Model::entry_of(const Place& table, const kernel::Term& key, Environment environment,
                                             std::size_t depth) {
     const auto at = value_of(key, environment, depth);
     if (!at) {
         return std::nullopt;
     }
-    if (const auto* keys = std::get_if<Region>(&*at)) {
+    const kernel::ValueType& signature = *table_of(*table.type);
+    const auto* keys = std::get_if<Region>(&*at);
+    const bool fresh = is_fresh(*at);
+    if (keys != nullptr || fresh) {
         const Place answers = resolved(table);
-        if (!closed_ || !is_membership_table(answers.at) || supposed_within(answers.at, *keys)) {
+        if (closed_at(answers.at.binder) && is_membership_table(answers.at) &&
+            (fresh || !supposed_within(answers.at, *keys))) {
+            return Value{kernel::Term::literal(kernel::kBoolean, 0)};
+        }
+        if (keys != nullptr) {
             return std::nullopt;
         }
-        return Value{kernel::Term::literal(kernel::kBoolean, 0)};
     }
-    const auto literal = settled(*at);
-    const auto* held = literal ? std::get_if<kernel::Literal>(&literal->node) : nullptr;
-    if (held == nullptr) {
+    const auto key_read = key_of(*at, signature.projections[0]);
+    if (!key_read) {
         return std::nullopt;
     }
-    return Value{part(table, step_of(held->value), table_of(*table.type)->projections[1])};
+    const Place entry = part(table, step_of(*key_read), signature.projections[1]);
+    if (is_certain(*at)) {
+        return reading_of(entry);
+    }
+    // Another object with the parts of a key supposed need not be that key.
+    // Where none is, the entry is still to be supposed, and then it is.
+    if (touched(entry.at) || touched(resolved(entry).at)) {
+        return std::nullopt;
+    }
+    auto absent = settled(Value{entry});
+    return absent ? std::optional<Value>(std::move(*absent)) : std::nullopt;
 }
 
 std::optional<Model::Value> Model::applied(const kernel::Call& call, Environment environment, std::size_t depth) {
@@ -698,7 +705,8 @@ Truth Model::truth(const kernel::Proposition& proposition, Environment environme
         return quantified(universal->binder, *universal->body, environment, true, depth + 1);
     }
     if (const auto* existential = std::get_if<kernel::Exists>(&proposition.node)) {
-        if (existential->binder.is_value()) {
+        if (const auto* listing = std::get_if<kernel::ValueType>(&existential->binder.node);
+            listing != nullptr && listing->identity == source::kMathFiniteSupport) {
             return supported(*existential, environment, depth + 1);
         }
         return quantified(existential->binder, *existential->body, environment, false, depth + 1);
@@ -708,8 +716,8 @@ Truth Model::truth(const kernel::Proposition& proposition, Environment environme
 
 // Eq compares canonical values. A source C++ comparison has already used FEq,
 // including its NaN and signed-zero rules. Two values with an observation that
-// differs are different. That all agree is not read as equality, which no
-// observation states.
+// differs are different. That all agree is read as equality only where one is
+// chosen to be the other (`same_key`): no observation states it.
 Truth Model::same(const Value& left, const Value& right, std::size_t depth) {
     if (depth > limits_.max_depth || steps_ >= limits_.max_steps) {
         return Truth::Unknown;
@@ -732,8 +740,12 @@ Truth Model::same(const Value& left, const Value& right, std::size_t depth) {
         if (first.at == second.at) {
             return Truth::True;
         }
+        bool agree = same_key(first, second);
         const auto differs = [&](std::uint64_t step, const kernel::Type& type) {
-            return same(Value{part(first, step, type)}, Value{part(second, step, type)}, depth + 1) == Truth::False;
+            const Truth parts = same(reading_of(part(first, step, type)), reading_of(part(second, step, type)),
+                                     depth + 1);
+            agree = agree && parts == Truth::True;
+            return parts == Truth::False;
         };
         if (const auto* record = record_of(*first.type)) {
             for (std::size_t index = 0; index < record->projections.size(); ++index) {
@@ -741,7 +753,7 @@ Truth Model::same(const Value& left, const Value& right, std::size_t depth) {
                     return Truth::False;
                 }
             }
-            return Truth::Unknown;
+            return agree ? Truth::True : Truth::Unknown;
         }
         if (const auto* domain = std::get_if<kernel::IndexedType>(&first.type->node)) {
             for (std::uint64_t index = 0; index < kMaxInstances && index < domain->extent; ++index) {
@@ -749,7 +761,7 @@ Truth Model::same(const Value& left, const Value& right, std::size_t depth) {
                     return Truth::False;
                 }
             }
-            return Truth::Unknown;
+            return agree && domain->extent <= kMaxInstances ? Truth::True : Truth::Unknown;
         }
     }
     const auto first = settled(left);
@@ -760,15 +772,51 @@ Truth Model::same(const Value& left, const Value& right, std::size_t depth) {
     return *first == *second ? Truth::True : Truth::False;
 }
 
+Truth Model::quantified(const kernel::Type& binder, const kernel::Proposition& body, Environment environment,
+                        bool universal, std::size_t depth) {
+    if (!kernel::is_supported(binder)) {
+        return Truth::Unknown;
+    }
+    if (!binder.is_integer()) {
+        return over_object(binder, body, environment, universal, depth);
+    }
+    std::vector<std::optional<Value>> inner(environment.begin(), environment.end());
+    inner.emplace_back(std::nullopt);
+    return ranged(Ranged{&binder, std::nullopt}, body, inner, universal, depth);
+}
+
 // A quantifier over integers is evaluated at each value its body leaves open
 // where those are few. Otherwise some are tried, then what lies between them
 // whole: one instance is enough to refute a universal and to show an
-// existential, and the opposite needs every value.
-Truth Model::quantified(const kernel::Type& binder, const kernel::Proposition& body, Environment environment,
-                        bool universal, std::size_t depth) {
+// existential, and the opposite needs every value. So is a part of an object a
+// quantifier ranges over, for all the values its other parts may have. No
+// number of floats tried is every one.
+Truth Model::ranged(const Ranged& subject, const kernel::Proposition& body, std::vector<std::optional<Value>>& inner,
+                    bool universal, std::size_t depth) {
     const Truth settles = universal ? Truth::False : Truth::True;
     const Truth exhausts = universal ? Truth::True : Truth::False;
-    if (!binder.is_integer() || !kernel::is_supported(binder)) {
+    const kernel::Type& binder = *subject.type;
+    const auto answered = [&](Value value) {
+        if (subject.at) {
+            return supposing(*subject.at, std::move(value), body, inner, universal, depth);
+        }
+        inner.back() = std::move(value);
+        return truth(body, inner, depth + 1);
+    };
+    if (!binder.is_integer()) {
+        std::vector<kernel::Wide> tried = subject.at ? suggested(*subject.at) : std::vector<kernel::Wide>{};
+        for (const kernel::Wide value : candidates_for(binder, literals_, limits_.max_candidates)) {
+            offer(tried, binder, value, limits_.max_candidates);
+        }
+        for (const kernel::Wide value : tried) {
+            auto literal = literal_at(binder, value);
+            if (literal && answered(Value{std::move(*literal)}) == settles) {
+                return settles;
+            }
+            if (wanted_) {
+                break; // something outside is given a value first
+            }
+        }
         return Truth::Unknown;
     }
     const kernel::IntType& type = binder.integer_type();
@@ -776,13 +824,13 @@ Truth Model::quantified(const kernel::Type& binder, const kernel::Proposition& b
     Range range{machine ? kernel::minimum_value(type) : -kernel::kUnboundedMagnitude,
                 machine ? kernel::maximum_value(type) : kernel::kUnboundedMagnitude};
 
-    std::vector<std::optional<Value>> inner(environment.begin(), environment.end());
-    inner.emplace_back(std::nullopt);
     const std::optional<Place> before = std::exchange(wanted_, std::nullopt);
-    narrow(range, type, body, inner, universal, depth);
-    // A bound that is not known yet decides which instances matter.
-    const bool open = wanted_.has_value();
-    if (before) {
+    narrow(range, subject, body, inner, universal, depth);
+    // A bound that is not known yet decides which instances matter. One that is
+    // another part of the same object is left out instead: it is given its
+    // values inside.
+    const bool open = wanted_ && !(subject.at && wanted_->at.binder == subject.at->binder);
+    if (before || !open) {
         wanted_ = before;
     }
     if (open) {
@@ -810,19 +858,26 @@ Truth Model::quantified(const kernel::Type& binder, const kernel::Proposition& b
             });
     }
 
-    const bool covered = whole || gather(instances, range, environment);
+    if (subject.at) {
+        // The first is what a collection read at the object is asked about.
+        std::ranges::stable_sort(instances, {}, [](kernel::Wide value) { return value < 0 ? -value : value; });
+    }
+
+    const bool covered = whole || gather(instances, range, inner);
     if (!covered) {
         instances.resize(kMaxPoints);
     }
     Truth result = covered ? exhausts : Truth::Unknown;
     for (const kernel::Wide instance : instances) {
-        inner.back() = Value{kernel::Term::literal(type, instance)};
-        const Truth value = truth(body, inner, depth + 1);
+        const Truth value = answered(Value{kernel::Term::literal(type, instance)});
         if (value == settles) {
             return settles;
         }
         if (value == Truth::Unknown) {
             result = Truth::Unknown;
+            if (subject.at && wanted_) {
+                return result; // something outside is given a value first
+            }
         }
     }
     if (whole || result == Truth::Unknown) {
@@ -834,8 +889,7 @@ Truth Model::quantified(const kernel::Type& binder, const kernel::Proposition& b
     for (const Region& region : regions(instances, range, type)) {
         const auto single =
             region.least && region.least == region.greatest ? literal_at(binder, *region.least) : std::nullopt;
-        inner.back() = single ? Value{*single} : Value{region};
-        result = truth(body, inner, depth + 1);
+        result = answered(single ? Value{*single} : Value{region});
         if (result != exhausts) {
             break;
         }
@@ -857,10 +911,10 @@ bool Model::gather(std::vector<kernel::Wide>& points, const Range& range, Enviro
     for (const kernel::Literal& literal : literals_.integers) {
         add(kernel::Term{literal});
     }
-    for (const kernel::Wide key : keys_) {
-        if (key >= range.least && key <= range.greatest && !std::ranges::contains(points, key)) {
-            points.push_back(key);
-        }
+    for (const Key& key : keys_) {
+        std::ranges::copy_if(key, std::back_inserter(points), [&](kernel::Wide value) {
+            return value >= range.least && value <= range.greatest && !std::ranges::contains(points, value);
+        });
     }
     for (const auto& [at, value] : values_) {
         add(value);
@@ -904,12 +958,11 @@ std::vector<Region> Model::regions(const std::vector<kernel::Wide>& points, cons
 Truth Model::supported(const kernel::Exists& existential, Environment environment, std::size_t depth) {
     const auto* listing = std::get_if<kernel::ValueType>(&existential.binder.node);
     const kernel::Term* subject = supported_collection(*existential.body);
-    if (!closed_ || subject == nullptr || listing == nullptr || listing->identity != source::kMathFiniteSupport ||
-        listing->projections.size() != 2) {
+    if (subject == nullptr || listing == nullptr || listing->projections.size() != 2) {
         return Truth::Unknown;
     }
     const auto* entries = table_of(listing->projections[1]);
-    if (entries == nullptr || !entries->projections[1].is_integer()) {
+    if (entries == nullptr || !entries->projections[0].is_integer()) {
         return Truth::Unknown;
     }
     std::vector<std::optional<Value>> inner(environment.begin(), environment.end());
@@ -920,44 +973,50 @@ Truth Model::supported(const kernel::Exists& existential, Environment environmen
         return Truth::Unknown;
     }
     Observation members = resolved(*collection).at;
+    if (!closed_at(members.binder)) {
+        return Truth::Unknown;
+    }
     members.path.push_back(0);
-    std::vector<kernel::Wide> held;
+    std::vector<Key> held;
     for (const Reading& reading : readings()) {
         if (begins(reading.at, members) && reading.at.path.size() == members.path.size() + 1 &&
             value_of_literal(reading.value) == kernel::Wide{1}) {
             held.push_back(reading.written.back());
         }
     }
-    if (held.size() > kMaxHeld) {
+    auto listable = parts_of(entries->projections[1]);
+    if (held.size() > kMaxHeld || (!held.empty() && !listable)) {
         return Truth::Unknown;
     }
+    const std::vector<Part> parts = listable ? std::move(*listable) : std::vector<Part>{};
 
     const Observation witness{binders_.size() + witnesses_.size(), {}};
-    witnesses_.push_back(&existential.binder);
-    const kernel::IntType& key = entries->projections[1].integer_type();
+    const std::optional<Place> before = wanted_;
+    witnesses_.push_back(Witness{&existential.binder, true});
+    const Observation size{witness.binder, {0}};
+    values_.insert_or_assign(size,
+                             kernel::Term::literal(kernel::kMathInteger, static_cast<kernel::Wide>(held.size())));
     std::vector<Observation> made;
-    const auto list = [&](std::vector<std::uint64_t> path, kernel::Term value) {
-        made.push_back(Observation{witness.binder, std::move(path)});
-        values_.insert_or_assign(made.back(), std::move(value));
-    };
-    list({0}, kernel::Term::literal(kernel::kMathInteger, static_cast<kernel::Wide>(held.size())));
+    bool complete = true;
     for (std::size_t index = 0; index < held.size(); ++index) {
-        list({1, step_of(static_cast<kernel::Wide>(index))}, kernel::Term::literal(key, held[index]));
+        made.push_back(Observation{witness.binder, {1, step_of(Key{static_cast<kernel::Wide>(index)})}});
+        complete = list(made.back(), parts, held[index]) && complete;
     }
     inner.pop_back();
     inner.back() = Value{Place{witness, &existential.binder}};
-    const Truth listed = truth(*existential.body, inner, depth + 1);
+    const Truth listed = complete ? truth(*existential.body, inner, depth + 1) : Truth::Unknown;
     for (const Observation& at : made) {
-        values_.erase(at);
+        unlist(at, parts);
     }
-    witnesses_.pop_back();
+    values_.erase(size);
+    leave(witness.binder, before);
     return listed == Truth::True ? Truth::True : Truth::Unknown;
 }
 
 // Keeps of `range` what the premises in front of a universal body, or the
 // conjuncts of an existential one, allow its variable. Outside it the first
 // holds whatever it concludes and the second fails.
-void Model::narrow(Range& range, const kernel::IntType& type, const kernel::Proposition& body, Environment environment,
+void Model::narrow(Range& range, const Ranged& subject, const kernel::Proposition& body, Environment environment,
                    bool universal, std::size_t depth) {
     const auto within = [&](const kernel::Proposition& stated) {
         std::vector<const kernel::Proposition*> pending{&stated};
@@ -968,7 +1027,7 @@ void Model::narrow(Range& range, const kernel::IntType& type, const kernel::Prop
                 pending.push_back(&*conjunction->right);
                 pending.push_back(&*conjunction->left);
             } else {
-                tighten(range, type, *next, environment, depth);
+                tighten(range, subject, *next, environment, depth);
             }
         }
     };
@@ -983,14 +1042,36 @@ void Model::narrow(Range& range, const kernel::IntType& type, const kernel::Prop
     }
 }
 
-void Model::tighten(Range& range, const kernel::IntType& type, const kernel::Proposition& leaf, Environment environment,
+// Whether `term`, under the innermost variable, is what `subject` ranges over,
+// or a conversion of it that keeps every one of its values.
+bool Model::ranges_over(const kernel::Term& term, const Ranged& subject, Environment environment, std::size_t depth) {
+    const kernel::Term* read = unconverted(term, subject.type->integer_type());
+    if (read == nullptr) {
+        return false;
+    }
+    if (!subject.at) {
+        const auto* variable = std::get_if<kernel::Var>(&read->node);
+        return variable != nullptr && variable->index.value == 0;
+    }
+    if (!std::holds_alternative<kernel::Projection>(read->node) &&
+        !std::holds_alternative<kernel::Element>(read->node)) {
+        return false;
+    }
+    const std::optional<Place> before = wanted_;
+    const auto value = value_of(*read, environment, depth);
+    wanted_ = before;
+    const auto* place = value ? std::get_if<Place>(&*value) : nullptr;
+    return place != nullptr && resolved(*place).at == *subject.at;
+}
+
+void Model::tighten(Range& range, const Ranged& subject, const kernel::Proposition& leaf, Environment environment,
                     std::size_t depth) {
     const auto* equality = std::get_if<kernel::Eq>(&leaf.node);
     if (equality == nullptr) {
         return;
     }
     const auto beside = [&](const kernel::Term& side, const kernel::Term& other) -> std::optional<kernel::Wide> {
-        if (!is_bound_variable(side, type)) {
+        if (!ranges_over(side, subject, environment, depth)) {
             return std::nullopt;
         }
         const auto value = literal_of(other, environment, depth);
