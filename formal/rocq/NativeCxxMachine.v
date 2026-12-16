@@ -92,6 +92,11 @@ Variable refuse : nat -> bool.
 Definition allocate : exec unit := fun s =>
   let t := State (memory s) (S (next s)) in
   if refuse (next s) then Some (Raised t AllocationFailure) else Some (Returned t tt).
+(* Storage for a vector of n elements. Past max_size(), where the library throws
+   length_error, the run has no result here. An element takes at least two
+   bytes, so that no vector of the kernel can be larger than this. *)
+Definition max_elements : Z := 4611686018427387904.
+Definition grow (n : nat) : exec unit := if Z.ltb (Z.of_nat n) max_elements then allocate else diverge.
 
 (* Reading an object that is gone, uninitialized or moved from is undefined. *)
 Definition load (p : place) : exec value := fun s =>
@@ -581,7 +586,7 @@ Definition observe (m : method) (v : value) : exec value :=
 Definition append (p : place) (row : rty -> exec value) : exec rv :=
   v <- load p ;
   match v with
-  | VVec t xs => x <- row t ; allocate ;; store true p (VVec t (xs ++ [x])) ;; ret (RVal VUnit)
+  | VVec t xs => x <- row t ; grow (S (List.length xs)) ;; store true p (VVec t (xs ++ [x])) ;; ret (RVal VUnit)
   | VStr s => x <- row (RInt KChar) ;
       match x with
       | VInt KChar z => allocate ;; store true p (VStr (s ++ String (ascii_of_N (Z.to_N z)) "")) ;; ret (RVal VUnit)
