@@ -67,6 +67,36 @@ std::vector<CXCursor> children_of(CXCursor cursor) {
     return children;
 }
 
+// An implicit specialization of a class template shows no member as a child, so
+// its members are read from the pattern it was instantiated from, which declares
+// each of them. It stands where its pattern does; a specialization written out
+// stands where it was written, and shows its own.
+std::vector<CXCursor> class_members(CXCursor definition) {
+    const CXCursor pattern = clang_getSpecializedCursorTemplate(definition);
+    if (clang_Cursor_isNull(pattern) != 0 ||
+        clang_equalLocations(clang_getCursorLocation(definition), clang_getCursorLocation(pattern)) == 0) {
+        return children_of(definition);
+    }
+    std::vector<CXCursor> members = children_of(definition);
+    const CXCursor written = clang_getCursorDefinition(pattern);
+    for (const CXCursor member : children_of(clang_Cursor_isNull(written) != 0 ? pattern : written)) {
+        members.push_back(member);
+    }
+    return members;
+}
+
+std::vector<CXCursor> record_methods(CXType record) {
+    std::vector<CXCursor> methods;
+    clang_visitCXXMethods(
+        clang_getCanonicalType(record),
+        [](CXCursor method, CXClientData data) {
+            static_cast<std::vector<CXCursor>*>(data)->push_back(method);
+            return CXVisit_Continue;
+        },
+        &methods);
+    return methods;
+}
+
 CXCursor strip_parens(CXCursor cursor) {
     while (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr || clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
         const auto inner = children_of(cursor);

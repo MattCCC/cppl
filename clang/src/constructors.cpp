@@ -34,6 +34,7 @@
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
+using bridge::class_members;
 using bridge::record_fields;
 using bridge::record_has_base;
 using bridge::take;
@@ -78,7 +79,7 @@ bool holds_object_of(CXType outer, CXType record, unsigned depth) {
 // deleted, or a constructor template.
 bool provides_constructor(CXType record) {
     const CXCursor definition = clang_getCursorDefinition(clang_getTypeDeclaration(clang_getCanonicalType(record)));
-    for (const CXCursor member : children_of(definition)) {
+    for (const CXCursor member : class_members(definition)) {
         const CXCursorKind kind = clang_getCursorKind(member);
         if (kind == CXCursor_Constructor && !first_defaulted(member) && clang_CXXMethod_isDeleted(member) == 0) {
             return true;

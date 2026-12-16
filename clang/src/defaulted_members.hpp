@@ -51,7 +51,7 @@ inline bool memberwise_default(CXType record) {
         return false;
     bool declares = false;
     bool defaulted = false;
-    for (const auto member : bridge::children_of(definition)) {
+    for (const auto member : bridge::class_members(definition)) {
         const auto kind = clang_getCursorKind(member);
         if (kind == CXCursor_FunctionTemplate && clang_getTemplateCursorKind(member) == CXCursor_Constructor)
             return false;
@@ -71,7 +71,7 @@ inline bool user_constructor(CXType record) {
     const auto definition = clang_getCursorDefinition(clang_getTypeDeclaration(clang_getCanonicalType(record)));
     if (clang_Cursor_isNull(definition))
         return true;
-    for (const auto member : bridge::children_of(definition)) {
+    for (const auto member : bridge::class_members(definition)) {
         const auto kind = clang_getCursorKind(member);
         if (kind == CXCursor_FunctionTemplate && clang_getTemplateCursorKind(member) == CXCursor_Constructor)
             return true;
@@ -114,18 +114,12 @@ inline bool user_destructor(CXType record) {
     const auto definition = clang_getCursorDefinition(clang_getTypeDeclaration(canonical));
     if (clang_Cursor_isNull(definition))
         return true;
-    const auto has_body = [](CXCursor declaration) {
-        for (const auto member : bridge::children_of(declaration)) {
-            if (clang_getCursorKind(member) == CXCursor_Destructor && !clang_CXXMethod_isDeleted(member) &&
-                !first_defaulted(member))
-                return true;
-        }
-        return false;
-    };
-    if (has_body(definition))
-        return true;
-    const auto primary = clang_getSpecializedCursorTemplate(definition);
-    return !clang_Cursor_isNull(primary) && has_body(primary);
+    for (const auto member : bridge::class_members(definition)) {
+        if (clang_getCursorKind(member) == CXCursor_Destructor && !clang_CXXMethod_isDeleted(member) &&
+            !first_defaulted(member))
+            return true;
+    }
+    return false;
 }
 
 // Like construction, destruction of a base cannot be inferred merely from
