@@ -76,10 +76,10 @@ proof equal_sequences_agree(@Seq<int> s, @Seq<int> t, @N i)
 }
 
 proof equal_sets_agree(@Set<@Z> s, @Set<@Z> t, @Z k)
-    proves (Eq<@Set<@Z>>(s, t) -> (contains(t, k) -> contains(s, k)))
+    proves (Eq<@Set<@Z>>(s, t) -> (Eq<bool>(contains(t, k), true) -> contains(s, k)))
 {
     assume same : Eq<@Set<@Z>>(s, t);
-    assume held : contains(t, k);
+    assume held : Eq<bool>(contains(t, k), true);
     rewrite same;
     exact held;
 }

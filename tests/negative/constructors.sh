@@ -268,8 +268,8 @@ refuse constructor_exceptions_claims \
 
 # SPEC: EXCEPT-001, CLASS-015
 refuse constructor_try_block \
-    "constructor_try_block.cpp:9:5: error [unsupported-semantics]: a function-try-block is not modeled on a verified constructor" \
-    "constructor_try_block.cpp:9:5: note: its handlers run after the bases and members of the object are destroyed, and throw the exception again where they end; write the 'try' statement inside the body (SPEC.md EXCEPT-001, CLASS-015)"
+    "constructor_try_block.cpp:10:5: error [unsupported-semantics]: a function-try-block is not modeled on a verified constructor" \
+    "constructor_try_block.cpp:10:5: note: its handlers run after the bases and members of the object are destroyed, and throw the exception again where they end; write the 'try' statement inside the body (SPEC.md EXCEPT-001, CLASS-015)"
 
 # SPEC: CLASS-006, CLASS-015
 # During construction the object's dynamic type is the constructor's class.
