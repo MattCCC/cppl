@@ -1,6 +1,7 @@
 #include "bit_bounds.hpp"
 
 #include "cppl/kernel/arithmetic.hpp"
+#include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
@@ -8,6 +9,7 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/obligation.hpp"
 #include "nonlinear_detail.hpp"
 #include "refuter.hpp"
 
@@ -19,6 +21,7 @@
 #include <optional>
 #include <ranges>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -37,8 +40,12 @@ constexpr std::size_t kMaxPairs = 4;
 // Nodes of an operand related. The lemma is stated of each operand's bits, so
 // an operand that is itself `&`, `|` or `^` of unknowns, stated over every bit
 // of its own, would be restated once for each: three 64-bit operands of `&`
-// took minutes and gigabytes before failing, so such an operand is not related.
+// took minutes and gigabytes before failing. Such an operand is related as an
+// unknown in its place (`generalized`).
 constexpr std::size_t kMaxOperandNodes = 64;
+// Operands one goal has an unknown put in place of, each at the cost of the
+// bounds of what it was.
+constexpr std::size_t kMaxGeneralized = 4;
 
 // Whether `term` has at most `budget` nodes, which it spends.
 bool within(const k::Term& term, std::size_t& budget) {
@@ -352,6 +359,17 @@ struct Block {
     std::uint16_t length = 0;
 };
 
+// Two adjacent blocks a merge joins: the length of each, and how many of its
+// positions may hold a set bit.
+struct Shape {
+    std::uint16_t lower = 0;
+    std::uint16_t upper = 0;
+    std::uint16_t lower_set = 0;
+    std::uint16_t upper_set = 0;
+
+    friend bool operator==(const Shape&, const Shape&) = default;
+};
+
 // What the core's bits of two values state of them, in the lemmas below, each
 // built and checked by the kernel once for each type:
 //
@@ -364,47 +382,69 @@ struct Block {
 // sum of the bits of a value `v` is `v / 2^lo - 2^n * (v / 2^(lo+n))`, or
 // `v / 2^lo` alone for a block that ends at the top position, so that of the
 // sums only the sums of products, `a & b` and its parts, are large terms.
+//
+// Of two values below `2^s`, for an `s` less than the type's width, whose bits
+// from position `s` on are therefore zero, the same blocks state instead
+//
+//     forall a b : T. a <= 2^s - 1 -> b <= 2^s - 1 -> O <= 2^s - 1
+//
+// where the capacity of a block counts only its positions below `s`.
 class Bounds {
   public:
-    Bounds(Refuter& refuter, const k::IntType& type) : refuter_(refuter), type_(type), lemmas_(refuter) {}
+    Bounds(Refuter& refuter, const k::IntType& type, std::uint16_t set)
+        : refuter_(refuter), type_(type), set_(set), lemmas_(refuter) {}
 
     std::optional<detail::Lemma> build() {
         const auto top = static_cast<std::uint16_t>(type_.width - 1);
+        const bool narrow = set_ < type_.width;
         auto leaf = build_leaf();
+        auto clear = leaf && narrow ? build_clear(*leaf) : std::nullopt;
         auto halving = leaf ? build_halving() : std::nullopt;
-        auto bounds = halving ? build_bounds() : std::nullopt;
-        if (!bounds) {
+        auto bounds = narrow ? build_narrow() : build_bounds();
+        if (!halving || !bounds || (narrow && !clear)) {
             return std::nullopt;
         }
         std::vector<detail::Lemma> used;
         used.push_back(std::move(*leaf));
         used.push_back(std::move(*halving));
-        // A merge lemma for each pair of block lengths the halving meets.
-        std::vector<std::pair<std::uint16_t, std::uint16_t>> shapes;
+        if (clear) {
+            used.push_back(std::move(*clear));
+        }
+        const std::size_t merged_from = used.size();
+        // A merge lemma for each pair of blocks the halving meets.
+        std::vector<Shape> shapes;
         shapes_of(0, top, shapes);
-        for (const auto& [lower, upper] : shapes) {
-            auto merge = build_merge(lower, upper);
+        for (const Shape& shape : shapes) {
+            auto merge = build_merge(shape);
             if (!merge) {
                 return std::nullopt;
             }
             used.push_back(std::move(*merge));
         }
-        // The lemmas used at every position or merge are supposed once each,
-        // by cuts, the last innermost.
-        std::vector<k::Proposition> statements;
-        statements.reserve(used.size());
-        for (const detail::Lemma& lemma : used) {
-            statements.push_back(lemma.statement);
-        }
-        const std::vector<Known> supposed_lemmas = supposed(statements);
-        leaf_ = &supposed_lemmas[0];
-        halving_ = &supposed_lemmas[1];
-        merges_.clear();
-        for (std::size_t index = 0; index < shapes.size(); ++index) {
-            merges_.emplace_back(shapes[index], &supposed_lemmas[2 + index]);
-        }
         const k::Term first = detail::variable(1);
         const k::Term second = detail::variable(0);
+        // What bounds the two values, where anything does, and then the lemmas
+        // used at every position or merge, supposed once each, by cuts, the
+        // last innermost.
+        std::vector<k::Proposition> ranges;
+        if (narrow) {
+            ranges.push_back(detail::at_most(type_, first, capacity(set_)));
+            ranges.push_back(detail::at_most(type_, second, capacity(set_)));
+        }
+        std::vector<k::Proposition> hypotheses = ranges;
+        for (const detail::Lemma& lemma : used) {
+            hypotheses.push_back(lemma.statement);
+        }
+        const std::vector<Known> in_scope = supposed(hypotheses);
+        ranges_ = std::span{in_scope}.first(ranges.size());
+        const std::span<const Known> lemmas = std::span{in_scope}.subspan(ranges.size());
+        leaf_ = &lemmas[0];
+        halving_ = &lemmas[1];
+        clear_ = narrow ? &lemmas[2] : nullptr;
+        merges_.clear();
+        for (std::size_t index = 0; index < shapes.size(); ++index) {
+            merges_.emplace_back(shapes[index], &lemmas[merged_from + index]);
+        }
         const std::vector<k::Type> binders(2, k::Type{type_});
         auto all = block(binders, first, second, 0, top);
         if (!all) {
@@ -420,9 +460,9 @@ class Bounds {
         // evidence is closed, so it stands outside the hypotheses after it.
         k::ProofTerm proof = std::move(stated->evidence).proof();
         for (std::size_t index = used.size(); index-- > 0;) {
-            proof = cut(statements[index], stated->proposition, std::move(proof), std::move(used[index].proof));
+            proof = cut(used[index].statement, stated->proposition, std::move(proof), std::move(used[index].proof));
         }
-        return checked(binders.size(), {}, stated->proposition, std::move(proof));
+        return checked(binders.size(), ranges, stated->proposition, std::move(proof));
     }
 
   private:
@@ -460,6 +500,30 @@ class Bounds {
         return checked(binders.size(), premises, conclusion, std::move(scope).close(conclusion, std::move(under)));
     }
 
+    // One position whose two bits are zero, as each from `set_` on is:
+    //
+    //     forall u v : T. u <= 0 -> v <= 0 -> invariant(u * v, u, v, 0)
+    //
+    // from the leaf lemma, by which `u * v <= u`.
+    std::optional<detail::Lemma> build_clear(const detail::Lemma& leaf) {
+        const k::Term u = detail::variable(1);
+        const k::Term v = detail::variable(0);
+        const k::Term none = capacity(0);
+        const std::vector<k::Proposition> premises{detail::at_most(type_, u, none), detail::at_most(type_, v, none)};
+        const k::Proposition conclusion = invariant(type_, detail::times(type_, u, v), u, v, none);
+        const std::vector<k::Type> binders(2, k::Type{type_});
+        const k::Term pair[] = {u, v};
+        auto bits = detail::apply(refuter_, binders, supposed(premises), leaf.statement, leaf.proof, pair);
+        if (!bits) {
+            return std::nullopt;
+        }
+        Scope scope(premises);
+        scope.suppose(bits->proposition, std::move(bits->evidence).proof());
+        scope.destructure();
+        auto under = detail::establish(refuter_, binders, scope.facts(), conclusion);
+        return checked(binders.size(), premises, conclusion, std::move(scope).close(conclusion, std::move(under)));
+    }
+
     // `x == 2 * h + r && r <= 1`, a value halved.
     k::Proposition halved(const k::Term& value, const k::Term& half, const k::Term& rest) const {
         return conjunction(equal(type_, value, plus(type_, detail::times(type_, literal(2), half), rest)),
@@ -477,7 +541,14 @@ class Bounds {
         return body ? checked(1, {}, conclusion, std::move(*body)) : std::nullopt;
     }
 
-    // `2^n - 1`, the capacity of a block of `n` positions.
+    // How many of the positions `first` to `last` are below `set_`, so that a
+    // value's bits there may be set.
+    std::uint16_t settable(std::uint16_t first, std::uint16_t last) const {
+        const auto end = std::min(static_cast<std::uint16_t>(last + 1), set_);
+        return end > first ? static_cast<std::uint16_t>(end - first) : std::uint16_t{0};
+    }
+
+    // `2^n - 1`, the capacity of a block of `n` positions below `set_`.
     k::Term capacity(std::uint16_t length) const {
         return literal(power(length) - 1);
     }
@@ -488,16 +559,20 @@ class Bounds {
         return plus(type_, lower, detail::times(type_, literal(power(length)), upper));
     }
 
-    // The pairs of block lengths the halving of the positions `first` to
-    // `last` merges, each once.
-    static void shapes_of(std::uint16_t first, std::uint16_t last,
-                          std::vector<std::pair<std::uint16_t, std::uint16_t>>& shapes) {
+    // The blocks `first` to `middle` and the positions after it to `last`.
+    Shape shape_of(std::uint16_t first, std::uint16_t middle, std::uint16_t last) const {
+        return Shape{static_cast<std::uint16_t>(middle - first + 1), static_cast<std::uint16_t>(last - middle),
+                     settable(first, middle), settable(static_cast<std::uint16_t>(middle + 1), last)};
+    }
+
+    // The pairs of blocks the halving of the positions `first` to `last`
+    // merges, each once.
+    void shapes_of(std::uint16_t first, std::uint16_t last, std::vector<Shape>& shapes) const {
         if (first == last) {
             return;
         }
         const auto middle = static_cast<std::uint16_t>(first + ((last - first) / 2));
-        const std::pair shape{static_cast<std::uint16_t>(middle - first + 1),
-                              static_cast<std::uint16_t>(last - middle)};
+        const Shape shape = shape_of(first, middle, last);
         if (std::ranges::find(shapes, shape) == shapes.end()) {
             shapes.push_back(shape);
         }
@@ -505,17 +580,24 @@ class Bounds {
         shapes_of(static_cast<std::uint16_t>(middle + 1), last, shapes);
     }
 
-    // Two adjacent blocks, of `n1` and of `n2` positions:
+    // Two adjacent blocks, the first of `n1` positions, of which `s1` and `s2`
+    // are below `set_`:
     //
     //     forall A1 B1 A2 B2 C1 C2 : T.
-    //         invariant(C1, A1, B1, 2^n1 - 1) && invariant(C2, A2, B2, 2^n2 - 1) ->
+    //         invariant(C1, A1, B1, 2^s1 - 1) && invariant(C2, A2, B2, 2^s2 - 1) ->
     //         invariant(C1 + 2^n1 * C2, A1 + 2^n1 * A2, B1 + 2^n1 * B2,
-    //                   2^(n1+n2) - 1)
+    //                   2^(s1+s2) - 1)
+    //
+    // Where the second block has any position below `set_`, every one of the
+    // first is, so `s1` is `n1`.
     //
     // The sums of products, the only large terms, are its last arguments, so
     // that the propositions each step of its use restates are small until
     // they are reached.
-    std::optional<detail::Lemma> build_merge(std::uint16_t lower, std::uint16_t upper) {
+    std::optional<detail::Lemma> build_merge(const Shape& shape) {
+        const std::uint16_t lower = shape.lower;
+        const k::Term lower_capacity = capacity(shape.lower_set);
+        const k::Term upper_capacity = capacity(shape.upper_set);
         const k::Term first1 = detail::variable(5);
         const k::Term second1 = detail::variable(4);
         const k::Term first2 = detail::variable(3);
@@ -523,17 +605,18 @@ class Bounds {
         const k::Term both1 = detail::variable(1);
         const k::Term both2 = detail::variable(0);
         const std::vector<k::Proposition> premises{
-            conjunction(invariant(type_, both1, first1, second1, capacity(lower)),
-                        invariant(type_, both2, first2, second2, capacity(upper)))};
+            conjunction(invariant(type_, both1, first1, second1, lower_capacity),
+                        invariant(type_, both2, first2, second2, upper_capacity))};
         const k::Proposition conclusion =
             invariant(type_, joined(both1, lower, both2), joined(first1, lower, first2),
-                      joined(second1, lower, second2), capacity(static_cast<std::uint16_t>(lower + upper)));
+                      joined(second1, lower, second2),
+                      capacity(static_cast<std::uint16_t>(shape.lower_set + shape.upper_set)));
         const std::vector<k::Type> binders(6, k::Type{type_});
         Scope scope(premises);
         scope.destructure();
         // Each block's first sum is within its capacity, as its invariant
         // states: first <= capacity - second + both <= capacity.
-        for (const auto& [first, bound] : {std::pair{first1, capacity(lower)}, std::pair{first2, capacity(upper)}}) {
+        for (const auto& [first, bound] : {std::pair{first1, lower_capacity}, std::pair{first2, upper_capacity}}) {
             k::Proposition within = detail::at_most(type_, first, bound);
             auto evidence = detail::linear(refuter_, binders, scope.facts(), within);
             if (!evidence) {
@@ -583,6 +666,23 @@ class Bounds {
         return checked(binders.size(), premises, conjunction(bounded, implication(fits, summed)),
                        k::ProofTerm::conjunction_introduction(
                            std::move(*stated), k::ProofTerm::implication_introduction(fits, std::move(*sum))));
+    }
+
+    // What the invariant of every position states of two values below `2^s`:
+    //
+    //     forall a b C : T. invariant(C, a, b, 2^s - 1) -> O <= 2^s - 1
+    std::optional<detail::Lemma> build_narrow() {
+        const k::Term first = detail::variable(2);
+        const k::Term second = detail::variable(1);
+        const k::Term both = detail::variable(0);
+        const k::Term greatest = capacity(set_);
+        const std::vector<k::Proposition> premises{invariant(type_, both, first, second, greatest)};
+        const k::Proposition conclusion = detail::at_most(type_, disjoined(type_, first, second, both), greatest);
+        const std::vector<k::Type> binders(3, k::Type{type_});
+        Scope scope(premises);
+        scope.destructure();
+        auto under = detail::linear(refuter_, binders, scope.facts(), conclusion);
+        return checked(binders.size(), premises, conclusion, std::move(scope).close(conclusion, std::move(under)));
     }
 
     // `value / 2^position`, or the value itself at position 0.
@@ -665,8 +765,7 @@ class Bounds {
         if (!upper) {
             return std::nullopt;
         }
-        const std::pair shape{lower->length, upper->length};
-        const auto merge = std::ranges::find(merges_, shape, &Merge::first);
+        const auto merge = std::ranges::find(merges_, shape_of(first, middle, last), &Merge::first);
         if (merge == merges_.end()) {
             return std::nullopt;
         }
@@ -694,7 +793,7 @@ class Bounds {
             return k::shift(term, 1);
         };
         const k::Term hole = detail::variable(0);
-        const k::Term bound = capacity(length);
+        const k::Term bound = capacity(settable(first, last));
         k::ProofTerm restated = k::ProofTerm::equality_elimination(
             k::Type{type_}, first_sum, first_joined, invariant(type_, lifted(both), hole, lifted(second_joined), bound),
             k::ProofTerm::reflexivity(), std::move(merged->evidence).proof());
@@ -705,15 +804,19 @@ class Bounds {
     }
 
     // The invariant of one position, from the leaf lemma at the two bits
-    // there, with the bits restated as the sums of the position.
+    // there, or the lemma of two zero bits from `set_` on, with the bits
+    // restated as the sums of the position.
     std::optional<Block> leaf(std::span<const k::Type> binders, const k::Term& lhs, const k::Term& rhs,
                               std::uint16_t position) const {
         const k::Term first_bit = bit(type_, lhs, position);
         const k::Term second_bit = bit(type_, rhs, position);
         // Each bit's bound by 1 the definition of its quotient or remainder
-        // decides.
+        // decides, and its bound by 0 that of the value with them.
+        const bool clear = position >= set_;
+        const Known& lemma = clear ? *clear_ : *leaf_;
         const k::Term arguments[] = {first_bit, second_bit};
-        auto used = detail::apply(refuter_, binders, {}, leaf_->proposition, leaf_->evidence.proof(), arguments);
+        auto used = detail::apply(refuter_, binders, clear ? ranges_ : std::span<const Known>{}, lemma.proposition,
+                                  lemma.evidence.proof(), arguments);
         if (!used) {
             return std::nullopt;
         }
@@ -734,15 +837,15 @@ class Bounds {
             return k::shift(term, 1);
         };
         const k::Term hole = detail::variable(0);
-        const k::Term one = literal(1);
-        const k::Proposition first_motive = invariant(type_, lifted(both), hole, lifted(second_bit), one);
-        const k::Proposition second_motive = invariant(type_, lifted(both), lifted(first_sum), hole, one);
+        const k::Term bound = capacity(settable(position, position));
+        const k::Proposition first_motive = invariant(type_, lifted(both), hole, lifted(second_bit), bound);
+        const k::Proposition second_motive = invariant(type_, lifted(both), lifted(first_sum), hole, bound);
         k::ProofTerm restated =
             k::ProofTerm::equality_elimination(k::Type{type_}, first_sum, first_bit, first_motive,
                                                std::move(first->evidence).proof(), std::move(used->evidence).proof());
         restated = k::ProofTerm::equality_elimination(k::Type{type_}, second_sum, second_bit, second_motive,
                                                       std::move(second->evidence).proof(), std::move(restated));
-        return Block{Known{invariant(type_, both, first_sum, second_sum, one), std::move(restated)}, both, 1};
+        return Block{Known{invariant(type_, both, first_sum, second_sum, bound), std::move(restated)}, both, 1};
     }
 
     // The lemma `forall (binders). premises -> conclusion` with evidence from
@@ -772,25 +875,424 @@ class Bounds {
 
     Refuter& refuter_;
     k::IntType type_;
+    // How many of the lowest positions may hold a set bit of either value: the
+    // type's width where nothing bounds them.
+    std::uint16_t set_;
     detail::Lemmas lemmas_;
-    using Merge = std::pair<std::pair<std::uint16_t, std::uint16_t>, const Known*>;
+    using Merge = std::pair<Shape, const Known*>;
+    std::span<const Known> ranges_;
     const Known* leaf_ = nullptr;
     const Known* halving_ = nullptr;
+    const Known* clear_ = nullptr;
     std::vector<Merge> merges_;
 };
 
-// The bounds lemma for `type`, built once for each thread that asks for it. It
-// is closed, so whether the kernel accepts it does not depend on the context
-// it was checked in, and every proof that uses it carries its evidence, which
-// the kernel checks again there.
-const detail::Lemma* bounds_lemma(Refuter& refuter, const k::IntType& type) {
-    thread_local std::map<std::pair<std::uint16_t, k::Signedness>, std::optional<detail::Lemma>> built;
-    const auto key = std::pair{type.width, type.signedness};
+// The bounds lemma for `type` of two values whose bits from position `set` on
+// are zero, or of any two where `set` is the type's width, built once for each
+// thread that asks for it. It is closed, so whether the kernel accepts it does
+// not depend on the context it was checked in, and every proof that uses it
+// carries its evidence, which the kernel checks again there.
+const detail::Lemma* bounds_lemma(Refuter& refuter, const k::IntType& type, std::uint16_t set) {
+    thread_local std::map<std::tuple<std::uint16_t, k::Signedness, std::uint16_t>, std::optional<detail::Lemma>> built;
+    const auto key = std::tuple{type.width, type.signedness, set};
     auto found = built.find(key);
     if (found == built.end()) {
-        found = built.emplace(key, Bounds(refuter, type).build()).first;
+        found = built.emplace(key, Bounds(refuter, type, set).build()).first;
     }
     return found->second ? &*found->second : nullptr;
+}
+
+// The pairs of operands `terms` hold `&`, `|` or `^` of, once normal: only a
+// pair multiplied at every position is one.
+std::vector<Pair> pairs_of(Refuter& refuter, std::span<const k::Term* const> terms) {
+    std::vector<Pair> pairs;
+    for (const k::Term* term : terms) {
+        if (const auto normal = k::normalize(refuter.context(), *term, k::CoreLimits{})) {
+            collect(*normal, pairs);
+        }
+    }
+    std::erase_if(pairs, [](const Pair& pair) { return !std::ranges::all_of(pair.positions, std::identity{}); });
+    return pairs;
+}
+
+// Evidence for `goal` from `proof`, evidence for it where `premises` are the
+// hypotheses, the last innermost, and `evidence` for each of them.
+k::ProofTerm discharged(const std::vector<k::Proposition>& premises, std::vector<k::ProofTerm> evidence,
+                        const k::Proposition& goal, k::ProofTerm proof) {
+    k::Proposition statement = goal;
+    for (const k::Proposition& premise : premises | std::views::reverse) {
+        statement = implication(premise, std::move(statement));
+        proof = k::ProofTerm::implication_introduction(premise, std::move(proof));
+    }
+    for (k::ProofTerm& shown : evidence) {
+        k::Proposition conclusion = *std::get<k::Implies>(statement.node).conclusion;
+        proof = k::ProofTerm::implication_elimination(statement, std::move(proof), std::move(shown));
+        statement = std::move(conclusion);
+    }
+    return proof;
+}
+
+// `value <= 2^n - 1` at `type`.
+k::Proposition below_power(const k::IntType& type, const k::Term& value, std::uint16_t exponent) {
+    return detail::at_most(type, value, detail::literal(type, power(exponent) - 1));
+}
+
+// The least `n` from 1 for which `facts` show `value`, of the unsigned `type`,
+// below `2^n`, or the type's width where they show none less.
+std::uint16_t settable_positions(Refuter& refuter, std::span<const k::Type> binders, std::span<const Known> facts,
+                                 const k::IntType& type, const k::Term& value) {
+    const auto shown = [&](std::uint16_t exponent) {
+        return detail::follows(refuter, binders, facts, below_power(type, value, exponent));
+    };
+    auto least = static_cast<std::uint16_t>(type.width - 1);
+    if (!shown(least)) {
+        return type.width;
+    }
+    std::uint16_t low = 1;
+    while (low < least) {
+        const auto middle = static_cast<std::uint16_t>(low + ((least - low) / 2));
+        if (shown(middle)) {
+            least = middle;
+        } else {
+            low = static_cast<std::uint16_t>(middle + 1);
+        }
+    }
+    return least;
+}
+
+// What the facts of a path and the bounds of pairs of operands show together.
+//
+// The bounds lemma of each type and the facts are supposed, as the premises of
+// an implication the goal concludes, and then discharged, so that the evidence
+// of each appears once however many of its conjuncts a linear step uses.
+class Related {
+  public:
+    Related(Refuter& refuter, std::span<const k::Type> binders, std::span<const k::ArithmeticFact> facts,
+            std::vector<Pair> pairs)
+        : refuter_(refuter), binders_(binders), pairs_(std::move(pairs)) {
+        for (const Pair& pair : pairs_) {
+            if (lemma_of(pair.type) != lemmas_.end()) {
+                continue;
+            }
+            const detail::Lemma* bounds = bounds_lemma(refuter_, pair.type, pair.type.width);
+            if (bounds == nullptr) {
+                continue;
+            }
+            lemmas_.emplace_back(pair.type, premises_.size());
+            premises_.push_back(bounds->statement);
+            evidence_.push_back(bounds->proof);
+        }
+        for (const auto& fact : facts) {
+            premises_.push_back(fact.proposition);
+            evidence_.push_back(*fact.evidence);
+        }
+        scope_ = Scope(premises_);
+        // Each pair's bounds, from its type's lemma, supposed.
+        for (const Pair& pair : pairs_) {
+            const auto lemma = lemma_of(pair.type);
+            if (lemma == lemmas_.end()) {
+                continue;
+            }
+            const k::Term arguments[] = {pair.first, pair.second};
+            auto stated = exactly(premises_[lemma->second], scope_.hypothesis(lemma->second), arguments, {});
+            if (!stated) {
+                continue;
+            }
+            fitting_.push_back(*std::get<k::And>(stated->proposition.node).right);
+            scope_.suppose(std::move(stated->proposition), std::move(stated->evidence).proof());
+        }
+        draw();
+    }
+
+    // Supposes as well, of each pair whose operands the path bounds below a
+    // power of two its type holds, that `a | b` is below the least such.
+    // Whether there is any.
+    bool narrow() {
+        // The path's facts alone bound an operand: what the lemmas state of
+        // the pairs' bits would only be read again in each question.
+        std::vector<Known> path;
+        for (std::size_t position = lemmas_.size(); position < premises_.size(); ++position) {
+            detail::split(scope_.at(position), scope_.hypothesis(position), path);
+        }
+        // Each pair a lemma bounds, and the position of the lemma in scope.
+        std::vector<std::pair<const Pair*, std::size_t>> bounded;
+        for (const Pair& pair : pairs_) {
+            const auto first = settable_positions(refuter_, binders_, path, pair.type, pair.first);
+            if (first == pair.type.width) {
+                continue;
+            }
+            const auto set = std::max(first, settable_positions(refuter_, binders_, path, pair.type, pair.second));
+            const detail::Lemma* bounds = set < pair.type.width ? bounds_lemma(refuter_, pair.type, set) : nullptr;
+            if (bounds == nullptr) {
+                continue;
+            }
+            std::size_t position = premises_.size();
+            while (position < scope_.size() && scope_.at(position) != bounds->statement) {
+                ++position;
+            }
+            if (position == scope_.size()) {
+                // A closed lemma's evidence stands anywhere.
+                scope_.suppose(bounds->statement, bounds->proof);
+            }
+            bounded.emplace_back(&pair, position);
+        }
+        if (bounded.empty()) {
+            return false;
+        }
+        draw();
+        const std::size_t drawn = known_.size();
+        for (const auto& [pair, position] : bounded) {
+            const k::Term arguments[] = {pair->first, pair->second};
+            if (auto below = detail::apply(refuter_, binders_, std::span{known_}.first(drawn), scope_.at(position),
+                                           scope_.hypothesis(position), arguments)) {
+                known_.push_back(std::move(*below));
+            }
+        }
+        return known_.size() > drawn;
+    }
+
+    // Whether a linear step shows `goal`, without building it.
+    [[nodiscard]] bool shows(const k::Proposition& goal) const {
+        return detail::follows(refuter_, binders_, known_, goal);
+    }
+
+    [[nodiscard]] std::uint16_t settable(const k::IntType& type, const k::Term& value) const {
+        return settable_positions(refuter_, binders_, known_, type, value);
+    }
+
+    // Evidence for `goal`, an equality or a conjunction of them.
+    [[nodiscard]] std::optional<k::ProofTerm> prove(const k::Proposition& goal) && {
+        auto under = detail::establish(refuter_, binders_, known_, goal);
+        if (!under) {
+            return std::nullopt;
+        }
+        return discharged(premises_, std::move(evidence_), goal, std::move(scope_).close(goal, std::move(*under)));
+    }
+
+  private:
+    using TypeLemma = std::pair<k::IntType, std::size_t>;
+
+    [[nodiscard]] std::vector<TypeLemma>::const_iterator lemma_of(const k::IntType& type) const {
+        return std::ranges::find(lemmas_, type, &TypeLemma::first);
+    }
+
+    // Each fact drawn from what is in scope by the eliminations that reach it,
+    // so that only the conjunctions above a fact a step uses are restated.
+    void draw() {
+        std::vector<Known> known;
+        for (std::size_t position = 0; position < scope_.size(); ++position) {
+            detail::split(scope_.at(position), scope_.hypothesis(position), known);
+        }
+        // `a | b <= a + b` where the path shows that `a + b` does not wrap.
+        const std::size_t drawn = known.size();
+        for (std::size_t index = 0; index < drawn; ++index) {
+            if (!std::ranges::contains(fitting_, known[index].proposition)) {
+                continue;
+            }
+            if (auto fitted = detail::apply(refuter_, binders_, std::span{known}.first(drawn), known[index].proposition,
+                                            known[index].evidence.proof(), {})) {
+                known.push_back(std::move(*fitted));
+            }
+        }
+        known_ = std::move(known);
+    }
+
+    Refuter& refuter_;
+    std::span<const k::Type> binders_;
+    std::vector<Pair> pairs_;
+    // Each type's general bounds lemma, by its position among the premises,
+    // where the lemmas stand before the facts.
+    std::vector<TypeLemma> lemmas_;
+    std::vector<k::Proposition> premises_;
+    std::vector<k::ProofTerm> evidence_;
+    Scope scope_{std::vector<k::Proposition>{}};
+    std::vector<k::Proposition> fitting_;
+    std::vector<Known> known_;
+};
+
+// An operand of `&`, `|` or `^` in `term`, as the core states them, that is too
+// large to relate and holds no other such operand, with its type.
+struct Operand {
+    k::IntType type;
+    k::Term value;
+};
+
+std::optional<Operand> large_operand(const k::Term& term) {
+    const auto* primitive = std::get_if<k::Prim>(&term.node);
+    const std::vector<k::Term>* parts = primitive != nullptr ? &primitive->arguments : nullptr;
+    if (const auto* call = std::get_if<k::Call>(&term.node)) {
+        parts = &call->arguments;
+    }
+    if (parts == nullptr || small(term)) {
+        return std::nullopt;
+    }
+    for (const k::Term& part : *parts) {
+        if (auto inner = large_operand(part)) {
+            return inner;
+        }
+    }
+    if (primitive == nullptr || primitive->op != k::PrimOp::MulWrap || primitive->arguments.size() != 2 ||
+        primitive->type.signedness != k::Signedness::Unsigned || primitive->type.width < 2) {
+        return std::nullopt;
+    }
+    auto lhs = read_bit(primitive->type, primitive->arguments[0]);
+    auto rhs = read_bit(primitive->type, primitive->arguments[1]);
+    if (!lhs || !rhs || lhs->position != rhs->position) {
+        return std::nullopt;
+    }
+    for (Bit* read : {&*lhs, &*rhs}) {
+        if (!small(read->operand)) {
+            return Operand{primitive->type, std::move(read->operand)};
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<k::ProofTerm> related(Refuter& refuter, std::span<const k::Type> binders,
+                                    std::span<const k::ArithmeticFact> facts, const k::Proposition& goal,
+                                    std::size_t generalizations);
+
+// Evidence for `goal` where it states `&`, `|` or `^` of an operand `v` too
+// large to relate, as `x & y` is in `x & y & z`: the goal of an unknown in its
+// place, by the same search, from what relates `v` to its own operands and
+// bounds it, and from the facts that state `v`:
+//
+//     forall t : T. (t <= x && t <= y) -> goal[t]
+//
+// used at `v`, of which its own bounds show the premise.
+std::optional<k::ProofTerm> generalized(Refuter& refuter, std::span<const k::Type> binders,
+                                        std::span<const k::ArithmeticFact> facts, const k::Proposition& goal,
+                                        std::size_t generalizations) {
+    const auto& equality = std::get<k::Eq>(goal.node);
+    if (generalizations == 0) {
+        return std::nullopt;
+    }
+    auto operand = large_operand(equality.lhs);
+    if (!operand) {
+        operand = large_operand(equality.rhs);
+    }
+    if (!operand) {
+        return std::nullopt;
+    }
+    // The goal with a hole, the innermost bound variable, for the operand.
+    const auto motive = obligations::rewrite_context(goal, operand->value);
+    if (!motive) {
+        return std::nullopt;
+    }
+    const k::IntType& type = operand->type;
+    const k::Term& value = operand->value;
+
+    // The facts are supposed, so that they stand under the new binder too.
+    std::vector<k::Proposition> premises;
+    std::vector<k::ProofTerm> evidence;
+    for (const auto& fact : facts) {
+        premises.push_back(fact.proposition);
+        evidence.push_back(*fact.evidence);
+    }
+    const auto at = [&](std::size_t position, std::size_t inner) {
+        return k::ProofTerm::hypothesis(
+            k::HypothesisIndex{static_cast<std::uint32_t>(premises.size() - 1 - position + inner)});
+    };
+    std::vector<k::ArithmeticFact> here;
+    for (std::size_t position = 0; position < premises.size(); ++position) {
+        here.push_back(k::ArithmeticFact{premises[position], k::Box<k::ProofTerm>{at(position, 0)}});
+    }
+
+    // What holds of the operand, each stated of the hole.
+    const k::Term* stated[] = {&value};
+    std::vector<Pair> pairs = pairs_of(refuter, stated);
+    std::erase_if(pairs, [&](const Pair& pair) { return !(pair.type == type); });
+    const std::vector<Pair> relating = pairs;
+    Related bounds(refuter, binders, here, std::move(pairs));
+    const k::Term hole = detail::variable(0);
+    std::vector<k::Proposition> holding;
+    bool bounded = false;
+    for (const Pair& pair : relating) {
+        for (const k::Term* part : {&pair.first, &pair.second}) {
+            const k::Term lifted = k::shift(*part, 1);
+            if (bounds.shows(detail::at_most(type, value, *part))) {
+                holding.push_back(detail::at_most(type, hole, lifted));
+                bounded = true;
+            }
+            if (bounds.shows(detail::at_most(type, *part, value))) {
+                holding.push_back(detail::at_most(type, lifted, hole));
+            }
+        }
+    }
+    if (!bounded) {
+        bounds.narrow();
+        if (const std::uint16_t set = bounds.settable(type, value); set < type.width) {
+            holding.push_back(below_power(type, hole, set));
+        }
+    }
+    for (const k::Proposition& premise : premises) {
+        if (auto restated = obligations::rewrite_context(premise, value)) {
+            holding.push_back(std::move(*restated));
+        }
+    }
+
+    // The goal of the unknown, under one more binder and, where anything holds
+    // of it, one more hypothesis.
+    std::vector<k::Type> under(binders.begin(), binders.end());
+    under.emplace_back(type);
+    const std::size_t supposing = holding.empty() ? 0 : 1;
+    std::vector<k::ArithmeticFact> there;
+    for (std::size_t position = 0; position < premises.size(); ++position) {
+        there.push_back(
+            k::ArithmeticFact{k::shift(premises[position], 1), k::Box<k::ProofTerm>{at(position, supposing)}});
+    }
+    k::Proposition premise;
+    if (!holding.empty()) {
+        premise = holding.back();
+        for (std::size_t index = holding.size() - 1; index-- > 0;) {
+            premise = conjunction(holding[index], std::move(premise));
+        }
+        for (Known& side : supposed({premise})) {
+            if (std::holds_alternative<k::Eq>(side.proposition.node)) {
+                there.push_back(k::ArithmeticFact{std::move(side.proposition),
+                                                  k::Box<k::ProofTerm>{std::move(side.evidence).proof()}});
+            }
+        }
+    }
+    auto proof = related(refuter, under, there, *motive, generalizations - 1);
+    if (!proof) {
+        return std::nullopt;
+    }
+    k::Proposition body = *motive;
+    if (!holding.empty()) {
+        proof = k::ProofTerm::implication_introduction(premise, std::move(*proof));
+        body = implication(premise, std::move(body));
+    }
+    proof = k::ProofTerm::forall_introduction(k::Type{type}, std::move(*proof));
+    proof = k::ProofTerm::forall_elimination(k::Proposition::for_all(k::Type{type}, body), std::move(*proof), value);
+    if (!holding.empty()) {
+        auto holds = std::move(bounds).prove(k::instantiate(premise, value));
+        if (!holds) {
+            return std::nullopt;
+        }
+        proof = k::ProofTerm::implication_elimination(k::instantiate(body, value), std::move(*proof),
+                                                      std::move(*holds));
+    }
+    return discharged(premises, std::move(evidence), goal, std::move(*proof));
+}
+
+std::optional<k::ProofTerm> related(Refuter& refuter, std::span<const k::Type> binders,
+                                    std::span<const k::ArithmeticFact> facts, const k::Proposition& goal,
+                                    std::size_t generalizations) {
+    if (auto proof = generalized(refuter, binders, facts, goal, generalizations)) {
+        return proof;
+    }
+    const auto& equality = std::get<k::Eq>(goal.node);
+    const k::Term* sides[] = {&equality.lhs, &equality.rhs};
+    std::vector<Pair> pairs = pairs_of(refuter, sides);
+    if (pairs.empty()) {
+        return std::nullopt;
+    }
+    Related bounds(refuter, binders, facts, std::move(pairs));
+    if (!bounds.shows(goal) && !(bounds.narrow() && bounds.shows(goal))) {
+        return std::nullopt;
+    }
+    return std::move(bounds).prove(goal);
 }
 
 } // namespace
@@ -802,87 +1304,7 @@ std::optional<kernel::ProofTerm> bitwise_evidence(Refuter& refuter, std::span<co
     if (equality == nullptr || !equality->type.is_integer()) {
         return std::nullopt;
     }
-    std::vector<Pair> pairs;
-    for (const k::Term* side : {&equality->lhs, &equality->rhs}) {
-        if (const auto normal = k::normalize(refuter.context(), *side, k::CoreLimits{})) {
-            collect(*normal, pairs);
-        }
-    }
-    // Only a pair multiplied at every position is `&` of the two.
-    std::erase_if(pairs, [](const Pair& pair) { return !std::ranges::all_of(pair.positions, std::identity{}); });
-    if (pairs.empty()) {
-        return std::nullopt;
-    }
-    // The bounds lemma of each type and the facts of the path are supposed,
-    // as the premises of an implication the goal concludes, and then
-    // discharged, so that the evidence of each appears once however many of
-    // its conjuncts the linear step uses.
-    std::vector<k::Proposition> premises;
-    std::vector<k::ProofTerm> discharged;
-    std::vector<std::pair<k::IntType, std::size_t>> lemmas;
-    for (const Pair& pair : pairs) {
-        if (std::ranges::find(lemmas, pair.type, &std::pair<k::IntType, std::size_t>::first) != lemmas.end()) {
-            continue;
-        }
-        const detail::Lemma* bounds = bounds_lemma(refuter, pair.type);
-        if (bounds == nullptr) {
-            return std::nullopt;
-        }
-        lemmas.emplace_back(pair.type, premises.size());
-        premises.push_back(bounds->statement);
-        discharged.push_back(bounds->proof);
-    }
-    for (const auto& fact : facts) {
-        premises.push_back(fact.proposition);
-        discharged.push_back(*fact.evidence);
-    }
-    Scope scope(premises);
-    // Each pair's bounds, from its type's lemma, supposed, and every
-    // conjunction in scope then eliminated once.
-    std::vector<k::Proposition> fitting;
-    for (const Pair& pair : pairs) {
-        const auto lemma = std::ranges::find(lemmas, pair.type, &std::pair<k::IntType, std::size_t>::first);
-        const k::Term arguments[] = {pair.first, pair.second};
-        auto stated = exactly(premises[lemma->second], scope.hypothesis(lemma->second), arguments, {});
-        if (!stated) {
-            return std::nullopt;
-        }
-        fitting.push_back(*std::get<k::And>(stated->proposition.node).right);
-        scope.suppose(std::move(stated->proposition), std::move(stated->evidence).proof());
-    }
-    // Each fact drawn from a pair's bounds by the eliminations that reach it,
-    // so that only the conjunctions above a fact the step uses are restated.
-    std::vector<Known> known;
-    for (std::size_t position = 0; position < scope.size(); ++position) {
-        detail::split(scope.at(position), scope.hypothesis(position), known);
-    }
-    // `a | b <= a + b` where the path shows that `a + b` does not wrap.
-    const std::size_t drawn = known.size();
-    for (std::size_t index = 0; index < drawn; ++index) {
-        if (!std::ranges::contains(fitting, known[index].proposition)) {
-            continue;
-        }
-        if (auto fitted = detail::apply(refuter, binders, std::span{known}.first(drawn), known[index].proposition,
-                                        known[index].evidence.proof(), {})) {
-            known.push_back(std::move(*fitted));
-        }
-    }
-    auto under = detail::linear(refuter, binders, known, goal);
-    if (!under) {
-        return std::nullopt;
-    }
-    k::Proposition statement = goal;
-    k::ProofTerm proof = std::move(scope).close(goal, std::move(*under));
-    for (const k::Proposition& premise : premises | std::views::reverse) {
-        statement = implication(premise, std::move(statement));
-        proof = k::ProofTerm::implication_introduction(premise, std::move(proof));
-    }
-    for (k::ProofTerm& evidence : discharged) {
-        k::Proposition conclusion = *std::get<k::Implies>(statement.node).conclusion;
-        proof = k::ProofTerm::implication_elimination(statement, std::move(proof), std::move(evidence));
-        statement = std::move(conclusion);
-    }
-    return proof;
+    return related(refuter, binders, facts, goal, kMaxGeneralized);
 }
 
 } // namespace cppl::automation
