@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -487,6 +488,57 @@ CPPL_TEST(a_loop_measure_leaves_the_runtime_and_reaches_clang_as_a_value) {
         }
     }
     CPPL_CHECK_EQ(measures, std::size_t{1});
+}
+
+CPPL_TEST(an_init_statement_in_a_head_reaches_clang_as_a_statement_before_it) {
+    const std::string text = "verified unsigned f(unsigned x, unsigned n) ensures (true) {\n"
+                             "    unsigned i = 0u;\n"
+                             "    switch (unsigned y = x; y) {\n"
+                             "        case 0u: switch (y = 2u; n) { default: break; } break;\n"
+                             "        default: return y;\n"
+                             "    }\n"
+                             "    for (i = 1u; unsigned v : values)\n"
+                             "        invariant (i <= 1u) { i = v; }\n"
+                             "    for (unsigned k = 0u; k < n; ++k) { i = k; }\n"
+                             "    for (i = 3u; unsigned v : values) if (v == n) return v;\n"
+                             "    return i;\n"
+                             "}\n";
+    cppl::diagnostics::Engine engine;
+    const auto stream = cppl::frontend::lex(text, "heads.cpp");
+    const auto syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+    const auto projection = cppl::frontend::project(stream, syntax, {});
+    const auto erased = cppl::erasure::erase(stream, syntax, projection, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK(erased.report.only_deletions);
+    CPPL_CHECK(projection.runtime.find("    switch (unsigned y = x; y) {\n") != std::string::npos);
+    CPPL_CHECK(projection.runtime.find("    for (i = 1u; unsigned v : values)\n") != std::string::npos);
+
+    const std::string& analysis = projection.analysis;
+    CPPL_CHECK(analysis.find("\n    {       unsigned y = x;\n#line 3 \"heads.cpp\"\n    switch (\n") !=
+               std::string::npos);
+    CPPL_CHECK(analysis.find("case 0u: {       y = 2u;\n#line 4 \"heads.cpp\"\n                 switch (\n") !=
+               std::string::npos);
+    CPPL_CHECK(analysis.find("\n    {    i = 1u;\n#line 7 \"heads.cpp\"\n    for (\n") != std::string::npos);
+    CPPL_CHECK(analysis.find("\n    for (unsigned k = 0u; k < n; ++k) { i = k; }\n") != std::string::npos);
+    // A body whose end is not delimited keeps its head.
+    CPPL_CHECK(analysis.find("\n    for (i = 3u; unsigned v : values) if (v == n) return v;\n") != std::string::npos);
+    CPPL_CHECK_EQ(std::ranges::count(analysis, '{'), std::ranges::count(analysis, '}'));
+
+    // What follows each edit keeps its line and column.
+    const auto lexed = cppl::frontend::lex(analysis, "heads.cpp");
+    const auto stands = [&](std::string_view spelling, std::uint32_t line, std::uint32_t column) {
+        return std::ranges::any_of(lexed.tokens(), [&](const cppl::frontend::Token& token) {
+            const auto at = lexed.location_of(token);
+            return token.text == spelling && at.line == line && at.column == column;
+        });
+    };
+    CPPL_CHECK(stands("switch", 3, 5));
+    CPPL_CHECK(stands("y", 3, 29));
+    CPPL_CHECK(stands("n", 4, 34));
+    CPPL_CHECK(stands("break", 4, 57));
+    CPPL_CHECK(stands("v", 7, 27));
+    CPPL_CHECK(stands("return", 11, 5));
 }
 
 CPPL_TEST(a_clause_expression_keeps_its_written_position_in_the_analysis) {

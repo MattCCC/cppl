@@ -84,6 +84,8 @@ the only assurance for production code (`README.md`, "Status").
 - A verified function may take by value an object whose class has a verified destructor: it
   owes the destructor's precondition wherever it ends (CLASS-020). A parameter of a
   standard library class whose destruction runs none of the program's code is admitted.
+- A `switch` and a range-based `for` may begin with an init-statement, whose objects are
+  destroyed where the statement is left (STMT-003, STMT-005, CLASS-020).
 - Refinement indices in the signatures of member functions, beside default arguments,
   over families of equal spelling and past a name a later parameter hides (DEP-006).
 

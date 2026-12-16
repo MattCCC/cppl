@@ -31,16 +31,17 @@ using bridge::presumed_location;
 // leaves it first.
 std::optional<Expr> BodyLowering::lower_switch(CXCursor statement, const Continuation& next, const Locals& locals,
                                                unsigned depth) {
-    // libclang lists no init-statement among a switch's children, so one
-    // left unseen would be a statement the program runs and the model
-    // drops.
+    // The analysis text writes an init-statement as a statement before the
+    // switch (compiler/frontend, `project_head_initializers`). libclang lists
+    // none among a switch's children, so one left in the head would be a
+    // statement the program runs and the model drops.
     const std::optional<SelectionHead> head = selection_head(statement);
     if (!head.has_value()) {
         return reject("the head of this 'switch' statement could not be read, so whether it holds an "
                       "init-statement is not known");
     }
     if (head->separator.has_value()) {
-        return reject("a 'switch' statement with an init-statement is not modeled");
+        return reject("a 'switch' statement with an init-statement is modeled only where its body is a block");
     }
     // The condition and the body, after the condition variable if one is
     // declared. Whatever the head holds starts where its parentheses

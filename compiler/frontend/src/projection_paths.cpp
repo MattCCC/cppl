@@ -84,6 +84,63 @@ std::optional<detail::FormulaProjection> invariant_formula(const TokenStream& st
     return formula;
 }
 
+// What the bracket at one token holds: the token that closes it and the `;`
+// standing directly inside it.
+struct Enclosed {
+    std::size_t close = 0;
+    std::vector<std::size_t> separators;
+};
+
+std::optional<Enclosed> enclosed(const std::vector<Token>& tokens, std::size_t open) {
+    Enclosed found;
+    std::size_t nesting = 0;
+    for (std::size_t at = open; at < tokens.size(); ++at) {
+        const Token& token = tokens[at];
+        if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("{")) {
+            ++nesting;
+        } else if (token.is_punctuator(")") || token.is_punctuator("]") || token.is_punctuator("}")) {
+            if (--nesting == 0) {
+                found.close = at;
+                return found;
+            }
+        } else if (nesting == 1 && token.is_punctuator(";")) {
+            found.separators.push_back(at);
+        }
+    }
+    return std::nullopt;
+}
+
+// The last token of the statement that starts at `at`: the `}` of a block, or
+// the `;` of a statement that holds no other. Nothing for any other statement,
+// a labeled one included.
+std::optional<std::size_t> statement_end(const std::vector<Token>& tokens, std::size_t at) {
+    static const std::set<std::string_view> holders{"if", "for", "while", "do", "try", "case", "default", "switch"};
+    if (at >= tokens.size() || holders.contains(tokens[at].text) ||
+        (at + 1 < tokens.size() && tokens[at].is(TokenKind::Identifier) && tokens[at + 1].is_punctuator(":"))) {
+        return std::nullopt;
+    }
+    if (tokens[at].is_punctuator("{")) {
+        const std::optional<Enclosed> block = enclosed(tokens, at);
+        return block ? std::optional<std::size_t>{block->close} : std::nullopt;
+    }
+    for (; at < tokens.size(); ++at) {
+        const Token& token = tokens[at];
+        if (token.is_punctuator(";")) {
+            return at;
+        }
+        if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("{")) {
+            const std::optional<Enclosed> group = enclosed(tokens, at);
+            if (!group) {
+                return std::nullopt;
+            }
+            at = group->close;
+        } else if (token.is_punctuator("}")) {
+            return std::nullopt;
+        }
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 void Projector::project_loops() {
@@ -159,6 +216,60 @@ void Projector::project_loops() {
         }
         replacement += resume_at(stream, loop.body_open);
         edits.push_back(generated_edit(source::ByteSpan{loop.body_open, 0}, std::move(replacement)));
+    }
+}
+
+// A `switch` and a range-based `for` whose head begins with an init-statement
+// mean a block holding that statement and then the same statement without it
+// (C++ [stmt.switch], [stmt.ranged]), and libclang lists the init-statement of
+// neither among its parts. The analysis text writes that block, so whatever
+// reads a body meets the init-statement as a statement, run once, in the scope
+// and for the lifetime C++ gives what it declares. The program's own text is
+// unchanged. Where the body is a statement `statement_end` does not delimit,
+// the head stays as written, and lowering it is refused by name.
+void Projector::project_head_initializers() {
+    const std::vector<Token>& tokens = stream.tokens();
+    for (std::size_t at = 0; at + 1 < tokens.size(); ++at) {
+        const Token& keyword = tokens[at];
+        const bool selects = keyword.is_identifier("switch");
+        if ((!selects && !keyword.is_identifier("for")) || !tokens[at + 1].is_punctuator("(") ||
+            stream.is_system(keyword.file)) {
+            continue;
+        }
+        // Any other `for` has no `;` in its head, or two.
+        const std::optional<Enclosed> head = enclosed(tokens, at + 1);
+        if (!head || head->separators.size() != 1) {
+            continue;
+        }
+        std::size_t body = head->close + 1;
+        if (const auto loop = std::ranges::find_if(
+                syntax.loops,
+                [&](const LoopSpecification& stated) { return stated.keyword.offset == keyword.span.offset; });
+            loop != syntax.loops.end()) {
+            while (body < tokens.size() && tokens[body].span.end() < loop->body_open) {
+                ++body;
+            }
+        }
+        const std::optional<std::size_t> last = statement_end(tokens, body);
+        if (!last) {
+            continue;
+        }
+        const source::ByteSpan opening{keyword.span.offset, tokens[at + 1].span.end() - keyword.span.offset};
+        std::string block(stream.spelling(opening));
+        blank(block, source::ByteSpan{0, block.size()}, stream, opening.offset);
+        block.front() = '{';
+        edits.push_back(Edit{opening, std::move(block)});
+
+        const source::SourceLocation written = stream.location_of(keyword);
+        const std::size_t separator = tokens[head->separators.front()].span.end();
+        std::string statement = "\n" + line_directive(written.line, written.file);
+        statement.append(written.column > 1 ? written.column - 1 : 0, ' ');
+        statement += selects ? "switch (" : "for (";
+        statement += resume_at(stream, separator);
+        edits.push_back(Edit{source::ByteSpan{separator, 0}, std::move(statement)});
+
+        const std::size_t end = tokens[*last].span.end();
+        edits.push_back(Edit{source::ByteSpan{end, 0}, " }" + resume_at(stream, end)});
     }
 }
 

@@ -1098,6 +1098,7 @@ cppl_test_cases(e2e_arithmetic_properties "${CMAKE_CURRENT_SOURCE_DIR}/e2e/arith
 cppl_add_script_test(e2e_verified_loops e2e/verified_loops.sh)
 # `switch` statements and statement-level commas (C++ [stmt.switch], [expr.comma]).
 cppl_add_script_test(e2e_switch_statements e2e/switch_statements.sh)
+cppl_add_script_test(e2e_head_initializers e2e/head_initializers.sh)
 # `if` with an init-statement, a condition variable or `if constexpr` (C++ [stmt.if]).
 cppl_add_script_test(e2e_if_statements e2e/if_statements.sh)
 # Conditions, logical values and invariants stating `&&` and `||` (C++
@@ -1257,6 +1258,7 @@ cppl_add_script_test(e2e_structured_bindings e2e/structured_bindings.sh)
 cppl_add_script_test(negative_structured_bindings negative/structured_bindings.sh)
 cppl_add_script_test(negative_verified_loops negative/verified_loops.sh)
 cppl_add_script_test(negative_switch_statements negative/switch_statements.sh)
+cppl_add_script_test(negative_head_initializers negative/head_initializers.sh)
 cppl_add_script_test(negative_if_statements negative/if_statements.sh)
 cppl_add_script_test(negative_conditions negative/conditions.sh)
 cppl_add_script_test(negative_verified_methods negative/verified_methods.sh)
