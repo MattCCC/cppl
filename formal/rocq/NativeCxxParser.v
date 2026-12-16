@@ -252,7 +252,7 @@ Definition starts_condition_declaration (n : nat) (ts : tokens) : bool :=
 
 (* Every body waits for its tokens: an unapplied `p_list n` would otherwise
    unfold through all of its fuel before the first token is looked at. *)
-Fixpoint p_expr (n : nat) : parser expr :=
+Fixpoint p_expr (n : nat) {struct n} : parser expr :=
   match n with
   | O => fail "fuel: expression"
   | S n => fun ts => (c <-- p_binary n 1 ;;
@@ -264,17 +264,17 @@ Fixpoint p_expr (n : nat) : parser expr :=
                       | None => POk c ts
                       end))) ts
   end
-with p_initializer (n : nat) : parser expr :=
+with p_initializer (n : nat) {struct n} : parser expr :=
   match n with
   | O => fail "fuel: initializer"
   | S n => fun ts => (when_punct "{" (es <-- p_list n "}" ;; ret (EList es)) (p_expr n)) ts
   end
-with p_binary (n : nat) (least : nat) : parser expr :=
+with p_binary (n : nat) (least : nat) {struct n} : parser expr :=
   match n with
   | O => fail "fuel: binary"
   | S n => fun ts => (l <-- p_unary n ;; p_binary_rest n least l) ts
   end
-with p_binary_rest (n : nat) (least : nat) (l : expr) : parser expr :=
+with p_binary_rest (n : nat) (least : nat) (l : expr) {struct n} : parser expr :=
   match n with
   | O => fail "fuel: operators"
   | S n => fun ts =>
@@ -286,7 +286,7 @@ with p_binary_rest (n : nat) (least : nat) (l : expr) : parser expr :=
       | None => POk l ts
       end
   end
-with p_unary (n : nat) : parser expr :=
+with p_unary (n : nat) {struct n} : parser expr :=
   match n with
   | O => fail "fuel: unary"
   | S n => fun ts =>
@@ -295,7 +295,7 @@ with p_unary (n : nat) : parser expr :=
       | None => (e <-- p_primary n ;; p_postfix n e) ts
       end
   end
-with p_postfix (n : nat) (e : expr) : parser expr :=
+with p_postfix (n : nat) (e : expr) {struct n} : parser expr :=
   match n with
   | O => fail "fuel: postfix"
   | S n => fun ts => (when_punct "(" (args <-- p_list n ")" ;; p_postfix n (ECall e args))
@@ -305,12 +305,12 @@ with p_postfix (n : nat) (e : expr) : parser expr :=
       (when_punct "..." (ret (EExpand e))
         (ret e)))))) ts
   end
-with p_list (n : nat) (close : string) : parser (list expr) :=
+with p_list (n : nat) (close : string) {struct n} : parser (list expr) :=
   match n with
   | O => fail "fuel: arguments"
   | S n => fun ts => (when_punct close (ret []) (p_items n close)) ts
   end
-with p_items (n : nat) (close : string) : parser (list expr) :=
+with p_items (n : nat) (close : string) {struct n} : parser (list expr) :=
   match n with
   | O => fail "fuel: arguments"
   | S n => fun ts => (e <-- p_initializer n ;;
@@ -318,7 +318,7 @@ with p_items (n : nat) (close : string) : parser (list expr) :=
         (when_punct close (ret [e]) (es <-- p_items n close ;; ret (e :: es)))
         (expect close >> ret [e])) ts
   end
-with p_primary (n : nat) : parser expr :=
+with p_primary (n : nat) {struct n} : parser expr :=
   match n with
   | O => fail "fuel: primary"
   | S n => fun ts => (when_punct "(" (e <-- p_expr n ;; expect ")" >> ret e)
@@ -352,19 +352,19 @@ with p_primary (n : nat) : parser expr :=
       end)))) ts
   end
 (* Statements up to and including the closing brace. *)
-with p_stmts (n : nat) : parser stmt :=
+with p_stmts (n : nat) {struct n} : parser stmt :=
   match n with
   | O => fail "fuel: statements"
   | S n => fun ts => (when_punct "}" (ret SSkip)
              (s <-- p_stmt n ;; rest <-- p_stmts n ;;
               ret (match rest with SSkip => s | _ => SSeq s rest end))) ts
   end
-with p_block (n : nat) : parser stmt :=
+with p_block (n : nat) {struct n} : parser stmt :=
   match n with
   | O => fail "fuel: block"
   | S n => fun ts => (expect "{" >> s <-- p_stmts n ;; ret (SBlock s)) ts
   end
-with p_init (n : nat) : parser init :=
+with p_init (n : nat) {struct n} : parser init :=
   match n with
   | O => fail "fuel: declarator"
   | S n => fun ts => (when_punct "=" (e <-- p_initializer n ;; ret (IEq e))
@@ -372,7 +372,7 @@ with p_init (n : nat) : parser init :=
       (when_punct "(" (es <-- p_list n ")" ;; ret (IParen es))
         (ret INone)))) ts
   end
-with p_declaration (n : nat) : parser stmt :=
+with p_declaration (n : nat) {struct n} : parser stmt :=
   match n with
   | O => fail "fuel: declaration"
   | S n => fun ts => (t <-- p_type n ;;
@@ -380,13 +380,13 @@ with p_declaration (n : nat) : parser stmt :=
         (xs <-- names_until_close n ;; expect "=" >> e <-- p_expr n ;; ret (SBind t xs e))
         (p_declarators n t)) ts
   end
-with p_declarators (n : nat) (t : cty) : parser stmt :=
+with p_declarators (n : nat) (t : cty) {struct n} : parser stmt :=
   match n with
   | O => fail "fuel: declarators"
   | S n => fun ts => (x <-- identifier ;; i <-- p_init n ;;
       when_punct "," (rest <-- p_declarators n t ;; ret (SSeq (SDecl t x i) rest)) (ret (SDecl t x i))) ts
   end
-with p_condition (n : nat) : parser condition :=
+with p_condition (n : nat) {struct n} : parser condition :=
   match n with
   | O => fail "fuel: condition"
   | S n => fun ts =>
@@ -394,7 +394,7 @@ with p_condition (n : nat) : parser condition :=
       then (t <-- p_type n ;; x <-- identifier ;; expect "=" >> e <-- p_expr n ;; ret (CDecl t x e)) ts
       else (e <-- p_expr n ;; ret (CExpr e)) ts
   end
-with p_if (n : nat) : parser stmt :=
+with p_if (n : nat) {struct n} : parser stmt :=
   match n with
   | O => fail "fuel: if"
   | S n => fun ts => (constant <-- accept_word "constexpr" ;;
@@ -412,7 +412,7 @@ with p_if (n : nat) : parser stmt :=
       b <-- when_word "else" (p_stmt n) (ret SSkip) ;;
       ret (SIf constant (fst head) (snd head) a b)) ts
   end
-with p_for (n : nat) : parser stmt :=
+with p_for (n : nat) {struct n} : parser stmt :=
   match n with
   | O => fail "fuel: for"
   | S n => fun ts => (expect "(" >>
@@ -427,14 +427,14 @@ with p_for (n : nat) : parser stmt :=
          | _ => fail "a loop counter is one name"
          end)) ts
   end
-with p_labels (n : nat) : parser (list label) :=
+with p_labels (n : nat) {struct n} : parser (list label) :=
   match n with
   | O => fail "fuel: labels"
   | S n => fun ts => (when_word "case" (e <-- p_expr n ;; expect ":" >> ls <-- p_labels n ;; ret (LCase e :: ls))
       (when_word "default" (expect ":" >> ls <-- p_labels n ;; ret (LDefault :: ls))
         (ret []))) ts
   end
-with p_group (n : nat) : parser stmt :=
+with p_group (n : nat) {struct n} : parser stmt :=
   match n with
   | O => fail "fuel: case"
   | S n => fun ts =>
@@ -442,7 +442,7 @@ with p_group (n : nat) : parser stmt :=
       else (s <-- p_stmt n ;; rest <-- p_group n ;;
             ret (match rest with SSkip => s | _ => SSeq s rest end)) ts
   end
-with p_cases (n : nat) : parser (list (list label * stmt)) :=
+with p_cases (n : nat) {struct n} : parser (list (list label * stmt)) :=
   match n with
   | O => fail "fuel: cases"
   | S n => fun ts => (when_punct "}" (ret [])
@@ -452,7 +452,7 @@ with p_cases (n : nat) : parser (list (list label * stmt)) :=
          | _ => s <-- p_group n ;; rest <-- p_cases n ;; ret ((ls, s) :: rest)
          end)) ts
   end
-with p_handlers (n : nat) : parser (list (option cty * stmt)) :=
+with p_handlers (n : nat) {struct n} : parser (list (option cty * stmt)) :=
   match n with
   | O => fail "fuel: handlers"
   | S n => fun ts => (when_word "catch"
@@ -461,7 +461,7 @@ with p_handlers (n : nat) : parser (list (option cty * stmt)) :=
          expect ")" >> s <-- p_block n ;; rest <-- p_handlers n ;; ret ((t, s) :: rest))
         (ret [])) ts
   end
-with p_stmt (n : nat) : parser stmt :=
+with p_stmt (n : nat) {struct n} : parser stmt :=
   match n with
   | O => fail "fuel: statement"
   | S n => fun ts => (skip_attributes n >>
