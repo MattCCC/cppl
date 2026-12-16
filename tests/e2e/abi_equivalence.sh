@@ -43,7 +43,7 @@ for standard in c++17 c++20 c++23; do
     tokens "$run/reference-$standard.tokens" "$CLANG" "$standard" "$FIXTURES/abi_library.reference.cpp"
     same_text "abi_library ($standard)" "$run/verified-$standard.tokens" "$run/reference-$standard.tokens"
     grep -Eq '^Laws proven: +1$' "$run/verified-$standard.report"
-    grep -Eq '^Function contracts proven: +7$' "$run/verified-$standard.report"
+    grep -Eq '^Function contracts proven: +8$' "$run/verified-$standard.report"
     grep -Eq '^Unresolved obligations: +0$' "$run/verified-$standard.report"
 
     for level in -O0 -O2; do
@@ -64,6 +64,11 @@ for standard in c++17 c++20 c++23; do
         "$CLANG" "-std=$standard" "$level" -c "$FIXTURES/abi_client.cpp" -o "$base.client.o"
         "$CLANG" "$base.library.o" "$base.client.o" -o "$base.with-library"
         "$CLANG" "$base.reference.o" "$base.client.o" -o "$base.with-reference"
+        # Reverse the boundary too. A separately verified client uses an
+        # ordinary C++ declaration and the hand-written library object.
+        "$CPPL" "-std=$standard" "$level" -c "$FIXTURES/abi_reverse.cpp" -o "$base.reverse.o"
+        "$CLANG" "$base.reference.o" "$base.reverse.o" -o "$base.reverse"
+        "$base.reverse"
 
         output=$("$base.with-library")
         if [ "$output" != "$expected" ]; then

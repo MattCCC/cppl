@@ -65,6 +65,10 @@ unsigned index_of(unsigned x) {
     return make_index<4u>(x);
 }
 
+auto select_index(unsigned const n, Index<0> const i) -> Index<0> {
+    return i;
+}
+
 } // namespace ledger
 
 extern "C" unsigned small_as_c(Small s) {

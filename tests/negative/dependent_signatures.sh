@@ -80,6 +80,13 @@ CPP
 
 # SPEC: DEP-006, DEP-007
 # A caller owes each membership for the arguments it passes.
+refuse suffix_caller "call-site precondition for 'outside -> held' is not proven" <<'CPP'
+verified unsigned held(unsigned const n, Index<n> const i) ensures (result < n) { return i; }
+verified unsigned outside() ensures (true) { return held(4u, 4u); }
+CPP
+refuse suffix_mutable_index "a dependent signature index must read a by-value parameter the body cannot modify" <<'CPP'
+verified unsigned held(unsigned n, Index<n> const i) ensures (result < n) { return i; }
+CPP
 refuse recursive_caller "call-site precondition for 'down -> down' is not proven" <<'CPP'
 verified unsigned down(const unsigned n, const Index<n> i) ensures (result == 0u) decreases (i) {
     if (i == 0u) { return 0u; }
