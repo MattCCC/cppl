@@ -4030,9 +4030,14 @@ what `cppl-recheck` reads. A use of an implication whose premise is not proven
 gives back the case and selection splits it spent. Bounded: signed machine
 types, at most six quotients a goal, the rows being stated at signed machine
 types only: a quotient of an unsigned type, `@Z` or `@N` by an unknown divisor
-stays unrelated to its operands. A table premised on `x > c` as well as `x == c`, such as `(i ==
-offset -> v == 0) && (i > offset -> v >= 0)`, is not taken cases on
-(`e2e_quotient_bounds`, `negative_quotient_bounds`, `kernel_int_facts_test`).
+stays unrelated to its operands. Where no table of values is in scope, one whose
+premises compare a term with literals in any way, `(x < 10 -> r == 1) && (x >=
+10 && x < 20 -> r == 2) && (x >= 20 -> r == 3)`, is taken cases on at the
+values where they change. Implications whose premises `&&` and `||` connect, as
+`lo <= x && x < hi -> r == 1` with `lo` and `hi` unknown, are used by deciding
+each part, at most four parts an analysis and eight analyses a proof search
+(`e2e_ranged_cases`, `negative_ranged_cases`, `unit_table_cases_test`;
+`e2e_quotient_bounds`, `negative_quotient_bounds`, `kernel_int_facts_test`).
 This leaves the verification semantics at `cppl-verification-13`.
 
 Bounds of `&`, `|` and `^` of two unknowns are `PROTOTYPE` too, with no kernel

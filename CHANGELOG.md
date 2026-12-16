@@ -46,6 +46,8 @@ the only assurance for production code (`README.md`, "Status").
 - Signed quotients by unknown divisors are related further (ARITH-006, ARITH-007): a quotient times
   a factor between zero and its divisor fits, `x / d + 1` and `x / d - 1` fit where `d >= 2` whatever
   the sign of `x`, and a quotient keeps its dividend's side of zero.
+- A contract stating one case per range of a value, and cases whose premises `&&` and `||` connect,
+  are used where the path decides none of them (VERIFIED-008, CASE-015).
 - A loop invariant may be any proposition about values, and a carried value owes the
   membership of its type at entry and on each continuing path (LOOP-008, LOOP-009).
 - An index and an extent of different integer types are compared as exact integers,

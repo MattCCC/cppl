@@ -138,6 +138,63 @@ CPPL_TEST(a_goal_equating_the_subject_with_a_literal_begins_none) {
     CPPL_CHECK(analyses_begun(equates(0, 7)) == 0U);
 }
 
+k::Proposition compares(k::PrimOp op, k::Wide value, bool holds = true) {
+    return k::predicate(k::Term::primitive(op, kI32, {variable(0), k::Term::literal(kI32, value)}), holds);
+}
+
+// What an analysis of `cases` begun for `#1 == 1` first supposes.
+std::vector<k::Proposition> supposed_for(std::vector<k::Proposition> cases, std::size_t begun = 1) {
+    Scope scope{std::move(cases), {}};
+    a::BooleanBudget budget;
+    CPPL_CHECK(!a::table_case_split(equates(1, 1), proving_nothing(scope), budget));
+    CPPL_CHECK(budget.tables == begun);
+    return scope.supposed;
+}
+
+CPPL_TEST(a_table_of_ranges_is_cut_where_its_premises_change) {
+    // `#0 < 10`, `10 <= #0 && #0 < 20` and `#0 >= 20` change at 9 and at 19.
+    const k::Proposition middle =
+        k::Proposition::conjunction(compares(k::PrimOp::GreaterEqual, 10), compares(k::PrimOp::Less, 20));
+    const auto supposed =
+        supposed_for({k::Proposition::implication(compares(k::PrimOp::Less, 10), equates(1, 1)),
+                      k::Proposition::implication(middle, equates(1, 2)),
+                      k::Proposition::implication(compares(k::PrimOp::GreaterEqual, 20), equates(1, 3))});
+    CPPL_CHECK(!supposed.empty());
+    CPPL_CHECK(supposed.front() == compares(k::PrimOp::LessEqual, 9));
+}
+
+CPPL_TEST(a_single_cut_or_a_cut_at_the_greatest_value_begins_no_analysis) {
+    const auto all = [](k::PrimOp op, k::Wide value) {
+        return k::Proposition::implication(compares(op, value), equates(1, 1));
+    };
+    CPPL_CHECK(supposed_for({all(k::PrimOp::Less, 10), all(k::PrimOp::GreaterEqual, 10)}, 0).empty());
+    CPPL_CHECK(supposed_for({all(k::PrimOp::Less, 10), all(k::PrimOp::LessEqual, 2147483647)}, 0).empty());
+    CPPL_CHECK(supposed_for({all(k::PrimOp::Less, 10), all(k::PrimOp::Less, -2147483647 - 1)}, 0).empty());
+}
+
+CPPL_TEST(a_goal_comparing_only_the_subject_of_ranges_begins_none) {
+    Scope scope{{k::Proposition::implication(compares(k::PrimOp::Less, 10), equates(1, 1)),
+                 k::Proposition::implication(compares(k::PrimOp::Less, 20), equates(1, 2))},
+                {}};
+    a::BooleanBudget budget;
+    CPPL_CHECK(!a::table_case_split(bounds_the_subject(), proving_nothing(scope), budget));
+    CPPL_CHECK(budget.tables == 0U);
+}
+
+CPPL_TEST(a_connected_premise_is_decided_part_by_part) {
+    const k::Proposition premise = k::Proposition::conjunction(equates(2, 3), equates(3, 4));
+    Scope scope{{k::Proposition::implication(premise, equates(1, 1))}, {}};
+    a::BooleanBudget budget;
+    CPPL_CHECK(!a::connected_case_split(equates(1, 1), proving_nothing(scope), budget));
+    CPPL_CHECK(budget.connected == 1U && !budget.connecting);
+    CPPL_CHECK(scope.supposed.size() == 2U);
+    CPPL_CHECK(scope.supposed[0] == equates(2, 3));
+    CPPL_CHECK(scope.supposed[1] == equates(3, 4));
+    // A conclusion about something else decides nothing of this goal.
+    CPPL_CHECK(!a::connected_case_split(equates(0, 1), proving_nothing(scope), budget));
+    CPPL_CHECK(budget.connected == 1U);
+}
+
 CPPL_TEST(each_conjunction_in_scope_is_supposed_side_by_side_before_cases) {
     const k::Proposition both = k::Proposition::conjunction(equates(2, 3), equates(3, 4));
     Scope scope{{both, a_case(0), a_case(1)}, {}};
