@@ -2,9 +2,11 @@
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
 #include "closures.hpp"
+#include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
+#include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
@@ -17,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -62,17 +65,27 @@ std::string lambda_at(CXCursor cursor) {
     return "the lambda at line " + std::to_string(presumed_location(clang_getCursorLocation(cursor)).line);
 }
 
+// A value of `type` a lambda may hold, take or return: a scalar, or an object
+// this body follows member by member.
+bool modeled(const Type& type) {
+    return scalar(type) || aggregates::structural(type);
+}
+
+bool binds_reference(CXType written) {
+    const CXTypeKind kind = clang_getCanonicalType(written).kind;
+    return kind == CXType_LValueReference || kind == CXType_RValueReference;
+}
+
 std::string unmodeled_copy_message(const std::string& lambda, const std::string& name, const std::string& type) {
     return lambda + " captures '" + name + "' by copy, of type '" + type +
-           "'; a copy is modeled for an integer, a floating value, 'bool' or an enumeration only (SPEC.md "
-           "CONSTRUCT-078)";
+           "'; a copy is modeled for an integer, a floating value, 'bool', an enumeration or an object tracked member "
+           "by member only (SPEC.md CONSTRUCT-078)";
 }
 
 std::string unmodeled_parameter_message(const std::string& lambda, const std::string& name, const std::string& type) {
     return lambda + " has parameter '" + name + "' of type '" + type +
-           "'; a lambda's parameter is modeled for an integer, a floating value, 'bool' or an enumeration, or a "
-           "reference to one, only "
-           "(SPEC.md CONSTRUCT-078)";
+           "'; a lambda's parameter is modeled for an integer, a floating value, 'bool', an enumeration or an object "
+           "tracked member by member, or a reference to one, only (SPEC.md CONSTRUCT-078)";
 }
 
 std::string untracked_binding_message(const std::string& lambda, const std::string& name) {
@@ -84,16 +97,45 @@ std::string conversion_message(const std::string& from, const std::string& name,
     return "passing '" + from + "' to parameter '" + name + "' of " + lambda + " is a conversion that is not modeled";
 }
 
-// The latest copy the closure `closure` made of `variable` on this path.
-std::optional<std::size_t> copy_of(const Locals& locals, CXCursor closure, CXCursor variable) {
-    for (std::size_t index = locals.size(); index > 0; --index) {
-        const std::optional<Local::Capture>& capture = locals[index - 1].capture;
-        if (capture.has_value() && clang_equalCursors(capture->closure, closure) != 0 &&
-            clang_equalCursors(capture->name, variable) != 0) {
-            return index - 1;
+// Whether a local declared by `declaration` has an entry of its own.
+bool holds(const Locals& locals, CXCursor declaration) {
+    return std::ranges::any_of(
+        locals, [&](const Local& entry) { return clang_equalCursors(entry.declaration, declaration) != 0; });
+}
+
+// The names of the variables a lambda copies, and of its copies, exchange what
+// they mean: done once as its body comes into view, and once as it leaves.
+void exchange_copies(const std::vector<CapturedCopy>& copies, Locals& state) {
+    for (Local& entry : state) {
+        const auto held = std::ranges::find_if(copies, [&](const CapturedCopy& captured) {
+            return clang_equalCursors(entry.declaration, captured.name) != 0 ||
+                   clang_equalCursors(entry.declaration, captured.copy) != 0;
+        });
+        if (held != copies.end()) {
+            entry.declaration = clang_equalCursors(entry.declaration, held->name) != 0 ? held->copy : held->name;
         }
     }
-    return std::nullopt;
+}
+
+// Forgets what an earlier closure, created by the same expression, held.
+void forget(CXCursor declaration, Locals& state) {
+    for (Local& entry : state) {
+        if (clang_equalCursors(entry.declaration, declaration) != 0) {
+            entry.declaration = clang_getNullCursor();
+        }
+    }
+}
+
+// The objects a lambda's body declares, its parameters among them, end with the
+// call. Each call of the lambda declares objects of its own by the same
+// declarations, so an entry of one that ended is storage no name finds: an
+// element a later call forms is its own object's, never this one's.
+void end_body_of(const InlineFrame& frame, Locals& after) {
+    for (std::size_t index = frame.locals_outside; index < after.size(); ++index) {
+        if (written_inside(after[index].declaration, frame.lambda)) {
+            after[index].declaration = clang_getNullCursor();
+        }
+    }
 }
 
 // The local a lambda's body declares whose destructor would run where the body
@@ -122,18 +164,6 @@ CXCursor BodyLowering::returning_from() const {
 
 const Type& BodyLowering::outcome_type() const {
     return inlines.empty() ? result_type : inlines.front()->caller_type;
-}
-
-// The objects a lambda's body declares, its parameters among them, end with the
-// call. Each call of the lambda declares objects of its own by the same
-// declarations, so an entry of one that ended is storage no name finds: an
-// element a later call forms is its own object's, never this one's.
-void BodyLowering::end_body_of(const InlineFrame& frame, Locals& after) const {
-    for (std::size_t index = frame.locals_outside; index < after.size(); ++index) {
-        if (written_inside(after[index].declaration, frame.lambda)) {
-            after[index].declaration = clang_getNullCursor();
-        }
-    }
 }
 
 // A return: from the lambda whose body is being lowered where it was called,
@@ -177,86 +207,157 @@ std::optional<Expr> BodyLowering::lower_closure(const std::vector<CXCursor>& dec
         return reject(captures.error());
     }
     Locals declaring = locals;
-    for (const CXCursor variable : captures->copied) {
-        const std::string spelled = take(clang_getCursorSpelling(variable));
-        const std::optional<std::size_t> entry = find_local(declaring, variable);
-        // A parameter this body never writes holds what it was passed
-        // throughout, so the copy holds that, and the body reads it as the
-        // parameter it is. One of class type the body writes is tracked member
-        // by member, and its members here are not the copy's.
-        if (!entry.has_value() && clang_getCursorKind(variable) == CXCursor_ParmDecl &&
-            signature.position_of(variable).has_value() && !aggregates::tracked_inside(declaring, variable, {})) {
-            continue;
-        }
-        const auto unmodeled_copy = [&](const std::string& type) {
-            return reject(unmodeled_copy_message(lambda_at(*lambda), spelled, type));
-        };
-        if (!entry.has_value()) {
-            const Type type = convert_type(clang_getCursorType(variable), 0, ReferenceModel::Opaque, refinements);
-            if (!scalar(type)) {
-                return unmodeled_copy(take(clang_getTypeSpelling(clang_getCursorType(variable))));
+    if (std::optional<std::string> refused = make_copies(*lambda, *captures, declaring)) {
+        return reject(std::move(*refused));
+    }
+    return make_initialized(
+        *lambda, captures->initialized, 0, declaring,
+        [&](const Locals& made) { return lower_declaration(declared, index + 1, next, made, depth); }, depth);
+}
+
+// The copies a lambda makes, as it is evaluated, of the variables it captures
+// by copy: each holds what its variable holds here, the version current here,
+// which no later write of the variable replaces. A copy of an object C++ copies
+// memberwise holds each member so. Why one is not made, where it is not.
+std::optional<std::string> BodyLowering::make_copies(CXCursor lambda, const Captures& captures, Locals& declaring) {
+    for (const CapturedCopy& captured : captures.copied) {
+        const std::string spelled = take(clang_getCursorSpelling(captured.name));
+        const CXType written = clang_getCursorType(captured.name);
+        const CXType value_type = binds_reference(written) ? reference_value_type(written) : written;
+        const Type type = convert_type(value_type, 0, ReferenceModel::Opaque, refinements);
+        if (type.kind == TypeKind::Value && aggregates::structural(type)) {
+            if (const std::optional<std::string> user = aggregates::user_provided_copy(value_type)) {
+                return lambda_at(lambda) + " captures '" + spelled + "' by copy, and " + *user +
+                       " (SPEC.md CONSTRUCT-078)";
             }
-            return reject(lambda_at(*lambda) + " captures '" + spelled +
-                          "' by copy, which this body does not track (SPEC.md CONSTRUCT-078)");
         }
-        const Local& stored = declaring[*entry];
-        if (!scalar(stored.type) || !stored.path.empty() || stored.is_deref() || stored.sequence.has_value() ||
-            stored.binder.has_value()) {
-            return unmodeled_copy(stored.type.spelling);
+        forget(captured.copy, declaring);
+        Locals made;
+        bool tracked = false;
+        for (std::size_t index = declaring.size(); index > 0; --index) {
+            const Local& entry = declaring[index - 1];
+            if (clang_equalCursors(entry.declaration, captured.name) == 0 || entry.is_deref() ||
+                entry.tracks_initialization || entry.fixes_indices || entry.bound_only) {
+                continue;
+            }
+            tracked = true;
+            // An element selected at a term is one of the elements copied.
+            if (entry.has_symbolic_step() ||
+                std::ranges::any_of(made, [&](const Local& copy) { return copy.path == entry.path; })) {
+                continue;
+            }
+            const std::size_t storage = entry.referent.value_or(index - 1);
+            if (storage >= declaring.size()) {
+                return unmodeled_copy_message(lambda_at(lambda), spelled, type.spelling);
+            }
+            const Local& stored = declaring[storage];
+            const bool member =
+                !entry.path.empty() && aggregates::structural(type) && stored.type.kind != TypeKind::Unsupported;
+            if (stored.is_deref() || stored.sequence.has_value() || stored.binder.has_value() ||
+                entry.binder.has_value() || entry.borrows.has_value() ||
+                (!member && !(entry.path.empty() && modeled(stored.type)))) {
+                return unmodeled_copy_message(lambda_at(lambda), spelled, type.spelling);
+            }
+            if (std::optional<std::string> stale = bridge::stale_borrow(declaring, index - 1)) {
+                return stale;
+            }
+            if (!stored.assigned) {
+                return lambda_at(lambda) + " captures '" + spelled +
+                       "' by copy where it may not hold a value yet, which is not modeled (SPEC.md "
+                       "DEFINEDBEHAVIOR-010)";
+            }
+            Local copy{.declaration = captured.copy,
+                       .version = stored.version,
+                       .type = stored.type,
+                       .path = entry.path,
+                       .spelling = entry.spelling};
+            copy.read_only = stored.read_only;
+            copy.refinement_owed = copy.version;
+            copy.captured = true;
+            made.push_back(std::move(copy));
         }
-        if (!stored.assigned) {
-            return reject(lambda_at(*lambda) + " captures '" + spelled +
-                          "' by copy where it may not hold a value yet, which is not modeled (SPEC.md "
-                          "DEFINEDBEHAVIOR-010)");
+        if (!tracked) {
+            // A parameter this body never writes holds what it was passed
+            // throughout, so the copy holds that, and the body reads it as the
+            // parameter it is.
+            if (clang_getCursorKind(captured.name) == CXCursor_ParmDecl &&
+                signature.position_of(captured.name).has_value()) {
+                continue;
+            }
+            if (!scalar(type)) {
+                return unmodeled_copy_message(lambda_at(lambda), spelled, take(clang_getTypeSpelling(written)));
+            }
+            return lambda_at(lambda) + " captures '" + spelled +
+                   "' by copy, which this body does not track (SPEC.md CONSTRUCT-078)";
         }
-        // The copy is the variable's value here: the version current here,
-        // which no later write of the variable replaces.
-        Local copy = stored;
-        copy.capture = Local::Capture{declaration, variable, false};
-        copy.referent = std::nullopt;
-        copy.initialization = std::nullopt;
-        copy.refinement_owed = copy.version;
-        declaring.push_back(std::move(copy));
+        declaring.insert(declaring.end(), std::make_move_iterator(made.rbegin()), std::make_move_iterator(made.rend()));
+        // While the body runs, the variable goes by the copy's declaration, and
+        // what may reach it, and what it owes, is what it was.
+        const unsigned name = clang_hashCursor(captured.name);
+        const unsigned copy = clang_hashCursor(captured.copy);
+        if (escaped.contains(name)) {
+            escaped.insert(copy);
+        }
+        if (unconfined.contains(name)) {
+            unconfined.insert(copy);
+        }
+        const auto refined = std::ranges::find_if(refined_objects, [&](const RefinedObject& object) {
+            return clang_equalCursors(object.declaration, captured.name) != 0;
+        });
+        if (refined != refined_objects.end()) {
+            register_refined_object(captured.copy, Type(refined->type));
+        }
     }
-    struct Initialized {
-        std::uint32_t version = 0;
-        std::size_t entry = 0;
-        Expr value;
-        Type type;
+    return std::nullopt;
+}
+
+// The variables a lambda's init-captures declare from `index` on, each
+// initialized here, where the closure is created, as a local of its type is,
+// then `rest`. Only the lambda's body names one.
+std::optional<Expr> BodyLowering::make_initialized(CXCursor lambda, const std::vector<CXCursor>& variables,
+                                                   std::size_t index, const Locals& locals, const Branch& rest,
+                                                   unsigned depth) {
+    if (index == variables.size()) {
+        return rest(locals);
+    }
+    const CXCursor variable = variables[index];
+    const std::string spelled = take(clang_getCursorSpelling(variable));
+    const Type type = convert_type(clang_getCursorType(variable), 0, ReferenceModel::Opaque, refinements);
+    if (!modeled(type)) {
+        return reject(lambda_at(lambda) + " declares init-capture '" + spelled + "' of type '" + type.spelling +
+                      "'; an init-capture is modeled for an integer, a floating value, 'bool', an enumeration or an "
+                      "object tracked member by member only (SPEC.md CONSTRUCT-078)");
+    }
+    Locals declaring = locals;
+    forget(variable, declaring);
+    const Branch following = [&](const Locals& made) {
+        return make_initialized(lambda, variables, index + 1, made, rest, depth);
     };
-    std::vector<Initialized> initialized;
-    for (const CXCursor variable : captures->initialized) {
-        const std::string spelled = take(clang_getCursorSpelling(variable));
-        const Type type = convert_type(clang_getCursorType(variable), 0, ReferenceModel::Opaque, refinements);
-        if (!scalar(type)) {
-            return reject(lambda_at(*lambda) + " declares init-capture '" + spelled + "' of type '" + type.spelling +
-                          "'; an init-capture is modeled for an integer, a floating value, 'bool' or an enumeration "
-                          "only (SPEC.md "
-                          "CONSTRUCT-078)");
-        }
-        std::vector<std::size_t> invalidated;
-        std::optional<Expr> value = evaluate(clang_Cursor_getVarDeclInitializer(variable), declaring, invalidated);
-        if (!value) {
-            return std::nullopt;
-        }
-        if (!invalidated.empty() ||
-            (!std::holds_alternative<Unsupported>(value->node) && !same_modeled_value(type, value->type))) {
-            return reject(lambda_at(*lambda) + " initializes init-capture '" + spelled +
-                          "' in a way that is not modeled (SPEC.md CONSTRUCT-078)");
-        }
-        Local member{.declaration = variable, .version = next_version++, .type = type, .spelling = spelled};
-        member.capture = Local::Capture{declaration, variable, false};
-        member.refinement_owed = member.version;
-        valid_versions.insert(member.version);
-        initialized.push_back(Initialized{member.version, declaring.size(), std::move(*value), type});
-        declaring.push_back(std::move(member));
+    if (!scalar(type)) {
+        return lower_object(variable, spelled, type, declaring, following, depth);
     }
-    std::optional<Expr> body = lower_declaration(declared, index + 1, next, declaring, depth);
-    for (auto made = initialized.rbegin(); body && made != initialized.rend(); ++made) {
-        body = bind(made->version, place_of(declaring, made->entry), std::move(made->value), std::move(*body),
-                    declaration, made->type);
+    std::vector<std::size_t> invalidated;
+    std::optional<Expr> value = evaluate(clang_Cursor_getVarDeclInitializer(variable), declaring, invalidated);
+    if (!value) {
+        return std::nullopt;
     }
-    return body;
+    if (!invalidated.empty() ||
+        (!std::holds_alternative<Unsupported>(value->node) && !same_modeled_value(type, value->type))) {
+        return reject(lambda_at(lambda) + " initializes init-capture '" + spelled +
+                      "' in a way that is not modeled (SPEC.md CONSTRUCT-078)");
+    }
+    const std::uint32_t version = next_version++;
+    const std::size_t entry = declaring.size();
+    Local member{.declaration = variable, .version = version, .type = type, .spelling = spelled};
+    member.captured = true;
+    member.refinement_owed = version;
+    valid_versions.insert(version);
+    declaring.push_back(std::move(member));
+    std::optional<Expr> body = following(declaring);
+    if (!body) {
+        return std::nullopt;
+    }
+    return bind(version, place_of(declaring, entry), std::move(*value), std::move(*body), variable, type);
 }
 
 // A call of a lambda, its body lowered where the call stands (SPEC.md
@@ -296,10 +397,10 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
         return reject(captures.error());
     }
     Type result = convert_type(clang_getCursorResultType(callee), 0, ReferenceModel::Opaque, refinements);
-    if (result.kind != TypeKind::Void && !scalar(result)) {
+    if (binds_reference(clang_getCursorResultType(callee)) || (result.kind != TypeKind::Void && !modeled(result))) {
         return reject(called + " returns '" + result.spelling +
-                      "'; a lambda is modeled where it returns an integer, 'bool', an enumeration or nothing (SPEC.md "
-                      "CONSTRUCT-078)");
+                      "'; a lambda is modeled where it returns an integer, 'bool', an enumeration, an object tracked "
+                      "member by member or nothing (SPEC.md CONSTRUCT-078)");
     }
     if (refinements != nullptr && result.kind != TypeKind::Void) {
         auto refined = refinements_of(callee, clang_getCursorResultType(callee), *refinements);
@@ -308,165 +409,248 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
         }
         result.refinements = std::move(*refined);
     }
-    // Each argument is evaluated where the caller stands, before the body
-    // runs; a parameter by value is a new object holding it, and one by
-    // reference binds the storage it names (C++ [expr.call], SPEC.md 12.9).
-    Locals inner = locals;
-    struct Bound {
-        std::uint32_t version = 0;
-        std::size_t entry = 0;
-        Expr value;
-        Type type;
-    };
-    std::vector<Bound> bound;
-    const int count = clang_Cursor_getNumArguments(callee);
-    for (int position = 0; position < count && static_cast<std::size_t>(position) < call->arguments.size();
-         ++position) {
-        const CXCursor parameter = clang_Cursor_getArgument(callee, static_cast<unsigned>(position));
-        const CXCursor argument = call->arguments[static_cast<std::size_t>(position)];
-        const std::string spelled = take(clang_getCursorSpelling(parameter));
-        const CXType written = clang_getCursorType(parameter);
-        const CXTypeKind passing = clang_getCanonicalType(written).kind;
-        const bool reference = passing == CXType_LValueReference || passing == CXType_RValueReference;
-        const CXType value_type = reference ? reference_value_type(written) : written;
-        Type type = convert_type(value_type, 0, ReferenceModel::Opaque, refinements);
-        if (!scalar(type)) {
-            return reject(unmodeled_parameter_message(called, spelled, take(clang_getTypeSpelling(written))));
-        }
-        if (refinements != nullptr) {
-            auto refined = refinements_of(parameter, value_type, *refinements);
-            if (!refined) {
-                return reject(std::move(refined.error().message));
-            }
-            type.refinements = std::move(*refined);
-        }
-        const bool defaulted = is_default_argument(argument);
-        if (reference && defaulted) {
-            return reject("the default argument of reference " +
-                          default_owner(callee, static_cast<unsigned>(position)) +
-                          " binds storage this call does not name, which is not modeled (SPEC.md R.16)");
-        }
-        if (reference && !is_prvalue(argument)) {
-            const std::optional<std::size_t> referent = tracked_place(argument, inner, signature);
-            if (!referent) {
-                return reject(untracked_binding_message(called, spelled));
-            }
-            if (!same_modeled_value(type, inner[*referent].type)) {
-                return reject("reference binding changes the modeled value type");
-            }
-            inner.push_back(Local{.declaration = parameter,
-                                  .version = next_version++,
-                                  .type = type,
-                                  .referent = referent,
-                                  .spelling = spelled});
-            continue;
-        }
-        // A default argument is evaluated where the call stands, as if the
-        // caller had written it, with none of the caller's names in scope
-        // (SPEC.md R.16; C++ [dcl.fct.default]).
-        std::vector<std::size_t> invalidated;
-        std::optional<Expr> value =
-            defaulted ? std::optional<Expr>(lower_default_argument(cursor, callee, static_cast<unsigned>(position),
-                                                                   argument, signature, depth))
-                      : evaluate(argument, inner, invalidated);
-        if (!value) {
-            return std::nullopt;
-        }
-        if (!invalidated.empty()) {
-            return reject("an argument of the call of " + called +
-                          " calls a function that writes storage, which is not modeled inside a lambda's call; call "
-                          "it in a statement of its own");
-        }
-        if (!std::holds_alternative<Unsupported>(value->node) && !same_modeled_value(type, value->type)) {
-            return reject(conversion_message(value->type.spelling, spelled, called));
-        }
-        const std::uint32_t version = next_version++;
-        // The parameter holds the argument where its type admits it, which
-        // the binding owes (SPEC.md REFINEOBL-002).
-        valid_versions.insert(version);
-        bound.push_back(Bound{version, inner.size(), std::move(*value), type});
-        inner.push_back(Local{.declaration = parameter, .version = version, .type = type, .spelling = spelled});
-    }
-    if (static_cast<std::size_t>(count) != call->arguments.size()) {
+    if (static_cast<std::size_t>(clang_Cursor_getNumArguments(callee)) != call->arguments.size()) {
         return reject("the arguments of the call of " + called + " could not be matched to its parameters");
     }
-    // The copies come into view where the body runs. A lambda called where it
-    // is written is created here, so its copies are the values here.
-    InlineFrame frame;
-    frame.call = cursor;
-    frame.lambda = call->lambda;
-    frame.call_operator = callee;
-    frame.result = result;
-    frame.caller_type = result_type;
-    frame.resume = &resume;
-    frame.locals_outside = locals.size();
-    frame.loops_outside = frames.size();
-    frame.switches_outside = switch_frames.size();
-    const auto copied = [&](CXCursor variable) -> std::optional<std::size_t> {
-        if (clang_Cursor_isNull(call->closure) == 0) {
-            return copy_of(inner, call->closure, variable);
+    // A lambda called where it is written is created here, so its copies are
+    // the values here.
+    Locals created = locals;
+    if (clang_Cursor_isNull(call->closure) != 0) {
+        if (!captures->initialized.empty()) {
+            return reject(called + " is called where it is written and declares an init-capture, which is not modeled "
+                                   "(SPEC.md CONSTRUCT-078)");
         }
-        const std::optional<std::size_t> entry = find_local(inner, variable);
-        if (!entry.has_value() || !scalar(inner[*entry].type) || !inner[*entry].path.empty() ||
-            inner[*entry].is_deref() || !inner[*entry].assigned) {
-            return std::nullopt;
+        if (std::optional<std::string> refused = make_copies(call->lambda, *captures, created)) {
+            return reject(std::move(*refused));
         }
-        return entry;
+    }
+    if (const std::optional<CXCursor> aliased = copied_by_another_name(*call, *captures)) {
+        return reject(called + " captures '" + take(clang_getCursorSpelling(*aliased)) +
+                      "' by copy and names the variable itself through a reference or a structured binding, which is "
+                      "not modeled (SPEC.md CONSTRUCT-078)");
+    }
+    // The body runs with its parameters bound and its copies in view.
+    const Branch run = [&](const Locals& bound) -> std::optional<Expr> {
+        Locals inner = bound;
+        InlineFrame frame;
+        frame.call = cursor;
+        frame.lambda = call->lambda;
+        frame.call_operator = callee;
+        frame.result = result;
+        frame.caller_type = result_type;
+        frame.resume = &resume;
+        frame.locals_outside = locals.size();
+        frame.loops_outside = frames.size();
+        frame.switches_outside = switch_frames.size();
+        for (const CapturedCopy& captured : captures->copied) {
+            if (holds(inner, captured.copy)) {
+                frame.copies.push_back(captured);
+            } else if (clang_getCursorKind(captured.name) != CXCursor_ParmDecl ||
+                       !signature.position_of(captured.name).has_value() || holds(inner, captured.name)) {
+                return reject(called + " captures '" + take(clang_getCursorSpelling(captured.name)) +
+                              "' by copy, and its copy is not modeled here (SPEC.md CONSTRUCT-078)");
+            }
+        }
+        // A name in the body means what it meant where the lambda is written: a
+        // copy of a lambda around it there, and otherwise the variable itself,
+        // never the copy of a lambda this call merely stands in.
+        for (auto around = inlines.rbegin(); around != inlines.rend(); ++around) {
+            if ((*around)->in_view && !written_inside(call->lambda, (*around)->lambda)) {
+                exchange_copies((*around)->copies, inner);
+                (*around)->in_view = false;
+                frame.set_aside.push_back(*around);
+            }
+        }
+        exchange_copies(frame.copies, inner);
+        frame.in_view = true;
+        const std::vector<CXCursor> statements = children_of(body_of(callee));
+        Continuation end;
+        end.inlined = &frame;
+        const Continuation start{&end, &statements, 0};
+        std::swap(chosen_arms, frame.arms);
+        result_type = result;
+        inlines.push_back(&frame);
+        std::optional<Expr> lowered = lower_statements(start, inner, depth + 1);
+        inlines.pop_back();
+        result_type = frame.caller_type;
+        std::swap(chosen_arms, frame.arms);
+        for (InlineFrame* around : frame.set_aside) {
+            around->in_view = true;
+        }
+        return lowered;
     };
-    if (clang_Cursor_isNull(call->closure) != 0 && !captures->initialized.empty()) {
-        return reject(called + " is called where it is written and declares an init-capture, which is not modeled "
-                               "(SPEC.md CONSTRUCT-078)");
+    return bind_arguments(*call, 0, created, run, depth);
+}
+
+// The parameters of the lambda `call` runs from `position` on, each bound to
+// its argument, evaluated where the caller stands before the body runs, then
+// `rest`: one by value is a new object holding it, and one by reference binds
+// the storage it names (C++ [expr.call], SPEC.md 12.9).
+std::optional<Expr> BodyLowering::bind_arguments(const ClosureCall& call, unsigned position, const Locals& locals,
+                                                 const Branch& rest, unsigned depth) {
+    if (position == call.arguments.size()) {
+        return rest(locals);
     }
-    std::vector<CXCursor> copies = captures->copied;
-    copies.insert(copies.end(), captures->initialized.begin(), captures->initialized.end());
-    for (const CXCursor variable : copies) {
-        const std::optional<std::size_t> made = copied(variable);
-        if (!made.has_value()) {
-            if (clang_getCursorKind(variable) == CXCursor_ParmDecl && signature.position_of(variable).has_value() &&
-                !find_local(locals, variable).has_value() && !aggregates::tracked_inside(locals, variable, {})) {
-                continue;
-            }
-            return reject(called + " captures '" + take(clang_getCursorSpelling(variable)) +
-                          "' by copy, and its copy is not modeled here (SPEC.md CONSTRUCT-078)");
+    const CXCursor callee = call.call_operator;
+    const std::string called = lambda_at(call.lambda);
+    const CXCursor parameter = clang_Cursor_getArgument(callee, position);
+    const CXCursor argument = call.arguments[position];
+    const std::string spelled = take(clang_getCursorSpelling(parameter));
+    const CXType written = clang_getCursorType(parameter);
+    const bool reference = binds_reference(written);
+    const CXType value_type = reference ? reference_value_type(written) : written;
+    Type type = convert_type(value_type, 0, ReferenceModel::Opaque, refinements);
+    if (!modeled(type)) {
+        return reject(unmodeled_parameter_message(called, spelled, take(clang_getTypeSpelling(written))));
+    }
+    const bool defaulted = is_default_argument(argument);
+    if (reference && defaulted) {
+        return reject("the default argument of reference " + default_owner(callee, position) +
+                      " binds storage this call does not name, which is not modeled (SPEC.md R.16)");
+    }
+    const Branch following = [&](const Locals& bound) {
+        return bind_arguments(call, position + 1, bound, rest, depth);
+    };
+    if (!scalar(type)) {
+        if (defaulted) {
+            return reject("the default argument of " + default_owner(callee, position) +
+                          " is an object, which is not modeled (SPEC.md R.16)");
         }
-        Local visible = inner[*made];
-        visible.capture = Local::Capture{call->closure, variable, true};
-        visible.referent = std::nullopt;
-        visible.initialization = std::nullopt;
-        frame.copies.push_back(inner.size());
-        inner.push_back(std::move(visible));
+        return bind_object(parameter, argument, type, called, locals, following, depth);
     }
-    // A name in the body means what it meant where the lambda is written: a
-    // copy of a lambda around it there, and otherwise the variable itself,
-    // never the copy of a lambda this call merely stands in.
-    for (const InlineFrame* around : inlines) {
-        if (written_inside(call->lambda, around->lambda)) {
-            continue;
+    if (refinements != nullptr) {
+        auto refined = refinements_of(parameter, value_type, *refinements);
+        if (!refined) {
+            return reject(std::move(refined.error().message));
         }
-        for (const std::size_t copy : around->copies) {
-            std::optional<Local::Capture>& capture = inner[copy].capture;
-            if (capture.has_value() && capture->visible) {
-                capture->visible = false;
-                frame.hidden.push_back(copy);
-            }
+        type.refinements = std::move(*refined);
+    }
+    Locals inner = locals;
+    if (reference && !is_prvalue(argument)) {
+        const std::optional<std::size_t> referent = tracked_place(argument, inner, signature);
+        if (!referent) {
+            return reject(untracked_binding_message(called, spelled));
+        }
+        if (!same_modeled_value(type, inner[*referent].type)) {
+            return reject("reference binding changes the modeled value type");
+        }
+        inner.push_back(Local{.declaration = parameter,
+                              .version = next_version++,
+                              .type = type,
+                              .referent = referent,
+                              .spelling = spelled});
+        return following(inner);
+    }
+    // A default argument is evaluated where the call stands, as if the caller
+    // had written it, with none of the caller's names in scope (SPEC.md R.16;
+    // C++ [dcl.fct.default]).
+    std::vector<std::size_t> invalidated;
+    std::optional<Expr> value =
+        defaulted ? std::optional<Expr>(lower_default_argument(call.call, callee, position, argument, signature, depth))
+                  : evaluate(argument, inner, invalidated);
+    if (!value) {
+        return std::nullopt;
+    }
+    if (!invalidated.empty()) {
+        return reject("an argument of the call of " + called +
+                      " calls a function that writes storage, which is not modeled inside a lambda's call; call "
+                      "it in a statement of its own");
+    }
+    if (!std::holds_alternative<Unsupported>(value->node) && !same_modeled_value(type, value->type)) {
+        return reject(conversion_message(value->type.spelling, spelled, called));
+    }
+    const std::uint32_t version = next_version++;
+    const std::size_t entry = inner.size();
+    // The parameter holds the argument where its type admits it, which the
+    // binding owes (SPEC.md REFINEOBL-002).
+    valid_versions.insert(version);
+    inner.push_back(Local{.declaration = parameter, .version = version, .type = type, .spelling = spelled});
+    std::optional<Expr> body = following(inner);
+    if (!body) {
+        return std::nullopt;
+    }
+    return bind(version, place_of(inner, entry), std::move(*value), std::move(*body), call.call, type);
+}
+
+// A parameter of class or array type. By value it is an object of its own,
+// initialized from the argument as a local is from its initializer, and so is
+// one by reference that binds a temporary (C++ [class.temporary]). Otherwise a
+// reference is one name more for each leaf of the object it binds, so a write
+// through it is a write of that object, which owes what its own declaration
+// states.
+std::optional<Expr> BodyLowering::bind_object(CXCursor parameter, CXCursor argument, const Type& type,
+                                              const std::string& called, const Locals& locals, const Branch& rest,
+                                              unsigned depth) {
+    const std::string spelled = take(clang_getCursorSpelling(parameter));
+    const CXType written = clang_getCursorType(parameter);
+    if (provided_construction(argument).has_value()) {
+        return reject("parameter '" + spelled + "' of " + called +
+                      " is initialized by a constructor the program provides, which is not modeled in a lambda's "
+                      "call; declare the object as a local and pass it (SPEC.md CONSTRUCT-078)");
+    }
+    if (!binds_reference(written) || binds_temporary(argument)) {
+        return lower_object(parameter, spelled, type, locals, rest, depth, argument);
+    }
+    const CXType referred = reference_value_type(written);
+    if (refinements != nullptr) {
+        auto refined = refinements_of(parameter, referred, *refinements);
+        if (!refined) {
+            return reject(std::move(refined.error().message));
+        }
+        if (!refined->empty()) {
+            return reject("reference parameter '" + spelled + "' of " + called +
+                          " states a refinement of the object it binds, which is not modeled; take the object by "
+                          "value (SPEC.md Annex I.6)");
         }
     }
-    const std::vector<CXCursor> statements = children_of(body_of(callee));
-    Continuation end;
-    end.inlined = &frame;
-    const Continuation start{&end, &statements, 0};
-    std::swap(chosen_arms, frame.arms);
-    result_type = result;
-    inlines.push_back(&frame);
-    std::optional<Expr> lowered = lower_statements(start, inner, depth + 1);
-    inlines.pop_back();
-    result_type = frame.caller_type;
-    std::swap(chosen_arms, frame.arms);
-    for (auto parameter = bound.rbegin(); lowered && parameter != bound.rend(); ++parameter) {
-        lowered = bind(parameter->version, place_of(inner, parameter->entry), std::move(parameter->value),
-                       std::move(*lowered), cursor, parameter->type);
+    Locals inner = locals;
+    if (const auto group = aggregates::argument_group(argument, referred, locals, frame_of(signature))) {
+        const std::size_t within = group->prefix.size();
+        // An element of an array is also named by an index that is a term, as a
+        // place of the parameter this body could not tell from the object's.
+        const bool followed = !group->base.has_value() && group->others.empty() && group->terms.empty() &&
+                              std::ranges::all_of(group->leaves, [&](std::size_t leaf) {
+                                  return std::all_of(locals[leaf].path.begin() + static_cast<std::ptrdiff_t>(within),
+                                                     locals[leaf].path.end(), [](const PlaceStep& step) {
+                                                         return step.kind == PlaceStep::Kind::Field;
+                                                     });
+                              });
+        if (!followed) {
+            return reject("reference parameter '" + spelled + "' of " + called +
+                          " binds a base of an object, or an object that is or holds an array, which is not modeled; "
+                          "capture the object by reference instead (SPEC.md CONSTRUCT-078)");
+        }
+        for (const std::size_t leaf : group->leaves) {
+            std::vector<PlaceStep> path(locals[leaf].path.begin() + static_cast<std::ptrdiff_t>(within),
+                                        locals[leaf].path.end());
+            std::string name = aggregates::spelled_access(parameter, path);
+            inner.push_back(Local{.declaration = parameter,
+                                  .version = next_version++,
+                                  .type = locals[leaf].type,
+                                  .referent = leaf,
+                                  .path = std::move(path),
+                                  .spelling = std::move(name)});
+        }
+        return rest(inner);
     }
-    return lowered;
+    // An object this body reads as one whole value, which nothing here writes.
+    if (const std::optional<std::size_t> whole = tracked_place(argument, locals, signature);
+        whole.has_value() && same_modeled_value(type, locals[*whole].type)) {
+        inner.push_back(Local{.declaration = parameter,
+                              .version = next_version++,
+                              .type = locals[*whole].type,
+                              .referent = whole,
+                              .spelling = spelled});
+        return rest(inner);
+    }
+    // A parameter no place of which this body tracks is one nothing in it
+    // writes, so an object holding its value is what the reference reads.
+    const std::optional<ResolvedAccess> access = resolve_access(bridge::handed_object(argument));
+    if (access && !access->dereferenced && !access->receiver && !source::may_write(passing_of(written)) &&
+        signature.position_of(access->declaration).has_value() && !holds(locals, access->declaration)) {
+        return lower_object(parameter, spelled, type, locals, rest, depth, argument);
+    }
+    return reject(untracked_binding_message(called, spelled));
 }
 
 // The lambda's body left by a return, or by reaching its end: its copies leave
@@ -488,17 +672,11 @@ std::optional<Expr> BodyLowering::leave_closure(Expr value, const Locals& locals
                              [&](const Locals& settled) { return leave_closure(std::move(value), settled, at); });
     }
     Locals after = locals;
+    exchange_copies(frame.copies, after);
     end_body_of(frame, after);
-    const auto show = [&](std::size_t copy, bool visible) {
-        if (std::optional<Local::Capture>& capture = after[copy].capture; capture.has_value()) {
-            capture->visible = visible;
-        }
-    };
-    for (const std::size_t copy : frame.copies) {
-        show(copy, false);
-    }
-    for (const std::size_t copy : frame.hidden) {
-        show(copy, true);
+    for (auto around = frame.set_aside.rbegin(); around != frame.set_aside.rend(); ++around) {
+        exchange_copies((*around)->copies, after);
+        (*around)->in_view = true;
     }
     const bool valued = frame.result.kind != TypeKind::Void;
     const std::uint32_t version = next_version++;
@@ -522,6 +700,9 @@ std::optional<Expr> BodyLowering::leave_closure(Expr value, const Locals& locals
     result_type = frame.result;
     std::swap(chosen_arms, frame.arms);
     inlines.push_back(&frame);
+    for (InlineFrame* around : frame.set_aside) {
+        around->in_view = false;
+    }
     frames = loops;
     switch_frames = switches;
     if (!rest || !valued) {

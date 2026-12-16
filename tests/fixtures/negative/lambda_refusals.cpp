@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <vector>
 
 int observed(int v) {
     return v;
@@ -149,13 +150,14 @@ verified int pack_capture(Values... values)
     return count();
 }
 
-verified int class_copy(int x)
-    expects (x >= 0 && x < 100)
-    ensures (result == x)
+// A copy of an object named by a reference local.
+verified int aliased_class_copy(Pair pair)
+    expects (pair.a == 1)
+    ensures (result == 1)
 {
-    Pair pair{x, 0};
-    auto first = [pair]() {
-        return pair.a;
+    Pair& alias = pair;
+    auto first = [alias]() {
+        return alias.a;
     };
     return first();
 }
@@ -173,25 +175,28 @@ verified int uninitialized_copy(int x)
     return read();
 }
 
-// A parameter or a result of a class type.
-verified int class_parameter(int x)
+// A reference to an array, whose elements an index that is a term also names.
+verified int array_reference(int x)
     expects (x >= 0 && x < 100)
     ensures (result == x)
 {
-    auto first = [](Pair p) {
-        return p.a;
+    auto first = [](int (&cells)[2]) {
+        return cells[0];
     };
-    return first(Pair{x, 0});
+    int cells[2] = {x, 0};
+    return first(cells);
 }
 
-verified int class_result(int x)
+// A reference returned.
+verified int reference_result(int x)
     expects (x >= 0 && x < 100)
     ensures (result == x)
 {
-    auto make = [x]() {
-        return Pair{x, 0};
+    int t = x;
+    auto name = [&t]() -> int& {
+        return t;
     };
-    return make().a;
+    return name();
 }
 
 // What a parameter binds by reference is written where the body runs, in an
@@ -424,28 +429,29 @@ verified int std_function(int x)
     return same(x);
 }
 
-// A copy of a class parameter the body writes holds what it held when the
-// lambda was created, not what the body writes since.
-verified int written_parameter_copy(Pair pair)
+// An object copied, and reached besides by a reference to the object itself.
+verified int copied_and_aliased(Pair pair)
     expects (pair.a == 1)
-    ensures (result == 5)
+    ensures (result == 2)
 {
-    auto first = [pair]() {
-        return pair.a;
+    Pair& alias = pair;
+    auto both = [pair, &alias]() {
+        return pair.a + alias.a;
     };
-    pair.a = 5;
-    return first();
+    return both();
 }
 
-// One the body changes before the call reads it at the call.
-verified int invoked_parameter_copy(Pair pair)
-    expects (pair.a == 1)
-    ensures (result == 5)
+// A container copied.
+verified std::size_t copied_container(int x)
+    expects (x >= 0)
+    ensures (result == 1u)
 {
-    pair.a = 5;
-    return [pair]() {
-        return pair.a;
-    }();
+    std::vector<int> cells;
+    cells.push_back(x);
+    auto length = [cells]() {
+        return cells.size();
+    };
+    return length();
 }
 
 int main() {

@@ -510,6 +510,21 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             return;
         }
     }
+    // A lambda's reference parameter names the storage its argument lies in, so
+    // what may reach the parameter's may reach that one. An argument may itself
+    // be such a parameter.
+    std::vector<std::pair<unsigned, unsigned>> bound = bound_parameters(scanned);
+    for (const CXCursor lambda_body : instantiated) {
+        const std::vector<std::pair<unsigned, unsigned>> inner = bound_parameters(lambda_body);
+        bound.insert(bound.end(), inner.begin(), inner.end());
+    }
+    for (bool grown = true; grown;) {
+        grown = false;
+        for (const auto& [parameter, storage] : bound) {
+            grown = (lowering.escaped.contains(parameter) && lowering.escaped.insert(storage).second) || grown;
+            grown = (lowering.unconfined.contains(parameter) && lowering.unconfined.insert(storage).second) || grown;
+        }
+    }
     // Whatever an unsafe block names, it may write, and it may keep the address
     // and write through it later, from another unsafe block that never names it.
     // So every such name is treated as escaped, which is what makes each unsafe

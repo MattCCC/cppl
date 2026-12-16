@@ -339,6 +339,12 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
         }
         callee_receiver = std::move(*receiver);
         object = std::move(*resolved);
+        // A lambda's reference parameter names the object it is bound to.
+        if (std::optional<aggregates::BoundStorage> storage =
+                aggregates::bound_storage(state, object->declaration, object->path)) {
+            object->declaration = storage->declaration;
+            object->path = std::move(storage->path);
+        }
     }
     const std::uint32_t offset =
         callee_receiver.has_value() ? static_cast<std::uint32_t>(callee_receiver->leaves.size()) : 0;

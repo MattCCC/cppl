@@ -56,7 +56,7 @@ std::optional<Expr> BodyLowering::lower_returned(CXCursor value, CXCursor statem
         return forming(statement, [&]() -> std::optional<Expr> {
             return lower_braced(list, "return value", locals, statement,
                                 [&](Expr whole, const Locals& state) -> std::optional<Expr> {
-                                    return completed(std::move(whole), state, statement);
+                                    return give_back(std::move(whole), state, statement);
                                 });
         });
     }
@@ -71,7 +71,7 @@ std::optional<Expr> BodyLowering::lower_returned(CXCursor value, CXCursor statem
                                         if (const auto* refused = std::get_if<Unsupported>(&held.node)) {
                                             return reject(refused->reason);
                                         }
-                                        return completed(std::move(held), state, statement);
+                                        return give_back(std::move(held), state, statement);
                                     });
             });
         }

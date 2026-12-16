@@ -209,18 +209,15 @@ struct Local {
     // storage that may no longer exist, which is refused (STDMODEL-015).
     std::optional<Generation> borrows = std::nullopt;
 
-    // A closure's copy of a variable its lambda captured by copy, or of an
-    // init-capture: a member of the closure holding what `name` held where the
-    // closure was created (C++ [expr.prim.lambda.capture]), at that version.
-    // `closure` is the closure local, null for a lambda called where it is
-    // written. Nothing writes it, and a name finds it only while the lambda's
-    // body runs, where `name` means it (SPEC.md EXPR-029).
-    struct Capture {
-        CXCursor closure = clang_getNullCursor();
-        CXCursor name = clang_getNullCursor();
-        bool visible = false;
-    };
-    std::optional<Capture> capture = std::nullopt;
+    // A closure's copy of a variable its lambda captured by copy, or of a
+    // scalar init-capture: a member of the closure, or a member of that one,
+    // holding what the variable held where the closure was created (C++
+    // [expr.prim.lambda.capture]), at that version. Nothing writes it. Its
+    // declaration is the expression that initializes the copy, which no name of
+    // the program finds, except while the lambda's body runs, where the
+    // variable's name means the copy and the two exchange declarations
+    // (closure_lowering.cpp, SPEC.md EXPR-029).
+    bool captured = false;
 
     // Not storage: the values `index_value` the indices of the object reference
     // `declaration` had where it was bound, in step order.
@@ -247,9 +244,6 @@ struct Local {
     // them the entry is not this place, and the access forms its own.
     bool same_place(CXCursor object, const std::vector<PlaceStep>& projection,
                     const std::vector<Expr>* index_terms) const {
-        if (capture.has_value()) {
-            return capture->visible && clang_equalCursors(capture->name, object) != 0 && projection.empty();
-        }
         if (tracks_initialization || is_deref() || clang_equalCursors(declaration, object) == 0 || path != projection) {
             return false;
         }
