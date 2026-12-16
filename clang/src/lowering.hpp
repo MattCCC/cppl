@@ -869,6 +869,7 @@ struct BodyLowering {
     struct Thrown {
         std::optional<CXType> type;
         std::vector<Expr> value;
+        bool allocates = false; // `std::bad_alloc` may be thrown in its place (thrown_objects.hpp)
     };
     struct TryFrame {
         CXCursor statement = clang_getNullCursor();

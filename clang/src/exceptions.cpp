@@ -3,14 +3,11 @@
 #include "expressions.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
+#include "thrown_objects.hpp"
 
-#include <algorithm>
-#include <array>
 #include <clang-c/Index.h>
 #include <cstdint>
 #include <optional>
-#include <string>
-#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -18,72 +15,7 @@
 // `throw` on a verified path (SPEC.md 33, EXCEPT-001, Annex K.1, K.3).
 namespace cppl::clangbridge::detail {
 
-using bridge::children_of;
 using bridge::presumed_location;
-using bridge::strip_parens;
-using bridge::take;
-
-namespace {
-
-// The standard exception classes of [std.exceptions] that a string literal
-// constructs. Their constructors have no precondition but a valid
-// null-terminated string, which a literal is, and touch no storage a verified
-// claim states.
-constexpr std::array<std::string_view, 9> kStandardExceptions{"logic_error",  "invalid_argument", "domain_error",
-                                                              "length_error", "out_of_range",     "runtime_error",
-                                                              "range_error",  "overflow_error",   "underflow_error"};
-
-// Whether `declaration` is declared in namespace `std`, directly or through
-// the inline namespaces a library puts its declarations in.
-bool in_std(CXCursor declaration) {
-    CXCursor parent = bridge::enclosing_scope(declaration);
-    while (clang_getCursorKind(parent) == CXCursor_Namespace && clang_Cursor_isInlineNamespace(parent) != 0) {
-        parent = bridge::enclosing_scope(parent);
-    }
-    return clang_getCursorKind(parent) == CXCursor_Namespace && take(clang_getCursorSpelling(parent)) == "std" &&
-           clang_getCursorKind(bridge::enclosing_scope(parent)) == CXCursor_TranslationUnit;
-}
-
-// The expressions among `cursor`'s children: a functional cast also holds the
-// reference to the type it names.
-std::vector<CXCursor> expressions_of(CXCursor cursor) {
-    std::vector<CXCursor> found;
-    for (const CXCursor child : children_of(cursor)) {
-        if (clang_isExpression(clang_getCursorKind(child)) != 0) {
-            found.push_back(child);
-        }
-    }
-    return found;
-}
-
-// Whether `operand` is an object of a standard exception class built from one
-// string literal, as `std::invalid_argument("negative")` is.
-bool standard_exception_from_literal(CXCursor operand) {
-    const CXCursor declaration = clang_getTypeDeclaration(clang_getCanonicalType(clang_getCursorType(operand)));
-    if (clang_Cursor_isNull(declaration) != 0 || !in_std(declaration) ||
-        std::ranges::find(kStandardExceptions, take(clang_getCursorSpelling(declaration))) ==
-            kStandardExceptions.end()) {
-        return false;
-    }
-    CXCursor current = strip_parens(operand);
-    for (unsigned depth = 0; depth < 8; ++depth) {
-        const CXCursorKind kind = clang_getCursorKind(current);
-        if (kind == CXCursor_StringLiteral) {
-            return true;
-        }
-        if (kind != CXCursor_CXXFunctionalCastExpr && kind != CXCursor_CallExpr && kind != CXCursor_UnexposedExpr) {
-            return false;
-        }
-        const std::vector<CXCursor> inner = expressions_of(current);
-        if (inner.size() != 1) {
-            return false;
-        }
-        current = strip_parens(inner.front());
-    }
-    return false;
-}
-
-} // namespace
 
 // `throw e;`: this path ends by an exception. Nothing after it is lowered,
 // because nothing after it runs. The contract's postcondition describes normal
@@ -93,8 +25,10 @@ bool standard_exception_from_literal(CXCursor operand) {
 // local whose destructor this body runs is alive, a `try` block is open, or the
 // object under construction holds parts it destroys, it is bound first, and
 // each such destructor then runs as the exception leaves, into a handler that
-// catches it (Annex K.1, K.2, K.3, SPEC.md CLASS-004). A rethrow
-// `throw;` in a handler throws again the exception that handler caught.
+// catches it (Annex K.1, K.2, K.3, SPEC.md CLASS-004). An object no claim
+// states the value of is thrown where making it runs no code of the program's
+// (`unstated_object`). A rethrow `throw;` in a handler throws again the
+// exception that handler caught.
 std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuation& next, const Locals& locals,
                                               unsigned depth) {
     const std::vector<CXCursor> operand = expressions_of(thrown);
@@ -111,7 +45,8 @@ std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuatio
         return reject("the operand of this 'throw' could not be resolved");
     }
     ExceptionalExit exit;
-    if (!standard_exception_from_literal(operand.front())) {
+    const std::optional<UnstatedObject> unstated = unstated_object(operand.front(), refinements);
+    if (!unstated.has_value()) {
         Expr value = build_expression(operand.front(), signature, locals, 0);
         if (const auto* unsupported = std::get_if<Unsupported>(&value.node)) {
             return reject("the value this 'throw' throws is not modeled: " + unsupported->reason);
@@ -121,6 +56,7 @@ std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuatio
     if (excepting(next, locals) || unwound_refusal.has_value()) {
         Thrown object;
         object.type = clang_getCursorType(operand.front());
+        object.allocates = unstated.has_value() && unstated->allocates;
         if (exit.operands.empty()) {
             return unwind(locals, thrown, &next, object, depth);
         }
