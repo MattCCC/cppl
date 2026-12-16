@@ -284,7 +284,7 @@ std::optional<std::string> BodyLowering::default_initialized_member(const Constr
         }
         const std::optional<std::size_t> leaf = signature.receiver->leaf_at(entry.path);
         const bool initialized = leaf.has_value() && std::ranges::any_of(plan.steps, [&](const ConstructionStep& step) {
-                                     if (step.base_call)
+                                     if (step.subobject_call)
                                          return std::ranges::any_of(step.receiver_embedding, [&](const auto& embedded) {
                                              return embedded.first == *leaf && embedded.second;
                                          });

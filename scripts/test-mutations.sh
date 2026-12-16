@@ -531,6 +531,8 @@ override-postcondition-checked	compiler/obligations/src/contracts_overrides.cpp	
 override-measure-stated	compiler/obligations/src/contracts_overrides.cpp	if (overriding.empty())	if (false)	^negative_virtual_functions$
 dispatch-relies-on-overrides	compiler/obligations/src/contracts_evaluation.cpp	scope.relied_on.push_back(overriding->second);	(void)overriding;	^negative_virtual_functions$
 dispatch-recursion-ranking	compiler/obligations/src/contracts.cpp	if (ranked_path(target.usr, call.callee.usr, candidate.function->contract->measures.size()))	if (true || ranked_path(target.usr, call.callee.usr, candidate.function->contract->measures.size()))	^negative_virtual_functions$
+constructor-empty-base-call	clang/src/constructions.cpp	if (position == index) {	if (false && position == index) {	^negative_constructors$
+constructor-member-ready	clang/src/constructions.cpp	const bool ready = target_plan->initialized[i];	const bool ready = member || target_plan->initialized[i];	^negative_constructors$
 constructor-declaration-order	clang/src/constructions.cpp	const ConstructionStep& initialization = plan.steps[step];	const ConstructionStep& initialization = plan.steps[plan.steps.size() - 1 - step];	^e2e_constructors$|^negative_constructors$
 constructor-summary-owed	clang/src/lowering.cpp	uninitialized.push_back(*local);	(void)local;	^negative_constructors$
 constructor-caller-flags	clang/src/constructions.cpp	        if (initialized[leaf]) {	        if (true) {	^negative_constructors$

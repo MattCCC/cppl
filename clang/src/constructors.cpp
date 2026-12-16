@@ -90,7 +90,8 @@ bool polymorphic(CXType record, unsigned depth = 0) {
     return false;
 }
 
-std::optional<std::string> untracked_members(CXType record, const std::string& owner, unsigned depth);
+std::optional<std::string> untracked_members(CXType record, const std::string& owner, unsigned depth,
+                                             const ConstructorParts* parts = nullptr);
 
 // Why a member of type `written`, spelled `name`, is not storage a constructor
 // initializes as this implementation tracks it, or nothing when it is: an
@@ -130,13 +131,22 @@ std::optional<std::string> untracked_type(CXType written, const std::string& nam
 
 // Why a data member of class type `record`, spelled after `owner`, is not one
 // a constructor's initialization is followed for, or nothing when none is.
-std::optional<std::string> untracked_members(CXType record, const std::string& owner, unsigned depth) {
+std::optional<std::string> untracked_members(CXType record, const std::string& owner, unsigned depth,
+                                             const ConstructorParts* parts) {
     for (const CXCursor field : record_fields(record)) {
         const std::string name = owner + take(clang_getCursorSpelling(field));
         if (std::optional<std::string> unmodeled = unmodeled_member(field)) {
             return "member " + *unmodeled;
         }
         const CXType written = clang_getCursorType(field);
+        // A selected constructor is itself checked on the complete subobject.
+        // Leave implicit calls and aggregate copies to the ordinary refusal.
+        const auto type = clang_getCanonicalType(written);
+        if (parts && type.kind == CXType_Record && provides_constructor(type) &&
+            (parts->delegation || std::ranges::any_of(parts->members, [&](const MemberInitializer& init) {
+                return clang_equalCursors(init.field, field) && provided_construction(init.value).has_value();
+            })))
+            continue;
         if (std::optional<std::string> untracked = untracked_type(written, name, depth)) {
             return untracked;
         }
@@ -349,7 +359,12 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
     const CXType record = clang_getCanonicalType(clang_getCursorType(receiver.record));
     if (effectful_base_construction(record) && clang_Cursor_isNull(clang_getCursorDefinition(constructor)))
         return "its base construction needs a local resolved definition";
-    if (std::optional<std::string> untracked = untracked_members(record, "", 0)) {
+    const CXCursor definition = clang_getCursorDefinition(constructor);
+    const bool defined = clang_Cursor_isNull(definition) == 0;
+    const auto parts = defined ? constructor_parts(definition) : std::expected<ConstructorParts, std::string>{};
+    if (!parts)
+        return parts.error();
+    if (auto untracked = untracked_members(record, "", 0, defined ? &*parts : nullptr)) {
         return "its class's " + *untracked;
     }
     // The object's places are exactly the leaves a local of its class has, so
@@ -367,14 +382,8 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
     if (!agrees) {
         return std::string("its class has members this implementation does not track as places of the object");
     }
-    const CXCursor definition = clang_getCursorDefinition(constructor);
-    if (clang_Cursor_isNull(definition) != 0) {
+    if (!defined)
         return std::nullopt;
-    }
-    const std::expected<ConstructorParts, std::string> parts = constructor_parts(definition);
-    if (!parts) {
-        return parts.error();
-    }
     if (!parts->delegation) {
         for (const auto base : bases_of(record)) {
             const auto type = clang_getCanonicalType(clang_getCursorType(base));
@@ -385,12 +394,11 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
                 return "a provided base constructor must be explicitly resolved and verified";
         }
     }
-    // A member of class or array type is initialized by a braced list of its
-    // members, leaf by leaf as a local of its type is (`plan_construction`);
-    // any other mem-initializer of it, a copy or a constructor's call, is not
-    // modeled.
+    // The plan resolves a provided constructor before trying aggregate initialization.
     for (const MemberInitializer& member : parts->members) {
         const CXTypeKind kind = clang_getCanonicalType(clang_getCursorType(member.field)).kind;
+        if (kind == CXType_Record && provided_construction(member.value))
+            continue;
         if ((kind == CXType_Record || kind == CXType_ConstantArray) &&
             clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0 &&
             (kind != CXType_Record || !implicitly_value_initializes(member.value))) {

@@ -710,23 +710,20 @@ struct BodyLowering {
         CXCursor written = clang_getNullCursor(); // the value a mem-initializer evaluates
         std::optional<std::int64_t> constant;     // or the constant it is given
         CXCursor at = clang_getNullCursor();      // where the initialization stands
-        // A base-constructor call runs exactly once at this position. Each
+        // A constructor call runs exactly once at this position. Each
         // pair maps its receiver parameter to a leaf of the enclosing object
         // and records whether the target guarantees that leaf initialized.
-        std::optional<CXCursor> base_call = std::nullopt;
+        std::optional<CXCursor> subobject_call = std::nullopt;
         std::vector<std::pair<std::size_t, bool>> receiver_embedding = {};
     };
     struct ConstructionPlan {
         std::vector<ConstructionStep> steps;
         std::vector<bool> initialized; // by receiver leaf
         std::optional<CXCursor> delegation;
-        std::vector<bool> delegated_initialized; // target's guaranteed initialized leaves, before this body
     };
     std::expected<ConstructionPlan, std::string> plan_construction(CXCursor definition, const Receiver& receiver,
                                                                    unsigned delegation_depth = 0);
-    std::optional<Expr> lower_delegation(const ConstructionPlan& plan, const std::vector<CXCursor>& statements,
-                                         const Locals& locals);
-    std::optional<Expr> lower_base_construction(const ConstructionPlan& plan, std::size_t step,
+    std::optional<Expr> lower_subobject_construction(const ConstructionPlan& plan, std::size_t step,
                                                 const std::vector<CXCursor>& statements, const Locals& locals);
     [[nodiscard]] std::optional<std::string> default_initialized_member(const ConstructionPlan& plan,
                                                                         const Locals& locals) const;

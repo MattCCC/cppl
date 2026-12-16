@@ -186,7 +186,12 @@ refuse constructor_argument_effects \
 refuse constructor_inherited \
     "constructor_inherited.cpp:15:19: error [unsupported-semantics]: verified function 'inherited' has a body this implementation cannot state as a value: local 'meter' is initialized by 'Meter::Base', a constructor its class inherits, and inherited construction is not modeled (SPEC.md CONTRACT-011, CLASS-015)"
 refuse constructor_base_initializer \
-    "constructor_base_initializer.cpp:11:23: error [unsupported-semantics]: verified function 'Meter::Meter' has a body this implementation cannot state as a value: a provided empty base has no ordered receiver embedding"
+    "constructor_base_initializer.cpp:11:23: error [unsupported-semantics]: verified function 'Meter::Meter' has a body this implementation cannot state as a value: a provided base constructor must have a verified local definition"
+
+# SPEC: CLASS-019, CONTRACT-011, DEFINEDBEHAVIOR-010
+refuse constructor_empty_base_precondition "call-site precondition for 'Outer::Outer -> Checked::Checked' is not proven"
+refuse constructor_member_precondition "call-site precondition for 'Outer::Outer -> Checked::Checked' is not proven"
+refuse constructor_member_uninitialized "read of a member its constructor left uninitialized" "object.inner.unknown"
 
 # SPEC: CLASS-008, CLASS-015
 # A base subobject with data members the class does not hold as its own is
