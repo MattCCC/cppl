@@ -922,7 +922,7 @@ value-init-scalar-braces	clang/src/expressions.cpp	        if (elements.size() !
 std-array-element-not-through-pointer	clang/src/formed_places.cpp	if (access && access->dereferenced && !access->symbolic_indices.empty()) {	if (false) {	^negative_member_storage$
 std-array-write-rests-on-model	clang/src/writes.cpp	        library_models.insert(source::RepresentationKind::StdArray);	        (void)call;	^e2e_member_storage$
 array-element-update-type	clang/src/writes.cpp	const CXType updated_type = clang_getCanonicalType(clang_getCursorType(updated));	const CXType updated_type = clang_getCanonicalType(clang_getCursorType(clang_getCursorReferenced(updated)));	^e2e_compound_integer_types$
-update-bit-field-promoted-by-width	clang/src/conversions.cpp	const std::uint16_t bits = place.kind == TypeKind::Bool ? 1 : narrow ? place.bit_width : place.width;	const std::uint16_t bits = place.kind == TypeKind::Bool ? 1 : place.width;	^e2e_compound_integer_types$
+update-bit-field-promoted-by-width	clang/src/conversions.cpp	const std::uint16_t bits = place.kind == TypeKind::Bool ? 1 : narrow ? place.bit_width : place.width;	const std::uint16_t bits = place.kind == TypeKind::Bool ? 1 : place.width;	^negative_compound_integer_types$
 proof-cache-recall-checked	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && kernel_accepts(context, goal, recalled->proof);	const bool holds = recallable(recalled->strategy);	^unit_proof_cache_test$|^e2e_proof_cache$
 proof-cache-recall-strategy	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && 	const bool holds = true && 	^unit_proof_cache_test$
 proof-cache-entry-rewritten	compiler/artifact/src/proof_cache.cpp	if (*expected != text) {	if (false) {	^unit_proof_cache_test$|^e2e_proof_cache$
@@ -1097,6 +1097,8 @@ int-row-antitone-sign	kernel/src/int_facts.cpp	return antitone(t, is1(p2(PrimOp:
 int-row-antitone-order	kernel/src/int_facts.cpp	zero, var(2))), p2(PrimOp::Quotient, t, var(2), var(0)),	zero, var(2))), p2(PrimOp::Quotient, t, var(2), var(1)),	^kernel_int_facts_test$
 quotient-hook	compiler/automation/src/arithmetic.cpp	if (auto quotients = rewriting_ ? std::nullopt : quotient_evidence(refuter_, binders_, *facts(), goal)) {	if (auto quotients = std::optional<k::ProofTerm>{}) {	^e2e_quotient_bounds$
 quotient-halved	compiler/automation/src/quotients.cpp	for (const int value : {1, 2, 3, 4, 8, 16, 32, 64}) {	for (const int value : {1, 3, 4, 8, 16, 32, 64}) {	^e2e_quotient_bounds$
+quotient-greatest-literal	compiler/automation/src/quotients.cpp	            ordered(k::Term::literal(type, *std::prev(above)), quotient.divisor);	            ordered(k::Term::literal(type, literals.front()), quotient.divisor);	^e2e_quotient_bounds$
+quotient-least-literal	compiler/automation/src/quotients.cpp	                ordered(quotient.divisor, k::Term::literal(type, *least));	                ordered(quotient.divisor, k::Term::literal(type, literals.back()));	^e2e_quotient_bounds$
 quotient-toward-zero-first	compiler/automation/src/quotients.cpp	search.toward_zero(quotient, operands.second);	static_cast<void>(operands);	^e2e_quotient_bounds$
 quotient-toward-zero-second	compiler/automation/src/quotients.cpp	search.toward_zero(quotient, operands.first);	static_cast<void>(operands);	^e2e_quotient_bounds$
 table-hook	compiler/automation/src/boolean_cases.cpp	return table_case_split(goal, search, budget);	return std::nullopt;	^e2e_quotient_bounds$
@@ -1230,6 +1232,8 @@ refutation-settled-wrap-fixed	compiler/refutation/src/refute.cpp	if (interval.lo
 refutation-settled-lowest-rounded	compiler/refutation/src/refute.cpp	const Wide lowest = -floor_divide(-least, -own);	const Wide lowest = -floor_divide(least, -own);	^unit_refutation_test$
 refuter-fails-under-true-premises	compiler/automation/src/refuter.cpp	std::ranges::all_of(facts, [&](const k::Proposition& fact) { return truth(valuation, fact) == true; });	std::ranges::all_of(facts, [&](const k::Proposition& fact) { return truth(valuation, fact) != false; });	^unit_refuter_test$
 refuter-answers-by-fact	compiler/automation/src/refuter.cpp	question.push_back(numbered(fact));	static_cast<void>(numbered(fact));	^unit_refuter_test$
+refuter-step-names-needed-facts	compiler/automation/src/refuter.cpp	                drawn_.push_back(first);	                static_cast<void>(first);	^unit_refuter_test$
+products-kept-evidence-bounded	compiler/automation/src/nonlinear.cpp	        if (!kept_.take(used->evidence, conjuncts(used->proposition))) {	        if (static_cast<void>(conjuncts(used->proposition)), false) {	^negative_bit_term_bound$
 refutation-solution-checked	compiler/refutation/src/assignment.cpp	if (!holds(state)) {	if (false) {	^unit_refutation_test$
 boolean-values-settle	compiler/automation/src/arithmetic.cpp	if (auto settled = by_boolean_values(goal)) {	if (auto settled = std::optional<k::ProofTerm>{}) {	^(e2e_bool_integers|unit_arithmetic_test)$
 decided-first-pass-runs	compiler/automation/src/evidence.cpp	if (decided_first && !concludes_with_selection(goal)) {	if (decided_first) {	^e2e_decided_selections$

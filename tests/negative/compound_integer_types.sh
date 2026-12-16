@@ -40,6 +40,7 @@ for standard in c++17 c++20 c++23; do
         "return path 'remaining path 1' does not satisfy its contract" \
         "return path 'full path 1' does not satisfy its contract" \
         "$(undefined total 'unrepresentable bit-field store')" \
-        "return path 'before_tick path 1' does not satisfy its contract"
+        "return path 'before_tick path 1' does not satisfy its contract" \
+        "$(undefined shifted 'invalid shift count')"
 done
 echo 'false claims about promoted updates refused in every language mode'
