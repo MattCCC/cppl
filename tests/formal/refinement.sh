@@ -3,8 +3,8 @@
 # model decodes, the extracted checker matches what this compiler records and
 # refuses it changed, and Rocq itself evaluates the certification.
 set -euo pipefail
-[[ $# == 7 ]] || exit 2
-root=$1 compiler=$2 schema=$3 cursors=$4 checker=$5 model=$6 work=$7
+[[ $# == 8 ]] || exit 2
+root=$1 compiler=$2 schema=$3 cursors=$4 checker=$5 model=$6 prover=$7 work=$8
 mkdir -p "$work"
 "$schema" > "$work/schema.written"
 awk -f "$root/tests/formal/refinement_schema.awk" "$work/schema.written" "$root/formal/rocq/CompilationSnapshotSchema.v"
@@ -26,9 +26,207 @@ SOURCE
 capture "$work/identity.cpp"
 "$root/tools/formal/test-refinement-transport.sh" "$checker" "$work/identity.refinement.wire" "$work/certified.wire"
 
+# certify UNIT CLAIMS FUNCTIONS: the goals the model reconstructs from the
+# observation are provable, and the observation with their proofs is certified.
+certify() {
+    local unit=$1 result
+    capture "$work/$unit.cpp"
+    "$checker" --goals "$work/$unit.refinement.wire" > "$work/$unit.goals"
+    "$prover" "$work/$unit.refinement.wire" "$work/$unit.goals" "$work/$unit.certified.wire"
+    result=$("$root/tools/formal/validate-refinement.sh" "$checker" --certify-scalar "$work/$unit.certified.wire")
+    [[ $result == "SCALAR-FRAGMENT-CERTIFIED claims=$2 functions=$3" ]] || {
+        echo "unexpected certificate of $unit: $result" >&2; exit 1; }
+}
+# refuse_changed UNIT WHAT EDIT: the certified input, changed, has no certificate.
+refuse_changed() {
+    local unit=$1 status=0
+    sed "$3" "$work/$unit.certified.wire" > "$work/$unit.changed.wire"
+    if cmp -s "$work/$unit.certified.wire" "$work/$unit.changed.wire"; then
+        echo "$unit no longer records the text this change edits: $2" >&2; exit 1
+    fi
+    "$checker" --certify-scalar "$work/$unit.changed.wire" > "$work/$unit.changed.out" 2> "$work/$unit.changed.err" || status=$?
+    [[ $status == 1 && ! -s "$work/$unit.changed.out" && -s "$work/$unit.changed.err" ]] || {
+        echo "$unit was certified after a change: $2 (exit $status)" >&2; exit 1; }
+}
+bytes_of() { printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n'; }
+
+# A precondition: what Clang resolved, what the VIR states and what is owed.
+cat > "$work/bounded_identity.cpp" <<'SOURCE'
+verified int bounded_identity(int x)
+    expects (x > 0)
+    ensures (result == x)
+{
+    return x;
+}
+SOURCE
+certify bounded_identity 2 1
+refuse_changed bounded_identity 'the precondition Clang resolved' 's/(R CBinary (N 9) /(R CBinary (N 7) /'
+refuse_changed bounded_identity 'the precondition the VIR states' 's/(R VBinary (N 7) /(R VBinary (N 5) /'
+refuse_changed bounded_identity 'both statements of the precondition' \
+    's/(R CBinary (N 9) /(R CBinary (N 7) /; s/(R VBinary (N 7) /(R VBinary (N 5) /'
+
+# Locals and calls of verified functions. A callee's body is the one
+# validated before its caller, and its precondition is owed at the call.
+cat > "$work/locals_and_calls.cpp" <<'SOURCE'
+verified int floored(int x)
+    expects (x > -1000 && x < 1000)
+    ensures (result >= 0 && result < 1000)
+{
+    int kept = x < 0 ? 0 : x;
+    return kept;
+}
+
+verified int following(int x)
+    expects (x >= 0 && x < 1000)
+    ensures (result == x + 1)
+{
+    return x + 1;
+}
+
+verified int stepped(int x)
+    expects (x > -1000 && x < 1000)
+    ensures (result > 0)
+{
+    const int start = floored(x);
+    return following(start);
+}
+SOURCE
+certify locals_and_calls 6 3
+floored=$(bytes_of 'c:@F@floored#I#') following=$(bytes_of 'c:@F@following#I#')
+refuse_changed locals_and_calls 'the callee Clang resolved' "s/(R CCall (B x$following)/(R CCall (B x$floored)/"
+refuse_changed locals_and_calls 'the callee the VIR names' "s/(R VCall (B x$following)/(R VCall (B x$floored)/"
+refuse_changed locals_and_calls 'the callee on both sides' \
+    "s/(R CCall (B x$following)/(R CCall (B x$floored)/; s/(R VCall (B x$following)/(R VCall (B x$floored)/"
+refuse_changed locals_and_calls 'a call of a function the unit does not certify' \
+    's/(R CExposedCall (B x[0-9a-f]*)/(R CExposedCall (B x00)/'
+refuse_changed locals_and_calls 'a call an initialized object depends on' \
+    's/\((R CExposedCall \((B x[0-9a-f]*) \)\{3\}(R Location (B x[0-9a-f]*) (N [0-9]*) (N [0-9]*)) (B x) (N 0) \)(B x)/\1(B x00)/'
+refuse_changed locals_and_calls 'the version of the object Clang reads' 's/(R CPlaceRef (N \([0-9]*\))/(R CPlaceRef (N 9\1)/'
+refuse_changed locals_and_calls 'the version of the object the VIR reads' 's/(R VPlaceRef (N \([0-9]*\))/(R VPlaceRef (N 9\1)/'
+
+# Early returns, updates of locals, a division and a conversion.
+cat > "$work/branches_and_updates.cpp" <<'SOURCE'
+verified int clamped(int x)
+    ensures (result >= 0 && (result == x || x < 0))
+{
+    if (x < 0) {
+        return 0;
+    }
+    return x;
+}
+
+verified int magnitude(int x)
+    expects (x > -100)
+    ensures (result >= 0)
+{
+    int kept = x;
+    if (kept < 0) {
+        kept = -kept;
+    }
+    return kept;
+}
+
+verified unsigned doubled(unsigned x)
+    expects (x < 100u)
+    ensures (result == x + x)
+{
+    unsigned total = x;
+    total += x;
+    return total;
+}
+
+verified long halved(int x)
+    expects (x >= 0)
+    ensures (result <= x)
+{
+    return static_cast<long>(x / 2);
+}
+SOURCE
+certify branches_and_updates 8 4
+refuse_changed branches_and_updates 'the branch Clang resolved' 's/(R CBinary (N 7) /(R CBinary (N 9) /'
+refuse_changed branches_and_updates 'the branch the VIR lowers' 's/(R VBinary (N 5) /(R VBinary (N 7) /'
+refuse_changed branches_and_updates 'the divisor Clang resolved' 's/(R CIntLiteral (I 2))/(R CIntLiteral (I 3))/'
+refuse_changed branches_and_updates 'the divisor on both sides' \
+    's/(R CIntLiteral (I 2))/(R CIntLiteral (I 0))/; s/(R VIntLiteral (I 2))/(R VIntLiteral (I 0))/'
+
+# What the fragment does not model has no goals, so nothing to certify.
+cat > "$work/unmodeled_loop.cpp" <<'SOURCE'
+verified unsigned counted(unsigned n)
+    ensures (result == n)
+{
+    unsigned i = 0u;
+    while (i < n)
+        invariant (i <= n)
+        decreases (n - i)
+    {
+        ++i;
+    }
+    return i;
+}
+SOURCE
+cat > "$work/unmodeled_bits.cpp" <<'SOURCE'
+verified unsigned masked(unsigned x)
+    ensures (result <= 15u)
+{
+    return x & 15u;
+}
+SOURCE
+for unit in unmodeled_loop unmodeled_bits; do
+    capture "$work/$unit.cpp"
+    "$checker" --observe "$work/$unit.refinement.wire" > /dev/null
+    status=0
+    "$checker" --goals "$work/$unit.refinement.wire" > "$work/$unit.goals" 2> "$work/$unit.err" || status=$?
+    [[ $status == 1 && ! -s "$work/$unit.goals" ]] && grep -Fq 'independent goals unavailable' "$work/$unit.err" || {
+        echo "goals were built for a unit outside the fragment: $unit (exit $status)" >&2; exit 1; }
+done
+
+# Clauses that are formal propositions and calls, a Law and its proof.
+cat > "$work/stated_propositions.cpp" <<'SOURCE'
+pure unsigned following(unsigned x) {
+    return x + 1u;
+}
+
+verified unsigned unchanged(unsigned x)
+    ensures ((x < 10u -> result < 10u) && following(result) == following(x))
+{
+    return x;
+}
+
+law following_adds_one(unsigned x)
+    expects (x < 10u)
+    proves (following(x) == 1u + x);
+
+proof following_adds_one_holds(unsigned x)
+    proves (following_adds_one(x))
+{
+    assume small : x < 10u;
+    refl;
+}
+
+proof unchanged_is_itself(unsigned x)
+    proves (following(x) == following(x))
+{
+    refl;
+}
+SOURCE
+certify stated_propositions 5 1
+refuse_changed stated_propositions 'the proposition Clang resolved' 's/(R CImplication /(R CConnective (N 1) /'
+refuse_changed stated_propositions 'the proposition the VIR states' 's/(R VImplication /(R VConnective (N 1) /'
+refuse_changed stated_propositions 'the proposition on both sides' \
+    's/(R CImplication /(R CConnective (N 1) /; s/(R VImplication /(R VConnective (N 1) /'
+refuse_changed stated_propositions 'the declaration a Law is read from' \
+    "s/\((L (B x$(bytes_of following_adds_one)) (B x[0-9a-f]*) \)(B x[0-9a-f]*)/\1(B x00)/"
+refuse_changed stated_propositions 'the declaration a proof is read from' \
+    "s/(L (B x$(bytes_of unchanged_is_itself)) (B x[0-9a-f]*))/(L (B x$(bytes_of unchanged_is_itself)) (B x00))/"
+refuse_changed stated_propositions 'the Law a proof names' \
+    "s/\((L (B x$(bytes_of following_adds_one)) \)(B x[0-9a-f]*)/\1(B x00)/"
+refuse_changed stated_propositions 'a withheld association of a Law' \
+    "s/(L (B x$(bytes_of following_adds_one)) (B x[0-9a-f]*) (B x[0-9a-f]*) (B x[0-9a-f]*))/(L)/"
+
 # Units that together write most kinds of record. Every claim is replayed.
 for unit in refined_evidence_consumers unsafe_exits_adversarial entry_values trust_closure disjunction \
-    mathematical_collections integer_domains feature_interactions uninitialized_locals ghost_state; do
+    mathematical_collections integer_domains feature_interactions uninitialized_locals ghost_state \
+    signed_arithmetic nonlinear_arithmetic dependent_signatures; do
     capture "$root/tests/fixtures/$unit.cpp"
     result=$("$root/tools/formal/validate-refinement.sh" "$checker" --observe "$work/$unit.refinement.wire") || {
         echo "observation refused: $unit" >&2; exit 1; }

@@ -111,18 +111,18 @@ Proof.
   destruct (closed_post_at_arguments Carrier Model _ _ _ _ A H) as [Cond Post].
   apply semantic_derivation_sound in D. destruct (D A Cond) as [v [E V]]. eauto.
 Qed.
-Theorem published_ast_vir_expression : forall fuel snapshot results expected k c ds os name ast vir body args s,
+Theorem published_ast_vir_expression : forall callees fuel snapshot results expected k c ds os name ast vir body args s,
   CompilationReplay.reconstruct fuel snapshot = Some (expected,ReplayDocument k c ds os) ->
   CompilationReplay.check fuel snapshot = Some results -> replay_execution_prepare k c ds = Some C ->
-  CompilationAstVir.validate_bodies fuel ast vir = Some body ->
+  CompilationAstVir.validate_bodies callees fuel ast vir = Some body ->
   symbolize (argument_types body) (body_expr body) = Some s ->
   bind_unconditional_claim expected name (close (argument_types body) (conditions s)) = true ->
   args_valid (argument_types body) args = true -> symbol_type s = result_type body ->
   semantic_derivation Carrier Model (argument_types body) args (body_expr body) s ->
-  exists v, CompilationAstVir.eval_ast_function fuel ast args = Some v /\
-    CompilationAstVir.eval_vir_function fuel vir args = Some v /\ evaluation_matches Carrier Model args s v.
+  exists v, CompilationAstVir.eval_ast_function callees fuel ast args = Some v /\
+    CompilationAstVir.eval_vir_function callees fuel vir args = Some v /\ evaluation_matches Carrier Model args s v.
 Proof.
-  intros fuel snapshot results expected k c ds os name ast vir body args s R Check Prepare Match Sym B A T D.
+  intros callees fuel snapshot results expected k c ds os name ast vir body args s R Check Prepare Match Sym B A T D.
   destruct (published_expression_defined fuel snapshot results expected k c ds os name body args s R Check Prepare Sym B A D) as [v [E V]].
   pose proof V as [VT [VF _]]. assert (S : select_type (result_type body) v = Some v).
   { unfold select_type,as_type. rewrite <- T, <- VT, (proj2 (same_type_exact _ _) eq_refl), VF. reflexivity. }

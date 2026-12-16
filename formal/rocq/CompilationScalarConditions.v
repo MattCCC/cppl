@@ -77,6 +77,18 @@ Definition function_postcondition body (post : term -> prop) : option prop :=
   match symbolize (CompilationVirScalar.argument_types body) (CompilationVirScalar.body_expr body) with
   | Some s => Some (close (CompilationVirScalar.argument_types body) (PAnd (conditions s) (post (symbol_value s))))
   | None => None end.
+(* Conditions repeat: every use of a local or an argument states again what its
+   initializer needs. A condition equal to one already given adds nothing. *)
+Definition trivial P := prop_eqb P tautology.
+Definition both P Q := if trivial P then Q else if trivial Q then P else PAnd P Q.
+Definition given P Q := if trivial P then Q else if trivial Q then tautology else PImp P Q.
+Fixpoint facts P := P :: match P with PAnd A B => facts A ++ facts B | _ => [] end.
+Fixpoint simplify known P := if existsb (prop_eqb P) known then tautology else
+  match P with
+  | PEq _ a b => if term_eqb a b then tautology else P
+  | PAnd A B => both (simplify known A) (simplify (facts A ++ known) B)
+  | PImp A B => given (simplify known A) (simplify (facts A ++ known) B)
+  | _ => P end.
 Section Meaning.
 Context (Abs : Type) (I : interp Abs).
 Definition rho_of (xs : list value) : list (val Abs) := map (fun v => @VZ Abs (integer v)) xs.
@@ -89,6 +101,44 @@ Lemma holds_yes : forall rho x, holds Abs I rho (yes x) <-> eval Abs I rho x = @
 Proof. reflexivity. Qed.
 Lemma holds_no : forall rho x, holds Abs I rho (no x) <-> eval Abs I rho x = @VZ Abs 0.
 Proof. reflexivity. Qed.
+Lemma holds_trivial : forall rho P, trivial P = true -> holds Abs I rho P.
+Proof. intros rho P E. apply prop_eqb_eq in E. subst P. reflexivity. Qed.
+Lemma holds_both : forall rho P Q, holds Abs I rho (both P Q) <-> holds Abs I rho P /\ holds Abs I rho Q.
+Proof.
+  intros rho P Q. unfold both. destruct (trivial P) eqn:A; [pose proof (holds_trivial rho P A); tauto|].
+  destruct (trivial Q) eqn:B; [pose proof (holds_trivial rho Q B); tauto|reflexivity].
+Qed.
+Lemma holds_given : forall rho P Q, holds Abs I rho (given P Q) <-> (holds Abs I rho P -> holds Abs I rho Q).
+Proof.
+  intros rho P Q. unfold given. destruct (trivial P) eqn:A; [pose proof (holds_trivial rho P A); tauto|].
+  destruct (trivial Q) eqn:B; [|reflexivity]. pose proof (holds_trivial rho Q B). pose proof (holds_tautology rho). tauto.
+Qed.
+Lemma holds_facts : forall rho P Q, holds Abs I rho P -> In Q (facts P) -> holds Abs I rho Q.
+Proof.
+  intros rho P. induction P; intros Q H F; cbn [facts] in F; destruct F as [<-|F]; try exact H; try contradiction.
+  apply in_app_or in F. destruct H. destruct F; eauto.
+Qed.
+Theorem simplify_exact : forall rho P known, (forall Q, In Q known -> holds Abs I rho Q) ->
+  (holds Abs I rho (simplify known P) <-> holds Abs I rho P).
+Proof.
+  assert (Extend : forall rho A known, (forall Q, In Q known -> holds Abs I rho Q) -> holds Abs I rho A ->
+    forall Q, In Q (facts A ++ known) -> holds Abs I rho Q).
+  { intros rho A known K H Q M. apply in_app_or in M as [M|M]; [eapply holds_facts; eauto|auto]. }
+  intros rho P. induction P; intros known K; cbn [simplify];
+    match goal with |- context[existsb ?f known] => destruct (existsb f known) eqn:E end;
+    try (apply existsb_exists in E as [Q [M E]]; apply prop_eqb_eq in E; subst Q; pose proof (K _ M);
+      pose proof (holds_tautology rho); tauto); clear E; try reflexivity.
+  - match goal with |- context[term_eqb ?a ?b] => destruct (term_eqb a b) eqn:E end; [|reflexivity].
+    apply term_eqb_eq in E. subst. split; reflexivity.
+  - rewrite holds_given. cbn [holds]. specialize (IHP1 known K). split.
+    + intros H A. apply (IHP2 _ (Extend rho P1 known K A)). tauto.
+    + intros H A. apply (IHP2 _ (Extend rho P1 known K (proj1 IHP1 A))). tauto.
+  - rewrite holds_both. cbn [holds]. specialize (IHP1 known K). split; intros [A B].
+    + apply IHP1 in A. split; [exact A|]. now apply (IHP2 _ (Extend rho P1 known K A)).
+    + split; [now apply IHP1|]. now apply (IHP2 _ (Extend rho P1 known K A)).
+Qed.
+Corollary simplify_holds : forall rho P, holds Abs I rho (simplify [] P) <-> holds Abs I rho P.
+Proof. intros. apply simplify_exact. contradiction. Qed.
 Lemma holds_negate : forall rho P, holds Abs I rho (negate P) <-> ~ holds Abs I rho P.
 Proof. reflexivity. Qed.
 Lemma fits_range : forall t z, fits t z = true <-> (1 <= bits t)%nat /\ in_range (bits t) (signed t) z.

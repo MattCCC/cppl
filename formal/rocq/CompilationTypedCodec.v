@@ -1547,14 +1547,15 @@ Fixpoint decode_CExposedCall (fuel : nat) (d : datum) {struct fuel} : option dat
   | O => None
   | S k =>
     match d with
-    | DRecord "CExposedCall" [d0; d1; d2; d3; d4; d5] =>
+    | DRecord "CExposedCall" [d0; d1; d2; d3; d4; d5; d6] =>
         f_callee_usr <- bytes d0 ;;
         f_callee <- bytes d1 ;;
         f_local <- bytes d2 ;;
         f_location <- (decode_Location k) d3 ;;
         f_construct <- bytes d4 ;;
         f_try_line <- decode_N d5 ;;
-        Some (make_CExposedCall f_callee_usr f_callee f_local f_location f_construct f_try_line)
+        f_initialized <- bytes d6 ;;
+        Some (make_CExposedCall f_callee_usr f_callee f_local f_location f_construct f_try_line f_initialized)
     | _ => None
     end
   end
@@ -1565,14 +1566,15 @@ Fixpoint encode_CExposedCall (fuel : nat) (x : data_CExposedCall) {struct fuel} 
   | O => None
   | S k =>
     match x with
-    | make_CExposedCall f_callee_usr f_callee f_local f_location f_construct f_try_line =>
+    | make_CExposedCall f_callee_usr f_callee f_local f_location f_construct f_try_line f_initialized =>
         d0 <- encode_string f_callee_usr ;;
         d1 <- encode_string f_callee ;;
         d2 <- encode_string f_local ;;
         d3 <- (encode_Location k) f_location ;;
         d4 <- encode_string f_construct ;;
         d5 <- encode_N f_try_line ;;
-        Some (DRecord "CExposedCall" [d0; d1; d2; d3; d4; d5])
+        d6 <- encode_string f_initialized ;;
+        Some (DRecord "CExposedCall" [d0; d1; d2; d3; d4; d5; d6])
     end
   end
 .
@@ -6905,7 +6907,7 @@ Fixpoint decode_Compilation (fuel : nat) (d : datum) {struct fuel} : option data
   | O => None
   | S k =>
     match d with
-    | DRecord "Compilation" [d0; d1; d2; d3; d4; d5; d6; d7; d8; d9; d10; d11; d12; d13; d14; d15; d16; d17; d18; d19; d20; d21; d22; d23; d24] =>
+    | DRecord "Compilation" [d0; d1; d2; d3; d4; d5; d6; d7; d8; d9; d10; d11; d12; d13; d14; d15; d16; d17; d18; d19; d20; d21; d22; d23; d24; d25; d26; d27] =>
         f_version <- decode_N d0 ;;
         f_source_path <- bytes d1 ;;
         f_target <- bytes d2 ;;
@@ -6931,7 +6933,10 @@ Fixpoint decode_Compilation (fuel : nat) (d : datum) {struct fuel} : option data
         f_profile <- decode_N d22 ;;
         f_erasure_plan <- (decode_ErasurePlan k) d23 ;;
         f_resolved_ast <- (decode_CTranslationUnit k) d24 ;;
-        Some (make_Compilation f_version f_source_path f_target f_arguments f_source f_analysis f_runtime f_f_module f_program f_results f_accepted f_closure f_exports f_abi f_erasure f_inventory f_evidence f_kernel_version f_formal_version f_clang f_analysis_arguments f_language f_profile f_erasure_plan f_resolved_ast)
+        f_contract_probes <- (list_of (list_of bytes)) d25 ;;
+        f_law_probes <- (list_of (list_of bytes)) d26 ;;
+        f_proof_probes <- (list_of (list_of bytes)) d27 ;;
+        Some (make_Compilation f_version f_source_path f_target f_arguments f_source f_analysis f_runtime f_f_module f_program f_results f_accepted f_closure f_exports f_abi f_erasure f_inventory f_evidence f_kernel_version f_formal_version f_clang f_analysis_arguments f_language f_profile f_erasure_plan f_resolved_ast f_contract_probes f_law_probes f_proof_probes)
     | _ => None
     end
   end
@@ -6942,7 +6947,7 @@ Fixpoint encode_Compilation (fuel : nat) (x : data_Compilation) {struct fuel} : 
   | O => None
   | S k =>
     match x with
-    | make_Compilation f_version f_source_path f_target f_arguments f_source f_analysis f_runtime f_f_module f_program f_results f_accepted f_closure f_exports f_abi f_erasure f_inventory f_evidence f_kernel_version f_formal_version f_clang f_analysis_arguments f_language f_profile f_erasure_plan f_resolved_ast =>
+    | make_Compilation f_version f_source_path f_target f_arguments f_source f_analysis f_runtime f_f_module f_program f_results f_accepted f_closure f_exports f_abi f_erasure f_inventory f_evidence f_kernel_version f_formal_version f_clang f_analysis_arguments f_language f_profile f_erasure_plan f_resolved_ast f_contract_probes f_law_probes f_proof_probes =>
         d0 <- encode_N f_version ;;
         d1 <- encode_string f_source_path ;;
         d2 <- encode_string f_target ;;
@@ -6968,7 +6973,10 @@ Fixpoint encode_Compilation (fuel : nat) (x : data_Compilation) {struct fuel} : 
         d22 <- encode_N f_profile ;;
         d23 <- (encode_ErasurePlan k) f_erasure_plan ;;
         d24 <- (encode_CTranslationUnit k) f_resolved_ast ;;
-        Some (DRecord "Compilation" [d0; d1; d2; d3; d4; d5; d6; d7; d8; d9; d10; d11; d12; d13; d14; d15; d16; d17; d18; d19; d20; d21; d22; d23; d24])
+        d25 <- (encode_sequence (encode_sequence encode_string)) f_contract_probes ;;
+        d26 <- (encode_sequence (encode_sequence encode_string)) f_law_probes ;;
+        d27 <- (encode_sequence (encode_sequence encode_string)) f_proof_probes ;;
+        Some (DRecord "Compilation" [d0; d1; d2; d3; d4; d5; d6; d7; d8; d9; d10; d11; d12; d13; d14; d15; d16; d17; d18; d19; d20; d21; d22; d23; d24; d25; d26; d27])
     end
   end
 .

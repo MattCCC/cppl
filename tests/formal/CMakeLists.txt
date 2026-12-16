@@ -93,13 +93,19 @@ if(CPPL_BUILD_COQ_REPLAY)
     target_include_directories(cppl-formal-refinement-schema PRIVATE "${CMAKE_SOURCE_DIR}/compiler/driver/src"
         "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(cppl-formal-refinement-schema PRIVATE cppl_driver cppl_project_options)
-    add_dependencies(coq-replay-tests cppl-formal-refinement-schema cppl_clang_snapshot cppl-refinement-checker-build)
+    # Proposes the evidence the extracted checker then judges.
+    add_executable(cppl-formal-refinement-prover refinement_prover.cpp)
+    target_include_directories(cppl-formal-refinement-prover PRIVATE "${CMAKE_SOURCE_DIR}/compiler/driver/src")
+    target_link_libraries(cppl-formal-refinement-prover PRIVATE cppl_driver cppl_project_options)
+    add_dependencies(coq-replay-tests cppl-formal-refinement-schema cppl-formal-refinement-prover cppl_clang_snapshot
+        cppl-refinement-checker-build)
     add_test(NAME formal_coq_refinement
         COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_refinement"
                 ${CMAKE_COMMAND} -E env "ROCQ=${CPPL_ROCQ_EXECUTABLE}"
                 bash "${CMAKE_CURRENT_SOURCE_DIR}/refinement.sh" "${CMAKE_SOURCE_DIR}" $<TARGET_FILE:cppl>
                 $<TARGET_FILE:cppl-formal-refinement-schema> $<TARGET_FILE:cppl_clang_snapshot>
-                "${CPPL_REFINEMENT_CHECKER}" "${CPPL_REPLAY_MODEL_DIR}" "${CPPL_TEST_WORK}/formal_coq_refinement")
+                "${CPPL_REFINEMENT_CHECKER}" "${CPPL_REPLAY_MODEL_DIR}" $<TARGET_FILE:cppl-formal-refinement-prover>
+                "${CPPL_TEST_WORK}/formal_coq_refinement")
     set_tests_properties(formal_coq_refinement PROPERTIES LABELS "formal;differential" TIMEOUT ${CPPL_TEST_TIMEOUT})
 endif()
 

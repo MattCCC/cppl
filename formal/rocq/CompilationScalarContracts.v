@@ -29,9 +29,9 @@ Definition result_index c := List.length (argument_types (contract_body c)).
 Definition result_equality c := PEq (core_type (result_type (contract_body c)))
   (Var (result_index c)) (symbol_value (contract_symbol c)).
 Definition definedness_goal c := close (argument_types (contract_body c))
-  (PImp (contract_pre c) (conditions (contract_symbol c))).
+  (simplify [] (PImp (contract_pre c) (conditions (contract_symbol c)))).
 Definition postcondition_goal c := close (result_scope c)
-  (PImp (contract_pre c) (PImp (result_equality c) (contract_post c))).
+  (simplify [] (PImp (contract_pre c) (PImp (result_equality c) (contract_post c)))).
 Definition requirements c := [definedness_goal c;postcondition_goal c].
 Definition model_valid c :=
   let b := contract_body c in
@@ -48,7 +48,7 @@ Definition definition_compatible fuel f := match field "VFunction" WireField.VFu
   | Some DNone,Some (DSome _) => true
   | Some (DSome x),Some (DSome y) => WireEquality.equal fuel x y
   | _,_ => false end.
-Definition lower_contract fuel f b : option contract_model :=
+Definition lower_contract cs fuel f b : option contract_model :=
   if plain_function f && definition_compatible fuel f then
     raw <- field "VFunction" WireField.VFunction.contract f ;;
     d <- (match raw with DSome c => Some c | _ => None end) ;;
@@ -56,22 +56,22 @@ Definition lower_contract fuel f b : option contract_model :=
     match fs with
     | [DList raw_pre;DList [];raw_post;_;DList [];_] =>
       s <- symbolize (argument_types b) (body_expr b) ;;
-      pre <- preconditions fuel (argument_types b) raw_pre ;;
-      post <- checked_specification fuel (argument_types b ++ [result_type b]) raw_post ;;
+      pre <- preconditions cs fuel (argument_types b) raw_pre ;;
+      post <- checked_specification cs fuel (argument_types b ++ [result_type b]) raw_post ;;
       let c := ContractModel b s pre (complete_spec post) in
       if model_valid c then Some c else None
     | _ => None end
   else None.
-Theorem lower_contract_exact : forall fuel f b c,
-  lower_contract fuel f b = Some c -> contract_body c = b /\ model_valid c = true /\
+Theorem lower_contract_exact : forall cs fuel f b c,
+  lower_contract cs fuel f b = Some c -> contract_body c = b /\ model_valid c = true /\
   symbolize (argument_types b) (body_expr b) = Some (contract_symbol c) /\
   exists raw_pre raw_post loc measure_loc p q,
     field "VFunction" WireField.VFunction.contract f = Some (DSome (DRecord "VContract" [DList raw_pre;DList [];raw_post;loc;DList [];measure_loc])) /\
-    preconditions fuel (argument_types b) raw_pre = Some p /\
-    checked_specification fuel (argument_types b ++ [result_type b]) raw_post = Some q /\
+    preconditions cs fuel (argument_types b) raw_pre = Some p /\
+    checked_specification cs fuel (argument_types b ++ [result_type b]) raw_post = Some q /\
     contract_pre c = p /\ contract_post c = complete_spec q.
 Proof.
-  intros fuel f b c E. unfold lower_contract,RefinementWire.bind in E.
+  intros cs fuel f b c E. unfold lower_contract,RefinementWire.bind in E.
   destruct (plain_function f && definition_compatible fuel f) eqn:F; [|discriminate].
   destruct (field "VFunction" WireField.VFunction.contract f) as [d|] eqn:D; [|discriminate].
   destruct d as [| | |d| | | |]; try discriminate.
@@ -85,8 +85,8 @@ Proof.
   destruct cap as [|cap| | | | | |]; try discriminate E. destruct cap; try discriminate E.
   destruct measures as [|ms| | | | | |]; try discriminate E. destruct ms; try discriminate E.
   destruct (symbolize (argument_types b) (body_expr b)) as [s|] eqn:S; [|discriminate].
-  destruct (preconditions fuel (argument_types b) raw_pre) as [p|] eqn:P; [|discriminate].
-  destruct (checked_specification fuel (argument_types b ++ [result_type b]) post) as [q|] eqn:Q; [|discriminate].
+  destruct (preconditions cs fuel (argument_types b) raw_pre) as [p|] eqn:P; [|discriminate].
+  destruct (checked_specification cs fuel (argument_types b ++ [result_type b]) post) as [q|] eqn:Q; [|discriminate].
   destruct (model_valid (ContractModel b s p (complete_spec q))) eqn:V; [|discriminate].
   inversion E; subst. simpl. eauto 16.
 Qed.
@@ -118,7 +118,7 @@ Proof.
   destruct V as [[[[W T] Scope] PreScope] PostScope]. apply same_type_exact in T.
   unfold definedness_goal in G.
   pose proof (CompilationPublication.closed_condition_instantiates Abs I _ _ _ [] A G) as H.
-  rewrite app_nil_r in H. simpl in H. specialize (H Pre).
+  rewrite app_nil_r in H. apply (proj1 (simplify_holds Abs I _ _)) in H. simpl in H. specialize (H Pre).
   destruct (CompilationScalarSoundness.symbolize_sound Abs I _ _ _ _ W S A H) as [v [Run [Ty [Fits Eval]]]].
   assert (Ty' : value_type v = result_type (contract_body c)) by congruence.
   rewrite Ty' in Fits.
@@ -126,7 +126,7 @@ Proof.
   assert (Args : args_valid (result_scope c) (xs++[v]) = true) by (unfold result_scope; now apply append_argument).
   unfold postcondition_goal in P.
   pose proof (CompilationPublication.closed_condition_instantiates Abs I _ _ _ [] Args P) as Hpost.
-  rewrite app_nil_r in Hpost. simpl in Hpost.
+  rewrite app_nil_r in Hpost. apply (proj1 (simplify_holds Abs I _ _)) in Hpost. simpl in Hpost.
   assert (Len : List.length (rho_of Abs xs) = List.length (argument_types (contract_body c))).
   { unfold rho_of. rewrite length_map. symmetry. now apply arguments_length. }
   assert (ExtendedPre : holds Abs I (rho_of Abs (xs++[v])) (contract_pre c)).

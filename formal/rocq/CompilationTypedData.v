@@ -197,7 +197,7 @@ Inductive data_CDispatch : Type :=
 .
 
 Inductive data_CExposedCall : Type :=
-| make_CExposedCall : string -> string -> string -> data_Location -> string -> N -> data_CExposedCall
+| make_CExposedCall : string -> string -> string -> data_Location -> string -> N -> string -> data_CExposedCall
 .
 
 Inductive data_CGhostCall : Type :=
@@ -863,7 +863,7 @@ Inductive data_ErasurePlan : Type :=
 .
 
 Inductive data_Compilation : Type :=
-| make_Compilation : N -> string -> string -> (list string) -> string -> string -> string -> data_VModule -> data_OProgram -> (list data_OResult) -> (list (option data_KProof)) -> data_OTrustClosure -> (list data_AEntry) -> (list data_AbiPair) -> data_ErasureReport -> string -> string -> string -> string -> string -> (list string) -> N -> N -> data_ErasurePlan -> data_CTranslationUnit -> data_Compilation
+| make_Compilation : N -> string -> string -> (list string) -> string -> string -> string -> data_VModule -> data_OProgram -> (list data_OResult) -> (list (option data_KProof)) -> data_OTrustClosure -> (list data_AEntry) -> (list data_AbiPair) -> data_ErasureReport -> string -> string -> string -> string -> string -> (list string) -> N -> N -> data_ErasurePlan -> data_CTranslationUnit -> (list (list string)) -> (list (list string)) -> (list (list string)) -> data_Compilation
 .
 
 Definition CRefinement_name (x : data_CRefinement) : string :=
@@ -1210,17 +1210,19 @@ Definition CDispatch_receiver_maps (x : data_CDispatch) : (list (option (list N)
   match x with make_CDispatch _ _ _ f_receiver_maps => f_receiver_maps end.
 
 Definition CExposedCall_callee_usr (x : data_CExposedCall) : string :=
-  match x with make_CExposedCall f_callee_usr _ _ _ _ _ => f_callee_usr end.
+  match x with make_CExposedCall f_callee_usr _ _ _ _ _ _ => f_callee_usr end.
 Definition CExposedCall_callee (x : data_CExposedCall) : string :=
-  match x with make_CExposedCall _ f_callee _ _ _ _ => f_callee end.
+  match x with make_CExposedCall _ f_callee _ _ _ _ _ => f_callee end.
 Definition CExposedCall_local (x : data_CExposedCall) : string :=
-  match x with make_CExposedCall _ _ f_local _ _ _ => f_local end.
+  match x with make_CExposedCall _ _ f_local _ _ _ _ => f_local end.
 Definition CExposedCall_location (x : data_CExposedCall) : data_Location :=
-  match x with make_CExposedCall _ _ _ f_location _ _ => f_location end.
+  match x with make_CExposedCall _ _ _ f_location _ _ _ => f_location end.
 Definition CExposedCall_construct (x : data_CExposedCall) : string :=
-  match x with make_CExposedCall _ _ _ _ f_construct _ => f_construct end.
+  match x with make_CExposedCall _ _ _ _ f_construct _ _ => f_construct end.
 Definition CExposedCall_try_line (x : data_CExposedCall) : N :=
-  match x with make_CExposedCall _ _ _ _ _ f_try_line => f_try_line end.
+  match x with make_CExposedCall _ _ _ _ _ f_try_line _ => f_try_line end.
+Definition CExposedCall_initialized (x : data_CExposedCall) : string :=
+  match x with make_CExposedCall _ _ _ _ _ _ f_initialized => f_initialized end.
 
 Definition CSplitSubject_marker (x : data_CSplitSubject) : string :=
   match x with make_CSplitSubject f_marker _ => f_marker end.
@@ -2705,54 +2707,60 @@ Definition ErasurePlan_lowerings (x : data_ErasurePlan) : (list data_RuntimeLowe
   match x with make_ErasurePlan _ _ f_lowerings => f_lowerings end.
 
 Definition Compilation_version (x : data_Compilation) : N :=
-  match x with make_Compilation f_version _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_version end.
+  match x with make_Compilation f_version _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_version end.
 Definition Compilation_source_path (x : data_Compilation) : string :=
-  match x with make_Compilation _ f_source_path _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_source_path end.
+  match x with make_Compilation _ f_source_path _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_source_path end.
 Definition Compilation_target (x : data_Compilation) : string :=
-  match x with make_Compilation _ _ f_target _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_target end.
+  match x with make_Compilation _ _ f_target _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_target end.
 Definition Compilation_arguments (x : data_Compilation) : (list string) :=
-  match x with make_Compilation _ _ _ f_arguments _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_arguments end.
+  match x with make_Compilation _ _ _ f_arguments _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_arguments end.
 Definition Compilation_source (x : data_Compilation) : string :=
-  match x with make_Compilation _ _ _ _ f_source _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_source end.
+  match x with make_Compilation _ _ _ _ f_source _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_source end.
 Definition Compilation_analysis (x : data_Compilation) : string :=
-  match x with make_Compilation _ _ _ _ _ f_analysis _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_analysis end.
+  match x with make_Compilation _ _ _ _ _ f_analysis _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_analysis end.
 Definition Compilation_runtime (x : data_Compilation) : string :=
-  match x with make_Compilation _ _ _ _ _ _ f_runtime _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_runtime end.
+  match x with make_Compilation _ _ _ _ _ _ f_runtime _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_runtime end.
 Definition Compilation_f_module (x : data_Compilation) : data_VModule :=
-  match x with make_Compilation _ _ _ _ _ _ _ f_f_module _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_f_module end.
+  match x with make_Compilation _ _ _ _ _ _ _ f_f_module _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_f_module end.
 Definition Compilation_program (x : data_Compilation) : data_OProgram :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ f_program _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_program end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ f_program _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_program end.
 Definition Compilation_results (x : data_Compilation) : (list data_OResult) :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ f_results _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_results end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ f_results _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_results end.
 Definition Compilation_accepted (x : data_Compilation) : (list (option data_KProof)) :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ f_accepted _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_accepted end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ f_accepted _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_accepted end.
 Definition Compilation_closure (x : data_Compilation) : data_OTrustClosure :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ f_closure _ _ _ _ _ _ _ _ _ _ _ _ _ => f_closure end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ f_closure _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_closure end.
 Definition Compilation_exports (x : data_Compilation) : (list data_AEntry) :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ f_exports _ _ _ _ _ _ _ _ _ _ _ _ => f_exports end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ f_exports _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_exports end.
 Definition Compilation_abi (x : data_Compilation) : (list data_AbiPair) :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ f_abi _ _ _ _ _ _ _ _ _ _ _ => f_abi end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ f_abi _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_abi end.
 Definition Compilation_erasure (x : data_Compilation) : data_ErasureReport :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_erasure _ _ _ _ _ _ _ _ _ _ => f_erasure end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_erasure _ _ _ _ _ _ _ _ _ _ _ _ _ => f_erasure end.
 Definition Compilation_inventory (x : data_Compilation) : string :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_inventory _ _ _ _ _ _ _ _ _ => f_inventory end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_inventory _ _ _ _ _ _ _ _ _ _ _ _ => f_inventory end.
 Definition Compilation_evidence (x : data_Compilation) : string :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_evidence _ _ _ _ _ _ _ _ => f_evidence end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_evidence _ _ _ _ _ _ _ _ _ _ _ => f_evidence end.
 Definition Compilation_kernel_version (x : data_Compilation) : string :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_kernel_version _ _ _ _ _ _ _ => f_kernel_version end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_kernel_version _ _ _ _ _ _ _ _ _ _ => f_kernel_version end.
 Definition Compilation_formal_version (x : data_Compilation) : string :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_formal_version _ _ _ _ _ _ => f_formal_version end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_formal_version _ _ _ _ _ _ _ _ _ => f_formal_version end.
 Definition Compilation_clang (x : data_Compilation) : string :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_clang _ _ _ _ _ => f_clang end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_clang _ _ _ _ _ _ _ _ => f_clang end.
 Definition Compilation_analysis_arguments (x : data_Compilation) : (list string) :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_analysis_arguments _ _ _ _ => f_analysis_arguments end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_analysis_arguments _ _ _ _ _ _ _ => f_analysis_arguments end.
 Definition Compilation_language (x : data_Compilation) : N :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_language _ _ _ => f_language end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_language _ _ _ _ _ _ => f_language end.
 Definition Compilation_profile (x : data_Compilation) : N :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_profile _ _ => f_profile end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_profile _ _ _ _ _ => f_profile end.
 Definition Compilation_erasure_plan (x : data_Compilation) : data_ErasurePlan :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_erasure_plan _ => f_erasure_plan end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_erasure_plan _ _ _ _ => f_erasure_plan end.
 Definition Compilation_resolved_ast (x : data_Compilation) : data_CTranslationUnit :=
-  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_resolved_ast => f_resolved_ast end.
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_resolved_ast _ _ _ => f_resolved_ast end.
+Definition Compilation_contract_probes (x : data_Compilation) : (list (list string)) :=
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_contract_probes _ _ => f_contract_probes end.
+Definition Compilation_law_probes (x : data_Compilation) : (list (list string)) :=
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_law_probes _ => f_law_probes end.
+Definition Compilation_proof_probes (x : data_Compilation) : (list (list string)) :=
+  match x with make_Compilation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_proof_probes => f_proof_probes end.
 
 End CompilationTypedData.

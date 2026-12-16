@@ -80,12 +80,9 @@ change() {
 certification() { printf '(R CertificationInput %s (L %s))\n' "$(cat "$wire")" "$1" > "$work/input"; }
 
 # Kernel evidence for the two goals the model reconstructs from the unit:
-#   definedness  forall x : i32, 1 = 1 -> 1 = 1
-#   result       forall x r : i32, 1 = 1 -> r = x -> (1 = 1 /\ 1 = 1) /\ (r == x) = 1
-u1='(R KType (R KIntType (N 1) (N 1)))'
+#   definedness  forall x : i32, 1 = 1
+#   result       forall x r : i32, r = x -> (r == x) = 1
 i32='(R KType (R KIntType (N 32) (N 0)))'
-one='(R KTerm (R KLiteral (R KIntType (N 1) (N 1)) (I 1)))'
-true="(R KProp (R KEq $u1 $one $one))"
 returned="(R KProp (R KEq $i32 (R KTerm (R KVar (N 1))) (R KTerm (R KVar (N 0)))))"
 refl='(R KProof (R KRefl))'
 # The last step: r <> x contradicts r = x on either side, once the wrap of
@@ -95,9 +92,8 @@ split() { printf '(R KCertificate (R KSplit (L (R Coefficient (N 2) (I 1))) (I %
 below=$(split 0 "$(sum 4 8 4294967296)" "$(sum 5 6 4294967296)")
 above=$(split 1 "$(sum 4 7 4294967296)" "$(sum 5 8 4294967296)")
 equal="(R KProof (R KLinear (L (R KArithmeticFact $returned (R KProof (R KHyp (N 0))))) (R KCertificate (R KDisjunctionCases (N 0) $below $above))))"
-definedness="(S (R KProof (R KAllI $i32 (R KProof (R KImpI $true $refl)))))"
-result="(R KProof (R KAndI (R KProof (R KAndI $refl $refl)) $equal))"
-result="(R KProof (R KImpI $true (R KProof (R KImpI $returned $result))))"
+definedness="(S (R KProof (R KAllI $i32 $refl)))"
+result="(R KProof (R KImpI $returned $equal))"
 result="(S (R KProof (R KAllI $i32 (R KProof (R KAllI $i32 $result)))))"
 
 cp "$wire" "$work/accepted"
@@ -125,7 +121,7 @@ for mode in --observe --certify-scalar; do
     case "$mode" in --observe) cp "$wire" "$work/accepted" ;; *) cp "$work/certified" "$work/accepted" ;; esac
     change "$mode" 'another kernel' "s/(B x6370706c2d6b65726e656c2d$hex)/(B x6370706c2d6b65726e656c2d30)/"
     change "$mode" 'another formal core' "s/(B x6370706c2d636f72652d$hex)/(B x6370706c2d636f72652d30)/"
-    change "$mode" 'another target' "s/(R Compilation (N [0-9]*) (B x$hex) (B x$hex)/(R Compilation (N 2) (B x) (B x00)/"
+    change "$mode" 'another target' "s/\\((R Compilation (N [0-9]*) (B x$hex) \\)(B x$hex)/\\1(B x00)/"
     change "$mode" 'changed runtime source' "s/(B x$hex) (R VModule /(B x00) (R VModule /"
     change "$mode" 'a changed goal' 's/\((R OObligation [^K]*(R KProp (R KForall (R KType (R KIntType (N \)32/\116/'
     change "$mode" 'a replaced proof' 's/(R KProof (R KRefl))/(R KProof (R KHyp (N 0)))/'
@@ -133,12 +129,39 @@ for mode in --observe --certify-scalar; do
     change "$mode" 'a dropped result' 's/ (L (R OResult .* (L (S (R KProof (R KAllI .* (R OTrustClosure / (L) (L) (R OTrustClosure /'
     change "$mode" 'a dropped export' 's/ (L (R AEntry .* (L (R AbiPair / (L) (L (R AbiPair /'
     change "$mode" 'another runtime symbol' "s/\\((R AbiPair (B x$hex) (B x$hex)\\) (B x$hex)/\\1 (B x00)/"
-    change "$mode" 'an analysis with errors' "s/ (L) (L) false (B x$hex) (B x)))/ (L) (L) true (B x) (B x)))/"
+    change "$mode" 'an analysis with errors' "s/ (L) (L) false (B x$hex) (B x)) (L/ (L) (L) true (B x) (B x)) (L/"
 done
 # Tampering only a certification can notice: the observation claims no
 # agreement between the resolved body, the verification IR and the contract.
 change --certify-scalar 'a resolved body that is not the verified one' \
     's/\((R CExpr [^P]*\)(R CParameterRef (N 0) (B x78))/\1(R CIntLiteral (I 0))/'
+# The fixture has one function, identity. Change only one side of the
+# recorded descriptor; keep the USR, types, body and proof evidence intact.
+change --certify-scalar 'another AST qualified name' \
+    's/\((R CFunction (B x[0-9a-f]*) (B x6964656e74697479) \)(B x6964656e74697479)/\1(B x00)/'
+change --certify-scalar 'another VIR qualified name' \
+    's/\((R VFunction (N [0-9]*) (B x[0-9a-f]*) \)(B x6964656e74697479)/\1(B x00)/'
+# CFunction.location is immediately followed by has_body, unlike expression
+# locations. Change its line only, retaining the file, column and shape.
+change --certify-scalar 'another AST declaration location' \
+    's/\((R Location (B x[0-9a-f]*) \)(N [0-9]*)\( (N [0-9]*)) true \)/\1(N 999999)\2/'
+# Change only the independently recorded Clang clause, leaving the VIR
+# contract and the original kernel proofs intact.
+change --certify-scalar 'a changed resolved contract predicate' 's/(R CBinary (N 5) /(R CBinary (N 6) /'
+# This fixture has exactly one source/probe association and no precondition.
+change --certify-scalar 'a missing source clause association' \
+    "s/ (L (L (B x$hex) (B x$hex))) (L) (L)) (L (S (R KProof / (L) (L) (L)) (L (S (R KProof /"
+# Descriptive fields: the recorded report, names and correctness label.
+change --certify-scalar 'another count of erased spans' 's/(R ErasureReport (N [0-9]*)/(R ErasureReport (N 9)/'
+change --certify-scalar 'another count of erased bytes' 's/\((R ErasureReport (N [0-9]*) \)(N [0-9]*)/\1(N 1)/'
+change --certify-scalar 'a report of a program erasure did not keep' 's/\((R ErasureReport .* true true true true true \)true/\1false/'
+change --certify-scalar 'another contract name' 's/(R OContract (B x6964656e74697479)/(R OContract (B x00)/'
+change --certify-scalar 'another obligation subject' 's/\((R OObligation (B x[0-9a-f]*) (N [0-9]*) \)(B x6964656e74697479)/\1(B x00)/'
+change --certify-scalar 'another exported name' 's/\((R AEntry (B x[0-9a-f]*) \)(B x6964656e74697479)/\1(B x00)/'
+change --certify-scalar 'another exported statement' 's/\((R AEntry (B x[0-9a-f]*) (B x[0-9a-f]*) \)(B x[0-9a-f]*)/\1(B x00)/'
+change --certify-scalar 'another exported contract text' 's/\((R AEntry (B x[0-9a-f]*) (B x[0-9a-f]*) (B x[0-9a-f]*) \)(B x[0-9a-f]*)/\1(B x00)/'
+change --certify-scalar 'an exported contract of partial correctness' \
+    's/\((R AEntry (B x[0-9a-f]*) (B x[0-9a-f]*) (B x[0-9a-f]*) (B x[0-9a-f]*) \)(N 0)/\1(N 1)/'
 change --certify-scalar 'another contract' 's/(R VBinary (N 3) /(R VBinary (N 4) /'
 change --certify-scalar 'a vacuous claim' 's/ false none)) \(.* (L (R AEntry \)/ true none)) \1/'
 change --certify-scalar 'a wrong multiplier' 's/(I 4294967296)/(I 1)/'
