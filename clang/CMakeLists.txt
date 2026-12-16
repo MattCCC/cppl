@@ -91,6 +91,7 @@ add_library(cppl_clang STATIC
     src/refined_pointees.cpp
     src/refinements.cpp
     src/refused_casts.cpp
+    src/refused_constructs.cpp
     src/resource_admission.cpp
     src/resource_lowering.cpp
     src/resource_places.cpp

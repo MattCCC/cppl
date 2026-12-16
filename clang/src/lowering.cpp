@@ -20,6 +20,7 @@
 #include "places.hpp"
 #include "refinements.hpp"
 #include "refused_casts.hpp"
+#include "refused_constructs.hpp"
 #include "signature.hpp"
 #include "specification_effects.hpp"
 #include "static_storage.hpp"
@@ -477,7 +478,10 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         }
     }
     if (body_index == members.size()) {
-        function.has_body = false;
+        // A coroutine's body is no block to Clang, and is refused as the body
+        // it is rather than taken for a declaration (SPEC.md EXPR-030).
+        function.body_rejection = coroutine_body(members);
+        function.has_body = function.body_rejection.has_value();
         return;
     }
 

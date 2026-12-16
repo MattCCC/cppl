@@ -621,7 +621,9 @@ MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Ref
     auto receiver = receiver_of(cursor, &known);
     if (!receiver) {
         standing.rejection =
-            "its implicit object is not one this implementation models: " + receiver.error() + " (SPEC.md CLASS-015)";
+            "its implicit object is not one this implementation models: " + receiver.error() +
+            (clang_getCursorKind(enclosing_record(cursor)) == CXCursor_UnionDecl ? " (SPEC.md CONSTRUCT-121, CLASS-015)"
+                                                                                 : " (SPEC.md CLASS-015)");
         return standing;
     }
     // A constructor's object is its receiver too, every place of it written
