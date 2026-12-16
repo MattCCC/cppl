@@ -832,15 +832,19 @@ std::vector<DependentParameterProjection> dependent_parameters(const TokenStream
             while (b > a && value.offset <= tokens[b - 1].span.offset && tokens[b - 1].span.offset < value.end())
                 --b;
         }
-        if (executable) {
-            // Preserve the actual const qualifier in both projections.
-            // Other declarators retain their ordinary C++ meaning; an
-            // unresolved symbolic application cannot be accepted by Clang.
-            if (a == b || tokens[a].text != "const")
-                continue;
+        // A top-level const may stand on either side of the type. Leave
+        // it in place in both projections, including in the membership
+        // probe. Clang still checks the bound value and each index source.
+        if (b < a + 5 || tokens[b - 1].kind != TokenKind::Identifier)
+            continue;
+        const bool prefix = tokens[a].text == "const";
+        const bool suffix = tokens[b - 2].text == "const";
+        if ((executable && !prefix && !suffix) || (prefix && suffix))
+            continue;
+        if (prefix)
             ++a;
-        }
-        const auto binder = indexed_binder(stream, a, b, context);
+        const auto end = suffix ? b - 2 : b - 1;
+        const auto binder = indexed_type(stream, a, end - 1, std::string(tokens[b - 1].text), context);
         if (!binder)
             continue;
         source::ProjectionShape shape{Kind::DependentMembership, {}};
@@ -856,7 +860,7 @@ std::vector<DependentParameterProjection> dependent_parameters(const TokenStream
                                          " = nullptr; (" + binder->predicate_probe + "(" + binder->arguments + ", " +
                                          bound_value_name(context) + ")); return true; }",
                                      {}};
-        projected.push_back({span_of(tokens, a, b - 1), tokens[b - 1].span, stream.location_of(tokens[a]),
+        projected.push_back({span_of(tokens, a, end), tokens[b - 1].span, stream.location_of(tokens[a]),
                              binder->carrier, std::move(membership), binder->runtime_carrier});
     }
     return projected;

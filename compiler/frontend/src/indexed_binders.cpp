@@ -146,9 +146,17 @@ std::optional<IndexedBinder> indexed_type(const TokenStream& stream, std::size_t
 std::optional<IndexedBinder> indexed_binder(const TokenStream& stream, std::size_t first, std::size_t last,
                                             const FormulaContext& context) {
     const auto& tokens = stream.tokens();
-    if (last < first + 5 || tokens[last - 1].kind != TokenKind::Identifier || tokens[last - 2].text != ">")
+    if (last < first + 5 || tokens[last - 1].kind != TokenKind::Identifier)
         return std::nullopt;
-    return indexed_type(stream, first, last - 2, std::string(tokens[last - 1].text), context);
+    const bool suffix = tokens[last - 2].text == "const";
+    if (suffix && tokens[first].text == "const")
+        return std::nullopt;
+    auto binder = indexed_type(stream, first, suffix ? last - 3 : last - 2, std::string(tokens[last - 1].text), context);
+    if (binder && suffix) {
+        binder->carrier += " const";
+        binder->runtime_carrier += " const";
+    }
+    return binder;
 }
 
 } // namespace cppl::frontend::detail

@@ -28,6 +28,9 @@ twin	directives/erasure.cpp	negative/twins/directives_erasure.cpp	error \[proof-
 twin	disjunction.cpp	negative/twins/disjunction.cpp	error \[kernel-rejection\]: law 'bounded_by_cases' is not proven	-	-
 twin	entry_values.cpp	negative/twins/entry_values.cpp	error \[kernel-rejection\]: return path 'swap path [0-9]+' does not satisfy its contract	-	-
 twin	equivalence/abi_library.cpp	negative/twins/equivalence_abi_library.cpp	error \[kernel-rejection\]: law 'twice_is_a_sum' is not proven	-	-
+twin	equivalence/abi_reverse.cpp	negative/twins/abi_reverse.cpp	verified function 'select_lower' does not satisfy its contract	-	-
+twin	exact_products.cpp	negative/twins/exact_products.cpp	law 'square_is_nonnegative' is not proven	-	-ffp-contract=off
+covered	constructor_subobjects.cpp	negative/constructor_member_precondition.cpp	negative/constructors.sh	-	-
 twin	equivalence/conditional_proof.cpp	negative/twins/equivalence_conditional_proof.cpp	error \[proof-failure\]: 'premise' has no matching premise to stand for	-	-
 twin	equivalence/contextual_words.cpp	negative/twins/equivalence_contextual_words.cpp	error \[kernel-rejection\]: proof 'identity_holds_proof' does not establish law 'identity_holds'	-	-
 twin	equivalence/contracts.cpp	negative/twins/equivalence_contracts.cpp	error \[proof-failure\]: verified function 'successor' does not satisfy its contract	-	-

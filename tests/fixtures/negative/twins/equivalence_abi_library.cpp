@@ -98,6 +98,10 @@ verified unsigned index_of(unsigned x)
     return make_index<4u>(x);
 }
 
+verified auto select_index(unsigned const n, Index<n> const i) -> Index<n> {
+    return i;
+}
+
 } // namespace ledger
 
 // C linkage names no parameter type, and the refined one is its base.

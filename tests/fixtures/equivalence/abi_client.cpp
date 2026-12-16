@@ -29,6 +29,7 @@ unsigned cents(Money p);
 Money refund(Money paid);
 unsigned digit(unsigned x);
 unsigned index_of(unsigned x);
+unsigned select_index(unsigned n, unsigned i);
 } // namespace ledger
 
 extern "C" unsigned small_as_c(unsigned s);
@@ -41,6 +42,9 @@ std::size_t reading_flagged_offset();
 std::size_t positive_size();
 
 int main() {
+    const auto select = &ledger::select_index;
+    if (select(1u, 0u) != 0u || select(8u, 7u) != 7u)
+        return 2;
     const Reading reading{42, 7, {1u, 2u, 3u}, true};
     std::printf("%u %d %d %d %d %d %u %u %u %u %u\n", ledger::twice(21u), ledger::level_of(reading),
                 ledger::level_through(reading), ledger::clamp_percentage(-5), ledger::clamp_percentage(150),
