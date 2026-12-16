@@ -31,7 +31,7 @@ Definition s_position := Eval vm_compute in kernel_sym "node_".
 
 (* OrderedTable<Key, Value, Less> for key type tk, value type tv and Less{} = less. *)
 Definition table_run (refuse : nat -> nat -> bool) (tk tv : rty) (less : precedes) : positive -> list rv -> exec rv :=
-  heap_run kernel_program kernel_names kernel_layout refuse [("Key"%string, tk); ("Value"%string, tv)] 1 less
+  heap_run kernel_names kernel_layout refuse [("Key"%string, tk); ("Value"%string, tv)] 1 less
     kernel_functions.
 (* Less{} reaches at a larger depth what it reaches at a smaller one. *)
 Definition steady (less : precedes) : Prop :=
@@ -39,12 +39,12 @@ Definition steady (less : precedes) : Prop :=
 (* A member function runs as its body, for a steady Less{} in the context. *)
 Ltac table_enter i :=
   unfold table_run; match goal with S : steady ?less |- _ =>
-    eapply (wp_heap_enter kernel_program kernel_names kernel_layout _ _ _ less S kernel_functions i) end;
+    eapply (wp_heap_enter kernel_names kernel_layout _ _ _ less S kernel_functions i) end;
   [vm_compute; reflexivity|].
 (* The same with the body c, a constant defined as Eval vm_compute in function_of i. *)
 Ltac table_enter_as i c :=
   unfold table_run; match goal with S : steady ?less |- _ =>
-    apply (wp_heap_enter kernel_program kernel_names kernel_layout _ _ _ less S kernel_functions i c) end;
+    apply (wp_heap_enter kernel_names kernel_layout _ _ _ less S kernel_functions i c) end;
   [vm_compute; reflexivity|].
 
 #[local] Arguments wp : simpl never.
@@ -74,8 +74,7 @@ Ltac table_enter_as i c :=
 #[local] Arguments put : simpl never.
 #[local] Arguments drop : simpl never.
 #[local] Arguments pointed : simpl never.
-#[local] Arguments function_named : simpl never.
-#[local] Arguments class_of : simpl never.
+#[local] Arguments call_member : simpl never.
 #[local] Arguments hmethod : simpl never.
 
 (* The tree: each node has the cell a, the row (k, v) and its recorded height h. *)
@@ -173,7 +172,7 @@ Proof.
   intros refuse tk tv less St M n a t dom ltb H.
   destruct (table_object _ _ _ _ _ H) as [g L]. pose proof (table_nodes _ _ _ _ _ H) as N.
   pose proof (depth_word _ (table_balanced _ _ _ _ _ H)) as D.
-  table_enter tb_tree_height. cbn. go. resolve_calls. cbn.
+  table_enter tb_tree_height. cbn. go.
   eapply wp_mono; [exact (table_height_spec refuse tk tv less St M n (member (at_cell a) s_root) t None
                             ltac:(rewrite (fetch_field _ _ _ _ _ _ L); reflexivity) N D) | | intros ? ? []].
   intros s r [-> ->]. go. try apply wp_hinto_value. cbn. go. rewrite convert_in_kind by (apply in_range; cbn in D |- *; lia). auto.
@@ -199,7 +198,7 @@ Theorem table_end_spec : forall refuse tk tv less, steady less -> forall M n a,
      (fun s r => memory s = M /\ r = RVal (VObj s_iterator [(s_position, VPtr None)])) (fun _ _ => False) (State M n).
 Proof.
   intros refuse tk tv less St M n a.
-  table_enter tb_end. cbn. go. resolve_calls. cbn.
+  table_enter tb_end. cbn. go.
   eapply wp_mono; [exact (table_iterator_spec refuse tk tv less St M n None) | | intros ? ? []].
   intros [M1 n1] r [E ->]. cbn in E. subst M1. go. try apply wp_hinto_value. cbn. go. auto.
 Qed.
@@ -236,9 +235,9 @@ Fixpoint search (ltb : value -> value -> bool) (x : value) (t : tree) : option n
   | Branch l a k _ _ r => if ltb x k then search ltb x l else if ltb k x then search ltb x r else Some a
   end.
 
-Lemma wp_get : forall P N fs call M q t (Q : state -> rv -> Prop) E n,
+Lemma wp_get : forall M q t (Q : state -> rv -> Prop) E n,
   fetch M q = Some (owner_of t) -> Q (State M n) (RVal (VPtr (option_map at_cell (top t)))) ->
-  wp (hmethod P N fs call "get" (RLoc q) []) Q E (State M n).
+  wp (hmethod "get" (RLoc q) []) Q E (State M n).
 Proof.
   intros. unfold hmethod. apply wp_chain. eapply wp_read_place; [exact H | destruct t; reflexivity |].
   destruct t; cbn; apply wp_ret; exact H0.
@@ -283,7 +282,8 @@ Proof.
   - exists t, None. split; [reflexivity|]. split; [reflexivity|]. split; [exact (table_nodes _ _ _ _ _ H)|].
     split; [exact (table_keys _ _ _ _ _ H) | reflexivity].
   - intros k s [u [par [-> [-> [Nu [Ku Su]]]]]]. tgo. destruct u as [|l c k v h r]; cbn; tgo.
-    + cbn in Su. resolve_calls. cbn.
+    + cbn in Su. assert (An : a < n) by exact (lookup_below _ _ _ _ B L).
+      eapply wp_member; [fetch_tac |]. cbn.
       eapply wp_mono; [exact (table_end_spec refuse tk tv less St _ (S n) a) | | intros ? ? []].
       intros [M1 n1] r [E ->]. cbn in E. subst M1. tgo. apply wp_hinto_value. cbn. tgo.
       split; [reflexivity|]. tgo. cbn. split; [reflexivity|]. rewrite <- Su. reflexivity.
@@ -295,18 +295,17 @@ Proof.
       eapply wp_load; [fetch_tac | exact (order_proper _ _ _ SW k Dk) |]. cbn. tgo.
       eapply (wp_less dom); [exact SW | exact Dx | exact Dk |]. cbn. tgo.
       destruct (ltb x k) eqn:E1; cbn; tgo.
-      * eapply (wp_get _ _ _ _ _ _ l); [fetch_tac |]. cbn. tgo.
+      * eapply (wp_get _ _ l); [fetch_tac |]. cbn. tgo.
         eapply wp_hassign_pointer_value; [fetch_tac | apply assign_cell_here |]. cbn. tgo.
         exists (levels l). split; [lia|]. exists l, (Some c). split; [reflexivity|]. split; [reflexivity|]. split; [exact Nl|]. split; [exact Kl|]. rewrite <- Su; cbn; rewrite ?E1; reflexivity.
       * eapply wp_load; [fetch_tac | exact (order_proper _ _ _ SW k Dk) |]. cbn. tgo.
         eapply wp_load; [cbn [memory]; rewrite fetch_cons_other by lia; exact F | exact (order_proper _ _ _ SW x Dx) |]. cbn. tgo.
         eapply (wp_less dom); [exact SW | exact Dk | exact Dx |]. cbn. tgo.
         destruct (ltb k x) eqn:E2; cbn; tgo.
-        -- eapply (wp_get _ _ _ _ _ _ r); [fetch_tac |]. cbn. tgo.
+        -- eapply (wp_get _ _ r); [fetch_tac |]. cbn. tgo.
            eapply wp_hassign_pointer_value; [fetch_tac | apply assign_cell_here |]. cbn. tgo.
            exists (levels r). split; [lia|]. exists r, (Some c). split; [reflexivity|]. split; [reflexivity|]. split; [exact Nr|]. split; [exact Kr'|]. rewrite <- Su; cbn; rewrite ?E1, ?E2; reflexivity.
-        -- resolve_calls. cbn.
-           assert (Fn : fetch ((n, Cell 0 (VPtr (Some (at_cell c)))) :: M) (at_cell n) = Some (VPtr (Some (at_cell c))))
+        -- assert (Fn : fetch ((n, Cell 0 (VPtr (Some (at_cell c)))) :: M) (at_cell n) = Some (VPtr (Some (at_cell c))))
              by fetch_tac.
            assert (Bn : below (S n) ((n, Cell 0 (VPtr (Some (at_cell c)))) :: M))
              by (apply below_cons; [eapply below_later; [exact B | lia] | lia]).
@@ -536,8 +535,8 @@ Proof.
   intros. apply (wp_now _ _ s (VBool (negb (Nat.eqb a b)))); [|exact H]. intros d.
   unfold binary, chain, equality, ret, same_place, at_cell. cbn. rewrite andb_true_r. reflexivity.
 Qed.
-Lemma wp_this : forall P N fs call a (Q : state -> rv -> Prop) E s,
-  Q s (RLoc (at_cell a)) -> wp (dereference_heap P N fs call (RVal (VPtr (Some (at_cell a))))) Q E s.
+Lemma wp_this : forall a (Q : state -> rv -> Prop) E s,
+  Q s (RLoc (at_cell a)) -> wp (dereference_heap (RVal (VPtr (Some (at_cell a))))) Q E s.
 Proof. intros. unfold dereference_heap. apply wp_chain_ret. cbn. apply wp_chain. apply wp_pointed_cell. apply wp_ret. exact H. Qed.
 
 (* The memory after root_ = std::move(other.root_): other's root emptied, this one's replaced, the old nodes freed. *)
@@ -665,7 +664,7 @@ Proof.
     + destruct Nu as [[gc Lc] [Nl Nr]]. assert (Cn : c < n) by exact (lookup_below _ _ _ _ B Lc).
       destruct l as [|l' c' k' v' h' r']; cbn; tgo'.
       * split; [reflexivity|]. split; [reflexivity|]. rewrite <- Lu. reflexivity.
-      * eapply (wp_get _ _ _ _ _ _ (Branch l' c' k' v' h' r')); [fetch_tac |]. cbn. tgo'.
+      * eapply (wp_get _ _ (Branch l' c' k' v' h' r')); [fetch_tac |]. cbn. tgo'.
         eapply wp_hassign_pointer_value; [fetch_tac | apply assign_cell_here |]. cbn. tgo'.
         exists (levels (Branch l' c' k' v' h' r')). split; [pose proof (levels_left (Branch l' c' k' v' h' r') c k v h r) as Lv; cbn [levels] in Lv |- *; exact Lv|].
         exists (Branch l' c' k' v' h' r'), (Some c). split; [reflexivity|]. split; [reflexivity|]. split; [exact Nl|].
@@ -682,9 +681,9 @@ Proof.
   intros refuse tk tv less St M n a t dom ltb H B.
   destruct (table_object _ _ _ _ _ H) as [g L].
   table_enter tb_begin. cbn. tgo'.
-  eapply wp_get; [rewrite (fetch_field _ _ _ _ _ _ L); reflexivity |]. cbn. tgo'. resolve_calls. cbn.
+  eapply wp_get; [rewrite (fetch_field _ _ _ _ _ _ L); reflexivity |]. cbn. tgo'.
   eapply wp_mono; [exact (table_first_spec refuse tk tv less St M n t None (table_nodes _ _ _ _ _ H) B) | | intros ? ? []].
-  intros [M1 n1] r [E ->]. cbn in E. subst M1. tgo'. resolve_calls. cbn.
+  intros [M1 n1] r [E ->]. cbn in E. subst M1. tgo'.
   eapply wp_mono; [exact (table_iterator_spec refuse tk tv less St M n1 _) | | intros ? ? []].
   intros [M2 n2] r [E ->]. cbn in E. subst M2. tgo'. apply wp_hinto_value. cbn. tgo'.
   split; [reflexivity|]. rewrite leftmost_first. reflexivity.

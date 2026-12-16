@@ -210,6 +210,7 @@ Fixpoint copying (v : value) : copy_result :=
   | VVec _ vs | VInit vs => all vs
   | VOpt _ (Some v) | VExp _ _ _ v | VUnexpected v | VAlt _ v => copying v
   | VUniq None => CopyEmptyBox
+  | VUniq (Some (VPtr _)) => CopyMoved     (* a std::unique_ptr to a node has no copy *)
   | VUniq (Some v) => copying v
   | VMap _ _ _ rs => rows rs
   | VMoved | VUninit _ => CopyMoved
@@ -233,8 +234,23 @@ Fixpoint owns_storage (v : value) : bool :=
   | _ => false
   end.
 
+(* The same object: places that differ only in the generation they were taken in are the same. *)
+Definition same_place (p q : place) : bool :=
+  Nat.eqb (root p) (root q) &&
+  (fix go (a b : list step) := match a, b with
+     | [], [] => true
+     | x :: a, y :: b => match x, y with
+         | PField f, PField g => Pos.eqb f g
+         | PAlt i, PAlt j | PIdx i, PIdx j | PRow i, PRow j => Nat.eqb i j
+         | PSome, PSome | PError, PError | POwn, POwn => true
+         | _, _ => false
+         end && go a b
+     | _, _ => false
+     end) (path p) (path q).
+
 (* Defaulted operator==: memberwise, alternatives by index then value, owned
-   pointees by value. None: the comparison throws or is not defined. *)
+   pointees by value, pointers by the object they point to. None: the
+   comparison throws or is not defined. *)
 Fixpoint same_value (a b : value) : option bool :=
   let all := fix all (xs ys : list value) := match xs, ys with
     | [], [] => Some true
@@ -258,6 +274,8 @@ Fixpoint same_value (a b : value) : option bool :=
   | VUniq (Some x), VUniq (Some y) => same_value x y
   | VShared x, VShared y =>
       Some match x, y with Some i, Some j => Nat.eqb i j | None, None => true | _, _ => false end
+  | VPtr x, VPtr y =>
+      Some match x, y with Some p, Some q => same_place p q | None, None => true | _, _ => false end
   | VOrder x, VOrder y =>
       Some match x, y with Eq, Eq | Lt, Lt | Gt, Gt => true | _, _ => false end
   | VUnit, VUnit => Some true

@@ -796,6 +796,24 @@ Definition builder_at (N : heap) (c0 : nat) (ds : list definition) (L : core_lim
     lv = VSpan q first (List.length G) /\ root q < c0 /\ List.length before = first /\
     fetch N q = Some (VVec t (before ++ map enc_ty (rev G) ++ after)) /\ fits_size (List.length G) /\ every ty_fits G.
 
+(* The Builder is an object of its class, whatever its state: what a call of its members needs. *)
+Lemma builder_class : forall N c0 ds L G r St, builder_at N c0 ds L G r St -> has_class N (at_cell c0) C_Builder.
+Proof.
+  intros N c0 ds L G r St (g & b & pc & pl & lv & revision & q & first & t & before & after & Lk & Bo & _).
+  destruct Bo as (hints & vt & xt & dt & rt & _ & -> & _). eexists.
+  unfold fetch. cbn [root at_cell]. rewrite Lk. reflexivity.
+Qed.
+Lemma has_class_there : forall a d M c0 c, c0 <> a -> has_class ((a, d) :: M) (at_cell c0) c <-> has_class M (at_cell c0) c.
+Proof. intros a d M c0 c H. unfold has_class. rewrite fetch_there by exact H. reflexivity. Qed.
+Lemma has_class_extends : forall N M p c, has_class N p c -> extends N M -> has_class M p c.
+Proof. intros N M p c [fs F] X. exists fs. eapply fetch_extends; eassumption. Qed.
+Ltac builder_object :=
+  repeat rewrite has_class_there by lia;
+  match goal with H : builder_at ?N ?c0 _ _ _ _ _ |- has_class ?M (at_cell ?c0) _ =>
+    let X := fresh "X" in pose proof (builder_class _ _ _ _ _ _ _ H) as X; repeat rewrite has_class_there in X by lia;
+    first [exact X | eapply has_class_extends; [exact X | extends_tac]] end.
+#[export] Hint Extern 1 (has_class _ (at_cell _) _) => builder_object : kernel_objects.
+
 (* The level of BuilderFuel in the Builder of the cell c0: the calls it still allows. *)
 Definition level_at (M : heap) (c0 r : nat) : Prop :=
   fetch M (Place c0 None [PField F_fuel_; PField F_remaining_]) = Some (VInt (KU 32) (Z.of_nat r)).

@@ -37,14 +37,14 @@ Definition s_capacity := Eval vm_compute in kernel_sym "capacity_".
 
 (* FrameBuffer<T> for an element type t with sizeof(T) = width. *)
 Definition frame_run (refuse : nat -> nat -> bool) (t : rty) (width : Z) : positive -> list rv -> exec rv :=
-  heap_run kernel_program kernel_names kernel_layout refuse [("T"%string, t)] width natural_order kernel_functions.
+  heap_run kernel_names kernel_layout refuse [("T"%string, t)] width natural_order kernel_functions.
 
 Lemma natural_steady : forall near far, near <= far -> forall a b,
   follows (fun _ => True) near far (natural_order a b) (natural_order a b).
 Proof. intros near far L a b. apply (orders_natural (fun _ => True) near far). Qed.
 (* A member function runs as its body. *)
 Ltac frame_enter i :=
-  unfold frame_run; eapply (wp_heap_enter kernel_program kernel_names kernel_layout _ _ _ natural_order natural_steady kernel_functions i);
+  unfold frame_run; eapply (wp_heap_enter kernel_names kernel_layout _ _ _ natural_order natural_steady kernel_functions i);
   [vm_compute; reflexivity|].
 
 Definition function_of (i : positive) : func :=
@@ -52,14 +52,6 @@ Definition function_of (i : positive) : func :=
 Ltac function_body i :=
   let f := eval vm_compute in (function_of i) in
   replace (table_lookup i kernel_functions) with (Some f) by (vm_compute; reflexivity).
-(* Calls by name, resolved as the program's tables say. *)
-Ltac resolve_calls :=
-  repeat match goal with
-  | |- context [function_named ?fs ?sc ?f ?n] =>
-      let v := eval vm_compute in (function_named fs sc f n) in
-      replace (function_named fs sc f n) with v by (vm_compute; reflexivity)
-  end.
-
 #[local] Arguments wp : simpl never.
 #[local] Arguments chain : simpl never.
 #[local] Arguments ret : simpl never.
@@ -100,6 +92,7 @@ Ltac resolve_calls :=
 #[local] Arguments put : simpl never.
 #[local] Arguments drop : simpl never.
 #[local] Arguments span_of : simpl never.
+#[local] Arguments call_member : simpl never.
 
 (* The object, its storage and the representation. *)
 Definition frame (data : option nat) (size cap : nat) : value :=
@@ -187,6 +180,15 @@ Ltac go1 :=
   | |- wp (local (VSize _) _) _ _ _ => apply wp_local_plain; [discriminate|]
   end.
 Ltac go := repeat (first [go1 | progress cbn]; cbn).
+(* A call of a member function: the object, which is this one, and its class. *)
+Lemma wp_this : forall a (Q : state -> place -> Prop) E s, Q s (at_cell a) -> wp (pointed (VPtr (Some (at_cell a)))) Q E s.
+Proof. intros. apply wp_ret. assumption. Qed.
+Lemma wp_member : forall call c i a args fs M n (Q : state -> rv -> Prop) E, fetch M (at_cell a) = Some (VObj c fs) ->
+  wp (call i (RLoc (at_cell a) :: args)) Q E (State M n) -> wp (call_member call c i (RLoc (at_cell a)) args) Q E (State M n).
+Proof.
+  intros. unfold call_member. apply wp_chain. eapply wp_peek; [exact H|]. cbv beta iota. rewrite Pos.eqb_refl. assumption.
+Qed.
+Ltac member_call := repeat (first [go1 | apply wp_this | eapply wp_member; [fetch_tac |]]; cbn).
 Lemma slots_length : forall t xs cap, List.length xs <= cap -> exists ys, slots t xs cap = VVec t ys /\ List.length ys = cap.
 Proof. intros. eexists. split; [reflexivity|]. rewrite length_app, repeat_length. lia. Qed.
 
@@ -361,7 +363,7 @@ Proof.
   intros refuse t width M n a data xs cap W H.
   destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
   pose proof (holds_size _ _ _ _ _ _ _ H) as Hs. pose proof (holds_storage _ _ _ _ _ _ _ H) as Hb.
-  frame_enter fb_destructor. cbn. go. resolve_calls. cbn.
+  frame_enter fb_destructor. cbn. go. member_call. cbn.
   eapply wp_mono; [exact (frame_clear_spec refuse t width M n a data xs cap W H) | | intros ? ? []].
   intros [M0 n0] r [-> Hm]. cbn in Hm. subst M0. unfold stored.
   destruct data as [b|].
@@ -545,7 +547,7 @@ Proof.
   intros refuse t width M n a r k W B An G Wk.
   frame_enter fb_allocate. cbn. apply wp_chain.
   eapply wp_hinto_size_gives; [exact G | exact Wk |]. cbn. apply wp_local_plain; [discriminate|]. cbn. go.
-  resolve_calls. cbn.
+  member_call. cbn.
   eapply wp_mono; [exact (frame_max_size_spec refuse t width ((n, Cell 0 (VSize k)) :: M) (S n) W) | | intros ? ? []].
   intros [M1 n1] v [Hm [Hn ->]]. cbn in Hm, Hn. subst M1. go.
   pose proof (max_frame_word _ W) as Mw. assert (Mp : (0 <= max_frame width)%Z) by (unfold max_frame, sizeof_ok in *; apply Z.min_glb; [lia | apply Z.div_pos; lia]).

@@ -37,8 +37,7 @@ Local Open Scope exec_scope.
 #[local] Arguments put : simpl never.
 #[local] Arguments drop : simpl never.
 #[local] Arguments pointed : simpl never.
-#[local] Arguments function_named : simpl never.
-#[local] Arguments class_of : simpl never.
+#[local] Arguments call_member : simpl never.
 #[local] Arguments hmethod : simpl never.
 #[local] Arguments dereference_heap : simpl never.
 
@@ -47,7 +46,6 @@ Local Open Scope exec_scope.
 #[local] Arguments refreshed : simpl never.
 #[local] Arguments forwarding : simpl never.
 #[local] Arguments class_templates : simpl never.
-#[local] Arguments named : simpl never.
 #[local] Arguments blank : simpl never.
 Definition tb_try_emplace := Eval vm_compute in table_function "detail::OrderedTable::try_emplace".
 Definition tb_emplace := Eval vm_compute in table_function "detail::OrderedTable::emplace".
@@ -58,7 +56,8 @@ Ltac estep := repeat (first [ lazymatch goal with
   | |- wp (copy _ (VBool _)) _ _ _ => unfold copy
   | |- wp (pointed (VPtr (Some _))) _ _ _ => apply wp_pointed_cell
   | |- wp (hinto _ _ (RPair _ _) (RVal _)) _ _ _ => apply wp_hinto_value; unfold initialize end
-  | istep1 | progress rewrite ?Nat.eqb_refl | progress resolve_calls | resolve_named ]; cbn).
+  | istep1 | progress rewrite ?Nat.eqb_refl | settle_forwarding
+  | eapply wp_member; [ifetch |] ]; cbn).
 
 Lemma table_frame : forall dom ltb M M' a t, table_holds dom ltb M a t ->
   (forall c, In c (a :: cells t) -> lookup c M' = lookup c M) -> table_holds dom ltb M' a t.
@@ -182,7 +181,7 @@ Theorem table_emplace_spec : forall refuse tk tv less, steady less -> forall M n
      (emplaced dom ltb less M M2 a t x xv n) (unplaced dom ltb M M1 a t rk x [rv] xv) (State M n).
 Proof.
   intros refuse tk tv less St M n a t dom ltb kq rk x vq rv xv M1 M2 SW H B0 Len Dx Rk Fk Tk Sk Rv Mv Away.
- 
+  destruct (table_object _ _ _ _ _ H) as [g L]. assert (An : a < n) by exact (lookup_below _ _ _ _ B0 L).
   table_enter tb_emplace. cbn.
   destruct Rk as [-> | ->]; destruct Rv as [-> | ->]; estep.
   all: eapply wp_mono;

@@ -45,7 +45,7 @@ Local Open Scope exec_scope.
 #[local] Arguments put : simpl never.
 #[local] Arguments drop : simpl never.
 #[local] Arguments span_of : simpl never.
-#[local] Arguments function_named : simpl never.
+#[local] Arguments call_member : simpl never.
 #[local] Arguments class_of : simpl never.
 #[local] Arguments hmethod : simpl never.
 
@@ -106,13 +106,13 @@ Proof.
   eapply wp_compare_sizes; [exact Wk | exact W1 | reflexivity |]. cbn. go.
   destruct (Z.leb_spec (Z.of_nat k) (Z.of_nat cap)) as [Le|Gt]; cbn; go.
   - split; [reflexivity|]. split; [reflexivity|]. split; [lia|]. left. split; [lia | reflexivity].
-  - resolve_calls. cbn.
+  - member_call. cbn.
     eapply wp_mono; [exact (frame_allocate_spec refuse t width ((n, Cell 0 (VSize k)) :: M) (S n) a (RLoc (at_cell n)) k W
         ltac:(apply below_cons; [eapply below_later; [exact B | lia] | lia]) ltac:(lia) ltac:(cbn; apply fetch_top) Wk) | |
       intros [M3 n3] e [Hm3 [Hn3 ->]]; cbn in Hm3, Hn3; subst M3; cbn;
       split; [reflexivity|]; split; [lia|]; split; reflexivity].
     intros [M3 n3] v [Mk [Hn3 [b' [Hb1 [Hb2 [Hm3 ->]]]]]]. cbn in Hn3, Hb1, Hb2, Hm3. subst M3. go.
-    resolve_calls. cbn.
+    member_call. cbn.
     eapply wp_mono; [eapply (frame_relocate_spec refuse t width _ _ a data xs cap (at_cell n3) (at_cell n) b' 0
         (List.repeat vacant (k - List.length xs)) k W);
       [ eapply holds_moved; [exact H | look; reflexivity
@@ -152,7 +152,8 @@ Theorem frame_push_copy_spec : forall refuse t width M n a data xs cap q x,
      (fun s e => n <= next s /\ memory s = M /\ throws (RLoc q) x e) (State M n).
 Proof.
   intros refuse t width M n a data xs cap q x W H B F C Sx.
-  frame_enter fb_push_copy. cbn. go. resolve_calls. cbn.
+  destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
+  frame_enter fb_push_copy. cbn. go. member_call. cbn.
   eapply wp_mono; [exact (frame_append_spec refuse t width M n a data xs cap (RLoc q) x M W H B
                             (conj F (conj C eq_refl)) Sx I) | |].
   - intros s v [-> P]. go. split; [reflexivity | exact P].
@@ -169,7 +170,8 @@ Theorem frame_push_move_spec : forall refuse t width M n a data xs cap q x M1,
      (fun s e => n <= next s /\ memory s = M /\ throws (RMove q) x e) (State M n).
 Proof.
   intros refuse t width M n a data xs cap q x M1 W H B T Sx K.
-  frame_enter fb_push_move. cbn. go. resolve_calls. cbn.
+  destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
+  frame_enter fb_push_move. cbn. go. member_call. cbn.
   eapply wp_mono; [exact (frame_append_spec refuse t width M n a data xs cap (RMove q) x M1 W H B T Sx K) | |].
   - intros s v [-> P]. go. split; [reflexivity | exact P].
   - intros s e P. exact P.

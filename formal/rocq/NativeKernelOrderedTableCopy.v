@@ -37,8 +37,7 @@ Local Open Scope exec_scope.
 #[local] Arguments put : simpl never.
 #[local] Arguments drop : simpl never.
 #[local] Arguments pointed : simpl never.
-#[local] Arguments function_named : simpl never.
-#[local] Arguments class_of : simpl never.
+#[local] Arguments call_member : simpl never.
 #[local] Arguments hmethod : simpl never.
 #[local] Arguments dereference_heap : simpl never.
 
@@ -47,7 +46,6 @@ Local Open Scope exec_scope.
 #[local] Arguments refreshed : simpl never.
 #[local] Arguments forwarding : simpl never.
 #[local] Arguments class_templates : simpl never.
-#[local] Arguments named : simpl never.
 #[local] Arguments blank : simpl never.
 
 Definition tb_clone := Eval vm_compute in table_function "detail::OrderedTable::clone".
@@ -227,7 +225,7 @@ Ltac cstep1 :=
   | |- wp (hinto _ _ (RUniq _) (RMove _)) _ _ _ => eapply wp_hinto_uniq_move; [ifetch | oassign |]
   | _ => istep1
   end.
-Ltac cstep := repeat (first [cstep1 | progress rewrite ?Nat.eqb_refl | progress resolve_calls | resolve_named]; cbn).
+Ltac cstep := repeat (first [cstep1 | progress rewrite ?Nat.eqb_refl | settle_forwarding]; cbn).
 Definition clone_ok (refuse : nat -> nat -> bool) (tk tv : rty) (less : precedes) (t : tree) : Prop :=
   forall M n q sp p,
   fetch M q = Some (owner_of t) -> nodes_in M sp t -> below n M -> heights_ok t -> (depth t < 2 ^ 31)%Z -> copyable tk tv t ->
@@ -488,27 +486,47 @@ Proof.
     + exact Bu.
 Qed.
 
-(* The copy constructor's return type, detail::OrderedTable without template arguments, names no type in the
-   machine, so OrderedTable(const OrderedTable&) is undefined there: a defect of the model, not of the C++. *)
+(* OrderedTable(const OrderedTable&): a new table whose root owns a copy u' of the other's tree, in new cells. The
+   other table, and everything else that was there, is as it was; a failure leaves no new cell. *)
+Definition copy_constructed (M : heap) (u : tree) (n : nat) (s : state) (r : rv) : Prop :=
+  n <= next s /\ below (next s) (memory s) /\ exists u' L,
+  r = RVal (VObj s_table [(s_root, owner_of u')]) /\ copy_of u u' /\ memory s = M ++ L /\
+  map fst L = preorder u' /\ NoDup (preorder u') /\ Forall (fun c => n <= c) (preorder u') /\ nodes_in (memory s) None u'.
 Lemma copy_construct_kind : forall tk tv,
-  hkind kernel_names [("Key"%string, tk); ("Value"%string, tv)] (scope_of copy_construct_fn) (fn_return copy_construct_fn) = None.
+  hkind kernel_names [("Key"%string, tk); ("Value"%string, tv)] (scope_of copy_construct_fn) (fn_return copy_construct_fn) =
+  Some (ByValue (RClass s_table)).
 Proof. intros. vm_compute. reflexivity. Qed.
-Lemma ends_unique : forall A (m : exec A) s o1 o2, ends m s o1 -> ends m s o2 -> o1 = o2.
+Lemma wp_hinto_owner : forall refuse t u (Q : state -> value -> Prop) E s,
+  Q s (VUniq (owned u)) -> wp (hinto kernel_layout refuse (RUniq t) (RVal (VUniq (owned u)))) Q E s.
 Proof.
-  intros A m s o1 o2 [n1 R1] [n2 R2]. specialize (R1 (Nat.max n1 n2) (Nat.le_max_l _ _)). specialize (R2 (Nat.max n1 n2) (Nat.le_max_r _ _)).
-  rewrite R1 in R2. injection R2 as E. exact E.
+  intros refuse t u Q E s H. apply wp_hinto_value. unfold initialize. destruct u; cbn;
+    first [apply wp_ret; exact H | eapply wp_of_option; [reflexivity | exact H]].
 Qed.
-Theorem table_copy_construct_undefined : forall refuse tk tv less, steady less -> forall args s,
-  ends (table_run refuse tk tv less tb_copy_construct args) s Undefined.
+Theorem table_copy_construct_spec : forall refuse tk tv less, steady less -> forall M n b u dom ltb,
+  table_holds dom ltb M b u -> below n M -> copyable tk tv u ->
+  wp (table_run refuse tk tv less tb_copy_construct [RLoc (at_cell b)])
+     (copy_constructed M u n) (fun s e => memory s = M /\ copy_fails u e) (State M n).
 Proof.
-  intros refuse tk tv less St args s. unfold table_run.
-  apply (heap_ends kernel_program kernel_names kernel_layout refuse _ _ less St kernel_functions tb_copy_construct copy_construct_fn);
-    [vm_compute; reflexivity|].
-  exists 0. intros d _. unfold hrun. rewrite copy_construct_kind. reflexivity.
-Qed.
-Corollary table_copy_construct_no_spec : forall refuse tk tv less, steady less -> forall args s Q E,
-  ~ wp (table_run refuse tk tv less tb_copy_construct args) Q E s.
-Proof.
-  intros refuse tk tv less St args s Q E [o [H K]].
-  rewrite (ends_unique _ _ _ _ _ H (table_copy_construct_undefined refuse tk tv less St args s)) in K. exact K.
+  intros refuse tk tv less St M n b u dom ltb Hb B0 Cp.
+  destruct Hb as [[gb Lb] Nu NDu _ _ Bu]. destruct (balanced_parts _ Bu) as [HSu _].
+  assert (Du : (depth u < 2 ^ 31)%Z) by (pose proof (depth_word _ Bu); lia).
+  assert (Bn : b < n) by exact (lookup_below _ _ _ _ B0 Lb).
+  pose proof (fun c (I : In c (cells u)) => nodes_cells_below _ _ _ _ _ Nu B0 I) as Cb.
+  table_enter_as tb_copy_construct copy_construct_fn. cbn. cstep.
+  eapply wp_mono; [eapply (clone_spec _ _ _ _ St u _ (S n) (member (at_cell b) s_root) None None);
+    [ rewrite fetch_cons_other by (cbn; lia); rewrite (fetch_field _ _ _ _ _ _ Lb); reflexivity
+    | apply nodes_in_cons_out; [exact Nu | intro I; specialize (Cb _ I); lia]
+    | apply below_cons; [eapply below_le; [exact B0 | lia] | lia] | exact HSu | exact Du | exact Cp ]
+    | intros [M3 n3] r3 Post | intros [M3 n3] e3 Exc ].
+  2: { destruct Exc as [EM3 [_ Fu]]. cbn [memory next] in EM3 |- *. subst M3. cbn [popping memory next].
+       split; [reflexivity|]. exact (conj eq_refl Fu). }
+  destruct Post as [Hn3 [Bs3 [u' [L [-> [Cu' [EM3 [SpL [NDu' [Fu' Nu']]]]]]]]]]. cbn [memory next] in *. subst M3.
+  cbn [app] in *. rewrite owner_owned. cstep. apply wp_hinto_owner. cbn. cstep.
+  rewrite <- (owner_owned u').
+  assert (Iu' : forall c, In c (cells u') -> S n <= c).
+  { intros c I. apply (Permutation_in _ (Permutation_sym (preorder_cells u'))) in I. rewrite Forall_forall in Fu'. exact (Fu' c I). }
+  apply nodes_in_uncons in Nu'; [| intro I; specialize (Iu' _ I); lia].
+  unfold copy_constructed. cbn [memory next]. split; [lia|]. split; [exact (below_tail _ _ _ _ Bs3)|].
+  exists u', L. split; [reflexivity|]. split; [exact Cu'|]. split; [reflexivity|]. split; [exact SpL|]. split; [exact NDu'|].
+  split; [|exact Nu']. eapply Forall_impl; [|exact Fu']. cbv beta. intros c I. lia.
 Qed.

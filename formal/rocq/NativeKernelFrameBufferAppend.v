@@ -45,7 +45,7 @@ Local Open Scope exec_scope.
 #[local] Arguments put : simpl never.
 #[local] Arguments drop : simpl never.
 #[local] Arguments span_of : simpl never.
-#[local] Arguments function_named : simpl never.
+#[local] Arguments call_member : simpl never.
 #[local] Arguments class_of : simpl never.
 #[local] Arguments hmethod : simpl never.
 
@@ -88,7 +88,7 @@ Proof.
     | cbn; split; [lia |]; split; [reflexivity | exact Ht] ]).
   (* Full: check max_size, allocate size_ + 1, construct the new element, then relocate. *)
   all: assert (Ec : List.length xs = cap) by lia.
-  all: resolve_calls; cbn.
+  all: member_call; cbn.
   all: eapply wp_mono; [exact (frame_max_size_spec refuse t width M n W) | | intros ? ? []].
   all: intros [M2 n2] v [Hm2 [Hn2 ->]]; cbn in Hm2, Hn2; subst M2; go.
   all: eapply wp_compare_ints; [reflexivity | apply in_kind_size; exact W3 | apply in_range; cbn; lia | reflexivity |]; cbn; go.
@@ -99,7 +99,7 @@ Proof.
       apply in_kind_size; exact W4 | discriminate] | exact I |].
   all: cbv beta; go.
   all: eapply (wp_hinto_size_gives _ _ _ (S (List.length xs))); [cbn [gives]; unfold VSize; f_equal; lia | exact W4 |]; go.
-  all: resolve_calls; cbn.
+  all: member_call; cbn.
   all: (eapply wp_mono; [exact (frame_allocate_spec refuse t width ((n2, Cell 0 (VSize (S (List.length xs)))) :: M) (S n2) a
           (RLoc (at_cell n2)) (S (List.length xs)) W ltac:(apply below_cons; [eapply below_later; [exact B | lia] | lia])
           ltac:(lia) ltac:(cbn; apply fetch_top) W4) | |
@@ -120,7 +120,7 @@ Proof.
   all: split; [apply nth_error_repeat_snoc |]; split; [apply list_set_repeat_snoc |].
   all: cbn [memory next app]; rewrite put_cons_ne by lia; rewrite put_cons_ne by lia;
        rewrite put_app_new by (eapply lookup_none_below; [exact B1 | lia]); go.
-  all: resolve_calls; cbn.
+  all: member_call; cbn.
   all: (eapply wp_mono; [eapply (frame_relocate_spec refuse t width _ _ a data xs cap (at_cell n3) (at_cell n2) b' 0 [x]
           (S (List.length xs)) W);
           [ eapply holds_moved; [exact H | look; reflexivity

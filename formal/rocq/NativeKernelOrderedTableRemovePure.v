@@ -37,7 +37,6 @@ Local Open Scope exec_scope.
 #[local] Arguments put : simpl never.
 #[local] Arguments drop : simpl never.
 #[local] Arguments pointed : simpl never.
-#[local] Arguments function_named : simpl never.
 #[local] Arguments class_of : simpl never.
 #[local] Arguments hmethod : simpl never.
 #[local] Arguments dereference_heap : simpl never.
@@ -47,7 +46,6 @@ Local Open Scope exec_scope.
 #[local] Arguments refreshed : simpl never.
 #[local] Arguments forwarding : simpl never.
 #[local] Arguments class_templates : simpl never.
-#[local] Arguments named : simpl never.
 #[local] Arguments blank : simpl never.
 #[local] Arguments hrebalance : simpl never.
 #[local] Arguments rebalanced : simpl never.
@@ -340,7 +338,7 @@ Ltac rstep := repeat (first [ lazymatch goal with
   | |- popping _ _ _ _ => repeat (first [rewrite put_cons_ne by lia | rewrite put_cons_eq | rewrite drop_cons_ne by lia]);
       cbn [popping memory next generation]; split; [reflexivity|]
   end
-  | istep1 | progress rewrite ?Nat.eqb_refl | progress resolve_calls | resolve_named ]; cbn).
+  | istep1 | progress rewrite ?Nat.eqb_refl ]; cbn).
 Lemma low_branch : forall l a k v h r, (0 <= h < 2 ^ 29)%Z -> low l -> low r -> low (Branch l a k v h r).
 Proof. intros l a k v h r H Hl Hr. exact (conj H (conj Hl Hr)). Qed.
 (* Lookups and frames through put and drop, with the disequalities taken from the context before lia. *)

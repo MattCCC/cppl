@@ -158,13 +158,6 @@ Qed.
 Definition shift_proposition_rule := rule shift_proposition_spec.
 #[export] Hint Resolve shift_proposition_rule | 1 : kernel_specs.
 
-(* The overload for propositions does not take a term. *)
-Lemma term_object : forall t, exists n, enc_of_term t = VObj C_Term [(F_node, n)].
-Proof. intros []; eexists; first [apply enc_term_var | apply enc_term_lit | apply enc_term_prim | reflexivity]. Qed.
-Ltac term_overload :=
-  match goal with |- context [filter ?f ?cs] => lazymatch cs with [_] =>
-    let N := fresh in assert (N : filter f cs = []) by (match goal with |- context [enc_of_term ?t] => destruct (term_object t) as [? ->] end; reflexivity);
-    rewrite N; clear N; cbv iota end end.
 Lemma instantiate_spec : instantiate_refines.
 Proof.
   intros refuse a b b' t u k M m B A1 A2 A3 T U K0. bounded (term_size t) by j. revert a b b' t u k M m B A1 A2 A3 T U K0.

@@ -152,7 +152,7 @@ Proof. intros t H. apply term_copies, term_fits_iff, H. Qed.
 Lemma statement_copies : forall P, prop_fits P -> copying (enc_of_prop P) = CopyOk.
 Proof. intros P H. apply prop_copies, prop_fits_iff, H. Qed.
 Lemma boxed_statement_copies : forall P, prop_fits P -> copying (box (enc_of_prop P)) = CopyOk.
-Proof. intros P H. apply copies_box, statement_copies, H. Qed.
+Proof. intros P H. apply copies_box; [reflexivity | apply statement_copies, H]. Qed.
 Lemma tys_copy : forall ts, every ty_fits ts -> copying (V_types ts) = CopyOk.
 Proof. intros. eapply copies_vector_all; [apply ty_copies | assumption]. Qed.
 Lemma trees_copy : forall ts, every term_fits ts -> copying (V_terms ts) = CopyOk.

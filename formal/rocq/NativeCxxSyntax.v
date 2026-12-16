@@ -4,7 +4,8 @@
    pinned sources, inside Rocq: no host program proposes it. Names are kept as
    written; scopes, overloads, conversions, object lifetimes and the library
    are given their meaning by NativeCxxSemantics. A construct outside this
-   subset has no tree, and the parser refuses the file. *)
+   subset has no tree, and the parser refuses the file. NativeCxxElaboration
+   resolves the calls of a parsed tree and gives a tree again. *)
 From Stdlib Require Import ZArith List String Bool.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -61,6 +62,12 @@ Inductive expr : Type :=
 | ECast : cty -> expr -> expr                          (* static_cast<T>(e) *)
 | EExpand : expr -> expr                               (* e... *)
 | ELambda : list capture -> list param -> option cty -> stmt -> expr
+(* What overload resolution found for a call, by the function's number. The
+   parser makes neither: NativeCxxElaboration puts them where it resolved a
+   call. A member function has the object it is called on, `a` or with `->`
+   what `a` points to, and the number of the object's class. *)
+| EFunction : positive -> expr
+| EMethod (a : expr) (through : bool) (class function : positive) : expr
 
 with stmt : Type :=
 | SSkip : stmt

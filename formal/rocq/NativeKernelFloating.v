@@ -419,6 +419,7 @@ Ltac held_step :=
 Ltac aggregate :=
   lazymatch goal with
   | |- wp (initialize _ _ (RInt _) _) _ _ _ => fail
+  | |- wp (initialize _ _ _ (V_evaluator _)) _ _ _ => apply wp_initialize_same; [reflexivity | cbv beta iota]
   | |- wp (initialize _ _ _ ?v) _ _ _ => unfold V_result in *; held_step
   end.
 (* Conversions of values known to be in range, in the operation at hand. *)

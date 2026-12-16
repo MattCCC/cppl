@@ -143,8 +143,7 @@ Definition close_angle : parser unit := fun ts =>
 Fixpoint p_type (n : nat) : parser cty :=
   match n with
   | O => fail "fuel: type"
-  | S n =>
-      constant <-- accept_word "const" ;;
+  | S n => fun ts => (constant <-- accept_word "const" ;;
       base <-- on_word
         [("auto", ret TyAuto);
          ("decltype", expect "(" >> name <-- qualified ;; expect ")" >> ret (TyDecl name))] (fun ts =>
@@ -164,14 +163,13 @@ Fixpoint p_type (n : nat) : parser cty :=
                  else ret (TyName name [])) ts
             end
         end) ;;
-      type_suffix n (if constant then TyConst base else base)
+      type_suffix n (if constant then TyConst base else base)) ts
   end
 with p_type_args (n : nat) : parser (list cty) :=
   match n with
   | O => fail "fuel: type arguments"
-  | S n =>
-      t <-- p_type n ;;
-      when_punct "," (ts <-- p_type_args n ;; ret (t :: ts)) (close_angle >> ret [t])
+  | S n => fun ts => (t <-- p_type n ;;
+      when_punct "," (ts <-- p_type_args n ;; ret (t :: ts)) (close_angle >> ret [t])) ts
   end.
 
 Definition binary_table : list (string * (nat * binop)) :=
@@ -193,36 +191,33 @@ Definition punct_in {A} (table : list (string * A)) (ts : tokens) : option (A * 
 Fixpoint names_until_close (n : nat) : parser (list string) :=
   match n with
   | O => fail "fuel: names"
-  | S n =>
-      x <-- identifier ;;
-      when_punct "," (xs <-- names_until_close n ;; ret (x :: xs)) (expect "]" >> ret [x])
+  | S n => fun ts => (x <-- identifier ;;
+      when_punct "," (xs <-- names_until_close n ;; ret (x :: xs)) (expect "]" >> ret [x])) ts
   end.
 
 Fixpoint captures (n : nat) : parser (list capture) :=
   match n with
   | O => fail "fuel: captures"
-  | S n =>
-      let more c := when_punct "," (cs <-- captures n ;; ret (c :: cs)) (expect "]" >> ret [c]) in
+  | S n => fun ts => (let more c := when_punct "," (cs <-- captures n ;; ret (c :: cs)) (expect "]" >> ret [c]) in
       when_punct "]" (ret [])
         (when_word "this" (more CapThis)
            (expect "&" >> fun ts =>
               match ts with
               | TId x :: rest => more (CapRef x) rest
               | _ => more CapAllRef ts
-              end))
+              end))) ts
   end.
 
 Fixpoint p_params (n : nat) (p_default : parser expr) : parser (list param * list (option expr)) :=
   match n with
   | O => fail "fuel: parameters"
-  | S n =>
-      skip_attributes n >>
+  | S n => fun ts => (skip_attributes n >>
       t <-- p_type n ;;
       name <-- (fun ts => match ts with TId x :: rest => POk x rest | _ => POk "" ts end) ;;
       d <-- when_punct "=" (e <-- p_default ;; ret (Some e)) (ret None) ;;
       when_punct ","
         (rest <-- p_params n p_default ;; ret (Param t name :: fst rest, d :: snd rest))
-        (expect ")" >> ret ([Param t name], [d]))
+        (expect ")" >> ret ([Param t name], [d]))) ts
   end.
 Definition params (n : nat) (p_default : parser expr) : parser (list param * list (option expr)) :=
   when_punct ")" (ret ([], [])) (p_params n p_default).
@@ -230,6 +225,14 @@ Definition params (n : nat) (p_default : parser expr) : parser (list param * lis
 Fixpoint seq_of (l : list stmt) : stmt :=
   match l with [] => SSkip | [s] => s | s :: l => SSeq s (seq_of l) end.
 
+(* [dcl.constexpr]: an object declared constexpr is const. *)
+Fixpoint constant_declaration (s : stmt) : stmt :=
+  match s with
+  | SDecl (TyConst t) x i => SDecl (TyConst t) x i
+  | SDecl t x i => SDecl (if match t with TyRef _ | TyRRef _ => true | _ => false end then t else TyConst t) x i
+  | SSeq a b => SSeq (constant_declaration a) (constant_declaration b)
+  | _ => s
+  end.
 (* A declarator in statement position: a type followed by a name that an
    initializer or the end follows, or by a structured binding. *)
 Definition starts_declaration (n : nat) (ts : tokens) : bool :=
@@ -247,28 +250,29 @@ Definition starts_condition_declaration (n : nat) (ts : tokens) : bool :=
   | _ => false
   end.
 
+(* Every body waits for its tokens: an unapplied `p_list n` would otherwise
+   unfold through all of its fuel before the first token is looked at. *)
 Fixpoint p_expr (n : nat) : parser expr :=
   match n with
   | O => fail "fuel: expression"
-  | S n =>
-      c <-- p_binary n 1 ;;
+  | S n => fun ts => (c <-- p_binary n 1 ;;
       when_punct "?"
         (a <-- p_expr n ;; expect ":" >> b <-- p_expr n ;; ret (ECond c a b))
         (when_punct "=" (e <-- p_initializer n ;; ret (EAssign c e))
            (fun ts => match punct_in assign_table ts with
                       | Some (op, rest) => (e <-- p_expr n ;; ret (EOpAssign op c e)) rest
                       | None => POk c ts
-                      end))
+                      end))) ts
   end
 with p_initializer (n : nat) : parser expr :=
   match n with
   | O => fail "fuel: initializer"
-  | S n => when_punct "{" (es <-- p_list n "}" ;; ret (EList es)) (p_expr n)
+  | S n => fun ts => (when_punct "{" (es <-- p_list n "}" ;; ret (EList es)) (p_expr n)) ts
   end
 with p_binary (n : nat) (least : nat) : parser expr :=
   match n with
   | O => fail "fuel: binary"
-  | S n => l <-- p_unary n ;; p_binary_rest n least l
+  | S n => fun ts => (l <-- p_unary n ;; p_binary_rest n least l) ts
   end
 with p_binary_rest (n : nat) (least : nat) (l : expr) : parser expr :=
   match n with
@@ -294,33 +298,30 @@ with p_unary (n : nat) : parser expr :=
 with p_postfix (n : nat) (e : expr) : parser expr :=
   match n with
   | O => fail "fuel: postfix"
-  | S n =>
-      when_punct "(" (args <-- p_list n ")" ;; p_postfix n (ECall e args))
+  | S n => fun ts => (when_punct "(" (args <-- p_list n ")" ;; p_postfix n (ECall e args))
       (when_punct "[" (i <-- p_expr n ;; expect "]" >> p_postfix n (EIndex e i))
       (when_punct "." (f <-- identifier ;; p_postfix n (EMember e f))
       (when_punct "->" (f <-- identifier ;; p_postfix n (EArrow e f))
       (when_punct "..." (ret (EExpand e))
-        (ret e)))))
+        (ret e)))))) ts
   end
 with p_list (n : nat) (close : string) : parser (list expr) :=
   match n with
   | O => fail "fuel: arguments"
-  | S n => when_punct close (ret []) (p_items n close)
+  | S n => fun ts => (when_punct close (ret []) (p_items n close)) ts
   end
 with p_items (n : nat) (close : string) : parser (list expr) :=
   match n with
   | O => fail "fuel: arguments"
-  | S n =>
-      e <-- p_initializer n ;;
+  | S n => fun ts => (e <-- p_initializer n ;;
       when_punct ","
         (when_punct close (ret [e]) (es <-- p_items n close ;; ret (e :: es)))
-        (expect close >> ret [e])
+        (expect close >> ret [e])) ts
   end
 with p_primary (n : nat) : parser expr :=
   match n with
   | O => fail "fuel: primary"
-  | S n =>
-      when_punct "(" (e <-- p_expr n ;; expect ")" >> ret e)
+  | S n => fun ts => (when_punct "(" (e <-- p_expr n ;; expect ")" >> ret e)
       (when_punct "["
           (caps <-- captures n ;;
            expect "(" >>
@@ -348,45 +349,42 @@ with p_primary (n : nat) : parser expr :=
                   (es <-- p_list n "}" ;; ret (EBraced (TyName full args) es))
                   (ret (EId full args))) ts
       | _ => fail "expected an expression" ts
-      end)))
+      end)))) ts
   end
 (* Statements up to and including the closing brace. *)
 with p_stmts (n : nat) : parser stmt :=
   match n with
   | O => fail "fuel: statements"
-  | S n => when_punct "}" (ret SSkip)
+  | S n => fun ts => (when_punct "}" (ret SSkip)
              (s <-- p_stmt n ;; rest <-- p_stmts n ;;
-              ret (match rest with SSkip => s | _ => SSeq s rest end))
+              ret (match rest with SSkip => s | _ => SSeq s rest end))) ts
   end
 with p_block (n : nat) : parser stmt :=
   match n with
   | O => fail "fuel: block"
-  | S n => expect "{" >> s <-- p_stmts n ;; ret (SBlock s)
+  | S n => fun ts => (expect "{" >> s <-- p_stmts n ;; ret (SBlock s)) ts
   end
 with p_init (n : nat) : parser init :=
   match n with
   | O => fail "fuel: declarator"
-  | S n =>
-      when_punct "=" (e <-- p_initializer n ;; ret (IEq e))
+  | S n => fun ts => (when_punct "=" (e <-- p_initializer n ;; ret (IEq e))
       (when_punct "{" (es <-- p_list n "}" ;; ret (IBrace es))
       (when_punct "(" (es <-- p_list n ")" ;; ret (IParen es))
-        (ret INone)))
+        (ret INone)))) ts
   end
 with p_declaration (n : nat) : parser stmt :=
   match n with
   | O => fail "fuel: declaration"
-  | S n =>
-      t <-- p_type n ;;
+  | S n => fun ts => (t <-- p_type n ;;
       when_punct "["
         (xs <-- names_until_close n ;; expect "=" >> e <-- p_expr n ;; ret (SBind t xs e))
-        (p_declarators n t)
+        (p_declarators n t)) ts
   end
 with p_declarators (n : nat) (t : cty) : parser stmt :=
   match n with
   | O => fail "fuel: declarators"
-  | S n =>
-      x <-- identifier ;; i <-- p_init n ;;
-      when_punct "," (rest <-- p_declarators n t ;; ret (SSeq (SDecl t x i) rest)) (ret (SDecl t x i))
+  | S n => fun ts => (x <-- identifier ;; i <-- p_init n ;;
+      when_punct "," (rest <-- p_declarators n t ;; ret (SSeq (SDecl t x i) rest)) (ret (SDecl t x i))) ts
   end
 with p_condition (n : nat) : parser condition :=
   match n with
@@ -399,8 +397,7 @@ with p_condition (n : nat) : parser condition :=
 with p_if (n : nat) : parser stmt :=
   match n with
   | O => fail "fuel: if"
-  | S n =>
-      constant <-- accept_word "constexpr" ;;
+  | S n => fun ts => (constant <-- accept_word "constexpr" ;;
       expect "(" >>
       c <-- p_condition n ;;
       head <-- when_punct ";"
@@ -413,13 +410,12 @@ with p_if (n : nat) : parser stmt :=
       expect ")" >>
       a <-- p_stmt n ;;
       b <-- when_word "else" (p_stmt n) (ret SSkip) ;;
-      ret (SIf constant (fst head) (snd head) a b)
+      ret (SIf constant (fst head) (snd head) a b)) ts
   end
 with p_for (n : nat) : parser stmt :=
   match n with
   | O => fail "fuel: for"
-  | S n =>
-      expect "(" >>
+  | S n => fun ts => (expect "(" >>
       t <-- p_type n ;;
       names <-- when_punct "[" (names_until_close n) (x <-- identifier ;; ret [x]) ;;
       when_punct ":"
@@ -429,15 +425,14 @@ with p_for (n : nat) : parser stmt :=
          match names with
          | [x] => ret (SFor (SDecl t x i) c step s)
          | _ => fail "a loop counter is one name"
-         end)
+         end)) ts
   end
 with p_labels (n : nat) : parser (list label) :=
   match n with
   | O => fail "fuel: labels"
-  | S n =>
-      when_word "case" (e <-- p_expr n ;; expect ":" >> ls <-- p_labels n ;; ret (LCase e :: ls))
+  | S n => fun ts => (when_word "case" (e <-- p_expr n ;; expect ":" >> ls <-- p_labels n ;; ret (LCase e :: ls))
       (when_word "default" (expect ":" >> ls <-- p_labels n ;; ret (LDefault :: ls))
-        (ret []))
+        (ret []))) ts
   end
 with p_group (n : nat) : parser stmt :=
   match n with
@@ -450,29 +445,26 @@ with p_group (n : nat) : parser stmt :=
 with p_cases (n : nat) : parser (list (list label * stmt)) :=
   match n with
   | O => fail "fuel: cases"
-  | S n =>
-      when_punct "}" (ret [])
+  | S n => fun ts => (when_punct "}" (ret [])
         (ls <-- p_labels n ;;
          match ls with
          | [] => fail "expected a case"
          | _ => s <-- p_group n ;; rest <-- p_cases n ;; ret ((ls, s) :: rest)
-         end)
+         end)) ts
   end
 with p_handlers (n : nat) : parser (list (option cty * stmt)) :=
   match n with
   | O => fail "fuel: handlers"
-  | S n =>
-      when_word "catch"
+  | S n => fun ts => (when_word "catch"
         (expect "(" >>
          t <-- when_punct "..." (ret None) (t <-- p_type n ;; ret (Some t)) ;;
          expect ")" >> s <-- p_block n ;; rest <-- p_handlers n ;; ret ((t, s) :: rest))
-        (ret [])
+        (ret [])) ts
   end
 with p_stmt (n : nat) : parser stmt :=
   match n with
   | O => fail "fuel: statement"
-  | S n =>
-      skip_attributes n >>
+  | S n => fun ts => (skip_attributes n >>
       when_punct ";" (ret SSkip)
       (on_word
         [("if", p_if n);
@@ -489,12 +481,12 @@ with p_stmt (n : nat) : parser stmt :=
          ("try", s <-- p_block n ;; hs <-- p_handlers n ;; ret (STry s hs));
          ("using", x <-- identifier ;; expect "=" >> t <-- p_type n ;; expect ";" >> ret (SUsing x t));
          ("static_assert", skip_balanced 0 >> expect ";" >> ret SStaticAssert);
-         ("constexpr", s <-- p_declaration n ;; expect ";" >> ret s)]
+         ("constexpr", s <-- p_declaration n ;; expect ";" >> ret (constant_declaration s))]
         (fun ts =>
           if is_punct "{" ts then p_block n ts
           else if starts_declaration n ts then (s <-- p_declaration n ;; expect ";" >> ret s) ts
           else (e <-- p_expr n ;; expect ";" >> ret (SExpr e)) ts))
-
+) ts
   end.
 
 (* Declarations. *)
@@ -511,44 +503,41 @@ Record specifiers := Specs { sp_static : bool; sp_friend : bool }.
 Fixpoint p_specifiers (n : nat) (s : specifiers) : parser specifiers :=
   match n with
   | O => fail "fuel: specifiers"
-  | S n =>
-      skip_attributes n >>
+  | S n => fun ts => (skip_attributes n >>
       when_word "static" (p_specifiers n (Specs true (sp_friend s)))
       (when_word "friend" (p_specifiers n (Specs (sp_static s) true))
       (when_word "inline" (p_specifiers n s)
       (when_word "constexpr" (p_specifiers n s)
       (when_word "explicit" (p_specifiers n s)
       (when_word "__extension__" (p_specifiers n s)
-        (ret s))))))
+        (ret s))))))) ts
   end.
 
 Fixpoint p_template_params (n : nat) : parser (list string) :=
   match n with
   | O => fail "fuel: template parameters"
-  | S n =>
-      class_key <-- accept_word "class" ;;
+  | S n => fun ts => (class_key <-- accept_word "class" ;;
       (if class_key then ret true else accept_word "typename") >>
       accept "..." >>
       x <-- identifier ;;
       when_punct "=" (p_type n >> ret tt) (ret tt) >>
-      when_punct "," (xs <-- p_template_params n ;; ret (x :: xs)) (close_angle >> ret [x])
+      when_punct "," (xs <-- p_template_params n ;; ret (x :: xs)) (close_angle >> ret [x])) ts
   end.
 Fixpoint p_templates (n : nat) (acc : list string) : parser (list string) :=
   match n with
   | O => fail "fuel: template"
-  | S n => when_word "template"
+  | S n => fun ts => (when_word "template"
              (expect "<" >> xs <-- p_template_params n ;; p_templates n (acc ++ xs))
-             (ret acc)
+             (ret acc)) ts
   end.
 
 Fixpoint p_inits (n : nat) : parser (list (string * init)) :=
   match n with
   | O => fail "fuel: member initializers"
-  | S n =>
-      x <-- identifier ;;
+  | S n => fun ts => (x <-- identifier ;;
       i <-- when_punct "(" (es <-- p_list n ")" ;; ret (IParen es))
               (expect "{" >> es <-- p_list n "}" ;; ret (IBrace es)) ;;
-      when_punct "," (xs <-- p_inits n ;; ret ((x, i) :: xs)) (ret [(x, i)])
+      when_punct "," (xs <-- p_inits n ;; ret ((x, i) :: xs)) (ret [(x, i)])) ts
   end.
 
 (* The part of a function after its parameter list. *)
@@ -582,9 +571,8 @@ Definition p_operator_symbol : parser string := fun ts =>
 Fixpoint p_enum_items (n : nat) : parser (list string) :=
   match n with
   | O => fail "fuel: enumerators"
-  | S n =>
-      when_punct "}" (ret [])
-        (x <-- identifier ;; accept "," >> xs <-- p_enum_items n ;; ret (x :: xs))
+  | S n => fun ts => (when_punct "}" (ret [])
+        (x <-- identifier ;; accept "," >> xs <-- p_enum_items n ;; ret (x :: xs))) ts
   end.
 
 Definition class_qualified (cx : nesting) (name : string) : string :=
@@ -598,8 +586,8 @@ Definition single_alias a := Program [] [] [] [] [a].
 Fixpoint p_more_names (n : nat) : parser (list (string * init)) :=
   match n with
   | O => fail "fuel: declarators"
-  | S n => when_punct ";" (ret [])
-             (expect "," >> x <-- identifier ;; i <-- p_init n ;; xs <-- p_more_names n ;; ret ((x, i) :: xs))
+  | S n => fun ts => (when_punct ";" (ret [])
+             (expect "," >> x <-- identifier ;; i <-- p_init n ;; xs <-- p_more_names n ;; ret ((x, i) :: xs))) ts
   end.
 
 (* Fields and everything else a class declares. *)
@@ -634,8 +622,7 @@ Definition function_of (cx : nesting) (sp : specifiers) (templates : list string
 Fixpoint p_member (n : nat) (cx : nesting) : parser members :=
   match n with
   | O => fail "fuel: member"
-  | S n =>
-      templates <-- p_templates n [] ;;
+  | S n => fun ts => (templates <-- p_templates n [] ;;
       sp <-- p_specifiers n (Specs false false) ;;
       let self := last_component (cx_class cx) "" in
       on_word
@@ -686,13 +673,12 @@ Fixpoint p_member (n : nat) (cx : nesting) : parser members :=
                       then only_program (Program [] [] [] (map (fun f =>
                              Global (cx_prefix cx ++ fld_name f) (cx_file cx) (cx_internal cx) t (fld_init f)) fields) [])
                       else if sp_static sp then ([], fields, false, empty_program)
-                      else (fields, [], false, empty_program))))) ts))
+                      else (fields, [], false, empty_program))))) ts))) ts
   end
 with p_class (n : nat) (cx : nesting) (sp : specifiers) (templates : list string) : parser members :=
   match n with
   | O => fail "fuel: class"
-  | S n =>
-      name <-- identifier ;;
+  | S n => fun ts => (name <-- identifier ;;
       when_punct ";" (ret no_members)
         (expect "{" >>
          let full := class_qualified cx name in
@@ -700,20 +686,20 @@ with p_class (n : nat) (cx : nesting) (sp : specifiers) (templates : list string
          expect ";" >>
          let '(fields, statics, eq, inner) := all in
          ret (only_program (append_program
-           (Program [] [Class full (cx_template cx ++ templates) fields statics eq] [] [] []) inner)))
+           (Program [] [Class full (cx_template cx ++ templates) fields statics eq] [] [] []) inner)))) ts
   end
 with p_members (n : nat) (cx : nesting) : parser members :=
   match n with
   | O => fail "fuel: members"
-  | S n => when_punct "}" (ret no_members)
-             (a <-- p_member n cx ;; b <-- p_members n cx ;; ret (join_members a b))
+  | S n => fun ts => (when_punct "}" (ret no_members)
+             (a <-- p_member n cx ;; b <-- p_members n cx ;; ret (join_members a b))) ts
   end.
 
 Fixpoint namespace_path (n : nat) (acc : list string) : parser (list string) :=
   match n with
   | O => fail "fuel: namespace"
-  | S n => x <-- identifier ;;
-           when_punct "::" (namespace_path n (acc ++ [x])%list) (ret (acc ++ [x])%list)
+  | S n => fun ts => (x <-- identifier ;;
+           when_punct "::" (namespace_path n (acc ++ [x])%list) (ret (acc ++ [x])%list)) ts
   end.
 
 (* cppl::kernel itself adds no prefix; namespaces nested in it do. *)

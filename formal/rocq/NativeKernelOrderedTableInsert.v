@@ -37,8 +37,7 @@ Local Open Scope exec_scope.
 #[local] Arguments put : simpl never.
 #[local] Arguments drop : simpl never.
 #[local] Arguments pointed : simpl never.
-#[local] Arguments function_named : simpl never.
-#[local] Arguments class_of : simpl never.
+#[local] Arguments call_member : simpl never.
 #[local] Arguments hmethod : simpl never.
 #[local] Arguments dereference_heap : simpl never.
 
@@ -47,7 +46,6 @@ Local Open Scope exec_scope.
 #[local] Arguments refreshed : simpl never.
 #[local] Arguments forwarding : simpl never.
 #[local] Arguments class_templates : simpl never.
-#[local] Arguments named : simpl never.
 #[local] Arguments blank : simpl never.
 Definition tb_insert := Eval vm_compute in table_function "detail::OrderedTable::insert".
 Ltac settle_types :=
@@ -59,14 +57,13 @@ Ltac settle_types :=
   | |- context [forwarding ?f ?t] => let v := eval vm_compute in (forwarding f t) in
       replace (forwarding f t) with v by (vm_compute; reflexivity)
   end.
-Ltac resolve_named :=
+(* Whether a parameter of the function is a forwarding reference, decided once. *)
+Ltac settle_forwarding :=
   match goal with
-  | |- context [class_of ?P ?N ?c] => let v := eval vm_compute in (class_of P N c) in
-      replace (class_of P N c) with v by (vm_compute; reflexivity)
-  | |- context [named ?fs ?nm ?k] => let v := eval vm_compute in (named fs nm k) in
-      replace (named fs nm k) with v by (vm_compute; reflexivity)
   | |- context [forwarding ?f ?t] => let v := eval vm_compute in (forwarding f t) in
       replace (forwarding f t) with v by (vm_compute; reflexivity)
+  | |- context [forwarding ?n ?f ?t] => let v := eval vm_compute in (forwarding n f t) in
+      replace (forwarding n f t) with v by (vm_compute; reflexivity)
   end.
 Definition tb_node := Eval vm_compute in table_function "detail::OrderedTable::Node::constructor".
 Definition node_fn := Eval vm_compute in function_of tb_node.
@@ -245,13 +242,14 @@ Ltac istep1 :=
   | |- wp (load _) _ _ _ => eapply wp_load; [ifetch | first [reflexivity | eapply order_proper; eassumption] |]
   | |- wp (local (VObj _ _) _) _ _ _ => apply wp_local_plain; [intros o; discriminate |]
   | |- wp (new_cell _) _ _ _ => apply wp_new_cell
+  | |- wp (make_node _ _ _ _) _ _ _ => unfold make_node
   | |- wp (of_option ?o) _ _ _ =>
       first [eapply wp_of_option; [eassumption |]
             | let v := eval vm_compute in o in change o with v; eapply wp_of_option; [reflexivity |]]
   | |- wp (hassign _ _ _ (RVal (owner _))) _ _ _ => eapply wp_hassign_owner_value; [ifetch | oassign |]
   | _ => ostep1
   end.
-Ltac istep := repeat (first [istep1 | progress rewrite ?Nat.eqb_refl | progress resolve_calls | resolve_named]; cbn).
+Ltac istep := repeat (first [istep1 | progress rewrite ?Nat.eqb_refl | settle_forwarding]; cbn).
 (* Node(p, key, args...): the row built from the key and the element arguments, no children, height 1. *)
 Lemma node_ctor_spec : forall refuse tk tv less, steady less -> forall M n pq p rk xk rs xv M1 M2,
   fetch M pq = Some (VPtr (option_map at_cell p)) -> below n M ->

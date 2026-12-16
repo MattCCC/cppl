@@ -4,35 +4,39 @@
    NativeKernelText; no host tool proposes one. *)
 From Stdlib Require Import String List ZArith Bool.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxLexer NativeCxxParser NativeCxxValue
-  NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeKernelText.
+  NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxElaboration NativeKernelText.
 Import ListNotations.
 Local Open Scope string_scope.
 
+(* The elaborated program: every call of a function of the kernel names the
+   function that C++ overload resolution chooses for it. *)
+Definition kernel_source : checked program := Eval vm_compute in source_program kernel_sources.
 Definition kernel_program : program := Eval vm_compute in
-  match parse_files kernel_sources with POk p _ => p | PErr _ _ => empty_program end.
-Theorem kernel_program_is_source : parse_files kernel_sources = POk kernel_program nil.
-Proof. vm_cast_no_check (eq_refl (POk kernel_program (@nil token))). Qed.
+  match kernel_source with Fine p => p | Refused _ => empty_program end.
+(* No call of the kernel is without a viable function or ambiguous. *)
+Theorem kernel_program_is_source : source_program kernel_sources = Fine kernel_program.
+Proof. vm_cast_no_check (eq_refl (Fine kernel_program)). Qed.
 
 Definition kernel_names : names := Eval vm_compute in names_of kernel_program.
+Definition kernel_tables : tables := Eval vm_compute in program_tables kernel_program kernel_names.
 
 Definition layout := sym -> option (list (sym * rty * option value)).
 (* Member defaults and constants may name one another once. *)
 Definition bare_layout := Eval vm_compute in
-  layout_table kernel_program kernel_names (fun _ => None) (fun _ => None).
+  layout_table kernel_program kernel_names kernel_tables (fun _ => None) (fun _ => None).
 Definition bare_globals : list (string * value) := Eval vm_compute in
-  global_table kernel_program kernel_names (fun c => table_lookup c bare_layout).
+  global_table kernel_program kernel_names kernel_tables (fun c => table_lookup c bare_layout).
 Definition first_layout := Eval vm_compute in
-  layout_table kernel_program kernel_names (fun n => assoc n bare_globals) (fun c => table_lookup c bare_layout).
+  layout_table kernel_program kernel_names kernel_tables (fun n => assoc n bare_globals) (fun c => table_lookup c bare_layout).
 Definition kernel_globals : list (string * value) := Eval vm_compute in
-  global_table kernel_program kernel_names (fun c => table_lookup c first_layout).
+  global_table kernel_program kernel_names kernel_tables (fun c => table_lookup c first_layout).
 Definition kernel_layouts := Eval vm_compute in
-  layout_table kernel_program kernel_names (fun n => assoc n kernel_globals) (fun c => table_lookup c first_layout).
+  layout_table kernel_program kernel_names kernel_tables (fun n => assoc n kernel_globals) (fun c => table_lookup c first_layout).
 Definition kernel_layout : layout := fun c => table_lookup c kernel_layouts.
 Definition kernel_constants : dictionary value := Eval vm_compute in dictionary_of kernel_globals.
 Definition kernel_global (n : string) : option value := look kernel_constants n.
 
 Definition kernel_functions : list (positive * func) := Eval vm_compute in function_table kernel_program.
-Definition kernel_tables : tables := Eval vm_compute in program_tables kernel_program kernel_names.
 Definition kernel_function (i : positive) : option func := table_lookup i kernel_functions.
 
 (* One function, given what the functions it calls do. *)
