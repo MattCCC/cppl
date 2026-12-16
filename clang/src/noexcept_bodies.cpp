@@ -4,9 +4,11 @@
 #include "unsafe.hpp"
 
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 // A verified function declared not to throw (SPEC.md 33, T.26, Annex Z.34).
 // An exception that reaches the end of such a function does not leave it: the
@@ -14,10 +16,12 @@
 // postcondition, which is right for a function an exception leaves and wrong
 // for one it cannot, so the two are not mixed. A `throw` in such a body, and a
 // call of a function that is not declared not to throw, are refused by name,
-// reached or not: no exception freedom is proven here, and the normal
-// postcondition does not show it (SPEC.md EXCEPTCONCUR-002).
+// reached or not, but inside a `try` block whose `catch (...)` catches each: no
+// exception freedom is proven here, and the normal postcondition does not show
+// it (SPEC.md EXCEPTCONCUR-002).
 namespace cppl::clangbridge::detail {
 
+using bridge::children_of;
 using bridge::presumed_location;
 using bridge::take;
 
@@ -58,6 +62,9 @@ std::string line_of(CXCursor cursor) {
 
 CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data) {
     auto& scan = *static_cast<Scan*>(data);
+    if (scan.refusal.has_value()) {
+        return CXChildVisit_Break;
+    }
     const CXCursorKind kind = clang_getCursorKind(cursor);
     // Code an unsafe block holds is not verified code (SPEC.md 26); what the
     // projector declared is a clause, not code that runs; and the operand of
@@ -65,6 +72,9 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
     if (unsafe_marker_of(cursor, *scan.prefix).has_value() || kind == CXCursor_UnaryExpr ||
         (kind == CXCursor_VarDecl && !scan.prefix->empty() &&
          take(clang_getCursorSpelling(cursor)).starts_with(*scan.prefix))) {
+        return CXChildVisit_Continue;
+    }
+    if (scan_caught(cursor, visit, data)) {
         return CXChildVisit_Continue;
     }
     const std::string ends = "' is declared not to throw: an exception reaching its end would end the program "
@@ -87,6 +97,39 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
 }
 
 } // namespace
+
+bool scan_caught(CXCursor statement, CXCursorVisitor visitor, CXClientData data) {
+    const std::vector<CXCursor> parts =
+        clang_getCursorKind(statement) == CXCursor_CXXTryStmt ? children_of(statement) : std::vector<CXCursor>{};
+    if (parts.size() < 2) {
+        return false;
+    }
+    const std::vector<CXCursor> last = children_of(parts.back());
+    if (clang_getCursorKind(parts.back()) != CXCursor_CXXCatchStmt || last.size() != 1 ||
+        clang_getCursorKind(last.front()) != CXCursor_CompoundStmt) {
+        return false;
+    }
+    struct Lambdas {
+        CXCursorVisitor visitor;
+        CXClientData data;
+    };
+    Lambdas lambdas{visitor, data};
+    clang_visitChildren(
+        parts.front(),
+        [](CXCursor cursor, CXCursor, CXClientData held) {
+            if (clang_getCursorKind(cursor) != CXCursor_LambdaExpr) {
+                return CXChildVisit_Recurse;
+            }
+            const auto& scan = *static_cast<Lambdas*>(held);
+            clang_visitChildren(cursor, scan.visitor, scan.data);
+            return CXChildVisit_Continue;
+        },
+        &lambdas);
+    for (std::size_t index = 1; index < parts.size(); ++index) {
+        clang_visitChildren(parts[index], visitor, data);
+    }
+    return true;
+}
 
 std::optional<std::string> noexcept_escape(CXCursor function, CXCursor body, const std::string& prefix) {
     if (!declared_non_throwing(function, true)) {

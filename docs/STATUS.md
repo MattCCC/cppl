@@ -1347,9 +1347,10 @@ that the path cannot be reached; a `contradiction` written on that path
 proves it, and the body is then listed. Annex X CONSTRUCT-101 to CONSTRUCT-103 are verified in the
 subset matrix. Driven by `e2e_exceptions`, `negative_exceptions`, `e2e_exception_handlers`,
 `negative_exception_handlers` and `e2e_safety_subset`. Unwinding out of a verified body through the
-destructors of its locals is modeled (K.2, `e2e_exceptional_flow`). `PARTIAL` because
-function-try-blocks, a handler in a function declared not to
-throw, and exception-freedom claims (EXCEPTCONCUR-002) are not modeled.
+destructors of its locals is modeled (K.2, `e2e_exceptional_flow`). A function declared not to throw
+may throw and call what may inside a `try` block with a `catch (...)`
+(`negative_noexcept_bodies`). `PARTIAL` because function-try-blocks and
+exception-freedom claims (EXCEPTCONCUR-002) are not modeled.
 
 ---
 

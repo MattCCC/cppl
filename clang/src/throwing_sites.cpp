@@ -3,6 +3,7 @@
 #include "cppl/source/location.hpp"
 #include "dispatch.hpp"
 #include "lowering.hpp"
+#include "noexcept_bodies.hpp"
 #include "places.hpp"
 #include "signature.hpp"
 #include "types.hpp"
@@ -588,26 +589,31 @@ std::vector<Function::ExposedCall> BodyLowering::unsafe_throwing(const std::vect
 // (Function::throwing_sites): each one `throwing_sites` finds, a `throw` and a
 // standard-library operation included, but none in an unsafe block, which
 // `unsafe_throwing` reads, in a declaration the projector made, which never
-// runs, in an operand C++ does not evaluate, or in a parameter's default
-// argument, which the caller evaluates (SPEC.md EXCEPT-001, EXCEPTCONCUR-002).
+// runs, in an operand C++ does not evaluate, in a parameter's default argument,
+// which the caller evaluates, or where a `catch (...)` around it catches each
+// exception (SPEC.md EXCEPT-001, EXCEPTCONCUR-002).
 std::vector<Function::ExposedCall> BodyLowering::body_throwing_sites(CXCursor root) const {
     struct Scan {
         const BodyLowering* lowering;
         std::vector<Function::ExposedCall> sites;
+
+        static CXChildVisitResult visit(CXCursor cursor, CXCursor, CXClientData data) {
+            auto& found = *static_cast<Scan*>(data);
+            const std::string& prefix = found.lowering->invariant_prefix;
+            const CXCursorKind kind = clang_getCursorKind(cursor);
+            if (unsafe_marker_of(cursor, prefix).has_value() || kind == CXCursor_UnaryExpr || kind == CXCursor_ParmDecl ||
+                (kind == CXCursor_VarDecl && !prefix.empty() &&
+                 take(clang_getCursorSpelling(cursor)).starts_with(prefix))) {
+                return CXChildVisit_Continue;
+            }
+            if (scan_caught(cursor, visit, data)) {
+                return CXChildVisit_Continue;
+            }
+            return found.lowering->throwing_at(cursor, true, false, found.sites, 0);
+        }
     };
     Scan scan{this, {}};
-    const auto visit = [](CXCursor cursor, CXCursor, CXClientData data) {
-        auto& found = *static_cast<Scan*>(data);
-        const std::string& prefix = found.lowering->invariant_prefix;
-        const CXCursorKind kind = clang_getCursorKind(cursor);
-        if (unsafe_marker_of(cursor, prefix).has_value() || kind == CXCursor_UnaryExpr || kind == CXCursor_ParmDecl ||
-            (kind == CXCursor_VarDecl && !prefix.empty() &&
-             take(clang_getCursorSpelling(cursor)).starts_with(prefix))) {
-            return CXChildVisit_Continue;
-        }
-        return found.lowering->throwing_at(cursor, true, false, found.sites, 0);
-    };
-    clang_visitChildren(root, visit, &scan);
+    clang_visitChildren(root, Scan::visit, &scan);
     return std::move(scan.sites);
 }
 
