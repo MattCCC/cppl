@@ -70,9 +70,7 @@ void add_product(Product product, std::vector<Product>& found) {
 // The products of unknowns a normal term mentions, wherever it mentions them.
 void collect(const k::Term& term, std::vector<Product>& found) {
     if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
-        // Only a machine type's products are related here: the lemmas count in
-        // a machine type, and `@Z` has no range to bound a factor by.
-        if (k::is_arithmetic(primitive->op) && k::is_machine(primitive->type)) {
+        if (k::is_arithmetic(primitive->op)) {
             const auto read = k::polynomial(term, primitive->type, k::CoreLimits{});
             if (!read) {
                 return;
@@ -239,6 +237,10 @@ class Leaf {
                               ? product.factors.front()
                               : k::render_factors(type, {product.factors.begin(), product.factors.end() - 1});
         const k::Term& v = product.factors.back();
+        if (k::is_unbounded(type)) {
+            relate_exact(u, v);
+            return;
+        }
         const auto first = range(u, type);
         const auto second = range(v, type);
         if (!first || !second) {
@@ -457,7 +459,62 @@ class Leaf {
         wrapped_.built = false;
     }
 
+    // A nonnegative distance from a known endpoint. Each endpoint is only
+    // a candidate. The lemma application will prove the sign again.
+    std::optional<k::Term> distance(const k::Term& a, const k::Term& b) {
+        constexpr auto z = k::kMathInteger;
+        for (const bool reverse : {false, true}) {
+            const auto& low = reverse ? b : a;
+            const auto& high = reverse ? a : b;
+            if (detail::follows(refuter_, binders_, facts_, detail::at_most(z, low, high))) {
+                return detail::minus(z, high, low);
+            }
+        }
+        return std::nullopt;
+    }
+
+    void multiply_distances(const k::Term& first, const k::Term& second) {
+        if (const auto* lemma = lemmas_.natural_product()) {
+            const k::Term arguments[] = {first, second};
+            suppose(lemma->statement, lemma->proof, arguments);
+        }
+    }
+
+    // The signs of u and v give the product's sign. A strictly positive
+    // factor gives another bound by taking its distance from 1, likewise
+    // -1 for a negative factor. The resulting inequalities are linear in
+    // u, v and the monomial uv, even for an unbounded interval.
+    void relate_exact(const k::Term& u, const k::Term& v) {
+        constexpr auto z = k::kMathInteger;
+        const auto zero = detail::literal(z, 0);
+        const auto a = distance(u, zero);
+        const auto b = distance(v, zero);
+        if (!a || !b) {
+            return;
+        }
+        multiply_distances(*a, *b);
+        const auto one = detail::literal(z, 1);
+        if (detail::follows(refuter_, binders_, facts_, detail::at_most(z, one, *a))) {
+            multiply_distances(detail::minus(z, *a, one), *b);
+        }
+        if (u != v && detail::follows(refuter_, binders_, facts_, detail::at_most(z, one, *b))) {
+            multiply_distances(*a, detail::minus(z, *b, one));
+        }
+    }
+
     void compare(const k::IntType& type, const k::Term& common, const k::Term& lhs, const k::Term& rhs) {
+        if (k::is_unbounded(type)) {
+            const auto factor = distance(common, detail::literal(type, 0));
+            const auto difference = distance(lhs, rhs);
+            if (factor && difference) {
+                multiply_distances(*factor, *difference);
+                const auto one = detail::literal(type, 1);
+                if (detail::follows(refuter_, binders_, facts_, detail::at_most(type, one, *factor))) {
+                    multiply_distances(detail::minus(type, *factor, one), *difference);
+                }
+            }
+            return;
+        }
         const auto factor = range(common, type);
         if (!factor || factor->low < 0) {
             return;
@@ -610,6 +667,45 @@ class Leaf {
 };
 
 } // namespace
+
+std::vector<OperandRange> operand_ranges(Refuter& refuter, std::span<const kernel::Type> binders,
+                                         std::span<const kernel::ArithmeticFact> facts,
+                                         std::span<const kernel::Term> operands) {
+    std::vector<kernel::Proposition> premises;
+    for (const auto& fact : facts) {
+        premises.push_back(fact.proposition);
+    }
+    const auto system = kernel::arithmetic_system(refuter.context(), premises, kernel::Proposition::falsity(),
+                                                   kernel::CoreLimits{}, binders);
+    if (!system) {
+        return {};
+    }
+    const auto bounds = propagate(*system, false);
+    std::vector<OperandRange> result;
+    for (const auto& operand : operands) {
+        const auto type = kernel::type_of(refuter.context(), binders, operand);
+        if (!type || !type->is_integer()) {
+            continue;
+        }
+        const auto integer = type->integer_type();
+        Bound range;
+        if (kernel::is_machine(integer)) {
+            range = {kernel::minimum_value(integer), kernel::maximum_value(integer)};
+        }
+        for (std::size_t i = 0; i < bounds.size(); ++i) {
+            const auto& variable = system->variables[i];
+            if (variable.role == kernel::VariableRole::Value && variable.type == integer && variable.term == operand) {
+                range = bounds[i];
+                break;
+            }
+        }
+        if (range.low && range.high && *range.low <= *range.high && kernel::is_representable(integer, *range.low) &&
+            kernel::is_representable(integer, *range.high)) {
+            result.push_back({operand, integer, *range.low, *range.high});
+        }
+    }
+    return result;
+}
 
 std::optional<kernel::ProofTerm> nonlinear_evidence(Refuter& refuter, std::span<const kernel::Type> binders,
                                                     std::span<const kernel::ArithmeticFact> facts,

@@ -124,6 +124,8 @@ class Prover {
 
     std::optional<k::ProofTerm> by_product_sign(const k::Proposition& goal);
 
+    std::optional<k::ProofTerm> by_operand_cases(const k::Proposition& goal);
+
     std::shared_ptr<const std::vector<k::ArithmeticFact>> facts() const;
 
     const ScopeFound& scope() const;
@@ -219,6 +221,8 @@ class Prover {
     unsigned search_depth_ = 0;
     std::size_t product_splits_ = 0;
     std::size_t product_open_ = 0;
+    std::size_t operand_branches_ = 0;
+    std::size_t operand_depth_ = 0;
     std::size_t quantified_attempts_ = 0;
     std::size_t quantified_open_ = 0;
     std::size_t existential_attempts_ = 0;

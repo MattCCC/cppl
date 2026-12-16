@@ -8,6 +8,7 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
 
 #include <cstdint>
@@ -16,6 +17,53 @@
 #include <vector>
 
 using namespace arithmetic_test_detail;
+
+// SPEC: CXXTYPE-011, INDUCT-001, ARITH-007
+CPPL_TEST(exact_products_are_ordered_by_the_sign_of_the_multiplier) {
+    const auto z = k::kMathInteger;
+    const auto x = var(0);
+    const auto y = var(1);
+    const auto n = var(2);
+    const auto zero = lit(z, 0);
+    const auto ordered = holds(k::PrimOp::Less, z, x, y);
+    const auto positive = holds(k::PrimOp::Less, z, zero, n);
+    const auto conclusion = holds(k::PrimOp::Less, z, mul(z, x, n), mul(z, y, n));
+    CPPL_CHECK(proven(closed(z, 3, {ordered, positive}, conclusion)));
+    CPPL_CHECK(not_accepted_from_automation(closed(z, 3, {ordered}, conclusion)));
+    CPPL_CHECK(proven(closed(z, 1, {}, holds(k::PrimOp::LessEqual, z, zero, mul(z, x, x)))));
+    CPPL_CHECK(not_accepted_from_automation(closed(z, 1, {}, holds(k::PrimOp::Less, z, zero, mul(z, x, x)))));
+}
+
+CPPL_TEST(symbolic_divisor_is_specialized_only_under_checked_bounds) {
+    for (const auto integer : {kU32, kI32, k::kMathInteger}) {
+        const auto x = var(0);
+        const auto d = var(1);
+        const auto q = binary(k::PrimOp::Quotient, integer, x, d);
+        const auto r = binary(k::PrimOp::Remainder, integer, x, d);
+        const auto lower = holds(k::PrimOp::LessEqual, integer, lit(integer, 2), d);
+        const auto upper = holds(k::PrimOp::LessEqual, integer, d, lit(integer, 5));
+        const auto identity = equal(integer, add(integer, mul(integer, q, d), r), x);
+        CPPL_CHECK(proven(closed(integer, 2, {lower, upper}, identity)));
+        const auto wrong = equal(integer, mul(integer, q, d), x);
+        CPPL_CHECK(not_accepted_from_automation(closed(integer, 2, {lower, upper}, wrong)));
+    }
+}
+
+// SPEC: FLOAT-002, FLOAT-003. Adjacent integer inputs can round to
+// the same binary32 value. The next one must not inherit that bound.
+CPPL_TEST(rounded_integer_upper_bound_has_the_rounded_endpoint) {
+    const auto format = k::FloatFormat::Binary32;
+    const k::Type floating{k::FloatType{format}};
+    const auto rounded = k::Term::float_primitive(k::FloatOp::FOfInt, floating, {var(0)});
+    const auto endpoint = k::Term::float_literal(format, 0x4b800000U);
+    const auto at_most = k::Proposition::equality(
+        type(k::kBoolean), k::Term::float_primitive(k::FloatOp::FLe, floating, {rounded, endpoint}), lit(k::kBoolean, 1));
+    const auto up_to = [&](int bound) {
+        return closed(kI32, 1, {holds(k::PrimOp::LessEqual, kI32, var(0), lit(kI32, bound))}, at_most);
+    };
+    CPPL_CHECK(proven(up_to(16777217)));
+    CPPL_CHECK(not_accepted_from_automation(up_to(16777218)));
+}
 
 // -----------------------------------------------------------------------------
 // Closed arithmetic facts and machine-range reasoning.

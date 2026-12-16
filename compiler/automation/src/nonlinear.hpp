@@ -2,13 +2,28 @@
 
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "refuter.hpp"
 
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace cppl::automation {
+
+// Hints from interval propagation, never hypotheses. Even at an endpoint
+// the proof must establish the exact value before it can substitute it.
+struct OperandRange {
+    kernel::Term term;
+    kernel::IntType type;
+    kernel::Wide low;
+    kernel::Wide high;
+};
+
+[[nodiscard]] std::vector<OperandRange> operand_ranges(Refuter& refuter, std::span<const kernel::Type> binders,
+                                                       std::span<const kernel::ArithmeticFact> facts,
+                                                       std::span<const kernel::Term> operands);
 
 // Evidence for `goal`, an equality of integers or `False` standing under
 // `binders` with `facts` in scope, where linear arithmetic alone does not

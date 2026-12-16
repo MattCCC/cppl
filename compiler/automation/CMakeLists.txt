@@ -7,6 +7,7 @@ add_library(cppl_automation STATIC
     src/arithmetic.cpp
     src/arithmetic_rewriting.cpp
     src/arithmetic_premises.cpp
+    src/operand_cases.cpp
     src/boolean_cases.cpp
     src/selections.cpp
     src/decided_cases.cpp

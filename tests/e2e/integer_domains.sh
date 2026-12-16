@@ -10,6 +10,15 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/integer-domains.XXXXXX")
 for standard in c++17 c++20 c++23; do
+    "$CPPL" "-std=$standard" -ffp-contract=off "$FIXTURES/exact_products.cpp" -o "$run/products" \
+        --cppl-trust-report "--cppl-emit-projection=$run/products.cpp" > "$run/products.report"
+    grep -Eq '^Laws proven: +3$' "$run/products.report"
+    grep -Eq '^Function contracts proven: +3$' "$run/products.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/products.report"
+    "$run/products"
+    "$CLANG" "-std=$standard" -ffp-contract=off -x c++-cpp-output -pedantic-errors -Werror \
+        "$run/products.cpp" -o "$run/products.erased"
+    "$run/products.erased"
     "$CPPL" "-std=$standard" "$FIXTURES/integer_domains.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     grep -Eq '^Laws proven: +14$' "$run/report"

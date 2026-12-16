@@ -3,6 +3,7 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 
 #include <cstddef>
@@ -12,6 +13,14 @@
 #include <vector>
 
 namespace cppl::automation {
+
+struct IntegerBounds {
+    kernel::IntType type;
+    kernel::Term low;
+    kernel::Term high;
+    kernel::ProofTerm below;
+    kernel::ProofTerm above;
+};
 
 // What a use of the float lemma table needs of the proof search it runs in:
 // the context, whose evaluation decides a closed premise; the premises in
@@ -23,6 +32,7 @@ struct FloatSearch {
     std::function<std::vector<kernel::Proposition>()> premises;
     std::span<const kernel::Type> binders;
     std::function<std::optional<kernel::ProofTerm>(const kernel::Proposition&)> prove;
+    std::function<std::optional<IntegerBounds>(const kernel::Term&)> integer_bounds;
 };
 
 // What one proof search has spent on rows: the rows instantiated, those whose

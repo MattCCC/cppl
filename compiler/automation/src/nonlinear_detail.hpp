@@ -222,12 +222,16 @@ class Lemmas {
     //     forall f g h : T. 0 <= f -> f <= N -> C <= g -> g <= h -> h <= D -> f*g <= f*h
     [[nodiscard]] const Lemma* ordered(const Monotone& lemma);
 
+    // At @Z, forall a >= 0, forall n >= 0, 0 <= a*n.
+    [[nodiscard]] const Lemma* natural_product();
+
   private:
     Refuter& refuter_;
     std::map<Monotone, std::optional<Lemma>> monotone_;
     std::map<Rectangle, std::optional<Lemma>> rectangles_;
     std::map<Rectangle, std::optional<Lemma>> squares_;
     std::map<Monotone, std::optional<Lemma>> ordered_;
+    std::optional<Lemma> natural_product_;
 };
 
 } // namespace cppl::automation::detail
