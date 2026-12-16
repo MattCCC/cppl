@@ -1923,9 +1923,9 @@ since an exception reaching its end calls `std::terminate`. Otherwise it
 becomes `vir::ExceptionalEdge`, which the conditions walk walks as two paths
 from one state, and which has no term, so a body holding one is never unfolded.
 The edge maps onto the resource program's node with one `Normal` and one
-`Exceptional` edge (`resource/include/cppl/resource/program.hpp`). A site the
-statement edge does not cover, such as one in a condition, stays refused by
-name, as is one inside a `try` block. A function declared not to throw may
+`Exceptional` edge (`resource/include/cppl/resource/program.hpp`). The
+condition of an `if`, a loop or a `switch` and an unsafe block have such an edge
+too. A site no edge covers is refused by name. A function declared not to throw may
 throw inside a `try` block with a `catch (...)`, and an exception leaving a
 constructor is modeled within the limits `STATUS.md` names. The function-try-block of a constructor or a destructor, and exception-freedom claims, are not yet modeled.
 
