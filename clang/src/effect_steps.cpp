@@ -22,18 +22,22 @@ namespace cppl::clangbridge::detail {
 using bridge::children_of;
 using bridge::strip_parens;
 
-std::optional<Expr> BodyLowering::lower_loop_condition(CXCursor condition, const Branch& when_true,
-                                                       const Branch& when_false, const Locals& locals, unsigned depth) {
-    const std::optional<std::vector<EffectEvent>> events = condition_effects(condition, locals);
-    if (!events) {
-        return std::nullopt;
-    }
-    if (events->empty()) {
-        return lower_condition(condition, when_true, when_false, locals, depth);
-    }
-    return lower_effects(*events, 0, locals, depth, [&](const Locals& state) {
-        return lower_condition(condition, when_true, when_false, state, depth + 1);
-    });
+std::optional<Expr> BodyLowering::lower_loop_condition(CXCursor condition, const Continuation& next,
+                                                       const Branch& when_true, const Branch& when_false,
+                                                       const Locals& locals, unsigned depth) {
+    const Decide decide = [&](const Branch& taken, const Branch& untaken) -> std::optional<Expr> {
+        const std::optional<std::vector<EffectEvent>> events = condition_effects(condition, locals);
+        if (!events) {
+            return std::nullopt;
+        }
+        if (events->empty()) {
+            return lower_condition(condition, taken, untaken, locals, depth);
+        }
+        return lower_effects(*events, 0, locals, depth, [&](const Locals& state) {
+            return lower_condition(condition, taken, untaken, state, depth + 1);
+        });
+    };
+    return lower_deciding(condition, next, locals, depth, when_true, when_false, decide);
 }
 
 // The effects `events` lists from `index` on, each lowered as its own step in

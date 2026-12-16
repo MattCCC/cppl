@@ -513,7 +513,8 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             lowering.unconfined.insert(named);
         }
     }
-    function.unsafe_throwing = lowering.unsafe_throwing(unsafe_blocks, true);
+    function.unsafe_throwing =
+        lowering.unsafe_throwing(uncaught_unsafe_blocks(members[body_index], invariant_prefix), true);
     function.throwing_sites = lowering.body_throwing_sites(scanned);
     // A selected default member initializer stands in the class, outside the
     // constructor's definition.

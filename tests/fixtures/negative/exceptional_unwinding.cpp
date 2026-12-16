@@ -136,10 +136,12 @@ verified unsigned looped_held(unsigned value)
 verified unsigned conditioned(unsigned value)
     ensures (result == value)
 {
-    Lock lock{0u};
+    Lock lock{1u};
     if (throwing(value) > 2u) {
+        lock.held = 0u;
         return value;
     }
+    lock.held = 0u;
     return value;
 }
 

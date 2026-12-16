@@ -131,6 +131,27 @@ bool scan_caught(CXCursor statement, CXCursorVisitor visitor, CXClientData data)
     return true;
 }
 
+std::vector<CXCursor> uncaught_unsafe_blocks(CXCursor body, const std::string& prefix) {
+    struct Search {
+        const std::string* prefix;
+        std::vector<CXCursor> found;
+
+        static CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data) {
+            auto& search = *static_cast<Search*>(data);
+            if (unsafe_marker_of(cursor, *search.prefix).has_value()) {
+                search.found.push_back(cursor);
+                return CXChildVisit_Continue;
+            }
+            return scan_caught(cursor, visit, data) ? CXChildVisit_Continue : CXChildVisit_Recurse;
+        }
+    };
+    Search search{&prefix, {}};
+    if (Search::visit(body, clang_getNullCursor(), &search) == CXChildVisit_Recurse) {
+        clang_visitChildren(body, Search::visit, &search);
+    }
+    return std::move(search.found);
+}
+
 std::optional<std::string> noexcept_escape(CXCursor function, CXCursor body, const std::string& prefix) {
     if (!declared_non_throwing(function, true)) {
         return std::nullopt;

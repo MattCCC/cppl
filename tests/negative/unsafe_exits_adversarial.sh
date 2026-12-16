@@ -78,31 +78,11 @@ positive() {
     echo "unsafe_exits_adv_members.cpp:$1: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Positive'"
 }
 
-# unwound <line:column> <function> <reason>: the body is refused, since an
-# exception may leave it where it is not modeled.
+# unwound <function>: an exception leaving the block runs the destructor of the
+# lock alive there, or of the one a constructor constructed, at a value nothing
+# shows its precondition of.
 unwound() {
-    echo "unsafe_exits_adv_unwinding.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: $3"
-}
-
-# What follows the site of a constructor holding a lock already constructed.
-under_construction="where a base or a member of the object it constructs may already be initialized, and that call is not shown not to end by an exception, which would run that object's destructor where nothing shows what it is handed; evaluate it in an earlier statement (SPEC.md CLASS-005, CLASS-020, TRUST.md TCB-EXCEPT-003)"
-
-# exposed <line:column> <function> <callee> <line>: the call may end by an
-# exception while the lock is alive.
-exposed() {
-    unwound "$1" "$2" "it calls '$3' at line $4 while local 'lock' is alive, and that call is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)"
-}
-
-# hidden <line:column> <function> <what> <line>: what Clang runs there, which
-# no call in the block spells, may end by an exception while the lock is alive.
-hidden() {
-    echo "unsafe_exits_adv_hidden.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: it calls '$3' at line $4 while local 'lock' is alive, and that call is not shown not to end by an exception"
-}
-
-# unread <line:column> <function> <what> <line>: what the block runs there is
-# no construct this implementation reads as unable to throw.
-unread() {
-    echo "unsafe_exits_adv_unread.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: it runs $3 at line $4 while local 'lock' is alive, and that is not shown not to end by an exception, which would run the destructor of 'lock' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)"
+    echo "error [kernel-rejection]: call-site precondition for '$1 -> Lock::~Lock' is not proven"
 }
 
 # revoked <line:column> <function> <block line>: the read after the block
@@ -156,16 +136,16 @@ for standard in c++17 c++20; do
 
     # SPEC: CLASS-004, CLASS-005, EXCEPT-001
     # The block throws, or calls what may, or allocates, while the lock is
-    # alive, a local or a member of the object under construction. A call
-    # outside a block that may end by an exception runs the lock's destructor
-    # while it holds 1 (Annex K.2).
+    # alive, a local or a member of the object under construction: the
+    # exception runs the lock's destructor, as that of a call outside a block
+    # does (Annex K.2).
     refuse unsafe_exits_adv_unwinding "$standard" \
-        "$(unwound 31:19 direct "the unsafe block at $FIXTURES/unsafe_exits_adv_unwinding.cpp:35 throws at line 37 while local 'lock' is alive, which would run its destructor as the exception leaves its scope, which is not modeled (SPEC.md CLASS-005, EXCEPT-001)")" \
-        "$(exposed 44:19 nested risky 49)" \
+        "$(unwound direct)" \
+        "$(unwound nested)" \
         "unsafe_exits_adv_unwinding.cpp:59:5: error [kernel-rejection]: call-site precondition for 'called -> Lock::~Lock' is not proven" \
-        "$(exposed 64:19 allocated 'operator new' 69)" \
+        "$(unwound allocated)" \
         "unsafe_exits_adv_unwinding.cpp:82:9: error [kernel-rejection]: call-site precondition for 'Made::Made -> Lock::~Lock' is not proven" \
-        "$(unwound 91:14 Blocked::Blocked "it calls 'risky' at line 95 $under_construction")"
+        "$(unwound Blocked::Blocked)"
 
     # SPEC: CLASS-005, EXCEPT-001
     # What Clang runs that no call spells may throw: a cast, a typeid, a
@@ -173,13 +153,13 @@ for standard in c++17 c++20; do
     # default argument outside a block that may throw runs the lock's
     # destructor while it holds 1 (Annex K.2).
     refuse unsafe_exits_adv_hidden "$standard" \
-        "$(hidden 78:19 cast_held dynamic_cast 83)" \
-        "$(hidden 89:19 typeid_held typeid 95)" \
-        "$(hidden 101:19 defaulted_held thrower 35)" \
-        "$(hidden 112:19 initialized_held thrower 40)" \
-        "$(hidden 124:19 temporary_held Raising::~Raising 129)" \
-        "unsafe_exits_adv_hidden.cpp:135:19: error [unsupported-semantics]: verified function 'local_held' has a body this implementation cannot state as a value: it runs the initialization of an object of class 'Raising' at line 140 while local 'lock' is alive, and that is not shown not to end by an exception" \
-        "$(hidden 147:19 dispatched_held Shape::sides 152)" \
+        "$(unwound cast_held)" \
+        "$(unwound typeid_held)" \
+        "$(unwound defaulted_held)" \
+        "$(unwound initialized_held)" \
+        "$(unwound temporary_held)" \
+        "$(unwound local_held)" \
+        "$(unwound dispatched_held)" \
         "unsafe_exits_adv_hidden.cpp:179:5: error [kernel-rejection]: call-site precondition for 'argued_held -> Lock::~Lock' is not proven"
 
     # SPEC: CLASS-005, EXCEPT-001
@@ -188,32 +168,32 @@ for standard in c++17 c++20; do
     # a tuple's 'get', a capture's copy, a member's or base's constructor, a
     # constructor template, a closure's copy, a specialization of a class
     # template, a conversion a braced list applies and a 'thread_local'
-    # initialized on its first use, is refused by name, in the block, through
+    # initialized on its first use, runs the destructor, in the block, through
     # a function whose block holds it and in a constructor's block.
     refuse unsafe_exits_adv_unread "$standard" \
-        "$(unread 121:19 deleted_held "a 'delete'" 126)" \
-        "$(unread 132:19 member_held "the initialization of an object of class 'Holder'" 137)" \
-        "$(unread 144:19 base_held "the initialization of an object of class 'Heir'" 149)" \
-        "$(unread 156:19 argument_held "the initialization of an object of class 'Outer'" 161)" \
-        "$(unread 168:19 ranged_held "a range-based 'for'" 173)" \
-        "$(unread 181:19 bound_held "a structured binding" 187)" \
-        "$(unread 194:19 captured_held "a lambda expression" 199)" \
-        "$(unread 250:19 templated_held "the initialization of an object of class 'Templated'" 255)" \
-        "$(unread 275:19 closure_held "the initialization of a lambda's closure" 280)" \
-        "unsafe_exits_adv_unread.cpp:296:19: error [unsupported-semantics]: verified function 'specialized_held' has a body this implementation cannot state as a value: it calls 'thrower' at line 293 while local 'lock' is alive, and that call is not shown not to end by an exception" \
-        "$(unread 317:19 raises_held "the initialization of an object of class 'Raises'" 322)" \
-        "$(unread 337:19 converted_held "a conversion a braced list may apply to a value of class 'Conv'" 342)" \
-        "$(unread 357:19 lazy_held "the initialization of the 'thread_local' 'lazy' on its first use" 362)" \
-        "$(unread 410:19 member_lazy_held "the initialization of the 'thread_local' 'member_tl' on its first use" 415)" \
-        "$(unread 423:19 later_held "the initialization of the 'thread_local' 'later_tl' on its first use" 428)" \
-        "$(unread 438:19 elsewhere_held "the initialization of the 'thread_local' 'elsewhere_tl' on its first use" 443)" \
-        "$(unread 452:19 templated_tl_held "the initialization of the 'thread_local' 'templated_tl' on its first use" 457)" \
-        "$(unread 472:19 partial_tl_held "the initialization of the 'thread_local' 'chosen_tl' on its first use" 477)" \
-        "$(unread 483:19 explicit_tl_held "the initialization of the 'thread_local' 'chosen_tl' on its first use" 488)" \
-        "$(unread 375:19 morphed_held "a conversion a braced list may apply to a value of class 'Morph'" 380)" \
-        "$(unread 389:19 inherited_held "a conversion a braced list may apply to a value of class 'Inheriting'" 394)" \
+        "$(unwound deleted_held)" \
+        "$(unwound member_held)" \
+        "$(unwound base_held)" \
+        "$(unwound argument_held)" \
+        "$(unwound ranged_held)" \
+        "$(unwound bound_held)" \
+        "$(unwound captured_held)" \
+        "$(unwound templated_held)" \
+        "$(unwound closure_held)" \
+        "$(unwound specialized_held)" \
+        "$(unwound raises_held)" \
+        "$(unwound converted_held)" \
+        "$(unwound lazy_held)" \
+        "$(unwound member_lazy_held)" \
+        "$(unwound later_held)" \
+        "$(unwound elsewhere_held)" \
+        "$(unwound templated_tl_held)" \
+        "$(unwound partial_tl_held)" \
+        "$(unwound explicit_tl_held)" \
+        "$(unwound morphed_held)" \
+        "$(unwound inherited_held)" \
         "unsafe_exits_adv_unread.cpp:221:5: error [kernel-rejection]: call-site precondition for 'ranged_through -> Lock::~Lock' is not proven" \
-        "unsafe_exits_adv_unread.cpp:229:14: error [unsupported-semantics]: verified function 'Counted::Counted' has a body this implementation cannot state as a value: it runs a range-based 'for' at line 233 where a base or a member of the object it constructs may already be initialized, and that is not shown not to end by an exception"
+        "$(unwound Counted::Counted)"
 
     # SPEC: UNSAFE-003, CONTRACT-011, REFINEOBL-002
     # The block may write any member of the object, and its `return` leaves a

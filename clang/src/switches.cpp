@@ -95,18 +95,29 @@ std::optional<Expr> BodyLowering::case_value(CXCursor value, const Type& type) {
 // condition is read, then the dispatch from the versions they leave.
 std::optional<Expr> BodyLowering::lower_switch_dispatch(const SwitchHeader& header, const Locals& locals,
                                                         unsigned depth) {
-    const std::optional<std::vector<EffectEvent>> events = condition_effects(header.condition, locals);
-    if (!events) {
-        return std::nullopt;
+    const Continuation decided; // where the condition is evaluated; nothing is lowered from it
+    const auto dispatched = [&]() -> std::optional<Expr> {
+        const std::optional<std::vector<EffectEvent>> events = condition_effects(header.condition, locals);
+        if (!events) {
+            return std::nullopt;
+        }
+        if (events->empty()) {
+            return dispatch_switch(header, locals, depth, decided);
+        }
+        return lower_effects(*events, 0, locals, depth,
+                             [&](const Locals& state) { return dispatch_switch(header, state, depth + 1, decided); });
+    };
+    std::vector<Function::ExposedCall> sites;
+    if (excepting(*header.exit, locals)) {
+        sites = declarator_throwing_sites(header.condition);
     }
-    if (events->empty()) {
-        return dispatch_switch(header, locals, depth);
-    }
-    return lower_effects(*events, 0, locals, depth,
-                         [&](const Locals& state) { return dispatch_switch(header, state, depth + 1); });
+    return sites.empty()
+               ? dispatched()
+               : lower_excepting(header.condition, *header.exit, locals, sites, depth, dispatched, &decided);
 }
 
-std::optional<Expr> BodyLowering::dispatch_switch(const SwitchHeader& header, const Locals& locals, unsigned depth) {
+std::optional<Expr> BodyLowering::dispatch_switch(const SwitchHeader& header, const Locals& locals, unsigned depth,
+                                                  const Continuation& decided) {
     // The body's statements with every label taken off them, in order,
     // and the labels, each with the position it leads into. A label's
     // statement is the one it is written on; the statements after it in
@@ -160,6 +171,8 @@ std::optional<Expr> BodyLowering::dispatch_switch(const SwitchHeader& header, co
     if (!value) {
         return std::nullopt;
     }
+    Paused paused;
+    observe(&decided, state, paused);
     const Type condition = value->type;
     const std::uint32_t version = next_version++;
     std::vector<std::optional<Expr>> literals;

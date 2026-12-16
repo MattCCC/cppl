@@ -3,6 +3,7 @@
 #include <clang-c/Index.h>
 #include <optional>
 #include <string>
+#include <vector>
 
 // A verified function declared not to throw (noexcept_bodies.cpp, where the
 // refusal is documented).
@@ -20,5 +21,9 @@ std::optional<std::string> noexcept_escape(CXCursor function, CXCursor body, con
 // and the body of each lambda its block writes, which may run elsewhere. False,
 // with nothing visited, for any other statement ([except.handle]).
 bool scan_caught(CXCursor statement, CXCursorVisitor visitor, CXClientData data);
+
+// The unsafe blocks `body` holds that an exception may leave it from: every one
+// but those a `catch (...)` around them catches.
+std::vector<CXCursor> uncaught_unsafe_blocks(CXCursor body, const std::string& prefix);
 
 } // namespace cppl::clangbridge::detail
