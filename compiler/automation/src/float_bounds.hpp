@@ -2,21 +2,13 @@
 
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
-#include "cppl/kernel/term.hpp"
+#include "float_order.hpp"
 #include "float_rows.hpp"
 
 #include <optional>
 #include <vector>
 
 namespace cppl::automation {
-
-// A boolean float atom of a goal -- a classification of a term that is not a
-// literal, or a comparison of one -- and the literal it equals, by `evidence`.
-struct FloatDecision {
-    kernel::Term atom;
-    kernel::Term value;
-    kernel::ProofTerm evidence;
-};
 
 // A disjunction the goal may be taken by cases on, with its evidence: the sign
 // of a product's operand that would bound the product, were it known.
@@ -37,8 +29,15 @@ struct FloatDecisions {
 // finite literals is finite by its `finite_between` row. Every step is a row
 // instance the kernel checks with the rest of the evidence; nothing about
 // floating values is assumed here, and an atom whose operands are not so
-// bounded is left as it is.
+// bounded is decided by the orders in scope alone (float_order.hpp) or left as
+// it is.
 [[nodiscard]] FloatDecisions float_decisions(const kernel::Proposition& goal, const FloatSearch& search);
+
+// The same for the float atoms the premises in scope state or compute from,
+// each decided by the others: what no premise says as it stands. Where two
+// disagree, as `x < 1` beside `!(x < 2)` on a path no value takes, the premises
+// with these refute themselves.
+[[nodiscard]] std::vector<FloatDecision> float_premise_decisions(const FloatSearch& search);
 
 // Evidence for `goal` by cases on `cases`' disjunction, each case proven by
 // the search with its side as a premise. Bounded by `budget`.

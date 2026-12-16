@@ -27,8 +27,9 @@ void offer_sides(InScope entry, Scope& available);
 void variables_of(const kernel::Term& term, std::set<std::uint32_t>& found);
 
 // Adds to `found` the booleans `term` computes from: the variables `boolean`
-// holds of, by index, and each innermost comparison of anything else. False
-// where `term` has another unknown.
+// holds of, by index, each innermost comparison of anything else, and each
+// comparison or classification of floating values. False where `term` has
+// another unknown.
 [[nodiscard]] bool booleans_of(const kernel::Term& term, const std::function<bool(std::uint32_t)>& boolean,
                                std::vector<kernel::Term>& found);
 

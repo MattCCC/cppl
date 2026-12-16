@@ -10,6 +10,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "disjunctions.hpp"
 #include "float_bounds.hpp"
+#include "float_order.hpp"
 #include "float_rows.hpp"
 #include "nonlinear.hpp"
 #include "nonlinear_detail.hpp"
@@ -28,6 +29,23 @@
 #include <vector>
 
 namespace cppl::automation::detail {
+
+namespace {
+
+// The goals of one search whose floating premises are decided. A cost threshold.
+constexpr std::size_t kMaxDecidedPremises = 64;
+
+std::vector<Equality> decided_values(std::vector<FloatDecision> decisions) {
+    std::vector<Equality> values;
+    values.reserve(decisions.size());
+    for (FloatDecision& decided : decisions) {
+        values.push_back(Equality{k::Type{k::kBoolean}, std::move(decided.atom), std::move(decided.value),
+                                  std::move(decided.evidence)});
+    }
+    return values;
+}
+
+} // namespace
 
 // A disjunctive goal by one of its sides, or by cases on them where a
 // decidability principle covers the sides (disjunctions.hpp).
@@ -149,9 +167,8 @@ std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goa
     // The float comparisons and classes literal bounds decide, each by
     // rows of the kernel's table, rewritten first (float_bounds.hpp).
     FloatDecisions floats = float_decisions(goal, float_search());
-    for (FloatDecision& decided : floats.decided) {
-        known.push_back(Equality{k::Type{k::kBoolean}, std::move(decided.atom), std::move(decided.value),
-                                 std::move(decided.evidence)});
+    for (Equality& decided : decided_values(std::move(floats.decided))) {
+        known.push_back(std::move(decided));
     }
 
     std::vector<Rewrite> steps;
@@ -164,6 +181,11 @@ std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goa
             break;
         for (auto& equality : derived)
             known.push_back(std::move(equality));
+    }
+    // Rewritten, the goal may compare other operands than it did as stated:
+    // the value a result is known to equal, in place of the result.
+    if (current != goal) {
+        rewrite(current, decided_values(float_decisions(current, float_search()).decided), steps);
     }
 
     // A goal arithmetic does not close may be a row of the float lemma
@@ -182,6 +204,14 @@ std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goa
             proof = quotient_evidence(refuter_, binders_, *rewritten_facts, current);
         }
     }
+    if (!proof) {
+        proof = by_decided_premises(current);
+    }
+    // A truth value no decision closed, such as what `-x` has of `x`, may be
+    // one in either case.
+    if (!proof && current != goal) {
+        proof = by_boolean_values(current);
+    }
     if (!proof)
         return float_cases(goal, floats.cases, float_search(), float_budget_);
     for (auto& step : std::views::reverse(steps)) {
@@ -189,6 +219,26 @@ std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goa
                                                    step.motive, step.equality.evidence, std::move(*proof));
     }
     return proof;
+}
+
+// Evidence for `goal` by arithmetic from the facts in scope and what the
+// comparisons and classes of floating values in them come to, each decided by
+// the others: a path no value takes closes every goal.
+std::optional<k::ProofTerm> Prover::by_decided_premises(const k::Proposition& goal) {
+    if (float_budget_.decided >= kMaxDecidedPremises) {
+        return std::nullopt;
+    }
+    const std::vector<FloatDecision> decisions = float_premise_decisions(float_search());
+    if (decisions.empty()) {
+        return std::nullopt;
+    }
+    ++float_budget_.decided;
+    std::vector<k::ArithmeticFact> known = *facts();
+    for (const FloatDecision& decided : decisions) {
+        known.push_back(k::ArithmeticFact{k::Proposition::equality(k::Type{k::kBoolean}, decided.atom, decided.value),
+                                          k::Box<k::ProofTerm>{decided.evidence}});
+    }
+    return by_arithmetic(goal, known);
 }
 
 FloatSearch Prover::float_search() {

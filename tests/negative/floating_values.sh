@@ -70,7 +70,7 @@ for standard in c++17 c++20 c++23; do
         "floating_obligations.cpp:44:34: error [kernel-rejection]: an operation in verified function 'below_zero' $undefined: unrepresentable floating conversion: '-1.0' of type 'double' is not shown to be finite with a truncation that is a value of 'unsigned int'" \
         "floating_obligations.cpp:51:34: error [kernel-rejection]: an operation in verified function 'bounded' $undefined: unrepresentable floating conversion: 'x' of type 'double' is not shown to be finite with a truncation that is a value of 'unsigned int'" \
         "floating_obligations.cpp:57:31: error [kernel-rejection]: an operation in verified function 'narrowing' $undefined: floating overflow or invalid operation: '(float)1e+39' ('float')" \
-        "floating_obligations.cpp:63:12: error [kernel-rejection]: an operation in verified function 'negated' $undefined: floating overflow or invalid operation: '-x' ('double')" \
+        "floating_obligations.cpp:63:12: error [kernel-rejection]: an operation in verified function 'doubled' $undefined: floating overflow or invalid operation: '(x + x)' ('double')" \
         "floating_obligations.cpp:76:32: error [proof-failure]: call-site precondition for 'converted_call -> identity' is not proven" \
         "floating_obligations.cpp:82:12: error [kernel-rejection]: an operation in verified function 'quotient_of_zeros' $undefined: floating division by zero: the divisor '0.0' of '(0.0 / 0.0)' ('double')" \
         "floating_obligations.cpp:82:12: error [kernel-rejection]: an operation in verified function 'quotient_of_zeros' $undefined: floating overflow or invalid operation: '(0.0 / 0.0)' ('double')"

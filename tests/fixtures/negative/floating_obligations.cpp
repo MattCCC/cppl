@@ -57,10 +57,10 @@ verified float narrowing()
     return static_cast<float>(1e39);
 }
 
-verified double negated(double x)
+verified double doubled(double x)
     ensures (true)
 {
-    return -x;
+    return x + x;
 }
 
 verified int identity(int n)

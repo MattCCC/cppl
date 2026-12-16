@@ -6,6 +6,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "float_lemmas.hpp"
 #include "scope.hpp"
 #include "tables.hpp"
 
@@ -380,7 +381,7 @@ bool booleans_of(const k::Term& term, const std::function<bool(std::uint32_t)>& 
         if (!is_compared(term)) {
             return false;
         }
-    } else {
+    } else if (!is_float_test(term)) {
         return false;
     }
     if (!std::ranges::contains(found, term)) {
