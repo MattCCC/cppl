@@ -1050,6 +1050,29 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
         if (!discharge && reason.empty())
             reason = std::move(deeper);
     }
+    // The reading in which the goal's parameters are introduced and the
+    // quantifiers it writes for itself are not: an argument may name the first
+    // alone, and evidence quantified alike answers the goal as it is written.
+    const std::size_t named = proof.parameters.size() > body.depth ? proof.parameters.size() - body.depth : 0;
+    if (!discharge.has_value() && named < binders.size() && instantiated->open) {
+        const kernel::Proposition* written = &goal;
+        for (std::size_t introduced = 0; introduced < named; ++introduced) {
+            written = &*std::get<kernel::Forall>(written->node).body;
+        }
+        evidence->proposition = kernel::shift(evidence->proposition, static_cast<std::uint32_t>(named));
+        auto quantified = instantiate_evidence(proof, reference.name, std::move(*evidence), arguments,
+                                               body.depth + named, body.definitions, body.program, engine);
+        if (!quantified.has_value()) {
+            return std::nullopt;
+        }
+        std::string unused;
+        discharge = premises_before_the_goal(body.context, quantified->proposition, *written, exact != nullptr, unused);
+        if (discharge.has_value()) {
+            instantiated = std::move(quantified);
+            binders.resize(named);
+            inner = written;
+        }
+    }
 
     // Quantified evidence of the goal's own shape may state it only at arguments
     // left out, which the goal decides.
