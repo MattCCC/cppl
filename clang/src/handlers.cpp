@@ -227,9 +227,13 @@ const BodyLowering::Thrown* BodyLowering::rethrown(const Continuation* from) con
 }
 
 // Whether an exception ending the statement followed by `next` is one this
-// body continues from: a local whose destructor it runs is alive, or a `try`
-// block is open.
+// body continues from: a local whose destructor it runs is alive, a `try`
+// block is open, or the object it constructs holds parts it destroys. Where
+// their destruction is not modeled the sites of the statement stay exposed.
 bool BodyLowering::excepting(const Continuation& next, const Locals& locals) const {
+    if (unwinds_object()) {
+        return !unwound_refusal.has_value();
+    }
     return (!destructions.empty() && alive_destroyed(locals).has_value()) || catching(&next) != nullptr;
 }
 
@@ -237,7 +241,8 @@ bool BodyLowering::excepting(const Continuation& next, const Locals& locals) con
 // follow is `from`: the destructor of every local declared inside the
 // innermost `try` block open there runs, the latest declared first, then its
 // handlers are tried; with none open, the destructor of every local alive
-// runs, then the exception leaves the function, evaluating its value.
+// runs, then those of the bases and members a constructor constructed, and
+// the exception leaves the function, evaluating its value.
 std::optional<Expr> BodyLowering::unwind(const Locals& locals, CXCursor at, const Continuation* from,
                                          const Thrown& thrown, unsigned depth) {
     TryFrame* frame = catching(from);
@@ -251,12 +256,20 @@ std::optional<Expr> BodyLowering::unwind(const Locals& locals, CXCursor at, cons
         return reject("an exception leaving the body of a lambda called where it stands, at line " + line_of(at) +
                       ", is not modeled where a handler of its caller may catch it (SPEC.md EXCEPTCONCUR-007)");
     }
-    return leave_scopes(nullptr, locals, at, [&](const Locals&) -> std::optional<Expr> {
-        Expr ended;
-        ended.type = result_type;
-        ended.location = presumed_location(clang_getCursorLocation(at));
-        ended.node = ExceptionalExit{thrown.value};
-        return ended;
+    if (unwound_refusal.has_value()) {
+        return reject("an exception leaving this constructor at line " + line_of(at) +
+                      " destroys the bases and members it constructed, which is not modeled: " + *unwound_refusal +
+                      " (SPEC.md CLASS-004, CLASS-020)");
+    }
+    const CXCursor object = signature.receiver.has_value() ? signature.receiver->record : clang_getNullCursor();
+    return leave_scopes(nullptr, locals, at, [&](const Locals& state) {
+        return run_destruction(unwound_subobjects, 0, object, state, at, [&](const Locals&) -> std::optional<Expr> {
+            Expr ended;
+            ended.type = result_type;
+            ended.location = presumed_location(clang_getCursorLocation(at));
+            ended.node = ExceptionalExit{thrown.value};
+            return ended;
+        });
     });
 }
 

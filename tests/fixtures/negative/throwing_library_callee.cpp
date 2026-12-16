@@ -2,9 +2,9 @@
 // A standard-library operation that is not declared not to throw may end by
 // an exception whatever summary models its value: `push_back` may throw
 // std::bad_alloc or std::length_error. A verified function that runs one is
-// therefore not shown not to end by an exception, so calling it while a local
-// whose destructor this body runs is alive, or from a constructor, is refused,
-// as a call of the operation itself is.
+// therefore not shown not to end by an exception, so calling it, or the operation
+// itself, while a local or a member under construction whose destructor C++ then
+// runs is alive owes that destructor its precondition there.
 #include <cstddef>
 #include <vector>
 
@@ -44,25 +44,28 @@ verified std::size_t filled(unsigned value)
 }
 
 struct Counter {
+    Lock lock;
     std::size_t count;
 
     verified explicit Counter(unsigned value)
         ensures (count == 1ul)
-        : count(filled(value))
+        : lock{0u}, count(filled(value))
     {
     }
 };
 
 struct Direct {
+    Lock lock;
     std::size_t count;
 
     verified explicit Direct(unsigned value)
         ensures (count == 1ul)
-        : count(0ul)
+        : lock{1u}, count(0ul)
     {
         std::vector<unsigned> values;
         values.push_back(value);
         count = values.size();
+        lock.held = 0u;
     }
 };
 

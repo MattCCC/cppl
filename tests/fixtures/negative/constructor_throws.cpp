@@ -1,13 +1,13 @@
 // SPEC: CLASS-004, EXCEPT-001
-// An exception escaping a constructor ends construction before the object's
-// lifetime begins, which is not modeled.
+// The postcondition describes a normal return, and a path the exception does not
+// end returns with the value ten, where it is false.
 #include <stdexcept>
 
 struct Meter {
     unsigned reading;
 
     verified explicit Meter(unsigned value)
-        ensures (reading == value)
+        ensures (reading == value && value < 10u)
         : reading(value)
     {
         if (value > 10u) {

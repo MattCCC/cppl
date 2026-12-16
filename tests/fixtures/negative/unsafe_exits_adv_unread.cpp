@@ -224,10 +224,10 @@ verified unsigned ranged_through(unsigned v)
 }
 
 struct Counted {
+    Lock lock;
     unsigned a;
-
     verified Counted(unsigned x)
-        ensures (a == x) : a(x)
+        ensures (a == x) : lock{0u, 0u}, a(x)
     {
         unsafe {
             for (const unsigned step : Range{}) {

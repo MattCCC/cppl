@@ -27,8 +27,9 @@
 // CLASS-004). What is refused here is construction whose semantics the receiver
 // model does not follow: a base or delegating initializer, a member whose class
 // runs a constructor of its own, a member the object's places do not cover, a
-// virtual call while the object's dynamic type is still the class's own, and an
-// exception escaping the construction (SPEC.md CLASS-015).
+// virtual call while the object's dynamic type is still the class's own (SPEC.md
+// CLASS-015). An exception leaving the construction destroys what it constructed
+// (`BodyLowering::plan_unwinding`).
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
@@ -182,11 +183,6 @@ struct Refused {
 CXChildVisitResult refuse_inside(CXCursor cursor, CXCursor, CXClientData data) {
     auto& refused = *static_cast<Refused*>(data);
     const CXCursorKind kind = clang_getCursorKind(cursor);
-    if (kind == CXCursor_CXXThrowExpr || kind == CXCursor_CXXTryStmt) {
-        refused.reason = "it may throw: an exception escaping a constructor ends construction before the object's "
-                         "lifetime begins, which is not modeled (SPEC.md CLASS-004, EXCEPT-001)";
-        return CXChildVisit_Break;
-    }
     // A member call on the object under construction runs while its dynamic
     // type is the constructor's own class: a virtual call there runs that
     // class's override, not the one a call through the object's eventual type

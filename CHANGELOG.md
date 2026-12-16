@@ -50,6 +50,9 @@ the only assurance for production code (`README.md`, "Status").
   bases have verified destructors are destroyed in C++ order (CLASS-019, CLASS-020).
   An argument of a delegating or base call, default arguments included, may read constants
   and call functions that write nothing.
+- A verified constructor may throw, catch and call what may throw: an exception leaving its
+  body destroys the members and bases it constructed, each destructor proven there
+  (CLASS-004, CLASS-020, EXCEPT-001).
 - A verified function may take by value an object whose class has a verified destructor: it
   owes the destructor's precondition wherever it ends (CLASS-020). A parameter of a
   standard library class whose destruction runs none of the program's code is admitted.

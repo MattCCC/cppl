@@ -548,6 +548,23 @@ std::optional<Expr> BodyLowering::finish_return(Expr value, const Locals& locals
     });
 }
 
+// What an exception leaving the body of the constructor `plan` is of destroys.
+void BodyLowering::plan_unwinding(const ConstructionPlan& plan) {
+    auto destroyed =
+        destruction_plan(clang_getCursorType(signature.receiver->record), /*include_self=*/plan.delegation.has_value());
+    if (destroyed) {
+        unwound_subobjects = std::move(*destroyed);
+    } else {
+        unwound_refusal = std::move(destroyed.error());
+    }
+}
+
+// Whether an exception leaving this body runs a destructor of the program's on
+// a part of the object it constructs.
+bool BodyLowering::unwinds_object() const {
+    return !unwound_subobjects.empty() || unwound_refusal.has_value();
+}
+
 // A normal return of `value`: the value is computed first, then every local
 // still alive is destroyed, then the function returns (C++ [stmt.return],
 // SPEC.md STMT-008).

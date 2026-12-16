@@ -114,6 +114,29 @@ struct ArgumentScan {
 std::optional<std::string> argument_refusal(CXCursor construction, CXCursor target, unsigned index, ArgumentScan& scan,
                                             unsigned depth);
 
+// Whether `record` has a direct base other than `constructed`, every one where
+// that is null, whose destruction runs a destructor of the program's.
+bool other_base_destroyed(CXType record, std::optional<CXType> constructed) {
+    struct Search {
+        std::optional<CXType> constructed;
+        bool found = false;
+    };
+    Search search{.constructed = constructed};
+    clang_visitCXXBaseClasses(
+        record,
+        [](CXCursor base, CXClientData data) {
+            auto& state = *static_cast<Search*>(data);
+            const CXType type = clang_getCanonicalType(clang_getCursorType(base));
+            if (state.constructed.has_value() && clang_equalTypes(*state.constructed, type) != 0) {
+                return CXVisit_Continue;
+            }
+            state.found = requires_program_destruction(type);
+            return state.found ? CXVisit_Break : CXVisit_Continue;
+        },
+        &search);
+    return search.found;
+}
+
 // Why the call `cursor`, in such an argument, is not one that only yields a
 // value: one that runs on an object, which here could only be the one under
 // construction, or that may write storage it is handed or storage nothing
@@ -427,6 +450,22 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
         plan.steps.push_back(std::move(call));
         return {};
     };
+    // Marks the steps that construct the subobject of `type` planned last with
+    // whether an exception leaving one would run a destructor of the program's:
+    // that of a base or a member C++ constructed before it, or, where its own
+    // constructor does not see to them, of a part of it (SPEC.md CLASS-004,
+    // CLASS-020).
+    std::size_t marked = 0;
+    bool members_destroyed = false;
+    const auto constructed = [&](CXType type, bool base, bool called) {
+        const bool destroyed = requires_program_destruction(type);
+        const bool earlier = other_base_destroyed(record, base ? std::optional<CXType>(type) : std::nullopt) ||
+                             (!base && members_destroyed);
+        for (; marked < plan.steps.size(); ++marked) {
+            plan.steps[marked].unwinds = earlier || (destroyed && !called);
+        }
+        members_destroyed = members_destroyed || (!base && destroyed);
+    };
     // Empty bases still run code. Place them in declaration order before
     // the next nonempty base or the first direct member, even for an object
     // with no scalar leaves at all.
@@ -455,6 +494,7 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
             if (position == index) {
                 if (auto added = append_call(*init->provided, init->type, {}, false); !added)
                     return std::unexpected(added.error());
+                constructed(init->type, true, true);
             }
         }
         if (index == fields.size())
@@ -468,6 +508,7 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
                 if (auto added = append_call(*base->written->provided, base->written->type, base->positions, false);
                     !added)
                     return std::unexpected(added.error());
+                constructed(base->written->type, true, true);
                 continue;
             }
             const auto model =
@@ -504,6 +545,7 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
                     std::ranges::contains(base->positions, path.front().index) && !seen[i])
                     return std::unexpected("an explicit base initializer omits a receiver leaf");
             }
+            constructed(base->written->type, true, false);
             continue;
         }
         const CXCursor field = fields[index];
@@ -519,6 +561,7 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
                 if (const auto ctor = provided_construction(written->value)) {
                     if (auto added = append_call(*ctor, type, {index}, true); !added)
                         return std::unexpected(added.error());
+                    constructed(type, false, true);
                     continue;
                 }
             }
@@ -553,6 +596,7 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
                     plan.steps.push_back(step);
                     plan.initialized[*at] = true;
                 }
+                constructed(type, false, false);
                 continue;
             }
             ConstructionStep step{*leaf, written->value, std::nullopt, written->value};
@@ -580,6 +624,7 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
             }
             plan.steps.push_back(step);
             plan.initialized[*leaf] = true;
+            constructed(type, false, false);
             continue;
         }
         if (leaf.has_value()) {
@@ -598,6 +643,7 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
                 }
                 plan.initialized[*leaf] = true;
             }
+            constructed(clang_getCursorType(field), false, false);
             continue;
         }
         // A member of class or array type no mem-initializer names is
@@ -621,6 +667,7 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
                 plan.initialized[*at] = true;
             }
         }
+        constructed(written_type, false, false);
     }
     // Whatever place the body may write is initialized where it returns, or the
     // constructor is not shown to return normally.

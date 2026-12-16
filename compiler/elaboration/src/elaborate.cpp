@@ -54,8 +54,6 @@ using detail::collect_models;
 using detail::contains_unsafe_region;
 using detail::first_throwing_call;
 using detail::first_unshown_exposed;
-using detail::first_unshown_site;
-using detail::first_unshown_unsafe;
 using detail::may_throw;
 using detail::note_model;
 using detail::shown;
@@ -248,9 +246,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         }
     }
 
-    // What a constructor may not call: a function a call may leave by an
-    // exception, which would escape the construction (SPEC.md CLASS-004,
-    // EXCEPT-001).
+    // The functions a call may leave by an exception (SPEC.md EXCEPT-001).
     const std::set<std::string> throwing = may_throw(request.unit.functions);
 
     for (const Candidate& candidate : candidates) {
@@ -394,36 +390,6 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             rejection = *function->body_rejection;
         } else if (!function->returned_value.has_value()) {
             rejection = "its body produced no value expression";
-        } else if (const clangbridge::Call* call = function->constructed.has_value()
-                                                       ? first_throwing_call(*function->returned_value, throwing)
-                                                       : nullptr;
-                   call != nullptr) {
-            rejection = "it calls '" + call->callee_name +
-                        "', which may end by an exception that would escape the construction; an exception "
-                        "escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)";
-        } else if (const clangbridge::Function::ExposedCall* unshown =
-                       function->constructed.has_value()
-                           ? first_unshown_site(*function, request.unit.functions, throwing)
-                           : nullptr;
-                   unshown != nullptr) {
-            // A standard-library operation, a `new` or any other site of the
-            // construction not shown not to throw: whatever its summary
-            // models, its declaration lets it throw (EXCEPTCONCUR-002).
-            rejection =
-                (unshown->construct.empty() ? "it calls '" + unshown->callee + "'" : "it runs " + unshown->construct) +
-                " at line " + std::to_string(unshown->location.line) +
-                ", which may end by an exception that would escape the construction; an exception "
-                "escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)";
-        } else if (const clangbridge::Function::ExposedCall* site =
-                       function->constructed.has_value()
-                           ? first_unshown_unsafe(*function, request.unit.functions, throwing)
-                           : nullptr;
-                   site != nullptr) {
-            rejection = "an unsafe block of it " +
-                        (site->construct.empty() ? "calls '" + site->callee + "', which may end by an exception,"
-                                                 : "runs " + site->construct + ", which may end by an exception,") +
-                        " at line " + std::to_string(site->location.line) +
-                        ", and an exception escaping a constructor is not modeled (SPEC.md CLASS-004, EXCEPT-001)";
         } else if (function->destructed.has_value() && throwing.contains(function->usr)) {
             // An exception leaving a destructor ends the program through
             // std::terminate, which is no exit a path models (SPEC.md
@@ -465,6 +431,13 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                 rejection += " is not shown not to end by an exception, which would run the destructor of '";
                 rejection += exposed->local;
                 rejection += "' where nothing shows what it is handed (SPEC.md CLASS-005, TRUST.md TCB-EXCEPT-003)";
+            } else if (exposed->try_line == 0) {
+                rejection = what;
+                rejection += " in an initializer of a constructor declared not to throw, and ";
+                rejection += that;
+                rejection += " is not shown not to end by an exception, which would end the program through "
+                             "std::terminate, not an exit any path models (SPEC.md DEFINEDBEHAVIOR-026, "
+                             "EXCEPTCONCUR-002)";
             } else {
                 rejection = what;
                 rejection += " inside the 'try' block at line ";

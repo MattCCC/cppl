@@ -1348,7 +1348,7 @@ proves it, and the body is then listed. Annex X CONSTRUCT-101 to CONSTRUCT-103 a
 subset matrix. Driven by `e2e_exceptions`, `negative_exceptions`, `e2e_exception_handlers`,
 `negative_exception_handlers` and `e2e_safety_subset`. Unwinding out of a verified body through the
 destructors of its locals is modeled (K.2, `e2e_exceptional_flow`). `PARTIAL` because
-function-try-blocks, an exception escaping a constructor, a handler in a function declared not to
+function-try-blocks, a handler in a function declared not to
 throw, and exception-freedom claims (EXCEPTCONCUR-002) are not modeled.
 
 ---
@@ -2191,15 +2191,21 @@ there and may do the same. One that reads the object, writes, or reads a global 
 no constant, whose value any code may change (CONCUR-002), is refused
 (`e2e_constructor_argument_calls`, `negative_constructors`). This is `PROTOTYPE`.
 
+A constructor may throw, hold a `try` statement and call what may throw. An
+exception leaving its body destroys the members and bases it constructed, or the
+whole object where it delegated, each destructor owed its precondition there; the
+postcondition is owed on normal returns only (CLASS-004, EXCEPT-001,
+`fixtures/constructor_exceptions.cpp`). This is `PROTOTYPE`.
+
 Refused by name: inherited constructors; a base that is virtual or polymorphic,
 and one whose provided constructor no mem-initializer names; a delegation to a
 constructor that is not verified or not defined in the unit, and one beside other
 mem-initializers; a member whose class provides a
 constructor, a member of pointer or other untracked type, and a mem-initializer of a class or array
 member that copies it; a parameter that is not an integer or `bool` taken by value; copy
-and move constructors; a function-try-block, a `throw` or `try` in the
-constructor, and a call to a function that may end by an exception, since an
-exception escaping a constructor is not modeled (CLASS-004, EXCEPT-001); a
+and move constructors; a function-try-block; an exception that may leave an
+initializer after a base or member whose destruction runs a destructor of the
+program's, or leave any initializer of a constructor declared not to throw; a
 virtual call on the object under construction, and any member call on it in a
 polymorphic class (CLASS-015); and a construction of a class whose constructor
 is not verified. A temporary, an array element and a member constructed in

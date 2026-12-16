@@ -512,11 +512,12 @@ std::optional<Expr> BodyLowering::lower_unsafe(CXCursor block, CXCursor marker, 
     // A `throw` there while a local whose destructor this body runs is alive
     // would run that destructor as the exception leaves the local's scope, as
     // a `throw` the body states would, and one inside a `try` block would
-    // enter its handlers; a call or `new` the block makes then is exposed with
+    // enter its handlers, and one leaving a constructor destroys what it
+    // constructed; a call or `new` the block makes then is exposed with
     // its statement (SPEC.md CLASS-005, EXCEPT-001, EXCEPTCONCUR-007).
     const std::optional<std::string> alive = alive_destroyed(locals);
     const TryFrame* tried = catching(&next);
-    if (alive.has_value() || tried != nullptr) {
+    if (alive.has_value() || tried != nullptr || unwinds_object()) {
         for (const Function::ExposedCall& site : unsafe_throwing({block}, false)) {
             if (site.construct != kThrowSite) {
                 continue;
@@ -527,6 +528,11 @@ std::optional<Expr> BodyLowering::lower_unsafe(CXCursor block, CXCursor marker, 
                 return reject(thrown + " while local '" + *alive +
                               "' is alive, which would run its destructor as the exception leaves its scope, which is "
                               "not modeled (SPEC.md CLASS-005, EXCEPT-001)");
+            }
+            if (tried == nullptr) {
+                return reject(thrown + " in a constructor, which would run the destructors of the bases and members it "
+                                       "constructed as the exception leaves it, which is not modeled (SPEC.md "
+                                       "CLASS-004, CLASS-005, EXCEPT-001)");
             }
             return reject(thrown + " inside the 'try' block at line " +
                           std::to_string(presumed_location(clang_getCursorLocation(tried->statement)).line) +

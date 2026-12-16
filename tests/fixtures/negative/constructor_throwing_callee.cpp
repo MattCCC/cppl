@@ -1,9 +1,10 @@
 // SPEC: CLASS-004, EXCEPT-001
-// A call that may end by an exception would let it escape the construction.
+// A callee that may throw in a mem-initializer leaves what it returns normally
+// known by its own postcondition only, which allows ten.
 #include <stdexcept>
 
 verified unsigned checked(unsigned value)
-    ensures (result == value)
+    ensures (result == value && result <= 10u)
 {
     if (value > 10u) {
         throw std::invalid_argument("large");
@@ -15,7 +16,7 @@ struct Meter {
     unsigned reading;
 
     verified explicit Meter(unsigned value)
-        ensures (reading == value)
+        ensures (reading == value && reading < 10u)
         : reading(checked(value))
     {
     }

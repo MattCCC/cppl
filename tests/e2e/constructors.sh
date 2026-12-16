@@ -30,6 +30,22 @@ for standard in c++17 c++20 c++23; do
     "$CLANG" "-std=$standard" -x c++-cpp-output "$run/parts.cpp" -o "$run/parts-erased"
     "$run/parts-erased"
 
+    # SPEC: CLASS-004, CLASS-005, CLASS-020, EXCEPT-001
+    # An exception leaving a constructor destroys what it constructed, each
+    # destructor proven where it runs, and reaches the caller's handler.
+    "$CPPL" "-std=$standard" "$FIXTURES/constructor_exceptions.cpp" -o "$run/exceptions" \
+        --cppl-trust-report "--cppl-emit-projection=$run/exceptions.cpp" > "$run/exceptions.report"
+    for line in 'Function contracts proven: +13' 'Unresolved obligations: +0' 'Trusted external axioms: +0'; do
+        if ! grep -Eq "^$line\$" "$run/exceptions.report"; then
+            echo "constructor_exceptions ($standard) does not report '$line'" >&2
+            cat "$run/exceptions.report" >&2
+            exit 1
+        fi
+    done
+    [ "$("$run/exceptions")" = $'4 0 2 11\n9 1\n14' ]
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/exceptions.cpp" -o "$run/exceptions-erased"
+    [ "$("$run/exceptions-erased")" = $'4 0 2 11\n9 1\n14' ]
+
     "$CPPL" "-std=$standard" "$FIXTURES/constructors.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     for line in 'Function contracts proven: +23' '  partial correctness only: +0' 'Call preconditions proven: +9' \

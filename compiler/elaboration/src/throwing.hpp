@@ -7,10 +7,9 @@
 #include <vector>
 
 // Which functions of the unit a call may leave by an exception (SPEC.md
-// EXCEPT-001), so that a construction one may escape, or a destruction one may
-// start where nothing shows what the destructor is handed, is refused rather
-// than verified as though every call completed (CLASS-004, CLASS-005,
-// CLASS-015).
+// EXCEPT-001), so that a destruction one may start where nothing shows what the
+// destructor is handed is refused rather than verified as though every call
+// completed (CLASS-004, CLASS-005, CLASS-015).
 namespace cppl::elaboration::detail {
 
 // The functions of `functions`, by USR, a call may end by an exception: one
