@@ -162,12 +162,25 @@ refuse constructor_default_argument \
     "constructor_default_argument.cpp:23:26: error [kernel-rejection]: call-site precondition for 'Owed::Owed -> Owed::Owed' is not proven" \
     "constructor_default_argument.cpp:28:48: error [kernel-rejection]: return path 'Derived::Derived path 1' does not satisfy its contract"
 delegated_argument() {
-    echo "constructor_default_argument_effects.cpp:$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: a delegated argument may read the constructing receiver or have an unmodeled effect"
+    echo "$1: error [unsupported-semantics]: verified function '$2' has a body this implementation cannot state as a value: a delegated argument may read the constructing receiver or have an unmodeled effect: $3"
 }
+# A constant is its value wherever it is read; storage any code may change is
+# not, and a default that changes it or calls a function no contract describes
+# is refused too.
 refuse constructor_default_argument_effects \
-    "$(delegated_argument 13:14 Reads::Reads)" \
-    "$(delegated_argument 23:14 Counts::Counts)" \
-    "$(delegated_argument 33:14 Calls::Calls)"
+    "$(delegated_argument constructor_default_argument_effects.cpp:13:14 Reads::Reads "the default argument of parameter 'from' of 'Reads::Reads' is no such value: 'origin' has static storage and is not a constant")" \
+    "$(delegated_argument constructor_default_argument_effects.cpp:23:14 Counts::Counts "the default argument of parameter 'from' of 'Counts::Counts' is no such value")" \
+    "constructor_default_argument_effects.cpp:33:14: error [unsupported-semantics]: verified function 'Calls::Calls' has a body this implementation cannot state as a value"
+# SPEC: CLASS-019, CONTRACTCOMP-001
+# A function called there owes its precondition and states its contract alone.
+refuse constructor_argument_calls \
+    "constructor_argument_calls.cpp:21:50: error [kernel-rejection]: return path 'Claimed::Claimed path 1' does not satisfy its contract" \
+    "error [kernel-rejection]: call-site precondition for 'Owed::Owed -> next' is not proven" \
+    "error [kernel-rejection]: call-site precondition for 'Derived::Derived -> next' is not proven"
+refuse constructor_argument_effects \
+    "$(delegated_argument constructor_argument_effects.cpp:34:14 Object::Object "it calls what is not a function named without an object")" \
+    "$(delegated_argument constructor_argument_effects.cpp:44:23 Writes::Writes "it calls 'advance', which may write storage")" \
+    "$(delegated_argument constructor_argument_effects.cpp:54:14 Nested::Nested "the default argument of parameter 'from' of 'Nested::Nested' is no such value: 'origin' has static storage and is not a constant")"
 
 # SPEC: CONTRACT-011, CLASS-015
 refuse constructor_inherited \

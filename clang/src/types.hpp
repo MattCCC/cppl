@@ -18,21 +18,11 @@ namespace cppl::clangbridge::detail {
 
 std::string describe_location(CXCursor at);
 
-bool temporaries_destroy_silently(CXCursor statement);
-
 source::RepresentationKind library_kind(CXCursor declaration);
 
 bool is_standard_template(CXType type, std::string_view name);
 
 std::int64_t enumerator_value(CXCursor enumerator, bool underlying_is_signed);
-
-// Whether a record whose destructor the program provides is a modeled type:
-// not where an object of it is destroyed at a point no statement names, and
-// at the top of a local whose verified destructor the body runs where its
-// lifetime ends (SPEC.md CLASS-005, CLASS-015).
-// A proof binder only observes an existing value. It creates no object
-// and cannot schedule any destructor.
-enum class DestructorModel : std::uint8_t { Refused, Scoped, ProofBinder };
 
 Type convert_type(CXType type, unsigned depth = 0, ReferenceModel references = ReferenceModel::Opaque,
                   const std::vector<Selection::Refinement>* known = nullptr,

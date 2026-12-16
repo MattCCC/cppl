@@ -232,11 +232,45 @@ inline bool reads_binding(CXCursor cursor, const Bindings& bindings, Budget& bud
     return false;
 }
 
+// A static member has no implicit object parameter, but C++ still evaluates
+// the object expression in a call such as object().f(). Admit only a direct
+// declaration reference to the selected method, never a MemberRefExpr or an
+// arbitrary expression producing a callable. Wrapper traversal is bounded.
+inline bool static_call_without_receiver(CXCursor call, CXCursor function) {
+    const auto children = bridge::children_of(call);
+    if (children.empty())
+        return false;
+    auto callee = children.front();
+    for (unsigned depth = 0; depth < 8; ++depth) {
+        const auto kind = clang_getCursorKind(callee);
+        if (kind == CXCursor_DeclRefExpr) {
+            if (!clang_equalCursors(clang_getCanonicalCursor(clang_getCursorReferenced(callee)),
+                                    clang_getCanonicalCursor(function)))
+                return false;
+            const auto qualifiers = bridge::children_of(callee);
+            return std::ranges::all_of(qualifiers, [](CXCursor child) {
+                const auto qualifier = clang_getCursorKind(child);
+                return qualifier == CXCursor_TypeRef || qualifier == CXCursor_NamespaceRef;
+            });
+        }
+        if (kind != CXCursor_UnexposedExpr && kind != CXCursor_ParenExpr)
+            return false;
+        const auto wrapped = bridge::children_of(callee);
+        if (wrapped.size() != 1)
+            return false;
+        callee = wrapped.front();
+    }
+    return false;
+}
+
 // This evaluator handles a bounded, side-effect-free constexpr fragment.
 // A callable's complete selected control flow must be read; unmodeled
 // statements, mutable locals, references and nonlocal effects are refused.
 inline bool constant_callable(CXCursor function) {
-    if (clang_getCursorKind(function) != CXCursor_FunctionDecl || clang_Cursor_isVariadic(function) ||
+    const auto kind = clang_getCursorKind(function);
+    const bool direct_function = kind == CXCursor_FunctionDecl;
+    const bool static_method = kind == CXCursor_CXXMethod && clang_CXXMethod_isStatic(function) != 0;
+    if ((!direct_function && !static_method) || clang_Cursor_isVariadic(function) ||
         !clang_Cursor_isNull(clang_getSpecializedCursorTemplate(function)))
         return false;
     const auto unit = clang_Cursor_getTranslationUnit(function);
@@ -763,6 +797,10 @@ inline std::optional<Index> evaluate(CXCursor cursor, const Bindings& bindings, 
         const auto function = clang_getCursorReferenced(cursor);
         const auto definition = clang_getCursorDefinition(function);
         if (clang_Cursor_isNull(definition) || !constant_callable(definition))
+            return std::nullopt;
+        // Unlike a direct free call, a static method may have an evaluated
+        // object expression. Do not silently drop it during substitution.
+        if (clang_getCursorKind(definition) == CXCursor_CXXMethod && !static_call_without_receiver(cursor, function))
             return std::nullopt;
         const int count = clang_Cursor_getNumArguments(cursor);
         if (count < 0 || count > 32 || count != clang_Cursor_getNumArguments(definition))

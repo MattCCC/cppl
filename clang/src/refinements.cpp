@@ -172,12 +172,32 @@ ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_tem
     const auto identity = clang_getCanonicalCursor(alias_template);
     std::optional<CXCursor> reference;
     const auto children = children_of(owner);
+    // These declarations spell their type before the declared name. A second
+    // use of the same family in the initializer/default is not an application
+    // of the declared type. Aliases, by contrast, spell their type after their
+    // name and keep the existing unique-reference rule.
+    const auto owner_kind = clang_getCursorKind(owner);
+    const bool type_precedes_name =
+        owner_kind == CXCursor_FieldDecl || owner_kind == CXCursor_VarDecl || owner_kind == CXCursor_ParmDecl;
+    CXFile owner_file = nullptr;
+    unsigned name_offset = 0;
+    if (type_precedes_name)
+        clang_getFileLocation(clang_getCursorLocation(owner), &owner_file, nullptr, nullptr, &name_offset);
     for (const auto child : children) {
         if (clang_getCursorKind(child) != CXCursor_TemplateRef)
             continue;
         const auto named = clang_getCanonicalCursor(clang_getCursorReferenced(child));
         if (!clang_equalCursors(named, identity))
             continue;
+        if (type_precedes_name) {
+            CXFile reference_file = nullptr;
+            unsigned reference_offset = 0;
+            clang_getFileLocation(clang_getCursorLocation(child), &reference_file, nullptr, nullptr, &reference_offset);
+            if (!owner_file || !reference_file || !clang_File_isEqual(owner_file, reference_file) || name_offset == 0)
+                return {true, std::nullopt};
+            if (reference_offset >= name_offset)
+                continue;
+        }
         if (reference)
             return {true, std::nullopt}; // indistinguishable applications, not a guessed position
         reference = child;

@@ -14,6 +14,7 @@
 #include "ghost.hpp"
 #include "noexcept_bodies.hpp"
 #include "out_parameters.hpp"
+#include "passed_objects.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "refused_casts.hpp"
@@ -32,6 +33,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <ranges>
@@ -299,7 +301,9 @@ Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
             assembled_states.push_back(std::move(assembled));
         } else {
             Expr input;
-            input.type = convert_type(clang_getCursorType(parameters[index]), 0, ReferenceModel::Referent);
+            input.type = convert_type(clang_getCursorType(parameters[index]), 0, ReferenceModel::Referent, nullptr,
+                                      destroyed_as_passed(parameters[index]) ? DestructorModel::Scoped
+                                                                             : DestructorModel::Refused);
             input.location = presumed_location(clang_getCursorLocation(at));
             input.node = ParameterRef{signature.position(index), bridge::parameter_spelling(parameters[index])};
             state.operands.push_back(std::move(input));
@@ -603,19 +607,23 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         const auto& parameter = function.parameters[signature.position(index)];
         // A parameter's lifetime ends where the function returns or where the
         // caller's full-expression does, which C++ leaves to the implementation
-        // ([expr.call]), so its destructor runs at no point of this body (SPEC.md
-        // CLASS-015, CLASS-020). It runs whether or not the body names it.
-        // One written as an array is a pointer ([dcl.fct]).
+        // ([expr.call]). Its destructor runs whether or not the body names it,
+        // and is owed its precondition where the body ends (passed_objects.cpp,
+        // SPEC.md CLASS-015, CLASS-020). One written as an array is a pointer
+        // ([dcl.fct]).
         const CXType passed = clang_getCursorType(parameters[index]);
         if (clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {
             const std::string name = take(clang_getCursorSpelling(parameters[index]));
-            function.body_rejection =
-                (name.empty() ? "unnamed parameter " + std::to_string(index + 1) : "parameter '" + name + "'") +
-                " is passed by value, and destroying its type '" + take(clang_getTypeSpelling(passed)) +
-                "' may run a destructor the program provides, which is not modeled for a parameter: C++ leaves it "
-                "to the implementation whether that runs at the return or after it; pass the object by reference "
-                "(SPEC.md CLASS-015, CLASS-020)";
-            return;
+            if (std::optional<std::string> unmodeled = lowering.schedule_parameter(
+                    parameters[index], parameter.type, name.empty() ? "parameter " + std::to_string(index + 1) : name,
+                    statements)) {
+                function.body_rejection =
+                    (name.empty() ? "unnamed parameter " + std::to_string(index + 1) : "parameter '" + name + "'") +
+                    " is passed by value, and destroying its type '" + take(clang_getTypeSpelling(passed)) +
+                    "' may run a destructor the program provides, which is not modeled for it: " + *unmodeled +
+                    "; pass the object by reference (SPEC.md CLASS-015, CLASS-020)";
+                return;
+            }
         }
         // A vector or string parameter is the root of a modeled sequence: its
         // versions carry its length, and its element places are formed on
@@ -689,7 +697,8 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             lowering.register_refined_object(parameters[index], parameter.type);
             std::vector<BodyLowering::AggregateLeaf> leaves;
             const std::string name = take(clang_getCursorSpelling(parameters[index]));
-            if (!lowering.collect_type_leaves(parameter.type, name, {}, leaves)) {
+            if (!lowering.collect_type_leaves(parameter.type, name, {}, leaves,
+                                              lowering.scheduled(parameters[index]))) {
                 for (BodyLowering::AggregateLeaf& leaf : leaves) {
                     candidates.push_back(Local{.declaration = parameters[index],
                                                .type = leaf.type,
@@ -764,9 +773,10 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     // Every tracked parameter is followed where an unsafe block may reach it.
     std::vector<bool> needed(candidates.size(), lowering.has_post_state() || !unsafe_blocks.empty());
     // A container parameter is always followed: its length is read through its
-    // root wherever the body names it.
+    // root wherever the body names it. So is an object the body destroys, whose
+    // destructor is handed every member.
     for (std::size_t index = 0; index < candidates.size(); ++index) {
-        if (candidates[index].sequence.has_value()) {
+        if (candidates[index].sequence.has_value() || lowering.scheduled(candidates[index].declaration)) {
             needed[index] = true;
         }
     }
@@ -858,11 +868,27 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         flag.tracks_initialization = true;
         entry.push_back(std::move(flag));
     }
+    // Each parameter the body destroys is alive from entry, before any local.
+    for (const BodyLowering::Destruction& parameter : lowering.destructions) {
+        Local anchor{.declaration = parameter.declaration,
+                     .version = lowering.next_version++,
+                     .type = boolean_type(),
+                     .spelling = "lifetime of '" + parameter.name + "'"};
+        anchor.lifetime_anchor = true;
+        anchor.tracks_initialization = true;
+        entry.push_back(std::move(anchor));
+    }
     function.returned_value = constructing ? lowering.lower_construction(construction, 0, statements, entry)
                                            : lowering.lower_statements(Continuation{nullptr, &statements, 0}, entry, 0);
     if (function.returned_value) {
         for (std::size_t index = entry.size(); index > 0; --index) {
             const Local& local = entry[index - 1];
+            if (local.lifetime_anchor) {
+                *function.returned_value = lowering.bind(local.version, BodyLowering::anonymous_place(local.spelling),
+                                                         boolean_literal(true, cursor),
+                                                         std::move(*function.returned_value), cursor, boolean_type());
+                continue;
+            }
             if (local.tracks_initialization) {
                 *function.returned_value =
                     lowering.bind(local.version, place_of(entry, index - 1), boolean_literal(false, cursor),
@@ -929,6 +955,13 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     function.path_splits = std::move(lowering.consumed_splits);
     function.unsafe_regions = std::move(lowering.consumed_unsafe);
     function.exposed_calls = lowering.uncovered(std::move(lowering.exposed_calls));
+    if (executable_state) {
+        std::vector<Function::ExposedCall> passing = lowering.argument_sites(scanned);
+        for (const CXCursor lambda_body : instantiated) {
+            std::ranges::move(lowering.argument_sites(lambda_body), std::back_inserter(passing));
+        }
+        std::ranges::move(passing, std::back_inserter(function.exposed_calls));
+    }
     if (function.returned_value) {
         note_sum_models(*function.returned_value, lowering.library_models);
     }

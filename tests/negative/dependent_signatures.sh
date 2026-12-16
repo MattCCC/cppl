@@ -100,13 +100,13 @@ CPP
 # SPEC: DEP-002, DEP-006
 # An index reads a parameter before its own, one whose value the body cannot
 # change, and is defined wherever the parameter is.
-refuse later_parameter "reads itself or a later parameter" <<'CPP'
+refuse later_parameter "use of undeclared identifier 'n'" <<'CPP'
 verified unsigned early(const Index<n> i, const unsigned n) ensures (true) { return i + 0u * n; }
 CPP
-refuse itself "reads itself or a later parameter" <<'CPP'
+refuse itself "use of undeclared identifier 'i'" <<'CPP'
 verified unsigned own(const Index<i> i) ensures (true) { return i; }
 CPP
-refuse law_later_parameter "reads itself or a later parameter" <<'CPP'
+refuse law_later_parameter "use of undeclared identifier 'n'" <<'CPP'
 law early(Index<n> i, unsigned n) proves (true);
 CPP
 by_value="a dependent signature index must read a by-value parameter the body cannot modify: declare it const"
@@ -147,6 +147,89 @@ namespace inner {
 template <unsigned n> using Index = unsigned;
 verified unsigned held(const unsigned n, const Index<n> i) ensures (true) { return i + 0u * n; }
 }
+CPP
+
+# SPEC: DEP-006, CLASS-008
+# A member function's object may change under its body, so no index reads it.
+by_object="a dependent signature index must read a by-value parameter the body cannot modify, never the object"
+refuse member_index "$by_object" <<'CPP'
+struct Table {
+    unsigned width;
+    verified unsigned held(const Index<width> i) const ensures (result < width) { return i; }
+};
+CPP
+refuse this_index "$by_object" <<'CPP'
+struct Table {
+    unsigned width;
+    verified auto held(const unsigned i) const -> Index<this->width> expects (i < width) { return i; }
+};
+CPP
+refuse member_caller "call-site precondition for" "is not proven" <<'CPP'
+struct Table {
+    unsigned width;
+    verified unsigned held(const unsigned n, const Index<n> i) const ensures (result < n) { return i; }
+};
+verified unsigned caller(const Table& table) ensures (true) { return table.held(4u, 4u); }
+CPP
+refuse member_result "does not satisfy its contract" <<'CPP'
+struct Table {
+    unsigned width;
+    verified auto held(const unsigned n) const -> Index<n> { return n; }
+};
+CPP
+refuse constructor_claim "does not satisfy its contract" <<'CPP'
+struct Table {
+    unsigned width;
+    verified Table(const unsigned n, const Index<n> i) ensures (width + 1u < n) : width(i) {}
+};
+CPP
+
+# SPEC: DEP-006, R.16
+# The call relying on a default argument owes the membership for it.
+refuse default_outside "call-site precondition for 'caller -> held' is not proven" <<'CPP'
+verified unsigned held(const unsigned n = 4u, const Index<n> i = 3u) ensures (result < n) { return i; }
+verified unsigned caller() ensures (true) { return held(3u); }
+CPP
+
+# SPEC: DEP-006
+# The nearest family, and no other of its name, states the membership.
+refuse nearest_family "verified function 'inner::held' does not satisfy its contract" <<'CPP'
+namespace inner {
+type Index(unsigned n) = unsigned where (self <= n);
+verified unsigned held(const unsigned n, const Index<n> i) ensures (result < n) { return i; }
+}
+CPP
+refuse enclosing_family "verified function 'inner::held' does not satisfy its contract" <<'CPP'
+namespace inner {
+type Index(unsigned n) = unsigned where (self <= 0u * n);
+verified unsigned held(const unsigned n, const ::Index<n> i) ensures (result == 0u) { return i; }
+}
+CPP
+refuse hiding_between "dependent binder resolves to a different source refinement family" <<'CPP'
+namespace outer {
+type Index(unsigned n) = unsigned where (self <= n);
+namespace inner {
+template <unsigned n> using Index = unsigned;
+verified unsigned held(const unsigned n, const Index<n> i) ensures (true) { return i + 0u * n; }
+}
+}
+CPP
+
+# SPEC: DEP-006
+# An index past a later parameter is the global it names, never that parameter,
+# and a global the program may write is no index.
+refuse hidden_global "verified function 'early' does not satisfy its contract" <<'CPP'
+constexpr unsigned bound = 8u;
+verified unsigned early(const Index<bound> i, const unsigned bound) ensures (result < bound) { return i; }
+CPP
+refuse hidden_global_caller "call-site precondition for 'caller -> early' is not proven" <<'CPP'
+constexpr unsigned bound = 8u;
+verified unsigned early(const Index<bound> i, const unsigned bound) ensures (true) { return i + 0u * bound; }
+verified unsigned caller() ensures (true) { return early(9u, 10u); }
+CPP
+refuse written_global "a dependent index or its bound value has no modeled expression" <<'CPP'
+unsigned bound = 8u;
+verified unsigned early(const Index<bound> i, const unsigned bound) ensures (true) { return i + 0u * bound; }
 CPP
 
 echo 'refused where a membership is not established, not implied, or read from what the body may change'

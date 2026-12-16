@@ -44,6 +44,15 @@ enum class ReferenceModel : std::uint8_t {
     Referent,
 };
 
+// Whether a record whose destructor the program provides is a modeled type:
+// not where an object of it is destroyed at a point no statement names, and
+// at the top of a local, or of a parameter passed by value, whose verified
+// destructor the body runs where its lifetime ends (SPEC.md CLASS-005,
+// CLASS-015, CLASS-020).
+// A proof binder only observes an existing value. It creates no object
+// and cannot schedule any destructor.
+enum class DestructorModel : std::uint8_t { Refused, Scoped, ProofBinder };
+
 // The bridge's own functions, defined in bridge.cpp and cursors.cpp, which every
 // unit lowering a body calls so it reads types, places and
 // accesses exactly as the body lowering does. They stand apart from the types
@@ -361,7 +370,8 @@ CXCursor enclosing_scope(CXCursor cursor);
 // The body lowering's own, to which bridge.cpp forwards; each is documented
 // where it is defined.
 Type convert_type(CXType type, unsigned depth = 0, ReferenceModel references = ReferenceModel::Opaque,
-                  const std::vector<Selection::Refinement>* known = nullptr);
+                  const std::vector<Selection::Refinement>* known = nullptr,
+                  DestructorModel destructors = DestructorModel::Refused);
 bool same_modeled_value(const Type& outer, const Type& inner);
 std::string qualified_name_of(CXCursor cursor);
 Expr unsupported_expression(CXCursor cursor, std::string reason);

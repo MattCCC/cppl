@@ -736,14 +736,14 @@ void Walk::call(CXCursor cursor, const std::vector<CXCursor>& children, Evaluati
         }
         here_.effects.push_back(id);
     }
-    const std::vector<std::pair<CXCursor, CXCursor>> lists =
-        evaluation == Evaluation::Always ? braced_arguments(cursor) : std::vector<std::pair<CXCursor, CXCursor>>{};
+    const std::vector<BracedArgument> lists =
+        evaluation == Evaluation::Always ? braced_arguments(cursor) : std::vector<BracedArgument>{};
     here_.calls.push_back(site);
     for (const CXCursor child : children) {
         visit(child, Use::Other, evaluation, early, depth + 1);
-        for (const auto& [argument, list] : lists) {
+        for (const auto& [argument, list, passed] : lists) {
             if (same_node(child, argument) && chosen_for(chosen_, list) == nullptr) {
-                events.push_back(EffectEvent{EffectEvent::Kind::Braced, list});
+                events.push_back(EffectEvent{EffectEvent::Kind::Braced, list, passed});
             }
         }
     }

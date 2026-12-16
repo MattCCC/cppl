@@ -7,10 +7,10 @@
 # choose, is refused as an obligation that does not hold; and a write to one
 # bit-field leaves the one beside it as it was. What this implementation does
 # not model is refused by name: a bit-field wider than its type, a refined one,
-# one of a union, one with a default member initializer, and an update computed
-# in the promoted type. Clang refuses taking a bit-field's address and binding a
-# non-const reference to one. The accepted programs, an unnamed bit-field among
-# them, are in `fixtures/bit_fields.cpp`, driven by `e2e/bit_fields.sh`.
+# one of a union and one with a default member initializer. Clang refuses taking
+# a bit-field's address and binding a non-const reference to one. The accepted
+# programs, an unnamed bit-field among them, are in `fixtures/bit_fields.cpp`,
+# driven by `e2e/bit_fields.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -99,11 +99,12 @@ refuse bit_field_default_initializer \
     "bit_field_default_initializer.cpp:19:19: error [unsupported-semantics]: verified function 'default_initialized' has a body this implementation cannot state as a value: local 'value' of type 'Defaulted' is default-initialized, and leaves 'value.count', a bit-field whose default member initializer this implementation cannot read, which is not modeled (SPEC.md DECLCOVER-011)"
 
 # An increment or a compound assignment computes in the type the bit-field's
-# width promotes it to, which may be `int`, and stores the result back.
+# width promotes it to, which may be `int`, and owes that the width holds the
+# result it stores.
 # SPEC: CONSTRUCT-122, DECLCOVER-011, ARITH-013
 refuse bit_field_update \
-    "bit_field_update.cpp:11:15: error [unsupported-semantics]: verified function 'tick' has a body this implementation cannot state as a value: updating the bit-field 'counter.ticks' of type 'unsigned int : 4' computes in the type its width promotes it to and stores the result back, which is not modeled; assign it instead (SPEC.md ARITH-013, DECLCOVER-011)" \
-    "bit_field_update.cpp:18:15: error [unsupported-semantics]: verified function 'lap' has a body this implementation cannot state as a value: updating the bit-field 'counter.laps' of type 'unsigned int : 4' computes in the type its width promotes it to and stores the result back, which is not modeled; assign it instead (SPEC.md ARITH-013, DECLCOVER-011)"
+    "an operation in verified function 'tick' is not shown to have defined behavior: unrepresentable bit-field store" \
+    "return path 'lap path 1' does not satisfy its contract"
 
 # A bit-field has no address, and a non-const reference cannot bind to one:
 # C++ refuses both, and Clang reports them before anything is verified.

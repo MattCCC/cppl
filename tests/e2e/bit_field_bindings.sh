@@ -16,13 +16,13 @@ WORK="$3"
 CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/bit-field-bindings.XXXXXX")
-expected='11 15 3 9 6 17 12 12 -7 -16 15'
+expected='11 15 3 9 6 17 12 12 -7 -16 15 13 15'
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/bit_field_bindings.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    grep -Eq '^Function contracts proven: +12$' "$run/report"
+    grep -Eq '^Function contracts proven: +14$' "$run/report"
     # Among them, the stores into the bit-fields, each shown to fit.
-    grep -Eq '^Defined operations proven: +25$' "$run/report"
+    grep -Eq '^Defined operations proven: +31$' "$run/report"
     grep -Eq '^Loop invariants proven: +4$' "$run/report"
     grep -Eq '^Unresolved obligations: +0$' "$run/report"
     grep -Eq '^Trusted solvers: +0$' "$run/report"

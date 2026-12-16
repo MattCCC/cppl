@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <clang-c/Index.h>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -85,10 +87,9 @@ bool boolean_pair(const Type& from, const Type& to) {
 
 // Whether C++ may perform arithmetic on this type only after an integral
 // promotion: to `int` where `int` holds every value, otherwise to `unsigned
-// int`. libclang does not expose the type a compound assignment computes in, so
-// this errs toward yes: every type but those of `int`'s rank or above counts as
-// promoted, and an update of such a local, which converts the promoted result
-// back, is refused rather than given a computation type derived here.
+// int`. This errs toward yes: every type but those of `int`'s rank or above
+// counts as promoted, and an update whose promoted type `promoted_type` does
+// not establish is refused.
 bool promoted_before_arithmetic(CXType type) {
     const auto canonical = clang_getCanonicalType(type);
     if (canonical.kind == CXType_LValueReference || canonical.kind == CXType_RValueReference)
@@ -104,6 +105,38 @@ bool promoted_before_arithmetic(CXType type) {
         default:
             return true;
     }
+}
+
+// C++ promotes a bit-field by its width, whatever its declared type, and one
+// wider than `int` not at all; any other type of lower rank than `int`, the
+// character types included, by the values it holds ([conv.prom]). A type of
+// lower rank that `int` and `unsigned int` both cannot hold promotes to a wider
+// one, which the target's width of `int` does not name.
+std::optional<Type> promoted_type(const Type& place, CXType written, std::uint16_t int_width) {
+    const bool lower_rank = promoted_before_arithmetic(written);
+    const bool narrow = place.bit_width != 0;
+    Type own = place;
+    own.refinements.clear();
+    if (narrow) {
+        own.bit_width = 0;
+        own.spelling = bridge::take(clang_getTypeSpelling(clang_getUnqualifiedType(clang_getCanonicalType(written))));
+    }
+    if (!lower_rank && !narrow) {
+        return own;
+    }
+    if (int_width == 0) {
+        return std::nullopt;
+    }
+    const std::uint16_t bits = place.kind == TypeKind::Bool ? 1 : narrow ? place.bit_width : place.width;
+    if (bits > int_width) {
+        return lower_rank ? std::nullopt : std::optional{std::move(own)};
+    }
+    Type promoted;
+    promoted.kind = TypeKind::Int;
+    promoted.width = int_width;
+    promoted.is_signed = bits < int_width || place.is_signed;
+    promoted.spelling = promoted.is_signed ? "int" : "unsigned int";
+    return promoted;
 }
 
 } // namespace cppl::clangbridge::detail

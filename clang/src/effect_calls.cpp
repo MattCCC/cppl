@@ -13,7 +13,6 @@
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <optional>
-#include <utility>
 #include <vector>
 
 // The calls inside a full-expression the walk over its side effects follows
@@ -183,8 +182,8 @@ std::optional<CallWrites> writes_of(CXCursor call, UnsafeEffects* unsafe) {
 // reference initializes the temporary the reference binds; a mutable lvalue
 // reference cannot bind one, and an rvalue reference, which the callee may
 // write through, is not modeled (C++ [dcl.init.list], [dcl.init.ref]).
-std::vector<std::pair<CXCursor, CXCursor>> braced_arguments(CXCursor call) {
-    std::vector<std::pair<CXCursor, CXCursor>> lists;
+std::vector<BracedArgument> braced_arguments(CXCursor call) {
+    std::vector<BracedArgument> lists;
     const std::optional<CXCursor> callee = program_callee(call);
     if (!callee) {
         return lists;
@@ -207,7 +206,7 @@ std::vector<std::pair<CXCursor, CXCursor>> braced_arguments(CXCursor call) {
                                         clang_isConstQualifiedType(clang_getPointeeType(declared)) != 0 &&
                                         clang_isVolatileQualifiedType(clang_getPointeeType(declared)) == 0;
         if (by_value || by_const_reference) {
-            lists.emplace_back(argument, list);
+            lists.push_back(BracedArgument{argument, list, by_value});
         }
     }
     return lists;

@@ -36,84 +36,6 @@ namespace {
 
 using detail::line_directive;
 
-// A verified function's parameter list as its probes declare it: the list as
-// written, without its default arguments (SPEC.md R.16, CONTRACTCOMP-002).
-//
-// A default argument is a value a call relying on it evaluates at the call, so
-// it belongs to the call, never to the contract: a probe states the clause over
-// the parameters, and the bridge lowers a default where a call uses it. A probe
-// that kept one would also need one for every parameter after it, `result`
-// included, and a template's probes are declared twice, where C++ forbids
-// stating a default again. The function's own declaration keeps its defaults in
-// both texts; only the generated copies leave them out.
-//
-// A default runs from a `=` outside every bracket to the first comma outside
-// every bracket after it, or to the end of the list. A comma after a `<` the
-// default leaves open may instead separate the arguments of a template-id, and
-// which it is depends on lookup Clang has not done yet: there the default is
-// not delimited, and `ambiguous` holds the `=` it starts at. A comma before
-// which every `<` is closed separates parameters, since a template-id that
-// contains a comma has a `<` still open there whose `>` follows it. Everything
-// kept is copied from the scanned text, comments and attributes included.
-struct ProbeParameters {
-    Generated text;
-    std::optional<source::SourceLocation> ambiguous;
-};
-
-ProbeParameters without_default_arguments(const TokenStream& stream, const source::ByteSpan& span) {
-    ProbeParameters parameters;
-    std::size_t kept_from = span.offset;
-    std::size_t default_end = span.offset; // the end of the default's last token
-    source::SourceLocation default_at;     // and its `=`
-    bool in_default = false;
-    unsigned depth = 0;  // (), [], {} open within the list
-    unsigned angles = 0; // `<` a default leaves open outside every bracket
-    const std::vector<Token>& tokens = stream.tokens();
-    for (auto at =
-             std::ranges::lower_bound(tokens, span.offset, {}, [](const Token& token) { return token.span.offset; });
-         at != tokens.end(); ++at) {
-        const Token& token = *at;
-        if (token.kind == TokenKind::EndOfFile || token.span.offset >= span.end()) {
-            break;
-        }
-        if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("{")) {
-            ++depth;
-        } else if ((token.is_punctuator(")") || token.is_punctuator("]") || token.is_punctuator("}")) && depth > 0) {
-            --depth;
-        } else if (depth == 0 && !in_default && token.is_punctuator("=")) {
-            parameters.text.copy(stream, source::ByteSpan{kept_from, token.span.offset - kept_from});
-            in_default = true;
-            angles = 0;
-            default_end = token.span.end();
-            default_at = stream.location_of(token);
-            continue;
-        } else if (depth == 0 && in_default && token.is_punctuator(",")) {
-            if (angles != 0 && !parameters.ambiguous.has_value()) {
-                parameters.ambiguous = default_at;
-            }
-            in_default = false;
-            kept_from = default_end;
-            continue;
-        } else if (depth == 0 && in_default) {
-            if (token.is_punctuator("<")) {
-                ++angles;
-            } else if (token.is_punctuator(">") || token.is_punctuator(">=")) {
-                angles = angles > 0 ? angles - 1 : 0;
-            } else if (token.is_punctuator(">>") || token.is_punctuator(">>=")) {
-                angles = angles > 1 ? angles - 2 : 0;
-            }
-        }
-        if (in_default) {
-            default_end = token.span.end();
-        }
-    }
-    if (in_default) {
-        kept_from = default_end;
-    }
-    parameters.text.copy(stream, source::ByteSpan{kept_from, span.end() - kept_from});
-    return parameters;
-}
-
 // The type `result` has: the verified function's return type as written, or
 // the trailing return type where one is, without the ordinary decl-specifiers
 // written among it, `static` or `inline` say, which belong to the declaration
@@ -239,33 +161,65 @@ std::optional<std::string> template_parameter_names(const TokenStream& stream, c
 
 } // namespace
 
+// The parameters `written` states, each default argument left out and each
+// dependent type replaced by its carrier. Everything kept is copied from the
+// scanned text, comments and attributes included. A dependent type or a default
+// past the end of `written` belongs to a parameter it does not state.
 Generated Projector::formal_parameters(source::ByteSpan written,
-                                       const std::vector<detail::DependentParameterProjection>& dependent) const {
+                                       const std::vector<detail::DependentParameterProjection>& dependent,
+                                       const std::vector<source::ByteSpan>& defaults) const {
+    struct Cut {
+        source::ByteSpan span;
+        std::string_view replacement;
+    };
+    std::vector<Cut> cuts;
+    cuts.reserve(dependent.size() + defaults.size());
+    for (const auto& parameter : dependent)
+        cuts.push_back({parameter.type_span, parameter.carrier});
+    for (const auto& value : defaults)
+        cuts.push_back({value, {}});
+    std::ranges::sort(cuts, {}, [](const Cut& cut) { return cut.span.offset; });
     Generated result;
     auto cursor = written.offset;
-    for (const auto& parameter : dependent) {
-        const auto span = parameter.type_span;
-        if (span.offset < cursor || span.offset > written.end() || span.length > written.end() - span.offset)
+    for (const auto& [span, replacement] : cuts) {
+        if (span.offset >= written.end())
+            break;
+        if (span.offset < cursor || span.length > written.end() - span.offset)
             return {}; // malformed projection is not a usable C++ declaration
         result.copy(stream, {cursor, span.offset - cursor});
-        result += parameter.carrier;
+        if (!replacement.empty()) {
+            result += replacement;
+            result += " ";
+        }
         cursor = span.end();
     }
     result.copy(stream, {cursor, written.end() - cursor});
     return result;
 }
 
-Generated Projector::dependent_parameter_probes(const Generated& parameters,
+// Each membership is stated over the parameters its type is written after and
+// the value it binds, under a name the program cannot have written. A name the
+// index spells is then looked up as C++ looks it up there: an earlier parameter
+// where one has it, and otherwise whatever the enclosing scopes declare, never
+// the parameter being declared or one after it (SPEC.md DEP-006). `lists` gets
+// the parameter list of each probe.
+Generated Projector::dependent_parameter_probes(source::ByteSpan written,
                                                 const std::vector<detail::DependentParameterProjection>& dependent,
-                                                std::string_view suffix, std::uint32_t end_line,
-                                                std::vector<MembershipProbe>& names) {
+                                                const std::vector<source::ByteSpan>& defaults, std::string_view suffix,
+                                                std::uint32_t end_line, std::vector<MembershipProbe>& names,
+                                                std::vector<std::string>* lists) {
     Generated probes;
     for (const auto& parameter : dependent) {
         auto name = options.generated_prefix + "dependent_parameter_" + std::string(suffix) + "_" +
                     std::to_string(names.size());
+        Generated parameters =
+            formal_parameters({written.offset, parameter.name_span.offset - written.offset}, dependent, defaults);
+        parameters += " " + detail::bound_value_name({false, &syntax, options.generated_prefix, options.unit_key});
         probes +=
             emit(name, parameters, {}, parameter.location, end_line, nullptr, nullptr, false, &parameter.membership);
         names.push_back({std::move(name), parameter.location});
+        if (lists != nullptr)
+            lists->push_back(parameters.text);
     }
     return probes;
 }
@@ -287,8 +241,8 @@ void Projector::project_laws(const FormalScopes& formal) {
         Generated replacement = emit(law.name, parameters, proposition->expression, law.keyword_location, law.end_line,
                                      &projected.analysis_offset, &projected.proposition_probe);
         const auto suffix = "law_" + std::to_string(index) + (options.unit_key.empty() ? "" : "_" + options.unit_key);
-        replacement +=
-            dependent_parameter_probes(parameters, dependent, suffix, law.end_line, projected.dependent_parameters);
+        replacement += dependent_parameter_probes(law.parameters, dependent, {}, suffix, law.end_line,
+                                                  projected.dependent_parameters);
 
         // A precondition is a specification expression of the Law's own
         // parameters, so it is projected exactly like the conclusion, under a
@@ -355,7 +309,7 @@ void Projector::project_proofs(const FormalScopes& formal) {
         const auto proof_parameters = formal_parameters(proof.parameters, dependent);
         replacement +=
             emit(projected.name, proof_parameters, proof.proposition, proof.keyword_location, proof.end_line);
-        replacement += dependent_parameter_probes(proof_parameters, dependent, "proof_" + suffix, proof.end_line,
+        replacement += dependent_parameter_probes(proof.parameters, dependent, {}, "proof_" + suffix, proof.end_line,
                                                   projected.dependent_parameters);
 
         const auto emit_steps = [&](auto&& self, const std::vector<ProofStatement>& statements,
@@ -507,39 +461,29 @@ void Projector::project_contracts() {
         // which a call relying on one evaluates where it is made (SPEC.md
         // R.16); the function's own declaration keeps them.
         Generated parameter_list;
+        const detail::DefaultArguments defaults =
+            parameters.empty() ? detail::DefaultArguments{} : detail::default_arguments(stream, probe_span);
         if (!parameters.empty()) {
-            ProbeParameters probe_parameters = without_default_arguments(stream, probe_span);
-            if (probe_parameters.ambiguous.has_value()) {
+            if (defaults.ambiguous.has_value()) {
                 diagnostics::Diagnostic diagnostic;
                 diagnostic.severity = diagnostics::Severity::Error;
                 diagnostic.category = diagnostics::Category::UnsupportedSemantics;
-                diagnostic.location = *probe_parameters.ambiguous;
+                diagnostic.location = *defaults.ambiguous;
                 diagnostic.message = "a default argument of verified function '" + verified.function_name +
                                      "' is not delimited: a comma after a '<' it leaves open may separate the "
                                      "parameters or the arguments of a template-id, which only lookup decides";
                 diagnostic.notes.push_back(
                     {"parenthesize the default argument, so the parameter it belongs to ends where it does",
-                     *probe_parameters.ambiguous});
+                     *defaults.ambiguous});
                 projection.diagnostics.push_back(std::move(diagnostic));
             }
-            parameter_list = std::move(probe_parameters.text);
+            parameter_list = formal_parameters(probe_span, {}, defaults.spans);
         }
-        std::vector<detail::DependentParameterProjection> dependent_inputs;
-        if (!verified.member) {
-            dependent_inputs = detail::dependent_parameters(
-                stream, probe_span, {false, &syntax, options.generated_prefix, options.unit_key}, true);
-        }
+        const std::vector<detail::DependentParameterProjection> dependent_inputs = detail::dependent_parameters(
+            stream, probe_span, {false, &syntax, options.generated_prefix, options.unit_key}, true);
         if (!dependent_inputs.empty()) {
-            // The dependent signature is a fixed telescope. Default
-            // arguments must remain evaluated at their call sites; until
-            // their source copies can be relocated without losing identity,
-            // do not mix these two projection forms.
-            const bool defaults = std::ranges::any_of(stream.tokens(), [&](const Token& token) {
-                return token.span.offset >= probe_span.offset && token.span.end() <= probe_span.end() &&
-                       token.is_punctuator("=");
-            });
             auto runtime = canonical_dependent_parameters(stream, syntax, verified);
-            bool exact = !defaults && runtime.size() == dependent_inputs.size();
+            bool exact = runtime.size() == dependent_inputs.size();
             for (std::size_t i = 0; exact && i < runtime.size(); ++i)
                 exact = runtime[i].span == dependent_inputs[i].type_span &&
                         !detail::projector::lowering_moves_columns(stream, runtime[i].span, runtime[i].text);
@@ -548,8 +492,7 @@ void Projector::project_contracts() {
                 diagnostic.severity = diagnostics::Severity::Error;
                 diagnostic.category = diagnostics::Category::UnsupportedSemantics;
                 diagnostic.location = verified.function_location;
-                diagnostic.message =
-                    "dependent parameters require a canonical fixed signature without default arguments";
+                diagnostic.message = "a dependent parameter type does not have a canonical column-preserving carrier";
                 projection.diagnostics.push_back(std::move(diagnostic));
                 continue;
             }
@@ -561,7 +504,7 @@ void Projector::project_contracts() {
                     Edit{dependent_inputs[i].type_span,
                          dependent_inputs[i].carrier + resume_at(stream, dependent_inputs[i].type_span.end())});
             }
-            parameter_list = formal_parameters(probe_span, dependent_inputs);
+            parameter_list = formal_parameters(probe_span, dependent_inputs, defaults.spans);
         }
 
         Generated result_parameter;
@@ -637,12 +580,22 @@ void Projector::project_contracts() {
             replacement += ")" + probe_qualifier() + " { return true; }\n";
         }
         const std::size_t first_membership = projection.proposition_probes.size();
-        replacement += dependent_parameter_probes(parameter_list, dependent_inputs, "contract_" + suffix,
-                                                  verified.body_end_line, projected.dependent_parameters);
+        std::vector<std::string> membership_parameters; // of each membership probe, in order
+        replacement +=
+            dependent_parameter_probes(probe_span, dependent_inputs, defaults.spans, "contract_" + suffix,
+                                       verified.body_end_line, projected.dependent_parameters, &membership_parameters);
         if (dependent) {
             projected.dependent_result = {options.generated_prefix + "dependent_result_" + suffix, dependent->location};
-            replacement += emit(projected.dependent_result.name, result_parameter, {}, dependent->location,
-                                verified.body_end_line, nullptr, nullptr, true, &dependent->membership);
+            Generated bound;
+            if (has_parameters) {
+                bound += parameter_list;
+                bound += ", ";
+            }
+            bound += dependent->carrier + " " +
+                     detail::bound_value_name({false, &syntax, options.generated_prefix, options.unit_key});
+            replacement += emit(projected.dependent_result.name, bound, {}, dependent->location, verified.body_end_line,
+                                nullptr, nullptr, true, &dependent->membership);
+            membership_parameters.push_back(std::move(bound.text));
         }
         const std::size_t last_membership = projection.proposition_probes.size();
         for (const Clause* precondition : verified.preconditions()) {
@@ -726,11 +679,9 @@ void Projector::project_contracts() {
                 // type is deduced, so naming it instantiates its body.
                 const std::span<const PropositionProbe> memberships = std::span{projection.proposition_probes}.subspan(
                     first_membership, specialization ? 0 : last_membership - first_membership);
-                for (const auto& membership : memberships) {
-                    declared += " " + probe_header + "auto " + membership.name + "(";
-                    declared += membership.owner == projected.dependent_result.name ? result_parameter.text
-                                                                                    : parameter_list.text;
-                    declared += ");";
+                for (std::size_t position = 0; position < memberships.size(); ++position) {
+                    declared += " " + probe_header + "auto " + memberships[position].name + "(" +
+                                membership_parameters[position] + ");";
                 }
                 const std::size_t before =
                     verified.template_header.length != 0 ? verified.template_header.offset : verified.keyword.offset;

@@ -5,12 +5,14 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/projection.hpp"
 #include "formula_tokens.hpp"
+#include "indexed_binders.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -342,155 +344,6 @@ std::size_t connective_operator(const std::vector<Token>& tokens, std::size_t be
         }
     }
     return found;
-}
-
-// A dependent scalar binder has an ordinary, index-independent carrier and a
-// predicate applied at proof terms. Keep the source family lookup visible to
-// Clang through a marker of its written alias, but never substitute the marker's
-// zero indices into the proposition. The marker is proof-only and is used only
-// to resolve the alias declaration. The following probe call carries the actual
-// index expressions, with their ordinary lexical lookup and conversions.
-struct IndexedBinder {
-    std::string carrier;
-    std::string name;
-    std::string marker_type;
-    std::string predicate_probe;
-    std::string probe_name;
-    std::string arguments;
-    std::string runtime_carrier;
-};
-
-// A template argument containing a comparison/shift must be parenthesized in
-// this initial slice. Reject unbalanced angle tokens rather than guessing which
-// comma belongs to a template and which separates quantifier parameters.
-std::optional<std::vector<std::pair<std::size_t, std::size_t>>> binder_groups(const std::vector<Token>& tokens,
-                                                                              std::size_t first, std::size_t last) {
-    std::vector<std::pair<std::size_t, std::size_t>> groups;
-    unsigned angle = 0;
-    auto begin = first;
-    for (auto i = first; i < last; ++i) {
-        const auto token = tokens[i].text;
-        if (token == "(" || token == "[" || token == "{") {
-            i = matching(tokens, i, last);
-            if (i == last)
-                return std::nullopt;
-        } else if (token == "<") {
-            if (++angle > 32)
-                return std::nullopt;
-        } else if (token == ">" || token == ">>") {
-            const unsigned count = token == ">>" ? 2 : 1;
-            if (count > angle)
-                return std::nullopt;
-            angle -= count;
-        } else if (token == "," && angle == 0) {
-            if (i == begin || groups.size() >= 32)
-                return std::nullopt;
-            groups.emplace_back(begin, i);
-            begin = i + 1;
-        }
-    }
-    if (angle != 0 || begin == last || groups.size() >= 32)
-        return std::nullopt;
-    groups.emplace_back(begin, last);
-    return groups;
-}
-
-// The family name as the runtime program spells it: its own tokens, on one line
-// and without the line directives `copied` writes for the analysis text.
-std::string written_name(const std::vector<Token>& tokens, std::size_t first, std::size_t last) {
-    std::string name;
-    for (std::size_t i = first; i < last; ++i) {
-        if (i != first && tokens[i].span.offset != tokens[i - 1].span.end())
-            name += ' ';
-        name += tokens[i].text;
-    }
-    return name;
-}
-
-std::optional<IndexedBinder> indexed_type(const TokenStream& stream, std::size_t first, std::size_t closing,
-                                          std::string name_of_value, const FormulaContext& context) {
-    const auto& tokens = stream.tokens();
-    if (!context.syntax || context.generated_prefix.empty() || closing < first + 3 || closing >= tokens.size() ||
-        (tokens[closing].text != ">" && tokens[closing].text != ">>"))
-        return std::nullopt;
-    // `const` qualifies the value and is no part of the family's name.
-    const std::string constant = tokens[first].text == "const" ? "const " : "";
-    if (!constant.empty())
-        ++first;
-    // A qualified name may be used. The predicate probe is declared in the
-    // same namespace/class as the alias and is qualified the same way.
-    auto open = first;
-    while (open < closing && tokens[open].text != "<") {
-        if (tokens[open].kind != TokenKind::Identifier && tokens[open].text != "::")
-            return std::nullopt;
-        ++open;
-    }
-    if (open == first || open >= closing || tokens[open - 1].kind != TokenKind::Identifier)
-        return std::nullopt;
-    const auto name = tokens[open - 1].text;
-    // Do not guess among multiple declarations with the same spelling. A
-    // nearer C++ declaration may also shadow the candidate; the bridge's
-    // resolved marker check is mandatory even when this selection is unique.
-    std::optional<std::size_t> selected;
-    for (std::size_t i = 0; i < context.syntax->refinement_types.size(); ++i) {
-        const auto& family = context.syntax->refinement_types[i];
-        if (!family.indexed || family.name != name || family.range.span.offset >= tokens[first].span.offset)
-            continue;
-        if (selected)
-            return std::nullopt;
-        selected = i;
-    }
-    if (!selected)
-        return std::nullopt;
-    const auto& family = context.syntax->refinement_types[*selected];
-    if (!symbolic_carrier(stream, family))
-        return std::nullopt;
-    auto groups = binder_groups(tokens, open + 1, closing);
-    if (!groups || groups->empty())
-        return std::nullopt;
-    // Leave literal-only applications on the existing constant-index path.
-    // A name, call, or expression involving a name can require symbolic
-    // resolution in the current proof scope, including a function parameter.
-    bool symbolic = false;
-    for (auto i = open + 1; i < closing; ++i)
-        symbolic = symbolic ||
-                   (tokens[i].kind == TokenKind::Identifier && tokens[i].text != "true" && tokens[i].text != "false");
-    if (!symbolic)
-        return std::nullopt;
-    std::string zeros;
-    std::string arguments;
-    for (const auto& [a, b] : *groups) {
-        if (!arguments.empty()) {
-            arguments += ", ";
-            zeros += ", ";
-        }
-        arguments += "(" + copied(stream, span_of(tokens, a, b)) + ")";
-        zeros += "0";
-    }
-    std::string qualifier;
-    if (open - 1 != first)
-        qualifier = copied(stream, span_of(tokens, first, open - 1));
-    const auto suffix =
-        std::to_string(*selected) + (context.unit_key.empty() ? "" : "_" + std::string(context.unit_key));
-    const auto alias = copied(stream, span_of(tokens, first, open));
-    const auto probe_name = std::string(context.generated_prefix) + "refinement_" + suffix;
-    // Resolve the carrier at the same lexical site as the predicate rather
-    // than copying the base type's name into a possibly shadowing scope.
-    return IndexedBinder{constant + qualifier + probe_name + "_carrier",
-                         std::move(name_of_value),
-                         alias + "<" + zeros + ">",
-                         qualifier + probe_name,
-                         probe_name,
-                         std::move(arguments),
-                         constant + written_name(tokens, first, open) + "<" + zeros + ">"};
-}
-
-std::optional<IndexedBinder> indexed_binder(const TokenStream& stream, std::size_t first, std::size_t last,
-                                            const FormulaContext& context) {
-    const auto& tokens = stream.tokens();
-    if (last < first + 5 || tokens[last - 1].kind != TokenKind::Identifier || tokens[last - 2].text != ">")
-        return std::nullopt;
-    return indexed_type(stream, first, last - 2, std::string(tokens[last - 1].text), context);
 }
 
 // Eq<R<indices>>(a,b) uses the same resolved family as a dependent binder.
@@ -893,6 +746,73 @@ bool formal_at(const TokenStream& stream, source::ByteSpan expression, unsigned 
 
 } // namespace
 
+// A verified function's parameter list as its probes declare it: the list as
+// written, without its default arguments (SPEC.md R.16, CONTRACTCOMP-002).
+//
+// A default argument is a value a call relying on it evaluates at the call, so
+// it belongs to the call, never to the contract: a probe states the clause over
+// the parameters, and the bridge lowers a default where a call uses it. A probe
+// that kept one would also need one for every parameter after it, `result`
+// included, and a template's probes are declared twice, where C++ forbids
+// stating a default again. The function's own declaration keeps its defaults in
+// both texts; only the generated copies leave them out.
+//
+// A default runs from a `=` outside every bracket to the first comma outside
+// every bracket after it, or to the end of the list. A comma after a `<` the
+// default leaves open may instead separate the arguments of a template-id, and
+// which it is depends on lookup Clang has not done yet: there the default is
+// not delimited, and `ambiguous` holds the `=` it starts at. A comma before
+// which every `<` is closed separates parameters, since a template-id that
+// contains a comma has a `<` still open there whose `>` follows it.
+DefaultArguments default_arguments(const TokenStream& stream, source::ByteSpan parameters) {
+    DefaultArguments defaults;
+    std::optional<source::ByteSpan> current;
+    source::SourceLocation current_at; // the `=` of the default being read
+    unsigned depth = 0;                // (), [], {} open within the list
+    unsigned angles = 0;               // `<` a default leaves open outside every bracket
+    const std::vector<Token>& tokens = stream.tokens();
+    for (auto at = std::ranges::lower_bound(tokens, parameters.offset, {},
+                                            [](const Token& token) { return token.span.offset; });
+         at != tokens.end(); ++at) {
+        const Token& token = *at;
+        if (token.kind == TokenKind::EndOfFile || token.span.offset >= parameters.end()) {
+            break;
+        }
+        if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("{")) {
+            ++depth;
+        } else if ((token.is_punctuator(")") || token.is_punctuator("]") || token.is_punctuator("}")) && depth > 0) {
+            --depth;
+        } else if (depth == 0 && !current.has_value() && token.is_punctuator("=")) {
+            current = token.span;
+            current_at = stream.location_of(token);
+            angles = 0;
+            continue;
+        } else if (depth == 0 && current.has_value() && token.is_punctuator(",")) {
+            if (angles != 0 && !defaults.ambiguous.has_value()) {
+                defaults.ambiguous = current_at;
+            }
+            defaults.spans.push_back(*current);
+            current.reset();
+            continue;
+        } else if (depth == 0 && current.has_value()) {
+            if (token.is_punctuator("<")) {
+                ++angles;
+            } else if (token.is_punctuator(">") || token.is_punctuator(">=")) {
+                angles = angles > 0 ? angles - 1 : 0;
+            } else if (token.is_punctuator(">>") || token.is_punctuator(">>=")) {
+                angles = angles > 1 ? angles - 2 : 0;
+            }
+        }
+        if (current.has_value()) {
+            current->length = token.span.end() - current->offset;
+        }
+    }
+    if (current.has_value()) {
+        defaults.spans.push_back(*current);
+    }
+    return defaults;
+}
+
 std::vector<DependentParameterProjection> dependent_parameters(const TokenStream& stream, source::ByteSpan parameters,
                                                                FormulaContext context, bool executable) {
     std::vector<DependentParameterProjection> projected;
@@ -902,11 +822,16 @@ std::vector<DependentParameterProjection> dependent_parameters(const TokenStream
     if (first == last)
         return projected;
     const auto& tokens = stream.tokens();
-    const auto groups = binder_groups(tokens, first, last);
+    const auto defaults = default_arguments(stream, parameters);
+    const auto groups = binder_groups(tokens, first, last, defaults.spans);
     if (!groups)
         return projected; // leave complex declarators to Clang
     for (std::size_t i = 0; i < groups->size(); ++i) {
         auto [a, b] = (*groups)[i];
+        for (const source::ByteSpan& value : defaults.spans) {
+            while (b > a && value.offset <= tokens[b - 1].span.offset && tokens[b - 1].span.offset < value.end())
+                --b;
+        }
         if (executable) {
             // Preserve the actual const qualifier in both projections.
             // Other declarators retain their ordinary C++ meaning; an
@@ -929,10 +854,10 @@ std::vector<DependentParameterProjection> dependent_parameters(const TokenStream
         FormulaProjection membership{std::move(shape),
                                      "[=]() { [[maybe_unused]] " + binder->marker_type + "* " + marker +
                                          " = nullptr; (" + binder->predicate_probe + "(" + binder->arguments + ", " +
-                                         binder->name + ")); return true; }",
+                                         bound_value_name(context) + ")); return true; }",
                                      {}};
-        projected.push_back({span_of(tokens, a, b - 1), stream.location_of(tokens[a]), binder->carrier,
-                             std::move(membership), binder->runtime_carrier});
+        projected.push_back({span_of(tokens, a, b - 1), tokens[b - 1].span, stream.location_of(tokens[a]),
+                             binder->carrier, std::move(membership), binder->runtime_carrier});
     }
     return projected;
 }
@@ -941,7 +866,7 @@ std::optional<DependentParameterProjection> dependent_result(const TokenStream& 
                                                              const VerifiedFunction& function, FormulaContext context) {
     // The written parameter names precede a trailing result type. A leading
     // return type does not see those declarations in ordinary C++ lookup.
-    if (function.member || function.constructor || function.destructor || function.trailing_return.length == 0 ||
+    if (function.constructor || function.destructor || function.trailing_return.length == 0 ||
         function.trailing_return.offset > stream.text().size() ||
         function.trailing_return.length > stream.text().size() - function.trailing_return.offset)
         return std::nullopt;
@@ -949,7 +874,7 @@ std::optional<DependentParameterProjection> dependent_result(const TokenStream& 
     if (last <= first + 3)
         return std::nullopt;
     const auto& tokens = stream.tokens();
-    const auto binder = indexed_type(stream, first, last - 1, "result", context);
+    const auto binder = indexed_type(stream, first, last - 1, bound_value_name(context), context);
     if (!binder)
         return std::nullopt;
     source::ProjectionShape shape{Kind::DependentMembership, {}};
@@ -958,10 +883,16 @@ std::optional<DependentParameterProjection> dependent_result(const TokenStream& 
     const auto marker = std::string(context.generated_prefix) + "dependent_type";
     FormulaProjection membership{std::move(shape),
                                  "[=]() { [[maybe_unused]] " + binder->marker_type + "* " + marker + " = nullptr; (" +
-                                     binder->predicate_probe + "(" + binder->arguments + ", result)); return true; }",
+                                     binder->predicate_probe + "(" + binder->arguments + ", " + binder->name +
+                                     ")); return true; }",
                                  {}};
-    return DependentParameterProjection{span_of(tokens, first, last), stream.location_of(tokens[first]),
-                                        binder->carrier, std::move(membership), binder->runtime_carrier};
+    return DependentParameterProjection{
+        span_of(tokens, first, last), {}, stream.location_of(tokens[first]), binder->carrier, std::move(membership),
+        binder->runtime_carrier};
+}
+
+std::string bound_value_name(const FormulaContext& context) {
+    return std::string(context.generated_prefix) + "dependent_value";
 }
 
 bool contains_formal_syntax(const TokenStream& stream, source::ByteSpan expression, FormulaContext context) {

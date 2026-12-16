@@ -71,8 +71,9 @@ std::optional<Expr> assemble(const Type& type, const std::vector<PlaceStep>& pat
 
 std::optional<Expr> BodyLowering::lower_braced(CXCursor list, const std::string& written, const Locals& locals,
                                                CXCursor at,
-                                               const std::function<std::optional<Expr>(Expr, const Locals&)>& rest) {
-    const Type type = convert_type(clang_getCursorType(list), 0, ReferenceModel::Opaque, refinements);
+                                               const std::function<std::optional<Expr>(Expr, const Locals&)>& rest,
+                                               DestructorModel destructors) {
+    const Type type = convert_type(clang_getCursorType(list), 0, ReferenceModel::Opaque, refinements, destructors);
     std::vector<AggregateLeaf> leaves;
     if (auto refusal = collect_leaves(type, list, written, {}, leaves)) {
         return reject(*refusal);

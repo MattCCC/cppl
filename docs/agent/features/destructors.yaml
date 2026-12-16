@@ -16,8 +16,9 @@ summary: >
   after a returned value is computed and in reverse declaration order; each
   destruction owes the precondition and reads each member. Members, array
   elements and bases are destroyed after the body, in C++ order, each as such a
-  call. Virtual destructors, locals whose lifetime does not
-  end with a block, temporaries, copies and explicit destructor calls are
+  call. An object passed by value is destroyed by the function it is passed
+  to, which owes the precondition wherever it ends. Virtual destructors,
+  locals whose lifetime does not end with a block, temporaries, copies and explicit destructor calls are
   refused. An exception leaving a local's scope runs its destructor at what the
   throwing statement may have written, before a handler or the function's
   exit. The program erases with every destructor unchanged.
@@ -72,6 +73,8 @@ implementation:
   clang:
     - clang/include/cppl/clang/ast.hpp
     - clang/src/destructions.cpp
+    - clang/src/passed_objects.cpp
+    - clang/src/library_destruction.cpp
     - clang/src/unwinding.cpp
     - clang/src/handlers.cpp
     - clang/src/declarations.cpp
@@ -100,16 +103,20 @@ interactions:
   - a member left indeterminate until the object's end
   - a call made while a local is alive, shown or not shown not to throw
   - verified constructors of the same class
+  - objects passed by value, copied, braced, unnamed and left by an exception
+  - parameters of standard library classes, owning objects of the program's or not
   - erasure with destructors and symbols unchanged
 
 tests:
   positive:
     - tests/fixtures/destructors.cpp
+    - tests/fixtures/passed_objects.cpp
     - tests/fixtures/exceptional_unwinding.cpp
     - tests/fixtures/exception_handlers.cpp
     - tests/fixtures/subset/x141_destructor.cpp
   negative:
     - tests/negative/destructors.sh
+    - tests/negative/struct_values.sh
     - tests/negative/exceptional_flow.sh
     - tests/negative/exception_handlers.sh
     - tests/fixtures/negative/exceptional_unwinding.cpp

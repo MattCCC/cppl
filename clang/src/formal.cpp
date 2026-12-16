@@ -83,6 +83,23 @@ bool reads_declaration(CXCursor expression, CXCursor declaration) {
     return search.found;
 }
 
+// Whether an expression reads the object of the member function it stands in,
+// by name or through `this`.
+bool reads_implicit_object(CXCursor expression) {
+    bool found = false;
+    const auto visit = [](CXCursor at, CXCursor, CXClientData data) {
+        const CXCursorKind kind = clang_getCursorKind(at);
+        if (kind == CXCursor_CXXThisExpr || (kind == CXCursor_MemberRefExpr && children_of(at).empty())) {
+            *static_cast<bool*>(data) = true;
+            return CXChildVisit_Break;
+        }
+        return CXChildVisit_Recurse;
+    };
+    if (visit(expression, clang_getNullCursor(), &found) == CXChildVisit_Recurse)
+        clang_visitChildren(expression, visit, &found);
+    return found;
+}
+
 std::expected<Expr, std::string> dependent_membership(const source::ProjectionShape& shape, CXCursor binder,
                                                       CXCursor marker_statement, CXCursor application,
                                                       const Signature& outer, const Signature& scope,
@@ -237,8 +254,8 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
     if (shape.kind == Kind::DependentMembership) {
         if (!shape.children.empty() || shape.dependent_refinement.empty() || signature.parameters.empty() ||
             signature.parameters.size() > 4096 ||
-            (!shape.dependent_result && shape.dependent_parameter >= signature.parameters.size()) ||
-            ((shape.dependent_result || shape.executable_parameter) && signature.receiver.has_value()) ||
+            (!shape.dependent_result &&
+             static_cast<std::size_t>(shape.dependent_parameter) + 1 != signature.parameters.size()) ||
             (shape.dependent_result && shape.executable_parameter) ||
             clang_getCursorKind(cursor) != CXCursor_LambdaExpr)
             return std::unexpected("malformed dependent signature membership projection");
@@ -257,8 +274,9 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
         const auto statements = children_of(*body);
         if (statements.size() != 3 || clang_getCursorKind(statements[2]) != CXCursor_ReturnStmt)
             return std::unexpected("dependent signature probe has a malformed application");
-        const auto ordinal = shape.dependent_result ? signature.parameters.size() - 1
-                                                    : static_cast<std::size_t>(shape.dependent_parameter);
+        // The probe declares the parameters its type is written after and then
+        // the value it binds, so no later parameter is in scope to be read.
+        const auto ordinal = signature.parameters.size() - 1;
         if (shape.executable_parameter) {
             const auto written = clang_getCursorType(signature.parameters[ordinal]);
             const auto value = convert_type(written, 0, ReferenceModel::Opaque, &signature.refinements);
@@ -271,16 +289,16 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
         const int count = clang_Cursor_getNumArguments(application);
         if (count < 2 || count > 33)
             return std::unexpected("dependent signature index arity is invalid");
-        // All parameter names are in scope in the generated function body,
-        // but the source telescope permits only earlier binders. Compare
-        // declarations, not spelling, so shadowing cannot manufacture a
-        // stable index or capture a later parameter.
+        // Compare declarations, not spelling, so shadowing cannot manufacture a
+        // stable index.
         for (int i = 0; i + 1 < count; ++i) {
             const auto arg = clang_Cursor_getArgument(application, static_cast<unsigned>(i));
-            for (std::size_t j = ordinal; j < signature.parameters.size(); ++j)
-                if (reads_declaration(arg, signature.parameters[j]))
-                    return std::unexpected("a dependent parameter index reads itself or a later parameter");
             if (shape.dependent_result || shape.executable_parameter) {
+                // The body, or a function it calls, may change what the object
+                // holds (SPEC.md DEP-002, DEP-006).
+                if (signature.receiver.has_value() && reads_implicit_object(arg))
+                    return std::unexpected("a dependent signature index must read a by-value parameter the body cannot "
+                                           "modify, never the object of the member function");
                 for (std::size_t j = 0; j < ordinal; ++j) {
                     const auto type = clang_getCursorType(signature.parameters[j]);
                     // A parameter the body may write, or storage the caller
@@ -296,8 +314,6 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
                 }
             }
         }
-        // Keep the full parameter frame for ParameterRef positions; the
-        // explicit declaration-identity check above establishes the prefix.
         return dependent_membership(shape, signature.parameters[ordinal], statements[0], statements[1], signature,
                                     signature, reading);
     }

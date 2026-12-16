@@ -36,13 +36,27 @@ std::string line_directive(std::uint32_t line, std::string_view file);
 // the analysis projection can bind at the family declaration site.
 bool symbolic_carrier(const TokenStream& stream, const RefinementType& family);
 
+// The default arguments of a parameter list, each from its `=` to its last
+// token, and the `=` of the first one whose end only lookup decides.
+struct DefaultArguments {
+    std::vector<source::ByteSpan> spans;
+    std::optional<source::SourceLocation> ambiguous;
+};
+DefaultArguments default_arguments(const TokenStream& stream, source::ByteSpan parameters);
+
 struct DependentParameterProjection {
     source::ByteSpan type_span;
+    source::ByteSpan name_span; // the parameter's own name, empty for a result
     source::SourceLocation location;
     std::string carrier;
     FormulaProjection membership;
     std::string runtime_carrier;
 };
+// The name a membership probe gives the value whose type it states. A name an
+// index spells is looked up where the type is written, before the parameter's
+// own name is declared (C++ [basic.scope.pdecl], SPEC.md DEP-006), so the probe
+// declares no name the program could have written.
+std::string bound_value_name(const FormulaContext& context);
 // Compute proof-only replacements from the original parameter tokens. No
 // generated predicate can be accepted without resolving its alias in Clang.
 std::vector<DependentParameterProjection> dependent_parameters(const TokenStream& stream, source::ByteSpan parameters,

@@ -357,6 +357,28 @@ verified unsigned vector_kept_copy_call__reference()
 }
 
 CPP
+accepted vector_kept_copy_statement__reference 1 <<'CPP'
+verified unsigned vector_kept_copy_statement__reference()
+    ensures (result == 1u)
+{
+    std::vector<unsigned> v{1u, 2u};
+    unsigned& r = v[0];
+    keep_copy(v);
+    return r;
+}
+
+CPP
+accepted vector_kept_copy_statement__span 1 <<'CPP'
+verified unsigned vector_kept_copy_statement__span()
+    ensures (result == 1u)
+{
+    std::vector<unsigned> v{1u, 2u};
+    std::span<unsigned> s(v);
+    keep_copy(v);
+    return s[0];
+}
+
+CPP
 accepted vector_kept_copy_call__const_reference 1 <<'CPP'
 verified unsigned vector_kept_copy_call__const_reference()
     ensures (result == 1u)

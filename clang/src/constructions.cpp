@@ -1,5 +1,6 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "call_objects.hpp"
 #include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
@@ -7,11 +8,14 @@
 #include "defaulted_members.hpp"
 #include "expressions.hpp"
 #include "lowering.hpp"
+#include "nested_effects.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
+#include "static_storage.hpp"
 #include "types.hpp"
+#include "unsafe.hpp"
 #include "write_scan.hpp"
 
 #include <algorithm>
@@ -100,51 +104,112 @@ bool names(CXCursor cursor, CXCursor declaration) {
     return search.found;
 }
 
-// A delegation's argument evaluation occurs before any member of this
-// object is initialized. Admit scalar value expressions of the written
-// parameters only. No receiver, calls, references or writes may run here; this
-// makes every permitted argument order equivalent.
-// The ordinary expression lowering still owes all arithmetic definedness.
-bool delegation_argument(CXCursor cursor, CXCursor owner, std::size_t& remaining, unsigned depth = 0) {
-    if (depth > kMaxExpressionDepth || remaining == 0)
-        return false;
-    --remaining;
-    const auto kind = clang_getCursorKind(cursor);
-    if (clang_isVolatileQualifiedType(clang_getCursorType(cursor)))
-        return false;
-    switch (kind) {
+// What the argument of a delegating or a base initializer may evaluate.
+struct ArgumentScan {
+    CXCursor owner = clang_getNullCursor(); // the constructor whose initializer holds it
+    UnsafeEffects* unsafe = nullptr;        // which functions may write storage nothing names
+    std::size_t remaining = 4096;
+};
+
+std::optional<std::string> argument_refusal(CXCursor construction, CXCursor target, unsigned index, ArgumentScan& scan,
+                                            unsigned depth);
+
+// Why the call `cursor`, in such an argument, is not one that only yields a
+// value: one that runs on an object, which here could only be the one under
+// construction, or that may write storage it is handed or storage nothing
+// names. What it returns is what its callee's contract states, or its value
+// where the callee is pure; any other callee is refused where the argument is
+// lowered, as every call is (SPEC.md CLASS-019, CONTRACTCOMP-001).
+std::optional<std::string> called_refusal(CXCursor cursor, ArgumentScan& scan, unsigned depth) {
+    const CXCursor callee = clang_getCursorReferenced(cursor);
+    if (clang_Cursor_isNull(callee) != 0 ||
+        (clang_getCursorKind(callee) != CXCursor_FunctionDecl && clang_getCursorKind(callee) != CXCursor_CXXMethod) ||
+        has_implicit_object(callee) || explicit_object_member(callee)) {
+        return "it calls what is not a function named without an object";
+    }
+    if (writes_of(cursor, scan.unsafe).has_value()) {
+        return "it calls '" + qualified_name_of(callee) + "', which may write storage";
+    }
+    const int count = call_argument_count(cursor, callee);
+    if (count < 0 || count > 256 || operator_form(cursor, callee) || static_operator_form(cursor, callee)) {
+        return "the arguments of its call of '" + qualified_name_of(callee) + "' are not resolved";
+    }
+    for (int index = 0; index < count; ++index) {
+        if (std::optional<std::string> refused =
+                argument_refusal(cursor, callee, static_cast<unsigned>(index), scan, depth + 1)) {
+            return refused;
+        }
+    }
+    return std::nullopt;
+}
+
+// Why `cursor` is not a value the argument of a delegating or a base
+// initializer may be, where it is not. The argument is evaluated before any
+// member of this object is initialized, in an order C++ leaves open among the
+// arguments, so it may read the constructor's own scalar parameters and
+// constants and call functions that write nothing: each order then yields the
+// same values. The ordinary expression lowering still owes all arithmetic
+// definedness and each called function's precondition.
+std::optional<std::string> value_refusal(CXCursor cursor, ArgumentScan& scan, unsigned depth) {
+    if (depth > kMaxExpressionDepth || scan.remaining == 0) {
+        return "it nests deeper than this implementation reads";
+    }
+    --scan.remaining;
+    const char* const other = "it is not an expression of the constructor's parameters, constants and calls alone";
+    if (clang_isVolatileQualifiedType(clang_getCursorType(cursor)) != 0) {
+        return "it reads a volatile object";
+    }
+    switch (clang_getCursorKind(cursor)) {
         case CXCursor_IntegerLiteral:
         case CXCursor_CharacterLiteral:
         case CXCursor_CXXBoolLiteralExpr:
         case CXCursor_TypeRef:
         case CXCursor_NamespaceRef:
+        case CXCursor_TemplateRef:
             break;
+        case CXCursor_CallExpr:
+            return called_refusal(cursor, scan, depth);
         case CXCursor_DeclRefExpr: {
-            const auto declaration = clang_getCursorReferenced(cursor);
-            if (clang_getCursorKind(declaration) == CXCursor_EnumConstantDecl)
+            const CXCursor declaration = clang_getCursorReferenced(cursor);
+            if (clang_getCursorKind(declaration) == CXCursor_EnumConstantDecl) {
                 break;
+            }
+            // A constant of static storage is its value (expressions.cpp); any
+            // other may be changed by any code that can name it.
+            if (std::optional<std::string> shared = shared_storage_refusal(declaration)) {
+                return shared;
+            }
+            if (clang_getCursorKind(declaration) == CXCursor_VarDecl &&
+                clang_Cursor_hasVarDeclGlobalStorage(declaration) != 0) {
+                break;
+            }
             if (clang_getCursorKind(declaration) != CXCursor_ParmDecl ||
-                !clang_equalCursors(clang_getCanonicalCursor(clang_getCursorSemanticParent(declaration)),
-                                    clang_getCanonicalCursor(owner)))
-                return false;
-            const auto type = clang_getCanonicalType(clang_getCursorType(declaration));
+                clang_equalCursors(clang_getCanonicalCursor(clang_getCursorSemanticParent(declaration)),
+                                   clang_getCanonicalCursor(scan.owner)) == 0) {
+                return other;
+            }
+            const CXType type = clang_getCanonicalType(clang_getCursorType(declaration));
             if (type.kind == CXType_LValueReference || type.kind == CXType_RValueReference ||
-                clang_isVolatileQualifiedType(type))
-                return false;
+                clang_isVolatileQualifiedType(type) != 0) {
+                return "it reads parameter '" + take(clang_getCursorSpelling(declaration)) +
+                       "', a reference to storage its caller holds";
+            }
             break;
         }
         case CXCursor_BinaryOperator: {
             const auto operation = clang_getCursorBinaryOperatorKind(cursor);
             if (operation == CXBinaryOperator_Assign || operation == CXBinaryOperator_Comma ||
-                operation == CXBinaryOperator_Invalid)
-                return false;
+                operation == CXBinaryOperator_Invalid) {
+                return other;
+            }
             break;
         }
         case CXCursor_UnaryOperator: {
             const auto operation = clang_getCursorUnaryOperatorKind(cursor);
             if (operation != CXUnaryOperator_Plus && operation != CXUnaryOperator_Minus &&
-                operation != CXUnaryOperator_Not && operation != CXUnaryOperator_LNot)
-                return false;
+                operation != CXUnaryOperator_Not && operation != CXUnaryOperator_LNot) {
+                return other;
+            }
             break;
         }
         case CXCursor_ParenExpr:
@@ -155,24 +220,33 @@ bool delegation_argument(CXCursor cursor, CXCursor owner, std::size_t& remaining
         case CXCursor_CXXFunctionalCastExpr:
             break;
         default:
-            return false;
+            return other;
     }
-    for (const auto child : children_of(cursor))
-        if (!delegation_argument(child, owner, remaining, depth + 1))
-            return false;
-    return true;
+    for (const CXCursor child : children_of(cursor)) {
+        if (std::optional<std::string> refused = value_refusal(child, scan, depth + 1)) {
+            return refused;
+        }
+    }
+    return std::nullopt;
 }
 
-// Whether argument `index` of `construction` is such an expression. A default
-// is read as `target` states it, since the construction does not show it
-// (SPEC.md R.16).
-bool constructor_argument(CXCursor construction, CXCursor target, unsigned index, CXCursor owner,
-                          std::size_t& remaining) {
-    const auto argument = clang_Cursor_getArgument(construction, index);
-    if (!is_default_argument(argument))
-        return delegation_argument(argument, owner, remaining);
-    const auto stated = default_argument_of(target, index);
-    return stated && delegation_argument(*stated, owner, remaining);
+// Why argument `index` of `construction`, a call of `target`, is not such a
+// value, where it is not. A default is read as `target` states it, since the
+// call does not show it (SPEC.md R.16).
+std::optional<std::string> argument_refusal(CXCursor construction, CXCursor target, unsigned index, ArgumentScan& scan,
+                                            unsigned depth) {
+    const CXCursor argument = clang_Cursor_getArgument(construction, index);
+    if (!is_default_argument(argument)) {
+        return value_refusal(argument, scan, depth);
+    }
+    const std::expected<CXCursor, std::string> stated = default_argument_of(target, index);
+    if (!stated) {
+        return stated.error();
+    }
+    std::optional<std::string> refused = value_refusal(*stated, scan, depth);
+    return refused ? std::optional<std::string>("the default argument of " + default_owner(target, index) +
+                                                " is no such value: " + *refused)
+                   : std::nullopt;
 }
 
 } // namespace
@@ -209,11 +283,13 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
         const int count = clang_Cursor_getNumArguments(construction);
         if (count < 0 || count != clang_Cursor_getNumArguments(target) || count > 256)
             return std::unexpected("the delegated constructor has unresolved arguments");
-        std::size_t argument_budget = 4096;
+        ArgumentScan scan{.owner = definition, .unsafe = unsafe_effects};
         for (int i = 0; i < count; ++i) {
-            if (!constructor_argument(construction, target, static_cast<unsigned>(i), definition, argument_budget))
+            if (std::optional<std::string> refused =
+                    argument_refusal(construction, target, static_cast<unsigned>(i), scan, 0))
                 return std::unexpected(
-                    "a delegated argument may read the constructing receiver or have an unmodeled effect");
+                    "a delegated argument may read the constructing receiver or have an unmodeled effect: " + *refused +
+                    " (SPEC.md CLASS-019)");
         }
         auto target_plan = plan_construction(target_definition, *target_receiver, delegation_depth + 1);
         if (!target_plan)
@@ -301,10 +377,13 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
                 const int count = clang_Cursor_getNumArguments(construction);
                 if (count < 0 || count != clang_Cursor_getNumArguments(target) || count > 256)
                     return std::unexpected("the base constructor's arguments are not resolved");
-                std::size_t budget = 4096;
+                ArgumentScan scan{.owner = definition, .unsafe = unsafe_effects};
                 for (int i = 0; i < count; ++i) {
-                    if (!constructor_argument(construction, target, static_cast<unsigned>(i), definition, budget))
-                        return std::unexpected("a base constructor argument may access the receiver or have an effect");
+                    if (std::optional<std::string> refused =
+                            argument_refusal(construction, target, static_cast<unsigned>(i), scan, 0))
+                        return std::unexpected(
+                            "a base constructor argument may access the receiver or have an effect: " + *refused +
+                            " (SPEC.md CLASS-019)");
                 }
                 auto target_plan = plan_construction(target_definition, *base_receiver, delegation_depth + 1);
                 if (!target_plan || target_plan->initialized.size() != base_receiver->leaves.size())
@@ -561,8 +640,8 @@ std::optional<Expr> BodyLowering::lower_base_construction(const ConstructionPlan
             is_default_argument(argument)
                 ? lower_default_argument(construction, target, static_cast<unsigned>(i), argument, signature, 0)
                 : runtime_value(build_expression(argument, signature, locals, 0, false), signature.clause);
-        if (std::holds_alternative<Unsupported>(value.node))
-            return reject("an unmodeled base constructor argument");
+        if (const auto* unsupported = std::get_if<Unsupported>(&value.node))
+            return reject("an unmodeled base constructor argument: " + unsupported->reason);
         call.arguments.push_back(std::move(value));
     }
     auto body = owing_objects(after, construction, [&](const Locals& settled) {
@@ -639,8 +718,8 @@ std::optional<Expr> BodyLowering::lower_delegation(const ConstructionPlan& plan,
             is_default_argument(argument)
                 ? lower_default_argument(construction, target, static_cast<unsigned>(i), argument, signature, 0)
                 : runtime_value(build_expression(argument, signature, locals, 0, false), signature.clause);
-        if (std::holds_alternative<Unsupported>(value.node))
-            return reject("a delegated argument cannot be represented");
+        if (const auto* unsupported = std::get_if<Unsupported>(&value.node))
+            return reject("a delegated argument cannot be represented: " + unsupported->reason);
         call.arguments.push_back(std::move(value));
     }
     auto body = owing_objects(after, construction, [&](const Locals& settled) {

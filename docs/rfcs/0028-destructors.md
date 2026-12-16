@@ -108,6 +108,26 @@ destructor, one with unsafe code that may write, a library class, union or templ
 specialization whose destruction has effects, an array of more than 256 elements, and
 a provided destructor of an intermediate base of a class with virtual bases.
 
+### Parameters passed by value
+
+C++ lets an implementation destroy a parameter where its function returns or where the
+full-expression calling it ends ([expr.call]). Only the function writes the parameter, so
+its members hold at the second point what they hold at the first, and a verified
+destructor writes nothing but its own object. The function therefore owes the
+destructor's precondition where it ends, as for a local of its outermost block: the
+parameter is scheduled for its destruction at entry, before every local, and a return, a
+fall past the last statement and an exception each run it last. The caller initializes
+the parameter and owes nothing for its end.
+
+What the caller does owe is that the function runs. Where another argument of the call
+ends by an exception after the parameter was initialized, the parameter is destroyed in
+the state the argument gave it, which no contract describes; since the order of the
+initializations is open, every other argument must be shown not to end by one. Only a
+call of a verified function may initialize such a parameter, and its argument is an
+implicit copy of an object the caller tracks or a braced list. A parameter of a standard
+library class needs none of this where its destruction runs none of the program's code
+(`clang/src/library_destruction.cpp`).
+
 ## Runtime semantics
 
 Unchanged. The destructor runs where C++ runs it, as written.

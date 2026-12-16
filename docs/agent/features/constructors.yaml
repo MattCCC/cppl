@@ -104,12 +104,15 @@ interactions:
 tests:
   positive:
     - tests/fixtures/constructors.cpp
+    - tests/fixtures/constructor_argument_calls.cpp
     - tests/fixtures/equivalence/constructors.cpp
     - tests/fixtures/subset/x062_constructor_call.cpp
     - tests/fixtures/subset/x140_constructor.cpp
     - tests/fixtures/brace_elision.cpp
   negative:
     - tests/negative/constructors.sh
+    - tests/fixtures/negative/constructor_argument_calls.cpp
+    - tests/fixtures/negative/constructor_argument_effects.cpp
     - tests/negative/brace_elision.sh
     - tests/fixtures/negative/brace_elision_claims.cpp
     - tests/fixtures/negative/constructor_postcondition.cpp

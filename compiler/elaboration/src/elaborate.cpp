@@ -447,7 +447,16 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                 (exposed->construct.empty() ? "it calls '" + exposed->callee + "'" : "it runs " + exposed->construct) +
                 " at line " + std::to_string(exposed->location.line);
             const std::string that = exposed->construct.empty() ? "that call" : "that";
-            if (!exposed->local.empty()) {
+            if (!exposed->initialized.empty()) {
+                rejection = what;
+                rejection += " where ";
+                rejection += exposed->initialized;
+                rejection += " may already be initialized, and ";
+                rejection += that;
+                rejection += " is not shown not to end by an exception, which would run that object's destructor where "
+                             "nothing shows what it is handed; evaluate it in an earlier statement (SPEC.md "
+                             "CLASS-005, CLASS-020, TRUST.md TCB-EXCEPT-003)";
+            } else if (!exposed->local.empty()) {
                 rejection = what;
                 rejection += " while local '";
                 rejection += exposed->local;

@@ -49,12 +49,14 @@ add_library(cppl_clang STATIC
     src/handlers.cpp
     src/intrinsics.cpp
     src/jumps.cpp
+    src/library_destruction.cpp
     src/library_functions.cpp
     src/loops.cpp
     src/lowering.cpp
     src/nested_effects.cpp
     src/objective_c.cpp
     src/out_parameters.cpp
+    src/passed_objects.cpp
     src/overflow_builtins.cpp
     src/effect_calls.cpp
     src/effect_nodes.cpp

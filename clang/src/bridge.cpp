@@ -16,6 +16,7 @@
 #include "formal.hpp"
 #include "lowering.hpp"
 #include "objective_c.hpp"
+#include "passed_objects.hpp"
 #include "places.hpp"
 #include "proof_instantiation.hpp"
 #include "refinements.hpp"
@@ -48,8 +49,8 @@ namespace cppl::clangbridge {
 namespace detail::bridge {
 
 Type convert_type(CXType type, unsigned depth, ReferenceModel references,
-                  const std::vector<Selection::Refinement>* known) {
-    return detail::convert_type(type, depth, references, known);
+                  const std::vector<Selection::Refinement>* known, DestructorModel destructors) {
+    return detail::convert_type(type, depth, references, known, destructors);
 }
 bool same_modeled_value(const Type& outer, const Type& inner) {
     return detail::same_modeled_value(outer, inner);
@@ -847,9 +848,14 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             // value, so the referent is what it means.
             const auto written = clang_getCursorType(parameter);
             const auto passing = passing_of(written);
+            // A verified function destroys a parameter passed by value where it
+            // ends, and a clause of one reads what it was passed (SPEC.md
+            // CLASS-020); nothing else says what its destructor is handed.
+            const bool destroyed = (executable || projected_expression) && detail::destroyed_as_passed(parameter);
             const auto lifetime = projected_expression && source::aliases_storage(passing)
                                       ? detail::DestructorModel::ProofBinder
-                                      : detail::DestructorModel::Refused;
+                                  : destroyed ? detail::DestructorModel::Scoped
+                                              : detail::DestructorModel::Refused;
             Type parameter_type =
                 convert_type(written, 0, ReferenceModel::Referent, &request.selection.refinements, lifetime);
             attach_refinements(parameter_type, parameter,

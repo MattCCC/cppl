@@ -546,6 +546,13 @@ struct Recognizer {
     // The name of each class scope, beside `scopes`: what a constructor or a
     // destructor of the innermost class is named. Empty for every other scope.
     std::vector<std::string_view> scope_names;
+    // The namespace each open scope is, by its place in `syntax.namespaces`,
+    // beside `scopes`: nothing for a scope that opens none. And the path of
+    // each inline namespace seen, which only its first definition has to say.
+    std::vector<std::optional<std::size_t>> open_namespaces;
+    std::vector<std::vector<NamespaceStep>> inline_namespaces;
+    void open_scope(std::size_t brace);
+    void close_scope(std::size_t brace);
 
     // A module the unit imports may declare any name, in text not read here
     // (SPEC.md MODULE-001). In a unit that imports one, no word can be shown
