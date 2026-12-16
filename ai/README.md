@@ -44,9 +44,10 @@ sh ai/check-examples.sh
 CPPL=/absolute/path/to/cppl sh ai/check-examples.sh
 ```
 
-The corpus contains three independent acceptance/refusal pairs. Each positive
-case must have at least one reported `PROVEN` obligation and a successful
-exit, with no reported `UNRESOLVED`. Each negative case must return a nonzero
+The corpus contains seven independent acceptance/refusal pairs, four of them the
+[bug showcase](showcase/README.md) with the same functions in ordinary C++. Each
+positive case must have at least one reported `PROVEN` obligation and a successful
+exit, with no reported `TRUSTED` or `UNRESOLVED`. Each negative case must return a nonzero
 exit and report an `UNRESOLVED` obligation for the intended named claim.
 These checks deliberately reject syntax-only successes, plain Clang, missing
 compiler binaries and failures that do not exercise the proof system. The
