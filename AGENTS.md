@@ -1008,6 +1008,9 @@ STATUS.md
 docs/DEVELOPER_GUIDE.md
     how to work in the language and extend the compiler
 
+docs/TROUBLESHOOTING.md
+    what to do about a problem, by symptom
+
 docs/MUTATION_TESTING.md
     mutation-testing policy: entries, outcomes, equivalent mutants
 
