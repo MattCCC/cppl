@@ -3,6 +3,7 @@ add_library(cppl_elaboration STATIC
     src/elaborate.cpp
     src/elaborate_cases.cpp
     src/elaborate_contracts.cpp
+    src/elaborate_elements.cpp
     src/elaborate_expressions.cpp
     src/elaborate_statements.cpp
     src/throwing.cpp)

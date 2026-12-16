@@ -209,6 +209,16 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
     result.type = *type;
     result.provenance.range.begin = expr.location;
 
+    if (selects_at_term(expr)) {
+        const std::optional<clangbridge::Expr> selected = element_at_term(expr);
+        if (!selected.has_value()) {
+            failure_ = Failure{"an element a term selects of an array held by value is stated only for integers and "
+                               "'bool', of an array of bounded extent",
+                               expr.location};
+            return std::nullopt;
+        }
+        return convert(*selected);
+    }
     if (const auto* projection = std::get_if<clangbridge::Projection>(&expr.node)) {
         if (projection->operands.size() != 1)
             return std::nullopt;
@@ -227,8 +237,8 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         auto key = convert(element->operands[1]);
         if (!subject || !key)
             return std::nullopt;
-        // A value's array is its components in the core, which no index term
-        // observes; only a mathematical collection's lookup is keyed.
+        // An array's element is stated above over its components; only a
+        // mathematical collection's lookup is keyed.
         if (source::math_domain(subject->type.representation.identity) != source::MathDomain::Lookup) {
             failure_ = Failure{"this expression form has no formal meaning in this implementation", expr.location};
             return std::nullopt;
