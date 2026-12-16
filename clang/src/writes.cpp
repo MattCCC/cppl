@@ -1,6 +1,7 @@
 #include "access.hpp"
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
+#include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
@@ -50,7 +51,7 @@ using bridge::take;
 // state, is refused there.
 std::optional<std::optional<std::size_t>> BodyLowering::read_reference(CXCursor argument, Locals& locals,
                                                                        CXCursor callee, bool unsafe_callee) {
-    if (is_prvalue(argument)) {
+    if (is_prvalue(argument) || provided_construction(argument).has_value()) {
         return std::optional<std::size_t>{};
     }
     if (unsafe_callee) {

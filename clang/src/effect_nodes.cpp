@@ -28,12 +28,61 @@ bool is_wrapper(CXCursor cursor, const std::vector<CXCursor>& children) {
            clang_equalLocations(clang_getRangeEnd(outer), clang_getRangeEnd(inner)) != 0;
 }
 
+// What an operand is without the parentheses and the implicit nodes around it.
+CXCursor unwrapped(CXCursor cursor) {
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        const std::vector<CXCursor> children = children_of(cursor);
+        if ((clang_getCursorKind(cursor) == CXCursor_ParenExpr && children.size() == 1) ||
+            is_wrapper(cursor, children)) {
+            cursor = children.front();
+            continue;
+        }
+        break;
+    }
+    return cursor;
+}
+
+// An assignment or a compound assignment, whose right operand C++17 sequences
+// before its left ([expr.ass]); `++` and `--` have one operand.
+bool assigns(CXCursor cursor) {
+    return effect_of(cursor) == Effect::Assignment || clang_getCursorKind(cursor) == CXCursor_CompoundAssignOperator;
+}
+
+// An operand whose value an earlier step already yields: an effect or a comma.
+bool yields_already(CXCursor cursor) {
+    const CXCursor inner = unwrapped(cursor);
+    return effect_of(inner) != Effect::None || is_comma(inner);
+}
+
+bool integral(CXType type) {
+    const CXType canonical = clang_getCanonicalType(type);
+    return (canonical.kind >= CXType_Bool && canonical.kind <= CXType_Int128) || canonical.kind == CXType_Enum;
+}
+
+bool is_array(CXType type) {
+    const CXTypeKind kind = clang_getCanonicalType(type).kind;
+    return kind == CXType_ConstantArray || kind == CXType_IncompleteArray || kind == CXType_VariableArray;
+}
+
 // Whether two cursors are one node of the expression, reached by different
 // routes: a call's argument as its children list it and as Clang's argument
 // list gives it carry different parents, which `clang_equalCursors` compares.
 bool same_node(CXCursor first, CXCursor second) {
     return clang_getCursorKind(first) == clang_getCursorKind(second) &&
            clang_equalRanges(clang_getCursorExtent(first), clang_getCursorExtent(second)) != 0;
+}
+
+// The operand `child` of the call `call` as the lowering reads it: an argument
+// as Clang's argument list gives it, and any other operand as it is listed.
+CXCursor evaluated_argument(CXCursor call, CXCursor child) {
+    const int count = clang_Cursor_getNumArguments(call);
+    for (int index = 0; index < count; ++index) {
+        const CXCursor argument = clang_Cursor_getArgument(call, static_cast<unsigned>(index));
+        if (same_node(child, argument)) {
+            return argument;
+        }
+    }
+    return child;
 }
 
 // The element of a braced list as it is evaluated: the value of one that names
@@ -56,9 +105,7 @@ bool plain_storage(CXType type, unsigned depth) {
     if (depth > kMaxExpressionDepth) {
         return false;
     }
-    const bool integral =
-        (canonical.kind >= CXType_Bool && canonical.kind <= CXType_Int128) || canonical.kind == CXType_Enum;
-    if (integral || canonical.kind == CXType_Pointer ||
+    if (integral(canonical) || canonical.kind == CXType_Pointer ||
         (canonical.kind >= CXType_Float && canonical.kind <= CXType_LongDouble)) {
         return true;
     }
@@ -98,6 +145,30 @@ bool plain_storage(CXType type, unsigned depth) {
         },
         &fields);
     return fields.plain;
+}
+
+bool evaluates_operands(CXCursorKind kind) {
+    switch (kind) {
+        case CXCursor_CallExpr:
+        case CXCursor_BinaryOperator:
+        case CXCursor_UnaryOperator:
+        case CXCursor_ArraySubscriptExpr:
+        case CXCursor_MemberRefExpr:
+        case CXCursor_CStyleCastExpr:
+        case CXCursor_CXXStaticCastExpr:
+        case CXCursor_CXXFunctionalCastExpr:
+        case CXCursor_CXXConstCastExpr:
+        case CXCursor_InitListExpr:
+        case CXCursor_CXXParenListInitExpr:
+        case CXCursor_TypeRef:
+        case CXCursor_TemplateRef:
+        case CXCursor_NamespaceRef:
+        case CXCursor_OverloadedDeclRef:
+        case CXCursor_MemberRef:
+            return true;
+        default:
+            return false;
+    }
 }
 
 bool splits_routes(CXCursor condition) {

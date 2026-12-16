@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
 #include "closures.hpp"
+#include "constructors.hpp"
 #include "lowering.hpp"
 #include "overflow_builtins.hpp"
 #include "places.hpp"
@@ -104,41 +105,6 @@ enum class Evaluation : std::uint8_t { Always, Conditional, Unknown };
 // anything else, such as an object an operator or a reference designates.
 enum class Use : std::uint8_t { Value, Discarded, Other };
 
-CXCursor unwrapped(CXCursor cursor) {
-    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
-        const std::vector<CXCursor> children = children_of(cursor);
-        if ((clang_getCursorKind(cursor) == CXCursor_ParenExpr && children.size() == 1) ||
-            is_wrapper(cursor, children)) {
-            cursor = children.front();
-            continue;
-        }
-        break;
-    }
-    return cursor;
-}
-
-// An assignment or a compound assignment, whose right operand C++17 sequences
-// before its left ([expr.ass]); `++` and `--` have one operand.
-bool assigns(CXCursor cursor) {
-    return effect_of(cursor) == Effect::Assignment || clang_getCursorKind(cursor) == CXCursor_CompoundAssignOperator;
-}
-
-// An operand whose value an earlier step already yields: an effect or a comma.
-bool yields_already(CXCursor cursor) {
-    const CXCursor inner = unwrapped(cursor);
-    return effect_of(inner) != Effect::None || is_comma(inner);
-}
-
-bool integral(CXType type) {
-    const CXType canonical = clang_getCanonicalType(type);
-    return (canonical.kind >= CXType_Bool && canonical.kind <= CXType_Int128) || canonical.kind == CXType_Enum;
-}
-
-bool is_array(CXType type) {
-    const CXTypeKind kind = clang_getCanonicalType(type).kind;
-    return kind == CXType_ConstantArray || kind == CXType_IncompleteArray || kind == CXType_VariableArray;
-}
-
 class Walk {
   public:
     Walk(const Locals& locals, const std::vector<ChosenArm>& chosen, const std::unordered_set<unsigned>& escaped,
@@ -156,6 +122,11 @@ class Walk {
     // initializer, a returned value or a condition, which its lowering
     // evaluates after everything inside it.
     CXCursor whole = clang_getNullCursor();
+    // The constructions that initialize the objects a declaration declares,
+    // each lowered as that object's (constructed_objects.cpp), and the
+    // declarations marked verified.
+    std::vector<CXCursor> declared;
+    const std::vector<std::size_t>* verified = nullptr;
 
     void visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, unsigned depth);
 
@@ -187,6 +158,10 @@ class Walk {
         }
     }
     bool confined(const Touch& write) const;
+    // Whether `cursor` makes a temporary by a verified constructor, a step of
+    // its own, and whether the value of `element` is one already made.
+    bool makes_temporary(CXCursor cursor) const;
+    bool made_already(CXCursor element) const;
     bool reaches_other_calls(std::size_t own) const;
     void call(CXCursor cursor, const std::vector<CXCursor>& children, Evaluation evaluation, bool early,
               unsigned depth);
@@ -509,7 +484,7 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
         }
         here_.commas.pop_back();
         for (std::size_t index = last; index-- > 0;) {
-            if (yields_already(elements[index])) {
+            if (yields_already(elements[index]) || made_already(elements[index])) {
                 continue;
             }
             if (!integral(clang_getCursorType(elements[index]))) {
@@ -612,30 +587,7 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
                        ? Use::Value
                        : Use::Other;
     }
-    bool known = false;
-    switch (kind) {
-        case CXCursor_CallExpr:
-        case CXCursor_BinaryOperator:
-        case CXCursor_UnaryOperator:
-        case CXCursor_ArraySubscriptExpr:
-        case CXCursor_MemberRefExpr:
-        case CXCursor_CStyleCastExpr:
-        case CXCursor_CXXStaticCastExpr:
-        case CXCursor_CXXFunctionalCastExpr:
-        case CXCursor_CXXConstCastExpr:
-        case CXCursor_InitListExpr:
-        case CXCursor_CXXParenListInitExpr:
-        case CXCursor_TypeRef:
-        case CXCursor_TemplateRef:
-        case CXCursor_NamespaceRef:
-        case CXCursor_OverloadedDeclRef:
-        case CXCursor_MemberRef:
-            known = true;
-            break;
-        default:
-            break;
-    }
-    const Evaluation inner = known ? evaluation : Evaluation::Unknown;
+    const Evaluation inner = evaluates_operands(kind) ? evaluation : Evaluation::Unknown;
     for (const CXCursor child : children) {
         visit(child, operands, inner, early, depth + 1);
     }
@@ -746,7 +698,7 @@ void Walk::call(CXCursor cursor, const std::vector<CXCursor>& children, Evaluati
         evaluation == Evaluation::Always ? braced_arguments(cursor) : std::vector<BracedArgument>{};
     here_.calls.push_back(site);
     for (const CXCursor child : children) {
-        visit(child, Use::Other, evaluation, early, depth + 1);
+        visit(evaluated_argument(cursor, child), Use::Other, evaluation, early, depth + 1);
         for (const auto& [argument, list, passed] : lists) {
             if (same_node(child, argument) && chosen_for(chosen_, list) == nullptr) {
                 events.push_back(EffectEvent{EffectEvent::Kind::Braced, list, passed});
@@ -757,6 +709,25 @@ void Walk::call(CXCursor cursor, const std::vector<CXCursor>& children, Evaluati
     if (writes) {
         here_.effects.pop_back();
     }
+    // A constructor writes only the object it makes, which nothing else in the
+    // expression names but through the value the step yields.
+    if (evaluation == Evaluation::Always && makes_temporary(cursor)) {
+        events.push_back(EffectEvent{EffectEvent::Kind::Constructed, cursor});
+    }
+}
+
+bool Walk::makes_temporary(CXCursor cursor) const {
+    return verified != nullptr && constructs_verified(cursor, *verified) &&
+           std::ranges::none_of(declared,
+                                [&](CXCursor construction) { return clang_equalCursors(construction, cursor) != 0; });
+}
+
+bool Walk::made_already(CXCursor element) const {
+    const std::optional<CXCursor> construction = provided_construction(unwrapped(element));
+    return construction.has_value() && std::ranges::any_of(events, [&](const EffectEvent& event) {
+               return event.kind == EffectEvent::Kind::Constructed &&
+                      clang_equalCursors(event.cursor, *construction) != 0;
+           });
 }
 
 // `a[i]` evaluates `a` before `i` (C++17 [expr.sub]), and an operator[]
@@ -846,9 +817,14 @@ void Walk::finish() {
     if (events.empty() || refusal) {
         return;
     }
-    // A braced list formed as a step where nothing is written is a value read
-    // where it stands, whatever else the expression reads.
-    if (std::ranges::all_of(events, [](const EffectEvent& event) { return event.kind == EffectEvent::Kind::Braced; }) &&
+    // A braced list formed as a step, or a temporary made as one, where nothing
+    // is written is a value read where it stands, whatever else the expression
+    // reads.
+    if (std::ranges::all_of(events,
+                            [](const EffectEvent& event) {
+                                return event.kind == EffectEvent::Kind::Braced ||
+                                       event.kind == EffectEvent::Kind::Constructed;
+                            }) &&
         std::ranges::none_of(touches_, [](const Touch& touch) { return touch.write.has_value(); })) {
         return;
     }
@@ -911,6 +887,7 @@ void Walk::finish() {
 std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effects(CXCursor statement,
                                                                                    const Locals& locals) {
     Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment, unsafe_effects);
+    walk.verified = signature.verified;
     const CXCursorKind kind = clang_getCursorKind(statement);
     const std::vector<CXCursor> parts = children_of(statement);
     // A condition variable of an `if` or a `switch` is a declaration of one
@@ -930,6 +907,9 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effec
                 continue;
             }
             initializers.push_back(initializer);
+            if (const std::optional<CXCursor> construction = provided_construction(initializer)) {
+                walk.declared.push_back(*construction);
+            }
         }
         if (initializers.size() == 1) {
             walk.whole = unwrapped(aggregates::copied_value(initializers.front()));
@@ -950,6 +930,13 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effec
         }
         walk.whole = unwrapped(aggregates::copied_value(parts.front()));
         walk.visit(parts.front(), Use::Value, Evaluation::Always, false, 0);
+    } else if (clang_getCursorKind(unwrapped(statement)) == CXCursor_CXXThrowExpr) {
+        // The value thrown initializes the exception object ([except.throw]).
+        for (const CXCursor operand : children_of(unwrapped(statement))) {
+            if (clang_isExpression(clang_getCursorKind(operand)) != 0) {
+                walk.visit(operand, Use::Value, Evaluation::Always, false, 0);
+            }
+        }
     } else if (effect_of(statement) != Effect::None) {
         walk.statement(statement);
     } else if (kind == CXCursor_CallExpr) {
@@ -981,6 +968,7 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::condition_ef
         return std::vector<EffectEvent>{};
     }
     Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment, unsafe_effects);
+    walk.verified = signature.verified;
     walk.whole = unwrapped(condition);
     walk.visit(condition, Use::Value, Evaluation::Always, false, 0);
     walk.finish();

@@ -7,12 +7,15 @@
 #include "default_arguments.hpp"
 #include "nested_effects.hpp"
 #include "places.hpp"
+#include "refinements.hpp"
 #include "signature.hpp"
+#include "types.hpp"
 #include "unsafe.hpp"
 
 #include <algorithm>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <optional>
 #include <vector>
 
@@ -186,6 +189,14 @@ std::optional<CallWrites> writes_of(CXCursor call, UnsafeEffects* unsafe) {
         return std::nullopt;
     }
     return writes;
+}
+
+bool constructs_verified(CXCursor call, const std::vector<std::size_t>& verified) {
+    const std::optional<CXCursor> constructor =
+        clang_getCursorKind(call) == CXCursor_CallExpr ? program_constructor(call) : std::nullopt;
+    return constructor.has_value() &&
+           std::ranges::contains(verified, physical_offset(clang_getCanonicalCursor(*constructor))) &&
+           !destroys_program_object(clang_getCursorType(call));
 }
 
 // A braced list passed for a parameter of class type taken by value

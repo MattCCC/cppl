@@ -5,6 +5,7 @@
 #include "base_upcasts.hpp"
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
+#include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
@@ -51,80 +52,6 @@ using bridge::presumed_location;
 using bridge::strip_parens;
 using bridge::take;
 using bridge::upcast_operand;
-
-namespace {
-
-// Names what the author wrote, not Clang's class for it.
-std::string unmodeled_expression(CXCursor cursor, CXCursorKind kind) {
-    switch (kind) {
-        case CXCursor_UnaryOperator:
-            // A dereference is not merely an unmodeled operator. It awaits the
-            // memory-validity obligations of RFC 0014: `p != nullptr` is
-            // necessary and insufficient for a valid dereference, and the
-            // pointer's state model may never supply the difference.
-            if (clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_Deref)
-                return "dereferencing a pointer requires the memory-validity obligations of RFC 0014, which are not "
-                       "implemented; 'p != nullptr' alone does not establish that 'p' may be dereferenced";
-            return "operator '" + take(clang_getUnaryOperatorKindSpelling(clang_getCursorUnaryOperatorKind(cursor))) +
-                   "' is not modeled";
-        case CXCursor_CStyleCastExpr:
-        case CXCursor_CXXFunctionalCastExpr:
-        case CXCursor_CXXStaticCastExpr:
-        case CXCursor_CXXConstCastExpr:
-        case CXCursor_CXXReinterpretCastExpr:
-        case CXCursor_CXXDynamicCastExpr:
-            return "an explicit conversion is not modeled";
-        case CXCursor_CXXBoolLiteralExpr:
-            return "'bool' literals are not modeled";
-        case CXCursor_MemberRefExpr:
-            return "member access is not modeled";
-        case CXCursor_ArraySubscriptExpr:
-            return "subscripting is not modeled";
-        case CXCursor_CXXThisExpr:
-            return "'this' is not modeled";
-        case CXCursor_CXXNewExpr:
-        case CXCursor_CXXDeleteExpr:
-            return "dynamic allocation is not modeled";
-        case CXCursor_CXXThrowExpr:
-            return "a 'throw' inside an expression is not modeled: a 'throw' is modeled as a statement of its own";
-        default:
-            return "'" + take(clang_getCursorKindSpelling(kind)) + "' is not modeled";
-    }
-}
-
-Expr build_integer_literal(CXCursor cursor) {
-    CXEvalResult evaluated = clang_Cursor_Evaluate(cursor);
-    if (evaluated == nullptr) {
-        return unsupported_expression(cursor, "Clang could not evaluate this literal");
-    }
-
-    struct Release {
-        CXEvalResult result;
-        ~Release() {
-            clang_EvalResult_dispose(result);
-        }
-    } release{evaluated};
-
-    if (clang_EvalResult_getKind(evaluated) != CXEval_Int) {
-        return unsupported_expression(cursor, "literal does not evaluate to an integer");
-    }
-
-    std::int64_t value = 0;
-    if (clang_EvalResult_isUnsignedInt(evaluated) != 0) {
-        const unsigned long long unsigned_value = clang_EvalResult_getAsUnsigned(evaluated);
-        value = static_cast<std::int64_t>(unsigned_value);
-    } else {
-        value = static_cast<std::int64_t>(clang_EvalResult_getAsLongLong(evaluated));
-    }
-
-    Expr expr;
-    expr.type = convert_type(clang_getCursorType(cursor));
-    expr.location = presumed_location(clang_getCursorLocation(cursor));
-    expr.node = IntLiteral{value};
-    return expr;
-}
-
-} // namespace
 
 Expr build_expression(CXCursor cursor, const Signature& signature, const Locals& locals, unsigned depth,
                       bool sequenced_call) {
@@ -394,6 +321,11 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         const auto operand = std::ranges::find_if(
             children, [](CXCursor child) { return clang_isExpression(clang_getCursorKind(child)) != 0; });
         if (operand != children.end()) {
+            // `T(a)` is the object its constructor makes, a step this statement
+            // has already taken, or one it refuses where the call stands.
+            if (const std::optional<CXCursor> made = provided_construction(cursor)) {
+                return build_expression(*made, signature, locals, depth + 1, sequenced_call);
+            }
             const Type destination = convert_type(clang_getCursorType(cursor));
             const Type source = convert_type(clang_getCursorType(*operand));
             // `T{a, b}` of a record or an array is its braced list.

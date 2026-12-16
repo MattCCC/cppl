@@ -4,6 +4,7 @@
 #include "unsafe.hpp"
 
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -22,14 +23,28 @@ enum class Effect : std::uint8_t { None, Assignment, Update, Postfix };
 
 // The shapes of nodes the walk reads (effect_nodes.cpp): a comma operator; an
 // implicit node Clang adds around one operand without changing what is
-// evaluated; one node reached by two routes; the value a braced list's element
-// gives, `v` of a designated `.m = v`; and storage no view or container can
-// share.
+// evaluated, and an operand without such nodes and its parentheses; an
+// assignment, which sequences its right operand first; an operand an earlier
+// step yields the value of; an integer, `bool` or enumeration type and an
+// array type; one node reached by two routes; an operand of a call, an
+// argument as the call's argument list gives it; the value a braced list's
+// element gives, `v` of a designated `.m = v`; and storage no view or container
+// can share.
 [[nodiscard]] bool is_comma(CXCursor cursor);
 [[nodiscard]] bool is_wrapper(CXCursor cursor, const std::vector<CXCursor>& children);
+[[nodiscard]] CXCursor unwrapped(CXCursor cursor);
+[[nodiscard]] bool assigns(CXCursor cursor);
+[[nodiscard]] bool yields_already(CXCursor cursor);
+[[nodiscard]] bool integral(CXType type);
+[[nodiscard]] bool is_array(CXType type);
 [[nodiscard]] bool same_node(CXCursor first, CXCursor second);
+[[nodiscard]] CXCursor evaluated_argument(CXCursor call, CXCursor child);
 [[nodiscard]] CXCursor element_value(CXCursor element);
 [[nodiscard]] bool plain_storage(CXType type, unsigned depth = 0);
+
+// Whether a node of this kind evaluates each of its operands wherever it is
+// evaluated itself.
+[[nodiscard]] bool evaluates_operands(CXCursorKind kind);
 
 // A condition `&&` or `||` splits into the routes C++ evaluates its operands
 // on, inside parentheses or a `!` (BodyLowering::lower_condition).
@@ -62,5 +77,9 @@ struct BracedArgument {
     bool passed = false;
 };
 [[nodiscard]] std::vector<BracedArgument> braced_arguments(CXCursor call);
+
+// Whether `call` makes an object by a constructor of the program `verified`
+// marks, of a class whose destruction runs no destructor of the program's.
+[[nodiscard]] bool constructs_verified(CXCursor call, const std::vector<std::size_t>& verified);
 
 } // namespace cppl::clangbridge::detail

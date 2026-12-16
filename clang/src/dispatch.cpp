@@ -1,6 +1,7 @@
 #include "dispatch.hpp"
 
 #include "call_objects.hpp"
+#include "constructors.hpp"
 #include "defaulted_members.hpp"
 #include "places.hpp"
 #include "signature.hpp"
@@ -116,9 +117,9 @@ bool generated_destructor_widens(CXCursor record) {
 
 // The class the object of `call`, a call of `callee`, has as its dynamic type
 // where the call shows it: the class of a variable, a parameter or a member
-// that holds the object, which is then no base subobject of another
-// ([intro.object]), and the class a constructor or a destructor belongs to, of
-// the object it runs on ([class.cdtor]).
+// that holds the object, or of the temporary a constructor makes, which is then
+// no base subobject of another ([intro.object]), and the class a constructor or
+// a destructor belongs to, of the object it runs on ([class.cdtor]).
 std::optional<CXType> settled_class(CXCursor call, CXCursor callee, const Signature& signature) {
     const std::expected<CallObject, std::string> object = call_object(call, callee);
     if (!object.has_value()) {
@@ -143,7 +144,7 @@ std::optional<CXType> settled_class(CXCursor call, CXCursor callee, const Signat
         return std::nullopt;
     }
     const CXCursor origin = bridge::beneath_upcasts(designated_object(named.front()));
-    if (!bridge::most_derived_object(origin)) {
+    if (!bridge::most_derived_object(origin) && !provided_construction(origin).has_value()) {
         return std::nullopt;
     }
     return clang_getCanonicalType(clang_getCursorType(origin));

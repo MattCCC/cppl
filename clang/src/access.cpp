@@ -1,6 +1,7 @@
 #include "access.hpp"
 
 #include "call_objects.hpp"
+#include "constructors.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
@@ -35,8 +36,6 @@ using bridge::presumed_location;
 using bridge::record_fields;
 using bridge::strip_parens;
 
-namespace {
-
 // A field's position among its record's data members, counted the same way the
 // representation's components are, so a component index and a field index
 // denote the same member. A bit-field is a place of its own, holding the values
@@ -55,11 +54,15 @@ std::optional<std::uint32_t> field_index_of(CXCursor field) {
     return std::nullopt;
 }
 
+namespace {
+
 // The class an object of type `type`, or the one it points to, is of.
 CXType object_class_type(CXType type) {
     type = clang_getCanonicalType(type);
     return type.kind == CXType_Pointer ? clang_getCanonicalType(clang_getPointeeType(type)) : type;
 }
+
+} // namespace
 
 // A field's position among the members of the object `object` names, which
 // may be of a class deriving from the field's: a member of a base the class
@@ -95,6 +98,8 @@ std::optional<std::uint32_t> field_index_of(CXCursor field, CXCursor object) {
     }
     return static_cast<std::uint32_t>((*positions)[*own]);
 }
+
+namespace {
 
 bool same_terms(const std::vector<Expr>& lhs, const std::vector<Expr>& rhs) {
     return lhs.size() == rhs.size() && std::equal(lhs.begin(), lhs.end(), rhs.begin(), same_term);
@@ -902,7 +907,7 @@ std::optional<std::size_t> find_deref(const Locals& locals, std::size_t pointer,
 std::optional<std::size_t> tracked_place(CXCursor cursor, const Locals& locals, const Signature& signature) {
     const auto access = resolve_access(cursor);
     if (!access)
-        return std::nullopt;
+        return made_member(cursor, locals);
     const auto declaration = access->declaration;
     // A symbolic subscript names the storage its index selects, so the entry is
     // found by that term as well as by the path. Reading it here costs a second

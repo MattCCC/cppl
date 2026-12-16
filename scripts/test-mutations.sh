@@ -554,7 +554,7 @@ constructor-empty-base-call	clang/src/constructions.cpp	if (position == index) {
 constructor-member-ready	clang/src/constructions.cpp	const bool ready = target_plan->initialized[i];	const bool ready = member || target_plan->initialized[i];	^negative_constructors$
 constructor-declaration-order	clang/src/constructions.cpp	const ConstructionStep& initialization = plan.steps[step];	const ConstructionStep& initialization = plan.steps[plan.steps.size() - 1 - step];	^e2e_constructors$|^negative_constructors$
 constructor-summary-owed	clang/src/lowering.cpp	uninitialized.push_back(*local);	(void)local;	^negative_constructors$
-constructor-caller-flags	clang/src/constructions.cpp	        if (initialized[leaf]) {	        if (true) {	^negative_constructors$
+constructor-caller-flags	clang/src/constructed_objects.cpp	        if (initialized[leaf]) {	        if (true) {	^negative_constructors$
 constructor-precondition-member	compiler/elaboration/src/elaborate_contracts.cpp	return converted.constructed.has_value() && parameter < *converted.constructed;	return false && parameter < *converted.constructed;	^negative_constructors$
 constructor-postcondition-indeterminate	compiler/elaboration/src/elaborate_contracts.cpp	return parameter < initialized.size() && !initialized[parameter];	return false && !initialized[parameter];	^negative_constructors$
 constructor-entry-member	compiler/elaboration/src/elaborate_contracts.cpp	where = Read::Anywhere;	(void)where;	^negative_constructors$
@@ -564,7 +564,7 @@ constructor-initializer-unwinds	clang/src/constructions.cpp	            plan.ste
 constructor-noexcept-initializer	clang/src/throwing_sites.cpp	        if ((!step.unwinds && !terminates) ||	        if (!step.unwinds ||	^negative_constructors$
 constructor-abstract-call	clang/src/constructors.cpp	if (!object.has_value() || (object->receiver && object->path.empty())) {	if (false) {	^negative_constructors$
 constructor-abstract-this	clang/src/constructors.cpp	    if (kind == CXCursor_CXXThisExpr) {	    if (false) {	^negative_virtual_functions$
-constructor-self-reference	clang/src/constructions.cpp	        if (names(argument, declaration)) {	        if (false && names(argument, declaration)) {	^negative_constructors$
+constructor-self-reference	clang/src/constructed_objects.cpp	        if (names(argument, declaration)) {	        if (false && names(argument, declaration)) {	^negative_constructors$
 destructor-run-at-scope-exit	clang/src/destructions.cpp	        if (std::ranges::contains(open, scheduled.scope)) {	        if (true) {	^negative_destructors$
 destructor-run-at-return	clang/src/destructions.cpp	    if (!alive_destroyed(locals).has_value()) {	    if (true) {	^negative_destructors$
 destructor-handed-members-site	clang/src/destructions.cpp	            checked->site = InitializedRead::Site::Destroyed;	            (void)checked;	^negative_destructors$
