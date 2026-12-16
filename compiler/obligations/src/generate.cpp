@@ -642,7 +642,8 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
             }
         }
         if (assumption.capabilities.empty() || std::ranges::any_of(assumption.capabilities, [&](const auto& cap) {
-                return cap.origin != vir::CapabilityOrigin::TrustedLaw || cap.trusted_law != assumption.name ||
+                return (cap.kind != vir::CapabilityKind::Readable && cap.kind != vir::CapabilityKind::Writable) ||
+                       cap.origin != vir::CapabilityOrigin::TrustedLaw || cap.trusted_law != assumption.name ||
                        cap.place.root.kind != vir::PlaceRoot::Kind::Parameter ||
                        cap.place.root.id >= assumption.parameters.size() || cap.nullable ||
                        cap.place.root.version != 0 || !cap.place.path.empty() || cap.extent.size() > 1 ||

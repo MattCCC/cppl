@@ -21,7 +21,9 @@
 #ifndef CPPL_THREAD_SANITIZER
 #define CPPL_THREAD_SANITIZER 0
 #endif
+#include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
+#include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
@@ -58,6 +60,40 @@ v::Expr equality(v::Expr left, v::Expr right) {
     expression.type = v::Type::boolean();
     expression.node = v::Binary{v::BinaryOp::Equal, {std::move(left), std::move(right)}};
     return expression;
+}
+
+// SPEC: TRUSTED-003, VERIFIED-044. An invalid access kind must never
+// acquire the stronger permission merely because it isn't Readable.
+CPPL_TEST(unknown_memory_permission_is_not_reported_as_writable) {
+    auto pointer = v::Type::value();
+    pointer.representation.kind = cppl::source::RepresentationKind::Pointer;
+    pointer.representation.identity = "pointer:unsigned int *";
+    std::get<v::ValueType>(pointer.node).projections.push_back(v::Type::boolean());
+
+    cppl::elaboration::Result elaborated;
+    v::MemoryAssumption law;
+    law.name = "window";
+    law.range.begin = {"device.cpp", 1, 13};
+    law.parameters.push_back({"p", pointer});
+    v::Capability capability;
+    capability.place.root.kind = v::PlaceRoot::Kind::Parameter;
+    capability.place.spelling = "p";
+    capability.origin = v::CapabilityOrigin::TrustedLaw;
+    capability.trusted_law = law.name;
+    capability.location = law.range.begin;
+    law.capabilities.push_back(capability);
+    elaborated.module.memory_assumptions.push_back(law);
+
+    cppl::diagnostics::Engine engine;
+    auto valid = o::generate(elaborated.module, elaborated, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK_EQ(valid.memory_assumptions.size(), std::size_t{1});
+    CPPL_CHECK(valid.obligations.empty());
+
+    elaborated.module.memory_assumptions.front().capabilities.front().kind = static_cast<v::CapabilityKind>(255);
+    auto invalid = o::generate(elaborated.module, elaborated, engine);
+    CPPL_CHECK(engine.has_errors());
+    CPPL_CHECK(invalid.memory_assumptions.empty());
 }
 
 v::Function first() {

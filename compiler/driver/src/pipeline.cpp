@@ -29,7 +29,11 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/profile.hpp"
 #include "cppl/source/representation.hpp"
+#include "cppl/vir/capability.hpp"
+#include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
+#include "cppl/vir/place.hpp"
+#include "cppl/vir/types.hpp"
 #include "evidence_io.hpp"
 #include "explain.hpp"
 #include "floating_target.hpp"
@@ -448,6 +452,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     }
     // A trusted law admitting a memory proposition has no obligation, but an
     // editor shows it TRUSTED exactly as the trust report names it.
+    std::size_t next_memory = 0;
     for (const obligations::TrustedMemoryAssumption& assumption : program.memory_assumptions) {
         ObligationRecord record;
         record.origin = obligations::Origin::LawProposition;
@@ -457,6 +462,40 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         record.strategy = "explicit trusted assumption";
         record.goal = assumption.statement;
         record.memory_assumption_id = assumption.identity.text();
+        // Generation retains source order, omitting malformed declarations.
+        // Match only the corresponding resolved declaration, never parse
+        // a rendered capability back into a permission or a type.
+        const auto& declarations = elaborated.module.memory_assumptions;
+        while (next_memory < declarations.size() &&
+               (declarations[next_memory].name != assumption.name ||
+                declarations[next_memory].range.begin != assumption.location))
+            ++next_memory;
+        if (next_memory == declarations.size()) {
+            report(engine, diagnostics::Category::Internal, "trusted memory declaration is missing from its unit");
+            outcome.failed = true;
+            return outcome;
+        }
+        const auto& declaration = declarations[next_memory++];
+        for (const auto& parameter : declaration.parameters) {
+            record.variables.push_back({parameter.name, vir::describe(parameter.type)});
+            record.binders.push_back(parameter.name + ": " + record.variables.back().type);
+        }
+        if (declaration.premise)
+            record.hypotheses.push_back(vir::describe(*declaration.premise));
+        for (const auto& access : declaration.capabilities) {
+            if (access.place.root.id >= declaration.parameters.size() || access.extent.size() > 1) {
+                report(engine, diagnostics::Category::Internal, "invalid trusted memory capability in report");
+                outcome.failed = true;
+                return outcome;
+            }
+            const auto& parameter = declaration.parameters[access.place.root.id];
+            const auto extent = access.extent.empty() ? std::string{} : vir::describe(access.extent.front());
+            record.memory_accesses.push_back({vir::describe(access.kind), parameter.name, extent, access.location});
+            if (!record.conclusion.empty())
+                record.conclusion += " && ";
+            record.conclusion += vir::describe(access);
+        }
+        record.explanation.emplace_back("No proof statement consumes this memory assumption (SPEC.md TRUSTED-003).");
         outcome.obligations.push_back(std::move(record));
     }
 

@@ -4634,6 +4634,14 @@ bytes, non-ASCII bytes and percent signs. Compiler and Clang messages still
 go to standard error. Check the process exit status even when a document
 was written, as later compilation steps can fail.
 
+For a trusted memory Law, `cppl prove` prints a memory assumption ID.
+Pass it to `cppl explain --cppl-obligation=<id>` to inspect the parameters,
+premise and admitted accesses. In JSON, `memory_assumption_id` identifies
+the assumption and `id` is null. Each entry in `capabilities` names the
+operation, parameter, extent and location. A null extent means one object.
+The assumption stays `TRUSTED` and unused. No statement in the current
+language consumes it as evidence.
+
 ## 19. Practical recipes
 
 The previous sections describe individual language features. This section shows

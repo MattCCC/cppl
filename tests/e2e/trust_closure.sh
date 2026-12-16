@@ -22,6 +22,20 @@ report="$run/trust_closure.report"
 "$CPPL" -std=c++20 "$FIXTURES/trust_closure.cpp" -o "$binary" --cppl-trust-report \
     "--cppl-emit-projection=$run/runtime.cpp" > "$report"
 
+# SPEC: TRUSTED-003, VERIFIED-044. The assumption has no kernel goal.
+# Both views resolve the same identity and preserve the original extent.
+memory_id=$(sed -nE 's/^  assumed: +device_window .*identity ([0-9a-f]{16}),.*/\1/p' "$report")
+test -n "$memory_id"
+"$CPPL" explain -std=c++20 "--cppl-obligation=$memory_id" "$FIXTURES/trust_closure.cpp" > "$run/memory.txt"
+grep -Fq "memory assumption $memory_id: TRUSTED" "$run/memory.txt"
+grep -Eq '^  admits: +readable\(registers, count\)$' "$run/memory.txt"
+"$CPPL" explain -std=c++20 "--cppl-obligation=$memory_id" --cppl-json "$FIXTURES/trust_closure.cpp" \
+    > "$run/memory.json"
+for field in '"id": null' '"status": "TRUSTED"' '"used": false' '"kind": "readable"' \
+    '"parameter": "registers"' '"extent": "count"' '"(count <= 64)"'; do
+    grep -Fq "$field" "$run/memory.json"
+done
+
 expect() {
     if ! grep -Eq "$1" "$report"; then
         echo "the trust report does not state: $1" >&2

@@ -68,6 +68,15 @@ struct GoalBinder {
     std::string type;
 };
 
+// A report-only capability. Its parameter is the resolved declaration,
+// and an absent extent denotes the one-object spelling.
+struct MemoryAccessRecord {
+    std::string kind;
+    std::string parameter;
+    std::string extent;
+    source::SourceLocation location;
+};
+
 // What became of one proof obligation, as an editor shows it. A copy of the
 // verdict's facts in words, taken after the kernel decided: nothing reads it
 // back, and it can say PROVEN only where the verdict does.
@@ -126,6 +135,7 @@ struct ObligationRecord {
     std::string counterexample;
     std::vector<GoalBinder> variables = {};
     std::string memory_assumption_id = {};
+    std::vector<MemoryAccessRecord> memory_accesses = {};
     bool floating_environment = false;
 };
 
