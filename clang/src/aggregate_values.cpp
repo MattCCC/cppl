@@ -71,8 +71,12 @@ std::string untracked_member(const std::string& member, const std::string& whole
 // leaf must be tracked here, and one that is not is named rather than left out:
 // a member left out would be one nothing states while the value still claims to
 // be the object's.
+//
+// The steps of `path` that select at a term select at `terms`, and the leaves
+// are the places formed there.
 Expr assemble_object(const Locals& locals, const Frame& frame, CXCursor declaration, const std::vector<PlaceStep>& path,
-                     const Type& type, const std::string& spelling, CXCursor at, unsigned depth = 0) {
+                     const std::vector<Expr>& terms, const Type& type, const std::string& spelling, CXCursor at,
+                     unsigned depth = 0) {
     if (!structural(type) || path.size() >= kMaxPlaceDepth || depth > kMaxPlaceDepth) {
         return unsupported_expression(at, "'" + spelling + "' has type '" + type.spelling +
                                               "', which this body does not track member by member");
@@ -90,14 +94,15 @@ Expr assemble_object(const Locals& locals, const Frame& frame, CXCursor declarat
         const std::string written = member_spelling(spelling, name, array);
         const Type& member_type = type.projections[member];
         if (member_type.kind == TypeKind::Value) {
-            Expr nested = assemble_object(locals, frame, declaration, reached, member_type, written, at, depth + 1);
+            Expr nested =
+                assemble_object(locals, frame, declaration, reached, terms, member_type, written, at, depth + 1);
             if (std::holds_alternative<Unsupported>(nested.node)) {
                 return nested;
             }
             assembled.operands.push_back(std::move(nested));
             continue;
         }
-        const std::optional<std::size_t> binding = find_binding(locals, declaration, reached);
+        const std::optional<std::size_t> binding = find_binding(locals, declaration, reached, &terms);
         if (!binding.has_value() && parameter.has_value()) {
             Expr passed;
             passed.type = convert_type(clang_getCursorType(declaration));
@@ -149,6 +154,10 @@ std::optional<std::uint32_t> Frame::position_of(CXCursor declaration) const {
         }
     }
     return std::nullopt;
+}
+
+std::vector<Expr> Frame::terms_of(const ResolvedAccess& access, const Locals& locals) const {
+    return signature == nullptr ? std::vector<Expr>{} : bridge::index_terms(access, *signature, locals);
 }
 
 std::string braced_value_refusal(const Type& type) {
@@ -260,27 +269,28 @@ std::optional<Expr> member_at(Expr whole, const std::vector<PlaceStep>& path) {
 
 Expr object_at(const Locals& locals, const Frame& frame, CXCursor declaration, const std::vector<PlaceStep>& path,
                const Type& type, CXCursor at) {
-    return assemble_object(locals, frame, declaration, path, type, spelled_access(declaration, path), at);
+    return assemble_object(locals, frame, declaration, path, {}, type, spelled_access(declaration, path), at);
 }
 
-// Its name, then each member or element the path selects; storage rooted in the
-// implicit object is spelled through `this`.
+// Its name, then each member or element the path selects, `[?]` for one selected
+// at a term; storage rooted in the implicit object is spelled through `this`.
 std::string spelled_access(CXCursor declaration, const std::vector<PlaceStep>& path) {
     const CXCursorKind kind = clang_getCursorKind(declaration);
     const bool receiver = kind == CXCursor_StructDecl || kind == CXCursor_ClassDecl;
     std::string text = receiver ? (path.empty() ? "*this" : "this") : take(clang_getCursorSpelling(declaration));
     Type current = convert_type(clang_getCursorType(declaration), 0, ReferenceModel::Referent);
     for (const PlaceStep& step : path) {
+        const bool at_term = step.kind == PlaceStep::Kind::SymbolicElement;
+        const std::size_t component = at_term ? 0 : step.index;
         const auto& components = current.representation.components;
-        if (step.kind == PlaceStep::Kind::SymbolicElement || step.index >= components.size() ||
-            step.index >= current.projections.size()) {
-            return text;
+        if (component >= components.size() || component >= current.projections.size()) {
+            return at_term ? text + "[?]" : text;
         }
         const bool through_this = receiver && text == "this";
         text += current.representation.kind == source::RepresentationKind::Record
-                    ? (through_this ? "->" : ".") + components[step.index].name
-                    : "[" + components[step.index].name + "]";
-        Type next = current.projections[step.index];
+                    ? (through_this ? "->" : ".") + components[component].name
+                    : "[" + (at_term ? std::string("?") : components[component].name) + "]";
+        Type next = current.projections[component];
         current = std::move(next);
     }
     return text;
@@ -295,7 +305,8 @@ std::optional<Expr> object_value(CXCursor cursor, CXCursor declaration, const Lo
     if (!structural(whole) || !tracked_inside(locals, declaration, {})) {
         return std::nullopt;
     }
-    return assemble_object(locals, frame, declaration, {}, whole, take(clang_getCursorSpelling(declaration)), cursor);
+    return assemble_object(locals, frame, declaration, {}, {}, whole, take(clang_getCursorSpelling(declaration)),
+                           cursor);
 }
 
 // A body follows the object a reference parameter designates member by member
@@ -306,7 +317,7 @@ std::optional<Expr> designated_value(CXCursor parameter, const Locals& locals, c
     if (!structural(whole) || !tracked_inside(locals, parameter, {})) {
         return std::nullopt;
     }
-    return assemble_object(locals, frame, parameter, {}, whole, take(clang_getCursorSpelling(parameter)), at);
+    return assemble_object(locals, frame, parameter, {}, {}, whole, take(clang_getCursorSpelling(parameter)), at);
 }
 
 std::optional<Expr> member_value(CXCursor cursor, const Locals& locals, const Frame& frame,
@@ -316,11 +327,11 @@ std::optional<Expr> member_value(CXCursor cursor, const Locals& locals, const Fr
         return std::nullopt;
     }
     const std::optional<ResolvedAccess> access = resolve_access(cursor);
-    if (!access || access->dereferenced || access->receiver || !access->symbolic_indices.empty() ||
+    if (!access || access->dereferenced || access->receiver ||
         !tracked_inside(locals, access->declaration, access->path)) {
         return std::nullopt;
     }
-    return assemble_object(locals, frame, access->declaration, access->path, type,
+    return assemble_object(locals, frame, access->declaration, access->path, frame.terms_of(*access, locals), type,
                            spelled_access(access->declaration, access->path), cursor);
 }
 
@@ -330,12 +341,12 @@ std::optional<Expr> member_value(CXCursor cursor, const Locals& locals, const Fr
 std::optional<Expr> receiver_value(CXCursor cursor, const ResolvedAccess& access, const Locals& locals,
                                    const Frame& frame) {
     const Type whole = convert_type(clang_getCursorType(cursor));
-    if (!structural(whole) || !access.symbolic_indices.empty() || clang_Cursor_isNull(frame.receiver) != 0 ||
+    if (!structural(whole) || clang_Cursor_isNull(frame.receiver) != 0 ||
         clang_equalCursors(access.declaration, frame.receiver) == 0 ||
         !tracked_inside(locals, access.declaration, access.path)) {
         return std::nullopt;
     }
-    return assemble_object(locals, frame, access.declaration, access.path, whole,
+    return assemble_object(locals, frame, access.declaration, access.path, frame.terms_of(access, locals), whole,
                            spelled_access(access.declaration, access.path), cursor);
 }
 

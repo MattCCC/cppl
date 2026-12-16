@@ -514,10 +514,6 @@ std::expected<CallObject, std::string> call_object(CXCursor call, CXCursor calle
     if (arrow) {
         object_type = clang_getCanonicalType(clang_getPointeeType(object_type));
     }
-    if (!access->symbolic_indices.empty()) {
-        return std::unexpected("a member function called on an element selected at a term is not modeled: this "
-                               "implementation forms no place for a member of such an element (SPEC.md CLASS-015)");
-    }
     const bool through_pointer = arrow || access->dereferenced;
     // The pointer must be one the contract names, a parameter, since a
     // capability is stated about a parameter; the object it designates is then
@@ -528,7 +524,9 @@ std::expected<CallObject, std::string> call_object(CXCursor call, CXCursor calle
                                "parameter a capability is stated for");
     }
     const CXCursor object_record = clang_getCanonicalCursor(clang_getTypeDeclaration(object_type));
-    return embed(CallObject{access->declaration, access->path, access->receiver, through_pointer}, object_record);
+    return embed(
+        CallObject{access->declaration, access->path, access->receiver, through_pointer, std::nullopt, *access},
+        object_record);
 }
 
 std::optional<std::vector<PlaceStep>> receiver_path(const CallObject& object, const std::vector<PlaceStep>& leaf) {
@@ -551,10 +549,11 @@ std::optional<std::vector<PlaceStep>> receiver_path(const CallObject& object, co
 // The place of the object a member call is made on, at `path` within the
 // caller's storage: tracked storage of the caller, or the dereference place the
 // statement formed for an object a pointer designates (SPEC.md CLASS-011).
-std::optional<std::size_t> object_place(const Locals& locals, const std::vector<CXCursor>& parameters,
-                                        const CallObject& object, const std::vector<PlaceStep>& path) {
-    return object.through_pointer ? pointee_place(locals, parameters, object.declaration, path)
-                                  : find_local(locals, object.declaration, path);
+std::optional<std::size_t> object_place(const Locals& locals, const Signature& signature, const CallObject& object,
+                                        const std::vector<PlaceStep>& path) {
+    const std::vector<Expr> terms = index_terms(object.access, signature, locals);
+    return object.through_pointer ? pointee_place(locals, signature.parameters, object.declaration, path, terms)
+                                  : find_local(locals, object.declaration, path, &terms);
 }
 
 // What a member call passes for one leaf of the callee's implicit object: the
@@ -602,7 +601,7 @@ Expr receiver_argument(const CallObject& object, const std::vector<PlaceStep>& p
         expr.location = presumed_location(clang_getCursorLocation(at));
         expr.node = ParameterRef{static_cast<std::uint32_t>(*index), signature.receiver->leaves[*index].spelling};
         return expr;
-    } else if (const std::optional<std::size_t> entry = object_place(locals, signature.parameters, object, path)) {
+    } else if (const std::optional<std::size_t> entry = object_place(locals, signature, object, path)) {
         return read_place(locals, *entry, at);
     } else if (object.through_pointer) {
         return unsupported_expression(at, "the place the callee's '" + leaf.spelling +

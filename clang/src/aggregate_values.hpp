@@ -26,9 +26,13 @@ struct Frame {
     const std::vector<CXCursor>* parameters = nullptr;
     std::uint32_t leaves = 0;
     CXCursor receiver = clang_getNullCursor();
+    const Signature* signature = nullptr;
 
     // The callable position of the written parameter `declaration` names.
     [[nodiscard]] std::optional<std::uint32_t> position_of(CXCursor declaration) const;
+
+    // The value each index of `access` that is a term has in `locals`.
+    [[nodiscard]] std::vector<Expr> terms_of(const ResolvedAccess& access, const Locals& locals) const;
 };
 
 // Whether this body tracks a place strictly inside the object `declaration`
@@ -135,7 +139,8 @@ struct ArgumentGroup {
     std::uint32_t argument = 0; // the callee's position, past its implicit object's leaves
     CXCursor declaration = clang_getNullCursor();
     std::vector<PlaceStep> prefix;   // where the object lies within its declaration's storage
-    std::vector<std::size_t> leaves; // its leaf places, each reached by constant steps
+    std::vector<Expr> terms;         // what the steps of `prefix` that select at a term select at
+    std::vector<std::size_t> leaves; // its leaf places, each reached from `prefix` by constant steps
     std::vector<std::size_t> others; // element places inside it formed at a term
     // Where each member of `type` stands among the members of the object, when
     // the argument hands it on as a base of its class (`bridge::base_positions`).
@@ -181,6 +186,8 @@ class Lowering {
     virtual void rebind(std::uint32_t version, Expr value) = 0;
     virtual std::nullopt_t reject(std::string reason) = 0;
     virtual std::optional<Expr> evaluate(CXCursor cursor, Locals& state, std::vector<std::size_t>& invalidated) = 0;
+    // Forms the places the expression `cursor` names or reads.
+    virtual bool materialize(CXCursor cursor, Locals& state) = 0;
     virtual std::optional<std::size_t> written_local(CXCursor target, Locals& state) = 0;
     virtual Expr bind(std::uint32_t version, Place place, Expr value, Expr body, CXCursor at, Type declared) = 0;
     virtual Expr unknown(const Locals& state, std::size_t entry, Expr body, CXCursor at) = 0;

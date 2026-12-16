@@ -101,11 +101,37 @@ std::optional<std::uint32_t> field_index_of(CXCursor field, CXCursor object) {
 
 namespace {
 
-bool same_terms(const std::vector<Expr>& lhs, const std::vector<Expr>& rhs) {
-    return lhs.size() == rhs.size() && std::equal(lhs.begin(), lhs.end(), rhs.begin(), same_term);
+// The number of elements of `array`, where its type states one.
+std::optional<std::uint64_t> element_count(CXType array) {
+    array = clang_getCanonicalType(array);
+    if (array.kind == CXType_ConstantArray) {
+        const long long count = clang_getArraySize(array);
+        return count < 0 ? std::nullopt : std::optional{static_cast<std::uint64_t>(count)};
+    }
+    const CXCursor record = clang_getTypeDeclaration(array);
+    if (array.kind != CXType_Record || library_kind(record) != source::RepresentationKind::StdArray ||
+        clang_Cursor_getTemplateArgumentKind(record, 1) != CXTemplateArgumentKind_Integral) {
+        return std::nullopt;
+    }
+    return clang_Cursor_getTemplateArgumentUnsignedValue(record, 1);
+}
+
+// The steps that select at a term, numbered in the order the path takes them,
+// so one storage selected at the same terms has one path however it is named.
+void number_symbolic_steps(std::vector<PlaceStep>& path) {
+    std::uint32_t next = 0;
+    for (PlaceStep& step : path) {
+        if (step.kind == PlaceStep::Kind::SymbolicElement) {
+            step.symbol = next++;
+        }
+    }
 }
 
 } // namespace
+
+bool same_terms(const std::vector<Expr>& lhs, const std::vector<Expr>& rhs) {
+    return lhs.size() == rhs.size() && std::equal(lhs.begin(), lhs.end(), rhs.begin(), same_term);
+}
 
 // The place a tracked entry denotes, as the VIR node carries it.
 //
@@ -308,10 +334,10 @@ bool generation_current(const Locals& locals, const Local& entry) {
 }
 
 std::optional<std::size_t> find_binding(const Locals& locals, CXCursor declaration, const std::vector<PlaceStep>& path,
-                                        const Expr* index_term) {
+                                        const std::vector<Expr>* index_terms) {
     for (std::size_t index = locals.size(); index > 0; --index) {
         const auto& candidate = locals[index - 1];
-        if (!candidate.same_place(declaration, path, index_term))
+        if (!candidate.same_place(declaration, path, index_terms))
             continue;
         // Never skip a destroyed incarnation and find an older live one
         // with the same declaration. Sequence elements of obsolete but
@@ -363,8 +389,8 @@ std::optional<std::string> stale_borrow(const Locals& locals, std::size_t bindin
 }
 
 std::optional<std::size_t> find_local(const Locals& locals, CXCursor declaration, const std::vector<PlaceStep>& path,
-                                      const Expr* index_term) {
-    const auto binding = find_binding(locals, declaration, path, index_term);
+                                      const std::vector<Expr>* index_terms) {
+    const auto binding = find_binding(locals, declaration, path, index_terms);
     if (!binding || stale_borrow(locals, *binding))
         return std::nullopt;
     const auto storage = locals[*binding].referent.value_or(*binding);
@@ -561,29 +587,6 @@ std::optional<CXCursor> binding_expression(CXCursor declaration) {
     return named;
 }
 
-// Whether `expression` selects an element of a vector, a string or a span on
-// the way to the object it names: that storage lasts no longer than the
-// generation it is read at (STDMODEL-015).
-bool selects_sequence_element(CXCursor expression) {
-    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
-        expression = strip_parens(expression);
-        if (const std::optional<SequenceCall> call = sequence_call(expression)) {
-            if (source::is_sequence(call->family) || clang_Cursor_isNull(call->object) != 0) {
-                return true;
-            }
-            expression = call->object;
-            continue;
-        }
-        const CXCursorKind kind = clang_getCursorKind(expression);
-        const std::vector<CXCursor> children = children_of(expression);
-        if ((kind != CXCursor_MemberRefExpr && kind != CXCursor_ArraySubscriptExpr) || children.empty()) {
-            return false;
-        }
-        expression = children.front();
-    }
-    return true;
-}
-
 std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed);
 
 // The object `declaration` names, where it is one the resolver names without
@@ -607,6 +610,28 @@ std::optional<BoundObject> bound_through(CXCursor declaration, unsigned followed
 }
 
 } // namespace
+
+// That storage lasts no longer than the generation it is read at
+// (STDMODEL-015).
+bool selects_sequence_element(CXCursor cursor) {
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        cursor = strip_parens(cursor);
+        if (const std::optional<SequenceCall> call = sequence_call(cursor)) {
+            if (source::is_sequence(call->family) || clang_Cursor_isNull(call->object) != 0) {
+                return true;
+            }
+            cursor = call->object;
+            continue;
+        }
+        const CXCursorKind kind = clang_getCursorKind(cursor);
+        const std::vector<CXCursor> children = children_of(cursor);
+        if ((kind != CXCursor_MemberRefExpr && kind != CXCursor_ArraySubscriptExpr) || children.empty()) {
+            return false;
+        }
+        cursor = children.front();
+    }
+    return true;
+}
 
 std::optional<BoundObject> bound_object(CXCursor declaration) {
     return bound_through(declaration, 0);
@@ -636,25 +661,60 @@ namespace {
 std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed) {
     std::vector<PlaceStep> path;
     std::vector<CXCursor> symbolic;
+    std::vector<std::optional<std::uint64_t>> extents;
     bool dereferenced = false;
+    // How many steps the subscript on a pointer, where there is one, follows.
+    std::optional<std::size_t> region;
+    bool library_array = false;
+    CXCursor selected = clang_getNullCursor();
+    const auto step = [&](PlaceStep taken, std::optional<std::uint64_t> extent) {
+        path.push_back(taken);
+        extents.push_back(extent);
+    };
+    const auto element = [&](CXCursor index, std::optional<std::uint64_t> extent) {
+        if (const auto position = constant_index_of(index)) {
+            step(PlaceStep{PlaceStep::Kind::Element, *position, 0}, extent);
+            return;
+        }
+        // A symbolic index selects an element this implementation cannot
+        // decide. It is still one place -- its term says which element -- and
+        // it is disjoint from another element only where that is proved (RFC
+        // 0014 §4, §17 step 7).
+        step(PlaceStep{PlaceStep::Kind::SymbolicElement, 0, 0}, extent);
+        symbolic.push_back(index);
+    };
+    const auto member = [&](CXCursor field, std::uint32_t position) {
+        if (clang_Cursor_isNull(selected) != 0) {
+            selected = field;
+        }
+        step(PlaceStep{PlaceStep::Kind::Field, position}, std::nullopt);
+    };
     // The data member the implicit object was reached through last, whose class
     // is the object's: a member of a base class names the base, never the
     // derived object the conversion started from.
     CXCursor outermost_field = clang_getNullCursor();
     // The path is built outermost-first and reversed at the end, so the
     // symbolic indices are reversed with it to stay in step order.
-    const auto finish = [&](CXCursor object, bool through_pointer) {
+    const auto in_step_order = [&] {
         std::ranges::reverse(path);
         std::ranges::reverse(symbolic);
-        return ResolvedAccess{
-            object, std::move(path), through_pointer, std::move(symbolic), false, clang_getCursorReferenced(object)};
+        std::ranges::reverse(extents);
+        number_symbolic_steps(path);
+    };
+    const auto finish = [&](CXCursor object, bool through_pointer) {
+        const bool indexes_region = region.has_value() && *region + 1 == path.size();
+        in_step_order();
+        return ResolvedAccess{object,          std::move(path),
+                              through_pointer, std::move(symbolic),
+                              false,           clang_getCursorReferenced(object),
+                              indexes_region,  library_array,
+                              selected,        std::move(extents)};
     };
     // An access rooted in the implicit object. Its class is the one the member
     // written next to it belongs to, or, for `*this` alone, the one `this`
     // points to.
     const auto finish_receiver = [&](CXCursor at, std::optional<CXCursor> record) {
-        std::ranges::reverse(path);
-        std::ranges::reverse(symbolic);
+        in_step_order();
         CXCursor root = clang_Cursor_isNull(outermost_field) == 0 ? enclosing_record(outermost_field)
                                                                   : record.value_or(clang_getNullCursor());
         if (clang_Cursor_isNull(root) != 0) {
@@ -684,8 +744,8 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
                 root = *object_class;
             }
         }
-        return std::optional<ResolvedAccess>{
-            ResolvedAccess{at, std::move(path), false, std::move(symbolic), true, root}};
+        return std::optional<ResolvedAccess>{ResolvedAccess{at, std::move(path), false, std::move(symbolic), true, root,
+                                                            false, library_array, selected, std::move(extents)}};
     };
     cursor = strip_parens(cursor);
     for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
@@ -700,12 +760,16 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
             if (dereferenced && bound->access.receiver) {
                 return std::nullopt;
             }
-            std::ranges::reverse(path);
-            std::ranges::reverse(symbolic);
+            in_step_order();
             ResolvedAccess reached = std::move(bound->access);
             reached.path.insert(reached.path.end(), path.begin(), path.end());
             reached.dereferenced = dereferenced;
             reached.symbolic_indices = std::move(symbolic);
+            reached.extents.insert(reached.extents.end(), extents.begin(), extents.end());
+            reached.library_array = reached.library_array || library_array;
+            if (clang_Cursor_isNull(selected) == 0) {
+                reached.field = selected;
+            }
             return reached;
         }
         // A dereference roots the access in the pointee. Nothing may stand
@@ -738,13 +802,8 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
             if (!call || call->constructor || call->name != "operator[]" || call->arguments.size() != 1) {
                 return std::nullopt;
             }
-            if (const auto index = constant_index_of(call->arguments.front())) {
-                path.push_back(PlaceStep{PlaceStep::Kind::Element, *index, 0});
-            } else {
-                path.push_back(
-                    PlaceStep{PlaceStep::Kind::SymbolicElement, 0, static_cast<std::uint32_t>(symbolic.size())});
-                symbolic.push_back(call->arguments.front());
-            }
+            element(call->arguments.front(), element_count(clang_getCursorType(call->object)));
+            library_array = library_array || call->family == source::RepresentationKind::StdArray;
             cursor = strip_parens(call->object);
             continue;
         }
@@ -765,7 +824,7 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
                 if (!index) {
                     return std::nullopt;
                 }
-                path.push_back(PlaceStep{PlaceStep::Kind::Field, *index});
+                member(field, *index);
                 outermost_field = field;
                 return finish_receiver(cursor, explicit_object);
             }
@@ -780,6 +839,9 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
                 return std::nullopt;
             }
             dereferenced = true;
+            if (kind == CXCursor_ArraySubscriptExpr) {
+                region = path.size();
+            }
         }
         if (kind == CXCursor_MemberRefExpr) {
             const auto field = clang_getCursorReferenced(cursor);
@@ -788,23 +850,12 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
             const auto index = field_index_of(field, children[0]);
             if (!index)
                 return std::nullopt;
-            path.push_back(PlaceStep{PlaceStep::Kind::Field, *index});
+            member(field, *index);
             outermost_field = field;
         } else if (kind == CXCursor_ArraySubscriptExpr) {
             if (children.size() != 2)
                 return std::nullopt;
-            if (const auto index = constant_index_of(children[1])) {
-                path.push_back(PlaceStep{PlaceStep::Kind::Element, *index, 0});
-            } else {
-                // A symbolic index selects an element this implementation
-                // cannot decide. It is still one place -- the step records
-                // which index term selects it -- and it is disjoint from
-                // another element only where that is proved (RFC 0014 §4,
-                // §17 step 7).
-                path.push_back(
-                    PlaceStep{PlaceStep::Kind::SymbolicElement, 0, static_cast<std::uint32_t>(symbolic.size())});
-                symbolic.push_back(children[1]);
-            }
+            element(children[1], element_count(clang_getCursorType(strip_parens(children[0]))));
         } else {
             return std::nullopt;
         }
@@ -934,25 +985,29 @@ bool same_term(const Expr& lhs, const Expr& rhs) {
     return false;
 }
 
+std::vector<Expr> index_terms(const ResolvedAccess& access, const Signature& signature, const Locals& locals) {
+    std::vector<Expr> terms;
+    terms.reserve(access.symbolic_indices.size());
+    for (const CXCursor index : access.symbolic_indices) {
+        terms.push_back(build_expression(index, signature, locals, 0));
+    }
+    return terms;
+}
+
 // The entry holding a tracked dereference of `pointer` at `version`, with the
 // given projection path, if this body already tracks it.
 //
-// A symbolic path is matched on its index term as well: the path alone records
+// A symbolic path is matched on its index terms as well: the path alone records
 // only that a step was symbolic, so every symbolic subscript of one pointee
 // would otherwise be one place.
 std::optional<std::size_t> find_deref(const Locals& locals, std::size_t pointer, std::uint32_t version,
-                                      const std::vector<PlaceStep>& path, const Expr* index_term) {
+                                      const std::vector<PlaceStep>& path, const std::vector<Expr>& index_terms) {
     for (std::size_t index = locals.size(); index > 0; --index) {
         const Local& candidate = locals[index - 1];
-        if (candidate.pointer != std::optional{pointer} || candidate.pointer_version != version ||
-            candidate.path != path) {
-            continue;
+        if (candidate.pointer == std::optional{pointer} && candidate.pointer_version == version &&
+            candidate.path == path && candidate.selected_at(index_terms)) {
+            return index - 1;
         }
-        if (index_term != nullptr &&
-            (candidate.index_value.empty() || !same_term(candidate.index_value.front(), *index_term))) {
-            continue;
-        }
-        return index - 1;
     }
     return std::nullopt;
 }
@@ -969,28 +1024,19 @@ std::optional<std::size_t> tracked_place(CXCursor cursor, const Locals& locals, 
     // A symbolic subscript names the storage its index selects, so the entry is
     // found by that term as well as by the path. Reading it here costs a second
     // lowering of the index and is what keeps `a[i]` and `a[j]` apart.
-    std::optional<Expr> index_term;
-    if (!access->path.empty() && access->path.back().kind == PlaceStep::Kind::SymbolicElement &&
-        !access->symbolic_indices.empty()) {
-        index_term = build_expression(access->symbolic_indices.back(), signature, locals, 0, false);
-    }
+    const std::vector<Expr> terms = index_terms(*access, signature, locals);
     if (!access->dereferenced) {
-        return find_local(locals, declaration, access->path, index_term ? &*index_term : nullptr);
+        return find_local(locals, declaration, access->path, &terms);
     }
     // A dereference entry records the pointer it came from, so it is found by
     // matching that pointer's declaration rather than by looking the pointer up
     // as tracked storage: a pointer parameter is not itself a modeled value.
     for (std::size_t index = locals.size(); index > 0; --index) {
         const Local& candidate = locals[index - 1];
-        if (!candidate.is_deref() || clang_equalCursors(candidate.declaration, declaration) == 0 ||
-            candidate.path != access->path) {
-            continue;
+        if (candidate.is_deref() && clang_equalCursors(candidate.declaration, declaration) != 0 &&
+            candidate.path == access->path && candidate.selected_at(terms)) {
+            return index - 1;
         }
-        if (candidate.has_symbolic_step() &&
-            (!index_term || candidate.index_value.empty() || !same_term(candidate.index_value.front(), *index_term))) {
-            continue;
-        }
-        return index - 1;
     }
     return std::nullopt;
 }
@@ -1015,12 +1061,13 @@ std::optional<std::pair<std::size_t, std::uint32_t>> pointer_root(const Locals& 
 // The dereference place of the object pointer `pointer` designates, at `path`
 // within it, formed earlier through the pointer's current version.
 std::optional<std::size_t> pointee_place(const Locals& locals, const std::vector<CXCursor>& parameters,
-                                         CXCursor pointer, const std::vector<PlaceStep>& path) {
+                                         CXCursor pointer, const std::vector<PlaceStep>& path,
+                                         const std::vector<Expr>& index_terms) {
     const auto root = pointer_root(locals, parameters, pointer);
     if (!root) {
         return std::nullopt;
     }
-    return find_deref(locals, root->first, root->second, path, nullptr);
+    return find_deref(locals, root->first, root->second, path, index_terms);
 }
 
 // The one read of tracked storage (SPEC.md 12.10, RFC 0014 §17 step 2).
@@ -1063,29 +1110,34 @@ Expr read_place(const Locals& locals, std::size_t entry, CXCursor at) {
 
 // The element places of its array that the symbolic element place `element`
 // may select: the tracked entries of the same object at its path, but for a
-// constant element in place of its symbolic one, with that element's index.
-std::vector<std::pair<std::size_t, std::uint32_t>> selectable_elements(const Locals& locals, const Local& element) {
-    std::vector<std::pair<std::size_t, std::uint32_t>> selectable;
-    if (!element.symbolic || element.is_deref() || element.path.empty() ||
-        element.path.back().kind != PlaceStep::Kind::SymbolicElement) {
-        return selectable;
-    }
-    const std::size_t prefix = element.path.size() - 1;
-    if (std::ranges::any_of(element.path.begin(), element.path.begin() + static_cast<std::ptrdiff_t>(prefix),
-                            [](const PlaceStep& step) { return step.kind == PlaceStep::Kind::SymbolicElement; })) {
+// constant element in place of each symbolic one, with those elements' indices.
+std::vector<Selectable> selectable_elements(const Locals& locals, const Local& element) {
+    std::vector<Selectable> selectable;
+    const auto steps = static_cast<std::size_t>(std::ranges::count_if(
+        element.path, [](const PlaceStep& step) { return step.kind == PlaceStep::Kind::SymbolicElement; }));
+    if (!element.symbolic || element.is_deref() || steps == 0 || element.index_value.size() != steps) {
         return selectable;
     }
     for (std::size_t index = 0; index < locals.size(); ++index) {
         const Local& candidate = locals[index];
         if (candidate.symbolic || candidate.tracks_initialization || candidate.is_deref() ||
             candidate.referent.has_value() || candidate.path.size() != element.path.size() ||
-            clang_equalCursors(candidate.declaration, element.declaration) == 0 ||
-            candidate.path.back().kind != PlaceStep::Kind::Element ||
-            !std::equal(candidate.path.begin(), candidate.path.begin() + static_cast<std::ptrdiff_t>(prefix),
-                        element.path.begin())) {
+            clang_equalCursors(candidate.declaration, element.declaration) == 0) {
             continue;
         }
-        selectable.emplace_back(index, candidate.path.back().index);
+        Selectable found{index, {}};
+        bool selected = true;
+        for (std::size_t step = 0; selected && step < element.path.size(); ++step) {
+            if (element.path[step].kind == PlaceStep::Kind::SymbolicElement) {
+                selected = candidate.path[step].kind == PlaceStep::Kind::Element;
+                found.positions.push_back(candidate.path[step].index);
+            } else {
+                selected = candidate.path[step] == element.path[step];
+            }
+        }
+        if (selected) {
+            selectable.push_back(std::move(found));
+        }
     }
     return selectable;
 }
@@ -1102,22 +1154,33 @@ bool selects_unassigned(const Locals& locals, const Local& element) {
                           clang_equalCursors(candidate.declaration, element.declaration) != 0;
                });
     }
-    return std::ranges::any_of(selectable, [&](const auto& selected) { return !locals[selected.first].assigned; });
+    return std::ranges::any_of(selectable, [&](const Selectable& found) { return !locals[found.entry].assigned; });
 }
 
-// Whether the element `index` selects of `element`'s array, constant element
-// `position`, is the one `element` names.
-Expr selects(const Local& element, std::uint32_t position, CXCursor at) {
-    const Expr& index = element.index_value.front();
-    Expr constant;
-    constant.type = index.type;
-    constant.location = presumed_location(clang_getCursorLocation(at));
-    constant.node = IntLiteral{static_cast<std::int64_t>(position)};
-    Expr selected;
-    selected.type = boolean_type();
-    selected.location = constant.location;
-    selected.node = Binary{BinaryOp::Equal, {index, std::move(constant)}};
-    return selected;
+// Whether the place at `positions` of the arrays `element` indexes is the one
+// `element` names: each of its indices selects that position.
+Expr selects(const Local& element, const std::vector<std::uint32_t>& positions, CXCursor at) {
+    std::optional<Expr> selected;
+    for (std::size_t step = positions.size(); step > 0; --step) {
+        const Expr& index = element.index_value[step - 1];
+        Expr constant;
+        constant.type = index.type;
+        constant.location = presumed_location(clang_getCursorLocation(at));
+        constant.node = IntLiteral{static_cast<std::int64_t>(positions[step - 1])};
+        Expr here;
+        here.type = boolean_type();
+        here.location = constant.location;
+        here.node = Binary{BinaryOp::Equal, {index, std::move(constant)}};
+        if (selected.has_value()) {
+            Expr both;
+            both.type = boolean_type();
+            both.location = here.location;
+            both.node = Conditional{{std::move(here), std::move(*selected), boolean_literal(false, at)}};
+            here = std::move(both);
+        }
+        selected = std::move(here);
+    }
+    return selected.has_value() ? std::move(*selected) : boolean_literal(true, at);
 }
 
 // Whether the local or element at `entry` has been assigned, as a value: true
@@ -1134,12 +1197,12 @@ Expr assigned_value(const Locals& locals, std::size_t entry, CXCursor at) {
     Expr chosen = boolean_literal(false, at);
     if (place.symbolic && !place.index_value.empty()) {
         const auto selectable = selectable_elements(locals, place);
-        for (const auto& selected : std::views::reverse(selectable)) {
+        for (const Selectable& found : std::views::reverse(selectable)) {
             Expr choice;
             choice.type = boolean_type();
             choice.location = chosen.location;
             choice.node = Conditional{
-                {selects(place, selected.second, at), assigned_value(locals, selected.first, at), std::move(chosen)}};
+                {selects(place, found.positions, at), assigned_value(locals, found.entry, at), std::move(chosen)}};
             chosen = std::move(choice);
         }
     }

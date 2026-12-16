@@ -53,6 +53,8 @@ enum class ReferenceModel : std::uint8_t {
 // and cannot schedule any destructor.
 enum class DestructorModel : std::uint8_t { Refused, Scoped, ProofBinder };
 
+struct Signature;
+
 // The bridge's own functions, defined in bridge.cpp and cursors.cpp, which every
 // unit lowering a body calls so it reads types, places and
 // accesses exactly as the body lowering does. They stand apart from the types
@@ -62,6 +64,7 @@ namespace bridge {
 // Whether two lowered terms are the same term, as an index into a place is
 // compared.
 bool same_term(const Expr& lhs, const Expr& rhs);
+bool same_terms(const std::vector<Expr>& lhs, const std::vector<Expr>& rhs);
 } // namespace bridge
 
 // One tracked place: storage a verified body can read and write under logical
@@ -102,17 +105,20 @@ struct Local {
     // from an ordinary element.
     bool symbolic = false;
 
-    // For a symbolic element place, the extent of the array it indexes. The
-    // index owes `index < extent`, which is a proposition about values and so
-    // is proved by the kernel rather than tracked (RFC 0014 §10, §17 step 7).
+    // For a symbolic element place, the extent each index of `index_value` owes
+    // `index < extent` against, in the same order: a proposition about values,
+    // so it is proved by the kernel rather than tracked (RFC 0014 §10, §17 step
+    // 7). Empty where an earlier place of this path owed the same bounds.
     //
     // A term, not a count: `readable(p, n)` bounds a region by a value that is
     // never a literal, and no enumeration of elements can recover it (SPEC.md
     // 12.10, STORAGE-005).
     std::vector<Expr> extent;
 
-    // The index value, lowered where the place was formed so it denotes the
-    // versions current there. A vector because `Expr` is incomplete here.
+    // The value of each index that is a term, in the order the path takes their
+    // steps, lowered where the place was formed so it denotes the versions
+    // current there. A pointee selected by a subscript on the pointer has that
+    // subscript's value first, a constant one included.
     std::vector<Expr> index_value;
 
     // Not a place: `index_value < extent`, owed of a place formed earlier by an
@@ -226,9 +232,10 @@ struct Local {
     // invariants): never from a type-based aliasing argument.
     // A symbolic step records only that some index was a term, not which one, so
     // a path alone does not tell `a[i]` from `a[j]`. Such a place is recognized
-    // only when the index term is supplied and is the same term: without it the
-    // entry is not this place, and the access forms its own.
-    bool same_place(CXCursor object, const std::vector<PlaceStep>& projection, const Expr* index_term) const {
+    // only when its index terms are supplied and are the same terms: without
+    // them the entry is not this place, and the access forms its own.
+    bool same_place(CXCursor object, const std::vector<PlaceStep>& projection,
+                    const std::vector<Expr>* index_terms) const {
         if (capture.has_value()) {
             return capture->visible && clang_equalCursors(capture->name, object) != 0 && projection.empty();
         }
@@ -238,7 +245,16 @@ struct Local {
         if (!has_symbolic_step()) {
             return true;
         }
-        return index_term != nullptr && !index_value.empty() && bridge::same_term(index_value.front(), *index_term);
+        return index_terms != nullptr && !index_value.empty() && bridge::same_terms(index_value, *index_terms);
+    }
+
+    // Whether the steps of this pointee place that select at a term select at
+    // `index_terms`.
+    [[nodiscard]] bool selected_at(const std::vector<Expr>& index_terms) const {
+        return index_terms.size() <= index_value.size() &&
+               bridge::same_terms(
+                   {index_value.end() - static_cast<std::ptrdiff_t>(index_terms.size()), index_value.end()},
+                   index_terms);
     }
 
     // Whether any step of this place's path is a symbolic element, which makes
@@ -333,6 +349,21 @@ struct ResolvedAccess {
     // The declaration the place is rooted in: the one `object` names, or for
     // the implicit object the canonical declaration of its class.
     CXCursor declaration = clang_getNullCursor();
+
+    // Whether the first step is a subscript on the pointer itself, `p[i]`, which
+    // selects one of the objects the pointer reaches, rather than a step into
+    // the one object `*p` designates.
+    bool indexes_region = false;
+
+    // Whether some step selects an element of a std::array.
+    bool library_array = false;
+
+    // The data member selected last, or none.
+    CXCursor field = clang_getNullCursor();
+
+    // For each step, the number of elements of the array it selects one of, or
+    // nothing where its type states none.
+    std::vector<std::optional<std::uint64_t>> extents = {};
 };
 
 namespace bridge {
@@ -384,8 +415,10 @@ Expr unsupported_expression(CXCursor cursor, std::string reason);
 source::ParameterPassing passing_of(CXType written);
 CXCursor designated_object(CXCursor expression);
 std::optional<ResolvedAccess> resolve_access(CXCursor cursor);
+std::vector<Expr> index_terms(const ResolvedAccess& access, const Signature& signature, const Locals& locals);
 std::optional<std::size_t> find_binding(const Locals& locals, CXCursor declaration,
-                                        const std::vector<PlaceStep>& path = {}, const Expr* index_term = nullptr);
+                                        const std::vector<PlaceStep>& path = {},
+                                        const std::vector<Expr>* index_terms = nullptr);
 std::optional<std::string> stale_borrow(const Locals& locals, std::size_t binding);
 Place place_of(const Locals& locals, std::size_t entry);
 Expr read_place(const Locals& locals, std::size_t entry, CXCursor at);

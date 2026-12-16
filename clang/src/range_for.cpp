@@ -339,7 +339,7 @@ std::optional<Expr> BodyLowering::initialize_range_variable(const RangeIteration
         element = sequence_element_at(state, range.region, path, std::move(index), range_length(range, state),
                                       range.range + "[...]");
     } else {
-        element = symbolic_element_at(state, range.array, path, std::move(index), false);
+        element = symbolic_element_at(state, range.array, path, {std::move(index)});
     }
     if (!element) {
         return std::nullopt;

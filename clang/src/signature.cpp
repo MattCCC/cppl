@@ -360,7 +360,8 @@ std::expected<Receiver, std::string> receiver_of(CXCursor method, const std::vec
 // written parameter stands, and the class of the implicit object.
 aggregates::Frame frame_of(const Signature& signature) {
     return aggregates::Frame{&signature.parameters, signature.leaves(),
-                             signature.receiver.has_value() ? signature.receiver->record : clang_getNullCursor()};
+                             signature.receiver.has_value() ? signature.receiver->record : clang_getNullCursor(),
+                             &signature};
 }
 
 // Whether the member access `cursor` is made on the implicit object: `m`,

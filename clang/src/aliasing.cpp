@@ -156,10 +156,20 @@ bool BodyLowering::may_alias(const Local& target, const Local& other) const {
         if (target.is_deref() && other.is_deref()) {
             // Same pointer and same pointer version: one place, so the
             // path decides, and a symbolic index may select any element,
-            // as for an array (RFC 0014 §4). Otherwise two unrelated
-            // pointees, which may overlap for all this implementation can
-            // prove.
+            // as for an array (RFC 0014 §4). `p->x` and `p[0].x` name one
+            // member by paths of different shapes, which decide nothing.
+            // Otherwise two unrelated pointees, which may overlap for all
+            // this implementation can prove.
             if (target.pointer == other.pointer && target.pointer_version == other.pointer_version) {
+                if (!target.path.empty() && !other.path.empty()) {
+                    const bool member = target.path.front().kind == PlaceStep::Kind::Field;
+                    if (member != (other.path.front().kind == PlaceStep::Kind::Field)) {
+                        return true;
+                    }
+                }
+                if (target.diverges_from(other)) {
+                    return false;
+                }
                 if (other.has_symbolic_step() || target.has_symbolic_step()) {
                     return true;
                 }

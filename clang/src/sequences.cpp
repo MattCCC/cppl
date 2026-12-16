@@ -486,6 +486,9 @@ Expr sequence_expression(const SequenceCall& call, CXCursor cursor, const Signat
             if (const auto element = tracked_place(cursor, locals, signature)) {
                 return read_place(locals, *element, cursor);
             }
+            if (std::optional<Expr> whole = aggregates::member_value(cursor, locals, frame_of(signature))) {
+                return std::move(*whole);
+            }
             // An array a reference designates is caller storage another
             // reference may write while the body runs, so a body that does not
             // follow it element by element does not read it as the value it had

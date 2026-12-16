@@ -25,6 +25,8 @@ using bridge::presumed_location;
 using bridge::qualified_name_of;
 using bridge::resolve_access;
 using bridge::same_modeled_value;
+using bridge::same_term;
+using bridge::same_terms;
 using bridge::take;
 
 namespace {
@@ -163,7 +165,7 @@ std::optional<ArgumentGroup> argument_group(CXCursor argument, CXType bound, con
         return std::nullopt;
     }
     const std::optional<ResolvedAccess> access = resolve_access(designated);
-    if (!access || access->dereferenced || !access->symbolic_indices.empty() ||
+    if (!access || access->dereferenced ||
         (access->receiver &&
          (clang_Cursor_isNull(frame.receiver) != 0 || clang_equalCursors(access->declaration, frame.receiver) == 0))) {
         return std::nullopt;
@@ -171,6 +173,7 @@ std::optional<ArgumentGroup> argument_group(CXCursor argument, CXType bound, con
     ArgumentGroup group;
     group.declaration = access->declaration;
     group.prefix = access->path;
+    group.terms = frame.terms_of(*access, state);
     group.type = std::move(type);
     group.base = std::move(base);
     for (std::size_t index = 0; index < state.size(); ++index) {
@@ -178,7 +181,9 @@ std::optional<ArgumentGroup> argument_group(CXCursor argument, CXType bound, con
         if (entry.is_deref() || entry.referent.has_value() || entry.binder.has_value() || entry.tracks_initialization ||
             clang_equalCursors(entry.declaration, access->declaration) == 0 ||
             entry.path.size() < access->path.size() ||
-            !std::equal(access->path.begin(), access->path.end(), entry.path.begin())) {
+            !std::equal(access->path.begin(), access->path.end(), entry.path.begin()) ||
+            entry.index_value.size() < group.terms.size() ||
+            !std::equal(group.terms.begin(), group.terms.end(), entry.index_value.begin(), same_term)) {
             continue;
         }
         // The object itself is one tracked place, not a group of them.
@@ -188,7 +193,10 @@ std::optional<ArgumentGroup> argument_group(CXCursor argument, CXType bound, con
         if (!inside(group, entry.path).has_value()) {
             continue;
         }
-        (entry.has_symbolic_step() ? group.others : group.leaves).push_back(index);
+        const bool at_term =
+            std::any_of(entry.path.begin() + static_cast<std::ptrdiff_t>(access->path.size()), entry.path.end(),
+                        [](const PlaceStep& step) { return step.kind == PlaceStep::Kind::SymbolicElement; });
+        (at_term ? group.others : group.leaves).push_back(index);
     }
     if (group.leaves.empty()) {
         return std::nullopt;
@@ -237,7 +245,7 @@ bool post_states(Lowering& body, const GroupCall& call, Locals& state, std::vect
         std::optional<std::uint32_t> version;
         for (const auto& [earlier, earlier_version] : earlier_states) {
             if (clang_equalCursors(earlier->declaration, group.declaration) != 0 && earlier->prefix == group.prefix &&
-                same_modeled_value(earlier->type, group.type)) {
+                same_terms(earlier->terms, group.terms) && same_modeled_value(earlier->type, group.type)) {
                 version = earlier_version;
             }
         }
@@ -315,6 +323,11 @@ std::optional<Expr> lower_whole_assignment(Lowering& body, CXCursor statement, c
         return body.reject(*user);
     }
     Locals state = locals;
+    if (const std::optional<ResolvedAccess> selected = resolve_access(target); selected && !selected->dereferenced &&
+                                                                               !selected->symbolic_indices.empty() &&
+                                                                               !body.materialize(target, state)) {
+        return std::nullopt;
+    }
     std::vector<std::size_t> invalidated;
     // `std::move(b)` designates `b`, whose members a move C++ defines memberwise
     // reads as a copy would. An object of a class deriving from the assigned one

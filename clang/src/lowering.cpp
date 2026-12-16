@@ -107,16 +107,19 @@ Expr BodyLowering::bind_formed_derefs(Expr body, CXCursor at) {
             Locals one{entry};
             body = unknown(one, 0, std::move(body), at, confined_element(entry));
         }
-        // A symbolic element owes `index < extent` where it was formed. The
-        // bound wraps the binding, so the obligation stands whether or not
-        // the element's value is ever used.
-        if ((entry.symbolic || entry.bound_only) && !entry.index_value.empty() && !entry.extent.empty()) {
+        // A symbolic element owes `index < extent` of each of its indices where
+        // it was formed. The bounds wrap the binding, so the obligations stand
+        // whether or not the element's value is ever used.
+        if (!entry.symbolic && !entry.bound_only) {
+            continue;
+        }
+        for (std::size_t step = std::min(entry.index_value.size(), entry.extent.size()); step > 0; --step) {
+            const Expr& index = entry.index_value[step - 1];
             Expr bound;
             bound.type = body.type;
-            bound.location = entry.index_value.front().location.is_valid()
-                                 ? entry.index_value.front().location
-                                 : presumed_location(clang_getCursorLocation(at));
-            bound.node = ElementBound{entry.extent, {entry.index_value.front(), std::move(body)}};
+            bound.location =
+                index.location.is_valid() ? index.location : presumed_location(clang_getCursorLocation(at));
+            bound.node = ElementBound{{entry.extent[step - 1]}, {index, std::move(body)}};
             body = std::move(bound);
         }
     }
@@ -134,16 +137,20 @@ void BodyLowering::owe_extent(const StatedCapability& stated, std::optional<Expr
         index->location = stated.extent.front().location;
         index->node = IntLiteral{0};
     }
+    owe_bound(std::move(*index), stated.extent.front());
+}
+
+void BodyLowering::owe_bound(Expr index, Expr extent) {
     if (std::ranges::any_of(formed_derefs, [&](const Local& owed) {
-            return owed.bound_only && same_term(owed.index_value.front(), *index) &&
-                   same_term(owed.extent.front(), stated.extent.front());
+            return owed.bound_only && same_term(owed.index_value.front(), index) &&
+                   same_term(owed.extent.front(), extent);
         })) {
         return;
     }
     Local bound;
     bound.bound_only = true;
-    bound.index_value.push_back(std::move(*index));
-    bound.extent = stated.extent;
+    bound.index_value.push_back(std::move(index));
+    bound.extent.push_back(std::move(extent));
     formed_derefs.push_back(std::move(bound));
 }
 

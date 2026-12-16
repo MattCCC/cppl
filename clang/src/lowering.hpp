@@ -396,6 +396,9 @@ struct BodyLowering {
         std::optional<Expr> evaluate(CXCursor cursor, Locals& state, std::vector<std::size_t>& invalidated) override {
             return lowering.evaluate(cursor, state, invalidated);
         }
+        bool materialize(CXCursor cursor, Locals& state) override {
+            return lowering.materialize(cursor, state);
+        }
         std::optional<std::size_t> written_local(CXCursor target, Locals& state) override {
             return lowering.written_local(target, state);
         }
@@ -465,8 +468,9 @@ struct BodyLowering {
     // (lowering.cpp).
     [[nodiscard]] bool confined_element(const Local& entry) const;
     Expr bind_formed_derefs(Expr body, CXCursor at);
-    // Records that this statement owes `index < extent`, where `index` is the
-    // first object when none is given and `stated` states an extent.
+    // Records that this statement owes `index < extent`; `owe_extent`, where
+    // `stated` states an extent, of the first object when no index is given.
+    void owe_bound(Expr index, Expr extent);
     void owe_extent(const StatedCapability& stated, std::optional<Expr> index = std::nullopt);
     [[nodiscard]] const StatedCapability* granted_capability(std::uint32_t parameter, Capability::Kind kind) const;
     [[nodiscard]] bool granted(std::uint32_t parameter, Capability::Kind kind) const;
@@ -488,11 +492,22 @@ struct BodyLowering {
     std::optional<std::size_t> resolve_storage(CXCursor cursor, Locals& state, Capability::Kind required);
     Type declared_place_type(CXCursor declaration, const std::vector<PlaceStep>& prefix, const Locals& state) const;
     static Type walk_components(Type current, const std::vector<PlaceStep>& path);
+    // The index values the subscripts of an access through a pointer select at,
+    // one on the pointer itself first, and the extent each owes to lie below.
+    struct PointeeBounds {
+        std::vector<Expr> indices;
+        std::vector<Expr> extents;
+    };
+    std::optional<PointeeBounds> pointee_bounds(const ResolvedAccess& access, const StatedCapability& stated,
+                                                Capability::Kind required, const std::vector<Expr>& terms);
+    [[nodiscard]] std::optional<std::string> refined_pointee(CXCursor pointer) const;
     std::optional<std::size_t> resolve_symbolic_element(Locals& state, const ResolvedAccess& access);
+    bool form_elements(CXCursor cursor, Locals& state, const ResolvedAccess& access);
+    bool form_indices(const ResolvedAccess& access, Locals& state, unsigned depth);
     std::optional<std::size_t> symbolic_element_at(Locals& state, CXCursor declaration,
-                                                   const std::vector<PlaceStep>& path, Expr selected, bool receiver);
+                                                   const std::vector<PlaceStep>& path, std::vector<Expr> terms);
     static std::optional<std::size_t> find_symbolic(const Locals& locals, CXCursor declaration,
-                                                    const std::vector<PlaceStep>& path, const Expr& index_value);
+                                                    const std::vector<PlaceStep>& path, const std::vector<Expr>& terms);
     std::optional<std::size_t> resolve_sequence_element(CXCursor cursor, Locals& state, Capability::Kind required);
     bool element_capability(const ElementRegion& region, Capability::Kind required);
     std::optional<std::size_t> sequence_element_at(Locals& state, const ElementRegion& region,
@@ -500,7 +515,7 @@ struct BodyLowering {
                                                    std::string spelling);
     bool materialize(CXCursor cursor, Locals& state);
     [[nodiscard]] static bool is_sequence_subscript(CXCursor cursor);
-    std::optional<bool> form_pointee_receiver(CXCursor call, Locals& state);
+    std::optional<bool> form_pointee_receiver(CXCursor call, Locals& state, unsigned depth);
     bool materialize_derefs(CXCursor cursor, Locals& state, unsigned depth = 0);
     bool form_places(CXCursor cursor, Locals& state);
 

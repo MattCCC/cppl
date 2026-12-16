@@ -1,0 +1,152 @@
+// SPEC: STORAGE-005, STORAGE-010, VERIFIED-038, VERIFIED-043, CLASS-011, REFINEOBL-002
+// The refused twins of `../selected_elements.cpp`: what an element selected at
+// another term, at a constant position or before a write holds, an index no
+// hypothesis bounds at each subscript, and a part of a refined object written
+// through a pointer.
+#include <cstddef>
+
+struct Item {
+    unsigned count;
+    unsigned weight;
+
+    verified unsigned total() const
+        ensures (result == count + weight)
+    {
+        return count + weight;
+    }
+};
+
+struct Row {
+    unsigned values[4];
+    unsigned tag;
+};
+
+type Ordered = Item where (self.count <= self.weight);
+
+unsigned shared[3] = {1u, 2u, 3u};
+
+verified unsigned other_term(unsigned i, unsigned j, unsigned v)
+    expects (i < 3u && j < 3u)
+    ensures (result == v)
+{
+    Item items[3] = {{1u, 2u}, {3u, 4u}, {5u, 6u}};
+    items[i].count = v;
+    return items[j].count;
+}
+
+verified unsigned stale_constant(unsigned i, unsigned v)
+    expects (i < 3u)
+    ensures (result == 3u)
+{
+    Item items[3] = {{1u, 2u}, {3u, 4u}, {5u, 6u}};
+    items[i].count = v;
+    return items[1].count;
+}
+
+verified unsigned stale_term(unsigned i)
+    expects (i < 3u)
+    ensures (result == 0u)
+{
+    Item items[3] = {{1u, 2u}, {3u, 4u}, {5u, 6u}};
+    const unsigned seen = items[i].count;
+    items[1].count = seen + 1u;
+    return items[i].count - seen;
+}
+
+verified unsigned other_member(unsigned i, unsigned v)
+    expects (i < 3u)
+    ensures (result == v)
+{
+    Item items[3] = {{1u, 2u}, {3u, 4u}, {5u, 6u}};
+    items[i].count = v;
+    return items[i].weight;
+}
+
+verified unsigned live_copy(unsigned i, unsigned v)
+    expects (i < 3u)
+    ensures (result == v)
+{
+    Item items[3] = {{1u, 2u}, {3u, 4u}, {5u, 6u}};
+    const Item copy = items[i];
+    items[i].weight = v;
+    return copy.weight;
+}
+
+verified unsigned other_row(unsigned i, unsigned j, unsigned v)
+    expects (i < 2u && j < 3u)
+    ensures (result == v)
+{
+    unsigned table[2][3] = {{1u, 2u, 3u}, {4u, 5u, 6u}};
+    table[i][j] = v;
+    return table[0][j];
+}
+
+verified unsigned row_past_end(unsigned i, unsigned j)
+    expects (j < 3u)
+{
+    const unsigned table[2][3] = {{1u, 2u, 3u}, {4u, 5u, 6u}};
+    return table[i][j];
+}
+
+verified unsigned column_past_end(unsigned i, unsigned j)
+    expects (i < 2u)
+{
+    const unsigned table[2][3] = {{1u, 2u, 3u}, {4u, 5u, 6u}};
+    return table[i][j];
+}
+
+verified unsigned call_past_end(unsigned i)
+{
+    const Item items[3] = {{1u, 2u}, {3u, 4u}, {5u, 6u}};
+    return items[i].total();
+}
+
+verified unsigned member_past_end(Item* items, std::size_t n, std::size_t i)
+    expects (readable(items, n))
+{
+    return items[i].count;
+}
+
+verified unsigned call_past_extent(Item* items, std::size_t n)
+    expects (readable(items, n))
+{
+    return items[3].total();
+}
+
+verified unsigned call_on_one_object(Item* items)
+    expects (readable(items))
+{
+    return items[3].total();
+}
+
+verified unsigned array_past_end(Row* row, std::size_t i)
+    expects (readable(row))
+{
+    return row->values[i];
+}
+
+// `p->count` and `p[0].count` are one place.
+verified unsigned one_storage(Item* p, std::size_t n, unsigned v)
+    expects (readable(p, n) && writable(p, n) && n > 0u)
+    ensures (result == 1u)
+{
+    p->count = 1u;
+    p[0].count = v;
+    return p->count;
+}
+
+verified void part_of_refined(Ordered* p)
+    expects (readable(p) && writable(p))
+{
+    p->count = 5u;
+}
+
+verified void shared_element(unsigned i, unsigned v)
+    expects (i < 3u)
+{
+    shared[i] = v;
+}
+
+int main() {
+    return 0;
+}
