@@ -5,6 +5,7 @@
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/obligations/generate.hpp"
+#include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/proof_states.hpp"
 #include "cppl/source/location.hpp"
@@ -12,6 +13,7 @@
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
 #include "generate_detail.hpp"
+#include "law_evidence.hpp"
 #include "lowering.hpp"
 #include "walks.hpp"
 
@@ -36,15 +38,22 @@ namespace cppl::obligations {
 using detail::generation::Body;
 using detail::generation::claimed_proposition;
 using detail::generation::discharge_path_claims;
+using detail::generation::establish_law;
+using detail::generation::EstablishedLaw;
+using detail::generation::EstablishedLaws;
+using detail::generation::evidence_named_in;
 using detail::generation::identify;
+using detail::generation::LawStanding;
 using detail::generation::lower_proposition;
 using detail::generation::lower_type;
 using detail::generation::make_rewrite_context;
+using detail::generation::NamedEvidence;
 using detail::generation::owes_definedness;
 using detail::generation::prove;
 using detail::generation::quantify_over;
 using detail::generation::ranged_types;
 using detail::generation::report;
+using detail::generation::take_recorded_laws;
 using detail::generation::TermLowering;
 
 using detail::collect_callees;
@@ -58,9 +67,11 @@ using detail::Failure;
 // the claimed proposition itself, and `apply` must offer a conclusion that
 // proposition can accept. Both then go to the kernel like any other evidence.
 void detail::generation::lower_proofs(const vir::Module& module, const elaboration::Result& elaborated,
-                                      const DefinitionMap& definitions, Program& program, diagnostics::Engine& engine,
-                                      const CaseAutomation& automation, std::vector<ProofTrace>* traces) {
+                                      const DefinitionMap& definitions, const Imports& imports, Program& program,
+                                      diagnostics::Engine& engine, const CaseAutomation& automation,
+                                      std::vector<ProofTrace>* traces) {
     program.refused_proofs = elaborated.laws_with_refused_proofs;
+    take_recorded_laws(module, imports, automation, program);
 
     std::map<std::uint32_t, const Obligation*> goals;
     std::map<std::uint32_t, const Obligation*> direct_goals;
@@ -81,6 +92,7 @@ void detail::generation::lower_proofs(const vir::Module& module, const elaborati
         }
     }
 
+    EstablishedLaws laws;                         // the ordinary laws proofs name
     std::map<std::uint32_t, std::size_t> lowered; // proof id -> index in program.proofs
     std::set<std::uint32_t> refused;
     // The omitted cases admitted proofs established. They join the program's
@@ -124,41 +136,16 @@ void detail::generation::lower_proofs(const vir::Module& module, const elaborati
                 auto [entry, added] = premises.emplace(premise.law, premise);
                 entry->second.direct = added ? direct : entry->second.direct || direct;
             };
-            std::vector<const vir::ProofStep*> dependencies;
-            const auto collect = [&](auto&& self, const std::vector<vir::ProofStep>& steps) -> void {
-                for (const auto& step : steps) {
-                    dependencies.push_back(&step);
-                    if (const auto* product = std::get_if<vir::ProductStep>(&step.node))
-                        self(self, product->steps);
-                    if (const auto* cases = std::get_if<vir::CasesStep>(&step.node))
-                        for (const auto& arm : cases->arms)
-                            self(self, arm.steps);
-                    if (const auto* induction = std::get_if<vir::InductionStep>(&step.node)) {
-                        self(self, induction->zero);
-                        self(self, induction->successor);
-                    }
-                    if (const auto* let = std::get_if<vir::LetStep>(&step.node))
-                        self(self, let->body);
+            const auto uses_evidence = [&uses](const ProofUse& use) {
+                if (std::ranges::none_of(uses, [&use](const ProofUse& known) {
+                        return known.name == use.name && known.law == use.law;
+                    })) {
+                    uses.push_back(use);
                 }
             };
-            collect(collect, proof.steps);
-            for (const vir::ProofStep* dependency : dependencies) {
-                const vir::ProofStep& step = *dependency;
-                const vir::Reference* reference = nullptr;
-                if (const auto* used = std::get_if<vir::ExactStep>(&step.node)) {
-                    reference = &used->evidence;
-                } else if (const auto* applied = std::get_if<vir::ApplyStep>(&step.node)) {
-                    reference = &applied->evidence;
-                } else if (const auto* rewritten = std::get_if<vir::RewriteStep>(&step.node)) {
-                    reference = &rewritten->evidence;
-                } else if (const auto* refuted = std::get_if<vir::ContradictionStep>(&step.node)) {
-                    reference = &refuted->evidence;
-                } else if (const auto* let = std::get_if<vir::LetStep>(&step.node); let && let->evidence) {
-                    reference = &*let->evidence;
-                }
-                if (reference == nullptr) {
-                    continue;
-                }
+            for (const NamedEvidence& evidence : evidence_named_in(proof.steps)) {
+                const vir::ProofStep& step = *evidence.step;
+                const vir::Reference* reference = evidence.reference;
                 if (const auto* trusted = std::get_if<vir::TrustedLawRef>(&reference->node)) {
                     // Only a law that is itself an explicit assumption may be
                     // one, and it is supposed as exactly the proposition it
@@ -176,6 +163,45 @@ void detail::generation::lower_proofs(const vir::Module& module, const elaborati
                     rests_on(TrustedPremise{trusted->law, law->second->subject, law->second->id,
                                             law->second->range.begin, law->second->goal},
                              true);
+                    continue;
+                }
+                // An ordinary law is used for the evidence it has, resting on
+                // what that rests on, and one without any is never used as if
+                // it were established (SPEC.md LAW-002, PROOFSRC-005).
+                if (const auto* ordinary = std::get_if<vir::LawRef>(&reference->node)) {
+                    const auto law = goals.find(ordinary->law.value);
+                    if (law == goals.end() || law->second->trusted) {
+                        report(engine, diagnostics::Category::ProofFailure, step.location,
+                               "law '" + reference->name + "' has no stated proposition, so proof '" + proof.name +
+                                   "' has no evidence",
+                               "the reason the law was not stated is reported above");
+                        admitted = false;
+                        break;
+                    }
+                    const LawStanding standing =
+                        establish_law(*law->second, proof, module, pending, program, automation, laws);
+                    if (standing == LawStanding::Awaited) {
+                        ready = false;
+                        break;
+                    }
+                    if (standing == LawStanding::Unproven) {
+                        report(engine, diagnostics::Category::ProofFailure, step.location,
+                               "law '" + reference->name + "' is not proven, so proof '" + proof.name +
+                                   "' has no evidence",
+                               proof.law == ordinary->law
+                                   ? "nothing but this proof is for the law, and a proof never obtains an induction "
+                                     "hypothesis by naming what it proves; 'induction' supplies one from its "
+                                     "principle (SPEC.md 21.4)"
+                                   : "stating a law establishes nothing; it is used only where a proof of it is "
+                                     "admitted (SPEC.md LAW-002)");
+                        admitted = false;
+                        break;
+                    }
+                    const EstablishedLaw& used = laws.at(ordinary->law);
+                    for (const TrustedPremise& premise : used.assumptions) {
+                        rests_on(premise, false);
+                    }
+                    uses_evidence(used.use);
                     continue;
                 }
                 const auto* named = std::get_if<vir::ProofRef>(&reference->node);
@@ -198,9 +224,7 @@ void detail::generation::lower_proofs(const vir::Module& module, const elaborati
                 for (const TrustedPremise& premise : used.assumptions) {
                     rests_on(premise, false);
                 }
-                if (std::ranges::none_of(uses, [&used](const ProofUse& known) { return known.name == used.name; })) {
-                    uses.push_back(ProofUse{used.name, used.range.begin});
-                }
+                uses_evidence(ProofUse{used.name, used.range.begin});
             }
 
             if (!admitted) {
@@ -229,6 +253,7 @@ void detail::generation::lower_proofs(const vir::Module& module, const elaborati
             Body body{proof, program.context, program, definitions, program.proofs, lowered, {}, 0, 0};
             body.omissions = &omissions;
             body.trusted = &assumptions;
+            body.laws = &laws;
             body.automation = &automation;
             body.ranged = &ranged;
             body.partial = partial(proof);

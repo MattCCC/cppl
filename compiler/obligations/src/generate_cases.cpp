@@ -196,6 +196,11 @@ void record_omission(const Body& body, const vir::CaseArm& arm, const vir::Refer
             obligation.uses.push_back(ProofUse{used.name, used.range.begin});
         }
     }
+    if (const auto* law = std::get_if<vir::LawRef>(&named.node); law != nullptr && body.laws != nullptr) {
+        if (const auto used = body.laws->find(law->law); used != body.laws->end()) {
+            obligation.uses.push_back(used->second.use);
+        }
+    }
     obligation.goal = std::move(goal);
     obligation.evidence = std::move(evidence);
     obligation.range = source::SourceRange{arm.location, {}};

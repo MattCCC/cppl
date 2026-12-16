@@ -77,6 +77,7 @@ struct SubjectStates {
 struct ResolvedName {
     enum class Kind : std::uint8_t {
         Proof,
+        Law,
         TrustedLaw,
         // A name an earlier `assume` in the same body bound.
         Assumption,

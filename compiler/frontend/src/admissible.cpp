@@ -218,6 +218,15 @@ std::vector<Evidence> evidence_at(const Syntax& draft, std::size_t proof, std::s
             offer(Evidence::Kind::Proof, other.name);
         }
     }
+    for (std::size_t index = 0; index < draft.laws.size(); ++index) {
+        const LawDeclaration& law = draft.laws[index];
+        // One with a body of its own is the proof offered above, or unfinished.
+        const bool proved_here = std::ranges::any_of(
+            draft.proofs, [index](const ProofDeclaration& declared) { return declared.inline_law == index; });
+        if (!law.trusted && !proved_here && law.completeness == Completeness::Whole) {
+            offer(Evidence::Kind::Law, law.name);
+        }
+    }
     return found;
 }
 

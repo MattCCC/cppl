@@ -49,12 +49,14 @@ struct Admissible {
 // as its evidence, looked for as elaboration looks for it: a premise this body
 // assumed before `offset`, in the block that holds `offset` or one enclosing
 // it, the innermost first; then a trusted Law; then any other proof, a Law
-// proved where it is declared included. A proof never names itself.
+// proved where it is declared included; then a Law proved nowhere or elsewhere.
+// A proof never names itself.
 struct Evidence {
     enum class Kind : std::uint8_t {
         Assumption,
         TrustedLaw,
         Proof,
+        Law,
     };
     Kind kind = Kind::Proof;
     std::string name;

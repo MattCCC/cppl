@@ -230,6 +230,7 @@ CPPL_TEST(a_statement_that_names_evidence_asks_for_it_after_its_word) {
 CPPL_TEST(evidence_is_what_elaboration_would_look_for_in_scope) {
     const auto draft = recognized("trusted law axiom(int x)\n    proves (x == x);\n"
                                   "law proved(int x)\n    proves (x == x)\n{\n    refl;\n}\n"
+                                  "law stated(int x)\n    proves (x == x);\n"
                                   "proof other(int y)\n    proves (y == y)\n{\n    refl;\n}\n"
                                   "proof mine(int x)\n    proves (x == x)\n{\n"
                                   "    assume outer : x == x;\n"
@@ -245,11 +246,13 @@ CPPL_TEST(evidence_is_what_elaboration_would_look_for_in_scope) {
     }
     const std::vector<Evidence> evidence = evidence_at(draft->syntax, *here.proof, draft->cursor);
     // The innermost assumption first; a sibling arm's is out of scope; a
-    // proof never names itself; a Law proved where it is declared is a proof.
-    CPPL_CHECK_EQ(names(evidence), std::string("inner outer axiom proved other"));
+    // proof never names itself; a Law proved where it is declared is a proof,
+    // and one that is not is a Law.
+    CPPL_CHECK_EQ(names(evidence), std::string("inner outer axiom proved other stated"));
     CPPL_CHECK(evidence.front().kind == Evidence::Kind::Assumption);
     CPPL_CHECK(evidence[2].kind == Evidence::Kind::TrustedLaw);
-    CPPL_CHECK(evidence.back().kind == Evidence::Kind::Proof);
+    CPPL_CHECK(evidence[4].kind == Evidence::Kind::Proof);
+    CPPL_CHECK(evidence.back().kind == Evidence::Kind::Law);
 }
 
 CPPL_TEST(clauses_are_admitted_after_parameters_and_clauses_in_order) {

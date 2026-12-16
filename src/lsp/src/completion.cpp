@@ -186,6 +186,8 @@ std::string_view evidence_detail(frontend::Evidence::Kind kind) {
             return "trusted law";
         case frontend::Evidence::Kind::Proof:
             return "proof";
+        case frontend::Evidence::Kind::Law:
+            return "law";
     }
     return "proof";
 }

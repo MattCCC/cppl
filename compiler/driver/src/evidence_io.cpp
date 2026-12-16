@@ -59,7 +59,7 @@ static bool same_uses(const std::vector<obligations::ProofUse>& a, const std::ve
     if (a.size() != b.size())
         return false;
     for (std::size_t i = 0; i < a.size(); ++i) {
-        if (a[i].name != b[i].name || a[i].location != b[i].location)
+        if (a[i].name != b[i].name || a[i].location != b[i].location || a[i].law != b[i].law)
             return false;
     }
     return true;
@@ -105,7 +105,8 @@ class TrustedDeclarations {
 
 // Independently derive the proof authority and the premises it can use from
 // the generated program. In particular, automation cannot introduce trusted
-// premises, and an explicitly written proof cannot silently be replaced.
+// premises, and neither a written proof nor evidence another unit recorded can
+// silently be replaced.
 struct ClaimAuthority {
     const kernel::ProofTerm* written = nullptr;
     const std::vector<obligations::TrustedPremise>* premises = nullptr;
@@ -126,6 +127,8 @@ static std::expected<ClaimAuthority, std::string> claim_authority(const obligati
         return ClaimAuthority{&*goal.evidence, &goal.assumptions};
     if (written)
         return ClaimAuthority{&written->term, &written->assumptions};
+    if (const auto* recorded = program.recorded_law(goal); recorded != nullptr && goal.assumptions.empty())
+        return ClaimAuthority{&recorded->term, &recorded->assumptions};
     if (!goal.assumptions.empty() || goal.origin == obligations::Origin::ImpossiblePath ||
         goal.origin == obligations::Origin::OmittedCase)
         return std::unexpected("obligation requires written evidence");

@@ -197,8 +197,9 @@ struct RefusedEntry {
 
 // A law another translation unit proved, with its evidence, offered to the laws
 // this unit states by an interface that passed the same checks. It is never
-// relied on: this unit's kernel checks the evidence for this unit's own law, and
-// a law it does not prove stays unproven (SPEC.md LAW-002, LAW-007).
+// relied on: this unit's kernel checks the evidence for this unit's own law,
+// relative to this unit's own trusted laws where the proof supposes any, and a
+// law it does not prove stays unproven (SPEC.md LAW-002, LAW-007, TRUSTED-002).
 struct ImportedLaw {
     std::string origin; // the interface file, for the report
     artifact::LawRecord record;

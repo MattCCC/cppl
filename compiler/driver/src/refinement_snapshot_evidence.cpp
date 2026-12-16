@@ -213,7 +213,7 @@ void Writer::write(const obligations::TrustedPremise& x) {
 }
 
 void Writer::write(const obligations::ProofUse& x) {
-    record("OProofUse", x.name, x.location);
+    record(x.law ? "OLawUse" : "OProofUse", x.name, x.location);
 }
 
 void Writer::write(const obligations::Obligation& x) {
@@ -227,6 +227,10 @@ void Writer::write(const obligations::PathClaim& x) {
 
 void Writer::write(const obligations::WrittenProof& x) {
     record("OWrittenProof", x.id.value, x.name, x.law, x.goal, x.closes_law, x.assumptions, x.uses, x.term, x.range);
+}
+
+void Writer::write(const obligations::RecordedLaw& x) {
+    record("ORecordedLaw", x.law.value, x.source, x.assumptions, x.term);
 }
 
 void Writer::write(const obligations::RefinementPredicate& x) {
@@ -330,9 +334,20 @@ void Writer::write(const obligations::ContractVerification& x) {
 }
 
 void Writer::write(const obligations::Program& x) {
-    record("OProgram", x.context.definitions(), x.obligations, x.guarded, x.shaped, x.characterized,
-           x.characterized_preconditions, x.uncharacterized, x.memory_assumptions, x.proofs, x.contracts, x.refinements,
-           x.library, x.path_claims, x.refused_proofs, x.replay_written_checks, x.replay_auxiliary_checks);
+    // Evidence another unit recorded has a program record of its own, so a
+    // reader that knows only a unit's own proofs refuses it rather than missing
+    // where a law's proof came from.
+    const auto program = [&x, this](std::string_view tag, const auto&... recorded) {
+        record(tag, x.context.definitions(), x.obligations, x.guarded, x.shaped, x.characterized,
+               x.characterized_preconditions, x.uncharacterized, x.memory_assumptions, x.proofs, x.contracts,
+               x.refinements, x.library, x.path_claims, x.refused_proofs, x.replay_written_checks,
+               x.replay_auxiliary_checks, recorded...);
+    };
+    if (x.recorded_laws.empty()) {
+        program("OProgram");
+    } else {
+        program("OProgramWithRecordedLaws", x.recorded_laws);
+    }
 }
 
 void Writer::write(const obligations::Verdict& x) {

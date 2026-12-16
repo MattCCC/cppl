@@ -98,13 +98,13 @@ struct LibraryDependency {
 };
 
 // A proven claim of this unit whose evidence a claim's own proof uses directly
-// (TRUST.md Annex C.2, proof dependencies): a written proof its evidence names,
-// or for a contract, a verified function of this unit whose contract it was
-// proven through. What that claim uses in turn is its own to list, so the
+// (TRUST.md Annex C.2, proof dependencies): a written proof or an ordinary law
+// its evidence names, or for a contract, a verified function of this unit whose
+// contract it was proven through. What that claim uses in turn is its own to list, so the
 // dependencies of a claim are discoverable transitively. Trusted laws, unsafe
 // code, models, validations and imported contracts are listed apart.
 struct ClaimUse {
-    ClaimKind kind = ClaimKind::Proof; // Proof or Contract
+    ClaimKind kind = ClaimKind::Proof; // Law, Proof or Contract
     std::string name;
     source::SourceLocation location;
 };

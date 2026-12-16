@@ -241,6 +241,10 @@ void Writer::write(const vir::TrustedLawRef& x) {
     record("VTrustedLawRef", x.law.value);
 }
 
+void Writer::write(const vir::LawRef& x) {
+    record("VLawRef", x.law.value);
+}
+
 void Writer::write(const vir::Reference& x) {
     record("VReference", x.node, x.name);
 }

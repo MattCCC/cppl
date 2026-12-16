@@ -1,4 +1,5 @@
-// States the law of `relative.hpp` without the trusted law it was proven from.
+// States the laws of `relative.hpp` without the trusted laws they were proven
+// from.
 #include "relative.hpp"
 
 unsigned read_here() {

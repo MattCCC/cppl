@@ -16,12 +16,14 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/generate.hpp"
+#include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/proof_states.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
+#include "law_evidence.hpp"
 #include "lowering.hpp"
 
 #include <cstddef>
@@ -48,8 +50,8 @@ using detail::Unestablished;
 using detail::DefinitionMap;
 
 void lower_proofs(const vir::Module& module, const elaboration::Result& elaborated, const DefinitionMap& definitions,
-                  Program& program, diagnostics::Engine& engine, const CaseAutomation& automation,
-                  std::vector<ProofTrace>* traces = nullptr);
+                  const Imports& imports, Program& program, diagnostics::Engine& engine,
+                  const CaseAutomation& automation, std::vector<ProofTrace>* traces = nullptr);
 
 // Defined in generate_terms.cpp.
 std::unexpected<Failure> fail(std::string reason, const source::SourceLocation& location);
@@ -281,6 +283,10 @@ struct Body {
     // standing premises: `assume` cannot name one and `contradiction` does not
     // reason from one unless a statement names it as evidence (TRUSTED-008).
     const std::vector<TrustedPremise>* trusted = nullptr;
+
+    // The evidence of every ordinary law the body names, gathered before it is
+    // lowered as the trusted laws are (law_evidence.hpp).
+    const EstablishedLaws* laws = nullptr;
 
     // Where `induction x;` asks for evidence for each of its cases (SPEC.md
     // INDUCT-005). Absent, the short form is refused rather than guessed.

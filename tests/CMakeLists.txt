@@ -876,6 +876,9 @@ cppl_add_script_test(e2e_conditional_proof e2e/conditional_proof.sh)
 cppl_add_script_test(e2e_contradiction e2e/contradiction.sh)
 cppl_add_script_test(e2e_omitted_case e2e/omitted_case.sh)
 cppl_add_script_test(e2e_trust_closure e2e/trust_closure.sh)
+# Ordinary laws named as evidence (SPEC.md LAW-003), and what refuses one.
+cppl_add_script_test(e2e_named_laws e2e/named_laws.sh)
+cppl_add_script_test(negative_named_laws negative/named_laws.sh)
 cppl_add_script_test(e2e_trust_report_json e2e/trust_report_json.sh)
 # RFC 0031: the memory safety profile, its policies, domain, closure and claim.
 cppl_add_script_test(e2e_memory_safety_profile e2e/memory_safety_profile.sh)

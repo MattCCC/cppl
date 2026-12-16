@@ -200,7 +200,7 @@ struct ReflexivityStep {
 };
 
 // Evidence a step names: a proof declared in this unit, a premise this proof
-// has assumed, or a trusted law. Which of them it is is settled when the name is
+// has assumed, or a law. Which of them it is is settled when the name is
 // resolved, and is never re-decided from the spelling afterwards.
 struct ProofRef {
     ProofId proof;
@@ -224,8 +224,17 @@ struct TrustedLawRef {
     friend bool operator==(const TrustedLawRef&, const TrustedLawRef&) = default;
 };
 
+// An ordinary law used as evidence (SPEC.md LAW-003, PROOFSRC-005). Stating it
+// establishes nothing (LAW-002): what stands for it is the evidence the law has
+// in this unit, and where it has none the step has none.
+struct LawRef {
+    LawId law;
+
+    friend bool operator==(const LawRef&, const LawRef&) = default;
+};
+
 struct Reference {
-    std::variant<ProofRef, HypothesisRef, TrustedLawRef> node;
+    std::variant<ProofRef, HypothesisRef, TrustedLawRef, LawRef> node;
     std::string name;
 
     friend bool operator==(const Reference&, const Reference&) = default;
