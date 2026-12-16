@@ -79,8 +79,15 @@ skills separately using their README. The template is intentionally single-unit:
 for multiple translation units follow the developer guide's interface export,
 import and link binding instructions instead of assuming headers prove bodies.
 
+The agent can call the compiler itself through [`cppl-mcp`](../tools/cppl-mcp/README.md),
+a local server of the Model Context Protocol, and
+[`cppl-dev`](../tools/cppl-dev/README.md) installs the skills, compares trust reports
+and prepares bug reports.
+
 ## 4. Evaluate agents rather than marketing claims
 
+[`cppl-bench`](benchmark/README.md) gives an agent four small tasks with and without
+the skills and judges the answers by proof and by running them.
 Use [the evaluation protocol](../skills/EVALS.md) for controlled comparisons.
 The executable probes here establish the toolchain baseline before starting an
 agent evaluation. Record the C++L source revision, compiler version, target,
