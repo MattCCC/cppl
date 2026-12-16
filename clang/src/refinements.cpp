@@ -385,7 +385,8 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
             // does not follow either; no program can give another type that name.
             const CXType canonical = clang_getCanonicalType(written);
             const std::string spelling = take(clang_getTypeSpelling(written));
-            const bool domain = mathematical_domain(canonical).has_value() && (spelling == "$N" || spelling == "$Z");
+            const std::string named = take(clang_getTypeSpelling(clang_getUnqualifiedType(written)));
+            const bool domain = mathematical_domain(canonical).has_value() && (named == "$N" || named == "$Z");
             if (written.kind == CXType_Unexposed && unnamed && !domain &&
                 spelling != take(clang_getTypeSpelling(canonical))) {
                 return fail(Category::UnsupportedSemantics,

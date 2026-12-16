@@ -55,7 +55,6 @@ std::optional<CXCursor> program_constructor(CXCursor construction) {
 
 } // namespace
 
-
 Effect effect_of(CXCursor cursor) {
     const CXCursorKind kind = clang_getCursorKind(cursor);
     if (kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(cursor) == CXBinaryOperator_Assign) {
