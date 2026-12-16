@@ -845,6 +845,18 @@ A rename is made whole or not at all. It is refused, with the reason, when:
   enumerator written as one to `none` turns a statement the recognizer refused
   into one it reads, and is refused. The frontend decides this, never the
   server (`ARCH-LSP-010`);
+- the new name is already taken where the rename writes it. Clang reads each
+  file the rename edits as it is and as it would be. It must report no error it
+  did not report before, such as a declaration repeated, and two places must
+  name one thing afterwards exactly when they did before. So a rename that hides
+  a name an inner scope uses, or is hidden by one, or joins two overloads into
+  one, is refused, and one that only adds an overload no call changes to is
+  made;
+- a name a proof statement uses or binds would become one the same proof
+  already uses or binds, or a Law's or a proof's name one the file already
+  gives another;
+- Clang cannot parse a file as the rename would leave it, since nothing is then
+  known of it;
 - the index is still reading the workspace after 30 seconds, since a rename
   that missed a file would not be whole.
 
@@ -852,8 +864,10 @@ A rename is made whole or not at all. It is refused, with the reason, when:
 there, or refuses as a rename would, except that it neither checks a new name
 nor waits for the index. Refusals are answered as `RequestFailed` (`-32803`)
 with the reason as the message. A rename to the same name changes nothing.
-Whether the new name collides with another declaration, or would be captured
-by one, is not checked; the compile reports what it breaks.
+Only the files a rename edits are read again. A file that never writes the old
+name, but includes a header that declares it and has the new name already, is
+left to its next compile to report. A call that a template has not resolved yet
+is compared by the first declaration it could mean.
 
 ### Folding and selection
 

@@ -289,6 +289,10 @@ class EditorUnit {
     [[nodiscard]] const std::string& main_path() const noexcept;
     [[nodiscard]] const std::string& main_text() const noexcept;
 
+    // What each error Clang reported in the unit says, in order. A program
+    // with errors is still a unit, so whoever compares two units asks.
+    [[nodiscard]] std::vector<std::string> errors() const;
+
     // Where the name written at `offset` of the main file's text is declared,
     // defined, typed or overridden, as `destination` asks, each as the extent
     // of the name at that declaration. An `#include` leads to the start of the

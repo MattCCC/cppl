@@ -12,6 +12,7 @@ add_library(cppl_lsp STATIC
     src/proof_names.cpp
     src/proof_state_view.cpp
     src/rename.cpp
+    src/rename_check.cpp
     src/semantic_tokens.cpp
     src/server.cpp
     src/symbols.cpp
@@ -37,6 +38,7 @@ add_library(cppl_lsp STATIC
     include/cppl/lsp/proof_state_view.hpp
     include/cppl/lsp/protocol.hpp
     include/cppl/lsp/rename.hpp
+    include/cppl/lsp/rename_check.hpp
     include/cppl/lsp/semantic_tokens.hpp
     include/cppl/lsp/server.hpp
     include/cppl/lsp/symbols.hpp

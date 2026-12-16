@@ -84,6 +84,10 @@ class EditorView {
     };
     [[nodiscard]] std::vector<Named> all_mentions() const;
 
+    // What each error Clang reported in the unit says, in order. Nothing a
+    // client is shown: the compile's diagnostics are.
+    [[nodiscard]] std::vector<std::string> errors() const;
+
     // Every place this view's unit uses a name with one of `usrs`, or any
     // name when `usrs` is null, without writing it there: a macro expanded
     // there whose body spells it. Each is where the macro is expanded, traced

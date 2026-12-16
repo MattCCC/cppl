@@ -15,6 +15,7 @@
 #include "cppl/lsp/proof_state_view.hpp"
 #include "cppl/lsp/protocol.hpp"
 #include "cppl/lsp/rename.hpp"
+#include "cppl/lsp/rename_check.hpp"
 #include "cppl/lsp/semantic_tokens.hpp"
 #include "cppl/lsp/uri.hpp"
 #include "cppl/lsp/verification.hpp"
@@ -464,6 +465,7 @@ std::expected<WorkspaceEdit, std::string> Server::text_document_rename(const Tex
     if (new_name == plan->name) {
         return edit;
     }
+    std::vector<RewrittenFile> rewritten;
     for (auto& [path, file] : plan->files) {
         std::vector<TextEdit> edits;
         edits.reserve(file.ranges.size());
@@ -473,7 +475,18 @@ std::expected<WorkspaceEdit, std::string> Server::text_document_rename(const Tex
         if (std::optional<std::string> why = changes_cppl(path, file.text, edits, new_name)) {
             return std::unexpected(std::move(*why));
         }
+        if (std::optional<std::string> why = mixes_proof_names(path, file.text, edits, new_name)) {
+            return std::unexpected(std::move(*why));
+        }
+        rewritten.push_back(RewrittenFile{file.uri, path, std::move(file.text), edits, arguments_for(path)});
         edit.changes.insert_or_assign(file.uri, std::move(edits));
+    }
+    std::vector<OpenBuffer> open;
+    documents_.for_each([&open](const Document& buffer) {
+        open.push_back(OpenBuffer{buffer.uri(), buffer.path(), &buffer.text()});
+    });
+    if (std::optional<std::string> why = changes_names(rewritten, open, driver_, new_name)) {
+        return std::unexpected(std::move(*why));
     }
     return edit;
 }
