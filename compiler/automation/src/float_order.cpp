@@ -248,6 +248,35 @@ std::optional<k::ProofTerm> FloatOrders::equals_itself_at_most(const k::Term& te
                                                  either);
 }
 
+std::optional<FloatDecision> FloatOrders::refute(const k::Term& atom) {
+    const auto* operation = std::get_if<k::FloatPrim>(&atom.node);
+    if (operation == nullptr || (operation->op != k::FloatOp::FLt && operation->op != k::FloatOp::FLe) ||
+        operation->arguments.size() != 2) {
+        return std::nullopt;
+    }
+    const k::Type& type = operation->type;
+    const k::Term& lhs = operation->arguments[0];
+    const k::Term& rhs = operation->arguments[1];
+    // `atom` is false where `rhs` comes first: with it, it gives `lhs < lhs`.
+    const bool strict = operation->op == k::FloatOp::FLe;
+    std::optional<Order> reversed = path(rhs, lhs, strict, type);
+    if (!reversed.has_value()) {
+        return std::nullopt;
+    }
+    const k::Proposition given =
+        is_true(compared(reversed->strict ? k::FloatOp::FLt : k::FloatOp::FLe, type, rhs, lhs));
+    const std::uint32_t joining = strict ? kLeLt : (reversed->strict ? kLtLt : kLtLe);
+    const k::Term itself = compared(k::FloatOp::FLt, type, lhs, lhs);
+    std::optional<k::ProofTerm> holds = lemmas_.apply(joining, type, {lhs, rhs, lhs}, {supposed(0), supposed(1)});
+    std::optional<k::ProofTerm> fails = lemmas_.apply(kIrreflexive, type, {lhs}, {});
+    if (!holds.has_value() || !fails.has_value()) {
+        return std::nullopt;
+    }
+    return decided(
+        atom, false,
+        refuted_by(given, std::move(reversed->evidence), atom, itself, std::move(*holds), std::move(*fails)));
+}
+
 std::optional<FloatDecision> FloatOrders::decide(const k::Term& atom) {
     if (!is_float_test(atom)) {
         return std::nullopt;
@@ -259,25 +288,6 @@ std::optional<FloatDecision> FloatOrders::decide(const k::Term& atom) {
     }
     const k::Term& lhs = operation.arguments[0];
     const k::Term& rhs = operation.arguments[1];
-    // `atom` is false where `rhs` comes first: with it, it gives `lhs < lhs`.
-    const auto against = [&](bool strict, std::uint32_t row) -> std::optional<FloatDecision> {
-        std::optional<Order> reversed = path(rhs, lhs, strict, type);
-        if (!reversed.has_value()) {
-            return std::nullopt;
-        }
-        const k::Proposition given =
-            is_true(compared(reversed->strict ? k::FloatOp::FLt : k::FloatOp::FLe, type, rhs, lhs));
-        const std::uint32_t joining = reversed->strict && row == kLtLe ? kLtLt : row;
-        const k::Term itself = compared(k::FloatOp::FLt, type, lhs, lhs);
-        std::optional<k::ProofTerm> holds = lemmas_.apply(joining, type, {lhs, rhs, lhs}, {supposed(0), supposed(1)});
-        std::optional<k::ProofTerm> fails = lemmas_.apply(kIrreflexive, type, {lhs}, {});
-        if (!holds.has_value() || !fails.has_value()) {
-            return std::nullopt;
-        }
-        return decided(
-            atom, false,
-            refuted_by(given, std::move(reversed->evidence), atom, itself, std::move(*holds), std::move(*fails)));
-    };
     switch (operation.op) {
         case k::FloatOp::FLt:
             if (lhs == rhs) {
@@ -286,7 +296,7 @@ std::optional<FloatDecision> FloatOrders::decide(const k::Term& atom) {
             if (std::optional<Order> ordered = path(lhs, rhs, true, type)) {
                 return decided(atom, true, std::move(ordered->evidence));
             }
-            return against(false, kLtLe);
+            return refute(atom);
         case k::FloatOp::FLe:
             if (lhs == rhs) {
                 if (std::optional<FloatDecision> itself = decided(atom, true, equals_itself_at_most(lhs, type))) {
@@ -299,7 +309,7 @@ std::optional<FloatDecision> FloatOrders::decide(const k::Term& atom) {
                                    ? lemmas_.apply(kLtToLe, type, {lhs, rhs}, {std::move(ordered->evidence)})
                                    : std::optional{std::move(ordered->evidence)});
             }
-            return against(true, kLeLt);
+            return refute(atom);
         case k::FloatOp::FEq:
             if (std::optional<Order> ordered = path(lhs, rhs, true, type)) {
                 return decided(atom, false,

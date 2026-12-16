@@ -100,6 +100,11 @@ class Bounds {
         return bounded.has_value() ? bounded : orders_.decide(atom);
     }
 
+    // That `atom` is false, whatever a premise states of it.
+    std::optional<FloatDecision> refute(const k::Term& atom) {
+        return orders_.refute(atom);
+    }
+
     const FloatPremises& premises() const {
         return available_;
     }
@@ -717,10 +722,16 @@ std::vector<FloatDecision> float_premise_decisions(const FloatSearch& search) {
     Bounds bounds(search);
     for (const k::Term& atom : found | std::views::take(kMaxPremiseAtoms)) {
         std::optional<FloatDecision> decided = bounds.decide(atom);
-        if (decided.has_value() &&
-            !std::ranges::contains(bounds.premises(),
-                                   k::Proposition::equality(k::Type{k::kBoolean}, atom, decided->value),
-                                   &FloatPremises::value_type::first)) {
+        const auto stated = [&] {
+            return std::ranges::contains(bounds.premises(),
+                                         k::Proposition::equality(k::Type{k::kBoolean}, atom, decided->value),
+                                         &FloatPremises::value_type::first);
+        };
+        // What a premise states already adds nothing; the others may refute it.
+        if (decided.has_value() && stated()) {
+            decided = bounds.refute(atom);
+        }
+        if (decided.has_value() && !stated()) {
             decisions.push_back(std::move(*decided));
         }
     }
