@@ -27,9 +27,11 @@ same preset a developer calls. There is no second build configuration.
 | `make ci-full` | Every CI environment available on this machine | Before a large push |
 
 `make check` is the fast loop and is meant to stay that way. It reuses the
-`dev` build tree and lints only what changed against `BASE_REF`. It does not
-rebuild from scratch and does not run whole-repository static analysis; those
-belong to `make ci`.
+`dev` build tree and lints only what changed against `BASE_REF`: by default the
+branch's upstream, so what is not pushed yet, or `main` when it has none. It does
+not rebuild from scratch and does not run whole-repository static analysis; those
+belong to `make ci`. Run it before pushing a branch: pushed commits are linted next
+by `make lint` or by CI on the way to `main`.
 
 Use `make check-full` for the `check` set with whole-repository lint.
 
