@@ -7,10 +7,12 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/proof_states.hpp"
 #include "cppl/vir/module.hpp"
 
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace cppl::obligations {
 
@@ -38,8 +40,12 @@ using CaseAutomation =
 //
 // With no `automation`, a short-form `induction x;` is refused rather than
 // given evidence some other way.
+//
+// Given `traces`, what each written proof has left to prove before each of its
+// statements is described there, refused proofs included. The program generated
+// is the same with and without it.
 [[nodiscard]] Program generate(const vir::Module& module, const elaboration::Result& elaborated,
                                diagnostics::Engine& engine, const Imports& imports = {},
-                               const CaseAutomation& automation = {});
+                               const CaseAutomation& automation = {}, std::vector<ProofTrace>* traces = nullptr);
 
 } // namespace cppl::obligations

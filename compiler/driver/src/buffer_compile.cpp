@@ -232,6 +232,8 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
     pipeline_request.objective_c_words = input.type.empty() || reads_objective_c(input);
     pipeline_request.stop_after_elaboration = stop_after_elaboration;
     pipeline_request.imports = &imports;
+    // An editor shows the goal a proof statement is given where it stands.
+    pipeline_request.record_proof_states = true;
     if (!verifiable) {
         pipeline_request.reject_if_cppl =
             [&input](const frontend::Syntax&) -> std::optional<detail::PipelineRequest::Rejection> {

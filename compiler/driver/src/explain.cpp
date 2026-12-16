@@ -8,6 +8,7 @@
 #include "cppl/obligations/status.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/location.hpp"
+#include "explain_states.hpp"
 
 #include <algorithm>
 #include <array>
@@ -136,16 +137,21 @@ void explain(const ObligationRecord& record, const ClaimRecord* whole, const std
         for (const std::string& ground : rests_on(record)) {
             field(out, "rests on", ground);
         }
-        return;
-    }
-    if (record.status == obligations::Status::Trusted) {
+    } else if (record.status == obligations::Status::Trusted) {
         field(out, "trusted", record.strategy);
-        return;
+    } else {
+        field(out, "why", record.reason);
+        // A diagnostic aid only: the status above is what the kernel decided,
+        // and finding no counterexample would establish nothing (SPEC.md
+        // CEX-002).
+        field(out, "counterexample", record.counterexample.empty() ? "none found" : record.counterexample);
     }
-    field(out, "why", record.reason);
-    // A diagnostic aid only: the status above is what the kernel decided, and
-    // finding no counterexample would establish nothing (SPEC.md CEX-002).
-    field(out, "counterexample", record.counterexample.empty() ? "none found" : record.counterexample);
+    for (const obligations::ProofTrace& proof : record.proofs) {
+        field(out, "proof",
+              "'" + proof.name + "' at " + written_at(proof.location) +
+                  (proof.accepted ? ", accepted by the kernel" : ", not accepted"));
+        print_proof_states(proof, out);
+    }
 }
 
 // One obligation of `cppl prove`, on a line of its own.

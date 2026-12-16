@@ -167,6 +167,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     request.profile = options.profile;
     request.emit = {options.emit_projection, options.emit_evidence};
     request.imports = &imports;
+    request.record_proof_states = options.command == Command::Explain;
     request.search_cache = cache.search();
     // A header, or a unit compiled in a language C++L does not verify, cannot
     // be told apart from one containing no C++L until recognition has run,

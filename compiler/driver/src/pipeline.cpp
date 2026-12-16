@@ -23,6 +23,7 @@
 #include "cppl/obligations/generate.hpp"
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/proof_states.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/digest.hpp"
@@ -385,8 +386,11 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
             return std::nullopt;
         return std::move(evidence->proof);
     };
-    const obligations::Program program = obligations::generate(
-        elaborated.module, elaborated, engine, request.imports != nullptr ? *request.imports : none, cases);
+    std::vector<obligations::ProofTrace> traces;
+    const obligations::Program program =
+        obligations::generate(elaborated.module, elaborated, engine,
+                              request.imports != nullptr ? *request.imports : none, cases,
+                              request.record_proof_states ? &traces : nullptr);
     if (!engine.has_errors() && program.proofs.size() != syntax.proofs.size()) {
         report(engine, diagnostics::Category::Internal, "not every written proof produced explicit evidence");
     }
@@ -445,6 +449,21 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
                 if (proof.law == result.obligation.law) {
                     record.naming_proofs.push_back(proof.name);
                 }
+            }
+        }
+        for (const obligations::ProofTrace& trace : traces) {
+            const bool names_law = result.obligation.origin == obligations::Origin::LawProposition &&
+                                   trace.law.has_value() && trace.law == result.obligation.law;
+            const bool is_own = result.obligation.origin == obligations::Origin::ProofProposition &&
+                                result.obligation.proof == trace.proof;
+            if (!names_law && !is_own) {
+                continue;
+            }
+            record.proofs.push_back(trace);
+            // Evidence submitted for this obligation is what its verdict says
+            // it is, whatever was made of it before.
+            if (trace.discharges) {
+                record.proofs.back().accepted = result.verdict.is_proven() && record.written_proof == trace.name;
             }
         }
         record.goal = kernel::describe(result.obligation.goal);

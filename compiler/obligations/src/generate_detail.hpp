@@ -17,6 +17,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/generate.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/proof_states.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
@@ -47,7 +48,8 @@ using detail::Unestablished;
 using detail::DefinitionMap;
 
 void lower_proofs(const vir::Module& module, const elaboration::Result& elaborated, const DefinitionMap& definitions,
-                  Program& program, diagnostics::Engine& engine, const CaseAutomation& automation);
+                  Program& program, diagnostics::Engine& engine, const CaseAutomation& automation,
+                  std::vector<ProofTrace>* traces = nullptr);
 
 // Defined in generate_terms.cpp.
 std::unexpected<Failure> fail(std::string reason, const source::SourceLocation& location);
@@ -202,6 +204,23 @@ std::optional<std::size_t> premises_before_the_goal(const kernel::Context& conte
                                                     const kernel::Proposition& goal, bool exact, std::string& reason,
                                                     bool partial = false);
 
+// What describing a proof's states needs to know of where a body stands. With
+// no trace nothing is described, and nothing in here is ever read by what
+// builds evidence.
+struct Watched {
+    ProofTrace* trace = nullptr;
+    // The state whose statement is being lowered, which the next state follows.
+    std::optional<std::size_t> within = std::nullopt;
+    // What to call the next state, when it is one of several its parent leaves.
+    std::string branch = {};
+    // The source names of `Body::binders`, outermost first, and of the binders
+    // the goal still leads with behind them.
+    std::vector<std::string> names = {};
+    // The names `assume` and `let` gave premises, by the number that stands
+    // beside each in `Body::assumptions`.
+    std::map<std::uint32_t, std::string> premises = {};
+};
+
 // A proof body under lowering: the evidence already built for the proofs it
 // names, the premises standing in scope, and how far through the statement
 // sequence the lowering has got.
@@ -262,6 +281,8 @@ struct Body {
     // The premises an enclosing induction states of every value of its subject,
     // each with that subject's name. None stands in the arms.
     std::vector<std::pair<std::uint32_t, std::string>> restated = {};
+
+    Watched watched = {};
 };
 
 // The premises standing in a body that no statement has named. A case or an
@@ -310,6 +331,30 @@ class Underneath {
 };
 
 std::optional<kernel::ProofTerm> prove(Body& body, const kernel::Proposition& goal, diagnostics::Engine& engine);
+
+// Defined in generate_states.cpp. `enter_state` describes `goal` as the body's
+// next statement finds it and makes it the state later ones follow, or returns
+// nothing once a proof has as many as are kept; `leave_state` records whether
+// evidence came of it and returns to the state it followed. Both need a trace.
+std::optional<std::size_t> enter_state(Body& body, const kernel::Proposition& goal);
+void leave_state(Body& body, std::optional<std::size_t> entered, std::optional<std::size_t> within, bool offered);
+// The subject of an induction, the binder at `level`, gives its place to the
+// predecessor in the successor arm and is gone in the zero arm.
+void subject_becomes(Body& body, std::size_t level, const std::optional<std::string>& predecessor);
+
+// What `statement` offers for `goal`, its state described where the body is
+// watched.
+template <typename Statement>
+std::optional<kernel::ProofTerm> watching(Body& body, const kernel::Proposition& goal, const Statement& statement) {
+    if (body.watched.trace == nullptr) {
+        return statement();
+    }
+    const std::optional<std::size_t> within = body.watched.within;
+    const std::optional<std::size_t> entered = enter_state(body, goal);
+    std::optional<kernel::ProofTerm> term = statement();
+    leave_state(body, entered, within, term.has_value());
+    return term;
+}
 
 // A term a membership may be stated of, with its type.
 struct Candidate {

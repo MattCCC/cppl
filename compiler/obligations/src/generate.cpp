@@ -137,7 +137,7 @@ ObligationId identify_impossibility(Origin origin, const kernel::Context& contex
 }
 
 Program generate(const vir::Module& module, const elaboration::Result& elaborated, diagnostics::Engine& engine,
-                 const Imports& imports, const CaseAutomation& automation) {
+                 const Imports& imports, const CaseAutomation& automation, std::vector<ProofTrace>* traces) {
     Program program;
     program.observations = detail::names::observations_of(module);
     DefinitionMap definitions;
@@ -803,7 +803,7 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
         program.obligations.push_back(std::move(obligation));
     }
 
-    detail::generation::lower_proofs(module, elaborated, definitions, program, engine, automation);
+    detail::generation::lower_proofs(module, elaborated, definitions, program, engine, automation, traces);
     discharge_path_claims(program, engine, automation);
     detail::report_obligation_coverage(module, program, definitions, engine);
     return program;

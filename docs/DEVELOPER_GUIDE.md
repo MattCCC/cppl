@@ -4651,6 +4651,30 @@ obligation 3062e81f3036206c: UNRESOLVED
   counterexample: the goal is false when x = 0, y = 0
 ```
 
+For a law you wrote a proof for, `explain` then walks through the proof. It
+shows what is given and what is left to prove before the first statement, and
+again after each statement:
+
+```text
+  proof:          'bounded_holds' at bounded.cpp:8:7, not accepted
+    assuming x < 10
+    to prove next(x) < 10
+    11:5: assume small
+      given small : x < 10
+      to prove next(x) < 10
+    12:5: exact small
+      refused: the error reported here says why
+```
+
+`given` lists the facts you can use there, with the name `assume` or `let` gave
+each, or no name if none was given. `assuming` lists what the goal itself still
+supposes, which `assume` can name. When a statement leaves several goals, as
+`cases`, `induction` and some uses of `apply` do, each is shown under its own
+heading. A goal with no statement left for it says so. A statement is said to
+close its goal only in a proof the kernel accepted; in any other proof it only
+offers evidence. To see the states of a proof that was accepted, name its
+obligation with `--cppl-obligation=`.
+
 The identity in the first line is the one every diagnostic of the obligation
 ends with (`obligation 3062e81f3036206c, status UNRESOLVED`), and
 `--cppl-obligation=` takes it to explain that obligation alone, proven or not.
@@ -4701,7 +4725,13 @@ The `obligations` array separates binders, what the goal assumes
 (`assumptions`) and states (`to_prove`) in source terms, the kernel's own form
 of both (`hypotheses`, `conclusion` and the whole `goal`), the counterexample,
 context and dependencies. `claim` is the position in `claims` of the claim the
-obligation belongs to. Use `--cppl-obligation=<id>` with `explain` to select one
+obligation belongs to. With `explain`, `proofs` holds the written proofs of a
+law: for each, whether the kernel `accepted` it and its `states` in the order
+its statements are written. A state has the variables in scope, the `premises`
+given there, `assumptions`, `to_prove`, the `statement` written for it and the
+`evidence` that statement `offered`, or `refused` or `open`. `parent` is the
+position of the state whose statement left this goal, and `branch` says which
+of several goals it is. Use `--cppl-obligation=<id>` with `explain` to select one
 goal, or `cppl prove --cppl-json` or `cppl check --cppl-json` to include
 all verdicts. Strings use the trust report's percent encoding for nonprinting
 bytes, non-ASCII bytes and percent signs. Compiler and Clang messages still
