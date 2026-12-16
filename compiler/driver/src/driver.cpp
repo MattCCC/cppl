@@ -65,6 +65,7 @@ struct UnitOutcome {
     // What the unit's verification interface records (SPEC.md TUBOUND-002).
     std::vector<std::string> files;
     std::vector<artifact::Entry> exported;
+    std::vector<artifact::LawRecord> laws;
     // Every record of another unit the unit's claims rest on (SPEC.md BIND-003).
     std::vector<artifact::Dependency> relies;
     // What became of each obligation, for `cppl prove` and `cppl explain`.
@@ -165,7 +166,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     request.language = input.language;
     request.objective_c_words = reads_objective_c(input);
     request.profile = options.profile;
-    request.emit = {options.emit_projection, options.emit_evidence};
+    request.emit = {options.emit_projection, options.emit_evidence, !options.emit_interface.empty()};
     request.imports = &imports;
     request.record_proof_states = options.command == Command::Explain;
     request.search_cache = cache.search();
@@ -204,6 +205,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     outcome.failed = result.failed;
     outcome.files = result.files;
     outcome.exported = result.exported;
+    outcome.laws = result.laws;
     outcome.relies = detail::relied_records(result.counters.closure);
     outcome.obligations = result.obligations;
     outcome.claims = result.claims;
@@ -480,6 +482,7 @@ int run_driver(int argc, const char* const* argv) {
 
     std::vector<std::string> files;
     std::vector<artifact::Entry> exported;
+    std::vector<artifact::LawRecord> laws;
     std::vector<artifact::Dependency> relies;
     // A command that only verifies reports every unit, so each unit is verified
     // with diagnostics of its own, as if it were compiled alone, and they are
@@ -511,6 +514,7 @@ int run_driver(int argc, const char* const* argv) {
         }
         files = std::move(outcome.files);
         exported = std::move(outcome.exported);
+        laws = std::move(outcome.laws);
         relies = std::move(outcome.relies);
     }
 
@@ -639,6 +643,7 @@ int run_driver(int argc, const char* const* argv) {
         }
         recorded.sources = std::move(*sources);
         recorded.entries = std::move(exported);
+        recorded.laws = std::move(laws);
         recorded.relies = std::move(relies);
         // Under a profile, what the compile claimed, for every reader to judge
         // by (SPEC.md MEM-053).

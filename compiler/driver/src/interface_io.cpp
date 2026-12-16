@@ -384,6 +384,9 @@ obligations::Imports read_imports(const std::vector<std::string>& paths, const a
             }
             continue;
         }
+        for (const artifact::LawRecord& law : recorded->laws) {
+            imports.laws.push_back(obligations::ImportedLaw{path, law});
+        }
         for (const artifact::Entry& entry : recorded->entries) {
             obligations::ImportedEntry imported{path, entry, artifact::identify(entry)};
             if (refused.contains(entry.symbol)) {

@@ -50,6 +50,9 @@ inline constexpr std::string_view kMagic = "cppl-verification-interface";
 // An interface a compile under a memory safety profile writes also records
 // the policy, the claim and the domain of its unit (SPEC.md MEM-053); one
 // compiled under the ordinary rules records none of it.
+// An interface of a unit that proved laws also carries their evidence, for the
+// kernel of a unit stating one of them to check (SPEC.md TU-004, LAW-007); one
+// of a unit that proved none carries nothing of it.
 inline constexpr std::uint32_t kFormatVersion = 4;
 
 // Bounds on what a reader accepts and a writer produces. A reader never scans or
@@ -63,6 +66,10 @@ inline constexpr std::size_t kMaxEntryItems = std::size_t{1} << 14U;
 inline constexpr std::size_t kMaxObjects = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxRelies = std::size_t{1} << 16U;
 inline constexpr std::size_t kMaxSafetyItems = std::size_t{1} << 16U;
+inline constexpr std::size_t kMaxLaws = std::size_t{1} << 14U;
+// The evidence of all the laws of one interface together, before it is escaped,
+// which leaves room for everything else an interface holds.
+inline constexpr std::size_t kMaxLawEvidenceBytes = std::size_t{2} << 20U;
 
 // What must be the same where an interface is produced and where it is used for
 // a recorded contract to mean the same thing in both places (SPEC.md TUBOUND-005).
@@ -205,6 +212,30 @@ struct Entry {
     friend bool operator==(const Entry&, const Entry&) = default;
 };
 
+// A law the producing unit proved outright, resting on no trusted law, with the
+// evidence its kernel accepted (SPEC.md TU-004, LAW-007).
+//
+// Unlike an entry, it is no result to rely on: a unit stating the same law puts
+// the evidence to its own kernel, and the law is proven there by that check or
+// not at all. So nothing here says what the law states, and nothing about where
+// it came from has to be trusted or reported.
+struct LawRecord {
+    // The identity of what the law states, by content: its proposition and every
+    // definition it depends on (portable_question). A reader computes it of its
+    // own law.
+    source::Digest statement;
+    std::string name; // as the producing unit declares it, for a person to find it by
+    // The evidence, as write_portable writes it. Untrusted text to any reader.
+    std::string evidence;
+
+    friend bool operator==(const LawRecord&, const LawRecord&) = default;
+};
+
+// Adds `law` to `laws`, unless a law of the same statement is there or the laws
+// would be more than an interface records. Whether it was added: a law left out
+// is proven anew by whoever states it.
+bool record_law(std::vector<LawRecord>& laws, LawRecord law);
+
 // A native file evidence is bound to: its SHA-256, which is what a link
 // compares, and its name when the binding was made, which is provenance only
 // (SPEC.md BIND-001, BIND-002). A library's member is named by its path on the
@@ -283,6 +314,9 @@ struct Interface {
     std::optional<MemorySafetyRecord> memory_safety;
     std::vector<SourceFile> sources;
     std::vector<Entry> entries;
+    // The laws the unit, or the units of the library, proved outright. They bind
+    // no object and no link relies on them.
+    std::vector<LawRecord> laws;
 
     friend bool operator==(const Interface&, const Interface&) = default;
 };
@@ -303,8 +337,9 @@ struct Interface {
 // duplicates dropped; an empty field, two sources at one path with different
 // content, two entries for one symbol, a unit's interface that does not name
 // exactly one object, an entry whose object the interface does not name, a
-// memory safety record whose claim is stronger than its parts, or a result past
-// the bounds above is an error, because it could not be read back as written.
+// memory safety record whose claim is stronger than its parts, a law recorded
+// twice or without evidence, or a result past the bounds above is an error,
+// because it could not be read back as written.
 [[nodiscard]] std::expected<std::string, std::string> serialize(const Interface& recorded);
 
 struct ParseError {

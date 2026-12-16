@@ -245,6 +245,11 @@ std::expected<LibraryInterface, std::string> bind_library(const LibraryOutput& o
     std::vector<artifact::Dependency> relies;
     for (const BoundInterface* unit : units->units) {
         relies.insert(relies.end(), unit->recorded.relies.begin(), unit->recorded.relies.end());
+        // One record of a law two units proved is enough: whoever states it
+        // checks whichever is kept.
+        for (const artifact::LawRecord& law : unit->recorded.laws) {
+            artifact::record_law(recorded.laws, law);
+        }
         for (const artifact::Entry& entry : unit->recorded.entries) {
             held.emplace(entry.symbol, artifact::identify(entry).to_hex());
             artifact::Entry kept = entry;

@@ -78,6 +78,9 @@ struct PipelineRequest {
     struct Emission {
         std::string projection; // the runtime projection's text (--cppl-emit-projection)
         std::string evidence;   // the evidence the kernel accepted (--cppl-emit-evidence)
+        // Whether to set the outcome's `laws`, for the verification interface
+        // the caller writes (--cppl-emit-interface).
+        bool laws = false;
     };
     Emission emit;
 
@@ -171,6 +174,8 @@ struct PipelineOutcome {
     // The contracts this unit proved, as its verification interface records
     // them (SPEC.md TUBOUND-002). Set once verification has run.
     std::vector<artifact::Entry> exported;
+    // The laws it proved, with their evidence, when asked for (Emission::laws).
+    std::vector<artifact::LawRecord> laws;
 
     // Aggregate verification counts, for callers that report a trust summary
     // (the CLI). The LSP does not need these and may ignore them.

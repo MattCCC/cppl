@@ -2,6 +2,7 @@
 
 #include "cppl/source/digest.hpp"
 #include "interface_binding.hpp"
+#include "interface_laws.hpp"
 #include "interface_profile.hpp"
 #include "interface_text.hpp"
 
@@ -506,6 +507,10 @@ std::expected<std::string, std::string> serialize(const Interface& recorded) {
     if (const std::optional<std::string> unbound = detail::unbound_entry(recorded)) {
         return std::unexpected(*unbound);
     }
+    const std::expected<std::string, std::string> laws = detail::laws_text(recorded);
+    if (!laws) {
+        return std::unexpected(laws.error());
+    }
 
     std::string text;
     const auto line = [&text](std::string_view content) {
@@ -537,6 +542,7 @@ std::expected<std::string, std::string> serialize(const Interface& recorded) {
     for (const Entry& entry : entries) {
         text += entry_text(entry);
     }
+    text += *laws;
 
     // Every line must be one a reader accepts.
     std::size_t start = 0;
@@ -723,6 +729,9 @@ std::expected<Interface, ParseError> parse(std::string_view text) {
             return std::unexpected(entry.error());
         }
         recorded.entries.push_back(std::move(*entry));
+    }
+    if (auto laws = detail::parse_laws(parser, recorded); !laws) {
+        return std::unexpected(laws.error());
     }
 
     if (!parser.done()) {

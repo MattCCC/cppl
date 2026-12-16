@@ -195,10 +195,21 @@ struct RefusedEntry {
     std::string reason;
 };
 
-// Every contract the interfaces a unit imports record, at most one per symbol.
+// A law another translation unit proved, with its evidence, offered to the laws
+// this unit states by an interface that passed the same checks. It is never
+// relied on: this unit's kernel checks the evidence for this unit's own law, and
+// a law it does not prove stays unproven (SPEC.md LAW-002, LAW-007).
+struct ImportedLaw {
+    std::string origin; // the interface file, for the report
+    artifact::LawRecord record;
+};
+
+// Every contract the interfaces a unit imports record, at most one per symbol,
+// and every law.
 struct Imports {
     std::vector<ImportedEntry> entries;
     std::vector<RefusedEntry> refused;
+    std::vector<ImportedLaw> laws = {};
 
     [[nodiscard]] const ImportedEntry* find(std::string_view symbol) const;
     [[nodiscard]] const RefusedEntry* refusal(std::string_view symbol) const;
