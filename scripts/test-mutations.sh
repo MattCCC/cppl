@@ -185,7 +185,7 @@ nested-arm-read-on-route	clang/src/expressions.cpp	if (const ChosenArm* chosen =
 nested-arm-found-in-operand	clang/src/statements.cpp	return value ? first_reading(*value, chosen, 0) : std::nullopt;	return value ? first_reading(*value, chosen, kMaxStatementDepth + 1) : std::nullopt;	^(e2e_conditions|negative_conditions)$
 invariant-implication-direction	compiler/obligations/src/specification_connectives.cpp	kernel::Proposition::implication(left.truth, std::move(right.stated)));	kernel::Proposition::implication(std::move(right.stated), left.truth));	^(e2e_conditions|negative_conditions)$
 invariant-formal-form	clang/src/loops.cpp	        if (form != nullptr) {	        if (form == nullptr && form != nullptr) {	^e2e_conditions$
-parenthesized-implication-operand	compiler/frontend/src/formal_projection.cpp	formal_at(stream, span_of(tokens, operand, index), depth + 1, context))	depth > 4096 && formal_at(stream, span_of(tokens, operand, index), depth + 1, context))	^(e2e_conditions|negative_conditions)$
+parenthesized-implication-operand	compiler/frontend/src/formal_projection.cpp	formal_at(stream, span_of(tokens, group, index), depth + 1, context))	depth > 4096 && formal_at(stream, span_of(tokens, group, index), depth + 1, context))	^(e2e_conditions|negative_conditions)$
 parenthesized-member-access	compiler/frontend/src/formal_projection.cpp	    if (parenthesized_member_access(tokens, begin, end))	    if (begin > end && parenthesized_member_access(tokens, begin, end))	^negative_conditions$
 element-bound-signed-lower	compiler/obligations/src/exact_counts.hpp	return kernel::Proposition::conjunction(std::move(nonnegative_index), std::move(below));	static_cast<void>(nonnegative_index); return below;	^(negative_negative_indices|e2e_member_storage)$
 contract-reads-no-sequence-element	clang/src/sequences.cpp	    if (signature.clause) {	    if (signature.clause && false) {	^negative_sequence_boundaries$
@@ -570,7 +570,7 @@ destructor-exposed-call-recorded	clang/src/throwing_sites.cpp	    if ((named && 
 destructor-exposed-call-throwing	compiler/elaboration/src/throwing.cpp	    return !usr.empty() && !throwing.contains(usr) && std::ranges::any_of(functions, [&](const auto& candidate) {	    return !usr.empty() && (throwing.empty() || true) && std::ranges::any_of(functions, [&](const auto& candidate) {	^negative_destructors$
 unsafe-binding-named	clang/src/unsafe.cpp	            if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl || decomposition_of(declaration).has_value()) {	            if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl) {	^negative_unsafe_exits_adversarial$
 unsafe-throw-while-alive	clang/src/unwinding.cpp	        return unsafe_throwing({statement}, false);	        return {};	^(negative_unsafe_exits_adversarial|negative_exception_handlers)$
-unsafe-throwing-recorded	clang/src/lowering.cpp	        lowering.unsafe_throwing(uncaught_unsafe_blocks(members[body_index], invariant_prefix), true);	        {};	^negative_unsafe_exits_adversarial$
+unsafe-throwing-recorded	clang/src/lowering.cpp	        lowering.unsafe_throwing(uncaught_unsafe_blocks(members[body_index], invariant_prefix), true);	        std::vector<Function::ExposedCall>{};	^negative_unsafe_exits_adversarial$
 unsafe-throwing-fixpoint	compiler/elaboration/src/throwing.cpp	                first_unshown_unsafe(function, functions, throwing) != nullptr) {	                false) {	^negative_unsafe_exits_adversarial$
 unsafe-throwing-constructor	clang/src/throwing_sites.cpp	    if (!alive.has_value() && tried == nullptr && !object) {	    if (!alive.has_value() && tried == nullptr) {	^negative_unsafe_exits_adversarial$
 unsafe-throwing-terminates	clang/src/throwing_sites.cpp	    if (leaving && terminates) {	    if (leaving && terminates && false) {	^e2e_unsafe_exits_adversarial$
@@ -948,7 +948,7 @@ nested-effect-postfix-value	clang/src/effect_steps.cpp	            if (effect_of
 nested-effect-conditional	clang/src/nested_effects.cpp	        if (evaluation == Evaluation::Conditional) {	        if (false) {	^negative_nested_effects$
 nested-effect-reach	clang/src/nested_effects.cpp	        if ((reached || pointers_) && !confined(write)) {	        if (false && (reached || pointers_) && !confined(write)) {	^negative_nested_effects$
 nested-effect-do-carried	clang/src/loops.cpp	                next.operands.push_back(carried_value(state, index, frame.statement));	                next.operands.push_back(carried_value(locals, index, frame.statement));	^e2e_nested_effects$
-nested-effect-switch-state	clang/src/switches.cpp	[&](const Locals& state) { return dispatch_switch(header, state, depth + 1, decided); });	[&](const Locals&) { return dispatch_switch(header, locals, depth + 1, decided); });	^e2e_nested_effects$
+nested-effect-switch-state	clang/src/switches.cpp	                             [&](const Locals& state) { return dispatch_switch(header, state, depth + 1, decided); });	                             [&](const Locals&) { return dispatch_switch(header, locals, depth + 1, decided); });	^e2e_nested_effects$
 nested-effect-list-capture	clang/src/nested_effects.cpp	        for (std::size_t index = last; index-- > 0;) {	        for (std::size_t index = last * 0; index-- > 0;) {	^(e2e_nested_effects|negative_nested_effects)$
 nested-effect-list-read	clang/src/effect_steps.cpp	        if (rest && event.kind == EffectEvent::Kind::Element && !read) {	        if (false) {	^(negative_nested_effects|negative_control_effects_adversarial)$
 nested-effect-condition-variable	clang/src/nested_effects.cpp	    if (kind == CXCursor_DeclStmt || kind == CXCursor_VarDecl) {	    if (kind == CXCursor_DeclStmt) {	^e2e_nested_effects$
@@ -1472,7 +1472,7 @@ overflow-builtin-automatic-object	clang/src/overflow_builtins.cpp	    if (!autom
 overflow-builtin-operand-within	clang/src/overflow_builtins.cpp	        if (!within(*range, *target)) {	        if (false && !within(*range, *target)) {	^negative_overflow_builtins$
 overflow-builtin-loop-write	clang/src/write_scan.cpp	builtin && clang_Cursor_isNull(builtin->object) == 0) {	builtin && false) {	^(e2e|negative)_overflow_builtins$
 overflow-builtin-escape	clang/src/write_scan.cpp	state.written.push_back(strip_parens(builtin->address));	(void)builtin;	^(e2e|negative)_overflow_builtins$
-overflow-builtin-route-split	clang/src/control.cpp	const bool routes = splits_routes(parts[0]);	const bool routes = false;	^(e2e|negative)_overflow_builtins$
+overflow-builtin-route-split	clang/src/control.cpp	        const bool routes = splits_routes(parts[0]);	        const bool routes = false;	^(e2e|negative)_overflow_builtins$
 overflow-builtin-route-leaf	clang/src/control.cpp	if (route_effects) {	if (false) {	^(e2e|negative)_overflow_builtins$
 overflow-builtin-statement-read	clang/src/nested_effects.cpp	use != Use::Other || clang_equalCursors(cursor, whole)	use != Use::Other	^(e2e|negative)_overflow_builtins$
 overflow-builtin-representability-split	compiler/automation/src/boolean_cases.cpp	(k::is_comparison(primitive->op) || k::is_representability(primitive->op))	k::is_comparison(primitive->op)	^(e2e|negative)_overflow_builtins$
