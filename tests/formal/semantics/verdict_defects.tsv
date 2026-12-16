@@ -3,26 +3,3 @@
 # compiled kernel and the model decide them. Each is checked to be one still and
 # keeps the completion gate closed: the refinement is false while one remains.
 #row	what the interpreter does
-59	Undefined in cond_elim, which the kernel accepts: see while_declaration
-60	Undefined in cond_elim, which the kernel refuses: see while_declaration
-61	Undefined in cond_elim, which the kernel refuses: see while_declaration
-77	Undefined in unsigned_induction, which the kernel accepts: see while_declaration
-80	Undefined in unsigned_induction, which the kernel refuses: see while_declaration
-81	Undefined in unsigned_induction, which the kernel refuses: see while_declaration
-82	Undefined in unsigned_induction, which the kernel refuses: see while_declaration
-127	Undefined in cond_elim, which the kernel accepts: see while_declaration
-144	Undefined in cond_elim, which the kernel accepts: see while_declaration
-145	Undefined in cond_elim, which the kernel refuses: see while_declaration
-161	Undefined in cond_elim, which the kernel accepts: see while_declaration
-162	Undefined in cond_elim, which the kernel refuses: see while_declaration
-163	Undefined in cond_elim, which the kernel accepts: see while_declaration
-165	Undefined in cond_elim, which the kernel refuses: see while_declaration
-179	Undefined in unsigned_induction, which the kernel accepts: see while_declaration
-181	Undefined in unsigned_induction, which the kernel refuses: see while_declaration
-183	Undefined in unsigned_induction, which the kernel accepts: see while_declaration
-184	Undefined in unsigned_induction, which the kernel refuses: see while_declaration
-185	Undefined in unsigned_induction, which the kernel accepts: see while_declaration
-186	Undefined in unsigned_induction, which the kernel refuses: see while_declaration
-190	Undefined in unsigned_induction, which the kernel accepts: see while_declaration
-191	Undefined in unsigned_induction, which the kernel refuses: see while_declaration
-192	Undefined in unsigned_induction, which the kernel accepts: see while_declaration

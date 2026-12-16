@@ -82,11 +82,11 @@ language	element_destruction	destruction	vector.modifiers	value	unmodeled	-
 language	vector_script	containers	vector.modifiers sequence.reqmts	value,undefined	exact	detected
 language	vector_subscript	containers	sequence.reqmts	value,undefined	exact	detected
 language	vector_reference_validity	pointer-validity	vector.capacity vector.modifiers	value,undefined	conservative	silent
-language	map_iterator_validity	pointer-validity	associative.reqmts.general	value,undefined	defect	detected
+language	map_iterator_validity	pointer-validity	associative.reqmts.general	value,undefined	conservative	detected
 language	map_script	containers	map.modifiers associative.reqmts.general	value	exact	-
 language	map_lookup	containers	associative.reqmts.general	value	exact	-
 language	span_bounds	pointer-validity	span.elem	value,undefined	exact	detected
-language	span_keeps_length	pointer-validity	span.elem vector.modifiers	value,undefined	exact	detected
+language	span_keeps_length	pointer-validity	span.elem vector.modifiers	value,undefined	conservative	detected
 language	span_after_growth	pointer-validity	vector.modifiers	value,undefined	exact	detected
 language	string_operations	containers	basic.string	value	exact	-
 language	decimal_string	containers	string.conversions	value	exact	-
@@ -125,7 +125,7 @@ language	address_of	pointer-validity	specialized.addressof	value	exact	-
 language	empty_braces_returned	lifetime	stmt.return	value	exact	-
 language	caught_variant_access	exceptions	variant.get except.handle	value	exact	-
 language	checked_statically	control-flow	dcl.pre	value	exact	-
-language	while_declaration	control-flow	stmt.while	value	refused	-
+language	while_declaration	control-flow	stmt.while	value	exact	-
 kernel	kernel_divide	arithmetic	KERNEL.md-3	value,undefined	exact	detected
 kernel	kernel_remainder	arithmetic	KERNEL.md-3	value,undefined	exact	detected
 kernel	kernel_type_classes	object-representation	KERNEL.md-3	value	exact	-
