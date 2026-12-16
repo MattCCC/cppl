@@ -433,7 +433,8 @@ std::optional<Expr> BodyLowering::lower_object_reference(CXCursor declaration, c
 // The aggregate object `declaration` declares, its leaves tracked from its
 // initializer, then `rest` with them in scope.
 std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::string& name, const Type& type,
-                                               const Locals& locals, const Branch& rest, unsigned depth) {
+                                               const Locals& locals, const Branch& rest, unsigned depth,
+                                               std::optional<CXCursor> given) {
     // An object whose type, or a member's, states a refinement of the whole
     // owes it of the value its initialization leaves, by whichever route, as a
     // refined scalar local does, and again at every write (SPEC.md Annex I.6,
@@ -476,7 +477,8 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
     // that value rather than from an initializer per member (TRUST.md
     // TCB-AGGREGATE-001). One a condition selects is the arm this route takes
     // (selected_objects.cpp).
-    const CXCursor initializer = given_object(clang_Cursor_getVarDeclInitializer(declaration), chosen_arms);
+    const CXCursor initializer =
+        given_object(given.value_or(clang_Cursor_getVarDeclInitializer(declaration)), chosen_arms);
     // A constructor the program provides initializes the local by its call
     // (SPEC.md CONTRACT-011).
     if (const std::optional<CXCursor> construction = provided_construction(initializer)) {

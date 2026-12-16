@@ -42,7 +42,7 @@ using bridge::unsupported_expression;
 
 bool tracked_inside(const Locals& locals, CXCursor declaration, const std::vector<PlaceStep>& prefix) {
     return std::ranges::any_of(locals, [&](const Local& entry) {
-        return !entry.is_deref() && !entry.referent.has_value() && !entry.binder.has_value() &&
+        return !entry.is_deref() && !entry.binder.has_value() &&
                clang_equalCursors(entry.declaration, declaration) != 0 && entry.path.size() > prefix.size() &&
                std::equal(prefix.begin(), prefix.end(), entry.path.begin());
     });
@@ -52,6 +52,28 @@ PlaceStep component_step(const Type& type, std::size_t member) {
     return PlaceStep{source::has_fields(type.representation.kind) ? PlaceStep::Kind::Field : PlaceStep::Kind::Element,
                      static_cast<std::uint32_t>(member)};
 }
+
+std::optional<BoundStorage> bound_storage(const Locals& locals, CXCursor declaration,
+                                          const std::vector<PlaceStep>& path) {
+    const auto entry = std::ranges::find_if(locals, [&](const Local& candidate) {
+        return candidate.referent.has_value() && !candidate.path.empty() &&
+               clang_equalCursors(candidate.declaration, declaration) != 0;
+    });
+    if (entry == locals.end() || *entry->referent >= locals.size()) {
+        return std::nullopt;
+    }
+    // The leaf it names stands as deep inside the object as the entry's path
+    // says, so what stands before that is where the object lies.
+    const Local& leaf = locals[*entry->referent];
+    if (leaf.path.size() < entry->path.size()) {
+        return std::nullopt;
+    }
+    BoundStorage storage{leaf.declaration,
+                         {leaf.path.begin(), leaf.path.end() - static_cast<std::ptrdiff_t>(entry->path.size())}};
+    storage.path.insert(storage.path.end(), path.begin(), path.end());
+    return storage;
+}
+
 
 std::string component_spelling(const std::string& whole, const Type& type, std::size_t member) {
     const std::string& name = type.representation.components[member].name;
@@ -85,6 +107,9 @@ std::string untracked_member(const std::string& member, const std::string& whole
 Expr assemble_object(const Locals& locals, const Frame& frame, CXCursor declaration, const std::vector<PlaceStep>& path,
                      const std::vector<Expr>& terms, const Type& type, const std::string& spelling, CXCursor at,
                      unsigned depth = 0) {
+    if (const std::optional<BoundStorage> storage = bound_storage(locals, declaration, path); storage && depth == 0) {
+        return assemble_object(locals, frame, storage->declaration, storage->path, terms, type, spelling, at, 1);
+    }
     if (!structural(type) || path.size() >= kMaxPlaceDepth || depth > kMaxPlaceDepth) {
         return unsupported_expression(at, "'" + spelling + "' has type '" + type.spelling +
                                               "', which this body does not track member by member");

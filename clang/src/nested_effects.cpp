@@ -2,7 +2,6 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
-#include "call_objects.hpp"
 #include "closures.hpp"
 #include "constructors.hpp"
 #include "cppl/source/storage.hpp"
@@ -212,14 +211,23 @@ std::optional<Walk::Target> Walk::storage_of(CXCursor declaration) const {
         }
         const Local& storage =
             entry.referent.has_value() && *entry.referent < locals_.size() ? locals_[*entry.referent] : entry;
-        const CXCursorKind kind = clang_getCursorKind(storage.declaration);
         if (entry.referent.has_value() && storage.is_deref()) {
             return Target{std::nullopt, clang_getNullCursor(), true};
         }
-        if (storage.external || storage.is_deref() || (kind != CXCursor_VarDecl && kind != CXCursor_ParmDecl)) {
-            return Target{Key{true, 0}, storage.declaration, false};
+        // While a lambda's copy goes by its variable's name, the variable goes
+        // by the copy's: the two are one key here, whichever the body reaches.
+        const CXCursor named = captured_name(storage.declaration);
+        const CXCursor root = clang_Cursor_isNull(named) != 0 ? storage.declaration : named;
+        const CXCursorKind kind = clang_getCursorKind(root);
+        const bool external =
+            storage.external || (storage.captured && std::ranges::any_of(locals_, [&](const Local& other) {
+                                     return other.external &&
+                                            clang_equalCursors(captured_name(other.declaration), root) != 0;
+                                 }));
+        if (external || storage.is_deref() || (kind != CXCursor_VarDecl && kind != CXCursor_ParmDecl)) {
+            return Target{Key{true, 0}, root, false};
         }
-        return Target{Key{false, clang_hashCursor(storage.declaration)}, storage.declaration, false};
+        return Target{Key{false, clang_hashCursor(root)}, root, false};
     }
     // A name no entry holds: a constant, or a local this body does not model.
     // A reference would designate storage the walk cannot name.
@@ -653,7 +661,10 @@ void Walk::lambda_call(const ClosureCall& call, Evaluation evaluation, bool earl
                 clang_getCursorType(clang_Cursor_getArgument(call.call_operator, static_cast<unsigned>(index))))
                 .kind;
         const bool reference = passing == CXType_LValueReference || passing == CXType_RValueReference;
-        visit(call.arguments[index], reference ? Use::Other : Use::Value, Evaluation::Always, early, depth + 1);
+        // A parameter by value is made by a copy, which only reads its operand
+        // where C++ defines it memberwise.
+        visit(reference ? call.arguments[index] : aggregates::copied_value(call.arguments[index]),
+              reference ? Use::Other : Use::Value, Evaluation::Always, early, depth + 1);
     }
     const bool written_here = clang_Cursor_isNull(call.closure) != 0;
     if (written_here && events.size() != before) {
@@ -669,8 +680,8 @@ void Walk::lambda_call(const ClosureCall& call, Evaluation evaluation, bool earl
         }
         touches_.push_back(Touch{*storage->key, here_, call.call, storage->declaration, write, false, early});
     };
-    for (const CXCursor variable : written_here ? captures->copied : std::vector<CXCursor>{}) {
-        touch(variable, std::nullopt);
+    for (const CapturedCopy& captured : written_here ? captures->copied : std::vector<CapturedCopy>{}) {
+        touch(captured.name, std::nullopt);
     }
     here_.effects.pop_back();
     const ClosureReach reach = closure_reach(call, *captures);
@@ -682,7 +693,8 @@ void Walk::lambda_call(const ClosureCall& call, Evaluation evaluation, bool earl
     bool unnamed = reach.unnamed;
     for (std::size_t index = 0; index < call.arguments.size(); ++index) {
         const CXCursor parameter = clang_Cursor_getArgument(call.call_operator, static_cast<unsigned>(index));
-        if (!source::may_write(passing_of(clang_getCursorType(parameter))) || is_prvalue(call.arguments[index])) {
+        if (!source::may_write(passing_of(clang_getCursorType(parameter))) ||
+            binds_temporary(call.arguments[index])) {
             continue;
         }
         const Target bound = target_of(call.arguments[index], 0);

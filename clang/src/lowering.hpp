@@ -1,6 +1,7 @@
 #pragma once
 
 #include "aggregate_values.hpp"
+#include "closures.hpp"
 #include "constructors.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
@@ -135,11 +136,13 @@ struct InlineFrame {
     Type result;      // what the call operator returns, with its refinements
     Type caller_type; // the result type of what the call stands in
     const std::function<std::optional<Expr>(const Locals&, Expr)>* resume = nullptr;
-    // The entries holding the lambda's copies, which a name finds only while
-    // its body runs, and those of the lambdas whose bodies are being lowered
-    // around it that its body is not written in, which its names do not mean.
-    std::vector<std::size_t> copies;
-    std::vector<std::size_t> hidden;
+    // The lambda's copies, which the names of the variables they copy mean
+    // while its body runs, and whether they mean them where the lowering
+    // stands; and the lambdas whose bodies are being lowered around this one
+    // that it is not written in, whose copies its names do not mean.
+    std::vector<CapturedCopy> copies;
+    bool in_view = false;
+    std::vector<InlineFrame*> set_aside;
     // The arms chosen on the other side: the caller's while the body runs,
     // the body's while the caller resumes.
     std::vector<ChosenArm> arms;
@@ -739,8 +742,11 @@ struct BodyLowering {
     std::optional<Expr> lower_aggregate(CXCursor declaration, const std::string& name, const Type& type,
                                         const std::vector<CXCursor>& declared, std::size_t index,
                                         const Continuation& next, const Locals& locals, unsigned depth);
+    // `given` is what initializes an object whose declaration does not say so:
+    // the argument of a parameter passed by value.
     std::optional<Expr> lower_object(CXCursor declaration, const std::string& name, const Type& type,
-                                     const Locals& locals, const Branch& rest, unsigned depth);
+                                     const Locals& locals, const Branch& rest, unsigned depth,
+                                     std::optional<CXCursor> given = std::nullopt);
     // A reference local of class or array type: another name for the object it
     // is bound to, or an object of its own where that is a temporary.
     std::optional<Expr> lower_object_reference(CXCursor declaration, const std::string& name, const Type& type,
@@ -977,7 +983,13 @@ struct BodyLowering {
     // type a lambda's body being lowered returns: a path through that body goes
     // on in the caller.
     [[nodiscard]] const Type& outcome_type() const;
-    void end_body_of(const InlineFrame& frame, Locals& after) const;
+    std::optional<std::string> make_copies(CXCursor lambda, const Captures& captures, Locals& declaring);
+    std::optional<Expr> make_initialized(CXCursor lambda, const std::vector<CXCursor>& variables, std::size_t index,
+                                         const Locals& locals, const Branch& rest, unsigned depth);
+    std::optional<Expr> bind_arguments(const ClosureCall& call, unsigned position, const Locals& locals,
+                                       const Branch& rest, unsigned depth);
+    std::optional<Expr> bind_object(CXCursor parameter, CXCursor argument, const Type& type, const std::string& called,
+                                    const Locals& locals, const Branch& rest, unsigned depth);
 
     // Ghost state (ghost.cpp).
     std::optional<Expr> lower_ghost(const Continuation& from, const Locals& locals, unsigned depth);

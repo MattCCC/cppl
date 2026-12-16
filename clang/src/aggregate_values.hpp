@@ -40,6 +40,18 @@ struct Frame {
 // leaf rather than one place of its own.
 [[nodiscard]] bool tracked_inside(const Locals& locals, CXCursor declaration, const std::vector<PlaceStep>& prefix);
 
+// Where an object lies: within the storage `declaration` roots, at `path`.
+struct BoundStorage {
+    CXCursor declaration = clang_getNullCursor();
+    std::vector<PlaceStep> path;
+};
+
+// The storage that `path` within the object the reference `declaration` is
+// bound to lies in, where the body tracks the reference as one name per leaf of
+// the object: a lambda's reference parameter, whose argument only the call says.
+[[nodiscard]] std::optional<BoundStorage> bound_storage(const Locals& locals, CXCursor declaration,
+                                                        const std::vector<PlaceStep>& path);
+
 // Whether a value of `type` is one a body tracks as one place per scalar leaf: a
 // record, a `std::pair` or a `std::tuple`, or an array, built in or
 // `std::array`, whose members are all modeled

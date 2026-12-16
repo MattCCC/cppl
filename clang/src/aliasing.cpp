@@ -138,7 +138,7 @@ bool BodyLowering::may_alias(const Local& target, const Local& other) const {
     // A closure's copy is a member of the closure, which no name of this body
     // designates and a non-mutable lambda's body only reads: no write reaches
     // it (C++ [expr.prim.lambda.closure], SPEC.md EXPR-029).
-    if (target.capture.has_value() || other.capture.has_value() || target.fixes_indices || other.fixes_indices) {
+    if (target.captured || other.captured || target.fixes_indices || other.fixes_indices) {
         return false;
     }
     // A container's modeled value is its length, and its object's storage

@@ -164,11 +164,15 @@ std::optional<ArgumentGroup> argument_group(CXCursor argument, CXType bound, con
     if (!structural(type)) {
         return std::nullopt;
     }
-    const std::optional<ResolvedAccess> access = resolve_access(designated);
+    std::optional<ResolvedAccess> access = resolve_access(designated);
     if (!access || access->dereferenced ||
         (access->receiver &&
          (clang_Cursor_isNull(frame.receiver) != 0 || clang_equalCursors(access->declaration, frame.receiver) == 0))) {
         return std::nullopt;
+    }
+    if (std::optional<BoundStorage> storage = bound_storage(state, access->declaration, access->path)) {
+        access->declaration = storage->declaration;
+        access->path = std::move(storage->path);
     }
     ArgumentGroup group;
     group.declaration = access->declaration;

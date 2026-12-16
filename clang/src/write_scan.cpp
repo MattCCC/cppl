@@ -59,7 +59,7 @@ void mark_storage(CXCursor declaration, const std::vector<PlaceStep>& path, cons
     for (std::size_t index = 0; index < scan.locals->size(); ++index) {
         const Local& entry = (*scan.locals)[index];
         if (clang_equalCursors(entry.declaration, declaration) != 0 && paths_overlap(entry.path, path)) {
-            (*scan.written)[index] = true;
+            (*scan.written)[entry.referent.value_or(index)] = true;
         }
     }
 }

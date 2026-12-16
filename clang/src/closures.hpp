@@ -4,6 +4,7 @@
 #include <expected>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Lambdas in a verified body (SPEC.md EXPR-029, F.13, CONSTRUCT-078): which
@@ -36,18 +37,34 @@ struct ClosureCall {
 // The body of a function, its last compound statement.
 [[nodiscard]] CXCursor body_of(CXCursor function);
 
+// A variable a lambda captures by copy, and the expression in the lambda that
+// initializes the closure's copy of it, which is what tells the copy from the
+// variable: the body names both by one name (C++ [expr.prim.lambda.capture]).
+struct CapturedCopy {
+    CXCursor name = clang_getNullCursor();
+    CXCursor copy = clang_getNullCursor();
+};
+
 // What a lambda captures by copy: variables named in its capture, or captured
 // by its `=` default, and the variables its init-captures declare.
 struct Captures {
-    std::vector<CXCursor> copied;
+    std::vector<CapturedCopy> copied;
     std::vector<CXCursor> initialized;
 };
+
+// The variable the initializer of a closure's copy names; null for any other
+// expression.
+[[nodiscard]] CXCursor captured_name(CXCursor copy);
 
 [[nodiscard]] std::expected<Captures, std::string> captures_of(CXCursor lambda);
 
 // Why the body of `call_operator`, a lambda's, is not lowered where it is
 // called, if it is not.
 [[nodiscard]] std::optional<std::string> unmodeled_lambda(CXCursor call_operator, const std::string& prefix);
+
+// Whether a reference parameter bound to `argument` binds a temporary: an
+// object, or a value, made where the call stands.
+[[nodiscard]] bool binds_temporary(CXCursor argument);
 
 // What a lambda's body may reach when it runs: the variables declared outside
 // it that it names, which it did not capture by copy, and whether it may reach
@@ -58,6 +75,15 @@ struct ClosureReach {
 };
 
 [[nodiscard]] ClosureReach closure_reach(const ClosureCall& call, const Captures& captures);
+
+// The variable `captures` copies that the body of `call` reaches by another
+// name -- a reference or a structured binding declared outside the lambda --
+// which is the variable itself and not the copy, if there is one.
+[[nodiscard]] std::optional<CXCursor> copied_by_another_name(const ClosureCall& call, const Captures& captures);
+
+// The parameters that calls of lambdas in `root` bind by reference, each with
+// the variable its argument lies in, both by the hash of their declarations.
+[[nodiscard]] std::vector<std::pair<unsigned, unsigned>> bound_parameters(CXCursor root);
 
 // Why closure local `closure` is named, within `scope`, other than as the
 // object of a call of it, if it is.
