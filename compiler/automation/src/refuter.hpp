@@ -40,10 +40,24 @@ class Refuter {
                                                                       std::span<const kernel::Proposition> facts,
                                                                       const kernel::Proposition& goal);
 
-    // The system such a certificate refutes, kept from the question asked last.
-    [[nodiscard]] const std::expected<kernel::ArithmeticSystem, kernel::CoreError>& system(
-        std::span<const kernel::Type> binders, std::span<const kernel::Proposition> facts,
-        const kernel::Proposition& goal);
+    // A certificate over only those of the facts asked about that it needs:
+    // their positions, in order.
+    struct Step {
+        std::vector<std::size_t> facts;
+        kernel::ArithmeticCertificate certificate;
+    };
+    [[nodiscard]] std::optional<Step> step(std::span<const kernel::Type> binders,
+                                           std::span<const kernel::Proposition> facts, const kernel::Proposition& goal);
+
+    // How many constraints and disjunctions the system of `facts` states.
+    // Systems that share their first facts share what those state, so one
+    // prefix is asked about many times over.
+    struct Extent {
+        std::size_t constraints = 0;
+        std::size_t disjunctions = 0;
+    };
+    [[nodiscard]] std::optional<Extent> extent(std::span<const kernel::Type> binders,
+                                               std::span<const kernel::Proposition> facts);
 
     // Whether `goal` is false and every one of `premises` true at values met
     // for `binders`, so that the kernel accepts no proof of it under them.
@@ -93,9 +107,10 @@ class Refuter {
     // The scope of `binders`, then the numbers of `goal` and of each fact.
     std::vector<std::size_t> question_of(std::span<const kernel::Type> binders,
                                          std::span<const kernel::Proposition> facts, const kernel::Proposition& goal);
-    const std::expected<kernel::ArithmeticSystem, kernel::CoreError>& stated(
-        std::vector<std::size_t> question, std::span<const kernel::Type> binders,
-        std::span<const kernel::Proposition> facts, const kernel::Proposition& goal);
+    const std::expected<kernel::ArithmeticSystem, kernel::CoreError>& stated(std::vector<std::size_t> question,
+                                                                             std::span<const kernel::Type> binders,
+                                                                             std::span<const kernel::Proposition> facts,
+                                                                             const kernel::Proposition& goal);
     // The position of the scope of `binders` among those met.
     std::size_t scope_of(std::span<const kernel::Type> binders);
 
@@ -108,6 +123,10 @@ class Refuter {
     std::vector<Scope> scopes_;
     // The answers given, by the scope, the goal and the facts in order.
     std::map<std::vector<std::size_t>, std::optional<kernel::ArithmeticCertificate>> answered_;
+    // The extents given, by the scope, `False` and the facts in order.
+    std::map<std::vector<std::size_t>, std::optional<Extent>> extents_;
+    // The steps given, kept as the answers are.
+    std::map<std::vector<std::size_t>, Step> steps_;
     std::optional<Stated> stated_;
     bool given_up_ = false;
 };

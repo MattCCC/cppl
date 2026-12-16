@@ -12,6 +12,7 @@
 #include "cppl/testing/test.hpp"
 #include "refuter.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -60,6 +61,31 @@ CPPL_TEST(an_answer_belongs_to_its_own_facts_and_goal) {
     CPPL_CHECK(!refuter.refute(kTwo, facts, holds(k::PrimOp::Less, var(1), lit(4))).has_value());
     CPPL_CHECK(!refuter.refute(kTwo, facts, holds(k::PrimOp::Less, var(0), lit(6))).has_value());
     CPPL_CHECK(!refuter.refute(kTwo, {}, holds(k::PrimOp::Less, var(1), lit(6))).has_value());
+}
+
+// `x < 5` follows from the second fact alone, and `x < y` from the last two.
+CPPL_TEST(a_step_names_the_facts_it_needs) {
+    const k::Context context;
+    cppl::automation::Refuter refuter(context);
+    const std::vector<k::Proposition> facts{holds(k::PrimOp::Greater, var(0), lit(1)),
+                                            holds(k::PrimOp::Less, var(1), lit(5)),
+                                            holds(k::PrimOp::Greater, var(0), lit(8))};
+    const auto needed = [&](const k::Proposition& goal) {
+        const auto step = refuter.step(kTwo, facts, goal);
+        CPPL_CHECK(step.has_value());
+        std::vector<k::Proposition> used;
+        for (const std::size_t index : step->facts) {
+            used.push_back(facts[index]);
+        }
+        const auto system = k::arithmetic_system(context, used, goal, k::CoreLimits{}, kTwo);
+        CPPL_CHECK(system && k::refutes(*system, step->certificate, k::CoreLimits{}).has_value());
+        return step->facts;
+    };
+    for (int asked = 0; asked < 2; ++asked) {
+        CPPL_CHECK(needed(holds(k::PrimOp::Less, var(1), lit(5))) == std::vector<std::size_t>{1});
+        CPPL_CHECK((needed(holds(k::PrimOp::Less, var(1), var(0))) == std::vector<std::size_t>{1, 2}));
+        CPPL_CHECK(!refuter.step(kTwo, facts, holds(k::PrimOp::Less, var(0), var(1))).has_value());
+    }
 }
 
 // `x < 5` fails at values a question already answered leaves: 7 under `x > 6`.

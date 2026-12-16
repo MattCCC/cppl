@@ -44,6 +44,10 @@ void split(const kernel::Proposition& proposition, kernel::ProofTerm evidence, s
 [[nodiscard]] std::optional<kernel::ProofTerm> linear(Refuter& refuter, std::span<const kernel::Type> binders,
                                                       std::span<const Known> facts, const kernel::Proposition& goal);
 
+// Whether `linear` gives evidence for `goal`, without building it.
+[[nodiscard]] bool follows(Refuter& refuter, std::span<const kernel::Type> binders, std::span<const Known> facts,
+                           const kernel::Proposition& goal);
+
 // Evidence for a conjunction of equalities, each side the evidence of a fact
 // stating exactly it or a linear step over `facts`.
 [[nodiscard]] std::optional<kernel::ProofTerm> establish(Refuter& refuter, std::span<const kernel::Type> binders,
