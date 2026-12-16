@@ -776,9 +776,9 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         refinement = refinement_snapshot::capture(
             request.original_path, unit.target, request.clang_arguments, stream.text(), projection.analysis,
             erased.runtime, elaborated.module, program, results, accepted, outcome.counters.closure, outcome.exported,
-            refinement_abi, erased.report, *inventory, *evidence, clangbridge::clang_version(), parse_request.arguments,
+            refinement_abi, erased.report, clangbridge::clang_version(), parse_request.arguments,
             static_cast<std::uint32_t>(request.language), static_cast<std::uint32_t>(request.profile),
-            refinement_snapshot::erasure_plan(stream, syntax), unit);
+            refinement_snapshot::erasure_plan(stream, syntax), unit, syntax, projection);
         if (!refinement) {
             report(engine, diagnostics::Category::Internal, "refinement capture exceeded its representation limits");
             outcome.failed = true;

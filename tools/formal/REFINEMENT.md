@@ -57,18 +57,58 @@ export smoke tests; these do not substitute for the model audit.
   structured datum. It must compile and have no global assumptions. The
   generic certification soundness theorems are included in `Audit.v`.
   This is a theorem about the admitted model fragment, not a proof that the
-  native compiler implements all its source semantics. Unsupported effects,
-  calls, types and missing evidence refuse. Larger observations may exhaust
+  native compiler implements all its source semantics. What lies outside the
+  fragment below, and missing evidence, refuse. Larger observations may exhaust
   Rocq resources; use a small translation unit for first validation.
 
-A passing mode judges only what it names. Both checks ignore locations,
-display names, the compiler command and version, the statement texts, the
-correctness labels, the recorded erasure report (erasure is recomputed) and the textual
-inventory and evidence documents (the structured records are replayed
-instead). `--observe` claims no agreement between the resolved AST, the VIR and
-the obligations. `--certify-scalar` checks the body against the resolved AST,
-but reads the contract from the VIR: that the contract states what its AST
-predicate states is not checked.
+## The certified fragment
+
+A certificate covers a whole unit. Every verified function, Law and proof in it
+must lie in this fragment, or no goal is built and the unit has no certificate:
+
+- integer and `bool` parameters, locals, results and literals; `+`, `-`, `*`,
+  `/`, `%`, comparisons, `&&`, `||`, `!`, `?:` and conversions between them;
+- locals with initializers, assignments and compound assignments to them,
+  `if` and early returns;
+- calls of `verified` and `pure` functions the unit defines before the caller: the
+  callee's precondition is owed at the call, and its own body stands for it;
+- preconditions and postconditions, formal implications, conjunctions,
+  disjunctions, equivalences and equalities among them, with calls;
+- Laws and written proofs over such propositions.
+
+Loops, bitwise operators and shifts, floating point, classes and arrays,
+references and pointers, refinement types, exceptions, recursion, effects,
+trusted Laws and `unsafe` are outside it. `--observe` still replays the recorded
+proof of every claim of such a unit.
+
+For each claim the goal is rebuilt from the observation, not read from it. A
+function owes that its body is defined wherever its precondition holds, and
+that the value it returns satisfies its postcondition. Conditions equal to one
+already given are dropped from a goal, which the model proves changes nothing.
+
+## What a passing mode judges
+
+A passing mode judges only what it names. `--observe` claims no agreement
+between the resolved AST, the VIR and the obligations. `--certify-scalar` and
+`--rocq-scalar` refuse unless each of these holds:
+
+- each function's body, as Clang resolved it and as the VIR lowered it, is the
+  same expression, and the function's qualified name and declaration location
+  agree;
+- each precondition, postcondition, Law and written proof is the same
+  proposition in the declaration Clang resolved for it and in the VIR;
+- the recorded erasure report is the one recomputed from the source bytes and
+  the erasure plan;
+- the recorded names, obligation subjects, exported entries and correctness
+  labels are those the structured records determine.
+
+Which probe declaration belongs to which source clause is recorded from the
+projection and the physical source offset. It is an observation, not a proof of
+the projector or of Clang. The compiler command and version, the rendered text
+of a contract and the digest of a statement have no second source in an
+observation: an exported entry must repeat the ones its contract records, and
+nothing more is claimed of them. The correspondence of the source text to the
+resolved declarations, and native execution, still require their own proofs.
 
 To inspect the direct proof input in Rocq, open `Observed.v` from the run
 folder with the same `-Q <run>/build/model CppL` mapping. The generated source
@@ -80,18 +120,35 @@ The producer has compile-time checks for the numeric tags of the central
 semantic enumerations; a reorder must trigger review of the wire decoder.
 Changes to the C++ schema must update its typed codecs and admission tests.
 
+Wire version 3 retains the textual inventory and evidence positions as empty
+diagnostic fields and adds the source/probe USR associations. The production
+pipeline still constructs, independently compares and rechecks the full
+evidence and inventory before publishing the capture. The evidence file
+remains separate; set `CPPL_REPLAY_BUILD_INVENTORY=1` to retain the textual
+inventory as well. This avoids embedding two large copies of already recorded
+structured proof data, without raising any transport or checker budget.
+
 ## Regression test
 
 `formal_coq_refinement` ([refinement.sh](../../tests/formal/refinement.sh)) runs
 with the formal preset. It derives the wire schema from the C++ types the
 writers record and compares it with `CompilationSnapshotSchema`: field names,
-sorts, order, and every data member. It then checks the observations of ten
-fixture units, certifies a small unit with supplied proofs, both in the
-extracted checker and in Rocq, and requires a refusal for each drifted or
-tampered copy of that observation. `test-refinement-transport.sh` shows how
-the proofs of the reconstructed goals are supplied.
+sorts, order, and every data member. It then
 
-A capture beyond the transport limits (128 MiB, 4,194,304 nodes, depth 1024) is
+- certifies a one-function unit with hand-written proofs, in the extracted
+  checker and in Rocq, and refuses each drifted or tampered copy of it
+  (`test-refinement-transport.sh`, which shows how proofs are supplied);
+- certifies units with a precondition; with locals and calls; with branches,
+  updates, a division and a conversion; and with formal propositions, a Law and
+  its proof. A test prover proposes their evidence, which the checker does not
+  trust. Each unit is refused again after changes to what Clang resolved, to
+  what the VIR states, and to both alike;
+- requires that a unit with a loop and one with a bitwise operator have no
+  goals;
+- replays every recorded claim of thirteen fixture units, the largest an
+  observation of nine million nodes.
+
+A capture beyond the transport limits (128 MiB, 16,777,216 nodes, depth 1024) is
 refused by the compiler; units with very large arithmetic proofs reach them.
 
 ## Native M7 gate remains separate

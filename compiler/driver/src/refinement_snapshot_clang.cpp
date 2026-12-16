@@ -235,7 +235,7 @@ void Writer::write(const clangbridge::Function::Dispatch& x) {
 }
 
 void Writer::write(const clangbridge::Function::ExposedCall& x) {
-    record("CExposedCall", x.callee_usr, x.callee, x.local, x.location, x.construct, x.try_line);
+    record("CExposedCall", x.callee_usr, x.callee, x.local, x.location, x.construct, x.try_line, x.initialized);
 }
 
 void Writer::write(const clangbridge::Function::SplitSubject& x) {

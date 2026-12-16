@@ -4,7 +4,8 @@
 From Stdlib Require Import List String Bool Arith NArith ZArith.
 From CppL Require Import RefinementWire CompilationTypedData CompilationTypedAdmission
   CompilationSnapshotSchema CompilationCoverage CompilationErasure CompilationAbiTrust
-  CompilationReplay CompilationCertification CompilationGoalEncoding CompilationResolvedTranslation EvidenceReplay.
+  CompilationReplay CompilationCertification CompilationGoalEncoding CompilationResolvedTranslation
+  CompilationClauseAgreement CompilationDescriptions EvidenceReplay.
 Import ListNotations RefinementWire.
 Local Open Scope string_scope.
 Module CompilationValidationEntry.
@@ -50,7 +51,8 @@ Definition goals fuel d :=
   let snapshot := fst pair in
   bind (CompilationTypedAdmission.admit_Compilation fuel snapshot) (fun typed =>
     if N.eqb (CompilationTypedData.Compilation_version typed) CompilationSnapshotSchema.wire_version &&
-       CompilationResolvedTranslation.check_bodies fuel snapshot
+       CompilationResolvedTranslation.check_bodies fuel snapshot && CompilationClauseAgreement.check_clauses fuel snapshot &&
+       CompilationDescriptions.check_descriptions fuel snapshot
     then CompilationGoalEncoding.export_goals fuel snapshot else None)).
 (* Extract through this destructor rather than relying on the OCaml layout
    of N or on an unsafe representation cast. *)

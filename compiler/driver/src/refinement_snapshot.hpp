@@ -49,7 +49,7 @@
 
 namespace cppl::driver::detail::refinement_snapshot {
 
-inline constexpr std::uint32_t kWireVersion = 2;
+inline constexpr std::uint32_t kWireVersion = 3;
 
 // Read-only capture of the actual objects traversed by the production
 // pipeline. The emitted wire data is not a certificate and is never read back
@@ -475,7 +475,7 @@ class Writer {
     static constexpr std::size_t kMaximumDepth = 1024;
     static constexpr std::size_t kMaximumBytes = std::size_t{128} << 20U;
     static constexpr std::size_t kMaximumFieldBytes = std::size_t{16} << 20U;
-    static constexpr std::size_t kMaximumNodes = std::size_t{4} << 20U;
+    static constexpr std::size_t kMaximumNodes = std::size_t{16} << 20U;
     bool room(std::size_t count) {
         const auto position = out_.tellp();
         return position >= std::streampos{0} && position <= static_cast<std::streamoff>(kMaximumBytes) &&
@@ -601,22 +601,158 @@ static_assert(std::variant_size_v<decltype(kernel::ArithmeticCertificate::node)>
     return value != nullptr && std::string_view(value) == "1";
 }
 
+// Observation of source-to-probe selection, not an authority for proof. Resolve
+// an ordinary source declaration by its physical offset in the analysis buffer.
+// A clause is identified by its generated projection identity, then by the
+// exact resolved Clang USR. Do not recover a missing probe from VIR or spelling
+// of the user function. Unsupported or ambiguous associations are omitted;
+// the strict scalar checker must then refuse that contract.
+inline const clangbridge::Function* resolved_clause(const frontend::Projection& projection,
+                                                    const clangbridge::TranslationUnit& unit,
+                                                    std::string_view generated, const source::SourceLocation& written) {
+    std::string_view name = generated;
+    const source::SourceLocation* location = &written;
+    bool redirected = false;
+    for (const auto& probe : projection.proposition_probes) {
+        if (probe.owner != generated || probe.location.file != written.file || probe.location.line != written.line)
+            continue;
+        if (redirected)
+            return nullptr;
+        redirected = true;
+        name = probe.name;
+        location = &probe.location;
+    }
+    const clangbridge::Function* found = nullptr;
+    for (const auto& function : unit.functions) {
+        if (function.name != name || function.location.file != location->file ||
+            function.location.line != location->line || !function.template_arguments.empty())
+            continue;
+        if (found != nullptr)
+            return nullptr;
+        found = &function;
+    }
+    if (found == nullptr || !found->has_body || !found->returned_value || found->usr.empty())
+        return nullptr;
+    return found;
+}
+
+// Each row is [source USR, postcondition probe USR, precondition probe USRs...]
+// in the source order. The independent consumer checks the probe bodies and
+// their argument types against the VIR clauses. The source-to-probe mapping
+// itself remains an observation of the projector, not a proof of Clang.
+inline std::vector<std::vector<std::string>> contract_probe_rows(const frontend::Syntax& syntax,
+                                                                 const frontend::Projection& projection,
+                                                                 const clangbridge::TranslationUnit& unit) {
+    std::vector<std::vector<std::string>> rows;
+    for (const auto& projected : projection.contract_functions) {
+        if (projected.function_index >= syntax.verified_functions.size())
+            continue;
+        const auto& declaration = syntax.verified_functions[projected.function_index];
+        if (declaration.member || declaration.constructor || declaration.destructor ||
+            declaration.template_header.length != 0 || !projected.dependent_result.name.empty() ||
+            !projected.dependent_parameters.empty() || !projected.measure_names.empty())
+            continue;
+        const auto* post = declaration.postcondition();
+        if (post == nullptr)
+            continue;
+        const auto offset = projection.declaration_offset(declaration.function_offset);
+        const auto* function = offset ? unit.find_at_offset(*offset) : nullptr;
+        if (function == nullptr || function->usr.empty() || !function->has_body)
+            continue;
+        const auto* post_probe = resolved_clause(projection, unit, projected.postcondition_name, post->location);
+        if (post_probe == nullptr || post_probe->usr == function->usr)
+            continue;
+        std::vector<std::string> row{function->usr, post_probe->usr};
+        const auto pre = declaration.preconditions();
+        if (pre.size() != projected.precondition_names.size())
+            continue;
+        bool complete = true;
+        for (std::size_t i = 0; i < pre.size(); ++i) {
+            const auto* probe = resolved_clause(projection, unit, projected.precondition_names[i], pre[i]->location);
+            if (probe == nullptr || std::ranges::find(row, probe->usr) != row.end()) {
+                complete = false;
+                break;
+            }
+            row.push_back(probe->usr);
+        }
+        if (complete)
+            rows.push_back(std::move(row));
+    }
+    return rows;
+}
+
+// The specification function Clang resolved for a Law: the declaration its name
+// denotes, and the one its proposition is read from.
+inline const clangbridge::Function* resolved_proposition(const frontend::Projection& projection,
+                                                         const clangbridge::TranslationUnit& unit,
+                                                         const clangbridge::Function* named, std::string_view probe,
+                                                         const source::SourceLocation& written) {
+    if (!probe.empty())
+        return resolved_clause(projection, unit, probe, written);
+    return named != nullptr && named->has_body && named->returned_value ? named : nullptr;
+}
+
+// Each row is [Law name, USR of the function its name denotes, proposition
+// probe USR, premise probe USR?]. A Law with symbolic refinement indices has
+// no row, and the strict checker refuses a Law without exactly one.
+inline std::vector<std::vector<std::string>> law_probe_rows(const frontend::Syntax& syntax,
+                                                            const frontend::Projection& projection,
+                                                            const clangbridge::TranslationUnit& unit) {
+    std::vector<std::vector<std::string>> rows;
+    for (const auto& projected : projection.specification_functions) {
+        if (projected.law_index >= syntax.laws.size() || !projected.dependent_parameters.empty())
+            continue;
+        const auto& declaration = syntax.laws[projected.law_index];
+        const auto* named = unit.find_at_offset(projected.analysis_offset);
+        const auto* proposition =
+            resolved_proposition(projection, unit, named, projected.proposition_probe, declaration.keyword_location);
+        if (named == nullptr || named->usr.empty() || proposition == nullptr)
+            continue;
+        std::vector<std::string> row{declaration.name, named->usr, proposition->usr};
+        if (const auto* premise = declaration.premise(); premise != nullptr) {
+            const auto* probe = resolved_clause(projection, unit, projected.premise_name, premise->location);
+            if (probe == nullptr)
+                continue;
+            row.push_back(probe->usr);
+        }
+        rows.push_back(std::move(row));
+    }
+    return rows;
+}
+
+// Each row is [proof name, proposition probe USR].
+inline std::vector<std::vector<std::string>> proof_probe_rows(const frontend::Syntax& syntax,
+                                                              const frontend::Projection& projection,
+                                                              const clangbridge::TranslationUnit& unit) {
+    std::vector<std::vector<std::string>> rows;
+    for (const auto& projected : projection.proof_functions) {
+        if (projected.proof_index >= syntax.proofs.size() || !projected.dependent_parameters.empty())
+            continue;
+        const auto& declaration = syntax.proofs[projected.proof_index];
+        const auto* probe = resolved_clause(projection, unit, projected.name, declaration.keyword_location);
+        if (probe != nullptr)
+            rows.push_back({declaration.name, probe->usr});
+    }
+    return rows;
+}
+
 [[nodiscard]] inline std::optional<std::string> capture(
     std::string_view source_path, std::string_view target, const std::vector<std::string>& arguments,
     std::string_view source, std::string_view analysis, std::string_view runtime, const vir::Module& module,
     const obligations::Program& program, const std::vector<obligations::ObligationResult>& results,
     const std::vector<std::optional<kernel::ProofTerm>>& accepted, const obligations::TrustClosure& closure,
     const std::vector<artifact::Entry>& exports, const std::vector<AbiPair>& abi, const erasure::Report& erasure,
-    std::string_view inventory, std::string_view evidence, std::string_view clang,
-    const std::vector<std::string>& analysis_arguments, std::uint32_t language, std::uint32_t profile,
-    const ErasurePlan& plan, const clangbridge::TranslationUnit& resolved) {
+    std::string_view clang, const std::vector<std::string>& analysis_arguments, std::uint32_t language,
+    std::uint32_t profile, const ErasurePlan& plan, const clangbridge::TranslationUnit& resolved,
+    const frontend::Syntax& syntax, const frontend::Projection& projection) {
     std::ostringstream stream;
     stream.imbue(std::locale::classic());
     Writer writer(stream);
     writer.record("Compilation", kWireVersion, source_path, target, arguments, source, analysis, runtime, module,
-                  program, results, accepted, closure, exports, abi, erasure, inventory, evidence,
+                  program, results, accepted, closure, exports, abi, erasure, std::string_view{}, std::string_view{},
                   kernel::kKernelVersion, kernel::kFormalCoreVersion, clang, analysis_arguments, language, profile,
-                  plan, resolved);
+                  plan, resolved, contract_probe_rows(syntax, projection, resolved),
+                  law_probe_rows(syntax, projection, resolved), proof_probe_rows(syntax, projection, resolved));
     stream << '\n';
     if (!stream)
         return std::nullopt;

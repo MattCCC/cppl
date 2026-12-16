@@ -109,7 +109,7 @@ Definition compilation_schema : schema := fun tag =>
       (SList (SRecord "CDiagnostic")); SBool; SBytes; SBytes]
   | "CCaseArm" => Some [(SOption SNat); SNat]
   | "CDispatch" => Some [SBool; (SList SBytes); SNat; (SList (SOption (SList SNat)))]
-  | "CExposedCall" => Some [SBytes; SBytes; SBytes; (SRecord "Location"); SBytes; SNat]
+  | "CExposedCall" => Some [SBytes; SBytes; SBytes; (SRecord "Location"); SBytes; SNat; SBytes]
   | "CSplitSubject" => Some [SBytes; (SRecord "CType")]
   | "CGhostError" => Some [SBytes; SBytes; (SRecord "Location")]
   | "CGhostCall" => Some [SBytes; SBytes; SBytes; (SRecord "Location")]
@@ -398,10 +398,11 @@ Definition compilation_schema : schema := fun tag =>
       SBytes; SBytes; SBytes; (SRecord "VModule");
       (SRecord "OProgram"); (SList (SRecord "OResult")); (SList (SOption (SRecord "KProof"))); (SRecord "OTrustClosure");
       (SList (SRecord "AEntry")); (SList (SRecord "AbiPair")); (SRecord "ErasureReport"); SBytes;
-      SBytes; SBytes; SBytes; SBytes; (SList SBytes); SNat; SNat; (SRecord "ErasurePlan"); (SRecord "CTranslationUnit")]
+      SBytes; SBytes; SBytes; SBytes; (SList SBytes); SNat; SNat; (SRecord "ErasurePlan"); (SRecord "CTranslationUnit");
+      (SList (SList SBytes)); (SList (SList SBytes)); (SList (SList SBytes))]
   | _ => None end.
 (* Version of the transport, independent of the kernel and formal core versions. *)
-Definition wire_version : N := 2%N.
+Definition wire_version : N := 3%N.
 Definition snapshot_shape := SRecord "Compilation".
 Definition valid_snapshot fuel d := check_shape compilation_schema fuel snapshot_shape d.
 Theorem valid_snapshot_sound : forall fuel d,
@@ -664,6 +665,7 @@ Definition local : nat := 2.
 Definition location : nat := 3.
 Definition construct : nat := 4.
 Definition try_line : nat := 5.
+Definition initialized : nat := 6.
 End CExposedCall.
 Module CSplitSubject.
 Definition marker : nat := 0.
@@ -1672,6 +1674,9 @@ Definition language : nat := 21.
 Definition profile : nat := 22.
 Definition erasure_plan : nat := 23.
 Definition resolved_ast : nat := 24.
+Definition contract_probes : nat := 25.
+Definition law_probes : nat := 26.
+Definition proof_probes : nat := 27.
 End Compilation.
 End Field.
 End CompilationSnapshotSchema.

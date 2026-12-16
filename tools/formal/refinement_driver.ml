@@ -8,7 +8,7 @@ exception Refused of string
 let refuse why = raise (Refused why)
 let max_bytes = 128 * 1024 * 1024
 let max_field = 16 * 1024 * 1024
-let max_nodes = 4 * 1024 * 1024
+let max_nodes = 16 * 1024 * 1024
 let max_depth = 1024
 let semantic_fuel = Big_int_Z.big_int_of_int 4096
 let require_some reason = function Some x -> x | None -> refuse reason

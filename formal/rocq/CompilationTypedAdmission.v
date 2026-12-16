@@ -779,7 +779,7 @@ Theorem admitted_Compilation_exact : forall fuel d x,
   decode_Compilation fuel d = Some x /\ encode_Compilation fuel x = Some d.
 Proof. exact (checked_decode_exact data_Compilation decode_Compilation encode_Compilation). Qed.
 Theorem admitted_Compilation_tag : forall fuel d x,
-  admit_Compilation fuel d = Some x -> exists fs, d = DRecord "Compilation" fs /\ List.length fs = 25%nat.
+  admit_Compilation fuel d = Some x -> exists fs, d = DRecord "Compilation" fs /\ List.length fs = 28%nat.
 Proof.
   intros fuel d x E. apply admitted_Compilation_exact in E as [_ R].
   destruct fuel as [|k]; [discriminate|]. destruct x. cbn [encode_Compilation] in R. unfold RefinementWire.bind in R.

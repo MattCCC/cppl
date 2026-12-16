@@ -301,11 +301,41 @@ Definition same_field fuel tag i tag' j a b := match field tag i a,field tag' j 
 Definition ast_function_match fuel v a := same_field fuel "CFunction" WireField.CFunction.usr "VFunction" WireField.VFunction.symbol_usr a v &&
   match field "CFunction" WireField.CFunction.has_body a with Some (DBool true) => true | _ => false end.
 Definition ast_has_no_refusal a := forallb (fun i => match field "CFunction" i a with Some DNone => true | _ => false end) [15;16;17;18].
+(* Elaboration copies these descriptors from the selected Clang function.
+   Compare the two recorded values; do not infer identity from spelling or
+   claim that either observation authenticates the original source. *)
+Definition function_descriptors_match fuel a v :=
+  same_field fuel "CFunction" WireField.CFunction.qualified_name "VFunction" WireField.VFunction.qualified_name a v &&
+  match field "CFunction" WireField.CFunction.location a,field "VFunction" WireField.VFunction.range v with
+  | Some loc,Some r => match field "Range" WireField.Range.begin r with
+    | Some begin_loc => WireEquality.equal fuel loc begin_loc
+    | None => false end
+  | _,_ => false end.
+Theorem function_descriptors_exact : forall fuel a v,
+  function_descriptors_match fuel a v = true -> exists name loc r,
+  field "CFunction" WireField.CFunction.qualified_name a = Some name /\
+  field "VFunction" WireField.VFunction.qualified_name v = Some name /\
+  field "CFunction" WireField.CFunction.location a = Some loc /\
+  field "VFunction" WireField.VFunction.range v = Some r /\
+  field "Range" WireField.Range.begin r = Some loc.
+Proof.
+  intros fuel a v E. unfold function_descriptors_match in E.
+  apply andb_true_iff in E as [N L]. unfold same_field in N.
+  destruct (field "CFunction" WireField.CFunction.qualified_name a) as [n|] eqn:A; [|discriminate].
+  destruct (field "VFunction" WireField.VFunction.qualified_name v) as [m|] eqn:V; [|discriminate].
+  apply WireEquality.equal_sound in N. subst m.
+  destruct (field "CFunction" WireField.CFunction.location a) as [loc|] eqn:C; [|discriminate].
+  destruct (field "VFunction" WireField.VFunction.range v) as [r|] eqn:R; [|discriminate].
+  destruct (field "Range" WireField.Range.begin r) as [begin_loc|] eqn:B; [|discriminate].
+  apply WireEquality.equal_sound in L. subst begin_loc.
+  exists n,loc,r. repeat split; auto.
+Qed.
 Definition validate_function fuel unit v :=
   fs <- CompilationCoverage.get_list "CTranslationUnit" WireField.CTranslationUnit.functions unit ;;
   a <- CompilationReplay.select (ast_function_match fuel v) fs ;;
   if ast_has_no_refusal a && same_field fuel "CFunction" WireField.CFunction.external_linkage "VFunction" WireField.VFunction.external_linkage a v &&
-     same_field fuel "CFunction" WireField.CFunction.linkage_name "VFunction" WireField.VFunction.linkage_name a v then
+     (same_field fuel "CFunction" WireField.CFunction.linkage_name "VFunction" WireField.VFunction.linkage_name a v &&
+      function_descriptors_match fuel a v) then
     s <- match_signature fuel a v ;; b <- bodies fuel a v ;; Some (a,s,b)
   else None.
 Theorem validate_function_exact : forall fuel unit v a s b,
@@ -316,10 +346,23 @@ Proof.
   intros fuel unit v a s b E. unfold validate_function,RefinementWire.bind in E.
   destruct (CompilationCoverage.get_list "CTranslationUnit" WireField.CTranslationUnit.functions unit) as [fs|] eqn:F; [|discriminate].
   destruct (CompilationReplay.select (ast_function_match fuel v) fs) as [x|] eqn:X; [|discriminate].
-  destruct (_ && _ && _) eqn:G; [|discriminate]. repeat rewrite andb_true_iff in G. destruct G as [[G _] _].
+  destruct (_ && _ && _) eqn:G; [|discriminate]. apply andb_true_iff in G as [G _]. apply andb_true_iff in G as [G _].
   destruct (match_signature fuel x v) as [sig|] eqn:S; [|discriminate].
   destruct (bodies fuel x v) as [body|] eqn:B; [|discriminate]. inversion E; subst.
   apply CompilationReplay.select_sound in X as [I M]. apply match_signature_exact in S as [A V]. exists fs. auto 10.
+Qed.
+Theorem validate_function_descriptors : forall fuel unit v a s b,
+  validate_function fuel unit v = Some (a,s,b) ->
+  function_descriptors_match fuel a v = true.
+Proof.
+  intros fuel unit v a s b E. unfold validate_function,RefinementWire.bind in E.
+  destruct (CompilationCoverage.get_list "CTranslationUnit" WireField.CTranslationUnit.functions unit) as [fs|]; [|discriminate].
+  destruct (CompilationReplay.select (ast_function_match fuel v) fs) as [x|]; [|discriminate].
+  destruct (_ && _ && _) eqn:G; [|discriminate].
+  apply andb_true_iff in G as [_ G]. apply andb_true_iff in G as [_ D].
+  destruct (match_signature fuel x v) as [sig|]; [|discriminate].
+  destruct (bodies fuel x v) as [body|]; [|discriminate].
+  inversion E; subst. exact D.
 Qed.
 Definition check_function fuel unit v := match validate_function fuel unit v with Some _ => true | None => false end.
 Definition check_bodies fuel snapshot :=
@@ -333,7 +376,8 @@ Theorem checked_body_bound : forall fuel snapshot ast m fs f,
   field "Compilation" WireField.Compilation.f_module snapshot = Some m -> CompilationCoverage.get_list "VModule" WireField.VModule.functions m = Some fs ->
   In f fs -> CompilationCoverage.local_body f = true -> exists a s b, validate_function fuel ast f = Some (a,s,b).
 Proof.
-  intros fuel snap ast m fs f E A M F InF Local. unfold check_bodies in E. rewrite A,M,F in E.
+  intros fuel snap ast m fs f E A M F InF Local. unfold check_bodies in E.
+  rewrite A,M,F in E.
   apply forallb_forall with (x:=f) in E; auto. rewrite Local in E. unfold check_function in E.
   destruct (validate_function fuel ast f) as [[[a s] b]|] eqn:V; [eauto|discriminate].
 Qed.
