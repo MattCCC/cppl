@@ -6,6 +6,7 @@ From CppL Require Import Syntax NativeTypeAdmission NativeExecution NativeCxxSyn
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
+#[local] Unset Lia Cache.
 
 
 Abbreviation here name nth := ltac:(function_number "kernel/src/types.cpp" name nth) (only parsing).
@@ -320,7 +321,7 @@ Proof.
       + intros [m u] r (c' & Em & Hn & G). cbn [memory next] in *. subst m. settle. run.
         eexists. split; [reflexivity | split; [lia | assumption]].
     - destruct f as [|f]; [|discriminate]. split; [reflexivity | lia].
-    - destruct f as [|[|f]]; cbn [decode_float_type pack_type]; [exfalso; cbn in *; lia | split; [reflexivity | lia] | apply Z.eqb_neq; lia]. }
+    - destruct f as [|[|f]]; cbn [decode_float_type pack_type]; [exfalso; match goal with H : _ |- _ => solve [cbn in H; lia] end | split; [reflexivity | lia] | apply Z.eqb_neq; lia]. }
   eapply wp_mono; [eapply S; [known_tac | exact W | extends_tac | below_tac | lookup_tac | lia | lia | apply Nat.lt_succ_diag_r] | |]; cbn [memory next].
   - intros [m u] r (v & c' & -> & Em & Hn & G). cbn [memory next update] in *. rewrite Nat.eqb_refl in Em. subst m. run.
     leave. unfold admit_native_type. destruct (decode_native_type _ _ T) as [[U rem]|]; cbn [option_map fst]; [destruct G as [-> _] | subst v]; reflexivity.
