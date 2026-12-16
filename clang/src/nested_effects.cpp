@@ -1026,13 +1026,20 @@ std::optional<std::vector<EffectEvent>> BodyLowering::nested_effects(CXCursor st
 // lowered before it as a statement's are. A loop counts what its condition
 // writes among the places it carries.
 std::optional<std::vector<EffectEvent>> BodyLowering::condition_effects(CXCursor condition, const Locals& locals) {
-    if (clang_Cursor_isNull(condition) != 0 || clang_isExpression(clang_getCursorKind(condition)) == 0) {
+    return value_effects(condition, condition, locals);
+}
+
+// The side effects inside `value`, a full-expression read for its value, whose
+// lowering evaluates `whole`, itself or the value it copies, after them.
+std::optional<std::vector<EffectEvent>> BodyLowering::value_effects(CXCursor value, CXCursor whole,
+                                                                    const Locals& locals) {
+    if (clang_Cursor_isNull(value) != 0 || clang_isExpression(clang_getCursorKind(value)) == 0) {
         return std::vector<EffectEvent>{};
     }
     Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment, unsafe_effects);
     walk.verified = signature.verified;
-    walk.whole = unwrapped(condition);
-    walk.visit(condition, Use::Value, Evaluation::Always, false, 0);
+    walk.whole = unwrapped(whole);
+    walk.visit(value, Use::Value, Evaluation::Always, false, 0);
     walk.finish();
     if (walk.refusal) {
         return reject(*walk.refusal);

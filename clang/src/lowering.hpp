@@ -840,6 +840,12 @@ struct BodyLowering {
                                                 const Continuation& body, const Locals& locals);
     std::optional<Expr> lower_initialization(const ConstructionPlan& plan, std::size_t step, const Locals& locals,
                                              const Branch& rest);
+    std::optional<Expr> lower_initial_value(const ConstructionPlan& plan, std::size_t step, const Locals& locals,
+                                            const Branch& rest);
+    // The side effects inside what a step evaluates, then `finish`, which reads
+    // what each yielded (initializer_effects.cpp).
+    std::optional<Expr> lower_initializer_effects(const ConstructionStep& step, const Locals& locals,
+                                                  const Branch& finish);
     std::optional<Expr> lower_constructed(CXCursor declaration, const std::string& name, CXCursor construction,
                                           const Locals& locals, const Branch& rest, unsigned depth);
     std::optional<Expr> lower_temporary(CXCursor construction, const Locals& locals, unsigned depth,
@@ -1088,6 +1094,8 @@ struct BodyLowering {
     // Side effects inside a full-expression (nested_effects.cpp).
     [[nodiscard]] std::optional<std::vector<EffectEvent>> nested_effects(CXCursor statement, const Locals& locals);
     [[nodiscard]] std::optional<std::vector<EffectEvent>> condition_effects(CXCursor condition, const Locals& locals);
+    [[nodiscard]] std::optional<std::vector<EffectEvent>> value_effects(CXCursor value, CXCursor whole,
+                                                                        const Locals& locals);
     // Each effect from `index` on, in order, then `finish`, which reads the
     // value each yielded where it stands.
     std::optional<Expr> lower_effects(const std::vector<EffectEvent>& events, std::size_t index, const Locals& locals,

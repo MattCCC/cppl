@@ -942,12 +942,29 @@ std::optional<Expr> BodyLowering::lower_construction_step(const ConstructionPlan
         &initialized);
 }
 
-// The initialization at `step` of `plan` alone, then `rest`.
+// The initialization at `step` of `plan` alone, then `rest`. What an
+// initializer evaluates is a full-expression of its own, so the side effects
+// inside it and the bounds of the elements it selects come before the member
+// takes its value.
 std::optional<Expr> BodyLowering::lower_initialization(const ConstructionPlan& plan, std::size_t step,
                                                        const Locals& locals, const Branch& rest) {
     const ConstructionStep& initialization = plan.steps[step];
     if (initialization.subobject_call)
         return lower_subobject_construction(initialization, locals, rest);
+    const Branch initialize = [&](const Locals& state) {
+        return lower_initial_value(plan, step, state, rest);
+    };
+    if (clang_Cursor_isNull(initialization.written) != 0)
+        return initialize(locals);
+    return forming(initialization.written,
+                   [&] { return lower_initializer_effects(initialization, locals, initialize); });
+}
+
+// The places the initialization at `step` of `plan` gives a value, each taking
+// it, then `rest`.
+std::optional<Expr> BodyLowering::lower_initial_value(const ConstructionPlan& plan, std::size_t step,
+                                                      const Locals& locals, const Branch& rest) {
+    const ConstructionStep& initialization = plan.steps[step];
     if (!initialization.whole.empty())
         return lower_whole_member(initialization, locals, rest);
     if (!signature.receiver.has_value()) {
