@@ -91,6 +91,72 @@ by `make lint` or by CI on the way to `main`.
 
 Use `make check-full` for the `check` set with whole-repository lint.
 
+## Fast tiers
+
+| Command | What it does | When |
+| --- | --- | --- |
+| `make ci-fast` | Rebuilds and tests only what the diff reaches; Rocq quick tier (`-vos`, `-vok` of changed modules) | After each change |
+| `make ci-affected` | As `ci-fast`, plus full `.vo` of the affected Rocq modules, the assumption audit and native kernel gates when affected | After finishing a module |
+
+These tiers run part of the gates early. They replace none of them. `make check`,
+`make ci`, `make coq`, `make ci-native-kernel` and `make ci-formal` still run
+in full before integration and release, and only they establish a result. A
+fast tier that passes says only that the checks it selected passed.
+
+`tools/ci/affected.sh` reads the changed files from git against `BASE_REF`,
+defaulting as `lint-changed` does, plus the work tree and untracked files.
+`FILES="a b"` names the files instead. Every selection then comes from what
+the tools already record:
+
+- **Build.** Ninja's graph (`ninja -t query`) and the header dependencies the
+  compiler reported (`ninja -t deps`) give every build output a changed file
+  reaches. Only those outputs, and the binaries the selected tests run, are
+  rebuilt. The build runs in the existing tree (`build/dev`) through ccache when
+  CMake found it (`CPPL_USE_CCACHE`), and nothing is cleaned.
+- **Tests.** A test is selected when its CTest command or environment names a
+  changed file or a rebuilt output, or when a source file in its command names a
+  changed file. `ci-affected` also selects a test when a changed file lies under
+  a directory its command names, such as the fixture directory. The tests that
+  failed in the last run (`LastTestsFailed.log`) are selected again. CTest starts
+  them first, since its cost data schedules the last failures ahead of the rest;
+  `--schedule-random` would undo that, so it is not used. Changed files that
+  neither the build graph nor any test command names are listed as left to the
+  full gates: documentation, CMake code, and files a test finds by itself.
+- **Rocq.** The dependency graph `rocq dep` wrote for the last Rocq build in
+  `COQ_BUILD_DIR` gives the modules that import a changed one. A change under
+  `kernel/`, `tests/kernel/` or `tools/formal/` also selects the modules
+  `tools/formal/check.sh` generates.
+- **Rocq quick tier (both tiers).** Rocq's quick compilation runs through the
+  Makefile `rocq makefile` writes. It builds `-vos` of the affected modules,
+  which skips opaque proof bodies, then `-vok` of the changed modules only. It
+  runs in `build/formal-quick` (`CPPL_COQ_QUICK_DIR`), so no `.vos` reaches a
+  directory a gate reads. `check.sh`, `ci-formal` and `ci-formal-full` still
+  accept full `.vo` objects only (`tools/formal/README.md`).
+- **Full `.vo` (`ci-affected` only).** Each affected module that no other
+  affected module imports is compiled with `check.sh --module`, which brings its
+  dependency closure. The content-addressed keys of `rocq-build-module.sh` (the
+  source, the dependencies' keys and object hashes, and the toolchain
+  fingerprint) leave every module whose inputs are unchanged alone. Objects are
+  restored from `COQ_CACHE_DIR` when they are not in the build directory. When
+  `Audit` is affected, or when there is no graph yet, the full incremental
+  `check.sh` runs instead, assumption audit included, as `make coq` does.
+- **Native gates (`ci-affected` only).** The native kernel gates
+  (`tools/formal/verify_native_kernel.sh`) run when two things hold: the diff
+  touches the kernel, the `Native*` model or the native tools, and the digest of
+  `tools/formal/native_tree.sh` differs from the one their last passing
+  evidence records. These gates take far longer than the rest of the tier.
+
+`SCOPE=cxx` or `SCOPE=formal` runs one side only. The Rocq side needs the pinned
+toolchain (see Rocq toolchain below). Where it is missing and Rocq modules are
+affected, the run fails and names both scopes, rather than passing unchecked.
+Run `make ci-fast SCOPE=formal` where Rocq is installed, for example in a
+`cppl-ci-linux-rocq` container with the checkout mounted. `DRY_RUN=1` prints the
+selection and builds nothing.
+
+Worktrees can share proof objects: point `COQ_CACHE_DIR` at one absolute
+directory. Entries are content-addressed and published atomically, so
+concurrent builds do not collide. ccache uses one cache per user by default.
+
 A one-file change relinks every executable that depends on it, most of the
 test binaries among them, so an incremental build is mostly linking. On Linux
 the executables are therefore linked with LLVM's lld wherever the compiler
