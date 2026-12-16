@@ -4606,28 +4606,47 @@ identity.cpp:7:5: PROVEN law proposition 'identity_returns_input' [obligation 30
 1 obligation: 1 PROVEN, 0 TRUSTED, 0 UNRESOLVED
 ```
 
+Obligations are grouped by the claim they belong to. A law, or a proof with a
+proposition of its own, is one obligation, so its line stands by itself, with
+the cases its proof omits indented beneath it. A verified function's contract
+usually needs several, so it gets a line that says what became of the whole
+contract, and its obligations are indented beneath:
+
+```text
+divide.cpp:3:14: contract of 'divided': UNRESOLVED, 2 of 3 obligations proven
+  divide.cpp:7:12: UNRESOLVED operation has defined behavior 'divided' [obligation 3062e81f3036206c]: ...
+```
+
+A contract is `PROVEN` only when the trust report would list it as proven, so a
+contract can stay `UNRESOLVED` with all its own obligations proven: a function
+it is mutually recursive with may have one that is not. The contract of a pure
+virtual function is stated for its overrides and has no status. If the command
+reported an error that is not about an obligation, such as C++ that C++L does
+not model, the report ends with a line starting `not complete:`.
+
 A proven line names the strategy and, after `relative to`, every trusted law,
 imported contract, model, unsafe block and validation the claim rests on, as
 the trust report does. A line that is not proven gives the reason.
 
-`cppl explain` takes an obligation apart: the variables its goal is stated for,
-the hypotheses the goal is stated under, and the goal they must establish. In
-the goal a variable is written by its position, `#0` for the innermost, and
-`for all:` gives the name it stands for. The lines `assuming:` and `to prove:`
-say the same in the words of your source; read those first.
+`cppl explain` takes an obligation apart: the claim it is a part of, the
+variables its goal is stated for, what may be assumed (`assuming:`) and what has
+to be shown (`to prove:`), in the words of your source. `kernel goal:` is the
+same goal as the kernel was given it. There, and in the kernel's reason
+(`why:`), a variable is written by its position, `#0` for the innermost; `for
+all:` gives the position of each name.
 
 ```text
 obligation 3062e81f3036206c: UNRESOLVED
   claim:          operation has defined behavior 'divided_by_nonnegative'
+  part of:        contract of 'divided_by_nonnegative': UNRESOLVED, 2 of 3 obligations proven
   at:             arith_division_by_zero.cpp:7:12
   for all:        x: i32 (#1)
   for all:        y: i32 (#0)
-  hypothesis 1:   Eq<u1>(ge:i32(#0, 0:i32), 1:u1)
-  goal:           Eq<u1>(eq:i32(#0, 0:i32), 0:u1)
   assuming:       y >= 0
   to prove:       y != 0
   context:        division by zero: the divisor 'y' of 'x / y' ('int') is not shown to be nonzero
   context:        C++ leaves '/' and '%' by zero undefined, so every evaluation owes a nonzero divisor (SPEC.md ARITH-007, DEFINEDBEHAVIOR-002)
+  kernel goal:    forall i32. forall i32. (Eq<u1>(ge:i32(#0, 0:i32), 1:u1) -> Eq<u1>(eq:i32(#0, 0:i32), 0:u1))
   why:            reflexivity requires definitionally equal terms, but eq(#0, 0) reduces to eq(#0, 0) while 0 reduces to 0
   counterexample: the goal is false when x = 0, y = 0
 ```
@@ -4669,8 +4688,20 @@ strings to preserve large integers and exact floating encodings. An empty
 array refutes a closed goal. A null value means no witness was found.
 The same proof details accompany editor diagnostics in `data`.
 
-The `obligations` array separates binders, hypotheses, conclusion, context
-and dependencies. Use `--cppl-obligation=<id>` with `explain` to select one
+The `claims` array lists every law, proof and contract with its `status`, its
+`identity` as the trust report names it, for a contract whether it states
+`total` or `partial` correctness and whether it holds vacuously, and the IDs of
+its obligations. A null status is the contract of a pure virtual function,
+which is stated for its overrides and claimed of nothing. `complete` is false
+when an error was reported that is not about an obligation, so something may be
+missing from the document. Do not read a list of proven claims as everything
+the files state unless `complete` is true.
+
+The `obligations` array separates binders, what the goal assumes
+(`assumptions`) and states (`to_prove`) in source terms, the kernel's own form
+of both (`hypotheses`, `conclusion` and the whole `goal`), the counterexample,
+context and dependencies. `claim` is the position in `claims` of the claim the
+obligation belongs to. Use `--cppl-obligation=<id>` with `explain` to select one
 goal, or `cppl prove --cppl-json` or `cppl check --cppl-json` to include
 all verdicts. Strings use the trust report's percent encoding for nonprinting
 bytes, non-ASCII bytes and percent signs. Compiler and Clang messages still

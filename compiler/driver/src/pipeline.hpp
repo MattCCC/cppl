@@ -149,6 +149,8 @@ struct PipelineOutcome {
     // What became of every obligation verification decided, for editors.
     bool verified = false;
     std::vector<ObligationRecord> obligations;
+    // The claims those obligations belong to.
+    std::vector<ClaimRecord> claims;
 
     // The runtime program's scratch path, when one was produced (has_cppl
     // and not failed before erasure). Empty otherwise.

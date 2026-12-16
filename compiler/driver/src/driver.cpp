@@ -69,6 +69,7 @@ struct UnitOutcome {
     std::vector<artifact::Dependency> relies;
     // What became of each obligation, for `cppl prove` and `cppl explain`.
     std::vector<ObligationRecord> obligations;
+    std::vector<ClaimRecord> claims;
 };
 
 void report(diagnostics::Engine& engine, diagnostics::Category category, std::string message,
@@ -204,6 +205,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     outcome.exported = result.exported;
     outcome.relies = detail::relied_records(result.counters.closure);
     outcome.obligations = result.obligations;
+    outcome.claims = result.claims;
     summary.imports.insert(summary.imports.end(), result.counters.closure.imports.begin(),
                            result.counters.closure.imports.end());
 
@@ -458,7 +460,7 @@ int run_driver(int argc, const char* const* argv) {
     }
     detail::ProofCache cache(options);
     std::map<std::size_t, std::string> replacements;
-    std::vector<ObligationRecord> records;
+    detail::Results results;
     int failure_exit_code = 1;
     bool failed = false;
 
@@ -490,7 +492,7 @@ int run_driver(int argc, const char* const* argv) {
         for (const diagnostics::Diagnostic& diagnostic : own.diagnostics()) {
             engine.report(diagnostic);
         }
-        records.insert(records.end(), outcome.obligations.begin(), outcome.obligations.end());
+        results.add(outcome.obligations, outcome.claims);
         if (outcome.failed) {
             failed = true;
             if (outcome.exit_code != 0) {
@@ -523,10 +525,14 @@ int run_driver(int argc, const char* const* argv) {
     cache.finish();
 
     // What `cppl prove` and `cppl explain` report, whether or not every unit
-    // was verified: the verdicts are the kernel's, copied after it decided.
+    // was verified: the verdicts are the kernel's, copied after it decided. An
+    // error that is no obligation's refusal left something out of them.
+    results.complete = std::ranges::none_of(engine.diagnostics(), [](const diagnostics::Diagnostic& diagnostic) {
+        return diagnostic.severity == diagnostics::Severity::Error && !diagnostic.proof.has_value();
+    });
     bool selected = true;
     if (options.json_diagnostics && !prints_document) {
-        selected = detail::print_json(records, engine, options, std::cout);
+        selected = detail::print_json(results, engine, options, std::cout);
         if (!selected) {
             std::cerr << "cppl: error: no obligation '" << options.obligation << "' was verified by this command\n";
         }
@@ -534,12 +540,12 @@ int run_driver(int argc, const char* const* argv) {
             return fail_with(1);
         }
     } else if (options.command == Command::Prove) {
-        detail::print_proof_status(records, std::cout);
+        detail::print_proof_status(results, std::cout);
         if (summary.memory_safety.has_value()) {
             detail::print_memory_safety_status(*summary.memory_safety, std::cout);
         }
     } else if (options.command == Command::Explain) {
-        selected = detail::print_explanations(records, options.obligation, std::cout);
+        selected = detail::print_explanations(results, options.obligation, std::cout);
         if (!selected) {
             std::cerr << "cppl: error: no obligation '" << options.obligation << "' was verified by this command\n";
         }

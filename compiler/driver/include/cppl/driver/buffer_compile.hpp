@@ -6,9 +6,12 @@
 #include "cppl/frontend/token.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
+#include "cppl/obligations/trust.hpp"
 #include "cppl/source/location.hpp"
 
+#include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -141,6 +144,32 @@ struct ObligationRecord {
     // claims under them.
     std::vector<std::string> assumptions = {};
     std::string claim = {};
+    // The counterexample as values, each variable's apart. Absent when none was
+    // found; empty when the goal is false and has no variable.
+    std::optional<std::vector<diagnostics::Assignment>> witness = std::nullopt;
+};
+
+// A claim the source makes -- a law, a proof with a proposition of its own, a
+// proof of one instance of a law, or a verified function's contract -- and the
+// obligations it stands or falls with.
+struct ClaimRecord {
+    obligations::ClaimKind kind = obligations::ClaimKind::Contract;
+    std::string subject;
+    source::SourceLocation location;
+    // What became of the whole claim: PROVEN only where the trust report lists
+    // it as a proven claim. Absent for an abstract function's contract, which
+    // is stated for its overrides and claimed of nothing (SPEC.md CLASS-016).
+    std::optional<obligations::Status> status = std::nullopt;
+    // The content identity of what it states, in full, as the trust report
+    // names it. Empty for a contract that is not proven.
+    std::string identity = {};
+    // For a contract: it holds only if the function returns (SPEC.md
+    // CORRECT-006), or no path of its body returns normally.
+    bool partial = false;
+    bool vacuous = false;
+    // Its obligations, as indices into the obligations recorded beside it. None
+    // for a proof of a law instance, which the kernel checked where it was built.
+    std::vector<std::size_t> obligations = {};
 };
 
 struct BufferCompileOutcome {
@@ -186,6 +215,7 @@ struct BufferCompileOutcome {
     // obligation it verified, in the order it verified them.
     bool verified = false;
     std::vector<ObligationRecord> obligations;
+    std::vector<ClaimRecord> claims;
 };
 
 // Runs preprocess -> recognize -> project -> Clang parse -> elaborate ->

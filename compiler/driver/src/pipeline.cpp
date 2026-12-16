@@ -34,6 +34,7 @@
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
+#include "claims.hpp"
 #include "evidence_io.hpp"
 #include "explain.hpp"
 #include "floating_target.hpp"
@@ -448,6 +449,17 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         }
         record.goal = kernel::describe(result.obligation.goal);
         describe_goal(program, result, record);
+        // The values the search found, which the diagnostic of the refusal
+        // carries apart from its wording.
+        if (!record.counterexample.empty()) {
+            for (const diagnostics::Diagnostic& diagnostic : engine.diagnostics()) {
+                if (diagnostic.proof.has_value() && diagnostic.proof->obligation == record.id &&
+                    diagnostic.proof->counterexample.has_value()) {
+                    record.witness = diagnostic.proof->counterexample;
+                    break;
+                }
+            }
+        }
         outcome.obligations.push_back(std::move(record));
     }
     // A trusted law admitting a memory proposition has no obligation, but an
@@ -585,6 +597,19 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     // rests on, so either is an internal error rather than a shorter report
     // (TRUST.md 2.10, TCB-REPORT-002, TCB-REPORT-006).
     outcome.counters.closure = obligations::close_trust(program, results);
+    outcome.claims = claims_of(program, elaborated.module, results, outcome.counters.closure);
+    // A trusted law admitting a memory proposition is recorded after the
+    // obligations, and is an assumption like any other trusted law.
+    for (std::size_t index = results.size(); index < outcome.obligations.size(); ++index) {
+        const ObligationRecord& record = outcome.obligations[index];
+        ClaimRecord claim;
+        claim.kind = obligations::ClaimKind::Law;
+        claim.subject = record.subject;
+        claim.location = record.location;
+        claim.status = record.status;
+        claim.obligations.push_back(index);
+        outcome.claims.push_back(std::move(claim));
+    }
     const auto claims = [&outcome](obligations::ClaimKind kind) {
         return static_cast<std::size_t>(
             std::ranges::count(outcome.counters.closure.claims, kind, &obligations::ClaimClosure::kind));

@@ -13,11 +13,35 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
 
+#include <cstddef>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <vector>
 
 namespace cppl::driver::detail {
+
+// What a command verified, unit by unit in the order the units were given.
+struct Results {
+    std::vector<ObligationRecord> obligations;
+    std::vector<ClaimRecord> claims;
+    // Whether the obligations are the whole of what was to be verified. False
+    // when a unit was refused for something that is no obligation, such as C++
+    // outside the modeled fragment: a report of the rest must say so rather
+    // than pass for a report of everything.
+    bool complete = true;
+
+    void add(const std::vector<ObligationRecord>& unit, const std::vector<ClaimRecord>& stated);
+};
+
+// The claim each obligation belongs to, as an index into `Results::claims`.
+[[nodiscard]] std::vector<std::optional<std::size_t>> claim_of_each(const Results& results);
+
+// The identity a report names `record` by: its obligation's or, for a trusted
+// memory proposition, its assumption's.
+[[nodiscard]] const std::string& report_identity(const ObligationRecord& record);
+
+[[nodiscard]] bool unproven(const ObligationRecord& record);
 
 // Fills what `cppl explain` reads of a record from the obligation it records:
 // its identity, the goal taken apart into its leading quantifiers, the premises
@@ -27,17 +51,22 @@ namespace cppl::driver::detail {
 void describe_goal(const obligations::Program& program, const obligations::ObligationResult& result,
                    ObligationRecord& record);
 
-[[nodiscard]] bool print_json(const std::vector<ObligationRecord>& records, const diagnostics::Engine& engine,
-                              const Options& options, std::ostream& out);
+// What the command reports, as a JSON document: the diagnostics, every claim
+// and the obligations. `cppl explain` lists only the obligations its text would
+// take apart. False when it is to explain one this command did not verify.
+// Defined in result_json.cpp.
+[[nodiscard]] bool print_json(const Results& results, const diagnostics::Engine& engine, const Options& options,
+                              std::ostream& out);
 
-// `cppl prove`: one line per obligation, in the order verified, with its status,
-// what it is, its identity and how it was decided, then a count of each status.
-void print_proof_status(const std::vector<ObligationRecord>& records, std::ostream& out);
+// `cppl prove`: each claim with its obligations beneath it, one line per
+// obligation with its status, what it is, its identity and how it was decided,
+// then a count of each status. A law or a proof is the obligation it states, so
+// that line is its heading; a contract has a heading of its own.
+void print_proof_status(const Results& results, std::ostream& out);
 
 // `cppl explain`: each obligation that is not proven, or the one `selected`
 // names whatever its status, taken apart. False when `selected` names one this
 // command did not verify.
-[[nodiscard]] bool print_explanations(const std::vector<ObligationRecord>& records, const std::string& selected,
-                                      std::ostream& out);
+[[nodiscard]] bool print_explanations(const Results& results, const std::string& selected, std::ostream& out);
 
 } // namespace cppl::driver::detail

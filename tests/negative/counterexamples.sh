@@ -149,7 +149,12 @@ grep -qx "  counterexample: none found" "$run/none.out" ||
     fail "'cppl explain' succeeded for a refused claim"
 grep -qx "  counterexample: the goal is false when x = 4294967295" "$run/max.out" ||
     fail "'cppl explain' did not name the counterexample"
-grep -qx "  hypothesis 1:   Eq<u1>(le:u32(#0, 4294967295:u32), 1:u1)" "$run/max.out" ||
-    fail "'cppl explain' did not name the precondition as a hypothesis"
+grep -qx "  assuming:       x <= 4294967295" "$run/max.out" ||
+    fail "'cppl explain' did not state the precondition as an assumption"
+# The values stand with the obligation they refute, not only in its diagnostic.
+"$CPPL" prove --cppl-json -std=c++20 negative/counterexample_law_at_max.cpp 2> /dev/null |
+    sed -n '/"obligations": \[$/,$p' > "$run/witness.json" || true
+grep -Fq '"value": "4294967295"' "$run/witness.json" ||
+    fail "an obligation's JSON does not carry its counterexample"
 
 echo "refused claims name the values that falsify them, and a counterexample never changes a verdict"

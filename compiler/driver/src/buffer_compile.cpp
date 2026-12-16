@@ -262,6 +262,7 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
     outcome.names = std::move(result.names);
     outcome.verified = result.verified;
     outcome.obligations = std::move(result.obligations);
+    outcome.claims = std::move(result.claims);
     return outcome;
 }
 

@@ -7,6 +7,7 @@ add_library(cppl_driver STATIC
     src/archive.cpp
     src/arguments.cpp
     src/buffer_compile.cpp
+    src/claims.cpp
     src/crash.cpp
     src/dependencies.cpp
     src/domain_preprocessing.cpp
@@ -24,6 +25,7 @@ add_library(cppl_driver STATIC
     src/native_files.cpp
     src/options.cpp
     src/pipeline.cpp
+    src/result_json.cpp
     src/refinement_snapshot_evidence.cpp
     src/refinement_snapshot_vir.cpp
     src/refinement_snapshot_clang.cpp
