@@ -12,7 +12,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <numeric>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <utility>
 #include <variant>
@@ -166,6 +168,83 @@ std::vector<std::optional<k::Term>> values_of(std::span<const k::Type> binders, 
     return values;
 }
 
+// The constraints and disjunctions of a system's own that a certificate draws
+// on: a sum's positions below `stated`, which name the system's constraints
+// whatever was added above them, and the disjunction of each case analysis.
+void drawn_on(const k::ArithmeticCertificate& certificate, std::size_t stated, std::vector<bool>& constraints,
+              std::vector<bool>& disjunctions) {
+    if (const auto* sum = std::get_if<k::FarkasSum>(&certificate.node)) {
+        for (const auto& [position, multiplier] : sum->multipliers) {
+            if (position < stated) {
+                constraints[position] = true;
+            }
+        }
+    } else if (const auto* split = std::get_if<k::IntegerSplit>(&certificate.node)) {
+        drawn_on(*split->at_most_zero, stated, constraints, disjunctions);
+        drawn_on(*split->at_least_one, stated, constraints, disjunctions);
+    } else {
+        const auto& cases = std::get<k::DisjunctionCases>(certificate.node);
+        if (cases.disjunction < disjunctions.size()) {
+            disjunctions[cases.disjunction] = true;
+        }
+        drawn_on(*cases.first, stated, constraints, disjunctions);
+        drawn_on(*cases.second, stated, constraints, disjunctions);
+    }
+}
+
+// Which facts contributed a constraint or disjunction the certificate draws on.
+// A system states its facts in order, so a prefix of them says where each one's
+// part ends. Only the prefixes that separate drawn parts are built.
+class FactsDrawnOn {
+  public:
+    FactsDrawnOn(Refuter& refuter, std::span<const k::Type> binders, std::span<const k::Proposition> facts,
+                 const std::vector<bool>& constraints, const std::vector<bool>& disjunctions)
+        : refuter_(refuter),
+          binders_(binders),
+          facts_(facts),
+          constraints_(constraints),
+          disjunctions_(disjunctions) {}
+
+    // In the facts' order; empty when a prefix has no system.
+    std::vector<std::size_t> indices() {
+        // What the system states past the last fact is the goal's.
+        if (!collect(0, {}, facts_.size() + 1, {constraints_.size(), disjunctions_.size()})) {
+            return {};
+        }
+        return std::move(drawn_);
+    }
+
+  private:
+    using End = Refuter::Extent;
+
+    static bool any(const std::vector<bool>& drawn, std::size_t from, std::size_t to) {
+        return std::ranges::any_of(std::views::iota(from, to), [&](std::size_t position) { return drawn[position]; });
+    }
+
+    bool collect(std::size_t first, End begin, std::size_t last, End end) {
+        if (!any(constraints_, begin.constraints, end.constraints) &&
+            !any(disjunctions_, begin.disjunctions, end.disjunctions)) {
+            return true;
+        }
+        if (last - first == 1) {
+            if (first < facts_.size()) {
+                drawn_.push_back(first);
+            }
+            return true;
+        }
+        const std::size_t middle = first + (last - first) / 2;
+        const auto between = refuter_.extent(binders_, facts_.first(middle));
+        return between && collect(first, begin, middle, *between) && collect(middle, *between, last, end);
+    }
+
+    Refuter& refuter_;
+    std::span<const k::Type> binders_;
+    std::span<const k::Proposition> facts_;
+    const std::vector<bool>& constraints_;
+    const std::vector<bool>& disjunctions_;
+    std::vector<std::size_t> drawn_;
+};
+
 } // namespace
 
 std::size_t Refuter::Hash::operator()(const k::Proposition& proposition) const {
@@ -224,10 +303,12 @@ std::optional<bool> Refuter::truth(Valuation& valuation, const k::Proposition& p
 }
 
 void Refuter::bound() {
-    if (numbers_.size() >= kMaxPropositions || answered_.size() >= kMaxAnswers) {
+    if (numbers_.size() >= kMaxPropositions || answered_.size() >= kMaxAnswers || extents_.size() >= kMaxAnswers) {
         numbers_.clear();
         scopes_.clear();
         answered_.clear();
+        extents_.clear();
+        steps_.clear();
         stated_.reset();
     }
 }
@@ -260,17 +341,22 @@ const std::expected<k::ArithmeticSystem, k::CoreError>& Refuter::stated(std::vec
                                                                         std::span<const k::Proposition> facts,
                                                                         const k::Proposition& goal) {
     if (!stated_ || stated_->question != question) {
-        stated_ =
-            Stated{std::move(question), k::arithmetic_system(context_, facts, goal, k::CoreLimits{}, binders)};
+        stated_ = Stated{std::move(question), k::arithmetic_system(context_, facts, goal, k::CoreLimits{}, binders)};
     }
     return stated_->system;
 }
 
-const std::expected<k::ArithmeticSystem, k::CoreError>& Refuter::system(std::span<const k::Type> binders,
-                                                                        std::span<const k::Proposition> facts,
-                                                                        const k::Proposition& goal) {
+std::optional<Refuter::Extent> Refuter::extent(std::span<const k::Type> binders,
+                                               std::span<const k::Proposition> facts) {
     bound();
-    return stated(question_of(binders, facts, goal), binders, facts, goal);
+    const k::Proposition goal = k::Proposition::falsity();
+    const auto [known, fresh] = extents_.try_emplace(question_of(binders, facts, goal), std::nullopt);
+    if (fresh) {
+        if (const auto system = k::arithmetic_system(context_, facts, goal, k::CoreLimits{}, binders)) {
+            known->second = Extent{system->constraints.size(), system->disjunctions.size()};
+        }
+    }
+    return known->second;
 }
 
 std::optional<k::ArithmeticCertificate> Refuter::refute(std::span<const k::Type> binders,
@@ -298,6 +384,47 @@ std::optional<k::ArithmeticCertificate> Refuter::refute(std::span<const k::Type>
     }
     answer->second = std::move(outcome.certificate);
     return answer->second;
+}
+
+// Which constraints a fact states is read from the system of the facts before
+// it, which the translation states first and in order; the narrower question
+// is searched again, and the wider answer kept if that fails.
+std::optional<Refuter::Step> Refuter::step(std::span<const k::Type> binders, std::span<const k::Proposition> facts,
+                                           const k::Proposition& goal) {
+    bound();
+    if (const auto known = steps_.find(question_of(binders, facts, goal)); known != steps_.end()) {
+        return known->second;
+    }
+    auto certificate = refute(binders, facts, goal);
+    if (!certificate) {
+        return std::nullopt;
+    }
+    // Each question below may forget the numbers of those before it, so this
+    // one is numbered again wherever it is used.
+    const auto& system = stated(question_of(binders, facts, goal), binders, facts, goal);
+    if (!system) {
+        return std::nullopt;
+    }
+    std::vector<bool> constraints(system->constraints.size(), false);
+    std::vector<bool> disjunctions(system->disjunctions.size(), false);
+    drawn_on(*certificate, system->constraints.size(), constraints, disjunctions);
+    Step step{FactsDrawnOn(*this, binders, facts, constraints, disjunctions).indices(), std::move(*certificate)};
+    std::optional<k::ArithmeticCertificate> fewer;
+    if (!step.facts.empty() && step.facts.size() < facts.size()) {
+        std::vector<k::Proposition> narrowed;
+        narrowed.reserve(step.facts.size());
+        for (const std::size_t index : step.facts) {
+            narrowed.push_back(facts[index]);
+        }
+        fewer = refute(binders, narrowed, goal);
+    }
+    if (fewer) {
+        step.certificate = std::move(*fewer);
+    } else {
+        step.facts.resize(facts.size());
+        std::iota(step.facts.begin(), step.facts.end(), std::size_t{0});
+    }
+    return steps_.insert_or_assign(question_of(binders, facts, goal), std::move(step)).first->second;
 }
 
 } // namespace cppl::automation

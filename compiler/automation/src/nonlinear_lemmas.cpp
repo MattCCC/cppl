@@ -1,7 +1,6 @@
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
-#include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -59,153 +58,57 @@ void split(const k::Proposition& proposition, k::ProofTerm evidence, std::vector
 
 namespace {
 
-// The constraints and disjunctions of a system's own that a certificate draws
-// on: a sum's positions below `stated`, which name the system's constraints
-// whatever was added above them, and the disjunction of each case analysis.
-void drawn_on(const k::ArithmeticCertificate& certificate, std::size_t stated, std::vector<bool>& constraints,
-              std::vector<bool>& disjunctions) {
-    if (const auto* sum = std::get_if<k::FarkasSum>(&certificate.node)) {
-        for (const auto& [position, multiplier] : sum->multipliers) {
-            if (position < stated) {
-                constraints[position] = true;
-            }
-        }
-    } else if (const auto* split = std::get_if<k::IntegerSplit>(&certificate.node)) {
-        drawn_on(*split->at_most_zero, stated, constraints, disjunctions);
-        drawn_on(*split->at_least_one, stated, constraints, disjunctions);
-    } else {
-        const auto& cases = std::get<k::DisjunctionCases>(certificate.node);
-        if (cases.disjunction < disjunctions.size()) {
-            disjunctions[cases.disjunction] = true;
-        }
-        drawn_on(*cases.first, stated, constraints, disjunctions);
-        drawn_on(*cases.second, stated, constraints, disjunctions);
-    }
-}
-
-// Which facts contributed a constraint or disjunction the certificate draws on.
-// A system states its facts in order, so a prefix of them says where each one's
-// part ends. Only the prefixes that separate drawn parts are built.
-class FactsDrawnOn {
-  public:
-    FactsDrawnOn(const k::Context& context, std::span<const k::Type> binders, std::span<const k::Proposition> facts,
-                 const std::vector<bool>& constraints, const std::vector<bool>& disjunctions)
-        : context_(context),
-          binders_(binders),
-          facts_(facts),
-          constraints_(constraints),
-          disjunctions_(disjunctions) {}
-
-    // In the facts' order; empty when a prefix has no system.
-    std::vector<std::size_t> indices() {
-        // What the system states past the last fact is the goal's.
-        if (!collect(0, {}, facts_.size() + 1, {constraints_.size(), disjunctions_.size()})) {
-            return {};
-        }
-        return std::move(drawn_);
-    }
-
-  private:
-    struct End {
-        std::size_t constraints = 0;
-        std::size_t disjunctions = 0;
-    };
-
-    std::optional<End> end_of(std::size_t count) const {
-        const auto system =
-            k::arithmetic_system(context_, facts_.first(count), k::Proposition::falsity(), k::CoreLimits{}, binders_);
-        if (!system) {
-            return std::nullopt;
-        }
-        return End{system->constraints.size(), system->disjunctions.size()};
-    }
-
-    static bool any(const std::vector<bool>& drawn, std::size_t from, std::size_t to) {
-        return std::ranges::any_of(std::views::iota(from, to), [&](std::size_t position) { return drawn[position]; });
-    }
-
-    bool collect(std::size_t first, End begin, std::size_t last, End end) {
-        if (!any(constraints_, begin.constraints, end.constraints) &&
-            !any(disjunctions_, begin.disjunctions, end.disjunctions)) {
-            return true;
-        }
-        if (last - first == 1) {
-            if (first < facts_.size()) {
-                drawn_.push_back(first);
-            }
-            return true;
-        }
-        const std::size_t middle = first + (last - first) / 2;
-        const auto between = end_of(middle);
-        return between && collect(first, begin, middle, *between) && collect(middle, *between, last, end);
-    }
-
-    const k::Context& context_;
-    std::span<const k::Type> binders_;
-    std::span<const k::Proposition> facts_;
-    const std::vector<bool>& constraints_;
-    const std::vector<bool>& disjunctions_;
-    std::vector<std::size_t> drawn_;
+// The facts linear arithmetic reads, each once; none where they are more than
+// one step may restate.
+struct Offered {
+    std::vector<const Known*> facts;
+    std::vector<k::Proposition> propositions;
 };
+
+std::optional<Offered> offered_of(std::span<const Known> facts) {
+    Offered offered;
+    for (const Known& fact : facts) {
+        if (!std::holds_alternative<k::Eq>(fact.proposition.node) ||
+            std::ranges::contains(offered.propositions, fact.proposition)) {
+            continue;
+        }
+        offered.propositions.push_back(fact.proposition);
+        offered.facts.push_back(&fact);
+    }
+    if (offered.facts.size() > k::CoreLimits{}.max_arithmetic_facts) {
+        return std::nullopt;
+    }
+    return offered;
+}
 
 } // namespace
 
-// The facts a step is given are kept only where its certificate draws on
-// them. Each carries its own evidence, a lemma's whole proof among them, so a
+bool follows(Refuter& refuter, std::span<const k::Type> binders, std::span<const Known> facts,
+             const k::Proposition& goal) {
+    const auto offered = offered_of(facts);
+    return offered && refuter.refute(binders, offered->propositions, goal).has_value();
+}
+
+// Each fact carries its own evidence, a lemma's whole proof among them, so a
 // step that restated every fact in scope would copy every proof into every
-// step. Which constraints a fact states is read from the system of the facts
-// before it, which the translation states first and in order; the narrower
-// step is searched again, and the wider one kept if that fails.
+// step; `Refuter::step` names those its certificate draws on.
 std::optional<k::ProofTerm> linear(Refuter& refuter, std::span<const k::Type> binders, std::span<const Known> facts,
                                    const k::Proposition& goal) {
-    std::vector<const Known*> offered;
-    std::vector<k::Proposition> propositions;
-    for (const Known& fact : facts) {
-        if (!std::holds_alternative<k::Eq>(fact.proposition.node) ||
-            std::ranges::contains(propositions, fact.proposition)) {
-            continue;
-        }
-        propositions.push_back(fact.proposition);
-        offered.push_back(&fact);
-    }
-    if (offered.size() > k::CoreLimits{}.max_arithmetic_facts) {
+    const auto offered = offered_of(facts);
+    if (!offered) {
         return std::nullopt;
     }
-    auto certificate = refuter.refute(binders, propositions, goal);
-    if (!certificate) {
+    auto step = refuter.step(binders, offered->propositions, goal);
+    if (!step) {
         return std::nullopt;
-    }
-    const auto& system = refuter.system(binders, propositions, goal);
-    if (!system) {
-        return std::nullopt;
-    }
-    std::vector<bool> constraints(system->constraints.size(), false);
-    std::vector<bool> disjunctions(system->disjunctions.size(), false);
-    drawn_on(*certificate, system->constraints.size(), constraints, disjunctions);
-    const std::vector<std::size_t> needed =
-        FactsDrawnOn(refuter.context(), binders, propositions, constraints, disjunctions).indices();
-    if (!needed.empty() && needed.size() < propositions.size()) {
-        std::vector<k::Proposition> narrowed;
-        narrowed.reserve(needed.size());
-        for (const std::size_t index : needed) {
-            narrowed.push_back(propositions[index]);
-        }
-        if (auto fewer = refuter.refute(binders, narrowed, goal)) {
-            std::vector<k::ArithmeticFact> used;
-            used.reserve(needed.size());
-            for (const std::size_t index : needed) {
-                used.push_back(
-                    k::ArithmeticFact{offered[index]->proposition, k::Box<k::ProofTerm>{offered[index]->evidence}});
-            }
-            return k::ProofTerm::linear_arithmetic(std::move(used), std::move(*fewer));
-        }
     }
     std::vector<k::ArithmeticFact> used;
-    used.reserve(offered.size());
-    for (const Known* fact : offered) {
-        used.push_back(k::ArithmeticFact{fact->proposition, k::Box<k::ProofTerm>{fact->evidence}});
+    used.reserve(step->facts.size());
+    for (const std::size_t index : step->facts) {
+        const Known& fact = *offered->facts[index];
+        used.push_back(k::ArithmeticFact{fact.proposition, k::Box<k::ProofTerm>{fact.evidence}});
     }
-    return k::ProofTerm::linear_arithmetic(std::move(used), std::move(*certificate));
+    return k::ProofTerm::linear_arithmetic(std::move(used), std::move(step->certificate));
 }
 
 std::optional<k::ProofTerm> establish(Refuter& refuter, std::span<const k::Type> binders, std::span<const Known> facts,

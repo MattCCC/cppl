@@ -197,4 +197,31 @@ grep -Eq '^Function contracts proven: +1$' "$run/within.log" ||
     fail "the contract within the bound is not reported proven" "$run/within.log"
 "$run/within" || fail "the program within the bound does not compute what its contract states"
 
+# A false claim of a member shifted by an unknown count, whose divisor the core
+# selects among 32 powers of two: the search for a bound on the quotient fails
+# under every case of that selection, within the same cap. Before C++20 the claim
+# its twin makes verifies; from C++20 the shift rounds down, which the search
+# does not carry through a member.
+shifted_member() {
+    cat <<CPP
+struct Sample { unsigned short value; };
+verified void f(Sample& sample, int count)
+    expects (sample.value == 0u && count == 1)
+    ensures (sample.value == $1)
+{
+    sample.value = static_cast<unsigned short>(sample.value >> count);
+}
+CPP
+}
+for standard in c++17 c++20 c++23; do
+    refuse "shifted_member_${standard//+/}" "$standard" \
+        "error [kernel-rejection]: return path 'f path 1' does not satisfy its contract" < <(shifted_member 1u)
+done
+shifted_member 0u > "$run/shifted_member_twin.cpp"
+capped "$CPPL" -std=c++17 --cppl-trust-report -c "$run/shifted_member_twin.cpp" -o "$run/shifted_member_twin.o" \
+    > "$run/shifted_member_twin.log" 2>&1 ||
+    fail "a true claim of a shifted member was not verified" "$run/shifted_member_twin.log"
+grep -Eq '^Function contracts proven: +1$' "$run/shifted_member_twin.log" ||
+    fail "a true claim of a shifted member is not reported proven" "$run/shifted_member_twin.log"
+
 echo 'shift and bitwise terms past the bound are refused before they are built, never by a crash'

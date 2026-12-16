@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <iterator>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -191,7 +192,7 @@ class Search {
         }
         const k::Term zero = k::Term::literal(type, 0);
         const auto established = [&](const k::Term& lhs, const k::Term& rhs) {
-            return detail::linear(refuter_, binders_, facts_, detail::at_most(type, lhs, rhs)).has_value();
+            return detail::follows(refuter_, binders_, facts_, detail::at_most(type, lhs, rhs));
         };
         const bool nonnegative = established(zero, quotient.dividend);
         if (!nonnegative && !established(quotient.dividend, zero)) {
@@ -202,15 +203,19 @@ class Search {
             return facts_.size() < k::CoreLimits{}.max_arithmetic_facts &&
                    suppose(row, type, {quotient.dividend, lesser, greater});
         };
+        // A literal at most the divisor is so with every lesser one, and one at
+        // least it with every greater.
         const std::vector<k::Wide> literals = divisors(type);
-        for (const k::Wide value : std::views::reverse(literals)) {
-            if (ordered(k::Term::literal(type, value), quotient.divisor)) {
-                break;
-            }
+        const auto above = std::ranges::partition_point(
+            literals, [&](k::Wide value) { return established(k::Term::literal(type, value), quotient.divisor); });
+        if (above != literals.begin()) {
+            ordered(k::Term::literal(type, *std::prev(above)), quotient.divisor);
         }
-        for (const k::Wide value : literals) {
-            if (ordered(quotient.divisor, k::Term::literal(type, value))) {
-                break;
+        if (established(k::Term::literal(type, 1), quotient.divisor)) {
+            const auto least = std::ranges::partition_point(
+                literals, [&](k::Wide value) { return !established(quotient.divisor, k::Term::literal(type, value)); });
+            if (least != literals.end()) {
+                ordered(quotient.divisor, k::Term::literal(type, *least));
             }
         }
         for (const Quotient& other : all) {
