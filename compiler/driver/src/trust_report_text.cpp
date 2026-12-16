@@ -374,6 +374,10 @@ void print_trust_report(const Options& options, const TrustSummary& summary) {
     // that it links that object (SPEC.md BIND-005).
     if (summary.imports.empty()) {
         std::cout << "Implementation binding:      no imported contract is relied on\n";
+    } else if (summary.link.has_value()) {
+        std::cout << "Implementation binding:      validated; " << summary.imports.size()
+                  << " imported contracts are relied on, each bound to an input this command links, under what its "
+                     "link binding report assumes (SPEC.md BIND-004, BIND-007, BIND-008)\n";
     } else {
         std::cout << "Implementation binding:      conditional; " << summary.imports.size()
                   << " imported contracts are relied on pending link validation: each holds of the program only "

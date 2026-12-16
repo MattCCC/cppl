@@ -67,9 +67,19 @@ struct BoundRecord {
     bool exported = true;    // whether the input exports the symbol; else only its own code calls it
 };
 
+// An input of a link that the same command compiled (one_step_link.hpp): the
+// object at `argument`, its place in Options::arguments, the source it was
+// compiled from, and every record of another unit the claims of its unit rest
+// on, which no interface states.
+struct CompiledInput {
+    std::size_t argument = 0;
+    std::string source;
+    std::vector<artifact::Dependency> relies;
+};
+
 // An input a link names as a file, as validation read it.
 struct LinkedInput {
-    std::string argument; // as the command names it
+    std::string argument; // as the command names it: the source of an object it compiled itself
     source::Digest digest;
     NativeKind kind = NativeKind::Object;
 };
@@ -87,6 +97,7 @@ struct LinkBinding {
     std::vector<BoundInterface> interfaces; // the imported interfaces, each bound to an input
     std::vector<BoundRecord> records;       // every record they hold, each checked
     std::size_t relied = 0;                 // the records their units' claims rest on, each among those
+    std::size_t compiled = 0;               // the inputs the same command compiled, whose claims are among those
 };
 
 // Checks, before a link cppl drives runs, every interface it imports and every
@@ -96,10 +107,18 @@ struct LinkBinding {
 // is one of the objects its interface names; each record relied on is recorded
 // by one of them; and each record they hold is defined, by its symbol, by the
 // input it is bound to, in an archive by the member it is bound to, and by no
-// other input or member of the link. Every failure is returned, each as a
-// message; nothing is linked when there is one.
-[[nodiscard]] std::expected<LinkBinding, std::vector<std::string>> validate_link(const Options& options,
-                                                                                 SymbolReader& symbols);
+// other input or member of the link. The inputs in `compiled` are objects the same
+// command compiled: each is checked as any input is, the records its unit's
+// claims rest on as those an interface names are, and each is named by its
+// source. Every failure is returned, each as a message; nothing is linked when
+// there is one.
+[[nodiscard]] std::expected<LinkBinding, std::vector<std::string>> validate_link(
+    const Options& options, SymbolReader& symbols, const std::vector<CompiledInput>& compiled = {});
+
+// As `validate_link`, with every failure printed as an error; nothing is
+// returned when there is one.
+[[nodiscard]] std::optional<LinkBinding> validate_or_report(const Options& options, SymbolReader& symbols,
+                                                            const std::vector<CompiledInput>& compiled = {});
 
 // The text report of what a link established and what it assumes.
 void print_link_binding(const LinkBinding& binding, std::ostream& out);

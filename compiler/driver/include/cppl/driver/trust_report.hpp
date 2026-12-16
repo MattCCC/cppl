@@ -40,6 +40,15 @@ struct ReportedAssumption {
     bool used = false;
 };
 
+// What the link of a command that compiles and links established of the
+// records it imports: each is bound to an input the link names (SPEC.md
+// BIND-004 to BIND-006).
+struct LinkValidation {
+    std::size_t records = 0; // every record the imported interfaces hold
+    std::size_t relied = 0;  // those a claim of a linked unit rests on
+    std::size_t loaded = 0;  // those bound to a shared library, whose loaded file is assumed (BIND-007)
+};
+
 // Everything a compile of one or more units proved, assumed and left to
 // runtime, unit by unit in the order the units were given.
 struct TrustSummary {
@@ -71,6 +80,10 @@ struct TrustSummary {
     // claim rests on a contract they record. Their provenance is
     // unauthenticated either way (TRUST.md TCB-XTU-007, TCB-XTU-010).
     std::size_t interfaces_imported = 0;
+    // What the command's own link established of the imported records. Absent
+    // when it links nothing, and then what it relies on is conditional
+    // (SPEC.md BIND-005).
+    std::optional<LinkValidation> link;
     // Every runtime validation site of a proven contract (SPEC.md
     // RUNTIMECHECK-013).
     std::vector<obligations::RuntimeCheck> runtime_sites;

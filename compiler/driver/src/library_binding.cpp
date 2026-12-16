@@ -310,13 +310,8 @@ int run_bound_link(const Options& options, const std::optional<LibraryOutput>& l
         return 1;
     }
     SymbolReader symbols(scratch.path());
-    const std::expected<LinkBinding, std::vector<std::string>> binding = validate_link(options, symbols);
-    if (!binding) {
-        for (const std::string& failure : binding.error()) {
-            std::cerr << "cppl: error: " << failure << "\n";
-        }
-        std::cerr << "cppl: note: a link relies on a record only where it links the object or library the record is "
-                     "bound to (SPEC.md BIND-004)\n";
+    const std::optional<LinkBinding> binding = validate_or_report(options, symbols);
+    if (!binding.has_value()) {
         return 1;
     }
     const std::string refusal = "cppl: error: '--cppl-emit-interface' binds the records of the units a library is "
