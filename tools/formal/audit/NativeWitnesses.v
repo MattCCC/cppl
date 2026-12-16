@@ -2,10 +2,10 @@
    that its premises can be met, that every outcome and every rule is reached,
    and that the specification says something. Rows are those of CheckRows.v,
    the kernel's rule table as data. *)
-From Stdlib Require Import List ZArith Bool.
+From Stdlib Require Import List ZArith Bool Lia.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear KernelFuel Consistency EvidenceReplay
   NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxMachine NativeKernelProgram
-  NativeKernelEncoding NativeRecursiveLifetime KernelEntry NativeObligations CheckRows FactRows.
+  NativeKernelEncoding NativeCxxLogic NativeKernelInterface NativeRecursiveLifetime KernelEntry NativeObligations CheckRows FactRows.
 From CppL Require NativeBudget NativePolynomialBuilder NativeRecursiveBuilder.
 Import ListNotations.
 
@@ -78,13 +78,18 @@ Definition same : prop := PEq byte (Lit 8 false 0) (Lit 8 false 0).
 Definition different : prop := PEq byte (Lit 8 false 0) (Lit 8 false 1).
 Lemma empty_is_empty : context_of [] empty_context.
 Proof. split; reflexivity. Qed.
+Lemma empty_fits : context_fits [].
+Proof. split; [reflexivity|exact I]. Qed.
+Lemma nothing_below : forall n, below n [].
+Proof. intros n a c H. discriminate H. Qed.
 Lemma declared_fit : fits_limits declared_limits.
 Proof. vm_compute. repeat split; discriminate. Qed.
 Lemma same_fits : fits_prop (native_of_prop same) /\ fits_prop (native_of_prop different) /\ fits_evid (native_of_evid ERefl).
 Proof. vm_compute. repeat split; discriminate. Qed.
 Lemma plain_same_callable : callable (plain_call same ERefl).
 Proof.
-  destruct same_fits as [A [_ E]]. split; [apply empty_is_empty|]. split; [exact A|]. split; [exact E|].
+  destruct same_fits as [A [_ E]]. split; [apply nothing_below|]. split; [exact empty_fits|].
+  split; [apply empty_is_empty|]. split; [exact A|]. split; [exact E|].
   split; [apply declared_fit|]. repeat split.
 Qed.
 Theorem accepts_somewhere : acceptance_reachable.
@@ -92,7 +97,8 @@ Proof. exists (plain_call same ERefl). eexists. split; [apply plain_same_callabl
 Theorem refuses_somewhere : rejection_reachable.
 Proof.
   exists (plain_call different ERefl). split; [|vm_compute; reflexivity].
-  destruct same_fits as [_ [A E]]. split; [apply empty_is_empty|]. split; [exact A|]. split; [exact E|].
+  destruct same_fits as [_ [A E]]. split; [apply nothing_below|]. split; [exact empty_fits|].
+  split; [apply empty_is_empty|]. split; [exact A|]. split; [exact E|].
   split; [apply declared_fit|]. repeat split.
 Qed.
 
@@ -100,29 +106,38 @@ Definition object (a : nat) : place := Place a None [].
 Definition held (P : prop) (e : evid certificate) : state :=
   State ([(0, Cell 0 (enc_context [] None)); (1, Cell 0 (enc_of_prop P)); (2, Cell 0 (enc_evid (native_of_evid e)));
          (3, Cell 0 (enc_limits declared_limits))]%nat) 4.
-Definition call_by_reference (refused : nat -> bool) (P : prop) (e : evid certificate) : call :=
+Definition call_by_reference (refused : nat -> nat -> bool) (P : prop) (e : evid certificate) : call :=
   Call refused (Z.to_nat 20000) (held P e) [] None empty_context (native_of_prop P) (native_of_evid e) declared_limits
     (RLoc (object 0)) (RLoc (object 1)) (RLoc (object 2)) (RLoc (object 3)).
 Lemma by_reference_callable : forall refused P e, fits_prop (native_of_prop P) -> fits_evid (native_of_evid e) ->
+  NativeKernelRequests.realizable (enc_prop (native_of_prop P)) -> NativeKernelRequests.realizable (enc_evid (native_of_evid e)) ->
   callable (call_by_reference refused P e).
 Proof.
-  intros refused P e A E. split; [apply empty_is_empty|]. split; [exact A|]. split; [exact E|].
-  split; [apply declared_fit|]. repeat split.
+  intros refused P e A E RP RE. split.
+  { intros a c H. cbn in *. destruct a as [|[|[|[|a]]]]; [lia..|discriminate H]. }
+  split; [exact empty_fits|]. split; [apply empty_is_empty|]. split; [exact A|]. split; [exact E|].
+  split; [apply declared_fit|]. do 5 (split; [repeat split|]). split; [exact RP|]. split; [exact RE|]. repeat split.
 Qed.
+Lemma same_realizable : NativeKernelRequests.realizable (enc_prop (native_of_prop same)) /\
+  NativeKernelRequests.realizable (enc_evid (native_of_evid ERefl)).
+Proof. vm_compute. repeat split. Qed.
 (* A goal the published copy of which needs storage. *)
 Definition every_byte : prop := PAll byte (PEq byte (Var 0) (Var 0)).
 Lemma every_byte_fits : fits_prop (native_of_prop every_byte) /\ fits_evid (native_of_evid (EAllI byte ERefl)).
 Proof. vm_compute. repeat split; discriminate. Qed.
+Lemma every_byte_realizable : NativeKernelRequests.realizable (enc_prop (native_of_prop every_byte)) /\
+  NativeKernelRequests.realizable (enc_evid (native_of_evid (EAllI byte ERefl))).
+Proof. vm_compute. repeat split. Qed.
 Theorem accepts_by_reference : acceptance_reachable_by_reference.
 Proof.
-  destruct same_fits as [A [_ E]]. exists (call_by_reference (fun _ => false) same ERefl). eexists.
-  split; [exact (by_reference_callable _ _ _ A E)|].
+  destruct same_fits as [A [_ E]]. exists (call_by_reference (fun _ _ => false) same ERefl). eexists.
+  split; [exact (by_reference_callable _ _ _ A E (proj1 same_realizable) (proj2 same_realizable))|].
   split; [vm_compute; reflexivity|]. repeat constructor; eexists; reflexivity.
 Qed.
 Theorem runs_out_of_memory_somewhere : exhaustion_reachable.
 Proof.
-  destruct every_byte_fits as [A E]. exists (call_by_reference (fun _ => true) every_byte (EAllI byte ERefl)). eexists.
-  split; [exact (by_reference_callable _ _ _ A E)|]. vm_compute. reflexivity.
+  destruct every_byte_fits as [A E]. exists (call_by_reference (fun _ _ => true) every_byte (EAllI byte ERefl)). eexists.
+  split; [exact (by_reference_callable _ _ _ A E (proj1 every_byte_realizable) (proj2 every_byte_realizable))|]. vm_compute. reflexivity.
 Qed.
 
 Theorem falsity_holds_nowhere : falsity_is_false.

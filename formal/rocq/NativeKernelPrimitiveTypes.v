@@ -4,7 +4,7 @@ From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser
   NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
-  NativeKernelInterface NativeKernelTerms NativeKernelDescriptions NativeKernelContext.
+  NativeKernelInterface NativeKernelTerms NativeKernelDescriptions NativeKernelContext NativeKernelSizes.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -87,14 +87,14 @@ Lemma bool_type_compares : forall T, ty_fits T ->
     (encode_native_type T = RawInt 1 1).
 Proof. intros T HT. apply (ty_compares_any T (RawInt 1 1)); [exact HT | cbn; unfold fits_width, fits_byte; lia]. Qed.
 #[local] Hint Resolve int_type_compares bool_type_compares : comparisons.
-Lemma describe_int_type_spec : forall refuse fuel a w s M n, below n M ->
+Lemma describe_int_type_spec : forall refuse a w s M n, below n M ->
   gives M a (VObj C_Type [(F_node, VAlt 0 (enc_int w s))]) -> fits_width w -> fits_byte s ->
-  pure (kernel refuse fuel (type_function "describe" 3) [a]) M n some_text only_allocation.
-Proof. intros. eapply (describe_any_type_spec _ _ _ (RawInt w s)); eauto. cbn; auto. Qed.
-Lemma describe_bool_type_spec : forall refuse fuel a M n, below n M ->
+  pure (kernel refuse (type_function "describe" 3) [a]) M n some_text only_allocation.
+Proof. intros. eapply (describe_any_type_spec _ _ (RawInt w s)); eauto. cbn; auto. Qed.
+Lemma describe_bool_type_spec : forall refuse a M n, below n M ->
   gives M a (VObj C_Type [(F_node, VAlt 0 (VObj C_IntType [(F_width, VInt (KU 16) 1); (F_signedness, VEnum E_Signedness 1)]))]) ->
-  pure (kernel refuse fuel (type_function "describe" 3) [a]) M n some_text only_allocation.
-Proof. intros. eapply (describe_any_type_spec _ _ _ (RawInt 1 1)); eauto. cbn; unfold fits_width, fits_byte; lia. Qed.
+  pure (kernel refuse (type_function "describe" 3) [a]) M n some_text only_allocation.
+Proof. intros. eapply (describe_any_type_spec _ _ (RawInt 1 1)); eauto. cbn; unfold fits_width, fits_byte; lia. Qed.
 #[local] Hint Resolve describe_int_type_spec describe_bool_type_spec : kernel_specs.
 
 (* A variable decided to be a numeral, and decisions on numerals that fail. *)
@@ -163,9 +163,11 @@ Ltac fix_goal_numbers :=
     change (Z.of_nat v mod 18446744073709551616)%Z with z end.
 Ltac prim_invariant :=
   fix_goal_numbers;
-  lazymatch goal with |- exists _ _, _ /\ _ /\ _ /\ State ((_, Cell _ (VInt _ ?v)) :: _) ?n2 = _ =>
+  lazymatch goal with |- exists _, _ /\ exists _ _, _ /\ _ /\ _ /\ _ /\ State ((_, Cell _ (VInt _ ?v)) :: _) ?n2 = _ =>
     let i := lazymatch v with (Z.of_nat ?i + 1)%Z => i | _ => let z := eval vm_compute in (Z.to_nat v - 1) in z end in
-    exists (S i), n2; split; [lia|]; split; [|split; [lia | repeat f_equal; first [reflexivity | lia]]];
+    match goal with Hp : forall j t, j < i -> nth_error ?ts j = Some t -> _ |- _ =>
+      exists (List.length ts - S i); split; [lia|] end;
+    exists (S i), n2; split; [lia|]; split; [lia|]; split; [|split; [lia | repeat f_equal; first [reflexivity | lia]]];
     let j := fresh "j" in let tj := fresh "tj" in let Lj := fresh "Lj" in let Ej := fresh "Ej" in
     intros j tj Lj Ej; destruct (Nat.eq_dec j i) as [->|];
     [ lazymatch type of Ej with nth_error ?l _ = _ =>
@@ -213,21 +215,22 @@ Ltac convert_close :=
   eapply convert_typed; [eassumption | eassumption | unfold fits_width; lia | eassumption | eassumption].
 
 Ltac prim_loop :=
-  lazymatch goal with |- wp (repeat _ _ _ _) _ _ (State ((?x, Cell ?g (VInt (KU 64) _)) :: ?R) ?k) =>
+  lazymatch goal with |- wp (repeat _ _ _) _ _ (State ((?x, Cell ?g (VInt (KU 64) _)) :: ?R) ?k) =>
     match goal with
     | Fq : fetch _ _ = Some (VObj 67%positive [(183%positive, VEnum _ (Z.of_nat ?op)); (100%positive, enc_int ?w ?s); (182%positive, VVec _ (map enc_term ?ts))]),
       Sg : sign_of ?s = Some ?bs, Hds : context_fits ?ds, Gb : span_shows _ _ (map enc_ty (rev ?G)) |- _ =>
-    eapply (wp_repeat (fun st => exists i k', i <= List.length ts /\
+    eapply (wp_repeat (fun v st => exists i k', v = List.length ts - i /\ i <= List.length ts /\
       (forall j t, j < i -> nth_error ts j = Some t -> typed (signature_of ds) G t (prim_argument op (TInt w bs) j)) /\
-      k <= k' /\ st = State ((x, Cell g (VInt (KU 64) (Z.of_nat i))) :: R) k'));
-    [exists 0; eexists; split; [lia|]; split; [intros; lia|]; split; [|reflexivity]; lia |
-     let st := fresh "st" in let i := fresh "i" in let k' := fresh "k" in let Hi := fresh "Hi" in
-     let Hp := fresh "Hp" in let Hk := fresh "Hk" in intros st (i & k' & Hi & Hp & Hk & ->)] end
+      k <= k' /\ st = State ((x, Cell g (VInt (KU 64) (Z.of_nat i))) :: R) k') _ _ _ _ _ (List.length ts));
+    [exists 0; eexists; split; [lia|]; split; [lia|]; split; [intros; lia|]; split; [|reflexivity]; lia |
+     let v := fresh "v" in let st := fresh "st" in let i := fresh "i" in let k' := fresh "k" in let Hi := fresh "Hi" in
+     let Hp := fresh "Hp" in let Hk := fresh "Hk" in intros v st (i & k' & -> & Hi & Hp & Hk & ->)] end
   end.
 
-Lemma type_of_prim : forall refuse fuel o w s ts, impl_promise refuse fuel -> impl_case refuse (S fuel) (NPrim o w s ts).
+Lemma type_of_prim : forall refuse jb o w s ts, impl_promise refuse jb -> native_term_size (NPrim o w s ts) <= jb ->
+  impl_case refuse (NPrim o w s ts).
 Proof.
-  intros refuse fuel o w s ts IH. pose proof IH as IHt. unfold impl_promise, impl_case in IHt. start_impl.
+  intros refuse jb o w s ts IHt Hsize. unfold impl_promise in IHt. start_impl.
   destruct (admit_native_type (RawInt w s)) as [U|] eqn:A; [|crun; try too_deep; leave; errors].
   destruct (admitted_int _ _ _ A) as (bs & Sg & -> & Ok & Ee).
   prun. all: try too_deep. all: try (leave; errors). all: try (exfalso; rewrite ?length_map in *; lia).
@@ -245,41 +248,45 @@ Section Typing.
 Hypothesis float_literal_type_ok : float_literal_type_refines.
 Hypothesis float_primitive_type_ok : float_primitive_type_refines.
 
-Lemma type_of_impl_spec : forall refuse fuel, impl_promise refuse fuel.
+Lemma type_of_impl_below : forall refuse j, impl_promise refuse j.
 Proof.
-  intros refuse fuel. induction fuel as [|fuel IH]; intros t.
-  - intros a b c d z ds r G L M n. intros. unfold pure. cbn [kernel]. apply wp_diverge.
-  - destruct t as [i | w s v | dd ts | o w s ts | D i ts | D ts | Fm bb | o T ts].
-    + apply type_of_var.
-    + apply type_of_literal.
-    + apply type_of_call, IH.
-    + apply type_of_prim, IH.
-    + apply type_of_projection, IH.
-    + apply type_of_element, IH.
-    + eapply type_of_float_literal; eauto.
-    + eapply type_of_float_prim; eauto.
+  intros refuse. induction j as [|j IH];
+    intros t a b c d l z ds r G L M n B Ga Hds Gb HGl HG Gc Ht Gd HL Hdk Z; [lia|].
+  assert (C : impl_case refuse t); [|exact (C a b c d l z ds r G L M n B Ga Hds Gb HGl HG Gc Ht Gd HL Hdk)].
+  clear a b c d l z ds r G L M n B Ga Hds Gb HGl HG Gc Ht Gd HL Hdk. cbn [native_term_size] in Z.
+  destruct t as [i | w s v | dd ts | o w s ts | D i ts | D ts | Fm bb | o T ts].
+  - apply type_of_var.
+  - apply type_of_literal.
+  - apply (type_of_call _ j); [exact IH | lia].
+  - apply (type_of_prim _ j); [exact IH | lia].
+  - apply (type_of_projection _ j); [exact IH | lia].
+  - apply (type_of_element _ j); [exact IH | lia].
+  - eapply type_of_float_literal; eauto.
+  - eapply type_of_float_prim with (jb := j); first [assumption | exact IH | cbn [native_term_size] in *; lia].
 Qed.
+Lemma type_of_impl_spec : forall refuse t, impl_case refuse t.
+Proof. intros refuse t. unfold impl_case. intros. eapply (type_of_impl_below refuse (S (native_term_size t))); eauto. Qed.
 
-Lemma type_of_impl_rule : forall refuse fuel t a b c d l z ds r G L M n,
+Lemma type_of_impl_rule : forall refuse t a b c d l z ds r G L M n,
   below n M -> gives M a (enc_context ds r) -> context_fits ds ->
   span_shows M b (map enc_ty (rev G)) -> fits_size (List.length G) -> every ty_fits G ->
   gives M c (enc_term t) -> fits_term t -> gives M d (enc_limits L) -> limits_fit L -> depth_kind l z ->
-  pure (kernel refuse fuel (context_function "type_of_impl" 0) [a; b; c; d; RVal (VInt l z)]) M n
+  pure (kernel refuse (context_function "type_of_impl" 0) [a; b; c; d; RVal (VInt l z)]) M n
     (expects (RClass C_Type) enc_ty (typed (signature_of ds) G t)) only_allocation.
-Proof. intros refuse fuel t. exact (type_of_impl_spec refuse fuel t). Qed.
+Proof. intros refuse t. exact (type_of_impl_spec refuse t). Qed.
 #[local] Hint Resolve type_of_impl_rule : kernel_specs.
 
 (* type_of: the locals are a span, or a vector the caller names. *)
-Lemma type_of_spec : forall refuse fuel a b c d ds r G t L M n,
+Lemma type_of_spec : forall refuse a b c d ds r G t L M n,
   below n M -> gives M a (enc_context ds r) -> context_fits ds -> span_shows M b (map enc_ty (rev G)) ->
   fits_size (List.length G) -> every ty_fits G -> gives M c (enc_term t) -> fits_term t ->
   gives M d (enc_limits L) -> limits_fit L ->
-  pure (kernel refuse fuel (context_function "type_of" 0) [a; b; c; d]) M n
+  pure (kernel refuse (context_function "type_of" 0) [a; b; c; d]) M n
     (expects (RClass C_Type) enc_ty (typed (signature_of ds) G t)) only_allocation.
 Proof.
-  intros refuse fuel a b c d ds r G t L M n B Ga Hds Gb HGl HG Gc Ht Gd HL.
+  intros refuse a b c d ds r G t L M n B Ga Hds Gb HGl HG Gc Ht Gd HL.
   pose proof HL as HL'. destruct HL' as (HL1 & HL2 & HL3 & HL4 & HL5 & HL6). numerals.
-  enter. bind. apply (pure_span _ _ _ (map enc_ty (rev G))); [below_tac | eapply span_shows_extends; eauto |].
+  enter. bind. apply (pure_span_arg _ _ _ (map enc_ty (rev G))); [below_tac | eapply span_shows_extends; eauto |].
   intros sp f t0 before after M2 p2 n2 Fsp Lb B2 L2 X2 F2. repeat bind. shapes. known_members. numerals.
   crun. all: try (leave; errors). all: try (leave; left; eexists; split; [reflexivity | assumption]).
 Qed.
@@ -287,15 +294,15 @@ Qed.
 (* The type checker as NativeKernelInterface states it, for locals that are a
    span or a vector the caller names: the machine has no conversion of a
    temporary vector to a span. *)
-Lemma type_of_spans_refines : forall refuse fuel a b c d ds G t L M n,
+Lemma type_of_spans_refines : forall refuse a b c d ds G t L M n,
   below n M -> context_at M a ds -> locals_at M b G -> (forall t ws, b <> RVal (VVec t ws)) ->
   gives M c (enc_term t) -> fits_term t -> limits_at M d L ->
-  pure (kernel refuse fuel (context_function "type_of" 0) [a; b; c; d]) M n
+  pure (kernel refuse (context_function "type_of" 0) [a; b; c; d]) M n
     (expects (RClass C_Type) enc_ty (fun T => ty_fits T /\
        exists u, term_of_native t = Some u /\ type_of (signature_of ds) G u = Some T)) only_allocation.
 Proof.
-  intros refuse fuel a b c d ds G t L M n B (Hds & r & Ga) (Gl & HG & Sb) Nb Gc Ht (HL & Gd).
-  exact (type_of_spec refuse fuel a b c d ds r G t L M n B Ga Hds (conj Sb Nb) Gl HG Gc Ht Gd HL).
+  intros refuse a b c d ds G t L M n B (Hds & r & Ga) (Gl & HG & Sb) Nb Gc Ht (HL & Gd).
+  exact (type_of_spec refuse a b c d ds r G t L M n B Ga Hds (conj Sb Nb) Gl HG Gc Ht Gd HL).
 Qed.
 
 End Typing.

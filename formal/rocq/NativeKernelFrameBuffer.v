@@ -5,7 +5,7 @@
    of allocation failure. *)
 From Stdlib Require Import ZArith List String Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
-  NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxHeap NativeCxxHeapLogic.
+  NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxDepth NativeCxxHeap NativeCxxHeapLogic NativeCxxHeapDepth.
 Import ListNotations.
 Local Open Scope exec_scope.
 
@@ -36,16 +36,16 @@ Definition s_size := Eval vm_compute in kernel_sym "size_".
 Definition s_capacity := Eval vm_compute in kernel_sym "capacity_".
 
 (* FrameBuffer<T> for an element type t with sizeof(T) = width. *)
-Definition frame_run (refuse : nat -> bool) (t : rty) (width : Z) : nat -> positive -> list rv -> exec rv :=
+Definition frame_run (refuse : nat -> nat -> bool) (t : rty) (width : Z) : positive -> list rv -> exec rv :=
   heap_run kernel_program kernel_names kernel_layout refuse [("T"%string, t)] width natural_order kernel_functions.
 
-Lemma heap_run_step : forall P N l r inst w less fs fuel i args,
-  heap_run P N l r inst w less fs (S fuel) i args =
-  match table_lookup i fs with
-  | Some f => hrun P N l r inst w less fs (heap_run P N l r inst w less fs fuel) fuel f args
-  | None => undefined
-  end.
-Proof. reflexivity. Qed.
+Lemma natural_steady : forall near far, near <= far -> forall a b,
+  follows (fun _ => True) near far (natural_order a b) (natural_order a b).
+Proof. intros near far L a b. apply (orders_natural (fun _ => True) near far). Qed.
+(* A member function runs as its body. *)
+Ltac frame_enter i :=
+  unfold frame_run; eapply (wp_heap_enter kernel_program kernel_names kernel_layout _ _ _ natural_order natural_steady kernel_functions i);
+  [vm_compute; reflexivity|].
 
 Definition function_of (i : positive) : func :=
   match kernel_function i with Some f => f | None => Func "" "" false "" false false false [] [] [] TyAuto [] None end.
@@ -137,7 +137,7 @@ Lemma wp_hinto_size : forall refuse M q k (Q : state -> value -> Prop) E n,
 Proof.
   intros. unfold hinto, hobtain, obtain. apply wp_chain. apply wp_chain. eapply wp_load; [exact H | reflexivity |].
   apply wp_copy_any. unfold copied. cbn. unfold initialize. cbn.
-  rewrite convert_in_kind by (apply in_kind_size; exact H0). exact H1.
+  rewrite convert_in_kind by (apply in_kind_size; exact H0). (first [exact H1 | apply wp_ret; exact H1 | apply wp_raise; exact H1 | (cbv [read]; apply wp_ret; exact H1)]).
 Qed.
 
 Lemma wp_hinto_size_gives : forall refuse M r k (Q : state -> value -> Prop) E n,
@@ -146,7 +146,7 @@ Lemma wp_hinto_size_gives : forall refuse M r k (Q : state -> value -> Prop) E n
 Proof.
   intros refuse M [v|q|q] k Q E n G W H; cbn in G; [subst v | eapply wp_hinto_size; eauto | contradiction].
   unfold hinto, hobtain, obtain. apply wp_chain_ret. unfold initialize. cbn.
-  rewrite convert_in_kind by (apply in_kind_size; exact W). exact H.
+  rewrite convert_in_kind by (apply in_kind_size; exact W). (first [exact H | apply wp_ret; exact H | apply wp_raise; exact H | (cbv [read]; apply wp_ret; exact H)]).
 Qed.
 
 
@@ -181,11 +181,12 @@ Ltac go1 :=
   | |- wp (hinto _ _ RPtr (RVal _)) _ _ _ => apply wp_hinto_value
   | |- wp (hinto _ _ (RInt (KU 64)) (RVal (VInt (KI 32) _))) _ _ _ => apply wp_hinto_value
   | |- wp (catching _ _) _ _ _ => apply wp_catching
-  | |- wp (local _ (VInt _ _) _) _ _ _ => apply wp_local_plain; [discriminate|]
-  | |- wp (local _ (VPtr _) _) _ _ _ => apply wp_local_plain; [discriminate|]
-  | |- wp (local _ (VSize _) _) _ _ _ => apply wp_local_plain; [discriminate|]
+  | |- wp (copy _ (VInt _ _)) _ _ _ => unfold copy
+  | |- wp (local (VInt _ _) _) _ _ _ => apply wp_local_plain; [discriminate|]
+  | |- wp (local (VPtr _) _) _ _ _ => apply wp_local_plain; [discriminate|]
+  | |- wp (local (VSize _) _) _ _ _ => apply wp_local_plain; [discriminate|]
   end.
-Ltac go := repeat (go1; cbn).
+Ltac go := repeat (first [go1 | progress cbn]; cbn).
 Lemma slots_length : forall t xs cap, List.length xs <= cap -> exists ys, slots t xs cap = VVec t ys /\ List.length ys = cap.
 Proof. intros. eexists. split; [reflexivity|]. rewrite length_app, repeat_length. lia. Qed.
 
@@ -193,49 +194,49 @@ Ltac norm := repeat (first [rewrite put_cons_ne by lia | rewrite drop_cons_ne by
 Ltac len := repeat (first [rewrite length_app | rewrite length_map | rewrite repeat_length | progress cbn [List.length]]); lia.
 
 (* Observers. *)
-Theorem frame_size_spec : forall refuse t width fuel M n a data xs cap,
+Theorem frame_size_spec : forall refuse t width M n a data xs cap,
   sizeof_ok width -> holds t width M a data xs cap ->
-  wp (frame_run refuse t width fuel fb_size [RLoc (at_cell a)])
+  wp (frame_run refuse t width fb_size [RLoc (at_cell a)])
      (fun s r => s = State M n /\ r = RVal (VSize (List.length xs))) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap W H. destruct fuel as [|fuel]; [exact I|].
+  intros refuse t width M n a data xs cap W H.
   destruct (holds_word _ _ _ _ _ _ _ W H) as [W1 [W2 [W3 W4]]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
-  unfold frame_run. rewrite heap_run_step. function_body fb_size. cbn. go.
+  frame_enter fb_size. cbn. go.
   eapply wp_hinto_size; [fetch_tac | exact W3 |]. go. auto.
 Qed.
-Theorem frame_capacity_spec : forall refuse t width fuel M n a data xs cap,
+Theorem frame_capacity_spec : forall refuse t width M n a data xs cap,
   sizeof_ok width -> holds t width M a data xs cap ->
-  wp (frame_run refuse t width fuel fb_capacity [RLoc (at_cell a)])
+  wp (frame_run refuse t width fb_capacity [RLoc (at_cell a)])
      (fun s r => s = State M n /\ r = RVal (VSize cap)) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap W H. destruct fuel as [|fuel]; [exact I|].
+  intros refuse t width M n a data xs cap W H.
   destruct (holds_word _ _ _ _ _ _ _ W H) as [W1 [W2 [W3 W4]]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
-  unfold frame_run. rewrite heap_run_step. function_body fb_capacity. cbn. go.
+  frame_enter fb_capacity. cbn. go.
   eapply wp_hinto_size; [fetch_tac | exact W1 |]. go. auto.
 Qed.
-Theorem frame_data_spec : forall refuse t width fuel M n a data xs cap,
+Theorem frame_data_spec : forall refuse t width M n a data xs cap,
   holds t width M a data xs cap ->
-  wp (frame_run refuse t width fuel fb_data [RLoc (at_cell a)])
+  wp (frame_run refuse t width fb_data [RLoc (at_cell a)])
      (fun s r => s = State M n /\ r = RVal (VPtr (option_map (fun b => slot b 0) data))) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap H. destruct fuel as [|fuel]; [exact I|].
+  intros refuse t width M n a data xs cap H.
   destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
-  unfold frame_run. rewrite heap_run_step. function_body fb_data. cbn. go.
+  frame_enter fb_data. cbn. go.
   eapply wp_hinto_pointer; [fetch_tac |]. go. auto.
 Qed.
 
 (* operator[] gives the element, or throws InvalidFrameAccess past the end. *)
-Theorem frame_index_spec : forall refuse t width fuel M n a data xs cap i,
+Theorem frame_index_spec : forall refuse t width M n a data xs cap i,
   sizeof_ok width -> holds t width M a data xs cap -> below n M -> word i ->
-  wp (frame_run refuse t width fuel fb_index [RLoc (at_cell a); RVal (VSize i)])
+  wp (frame_run refuse t width fb_index [RLoc (at_cell a); RVal (VSize i)])
      (fun s r => memory s = M /\ exists b, data = Some b /\ i < List.length xs /\ r = RLoc (slot b i))
      (fun s e => memory s = M /\ e = OtherException /\ List.length xs <= i) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap i W H B Wi. destruct fuel as [|fuel]; [exact I|].
+  intros refuse t width M n a data xs cap i W H B Wi.
   destruct (holds_word _ _ _ _ _ _ _ W H) as [W1 [W2 [W3 W4]]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
   pose proof (holds_size _ _ _ _ _ _ _ H) as Hs. pose proof (holds_storage _ _ _ _ _ _ _ H) as Hb.
   assert (An : a < n) by (eapply lookup_below; eauto).
-  unfold frame_run. rewrite heap_run_step. function_body fb_index. cbn. apply wp_chain.
+  frame_enter fb_index. cbn. apply wp_chain.
   eapply wp_hinto_size_gives; [reflexivity | exact Wi |]. cbn.
   apply wp_local_plain; [discriminate|]. cbn. go.
   eapply wp_compare_sizes; [exact Wi | exact W3 | reflexivity |]. cbn. go.
@@ -286,17 +287,17 @@ Lemma stored_step : forall t M a b xs cap v w, a <> b ->
   put b v (put a w (stored t M a (Some b) xs cap)) = put b v (put a w M).
 Proof. intros. unfold stored. rewrite (put_swap a b) by auto. rewrite !put_put. reflexivity. Qed.
 
-Theorem frame_pop_back_spec : forall refuse t width fuel M n a data xs cap,
+Theorem frame_pop_back_spec : forall refuse t width M n a data xs cap,
   sizeof_ok width -> holds t width M a data xs cap ->
-  wp (frame_run refuse t width fuel fb_pop_back [RLoc (at_cell a)])
+  wp (frame_run refuse t width fb_pop_back [RLoc (at_cell a)])
      (fun s r => r = RVal VUnit /\ xs <> [] /\ memory s = stored t M a data (removelast xs) cap)
      (fun s e => memory s = M /\ e = OtherException /\ xs = []) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap W H. destruct fuel as [|fuel]; [exact I|].
+  intros refuse t width M n a data xs cap W H.
   destruct (holds_word _ _ _ _ _ _ _ W H) as [W1 [W2 [W3 W4]]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
   pose proof (holds_size _ _ _ _ _ _ _ H) as Hs. pose proof (holds_storage _ _ _ _ _ _ _ H) as Hb.
   pose proof (holds_elements _ _ _ _ _ _ _ H) as F.
-  unfold frame_run. rewrite heap_run_step. function_body fb_pop_back. cbn. go.
+  frame_enter fb_pop_back. cbn. go.
   eapply wp_compare_size_int; [exact W3 | lia | reflexivity |]. cbn. go.
   destruct (snoc_cases _ xs) as [->|[ys [y ->]]].
   - cbn. go. cbn. auto.
@@ -313,21 +314,22 @@ Proof.
       reflexivity.
 Qed.
 
-Theorem frame_clear_spec : forall refuse t width fuel M n a data xs cap,
+Theorem frame_clear_spec : forall refuse t width M n a data xs cap,
   sizeof_ok width -> holds t width M a data xs cap ->
-  wp (frame_run refuse t width fuel fb_clear [RLoc (at_cell a)])
+  wp (frame_run refuse t width fb_clear [RLoc (at_cell a)])
      (fun s r => r = RVal VUnit /\ memory s = stored t M a data [] cap) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap W H. destruct fuel as [|fuel]; [exact I|].
+  intros refuse t width M n a data xs cap W H.
   destruct (holds_word _ _ _ _ _ _ _ W H) as [W1 [W2 [W3 W4]]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
   pose proof (holds_size _ _ _ _ _ _ _ H) as Hs. pose proof (holds_storage _ _ _ _ _ _ _ H) as Hb.
   pose proof (holds_elements _ _ _ _ _ _ _ H) as F.
-  unfold frame_run. rewrite heap_run_step. function_body fb_clear. cbn. go.
+  frame_enter fb_clear. cbn. go.
   destruct data as [b|].
   - destruct Hb as [Ab [gb Lb]].
-    eapply (wp_repeat (fun s => exists ys zs, xs = ys ++ zs /\ s = State (stored t M a (Some b) ys cap) n)).
-    + exists xs, []. rewrite app_nil_r. split; [reflexivity|]. rewrite (stored_self _ _ _ _ _ _ _ H). reflexivity.
-    + intros s [ys [zs [-> ->]]]. rewrite length_app in Hs.
+    eapply (wp_repeat (fun k s => exists ys zs, k = List.length ys /\ xs = ys ++ zs /\ s = State (stored t M a (Some b) ys cap) n)
+      _ _ _ _ _ (List.length xs)).
+    + exists xs, []. rewrite app_nil_r. split; [reflexivity|]. split; [reflexivity|]. rewrite (stored_self _ _ _ _ _ _ _ H). reflexivity.
+    + intros k s [ys [zs [-> [-> ->]]]]. rewrite length_app in Hs.
       assert (Wy : word (List.length ys)) by (eapply word_le; [exact W1 | lia]).
       unfold stored. cbn. go. eapply wp_compare_size_int; [exact Wy | lia | reflexivity |]. cbn. go.
       destruct (snoc_cases _ ys) as [->|[ys' [y ->]]].
@@ -340,27 +342,27 @@ Proof.
         eapply wp_destroy_slot; [look; reflexivity | apply nth_error_app_at | | apply list_set_app |].
         -- apply Forall_app in F. destruct F as [F _]. apply Forall_app in F. destruct F as [_ F]. inversion F.
            eapply settled_occupied; eauto.
-        -- go. exists ys', (y :: zs). split; [rewrite <- app_assoc; reflexivity|].
+        -- go. exists (List.length ys'). split; [lia|]. exists ys', (y :: zs). split; [reflexivity|]. split; [rewrite <- app_assoc; reflexivity|].
            unfold stored. rewrite (put_swap a b) by auto. rewrite !put_put. rewrite (slots_vacant t ys' cap) by lia.
            reflexivity.
   - subst cap. destruct xs; [|cbn in Hs; lia].
-    eapply (wp_repeat (fun s => s = State M n)); [reflexivity|]. intros s ->. go.
+    eapply (wp_repeat (fun _ s => s = State M n) _ _ _ _ _ 0); [reflexivity|]. intros k s ->. go.
     eapply wp_compare_size_int; [exact W3 | lia | reflexivity |]. cbn. go. cbn. split; [reflexivity|].
     unfold stored. cbn. symmetry. exact (put_same _ _ _ _ L).
 Qed.
 
-Theorem frame_destructor_spec : forall refuse t width fuel M n a data xs cap,
+Theorem frame_destructor_spec : forall refuse t width M n a data xs cap,
   sizeof_ok width -> holds t width M a data xs cap ->
-  wp (frame_run refuse t width fuel fb_destructor [RLoc (at_cell a)])
+  wp (frame_run refuse t width fb_destructor [RLoc (at_cell a)])
      (fun s r => r = RVal VUnit /\
         memory s = match data with Some b => drop b (put a (frame data 0 cap) M) | None => M end)
      (fun _ _ => False) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap W H. destruct fuel as [|fuel]; [exact I|].
+  intros refuse t width M n a data xs cap W H.
   destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
   pose proof (holds_size _ _ _ _ _ _ _ H) as Hs. pose proof (holds_storage _ _ _ _ _ _ _ H) as Hb.
-  unfold frame_run. rewrite heap_run_step. function_body fb_destructor. cbn. go. resolve_calls. cbn.
-  eapply wp_mono; [exact (frame_clear_spec refuse t width fuel M n a data xs cap W H) | | intros ? ? []].
+  frame_enter fb_destructor. cbn. go. resolve_calls. cbn.
+  eapply wp_mono; [exact (frame_clear_spec refuse t width M n a data xs cap W H) | | intros ? ? []].
   intros [M0 n0] r [-> Hm]. cbn in Hm. subst M0. unfold stored.
   destruct data as [b|].
   - destruct Hb as [Ab [gb Lb]]. cbn. go. apply wp_pointer_test. go. cbn. go.
@@ -375,28 +377,30 @@ Proof.
   apply Z.div_le_upper_bound; lia.
 Qed.
 (* max_size() is min(PTRDIFF_MAX, SIZE_MAX / sizeof(T)). *)
-Theorem frame_max_size_spec : forall refuse t width fuel M n,
+Theorem frame_max_size_spec : forall refuse t width M n,
   sizeof_ok width ->
-  wp (frame_run refuse t width fuel fb_max_size [])
+  wp (frame_run refuse t width fb_max_size [])
      (fun s r => memory s = M /\ n <= next s /\ r = RVal (VInt (KU 64) (max_frame width))) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse t width fuel M n W. destruct fuel as [|fuel]; [exact I|]. pose proof (quot_bytes _ W) as Q. cbn in Q.
+  intros refuse t width M n W. pose proof (quot_bytes _ W) as Q. cbn in Q.
   assert (D : (18446744073709551615 ÷ width = (2 ^ 64 - 1) / width)%Z)
     by (rewrite Z.quot_div_nonneg; [reflexivity | lia | unfold sizeof_ok in W; lia]).
-  unfold frame_run. rewrite heap_run_step. function_body fb_max_size. cbn. go.
+  frame_enter fb_max_size. cbn. go.
   eapply wp_arith_ints; [eapply arith_exact; [reflexivity | apply in_range; cbn; lia
     | apply in_range; cbn; unfold sizeof_ok in W; cbn in W; lia
     | cbn; rewrite (proj2 (Z.eqb_neq width 0)) by (unfold sizeof_ok in W; lia); reflexivity
     | apply in_range; cbn; lia | discriminate] | exact I |].
   cbn. go. unfold max_frame. rewrite <- D.
   destruct (Z.ltb_spec 9223372036854775807 (18446744073709551615 ÷ width)) as [Lt|Ge]; cbn; go.
-  - apply wp_hinto_value. go. cbn. split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|]. split; [cbn; lia|]. f_equal. f_equal. lia.
-  - split; [reflexivity|]. cbn. split; [reflexivity|]. go. cbn. rewrite convert_in_kind by (apply in_range; cbn; lia).
-    split; [reflexivity|]. split; [cbn; lia|]. f_equal. f_equal. lia.
+  - try apply wp_hinto_value. go. cbn. split; [reflexivity|]. split; [reflexivity|]. go. split; [reflexivity|]. split; [cbn; lia|]. f_equal. f_equal. lia.
+  - go. apply wp_hinto_value. go. try rewrite convert_in_kind by (apply in_range; cbn; lia). go.
+    split; [reflexivity|]. split; [reflexivity|]. go. split; [reflexivity|]. split; [cbn; lia|]. f_equal. f_equal. lia.
 Qed.
-Definition moved (x : value) : value := if is_scalar x then x else VMoved.
+Definition moved (x : value) : value := if is_scalar x then x else moved_from x.
+Lemma moved_from_occupied : forall x, is_vacant (moved_from x) = false.
+Proof. intros x. destruct x; cbn; try reflexivity; destruct c; reflexivity. Qed.
 Lemma moved_occupied : forall t x, settled kernel_layout t x -> is_vacant (moved x) = false.
-Proof. intros t x S. unfold moved. destruct (is_scalar x); [eapply settled_occupied; eauto | reflexivity]. Qed.
+Proof. intros t x S. unfold moved. destruct (is_scalar x); [eapply settled_occupied; eauto | apply moved_from_occupied]. Qed.
 Lemma max_frame_word' : forall width k, sizeof_ok width -> (Z.of_nat k <= max_frame width)%Z -> word k /\ word (S k).
 Proof. intros. pose proof (max_frame_word _ H). unfold word. lia. Qed.
 Lemma fetch_cons_other : forall m c M q, root q <> m -> fetch ((m, c) :: M) q = fetch M q.
@@ -409,50 +413,52 @@ Proof. intros. rewrite <- (length_map f l). apply list_set_app. Qed.
 Ltac fetch_tac' := cbn [memory]; unfold fetch; cbn [root path version at_cell member slot app current]; look; cbn;
   rewrite nth_error_map_app; reflexivity.
 
-Theorem frame_relocate_spec : forall refuse t width fuel M n a data xs cap q1 q2 b' g' rest k,
+Theorem frame_relocate_spec : forall refuse t width M n a data xs cap q1 q2 b' g' rest k,
   sizeof_ok width -> holds t width M a data xs cap -> below n M ->
   fetch M q1 = Some (VPtr (Some (slot b' 0))) -> fetch M q2 = Some (VSize k) ->
   lookup b' M = Some (Cell g' (VVec t (List.repeat vacant (List.length xs) ++ rest))) ->
   b' <> a -> data <> Some b' -> List.length xs + List.length rest = k -> (Z.of_nat k <= max_frame width)%Z ->
-  wp (frame_run refuse t width fuel fb_relocate [RLoc (at_cell a); RLoc q1; RLoc q2])
+  wp (frame_run refuse t width fb_relocate [RLoc (at_cell a); RLoc q1; RLoc q2])
      (fun s r => r = RVal VUnit /\ n <= next s /\
         memory s = put a (frame (Some b') (List.length xs) k)
                      (put b' (VVec t (xs ++ rest)) (match data with Some b => drop b M | None => M end)))
      (fun _ _ => False) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap q1 q2 b' g' rest k W H B F1 F2 Lf Ab' Db' Lk Mk.
-  destruct fuel as [|fuel]; [exact I|].
+  intros refuse t width M n a data xs cap q1 q2 b' g' rest k W H B F1 F2 Lf Ab' Db' Lk Mk.
+ 
   destruct (holds_word _ _ _ _ _ _ _ W H) as [W1 [W2 [W3 W4]]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
   pose proof (holds_size _ _ _ _ _ _ _ H) as Hs. pose proof (holds_storage _ _ _ _ _ _ _ H) as Hb.
   pose proof (holds_elements _ _ _ _ _ _ _ H) as Fx. destruct (max_frame_word' _ _ W Mk) as [Wk Wk'].
   assert (An : a < n) by (eapply lookup_below; eauto). assert (Bn : b' < n) by (eapply lookup_below; eauto).
   assert (R1 : root q1 < n) by (eapply fetch_root; eauto). assert (R2 : root q2 < n) by (eapply fetch_root; eauto).
-  clear H. unfold frame_run. rewrite heap_run_step. function_body fb_relocate. cbn. go.
+  clear H. frame_enter fb_relocate. cbn. go.
   eapply wp_hinto_pointer; [exact F1 |]. go.
   eapply wp_hinto_size; [rewrite fetch_cons_other by (cbn; lia); exact F2 | exact Wk |]. go.
   set (Ps := fun N : heap => (S n, Cell 0 (VSize k)) :: (n, Cell 0 (VPtr (Some (slot b' 0)))) :: N).
   destruct data as [b|].
   - destruct Hb as [Ab [gb Lb]]. assert (Bb : b < n) by (eapply lookup_below; eauto).
     assert (Bb' : b <> b') by (intros ->; apply Db'; reflexivity). clear Db'.
-    eapply (wp_repeat (fun s => exists ys zs, xs = ys ++ zs /\
+    eapply (wp_repeat (fun k0 s => exists ys zs, k0 = List.length zs /\ xs = ys ++ zs /\
       s = State ((S (S n), Cell 0 (VSize (List.length ys))) :: Ps
                    (put b' (VVec t (ys ++ List.repeat vacant (List.length zs) ++ rest))
-                   (put b (VVec t (map moved ys ++ zs ++ List.repeat vacant (cap - List.length xs))) M))) (S (S (S n))))).
-    + exists [], xs. split; [reflexivity|]. unfold Ps. cbn. do 3 f_equal.
+                   (put b (VVec t (map moved ys ++ zs ++ List.repeat vacant (cap - List.length xs))) M))) (S (S (S n))))
+      _ _ _ _ _ (List.length xs)).
+    + exists [], xs. split; [reflexivity|]. split; [reflexivity|]. unfold Ps. cbn. do 3 f_equal.
       rewrite (put_same b gb) by exact Lb. rewrite (put_same b' g') by exact Lf. reflexivity.
-    + intros s [ys [zs [Ex ->]]]. unfold Ps. go.
+    + intros k0 s [ys [zs [-> [Ex ->]]]]. unfold Ps. go.
       assert (Ly : List.length xs = List.length ys + List.length zs) by (rewrite Ex, length_app; reflexivity).
       assert (Wy : word (List.length ys)) by (eapply word_le; [exact W3 | lia]).
       eapply wp_compare_sizes; [exact Wy | exact W3 | reflexivity |]. cbn. go.
       destruct zs as [|z zs].
       * rewrite app_nil_r in Ex. subst ys. rewrite Z.ltb_irrefl. cbn. go. split; [reflexivity|].
         go. eapply wp_hinto_size; [fetch_tac | exact W3 |]. go.
-        eapply (wp_repeat (fun s => exists ys zs, xs = ys ++ zs /\
+        eapply (wp_repeat (fun k1 s => exists ys zs, k1 = List.length ys /\ xs = ys ++ zs /\
           s = State ((S (S (S n)), Cell 0 (VSize (List.length ys))) :: Ps
                        (put b' (VVec t (xs ++ rest))
-                       (put b (VVec t (map moved ys ++ List.repeat vacant (cap - List.length ys))) M))) (S (S (S (S n)))))).
-        -- exists xs, []. rewrite app_nil_r. split; [reflexivity|]. unfold Ps. cbn. reflexivity.
-        -- intros s [ys [zs [Ex ->]]]. unfold Ps. go.
+                       (put b (VVec t (map moved ys ++ List.repeat vacant (cap - List.length ys))) M))) (S (S (S (S n)))))
+          _ _ _ _ _ (List.length xs)).
+        -- exists xs, []. rewrite app_nil_r. split; [reflexivity|]. split; [reflexivity|]. unfold Ps. cbn. reflexivity.
+        -- intros k1 s [ys [zs [-> [Ex ->]]]]. unfold Ps. go.
            assert (Ly' : List.length xs = List.length ys + List.length zs) by (rewrite Ex, length_app; reflexivity).
            assert (Wy' : word (List.length ys)) by (eapply word_le; [exact W3 | lia]).
            eapply wp_compare_size_int; [exact Wy' | lia | reflexivity |]. cbn. go.
@@ -478,7 +484,8 @@ Proof.
               eapply wp_destroy_slot; [look; reflexivity | apply nth_error_map_app | exact (moved_occupied _ _ Sy)
                 | apply list_set_map_app |].
               go. norm. eapply wp_decrement_at; [fetch_tac | exact Wy' | apply assign_cell_here |]. go.
-              exists ys', (y :: zs). split; [rewrite Ex, <- app_assoc; reflexivity|]. unfold Ps. norm.
+              exists (List.length ys'). split; [lia|]. exists ys', (y :: zs). split; [reflexivity|].
+              split; [rewrite Ex, <- app_assoc; reflexivity|]. unfold Ps. norm.
               rewrite (put_swap b b') by auto. rewrite put_put.
               replace (cap - List.length ys') with (S (cap - S (List.length ys'))) by lia. reflexivity.
       * cbn [List.length] in Ly. rewrite (proj2 (Z.ltb_lt _ _)) by lia. cbn. go.
@@ -496,23 +503,25 @@ Proof.
         -- do 3 eexists. split; [cbn [memory]; look; reflexivity|]. split; [apply nth_error_app_at|].
            split; [apply list_set_app|]. go. norm.
            eapply wp_increment_at; [fetch_tac | eapply word_le; [exact W3 | lia] | apply assign_cell_here |]. go.
-           exists (ys ++ [z]), zs. split; [rewrite Ex, <- app_assoc; reflexivity|]. unfold Ps.
+           exists (List.length zs). split; [cbn; lia|]. exists (ys ++ [z]), zs. split; [reflexivity|].
+           split; [rewrite Ex, <- app_assoc; reflexivity|]. unfold Ps.
            rewrite length_app, map_app, <- !app_assoc. cbn [app map List.length]. rewrite Nat.add_1_r.
            replace (moved z) with z by (unfold moved; rewrite Sc; reflexivity). reflexivity.
         -- eexists. split; [eapply assign_slot_put; [look; reflexivity | apply list_set_map_app] |].
            do 3 eexists. split; [cbn [memory]; look; reflexivity|]. split; [apply nth_error_app_at|].
            split; [apply list_set_app|]. go. norm.
            eapply wp_increment_at; [fetch_tac | eapply word_le; [exact W3 | lia] | apply assign_cell_here |]. go.
-           exists (ys ++ [z]), zs. split; [rewrite Ex, <- app_assoc; reflexivity|]. unfold Ps. norm.
+           exists (List.length zs). split; [cbn; lia|]. exists (ys ++ [z]), zs. split; [reflexivity|].
+           split; [rewrite Ex, <- app_assoc; reflexivity|]. unfold Ps. norm.
            rewrite (put_swap b b') by auto. rewrite !put_put.
            rewrite length_app, map_app, <- !app_assoc. cbn [app map List.length]. rewrite Nat.add_1_r.
-           replace (moved z) with VMoved by (unfold moved; rewrite Sc; reflexivity). reflexivity.
+           replace (moved z) with (moved_from z) by (unfold moved; rewrite Sc; reflexivity). reflexivity.
   - subst cap. destruct xs; [|cbn in Hs; lia]. clear Db'.
-    eapply (wp_repeat (fun s => s = State ((S (S n), Cell 0 (VSize 0)) :: Ps M) (S (S (S n))))); [reflexivity|].
-    intros s ->. unfold Ps. go. eapply wp_compare_sizes; [exact W3 | exact W3 | reflexivity |]. cbn. go.
+    eapply (wp_repeat (fun _ s => s = State ((S (S n), Cell 0 (VSize 0)) :: Ps M) (S (S (S n)))) _ _ _ _ _ 0); [reflexivity|].
+    intros k0 s ->. unfold Ps. go. eapply wp_compare_sizes; [exact W3 | exact W3 | reflexivity |]. cbn. go.
     split; [reflexivity|]. go. eapply wp_hinto_size; [fetch_tac | exact W3 |]. go.
-    eapply (wp_repeat (fun s => s = State ((S (S (S n)), Cell 0 (VSize 0)) :: Ps M) (S (S (S (S n)))))); [reflexivity|].
-    intros s ->. unfold Ps. go. eapply wp_compare_size_int; [exact W3 | lia | reflexivity |]. cbn. go.
+    eapply (wp_repeat (fun _ s => s = State ((S (S (S n)), Cell 0 (VSize 0)) :: Ps M) (S (S (S (S n))))) _ _ _ _ _ 0); [reflexivity|].
+    intros k1 s ->. unfold Ps. go. eapply wp_compare_size_int; [exact W3 | lia | reflexivity |]. cbn. go.
     split; [reflexivity|]. go. apply wp_pointer_test. go. cbn. go.
     eapply wp_hassign_pointer; [fetch_tac | fetch_tac | eapply assign_field_put; [look; reflexivity | reflexivity] |]. go.
     norm. eapply wp_hassign_size; [fetch_tac | fetch_tac | exact Wk | eapply assign_field_put; [look; reflexivity | reflexivity] |]. go.
@@ -526,18 +535,18 @@ Proof.
   pose proof (Z.mul_div_le (2 ^ 64 - 1) width ltac:(lia)). nia.
 Qed.
 (* allocate(count): storage for count elements, none of them alive. *)
-Theorem frame_allocate_spec : forall refuse t width fuel M n a r k,
+Theorem frame_allocate_spec : forall refuse t width M n a r k,
   sizeof_ok width -> below n M -> a < n -> gives M r (VSize k) -> word k ->
-  wp (frame_run refuse t width fuel fb_allocate [RLoc (at_cell a); r])
+  wp (frame_run refuse t width fb_allocate [RLoc (at_cell a); r])
      (fun s v => (Z.of_nat k <= max_frame width)%Z /\ n <= next s /\ exists b, n <= b /\ b < next s /\
         memory s = M ++ [(b, Cell 0 (VVec t (List.repeat vacant k)))] /\ v = RVal (VPtr (Some (slot b 0))))
      (fun s e => memory s = M /\ n <= next s /\ e = AllocationFailure) (State M n).
 Proof.
-  intros refuse t width fuel M n a r k W B An G Wk. destruct fuel as [|fuel]; [exact I|].
-  unfold frame_run. rewrite heap_run_step. function_body fb_allocate. cbn. apply wp_chain.
+  intros refuse t width M n a r k W B An G Wk.
+  frame_enter fb_allocate. cbn. apply wp_chain.
   eapply wp_hinto_size_gives; [exact G | exact Wk |]. cbn. apply wp_local_plain; [discriminate|]. cbn. go.
   resolve_calls. cbn.
-  eapply wp_mono; [exact (frame_max_size_spec refuse t width fuel ((n, Cell 0 (VSize k)) :: M) (S n) W) | | intros ? ? []].
+  eapply wp_mono; [exact (frame_max_size_spec refuse t width ((n, Cell 0 (VSize k)) :: M) (S n) W) | | intros ? ? []].
   intros [M1 n1] v [Hm [Hn ->]]. cbn in Hm, Hn. subst M1. go.
   pose proof (max_frame_word _ W) as Mw. assert (Mp : (0 <= max_frame width)%Z) by (unfold max_frame, sizeof_ok in *; apply Z.min_glb; [lia | apply Z.div_pos; lia]).
   eapply wp_compare_ints; [reflexivity | apply in_kind_size; exact Wk | apply in_range; cbn; lia | reflexivity |]. cbn. go.
@@ -613,17 +622,17 @@ Proof.
   rewrite Nat2Z.id. apply wp_ret. exact H.
 Qed.
 (* operator std::span<const T>: the live prefix. *)
-Theorem frame_span_spec : forall refuse t width fuel M n a data xs cap,
+Theorem frame_span_spec : forall refuse t width M n a data xs cap,
   holds t width M a data xs cap ->
-  wp (frame_run refuse t width fuel fb_span [RLoc (at_cell a)])
+  wp (frame_run refuse t width fb_span [RLoc (at_cell a)])
      (fun s r => s = State M n /\
         r = RVal (match data with Some b => VSpan (at_cell b) 0 (List.length xs) | None => VSpan (at_cell 0) 0 0 end))
      (fun _ _ => False) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap H. destruct fuel as [|fuel]; [exact I|].
+  intros refuse t width M n a data xs cap H.
   destruct (holds_object _ _ _ _ _ _ _ H) as [g L]. pose proof (holds_size _ _ _ _ _ _ _ H) as Hs.
   pose proof (holds_storage _ _ _ _ _ _ _ H) as Hb.
-  unfold frame_run. rewrite heap_run_step. function_body fb_span. cbn. go.
+  frame_enter fb_span. cbn. go.
   apply wp_copy_any. unfold copied. cbn. go. apply wp_copy_any. unfold copied. cbn. go.
   destruct data as [b|].
   - destruct Hb as [_ [gb Lb]]. eapply wp_span_of_block; [exact Lb | unfold slots; rewrite length_app; lia |]. go. auto.

@@ -9,7 +9,7 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues
   NativeKernelTrees NativeKernelLogic NativeKernelTypes NativeKernelBoxes NativeKernelInterface NativeKernelSubstitution
   NativeKernelTerms NativeKernelDescriptions NativeKernelPropositions NativeKernelEvidence NativeTypeAdmission
-  NativeKernelCertificate.
+  NativeKernelCertificate NativeKernelSizes.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -28,9 +28,9 @@ Abbreviation F_valid_ := ltac:(kernel_symbol "valid_") (only parsing).
 (* The texts of context.cpp, whose source the other components do not cover. *)
 Definition describe_kind_refines : Prop :=
   describes (context_function "describe" 0) (VEnum E_CoreErrorKind) (fun _ => True).
-Definition describe_in_context_refines : Prop := forall refuse fuel a b ds t M n,
+Definition describe_in_context_refines : Prop := forall refuse a b ds t M n,
   below n M -> context_at M a ds -> gives M b (enc_term t) -> fits_term t ->
-  pure (kernel refuse fuel (context_function "describe" 1) [a; b]) M n some_text only_allocation.
+  pure (kernel refuse (context_function "describe" 1) [a; b]) M n some_text only_allocation.
 
 (* The proof context: binders outermost first and premises oldest first, as
    the kernel keeps them; the model lists both innermost first. *)
@@ -76,21 +76,31 @@ Definition proof_state (ds : list definition) (L : core_limits) (G : list ty) (H
   every ty_fits G /\ fits_size (List.length G) /\ every premise_fits H /\ fits_size (List.length H) /\
   away pc pl pa /\ away pd pl pa.
 
-Definition validate_at (refuse : nat -> bool) (fuel : nat) : Prop :=
+Definition validate_at (refuse : nat -> nat -> bool) : Prop :=
   forall ds L G H pc pl pa b pd depth P N n,
   proof_state ds L G H pc pd pl pa N n -> gives N b (enc_prop P) -> fits_prop P -> away b pl pa ->
   (Z.of_nat depth < 4294967296)%Z ->
-  wp (kernel refuse fuel (check_function "validate_proposition" 0)
+  wp (kernel refuse (check_function "validate_proposition" 0)
+        [pc; RLoc (at_cell pl); b; pd; RVal (VInt (KU 32) (Z.of_nat depth))])
+    (fun t r => n <= next t /\ framed N pl pa (locals_value G) (premises_value H) t /\ validated ds G P r)
+    (fun t x => n <= next t /\ disturbed N pl pa t /\ x = AllocationFailure)
+    (State N n).
+(* The same for propositions below a size, the measure of its recursion. *)
+Definition validate_below (refuse : nat -> nat -> bool) (j : nat) : Prop :=
+  forall ds L G H pc pl pa b pd depth P N n, native_prop_size P < j ->
+  proof_state ds L G H pc pd pl pa N n -> gives N b (enc_prop P) -> fits_prop P -> away b pl pa ->
+  (Z.of_nat depth < 4294967296)%Z ->
+  wp (kernel refuse (check_function "validate_proposition" 0)
         [pc; RLoc (at_cell pl); b; pd; RVal (VInt (KU 32) (Z.of_nat depth))])
     (fun t r => n <= next t /\ framed N pl pa (locals_value G) (premises_value H) t /\ validated ds G P r)
     (fun t x => n <= next t /\ disturbed N pl pa t /\ x = AllocationFailure)
     (State N n).
 
-Definition check_under_at (refuse : nat -> bool) (fuel : nat) : Prop :=
+Definition check_under_at (refuse : nat -> nat -> bool) : Prop :=
   forall ds L G H pc pl pa b c pd depth P e N n,
   proof_state ds L G H pc pd pl pa N n -> gives N b (enc_of_prop P) -> prop_fits P -> away b pl pa ->
   gives N c (enc_evid e) -> fits_evid e -> away c pl pa -> (Z.of_nat depth < 4294967296)%Z ->
-  wp (kernel refuse fuel (check_function "check_under" 0)
+  wp (kernel refuse (check_function "check_under" 0)
         [pc; RLoc (at_cell pl); RLoc (at_cell pa); b; c; pd; RVal (VInt (KU 32) (Z.of_nat depth))])
     (fun t r => n <= next t /\ framed N pl pa (locals_value G) (premises_value H) t /\ checked_under ds L G H P e r)
     (fun t x => n <= next t /\ disturbed N pl pa t /\ substitution_fails x)
@@ -201,31 +211,32 @@ Proof.
 Qed.
 
 (* reject. *)
-Lemma reject_spec : forall refuse fuel k s M n, below n M ->
-  pure (kernel refuse fuel (check_function "reject" 0) [RVal (VEnum E_RejectionKind k); RVal (VStr s)]) M n
+Lemma reject_spec : forall refuse k s M n, below n M ->
+  pure (kernel refuse (check_function "reject" 0) [RVal (VEnum E_RejectionKind k); RVal (VStr s)]) M n
     (yields (VUnexpected (VObj C_Rejection [(F_kind, VEnum E_RejectionKind k); (F_detail, VStr s)]))) only_allocation.
-Proof. intros refuse fuel k s M n B. enter. go. leave. reflexivity. Qed.
+Proof. intros refuse k s M n B. enter. go. leave. reflexivity. Qed.
 #[export] Hint Resolve reject_spec : kernel_specs.
 #[local] Hint Resolve is_supported_type_spec : kernel_specs.
 
 (* A run of validate_proposition or check_under inside another. *)
-Lemma call_validate : forall refuse fuel, validate_at refuse fuel ->
+Lemma call_validate : forall refuse j, validate_below refuse j ->
   forall ds L G H pc pl pa b pd depth P N n (Q : state -> rv -> Prop) (E : state -> exception_kind -> Prop),
+  native_prop_size P < j ->
   proof_state ds L G H pc pd pl pa N n -> gives N b (enc_prop P) -> fits_prop P -> away b pl pa ->
   (Z.of_nat depth < 4294967296)%Z ->
   (forall gl ga m r, n <= m -> validated ds G P r ->
      Q (State (update pl (Cell gl (locals_value G)) (update pa (Cell ga (premises_value H)) N)) m) r) ->
   (forall gl vl ga va m x, n <= m -> x = AllocationFailure ->
      E (State (update pl (Cell gl vl) (update pa (Cell ga va) N)) m) x) ->
-  wp (kernel refuse fuel (check_function "validate_proposition" 0)
+  wp (kernel refuse (check_function "validate_proposition" 0)
         [pc; RLoc (at_cell pl); b; pd; RVal (VInt (KU 32) (Z.of_nat depth))]) Q E (State N n).
 Proof.
-  intros refuse fuel V ds L G H pc pl pa b pd depth P N n Q E S Gb Fb Ab D KQ KE.
-  eapply wp_mono; [exact (V ds L G H pc pl pa b pd depth P N n S Gb Fb Ab D) | |].
+  intros refuse j V ds L G H pc pl pa b pd depth P N n Q E Z S Gb Fb Ab D KQ KE.
+  eapply wp_mono; [exact (V ds L G H pc pl pa b pd depth P N n Z S Gb Fb Ab D) | |].
   - intros [M m] r [Hm [(gl & ga & EM) R]]. cbn [memory next] in *. subst M. auto.
   - intros [M m] x [Hm [(gl & vl & ga & va & EM) R]]. cbn [memory next] in *. subst M. auto.
 Qed.
-Lemma call_under : forall refuse fuel, check_under_at refuse fuel ->
+Lemma call_under : forall refuse, check_under_at refuse ->
   forall ds L G H pc pl pa b c pd depth P e N n (Q : state -> rv -> Prop) (E : state -> exception_kind -> Prop),
   proof_state ds L G H pc pd pl pa N n -> gives N b (enc_of_prop P) -> prop_fits P -> away b pl pa ->
   gives N c (enc_evid e) -> fits_evid e -> away c pl pa -> (Z.of_nat depth < 4294967296)%Z ->
@@ -233,10 +244,10 @@ Lemma call_under : forall refuse fuel, check_under_at refuse fuel ->
      Q (State (update pl (Cell gl (locals_value G)) (update pa (Cell ga (premises_value H)) N)) m) r) ->
   (forall gl vl ga va m x, n <= m -> substitution_fails x ->
      E (State (update pl (Cell gl vl) (update pa (Cell ga va) N)) m) x) ->
-  wp (kernel refuse fuel (check_function "check_under" 0)
+  wp (kernel refuse (check_function "check_under" 0)
         [pc; RLoc (at_cell pl); RLoc (at_cell pa); b; c; pd; RVal (VInt (KU 32) (Z.of_nat depth))]) Q E (State N n).
 Proof.
-  intros refuse fuel V ds L G H pc pl pa b c pd depth P e N n Q E S Gb Fb Ab Gc Fc Ac D KQ KE.
+  intros refuse V ds L G H pc pl pa b c pd depth P e N n Q E S Gb Fb Ab Gc Fc Ac D KQ KE.
   eapply wp_mono; [exact (V ds L G H pc pl pa b c pd depth P e N n S Gb Fb Ab Gc Fc Ac D) | |].
   - intros [M m] r [Hm [(gl & ga & EM) R]]. cbn [memory next] in *. subst M. auto.
   - intros [M m] x [Hm [(gl & vl & ga & va & EM) R]]. cbn [memory next] in *. subst M. auto.
@@ -291,20 +302,20 @@ Proof. intros. eapply wp_pop_last; [rewrite <- premises_last; eassumption | exac
 Abbreviation box_function name nth := ltac:(function_number "kernel/include/cppl/kernel/box.hpp" name nth) (only parsing).
 Definition rooted (M : heap) (v : value) (p : place) (r : rv) : Prop :=
   exists q, r = RLoc q /\ fetch M q = Some v /\ root q = root p.
-Lemma box_get_rooted : forall refuse fuel p v M0 M n,
+Lemma box_get_rooted : forall refuse p v M0 M n,
   fetch M0 p = Some (box v) -> extends M0 M -> below n M ->
-  pure (kernel refuse fuel (box_function "Box::get" 0) [RLoc p]) M n (rooted M0 v p) only_allocation.
+  pure (kernel refuse (box_function "Box::get" 0) [RLoc p]) M n (rooted M0 v p) only_allocation.
 Proof.
-  intros refuse fuel p v M0 M n F X B. enter. go.
+  intros refuse p v M0 M n F X B. enter. go.
   match goal with R : root ?q = root (member p _) |- returns _ _ _ _ (RLoc ?q) =>
     leave; exists q; split; [reflexivity|]; split; [assumption | rewrite R; reflexivity] end.
 Qed.
 #[local] Hint Resolve box_get_rooted | 0 : kernel_specs.
-Lemma box_star_rooted : forall refuse fuel p v M0 M n,
+Lemma box_star_rooted : forall refuse p v M0 M n,
   fetch M0 p = Some (box v) -> extends M0 M -> below n M ->
-  pure (kernel refuse fuel (box_function "Box::operator*" 0) [RLoc p]) M n (rooted M0 v p) only_allocation.
+  pure (kernel refuse (box_function "Box::operator*" 0) [RLoc p]) M n (rooted M0 v p) only_allocation.
 Proof.
-  intros refuse fuel p v M0 M n F X B. enter. go.
+  intros refuse p v M0 M n F X B. enter. go.
   all: lazymatch goal with Y : rooted _ _ _ ?r |- _ => destruct Y as (q & -> & Fq & Rq) end. go. leave. eexists; eauto.
 Qed.
 #[local] Hint Resolve box_star_rooted | 0 : kernel_specs.
@@ -432,11 +443,11 @@ Ltac proof_state_tac :=
         | (cbn [every]; split; assumption) | (cbn [List.length]; rewrite ?length_rev in *; assumption) ].
 Ltac away_tac := cbn [away]; split; cbn [root at_cell member] in *; first [assumption | congruence | lia].
 Ltac validate_ih IH ds L H pl pa :=
-  lazymatch goal with |- wp (kernel _ _ _ [_; _; _; _; RVal (VInt (KU 32) (Z.of_nat ?d + 1)%Z)]) _ _ _ =>
+  lazymatch goal with |- wp (kernel _ _ [_; _; _; _; RVal (VInt (KU 32) (Z.of_nat ?d + 1)%Z)]) _ _ _ =>
     replace (Z.of_nat d + 1)%Z with (Z.of_nat (S d)) by lia end;
-  let X := lazymatch goal with |- wp (kernel _ _ _ [_; _; RLoc ?q; _; _]) _ _ _ =>
+  let X := lazymatch goal with |- wp (kernel _ _ [_; _; RLoc ?q; _; _]) _ _ _ =>
     lazymatch goal with _ : fetch _ q = Some (VObj _ [(_, enc_prop_node ?X)]) |- _ => X end end in
-  eapply (call_validate _ _ IH ds L _ H _ pl pa _ _ _ X); [proof_state_tac | gives_tac | fits_tac | away_tac | lia | |];
+  eapply (call_validate _ _ IH ds L _ H _ pl pa _ _ _ X); [cbn [native_prop_size] in *; lia | proof_state_tac | gives_tac | fits_tac | away_tac | lia | |];
   [ let gl := fresh "gl" in let ga := fresh "ga" in let m := fresh "m" in let r := fresh "r" in
     let Lm := fresh "Lm" in let V := fresh "V" in intros gl ga m r Lm V
   | let gl := fresh "gl" in let ga := fresh "ga" in let vl := fresh "vl" in let va := fresh "va" in let m := fresh "m" in
@@ -491,14 +502,14 @@ Ltac vdrive IH ds L H pl pa :=
          destruct (NativeTypeAdmission.admit_native_type T) as [U|] eqn:AT;
          [ let Tok := fresh "Tok" in apply admitted_raw_type in AT as [-> Tok] | ];
          vdrive IH ds L H pl pa end);
-  try (lazymatch goal with |- wp (kernel _ _ 320%positive _) _ _ _ =>
+  try (lazymatch goal with |- wp (kernel _ 320%positive _) _ _ _ =>
          validate_call IH ds L H pl pa; vdrive IH ds L H pl pa end).
 
-Definition validate_case (refuse : nat -> bool) (fuel : nat) (P : native_prop) : Prop :=
+Definition validate_case (refuse : nat -> nat -> bool) (P : native_prop) : Prop :=
   forall ds L G H pc pl pa b pd depth N n,
   proof_state ds L G H pc pd pl pa N n -> gives N b (enc_prop P) -> fits_prop P -> away b pl pa ->
   (Z.of_nat depth < 4294967296)%Z ->
-  wp (kernel refuse (S fuel) (check_function "validate_proposition" 0)
+  wp (kernel refuse (check_function "validate_proposition" 0)
         [pc; RLoc (at_cell pl); b; pd; RVal (VInt (KU 32) (Z.of_nat depth))])
     (framed_post N n pl pa (locals_value G) (premises_value H) (validated ds G P))
     (disturbed_post N n pl pa (fun x => x = AllocationFailure)) (State N n).
@@ -511,6 +522,9 @@ Ltac validate_prefix :=
   enter; bind_framed; fgo;
   try solve [close_framed; refused_tac | close_disturbed].
 
+(* lia, without the continuations of the code, which are large and never
+   arithmetic: zify would walk through them on every call. *)
+#[local] Ltac lia ::= repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X end; Zify.zify; xlia zchecker.
 Section Validation.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis describe_kind_ok : describe_kind_refines.
@@ -526,28 +540,36 @@ Let describe_kind_rule := rule describe_kind_ok.
 
 
 
-Lemma validate_implies : forall refuse fuel, validate_at refuse fuel -> forall P Q, validate_case refuse fuel (NImp P Q).
-Proof. intros refuse fuel IH P Q. validate_prefix. vdrive IH ds L H pl pa. Qed.
-Lemma validate_and : forall refuse fuel, validate_at refuse fuel -> forall P Q, validate_case refuse fuel (NAnd P Q).
-Proof. intros refuse fuel IH P Q. validate_prefix. vdrive IH ds L H pl pa. Qed.
-Lemma validate_or : forall refuse fuel, validate_at refuse fuel -> forall P Q, validate_case refuse fuel (NOr P Q).
-Proof. intros refuse fuel IH P Q. validate_prefix. vdrive IH ds L H pl pa. Qed.
-Lemma validate_falsity : forall refuse fuel, validate_at refuse fuel -> validate_case refuse fuel NFalse.
-Proof. intros refuse fuel IH. validate_prefix. vdrive IH ds L H pl pa. Qed.
-Lemma validate_forall : forall refuse fuel, validate_at refuse fuel -> forall T P, validate_case refuse fuel (NAll T P).
-Proof. intros refuse fuel IH T P. validate_prefix. vdrive IH ds L H pl pa. Qed.
-Lemma validate_exists : forall refuse fuel, validate_at refuse fuel -> forall T P, validate_case refuse fuel (NEx T P).
-Proof. intros refuse fuel IH T P. validate_prefix. vdrive IH ds L H pl pa. Qed.
-Lemma validate_equality : forall refuse fuel, validate_at refuse fuel -> forall T x y, validate_case refuse fuel (NEq T x y).
-Proof. intros refuse fuel IH T x y. validate_prefix. vdrive IH ds L H pl pa. Qed.
-Lemma validate_spec : forall refuse fuel, validate_at refuse fuel.
+Lemma validate_implies : forall refuse j, validate_below refuse j ->
+  forall P Q, native_prop_size (NImp P Q) <= j -> validate_case refuse (NImp P Q).
+Proof. intros refuse j IH P Q Z. validate_prefix. vdrive IH ds L H pl pa. Qed.
+Lemma validate_and : forall refuse j, validate_below refuse j ->
+  forall P Q, native_prop_size (NAnd P Q) <= j -> validate_case refuse (NAnd P Q).
+Proof. intros refuse j IH P Q Z. validate_prefix. vdrive IH ds L H pl pa. Qed.
+Lemma validate_or : forall refuse j, validate_below refuse j ->
+  forall P Q, native_prop_size (NOr P Q) <= j -> validate_case refuse (NOr P Q).
+Proof. intros refuse j IH P Q Z. validate_prefix. vdrive IH ds L H pl pa. Qed.
+Lemma validate_falsity : forall refuse j, validate_below refuse j -> validate_case refuse NFalse.
+Proof. intros refuse j IH. validate_prefix. vdrive IH ds L H pl pa. Qed.
+Lemma validate_forall : forall refuse j, validate_below refuse j ->
+  forall T P, native_prop_size (NAll T P) <= j -> validate_case refuse (NAll T P).
+Proof. intros refuse j IH T P Z. validate_prefix. vdrive IH ds L H pl pa. Qed.
+Lemma validate_exists : forall refuse j, validate_below refuse j ->
+  forall T P, native_prop_size (NEx T P) <= j -> validate_case refuse (NEx T P).
+Proof. intros refuse j IH T P Z. validate_prefix. vdrive IH ds L H pl pa. Qed.
+Lemma validate_equality : forall refuse j, validate_below refuse j -> forall T x y, validate_case refuse (NEq T x y).
+Proof. intros refuse j IH T x y. validate_prefix. vdrive IH ds L H pl pa. Qed.
+Lemma validate_spec : forall refuse, validate_at refuse.
 Proof.
-  intros refuse. induction fuel as [|fuel IH].
-  - intros ds L G H pc pl pa b pd depth P N n _ _ _ _ _. exact I.
-  - intros ds L G H pc pl pa b pd depth P N n S Gb FP Ab D.
-    assert (W : validate_case refuse fuel P).
-    { destruct P; eauto using validate_implies, validate_and, validate_or, validate_falsity, validate_forall,
-        validate_exists, validate_equality. }
-    exact (W ds L G H pc pl pa b pd depth N n S Gb FP Ab D).
+  intros refuse.
+  assert (Hj : forall j, validate_below refuse j).
+  { induction j as [|j IH]; intros ds L G H pc pl pa b pd depth P N n Z S Gb FP Ab D; [lia|].
+    assert (W : validate_case refuse P).
+    { destruct P; cbn [native_prop_size] in Z;
+        first [ eapply validate_implies | eapply validate_and | eapply validate_or | eapply validate_falsity
+              | eapply validate_forall | eapply validate_exists | eapply validate_equality ];
+        first [exact IH | cbn [native_prop_size]; lia]. }
+    exact (W ds L G H pc pl pa b pd depth N n S Gb FP Ab D). }
+  intros ds L G H pc pl pa b pd depth P N n. apply (Hj (S (native_prop_size P))). lia.
 Qed.
 End Validation.

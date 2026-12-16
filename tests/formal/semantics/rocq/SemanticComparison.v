@@ -20,7 +20,8 @@ Inductive claim : Type :=
 
 Record row : Type := Row { first : Z; second : Z; third : Z; permitted : list claim; compiled : list claim }.
 
-Definition runner : Type := (nat -> bool) -> list rv -> exec rv.
+(* A runner is told which allocations are refused, by position and size. *)
+Definition runner : Type := (nat -> nat -> bool) -> list rv -> exec rv.
 
 Definition exception_eqb (a b : exception_kind) : bool :=
   match a, b with
@@ -56,7 +57,7 @@ Definition argument (z : Z) : rv :=
   RVal (VInt (KI 128) (if (m <? 2 ^ 127)%Z then m else (m - 2 ^ 128)%Z)).
 Definition arguments (r : row) : list rv := [argument (first r); argument (second r); argument (third r)].
 
-(* What a run did, when it ended in fuel and gave a Wide. *)
+(* What a run did, when it ended within the probe depth and gave a Wide. *)
 Definition observe (o : option (outcome state rv)) : option (claim * nat) :=
   match o with
   | Some (Returned s (RVal (VInt (KI 128) z))) => Some (CValue z, next s)
@@ -65,10 +66,11 @@ Definition observe (o : option (outcome state rv)) : option (claim * nat) :=
   | Some Terminated => Some (CTerminate, 0)
   | _ => None
   end.
-Definition nothing_refused : nat -> bool := fun _ => false.
-Definition only_refused (k : nat) : nat -> bool := Nat.eqb k.
+Definition nothing_refused : nat -> nat -> bool := fun _ _ => false.
+Definition only_refused (k : nat) : nat -> nat -> bool := fun n _ => Nat.eqb k n.
+Definition probe_depth : nat := Z.to_nat 10000.
 Definition start : state := State [] 0.
-Definition plain (run : runner) (r : row) : option (claim * nat) := observe (run nothing_refused (arguments r) start).
+Definition plain (run : runner) (r : row) : option (claim * nat) := observe (run nothing_refused (arguments r) probe_depth start).
 
 (* The semantics gives an outcome the reference permits, and the compiler the
    same one unless the state is undefined. *)
@@ -94,7 +96,7 @@ Fixpoint sweep (run : runner) (r : row) (count k : nat) : option (list claim) :=
   match count with
   | O => Some []
   | S count =>
-      match observe (run (only_refused k) (arguments r) start), sweep run r count (S k) with
+      match observe (run (only_refused k) (arguments r) probe_depth start), sweep run r count (S k) with
       | Some (c, _), Some l => Some (c :: l)
       | _, _ => None
       end

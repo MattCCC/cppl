@@ -3,8 +3,8 @@
    that keep it the model's state, and the steps that run its members. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia Sorting.Permutation Sorting.Sorted.
 From CppL Require Import Syntax Semantics Normalize Certificate Linear NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
-  NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
+  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
+  NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelCells NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear.
 From CppL Require NativeTermOrder NativeTermIdentity.
 Import ListNotations.
@@ -83,30 +83,29 @@ Proof. intros. rewrite <- key_ltb_lt. destruct (key_ltb a b); split; congruence.
 (* ------------------------------------------------------------------------ *)
 (* TypedTermOrder::operator().                                              *)
 
-(* The built-in < on two enumerators of one scoped enumeration compares their
-   values. NativeCxxMachine.binary leaves it undefined. *)
-Definition enumerators_ordered : Prop := forall refuse e a b (Q : state -> value -> Prop) E s,
+(* The built-in < on two enumerators of one scoped enumeration compares their values. *)
+Lemma wp_less_enums : forall refuse e a b (Q : state -> value -> Prop) E s,
   Q s (VBool (a <? b)%Z) -> wp (binary refuse BLt (VEnum e a) (VEnum e b)) Q E s.
+Proof. intros refuse e a b Q E s H. unfold binary. rewrite Pos.eqb_refl. apply wp_ret. exact H. Qed.
 
 Section Order.
 Hypothesis compare_ok : compare_refines.
-Hypothesis enumerators_ok : enumerators_ordered.
 
-Lemma compare_rule : forall refuse fuel a b t u M n,
+Lemma compare_rule : forall refuse a b t u M n,
   below n M -> gives M a (enc_of_term t) -> gives M b (enc_of_term u) -> term_fits t -> term_fits u ->
-  pure (kernel refuse fuel (arithmetic_function "compare" 0) [a; b]) M n (yields (VOrder (tcmp t u))) only_allocation.
+  pure (kernel refuse (arithmetic_function "compare" 0) [a; b]) M n (yields (VOrder (tcmp t u))) only_allocation.
 Proof. exact compare_ok. Qed.
 #[local] Hint Resolve compare_rule : kernel_specs.
-Ltac enum_less := lazymatch goal with |- wp (binary _ BLt (VEnum _ _) (VEnum _ _)) _ _ _ => apply enumerators_ok; cbv beta iota end.
+Ltac enum_less := lazymatch goal with |- wp (binary _ BLt (VEnum _ _) (VEnum _ _)) _ _ _ => apply wp_less_enums; cbv beta iota end.
 Ltac order_run := repeat ((repeat (first [enum_less | step])); try (split_if; try (exfalso; congruence))).
 
-Lemma typed_order_spec : forall refuse fuel k k' M n,
+Lemma typed_order_spec : forall refuse k k' M n,
   below n M -> key_fits k -> key_fits k' ->
-  pure (kernel refuse fuel (here "TypedTermOrder::operator()" 0)
+  pure (kernel refuse (here "TypedTermOrder::operator()" 0)
           [RVal (VObj C_TypedTermOrder []); RVal (enc_key k); RVal (enc_key k')]) M n
     (yields (VBool (key_ltb k k'))) only_allocation.
 Proof.
-  intros refuse fuel [[w s] t] [[w' s'] t'] M n B [W T] [W' T']. unfold enc_key, enc_typed, enc_int. numerals.
+  intros refuse [[w s] t] [[w' s'] t'] M n B [W T] [W' T']. unfold enc_key, enc_typed, enc_int. numerals.
   enter. repeat bind. order_run.
   all: leave; unfold yields, key_ltb; destruct (Nat.eqb_spec w w'); try lia;
     destruct s, s'; cbn [Bool.eqb sign_number] in *; try discriminate; try reflexivity; booleans.
@@ -116,11 +115,11 @@ Qed.
 Definition typed_comparator (less : precedes) : Prop :=
   forall a b M n, below n M -> key_fits a -> key_fits b ->
     pure (less (enc_key a) (enc_key b)) M n (fun x => x = key_ltb a b) only_allocation.
-Lemma typed_map_order : forall refuse fuel us ts,
+Lemma typed_map_order : forall refuse us ts,
   @for_class (list candidate) C_TypedTermOrder us = Some [(here "TypedTermOrder::operator()" 0, ts)] ->
-  typed_comparator (map_order kernel_layout (kernel refuse fuel) us (Some C_TypedTermOrder)).
+  typed_comparator (map_order kernel_layout (kernel refuse) us (Some C_TypedTermOrder)).
 Proof.
-  intros refuse fuel us ts F a b M n B A Bk. unfold map_order. cbv beta iota. rewrite F. unfold invoke_method. cbn [fst].
+  intros refuse us ts F a b M n B A Bk. unfold map_order. cbv beta iota. rewrite F. unfold invoke_method. cbn [fst].
   unfold pure. apply wp_chain. eapply wp_pure; [apply typed_order_spec; assumption | |].
   - intros n' r L Y. unfold yields in Y. subst r. apply wp_chain. unfold read. apply wp_ret. apply wp_truthy_bool.
     unfold returns. cbn [memory next]. split; [reflexivity | split; [exact L | reflexivity]].
@@ -215,15 +214,6 @@ Proof.
     unfold insert_at. cbn [firstn skipn app]. constructor; [constructor; [exact S | exact F]|]. constructor; [exact Hlt | exact Fk].
 Qed.
 
-Lemma in_insert_at : forall A j (a x : A) l, In x (insert_at j a l) <-> x = a \/ In x l.
-Proof.
-  intros A j a x l. unfold insert_at. rewrite in_app_iff. cbn [In]. split.
-  - intros [H|[H|H]]; [right; rewrite <- (firstn_skipn j l); apply in_or_app; left; exact H | left; symmetry; exact H
-                      | right; rewrite <- (firstn_skipn j l); apply in_or_app; right; exact H].
-  - intros [->|H]; [right; left; reflexivity|]. rewrite <- (firstn_skipn j l) in H. apply in_app_or in H as [H|H]; [left | right; right]; exact H.
-Qed.
-Lemma map_insert_at : forall A B (f : A -> B) j a l, map f (insert_at j a l) = insert_at j (f a) (map f l).
-Proof. intros. unfold insert_at. rewrite map_app, firstn_map, skipn_map. reflexivity. Qed.
 
 Lemma sorted_map_of : forall A B (f : A -> B) (R : B -> B -> Prop) l,
   StronglySorted (fun a b => R (f a) (f b)) l <-> StronglySorted R (map f l).
@@ -508,14 +498,6 @@ Definition builder_parts (r : nat) (St : Linear.state) (hints : list (Z * Z)) vt
   range_table rt St /\ state_fits St /\ tables_fit vt xt dt rt /\ every hint_fits hints /\ r <= fuel_bound.
 
 (* A read past the Builder's cell, which is the only one a member changes. *)
-Lemma fetch_past_update : forall a c d p M, lookup a M = Some d -> root p <> a -> fetch (update a c M) p = fetch M p.
-Proof.
-  intros a c d p M Lk Ne. unfold fetch. rewrite (lookup_update a c (root p) M d Lk).
-  destruct (Nat.eqb_spec (root p) a); [contradiction | reflexivity].
-Qed.
-Ltac fetch_past := match goal with Lk : lookup ?c0 ?N = Some _ |- fetch _ ?p = Some _ =>
-  repeat rewrite fetch_there by (cbn [root at_cell]; lia); rewrite (fetch_past_update _ _ _ _ _ Lk) by (first [assumption | lia]);
-  first [eassumption | fetch_tac] end.
 
 Section Frames.
 Variables (ds : list definition) (L : core_limits) (G : list ty).
@@ -556,55 +538,79 @@ Lemma parts_fuel : forall r r' St hints vt xt dt rt, builder_parts r St hints vt
 Proof. unfold builder_parts. tauto. Qed.
 
 Lemma parts_var : forall r St hints vt xt dt rt v h, builder_parts r St hints vt xt dt rt ->
-  avar_fits v -> hint_fits h -> (Z.of_nat (S (List.length (svars St))) <= 2 ^ 32)%Z ->
+  avar_fits v -> int_ty_ok (aw v) (asg v) = true -> hint_fits h -> (Z.of_nat (S (List.length (svars St))) <= 2 ^ 32)%Z ->
   builder_parts r (with_var St v) (hints ++ [h])%list vt xt dt rt.
 Proof.
-  intros r St hints vt xt dt rt v h (Hl & Vt & Xt & Dt & Rt & (A1 & A2 & A3 & A4 & A5 & A6) & TF & HF & Fb) Fv Fh Room.
+  intros r St hints vt xt dt rt v h (Hl & Vt & Xt & Dt & Rt & (A1 & A2 & A3 & A4 & A5 & A6 & A7 & A8 & A9) & TF & HF & Fb) Fv Tv Fh Room.
   unfold builder_parts, var_table, value_table, division_table, range_table, state_fits in *.
   cbn [svars svarmap svalues sdivs sranges scons sdisj with_var]. rewrite !length_app. cbn [List.length]. rewrite !Nat.add_1_r.
   split; [lia|]. split; [exact Vt|]. split; [exact Xt|]. split; [exact Dt|]. split; [exact Rt|].
-  split; [split; [exact Room | split; [apply every_app; [exact A2 | cbn [every]; tauto] | tauto]]|].
+  split; [split; [exact Room | split; [apply every_app; [exact A2 | cbn [every]; tauto] | split; [tauto | split; [tauto | split; [tauto | split; [tauto |
+    split; [apply every_app; [exact A7 | cbn [every]; tauto] | split; [apply consistent_var; exact A8 | exact A9]]]]]]]]|].
   split; [exact TF|]. split; [apply every_app; [exact HF | cbn [every]; tauto] | exact Fb].
 Qed.
 
-Lemma parts_varmap : forall r St hints vt xt dt rt w s t i, builder_parts r St hints vt xt dt rt ->
+(* The invariant of the model's state, and the numbers it records. *)
+Lemma state_fits_change : forall St St', state_fits St -> svars St' = svars St -> scons St' = scons St -> sdisj St' = sdisj St ->
+  consistent St' -> supported St' -> state_fits St'.
+Proof. intros St St' (A1 & A2 & A3 & A4 & A5 & A6 & A7 & A8 & A9) E1 E2 E3 C U. unfold state_fits. rewrite E1, E2, E3. tauto. Qed.
+
+Lemma parts_varmap : forall r St hints vt xt dt rt w s t i v, builder_parts r St hints vt xt dt rt ->
   find_var (svarmap St) w s t = None -> fits_width w -> term_fits t -> fits_index i ->
+  nth_error (svars St) i = Some v -> arole v = RValue -> aw v = w -> asg v = s -> aterm v = t ->
   builder_parts r (with_varmap St w s t i) hints (insert_at (keys_below (w, s, t) (map key_of vt)) (w, s, t, i) vt) xt dt rt.
 Proof.
-  intros r St hints vt xt dt rt w s t i (Hl & Vt & Xt & Dt & Rt & SF & (T1 & T2 & T3 & T4) & HF & Fb) Fn Fw Ft Fi.
+  intros r St hints vt xt dt rt w s t i v (Hl & Vt & Xt & Dt & Rt & SF & (T1 & T2 & T3 & T4) & HF & Fb) Fn Fw Ft Fi N R Ew Es Et.
   split; [exact Hl|]. split; [apply var_table_insert; assumption|].
-  unfold value_table, division_table, range_table, state_fits in *. cbn [svars svarmap svalues sdivs sranges scons sdisj with_varmap].
-  split; [exact Xt | split; [exact Dt | split; [exact Rt | split; [exact SF | split; [|tauto]]]]].
-  split; [apply every_insert_at; [exact T1 | tauto] | tauto].
+  unfold value_table, division_table, range_table in *. cbn [svars svarmap svalues sdivs sranges with_varmap].
+  split; [exact Xt | split; [exact Dt | split; [exact Rt | split; [|split; [|tauto]]]]].
+  - apply (state_fits_change St); try reflexivity; [exact SF | eapply consistent_varmap; [apply SF | eassumption..] | apply SF].
+  - split; [apply every_insert_at; [exact T1 | tauto] | tauto].
 Qed.
 
-Lemma parts_varmap_kept : forall r St hints vt xt dt rt w s t i i', builder_parts r St hints vt xt dt rt ->
-  find_var (svarmap St) w s t = Some i' -> builder_parts r (with_varmap St w s t i) hints vt xt dt rt.
+Lemma parts_varmap_kept : forall r St hints vt xt dt rt w s t i i' v, builder_parts r St hints vt xt dt rt ->
+  find_var (svarmap St) w s t = Some i' ->
+  nth_error (svars St) i = Some v -> arole v = RValue -> aw v = w -> asg v = s -> aterm v = t ->
+  builder_parts r (with_varmap St w s t i) hints vt xt dt rt.
 Proof.
-  intros r St hints vt xt dt rt w s t i i' (Hl & Vt & Xt & Dt & Rt & SF & TF & HF & Fb) Fs.
+  intros r St hints vt xt dt rt w s t i i' v (Hl & Vt & Xt & Dt & Rt & SF & TF & HF & Fb) Fs N R Ew Es Et.
   split; [exact Hl|]. split; [eapply var_table_kept; eassumption|].
-  unfold value_table, division_table, range_table, state_fits in *. cbn [svars svarmap svalues sdivs sranges scons sdisj with_varmap]. tauto.
+  unfold value_table, division_table, range_table in *. cbn [svars svarmap svalues sdivs sranges with_varmap].
+  split; [exact Xt | split; [exact Dt | split; [exact Rt | split; [|tauto]]]].
+  apply (state_fits_change St); try reflexivity; [exact SF | eapply consistent_varmap; [apply SF | eassumption..] | apply SF].
+Qed.
+
+Lemma supported_value : forall St w s t e, supported St -> int_ty_ok w s = true -> supported (with_value St w s t e).
+Proof.
+  intros St w s t e [U1 U2] Ok. split; [|exact U2]. intros w' s' t' e' H. cbn [svalues with_value] in H. rewrite find_value_snoc in H.
+  destruct (find_value (svalues St) w' s' t') as [x|] eqn:F; [exact (U1 _ _ _ _ F)|].
+  cbn [find_value] in H. destruct (key_eqb w' s' t' w s t) eqn:K; [|discriminate H]. apply key_eqb_iff in K as (-> & -> & _). exact Ok.
 Qed.
 
 Lemma parts_value : forall r St hints vt xt dt rt w s t rows k e, builder_parts r St hints vt xt dt rt ->
   find_value (svalues St) w s t = None -> expr_same rows k e -> fits_width w -> term_fits t -> rows_fit rows -> fits_wide k ->
+  described St w s t e -> int_ty_ok w s = true ->
   builder_parts r (with_value St w s t e) hints vt (insert_at (keys_below (w, s, t) (map key_of xt)) (w, s, t, (rows, k)) xt) dt rt.
 Proof.
-  intros r St hints vt xt dt rt w s t rows k e (Hl & Vt & Xt & Dt & Rt & SF & (T1 & T2 & T3 & T4) & HF & Fb) Fn X Fw Ft Fr Fk.
+  intros r St hints vt xt dt rt w s t rows k e (Hl & Vt & Xt & Dt & Rt & SF & (T1 & T2 & T3 & T4) & HF & Fb) Fn X Fw Ft Fr Fk D Ok.
   split; [exact Hl|]. split; [unfold var_table in *; cbn [svarmap with_value]; exact Vt|].
   split; [apply value_table_insert; assumption|].
-  unfold division_table, range_table, state_fits in *. cbn [svars svarmap svalues sdivs sranges scons sdisj with_value].
-  split; [exact Dt | split; [exact Rt | split; [exact SF | split; [|tauto]]]].
+  unfold division_table, range_table in *. cbn [svars svarmap svalues sdivs sranges with_value].
+  split; [exact Dt | split; [exact Rt | split; [apply (state_fits_change St); try reflexivity;
+    [exact SF | apply consistent_value; [apply SF | exact D] | apply supported_value; [apply SF | exact Ok]] | split; [|tauto]]]].
   split; [exact T1 | split; [apply every_insert_at; [exact T2 | cbn [fst snd]; tauto] | tauto]].
 Qed.
 
 Lemma parts_value_kept : forall r St hints vt xt dt rt w s t e e', builder_parts r St hints vt xt dt rt ->
-  find_value (svalues St) w s t = Some e' -> builder_parts r (with_value St w s t e) hints vt xt dt rt.
+  find_value (svalues St) w s t = Some e' -> described St w s t e -> int_ty_ok w s = true ->
+  builder_parts r (with_value St w s t e) hints vt xt dt rt.
 Proof.
-  intros r St hints vt xt dt rt w s t e e' (Hl & Vt & Xt & Dt & Rt & SF & TF & HF & Fb) Fs.
+  intros r St hints vt xt dt rt w s t e e' (Hl & Vt & Xt & Dt & Rt & SF & TF & HF & Fb) Fs D Ok.
   split; [exact Hl|]. split; [unfold var_table in *; cbn [svarmap with_value]; exact Vt|].
   split; [eapply value_table_kept; eassumption|].
-  unfold division_table, range_table, state_fits in *. cbn [svars svarmap svalues sdivs sranges scons sdisj with_value]. tauto.
+  unfold division_table, range_table in *. cbn [svars svarmap svalues sdivs sranges with_value].
+  split; [exact Dt | split; [exact Rt | split; [apply (state_fits_change St); try reflexivity;
+    [exact SF | apply consistent_value; [apply SF | exact D] | apply supported_value; [apply SF | exact Ok]] | tauto]]].
 Qed.
 
 Lemma parts_div : forall r St hints vt xt dt rt w s t, builder_parts r St hints vt xt dt rt ->
@@ -615,13 +621,25 @@ Proof.
   split; [exact Hl|]. split; [unfold var_table in *; cbn [svarmap with_div]; exact Vt|].
   split; [unfold value_table in *; cbn [svalues with_div]; exact Xt|].
   split; [apply division_table_insert; assumption|].
-  unfold range_table, state_fits in *. cbn [svars svarmap svalues sdivs sranges scons sdisj with_div].
-  split; [exact Rt | split; [exact SF | split; [|tauto]]].
+  unfold range_table in *. cbn [svars svarmap svalues sdivs sranges with_div].
+  split; [exact Rt | split; [apply (state_fits_change St); try reflexivity;
+    [exact SF | apply (consistent_same St); try reflexivity; apply SF | apply SF] | split; [|tauto]]].
   split; [exact T1 | split; [exact T2 | split; [apply every_insert_at; [exact T3 | tauto] | exact T4]]].
 Qed.
 
+Lemma narrow_wide : forall z, narrow z -> fits_wide z.
+Proof. intros z H. unfold narrow in H. unfold fits_wide. lia. Qed.
+Lemma supported_range : forall St i p, supported St -> find_range (sranges St) i <> None \/ (narrow (fst p) /\ narrow (snd p)) ->
+  supported (with_range St i p).
+Proof.
+  intros St i p [U1 U2] H. split; [exact U1|]. intros j q F. cbn [sranges with_range] in F. rewrite find_range_app in F.
+  destruct (find_range (sranges St) j) as [x|] eqn:F'; [injection F as <-; exact (U2 _ _ F')|].
+  cbn [find_range] in F. destruct (Nat.eqb_spec j i) as [->|]; [|discriminate F]. injection F as <-.
+  destruct H as [H|H]; [contradiction | exact H].
+Qed.
+
 Lemma parts_range : forall r St hints vt xt dt rt i p, builder_parts r St hints vt xt dt rt ->
-  find_range (sranges St) i = None -> fits_index i -> fits_wide (fst p) -> fits_wide (snd p) ->
+  find_range (sranges St) i = None -> fits_index i -> narrow (fst p) -> narrow (snd p) ->
   builder_parts r (with_range St i p) hints vt xt dt (insert_at (index_below i rt) (i, p) rt).
 Proof.
   intros r St hints vt xt dt rt i p (Hl & Vt & Xt & Dt & Rt & SF & (T1 & T2 & T3 & T4) & HF & Fb) Fn Fi F1 F2.
@@ -629,8 +647,9 @@ Proof.
   split; [unfold value_table in *; cbn [svalues with_range]; exact Xt|].
   split; [unfold division_table in *; cbn [sdivs with_range]; exact Dt|].
   split; [apply range_table_insert; assumption|].
-  unfold state_fits in *. cbn [svars scons sdisj with_range].
-  split; [exact SF | split; [|tauto]].
+  pose proof (narrow_wide _ F1). pose proof (narrow_wide _ F2).
+  split; [apply (state_fits_change St); try reflexivity; [exact SF | apply (consistent_same St); try reflexivity; apply SF |
+    apply supported_range; [apply SF | right; split; assumption]] | split; [|tauto]].
   split; [exact T1 | split; [exact T2 | split; [exact T3 | apply every_insert_at; [exact T4 | cbn [fst snd]; tauto]]]].
 Qed.
 
@@ -642,7 +661,8 @@ Proof.
   split; [unfold value_table in *; cbn [svalues with_range]; exact Xt|].
   split; [unfold division_table in *; cbn [sdivs with_range]; exact Dt|].
   split; [eapply range_table_kept; eassumption|].
-  unfold state_fits in *. cbn [svars scons sdisj with_range]. tauto.
+  split; [apply (state_fits_change St); try reflexivity; [exact SF | apply (consistent_same St); try reflexivity; apply SF |
+    apply supported_range; [apply SF | left; congruence]] | tauto].
 Qed.
 
 (* The keys of the rows of the tables. *)
@@ -666,20 +686,7 @@ Proof.
   intros w s H. unfold int_ty_ok, int_ok in H. unfold fits_width.
   apply orb_true_iff in H as [H|H]; apply andb_true_iff in H as [H1 H2]; [apply Nat.leb_le in H2 | apply Nat.eqb_eq in H1]; lia.
 Qed.
-Lemma fetch_cell_at : forall a g v q M, lookup a M = Some (Cell g v) -> fetch M (Place a (Some g) q) = path_get q v.
-Proof. intros a g v q M H. unfold fetch, current. cbn [root version path]. rewrite H. cbn [generation contents]. rewrite Nat.eqb_refl. reflexivity. Qed.
-Lemma same_place_refl : forall p, same_place p p = true.
-Proof.
-  intros [a v q]. unfold same_place. cbn [root path]. rewrite Nat.eqb_refl. cbn [andb].
-  induction q as [|x q IH]; [reflexivity|]. destruct x; cbn; rewrite ?Pos.eqb_refl, ?Nat.eqb_refl; exact IH.
-Qed.
 (* Comparing two iterators of one container. *)
-Lemma wp_iterators_differ : forall refuse p i j v (Q : state -> value -> Prop) E s,
-  fetch (memory s) p = Some v -> Q s (VBool (negb (Nat.eqb i j))) -> wp (binary refuse BNe (VIter p i) (VIter p j)) Q E s.
-Proof.
-  intros refuse p i j v Q E s F H. unfold binary, equality. apply wp_chain. apply wp_chain. eapply wp_peek; [exact F|].
-  apply wp_chain. eapply wp_peek; [exact F|]. rewrite same_place_refl. apply wp_ret. apply wp_ret. exact H.
-Qed.
 Lemma enc_vars_length : forall vs hints, List.length hints = List.length vs -> List.length (enc_vars vs hints) = List.length vs.
 Proof. intros vs hints E. unfold enc_vars. rewrite length_map, length_combine. lia. Qed.
 
@@ -700,9 +707,6 @@ Lemma coerce_avar_object : forall role ty t k1 lo k2 hi,
           (F_lowest, VInt (KI 128) (convert (KI 128) lo)); (F_highest, VInt (KI 128) (convert (KI 128) hi))]).
 Proof. intros. unfold enc_of_term, enc_term. generalize (enc_term_node (native_of_term t)). intros node. reflexivity. Qed.
 
-Lemma wp_initialize_class : forall refuse c v w (Q : state -> value -> Prop) E s,
-  coerce kernel_layout conversion_depth (RClass c) v = Some w -> Q s w -> wp (initialize refuse kernel_layout (RClass c) v) Q E s.
-Proof. intros refuse c v w Q E s H HQ. unfold initialize. cbv beta iota. eapply wp_of_option; eassumption. Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* Running the members.                                                     *)
@@ -713,7 +717,12 @@ Lemma inlined_scope : inlined (fuel_header "detail::BuilderFuel::Scope::construc
 Proof. repeat split. Qed.
 #[export] Hint Extern 1 (inlined _) => apply inlined_scope : inlined_functions.
 
-(* A lookup in the map of variables: the position of the key, decided by TypedTermOrder. *)
+(* A lookup in a map keyed by typed terms: the position of the key, decided by TypedTermOrder. *)
+Lemma division_rows_sorted : forall dt, division_keys_increasing dt -> StronglySorted key_lt dt.
+Proof. intros dt H. unfold division_keys_increasing in H. induction H as [|x l H IH F]; constructor; [exact IH|].
+  eapply Forall_impl; [|exact F]. intros [[w' s'] t'] K. destruct x as [[w s] t]. exact K. Qed.
+Ltac key_order := match goal with C : compare_refines |- _ => eapply (typed_map_order C); reflexivity end.
+Ltac key_fit := cbn [key_fits]; split; [first [assumption | eapply int_ty_ok_width; eassumption] | assumption].
 Ltac find_key :=
   lazymatch goal with
   | |- wp (?f ?less ?key ?rows ?i) ?Q ?E ?st =>
@@ -725,28 +734,42 @@ Ltac find_key :=
   lazymatch goal with
   | |- wp (position _ _ (map var_row ?vt) _) _ _ _ =>
       eapply (wp_position_keys _ _ (map key_of vt));
-      [match goal with C : compare_refines, Eo : enumerators_ordered |- _ => eapply (typed_map_order C Eo) end; reflexivity | below_tac | apply var_rows_keys
+      [key_order | below_tac | apply var_rows_keys
       | match goal with V : var_table vt _ |- _ => exact (sorted_rows _ _ (proj1 V)) end
-      | eapply var_keys_fit; eassumption | cbn [key_fits]; split; [eapply int_ty_ok_width; eassumption | assumption] | | ]
+      | eapply var_keys_fit; eassumption | key_fit | | ]
+  | |- wp (position _ _ (map value_row ?xt) _) _ _ _ =>
+      eapply (wp_position_keys _ _ (map key_of xt));
+      [key_order | below_tac | apply value_rows_keys
+      | match goal with V : value_table xt _ |- _ => exact (sorted_rows _ _ (proj1 V)) end
+      | eapply value_keys_fit; eassumption | key_fit | | ]
+  | |- wp (position _ _ (map division_row ?dt) _) _ _ _ =>
+      eapply (wp_position_keys _ _ dt);
+      [key_order | below_tac | apply division_rows_keys
+      | match goal with V : division_table dt _ |- _ => exact (division_rows_sorted _ (proj1 V)) end
+      | eapply division_keys_fit; eassumption | key_fit | | ]
   end.
-(* A read of the Builder's cell, under the callee's cells and after its own updates. *)
-Ltac fetch_builder :=
-  lazymatch goal with
-  | |- fetch _ (member (extend _ _ _) _) = _ => unfold extend; cbn [is_dynamic root version path List.app]; fetch_builder
-  | |- fetch _ (member _ _) = _ => eapply fetch_member; [fetch_builder | step_get_tac]
-  | |- fetch _ (extend _ _ _) = _ => unfold extend; cbn [is_dynamic root version path List.app]; fetch_builder
-  | |- fetch _ (at_cell _) = _ => first [eapply fetch_cell; lookup_tac | fetch_tac]
-  | |- fetch _ (Place _ (Some _) _) = _ =>
-      first [erewrite fetch_cell_at by lookup_tac; cbn [path_get step_get field_get Pos.eqb nth_error Nat.eqb List.app];
-             rewrite ?nth_error_map; repeat match goal with H : nth_error ?l ?j = Some _ |- context [nth_error ?l ?j] => rewrite H end;
-             reflexivity
-            | fetch_tac]
-  | |- fetch _ (Place _ None _) = _ =>
-      first [erewrite fetch_cell_path by lookup_tac; cbn [path_get step_get field_get Pos.eqb nth_error Nat.eqb List.app]; reflexivity
-            | fetch_tac]
-  | |- fetch ((_, _) :: _) _ = _ => rewrite fetch_there by (cbn [root at_cell]; lia); fetch_builder
-  | |- fetch (update _ _ _) _ = _ => fetch_past
-  | _ => fetch_tac
+(* What the search decides, as facts about the model's tables. *)
+Ltac key_decided Kin :=
+  lazymatch type of Kin with
+  | key_in ?kk (map key_of ?tb) = true =>
+      let Hb := fresh "Hb" in assert (Hb : keys_below kk (map key_of tb) < List.length (map key_of tb))
+        by (apply nth_error_Some; rewrite sorted_key_at by (first [match goal with V : var_table tb _ |- _ => exact (sorted_rows _ _ (proj1 V)) end
+              | match goal with V : value_table tb _ |- _ => exact (sorted_rows _ _ (proj1 V)) end | exact Kin]); discriminate);
+      rewrite length_map in Hb;
+      first
+      [ match goal with V : var_table tb _ |- _ =>
+          let i0 := fresh "i" in let Hn := fresh "Hn" in let Hf := fresh "Hf" in destruct (var_table_found _ _ _ _ _ V Kin) as (i0 & Hn & Hf) end
+      | match goal with V : value_table tb _ |- _ =>
+          let rx := fresh "rx" in let kx := fresh "kx" in let ex := fresh "ex" in let Hn := fresh "Hn" in let Hf := fresh "Hf" in let Hx := fresh "Hx" in
+          destruct (value_table_found _ _ _ _ _ V Kin) as (rx & kx & ex & Hn & Hf & Hx) end ]
+  | key_in _ (map key_of ?tb) = false =>
+      first
+      [ match goal with V : var_table tb _ |- _ => let Hf := fresh "Hf" in pose proof (var_table_missing _ _ _ _ _ V Kin) as Hf end
+      | match goal with V : value_table tb _ |- _ => let Hf := fresh "Hf" in pose proof (value_table_missing _ _ _ _ _ V Kin) as Hf end ]
+  | key_in _ ?tb = true =>
+      match goal with V : division_table tb _ |- _ => let Hf := fresh "Hf" in pose proof (division_table_found _ _ _ _ _ V Kin) as Hf end
+  | key_in _ ?tb = false =>
+      match goal with V : division_table tb _ |- _ => let Hf := fresh "Hf" in pose proof (division_table_missing _ _ _ _ _ V Kin) as Hf end
   end.
 (* A step of a member of the Builder, where `step` does not take it. *)
 Ltac builder_step := first [ match goal with
@@ -756,10 +779,10 @@ Ltac builder_step := first [ match goal with
       | ?f _ _ _ => let k := fresh "k" in let K := fresh "K" in remember t as k eqn:K end
   | H : ?x = RVal _ /\ _ |- _ => is_var x;
     let E := fresh "E" in let F := fresh "F" in destruct H as [E F]; subst x end | lazymatch goal with
-  | |- wp (load _) _ _ _ => eapply wp_load; [cbn [memory]; fetch_builder | reflexivity | cbv beta iota]
-  | |- wp (peek _) _ _ _ => eapply wp_peek; [cbn [memory]; fetch_builder | cbv beta iota]
+  | |- wp (load _) _ _ _ => eapply wp_load; [cbn [memory]; own_fetch | reflexivity | cbv beta iota]
+  | |- wp (peek _) _ _ _ => eapply wp_peek; [cbn [memory]; own_fetch | cbv beta iota]
   | |- wp (store_converted _ _ (VInt _ _)) _ _ _ =>
-      eapply wp_store_int; [cbn [memory]; fetch_builder | first [left; reflexivity | right; eexists; reflexivity] | convert_tac |]
+      eapply wp_store_int; [cbn [memory]; own_fetch | first [left; reflexivity | right; eexists; reflexivity] | convert_tac |]
   | |- wp (copy _ ?v) _ _ _ =>
       lazymatch eval lazy in (is_scalar v) with
       | true => fail
@@ -769,20 +792,15 @@ Ltac builder_step := first [ match goal with
   | |- wp (initialize _ kernel_layout (RClass 22%positive) (VInit [VEnum _ _; _; enc_of_term _; VInt _ _; VInt _ _])) _ _ _ =>
       eapply wp_initialize_class; [first [apply coerce_avar | apply coerce_avar_object] | cbv beta iota];
       repeat match goal with |- context [convert ?k ?z] => closed_number z; let r := eval vm_compute in (convert k z) in change (convert k z) with r end
-  | |- wp (binary _ BNe (VIter _ _) (VIter _ _)) _ _ _ => eapply wp_iterators_differ; [cbn [memory]; fetch_builder | cbv beta iota]
+  | |- wp (binary _ BNe (VIter _ _) (VIter _ _)) _ _ _ => eapply wp_iterators_differ; [cbn [memory]; own_fetch | cbv beta iota]
   | |- context [snd (?a, key_in ?k ?ks)] => cbn [fst snd Nat.add]; let Kin := fresh "Kin" in
       first [match goal with H : key_in k ks = _ |- _ => rewrite H end
-            | destruct (key_in k ks) eqn:Kin;
-      [ try match goal with V : var_table ?vt _, K : key_in ?kk (map key_of ?vt) = true |- _ =>
-          let i0 := fresh "i" in let Hn := fresh "Hn" in let Hf := fresh "Hf" in
-          destruct (var_table_found _ _ _ _ _ V K) as (i0 & Hn & Hf);
-          let Hb := fresh "Hb" in assert (Hb : keys_below kk (map key_of vt) < List.length (map var_row vt))
-            by (rewrite length_map; apply nth_error_Some; rewrite Hn; discriminate) end | ] ]
+            | destruct (key_in k ks) eqn:Kin; key_decided Kin; rewrite ?length_map ]
   | |- wp (if negb (Nat.eqb ?x ?y) then _ else _) _ _ _ =>
-      destruct (Nat.eqb_spec x y); cbn [negb]; try (exfalso; lia)
-  | |- wp (part _ _) _ _ _ => eapply wp_part_at; [cbn [root memory]; lookup_tac
-      | unfold current; cbn [version generation]; rewrite ?Nat.eqb_refl; reflexivity
-      | cbn [extend is_dynamic root version path at_cell generation List.app]; cbv beta iota]
+      rewrite ?length_map; match goal with |- wp (if negb (Nat.eqb ?x ?y) then _ else _) _ _ _ => destruct (Nat.eqb_spec x y) end; cbn [negb]; try (exfalso; lia)
+  | |- wp (part _ _) _ _ _ => eapply wp_part_at; [cbn [root memory at_cell member]; lookup_tac
+      | unfold current; cbn [version generation at_cell member]; rewrite ?Nat.eqb_refl; reflexivity
+      | cbn [extend is_dynamic root version path at_cell member generation List.app]; cbv beta iota]
   | |- wp (anchor _) _ _ _ => eapply wp_anchor_at; [cbn [root memory at_cell member]; lookup_tac
       | unfold current; cbn [version generation at_cell member]; rewrite ?Nat.eqb_refl; reflexivity
       | cbn [root version path at_cell generation member]; cbv beta iota]

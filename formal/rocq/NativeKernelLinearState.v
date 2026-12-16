@@ -14,7 +14,7 @@ From Stdlib Require Import String List ZArith Bool Arith Lia Sorting.Permutation
 From CppL Require Import Syntax Semantics Normalize Certificate Linear NativeExecution NativeCxxSyntax NativeCxxValue
   NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeKernelProgram NativeKernelObjects
   NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelInterface.
-From CppL Require Export LinearCanonical.
+From CppL Require Export LinearCanonical LinearConsistency.
 Import ListNotations.
 Local Open Scope string_scope.
 
@@ -120,11 +120,18 @@ Definition range_table (rt : list (nat * (Z * Z))) (S : Linear.state) : Prop :=
 
 (* The numbers and trees of the state fit the kernel's objects. *)
 Definition avar_fits (v : avar) : Prop := fits_width (aw v) /\ term_fits (aterm v).
+(* A number within a machine type's range, or next to it. *)
+Definition narrow (z : Z) : Prop := (- 18446744073709551616 <= z <= 18446744073709551616)%Z.
+(* Values are recorded at admitted types only, and ranges are those of machine types. *)
+Definition supported (S : Linear.state) : Prop :=
+  (forall w s t e, find_value (svalues S) w s t = Some e -> int_ty_ok w s = true) /\
+  (forall i r, find_range (sranges S) i = Some r -> narrow (fst r) /\ narrow (snd r)).
 Definition state_fits (S : Linear.state) : Prop :=
   (Z.of_nat (List.length (svars S)) <= 2 ^ 32)%Z /\ every avar_fits (svars S) /\
   every (fun c => constraint_fits (canonical c)) (scons S) /\
   every (fun d => constraint_fits (canonical (fst d)) /\ constraint_fits (canonical (snd d))) (sdisj S) /\
-  fits_size (List.length (scons S)) /\ fits_size (List.length (sdisj S)).
+  fits_size (List.length (scons S)) /\ fits_size (List.length (sdisj S)) /\
+  every (fun x => int_ty_ok (aw x) (asg x) = true) (svars S) /\ consistent S /\ supported S.
 Definition tables_fit (vt : list (nat * bool * term * nat)) (xt : list (nat * bool * term * (list (nat * Z) * Z)))
     (dt : list (nat * bool * term)) (rt : list (nat * (Z * Z))) : Prop :=
   every (fun r => let '(w, s, t, i) := r in fits_width w /\ term_fits t /\ fits_index i) vt /\

@@ -6,6 +6,7 @@ From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission N
   NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelPolynomials.
+From CppL Require Import NativeCxxDepth NativeCxxProgramDepth NativeKernelSizes.
 From CppL Require NativeComparatorLaws NativeTermIdentity NativeTermOrder.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -71,13 +72,13 @@ Ltac supported_case w s H :=
 Lemma wp_order_ints : forall refuse k x l y c (Q : state -> value -> Prop) E s,
   both k l = Some c -> in_kind c x = true -> in_kind c y = true -> Q s (VOrder (Z.compare x y)) ->
   wp (binary refuse BSpaceship (VInt k x) (VInt l y)) Q E s.
-Proof. intros refuse k x l y c Q E s H X Y K. unfold binary, order_int. rewrite H, !convert_in_kind by assumption. exact K. Qed.
+Proof. intros refuse k x l y c Q E s H X Y K. unfold binary, order_int. rewrite H, !convert_in_kind by assumption. apply wp_ret, K. Qed.
 Lemma wp_cast_enum : forall k e z z' (Q : state -> value -> Prop) E s,
   convert k z = z' -> Q s (VInt k z') -> wp (cast (RInt k) (VEnum e z)) Q E s.
-Proof. intros k e z z' Q E s C H. subst. exact H. Qed.
+Proof. intros k e z z' Q E s C H. subst. apply wp_ret, H. Qed.
 Lemma wp_initialize_braced : forall refuse layout k l z (Q : state -> value -> Prop) E s,
   in_kind k z = true -> Q s (VInt k z) -> wp (initialize refuse layout (RInt k) (VInit [VInt l z])) Q E s.
-Proof. intros refuse layout k l z Q E s H K. unfold initialize, conversion_depth. cbn [coerce]. rewrite H. exact K. Qed.
+Proof. intros refuse layout k l z Q E s H K. unfold initialize, conversion_depth. cbn [coerce]. rewrite H. apply wp_ret, K. Qed.
 Lemma wp_subscript_at : forall M p t xs i x (Q : state -> rv -> Prop) E s,
   fetch M p = Some (VVec t xs) -> extends M (memory s) -> nth_error xs i = Some x ->
   (forall q, fetch M q = Some x -> root q = root p -> Q s (RLoc q)) ->
@@ -259,11 +260,11 @@ Definition wide (z : Z) : value := V_wide z.
 Definition ring_result (w : nat) (z : Z) : rv -> Prop :=
   expects (RInt (KI 128)) wide (fun x => x = (z mod tmod w)%Z /\ coefficient_range w x).
 
-Lemma mask_spec : forall refuse fuel a w s M n,
+Lemma mask_spec : forall refuse a w s M n,
   below n M -> gives M a (V_int w s) -> (1 <= w <= 64)%nat ->
-  pure (kernel refuse fuel (here "mask" 0) [a]) M n (yields (VInt (KU 64) (2 ^ Z.of_nat w - 1))) only_allocation.
+  pure (kernel refuse (here "mask" 0) [a]) M n (yields (VInt (KU 64) (2 ^ Z.of_nat w - 1))) only_allocation.
 Proof.
-  intros refuse fuel a w s M n B A W. pose proof (power_bounds w ltac:(lia)) as P. numerals. enter. repeat bind. shapes. run'.
+  intros refuse a w s M n B A W. pose proof (power_bounds w ltac:(lia)) as P. numerals. enter. repeat bind. shapes. run'.
   - assert (w = 64%nat) as -> by lia. leave. reflexivity.
   - leave. f_equal. f_equal. rewrite Z.mul_1_l, (Z.mod_small (2 ^ Z.of_nat w)) by (split; [lia|];
       apply (Z.pow_lt_mono_r 2 (Z.of_nat w) 64); lia).
@@ -271,20 +272,20 @@ Proof.
 Qed.
 #[export] Hint Resolve mask_spec : kernel_specs.
 
-Lemma half_spec : forall refuse fuel a w s M n,
+Lemma half_spec : forall refuse a w s M n,
   below n M -> gives M a (V_int w s) -> (1 <= w <= 64)%nat ->
-  pure (kernel refuse fuel (here "half" 0) [a]) M n (yields (VInt (KU 64) (2 ^ (Z.of_nat w - 1)))) only_allocation.
+  pure (kernel refuse (here "half" 0) [a]) M n (yields (VInt (KU 64) (2 ^ (Z.of_nat w - 1)))) only_allocation.
 Proof.
-  intros refuse fuel a w s M n B A W. pose proof (half_bounds w W) as [P _]. numerals. enter. repeat bind. shapes. run'.
+  intros refuse a w s M n B A W. pose proof (half_bounds w W) as [P _]. numerals. enter. repeat bind. shapes. run'.
   leave. f_equal. f_equal. rewrite ?Z.mul_1_l, ?Z.mod_small by lia. reflexivity.
 Qed.
 #[export] Hint Resolve half_spec : kernel_specs.
 
-Lemma residue_spec : forall refuse fuel a c M n,
+Lemma residue_spec : forall refuse a c M n,
   below n M -> gives M a (V_wide c) -> fits_wide c ->
-  pure (kernel refuse fuel (here "residue" 0) [a]) M n (yields (VInt (KU 64) (c mod 18446744073709551616)%Z)) only_allocation.
+  pure (kernel refuse (here "residue" 0) [a]) M n (yields (VInt (KU 64) (c mod 18446744073709551616)%Z)) only_allocation.
 Proof.
-  intros refuse fuel a c M n B A C. numerals. enter. repeat bind. shapes. run'.
+  intros refuse a c M n B A C. numerals. enter. repeat bind. shapes. run'.
   leave. f_equal. f_equal. power_numeral. apply Z.mod_mod_divide. exists 18446744073709551616%Z. reflexivity.
 Qed.
 #[export] Hint Resolve residue_spec : kernel_specs.
@@ -307,111 +308,111 @@ Ltac close_wide :=
   rewrite ?residue_mask, ?tmod_machine in * by lia; rewrite ?wrap_value by lia; rewrite ?Z.mod_mod by lia;
   booleans; rewrite ?centered_small by lia; lia.
 
-Lemma ring_add_spec : forall refuse fuel a b c w s x y M n,
+Lemma ring_add_spec : forall refuse a b c w s x y M n,
   below n M -> gives M a (V_int w s) -> gives M b (V_wide x) -> gives M c (V_wide y) ->
   int_ty_ok w s = true -> fits_width w -> fits_wide x -> fits_wide y ->
-  pure (kernel refuse fuel (here "ring_add" 0) [a; b; c]) M n (ring_result w (x + y)) only_allocation.
+  pure (kernel refuse (here "ring_add" 0) [a; b; c]) M n (ring_result w (x + y)) only_allocation.
 Proof.
-  intros refuse fuel a b c w s x y M n B A1 A2 A3 S W X Y. unfold ring_result.
+  intros refuse a b c w s x y M n B A1 A2 A3 S W X Y. unfold ring_result.
   supported_case w s S; numerals; enter; repeat bind; shapes; run'.
   all: leave_ring; close_ring.
 Qed.
 #[export] Hint Resolve ring_add_spec : kernel_specs.
 
-Lemma ring_multiply_spec : forall refuse fuel a b c w s x y M n,
+Lemma ring_multiply_spec : forall refuse a b c w s x y M n,
   below n M -> gives M a (V_int w s) -> gives M b (V_wide x) -> gives M c (V_wide y) ->
   int_ty_ok w s = true -> fits_width w -> fits_wide x -> fits_wide y ->
-  pure (kernel refuse fuel (here "ring_multiply" 0) [a; b; c]) M n (ring_result w (x * y)) only_allocation.
+  pure (kernel refuse (here "ring_multiply" 0) [a; b; c]) M n (ring_result w (x * y)) only_allocation.
 Proof.
-  intros refuse fuel a b c w s x y M n B A1 A2 A3 S W X Y. unfold ring_result.
+  intros refuse a b c w s x y M n B A1 A2 A3 S W X Y. unfold ring_result.
   supported_case w s S; numerals; enter; repeat bind; shapes; run'.
   all: leave_ring; close_ring.
 Qed.
 #[export] Hint Resolve ring_multiply_spec : kernel_specs.
 
 (* The negation of a coefficient of the type: its magnitude does not grow. *)
-Lemma ring_negate_spec : forall refuse fuel a b w s c M n,
+Lemma ring_negate_spec : forall refuse a b w s c M n,
   below n M -> gives M a (V_int w s) -> gives M b (V_wide c) -> int_ty_ok w s = true -> fits_width w -> coefficient_range w c ->
-  pure (kernel refuse fuel (here "ring_negate" 0) [a; b]) M n (yields (V_wide ((- c) mod tmod w))) only_allocation.
+  pure (kernel refuse (here "ring_negate" 0) [a; b]) M n (yields (V_wide ((- c) mod tmod w))) only_allocation.
 Proof.
-  intros refuse fuel a b w s c M n B A1 A2 S W C.
+  intros refuse a b w s c M n B A1 A2 S W C.
   supported_case w s S; pose proof (fun H => coefficient_range_wide _ c H C) as Cw; specialize (Cw ltac:(lia)); cbn [coefficient_range] in C;
     numerals; enter; repeat bind; shapes; run'.
   all: leave; f_equal; f_equal; rewrite ?coefficient_range_unbounded, ?mod_word_negate, ?residue_mask by lia; reflexivity.
 Qed.
 #[export] Hint Resolve ring_negate_spec : kernel_specs.
 
-Lemma minus_one_spec : forall refuse fuel a w s M n,
+Lemma minus_one_spec : forall refuse a w s M n,
   below n M -> gives M a (V_int w s) -> int_ty_ok w s = true -> fits_width w ->
-  pure (kernel refuse fuel (here "minus_one" 0) [a]) M n (yields (V_wide (tmod w - 1))) only_allocation.
+  pure (kernel refuse (here "minus_one" 0) [a]) M n (yields (V_wide (tmod w - 1))) only_allocation.
 Proof.
-  intros refuse fuel a w s M n B A S W. supported_case w s S; numerals; enter; repeat bind; shapes; run'.
+  intros refuse a w s M n B A S W. supported_case w s S; numerals; enter; repeat bind; shapes; run'.
   all: close_wide.
 Qed.
 #[export] Hint Resolve minus_one_spec : kernel_specs.
 
-Lemma coefficient_of_spec : forall refuse fuel a b w s v M n,
+Lemma coefficient_of_spec : forall refuse a b w s v M n,
   below n M -> gives M a (V_int w s) -> gives M b (V_wide v) -> int_ty_ok w s = true -> fits_width w -> fits_wide v ->
-  pure (kernel refuse fuel (here "coefficient_of" 0) [a; b]) M n (ring_result w v) only_allocation.
+  pure (kernel refuse (here "coefficient_of" 0) [a; b]) M n (ring_result w v) only_allocation.
 Proof.
-  intros refuse fuel a b w s v M n B A1 A2 S W V. unfold ring_result.
+  intros refuse a b w s v M n B A1 A2 S W V. unfold ring_result.
   supported_case w s S; numerals; enter; repeat bind; shapes; run'.
   all: leave_ring; close_ring.
 Qed.
 #[export] Hint Resolve coefficient_of_spec : kernel_specs.
 
 (* value_of, integer_at and literal_integer read a value in the type's range. *)
-Lemma value_of_spec : forall refuse fuel a b w s c M n,
+Lemma value_of_spec : forall refuse a b w s c M n,
   below n M -> gives M a (V_int w s) -> gives M b (V_wide c) -> int_ty_ok w s = true -> fits_width w -> fits_wide c ->
-  pure (kernel refuse fuel (here "value_of" 0) [a; b]) M n (yields (V_wide (twrap w s c))) only_allocation.
+  pure (kernel refuse (here "value_of" 0) [a; b]) M n (yields (V_wide (twrap w s c))) only_allocation.
 Proof.
-  intros refuse fuel a b w s c M n B A1 A2 S W C.
+  intros refuse a b w s c M n B A1 A2 S W C.
   supported_case w s S; numerals; enter; repeat bind; shapes; run'.
   all: close_wide.
 Qed.
 #[export] Hint Resolve value_of_spec : kernel_specs.
 
-Lemma integer_at_spec : forall refuse fuel a b w s v M n,
+Lemma integer_at_spec : forall refuse a b w s v M n,
   below n M -> gives M a (V_int w s) -> gives M b (V_wide v) -> int_ty_ok w s = true -> fits_width w -> fits_wide v ->
-  pure (kernel refuse fuel (here "integer_at" 0) [a; b]) M n (yields (V_wide (twrap w s v))) only_allocation.
+  pure (kernel refuse (here "integer_at" 0) [a; b]) M n (yields (V_wide (twrap w s v))) only_allocation.
 Proof.
-  intros refuse fuel a b w s v M n B A1 A2 S W V.
+  intros refuse a b w s v M n B A1 A2 S W V.
   supported_case w s S; numerals; enter; repeat bind; shapes; run'.
   all: close_wide.
 Qed.
 #[export] Hint Resolve integer_at_spec : kernel_specs.
 
-Lemma literal_integer_spec : forall refuse fuel a w s v M n,
+Lemma literal_integer_spec : forall refuse a w s v M n,
   below n M -> gives M a (VObj C_Literal [(F_type, V_int w s); (F_value, V_wide v)]) ->
   int_ty_ok w s = true -> fits_width w -> fits_wide v ->
-  pure (kernel refuse fuel (here "literal_integer" 0) [a]) M n (yields (V_wide (twrap w s v))) only_allocation.
+  pure (kernel refuse (here "literal_integer" 0) [a]) M n (yields (V_wide (twrap w s v))) only_allocation.
 Proof.
-  intros refuse fuel a w s v M n B A S W V. pose proof (tin_range_wide w s v S V) as T. numerals. enter. repeat bind. run'. leave. reflexivity.
+  intros refuse a w s v M n B A S W V. pose proof (tin_range_wide w s v S V) as T. numerals. enter. repeat bind. run'. leave. reflexivity.
 Qed.
 #[export] Hint Resolve literal_integer_spec : kernel_specs.
 
-Lemma literal_of_spec : forall refuse fuel a b w s c M n,
+Lemma literal_of_spec : forall refuse a b w s c M n,
   below n M -> gives M a (V_int w s) -> gives M b (V_wide c) -> int_ty_ok w s = true -> fits_width w -> fits_wide c ->
-  pure (kernel refuse fuel (here "literal_of" 0) [a; b]) M n (yields (enc_of_term (litw w s c))) only_allocation.
+  pure (kernel refuse (here "literal_of" 0) [a; b]) M n (yields (enc_of_term (litw w s c))) only_allocation.
 Proof.
-  intros refuse fuel a b w s c M n B A1 A2 S W C. pose proof (tin_range_wide w s c S C) as T.
+  intros refuse a b w s c M n B A1 A2 S W C. pose proof (tin_range_wide w s c S C) as T.
   numerals. enter. repeat bind. run'.
   all: leave; subst; rewrite wrapped_twrap by exact S; unfold litw; rewrite enc_term_lit; reflexivity.
 Qed.
 #[export] Hint Resolve literal_of_spec : kernel_specs.
 
-Lemma lowest_spec : forall refuse fuel a w s M n,
+Lemma lowest_spec : forall refuse a w s M n,
   below n M -> gives M a (V_int w s) -> (1 <= w <= 64)%nat ->
-  pure (kernel refuse fuel (here "lowest" 0) [a]) M n (yields (V_wide (min_int w s))) only_allocation.
+  pure (kernel refuse (here "lowest" 0) [a]) M n (yields (V_wide (min_int w s))) only_allocation.
 Proof.
-  intros refuse fuel a w s M n B A W. pose proof (half_bounds w W) as [P _].
+  intros refuse a w s M n B A W. pose proof (half_bounds w W) as [P _].
   destruct s; numerals; enter; repeat bind; shapes; run'; close_wide.
 Qed.
-Lemma highest_spec : forall refuse fuel a w s M n,
+Lemma highest_spec : forall refuse a w s M n,
   below n M -> gives M a (V_int w s) -> (1 <= w <= 64)%nat ->
-  pure (kernel refuse fuel (here "highest" 0) [a]) M n (yields (V_wide (max_int w s))) only_allocation.
+  pure (kernel refuse (here "highest" 0) [a]) M n (yields (V_wide (max_int w s))) only_allocation.
 Proof.
-  intros refuse fuel a w s M n B A W. pose proof (half_bounds w W) as [P Q]. pose proof (power_bounds w ltac:(lia)).
+  intros refuse a w s M n B A W. pose proof (half_bounds w W) as [P Q]. pose proof (power_bounds w ltac:(lia)).
   destruct s; numerals; enter; repeat bind; shapes; run'; close_wide.
 Qed.
 #[export] Hint Resolve lowest_spec highest_spec : kernel_specs.
@@ -520,17 +521,17 @@ Qed.
 
 Section Order.
 Hypothesis describe_ok : describe_type_refines.
-Lemma describe_spec : forall refuse fuel a T M n,
+Lemma describe_spec : forall refuse a T M n,
   below n M -> gives M a (enc_ty T) -> ty_fits T ->
-  pure (kernel refuse fuel (type_function "describe" 3) [a]) M n (yields (VStr (type_order_key T))) only_allocation.
+  pure (kernel refuse (type_function "describe" 3) [a]) M n (yields (VStr (type_order_key T))) only_allocation.
 Proof. exact describe_ok. Qed.
 #[local] Hint Resolve describe_spec : kernel_specs.
 
-Lemma compare_types_spec : forall refuse fuel a b w s w' s' M n,
+Lemma compare_types_spec : forall refuse a b w s w' s' M n,
   below n M -> gives M a (V_int w s) -> gives M b (V_int w' s') -> fits_width w -> fits_width w' ->
-  pure (kernel refuse fuel (here "compare_types" 0) [a; b]) M n (yields (VOrder (lex (Nat.compare w w') (bcmp s s')))) only_allocation.
+  pure (kernel refuse (here "compare_types" 0) [a; b]) M n (yields (VOrder (lex (Nat.compare w w') (bcmp s s')))) only_allocation.
 Proof.
-  intros refuse fuel a b w s w' s' M n B A1 A2 W W'. pose proof (byte_sign s). pose proof (byte_sign s').
+  intros refuse a b w s w' s' M n B A1 A2 W W'. pose proof (byte_sign s). pose proof (byte_sign s').
   numerals. enter. repeat bind. shapes. run'. all: close_order.
 Qed.
 #[local] Hint Resolve compare_types_spec : kernel_specs.
@@ -544,15 +545,19 @@ Qed.
   first [ let x := open_constr:(_ : term) in unify ts [x]; cbn [map]; gives_tac
         | let x := open_constr:(_ : term) in let y := open_constr:(_ : term) in unify ts [x; y]; cbn [map]; gives_tac ]
   : kernel_specs.
-Lemma comparisons_spec : forall refuse fuel,
+Lemma comparisons_spec : forall refuse k,
   (forall a b t u M n, below n M -> gives M a (enc_of_term t) -> gives M b (enc_of_term u) -> term_fits t -> term_fits u ->
-     pure (kernel refuse fuel (here "compare" 0) [a; b]) M n (yields (VOrder (tcmp t u))) only_allocation) /\
+     term_size t < k ->
+     pure (kernel refuse (here "compare" 0) [a; b]) M n (yields (VOrder (tcmp t u))) only_allocation) /\
   (forall a b ts us M n, below n M -> gives M a (V_terms ts) -> gives M b (V_terms us) -> every term_fits ts -> every term_fits us ->
-     fits_size (List.length ts) -> fits_size (List.length us) ->
-     pure (kernel refuse fuel (here "compare_lists" 0) [a; b]) M n (yields (VOrder (lcmp ts us))) only_allocation).
+     fits_size (List.length ts) -> fits_size (List.length us) -> total term_size ts < k ->
+     pure (kernel refuse (here "compare_lists" 0) [a; b]) M n (yields (VOrder (lcmp ts us))) only_allocation).
 Proof.
-  intros refuse fuel. induction fuel as [|fuel [IHc IHl]]; [split; intros; exact I|]. split.
-  - intros a b t u M n B A1 A2 Ht Hu. enter. repeat bind. known_bounds.
+  intros refuse. induction k as [|k [IHc IHl]]; [split; intros; lia|].
+  assert (IHt : forall a b t u M n, below n M -> gives M a (enc_of_term t) -> gives M b (enc_of_term u) -> term_fits t -> term_fits u ->
+     term_size t < S k ->
+     pure (kernel refuse (here "compare" 0) [a; b]) M n (yields (VOrder (tcmp t u))) only_allocation).
+  { intros a b t u M n B A1 A2 Ht Hu Z. enter. repeat bind. known_bounds.
     destruct t as [i | w s v | d ts | o w s ts | D i x | D x y | Fm bits | o Ty ts];
       destruct u as [i' | w' s' v' | d' us | o' w' s' us | D' i' x' | D' x' y' | Fm' bits' | o' Ty' us].
     all: known_bounds; repeat match goal with
@@ -562,16 +567,17 @@ Proof.
          | s : bool |- _ => lazymatch goal with _ : fits_byte (sign_number s) |- _ => fail | _ => pose proof (byte_sign s) end
          end.
     all: shapes; numerals; run'.
-    all: close_order.
-  - intros a b ts us M n B A1 A2 Hts Hus Lts Lus. enter. repeat bind. known_bounds. numerals. go'.
+    all: close_order. }
+  split; [exact IHt|].
+  - intros a b ts us M n B A1 A2 Hts Hus Lts Lus Z. enter. repeat bind. known_bounds. numerals. go'.
     rewrite !length_map, <- Nat2Z.inj_min, (Z.mod_small (Z.of_nat (Nat.min _ _))) by lia.
-    lazymatch goal with |- wp (repeat _ _ _ _) _ _ {| memory := (?x, Cell ?g (VInt (KU 64) _)) :: ?R; next := ?k |} =>
-      eapply (wp_repeat (fun s => exists i k', (i <= Nat.min (List.length ts) (List.length us))%nat /\
+    lazymatch goal with |- wp (repeat _ _ _) _ _ {| memory := (?x, Cell ?g (VInt (KU 64) _)) :: ?R; next := ?k |} =>
+      eapply (wp_repeat (fun v s => exists i k', v = (Nat.min (List.length ts) (List.length us) - i)%nat /\ (i <= Nat.min (List.length ts) (List.length us))%nat /\
         (forall j t u, (j < i)%nat -> nth_error ts j = Some t -> nth_error us j = Some u -> tcmp t u = Eq) /\ (k <= k')%nat /\
-        s = {| memory := (x, Cell g (VInt (KU 64) (Z.of_nat i))) :: R; next := k' |}))
+        s = {| memory := (x, Cell g (VInt (KU 64) (Z.of_nat i))) :: R; next := k' |}) _ _ _ _ _ (Nat.min (List.length ts) (List.length us)))
     end.
-    + exists 0%nat; eexists. split; [lia|]. split; [intros; lia|]. split; [|reflexivity]. lia.
-    + intros s (i & k' & Hi & Hp & Hk & ->).
+    + exists 0%nat; eexists. split; [lia|]. split; [lia|]. split; [intros; lia|]. split; [|reflexivity]. lia.
+    + intros ? s (i & k' & -> & Hi & Hp & Hk & ->).
       destruct (Nat.lt_ge_cases i (Nat.min (List.length ts) (List.length us))) as [Lt|Ge].
       * destruct (nth_error ts i) as [t|] eqn:Et; [|apply nth_error_None in Et; lia].
         destruct (nth_error us i) as [u|] eqn:Eu; [|apply nth_error_None in Eu; lia].
@@ -580,7 +586,8 @@ Proof.
         pose proof (every_nth _ _ _ _ _ Hts Et). pose proof (every_nth _ _ _ _ _ Hus Eu).
         run'. all: orders_decided.
         all: first [ leave; cbv beta; erewrite lcmp_found by (eassumption || congruence); congruence
-                   | exists (S i); eexists; split; [lia|]; split;
+                   | eexists (Nat.min (List.length ts) (List.length us) - S i)%nat; split; [lia|];
+                     exists (S i); eexists; split; [reflexivity|]; split; [lia|]; split;
                        [eapply prefix_next; eassumption|];
                      split; [|rewrite Nat2Z.inj_succ; reflexivity]; lia ].
       * run'. leave. unfold yields. rewrite Nat2Z.inj_compare, (lcmp_sizes ts us); [reflexivity|].
@@ -592,38 +599,38 @@ Section Terms.
 Hypothesis describe_ok : describe_type_refines.
 #[local] Hint Resolve describe_spec compare_types_spec : kernel_specs.
 
-Lemma compare_spec : forall refuse fuel a b t u M n,
+Lemma compare_spec : forall refuse a b t u M n,
   below n M -> gives M a (enc_of_term t) -> gives M b (enc_of_term u) -> term_fits t -> term_fits u ->
-  pure (kernel refuse fuel (here "compare" 0) [a; b]) M n (yields (VOrder (tcmp t u))) only_allocation.
-Proof. intros refuse fuel. exact (proj1 (comparisons_spec describe_ok refuse fuel)). Qed.
-Lemma compare_lists_spec : forall refuse fuel a b ts us M n,
+  pure (kernel refuse (here "compare" 0) [a; b]) M n (yields (VOrder (tcmp t u))) only_allocation.
+Proof. intros refuse. intros; eapply (proj1 (comparisons_spec describe_ok refuse _)); eauto. Qed.
+Lemma compare_lists_spec : forall refuse a b ts us M n,
   below n M -> gives M a (V_terms ts) -> gives M b (V_terms us) -> every term_fits ts -> every term_fits us ->
   fits_size (List.length ts) -> fits_size (List.length us) ->
-  pure (kernel refuse fuel (here "compare_lists" 0) [a; b]) M n (yields (VOrder (lcmp ts us))) only_allocation.
-Proof. intros refuse fuel. exact (proj2 (comparisons_spec describe_ok refuse fuel)). Qed.
+  pure (kernel refuse (here "compare_lists" 0) [a; b]) M n (yields (VOrder (lcmp ts us))) only_allocation.
+Proof. intros refuse. intros; eapply (proj2 (comparisons_spec describe_ok refuse _)); eauto. Qed.
 #[local] Hint Resolve compare_spec compare_lists_spec : kernel_specs.
 
 Theorem compare_refines_proof : compare_refines.
-Proof. intros refuse fuel a b t u M n B A1 A2 T U. exact (compare_spec refuse fuel a b t u M n B A1 A2 T U). Qed.
+Proof. intros refuse a b t u M n B A1 A2 T U. exact (compare_spec refuse a b t u M n B A1 A2 T U). Qed.
 
 (* FactorOrder: by degree, then by the factors. *)
-Lemma factor_order_spec : forall refuse fuel k k' M n,
+Lemma factor_order_spec : forall refuse k k' M n,
   below n M -> every term_fits k -> every term_fits k' -> fits_size (List.length k) -> fits_size (List.length k') ->
-  pure (kernel refuse fuel (here "FactorOrder::operator()" 0)
+  pure (kernel refuse (here "FactorOrder::operator()" 0)
           [RVal (VObj C_FactorOrder []); RVal (enc_factors k); RVal (enc_factors k')]) M n
     (yields (VBool (flt k k'))) only_allocation.
 Proof.
-  intros refuse fuel k k' M n B K K' L L'. unfold enc_factors in *. numerals. enter. run'.
+  intros refuse k k' M n B K K' L L'. unfold enc_factors in *. numerals. enter. run'.
   all: leave; unfold yields, flt; rewrite ?length_map in *; booleans.
 Qed.
 #[local] Hint Resolve factor_order_spec : kernel_specs.
 
 (* The canonical forms of the comparisons, negation and selection. *)
-Lemma negate_spec : forall refuse fuel x M n,
+Lemma negate_spec : forall refuse x M n,
   below n M -> term_fits x ->
-  pure (kernel refuse fuel (here "negate" 0) [RVal (enc_of_term x)]) M n (yields (enc_of_term (Normalize.negate x))) only_allocation.
+  pure (kernel refuse (here "negate" 0) [RVal (enc_of_term x)]) M n (yields (enc_of_term (Normalize.negate x))) only_allocation.
 Proof.
-  intros refuse fuel x M n B X. enter. repeat bind.
+  intros refuse x M n B X. enter. repeat bind.
   destruct x as [i | w s v | d cs | o w s ts | D i u | D u y | Fm b | o Ty fs]; try destruct ts as [|t1 [|t2 ts]];
     rewrite ?enc_term_prim; cbn [map]; known_bounds; shapes; numerals; run'.
   all: leave; unfold yields; cbn [Normalize.negate];
@@ -650,12 +657,12 @@ Qed.
 Lemma twrap_machine : forall w s z, (1 <= w)%nat -> twrap w s z = wrap w s z.
 Proof. intros [|w] s z H; [lia | reflexivity]. Qed.
 
-Lemma literal_value_spec : forall refuse fuel a b t w s M n,
+Lemma literal_value_spec : forall refuse a b t w s M n,
   below n M -> gives M a (enc_of_term t) -> gives M b (V_int w s) -> term_fits t -> int_ty_ok w s = true -> fits_width w ->
-  pure (kernel refuse fuel (here "literal_value" 0) [a; b]) M n
+  pure (kernel refuse (here "literal_value" 0) [a; b]) M n
     (yields (VOpt (RInt (KI 128)) (option_map wide (lit_value w s t)))) only_allocation.
 Proof.
-  intros refuse fuel a b t w s M n B A1 A2 T S W. enter. repeat bind.
+  intros refuse a b t w s M n B A1 A2 T S W. enter. repeat bind.
   destruct t; known_bounds; shapes; numerals; run'.
   all: leave; unfold yields; cbn [lit_value option_map]; try reflexivity;
     match goal with H : (_ = true <-> _ = _ /\ sign_number _ = sign_number _) |- _ => rewrite (same_int_decided _ _ _ _ _ H) end;
@@ -694,12 +701,12 @@ Ltac close_less :=
   repeat match goal with H : Nat.eqb ?w 0 = false |- context [Nat.eqb ?w 0] => rewrite H end;
   cbn [negb andb Nat.eqb]; booleans; repeat (rewrite enc_term_prim; cbn [map]); reflexivity.
 
-Lemma less_spec : forall refuse fuel a w s x y M n,
+Lemma less_spec : forall refuse a w s x y M n,
   below n M -> gives M a (V_int w s) -> int_ty_ok w s = true -> fits_width w -> term_fits x -> term_fits y ->
-  pure (kernel refuse fuel (here "less" 0) [a; RVal (enc_of_term x); RVal (enc_of_term y)]) M n
+  pure (kernel refuse (here "less" 0) [a; RVal (enc_of_term x); RVal (enc_of_term y)]) M n
     (yields (enc_of_term (Normalize.less w s x y))) only_allocation.
 Proof.
-  intros refuse fuel a w s x y M n B A S W X Y. pose proof (tree_compares x y X Y) as TC.
+  intros refuse a w s x y M n B A S W X Y. pose proof (tree_compares x y X Y) as TC.
   destruct (supported_cases w s S) as [[-> ->] | Wr];
     [| assert (Nat.eqb w 0 = false) by (apply Nat.eqb_neq; lia); assert (int_ok w = true) by (apply machine_ok; lia);
        pose proof (int_bounds w s Wr)];
@@ -724,52 +731,34 @@ Proof.
   pose proof (Z.pow_pos_nonneg 2 (Z.of_nat (S w) - 1) ltac:(lia) ltac:(lia)). numerals. destruct s; lia.
 Qed.
 
-Lemma representability_spec : forall refuse fuel a b o w s x y M n,
+Lemma representability_spec : forall refuse a b o w s x y M n,
   below n M -> gives M a (VEnum E_PrimOp (Z.of_nat (op_number o))) -> gives M b (V_int w s) ->
   int_ty_ok w s = true -> fits_width w -> term_fits x -> term_fits y -> In o [AddFits; SubFits; MulFits] ->
-  pure (kernel refuse fuel (here "representability" 0) [a; b; RVal (VVec (RClass C_Term) [enc_of_term x; enc_of_term y])]) M n
-    (yields (enc_of_term (if Nat.eqb w 0 then Prim o w s [x; y] else Normalize.fits w s o x y))) only_allocation.
+  pure (kernel refuse (here "representability" 0) [a; b; RVal (VVec (RClass C_Term) [enc_of_term x; enc_of_term y])]) M n
+    (yields (enc_of_term (Normalize.fits w s o x y))) only_allocation.
 Proof.
-  intros refuse fuel a b o w s x y M n B A1 A2 S W X Y O.
+  intros refuse a b o w s x y M n B A1 A2 S W X Y O.
+  destruct (supported_cases w s S) as [[-> ->] | Wr];
+    [| assert (Nat.eqb w 0 = false) by (apply Nat.eqb_neq; lia); assert (int_ok w = true) by (apply machine_ok; lia)];
   cbn [In] in O; destruct O as [<- | [<- | [<- | []]]]; cbn [op_number] in *;
-  (destruct (supported_cases w s S) as [[-> ->] | Wr];
-    [ numerals; enter; repeat bind; run'
-    | assert (Nat.eqb w 0 = false) by (apply Nat.eqb_neq; lia); assert (int_ok w = true) by (apply machine_ok; lia);
-      destruct (lit_value w s x) as [vx|] eqn:Lx; destruct (lit_value w s y) as [vy|] eqn:Ly;
-      numerals; enter; repeat bind; run' ]).
+    match goal with |- context [Normalize.fits ?w ?s _ _ _] =>
+      destruct (lit_value w s x) as [vx|] eqn:Lx; destruct (lit_value w s y) as [vy|] eqn:Ly end;
+    numerals; enter; repeat bind; run'.
   all: leave; unfold yields; unfold Normalize.fits;
     repeat match goal with L : lit_value _ _ _ = _ |- _ => rewrite L; clear L end;
     cbn [op_eqb negb andb]; unfold tlt; rewrite ?representable_machine in * by lia;
     repeat match goal with D : ?c = true |- context [?c] => rewrite D | D : ?c = false |- context [?c] => rewrite D end;
     try (erewrite fits_exact by (first [eassumption | lia]));
-    cbn [Nat.eqb negb andb b2z]; repeat (rewrite enc_term_prim; cbn [map]); reflexivity.
+    cbn [Nat.eqb negb andb b2z tin_rangeb]; repeat (rewrite enc_term_prim; cbn [map]); reflexivity.
 Qed.
 #[local] Hint Resolve representability_spec : kernel_specs.
 
-
-
-Lemma representable_twrap : forall w s c, (1 <= w <= 64)%nat -> representable w (sign_number s) (twrap w s c) = true.
-Proof. intros w s c Wr. rewrite representable_machine by exact Wr. apply tin_rangeb_iff, twrap_in_range. Qed.
-(* A literal converted to @Z is a value of @Z, except the least value of 128 bits. *)
-Lemma converted_unbounded : forall w s v, int_ty_ok w s = true -> fits_wide v -> Lit w s v <> Lit 0 true (-170141183460469231731687303715884105728) ->
-  (-170141183460469231731687303715884105727 <= twrap w s v <= 170141183460469231731687303715884105727)%Z.
-Proof.
-  intros w s v H V N. destruct (supported_cases w s H) as [[-> ->]|R].
-  - cbn [twrap]. unfold fits_wide in V. numerals. assert (v <> -170141183460469231731687303715884105728)%Z by congruence. lia.
-  - pose proof (tin_range_wide w s v H V) as T. pose proof (twrap_in_range w s v) as T'. destruct w as [|w]; [lia|].
-    cbn [tin_range] in T'. unfold Semantics.in_range, min_int, max_int in T'.
-    pose proof (Z.pow_le_mono_r 2 (Z.of_nat (S w)) 64 ltac:(lia) ltac:(lia)).
-    pose proof (Z.pow_le_mono_r 2 (Z.of_nat (S w) - 1) 64 ltac:(lia) ltac:(lia)).
-    pose proof (Z.pow_pos_nonneg 2 (Z.of_nat (S w) - 1) ltac:(lia) ltac:(lia)). numerals. destruct s; lia.
-Qed.
-
-Lemma conversion_spec : forall refuse fuel a w s x M n,
+Lemma conversion_spec : forall refuse a w s x M n,
   below n M -> gives M a (V_int w s) -> int_ty_ok w s = true -> fits_width w -> term_fits x ->
-  (w = 0%nat -> x <> Lit 0 true (-170141183460469231731687303715884105728)) ->
-  pure (kernel refuse fuel (here "conversion" 0) [a; RVal (enc_of_term x)]) M n
+  pure (kernel refuse (here "conversion" 0) [a; RVal (enc_of_term x)]) M n
     (yields (enc_of_term (Normalize.convert w s x))) only_allocation.
 Proof.
-  intros refuse fuel a w s x M n B A S W X N.
+  intros refuse a w s x M n B A S W X.
   destruct (supported_cases w s S) as [[-> ->] | Wr];
     [| assert (Nat.eqb w 0 = false) by (apply Nat.eqb_neq; lia); assert (int_ok w = true) by (apply machine_ok; lia)];
     term_view x X;
@@ -780,10 +769,7 @@ Proof.
     repeat match goal with L : literal_term ?x = false |- _ => destruct x; try discriminate L; clear L end;
     cbn [Normalize.convert]; subst; rewrite ?wrapped_twrap in * by assumption;
     repeat match goal with D : int_ty_ok ?a ?b = _ |- context [int_ty_ok ?a ?b] => rewrite D end;
-    first [ reflexivity | repeat (rewrite enc_term_prim; cbn [map]); reflexivity
-          | exfalso; match goal with D : representable _ _ _ = false |- _ => rewrite representable_twrap in D by lia; discriminate end
-          | exfalso; match goal with N : 0%nat = 0%nat -> Lit ?a ?b ?v <> _ |- _ =>
-              pose proof (converted_unbounded a b v ltac:(assumption) ltac:(unfold fits_wide; power_numeral; lia) (N eq_refl)); cbn [twrap] in *; lia end ].
+    first [ reflexivity | repeat (rewrite enc_term_prim; cbn [map]); reflexivity ].
 Qed.
 #[local] Hint Resolve conversion_spec : kernel_specs.
 
@@ -797,19 +783,19 @@ Proof.
 Qed.
 
 
-Lemma render_factors_spec : forall refuse fuel a b w s k M n,
+Lemma render_factors_spec : forall refuse a b w s k M n,
   below n M -> gives M a (V_int w s) -> gives M b (enc_factors k) -> k <> [] -> every term_fits k -> fits_size (List.length k) ->
-  pure (kernel refuse fuel (here "render_factors" 0) [a; b]) M n (yields (enc_of_term (rfactors w s k))) only_allocation.
+  pure (kernel refuse (here "render_factors" 0) [a; b]) M n (yields (enc_of_term (rfactors w s k))) only_allocation.
 Proof.
-  intros refuse fuel a b w s k M n B A1 A2 K Hk Lk. destruct k as [|f k']; [contradiction|]. unfold enc_factors in *.
+  intros refuse a b w s k M n B A1 A2 K Hk Lk. destruct k as [|f k']; [contradiction|]. unfold enc_factors in *.
   pose proof (every_nth _ _ _ _ _ Hk (eq_refl : nth_error (f :: k') 0 = Some f)) as Hf.
   cbn [map] in *. known_bounds. cbn [List.length] in *. numerals. enter. repeat bind. run'.
-  all: lazymatch goal with |- wp (repeat _ _ _ _) _ _ {| memory := (?x, Cell 0 (VInt (KU 64) 1)) :: (?p, Cell 0 _) :: ?R; next := ?m |} =>
-      eapply (wp_repeat (fun st => exists j g m', (j <= List.length k')%nat /\ (m <= m')%nat /\
+  all: lazymatch goal with |- wp (repeat _ _ _) _ _ {| memory := (?x, Cell 0 (VInt (KU 64) 1)) :: (?p, Cell 0 _) :: ?R; next := ?m |} =>
+      eapply (wp_repeat (fun v st => exists j g m', v = (List.length k' - j)%nat /\ (j <= List.length k')%nat /\ (m <= m')%nat /\
         st = {| memory := (x, Cell 0 (VInt (KU 64) (Z.of_nat (S j)))) :: (p, Cell g (enc_of_term (rmul w s f (firstn j k')))) :: R;
-                next := m' |}));
-      [ exists 0%nat, 0%nat, m; split; [lia|]; split; reflexivity
-      | intros st (j & g & m' & Hj & Hm & ->) ]
+                next := m' |}) _ _ _ _ _ (List.length k'));
+      [ exists 0%nat, 0%nat, m; split; [lia|]; split; [lia|]; split; reflexivity
+      | intros ? st (j & g & m' & -> & Hj & Hm & ->) ]
     end.
   all: destruct (Nat.lt_ge_cases j (List.length k')) as [Lt|Ge].
   all: [> destruct (nth_error k' j) as [t|] eqn:Et; [|apply nth_error_None in Et; lia];
@@ -825,7 +811,7 @@ Proof.
           remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run'
        | remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run' ].
   all: subst acc; first
-    [ exists (S j); do 2 eexists; split; [lia|]; split;
+    [ exists (List.length k' - S j)%nat; split; [lia|]; exists (S j); do 2 eexists; split; [reflexivity|]; split; [lia|]; split;
       [| rewrite (firstn_snoc k' j t Et), rmul_snoc, enc_term_prim; cbn [map];
          rewrite ?(Z.mod_small (Z.of_nat (S j) + 1)) by lia; replace (Z.of_nat (S j) + 1)%Z with (Z.of_nat (S (S j))) by lia;
          reflexivity ]; lia

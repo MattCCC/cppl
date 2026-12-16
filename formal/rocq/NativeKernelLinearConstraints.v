@@ -79,18 +79,18 @@ Qed.
 Lemma state_fits_cons : forall St c, state_fits St -> constraint_fits (canonical c) -> fits_size (S (List.length (scons St))) ->
   state_fits (with_cons St c).
 Proof.
-  intros St c (A1 & A2 & A3 & A4 & A5 & A6) Fc Room. unfold state_fits. cbn [with_cons svars scons sdisj].
+  intros St c (A1 & A2 & A3 & A4 & A5 & A6 & A7 & A8 & A9) Fc Room. unfold state_fits. cbn [with_cons svars scons sdisj].
   rewrite length_app. cbn [List.length]. rewrite Nat.add_comm.
-  split; [exact A1 | split; [exact A2 | split; [apply every_app; assumption | split; [exact A4 | split; [exact Room | exact A6]]]]].
+  split; [exact A1 | split; [exact A2 | split; [apply every_app; assumption | split; [exact A4 | split; [exact Room | split; [exact A6 | split; [exact A7 | split; [apply (consistent_same St); auto | exact A9]]]]]]]].
 Qed.
 
 Lemma state_fits_disj : forall St d, state_fits St ->
   constraint_fits (canonical (fst d)) -> constraint_fits (canonical (snd d)) -> fits_size (S (List.length (sdisj St))) ->
   state_fits (with_disj St d).
 Proof.
-  intros St d (A1 & A2 & A3 & A4 & A5 & A6) F1 F2 Room. unfold state_fits. cbn [with_disj svars scons sdisj].
+  intros St d (A1 & A2 & A3 & A4 & A5 & A6 & A7 & A8 & A9) F1 F2 Room. unfold state_fits. cbn [with_disj svars scons sdisj].
   rewrite length_app. cbn [List.length]. rewrite Nat.add_comm.
-  split; [exact A1 | split; [exact A2 | split; [exact A3 | split; [apply every_app; [exact A4 | split; assumption] | split; [exact A5 | exact Room]]]]].
+  split; [exact A1 | split; [exact A2 | split; [exact A3 | split; [apply every_app; [exact A4 | split; assumption] | split; [exact A5 | split; [exact Room | split; [exact A7 | split; [apply (consistent_same St); auto | exact A9]]]]]]]].
 Qed.
 
 Lemma builder_state_fits : forall N c0 r St, builder_at N c0 ds L G r St -> state_fits St.
@@ -137,18 +137,31 @@ Proof.
   exists g, b, pc, pl, lv, revision, q, first, t, before, after. tauto.
 Qed.
 
+(* The Builder's level. *)
+Lemma builder_level : forall N c0 r St, builder_at N c0 ds L G r St -> level_at N c0 r.
+Proof.
+  intros N c0 r St (g & b & pc & pl & lv & _ & _ & _ & _ & _ & _ & Lk & (hints & vt & xt & dt & rt & _ & -> & _) & _).
+  unfold level_at. rewrite (fetch_cell_path _ _ _ _ _ Lk). reflexivity.
+Qed.
+Lemma level_there : forall a c M c0 r, c0 <> a -> level_at ((a, c) :: M) c0 r <-> level_at M c0 r.
+Proof. intros a c M c0 r H. unfold level_at. rewrite fetch_there by exact H. reflexivity. Qed.
+Lemma level_of_cell : forall M c0 g v r, lookup c0 M = Some (Cell g v) ->
+  path_get [PField F_fuel_; PField F_remaining_] v = Some (VInt (KU 32) (Z.of_nat r)) -> level_at M c0 r.
+Proof. intros M c0 g v r Lk H. unfold level_at. rewrite (fetch_cell_path _ _ _ _ _ Lk). exact H. Qed.
+
 (* A call of a member, by its specification. *)
-Lemma wp_member : forall refuse fuel i args M m c0 r t good (Q : state -> rv -> Prop) E,
-  member_call_at ds L G refuse fuel i args M m c0 r t good ->
+Lemma wp_member : forall refuse i args M m c0 r t good (Q : state -> rv -> Prop) (E : state -> exception_kind -> Prop),
+  member_call_at ds L G refuse i args M m c0 r t good ->
   (forall cell u v St', memory u = update c0 cell M -> m <= next u -> builder_at (memory u) c0 ds L G r St' -> good v St' ->
      Q u (RVal (VExp t (RClass C_CoreError) true v))) ->
-  (forall cell u v, memory u = update c0 cell M -> m <= next u -> core_error v -> Q u (RVal (VExp t (RClass C_CoreError) false v))) ->
-  (forall cell u, memory u = update c0 cell M -> m <= next u -> E u AllocationFailure) ->
-  wp (kernel refuse fuel i (RLoc (at_cell c0) :: args)) Q E (State M m).
+  (forall cell u v, memory u = update c0 cell M -> m <= next u -> core_error v -> level_at (memory u) c0 r ->
+     Q u (RVal (VExp t (RClass C_CoreError) false v))) ->
+  (forall cell u e, memory u = update c0 cell M -> m <= next u -> only_allocation e -> level_at (memory u) c0 r -> E u e) ->
+  wp (kernel refuse i (RLoc (at_cell c0) :: args)) Q E (State M m).
 Proof.
-  intros refuse fuel i args M m c0 r t good Q E W HQ HR HE. eapply wp_mono; [exact W | |]; cbv beta.
-  - intros u res (cell & Em & Hn & [(v & St' & -> & B & Gd) | (v & -> & Ce)]); eauto.
-  - intros u e (cell & Em & Hn & ->). eauto.
+  intros refuse i args M m c0 r t good Q E W HQ HR HE. eapply wp_mono; [exact W | |]; cbv beta.
+  - intros u res (cell & Em & Hn & [(v & St' & -> & B & Gd) | (v & -> & Ce & Lv)]); eauto.
+  - intros u e (cell & Em & Hn & X & Lv). eauto.
 Qed.
 
 End Frames.
@@ -164,11 +177,17 @@ Qed.
 (* The ends of a member: the Builder as it was, with an error; or the Builder
    with the model's next state. *)
 Ltac same_cell := first [reflexivity | symmetry; apply update_self; eassumption].
-Ltac unchanged := cbn [memory next] in *; rewrite ?update_update in *; lazymatch goal with |- exists c, _ = update _ c _ /\ _ /\ _ = _ =>
-  eexists; split; [same_cell | split; [lia | first [reflexivity | assumption]]] end.
+(* The Builder's level, by its cell or by what is known of the store below the newest cells. *)
+Ltac level_here := cbn [memory]; repeat rewrite level_there by lia; repeat rewrite level_there in * by lia; first
+  [ assumption
+  | match goal with H : builder_at ?M ?c0 _ _ _ ?r _ |- level_at _ ?c0 ?r =>
+      let X := fresh "X" in pose proof (builder_level _ _ _ _ _ _ _ H) as X; repeat rewrite level_there in X by lia; exact X end
+  | eapply level_of_cell; [lookup_tac | reflexivity] ].
+Ltac unchanged := cbn [memory next] in *; rewrite ?update_update in *; lazymatch goal with |- exists c, _ = update _ c _ /\ _ /\ only_allocation _ /\ _ =>
+  eexists; split; [same_cell | split; [lia | split; [first [reflexivity | assumption] | level_here]]] end.
 Ltac failed := cbn [memory next] in *; rewrite ?update_update in *; lazymatch goal with |- exists c, _ = update _ c _ /\ _ /\ (_ \/ _) =>
-  eexists; split; [same_cell | split; [lia | right; eexists; split; [reflexivity |
-    eexists _, _; refine (conj _ eq_refl); first [eassumption | lia]]]] end.
+  eexists; split; [same_cell | split; [lia | right; eexists; split; [reflexivity | split; [
+    eexists _, _; refine (conj _ eq_refl); first [eassumption | lia] | level_here]]]] end.
 
 (* The new object, written as the step tactic computes it. *)
 Lemma enc_builder_cons : forall pc pl lv r vars St c vt xt dt rt,
@@ -203,13 +222,13 @@ Proof. intros. unfold enc_builder, enc_system. cbn [with_disj scons sdisj]. rewr
 (* ------------------------------------------------------------------------ *)
 (* constrain.                                                               *)
 
-Lemma constrain_at : forall ds L G N n c0 r St a e b l x refuse fuel,
+Lemma constrain_at : forall ds L G N n c0 r St a e b l x refuse,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> expression_at N c0 a e -> gives N b (VInt l x) -> apart c0 b ->
   fits_wide x ->
-  member_call_at ds L G refuse fuel (here "Builder::constrain" 0) [a; b] N n c0 r RUnit
+  member_call_at ds L G refuse (here "Builder::constrain" 0) [a; b] N n c0 r RUnit
     (fun v S2 => v = VUnit /\ S2 = Linear.constrain St e x).
 Proof.
-  intros ds L G N n c0 r St a e b l x refuse fuel B C0 BA (rows & k & A & Ap & E & R & K) Bb Abb Kx.
+  intros ds L G N n c0 r St a e b l x refuse B C0 BA (rows & k & A & Ap & E & R & K) Bb Abb Kx.
   pose proof (builder_state_fits ds L G _ _ _ _ BA) as SF.
   destruct (builder_at_open ds L G _ _ _ _ BA) as (g & pc & pl & lv & vars & vt & xt & dt & rt & Lk & Kb).
   unfold enc_builder, enc_system in Lk.
@@ -245,13 +264,13 @@ Ltac settled :=
   | match goal with Hc : core_error ?v |- _ => let k := fresh "k" in let s := fresh "s" in let Hk := fresh "Hk" in
       destruct Hc as (k & s & Hk & ->); failed end ].
 
-Lemma before_at : forall ds L G N n c0 r St a b c e1 e2 l m refuse fuel,
+Lemma before_at : forall ds L G N n c0 r St a b c e1 e2 l m refuse,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> expression_at N c0 a e1 -> expression_at N c0 b e2 ->
   gives N c (VInt l m) -> apart c0 c -> fits_wide m ->
-  member_call_at ds L G refuse fuel (here "Builder::before" 0) [a; b; c] N n c0 r RUnit
+  member_call_at ds L G refuse (here "Builder::before" 0) [a; b; c] N n c0 r RUnit
     (fun v S2 => v = VUnit /\ S2 = Linear.before St e1 e2 m).
 Proof.
-  intros ds L G N n c0 r St a b c e1 e2 l m refuse fuel B C0 BA (rows1 & k1 & A & Ap & E1 & R1 & K1)
+  intros ds L G N n c0 r St a b c e1 e2 l m refuse B C0 BA (rows1 & k1 & A & Ap & E1 & R1 & K1)
     (rows2 & k2 & Bb & Abb & E2 & R2 & K2) Cc Acc Km.
   destruct (builder_at_open ds L G _ _ _ _ BA) as (g & pc & pl & lv & vars & vt & xt & dt & rt & Lk & _).
   pose proof E1 as [I1 _]. pose proof E2 as [I2 _].
@@ -306,12 +325,12 @@ Ltac call_side := first [below_tac | lia | builder_here | expression_here | give
 Ltac after_call := let Mu := fresh "Mu" in let nu := fresh "nu" in
   intros ? [Mu nu]; cbn [memory next]; intros; subst Mu; rewrite ?update_cons in * by lia; rewrite ?update_update in *.
 
-Lemma equal_at : forall ds L G N n c0 r St a b e1 e2 refuse fuel,
+Lemma equal_at : forall ds L G N n c0 r St a b e1 e2 refuse,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> expression_at N c0 a e1 -> expression_at N c0 b e2 ->
-  member_call_at ds L G refuse fuel (here "Builder::equal" 0) [a; b] N n c0 r RUnit
+  member_call_at ds L G refuse (here "Builder::equal" 0) [a; b] N n c0 r RUnit
     (fun v S2 => v = VUnit /\ S2 = Linear.equal St e1 e2).
 Proof.
-  intros ds L G N n c0 r St a b e1 e2 refuse fuel B C0 BA X1 X2.
+  intros ds L G N n c0 r St a b e1 e2 refuse B C0 BA X1 X2.
   pose proof X1 as (rows1 & k1 & A & Ap & E1 & R1 & K1). pose proof X2 as (rows2 & k2 & Bb & Abb & E2 & R2 & K2).
   destruct (builder_at_open ds L G _ _ _ _ BA) as (g & pc & pl & lv & vars & vt & xt & dt & rt & Lk & _).
   unfold member_call_at. enter. unfold located. cbv beta iota.
@@ -340,12 +359,12 @@ Ltac part_below := lazymatch goal with |- wp (part _ _) _ _ _ =>
                      | cbn [extend is_dynamic root version path at_cell generation List.app]; cbv beta iota] end.
 Ltac deep := repeat first [step | part_below].
 
-Lemma differ_at : forall ds L G N n c0 r St a b e1 e2 refuse fuel,
+Lemma differ_at : forall ds L G N n c0 r St a b e1 e2 refuse,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> expression_at N c0 a e1 -> expression_at N c0 b e2 ->
-  member_call_at ds L G refuse fuel (here "Builder::differ" 0) [a; b] N n c0 r RUnit
+  member_call_at ds L G refuse (here "Builder::differ" 0) [a; b] N n c0 r RUnit
     (fun v S2 => v = VUnit /\ S2 = Linear.differ St e1 e2).
 Proof.
-  intros ds L G N n c0 r St a b e1 e2 refuse fuel B C0 BA X1 X2.
+  intros ds L G N n c0 r St a b e1 e2 refuse B C0 BA X1 X2.
   pose proof X1 as (rows1 & k1 & A & Ap & E1 & R1 & K1). pose proof X2 as (rows2 & k2 & Bb & Abb & E2 & R2 & K2).
   pose proof (builder_state_fits ds L G _ _ _ _ BA) as SF.
   destruct (builder_at_open ds L G _ _ _ _ BA) as (g & pc & pl & lv & vars & vt & xt & dt & rt & Lk & Kb).
@@ -420,13 +439,13 @@ Ltac builder_on := match goal with H : builder_at ?M ?c0 _ _ _ _ _ |- builder_at
   eapply builder_at_extends; [exact H | apply (extends_cons M M a _ a); [apply extends_refl | below_tac | lia]] end.
 Ltac call_here := first [builder_on | call_side].
 
-Lemma bound_at : forall ds L G N n c0 r St a e b w s refuse fuel,
+Lemma bound_at : forall ds L G N n c0 r St a e b w s refuse,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> expression_at N c0 a e ->
   gives N b (enc_int w (sign_number s)) -> apart c0 b -> int_ty_ok w s = true ->
-  member_call_at ds L G refuse fuel (here "Builder::bound" 0) [a; b] N n c0 r RUnit
+  member_call_at ds L G refuse (here "Builder::bound" 0) [a; b] N n c0 r RUnit
     (fun v S2 => v = VUnit /\ S2 = Linear.bound St e w s).
 Proof.
-  intros ds L G N n c0 r St a e b w s refuse fuel B C0 BA X Bb Abb Ok.
+  intros ds L G N n c0 r St a e b w s refuse B C0 BA X Bb Abb Ok.
   pose proof X as (rows & k & A & Ap & E & R & K).
   pose proof (proj1 E) as Inc.
   pose proof (type_width w s Ok) as Fw.
@@ -486,13 +505,13 @@ Ltac flat_places := repeat match goal with |- context [extend ?g ?p ?st] =>
   let q := eval unfold extend, is_dynamic, at_cell in (extend g p st) in
   let q := eval cbn [root version path List.app] in q in progress change (extend g p st) with q end.
 
-Lemma outside_at : forall ds L G N n c0 r St a e b w s refuse fuel,
+Lemma outside_at : forall ds L G N n c0 r St a e b w s refuse,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> expression_at N c0 a e ->
   gives N b (enc_int w (sign_number s)) -> apart c0 b -> int_ty_ok w s = true ->
-  member_call_at ds L G refuse fuel (here "Builder::outside" 0) [a; b] N n c0 r RUnit
+  member_call_at ds L G refuse (here "Builder::outside" 0) [a; b] N n c0 r RUnit
     (fun v S2 => v = VUnit /\ S2 = Linear.outside St e w s).
 Proof.
-  intros ds L G N n c0 r St a e b w s refuse fuel B C0 BA X Bb Abb Ok.
+  intros ds L G N n c0 r St a e b w s refuse B C0 BA X Bb Abb Ok.
   pose proof X as (rows & k & A & Ap & E & R & K).
   pose proof (proj1 E) as Inc.
   pose proof (type_width w s Ok) as Fw.

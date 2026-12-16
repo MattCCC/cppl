@@ -1,7 +1,7 @@
 (* The functions of kernel/src/linear.cpp, run from their source. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia Sorting.Permutation Sorting.Sorted.
 From CppL Require Import Syntax Semantics Normalize Certificate Linear NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
+  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState.
 Import ListNotations.
@@ -32,22 +32,22 @@ Proof.
   - rewrite <- Z.pow_succ_r by lia. f_equal. lia.
 Qed.
 
-Lemma mask_spec : forall refuse fuel a w s M n,
+Lemma mask_spec : forall refuse a w s M n,
   below n M -> gives M a (enc_int w s) -> machine_width w ->
-  pure (kernel refuse fuel (here "mask" 0) [a]) M n (yields (VInt (KU 64) (2 ^ Z.of_nat w - 1)%Z)) only_allocation.
+  pure (kernel refuse (here "mask" 0) [a]) M n (yields (VInt (KU 64) (2 ^ Z.of_nat w - 1)%Z)) only_allocation.
 Proof.
-  intros refuse fuel a w s M n B A W. pose proof (machine_powers w W) as P. unfold machine_width in W.
+  intros refuse a w s M n B A W. pose proof (machine_powers w W) as P. unfold machine_width in W.
   enter. repeat bind. shapes. run.
   - assert (w = 64) as -> by lia. leave. reflexivity.
   - assert (Hw : (2 ^ Z.of_nat w <= 2 ^ 63)%Z) by (apply Z.pow_le_mono_r; lia).
     leave. f_equal. f_equal. rewrite Z.mul_1_l, (Z.mod_small (2 ^ Z.of_nat w)) by lia. rewrite Z.mod_small by lia. reflexivity.
 Qed.
 
-Lemma modulus_spec : forall refuse fuel a w s M n,
+Lemma modulus_spec : forall refuse a w s M n,
   below n M -> gives M a (enc_int w s) -> machine_width w ->
-  pure (kernel refuse fuel (here "modulus" 0) [a]) M n (yields (V_wide (2 ^ Z.of_nat w)%Z)) only_allocation.
+  pure (kernel refuse (here "modulus" 0) [a]) M n (yields (V_wide (2 ^ Z.of_nat w)%Z)) only_allocation.
 Proof.
-  intros refuse fuel a w s M n B A W. pose proof (machine_powers w W) as P. unfold machine_width in W.
+  intros refuse a w s M n B A W. pose proof (machine_powers w W) as P. unfold machine_width in W.
   enter. repeat bind. shapes. go. leave. rewrite Z.mul_1_l. reflexivity.
 Qed.
 #[export] Hint Resolve mask_spec modulus_spec : kernel_specs.
@@ -60,21 +60,21 @@ Qed.
 Ltac wide_result :=
   leave; f_equal; f_equal; try reflexivity; try (rewrite Z.mod_small; [lia | power_numeral; lia]); lia.
 
-Lemma lowest_spec : forall refuse fuel a w s M n,
+Lemma lowest_spec : forall refuse a w s M n,
   below n M -> gives M a (enc_int w (sign_number s)) -> machine_width w ->
-  pure (kernel refuse fuel (here "lowest" 0) [a]) M n (yields (V_wide (min_int w s))) only_allocation.
+  pure (kernel refuse (here "lowest" 0) [a]) M n (yields (V_wide (min_int w s))) only_allocation.
 Proof.
-  intros refuse fuel a w s M n B A W. pose proof (machine_powers w W) as P. pose proof (half_modulus w W) as H.
+  intros refuse a w s M n B A W. pose proof (machine_powers w W) as P. pose proof (half_modulus w W) as H.
   enter. repeat bind. shapes. destruct s; cbn [sign_number] in *; run.
   all: unfold min_int; rewrite ?H in *; try (power_numeral; lia).
   all: wide_result.
 Qed.
 
-Lemma highest_spec : forall refuse fuel a w s M n,
+Lemma highest_spec : forall refuse a w s M n,
   below n M -> gives M a (enc_int w (sign_number s)) -> machine_width w ->
-  pure (kernel refuse fuel (here "highest" 0) [a]) M n (yields (V_wide (max_int w s))) only_allocation.
+  pure (kernel refuse (here "highest" 0) [a]) M n (yields (V_wide (max_int w s))) only_allocation.
 Proof.
-  intros refuse fuel a w s M n B A W. pose proof (machine_powers w W) as P. pose proof (half_modulus w W) as H.
+  intros refuse a w s M n B A W. pose proof (machine_powers w W) as P. pose proof (half_modulus w W) as H.
   enter. repeat bind. shapes. destruct s; cbn [sign_number] in *; run.
   all: unfold max_int; rewrite ?H in *; try (power_numeral; lia).
   all: wide_result.
@@ -114,11 +114,11 @@ Proof.
   rewrite Nat2Z.inj_succ, Z.pow_succ_r, Z.mul_comm, Z.div_mul by lia. f_equal. lia.
 Qed.
 
-Lemma centered_spec : forall refuse fuel a b w s c M n,
+Lemma centered_spec : forall refuse a b w s c M n,
   below n M -> gives M a (enc_int w (sign_number s)) -> gives M b (V_wide c) -> int_ty_ok w s = true -> fits_wide c ->
-  pure (kernel refuse fuel (here "centered" 0) [a; b]) M n (yields (V_wide (Linear.centered w c))) only_allocation.
+  pure (kernel refuse (here "centered" 0) [a; b]) M n (yields (V_wide (Linear.centered w c))) only_allocation.
 Proof.
-  intros refuse fuel a b w s c M n B A C T Wc.
+  intros refuse a b w s c M n B A C T Wc.
   assert (Fw : fits_width w) by (unfold fits_width, int_ty_ok, int_ok in *; autorewrite with truths in T; numerals; lia).
   numerals. enter. repeat bind. shapes. go. destruct (unbounded w (sign_number s)) eqn:U.
   { run. leave. destruct w; [reflexivity | unfold unbounded in U; cbn in U; discriminate]. }
@@ -147,12 +147,12 @@ Proof.
   all: symmetry; first [apply Z.div_unique with (r := Z.rem x y); lia | apply Z.div_unique with (r := (Z.rem x y + y)%Z); lia].
 Qed.
 
-Lemma floor_divide_spec : forall refuse fuel a b x y M n,
+Lemma floor_divide_spec : forall refuse a b x y M n,
   below n M -> gives M a (V_wide x) -> gives M b (V_wide y) -> fits_wide x -> fits_wide y -> y <> 0%Z ->
   fits_wide (Z.quot x y) -> fits_wide (x / y) ->
-  pure (kernel refuse fuel (here "Builder::floor_divide" 0) [a; b]) M n (yields (V_wide (x / y))) only_allocation.
+  pure (kernel refuse (here "Builder::floor_divide" 0) [a; b]) M n (yields (V_wide (x / y))) only_allocation.
 Proof.
-  intros refuse fuel a b x y M n B A C X Y Y0 Q D. pose proof (floor_of_quot x y Y0) as Fl.
+  intros refuse a b x y M n B A C X Y Y0 Q D. pose proof (floor_of_quot x y Y0) as Fl.
   pose proof (Z.rem_bound_abs x y Y0) as Bd.
   destruct (Z.eqb_spec (Z.rem x y) 0), (Z.ltb_spec x 0), (Z.ltb_spec y 0); cbn [orb Bool.eqb] in Fl; rewrite Fl in *.
   all: numerals. all: enter. all: repeat bind. all: shapes. all: run. all: leave. all: try reflexivity. all: try (exfalso; lia).
@@ -179,13 +179,13 @@ Qed.
 
 
 (* The rows with a coefficient, and the constant plus the extra. *)
-Lemma finish_spec : forall refuse fuel a b rows k x M n,
+Lemma finish_spec : forall refuse a b rows k x M n,
   below n M -> gives M a (enc_expression rows k) -> gives M b (V_wide x) -> rows_fit rows -> fits_wide k -> fits_wide x ->
-  pure (kernel refuse fuel (here "Builder::finish" 0) [a; b]) M n
+  pure (kernel refuse (here "Builder::finish" 0) [a; b]) M n
     (expects (RClass C_LinearConstraint) enc_constraint
        (fun c => c = {| terms := filter (fun r => negb (Z.eqb (snd r) 0)) rows; constant := (k + x)%Z |} /\ fits_wide (k + x))) only_allocation.
 Proof.
-  intros refuse fuel a b rows k x M n B A C R K X. numerals.
+  intros refuse a b rows k x M n B A C R K X. numerals.
   enter. repeat bind. shapes. go.
   eapply (wp_each_row (fun i s => exists g' n', S n1 <= n' /\ s = State ((n1, Cell g' (VObj C_LinearConstraint
       [(F_terms, VVec (RPair (RInt (KU 32)) (RInt (KI 128))) (map (enc_row (KI 128)) (filter (fun r => negb (Z.eqb (snd r) 0)) (firstn i rows))));
@@ -250,15 +250,15 @@ Proof.
 Qed.
 
 (* Every coefficient and the constant times the factor, the zero products dropped. *)
-Lemma scaled_spec : forall refuse fuel a b rows k l f M n,
+Lemma scaled_spec : forall refuse a b rows k l f M n,
   below n M -> gives M a (enc_expression rows k) -> gives M b (VInt l f) -> rows_fit rows -> increasing rows ->
   fits_wide k -> fits_wide f ->
-  pure (kernel refuse fuel (here "Builder::scaled" 0) [a; b]) M n
+  pure (kernel refuse (here "Builder::scaled" 0) [a; b]) M n
     (expects (RClass C_Expression) (fun e => enc_expression (fst e) (snd e))
        (fun e => fst e = filter (fun r => negb (Z.eqb (snd r) 0)) (map (fun r => (fst r, snd r * f)%Z) rows) /\
                  snd e = (k * f)%Z /\ rows_fit (fst e) /\ fits_wide (snd e))) only_allocation.
 Proof.
-  intros refuse fuel a b rows k l f M n B A C R I K X. numerals.
+  intros refuse a b rows k l f M n B A C R I K X. numerals.
   enter. repeat bind. shapes. go.
   eapply (wp_each_row (fun i s => exists g' n', S n1 <= n' /\
       rows_fit (filter (fun r => negb (Z.eqb (snd r) 0)) (map (fun r => (fst r, snd r * f)%Z) (firstn i rows))) /\
@@ -272,7 +272,7 @@ Proof.
   - intros i r q s Hi Fq Rq (g' & n' & Ln & RF & ->). unfold enc_terms in Hi. rewrite nth_error_map in Hi.
     destruct (nth_error rows i) as [[v c]|] eqn:E; [|discriminate]. injection Hi as <-. cbn [fst snd] in Fq.
     pose proof (every_nth _ _ _ _ _ R E) as [Iv Wc]. cbn [fst snd] in Iv, Wc. numerals.
-    go. cbn [map fst].
+    cbn [map fst].
     repeat (lazymatch goal with |- wp (overflowing _ _ _ _) _ _ _ => fail | _ => step end). unfold overflowing. do 4 step.
     destruct (in_kind (KI 128) (c * f)) eqn:Fit; [rewrite (convert_in_kind _ _ Fit)|].
     + assert (Fw : fits_wide (c * f)) by (apply wide_in_kind; exact Fit). numerals. go.
@@ -298,14 +298,14 @@ Proof.
 Qed.
 #[export] Hint Resolve scaled_spec : kernel_specs.
 
-Lemma negated_spec : forall refuse fuel a rows k M n,
+Lemma negated_spec : forall refuse a rows k M n,
   below n M -> gives M a (enc_expression rows k) -> rows_fit rows -> increasing rows -> fits_wide k ->
-  pure (kernel refuse fuel (here "Builder::negated" 0) [a]) M n
+  pure (kernel refuse (here "Builder::negated" 0) [a]) M n
     (expects (RClass C_Expression) (fun e => enc_expression (fst e) (snd e))
        (fun e => fst e = filter (fun r => negb (Z.eqb (snd r) 0)) (map (fun r => (fst r, snd r * -1)%Z) rows) /\
                  snd e = (k * -1)%Z /\ rows_fit (fst e) /\ fits_wide (snd e))) only_allocation.
 Proof.
-  intros refuse fuel a rows k M n B A R I K.
+  intros refuse a rows k M n B A R I K.
   enter. repeat bind. shapes. go.
   destruct Y as [(e & -> & H) | (e & -> & H)]; go; leave; [left | right]; eexists; split; try reflexivity; exact H.
 Qed.
@@ -361,9 +361,6 @@ Proof.
       destruct (Nat.eqb_spec u v), (Z.ltb_spec (Z.of_nat v) (Z.of_nat u)); cbn; reflexivity || lia.
 Qed.
 
-Definition replace_at {A} (j : nat) (a : A) (l : list A) : list A := (firstn j l ++ a :: skipn (S j) l)%list.
-Lemma list_set_replace : forall A j (a : A) l, j < List.length l -> list_set j a l = Some (replace_at j a l).
-Proof. induction j; intros a [|x l] H; cbn [List.length] in *; try lia; [reflexivity|]. cbn [list_set]. rewrite IHj by lia. reflexivity. Qed.
 Lemma nth_terms : forall R j r, nth_error R j = Some r -> nth_error (enc_terms R) j = Some (V_index (fst r), V_wide (snd r)).
 Proof. intros R j r H. unfold enc_terms. rewrite nth_error_map, H. reflexivity. Qed.
 Lemma replace_terms : forall R j v x, replace_at j (V_index v, V_wide x) (enc_terms R) = enc_terms (replace_at j (v, x) R).
@@ -372,8 +369,6 @@ Lemma insert_terms : forall R j v x, insert_at j (V_index v, V_wide x) (enc_term
 Proof. intros. unfold insert_at, enc_terms. rewrite map_app, firstn_map, skipn_map. reflexivity. Qed.
 Lemma remove_terms : forall R j, remove_at j (enc_terms R) = enc_terms (remove_at j R).
 Proof. intros. unfold remove_at, enc_terms. rewrite map_app, firstn_map, skipn_map. reflexivity. Qed.
-Lemma nth_insert_at : forall A j (a : A) l, j <= List.length l -> nth_error (insert_at j a l) j = Some a.
-Proof. intros. unfold insert_at. rewrite nth_error_app2; rewrite length_firstn; [|lia]. replace (j - Nat.min j (List.length l)) with 0 by lia. reflexivity. Qed.
 Lemma below_count_le : forall v R, below_count v R <= List.length R.
 Proof. intros. unfold below_count. apply filter_length_le. Qed.
 Lemma found_row : forall R v, increasing R -> has_key v R = true -> exists d, nth_error R (below_count v R) = Some (v, d).
@@ -405,8 +400,6 @@ Ltac row_store NJ Lj := eapply wp_store; [cbn [memory]; unfold member, extend, a
   replace (s_second =? s_first)%positive with false by reflexivity; cbn [option_map]; rewrite (list_set_replace _ _ _ _ Lj); reflexivity
   | cbv beta iota].
 
-Lemma nth_replace_at : forall A j (a : A) l, j < List.length l -> nth_error (replace_at j a l) j = Some a.
-Proof. intros. unfold replace_at. rewrite nth_error_app2; rewrite length_firstn; [|lia]. replace (j - Nat.min j (List.length l)) with 0 by lia. reflexivity. Qed.
 
 Lemma keys_replace : forall (R : list (nat * Z)) j v d d', nth_error R j = Some (v, d) -> map fst (replace_at j (v, d') R) = map fst R.
 Proof.
@@ -567,15 +560,15 @@ Lemma every_insert : forall A (P : A -> Prop) j a l, every P l -> P a -> every P
 Proof. intros. unfold insert_at. apply every_concat; [apply every_firstn; exact H|]. cbn [every]. split; [exact H0 | apply every_skipn; exact H]. Qed.
 
 (* The difference, entry by entry; a zero entry is erased. *)
-Lemma subtract_spec : forall refuse fuel a b rows1 k1 rows2 k2 M n,
+Lemma subtract_spec : forall refuse a b rows1 k1 rows2 k2 M n,
   below n M -> gives M a (enc_expression rows1 k1) -> gives M b (enc_expression rows2 k2) ->
   rows_fit rows1 -> increasing rows1 -> fits_wide k1 -> rows_fit rows2 -> increasing rows2 -> fits_wide k2 ->
-  pure (kernel refuse fuel (here "Builder::subtract" 0) [a; b]) M n
+  pure (kernel refuse (here "Builder::subtract" 0) [a; b]) M n
     (expects (RClass C_Expression) (fun e => enc_expression (fst e) (snd e))
        (fun e => fst e = subtract_rows rows2 rows1 /\ snd e = (k1 - k2)%Z /\
                  increasing (fst e) /\ rows_fit (fst e) /\ fits_wide (snd e))) only_allocation.
 Proof.
-  intros refuse fuel a b rows1 k1 rows2 k2 M n B A C R1 I1 K1 R2 I2 K2. numerals.
+  intros refuse a b rows1 k1 rows2 k2 M n B A C R1 I1 K1 R2 I2 K2. numerals.
   enter. repeat bind. shapes.
   repeat (lazymatch goal with |- wp (copy _ _) _ _ _ => fail | _ => step end).
   lazymatch goal with |- wp (copy _ ?v) ?Q _ (State ?Mc ?m) =>
@@ -710,15 +703,15 @@ Proof.
 Qed.
 
 (* lhs - rhs + margin <= 0, in canonical form. *)
-Lemma linear_spec : forall refuse fuel p a b c rows1 k1 rows2 k2 e1 e2 l m M n,
+Lemma linear_spec : forall refuse p a b c rows1 k1 rows2 k2 e1 e2 l m M n,
   below n M -> gives M a (enc_expression rows1 k1) -> gives M b (enc_expression rows2 k2) -> gives M c (VInt l m) ->
   expr_equiv rows1 k1 e1 -> expr_equiv rows2 k2 e2 -> rows_fit rows1 -> rows_fit rows2 ->
   fits_wide k1 -> fits_wide k2 -> fits_wide m ->
-  pure (kernel refuse fuel (here "Builder::linear" 0) [RLoc p; a; b; c]) M n
+  pure (kernel refuse (here "Builder::linear" 0) [RLoc p; a; b; c]) M n
     (expects (RClass C_LinearConstraint) enc_constraint
        (fun x => x = canonical (Linear.finish (esub e1 e2) m) /\ constraint_fits x)) only_allocation.
 Proof.
-  intros refuse fuel p a b c rows1 k1 rows2 k2 e1 e2 l m M n B A Bb Cc E1 E2 R1 R2 K1 K2 Km.
+  intros refuse p a b c rows1 k1 rows2 k2 e1 e2 l m M n B A Bb Cc E1 E2 R1 R2 K1 K2 Km.
   pose proof (difference_canonical rows1 k1 e1 rows2 k2 e2 m E1 E2) as D.
   destruct E1 as [I1 _]. destruct E2 as [I2 _].
   enter. unfold located. cbv beta iota. repeat bind.
@@ -758,28 +751,30 @@ Definition polynomial_fits (w : nat) (s : bool) (p : poly) : Prop :=
   every (fun m => fits_size (List.length (fst m)) /\ every term_fits (fst m) /\ residue w (snd m) /\ snd m <> 0%Z) (fst p) /\
   NoDup (map (fun m => rfactors w s (fst m)) (fst p)).
 
-Definition polynomial_refines : Prop := forall refuse fuel a b c t w s L M n,
+Definition polynomial_refines : Prop := forall refuse a b c t w s L M n,
   below n M -> gives M a (enc_of_term t) -> term_fits t -> gives M b (enc_int w (sign_number s)) -> int_ty_ok w s = true ->
   limits_at M c L ->
-  pure (kernel refuse fuel (arithmetic_function "polynomial" 0) [a; b; c]) M n
+  pure (kernel refuse (arithmetic_function "polynomial" 0) [a; b; c]) M n
     (expects (RClass C_Polynomial) (enc_polynomial w s) (fun p => p = Normalize.read w s t /\ polynomial_fits w s p)) only_allocation.
-Definition render_factors_refines : Prop := forall refuse fuel a b w s fs M n,
+(* front() of an empty vector is undefined, so the factors are not none; every
+   caller shows it, for a polynomial's monomials by read_with_factors. *)
+Definition render_factors_refines : Prop := forall refuse a b w s fs M n,
   below n M -> gives M a (enc_int w (sign_number s)) -> gives M b (VVec (RClass C_Term) (map enc_of_term fs)) ->
-  int_ty_ok w s = true -> fits_size (List.length fs) -> every term_fits fs ->
-  pure (kernel refuse fuel (arithmetic_function "render_factors" 0) [a; b]) M n
+  int_ty_ok w s = true -> fs <> [] -> fits_size (List.length fs) -> every term_fits fs ->
+  pure (kernel refuse (arithmetic_function "render_factors" 0) [a; b]) M n
     (fun r => r = RVal (enc_of_term (rfactors w s fs)) /\ term_fits (rfactors w s fs)) only_allocation.
-Definition value_of_refines : Prop := forall refuse fuel a b w s z M n,
+Definition value_of_refines : Prop := forall refuse a b w s z M n,
   below n M -> gives M a (enc_int w (sign_number s)) -> gives M b (V_wide z) -> int_ty_ok w s = true -> residue w z ->
-  pure (kernel refuse fuel (arithmetic_function "value_of" 0) [a; b]) M n (yields (V_wide (twrap w s z))) only_allocation.
-Definition literal_integer_refines : Prop := forall refuse fuel a w s v M n,
+  pure (kernel refuse (arithmetic_function "value_of" 0) [a; b]) M n (yields (V_wide (twrap w s z))) only_allocation.
+Definition literal_integer_refines : Prop := forall refuse a w s v M n,
   below n M -> gives M a (VObj C_Literal [(F_type, enc_int w (sign_number s)); (F_value, V_wide v)]) ->
   int_ty_ok w s = true -> fits_wide v ->
-  pure (kernel refuse fuel (arithmetic_function "literal_integer" 0) [a]) M n (yields (V_wide (twrap w s v))) only_allocation.
+  pure (kernel refuse (arithmetic_function "literal_integer" 0) [a]) M n (yields (V_wide (twrap w s v))) only_allocation.
 (* Term::primitive takes its operands by value. *)
-Definition primitive_term_refines : Prop := forall refuse fuel a b c o w s ts M n,
+Definition primitive_term_refines : Prop := forall refuse a b c o w s ts M n,
   below n M -> gives M a (VEnum E_PrimOp (Z.of_nat (op_number o))) -> gives M b (enc_int w (sign_number s)) ->
   gives M c (VVec (RClass C_Term) (map enc_of_term ts)) -> fits_width w -> fits_size (List.length ts) -> every term_fits ts ->
-  pure (kernel refuse fuel (term_function "Term::primitive" 0) [a; b; c]) M n (yields (enc_of_term (Prim o w s ts))) only_allocation.
+  pure (kernel refuse (term_function "Term::primitive" 0) [a; b; c]) M n (yields (enc_of_term (Prim o w s ts))) only_allocation.
 
 (* Every promise of another source that the Builder relies on. *)
 Definition linear_premises : Prop :=
@@ -801,6 +796,10 @@ Definition builder_at (N : heap) (c0 : nat) (ds : list definition) (L : core_lim
     lv = VSpan q first (List.length G) /\ root q < c0 /\ List.length before = first /\
     fetch N q = Some (VVec t (before ++ map enc_ty (rev G) ++ after)) /\ fits_size (List.length G) /\ every ty_fits G.
 
+(* The level of BuilderFuel in the Builder of the cell c0: the calls it still allows. *)
+Definition level_at (M : heap) (c0 r : nat) : Prop :=
+  fetch M (Place c0 None [PField F_fuel_; PField F_remaining_]) = Some (VInt (KU 32) (Z.of_nat r)).
+
 Section Specifications.
 Variables (ds : list definition) (L : core_limits) (G : list ty).
 Abbreviation sig := (signature_of ds).
@@ -810,60 +809,61 @@ Abbreviation normal_fuel := (S (max_term_depth L)).
 Definition eventually {A} (f : nat -> option A) (a : A) : Prop := exists l, forall l', l <= l' -> f l' = Some a.
 
 (* A call of a member with the given fuel: only the Builder changes; a good
-   result is the model's, with the Builder standing for the model's state after it. *)
-Definition member_call_at (refuse : nat -> bool) (fuel : nat) (i : positive) (args : list rv) (N : heap) (n c0 : nat)
+   result is the model's, with the Builder standing for the model's state after
+   it. Where it ends otherwise, the Builder's level is the one it had. *)
+Definition member_call_at (refuse : nat -> nat -> bool) (i : positive) (args : list rv) (N : heap) (n c0 : nat)
     (r : nat) (t : rty) (good : value -> Linear.state -> Prop) : Prop :=
-  wp (kernel refuse fuel i (RLoc (at_cell c0) :: args))
+  wp (kernel refuse i (RLoc (at_cell c0) :: args))
     (fun u res => exists cell, memory u = update c0 cell N /\ n <= next u /\
        ((exists v St', res = RVal (VExp t (RClass C_CoreError) true v) /\ builder_at (memory u) c0 ds L G r St' /\ good v St') \/
-        (exists v, res = RVal (VExp t (RClass C_CoreError) false v) /\ core_error v)))
-    (fun u e => exists cell, memory u = update c0 cell N /\ n <= next u /\ e = AllocationFailure)
+        (exists v, res = RVal (VExp t (RClass C_CoreError) false v) /\ core_error v /\ level_at (memory u) c0 r)))
+    (fun u e => exists cell, memory u = update c0 cell N /\ n <= next u /\ only_allocation e /\ level_at (memory u) c0 r)
     (State N n).
 Definition member_call (i : positive) (args : list rv) (N : heap) (n c0 : nat) (r : nat) (t : rty)
     (good : value -> Linear.state -> Prop) : Prop :=
-  forall refuse fuel, member_call_at refuse fuel i args N n c0 r t good.
+  forall refuse, member_call_at refuse i args N n c0 r t good.
 
 (* The members that call each other, at a fixed fuel for a proof by induction on it. *)
-Definition value_refines_at (refuse : nat -> bool) (fuel : nat) : Prop := forall N n c0 r St a t b w s,
+Definition value_refines_at (refuse : nat -> nat -> bool) : Prop := forall N n c0 r St a t b w s,
   below n N -> c0 < n -> builder_at N c0 ds L G r St ->
   gives N a (enc_of_term t) -> apart c0 a -> term_fits t -> gives N b (enc_int w (sign_number s)) -> apart c0 b ->
   int_ty_ok w s = true ->
-  member_call_at refuse fuel (here "Builder::value" 0) [a; b] N n c0 r (RClass C_Expression) (fun v St' =>
+  member_call_at refuse (here "Builder::value" 0) [a; b] N n c0 r (RClass C_Expression) (fun v St' =>
     exists rows k e, v = enc_expression rows k /\ expr_same rows k e /\ rows_fit rows /\ fits_wide k /\
       eventually (fun l => Linear.value sig bodies G normal_fuel l St t w s) (St', e)).
-Definition value_refines : Prop := forall refuse fuel, value_refines_at refuse fuel.
+Definition value_refines : Prop := forall refuse, value_refines_at refuse.
 
-Definition variable_refines_at (refuse : nat -> bool) (fuel : nat) : Prop := forall N n c0 r St a b w s fs,
+Definition variable_refines_at (refuse : nat -> nat -> bool) : Prop := forall N n c0 r St a b w s fs,
   below n N -> c0 < n -> builder_at N c0 ds L G r St ->
   gives N a (enc_int w (sign_number s)) -> apart c0 a -> int_ty_ok w s = true ->
-  gives N b (VVec (RClass C_Term) (map enc_of_term fs)) -> apart c0 b -> fits_size (List.length fs) -> every term_fits fs ->
-  member_call_at refuse fuel (here "Builder::variable" 0) [a; b] N n c0 r (RInt (KU 32)) (fun v St' =>
+  gives N b (VVec (RClass C_Term) (map enc_of_term fs)) -> apart c0 b -> fs <> [] -> fits_size (List.length fs) -> every term_fits fs ->
+  member_call_at refuse (here "Builder::variable" 0) [a; b] N n c0 r (RInt (KU 32)) (fun v St' =>
     exists i, v = V_index i /\ eventually (fun l => Linear.variable sig bodies G normal_fuel l St w s fs) (St', i)).
-Definition variable_refines : Prop := forall refuse fuel, variable_refines_at refuse fuel.
+Definition variable_refines : Prop := forall refuse, variable_refines_at refuse.
 
 Definition enc_prim (o : op) (w : nat) (s : bool) (ts : list term) : value :=
   VObj C_Prim [(F_op, VEnum E_PrimOp (Z.of_nat (op_number o))); (F_type, enc_int w (sign_number s));
                (F_arguments, VVec (RClass C_Term) (map enc_of_term ts))].
 
-Definition define_conversion_refines_at (refuse : nat -> bool) (fuel : nat) : Prop := forall N n c0 r St a i b w s x,
+Definition define_conversion_refines_at (refuse : nat -> nat -> bool) : Prop := forall N n c0 r St a i b w s x,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> gives N a (V_index i) -> apart c0 a -> fits_index i ->
   i < List.length (svars St) -> gives N b (enc_prim OConvert w s [x]) -> apart c0 b -> int_ty_ok w s = true -> term_fits x ->
-  member_call_at refuse fuel (here "Builder::define_conversion" 0) [a; b] N n c0 r RUnit (fun v St' =>
+  member_call_at refuse (here "Builder::define_conversion" 0) [a; b] N n c0 r RUnit (fun v St' =>
     v = VUnit /\ eventually (fun l => Linear.define_conversion sig bodies G normal_fuel l St i w s x) St').
-Definition define_conversion_refines : Prop := forall refuse fuel, define_conversion_refines_at refuse fuel.
+Definition define_conversion_refines : Prop := forall refuse, define_conversion_refines_at refuse.
 
-Definition define_division_refines_at (refuse : nat -> bool) (fuel : nat) : Prop := forall N n c0 r St b o w s x y,
+Definition define_division_refines_at (refuse : nat -> nat -> bool) : Prop := forall N n c0 r St b o w s x y,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> is_division o = true ->
   gives N b (enc_prim o w s [x; y]) -> apart c0 b -> int_ty_ok w s = true -> term_fits x -> term_fits y ->
-  member_call_at refuse fuel (here "Builder::define_division" 0) [b] N n c0 r RUnit (fun v St' =>
+  member_call_at refuse (here "Builder::define_division" 0) [b] N n c0 r RUnit (fun v St' =>
     v = VUnit /\ eventually (fun l => Linear.define_division sig bodies G normal_fuel l St w s x y) St').
-Definition define_division_refines : Prop := forall refuse fuel, define_division_refines_at refuse fuel.
+Definition define_division_refines : Prop := forall refuse, define_division_refines_at refuse.
 
-Definition truth_refines_at (refuse : nat -> bool) (fuel : nat) : Prop := forall N n c0 r St a t h,
+Definition truth_refines_at (refuse : nat -> nat -> bool) : Prop := forall N n c0 r St a t h,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> gives N a (enc_of_term t) -> apart c0 a -> term_fits t ->
-  member_call_at refuse fuel (here "Builder::truth" 0) [a; RVal (VBool h)] N n c0 r RUnit (fun v St' =>
+  member_call_at refuse (here "Builder::truth" 0) [a; RVal (VBool h)] N n c0 r RUnit (fun v St' =>
     v = VUnit /\ eventually (fun l => Linear.truth sig bodies G normal_fuel l St t h) St').
-Definition truth_refines : Prop := forall refuse fuel, truth_refines_at refuse fuel.
+Definition truth_refines : Prop := forall refuse, truth_refines_at refuse.
 
 (* unbounded and product_always_fits read both operands first. *)
 Definition operands (l : nat) (St : Linear.state) (x y : term) (w : nat) (s : bool) : option (Linear.state * (Linear.expr * Linear.expr)) :=
@@ -874,31 +874,31 @@ Definition operands (l : nat) (St : Linear.state) (x y : term) (w : nat) (s : bo
   end.
 Definition enc_optional_expression (o : option (list (nat * Z) * Z)) : value :=
   VOpt (RClass C_Expression) (option_map (fun e => enc_expression (fst e) (snd e)) o).
-Definition unbounded_refines_at (refuse : nat -> bool) (fuel : nat) : Prop := forall N n c0 r St b o w s x y,
+Definition unbounded_refines_at (refuse : nat -> nat -> bool) : Prop := forall N n c0 r St b o w s x y,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> is_fits o = true ->
   gives N b (enc_prim o w s [x; y]) -> apart c0 b -> int_ty_ok w s = true -> term_fits x -> term_fits y ->
-  member_call_at refuse fuel (here "Builder::unbounded" 0) [b] N n c0 r (ROpt (RClass C_Expression)) (fun v St' =>
+  member_call_at refuse (here "Builder::unbounded" 0) [b] N n c0 r (ROpt (RClass C_Expression)) (fun v St' =>
     exists ex ey o', v = enc_optional_expression o' /\ eventually (fun l => operands l St x y w s) (St', (ex, ey)) /\
       match o' with
       | Some (rows, k) => exists e, Linear.exact o ex ey = Some e /\ expr_equiv rows k e /\ rows_fit rows /\ fits_wide k
       | None => Linear.exact o ex ey = None
       end).
-Definition unbounded_refines : Prop := forall refuse fuel, unbounded_refines_at refuse fuel.
-Definition product_always_fits_refines_at (refuse : nat -> bool) (fuel : nat) : Prop := forall N n c0 r St b o w s x y,
+Definition unbounded_refines : Prop := forall refuse, unbounded_refines_at refuse.
+Definition product_always_fits_refines_at (refuse : nat -> nat -> bool) : Prop := forall N n c0 r St b o w s x y,
   below n N -> c0 < n -> builder_at N c0 ds L G r St ->
   gives N b (enc_prim o w s [x; y]) -> apart c0 b -> int_ty_ok w s = true -> term_fits x -> term_fits y ->
-  member_call_at refuse fuel (here "Builder::product_always_fits" 0) [b] N n c0 r (RInt KBool) (fun v St' =>
+  member_call_at refuse (here "Builder::product_always_fits" 0) [b] N n c0 r (RInt KBool) (fun v St' =>
     if op_eqb o MulFits then
       exists ex ey, eventually (fun l => operands l St x y w s) (St', (ex, ey)) /\ v = VBool (Linear.product_fits St' ex ey w s)
     else v = VBool false /\ St' = St).
-Definition product_always_fits_refines : Prop := forall refuse fuel, product_always_fits_refines_at refuse fuel.
+Definition product_always_fits_refines : Prop := forall refuse, product_always_fits_refines_at refuse.
 
 (* Members that only read the Builder. *)
-Definition reads_at (refuse : nat -> bool) (fuel : nat) (i : positive) (args : list rv) (N : heap) (n c0 : nat)
+Definition reads_at (refuse : nat -> nat -> bool) (i : positive) (args : list rv) (N : heap) (n c0 : nat)
     (P : rv -> Prop) : Prop :=
-  pure (kernel refuse fuel i (RLoc (at_cell c0) :: args)) N n P only_allocation.
+  pure (kernel refuse i (RLoc (at_cell c0) :: args)) N n P only_allocation.
 Definition reads (i : positive) (args : list rv) (N : heap) (n c0 : nat) (P : rv -> Prop) : Prop :=
-  forall refuse fuel, reads_at refuse fuel i args N n c0 P.
+  forall refuse, reads_at refuse i args N n c0 P.
 (* The model's range runs over the raw terms, so the kernel's rows are a
    permutation of them. *)
 Definition static_range_refines : Prop := forall N n c0 r St a rows k e,
@@ -967,16 +967,16 @@ End Specifications.
 Lemma linear_refines_holds : forall ds L G, linear_refines ds L G.
 Proof.
   intros ds L G N n c0 r St a b c e1 e2 l m B _ _ (rows1 & k1 & A & _ & E1 & R1 & K1) (rows2 & k2 & Bb & _ & E2 & R2 & K2) Cc Km
-    refuse fuel.
-  exact (linear_spec refuse fuel (at_cell c0) a b c rows1 k1 rows2 k2 e1 e2 l m N n B A Bb Cc E1 E2 R1 R2 K1 K2 Km).
+    refuse.
+  exact (linear_spec refuse (at_cell c0) a b c rows1 k1 rows2 k2 e1 e2 l m N n B A Bb Cc E1 E2 R1 R2 K1 K2 Km).
 Qed.
 
 (* The translation: a good system of the kernel is the model's, each
    constraint in canonical form. *)
-Definition arithmetic_system_canonical_refines : Prop := forall refuse fuel a b c d e ds Fs P L G M n,
+Definition arithmetic_system_canonical_refines : Prop := forall refuse a b c d e ds Fs P L G M n,
   below n M -> context_at M a ds -> shows M b (map enc_of_prop Fs) -> gives M c (enc_of_prop P) ->
   limits_at M d L -> locals_at M e G -> fits_size (List.length Fs) -> every prop_fits Fs -> prop_fits P ->
-  pure (kernel refuse fuel (linear_function "arithmetic_system" 0) [a; b; c; d; e]) M n
+  pure (kernel refuse (linear_function "arithmetic_system" 0) [a; b; c; d; e]) M n
     (fun r => (exists s v, r = RVal (VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) true v) /\
                  system_object (canonical_system s) v /\ system_fits (canonical_system s) /\
                  exists l, forall l', (l <= l')%nat ->

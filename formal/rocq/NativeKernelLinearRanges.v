@@ -57,14 +57,14 @@ Proof.
   unfold assign, member. cbn [root version path]. rewrite L. unfold current in *. cbn [version] in *. rewrite C, E. reflexivity.
 Qed.
 
-Lemma scope_enter_spec : forall refuse fuel q N n r (Q : state -> rv -> Prop) E,
+Lemma scope_enter_spec : forall refuse q N n r (Q : state -> rv -> Prop) E,
   below n N -> Forall (fun st => is_dynamic st = false) (path q) -> fetch N q = Some (enc_fuel r) -> (Z.of_nat r < 4294967296)%Z ->
   (r = 0 -> forall n', n <= n' -> Q (State N n') (RVal (scope_object q false))) ->
   (forall r' N' n', r = S r' -> n <= n' -> assign false N (member q F_remaining_) (VInt (KU 32) (Z.of_nat r')) = Some N' ->
      Q (State N' n') (RVal (scope_object q true))) ->
-  wp (kernel refuse fuel (in_fuel "detail::BuilderFuel::Scope::constructor" 0) [RLoc q]) Q E (State N n).
+  wp (kernel refuse (in_fuel "detail::BuilderFuel::Scope::constructor" 0) [RLoc q]) Q E (State N n).
 Proof.
-  intros refuse fuel q N n r Q E B D F R H0 HS.
+  intros refuse q N n r Q E B D F R H0 HS.
   enter. apply wp_quiet. apply wp_cell.
   run.
   - apply H0; lia.
@@ -73,22 +73,22 @@ Proof.
     go. exact (HS r' N' (S n) eq_refl ltac:(lia) A).
 Qed.
 
-Lemma scope_bool_spec : forall refuse fuel p q b M n,
+Lemma scope_bool_spec : forall refuse p q b M n,
   fetch M p = Some (scope_object q b) ->
-  pure (kernel refuse fuel (in_fuel "detail::BuilderFuel::Scope::operator bool" 0) [RLoc p]) M n (yields (VBool b)) nothing.
+  pure (kernel refuse (in_fuel "detail::BuilderFuel::Scope::operator bool" 0) [RLoc p]) M n (yields (VBool b)) nothing.
 Proof.
-  intros refuse fuel p q b M n F. enter. apply wp_quiet. unfold located. cbv beta iota.
+  intros refuse p q b M n F. enter. apply wp_quiet. unfold located. cbv beta iota.
   run. leave. reflexivity.
 Qed.
 
-Lemma scope_leave_spec : forall refuse fuel p q b M n (Q : state -> rv -> Prop) E,
+Lemma scope_leave_spec : forall refuse p q b M n (Q : state -> rv -> Prop) E,
   Forall (fun st => is_dynamic st = false) (path q) -> fetch M p = Some (scope_object q b) ->
   (b = false -> Q (State M n) (RVal VUnit)) ->
   (b = true -> exists z, fetch M (member q F_remaining_) = Some (VInt (KU 32) z) /\ (0 <= z < 4294967295)%Z /\
      forall M', assign false M (member q F_remaining_) (VInt (KU 32) (z + 1)) = Some M' -> Q (State M' n) (RVal VUnit)) ->
-  wp (kernel refuse fuel (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc p]) Q E (State M n).
+  wp (kernel refuse (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc p]) Q E (State M n).
 Proof.
-  intros refuse fuel p q b M n Q E D F H0 H1. enter. apply wp_quiet. unfold located. cbv beta iota.
+  intros refuse p q b M n Q E D F H0 H1. enter. apply wp_quiet. unfold located. cbv beta iota.
   run; [|apply H0; assumption].
   destruct (H1 D0) as (z & Fz & Z & H). clear H1.
   eapply wp_load; [exact Fz | reflexivity |]. cbv beta iota. run.
@@ -100,10 +100,9 @@ Qed.
 Definition scope_bool_rule := rule scope_bool_spec.
 #[export] Hint Resolve scope_bool_rule : kernel_specs.
 
-(* A computation run as the first step of another can be looked at alone. *)
-Lemma wp_chain_inv : forall A B (m : exec A) (f : A -> exec B) Q E s,
-  wp (chain m f) Q E s -> wp m (fun t a => wp (f a) Q E t) E s.
-Proof. unfold wp, chain. intros A B m f Q E s H. destruct (m s) as [[ | | | ]|]; auto. Qed.
+(* A statement and then the rest of its block. *)
+Definition wp_before (m k : exec control) (Q : state -> control -> Prop) (E : state -> exception_kind -> Prop) : state -> Prop :=
+  wp m (fun t c => match c with CNext => wp k Q E t | _ => Q t c end) E.
 Lemma assign_below : forall b a c M p w M', root p <> a -> assign b ((a, c) :: M) p w = Some M' ->
   exists M'', assign b M p w = Some M'' /\ M' = (a, c) :: M''.
 Proof.
@@ -121,13 +120,13 @@ Definition leaving {A} (m : nat) (q : place) (b : bool) (Q : state -> A -> Prop)
                  forall N3, assign false N2 (member q F_remaining_) (VInt (KU 32) (z + 1)) = Some N3 -> Q (State N3 (next u)) x
     else Q (State N2 (next u)) x.
 
-Lemma wp_leave_frame : forall refuse f m q b A (Q : state -> A -> Prop) x u,
+Lemma wp_leave_frame : forall refuse m q b A (Q : state -> A -> Prop) x u,
   Forall (fun st => is_dynamic st = false) (path q) -> root q <> m -> leaving m q b Q u x ->
-  wp (kernel refuse f (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt) (fun u' _ => popping m Q u' x)
+  wp (kernel refuse (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt) (fun u' _ => popping m Q u' x)
     (fun _ _ => False) u.
 Proof.
-  intros refuse f m q b A Q x [M n] D R (g & N2 & Mu & H). cbn [memory next] in *. subst M.
-  apply wp_chain. apply (scope_leave_spec refuse f (at_cell m) q b); [exact D | apply fetch_here | |].
+  intros refuse m q b A Q x [M n] D R (g & N2 & Mu & H). cbn [memory next] in *. subst M.
+  apply wp_chain. apply (scope_leave_spec refuse (at_cell m) q b); [exact D | apply fetch_here | |].
   - intros ->. apply wp_ret. cbn [popping memory next]. split; [reflexivity | exact H].
   - intros ->. destruct H as (z & Fz & Z & H). exists z. split; [rewrite fetch_there by (cbn; lia); exact Fz|]. split; [exact Z|].
     intros M' A'. apply wp_ret. assert (Rq : root (member q F_remaining_) <> m) by (cbn [root member]; lia).
@@ -135,80 +134,80 @@ Proof.
     cbn [popping memory next]. split; [reflexivity|]. exact (H N3 A3).
 Qed.
 
-Lemma wp_leave_body : forall refuse f m q b A (k : exec A) Q E s,
+Lemma wp_leave_body : forall refuse m q b A (k : exec A) Q E s,
   Forall (fun st => is_dynamic st = false) (path q) -> root q <> m ->
   wp k (leaving m q b Q) (leaving m q b E) s ->
-  wp k (fun t x => wp (kernel refuse f (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt)
+  wp k (fun t x => wp (kernel refuse (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt)
                      (fun u _ => popping m Q u x) (fun _ _ => False) t)
-       (fun t e => wp (kernel refuse f (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt)
+       (fun t e => wp (kernel refuse (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt)
                      (fun u _ => popping m E u e) (fun _ _ => False) t) s.
 Proof.
-  intros refuse f m q b A k Q E s D R W. eapply wp_mono; [exact W | |]; intros t x L; exact (wp_leave_frame _ _ _ _ _ _ _ _ _ D R L).
+  intros refuse m q b A k Q E s D R W. eapply wp_mono; [exact W | |]; intros t x L; exact (wp_leave_frame _ _ _ _ _ _ _ _ D R L).
 Qed.
 
-Lemma wp_leave_then : forall refuse f m q b FAIL K Q E s,
+Lemma wp_leave_then : forall refuse m q b FAIL K Q E s,
   Forall (fun st => is_dynamic st = false) (path q) -> root q <> m ->
-  wp (then_ FAIL K) (leaving m q b Q) (leaving m q b E) s ->
+  wp_before FAIL K (leaving m q b Q) (leaving m q b E) s ->
   wp FAIL (fun t c => match c with
-                      | CNext => wp K (fun t x => wp (kernel refuse f (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt)
+                      | CNext => wp K (fun t x => wp (kernel refuse (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt)
                                                     (fun u _ => popping m Q u x) (fun _ _ => False) t)
-                                      (fun t e => wp (kernel refuse f (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt)
+                                      (fun t e => wp (kernel refuse (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt)
                                                     (fun u _ => popping m E u e) (fun _ _ => False) t) t
-                      | _ => wp (kernel refuse f (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt)
+                      | _ => wp (kernel refuse (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt)
                                (fun u _ => popping m Q u c) (fun _ _ => False) t end)
-    (fun t e => wp (kernel refuse f (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt)
+    (fun t e => wp (kernel refuse (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc (at_cell m)];; ret tt)
                   (fun u _ => popping m E u e) (fun _ _ => False) t) s.
 Proof.
-  intros refuse f m q b FAIL K Q E s D R W. unfold then_ in W. apply wp_chain_inv in W.
+  intros refuse m q b FAIL K Q E s D R W. unfold wp_before in W.
   eapply wp_mono; [exact W | |].
-  - intros t [ | | | x] L; first [exact (wp_leave_body _ _ _ _ _ _ _ _ _ _ D R L) | exact (wp_leave_frame _ _ _ _ _ _ _ _ _ D R L)].
-  - intros t e L. exact (wp_leave_frame _ _ _ _ _ _ _ _ _ D R L).
+  - intros t [ | | | x] L; first [exact (wp_leave_body _ _ _ _ _ _ _ _ _ D R L) | exact (wp_leave_frame _ _ _ _ _ _ _ _ D R L)].
+  - intros t e L. exact (wp_leave_frame _ _ _ _ _ _ _ _ D R L).
 Qed.
 
 (* The frame of a recursive member of the Builder: the Scope on fuel_, and the
    test that leaves with an error when no level was left. With no level the
    member runs FAIL; with one, it runs the rest of its body one level lower. On
    every way out the destructor gives the level back. *)
-Lemma wp_fuel_frame : forall refuse f p N n r FAIL (REST : place -> exec control) (Q : state -> control -> Prop) E,
+Lemma wp_fuel_frame : forall refuse p N n r FAIL (REST : place -> exec control) (Q : state -> control -> Prop) E,
   below n N -> Forall (fun st => is_dynamic st = false) (path p) -> fetch N (member p F_fuel_) = Some (enc_fuel r) ->
   (Z.of_nat r < 4294967296)%Z ->
   (r = 0 -> forall m n', n <= m -> S m <= n' ->
-     wp (then_ FAIL (REST (at_cell m))) (leaving m (member p F_fuel_) false Q) (leaving m (member p F_fuel_) false E)
+     wp_before FAIL (REST (at_cell m)) (leaving m (member p F_fuel_) false Q) (leaving m (member p F_fuel_) false E)
        (State ((m, Cell 0 (scope_object (member p F_fuel_) false)) :: N) n')) ->
   (forall r' N' m n', r = S r' -> n <= m -> S m <= n' ->
      assign false N (member (member p F_fuel_) F_remaining_) (VInt (KU 32) (Z.of_nat r')) = Some N' ->
      wp (REST (at_cell m)) (leaving m (member p F_fuel_) true Q) (leaving m (member p F_fuel_) true E)
        (State ((m, Cell 0 (scope_object (member p F_fuel_) true)) :: N') n')) ->
   wp (v <- (r <- field_access true F_fuel_ (RLoc p) ;
-            construct kernel_layout refuse (kernel refuse f) [(in_fuel "detail::BuilderFuel::Scope::constructor" 0, [RClass C_BuilderFuel])]
+            construct kernel_layout refuse (kernel refuse) [(in_fuel "detail::BuilderFuel::Scope::constructor" 0, [(RClass C_BuilderFuel, ByLvalue)])]
               (RClass C_Scope) false [r]) ;
-      with_cell v (fun p2 => destroying (kernel refuse f (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc p2] ;; ret tt)
+      with_cell v (fun p2 => destroying (kernel refuse (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc p2] ;; ret tt)
         (then_ (r <- (r <- ret (RLoc p2) ;
-                      b <- truth kernel_layout (kernel refuse f) [(C_Scope, [(in_fuel "detail::BuilderFuel::Scope::operator bool" 0, [])])] r ;
+                      b <- truth kernel_layout (kernel refuse) [(C_Scope, [(in_fuel "detail::BuilderFuel::Scope::operator bool" 0, [])])] r ;
                       ret (RVal (VBool (if b then false else true)))) ;
-                x <- truth kernel_layout (kernel refuse f) [(C_Scope, [(in_fuel "detail::BuilderFuel::Scope::operator bool" 0, [])])] r ;
+                x <- truth kernel_layout (kernel refuse) [(C_Scope, [(in_fuel "detail::BuilderFuel::Scope::operator bool" 0, [])])] r ;
                 if x then FAIL else ret CNext)
                (REST p2)))) Q E (State N n).
 Proof.
-  intros refuse f p N n r FAIL REST Q E B D F R H0 HS.
+  intros refuse p N n r FAIL REST Q E B D F R H0 HS.
   assert (Dq : Forall (fun st => is_dynamic st = false) (path (member p F_fuel_)))
     by (cbn [path member]; apply Forall_app; split; [exact D | repeat constructor]).
   assert (Rq : root (member p F_fuel_) < n) by exact (fetch_root _ _ _ _ F B).
   apply wp_chain. apply wp_chain. unfold field_access. cbv beta iota. apply wp_chain. eapply wp_peek; [exact F|]. cbv beta iota.
   apply wp_ret. unfold construct, invoke. cbv beta iota. apply wp_chain.
-  apply (scope_enter_spec refuse f (member p F_fuel_) N n r); [exact B | exact Dq | exact F | exact R | |].
+  apply (scope_enter_spec refuse (member p F_fuel_) N n r); [exact B | exact Dq | exact F | exact R | |].
   - intros R0 n' L. cbn [read]. apply wp_ret. apply wp_cell. apply wp_destroying.
     assert (Fc : fetch ((n', Cell 0 (scope_object (member p F_fuel_) false)) :: N) (at_cell n') = Some (scope_object (member p F_fuel_) false)) by fetch_tac.
     apply wp_then. run.
     eapply wp_pure; [eapply scope_bool_spec; exact Fc | | intros ? ? ? []].
     intros n2 a L2 ->. run.
-    apply (wp_leave_then _ _ _ (member p F_fuel_) false); [exact Dq | lia |]. exact (H0 R0 n' n2 L L2).
+    apply (wp_leave_then _ _ (member p F_fuel_) false); [exact Dq | lia |]. exact (H0 R0 n' n2 L L2).
   - intros r' N' n' -> L A. cbn [read]. apply wp_ret. apply wp_cell. apply wp_destroying.
     assert (Fc : fetch ((n', Cell 0 (scope_object (member p F_fuel_) true)) :: N') (at_cell n') = Some (scope_object (member p F_fuel_) true)) by fetch_tac.
     apply wp_then. run.
     eapply wp_pure; [eapply scope_bool_spec; exact Fc | | intros ? ? ? []].
     intros n2 a L2 ->. run.
-    apply (wp_leave_body _ _ _ (member p F_fuel_) true); [exact Dq | lia |]. exact (HS r' N' n' n2 eq_refl L L2 A).
+    apply (wp_leave_body _ _ (member p F_fuel_) true); [exact Dq | lia |]. exact (HS r' N' n' n2 eq_refl L L2 A).
 Qed.
 
 (* The level counter of the Builder in cell c0. *)
@@ -275,28 +274,28 @@ Qed.
 (* The frame of a recursive member on the Builder in cell c0: with no level
    left the member runs FAIL; with one, the rest of its body runs on the
    Builder one level lower, standing for the same state. *)
-Lemma wp_builder_frame : forall refuse f N n c0 ds L G r St FAIL (REST : place -> exec control) (Q : state -> control -> Prop) E,
+Lemma wp_builder_frame : forall refuse N n c0 ds L G r St FAIL (REST : place -> exec control) (Q : state -> control -> Prop) E,
   below n N -> builder_at N c0 ds L G r St ->
   (r = 0 -> forall m n', n <= m -> S m <= n' ->
-     wp (then_ FAIL (REST (at_cell m))) (leaving m (member (at_cell c0) F_fuel_) false Q) (leaving m (member (at_cell c0) F_fuel_) false E)
+     wp_before FAIL (REST (at_cell m)) (leaving m (member (at_cell c0) F_fuel_) false Q) (leaving m (member (at_cell c0) F_fuel_) false E)
        (State ((m, Cell 0 (scope_object (member (at_cell c0) F_fuel_) false)) :: N) n')) ->
   (forall r' N' m n', r = S r' -> n <= m -> S m <= n' -> builder_at N' c0 ds L G r' St -> (exists cell, N' = update c0 cell N) ->
      wp (REST (at_cell m)) (leaving m (member (at_cell c0) F_fuel_) true Q) (leaving m (member (at_cell c0) F_fuel_) true E)
        (State ((m, Cell 0 (scope_object (member (at_cell c0) F_fuel_) true)) :: N') n')) ->
   wp (v <- (r <- field_access true F_fuel_ (RLoc (at_cell c0)) ;
-            construct kernel_layout refuse (kernel refuse f) [(in_fuel "detail::BuilderFuel::Scope::constructor" 0, [RClass C_BuilderFuel])]
+            construct kernel_layout refuse (kernel refuse) [(in_fuel "detail::BuilderFuel::Scope::constructor" 0, [(RClass C_BuilderFuel, ByLvalue)])]
               (RClass C_Scope) false [r]) ;
-      with_cell v (fun p2 => destroying (kernel refuse f (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc p2] ;; ret tt)
+      with_cell v (fun p2 => destroying (kernel refuse (in_fuel "detail::BuilderFuel::Scope::~" 0) [RLoc p2] ;; ret tt)
         (then_ (r <- (r <- ret (RLoc p2) ;
-                      b <- truth kernel_layout (kernel refuse f) [(C_Scope, [(in_fuel "detail::BuilderFuel::Scope::operator bool" 0, [])])] r ;
+                      b <- truth kernel_layout (kernel refuse) [(C_Scope, [(in_fuel "detail::BuilderFuel::Scope::operator bool" 0, [])])] r ;
                       ret (RVal (VBool (if b then false else true)))) ;
-                x <- truth kernel_layout (kernel refuse f) [(C_Scope, [(in_fuel "detail::BuilderFuel::Scope::operator bool" 0, [])])] r ;
+                x <- truth kernel_layout (kernel refuse) [(C_Scope, [(in_fuel "detail::BuilderFuel::Scope::operator bool" 0, [])])] r ;
                 if x then FAIL else ret CNext)
                (REST p2)))) Q E (State N n).
 Proof.
-  intros refuse f N n c0 ds L G r St FAIL REST Q E B Bu H0 HS.
+  intros refuse N n c0 ds L G r St FAIL REST Q E B Bu H0 HS.
   destruct (builder_fuel _ _ _ _ _ _ _ Bu) as (F & _ & Fb).
-  apply (wp_fuel_frame refuse f (at_cell c0) N n r); [exact B | constructor | exact F | unfold fuel_bound in Fb; lia | exact H0 |].
+  apply (wp_fuel_frame refuse (at_cell c0) N n r); [exact B | constructor | exact F | unfold fuel_bound in Fb; lia | exact H0 |].
   intros r' N' m n' -> L1 L2 A. assert (Hr : r' <= fuel_bound) by lia.
   destruct (builder_fuel_set _ _ _ _ _ _ _ _ _ Bu Hr A) as [Bn Un].
   exact (HS r' N' m n' eq_refl L1 L2 Bn Un).

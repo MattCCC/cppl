@@ -238,3 +238,15 @@ Proof.
   - eapply copies_vector; [|exact (proj2 (proj2 FE))]. rewrite Forall_forall. intros T _ HT. apply type_copies, HT.
 Qed.
 #[export] Hint Resolve native_evid_copies : copies.
+
+(* The measure check_under descends on: the number of nodes of the evidence. *)
+Fixpoint native_evid_size (e : native_evid) : nat :=
+  match e with
+  | NERefl | NEHyp _ | NEFloat _ _ | NEInt _ _ => 1
+  | NEAllI _ e | NEAllE _ e _ | NEImpI _ e | NEAndE _ e _ | NEOrI e _ | NEFalseE e | NEExI _ _ _ e => S (native_evid_size e)
+  | NEImpE _ e1 e2 | NEEqE _ _ _ _ e1 e2 | NECond _ _ _ _ _ e1 e2 | NEAndI e1 e2 | NEInd _ e1 e2 | NEExE _ e1 e2 =>
+      S (native_evid_size e1 + native_evid_size e2)
+  | NEOrE _ e e1 e2 => S (native_evid_size e + native_evid_size e1 + native_evid_size e2)
+  | NELin fs _ => S ((fix facts (fs : list (native_prop * native_evid)) : nat :=
+                        match fs with [] => 0 | (_, f) :: fs => native_evid_size f + facts fs end) fs)
+  end.

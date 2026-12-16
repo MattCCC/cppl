@@ -1,10 +1,10 @@
 (* Reasoning about computations of NativeCxxMachine.
 
-   wp m Q E s: started in s, m does nothing undefined and never terminates
-   the program; if it returns, Q holds of the state and the value, and if it
-   throws, E holds of the state and the exception. A run that exhausts the
-   evaluator's fuel has no outcome and nothing is claimed of it, so a wp proven
-   for every fuel speaks about every run that ends.
+   wp m Q E s: started in s, m ends; it does nothing undefined and never
+   terminates the program; if it returns, Q holds of the state and the value,
+   and if it throws, E holds of the state and the exception. To end is to have
+   one outcome at every depth from some depth on, so a wp speaks about every
+   run: one at a smaller depth has the same outcome or none (NativeCxxDepth).
 
    The store is a list of cells, the newest first. Objects the code under
    proof creates are explicit cells; objects of its callers are known only by
@@ -17,42 +17,62 @@ Local Open Scope exec_scope.
 
 Definition heap := list (nat * cell).
 
+(* m ends in the outcome o. *)
+Definition ends {A} (m : exec A) (s : state) (o : outcome state A) : Prop := exists n, forall d, n <= d -> m d s = Some o.
 Definition wp {A} (m : exec A) (Q : state -> A -> Prop) (E : state -> exception_kind -> Prop) (s : state) : Prop :=
-  match m s with
-  | Some (Returned t a) => Q t a
-  | Some (Raised t e) => E t e
-  | Some Undefined | Some Terminated => False
-  | None => True
-  end.
+  exists o, ends m s o /\ match o with Returned t a => Q t a | Raised t e => E t e | Undefined | Terminated => False end.
+
+(* A computation that ends at any depth. *)
+Lemma wp_now : forall A (m : exec A) t a (Q : state -> A -> Prop) E s, (forall d, m d s = Some (Returned t a)) -> Q t a -> wp m Q E s.
+Proof. intros A m t a Q E s H HQ. exists (Returned t a). split; [exists 0; intros d _; apply H | exact HQ]. Qed.
+Lemma wp_now_raises : forall A (m : exec A) t e (Q : state -> A -> Prop) (E : state -> exception_kind -> Prop) s,
+  (forall d, m d s = Some (Raised t e)) -> E t e -> wp m Q E s.
+Proof. intros A m t e Q E s H HE. exists (Raised t e). split; [exists 0; intros d _; apply H | exact HE]. Qed.
+
+(* H is the claim about what the computation returns, which needs no depth. *)
+Ltac returns_by H := cbv beta; first [exact H | refine (wp_now _ _ _ _ _ _ _ (fun _ => eq_refl) _); returns_by H].
 
 Lemma wp_mono : forall A (m : exec A) (Q Q' : state -> A -> Prop) (E E' : state -> exception_kind -> Prop) s,
   wp m Q E s -> (forall t a, Q t a -> Q' t a) -> (forall t e, E t e -> E' t e) -> wp m Q' E' s.
-Proof. unfold wp. intros A m Q Q' E E' s H HQ HE. destruct (m s) as [[ | | | ]|]; auto. Qed.
+Proof. intros A m Q Q' E E' s [o [R H]] HQ HE. exists o. split; [exact R|]. destruct o; auto. Qed.
 
 (* Control. *)
 Lemma wp_ret : forall A (a : A) (Q : state -> A -> Prop) E s, Q s a -> wp (ret a) Q E s.
-Proof. intros. exact H. Qed.
+Proof. intros A a Q E s H. exact (wp_now A (ret a) s a Q E s (fun _ => eq_refl) H). Qed.
 Lemma wp_chain : forall A B (m : exec A) (f : A -> exec B) Q E s,
   wp m (fun t a => wp (f a) Q E t) E s -> wp (chain m f) Q E s.
-Proof. unfold wp, chain. intros A B m f Q E s H. destruct (m s) as [[ | | | ]|]; auto. Qed.
+Proof.
+  intros A B m f Q E s [o [[n R] H]]. destruct o as [t a|t e| |]; try contradiction.
+  - destruct H as [o [[n' R'] H]]. exists o. split; [|exact H]. exists (Nat.max n n'). intros d L. unfold chain.
+    rewrite R by lia. apply R'. lia.
+  - exists (Raised t e). split; [|exact H]. exists n. intros d L. unfold chain. rewrite R by exact L. reflexivity.
+Qed.
 Lemma wp_chain_ret : forall A B (a : A) (f : A -> exec B) Q E s, wp (f a) Q E s -> wp (chain (ret a) f) Q E s.
-Proof. intros. exact H. Qed.
+Proof. intros. apply wp_chain, wp_ret. assumption. Qed.
 Lemma wp_raise : forall A e (Q : state -> A -> Prop) (E : state -> exception_kind -> Prop) s, E s e -> wp (raise e) Q E s.
-Proof. intros. exact H. Qed.
-Lemma wp_diverge : forall A (Q : state -> A -> Prop) E s, wp diverge Q E s.
-Proof. intros. exact I. Qed.
+Proof. intros A e Q E s H. exact (wp_now_raises A (raise e) s e Q E s (fun _ => eq_refl) H). Qed.
 Lemma wp_of_option : forall A (o : option A) a (Q : state -> A -> Prop) E s, o = Some a -> Q s a -> wp (of_option o) Q E s.
-Proof. intros. subst. assumption. Qed.
+Proof. intros. subst. apply wp_ret. assumption. Qed.
 Lemma wp_catching : forall A (m : exec A) h Q E s,
   wp m Q (fun t e => match h e with Some k => wp k Q E t | None => E t e end) s -> wp (catching m h) Q E s.
-Proof. unfold wp, catching. intros A m h Q E s H. destruct (m s) as [[t a | t e | | ]|]; auto. destruct (h e); auto. Qed.
+Proof.
+  intros A m h Q E s [o [[n R] H]]. destruct o as [t a|t e| |]; try contradiction.
+  - exists (Returned t a). split; [|exact H]. exists n. intros d L. unfold catching. rewrite R by exact L. reflexivity.
+  - destruct (h e) as [k|] eqn:K.
+    + destruct H as [o [[n' R'] H]]. exists o. split; [|exact H]. exists (Nat.max n n'). intros d L. unfold catching.
+      rewrite R, K by lia. apply R'. lia.
+    + exists (Raised t e). split; [|exact H]. exists n. intros d L. unfold catching. rewrite R, K by exact L. reflexivity.
+Qed.
 Lemma wp_quiet : forall A (m : exec A) Q E s, wp m Q (fun _ _ => False) s -> wp (quiet m) Q E s.
-Proof. unfold wp, quiet. intros A m Q E s H. destruct (m s) as [[ | | | ]|]; auto. Qed.
+Proof.
+  intros A m Q E s [o [[n R] H]]. destruct o as [t a|t e| |]; try contradiction.
+  exists (Returned t a). split; [|exact H]. exists n. intros d L. unfold quiet. rewrite R by exact L. reflexivity.
+Qed.
 Lemma wp_then : forall m k Q E s,
   wp m (fun t c => match c with CNext => wp k Q E t | _ => Q t c end) E s -> wp (then_ m k) Q E s.
 Proof.
   intros m k Q E s H. apply wp_chain. eapply wp_mono; [exact H | | auto].
-  intros t [ | | | r] Ht; exact Ht.
+  intros t [ | | | r] Ht; [exact Ht | | |]; apply wp_ret, Ht.
 Qed.
 (* The same rules with the rest of the program as a hypothesis: what remains to
    be proven is about one operation, however long the function is. *)
@@ -76,8 +96,10 @@ Lemma wp_destroying : forall A d (m : exec A) Q E s,
   wp m (fun t x => wp d (fun u _ => Q u x) (fun _ _ => False) t)
        (fun t e => wp d (fun u _ => E u e) (fun _ _ => False) t) s -> wp (destroying d m) Q E s.
 Proof.
-  unfold wp, destroying. intros A d m Q E s H.
-  destruct (m s) as [[t x | t e | | ]|]; auto; destruct (d t) as [[ | | | ]|]; auto.
+  intros A last m Q E s [o [[n R] H]]. destruct o as [t x|t e| |]; try contradiction;
+    destruct H as [[u [] | u e' | | ] [[n' R'] H]]; try contradiction.
+  - exists (Returned u x). split; [|exact H]. exists (Nat.max n n'). intros d L. unfold destroying. rewrite R, R' by lia. reflexivity.
+  - exists (Raised u e). split; [|exact H]. exists (Nat.max n n'). intros d L. unfold destroying. rewrite R, R' by lia. reflexivity.
 Qed.
 
 (* The cell of an object that lives for the time of k is the newest again. *)
@@ -86,10 +108,13 @@ Definition popping {A} (a : nat) (Q : state -> A -> Prop) : state -> A -> Prop :
 Lemma wp_cell : forall A v (k : place -> exec A) Q E M n,
   wp (k (at_cell n)) (popping n Q) (popping n E) (State ((n, Cell 0 v) :: M) (S n)) -> wp (with_cell v k) Q E (State M n).
 Proof.
-  unfold wp, with_cell, popping, release. intros A v k Q E M n H. cbn [next memory] in *.
-  destruct (k (at_cell n) (State ((n, Cell 0 v) :: M) (S n))) as [[[m u] x | [m u] e | | ]|]; auto;
-    cbn [memory next] in *; destruct m as [|[b c] m]; try contradiction; destruct H as [<- H];
-    rewrite Nat.eqb_refl; exact H.
+  intros A v k Q E M n [o [[n0 R] H]]. unfold popping in H.
+  destruct o as [[m u] x | [m u] e | | ]; try contradiction; cbn [memory next] in H;
+    destruct m as [|[b c] m]; try contradiction; destruct H as [<- H].
+  - exists (Returned (State m u) x). split; [|exact H]. exists n0. intros d L. unfold with_cell, release. cbn [next memory].
+    rewrite R by exact L. cbn [next memory]. rewrite Nat.eqb_refl. reflexivity.
+  - exists (Raised (State m u) e). split; [|exact H]. exists n0. intros d L. unfold with_cell, release. cbn [next memory].
+    rewrite R by exact L. cbn [next memory]. rewrite Nat.eqb_refl. reflexivity.
 Qed.
 
 (* What a store says about a place. *)
@@ -156,15 +181,21 @@ Qed.
 Definition proper (v : value) : bool := match v with VMoved | VUninit _ => false | _ => true end.
 Lemma wp_load : forall p v (Q : state -> value -> Prop) E s,
   fetch (memory s) p = Some v -> proper v = true -> Q s v -> wp (load p) Q E s.
-Proof. unfold wp, load. intros p v Q E s -> P H. destruct v; try discriminate; exact H. Qed.
+Proof.
+  intros p v Q E s F P H. apply (wp_now _ _ s v); [|exact H]. intros d. unfold load. rewrite F. destruct v; try discriminate; reflexivity.
+Qed.
 Lemma wp_peek : forall p v (Q : state -> value -> Prop) E s, fetch (memory s) p = Some v -> Q s v -> wp (peek p) Q E s.
-Proof. unfold wp, peek. intros p v Q E s -> H. exact H. Qed.
+Proof. intros p v Q E s F H. apply (wp_now _ _ s v); [|exact H]. intros d. unfold peek. rewrite F. reflexivity. Qed.
 Lemma wp_store : forall b p v M' (Q : state -> unit -> Prop) E M n,
   assign b M p v = Some M' -> Q (State M' n) tt -> wp (store b p v) Q E (State M n).
-Proof. unfold wp, store. cbn. intros b p v M' Q E M n -> H. exact H. Qed.
+Proof.
+  intros b p v M' Q E M n A H. apply (wp_now _ _ (State M' n) tt); [|exact H]. intros d. unfold store. cbn [memory next]. rewrite A. reflexivity.
+Qed.
 Lemma wp_part_at : forall p st c (Q : state -> place -> Prop) E s,
   lookup (root p) (memory s) = Some c -> current p c = true -> Q s (extend (generation c) p st) -> wp (part p st) Q E s.
-Proof. unfold wp, part. intros p st c Q E s -> -> H. exact H. Qed.
+Proof.
+  intros p st c Q E s L C H. apply (wp_now _ _ s (extend (generation c) p st)); [|exact H]. intros d. unfold part. rewrite L, C. reflexivity.
+Qed.
 (* A part of a caller's object is again a place known by what it reads. *)
 Lemma wp_part : forall M p st v w (Q : state -> place -> Prop) E s,
   fetch M p = Some v -> extends M (memory s) -> step_get st v = Some w ->
@@ -207,38 +238,69 @@ Qed.
 (* Allocation and copies. *)
 Lemma wp_allocate : forall refuse (Q : state -> unit -> Prop) (E : state -> exception_kind -> Prop) M n,
   Q (State M (S n)) tt -> E (State M (S n)) AllocationFailure -> wp (allocate refuse) Q E (State M n).
-Proof. unfold wp, allocate. cbn. intros refuse Q E M n HQ HE. destruct (refuse n); assumption. Qed.
+Proof.
+  intros refuse Q E M n HQ HE. destruct (refuse n 0) eqn:R.
+  - apply (wp_now_raises _ _ (State M (S n)) AllocationFailure); [|exact HE]. intros d. unfold allocate. cbn [memory next]. rewrite R. reflexivity.
+  - apply (wp_now _ _ (State M (S n)) tt); [|exact HQ]. intros d. unfold allocate. cbn [memory next]. rewrite R. reflexivity.
+Qed.
 Lemma wp_grow : forall refuse m (Q : state -> unit -> Prop) (E : state -> exception_kind -> Prop) M n,
   ((Z.of_nat m < 2 ^ 62)%Z -> Q (State M (S n)) tt) -> E (State M (S n)) AllocationFailure ->
   wp (grow refuse m) Q E (State M n).
 Proof.
-  intros refuse m Q E M n HQ HE. unfold grow. destruct (Z.ltb_spec (Z.of_nat m) max_elements) as [L|L]; [|exact I].
-  apply wp_allocate; [apply HQ, L | exact HE].
+  intros refuse m Q E M n HQ HE. destruct (refuse n m || negb (Z.ltb (Z.of_nat m) max_elements)) eqn:R.
+  - apply (wp_now_raises _ _ (State M (S n)) AllocationFailure); [|exact HE]. intros d. unfold grow. cbn [memory next]. rewrite R. reflexivity.
+  - apply (wp_now _ _ (State M (S n)) tt); [intros d; unfold grow; cbn [memory next]; rewrite R; reflexivity|].
+    apply HQ. apply orb_false_elim in R as [_ R]. apply negb_false_iff, Z.ltb_lt in R. unfold max_elements in R.
+    change (2 ^ 62)%Z with 4611686018427387904%Z. lia.
 Qed.
 Lemma wp_copy : forall refuse v (Q : state -> value -> Prop) (E : state -> exception_kind -> Prop) M n,
   copying v = CopyOk -> Q (State M n) v -> Q (State M (S n)) v -> E (State M (S n)) AllocationFailure ->
   wp (copy refuse v) Q E (State M n).
 Proof.
-  intros refuse v Q E M n C H0 H1 HE. unfold copy. rewrite C. destruct (owns_storage v); [|exact H0].
-  apply wp_chain, wp_allocate; assumption.
+  intros refuse v Q E M n C H0 H1 HE. unfold copy. rewrite C. destruct (owns_storage v); [|returns_by H0].
+  apply wp_chain, wp_allocate; [returns_by H1 | exact HE].
 Qed.
 
-(* Loops. The invariant holds at every test of the condition. *)
-Lemma wp_repeat : forall (I : state -> Prop) condition body step fuel Q E s,
-  I s ->
-  (forall s, I s -> wp condition (fun t (go : bool) =>
+(* Loops. I k holds at every test of the condition that at most k more turns
+   can follow. *)
+Lemma wp_repeat : forall (I : nat -> state -> Prop) condition body step Q E k s,
+  I k s ->
+  (forall k s, I k s -> wp condition (fun t (go : bool) =>
      if go then wp body (fun u (c : control) => match c with
        | CBreak => Q u CNext
        | CReturn r => Q u (CReturn r)
-       | CNext | CContinue => wp step (fun v _ => I v) E u end) E t
+       | CNext | CContinue => wp step (fun v _ => exists k', k' < k /\ I k' v) E u end) E t
      else Q t CNext) E s) ->
-  wp (repeat fuel condition body step) Q E s.
+  wp (repeat condition body step) Q E s.
 Proof.
-  intros I condition body step fuel Q E s H Hstep. revert s H.
-  induction fuel as [|fuel IH]; intros s H; [exact Logic.I|]. cbn [repeat]. apply wp_chain.
-  eapply wp_mono; [exact (Hstep s H) | | auto]. intros t [|] Ht; [|exact Ht].
-  apply wp_chain. eapply wp_mono; [exact Ht | | auto].
-  intros u [ | | | r] Hu; try exact Hu; apply wp_chain; (eapply wp_mono; [exact Hu | intros v c Hv; exact (IH v Hv) | auto]).
+  intros I condition body step Q E k s H Hstep.
+  enough (G : exists o, (exists n, forall turns d, n <= turns -> n <= d -> repeat_at turns condition body step d s = Some o)
+                        /\ match o with Returned t a => Q t a | Raised t e => E t e | Undefined | Terminated => False end).
+  { destruct G as [o [[n R] P]]. exists o. split; [|exact P]. exists n. intros d L. apply R; exact L. }
+  revert s H. induction k as [k IH] using (well_founded_induction lt_wf). intros s H.
+  destruct (Hstep k s H) as [o [[n1 R1] P1]]. destruct o as [t go|t e| |]; try contradiction.
+  2: { exists (Raised t e). split; [|exact P1]. exists (S n1). intros [|turns] d L1 L2; [lia|]. cbn [repeat_at]. unfold chain at 1. rewrite R1 by lia. reflexivity. }
+  destruct go.
+  2: { exists (Returned t CNext). split; [|exact P1]. exists (S n1). intros [|turns] d L1 L2; [lia|]. cbn [repeat_at]. unfold chain at 1. rewrite R1 by lia. reflexivity. }
+  destruct P1 as [o [[n2 R2] P2]]. destruct o as [u c|u e| |]; try contradiction.
+  2: { exists (Raised u e). split; [|exact P2]. exists (S (Nat.max n1 n2)). intros [|turns] d L1 L2; [lia|]. cbn [repeat_at]. unfold chain at 1. rewrite R1 by lia.
+       unfold chain at 1. rewrite R2 by lia. reflexivity. }
+  assert (Next : wp step (fun v _ => exists k', k' < k /\ I k' v) E u ->
+    exists o, (exists n, forall turns d, n <= turns -> n <= d -> chain step (fun _ => repeat_at turns condition body step) d u = Some o)
+              /\ match o with Returned t a => Q t a | Raised t e => E t e | Undefined | Terminated => False end).
+  { intros [o [[n3 R3] P3]]. destruct o as [v c'|v e| |]; try contradiction.
+    - destruct P3 as [k' [Lk Ik]]. destruct (IH k' Lk v Ik) as [o [[n4 R4] P4]]. exists o. split; [|exact P4].
+      exists (Nat.max n3 n4). intros turns d L1 L2. unfold chain. rewrite R3 by lia. apply R4; lia.
+    - exists (Raised v e). split; [|exact P3]. exists n3. intros turns d L1 L2. unfold chain. rewrite R3 by lia. reflexivity. }
+  destruct c as [| | |r].
+  - destruct (Next P2) as [o [[n3 R3] P3]]. exists o. split; [|exact P3]. exists (S (Nat.max (Nat.max n1 n2) n3)).
+    intros [|turns] d L1 L2; [lia|]. cbn [repeat_at]. unfold chain at 1. rewrite R1 by lia. unfold chain at 1. rewrite R2 by lia. apply R3; lia.
+  - exists (Returned u CNext). split; [|exact P2]. exists (S (Nat.max n1 n2)).
+    intros [|turns] d L1 L2; [lia|]. cbn [repeat_at]. unfold chain at 1. rewrite R1 by lia. unfold chain at 1. rewrite R2 by lia. reflexivity.
+  - destruct (Next P2) as [o [[n3 R3] P3]]. exists o. split; [|exact P3]. exists (S (Nat.max (Nat.max n1 n2) n3)).
+    intros [|turns] d L1 L2; [lia|]. cbn [repeat_at]. unfold chain at 1. rewrite R1 by lia. unfold chain at 1. rewrite R2 by lia. apply R3; lia.
+  - exists (Returned u (CReturn r)). split; [|exact P2]. exists (S (Nat.max n1 n2)).
+    intros [|turns] d L1 L2; [lia|]. cbn [repeat_at]. unfold chain at 1. rewrite R1 by lia. unfold chain at 1. rewrite R2 by lia. reflexivity.
 Qed.
 Lemma wp_for_each : forall (I : nat -> state -> Prop) ps body Q E s,
   I 0 s ->
@@ -252,10 +314,10 @@ Proof.
   intros I ps body Q E s H Hbody Hend.
   assert (G : forall rest done s, ps = done ++ rest -> I (List.length done) s -> wp (for_each rest body) Q E s).
   { induction rest as [|p rest IH]; intros done t Eps Ht.
-    - apply Hend. rewrite Eps, app_nil_r. exact Ht.
+    - apply wp_ret, Hend. rewrite Eps, app_nil_r. exact Ht.
     - cbn [for_each]. apply wp_chain. eapply wp_mono; [apply (Hbody (List.length done) p); [|exact Ht] | | auto].
       + rewrite Eps, nth_error_app2, Nat.sub_diag by lia. reflexivity.
-      + intros u [ | | | r] Hu; try exact Hu;
+      + intros u [ | | | r] Hu; try (apply wp_ret; exact Hu);
           (apply (IH (done ++ [p])); [rewrite Eps, <- app_assoc; reflexivity |
             rewrite length_app, Nat.add_comm; exact Hu]). }
   exact (G ps [] s eq_refl H).
@@ -287,8 +349,8 @@ Proof. intros M M' [w|p|p] v H X; cbn in *; [exact H | eapply fetch_extends; eau
 Lemma wp_read : forall M r v (Q : state -> value -> Prop) E s,
   gives M r v -> extends M (memory s) -> proper v = true -> Q s v -> wp (read r) Q E s.
 Proof.
-  intros M [w|p|p] v Q E s G X P H; cbn in G; [subst; exact H | | contradiction].
-  eapply wp_load; [eapply fetch_extends; eauto | exact P | exact H].
+  intros M [w|p|p] v Q E s G X P H; cbn in G; [subst; returns_by H | | contradiction].
+  eapply wp_load; [eapply fetch_extends; eauto | exact P | returns_by H].
 Qed.
 
 (* A reference parameter. Its argument is the caller's object or a temporary,
@@ -310,11 +372,11 @@ Proof.
     + intros [m u] x [Em [Hu Hx]]. cbn in *. subst. cbn. repeat split; [cbn; lia | exact Hx].
     + intros [m u] x [Em [Hu Hx]]. cbn in *. subst. cbn. repeat split; [cbn; lia | exact Hx].
   - assert (H : pure (k p) M n P X) by (apply K; auto using extends_refl).
-    unfold pure, bind_reference. destruct T as [->|T]; [exact H|].
+    unfold pure, bind_reference. destruct T as [->|T]; [returns_by H|].
     assert (Hp : wp (chain (peek p) (fun v0 => if has_type t v0 || match v0 with VMoved => true | _ => false end
                                             then k p else undefined)) (returns M n P) (returns M n X) (State M n)).
-    { apply wp_chain. eapply wp_peek; [exact G|]. rewrite T. exact H. }
-    destruct t; try exact Hp; exact H.
+    { apply wp_chain. eapply wp_peek; [exact G|]. rewrite T. returns_by H. }
+    destruct t; try exact Hp; returns_by H.
   - contradiction.
 Qed.
 (* A local that is never assigned to can be treated the same way. *)
@@ -334,7 +396,7 @@ Qed.
 Lemma pure_weaken : forall A (m : exec A) M n (P P' : A -> Prop) (X X' : exception_kind -> Prop),
   pure m M n P X -> (forall a, P a -> P' a) -> (forall e, X e -> X' e) -> pure m M n P' X'.
 Proof.
-  intros A m M n P P' X X' H HP HX. eapply wp_mono; [exact H | |]; intros t a [H1 [H2 H3]]; repeat split; auto.
+  intros A m M n P P' X X' H HP HX. eapply wp_mono; [returns_by H | |]; intros t a [H1 [H2 H3]]; repeat split; auto.
 Qed.
 
 (* Integers. *)
@@ -469,8 +531,8 @@ Qed.
 (* A digit above the ones that are zero. *)
 Lemma lor_low_power : forall n a, (0 <= n)%Z -> Z.lor (a * 2 ^ n * 2) (2 ^ n) = (a * 2 ^ n * 2 + 2 ^ n)%Z.
 Proof.
-  intros n a H. apply lor_disjoint. replace (a * 2 ^ n * 2)%Z with (a * 2 ^ (Z.succ n))%Z by (rewrite Z.pow_succ_r by exact H; lia).
-  apply Z.bits_inj'. intros i Hi. rewrite Z.land_spec, Z.bits_0, Z.pow2_bits_eqb by exact H.
+  intros n a H. apply lor_disjoint. replace (a * 2 ^ n * 2)%Z with (a * 2 ^ (Z.succ n))%Z by (rewrite Z.pow_succ_r by returns_by H; lia).
+  apply Z.bits_inj'. intros i Hi. rewrite Z.land_spec, Z.bits_0, Z.pow2_bits_eqb by returns_by H.
   destruct (Z.eqb_spec n i) as [<-|]; [|apply andb_false_r]. rewrite Z.mul_pow2_bits_low by lia. reflexivity.
 Qed.
 Lemma arith_shift_right : forall k x l y a b,
@@ -488,17 +550,17 @@ Lemma wp_compare_ints : forall refuse op k x l y c b (Q : state -> value -> Prop
 Proof.
   intros refuse op k x l y c b Q E s Hc Hx Hy Hb H.
   assert (A : arith op k x l y = Some (KBool, Z.b2z b)) by (eapply arith_compares; eauto).
-  destruct op; cbn [comparison_result] in Hb; try discriminate; unfold binary, equality, integer; try (rewrite A; exact H).
+  destruct op; cbn [comparison_result] in Hb; try discriminate; unfold binary, equality, integer; try (rewrite A; returns_by H).
   - assert (Ae : arith BEq k x l y = Some (KBool, Z.b2z (x =? y)%Z)) by (eapply arith_compares; eauto).
-    rewrite Ae. injection Hb as <-. destruct (x =? y)%Z; exact H.
+    rewrite Ae. injection Hb as <-. destruct (x =? y)%Z; returns_by H.
   - assert (Ae : arith BEq k x l y = Some (KBool, Z.b2z (x =? y)%Z)) by (eapply arith_compares; eauto).
-    rewrite Ae. injection Hb as <-. destruct (x =? y)%Z; exact H.
+    rewrite Ae. injection Hb as <-. destruct (x =? y)%Z; returns_by H.
 Qed.
 Lemma wp_arith_ints : forall refuse op k x l y c z (Q : state -> value -> Prop) E s,
   arith op k x l y = Some (c, z) -> match op with BEq | BNe | BSpaceship => False | _ => True end ->
   Q s (VInt c z) -> wp (binary refuse op (VInt k x) (VInt l y)) Q E s.
 Proof.
-  intros refuse op k x l y c z Q E s A O H. destruct op; try contradiction; unfold binary, integer; rewrite A; exact H.
+  intros refuse op k x l y c z Q E s A O H. destruct op; try contradiction; unfold binary, integer; rewrite A; returns_by H.
 Qed.
 Lemma wp_bitwise_ints : forall refuse op k x l y b z (Q : state -> value -> Prop) E s,
   both k l = Some (KU b) -> (0 <= b)%Z -> in_kind (KU b) x = true -> in_kind (KU b) y = true ->
@@ -517,39 +579,39 @@ Lemma wp_equal_values : forall refuse x y b (Q : state -> value -> Prop) E s,
   memberwise x = true -> same_value x y = Some b -> Q s (VBool b) -> wp (binary refuse BEq x y) Q E s.
 Proof.
   intros refuse x y b Q E s M H HQ. unfold binary. apply wp_chain.
-  destruct x; try discriminate M; cbn [equality]; rewrite H; exact HQ.
+  destruct x; try discriminate M; cbn [equality]; rewrite H; returns_by HQ.
 Qed.
 Lemma wp_differ_values : forall refuse x y b (Q : state -> value -> Prop) E s,
   memberwise x = true -> same_value x y = Some b -> Q s (VBool (negb b)) -> wp (binary refuse BNe x y) Q E s.
 Proof.
   intros refuse x y b Q E s M H HQ. unfold binary. apply wp_chain.
-  destruct x; try discriminate M; cbn [equality]; rewrite H; exact HQ.
+  destruct x; try discriminate M; cbn [equality]; rewrite H; returns_by HQ.
 Qed.
 Lemma truthy_bool : forall b, truthy (VBool b) = ret b.
 Proof. intros [|]; reflexivity. Qed.
 Lemma wp_truthy_bool : forall b (Q : state -> bool -> Prop) E s, Q s b -> wp (truthy (VBool b)) Q E s.
-Proof. intros b Q E s H. rewrite truthy_bool. exact H. Qed.
+Proof. intros b Q E s H. rewrite truthy_bool. returns_by H. Qed.
 
 (* Taking an argument or an initializer as an object of its own. *)
 Lemma pure_later : forall A (m : exec A) M n n' P X,
   n <= n' -> pure m M n' P X -> wp m (returns M n P) (returns M n X) (State M n').
 Proof.
-  intros A m M n n' P X L H. eapply wp_mono; [exact H | |]; intros t a [H1 [H2 H3]]; repeat split; auto; lia.
+  intros A m M n n' P X L H. eapply wp_mono; [returns_by H | |]; intros t a [H1 [H2 H3]]; repeat split; auto; lia.
 Qed.
 Lemma wp_obtain : forall M refuse r v (Q : state -> value -> Prop) (E : state -> exception_kind -> Prop) N n,
   gives M r v -> extends M N -> proper v = true -> copying v = CopyOk ->
   Q (State N n) v -> Q (State N (S n)) v -> E (State N (S n)) AllocationFailure ->
   wp (obtain refuse r) Q E (State N n).
 Proof.
-  intros M refuse [w|p|p] v Q E N n G X P C H0 H1 HE; cbn in G; [subst; exact H0 | | contradiction].
+  intros M refuse [w|p|p] v Q E N n G X P C H0 H1 HE; cbn in G; [subst; returns_by H0 | | contradiction].
   apply wp_chain. eapply wp_load; [eapply fetch_extends; eauto | exact P |]. apply wp_copy; assumption.
 Qed.
 Lemma wp_obtain_scalar : forall M refuse r v (Q : state -> value -> Prop) E s,
   gives M r v -> extends M (memory s) -> proper v = true -> is_scalar v = true -> Q s v -> wp (obtain refuse r) Q E s.
 Proof.
-  intros M refuse [w|p|p] v Q E s G X P C H; cbn in G; [subst; exact H | | contradiction].
+  intros M refuse [w|p|p] v Q E s G X P C H; cbn in G; [subst; returns_by H | | contradiction].
   apply wp_chain. eapply wp_load; [eapply fetch_extends; eauto | exact P |].
-  unfold copy. destruct v; try discriminate C; exact H.
+  unfold copy. destruct v; try discriminate C; returns_by H.
 Qed.
 
 (* Writing an integer to an integer object converts it to the type there. *)
@@ -558,11 +620,11 @@ Lemma wp_store_int : forall layout p k o l z z' (Q : state -> unit -> Prop) E s,
   wp (store false p (VInt k z')) Q E s -> wp (store_converted layout p (VInt l z)) Q E s.
 Proof.
   intros layout p k o l z z' Q E s F O C H. unfold store_converted. apply wp_chain. eapply wp_peek; [exact F|].
-  apply wp_chain. eapply wp_of_option; [|rewrite <- C in H; exact H].
+  apply wp_chain. eapply wp_of_option; [|rewrite <- C in H; returns_by H].
   destruct O as [-> | [y ->]]; reflexivity.
 Qed.
 Lemma convert_wraps : forall b z, (0 <= b)%Z -> convert (KU b) z = (z mod 2 ^ b)%Z.
-Proof. intros b z H. unfold convert. apply modular_wraps. exact H. Qed.
+Proof. intros b z H. unfold convert. apply modular_wraps. returns_by H. Qed.
 (* To a signed type: the value congruent to z in its range. *)
 Lemma convert_centers : forall b z, (0 < b)%Z ->
   convert (KI b) z = ((z + 2 ^ (b - 1)) mod 2 ^ b - 2 ^ (b - 1))%Z.
@@ -579,10 +641,10 @@ Proof.
 Qed.
 Lemma wp_differ_bools : forall refuse a b (Q : state -> value -> Prop) E s,
   Q s (VBool (xorb a b)) -> wp (binary refuse BNe (VBool a) (VBool b)) Q E s.
-Proof. intros refuse [|] [|] Q E s H; exact H. Qed.
+Proof. intros refuse [|] [|] Q E s H; returns_by H. Qed.
 Lemma wp_equal_bools : forall refuse a b (Q : state -> value -> Prop) E s,
   Q s (VBool (Bool.eqb a b)) -> wp (binary refuse BEq (VBool a) (VBool b)) Q E s.
-Proof. intros refuse [|] [|] Q E s H; exact H. Qed.
+Proof. intros refuse [|] [|] Q E s H; returns_by H. Qed.
 Lemma mask_modulo : forall b w z, (0 <= w <= b)%Z -> Z.land (z mod 2 ^ b) (1 * 2 ^ w - 1) = (z mod 2 ^ w)%Z.
 Proof.
   intros b w z H. replace (1 * 2 ^ w - 1)%Z with (Z.ones w) by (rewrite Z.ones_equiv; lia).

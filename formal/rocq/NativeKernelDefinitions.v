@@ -5,7 +5,7 @@ From CppL Require Import Syntax Semantics Typing Normalize Linear NativeContextA
   NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic
   NativeCxxFrames NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees
   NativeKernelLogic NativeKernelTypes NativeKernelInterface NativeKernelTerms NativeKernelDescriptions
-  NativeKernelSubstitution NativeKernelContext NativeKernelPrimitiveTypes NativeKernelNormalization.
+  NativeKernelSubstitution NativeKernelContext NativeKernelPrimitiveTypes NativeKernelNormalization NativeKernelSizes.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -86,8 +86,8 @@ Proof. intros A P l H. apply every_forall, Forall_rev, every_forall, H. Qed.
 (* The tag a make_shared has just allocated. *)
 Lemma wp_shared_tag : forall (Q : state -> value -> Prop) E s,
   Q (State (memory s) (S (next s))) (VShared (Some (next s))) ->
-  wp (fun s => Some (Returned (State (memory s) (S (next s))) (VShared (Some (next s))))) Q E s.
-Proof. intros Q E s H. exact H. Qed.
+  wp (fun _ s => Some (Returned (State (memory s) (S (next s))) (VShared (Some (next s))))) Q E s.
+Proof. intros Q E s H. eapply wp_now; [intros d; reflexivity | exact H]. Qed.
 
 (* The facts define has established when it appends. *)
 Ltac body_typed :=
@@ -109,13 +109,13 @@ Section Definitions.
 Hypothesis float_literal_type_ok : float_literal_type_refines.
 Hypothesis float_primitive_type_ok : float_primitive_type_refines.
 
-Lemma define_spec : forall refuse fuel a g b ds r d0 M n,
+Lemma define_spec : forall refuse a g b ds r d0 M n,
   below n M -> lookup a M = Some (Cell g (enc_context ds r)) -> context_fits ds -> context_ok ds ->
   gives M b (enc_definition d0) -> definition_fits d0 ->
-  wp (kernel refuse fuel (context_function "Context::define" 0) [RLoc (at_cell a); b])
+  wp (kernel refuse (context_function "Context::define" 0) [RLoc (at_cell a); b])
     (defines M a ds d0 n) (returns M n only_allocation) (State M n).
 Proof.
-  intros refuse fuel a g b ds r d0 M n B La Hds Hok G Hd. destruct d0 as [di dn dps dR dbody].
+  intros refuse a g b ds r d0 M n B La Hds Hok G Hd. destruct d0 as [di dn dps dR dbody].
   pose proof Hd as (Fi & Fn & Fl & Fp & FR & Fb). cbn [def_id def_name def_parameters def_result def_body] in *. numerals.
   assert (F : fetch M (at_cell a) = Some (enc_context ds r)) by (eapply fetch_cell; exact La).
   assert (FTR : fits_type (encode_native_type dR)) by (apply ty_fits_iff; exact FR).
@@ -148,9 +148,9 @@ Proof.
         [rewrite Ex in Ej; injection Ej as <-; eexists; exact Ax | apply (Hb j T); [lia | exact Ej]]
     end end.
   all: try (destruct (admit_native_type (encode_native_type dR)) as [UR|] eqn:AR; crun).
-  all: try lazymatch goal with |- wp (kernel _ _ _ [RLoc ?pa; RLoc ?pv; RLoc ?pb; RLoc ?pl; RVal (VInt ?l ?z)]) _ _ (State ?N ?k) =>
+  all: try lazymatch goal with |- wp (kernel _ _ [RLoc ?pa; RLoc ?pv; RLoc ?pb; RLoc ?pl; RVal (VInt ?l ?z)]) _ _ (State ?N ?k) =>
     eapply wp_pure;
-    [ eapply (type_of_impl_rule float_literal_type_ok float_primitive_type_ok _ _ (native_of_term dbody) _ _ _ _ l z ds r (rev dps)
+    [ eapply (type_of_impl_rule float_literal_type_ok float_primitive_type_ok _ (native_of_term dbody) _ _ _ _ l z ds r (rev dps)
                (Limits 1048576%Z 512 256 64 256 (2 ^ 14)) N k);
       [ below_tac | gives_tac | assumption
       | split; [left; eexists; cbn [gives]; rewrite rev_involutive; fetch_tac | intros; discriminate]
@@ -158,7 +158,7 @@ Proof.
       | gives_tac | unfold limits_fit, fits_word, fits_index; repeat split; cbn; lia | eauto with kernel_specs ]
     | result_tac; shapes | cbv beta; intros ] end.
   all: crun.
-  all: try match goal with |- wp (kernel _ _ 51%positive _) _ _ _ => enter end. all: crun.
+  all: try match goal with |- wp (kernel _ 51%positive _) _ _ _ => enter end. all: crun.
   all: try (apply wp_shared_tag; cbn [memory next]; crun).
   all: try (clear F; crun).
   all: try (unfold defines; cbn [next memory]; split; [lia|]; right; split; [eexists; split; [reflexivity | do 2 eexists; split; [|reflexivity]; lia] | reflexivity]).
@@ -179,21 +179,21 @@ Qed.
 #[export] Hint Resolve context_copies : copies.
 
 (* Assigning a context to itself leaves it as it is. *)
-Lemma copy_assign_self : forall refuse fuel a g ds r M n,
+Lemma copy_assign_self : forall refuse a g ds r M n,
   lookup a M = Some (Cell g (enc_context ds r)) -> below n M ->
-  wp (kernel refuse fuel (header "Context::operator=" 0) [RLoc (at_cell a); RLoc (at_cell a)])
+  wp (kernel refuse (header "Context::operator=" 0) [RLoc (at_cell a); RLoc (at_cell a)])
     (fun s res => res = RLoc (at_cell a) /\ memory s = M /\ n <= next s) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse fuel a g ds r M n La B. pose proof (B _ _ La) as Ha. enter. crun.
+  intros refuse a g ds r M n La B. pose proof (B _ _ La) as Ha. enter. crun.
   all: try (exfalso; match goal with D : same_place _ _ = false |- _ => unfold same_place in D; cbn [root path at_cell] in D; rewrite Nat.eqb_refl in D; cbn in D; discriminate end).
   all: split; [reflexivity | cbn [next]; lia].
 Qed.
-Lemma move_assign_self : forall refuse fuel a g ds r M n,
+Lemma move_assign_self : forall refuse a g ds r M n,
   lookup a M = Some (Cell g (enc_context ds r)) -> below n M ->
-  wp (kernel refuse fuel (header "Context::operator=" 1) [RLoc (at_cell a); RMove (at_cell a)])
+  wp (kernel refuse (header "Context::operator=" 1) [RLoc (at_cell a); RMove (at_cell a)])
     (fun s res => res = RLoc (at_cell a) /\ memory s = M /\ n <= next s) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse fuel a g ds r M n La B. pose proof (B _ _ La) as Ha. enter. crun.
+  intros refuse a g ds r M n La B. pose proof (B _ _ La) as Ha. enter. crun.
   all: try (exfalso; match goal with D : same_place _ _ = false |- _ => unfold same_place in D; cbn [root path at_cell] in D; rewrite Nat.eqb_refl in D; cbn in D; discriminate end).
   all: split; [reflexivity | cbn [next]; lia].
 Qed.
@@ -201,13 +201,13 @@ Qed.
 (* The text of a term with the names of its definitions: the loop over the
    arguments keeps the index and the text so far. *)
 Ltac names_loop ts :=
-  lazymatch goal with |- wp (repeat _ _ _ _) _ _ (State ((?x, Cell ?g (VInt (KU 64) _)) :: (?t, Cell _ (VStr _)) :: ?R) ?k) =>
-    eapply (wp_repeat (fun s => exists i text g' k', i <= List.length ts /\ k <= k' /\
-      s = State ((x, Cell g (VInt (KU 64) (Z.of_nat i))) :: (t, Cell g' (VStr text)) :: R) k'));
-    [ exists 0; do 3 eexists; split; [lia|]; split; [|reflexivity]; lia
-    | let s := fresh "s" in let i := fresh "i" in let text := fresh "text" in let g' := fresh "g" in let k' := fresh "k" in
+  lazymatch goal with |- wp (repeat _ _ _) _ _ (State ((?x, Cell ?g (VInt (KU 64) _)) :: (?t, Cell _ (VStr _)) :: ?R) ?k) =>
+    eapply (wp_repeat (fun v s => exists i text g' k', v = List.length ts - i /\ i <= List.length ts /\ k <= k' /\
+      s = State ((x, Cell g (VInt (KU 64) (Z.of_nat i))) :: (t, Cell g' (VStr text)) :: R) k') _ _ _ _ _ (List.length ts));
+    [ exists 0; do 3 eexists; split; [lia|]; split; [lia|]; split; [|reflexivity]; lia
+    | let v := fresh "v" in let s := fresh "s" in let i := fresh "i" in let text := fresh "text" in let g' := fresh "g" in let k' := fresh "k" in
       let Hi := fresh "Hi" in let Hk := fresh "Hk" in
-      intros s (i & text & g' & k' & Hi & Hk & ->); crun;
+      intros v s (i & text & g' & k' & -> & Hi & Hk & ->); crun;
       try (leave; first [eexists; reflexivity | reflexivity | assumption]);
       try (exfalso; rewrite ?length_map in *; lia);
       try (let ti := fresh "ti" in let Ei := fresh "Ei" in
@@ -219,29 +219,31 @@ Ltac names_loop ts :=
            match goal with H : every fits_term ts |- _ => pose proof (every_nth _ _ _ _ _ H Ei) end;
            crun;
            try (leave; first [eexists; reflexivity | reflexivity | assumption]);
-           match goal with |- exists _ _ _ _, _ /\ _ /\ State _ ?k2 = _ => eexists (S i), _, _, k2 end;
-           split; [lia|]; split; [lia|]; repeat f_equal; lia) ]
+           match goal with |- exists _, _ /\ exists _ _ _ _, _ /\ _ /\ _ /\ State _ ?k2 = _ =>
+             exists (List.length ts - S i); split; [lia|]; eexists (S i), _, _, k2 end;
+           split; [lia|]; split; [lia|]; split; [lia|]; repeat f_equal; lia) ]
   end.
-Lemma describe_names_spec : forall refuse fuel a b ds r t M n,
+Lemma describe_names_spec : forall refuse a b ds r t M n,
   below n M -> gives M a (enc_context ds r) -> context_fits ds -> gives M b (enc_term t) -> fits_term t ->
-  pure (kernel refuse fuel (context_function "describe_with_names" 0) [a; b]) M n some_text only_allocation.
+  pure (kernel refuse (context_function "describe_with_names" 0) [a; b]) M n some_text only_allocation.
 Proof.
-  intros refuse fuel. induction fuel as [|fuel IH]; intros a b ds r t M n B A Hds G W; [exact Logic.I|].
+  intros refuse a b ds r t M n B A Hds G W. bounded (native_term_size t) by jn. revert a b ds r t M n B A Hds G W.
+  induction jn as [|jn IH]; intros a b ds r t M n B A Hds G W Z; [lia|].
   enter. repeat bind. destruct t as [i | w s v | d ts | o w s ts | Dm i ts | Dm ts | Fm bb | o T ts]; known_members; shapes.
   all: crun.
   all: try (destruct (definition_of ds d) as [[xi xn xps xR xb]|] eqn:Df;
             match goal with Y : points _ (option_map _ _) _ |- _ => cbn [option_map] in Y end; crun).
   all: try match goal with
-    |- wp (kernel ?r ?f ?i [RVal (VObj _ [(_, VAlt 6 (VObj _ [(_, VEnum _ (Z.of_nat ?F)); (_, VInt (KU 64) ?b)]))])]) ?Q ?E ?s =>
-      change (wp (kernel r f i [RVal (enc_term (NFLit F b))]) Q E s); crun end.
+    |- wp (kernel ?r ?i [RVal (VObj _ [(_, VAlt 6 (VObj _ [(_, VEnum _ (Z.of_nat ?F)); (_, VInt (KU 64) ?b)]))])]) ?Q ?E ?s =>
+      change (wp (kernel r i [RVal (enc_term (NFLit F b))]) Q E s); crun end.
   all: try (leave; first [eexists; reflexivity | reflexivity | assumption]).
   all: try names_loop ts.
 Qed.
 #[export] Hint Resolve describe_names_spec : kernel_specs.
 
 (* describe(Context, Term). *)
-Lemma describe_context_spec : forall refuse fuel a b ds r t M n,
+Lemma describe_context_spec : forall refuse a b ds r t M n,
   below n M -> gives M a (enc_context ds r) -> context_fits ds -> gives M b (enc_term t) -> fits_term t ->
-  pure (kernel refuse fuel (context_function "describe" 1) [a; b]) M n some_text only_allocation.
-Proof. intros refuse fuel a b ds r t M n B A Hds G W. enter. repeat bind. crun. all: leave; eexists; reflexivity. Qed.
+  pure (kernel refuse (context_function "describe" 1) [a; b]) M n some_text only_allocation.
+Proof. intros refuse a b ds r t M n B A Hds G W. enter. repeat bind. crun. all: leave; eexists; reflexivity. Qed.
 #[export] Hint Resolve describe_context_spec : kernel_specs.

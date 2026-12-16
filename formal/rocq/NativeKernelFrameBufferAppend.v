@@ -50,17 +50,17 @@ Local Open Scope exec_scope.
 #[local] Arguments hmethod : simpl never.
 
 (* append(value): construct at the end, growing to exactly size_ + 1 first when full. *)
-Theorem frame_append_spec : forall refuse t width fuel M n a data xs cap r x M1,
+Theorem frame_append_spec : forall refuse t width M n a data xs cap r x M1,
   sizeof_ok width -> holds t width M a data xs cap -> below n M ->
   taken r x M M1 -> settled kernel_layout t x -> keeps r a data ->
-  wp (frame_run refuse t width fuel fb_append [RLoc (at_cell a); r])
+  wp (frame_run refuse t width fb_append [RLoc (at_cell a); r])
      (fun s v => v = RVal VUnit /\ n <= next s /\
         (List.length xs < cap /\ memory s = stored t M1 a data (xs ++ [x]) cap \/
          List.length xs = cap /\ (Z.of_nat (S (List.length xs)) <= max_frame width)%Z /\
          exists b', n <= b' < next s /\ memory s = grown t M1 a data b' (xs ++ [x])))
      (fun s e => n <= next s /\ memory s = M /\ throws r x e) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap r x M1 W H B T Sx K. destruct fuel as [|fuel]; [exact I|].
+  intros refuse t width M n a data xs cap r x M1 W H B T Sx K.
   destruct (holds_word _ _ _ _ _ _ _ W H) as [W1 [W2 [W3 W4]]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
   pose proof (holds_size _ _ _ _ _ _ _ H) as Hs. pose proof (holds_storage _ _ _ _ _ _ _ H) as Hb.
   pose proof (holds_max _ _ _ _ _ _ _ H) as Hm. pose proof (max_frame_word _ W) as Mw. pose proof (max_frame_nonneg _ W) as Mp.
@@ -70,7 +70,7 @@ Proof.
   destruct (taken_keeps _ _ _ _ _ _ T K) as [LA LB]. pose proof (taken_below _ _ _ _ _ T B) as B1.
   assert (La1 : lookup a M1 = Some (Cell g (frame data (List.length xs) cap))) by (rewrite LA; exact L).
   destruct r as [v|q|q]; [contradiction | |].
-  all: unfold frame_run; rewrite heap_run_step; function_body fb_append; cbn; go.
+  all: frame_enter fb_append; cbn; go.
   all: eapply wp_compare_sizes; [exact W3 | exact W1 | reflexivity |]; cbn; go.
   all: destruct (Z.ltb_spec (Z.of_nat (List.length xs)) (Z.of_nat cap)) as [Lt|Ge]; cbn; go.
   1, 3: (destruct data as [b|]; [|cbn in Hb; lia]; destruct Hb as [Ab [gb Lb]];
@@ -89,7 +89,7 @@ Proof.
   (* Full: check max_size, allocate size_ + 1, construct the new element, then relocate. *)
   all: assert (Ec : List.length xs = cap) by lia.
   all: resolve_calls; cbn.
-  all: eapply wp_mono; [exact (frame_max_size_spec refuse t width fuel M n W) | | intros ? ? []].
+  all: eapply wp_mono; [exact (frame_max_size_spec refuse t width M n W) | | intros ? ? []].
   all: intros [M2 n2] v [Hm2 [Hn2 ->]]; cbn in Hm2, Hn2; subst M2; go.
   all: eapply wp_compare_ints; [reflexivity | apply in_kind_size; exact W3 | apply in_range; cbn; lia | reflexivity |]; cbn; go.
   all: destruct (Z.eqb_spec (Z.of_nat (List.length xs)) (max_frame width)) as [Eq|Ne]; cbn; go.
@@ -100,7 +100,7 @@ Proof.
   all: cbv beta; go.
   all: eapply (wp_hinto_size_gives _ _ _ (S (List.length xs))); [cbn [gives]; unfold VSize; f_equal; lia | exact W4 |]; go.
   all: resolve_calls; cbn.
-  all: (eapply wp_mono; [exact (frame_allocate_spec refuse t width fuel ((n2, Cell 0 (VSize (S (List.length xs)))) :: M) (S n2) a
+  all: (eapply wp_mono; [exact (frame_allocate_spec refuse t width ((n2, Cell 0 (VSize (S (List.length xs)))) :: M) (S n2) a
           (RLoc (at_cell n2)) (S (List.length xs)) W ltac:(apply below_cons; [eapply below_later; [exact B | lia] | lia])
           ltac:(lia) ltac:(cbn; apply fetch_top) W4) | |
         intros [M3 n3] e [Hm3 [Hn3 ->]]; cbn in Hm3, Hn3; subst M3; cbn;
@@ -121,7 +121,7 @@ Proof.
   all: cbn [memory next app]; rewrite put_cons_ne by lia; rewrite put_cons_ne by lia;
        rewrite put_app_new by (eapply lookup_none_below; [exact B1 | lia]); go.
   all: resolve_calls; cbn.
-  all: (eapply wp_mono; [eapply (frame_relocate_spec refuse t width fuel _ _ a data xs cap (at_cell n3) (at_cell n2) b' 0 [x]
+  all: (eapply wp_mono; [eapply (frame_relocate_spec refuse t width _ _ a data xs cap (at_cell n3) (at_cell n2) b' 0 [x]
           (S (List.length xs)) W);
           [ eapply holds_moved; [exact H | look; reflexivity
             | intros b0 E0; subst data; destruct Hb as [_ [gb0 Lb0]]; pose proof (lookup_below _ _ _ _ B Lb0);

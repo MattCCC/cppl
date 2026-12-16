@@ -35,19 +35,19 @@ Definition kernel_functions : list (positive * func) := Eval vm_compute in funct
 Definition kernel_tables : tables := Eval vm_compute in program_tables kernel_program kernel_names.
 Definition kernel_function (i : positive) : option func := table_lookup i kernel_functions.
 
-(* Every call is one deeper. Out of fuel is no outcome, so a statement about
-   all the outcomes of `kernel refuse n` for every n is about every run that
-   ends. *)
-Fixpoint kernel (refuse : nat -> bool) (fuel : nat) (i : positive) (args : list rv) : exec rv :=
-  match fuel with
-  | O => diverge
-  | S fuel =>
-      match kernel_function i with
-      | Some f => run_function kernel_names kernel_global kernel_layout refuse
-                    kernel_tables (kernel refuse fuel) fuel f args
-      | None => undefined
-      end
+(* One function, given what the functions it calls do. *)
+Definition kernel_body (refuse : nat -> nat -> bool) (call : positive -> list rv -> exec rv) (i : positive) (args : list rv) : exec rv :=
+  match kernel_function i with
+  | Some f => run_function kernel_names kernel_global kernel_layout refuse kernel_tables call f args
+  | None => undefined
   end.
+(* Every call is one deeper. *)
+Fixpoint kernel_at (refuse : nat -> nat -> bool) (depth : nat) (i : positive) (args : list rv) : exec rv :=
+  match depth with
+  | O => diverge
+  | S depth => kernel_body refuse (kernel_at refuse depth) i args
+  end.
+Definition kernel (refuse : nat -> nat -> bool) (i : positive) (args : list rv) : exec rv := fun d => kernel_at refuse d i args d.
 
 (* A name for a function: by its qualified name, file and position among its overloads. *)
 Definition kernel_named (file name : string) (nth : nat) : positive :=

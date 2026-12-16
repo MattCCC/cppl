@@ -3,7 +3,7 @@
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax CheckedSubstitution NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
   NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelObjects
-  NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelBoxes NativeKernelInterface.
+  NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelSizes NativeKernelBoxes NativeKernelInterface.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -13,25 +13,25 @@ Abbreviation in_term name nth := ltac:(function_number "kernel/include/cppl/kern
 Abbreviation in_proposition name nth := ltac:(function_number "kernel/include/cppl/kernel/proposition.hpp" name nth) (only parsing).
 Abbreviation rebuild nth := ltac:(function_number "kernel/include/cppl/kernel/term_rebuild.hpp" "detail::empty_term_node" nth) (only parsing).
 
-Lemma checked_index_add_spec : forall refuse fuel a b i n k l M m,
+Lemma checked_index_add_spec : forall refuse a b i n k l M m,
   below m M -> gives M a (VInt k (Z.of_nat i)) -> gives M b (VInt l (Z.of_nat n)) -> fits_index i -> fits_index n ->
   k = KU 32 -> l = KU 32 \/ l = KI 32 ->
-  pure (kernel refuse fuel (here "checked_index_add" 0) [a; b]) M m
+  pure (kernel refuse (here "checked_index_add" 0) [a; b]) M m
     (computes (checked_index_add index_bound i n) (fun j => V_index j) fits_index) (overflows (checked_index_add index_bound i n)).
 Proof.
-  intros refuse fuel a b i n k l M m B A1 A2 I N -> L. pose proof index_bound_value as IB. numerals. unfold checked_index_add.
+  intros refuse a b i n k l M m B A1 A2 I N -> L. pose proof index_bound_value as IB. numerals. unfold checked_index_add.
   destruct L as [-> | ->]; enter; repeat bind; run.
   all: try (leave; right; split; [reflexivity|]; destruct (Nat.ltb_spec (i + n) index_bound); [lia | reflexivity]).
   all: leave; destruct (Nat.ltb_spec (i + n) index_bound); try lia; eexists; split; [reflexivity|]; split; [do 2 f_equal; lia | numerals; lia].
 Qed.
 #[export] Hint Resolve checked_index_add_spec : kernel_specs.
 (* A step into a binder. *)
-Lemma checked_successor : forall refuse fuel a i M m,
+Lemma checked_successor : forall refuse a i M m,
   below m M -> gives M a (V_index i) -> fits_index i ->
-  pure (kernel refuse fuel (here "checked_index_add" 0) [a; RVal (VInt (KI 32) 1)]) M m
+  pure (kernel refuse (here "checked_index_add" 0) [a; RVal (VInt (KI 32) 1)]) M m
     (computes (checked_index_add index_bound i 1) (fun j => V_index j) fits_index) (overflows (checked_index_add index_bound i 1)).
 Proof.
-  intros. eapply (checked_index_add_spec refuse fuel a _ i 1); eauto; [reflexivity | unfold fits_index; lia].
+  intros. eapply (checked_index_add_spec refuse a _ i 1); eauto; [reflexivity | unfold fits_index; lia].
 Qed.
 #[export] Hint Resolve checked_successor : kernel_specs.
 
@@ -110,7 +110,8 @@ Ltac collected_arguments :=
 
 Lemma shift_spec : shift_refines.
 Proof.
-  intros refuse. induction fuel as [|fuel IH]; intros a b b' t n c M m B A1 A2 A3 T N C; [exact Logic.I|].
+  intros refuse a b b' t n c M m B A1 A2 A3 T N C. bounded (term_size t) by j. revert a b b' t n c M m B A1 A2 A3 T N C.
+  induction j as [|j IH]; intros a b b' t n c M m B A1 A2 A3 T N C Z; [lia|].
   enter. known_bounds. repeat bind. destruct t as [i | w s v | d ts | o w s ts | D i u | D u x | Fl b0 | o U ts].
   all: known_bounds; run.
   all: try solve [overflowed].
@@ -128,26 +129,22 @@ Definition shift_rule := rule shift_spec.
 #[export] Hint Resolve shift_rule | 1 : kernel_specs.
 
 (* A literal is an int; the parameter it initializes is an index. *)
-Ltac literal_arguments :=
-  intros refuse [|fuel]; intros; [reflexivity|]; rewrite !kernel_step;
-  lazymatch goal with |- kernel_body ?r ?f ?i ?x = kernel_body _ _ _ ?y =>
-    let u := residual_body r f i x in let w := residual_body r f i y in change (u = w) end;
-  reflexivity.
-Lemma shift_literal_cutoff : forall refuse fuel a b,
-  kernel refuse fuel (here "shift" 0) [a; b; RVal (VInt (KI 32) 0)] = kernel refuse fuel (here "shift" 0) [a; b; RVal (V_index 0)].
+Lemma shift_literal_cutoff : forall refuse a b,
+  alike refuse (here "shift" 0) [a; b; RVal (VInt (KI 32) 0)] [a; b; RVal (V_index 0)].
 Proof. literal_arguments. Qed.
-Lemma shift_from_zero : forall refuse fuel a b t n M m,
+Lemma shift_from_zero : forall refuse a b t n M m,
   below m M -> gives M a (enc_of_term t) -> gives M b (V_index n) -> term_fits t -> fits_index n ->
-  pure (kernel refuse fuel (here "shift" 0) [a; b; RVal (VInt (KI 32) 0)]) M m
+  pure (kernel refuse (here "shift" 0) [a; b; RVal (VInt (KI 32) 0)]) M m
     (computes (checked_shift index_bound n 0 t) enc_of_term term_fits) (overflows (checked_shift index_bound n 0 t)).
 Proof.
-  intros refuse fuel a b t n M m B A1 A2 T N. rewrite shift_literal_cutoff.
+  intros refuse a b t n M m B A1 A2 T N. eapply pure_alike; [apply shift_literal_cutoff|].
   apply shift_spec; first [assumption | reflexivity | numerals; lia].
 Qed.
 #[export] Hint Resolve shift_from_zero | 1 : kernel_specs.
 Lemma shift_proposition_spec : shift_proposition_refines.
 Proof.
-  intros refuse. induction fuel as [|fuel IH]; intros a b b' P n c M m B A1 A2 A3 HP N C; [exact Logic.I|].
+  intros refuse a b b' P n c M m B A1 A2 A3 HP N C. bounded (prop_size P) by j. revert a b b' P n c M m B A1 A2 A3 HP N C.
+  induction j as [|j IH]; intros a b b' P n c M m B A1 A2 A3 HP N C Z; [lia|].
   enter. known_bounds. repeat bind.
   destruct (Nat.eq_dec n 0) as [-> | N0].
   { run. all: first [exfalso; lia | solve [overflowed] | leave; eexists; split; [reflexivity | split; [reflexivity | assumption]]]. }
@@ -170,7 +167,8 @@ Ltac term_overload :=
     rewrite N; clear N; cbv iota end end.
 Lemma instantiate_spec : instantiate_refines.
 Proof.
-  intros refuse. induction fuel as [|fuel IH]; intros a b b' t u k M m B A1 A2 A3 T U K0; [exact Logic.I|].
+  intros refuse a b b' t u k M m B A1 A2 A3 T U K0. bounded (term_size t) by j. revert a b b' t u k M m B A1 A2 A3 T U K0.
+  induction j as [|j IH]; intros a b b' t u k M m B A1 A2 A3 T U K0 Z; [lia|].
   enter. known_bounds. repeat bind. destruct t as [i | w s v | d ts | o w s ts | D i u' | D u' x | Fl b0 | o U' ts].
   all: known_bounds; run.
   all: try solve [overflowed].
@@ -180,7 +178,6 @@ Proof.
   all: try solve [subst; leave; first [eassumption | eexists; split; [eassumption | split; [reflexivity | assumption]]]].
   all: try (destruct (Nat.ltb_spec k i); try (exfalso; lia)).
   all: try solve [leave; eexists; split; [reflexivity | split; [rewrite enc_term_var; repeat f_equal; lia | fits_tac]]].
-  1: term_overload; run; rewrite checked_inst_var, (proj2 (Nat.eqb_eq i k)) by lia; first [solve [leave; assumption] | leave; eexists; split; [eassumption | split; [reflexivity | assumption]]].
   all: traverse_arguments (checked_inst index_bound u k).
   all: collected_arguments.
 Qed.
@@ -189,7 +186,8 @@ Definition instantiate_rule := rule instantiate_spec.
 
 Lemma instantiate_proposition_spec : instantiate_proposition_refines.
 Proof.
-  intros refuse. induction fuel as [|fuel IH]; intros a b b' P u k M m B A1 A2 A3 HP U K0; [exact Logic.I|].
+  intros refuse a b b' P u k M m B A1 A2 A3 HP U K0. bounded (prop_size P) by j. revert a b b' P u k M m B A1 A2 A3 HP U K0.
+  induction j as [|j IH]; intros a b b' P u k M m B A1 A2 A3 HP U K0 Z; [lia|].
   enter. known_bounds. repeat bind. unfold checked_pinst in *.
   destruct P as [T x y | T P | T P | P Q | P Q | P Q |].
   all: known_bounds; run.
@@ -201,39 +199,37 @@ Definition instantiate_proposition_rule := rule instantiate_proposition_spec.
 
 (* The depth that a call leaves out is zero, and the kernel writes the others
    as literals. *)
-Lemma shift_outermost : forall refuse fuel a b,
-  kernel refuse fuel (here "shift" 1) [a; b] = kernel refuse fuel (here "shift" 1) [a; b; RVal (V_index 0)].
+Lemma shift_outermost : forall refuse a b,
+  alike refuse (here "shift" 1) [a; b] [a; b; RVal (V_index 0)].
 Proof. literal_arguments. Qed.
-Lemma shift_once : forall refuse fuel a,
-  kernel refuse fuel (here "shift" 1) [a; RVal (VInt (KI 32) 1); RVal (VInt (KI 32) 0)] =
-  kernel refuse fuel (here "shift" 1) [a; RVal (V_index 1); RVal (V_index 0)].
+Lemma shift_once : forall refuse a,
+  alike refuse (here "shift" 1) [a; RVal (VInt (KI 32) 1); RVal (VInt (KI 32) 0)] [a; RVal (V_index 1); RVal (V_index 0)].
 Proof. literal_arguments. Qed.
-Lemma shift_once_above : forall refuse fuel a,
-  kernel refuse fuel (here "shift" 1) [a; RVal (VInt (KI 32) 1); RVal (VInt (KI 32) 1)] =
-  kernel refuse fuel (here "shift" 1) [a; RVal (V_index 1); RVal (V_index 1)].
+Lemma shift_once_above : forall refuse a,
+  alike refuse (here "shift" 1) [a; RVal (VInt (KI 32) 1); RVal (VInt (KI 32) 1)] [a; RVal (V_index 1); RVal (V_index 1)].
 Proof. literal_arguments. Qed.
-Lemma instantiate_outermost : forall refuse fuel a b,
-  kernel refuse fuel (here "instantiate" 1) [a; b] = kernel refuse fuel (here "instantiate" 1) [a; b; RVal (V_index 0)].
+Lemma instantiate_outermost : forall refuse a b,
+  alike refuse (here "instantiate" 1) [a; b] [a; b; RVal (V_index 0)].
 Proof. literal_arguments. Qed.
-Ltac with_indices E spec := intros; rewrite E; eapply spec; first [eassumption | reflexivity | numerals; lia].
-Lemma shift_outermost_spec : forall refuse fuel a b P n M m,
+Ltac with_indices E spec := intros; eapply pure_alike; [apply E|]; eapply spec; first [eassumption | reflexivity | numerals; lia].
+Lemma shift_outermost_spec : forall refuse a b P n M m,
   below m M -> gives M a (enc_of_prop P) -> gives M b (V_index n) -> prop_fits P -> fits_index n ->
-  pure (kernel refuse fuel (here "shift" 1) [a; b]) M m
+  pure (kernel refuse (here "shift" 1) [a; b]) M m
     (computes (checked_pshift index_bound n 0 P) enc_of_prop prop_fits) (overflows (checked_pshift index_bound n 0 P)).
 Proof. with_indices shift_outermost shift_proposition_spec. Qed.
-Lemma shift_once_spec : forall refuse fuel a P M m,
+Lemma shift_once_spec : forall refuse a P M m,
   below m M -> gives M a (enc_of_prop P) -> prop_fits P ->
-  pure (kernel refuse fuel (here "shift" 1) [a; RVal (VInt (KI 32) 1); RVal (VInt (KI 32) 0)]) M m
+  pure (kernel refuse (here "shift" 1) [a; RVal (VInt (KI 32) 1); RVal (VInt (KI 32) 0)]) M m
     (computes (checked_pshift index_bound 1 0 P) enc_of_prop prop_fits) (overflows (checked_pshift index_bound 1 0 P)).
 Proof. with_indices shift_once shift_proposition_spec. Qed.
-Lemma shift_once_above_spec : forall refuse fuel a P M m,
+Lemma shift_once_above_spec : forall refuse a P M m,
   below m M -> gives M a (enc_of_prop P) -> prop_fits P ->
-  pure (kernel refuse fuel (here "shift" 1) [a; RVal (VInt (KI 32) 1); RVal (VInt (KI 32) 1)]) M m
+  pure (kernel refuse (here "shift" 1) [a; RVal (VInt (KI 32) 1); RVal (VInt (KI 32) 1)]) M m
     (computes (checked_pshift index_bound 1 1 P) enc_of_prop prop_fits) (overflows (checked_pshift index_bound 1 1 P)).
 Proof. with_indices shift_once_above shift_proposition_spec. Qed.
-Lemma instantiate_outermost_spec : forall refuse fuel a b P u M m,
+Lemma instantiate_outermost_spec : forall refuse a b P u M m,
   below m M -> gives M a (enc_of_prop P) -> gives M b (enc_of_term u) -> prop_fits P -> term_fits u ->
-  pure (kernel refuse fuel (here "instantiate" 1) [a; b]) M m
+  pure (kernel refuse (here "instantiate" 1) [a; b]) M m
     (computes (checked_pinst index_bound u 0 P) enc_of_prop prop_fits) (overflows (checked_pinst index_bound u 0 P)).
 Proof. with_indices instantiate_outermost instantiate_proposition_spec. Qed.
 #[export] Hint Resolve shift_outermost_spec shift_once_spec shift_once_above_spec instantiate_outermost_spec | 1 : kernel_specs.

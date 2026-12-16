@@ -23,13 +23,13 @@ Lemma same_equiv : forall rows k e, expr_same rows k e -> expr_equiv rows k e.
 Proof. intros rows k e (I & P & K). split; [exact I | split; [intros v; apply coeff_perm, P | exact K]]. Qed.
 
 (* Builder::normal: the normal form of a term. *)
-Lemma normal_at : forall ds L G M n c0 r St a t refuse fuel,
+Lemma normal_at : forall ds L G M n c0 r St a t refuse,
   normalize_refines -> below n M -> c0 < n -> builder_at M c0 ds L G r St -> gives M a (enc_of_term t) -> term_fits t ->
-  pure (kernel refuse fuel (here "Builder::normal" 0) [RLoc (at_cell c0); a]) M n
+  pure (kernel refuse (here "Builder::normal" 0) [RLoc (at_cell c0); a]) M n
     (expects (RClass C_Term) enc_of_term
        (fun u => term_fits u /\ u = norm (signature_of ds) (body_of ds) (S (max_term_depth L)) t)) only_allocation.
 Proof.
-  intros ds L G M n c0 r St a t refuse fuel Hn B C0 BA A Ft.
+  intros ds L G M n c0 r St a t refuse Hn B C0 BA A Ft.
   destruct BA as (g & b & pc & pl & lv & revision & q & first & tq & before & after & Lk & Bo & Npc & Fpc & Cf & Npl & Fpl & Lf & _).
   destruct Bo as (hints & vt & xt & dt & rt & _ & -> & _).
   enter. unfold located. cbv beta iota. repeat bind.
