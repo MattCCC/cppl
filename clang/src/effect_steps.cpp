@@ -2,6 +2,7 @@
 #include "aggregate_values.hpp"
 #include "bit_fields.hpp"
 #include "cppl/clang/ast.hpp"
+#include "effect_events.hpp"
 #include "lowering.hpp"
 #include "nested_effects.hpp"
 #include "places.hpp"

@@ -1,3 +1,4 @@
+#include "effect_events.hpp"
 #include "nested_effects.hpp"
 #include "places.hpp"
 
@@ -52,6 +53,11 @@ bool assigns(CXCursor cursor) {
 bool yields_already(CXCursor cursor) {
     const CXCursor inner = unwrapped(cursor);
     return effect_of(inner) != Effect::None || is_comma(inner);
+}
+
+bool makes_object(const EffectEvent& event) {
+    return event.kind == EffectEvent::Kind::Braced || event.kind == EffectEvent::Kind::Constructed ||
+           event.kind == EffectEvent::Kind::Member;
 }
 
 bool integral(CXType type) {

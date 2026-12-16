@@ -469,10 +469,9 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     // initializes is planned in the order C++ runs it (SPEC.md CONTRACT-011).
     const bool constructing =
         executable_state && signature.receiver.has_value() && clang_getCursorKind(cursor) == CXCursor_Constructor;
-    BodyLowering::ConstructionPlan construction;
+    ConstructionPlan construction;
     if (constructing) {
-        std::expected<BodyLowering::ConstructionPlan, std::string> planned =
-            lowering.plan_construction(cursor, *signature.receiver);
+        std::expected<ConstructionPlan, std::string> planned = lowering.plan_construction(cursor, *signature.receiver);
         if (!planned) {
             function.body_rejection = std::move(planned.error());
             return;
@@ -525,7 +524,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     function.throwing_sites = lowering.body_throwing_sites(scanned);
     // A selected default member initializer stands in the class, outside the
     // constructor's definition.
-    for (const BodyLowering::ConstructionStep& step : construction.steps) {
+    for (const ConstructionStep& step : construction.steps) {
         if (clang_getCursorKind(step.at) == CXCursor_FieldDecl && clang_Cursor_isNull(step.written) == 0) {
             lowering.throwing_sites(step.written, true, false, function.throwing_sites, 0);
         }

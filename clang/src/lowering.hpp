@@ -1,10 +1,12 @@
 #pragma once
 
 #include "aggregate_values.hpp"
+#include "constructors.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
+#include "effect_events.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -743,31 +745,6 @@ struct BodyLowering {
     // of its object its construction initializes; that initialization lowered;
     // and a local a constructor call initializes, which the call's summary
     // gives its value (SPEC.md CONTRACT-011, CLASS-004).
-    struct ConstructionStep {
-        std::size_t leaf = 0;                     // the receiver leaf initialized
-        CXCursor written = clang_getNullCursor(); // the value a mem-initializer evaluates
-        std::optional<std::int64_t> constant;     // or the constant it is given
-        CXCursor at = clang_getNullCursor();      // where the initialization stands
-        // A constructor call runs exactly once at this position. Each
-        // pair maps its receiver parameter to a leaf of the enclosing object
-        // and records whether the target guarantees that leaf initialized.
-        std::optional<CXCursor> subobject_call = std::nullopt;
-        std::vector<std::pair<std::size_t, bool>> receiver_embedding = {};
-        // The receiver's leaves of a member of class type that takes a whole
-        // value of its type, which `written` evaluates once.
-        std::vector<std::size_t> whole = {};
-        // The steps from the whole value `written` gives to the leaf's own
-        // (AggregateLeaf::selected).
-        std::vector<PlaceStep> selected = {};
-        // Whether an exception leaving this step would run a destructor of
-        // the program's, that of a base or a member already constructed.
-        bool unwinds = false;
-    };
-    struct ConstructionPlan {
-        std::vector<ConstructionStep> steps;
-        std::vector<bool> initialized; // by receiver leaf
-        std::optional<CXCursor> delegation;
-    };
     std::expected<ConstructionPlan, std::string> plan_construction(CXCursor definition, const Receiver& receiver,
                                                                    unsigned delegation_depth = 0);
     std::optional<Expr> lower_subobject_construction(const ConstructionPlan& plan, std::size_t step,
@@ -981,32 +958,7 @@ struct BodyLowering {
     std::optional<Expr> store_payload(const PayloadAccess& target, std::size_t object, Expr payload, CXCursor statement,
                                       const Locals& state, const Branch& rest);
 
-    // Side effects inside a full-expression, performed in an order C++
-    // allows before the statement that holds them (nested_effects.cpp): a
-    // write, a comma's operands, an element or an assigned value read before
-    // a later effect, a braced list a call is passed, a temporary a verified
-    // constructor makes, a call giving a braced list's member its object, a call
-    // computing a subscript's index, and a lambda's call.
-    struct EffectEvent {
-        enum class Kind : std::uint8_t {
-            Write,
-            Discard,
-            Value,
-            Element,
-            Assigned,
-            Braced,
-            Constructed,
-            Member,
-            Index,
-            Closure,
-            Overflow
-        };
-        Kind kind = Kind::Write;
-        CXCursor cursor = clang_getNullCursor();
-        // A braced list initializing a parameter taken by value, which the
-        // callee destroys (passed_objects.cpp).
-        bool passed = false;
-    };
+    // Side effects inside a full-expression (nested_effects.cpp).
     [[nodiscard]] std::optional<std::vector<EffectEvent>> nested_effects(CXCursor statement, const Locals& locals);
     [[nodiscard]] std::optional<std::vector<EffectEvent>> condition_effects(CXCursor condition, const Locals& locals);
     // Each effect from `index` on, in order, then `finish`, which reads the

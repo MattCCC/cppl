@@ -12,6 +12,7 @@
 #include <expected>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // User-provided constructors (SPEC.md CONTRACT-011, CLASS-004, REFINEOBL-007,
@@ -51,6 +52,36 @@ struct ConstructorParts {
     // temporary or an additional member initialization.
     std::optional<CXCursor> delegation;
     CXCursor body = clang_getNullCursor();
+};
+
+// What a constructor's definition initializes before its body, in the order C++
+// runs it, and which places of its object its construction initializes
+// (constructions.cpp, SPEC.md CLASS-004).
+struct ConstructionStep {
+    std::size_t leaf = 0;                     // the receiver leaf initialized
+    CXCursor written = clang_getNullCursor(); // the value a mem-initializer evaluates
+    std::optional<std::int64_t> constant;     // or the constant it is given
+    CXCursor at = clang_getNullCursor();      // where the initialization stands
+    // A constructor call runs exactly once at this position. Each
+    // pair maps its receiver parameter to a leaf of the enclosing object
+    // and records whether the target guarantees that leaf initialized.
+    std::optional<CXCursor> subobject_call = std::nullopt;
+    std::vector<std::pair<std::size_t, bool>> receiver_embedding = {};
+    // The receiver's leaves of a member of class type that takes a whole
+    // value of its type, which `written` evaluates once.
+    std::vector<std::size_t> whole = {};
+    // The steps from the whole value `written` gives to the leaf's own
+    // (AggregateLeaf::selected).
+    std::vector<PlaceStep> selected = {};
+    // Whether an exception leaving this step would run a destructor of
+    // the program's, that of a base or a member already constructed.
+    bool unwinds = false;
+};
+
+struct ConstructionPlan {
+    std::vector<ConstructionStep> steps;
+    std::vector<bool> initialized; // by receiver leaf
+    std::optional<CXCursor> delegation;
 };
 
 // The parts of the constructor definition `definition`, or why one of them is

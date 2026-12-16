@@ -1,5 +1,6 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
+#include "effect_events.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "statements.hpp"

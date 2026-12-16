@@ -4,6 +4,7 @@
 #include "aggregate_values.hpp"
 #include "closures.hpp"
 #include "constructors.hpp"
+#include "effect_events.hpp"
 #include "lowering.hpp"
 #include "overflow_builtins.hpp"
 #include "places.hpp"
@@ -62,8 +63,6 @@ using bridge::strip_parens;
 
 namespace {
 
-using EffectEvent = BodyLowering::EffectEvent;
-
 // The storage an access reaches: a local of this body by its declaration, or
 // storage the caller owns. The implicit object and every reference parameter
 // may share that storage, so all of it is one key.
@@ -106,13 +105,7 @@ enum class Evaluation : std::uint8_t { Always, Conditional, Unknown };
 // anything else, such as an object an operator or a reference designates.
 enum class Use : std::uint8_t { Value, Discarded, Other };
 
-// A step that makes an object nothing else in the expression names, and an
-// access that writes storage.
-bool makes_object(const EffectEvent& event) {
-    return event.kind == EffectEvent::Kind::Braced || event.kind == EffectEvent::Kind::Constructed ||
-           event.kind == EffectEvent::Kind::Member;
-}
-
+// An access that writes storage.
 bool writes_storage(const Touch& touch) {
     return touch.write.has_value();
 }
@@ -904,8 +897,7 @@ void Walk::finish() {
 
 } // namespace
 
-std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effects(CXCursor statement,
-                                                                                   const Locals& locals) {
+std::optional<std::vector<EffectEvent>> BodyLowering::nested_effects(CXCursor statement, const Locals& locals) {
     Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment, unsafe_effects);
     walk.verified = signature.verified;
     const CXCursorKind kind = clang_getCursorKind(statement);
@@ -982,8 +974,7 @@ std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::nested_effec
 // `switch` once, before either branch or any comparison; its effects are
 // lowered before it as a statement's are. A loop counts what its condition
 // writes among the places it carries.
-std::optional<std::vector<BodyLowering::EffectEvent>> BodyLowering::condition_effects(CXCursor condition,
-                                                                                      const Locals& locals) {
+std::optional<std::vector<EffectEvent>> BodyLowering::condition_effects(CXCursor condition, const Locals& locals) {
     if (clang_Cursor_isNull(condition) != 0 || clang_isExpression(clang_getCursorKind(condition)) == 0) {
         return std::vector<EffectEvent>{};
     }

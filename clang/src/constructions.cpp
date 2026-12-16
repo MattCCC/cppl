@@ -261,9 +261,9 @@ std::optional<std::string> argument_refusal(CXCursor construction, CXCursor targ
 
 } // namespace
 
-std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_construction(CXCursor definition,
-                                                                                           const Receiver& receiver,
-                                                                                           unsigned delegation_depth) {
+std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXCursor definition,
+                                                                             const Receiver& receiver,
+                                                                             unsigned delegation_depth) {
     if (delegation_depth >= 32)
         return std::unexpected("constructor delegation exceeds the supported depth");
     const std::expected<ConstructorParts, std::string> parts = constructor_parts(definition);
