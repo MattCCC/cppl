@@ -1,13 +1,12 @@
 // SPEC: TEMPLATE-001, CLASS-015
-// A member of a class template would have its contract checked at every
-// specialization of the class, which nothing forces here, so it is refused
-// rather than reported verified for no specialization. Its declaration is the
-// template's pattern, which is what Clang resolves the contract against.
+// The contract of a member of a class template is checked at each
+// specialization the unit instantiates, against the object's own members, so a
+// false claim about one is refused where the program uses the member.
 template <typename T> struct Box {
     unsigned value;
 
     verified unsigned get() const
-        ensures (result == value)
+        ensures (result == value + 1u)
     {
         return value;
     }

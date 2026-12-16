@@ -280,6 +280,13 @@ struct VerifiedFunction {
     bool member = false;
     bool static_member = false;
 
+    // The class a member stands in, by its own name, and whether that class is
+    // a template, or is nested in one. Its member functions are instantiated
+    // one by one with each specialization of the class, and their probes with
+    // them (SPEC.md TEMPLATE-001, CLASS-015).
+    std::string class_name;
+    bool class_template = false;
+
     // Whether it is a constructor: it states no return type, its contract has
     // no `result`, and its mem-initializers stand between the clauses and the
     // body (SPEC.md CONTRACT-011,
@@ -561,6 +568,25 @@ struct ExplicitInstantiation {
     std::uint32_t insertion_line = 0;
 };
 
+// template <...> T f(params) { ... }        of a template declared verified
+// template <...> T C<...>::f(params) { ... }           without its body
+//
+// The definition of a function template, or of a member of a class template,
+// written apart from the declaration that states its contract. The contract
+// is the declaration's (SPEC.md CONTRACT-005), and the body is where its
+// probes are instantiated with it, so the body is found by the names its
+// declarator states. Which declaration it defines stays Clang's to resolve.
+struct TemplateDefinition {
+    std::string function_name;
+    // The class its declarator names the function in, or nothing.
+    std::string class_name;
+    // The last header before the declaration, which is the function's own
+    // where the function is itself a template.
+    source::ByteSpan template_header;
+    // Just inside the body's opening brace.
+    std::size_t body_open = 0;
+};
+
 // One namespace of the path a declaration stands in: its name, or nothing for
 // an unnamed namespace, and whether ordinary C++ makes its members visible in
 // the namespace enclosing it, as it does for an unnamed or an inline one.
@@ -588,6 +614,8 @@ struct Syntax {
     std::vector<PathCaseSplit> path_splits;
     std::vector<RefinementType> refinement_types;
     std::vector<ExplicitInstantiation> explicit_instantiations;
+    // Read only where a template is declared verified without its body.
+    std::vector<TemplateDefinition> template_definitions;
     std::vector<UnsafeBlock> unsafe_blocks;
     std::vector<UnsafeFunction> unsafe_functions;
     std::vector<GhostDeclaration> ghost_declarations;

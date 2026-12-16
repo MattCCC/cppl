@@ -483,7 +483,7 @@ std::expected<CallObject, std::string> call_object(CXCursor call, CXCursor calle
     if (member.empty()) {
         // An inherited unqualified call is rooted in the calling class,
         // not in the class of the member declaration Clang selected.
-        const auto record = implicit_object_class(call);
+        const auto record = implicit_object_class(call, callee);
         if (!record)
             return std::unexpected("the implicit object of this call was not resolved");
         return embed(CallObject{*record, {}, true}, *record);

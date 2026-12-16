@@ -10,8 +10,8 @@
 # function called through an object whose evaluation is not modeled -- the
 # result of a call, an element, a thread-local variable, a conditional -- is
 # refused by name rather than read with the object dropped. An explicit object
-# parameter whose type is deduced, or names a template parameter, is refused
-# by name. A static operator and an explicit object member function are
+# parameter whose type is deduced is refused by name, and so is one whose type
+# names a template parameter no call fixes. A static operator and an explicit object member function are
 # verified as the calls they are, so a claim their contracts do not support is
 # refused like any other: an argument read at another parameter's position, a
 # write through a reference, in an unsafe block too, a default argument, a
@@ -229,8 +229,7 @@ check
 
 # SPEC: CLASS-003, CLASS-015
 # An explicit object parameter whose type is deduced makes the member a
-# function template, whose contract would have to hold of every specialization;
-# a member template is refused as such.
+# function template without a header naming what its contract is checked at.
 begin deduced
 
 case_of forwarding 'this auto&&' "unsupported-semantics]: a verified member function whose explicit object parameter has a deduced type is not verified by this implementation" <<'CPP'
@@ -260,7 +259,14 @@ struct Reading {
 
 CPP
 
-case_of template_parameter 'verified unsigned get(this const Self' "unsupported-semantics]: a verified member function template is not verified by this implementation" <<'CPP'
+check c++23
+
+# SPEC: TEMPLATE-001, CLASS-003
+# One whose type a template header names is checked at each specialization a
+# call makes, and this one is never called.
+begin specialized
+
+case_of template_parameter 'get(this const Self' "unsupported-semantics]: verified function template 'get' is not instantiated in this translation unit" <<'CPP'
 struct Gauge {
     unsigned level;
 

@@ -142,8 +142,6 @@ bool record_unchecked_clauses(const TokenStream& stream, std::size_t keyword_ind
 
 bool written_between(const std::vector<Token>& tokens, std::size_t from, std::size_t to, std::string_view word);
 
-bool refused_member(const TokenStream& stream, std::size_t index, diagnostics::Engine& engine);
-
 // The index of the `{` opening a constructor's body, past the mem-initializer
 // list that begins at `from`, just after its `:`; `tokens.size()` when the
 // list is not well formed.
@@ -226,9 +224,6 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     }
     const std::size_t close = matching_parenthesis(tokens, open);
     if (close >= tokens.size()) {
-        return false;
-    }
-    if (member && refuse_unsupported && refused_member(stream, index, engine)) {
         return false;
     }
 
@@ -437,6 +432,8 @@ ScopeKind scope_kind_before(const std::vector<Token>& tokens, std::size_t brace)
 
 std::string_view class_name_before(const std::vector<Token>& tokens, std::size_t brace);
 
+bool class_template_before(const std::vector<Token>& tokens, std::size_t brace);
+
 enum class LoopClauses : std::uint8_t {
     None,
     Recognized,
@@ -551,6 +548,13 @@ struct Recognizer {
     // The name of each class scope, beside `scopes`: what a constructor or a
     // destructor of the innermost class is named. Empty for every other scope.
     std::vector<std::string_view> scope_names;
+    // Whether each scope is a class template's, or a class's nested in one,
+    // beside `scopes`: a member function there is instantiated with its class.
+    std::vector<bool> scope_templates;
+    // Where each template is declared at namespace scope, by its first
+    // `template`. Only a verified template declared without its body has them
+    // read, for the definition that supplies it.
+    std::vector<std::size_t> written_templates;
     // The namespace each open scope is, by its place in `syntax.namespaces`,
     // beside `scopes`: nothing for a scope that opens none. And the path of
     // each inline namespace seen, which only its first definition has to say.
@@ -631,6 +635,10 @@ struct Recognizer {
     void refuse_proof_syntax_in_unsafe();
 
     void read_validations();
+
+    // The definitions of the function templates, and of the members of class
+    // templates, that are declared verified without a body (recognizer_functions.cpp).
+    void find_template_definitions();
 };
 
 } // namespace cppl::frontend::detail::recognizer

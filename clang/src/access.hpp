@@ -48,7 +48,7 @@ std::optional<std::size_t> find_local(const Locals& locals, CXCursor declaration
                                       const std::vector<Expr>* index_terms = nullptr);
 
 CXCursor enclosing_record(CXCursor member);
-std::optional<CXCursor> implicit_object_class(CXCursor at);
+std::optional<CXCursor> implicit_object_class(CXCursor at, CXCursor member);
 
 std::optional<std::uint32_t> constant_index_of(CXCursor subscript);
 

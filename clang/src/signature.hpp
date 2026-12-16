@@ -185,6 +185,10 @@ bool has_implicit_object(CXCursor function);
 
 std::optional<std::string> unmodeled_conversion(CXCursor function);
 
-MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Refinement>& known);
+// `stated` is the declaration stating the contract of `cursor`, where that is
+// not `cursor` itself: a member instantiated with its class template states
+// none of its own.
+MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Refinement>& known,
+                               std::optional<CXCursor> stated = std::nullopt);
 
 } // namespace cppl::clangbridge::detail

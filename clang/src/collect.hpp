@@ -5,6 +5,7 @@
 
 #include <clang-c/Index.h>
 #include <cstddef>
+#include <map>
 #include <optional>
 #include <string>
 #include <unordered_set>
@@ -25,16 +26,26 @@ struct Collector {
     std::vector<CXCursor> selected;
     // Uses of a verified template's specialization at a refined argument.
     std::vector<std::pair<std::string, CXCursor>> refused_arguments;
-    // Specializations of verified function templates this unit instantiated,
+    // Specializations of verified function templates, and instantiated members
+    // of verified class templates, with the probes of their contracts,
     // deduplicated by USR.
     std::vector<CXCursor> specializations;
+    // The function whose body names each probe instantiated with it, both by
+    // USR, or nothing where two do.
+    std::map<std::string, std::string> probe_owners;
     std::vector<CXCursor> functions;
     std::vector<CXCursor> unverified_storage;
 };
 
-std::vector<TemplateArgument> template_arguments_of(CXCursor cursor);
+std::vector<TemplateArgument> template_arguments_of(CXCursor cursor, const Collector& collector);
 
 std::optional<CXCursor> specialized_template(CXCursor cursor);
+
+CXCursor stated_declaration(CXCursor primary, const Selection& selection);
+
+std::size_t stated_offset(CXCursor primary, const Selection& selection);
+
+bool in_class_template(CXCursor function);
 
 std::string refined_template_argument_refusal(const RefinedTemplateArgument& refined);
 

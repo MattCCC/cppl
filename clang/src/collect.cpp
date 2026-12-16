@@ -104,6 +104,20 @@ std::optional<std::vector<std::string>> printed_template_arguments(CXCursor curs
     return std::nullopt;
 }
 
+bool is_member_function(CXCursorKind kind) {
+    return kind == CXCursor_CXXMethod || kind == CXCursor_ConversionFunction || kind == CXCursor_Constructor ||
+           kind == CXCursor_Destructor;
+}
+
+// What tells an instantiated member apart, as a contract is paired with it
+// (`template_arguments_of`).
+TemplateArgument enclosing(std::string usr) {
+    TemplateArgument argument;
+    argument.kind = TemplateArgument::Kind::Enclosing;
+    argument.spelling = std::move(usr);
+    return argument;
+}
+
 } // namespace
 
 // The template arguments a specialization was instantiated at, as Clang
@@ -114,8 +128,27 @@ std::optional<std::vector<std::string>> printed_template_arguments(CXCursor curs
 // here. A form this implementation does not read becomes `Other`, which
 // compares equal only to the same position of another argument list and so
 // never merges two specializations that differ in it.
-std::vector<TemplateArgument> template_arguments_of(CXCursor cursor) {
+//
+// A member of a class template's specialization has none of its own, and a
+// probe of its contract is a member of the same specialization, whose USR holds
+// the arguments Clang instantiated it at. A member function template's are not
+// read from libclang either: its contract is the one its own body names, so the
+// two are paired by that body's USR.
+std::vector<TemplateArgument> template_arguments_of(CXCursor cursor, const Collector& collector) {
     std::vector<TemplateArgument> arguments;
+    if (is_member_function(clang_getCursorKind(cursor))) {
+        const std::optional<CXCursor> pattern = specialized_template(cursor);
+        if (!pattern.has_value()) {
+            return arguments;
+        }
+        arguments.push_back(enclosing(take(clang_getCursorUSR(clang_getCursorSemanticParent(cursor)))));
+        if (clang_getCursorKind(*pattern) == CXCursor_FunctionTemplate) {
+            const std::string usr = take(clang_getCursorUSR(cursor));
+            const auto owner = collector.probe_owners.find(usr);
+            arguments.push_back(enclosing(owner == collector.probe_owners.end() ? usr : owner->second));
+        }
+        return arguments;
+    }
     const int count = clang_Cursor_getNumTemplateArguments(cursor);
     // libclang names a pack's kind and nothing of its elements, so a pack is
     // read from the arguments Clang prints, read once for the specialization.
@@ -160,10 +193,11 @@ std::vector<TemplateArgument> template_arguments_of(CXCursor cursor) {
     return arguments;
 }
 
-// Whether `cursor` is a specialization of a function template, and if so the
-// primary template it came from.
+// Whether `cursor` is a specialization of a function template or a member
+// instantiated with its class template, and if so the primary template, or the
+// member of the class template, it came from.
 std::optional<CXCursor> specialized_template(CXCursor cursor) {
-    if (clang_Cursor_getNumTemplateArguments(cursor) <= 0) {
+    if (!is_member_function(clang_getCursorKind(cursor)) && clang_Cursor_getNumTemplateArguments(cursor) <= 0) {
         return std::nullopt;
     }
     const CXCursor primary = clang_getSpecializedCursorTemplate(cursor);
@@ -171,6 +205,39 @@ std::optional<CXCursor> specialized_template(CXCursor cursor) {
         return std::nullopt;
     }
     return primary;
+}
+
+// The declaration stating the contract of the template `primary`: `primary`
+// itself, or whichever of the template's first declaration and its definition
+// is selected where `primary` is another declaration of it.
+CXCursor stated_declaration(CXCursor primary, const Selection& selection) {
+    for (const CXCursor declaration :
+         {primary, clang_getCanonicalCursor(primary), clang_getCursorDefinition(primary)}) {
+        if (clang_Cursor_isNull(declaration) == 0 &&
+            std::ranges::contains(selection.offsets, physical_offset(declaration))) {
+            return declaration;
+        }
+    }
+    return primary;
+}
+
+std::size_t stated_offset(CXCursor primary, const Selection& selection) {
+    return physical_offset(stated_declaration(primary, selection));
+}
+
+// Whether `function` is declared in a class template, or in a class nested in
+// one: the pattern of a member, which no program runs, rather than a member of
+// a class.
+bool in_class_template(CXCursor function) {
+    for (CXCursor scope = clang_getCursorSemanticParent(function);
+         clang_Cursor_isNull(scope) == 0 && clang_isDeclaration(clang_getCursorKind(scope)) != 0;
+         scope = clang_getCursorSemanticParent(scope)) {
+        const CXCursorKind kind = clang_getCursorKind(scope);
+        if (kind == CXCursor_ClassTemplate || kind == CXCursor_ClassTemplatePartialSpecialization) {
+            return true;
+        }
+    }
+    return false;
 }
 
 std::string refined_template_argument_refusal(const RefinedTemplateArgument& refined) {
@@ -185,7 +252,7 @@ CXChildVisitResult collect(CXCursor cursor, CXCursor, CXClientData data) {
 
     if (kind == CXCursor_Namespace || kind == CXCursor_UnexposedDecl || kind == CXCursor_LinkageSpec ||
         kind == CXCursor_StructDecl || kind == CXCursor_ClassDecl || kind == CXCursor_ClassTemplate ||
-        kind == CXCursor_UnionDecl) {
+        kind == CXCursor_ClassTemplatePartialSpecialization || kind == CXCursor_UnionDecl) {
         return CXChildVisit_Recurse;
     }
 
@@ -195,8 +262,10 @@ CXChildVisitResult collect(CXCursor cursor, CXCursor, CXClientData data) {
     // function is a member function named by the type it converts to (SPEC.md
     // CONSTRUCT-063).
     const bool member = kind == CXCursor_CXXMethod || kind == CXCursor_ConversionFunction;
+    // A member of a class template is a pattern: each specialization of it is
+    // selected where the unit instantiates it (instantiations.cpp).
     if ((kind == CXCursor_FunctionDecl || member || kind == CXCursor_Constructor || kind == CXCursor_Destructor) &&
-        is_selected(cursor, *collector.selection)) {
+        is_selected(cursor, *collector.selection) && !in_class_template(cursor)) {
         collector.selected.push_back(cursor);
     }
     if (kind == CXCursor_FunctionDecl || member || kind == CXCursor_FunctionTemplate || kind == CXCursor_Constructor ||
@@ -250,7 +319,7 @@ CXChildVisitResult collect_specializations(CXCursor cursor, CXCursor, CXClientDa
     // checked here, or of a probe the projector generated for one. The
     // primary's own location is what the projector recorded, because that is
     // where the author wrote the declaration.
-    const auto offset = physical_offset(*primary);
+    const auto offset = stated_offset(*primary, *collector.selection);
     const auto name = take(clang_getCursorSpelling(referenced));
     const bool generated = !collector.selection->specification_prefix.empty() &&
                            name.starts_with(collector.selection->specification_prefix);

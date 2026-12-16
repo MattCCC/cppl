@@ -120,6 +120,12 @@ struct Result {
     // accounted for by that function's one contract, never by one of its own.
     std::size_t redeclarations = 0;
 
+    // How many verified members of class templates this unit instantiates at no
+    // specialization, while it instantiates another member of the same class
+    // (SPEC.md TEMPLATE-001). Each is named in a warning: nothing is proven of
+    // it, and nothing in the unit uses it.
+    std::size_t uninstantiated_members = 0;
+
     [[nodiscard]] const FunctionRejection* rejection(const vir::SymbolId& symbol) const;
 };
 

@@ -453,8 +453,10 @@ void Projector::project_explicit_instantiations() {
         // so nothing about them depends on this recognition (AGENTS.md 2).
         const bool verified_here =
             std::ranges::any_of(syntax.verified_functions, [&](const VerifiedFunction& candidate) {
+                // An instantiated member is found by the body instantiated for
+                // it, whatever access its name has here.
                 return candidate.template_header.length != 0 && !candidate.explicit_specialization &&
-                       candidate.function_name == instantiation.function_name;
+                       !candidate.member && candidate.function_name == instantiation.function_name;
             });
         if (!verified_here) {
             continue;

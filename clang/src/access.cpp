@@ -477,8 +477,31 @@ std::optional<CXCursor> enclosing_object_class(CXCursor at) {
 }
 } // namespace
 
-std::optional<CXCursor> implicit_object_class(CXCursor at) {
-    return enclosing_object_class(at);
+// The class whose object `member`, a data member or a member function named at
+// `at` without an object, is one of. The body of an instantiated member stands
+// where its class template is written, so what encloses it there is the
+// template's own class, and the object is of the specialization of it that
+// `member` is declared in. One declared in another class, a base, does not say
+// which specialization the body is of, and none is named.
+std::optional<CXCursor> implicit_object_class(CXCursor at, CXCursor member) {
+    const std::optional<CXCursor> written = enclosing_object_class(at);
+    if (!written.has_value()) {
+        return std::nullopt;
+    }
+    const CXCursor owner = enclosing_record(member);
+    const CXCursor pattern = clang_getSpecializedCursorTemplate(owner);
+    if (clang_Cursor_isNull(pattern) == 0 && clang_equalCursors(clang_getCanonicalCursor(pattern), *written) != 0) {
+        return owner;
+    }
+    for (CXCursor scope = *written;
+         clang_Cursor_isNull(scope) == 0 && clang_isDeclaration(clang_getCursorKind(scope)) != 0;
+         scope = clang_getCursorSemanticParent(scope)) {
+        const CXCursorKind kind = clang_getCursorKind(scope);
+        if (kind == CXCursor_ClassTemplate || kind == CXCursor_ClassTemplatePartialSpecialization) {
+            return std::nullopt;
+        }
+    }
+    return written;
 }
 
 CXCursor original_base_object(CXCursor cursor) {
@@ -729,7 +752,7 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
             if (record.has_value()) {
                 object_class = clang_getCanonicalCursor(*record);
             } else {
-                object_class = enclosing_object_class(at);
+                object_class = implicit_object_class(at, outermost_field);
             }
             if (!object_class.has_value()) {
                 return std::optional<ResolvedAccess>{};

@@ -761,6 +761,9 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     // A verified declaration restating a function's contract is accounted for
     // by that function's one contract (SPEC.md TU-003).
     declaration_obligations += elaborated.redeclarations;
+    // One of a class template's members this unit uses nowhere has no
+    // specialization to prove, and is named in a warning.
+    declaration_obligations += elaborated.uninstantiated_members;
     const std::size_t required = syntax.laws.size() + syntax.verified_functions.size();
     if (declaration_obligations < required) {
         outcome.counters.unresolved += required - declaration_obligations;

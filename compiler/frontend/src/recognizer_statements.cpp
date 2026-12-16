@@ -6,6 +6,7 @@
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
 #include "recognizer_state.hpp"
+#include "template_headers.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -18,6 +19,43 @@
 namespace cppl::frontend {
 
 using detail::recognizer::matching_bracket;
+
+namespace {
+
+// The longest attribute or alignment a class head is read back over.
+constexpr std::size_t kMaxSpecifierTokens = 1024;
+
+// The first token of the alignment or attribute whose `)` is at `close`,
+// `alignas(8)`, `__attribute__((packed))` or `__declspec(align(8))`, which a
+// class head may state before its name, or nothing where the parentheses are a
+// function's parameters.
+std::optional<std::size_t> class_specifier_start(const std::vector<Token>& tokens, std::size_t close) {
+    const std::optional<std::size_t> open = detail::templates::bracket_start(tokens, close, kMaxSpecifierTokens);
+    if (!open.has_value() || *open == 0) {
+        return std::nullopt;
+    }
+    const Token& word = tokens[*open - 1];
+    const bool specifier =
+        word.is_identifier("alignas") || word.is_identifier("__attribute__") || word.is_identifier("__declspec");
+    return specifier ? std::optional<std::size_t>{*open - 1} : std::nullopt;
+}
+
+// The `class`, `struct` or `union` of the class head ending at `brace`, or
+// nothing where it has none.
+std::optional<std::size_t> class_key_before(const std::vector<Token>& tokens, std::size_t brace) {
+    for (std::size_t cursor = brace; cursor > 0; --cursor) {
+        const Token& token = tokens[cursor - 1];
+        if (token.is_punctuator(";") || token.is_punctuator("{") || token.is_punctuator("}")) {
+            break;
+        }
+        if (token.is_identifier("class") || token.is_identifier("struct") || token.is_identifier("union")) {
+            return cursor - 1;
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
 
 namespace detail::recognizer {
 
@@ -32,6 +70,10 @@ ScopeKind scope_kind_before(const std::vector<Token>& tokens, std::size_t brace)
     if (brace >= 2 && tokens[brace - 1].kind == TokenKind::StringLiteral && tokens[brace - 2].is_identifier("extern")) {
         return ScopeKind::Namespace;
     }
+    // The requirements of a requires-expression declare nothing.
+    if (brace >= 1 && tokens[brace - 1].is_identifier("requires")) {
+        return ScopeKind::Block;
+    }
     for (std::size_t cursor = brace; cursor > 0; --cursor) {
         const Token& token = tokens[cursor - 1];
         if (token.is_punctuator(";") || token.is_punctuator("{") || token.is_punctuator("}")) {
@@ -45,27 +87,68 @@ ScopeKind scope_kind_before(const std::vector<Token>& tokens, std::size_t brace)
             return ScopeKind::Class;
         }
         if (token.is_punctuator(")")) {
+            // `struct alignas(8) Frame {` is a class head, not a function's.
+            if (const std::optional<std::size_t> specifier = class_specifier_start(tokens, cursor - 1)) {
+                cursor = *specifier + 1;
+                continue;
+            }
             return ScopeKind::Block;
         }
     }
     return ScopeKind::Block;
 }
 
-// The name a class scope's '{' belongs to: the identifier after the `class`,
-// `struct` or `union` its declaration begins with, or nothing for an unnamed
-// class. What a constructor or a destructor of that class is named.
+// The name a class scope's '{' belongs to: the last component of the name after
+// the `class`, `struct` or `union` its declaration begins with and any
+// attribute or alignment stated there, or nothing for an unnamed class. What a
+// constructor or a destructor of that class is named.
 std::string_view class_name_before(const std::vector<Token>& tokens, std::size_t brace) {
-    for (std::size_t cursor = brace; cursor > 0; --cursor) {
-        const Token& token = tokens[cursor - 1];
-        if (token.is_punctuator(";") || token.is_punctuator("{") || token.is_punctuator("}")) {
+    const std::optional<std::size_t> key = class_key_before(tokens, brace);
+    if (!key.has_value()) {
+        return {};
+    }
+    std::size_t cursor = *key + 1;
+    while (cursor < brace) {
+        const bool specifier = tokens[cursor].is_identifier("alignas") ||
+                               tokens[cursor].is_identifier("__attribute__") ||
+                               tokens[cursor].is_identifier("__declspec");
+        if (!specifier && !tokens[cursor].is_punctuator("[")) {
             break;
         }
-        if (token.is_identifier("class") || token.is_identifier("struct") || token.is_identifier("union")) {
-            return cursor < brace && tokens[cursor].kind == TokenKind::Identifier ? tokens[cursor].text
-                                                                                  : std::string_view{};
+        const std::optional<std::size_t> end = templates::bracket_end(tokens, cursor + (specifier ? 1 : 0));
+        if (!end.has_value()) {
+            return {};
+        }
+        cursor = *end;
+    }
+    std::string_view name;
+    while (cursor < brace && tokens[cursor].kind == TokenKind::Identifier && !tokens[cursor].is_identifier("final")) {
+        name = tokens[cursor].text;
+        ++cursor;
+        if (cursor < brace && tokens[cursor].is_punctuator("<")) {
+            const std::optional<std::size_t> arguments = templates::list_end(tokens, cursor);
+            if (!arguments.has_value()) {
+                break;
+            }
+            cursor = *arguments;
+        }
+        if (cursor < brace && tokens[cursor].is_punctuator("::")) {
+            ++cursor;
         }
     }
-    return {};
+    return name;
+}
+
+// Whether the class whose '{' is at `brace` is declared under a template header
+// that declares parameters: a class template, or a partial specialization of
+// one. `template <>` declares none, and its class is an ordinary one.
+bool class_template_before(const std::vector<Token>& tokens, std::size_t brace) {
+    const std::optional<std::size_t> key = class_key_before(tokens, brace);
+    if (!key.has_value()) {
+        return false;
+    }
+    const std::optional<std::size_t> header = template_header_start(tokens, specifiers_start(tokens, *key));
+    return header.has_value() && *header + 2 < tokens.size() && !tokens[*header + 2].is_punctuator(">");
 }
 
 } // namespace detail::recognizer

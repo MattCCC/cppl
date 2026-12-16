@@ -608,8 +608,11 @@ struct Parameter {
 // (SPEC.md 43, formal identity is semantic rather than spelling-only). A pack
 // is kept as the list of its elements Clang prints for the specialization,
 // `<unsigned int, int>`, which libclang offers in no other form (SPEC.md G.9).
+// A member function's are its class's: the USR of the class specialization it
+// was instantiated with, `Enclosing`, and for a member function template the
+// USR of the function whose body names the contract instantiated with it.
 struct TemplateArgument {
-    enum class Kind : std::uint8_t { Integral, Type, Pack, Other };
+    enum class Kind : std::uint8_t { Integral, Type, Pack, Other, Enclosing };
 
     Kind kind = Kind::Other;
     long long integral = 0;

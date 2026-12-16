@@ -23,6 +23,7 @@ namespace cppl::frontend {
 using detail::recognizer::at_declaration_start;
 using detail::recognizer::at_statement_start;
 using detail::recognizer::class_name_before;
+using detail::recognizer::class_template_before;
 using detail::recognizer::contradiction_statement_end;
 using detail::recognizer::declarator_name_text;
 using detail::recognizer::find_declarator_name;
@@ -116,6 +117,9 @@ void Recognizer::read_declarations() {
             scopes.push_back(scope_kind_before(tokens, index));
             scope_names.push_back(scopes.back() == ScopeKind::Class ? class_name_before(tokens, index)
                                                                     : std::string_view{});
+            const bool in_template = !scope_templates.empty() && scope_templates.back();
+            scope_templates.push_back(scopes.back() == ScopeKind::Class &&
+                                      (in_template || class_template_before(tokens, index)));
             open_scope(index);
             ++index;
             continue;
@@ -124,6 +128,7 @@ void Recognizer::read_declarations() {
             if (!scopes.empty()) {
                 scopes.pop_back();
                 scope_names.pop_back();
+                scope_templates.pop_back();
                 close_scope(index);
             }
             ++index;
@@ -401,6 +406,7 @@ void Recognizer::read_declarations() {
 
         if (tokens[index].is_identifier("template") && at_namespace_scope() &&
             at_declaration_start(tokens, index, stream.dialect())) {
+            written_templates.push_back(index);
             ExplicitInstantiation instantiation;
             std::size_t next = index + 1;
             if (try_explicit_instantiation(stream, tokens, index, instantiation, next)) {
@@ -440,6 +446,10 @@ void Recognizer::read_declarations() {
             const bool member = at_member_scope();
             if (try_verified(stream, index, engine, verified, next, member, !tolerant,
                              member ? scope_names.back() : std::string_view{})) {
+                if (member) {
+                    verified.class_name = scope_names.back();
+                    verified.class_template = scope_templates.back();
+                }
                 if (!at_namespace_scope() && !member) {
                     report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
                            "'verified' is applied outside namespace scope",

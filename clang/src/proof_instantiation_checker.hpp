@@ -224,6 +224,21 @@ class Checker {
     // The data members an instantiation holds, at the types it holds them.
     std::optional<Hazard> fields_hazard(CXType type, const std::string& name, unsigned depth);
 
+    // What using a class's specialization in `completed_` may instantiate
+    // besides it. The program run has completed it, so its data members and
+    // what it declares exist there too; an object of it made, copied or
+    // destroyed is judged apart (`held_value_hazard`), and a member function of
+    // it where it is named. What is left is what overload resolution considers
+    // for a conversion or an operator of one: a constructor, a conversion, an
+    // operator or a friend that is a template or constrained. A member function
+    // template of any other name is found only where that name is written.
+    std::optional<Hazard> completed_hazard(CXCursor declaration, CXType type, unsigned depth);
+
+    // An object of a class's specialization in `completed_` that proof-only
+    // text makes, copies or destroys, each of which instantiates the member
+    // function doing so.
+    std::optional<Hazard> held_value_hazard(CXType type);
+
     // What using a value of a class may instantiate without any use of it
     // naming more: its bases, its data members, each constructor, conversion,
     // destructor and assignment it may call implicitly, and every template it
@@ -258,6 +273,11 @@ class Checker {
     std::map<std::string, std::vector<CXCursor>> functions_;
     std::set<std::string> partially_specialized_;
     std::map<std::string, bool> inert_;
+
+    // The specializations of class templates that enclose the function whose
+    // contract or body is being walked, by USR. The program run instantiates
+    // that function, and completes each of them before it does.
+    std::set<std::string> completed_;
 
     std::map<std::string, Hazard> hazards_;
     std::set<std::string> harmless_;

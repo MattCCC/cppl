@@ -125,9 +125,9 @@ refuse methods_destructor_effects \
 
 # SPEC: TEMPLATE-001, CLASS-015
 refuse methods_member_template \
-    "methods_member_template.cpp:9:5: error [unsupported-semantics]: a verified member function template is not verified by this implementation"
+    "methods_member_template.cpp:9:23: error [unsupported-semantics]: verified function template 'pick' is not instantiated in this translation unit"
 refuse methods_class_template \
-    "methods_class_template.cpp:9:23: error [unsupported-semantics]: verified member function 'Box::get' is not verified by this implementation: it is a member of a class template"
+    "return path 'Box::get path 1' does not satisfy its contract"
 
 # SPEC: CONTRACT-005, CLASS-008
 refuse methods_out_of_line_contract \

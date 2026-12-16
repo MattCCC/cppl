@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
 #include "bit_fields.hpp"
+#include "collect.hpp"
 #include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
@@ -522,7 +523,8 @@ std::optional<std::string> unmodeled_conversion(CXCursor function) {
     return std::nullopt;
 }
 
-MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Refinement>& known) {
+MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Refinement>& known,
+                               std::optional<CXCursor> stated) {
     MemberStanding standing;
     const bool constructor = clang_getCursorKind(cursor) == CXCursor_Constructor;
     const bool destructor = clang_getCursorKind(cursor) == CXCursor_Destructor;
@@ -563,14 +565,27 @@ MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Ref
                              "CLASS-015)";
         return standing;
     }
-    const CXCursorKind parent = clang_getCursorKind(clang_getCursorSemanticParent(cursor));
-    if (parent == CXCursor_ClassTemplate || parent == CXCursor_ClassTemplatePartialSpecialization) {
-        standing.rejection = "it is a member of a class template, whose contract would have to be checked at every "
-                             "specialization of the class, which nothing forces here (SPEC.md CLASS-015)";
+    // The contract of a member of a class template is a claim about each of
+    // its specializations (SPEC.md TEMPLATE-001): the pattern itself is no
+    // function a program runs.
+    if (in_class_template(cursor)) {
+        standing.rejection = "it is a member of a class template, whose contract is checked at each specialization "
+                             "of the class and not for the template itself (SPEC.md TEMPLATE-001)";
         return standing;
     }
-    const CXCursorKind lexical = clang_getCursorKind(clang_getCursorLexicalParent(cursor));
-    if (lexical != CXCursor_StructDecl && lexical != CXCursor_ClassDecl && lexical != CXCursor_UnionDecl) {
+    // What overrides a virtual member, and what a destructor destroys, are read
+    // from the class's declaration, which an instantiated class does not show.
+    if (clang_Cursor_isNull(clang_getSpecializedCursorTemplate(cursor)) == 0 &&
+        (destructor || clang_CXXMethod_isVirtual(cursor) != 0)) {
+        standing.rejection = std::string("it is a ") + (destructor ? "destructor" : "virtual member function") +
+                             " of a class template, and what " +
+                             (destructor ? "a specialization of the class destroys" : "overrides it") +
+                             " is not enumerated (SPEC.md CLASS-005, CLASS-015, CLASS-016)";
+        return standing;
+    }
+    const CXCursorKind lexical = clang_getCursorKind(clang_getCursorLexicalParent(stated.value_or(cursor)));
+    if (lexical != CXCursor_StructDecl && lexical != CXCursor_ClassDecl && lexical != CXCursor_UnionDecl &&
+        lexical != CXCursor_ClassTemplate && lexical != CXCursor_ClassTemplatePartialSpecialization) {
         standing.rejection = "its contract is stated on a definition outside its class; a member function's contract "
                              "is stated on its declaration in the class, and the definition inherits it (SPEC.md "
                              "CONTRACT-005, CLASS-008)";
