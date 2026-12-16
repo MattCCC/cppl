@@ -296,8 +296,13 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
             return std::unexpected("delegated construction: " + target_plan.error());
         if (target_plan->initialized.size() != receiver.leaves.size())
             return std::unexpected("the delegated initialization summary has a different receiver domain");
-        plan.delegated_initialized = std::move(target_plan->initialized);
-        plan.initialized = plan.delegated_initialized;
+        plan.initialized = std::move(target_plan->initialized);
+        ConstructionStep action;
+        action.at = construction;
+        action.subobject_call = construction;
+        for (std::size_t i = 0; i < plan.initialized.size(); ++i)
+            action.receiver_embedding.emplace_back(i, plan.initialized[i]);
+        plan.steps.push_back(std::move(action));
         // The target may leave some scalar members indeterminate. Only the
         // normal-return summary of the target is assumed at the start of this
         // constructor's body. This body's own writes may extend the final
@@ -335,14 +340,17 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
         std::vector<std::size_t> positions;
     };
     std::vector<BasePlan> bases;
+    std::size_t empty_calls = 0;
     std::vector<bool> explicit_field(fields.size(), false);
     for (const auto& base : parts->bases) {
         auto positions = bridge::base_positions(base.type, record);
         if (!positions || positions->size() != record_fields(base.type).size())
             return std::unexpected("an explicit base has no exact receiver-field embedding");
         if (positions->empty()) {
-            if (base.provided)
-                return std::unexpected("a provided empty base has no ordered receiver embedding");
+            if (base.provided) {
+                ++empty_calls;
+                continue;
+            }
             const auto list = aggregates::braced_list(base.value);
             if (!base.value_initialized && (clang_Cursor_isNull(list) || !children_of(list).empty()))
                 return std::unexpected("an empty base initializer is not an empty aggregate list");
@@ -356,65 +364,110 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
         }
         bases.push_back(BasePlan{&base, std::move(*positions)});
     }
-    for (std::size_t index = 0; index < fields.size(); ++index) {
+    // CLASS-019. Constructor parameters for the receiver are in the target's
+    // leaf order. A base renumbers its fields, a member adds one path step.
+    const auto append_call = [&](CXCursor construction, CXType type, const std::vector<std::size_t>& positions,
+                                 bool member) -> std::expected<void, std::string> {
+        if (member && positions.size() != 1)
+            return std::unexpected("a member construction has no unique field");
+        const auto target = clang_getCursorReferenced(construction);
+        const auto target_definition = clang_getCursorDefinition(target);
+        if (clang_Cursor_isNull(target_definition) || !signature.verified ||
+            !std::ranges::contains(*signature.verified, physical_offset(clang_getCanonicalCursor(target))))
+            return std::unexpected(member ? "a member constructor must have a verified local definition"
+                                          : "a provided base constructor must have a verified local definition");
+        auto subobject = receiver_of(target, refinements);
+        if (!subobject || !clang_equalTypes(clang_getCanonicalType(clang_getCursorType(subobject->record)), type))
+            return std::unexpected("the provided subobject constructor has a different receiver type");
+        const int count = clang_Cursor_getNumArguments(construction);
+        if (count < 0 || count != clang_Cursor_getNumArguments(target) || count > 256)
+            return std::unexpected("the subobject constructor's arguments are not resolved");
+        ArgumentScan scan{.owner = definition, .unsafe = unsafe_effects};
+        for (int i = 0; i < count; ++i) {
+            if (std::optional<std::string> refused =
+                    argument_refusal(construction, target, static_cast<unsigned>(i), scan, 0))
+                return std::unexpected(
+                    "a subobject constructor argument may access the receiver or have an effect: " + *refused +
+                    " (SPEC.md CLASS-019)");
+        }
+        auto target_plan = plan_construction(target_definition, *subobject, delegation_depth + 1);
+        if (!target_plan || target_plan->initialized.size() != subobject->leaves.size())
+            return std::unexpected("the subobject constructor's initialization summary is unresolved");
+        ConstructionStep call;
+        call.at = construction;
+        call.subobject_call = construction;
+        std::vector<bool> mapped(receiver.leaves.size(), false);
+        for (std::size_t i = 0; i < subobject->leaves.size(); ++i) {
+            const auto& leaf = subobject->leaves[i];
+            auto path = leaf.path;
+            if (member) {
+                path.insert(path.begin(), PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(positions.front())});
+            } else {
+                if (path.empty() || path.front().kind != PlaceStep::Kind::Field ||
+                    path.front().index >= positions.size())
+                    return std::unexpected("a subobject receiver leaf has no field embedding");
+                path.front().index = static_cast<std::uint32_t>(positions[path.front().index]);
+            }
+            const auto at = receiver.leaf_at(path);
+            if (!at || mapped[*at] || plan.initialized[*at] ||
+                !same_modeled_value(receiver.leaves[*at].type, leaf.type) ||
+                receiver.leaves[*at].type.refinements != leaf.type.refinements)
+                return std::unexpected("a subobject receiver leaf has no unique typed enclosing storage");
+            mapped[*at] = true;
+            const bool ready = target_plan->initialized[i];
+            call.receiver_embedding.emplace_back(*at, ready);
+            plan.initialized[*at] = ready;
+        }
+        for (std::size_t i = 0; i < receiver.leaves.size(); ++i) {
+            const auto& path = receiver.leaves[i].path;
+            if (!path.empty() && path.front().kind == PlaceStep::Kind::Field &&
+                std::ranges::contains(positions, path.front().index) && !mapped[i])
+                return std::unexpected("the subobject constructor receiver omits a tracked leaf");
+        }
+        plan.steps.push_back(std::move(call));
+        return {};
+    };
+    // Empty bases still run code. Place them in declaration order before
+    // the next nonempty base or the first direct member, even for an object
+    // with no scalar leaves at all.
+    std::vector<std::pair<std::size_t, const BaseInitializer*>> empty;
+    if (empty_calls != 0) {
+        std::size_t next = 0;
+        for (const auto type : bridge::decomposed_bases(record)) {
+            const auto positions = bridge::base_positions(type, record);
+            if (!positions)
+                return std::unexpected("the direct bases have no exact construction order");
+            if (!positions->empty()) {
+                for (const auto at : *positions)
+                    if (at != next++)
+                        return std::unexpected("the direct bases have overlapping or unordered storage");
+                continue;
+            }
+            for (const auto& init : parts->bases)
+                if (init.provided && clang_equalTypes(init.type, type))
+                    empty.emplace_back(next, &init);
+        }
+        if (empty.size() != empty_calls || next > fields.size())
+            return std::unexpected("an empty base has no unique construction position");
+    }
+    for (std::size_t index = 0; index <= fields.size(); ++index) {
+        for (const auto& [position, init] : empty) {
+            if (position == index) {
+                if (auto added = append_call(*init->provided, init->type, {}, false); !added)
+                    return std::unexpected(added.error());
+            }
+        }
+        if (index == fields.size())
+            break;
         if (explicit_field[index]) {
             const auto base = std::ranges::find_if(
                 bases, [&](const BasePlan& candidate) { return candidate.positions.front() == index; });
             if (base == bases.end())
                 continue; // remaining fields of this base
             if (base->written->provided) {
-                const auto construction = *base->written->provided;
-                const auto target = clang_getCursorReferenced(construction);
-                const auto target_definition = clang_getCursorDefinition(target);
-                if (clang_Cursor_isNull(target_definition) || !signature.verified ||
-                    !std::ranges::contains(*signature.verified, physical_offset(clang_getCanonicalCursor(target))))
-                    return std::unexpected("a provided base constructor must have a verified local definition");
-                auto base_receiver = receiver_of(target, refinements);
-                if (!base_receiver ||
-                    !clang_equalTypes(clang_getCanonicalType(clang_getCursorType(base_receiver->record)),
-                                      base->written->type))
-                    return std::unexpected("the provided base constructor has a different receiver type");
-                const int count = clang_Cursor_getNumArguments(construction);
-                if (count < 0 || count != clang_Cursor_getNumArguments(target) || count > 256)
-                    return std::unexpected("the base constructor's arguments are not resolved");
-                ArgumentScan scan{.owner = definition, .unsafe = unsafe_effects};
-                for (int i = 0; i < count; ++i) {
-                    if (std::optional<std::string> refused =
-                            argument_refusal(construction, target, static_cast<unsigned>(i), scan, 0))
-                        return std::unexpected(
-                            "a base constructor argument may access the receiver or have an effect: " + *refused +
-                            " (SPEC.md CLASS-019)");
-                }
-                auto target_plan = plan_construction(target_definition, *base_receiver, delegation_depth + 1);
-                if (!target_plan || target_plan->initialized.size() != base_receiver->leaves.size())
-                    return std::unexpected("the base constructor's initialization summary is unresolved");
-                ConstructionStep call;
-                call.at = base->written->value;
-                call.base_call = construction;
-                std::vector<bool> mapped(receiver.leaves.size(), false);
-                for (std::size_t i = 0; i < base_receiver->leaves.size(); ++i) {
-                    const auto& leaf = base_receiver->leaves[i];
-                    auto path = leaf.path;
-                    if (path.empty() || path.front().kind != PlaceStep::Kind::Field ||
-                        path.front().index >= base->positions.size())
-                        return std::unexpected("a base receiver leaf has no field embedding");
-                    path.front().index = static_cast<std::uint32_t>(base->positions[path.front().index]);
-                    const auto at = receiver.leaf_at(path);
-                    if (!at || mapped[*at] || !same_modeled_value(receiver.leaves[*at].type, leaf.type) ||
-                        receiver.leaves[*at].type.refinements != leaf.type.refinements)
-                        return std::unexpected("a base receiver leaf has no unique typed enclosing storage");
-                    mapped[*at] = true;
-                    const bool ready = target_plan->initialized[i];
-                    call.receiver_embedding.emplace_back(*at, ready);
-                    plan.initialized[*at] = ready;
-                }
-                for (std::size_t i = 0; i < receiver.leaves.size(); ++i) {
-                    const auto& path = receiver.leaves[i].path;
-                    if (!path.empty() && path.front().kind == PlaceStep::Kind::Field &&
-                        std::ranges::contains(base->positions, path.front().index) && !mapped[i])
-                        return std::unexpected("the base constructor receiver omits a tracked leaf");
-                }
-                plan.steps.push_back(std::move(call));
+                if (auto added = append_call(*base->written->provided, base->written->type, base->positions, false);
+                    !added)
+                    return std::unexpected(added.error());
                 continue;
             }
             const auto model =
@@ -461,6 +514,14 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
             return clang_equalCursors(member.field, field) != 0;
         });
         if (written != parts->members.end()) {
+            const auto type = clang_getCanonicalType(clang_getCursorType(field));
+            if (type.kind == CXType_Record) {
+                if (const auto ctor = provided_construction(written->value)) {
+                    if (auto added = append_call(*ctor, type, {index}, true); !added)
+                        return std::unexpected(added.error());
+                    continue;
+                }
+            }
             // A member of class or array type a braced list initializes takes
             // each of its leaves from the list as a local of its type does: an
             // element, a default member initializer or the zero of its type.
@@ -578,18 +639,18 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
     return plan;
 }
 
-// A same-object delegating constructor call uses the ordinary verified-call
+// Every constructor call on enclosing storage uses the ordinary verified-call
 // protocol. Old receiver slots are storage placeholders (not reads), the
 // target's CallEffects provide new versions, and the continuation begins
 // only on normal return. Bind each initialization flag after the call so
 // the existing read and return checks see exactly the lifetime transition.
-std::optional<Expr> BodyLowering::lower_base_construction(const ConstructionPlan& plan, std::size_t step,
+std::optional<Expr> BodyLowering::lower_subobject_construction(const ConstructionPlan& plan, std::size_t step,
                                                           const std::vector<CXCursor>& statements,
                                                           const Locals& locals) {
     const auto* action = step < plan.steps.size() ? &plan.steps[step] : nullptr;
-    if (!signature.receiver || action == nullptr || !action->base_call)
-        return reject("a base construction step has no resolved receiver");
-    const auto construction = *action->base_call;
+    if (!signature.receiver || action == nullptr || !action->subobject_call)
+        return reject("a subobject construction step has no resolved receiver");
+    const auto construction = *action->subobject_call;
     const auto target = clang_getCursorReferenced(construction);
     const auto& receiver = *signature.receiver;
     Locals after = locals;
@@ -597,22 +658,22 @@ std::optional<Expr> BodyLowering::lower_base_construction(const ConstructionPlan
     call.callee_usr = take(clang_getCursorUSR(target));
     call.callee_name = qualified_name_of(target);
     if (call.callee_usr.empty())
-        return reject("a base constructor has no resolved symbol");
+        return reject("a subobject constructor has no resolved symbol");
     std::vector<std::size_t> flags;
     std::vector<std::size_t> entries;
     for (const auto& [leaf, ready] : action->receiver_embedding) {
         if (leaf >= receiver.leaves.size())
-            return reject("a base constructor names an invalid receiver leaf");
+            return reject("a subobject constructor names an invalid receiver leaf");
         const auto entry = find_local(locals, receiver.record, receiver.leaves[leaf].path);
         if (!entry || *entry >= after.size() || std::ranges::contains(entries, *entry))
-            return reject("a base constructor does not name unique uninitialized storage");
+            return reject("a subobject constructor does not name unique uninitialized storage");
         auto& member = after[*entry];
         if (member.assigned || member.destroyed || !member.initialization)
-            return reject("a base constructor does not name unique uninitialized storage");
+            return reject("a subobject constructor does not name unique uninitialized storage");
         const auto flag = *member.initialization;
         entries.push_back(*entry);
         if (flag >= after.size() || !after[flag].tracks_initialization || std::ranges::contains(flags, flag))
-            return reject("a base constructor has an invalid initialization flag");
+            return reject("a subobject constructor has an invalid initialization flag");
         Expr place;
         place.type = member.type;
         place.location = presumed_location(clang_getCursorLocation(construction));
@@ -633,7 +694,7 @@ std::optional<Expr> BodyLowering::lower_base_construction(const ConstructionPlan
     }
     const int count = clang_Cursor_getNumArguments(construction);
     if (count < 0 || count != clang_Cursor_getNumArguments(target))
-        return reject("a base constructor's arguments differ from the resolved declaration");
+        return reject("a subobject constructor's arguments differ from the resolved declaration");
     for (int i = 0; i < count; ++i) {
         const auto argument = clang_Cursor_getArgument(construction, static_cast<unsigned>(i));
         auto value =
@@ -641,7 +702,7 @@ std::optional<Expr> BodyLowering::lower_base_construction(const ConstructionPlan
                 ? lower_default_argument(construction, target, static_cast<unsigned>(i), argument, signature, 0)
                 : runtime_value(build_expression(argument, signature, locals, 0, false), signature.clause);
         if (const auto* unsupported = std::get_if<Unsupported>(&value.node))
-            return reject("an unmodeled base constructor argument: " + unsupported->reason);
+            return reject("an unmodeled subobject constructor argument: " + unsupported->reason);
         call.arguments.push_back(std::move(value));
     }
     auto body = owing_objects(after, construction, [&](const Locals& settled) {
@@ -656,98 +717,16 @@ std::optional<Expr> BodyLowering::lower_base_construction(const ConstructionPlan
     value.type = convert_type(clang_getCursorResultType(target));
     value.location = presumed_location(clang_getCursorLocation(construction));
     value.node = std::move(call);
-    return bind(next_version++, anonymous_place("base subobject construction"), std::move(value), std::move(*body),
-                construction);
-}
-
-std::optional<Expr> BodyLowering::lower_delegation(const ConstructionPlan& plan,
-                                                   const std::vector<CXCursor>& statements, const Locals& locals) {
-    if (!signature.receiver || !plan.delegation ||
-        plan.delegated_initialized.size() != signature.receiver->leaves.size())
-        return reject("delegating construction has no resolved receiver initialization summary");
-    const auto construction = *plan.delegation;
-    const auto target = clang_getCursorReferenced(construction);
-    Locals after = locals;
-    Call call;
-    call.callee_usr = take(clang_getCursorUSR(target));
-    call.callee_name = qualified_name_of(target);
-    if (call.callee_usr.empty())
-        return reject("the delegated constructor has no resolved symbol");
-    std::vector<std::size_t> flags;
-    const auto& receiver = *signature.receiver;
-    for (std::size_t i = 0; i < receiver.leaves.size(); ++i) {
-        const auto& leaf = receiver.leaves[i];
-        const auto entry = find_local(locals, receiver.record, leaf.path);
-        if (!entry || *entry >= after.size())
-            return reject("the delegated receiver does not designate uninitialized object storage");
-        auto& member = after[*entry];
-        if (member.assigned || member.destroyed || !member.initialization)
-            return reject("the delegated receiver does not designate uninitialized object storage");
-        const auto flag = *member.initialization;
-        if (flag >= after.size() || !after[flag].tracks_initialization || std::ranges::contains(flags, flag))
-            return reject("the delegated receiver has an invalid initialization flag");
-        Expr place;
-        place.type = member.type;
-        place.location = presumed_location(clang_getCursorLocation(construction));
-        place.node = PlaceRef{member.version, place_of(locals, *entry)};
-        call.arguments.push_back(std::move(place));
-        const auto version = next_version++;
-        call.effects.push_back(CallEffect{static_cast<std::uint32_t>(i), version, member.type});
-        member.version = version;
-        member.assigned = plan.delegated_initialized[i];
-        member.left_by_constructor = !member.assigned;
-        // A target's normal return establishes the new value and flag only
-        // for its guaranteed initialized leaves. Other receiver slots remain
-        // indeterminate and cannot supply a read or a refinement premise.
-        if (member.assigned) {
-            valid_versions.insert(version);
-            after[flag].version = next_version++;
-            flags.push_back(flag);
-        } else {
-            member.refinement_owed.reset();
-        }
-    }
-    const int count = clang_Cursor_getNumArguments(construction);
-    if (count < 0 || count != clang_Cursor_getNumArguments(target))
-        return reject("the delegated constructor's arguments changed during lowering");
-    for (int i = 0; i < count; ++i) {
-        const auto argument = clang_Cursor_getArgument(construction, static_cast<unsigned>(i));
-        // The plan already established the pure scalar argument shape. Read
-        // the original scope, not the receiver's post-construction versions.
-        auto value =
-            is_default_argument(argument)
-                ? lower_default_argument(construction, target, static_cast<unsigned>(i), argument, signature, 0)
-                : runtime_value(build_expression(argument, signature, locals, 0, false), signature.clause);
-        if (const auto* unsupported = std::get_if<Unsupported>(&value.node))
-            return reject("a delegated argument cannot be represented: " + unsupported->reason);
-        call.arguments.push_back(std::move(value));
-    }
-    auto body = owing_objects(after, construction, [&](const Locals& settled) {
-        return lower_statements(Continuation{nullptr, &statements, 0}, settled, 0);
-    });
-    if (!body)
-        return std::nullopt;
-    for (const auto flag : std::ranges::reverse_view(flags)) {
-        body = bind(after[flag].version, place_of(after, flag), boolean_literal(true, construction), std::move(*body),
-                    construction, boolean_type());
-    }
-    Expr value;
-    value.type = convert_type(clang_getCursorResultType(target));
-    value.location = presumed_location(clang_getCursorLocation(construction));
-    value.node = std::move(call);
-    return bind(next_version++, anonymous_place("delegating construction"), std::move(value), std::move(*body),
+    return bind(next_version++, anonymous_place("subobject construction"), std::move(value), std::move(*body),
                 construction);
 }
 
 // Each initialization the plan makes, from `step` on, then the body.
 std::optional<Expr> BodyLowering::lower_construction(const ConstructionPlan& plan, std::size_t step,
                                                      const std::vector<CXCursor>& statements, const Locals& locals) {
-    if (plan.delegation) {
-        if (step != 0 || !plan.steps.empty())
-            return reject("malformed delegating construction plan");
-        return lower_delegation(plan, statements, locals);
-    }
-    if (step == 0) {
+    if (plan.delegation && (plan.steps.size() != 1 || !plan.steps.front().subobject_call || step > 1))
+        return reject("malformed delegating construction plan");
+    if (step == 0 && !plan.delegation) {
         if (std::optional<std::string> refused = default_initialized_member(plan, locals)) {
             return reject(std::move(*refused));
         }
@@ -756,8 +735,8 @@ std::optional<Expr> BodyLowering::lower_construction(const ConstructionPlan& pla
         return lower_statements(Continuation{nullptr, &statements, 0}, locals, 0);
     }
     const ConstructionStep& initialization = plan.steps[step];
-    if (initialization.base_call)
-        return lower_base_construction(plan, step, statements, locals);
+    if (initialization.subobject_call)
+        return lower_subobject_construction(plan, step, statements, locals);
     if (!signature.receiver.has_value()) {
         return reject("a constructor's implicit object is not one this implementation models");
     }
