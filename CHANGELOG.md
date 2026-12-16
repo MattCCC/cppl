@@ -25,7 +25,9 @@ the only assurance for production code (`README.md`, "Status").
 
 - Mathematical collections `@Seq<T>`, `@Set<T>` and `@Map<K, V>` with `size`,
   `at` and `contains`, finiteness, membership of their elements and extensional
-  equality (`SPEC.md` CXXTYPE-006, CXXTYPE-015, CXXTYPE-016).
+  equality (`SPEC.md` CXXTYPE-006, CXXTYPE-015, CXXTYPE-016). Symmetry, transitivity, transfer of
+  elements and values, and other consequences of several quantified equalities are found
+  automatically.
 - Induction over `@N`, in both forms, and measures of `@N` (INDUCT-001,
   TERMINATION-008). The kernel gains the guarded form of its induction rule and the
   observation at a key (RFC 0036): `cppl-kernel-0.17.0` and `cppl-core-0.17.0`. Evidence,

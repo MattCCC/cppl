@@ -116,12 +116,14 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
         // conjunction is searched within the same bounds as on its own,
         // and a failing one still ends the search at its first side.
         const auto budget =
-            std::tuple{splits_, selection_splits_, implied_premises_, witness_attempts_, quantified_attempts_};
+            std::tuple{splits_, selection_splits_, implied_premises_, witness_attempts_, quantified_attempts_,
+                       instance_searches_, instanced_goals_};
         const auto cases = std::tuple{boolean_budget_.splits, boolean_budget_.restated};
         auto left = prove(*conjunction->left);
         if (!left)
             return std::nullopt;
-        std::tie(splits_, selection_splits_, implied_premises_, witness_attempts_, quantified_attempts_) = budget;
+        std::tie(splits_, selection_splits_, implied_premises_, witness_attempts_, quantified_attempts_,
+                 instance_searches_, instanced_goals_) = budget;
         if (cases != std::tuple{boolean_budget_.splits, boolean_budget_.restated} &&
             cases_given_back_ < kMaxCasesGivenBack) {
             ++cases_given_back_;
@@ -157,6 +159,10 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
         return assumed;
     if (std::holds_alternative<k::Eq>(goal.node) && definitional(goal))
         return k::ProofTerm::reflexivity();
+    // What the quantified equalities in scope state of the goal's own terms.
+    if (auto instanced = by_ground_instances(goal)) {
+        return instanced;
+    }
     // Opening an irrelevant existential can exhaust search without
     // proving anything. Try it as a bounded strategy, not as a mandatory
     // decision which suppresses all other proof constructors on failure.

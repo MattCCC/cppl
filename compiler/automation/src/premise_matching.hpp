@@ -229,4 +229,137 @@ inline std::vector<k::Term> candidates(const k::Context& context, std::span<cons
     return found;
 }
 
+inline constexpr std::size_t kMaxTriggers = 8;
+inline constexpr std::size_t kMaxTuples = 8;
+
+// An element of a collection or an array, or a call: what a quantified fact is
+// instantiated at, as arithmetic on it is not.
+inline bool is_application(const k::Term& term) {
+    return std::holds_alternative<k::Element>(term.node) || std::holds_alternative<k::Call>(term.node);
+}
+
+// Whether `term` names one of the `arity` innermost variables.
+inline bool names_quantified(const k::Term& term, std::size_t arity, Budget& budget) {
+    if (!budget.visit())
+        return false;
+    if (const auto* variable = std::get_if<k::Var>(&term.node))
+        return variable->index.value < arity;
+    return std::visit(
+        [&](const auto& node) {
+            if constexpr (requires { node.arguments; }) {
+                return std::ranges::any_of(
+                    node.arguments, [&](const k::Term& child) { return names_quantified(child, arity, budget); });
+            } else {
+                return false;
+            }
+        },
+        term.node);
+}
+
+// Whether `proposition` is a quantifier under any number of guards.
+inline bool leads_to_quantifier(const k::Proposition& proposition) {
+    const k::Proposition* body = &proposition;
+    while (const auto* guard = std::get_if<k::Implies>(&body->node))
+        body = &*guard->conclusion;
+    return std::holds_alternative<k::Forall>(body->node);
+}
+
+inline void applications(const k::Term& term, std::vector<const k::Term*>& found, std::size_t limit, Budget& budget) {
+    if (found.size() >= limit || !budget.visit())
+        return;
+    if (is_application(term) &&
+        std::ranges::none_of(found, [&](const k::Term* known) { return *known == term; })) {
+        found.push_back(&term);
+    }
+    std::visit(
+        [&](const auto& node) {
+            if constexpr (requires { node.arguments; }) {
+                for (const auto& child : node.arguments)
+                    applications(child, found, limit, budget);
+            }
+        },
+        term.node);
+}
+
+// The applications `proposition` names outside every quantifier, the premises of
+// its implications included.
+inline void ground_terms(const k::Proposition& proposition, std::vector<const k::Term*>& found, Budget& budget) {
+    if (found.size() >= kMaxTerms || !budget.visit())
+        return;
+    std::visit(
+        [&](const auto& node) {
+            if constexpr (requires { node.lhs; }) {
+                applications(node.lhs, found, kMaxTerms, budget);
+                applications(node.rhs, found, kMaxTerms, budget);
+            } else if constexpr (requires { node.left; }) {
+                ground_terms(*node.left, found, budget);
+                ground_terms(*node.right, found, budget);
+            } else if constexpr (requires { node.premise; }) {
+                ground_terms(*node.conclusion, found, budget);
+                ground_terms(*node.premise, found, budget);
+            }
+        },
+        proposition.node);
+}
+
+// The argument tuples, the outermost binder's first, at which the applications
+// `premise` is about under its quantifiers and guards are terms of `terms`. Each
+// names every quantified variable, so each gives one ground instance.
+inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& context, std::span<const k::Type> scope,
+                                                         const k::Proposition& premise,
+                                                         std::span<const k::Term* const> terms) {
+    const k::Proposition* body = &premise;
+    std::vector<k::Type> quantified;
+    while (true) {
+        if (const auto* universal = std::get_if<k::Forall>(&body->node)) {
+            if (quantified.size() >= kMaxQuantifiers)
+                return {};
+            quantified.push_back(universal->binder);
+            body = &*universal->body;
+        } else if (leads_to_quantifier(*body)) {
+            body = &*std::get<k::Implies>(body->node).conclusion;
+        } else {
+            break;
+        }
+    }
+    Budget budget;
+    // The conclusion's applications first, then those of the guards.
+    std::vector<const k::Term*> triggers;
+    ground_terms(*body, triggers, budget);
+    std::erase_if(triggers, [&](const k::Term* term) { return !names_quantified(*term, quantified.size(), budget); });
+    if (triggers.size() > kMaxTriggers)
+        triggers.resize(kMaxTriggers);
+
+    std::vector<std::vector<k::Term>> found;
+    const auto offer = [&](const Bindings& bindings) {
+        std::vector<k::Term> arguments;
+        for (std::size_t position = 0; position < quantified.size(); ++position) {
+            const k::Term& argument = *bindings[quantified.size() - 1 - position];
+            const auto type = k::type_of(context, scope, argument);
+            if (!type || *type != quantified[position])
+                return;
+            arguments.push_back(argument);
+        }
+        if (!std::ranges::contains(found, arguments))
+            found.push_back(std::move(arguments));
+    };
+    const auto combine = [&](const auto& self, std::size_t at, const Bindings& bindings) -> void {
+        if (std::ranges::none_of(bindings, [](const k::Term* bound) { return bound == nullptr; })) {
+            offer(bindings);
+            return;
+        }
+        for (std::size_t next = at; next < triggers.size(); ++next) {
+            for (const k::Term* term : terms) {
+                if (found.size() >= kMaxTuples || !budget.attempt())
+                    return;
+                Bindings extended = bindings;
+                if (match(*triggers[next], *term, extended, budget) && extended != bindings)
+                    self(self, next + 1, extended);
+            }
+        }
+    };
+    combine(combine, 0, Bindings(quantified.size(), nullptr));
+    return found;
+}
+
 } // namespace cppl::automation::premise_matching

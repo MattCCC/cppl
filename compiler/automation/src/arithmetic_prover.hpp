@@ -100,6 +100,12 @@ struct Rewrite {
     k::Proposition motive;
 };
 
+// An instance of a premise in scope, with its evidence at the leaf.
+struct GroundInstance {
+    k::Proposition proposition;
+    k::ProofTerm evidence;
+};
+
 class Prover {
   public:
     Prover(Refuter& refuter, bool rewriting, bool decided_first, std::optional<std::size_t> induction_at = std::nullopt)
@@ -123,6 +129,15 @@ class Prover {
                                            unsigned depth, bool exact);
 
     std::optional<k::ProofTerm> by_product_sign(const k::Proposition& goal);
+
+    std::optional<k::ProofTerm> discharged(const k::Proposition& guard) const;
+
+    std::optional<GroundInstance> instance_of(const k::Proposition& proposition, k::ProofTerm evidence,
+                                              const std::vector<k::Term>& arguments);
+
+    std::vector<GroundInstance> ground_instances(const k::Proposition& goal);
+
+    std::optional<k::ProofTerm> by_ground_instances(const k::Proposition& goal);
 
     std::optional<k::ProofTerm> by_operand_cases(const k::Proposition& goal);
 
@@ -225,6 +240,9 @@ class Prover {
     std::size_t operand_depth_ = 0;
     std::size_t quantified_attempts_ = 0;
     std::size_t quantified_open_ = 0;
+    std::size_t instance_rounds_ = 0;
+    std::size_t instance_searches_ = 0;
+    std::size_t instanced_goals_ = 0;
     std::size_t existential_attempts_ = 0;
     std::size_t existential_open_ = 0;
     DecidedBudget decided_;

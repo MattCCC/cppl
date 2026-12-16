@@ -1002,6 +1002,7 @@ operator-call-static-refused	clang/src/call_objects.cpp	if (clang_getCursorKind(
 law-proposition-effect-refused	compiler/elaboration/src/elaborate.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
 proof-proposition-effect-refused	clang/src/formal.cpp	if (std::optional<std::string> effect = specification_effect(child)) {	if (std::optional<std::string> effect = std::optional<std::string>{}) {	^negative_specification_admissibility$
 proof-proposition-effect-named	compiler/elaboration/src/elaborate_contracts.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
+ground-instances-hook	compiler/automation/src/arithmetic.cpp	if (auto instanced = by_ground_instances(goal)) {	if (auto instanced = std::optional<k::ProofTerm>{}) {	^e2e_integer_domains$
 nonlinear-hook	compiler/automation/src/arithmetic.cpp	if (auto products = rewriting_ ? std::nullopt : nonlinear_evidence(refuter_, binders_, *facts(), goal)) {	if (auto products = std::optional<k::ProofTerm>{}) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
 nonlinear-square-split	compiler/automation/src/nonlinear.cpp	if (u == v && first->low < 0 && first->high > 0) {	if (false) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
 nonlinear-defined	compiler/automation/src/nonlinear.cpp	return leaf.defined(goal);	return std::nullopt;	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$

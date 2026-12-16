@@ -98,8 +98,10 @@ tests:
     - tests/fixtures/equivalence/integer_domains.cpp
     - tests/fixtures/mathematical_collections.cpp
     - tests/fixtures/refinement_collection_membership.cpp
+    - tests/fixtures/collection_laws.cpp
   negative:
     - tests/negative/integer_domains.sh
+    - tests/fixtures/negative/collection_laws_claims.cpp
     - tests/fixtures/negative/twins/integer_domains.cpp
     - tests/fixtures/negative/domain_runtime_use.cpp
     - tests/fixtures/negative/domain_implicit_conversion.cpp
