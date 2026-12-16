@@ -309,3 +309,101 @@ Print Assumptions captured_context_revision_admitted.
 Print Assumptions captured_context_revision_mutations_refused.
 Print Assumptions captured_context_revision_truncation_and_append_refused.
 Print Assumptions captured_contextual_trace_sound.
+
+(* The resource and Context premises of the earlier captured endpoint are
+   derived by the new constructive entry and publication histories. *)
+From CppL Require Import NativePublicInputExecution NativePreparedPublication Linear.
+Import PublicInputExecution.
+Theorem captured_prepared_acceptance : forall (C : context) (M : model C)
+    w index size_limit cf pf allowed l h place gb eb budget P e L heap goal ev after copy retired,
+  run_prepared public_check_source validator_check_source checker_dispatch_source
+    C w index size_limit cf pf allowed l h place gb eb budget P e =
+    PreparedExecution L heap goal ev (PhysicalExecuted (Some (Returned after (Some copy)),Some retired)) ->
+  kernel_check_at_normal C (S (configured_depth L)) max_linear_depth check_certificate P e = true /\
+  recursive_heap_wf after /\ read_live_tree after copy = Some (prop_layout P) /\
+  read_live_tree after goal = Some (prop_layout P) /\ read_live_tree after ev = Some (evid_layout e) /\
+  trees_disjoint goal copy /\ trees_disjoint ev copy /\
+  holds (m_carrier C M) (m_interp C M) [] P /\
+  physical_fully_retired retired /\ physical_wf l h retired.
+Proof. intros. eapply prepared_acceptance_refines; eauto. Qed.
+Theorem captured_prepared_contextual_publication : forall before input_slot later output_slot hops output_handle
+    w index size_limit cf pf allowed l h place gb eb budget P e C' Q,
+  PreparedPublication.run_contextual captured_revision_context_source captured_acceptance_handle_source
+    public_check_source validator_check_source checker_dispatch_source before input_slot later output_slot hops output_handle
+    w index size_limit cf pf allowed l h place gb eb budget P e = Some (C',Q) ->
+  forall M : model C', Q = P /\ holds (m_carrier C' M) (m_interp C' M) [] Q.
+Proof. intros. eapply PreparedPublication.contextual_prepared_sound; eauto. Qed.
+Print Assumptions captured_prepared_acceptance.
+Print Assumptions captured_prepared_contextual_publication.
+
+(* Source-bound public statement trace: the model's actual intermediate
+   states, not a reconstruction from a successful abstract judgement. *)
+Theorem captured_public_instruction_states : forall C L allowed l h place heap goal evidence P e events raw,
+  physical_source_entry_trace public_check_source validator_check_source checker_dispatch_source
+    C L allowed l h place heap goal evidence P e = Some (events,raw) ->
+  Forall (fun ev => physical_event_ok l h (snd ev)) events /\
+  (exists n, (n <= 6)%nat /\ map fst events = seq 0 n) /\ raw <> Some Undefined.
+Proof. intros; eapply physical_source_trace_all_states; eauto. Qed.
+Theorem captured_public_instruction_publication : forall C L allowed l h place budget heap goal evidence P e events raw,
+  physical_source_entry_trace public_check_source validator_check_source checker_dispatch_source
+    C L allowed l h place heap goal evidence P e = Some (events,raw) ->
+  execute_physical_source public_check_source validator_check_source checker_dispatch_source
+    C L allowed l h place budget heap goal evidence P e = PhysicalExecuted (physical_scope_finish budget goal heap raw).
+Proof. intros; eapply physical_source_trace_publication_exact; eauto. Qed.
+Theorem captured_public_acceptance_trace : forall C L allowed l h place budget heap goal evidence P e after copy retired,
+  execute_physical_source public_check_source validator_check_source checker_dispatch_source
+    C L allowed l h place budget heap goal evidence P e = PhysicalExecuted (Some (Returned after (Some copy)),Some retired) ->
+  exists events frames,
+    physical_source_entry_trace public_check_source validator_check_source checker_dispatch_source
+      C L allowed l h place heap goal evidence P e = Some (events,Some (Returned frames true)) /\
+    map fst events = seq 0 6 /\ Forall (fun ev => physical_event_ok l h (snd ev)) events /\
+    retired = physical_retire frames /\ checked_recursive_copy budget goal heap = Returned after copy.
+Proof. intros; eapply physical_source_acceptance_has_trace; eauto. Qed.
+Print Assumptions captured_public_instruction_states.
+Print Assumptions captured_public_instruction_publication.
+Print Assumptions captured_public_acceptance_trace.
+
+From CppL Require Import NativeFrameSpanExecution NativeFrameAllocationStages
+  NativeAllocatorBridge NativeVectorAllocation NativeAllocatedVectorLifetime
+  NativeMemoryAccess NativeOwnedStorage.
+Theorem captured_frame_span_reads_storage : forall A abi tag (v : allocated_vector A),
+  vector_allocation_wf abi tag v ->
+  execute_frame_span_source captured_frame_buffer_source v = Some (vector_values (av_values v)).
+Proof. intros; eapply source_frame_span_exact; [exact captured_frame_buffer_admitted|eassumption]. Qed.
+Theorem captured_frame_span_element_provenance : forall A abi tag (v : allocated_vector A) rs xs i r,
+  vector_allocation_wf abi tag v -> read_frame_range v rs = Some xs -> nth_error rs i = Some r ->
+  exists x, nth_error xs i = Some x /\ current_allocation v = Some (allocated_ref_token r) /\
+    vector_read_reference (allocated_ref_element r) (av_values v) = Returned (av_values v) x.
+Proof. intros; eapply range_read_only_live; eauto. Qed.
+Theorem captured_frame_span_retires : forall A (v : allocated_vector A) r rs,
+  read_frame_range (allocated_retire v) (r::rs) = None.
+Proof. apply range_read_retired. Qed.
+Theorem captured_frame_max_count : forall abi n,
+  abi_valid abi -> allocation_fits abi n <->
+  (Z.of_nat n <= frame_max_count abi)%Z /\ (n * abi_stride abi <= abi_address_limit abi)%nat.
+Proof. intros; eapply admitted_frame_count_contract; [exact captured_frame_buffer_admitted|eassumption]. Qed.
+Theorem captured_frame_growth_intermediate : forall A abi n base tag old fresh (x : A)
+    f (s t : laid_memory A) token old_layout old_value,
+  laid_wf s -> owns (laid_heap s) old token -> laid_layout s token = Some old_layout ->
+  cells (laid_heap s) token = Some old_value ->
+  relocate_buffer abi n base tag old fresh x f s = Returned t tt ->
+  exists u, allocate_buffer abi n base tag fresh x f s = Returned u tt /\
+    laid_wf u /\ owns (laid_heap u) old token /\ cells (laid_heap u) token = Some old_value /\
+    laid_layout u token = Some old_layout /\ owns (laid_heap u) fresh (next_address (laid_heap s)) /\
+    layout_disjoint old_layout (allocation_layout abi n base tag) /\ laid_destroy old u = Returned t tt /\
+    laid_wf t /\ laid_layout t token = None /\ cells (laid_heap t) token = None.
+Proof. apply relocation_has_live_intermediate. Qed.
+Theorem captured_frame_failed_construction_cleanup : forall A abi n base tag fresh f (s u : laid_memory (option A)),
+  laid_wf s -> reserve_raw_buffer abi n base tag fresh f s = Returned u tt ->
+  exists t, laid_destroy fresh u = Returned t tt /\ laid_wf t /\
+    laid_layout t (next_address (laid_heap s)) = None /\ cells (laid_heap t) (next_address (laid_heap s)) = None /\
+    (forall i, slots (laid_heap t) i = slots (laid_heap s) i) /\
+    (forall p, cells (laid_heap t) p = cells (laid_heap s) p) /\
+    (forall p, laid_layout t p = laid_layout s p) /\ next_address (laid_heap t) = S (next_address (laid_heap s)).
+Proof. apply raw_reservation_rollback. Qed.
+Print Assumptions captured_frame_span_reads_storage.
+Print Assumptions captured_frame_span_element_provenance.
+Print Assumptions captured_frame_span_retires.
+Print Assumptions captured_frame_max_count.
+Print Assumptions captured_frame_growth_intermediate.
+Print Assumptions captured_frame_failed_construction_cleanup.
