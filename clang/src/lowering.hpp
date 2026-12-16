@@ -531,6 +531,9 @@ struct BodyLowering {
 
     // Which places a write may reach (aliasing.cpp).
     [[nodiscard]] bool may_alias(const Local& target, const Local& other) const;
+    // What replacing a payload reads after it is gone (payload_lifetimes.cpp).
+    [[nodiscard]] bool may_share(CXCursor first, CXCursor second, const Locals& locals) const;
+    [[nodiscard]] std::optional<std::string> destroyed_operand(const SumCall& call, const Locals& locals) const;
     CallEffect new_generation(Local& root, std::string reason);
     std::vector<std::size_t> invalidate_aliases(std::size_t storage, Locals& state);
     std::vector<std::size_t> invalidate_pointee_aliases(Locals& state, const std::vector<std::size_t>& handed,

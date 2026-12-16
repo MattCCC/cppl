@@ -14,4 +14,8 @@ namespace cppl::clangbridge::detail {
 // source order, outside the unsafe blocks marked with `prefix`.
 std::optional<std::string> refused_cast(CXCursor body, const std::string& prefix);
 
+// Whether `cast` is shown to convert to a type that is no reference, so what it
+// forms is a value and names no object.
+bool casts_to_value(CXCursor cast);
+
 } // namespace cppl::clangbridge::detail

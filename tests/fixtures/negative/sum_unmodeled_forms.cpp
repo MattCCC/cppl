@@ -1,9 +1,9 @@
 // SPEC: STDMODEL-003, STDMODEL-004
 // Forms whose value the model does not state, each refused where it is
-// written: a conversion of the payload from a floating-point number; a write
-// through a payload reference; a payload copied by code of the program's, or
-// holding a member that is neither a scalar nor a value made of them; and a
-// variant whose alternatives repeat a type.
+// written: a write through the payload of a payload; a payload copied by code of
+// the program's, or holding a member that is neither a scalar nor a value made
+// of them; and a variant whose alternatives repeat a type. A payload converted
+// from a floating-point number owes that it can hold the number.
 #include <optional>
 #include <variant>
 

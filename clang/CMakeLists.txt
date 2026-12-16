@@ -71,6 +71,7 @@ add_library(cppl_clang STATIC
     src/effect_steps.cpp
     src/noexcept_bodies.cpp
     src/path_markers.cpp
+    src/payload_lifetimes.cpp
     src/payload_writes.cpp
     src/exceptions.cpp
     src/thrown_objects.cpp
