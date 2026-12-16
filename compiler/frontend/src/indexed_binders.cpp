@@ -35,8 +35,7 @@ std::string written_name(const std::vector<Token>& tokens, std::size_t first, st
 } // namespace
 
 std::optional<std::vector<std::pair<std::size_t, std::size_t>>> binder_groups(
-    const std::vector<Token>& tokens, std::size_t first, std::size_t last,
-    std::span<const source::ByteSpan> defaults) {
+    const std::vector<Token>& tokens, std::size_t first, std::size_t last, std::span<const source::ByteSpan> defaults) {
     std::vector<std::pair<std::size_t, std::size_t>> groups;
     unsigned angle = 0;
     auto begin = first;
