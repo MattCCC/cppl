@@ -5,6 +5,8 @@
 #     memory safety profile keeps its claim;
 #   - a report equals itself and the report of the same compile made again, and
 #     a claim that is gone makes the comparison ask for a review, exit 1;
+#   - the reports of several units are kept in a snapshot, which is never
+#     overwritten, and compared unit by unit;
 #   - a file that is not a report, and a wrong command line, exit 2.
 set -euo pipefail
 
@@ -75,6 +77,18 @@ exits 1 "$DEV" diff after.json memory.json
 
 exits 0 "$DEV" badge after.json
 grep -q '^<svg .*</svg>$' out || fail "the badge is not one SVG element"
+
+printf '[{"id": "unit", "path": "before.json"}, {"id": "trusted", "path": "trusted.json"}]' > manifest.json
+exits 0 "$DEV" snapshot manifest.json before.snapshot
+exits 2 "$DEV" snapshot manifest.json before.snapshot
+printf '[{"id": "unit", "path": "after.json"}, {"id": "trusted", "path": "trusted.json"}]' > manifest.json
+exits 0 "$DEV" snapshot manifest.json after.snapshot
+exits 0 "$DEV" snapshot-summary after.snapshot
+[ "$(grep -c '"id": ' out)" = 2 ] || fail "the summary does not list both units"
+exits 0 "$DEV" snapshot-diff before.snapshot before.snapshot
+exits 1 "$DEV" snapshot-diff before.snapshot after.snapshot
+grep -q '"subject": "same"' out || fail "the comparison does not name the claim that is gone"
+exits 2 "$DEV" snapshot-summary after.json
 
 exits 2 "$DEV" summary one.cpp
 exits 2 "$DEV" summary no-such-file.json
