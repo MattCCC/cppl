@@ -1,10 +1,12 @@
-// SPEC: GHOST-001
-// Ghost state holds the value it is declared with, and nothing that runs may
-// write it later, so one declared without a value would hold nothing.
+// SPEC: GHOST-001, DEFINEDBEHAVIOR-010
+// A ghost declared without a value holds what C++ leaves such a local, an
+// indeterminate value, and nothing that runs may write it later, so no proof
+// may read it.
 verified unsigned empty(unsigned x)
     ensures (result == x)
 {
     ghost unsigned g;
+    ghost unsigned h = g;
     return x;
 }
 

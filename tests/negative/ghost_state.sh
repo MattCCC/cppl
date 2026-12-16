@@ -65,6 +65,7 @@ leak ghost_written 7:5 g
 leak ghost_controls_mutation 9:31 g
 leak ghost_captured 8:10 g
 leak ghost_shadows_runtime 11:16 y
+leak ghost_object_returned 12:12 entry
 
 # SPEC: ERASE-011
 # Ghost state has no runtime identity, so its address cannot be taken.
@@ -87,14 +88,27 @@ refuse ghost_verified_call \
     "ghost_verified_call.cpp:16:24: error [cppl-syntax]: the initializer of ghost 'g' calls 'next', which is not pure"
 
 # SPEC: GHOST-001, INTERACT-016, INTERACT-017
-# Ghost state is an integer or a Boolean local with a value: no class with a
-# destructor, no reference, no static, no declaration without a value.
+# Ghost state is a local value: no class whose copy or destruction runs code of
+# the program, nor one whose default member initializers have an effect or call
+# what is not pure, no reference, no static.
 refuse ghost_class_type \
-    "ghost_class_type.cpp:16:17: error [cppl-syntax]: ghost 'n' has type 'Noisy'; ghost state is an integer, a floating or a Boolean value"
+    "ghost_class_type.cpp:16:17: error [cppl-syntax]: ghost 'n' has type 'Noisy', which ghost state may not have: destroying it runs a destructor the program provides"
+refuse ghost_copy_runs_code \
+    "ghost_copy_runs_code.cpp:16:19: error [cppl-syntax]: ghost 'before' has type 'Counted', which ghost state may not have: the copy constructor of 'Counted' is user-provided"
+refuse ghost_member_initializer \
+    "ghost_member_initializer.cpp:11:23: error [cppl-syntax]: the initializer of ghost 'ticket' calls 'draw', which is not pure" \
+    "the initializer of ghost 'tally' has an increment or decrement in the default member initializer of 'count'"
 refuse ghost_reference \
     "ghost_reference.cpp:7:21: error [cppl-syntax]: ghost 'r' has type 'unsigned int &'"
 refuse ghost_static "ghost_static.cpp:7:27: error [cppl-syntax]: ghost 'g' is not a local with automatic storage"
-refuse ghost_without_value "ghost_without_value.cpp:7:20: error [cppl-syntax]: ghost 'g' is declared without a value"
+
+# SPEC: GHOST-001, DEFINEDBEHAVIOR-010
+# One declared without a value holds an indeterminate one, which no proof may
+# read; a mathematical value has no such state.
+refuse ghost_without_value \
+    "error [kernel-rejection]: an operation in verified function 'empty' is not shown to have defined behavior: read of an uninitialized local: 'g', declared without an initializer, is not shown to have been assigned on every path that reaches this read"
+refuse ghost_domain_without_value \
+    "ghost_domain_without_value.cpp:7:14: error [cppl-syntax]: ghost 'total' is declared without a value"
 
 # SPEC: GHOST-001
 # Where a ghost declaration may stand: in a verified body, directly in a block,
