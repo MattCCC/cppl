@@ -10,6 +10,7 @@
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
+#include "library_arguments.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
 #include "refinements.hpp"
@@ -172,6 +173,11 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
             member.push_back(PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(index)});
             const std::string name =
                 spelling + (path.empty() ? "" : ".") + take(clang_getCursorSpelling(fields[index]));
+            if (known != nullptr) {
+                if (const auto refined = refined_library_argument(fields[index], LibraryTemplates::Contents, *known)) {
+                    return "member '" + name + "': " + refined_template_argument_refusal(*refined);
+                }
+            }
             if (auto refused = collect_receiver_leaves(clang_getCursorType(fields[index]), fields[index], member, name,
                                                        mutable_member || clang_CXXField_isMutable(fields[index]) != 0,
                                                        known, leaves)) {

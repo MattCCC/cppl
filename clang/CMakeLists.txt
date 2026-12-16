@@ -60,6 +60,7 @@ add_library(cppl_clang STATIC
     src/intrinsics.cpp
     src/jumps.cpp
     src/library_destruction.cpp
+    src/library_arguments.cpp
     src/library_functions.cpp
     src/numeric_functions.cpp
     src/loops.cpp

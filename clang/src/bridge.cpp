@@ -16,6 +16,7 @@
 #include "dispatch.hpp"
 #include "formal.hpp"
 #include "instantiations.hpp"
+#include "library_arguments.hpp"
 #include "lowering.hpp"
 #include "objective_c.hpp"
 #include "passed_objects.hpp"
@@ -126,6 +127,7 @@ using detail::receiver_premises;
 using detail::ReceiverLeaf;
 using detail::reference_value_type;
 using detail::ReferenceModel;
+using detail::refined_library_use;
 using detail::refined_template_argument;
 using detail::refined_template_argument_refusal;
 using detail::refinement_use;
@@ -382,6 +384,9 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         if (const auto refined = refined_template_argument(function, request.selection)) {
             collector.refused_arguments.emplace_back(refined_template_argument_refusal(*refined), function);
         }
+        if (const auto refined = refined_library_use(function, request.selection.refinements)) {
+            collector.refused_arguments.emplace_back(refined_template_argument_refusal(*refined), function);
+        }
         clang_visitChildren(
             function,
             [](CXCursor cursor, CXCursor, CXClientData data) {
@@ -390,6 +395,12 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                 if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl || kind == CXCursor_DeclRefExpr ||
                     kind == CXCursor_TypeAliasDecl || kind == CXCursor_TypedefDecl) {
                     if (const auto refined = refined_template_argument(cursor, *found.selection)) {
+                        found.refused_arguments.emplace_back(refined_template_argument_refusal(*refined), cursor);
+                    }
+                }
+                if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl || kind == CXCursor_TypeAliasDecl ||
+                    kind == CXCursor_TypedefDecl || clang_isExpression(kind) != 0) {
+                    if (const auto refined = refined_library_use(cursor, found.selection->refinements)) {
                         found.refused_arguments.emplace_back(refined_template_argument_refusal(*refined), cursor);
                     }
                 }

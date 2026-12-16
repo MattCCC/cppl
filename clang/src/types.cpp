@@ -2,6 +2,7 @@
 
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
+#include "collect.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
@@ -9,6 +10,7 @@
 #include "defaulted_members.hpp"
 #include "domains.hpp"
 #include "enumerations.hpp"
+#include "library_arguments.hpp"
 #include "library_destruction.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
@@ -583,6 +585,15 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
                 // (SPEC.md 17.6). An array element's refinement is the element
                 // type's own, which is why the origin need not be a field.
                 if (known != nullptr) {
+                    // One written inside the member's type is the base type in
+                    // the specialization, and no storage here would state it.
+                    if (clang_getCursorKind(origin) == CXCursor_FieldDecl) {
+                        if (const auto refined = refined_library_argument(origin, LibraryTemplates::Contents, *known)) {
+                            model.rejection =
+                                "component '" + name + "': " + refined_template_argument_refusal(*refined);
+                            return;
+                        }
+                    }
                     auto member_refinements = refinements_of(origin, child, *known);
                     if (!member_refinements) {
                         model.rejection = "component '" + name + "' has " + member_refinements.error().message;
