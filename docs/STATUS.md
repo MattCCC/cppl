@@ -4084,22 +4084,28 @@ so that the search is linear in the sides
 
 Counterexample extraction (`SPEC.md` CEX-001, CEX-002) is a bounded search, not
 a model from a solver, and it is `PARTIAL`. For an obligation that is not
-proven, it takes the goal's leading universal quantifiers, provided each ranges
-over a machine integer, and tries for each the values 0, 1, 2, -1, -2, the
-type's minimum and maximum and their neighbours, and every literal of that type
-in the goal and its neighbours. It caps the combinations at 50,000 and the
-normalizations at 400,000. It substitutes each combination with the kernel's
-instantiation and evaluates the instance with the kernel's normalization,
-three-valued, and reports an assignment only when the instance is definitely
-false: `counterexample: the goal is false when x = 2147483647, y = 1`, by the
-source's parameter names or, where an obligation has none, by binder
-position (`compiler/automation/src/counterexample.cpp`). It is a diagnostic and
-never evidence, and it changes no verdict (`TRUST.md` §6). Missing: goals whose
-leading quantifier ranges over anything but a machine integer (a value type or
-an indexed type), quantifiers nested under a connective, an existential goal, and values
-that only a solver would find, for example ones that must satisfy several
-premises at once away from the edges. For these the search reports nothing,
-which establishes nothing.
+proven whose variables are at most 32 integers and floats, it tries for each the
+values 0, 1, 2, -1, -2, the type's minimum and maximum and their neighbours, and
+every literal of the goal and its neighbours, at most 50,000 combinations. Where
+none refutes the goal, and for every other goal, it searches through what the
+premises and the conclusion read: a variable, a member of an object or an
+element of an array is given a value only where one of them needs it. An
+equation gives its own value, two objects supposed equal are read as one, a
+premise that fails ends the choice, and the values tried first are those the
+refuter's integer assignment gives the linear premises together with the
+negation of the conclusion, which is how premises that meet only away from every
+edge are met. A nested quantifier over integers is evaluated at every value its
+own premises leave where those are at most 64, and otherwise at sixteen, which
+may refute a universal or show an existential and nothing else. Every operation
+is evaluated with the kernel's normalization, three-valued, and values are
+reported only where each premise is true and the conclusion definitely false:
+`counterexample: the goal is false when x = 2147483647, y = 1`
+(`compiler/automation/src/counterexample.cpp`, `model.cpp`). It is a diagnostic
+and never evidence, and it changes no verdict (`TRUST.md` §6). Missing: goals
+about `@Seq`, `@Set` and `@Map`, whose finiteness no value tried here shows, a
+premise that quantifies over more than 64 values or over objects, and products
+and quotients of unknowns whose values no choice above meets. For these the
+search reports nothing, which establishes nothing.
 
 Known cost: evidence reaches a side of a conjunction in scope by one
 conjunction elimination per level, each restating the conjunction it is taken

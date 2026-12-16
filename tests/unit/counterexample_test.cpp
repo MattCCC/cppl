@@ -30,6 +30,7 @@ constexpr k::IntType kI32{32, k::Signedness::Signed};
 constexpr k::IntType kU32{32, k::Signedness::Unsigned};
 constexpr k::IntType kU8{8, k::Signedness::Unsigned};
 constexpr k::IntType kI64{64, k::Signedness::Signed};
+constexpr k::IntType kZ = k::kMathInteger;
 
 k::Term var(std::uint32_t index) {
     return k::Term::variable(k::VarIndex{index});
@@ -51,6 +52,20 @@ k::Proposition holds(k::PrimOp op, k::IntType type, k::Term left, k::Term right)
 
 k::Proposition over(k::IntType type, k::Proposition body) {
     return k::Proposition::for_all(k::Type{type}, std::move(body));
+}
+
+k::Proposition some(k::IntType type, k::Proposition body) {
+    return k::Proposition::exists(k::Type{type}, std::move(body));
+}
+
+k::Proposition equal(k::IntType type, k::Term left, k::Term right) {
+    return k::Proposition::equality(k::Type{type}, std::move(left), std::move(right));
+}
+
+// No value of an i32 is refuted or shown by the few instances tried of it.
+k::Proposition undecided() {
+    return over(kI32, holds(k::PrimOp::NotEqual, kI32, prim(k::PrimOp::MulWrap, kI32, {var(0), lit(kI32, 3)}),
+                            lit(kI32, 123456789)));
 }
 
 std::optional<a::Counterexample> search(const k::Proposition& goal, const std::vector<std::string>& names = {},
@@ -213,14 +228,27 @@ CPPL_TEST(a_closed_false_goal_is_reported_without_values) {
 
 // A part the search cannot evaluate makes the goal unknown, never false.
 CPPL_TEST(what_the_search_cannot_evaluate_is_never_reported_false) {
-    // A nested quantifier, false at every instance, is not enumerated.
-    CPPL_CHECK(!search(over(kI32, k::Proposition::implication(
-                                      k::Proposition::equality(k::Type{kI32}, var(0), var(0)),
-                                      over(kI32, k::Proposition::equality(k::Type{kI32}, var(0), lit(kI32, 5))))))
-                    .has_value());
-    // A quantifier over a value type is not searched at all.
-    CPPL_CHECK(!search(k::Proposition::for_all(k::Type::value("Point", {k::Type{kI32}}), k::Proposition::falsity()))
-                    .has_value());
+    // A claim about a mathematical collection's observation at a key is not
+    // evaluated.
+    {
+        const k::Type lookup = k::Type::value("cppl:math:lookup", {k::Type{kI32}, k::Type{kI32}});
+        const k::Term observed = k::Term::element(lookup, var(0), lit(kI32, 0));
+        CPPL_CHECK(!search(k::Proposition::for_all(lookup, equal(kI32, observed, lit(kI32, 5)))).has_value());
+    }
+    // Two values with no observation that differs are not called equal.
+    {
+        const k::Type opaque = k::Type::value("Opaque", {});
+        CPPL_CHECK(
+            !search(k::Proposition::for_all(
+                        opaque, k::Proposition::for_all(opaque, k::Proposition::equality(opaque, var(1), var(0)))))
+                 .has_value());
+    }
+    // An element past the extent is not read.
+    {
+        const k::Type four = k::Type::indexed(k::Type{kI32}, 4);
+        const k::Term past = k::Term::element(four, var(0), lit(kU32, 4));
+        CPPL_CHECK(!search(k::Proposition::for_all(four, equal(kI32, past, lit(kI32, 5)))).has_value());
+    }
     // An ill-typed equality is not evaluated, though its sides would fold to
     // different literals.
     CPPL_CHECK(!search(over(kI32, k::Proposition::equality(k::Type{kI32}, lit(kU8, 1), lit(kU8, 2)))).has_value());
@@ -236,22 +264,154 @@ CPPL_TEST(what_the_search_cannot_evaluate_is_never_reported_false) {
              .has_value());
     // A disjunction with an unknown side and a false one is unknown.
     CPPL_CHECK(
-        !search(over(kI32, k::Proposition::disjunction(over(kI32, k::Proposition::falsity()),
-                                                       k::Proposition::equality(k::Type{kI32}, var(0), lit(kI32, 99)))))
-             .has_value());
+        !search(over(kI32, k::Proposition::disjunction(undecided(), equal(kI32, var(0), lit(kI32, 99))))).has_value());
     // So is a conjunction with an unknown side and a true one, and a goal
     // supposing it.
-    CPPL_CHECK(
-        !search(over(kI32, k::Proposition::implication(
-                               k::Proposition::conjunction(over(kI32, k::Proposition::falsity()),
-                                                           k::Proposition::equality(k::Type{kI32}, var(0), var(0))),
-                               k::Proposition::equality(k::Type{kI32}, var(0), lit(kI32, 99)))))
-             .has_value());
+    CPPL_CHECK(!search(over(kI32, k::Proposition::implication(
+                                      k::Proposition::conjunction(undecided(), equal(kI32, var(0), var(0))),
+                                      equal(kI32, var(0), lit(kI32, 99)))))
+                    .has_value());
     // An unknown premise with a false conclusion is unknown.
     CPPL_CHECK(
-        !search(over(kI32, k::Proposition::implication(over(kI32, k::Proposition::falsity()),
-                                                       k::Proposition::equality(k::Type{kI32}, var(0), lit(kI32, 99)))))
-             .has_value());
+        !search(over(kI32, k::Proposition::implication(undecided(), equal(kI32, var(0), lit(kI32, 99))))).has_value());
+    // An existential none of the tried values shows is unknown, not false.
+    CPPL_CHECK(!search(some(kI32, holds(k::PrimOp::Equal, kI32, prim(k::PrimOp::MulWrap, kI32, {var(0), lit(kI32, 3)}),
+                                        lit(kI32, 123456789))))
+                    .has_value());
+}
+
+// A quantifier beneath a premise or inside the conclusion is evaluated at each
+// value its own premises leave, where those are few.
+CPPL_TEST(a_nested_quantifier_is_evaluated_over_the_values_it_ranges_over) {
+    const auto below = [](k::IntType type, k::Term left, k::Term right) {
+        return holds(k::PrimOp::Less, type, std::move(left), std::move(right));
+    };
+    // forall x. x == x -> forall y. y == 5
+    {
+        const auto found =
+            search(over(kI32, k::Proposition::implication(equal(kI32, var(0), var(0)),
+                                                          over(kI32, equal(kI32, var(0), lit(kI32, 5))))),
+                   {"x", "y"});
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK_EQ(a::describe(*found), std::string("the goal is false when x = 0, y = 0"));
+    }
+    // forall n. (forall i. i < n -> i < 3) -> n == 9: the premise holds where
+    // n is at most 3, which decides it at each value of i below n.
+    {
+        const auto small =
+            over(kU32, k::Proposition::implication(below(kU32, var(0), var(1)), below(kU32, var(0), lit(kU32, 3))));
+        const auto found =
+            search(over(kU32, k::Proposition::implication(small, equal(kU32, var(0), lit(kU32, 9)))), {"n"});
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK_EQ(a::describe(*found), std::string("the goal is false when n = 0"));
+    }
+    // forall n. n > 3 -> exists i. i < n && i == 9: no i below 4 is 9.
+    {
+        const auto nine =
+            some(kU32, k::Proposition::conjunction(below(kU32, var(0), var(1)), equal(kU32, var(0), lit(kU32, 9))));
+        const auto found =
+            search(over(kU32, k::Proposition::implication(holds(k::PrimOp::Greater, kU32, var(0), lit(kU32, 3)), nine)),
+                   {"n"});
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK(found->assignments[0].value > 3 && found->assignments[0].value <= 9);
+    }
+    // The same over a converted variable and the greatest value of its type.
+    {
+        const auto wide = prim(k::PrimOp::Convert, kI64, {var(0)});
+        const auto goal =
+            some(kU8, k::Proposition::conjunction(holds(k::PrimOp::GreaterEqual, kI64, wide, lit(kI64, 250)),
+                                                  holds(k::PrimOp::Less, kU8, var(0), lit(kU8, 9))));
+        CPPL_CHECK(search(goal).has_value());
+    }
+}
+
+// Members, elements and equations: the search reads what the goal reads.
+CPPL_TEST(a_goal_over_values_with_observations_is_refuted_through_them) {
+    const k::Type point = k::Type::value("Point", {k::Type{kI32}, k::Type{kI32}});
+    const auto x = [&](k::Term subject) {
+        return k::Term::project(point, 0, std::move(subject));
+    };
+    const auto y = [&](k::Term subject) {
+        return k::Term::project(point, 1, std::move(subject));
+    };
+    // forall p: Point. False is false whatever p is.
+    {
+        const auto found = search(k::Proposition::for_all(point, k::Proposition::falsity()), {"p"});
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK_EQ(a::describe(*found), std::string("the goal is false"));
+    }
+    // forall p. p.0 == 1000 -> p.1 != 7
+    {
+        const auto found =
+            search(k::Proposition::for_all(
+                       point, k::Proposition::implication(equal(kI32, x(var(0)), lit(kI32, 1000)),
+                                                          holds(k::PrimOp::NotEqual, kI32, y(var(0)), lit(kI32, 7)))),
+                   {"p"});
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK_EQ(a::describe(*found), std::string("the goal is false when p.0 = 1000, p.1 = 7"));
+    }
+    // forall p q. q == p -> p.0 == 41 -> q.0 == 42: an equality of values makes
+    // every observation of one the same observation of the other.
+    {
+        const auto found =
+            search(k::Proposition::for_all(
+                       point, k::Proposition::for_all(
+                                  point, k::Proposition::implication(
+                                             k::Proposition::equality(point, var(0), var(1)),
+                                             k::Proposition::implication(equal(kI32, x(var(1)), lit(kI32, 41)),
+                                                                         equal(kI32, x(var(0)), lit(kI32, 42)))))),
+                   {"p", "q"});
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK_EQ(a::describe(*found), std::string("the goal is false when p.0 = 41"));
+    }
+    // The same premise makes the matching claim hold.
+    CPPL_CHECK(!search(k::Proposition::for_all(
+                           point, k::Proposition::for_all(point, k::Proposition::implication(
+                                                                     k::Proposition::equality(point, var(0), var(1)),
+                                                                     equal(kI32, x(var(1)), x(var(0)))))))
+                    .has_value());
+    // Two values are refuted equal by one member that differs.
+    CPPL_CHECK(search(k::Proposition::for_all(
+                          point, k::Proposition::for_all(point, k::Proposition::equality(point, var(1), var(0)))))
+                   .has_value());
+    // forall a i. i < 4 -> i > 2 -> a[i] == 0
+    {
+        const k::Type four = k::Type::indexed(k::Type{kI32}, 4);
+        const auto found =
+            search(k::Proposition::for_all(
+                       four, over(kU32, k::Proposition::implication(
+                                            holds(k::PrimOp::Less, kU32, var(0), lit(kU32, 4)),
+                                            k::Proposition::implication(
+                                                holds(k::PrimOp::Greater, kU32, var(0), lit(kU32, 2)),
+                                                equal(kI32, k::Term::element(four, var(1), var(0)), lit(kI32, 0)))))),
+                   {"a", "i"});
+        CPPL_CHECK(found.has_value());
+        CPPL_CHECK_EQ(found->assignments.size(), std::size_t{2});
+        CPPL_CHECK_EQ(found->assignments[0].name, std::string("a[3]"));
+        CPPL_CHECK(found->assignments[0].value != 0);
+        CPPL_CHECK(found->assignments[1].value == 3);
+    }
+}
+
+// Premises that meet only away from every candidate value are met by solving
+// them, and a variable the goal does not read is left out.
+CPPL_TEST(premises_away_from_every_edge_are_solved) {
+    // forall x y unused. x + y == 1000 -> x > 650 -> y < bound
+    const auto claim = [](k::Wide bound) {
+        const auto sum = equal(kZ, prim(k::PrimOp::AddWrap, kZ, {var(2), var(1)}), lit(kZ, 1000));
+        const auto great = holds(k::PrimOp::Greater, kZ, var(2), lit(kZ, 650));
+        const auto small = holds(k::PrimOp::Less, kZ, var(1), lit(kZ, bound));
+        return over(kZ,
+                    over(kZ, over(kI32, k::Proposition::implication(sum, k::Proposition::implication(great, small)))));
+    };
+    const auto found = search(claim(300), {"x", "y", "unused"});
+    CPPL_CHECK(found.has_value());
+    CPPL_CHECK_EQ(found->assignments.size(), std::size_t{2});
+    const k::Wide x = found->assignments[0].value;
+    const k::Wide y = found->assignments[1].value;
+    CPPL_CHECK(x + y == 1000 && x > 650 && y >= 300);
+    // y is at most 349 under the same premises, so nothing refutes that.
+    CPPL_CHECK(!search(claim(350)).has_value());
 }
 
 // The search is bounded by counts, so it stops where its limits say and its
@@ -261,6 +421,7 @@ CPPL_TEST(the_search_stops_at_its_limits) {
     const k::Proposition goal = over(kI32, holds(k::PrimOp::AddFits, kI32, var(0), lit(kI32, 1)));
     a::CounterexampleLimits few;
     few.max_assignments = 3;
+    few.max_nodes = 1;
     CPPL_CHECK(!search(goal, {}, few).has_value());
     a::CounterexampleLimits starved;
     starved.max_normalizations = 2;
@@ -269,19 +430,22 @@ CPPL_TEST(the_search_stops_at_its_limits) {
     narrow.max_binders = 0;
     CPPL_CHECK(!search(goal, {}, narrow).has_value());
 
-    // Twenty quantifiers: the combinations are trimmed to the budget, so the
-    // search ends, and it ends the same way every time.
+    // Twenty quantifiers: the combinations are trimmed to the budget and miss
+    // the one value, which the search through what the goal reads meets.
     k::Proposition wide = holds(k::PrimOp::AddFits, kI32, var(0), lit(kI32, 1));
     for (int binder = 0; binder < 20; ++binder) {
         wide = over(kI32, std::move(wide));
     }
+    a::CounterexampleLimits combinations;
+    combinations.max_nodes = 0;
+    CPPL_CHECK(!search(wide, {}, combinations).has_value());
     const auto found = search(wide);
-    if (found.has_value()) {
-        CPPL_CHECK_EQ(found->assignments.size(), std::size_t{20});
-    }
+    CPPL_CHECK(found.has_value());
+    CPPL_CHECK_EQ(a::describe(*found), std::string("the goal is false when binder 20 = 2147483647"));
     // The same search twice gives the same answer.
     const auto again = search(wide);
-    CPPL_CHECK_EQ(found.has_value(), again.has_value());
+    CPPL_CHECK(again.has_value());
+    CPPL_CHECK_EQ(a::describe(*found), a::describe(*again));
 }
 
 CPPL_TEST(a_definition_is_unfolded_by_the_kernel_normalizer) {

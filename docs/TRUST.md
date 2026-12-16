@@ -563,9 +563,10 @@ The counterexample search (`compiler/automation/src/counterexample.cpp`) is a
 counterexample generator in the sense of this section, and it is outside every
 TCB because nothing it returns is used as evidence. It runs only for an
 obligation whose verdict is already decided and is not `PROVEN`. It
-instantiates the goal's leading integer quantifiers with candidate values and
-evaluates each instance with the kernel's own normalization, and it reports an
-assignment only when an instance normalizes to a definite falsehood. The
+gives the goal's variables, and the members and elements it reads of them,
+candidate values and evaluates the goal at those with the kernel's own
+normalization, and it reports an assignment only where every premise evaluates
+to true and the conclusion to false. The
 assignment is text: a diagnostic note, a line of `cppl explain`, a line of
 editor hover. No verdict, trust report, interface or proof evidence reads it,
 so a wrong counterexample can mislead a reader but cannot make a claim
