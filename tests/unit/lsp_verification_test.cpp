@@ -177,6 +177,17 @@ CPPL_TEST(a_trusted_law_is_trusted_and_what_rests_on_it_says_so) {
     const std::string first = lens_at(found, position_of(text, "proof first_link", 6));
     CPPL_CHECK(first.starts_with("PROVEN relative to trusted "));
     CPPL_CHECK(has(first, "sensor_identity"));
+    // Hover says which accesses it admits, and never calls them a goal.
+    const std::string window =
+        hover_text(server, "file:///trust_closure.cpp", position_of(text, "trusted law device_window", 12));
+    CPPL_CHECK(has(window, "**TRUSTED**"));
+    CPPL_CHECK(has(window, "Admits: `"));
+    CPPL_CHECK(has(window, "Assuming: `"));
+    CPPL_CHECK(!has(window, "Goal: "));
+    const std::string identity =
+        hover_text(server, "file:///trust_closure.cpp", position_of(text, "trusted law sensor_identity", 12));
+    CPPL_CHECK(has(identity, "Goal: `"));
+    CPPL_CHECK(!has(identity, "Admits: "));
 }
 
 // SPEC: TUBOUND-014, STDMODEL-018, RUNTIMECHECK-014

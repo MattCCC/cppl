@@ -665,7 +665,8 @@ evidence, why it is not proven when it is not, and the proof written for a Law
 - hover over any of these, or over a name that stands for one, lists each of
   its obligations with its status, its goal, and its evidence or the reason it
   is not proven. The goal is written in the terms of the source, with each
-  variable by its name, and the facts it may suppose on lines of their own;
+  variable by its name, and the facts it may suppose on lines of their own. A
+  trusted law about memory has no goal, so hover says which accesses it admits;
 - hover over the keyword of a proof statement shows the proof's state there:
   the facts that stand, the goal the statement was given, and the goals it
   leaves, one for each arm of a split. These are the states `cppl explain`
@@ -1768,7 +1769,9 @@ reports the same refinement-crossing and stale-alias proof failures as the CLI;
 the editor does not infer a separate alias model. Source locations come from the
 write, call or return that produced the obligation. `lsp_fixtures_test` covers
 successful storage flows and a call invalidating a possibly aliased const
-reference. Detailed pointer-state and effect hovers are not implemented.
+reference. Hover does not say what a pointer may access or what a function may
+write at a given place. The compile records neither for a program point, so the
+server has nothing to show.
 
 ## Currently unsupported
 
