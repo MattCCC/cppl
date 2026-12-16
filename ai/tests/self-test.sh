@@ -8,13 +8,18 @@ trap 'exit 1' HUP INT TERM
 cat > "$tmp/mock-cppl" <<'MOCK'
 #!/bin/sh
 set -eu
-test "$1" = prove
+case "$1" in
+    prove) ;;
+    check) case "$3" in *-plain.cpp) exit 0;; *) exit 1;; esac;;
+    *) exit 1;;
+esac
 test "$2" = -std=c++20
 test -f "$3"
 case "$3" in
     *bounded-refused.cpp) claim=bounded;;
     *call-refused.cpp) claim=bump_zero;;
     *law-refused.cpp) claim=identity_returns_input;;
+    */showcase/*-refused.cpp) claim=${3##*/}; claim=${claim%-refused.cpp};;
     *)
         if [ "${MODE:-normal}" = no-proof ]; then exit 0; fi
         printf '%s:1:1: PROVEN example [obligation 123]: test\n' "$3"
@@ -25,7 +30,7 @@ case "${MODE:-normal}" in
     wrong-claim) claim=unrelated;;
     accepted) printf 'accepted\n'; exit 0;;
 esac
-printf '%s:1:1: UNRESOLVED claim %s [obligation 123]: test\n' "$3" "$claim"
+printf '%s:1:1: UNRESOLVED claim '\''%s'\'' [obligation 123]: test\n' "$3" "$claim"
 exit 1
 MOCK
 chmod +x "$tmp/mock-cppl"

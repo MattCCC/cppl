@@ -1277,6 +1277,17 @@ set_tests_properties(architecture_recheck_boundary PROPERTIES
     LABELS "architecture;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 
+# The examples of the AI toolkit (ai/README.md), and that its check of them is one.
+if(NOT WIN32)
+    add_test(NAME e2e_ai_examples
+             COMMAND bash "${CPPL_BOUNDED}" "${CMAKE_COMMAND}" -E env "CPPL=$<TARGET_FILE:cppl>"
+                     sh "${CMAKE_SOURCE_DIR}/ai/check-examples.sh")
+    add_test(NAME ci_ai_toolkit
+             COMMAND bash "${CPPL_BOUNDED}" sh "${CMAKE_SOURCE_DIR}/ai/tests/self-test.sh")
+    set_tests_properties(e2e_ai_examples PROPERTIES LABELS "e2e;script" TIMEOUT ${CPPL_TEST_TIMEOUT})
+    set_tests_properties(ci_ai_toolkit PROPERTIES LABELS "ci;script" TIMEOUT ${CPPL_TEST_TIMEOUT})
+endif()
+
 # The developer tools are clients of the compiler, not parts of it.
 if(NOT WIN32)
     add_test(NAME architecture_devtools_boundary
