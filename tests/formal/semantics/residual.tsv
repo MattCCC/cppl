@@ -1,0 +1,10 @@
+# Forms of C++ the kernel is written in that no validated probe uses, computed
+# by SemanticCoverage.v, and why. Their meaning rests on the Rocq semantics
+# alone: each is a residual assumption about it. The gate refuses a form that
+# is missing here and one that no longer belongs here.
+#
+#form	why it is not validated
+while with declaration	while_declaration shows that the semantics gives it no meaning; `predicate` of proposition.cpp needs it
+template	the semantics reads a template once, with its parameters resolved where it is used; the probes of Box run one of the kernel's
+library std::is_nothrow_move_constructible_v	only in a static_assert, which the compiler decides and the semantics skips
+library std::is_nothrow_destructible_v	the same
