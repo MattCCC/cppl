@@ -350,6 +350,11 @@ namespace bridge {
 std::string take(CXString value);
 source::SourceLocation presumed_location(CXSourceLocation location);
 std::vector<CXCursor> children_of(CXCursor cursor);
+// The members a class declares, those of an implicit specialization of a class
+// template read from its pattern, and the member functions, constructors and
+// destructor a class has, those C++ declares for it included (cursors.cpp).
+std::vector<CXCursor> class_members(CXCursor definition);
+std::vector<CXCursor> record_methods(CXType record);
 std::vector<CXCursor> record_fields(CXType record);
 bool record_has_base(CXType record);
 std::expected<std::vector<CXType>, std::string> base_decomposition(CXType record);

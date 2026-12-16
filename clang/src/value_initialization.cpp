@@ -32,6 +32,7 @@
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
+using bridge::class_members;
 using bridge::record_fields;
 using bridge::take;
 
@@ -167,7 +168,7 @@ namespace {
 // initializing each member from an empty list.
 bool declares_constructor(CXType record) {
     const CXCursor definition = clang_getCursorDefinition(clang_getTypeDeclaration(record));
-    for (const CXCursor member : children_of(definition)) {
+    for (const CXCursor member : class_members(definition)) {
         if (clang_getCursorKind(member) == CXCursor_Constructor ||
             clang_getCursorKind(member) == CXCursor_FunctionTemplate) {
             return true;

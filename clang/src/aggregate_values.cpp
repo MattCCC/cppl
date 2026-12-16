@@ -30,6 +30,7 @@ using bridge::presumed_location;
 using bridge::read_place;
 using bridge::record_fields;
 using bridge::record_has_base;
+using bridge::record_methods;
 using bridge::resolve_access;
 using bridge::same_modeled_value;
 using bridge::same_term;
@@ -372,7 +373,7 @@ std::optional<std::string> user_provided_copy(CXType type, Copying copying, unsi
     }
     const bool assigning = copying == Copying::Assignment;
     const CXCursorKind special = assigning ? CXCursor_CXXMethod : CXCursor_Constructor;
-    for (const CXCursor member : children_of(definition)) {
+    for (const CXCursor member : record_methods(canonical)) {
         if (clang_getCursorKind(member) != special || clang_CXXMethod_isDeleted(member) != 0) {
             continue;
         }
