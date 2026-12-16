@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
+#include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
@@ -19,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <ranges>
@@ -334,7 +336,9 @@ bool UnsafeEffects::of(CXCursor callee) {
             node.effects = true;
             continue;
         }
-        for (const CXCursor called : called_functions(definition)) {
+        std::vector<CXCursor> callees = called_functions(definition);
+        std::ranges::copy(implicit_constructors(definition), std::back_inserter(callees));
+        for (const CXCursor called : callees) {
             node.callees.push_back(key_of(called));
             pending.push_back(called);
         }

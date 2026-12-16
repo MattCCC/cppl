@@ -812,6 +812,8 @@ struct BodyLowering {
     std::optional<std::string> unwound_refusal;
     void plan_unwinding(const ConstructionPlan& plan);
     [[nodiscard]] bool unwinds_object() const;
+    [[nodiscard]] std::vector<Function::ExposedCall> initializer_sites(const ConstructionStep& step) const;
+    [[nodiscard]] std::vector<Function::ExposedCall> unwritten_sites(const ConstructionPlan& plan) const;
     [[nodiscard]] std::vector<Function::ExposedCall> construction_sites(const ConstructionPlan& plan) const;
     [[nodiscard]] std::optional<std::string> alive_destroyed(const Locals& locals) const;
     void expose_calls(CXCursor statement, const Continuation& next, const Locals& locals);

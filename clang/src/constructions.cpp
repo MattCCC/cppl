@@ -242,12 +242,15 @@ std::optional<std::string> value_refusal(CXCursor cursor, ArgumentScan& scan, un
 
 // Why argument `index` of `construction`, a call of `target`, is not such a
 // value, where it is not. A default is read as `target` states it, since the
-// call does not show it (SPEC.md R.16).
+// call does not show it (SPEC.md R.16), and a call no expression makes, whose
+// `construction` is null, takes only defaults.
 std::optional<std::string> argument_refusal(CXCursor construction, CXCursor target, unsigned index, ArgumentScan& scan,
                                             unsigned depth) {
-    const CXCursor argument = clang_Cursor_getArgument(construction, index);
-    if (!is_default_argument(argument)) {
-        return value_refusal(argument, scan, depth);
+    if (clang_Cursor_isNull(construction) == 0) {
+        const CXCursor argument = clang_Cursor_getArgument(construction, index);
+        if (!is_default_argument(argument)) {
+            return value_refusal(argument, scan, depth);
+        }
     }
     const std::expected<CXCursor, std::string> stated = default_argument_of(target, index);
     if (!stated) {
@@ -257,6 +260,13 @@ std::optional<std::string> argument_refusal(CXCursor construction, CXCursor targ
     return refused ? std::optional<std::string>("the default argument of " + default_owner(target, index) +
                                                 " is no such value: " + *refused)
                    : std::nullopt;
+}
+
+// Where the constructor call `called` on the subobject `declared` declares
+// stands: at the expression that makes it, or at the subobject's declaration
+// where none does.
+CXCursor call_site(const SubobjectCall& called, CXCursor declared) {
+    return clang_Cursor_isNull(called.construction) == 0 ? called.construction : declared;
 }
 
 } // namespace
@@ -312,7 +322,7 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
         plan.initialized = std::move(target_plan->initialized);
         ConstructionStep action;
         action.at = construction;
-        action.subobject_call = construction;
+        action.subobject_call = SubobjectCall{target, construction};
         for (std::size_t i = 0; i < plan.initialized.size(); ++i)
             action.receiver_embedding.emplace_back(i, plan.initialized[i]);
         plan.steps.push_back(std::move(action));
@@ -343,9 +353,9 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
         for (const auto base : decomposed) {
             if ((user_constructor(base) || effectful_base_construction(base)) &&
                 std::ranges::none_of(parts->bases, [&](const BaseInitializer& init) {
-                    return init.provided && clang_equalTypes(init.type, base);
+                    return init.call.has_value() && clang_equalTypes(init.type, base);
                 }))
-                return std::unexpected("a provided base constructor has no explicit call in the construction plan");
+                return std::unexpected("a provided base constructor has no call in the construction plan");
         }
     }
     struct BasePlan {
@@ -360,7 +370,7 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
         if (!positions || positions->size() != record_fields(base.type).size())
             return std::unexpected("an explicit base has no exact receiver-field embedding");
         if (positions->empty()) {
-            if (base.provided) {
+            if (base.call) {
                 ++empty_calls;
                 continue;
             }
@@ -378,21 +388,27 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
         bases.push_back(BasePlan{&base, std::move(*positions)});
     }
     // CLASS-019. Constructor parameters for the receiver are in the target's
-    // leaf order. A base renumbers its fields, a member adds one path step.
-    const auto append_call = [&](CXCursor construction, CXType type, const std::vector<std::size_t>& positions,
-                                 bool member) -> std::expected<void, std::string> {
-        if (member && positions.size() != 1)
-            return std::unexpected("a member construction has no unique field");
-        const auto target = clang_getCursorReferenced(construction);
+    // leaf order. A base renumbers its fields by `positions`, and an object at
+    // `prefix`, a member or an element of one, adds the steps to it.
+    const auto append_call = [&](const SubobjectCall& called, CXCursor at, CXType type,
+                                 const std::vector<std::size_t>& positions,
+                                 const std::vector<PlaceStep>& prefix) -> std::expected<void, std::string> {
+        const bool member = !prefix.empty();
+        const CXCursor construction = called.construction;
+        const bool implicit = clang_Cursor_isNull(construction) != 0;
+        const auto target = called.constructor;
         const auto target_definition = clang_getCursorDefinition(target);
-        if (clang_Cursor_isNull(target_definition) || !signature.verified ||
+        if (clang_Cursor_isNull(target_definition) || clang_CXXMethod_isDefaulted(target_definition) != 0 ||
+            !signature.verified ||
             !std::ranges::contains(*signature.verified, physical_offset(clang_getCanonicalCursor(target))))
             return std::unexpected(member ? "a member constructor must have a verified local definition"
                                           : "a provided base constructor must have a verified local definition");
         auto subobject = receiver_of(target, refinements);
-        if (!subobject || !clang_equalTypes(clang_getCanonicalType(clang_getCursorType(subobject->record)), type))
+        // A `const` member is constructed as any other is.
+        const CXType object = clang_isVolatileQualifiedType(type) != 0 ? type : clang_getUnqualifiedType(type);
+        if (!subobject || !clang_equalTypes(clang_getCanonicalType(clang_getCursorType(subobject->record)), object))
             return std::unexpected("the provided subobject constructor has a different receiver type");
-        const int count = clang_Cursor_getNumArguments(construction);
+        const int count = clang_Cursor_getNumArguments(implicit ? target : construction);
         if (count < 0 || count != clang_Cursor_getNumArguments(target) || count > 256)
             return std::unexpected("the subobject constructor's arguments are not resolved");
         if (writes_read_only_parameter(unsafe_effects, target))
@@ -409,15 +425,14 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
         if (!target_plan || target_plan->initialized.size() != subobject->leaves.size())
             return std::unexpected("the subobject constructor's initialization summary is unresolved");
         ConstructionStep call;
-        call.at = construction;
-        call.subobject_call = construction;
+        call.at = at;
+        call.subobject_call = called;
         std::vector<bool> mapped(receiver.leaves.size(), false);
         for (std::size_t i = 0; i < subobject->leaves.size(); ++i) {
             const auto& leaf = subobject->leaves[i];
             auto path = leaf.path;
             if (member) {
-                path.insert(path.begin(),
-                            PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(positions.front())});
+                path.insert(path.begin(), prefix.begin(), prefix.end());
             } else {
                 if (path.empty() || path.front().kind != PlaceStep::Kind::Field ||
                     path.front().index >= positions.size())
@@ -436,11 +451,34 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
         }
         for (std::size_t i = 0; i < receiver.leaves.size(); ++i) {
             const auto& path = receiver.leaves[i].path;
-            if (!path.empty() && path.front().kind == PlaceStep::Kind::Field &&
-                std::ranges::contains(positions, path.front().index) && !mapped[i])
+            const bool inside = member ? path.size() >= prefix.size() &&
+                                             std::equal(prefix.begin(), prefix.end(), path.begin())
+                                       : !path.empty() && path.front().kind == PlaceStep::Kind::Field &&
+                                             std::ranges::contains(positions, path.front().index);
+            if (inside && !mapped[i])
                 return std::unexpected("the subobject constructor receiver omits a tracked leaf");
         }
         plan.steps.push_back(std::move(call));
+        return {};
+    };
+    // The call on the member at `prefix`, or on each element of an array there,
+    // the first first ([dcl.init.general], [class.base.init]).
+    const auto append_member_calls = [&](const auto& each, const SubobjectCall& called, CXCursor at, CXType type,
+                                         const std::vector<PlaceStep>& prefix) -> std::expected<void, std::string> {
+        const CXType object = clang_getCanonicalType(type);
+        if (object.kind != CXType_ConstantArray)
+            return append_call(called, at, object, {}, prefix);
+        const long long extent = clang_getArraySize(object);
+        if (extent < 0 || extent > 256 || prefix.size() >= kMaxPlaceDepth)
+            return std::unexpected("an array of constructed elements has no bounded resolved extent");
+        for (long long element = 0; element < extent; ++element) {
+            if (plan.steps.size() >= kMaxExpressionDepth)
+                return std::unexpected("its construction calls more constructors than are modeled");
+            std::vector<PlaceStep> path = prefix;
+            path.push_back(PlaceStep{PlaceStep::Kind::Element, static_cast<std::uint32_t>(element)});
+            if (auto added = each(each, called, at, clang_getArrayElementType(object), path); !added)
+                return added;
+        }
         return {};
     };
     // Marks the steps that construct the subobject of `type` planned last with
@@ -476,7 +514,7 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
                 continue;
             }
             for (const auto& init : parts->bases)
-                if (init.provided && clang_equalTypes(init.type, type))
+                if (init.call && clang_equalTypes(init.type, type))
                     empty.emplace_back(next, &init);
         }
         if (empty.size() != empty_calls || next > fields.size())
@@ -485,7 +523,8 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
     for (std::size_t index = 0; index <= fields.size(); ++index) {
         for (const auto& [position, init] : empty) {
             if (position == index) {
-                if (auto added = append_call(*init->provided, init->type, {}, false); !added)
+                if (auto added = append_call(*init->call, call_site(*init->call, init->specifier), init->type, {}, {});
+                    !added)
                     return std::unexpected(added.error());
                 constructed(init->type, true, true);
             }
@@ -497,8 +536,10 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
                 bases, [&](const BasePlan& candidate) { return candidate.positions.front() == index; });
             if (base == bases.end())
                 continue; // remaining fields of this base
-            if (base->written->provided) {
-                if (auto added = append_call(*base->written->provided, base->written->type, base->positions, false);
+            if (base->written->call) {
+                const SubobjectCall& called = *base->written->call;
+                if (auto added = append_call(called, call_site(called, base->written->specifier), base->written->type,
+                                             base->positions, {});
                     !added)
                     return std::unexpected(added.error());
                 constructed(base->written->type, true, true);
@@ -551,13 +592,12 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
         });
         if (written != parts->members.end()) {
             const auto type = clang_getCanonicalType(clang_getCursorType(field));
-            if (type.kind == CXType_Record) {
-                if (const auto ctor = provided_construction(written->value)) {
-                    if (auto added = append_call(*ctor, type, {index}, true); !added)
-                        return std::unexpected(added.error());
-                    constructed(type, false, true);
-                    continue;
-                }
+            if (written->call) {
+                const CXCursor at = written->in_class ? field : call_site(*written->call, field);
+                if (auto added = append_member_calls(append_member_calls, *written->call, at, type, path); !added)
+                    return std::unexpected(added.error());
+                constructed(type, false, type.kind == CXType_Record);
+                continue;
             }
             // A member of class or array type a braced list initializes takes
             // each of its leaves from the list as a local of its type does: an
@@ -712,8 +752,10 @@ std::optional<Expr> BodyLowering::lower_subobject_construction(const Constructio
     const auto* action = step < plan.steps.size() ? &plan.steps[step] : nullptr;
     if (!signature.receiver || action == nullptr || !action->subobject_call)
         return reject("a subobject construction step has no resolved receiver");
-    const auto construction = *action->subobject_call;
-    const auto target = clang_getCursorReferenced(construction);
+    // A call no expression makes stands where its subobject is declared.
+    const bool implicit = clang_Cursor_isNull(action->subobject_call->construction) != 0;
+    const auto construction = implicit ? action->at : action->subobject_call->construction;
+    const auto target = action->subobject_call->constructor;
     const auto& receiver = *signature.receiver;
     Locals after = locals;
     Call call;
@@ -762,13 +804,13 @@ std::optional<Expr> BodyLowering::lower_subobject_construction(const Constructio
                 reached.push_back(changed);
         }
     }
-    const int count = clang_Cursor_getNumArguments(construction);
+    const int count = clang_Cursor_getNumArguments(implicit ? target : construction);
     if (count < 0 || count != clang_Cursor_getNumArguments(target))
         return reject("a subobject constructor's arguments differ from the resolved declaration");
     for (int i = 0; i < count; ++i) {
-        const auto argument = clang_Cursor_getArgument(construction, static_cast<unsigned>(i));
+        const auto argument = clang_Cursor_getArgument(implicit ? target : construction, static_cast<unsigned>(i));
         auto value =
-            is_default_argument(argument)
+            implicit || is_default_argument(argument)
                 ? lower_default_argument(construction, target, static_cast<unsigned>(i), argument, signature, 0)
                 : runtime_value(build_expression(argument, signature, locals, 0, false), signature.clause);
         if (const auto* unsupported = std::get_if<Unsupported>(&value.node))

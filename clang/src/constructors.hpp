@@ -29,22 +29,42 @@ std::optional<std::int64_t> constant_member_initializer(CXCursor field, const Ty
 // A braced single element is unwrapped, never confused with a bit-field width.
 std::optional<CXCursor> default_member_expression(CXCursor field);
 
-// A mem-initializer a constructor's definition writes for one of its class's
-// own data members: the member, and the expression that initializes it.
+// The constructor call that initializes a base, a member or an element of one:
+// the constructor C++ selects, and the expression that calls it. No expression
+// calls the default constructor of a subobject nothing initializes, so there
+// `construction` is null ([class.base.init], SPEC.md CLASS-004).
+struct SubobjectCall {
+    CXCursor constructor = clang_getNullCursor();
+    CXCursor construction = clang_getNullCursor();
+};
+
+// How a constructor initializes one of its class's own data members: the
+// member, and the expression a mem-initializer of its definition gives it. A
+// member no mem-initializer names is listed only where a constructor the
+// program provides runs on it: the one its default member initializer calls,
+// which the class states, or its class's default constructor, which no
+// expression calls.
 struct MemberInitializer {
     CXCursor field = clang_getNullCursor();
     CXCursor value = clang_getNullCursor();
+    std::optional<SubobjectCall> call = std::nullopt;
+    bool in_class = false; // the class states `value`, where it declares the member
 };
 
-// What a constructor's definition consists of: its mem-initializers for data
-// members, in the order written, and its body.
+// How a constructor initializes a direct base: the base's specifier, and what a
+// mem-initializer gives it. A base no mem-initializer names is listed only
+// where its class's default constructor is one the program provides.
 struct BaseInitializer {
     CXType type{};
     CXCursor value = clang_getNullCursor();
     bool value_initialized = false;
-    std::optional<CXCursor> provided = std::nullopt;
+    std::optional<SubobjectCall> call = std::nullopt;
+    CXCursor specifier = clang_getNullCursor();
 };
 
+// What a constructor's definition consists of: its mem-initializers, in the
+// order written, the constructor calls C++ makes where it writes none, and its
+// body.
 struct ConstructorParts {
     std::vector<MemberInitializer> members;
     std::vector<BaseInitializer> bases;
@@ -62,10 +82,11 @@ struct ConstructionStep {
     CXCursor written = clang_getNullCursor(); // the value a mem-initializer evaluates
     std::optional<std::int64_t> constant;     // or the constant it is given
     CXCursor at = clang_getNullCursor();      // where the initialization stands
-    // A constructor call runs exactly once at this position. Each
+    // A constructor call runs exactly once at this position, the one an
+    // initializer writes or C++ makes where none is written. Each
     // pair maps its receiver parameter to a leaf of the enclosing object
     // and records whether the target guarantees that leaf initialized.
-    std::optional<CXCursor> subobject_call = std::nullopt;
+    std::optional<SubobjectCall> subobject_call = std::nullopt;
     std::vector<std::pair<std::size_t, bool>> receiver_embedding = {};
     // The receiver's leaves of a member of class type that takes a whole
     // value of its type, which `written` evaluates once.
@@ -87,6 +108,18 @@ struct ConstructionPlan {
 // The parts of the constructor definition `definition`, or why one of them is
 // not modeled: a base or delegating initializer, or a function-try-block.
 std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definition);
+
+// The constructor C++ calls on an object of class type `record` that nothing
+// initializes, where the program provides it ([dcl.init.general],
+// [over.match.ctor]): the one constructor of the class callable without an
+// argument. Nothing where C++ supplies it, or where overload resolution is not
+// decided by there being only one.
+std::optional<CXCursor> default_constructor_of(CXType record);
+
+// The constructors the constructor definition `definition` runs that no
+// expression in it calls: the default constructors of the bases and members
+// nothing initializes.
+std::vector<CXCursor> implicit_constructors(CXCursor definition);
 
 // Why `constructor`, marked verified, whose object is `receiver`, is not one
 // this implementation verifies (SPEC.md CLASS-015), or nothing when it is.

@@ -26,10 +26,10 @@
 // A verified constructor is checked against its contract, member
 // initialization first in the order C++ runs it (SPEC.md CONTRACT-011,
 // CLASS-004). What is refused here is construction whose semantics the receiver
-// model does not follow: a base or delegating initializer, a member whose class
-// runs a constructor of its own, a member the object's places do not cover, and
-// a call that may reach a pure virtual function of the class (SPEC.md
-// CLASS-015). An exception leaving the construction destroys what it constructed
+// model does not follow: a base or delegating initializer it does not resolve, a
+// member whose class runs a constructor it does not resolve, a member the
+// object's places do not cover, and a call that may reach a pure virtual function
+// of the class (SPEC.md CLASS-015). An exception leaving the construction destroys what it constructed
 // (`BodyLowering::plan_unwinding`).
 namespace cppl::clangbridge::detail {
 
@@ -94,6 +94,31 @@ bool provides_constructor(CXType record) {
 std::optional<std::string> untracked_members(CXType record, const std::string& owner, unsigned depth,
                                              const ConstructorParts* parts = nullptr);
 
+// The type of the objects an object of `type` consists of, beneath any array.
+CXType element_class(CXType type) {
+    CXType element = clang_getCanonicalType(type);
+    for (unsigned depth = 0; element.kind == CXType_ConstantArray && depth < kMaxPlaceDepth; ++depth) {
+        element = clang_getCanonicalType(clang_getArrayElementType(element));
+    }
+    return element;
+}
+
+// Which of the `count` members of `record` belong to a base `parts` constructs
+// by a constructor call: that constructor initializes each of them.
+std::vector<bool> called_base_fields(CXType record, const ConstructorParts& parts, std::size_t count) {
+    std::vector<bool> called(count, false);
+    for (const BaseInitializer& base : parts.bases) {
+        const auto positions =
+            base.call.has_value() ? bridge::base_positions(base.type, record) : std::optional<std::vector<std::size_t>>{};
+        for (const std::size_t position : positions.value_or(std::vector<std::size_t>{})) {
+            if (position < count) {
+                called[position] = true;
+            }
+        }
+    }
+    return called;
+}
+
 // Why a member of type `written`, spelled `name`, is not storage a constructor
 // initializes as this implementation tracks it, or nothing when it is: an
 // integer or a boolean, or an array or a class of such members whose class
@@ -134,18 +159,26 @@ std::optional<std::string> untracked_type(CXType written, const std::string& nam
 // a constructor's initialization is followed for, or nothing when none is.
 std::optional<std::string> untracked_members(CXType record, const std::string& owner, unsigned depth,
                                              const ConstructorParts* parts) {
-    for (const CXCursor field : record_fields(record)) {
+    const std::vector<CXCursor> fields = record_fields(record);
+    const std::vector<bool> based = parts != nullptr ? called_base_fields(record, *parts, fields.size())
+                                                     : std::vector<bool>(fields.size(), false);
+    for (std::size_t index = 0; index < fields.size(); ++index) {
+        const CXCursor field = fields[index];
         const std::string name = owner + take(clang_getCursorSpelling(field));
         if (std::optional<std::string> unmodeled = unmodeled_member(field)) {
             return "member " + *unmodeled;
         }
+        // A selected constructor is itself checked on the complete subobject,
+        // a base's on every member the base declares or inherits. Aggregate
+        // copies are left to the ordinary refusal.
+        if (based[index]) {
+            continue;
+        }
         const CXType written = clang_getCursorType(field);
-        // A selected constructor is itself checked on the complete subobject.
-        // Leave implicit calls and aggregate copies to the ordinary refusal.
-        const auto type = clang_getCanonicalType(written);
-        if (parts && type.kind == CXType_Record && provides_constructor(type) &&
+        const CXType element = element_class(written);
+        if (parts && element.kind == CXType_Record && provides_constructor(element) &&
             (parts->delegation || std::ranges::any_of(parts->members, [&](const MemberInitializer& init) {
-                 return clang_equalCursors(init.field, field) && provided_construction(init.value).has_value();
+                 return clang_equalCursors(init.field, field) && init.call.has_value();
              })))
             continue;
         if (std::optional<std::string> untracked = untracked_type(written, name, depth)) {
@@ -237,7 +270,145 @@ CXChildVisitResult refuse_inside(CXCursor cursor, CXCursor, CXClientData data) {
     return CXChildVisit_Recurse;
 }
 
+// The one expression the default member initializer of `field`, of class type,
+// is written as.
+std::optional<CXCursor> class_initializer(CXCursor field) {
+    std::optional<CXCursor> written;
+    for (const CXCursor child : children_of(field)) {
+        if (clang_isExpression(clang_getCursorKind(child)) == 0) {
+            continue;
+        }
+        if (written.has_value()) {
+            return std::nullopt;
+        }
+        written = child;
+    }
+    return written;
+}
+
+// Adds to `parts`, the mem-initializers of a constructor of `record` that does
+// not delegate, the constructor calls C++ makes on the subobjects they do not
+// name ([class.base.init]): the default constructor of a direct base or of a
+// member, an array's elements included, and the constructor a member's default
+// member initializer names. One the program does not provide, or that is not
+// resolved, is left out, and is refused where the subobject is planned.
+void add_implicit_calls(CXCursor record, ConstructorParts& parts) {
+    const CXType type = clang_getCanonicalType(clang_getCursorType(record));
+    for (const CXCursor specifier : bases_of(type)) {
+        const CXType base = clang_getCanonicalType(clang_getCursorType(specifier));
+        if (clang_isVirtualBase(specifier) != 0 || !user_constructor(base) ||
+            std::ranges::any_of(parts.bases, [&](const BaseInitializer& named) {
+                return clang_equalTypes(named.type, base) != 0;
+            })) {
+            continue;
+        }
+        if (const std::optional<CXCursor> constructor = default_constructor_of(base)) {
+            parts.bases.push_back(BaseInitializer{
+                base, clang_getNullCursor(), false, SubobjectCall{*constructor, clang_getNullCursor()}, specifier});
+        }
+    }
+    for (const CXCursor field : record_fields(type)) {
+        const CXType member = element_class(clang_getCursorType(field));
+        const CXCursor owner = clang_getCanonicalCursor(clang_getCursorSemanticParent(field));
+        if (member.kind != CXType_Record || !provides_constructor(member) ||
+            clang_equalCursors(owner, clang_getCanonicalCursor(record)) == 0 ||
+            std::ranges::any_of(parts.members, [&](const MemberInitializer& named) {
+                return clang_equalCursors(named.field, field) != 0;
+            })) {
+            continue;
+        }
+        if (has_default_member_initializer(field)) {
+            const std::optional<CXCursor> written = class_initializer(field);
+            const std::optional<CXCursor> made =
+                written.has_value() && clang_getCanonicalType(clang_getCursorType(field)).kind == CXType_Record
+                    ? provided_construction(*written)
+                    : std::nullopt;
+            if (made.has_value()) {
+                parts.members.push_back(
+                    MemberInitializer{field, *written, SubobjectCall{clang_getCursorReferenced(*made), *made}, true});
+            }
+            continue;
+        }
+        if (const std::optional<CXCursor> constructor = default_constructor_of(member)) {
+            parts.members.push_back(MemberInitializer{
+                field, clang_getNullCursor(), SubobjectCall{*constructor, clang_getNullCursor()}, false});
+        }
+    }
+}
+
+// Whether `definition`, a class's, is instantiated from a template or stands in
+// a class that is.
+bool instantiated(CXCursor definition) {
+    CXCursor scope = definition;
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        const CXCursorKind kind = clang_getCursorKind(scope);
+        if (kind != CXCursor_StructDecl && kind != CXCursor_ClassDecl) {
+            return false;
+        }
+        if (clang_Cursor_isNull(clang_getSpecializedCursorTemplate(scope)) == 0) {
+            return true;
+        }
+        scope = clang_getCursorSemanticParent(scope);
+    }
+    return true;
+}
+
 } // namespace
+
+std::optional<CXCursor> default_constructor_of(CXType record) {
+    const CXType canonical = clang_getCanonicalType(record);
+    const CXCursor definition = clang_getCursorDefinition(clang_getTypeDeclaration(canonical));
+    if (canonical.kind != CXType_Record || clang_Cursor_isNull(definition) != 0) {
+        return std::nullopt;
+    }
+    std::optional<CXCursor> found;
+    for (const CXCursor method : bridge::record_methods(canonical)) {
+        if (clang_getCursorKind(method) != CXCursor_Constructor ||
+            clang_CXXConstructor_isDefaultConstructor(method) == 0) {
+            continue;
+        }
+        // Two of them are told apart by their constraints alone.
+        if (found.has_value()) {
+            return std::nullopt;
+        }
+        found = method;
+    }
+    if (!found.has_value() || clang_CXXMethod_isDefaulted(*found) != 0 || clang_CXXMethod_isDeleted(*found) != 0 ||
+        clang_Cursor_isVariadic(*found) != 0) {
+        return std::nullopt;
+    }
+    // A constructor that is no template is preferred to a template, unless a
+    // constraint of its own, which only an instantiated class may state, leaves
+    // it out ([over.match.best], [temp.constr.decl]).
+    const bool templated = std::ranges::any_of(class_members(definition), [](CXCursor member) {
+        return clang_getCursorKind(member) == CXCursor_FunctionTemplate &&
+               clang_getTemplateCursorKind(member) == CXCursor_Constructor;
+    });
+    return templated && instantiated(definition) ? std::nullopt : found;
+}
+
+std::vector<CXCursor> implicit_constructors(CXCursor definition) {
+    std::vector<CXCursor> constructors;
+    if (clang_getCursorKind(definition) != CXCursor_Constructor) {
+        return constructors;
+    }
+    const std::expected<ConstructorParts, std::string> parts = constructor_parts(definition);
+    if (!parts.has_value()) {
+        return constructors;
+    }
+    const auto collect = [&](const std::optional<SubobjectCall>& call) {
+        if (call.has_value() && clang_Cursor_isNull(call->construction) != 0) {
+            constructors.push_back(call->constructor);
+        }
+    };
+    for (const BaseInitializer& base : parts->bases) {
+        collect(base.call);
+    }
+    for (const MemberInitializer& member : parts->members) {
+        collect(member.call);
+    }
+    return constructors;
+}
 
 std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definition) {
     ConstructorParts parts;
@@ -256,7 +427,13 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
             if (index + 1 >= children.size() || clang_isExpression(clang_getCursorKind(children[index + 1])) == 0) {
                 return std::unexpected("a mem-initializer of its definition could not be resolved");
             }
-            parts.members.push_back(MemberInitializer{clang_getCursorReferenced(child), children[index + 1]});
+            MemberInitializer member{clang_getCursorReferenced(child), children[index + 1]};
+            if (clang_getCanonicalType(clang_getCursorType(member.field)).kind == CXType_Record) {
+                if (const std::optional<CXCursor> made = provided_construction(member.value)) {
+                    member.call = SubobjectCall{clang_getCursorReferenced(*made), *made};
+                }
+            }
+            parts.members.push_back(member);
             ++index;
             continue;
         }
@@ -340,7 +517,11 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
             if (std::ranges::any_of(
                     parts.bases, [&](const BaseInitializer& base) { return clang_equalTypes(base.type, target) != 0; }))
                 return std::unexpected("a direct base initializer is listed more than once");
-            parts.bases.push_back(BaseInitializer{target, value, zero, construction});
+            parts.bases.push_back(BaseInitializer{
+                target, value, zero,
+                construction ? std::optional(SubobjectCall{clang_getCursorReferenced(*construction), *construction})
+                             : std::nullopt,
+                *direct});
             ++index;
             continue;
         }
@@ -360,6 +541,9 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
     }
     if (parts.delegation && (!parts.members.empty() || !parts.bases.empty()))
         return std::unexpected("a delegating constructor cannot also initialize members or bases");
+    if (!parts.delegation) {
+        add_implicit_calls(record, parts);
+    }
     return parts;
 }
 
@@ -413,15 +597,17 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
             const auto type = clang_getCanonicalType(clang_getCursorType(base));
             if ((user_constructor(type) || effectful_base_construction(type)) &&
                 std::ranges::none_of(parts->bases, [&](const BaseInitializer& init) {
-                    return init.provided && clang_equalTypes(init.type, type);
+                    return init.call.has_value() && clang_equalTypes(init.type, type);
                 }))
-                return "a provided base constructor must be explicitly resolved and verified";
+                return "its base '" + take(clang_getTypeSpelling(type)) +
+                       "' is constructed by a constructor of the program's that is not resolved: name it in the "
+                       "mem-initializers, or give the class one verified default constructor (SPEC.md CLASS-019)";
         }
     }
     // The plan resolves a provided constructor before trying aggregate initialization.
     for (const MemberInitializer& member : parts->members) {
         const CXTypeKind kind = clang_getCanonicalType(clang_getCursorType(member.field)).kind;
-        if (kind == CXType_Record && provided_construction(member.value))
+        if (member.call)
             continue;
         if ((kind == CXType_Record || kind == CXType_ConstantArray) &&
             clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0 &&
@@ -437,10 +623,14 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
     // Default member expressions live in the class declaration, not the
     // constructor cursor. Scan the ones actually selected by C++ as well;
     // otherwise an initializer could reach a pure virtual function of the class.
-    for (const auto field : record_fields(record)) {
-        // Delegation runs the target's selected initializers exactly once;
-        // this constructor does not select its own defaults.
-        if (parts->delegation || refused.reason || !has_default_member_initializer(field) ||
+    const std::vector<CXCursor> fields = record_fields(record);
+    const std::vector<bool> based = called_base_fields(record, *parts, fields.size());
+    for (std::size_t index = 0; index < fields.size(); ++index) {
+        const CXCursor field = fields[index];
+        // Delegation runs the target's selected initializers exactly once, and
+        // a base's constructor those of the base's members; this constructor
+        // does not select its own defaults there.
+        if (parts->delegation || based[index] || refused.reason || !has_default_member_initializer(field) ||
             constant_member_initializer(field, convert_type(clang_getCursorType(field))) ||
             std::ranges::any_of(parts->members, [&](const MemberInitializer& member) {
                 return clang_equalCursors(member.field, field) != 0;

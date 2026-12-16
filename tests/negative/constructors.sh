@@ -201,10 +201,11 @@ refuse constructor_base_data \
 
 # SPEC: CONTRACT-011, CLASS-015
 # A member whose initialization the model does not follow: one whose class
-# declares a constructor, one with a default member initializer that is not a
-# constant, and an array a mem-initializer initializes from a string literal.
+# declares a constructor that is not verified, one with a default member
+# initializer that is not a constant, and an array a mem-initializer initializes
+# from a string literal.
 refuse constructor_member_constructor \
-    "constructor_member_constructor.cpp:14:23: $unmodeled: its class's member 'inner' has class type 'Inner', which declares a constructor that constructing it runs, and which is not modeled"
+    "constructor_member_constructor.cpp:14:23: error [unsupported-semantics]: verified function 'Meter::Meter' has a body this implementation cannot state as a value: a member constructor must have a verified local definition"
 refuse constructor_nonconstant_default \
     "constructor_nonconstant_default.cpp:11:23: error [unsupported-semantics]: verified function 'Meter::Meter' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'seed'"
 refuse constructor_aggregate_initializer \
