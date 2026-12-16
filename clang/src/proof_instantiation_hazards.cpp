@@ -471,6 +471,10 @@ std::optional<Hazard> Checker::class_hazard(CXCursor declaration, const std::str
     }
     for (const CXCursor member : children_of(definition)) {
         const CXCursorKind kind = kind_of(member);
+        // What the projection declares to ask a type is no part of the program.
+        if (generated_name(spelling(member))) {
+            continue;
+        }
         switch (kind) {
             case CXCursor_FunctionTemplate:
             case CXCursor_ClassTemplate:
