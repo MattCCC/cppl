@@ -1164,6 +1164,9 @@ cppl_add_script_test(e2e_member_storage e2e/member_storage.sh)
 # (SPEC.md XTU-*, RFC 0017).
 cppl_add_script_test(e2e_cross_tu e2e/cross_tu.sh)
 cppl_add_script_test(negative_cross_tu negative/cross_tu.sh)
+# Laws proven in one unit and stated in another, whose evidence the importing
+# unit's kernel checks (SPEC.md TU-004, LAW-007).
+cppl_add_script_test(e2e_law_exchange e2e/law_exchange.sh)
 cppl_add_script_test(e2e_link_binding e2e/link_binding.sh)
 cppl_add_script_test(negative_link_binding negative/link_binding.sh)
 cppl_add_script_test(negative_link_binding_formats negative/link_binding_formats.sh)

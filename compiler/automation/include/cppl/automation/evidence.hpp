@@ -26,6 +26,7 @@ struct Evidence {
     std::optional<kernel::Acceptance> acceptance = std::nullopt;
 };
 
+class LawSource;
 class SearchCache;
 
 // `cache`, when given, is asked for an earlier answer to any goal the first
@@ -49,8 +50,13 @@ class SearchCache;
 //
 // `cache`, when given, is offered to every search (propose). It changes how
 // long a search takes and nothing about its result.
+//
+// `laws`, when given, is asked for evidence of a law no proof is written for and
+// no strategy proves. What it offers is checked by the kernel like any candidate
+// (law_source.hpp), and a law none of it proves is reported as without it.
 [[nodiscard]] std::vector<obligations::ObligationResult> verify(
     const obligations::Program& program, diagnostics::Engine& engine, std::size_t* transitions = nullptr,
-    std::vector<std::optional<kernel::ProofTerm>>* accepted = nullptr, SearchCache* cache = nullptr);
+    std::vector<std::optional<kernel::ProofTerm>>* accepted = nullptr, SearchCache* cache = nullptr,
+    const LawSource* laws = nullptr);
 
 } // namespace cppl::automation

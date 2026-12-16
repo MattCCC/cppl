@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -629,6 +630,56 @@ CPPL_TEST(a_library_interface_names_the_library_and_its_objects) {
     CPPL_CHECK(!artifact::serialize(recorded).has_value());
     recorded = sample();
     recorded.library = artifact::BoundFile{hash_bytes("the library"), ""};
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+}
+
+// A law is carried as evidence for another kernel to check (SPEC.md TU-004), so
+// what is read is every byte of it, once, or nothing.
+CPPL_TEST(a_law_is_read_only_as_written) {
+    artifact::Interface recorded = sample();
+    const std::string piece(std::size_t{16} << 10U, 'p');
+    recorded.laws = {{hash_bytes("one law"), "adds up", "(proof %\n)"},
+                     {hash_bytes("another law"), "long", piece + piece + "rest"},
+                     {hash_bytes("a third law"), "whole", piece}};
+    std::ranges::sort(recorded.laws, {}, [](const artifact::LawRecord& law) { return law.statement.to_hex(); });
+    const std::string text = text_of(recorded);
+    const auto read = artifact::parse(text);
+    CPPL_CHECK(read.has_value());
+    CPPL_CHECK(read.has_value() && read->laws == recorded.laws);
+    CPPL_CHECK(read.has_value() && text_of(*read) == text);
+
+    // One short law, so a line more is never a piece of its evidence.
+    recorded.laws = {{hash_bytes("one law"), "adds up", "(proof %\n)"}};
+    const std::string body = body_of(text_of(recorded));
+    const std::string last = "law " + std::string(64, 'f') + " last\n";
+    const std::size_t laws = body.find("law ");
+    CPPL_CHECK(laws != std::string::npos);
+    CPPL_CHECK(artifact::parse(resealed(body + last + "evidence " + piece + "\nevidence p\n")).has_value());
+    expect_refused(resealed(body + "evidence more\n"), "a law's evidence is not split as an interface splits it");
+    expect_refused(resealed(body + last + "evidence " + piece + "p\n"),
+                   "a law's evidence is not split as an interface splits it");
+    expect_refused(resealed(body + last), "a law is recorded with no evidence");
+    expect_refused(resealed(body + body.substr(laws)), "laws are not in canonical order, or one is recorded twice");
+    expect_refused(resealed(body.substr(0, laws) + "evidence stray\n"), "where an entry or the checksum was expected");
+}
+
+CPPL_TEST(laws_past_what_an_interface_records_are_left_out_and_never_written) {
+    std::vector<artifact::LawRecord> laws;
+    CPPL_CHECK(artifact::record_law(laws, {hash_bytes("one law"), "one", "evidence"}));
+    // The same statement again, and more evidence than all laws may have.
+    CPPL_CHECK(!artifact::record_law(laws, {hash_bytes("one law"), "again", "other evidence"}));
+    CPPL_CHECK(!artifact::record_law(
+        laws, {hash_bytes("a long law"), "long", std::string(artifact::kMaxLawEvidenceBytes, 'p')}));
+    CPPL_CHECK_EQ(laws.size(), std::size_t{1});
+
+    artifact::Interface recorded = sample();
+    recorded.laws = {laws.front(), laws.front()};
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+    recorded.laws = {{hash_bytes("one law"), "one", ""}};
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+    recorded.laws = {{hash_bytes("one law"), "", "evidence"}};
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+    recorded.laws = {{hash_bytes("one law"), "one", std::string(artifact::kMaxLawEvidenceBytes + 1, 'p')}};
     CPPL_CHECK(!artifact::serialize(recorded).has_value());
 }
 

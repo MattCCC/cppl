@@ -3,6 +3,7 @@
 #include "arithmetic.hpp"
 #include "composition.hpp"
 #include "counterexample.hpp"
+#include "cppl/automation/law_source.hpp"
 #include "cppl/automation/search_cache.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/kernel/check.hpp"
@@ -162,7 +163,7 @@ std::optional<Evidence> propose(const kernel::Context& context, const kernel::Pr
 std::vector<obligations::ObligationResult> verify(const obligations::Program& program, diagnostics::Engine& engine,
                                                   std::size_t* transitions,
                                                   std::vector<std::optional<kernel::ProofTerm>>* accepted,
-                                                  SearchCache* cache) {
+                                                  SearchCache* cache, const LawSource* laws) {
     std::vector<obligations::ObligationResult> results;
     results.reserve(program.obligations.size());
     if (accepted != nullptr) {
@@ -268,6 +269,19 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
             failure = "an impossibility is established only by the contradiction written for it";
         } else {
             evidence = propose(program.context, obligation.goal, cache);
+            // A law this unit leaves to automation, and automation does not
+            // prove, may have been proven by the unit that wrote its proof. That
+            // evidence is one more candidate: the kernel decides it for the law
+            // as it is stated here.
+            if (laws != nullptr && obligation.origin == obligations::Origin::LawProposition &&
+                !(evidence.has_value() && kernel_accepts(program.context, obligation.goal, evidence->proof))) {
+                for (Evidence& recorded : laws->candidates(program.context, obligation.goal)) {
+                    if (kernel_accepts(program.context, obligation.goal, recorded.proof)) {
+                        evidence = std::move(recorded);
+                        break;
+                    }
+                }
+            }
         }
 
         // Written evidence may rest on trusted laws. It is checked relative to

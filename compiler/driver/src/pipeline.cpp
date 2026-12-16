@@ -39,6 +39,7 @@
 #include "evidence_io.hpp"
 #include "explain.hpp"
 #include "floating_target.hpp"
+#include "law_exchange.hpp"
 #include "pipeline_diagnostics.hpp"
 #include "refinement_snapshot.hpp"
 #include "target.hpp"
@@ -398,8 +399,9 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     // only for an optional --cppl-emit-evidence sidecar. A successful verdict
     // alone is not a certificate and cannot authorize erasure/code generation.
     std::vector<std::optional<kernel::ProofTerm>> accepted;
-    const std::vector<obligations::ObligationResult> results =
-        automation::verify(program, engine, nullptr, &accepted, request.search_cache);
+    const ImportedLaws imported_laws(request.imports != nullptr ? request.imports->laws : none.laws);
+    const std::vector<obligations::ObligationResult> results = automation::verify(
+        program, engine, nullptr, &accepted, request.search_cache, imported_laws.empty() ? nullptr : &imported_laws);
     if (!engine.has_errors()) {
         auto recorded = record_evidence(program, results, accepted);
         if (!recorded) {
@@ -753,6 +755,10 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         if (const clangbridge::Function* function = unit.find_by_usr(entry.symbol)) {
             entry.linkage = function->linkage_name;
         }
+    }
+
+    if (request.emit.laws) {
+        outcome.laws = exported_laws(program, results, accepted);
     }
 
     // A trusted law admitting a memory proposition is accounted for by its
