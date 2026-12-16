@@ -16,6 +16,62 @@ of it, not its definition:
 A workflow job provisions a runner, installs a compiler, and then calls the
 same preset a developer calls. There is no second build configuration.
 
+## Release performance evidence (1.2.0)
+
+Build the tagged 1.1.0 baseline and the candidate commit with the same release
+configuration, compiler/toolchain, target, machine and environment. Record
+both complete commit SHAs, toolchain versions, configuration, available memory,
+CPU/power settings and any project dependency revisions. Run on an otherwise
+idle Linux machine, with no simultaneous sanitizer or benchmark process.
+
+For an equal-work comparison, freeze a manifest (one standalone `.cpp` path
+per line, relative to the manifest or absolute) of positive fixtures that both
+versions can verify. Include arithmetic, refinement, calls, loops, templates,
+classes and representative larger translation units. Store the manifest and
+source/dependency revisions with the evidence. Keep candidate-only cases and
+baseline refusals in a separate coverage record; do not quietly discard them
+from release review. A failed or unsupported sample is not a fast compile.
+
+Run the paired measurement in a fresh directory, for example:
+
+```sh
+cmake -DCPPL_BASELINE=/absolute/baseline/bin/cppl \
+  -DCPPL_CANDIDATE=/absolute/candidate/bin/cppl \
+  -DCPPL_BASELINE_REV=<full-baseline-commit> \
+  -DCPPL_CANDIDATE_REV=<full-candidate-commit> \
+  -DCPPL_BENCH_MANIFEST=/absolute/common-fixtures.txt \
+  -DCPPL_BENCH_OUTPUT=/absolute/new-measurement-directory \
+  -P tools/ci/MeasureVerification.cmake
+```
+
+Replace the two commit placeholders before invoking the shell. The runner
+compiles each source to an object, with its trust report, in C++17, C++20 and
+C++23, three times per compiler by default. It alternates compiler order per
+case/repetition and uses a fresh working directory per sample. Raw wall time
+and maximum resident set size in KiB are recorded by GNU time; this is the
+largest reported process RSS, not simultaneous aggregate memory and not time
+spent exclusively in proof checking. No cache-hit performance claim is made:
+record the cache/environment configuration and use identical settings for both
+builds. Preserve `metadata.txt`, `sources.tsv`, `samples.tsv` and every sample's
+logs. Inspect trust reports to confirm the same verified claims and absence of
+new trust assumptions before comparing successful samples. Record median and
+range per case/standard, the sum of case medians for elapsed time, and the
+largest sample RSS; retain raw samples and investigate every material change.
+
+Separately run each release's entire CTest suite under its own documented
+release test configuration, sequentially with the same job count, capturing
+elapsed time and GNU time RSS, test inventory and outcomes. Those totals give
+release-scale context, not equal-work performance when the inventories differ.
+For each external validated project, repeat its own clean configure/build with
+both compilers and the same project revision, dependencies, flags and job count;
+record the build commands, trust reports, results and wall/RSS measurements.
+Keep distinct measurements for configuration, build, and any separate tests.
+
+This method produces release evidence, not a proof of runtime correspondence
+or a passing release gate. The roadmap remains open until actual baseline and
+candidate measurements, external project records and review of regressions
+exist for the release commit.
+
 ---
 
 # 1. Everyday commands
