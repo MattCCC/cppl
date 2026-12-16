@@ -1,24 +1,18 @@
 // SPEC: CONTRACT-011, CLASS-015
-// A mem-initializer copying another member into a member of class type
-// initializes it whole by a copy, which is not modeled; a braced list of its
-// members initializes it member by member, which is.
-struct Pair {
-    unsigned first;
-    unsigned second;
-};
-
+// A character array a string literal initializes takes its elements from the
+// literal's, which is not modeled; a braced list of them is.
 struct Meter {
-    Pair spare;
-    Pair pair;
+    char first[3];
+    char text[3];
 
-    verified explicit Meter(unsigned value)
-        ensures (pair.first == value)
-        : spare{value, value}, pair(spare)
+    verified explicit Meter(char value)
+        ensures (first[0] == value)
+        : first{value, value, value}, text("ab")
     {
     }
 };
 
 int main() {
-    const Meter meter(1u);
-    return static_cast<int>(meter.pair.first) - 1;
+    const Meter label('a');
+    return label.first[0] - label.text[0];
 }

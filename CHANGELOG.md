@@ -53,6 +53,10 @@ the only assurance for production code (`README.md`, "Status").
 - A verified constructor may throw, catch and call what may throw: an exception leaving its
   body destroys the members and bases it constructed, each destructor proven there
   (CLASS-004, CLASS-020, EXCEPT-001).
+- A verified constructor takes records, arrays, enumerations and library sums, by value or by
+  reference to const, and a member of class type may be initialized from an object of its
+  type or a call; a value a condition chooses between two objects initializes or is assigned
+  to a third (CLASS-004, CLASS-015, STORAGE-007).
 - A verified function declared not to throw, and a verified destructor, may throw or call
   what may throw inside a `try` block whose `catch (...)` catches it (EXCEPTCONCUR-002).
 - A verified function may take by value an object whose class has a verified destructor: it

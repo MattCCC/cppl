@@ -195,6 +195,19 @@ bool BodyLowering::may_alias(const Local& target, const Local& other) const {
         }
         return target.covered_by(other) || other.covered_by(target);
     }
+    // What a constructor's reference parameter designates is no part of the
+    // object it constructs, unless its type leaves that open.
+    if (initialized_members != nullptr && signature.receiver.has_value()) {
+        const auto constructed = [&](const Local& place) {
+            return clang_equalCursors(place.declaration, signature.receiver->record) != 0;
+        };
+        const auto apart = [&](const Local& place) {
+            return apart_parameters.contains(clang_hashCursor(place.declaration));
+        };
+        if ((constructed(target) && apart(other)) || (constructed(other) && apart(target))) {
+            return false;
+        }
+    }
     // Distinct locals never share storage. A by-reference parameter
     // designates caller storage, which any other such parameter may
     // designate too.

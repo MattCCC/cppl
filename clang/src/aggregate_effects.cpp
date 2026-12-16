@@ -29,6 +29,57 @@ using bridge::take;
 
 namespace {
 
+// The value an initializer gives an object whole. A call is evaluated once and
+// its result bound to `result` before any member reads it, so its effects
+// happen once and every member is read from one value.
+struct InitialValue {
+    Expr evaluated;
+    Expr whole;
+    std::optional<std::uint32_t> result;
+    std::vector<std::size_t> invalidated;
+};
+
+std::optional<InitialValue> initial_value(Lowering& body, const std::string& name, const Type& type,
+                                          CXCursor initializer, Locals& state) {
+    InitialValue initial;
+    std::optional<Expr> evaluated = body.evaluate(initializer, state, initial.invalidated);
+    if (!evaluated) {
+        return std::nullopt;
+    }
+    if (const auto* unsupported = std::get_if<Unsupported>(&evaluated->node)) {
+        return body.reject(unsupported->reason);
+    }
+    if (!same_modeled_value(type, evaluated->type)) {
+        return body.reject("initializing '" + name + "' of type '" + type.spelling + "' from '" +
+                           evaluated->type.spelling + "' is a conversion that is not modeled");
+    }
+    if (std::holds_alternative<Conditional>(evaluated->node) && !repeatable(*evaluated)) {
+        return body.reject("initializing '" + name +
+                           "' from a conditional expression choosing between two values of type '" + type.spelling +
+                           "' is not modeled");
+    }
+    initial.evaluated = std::move(*evaluated);
+    initial.whole = initial.evaluated;
+    if (std::holds_alternative<Call>(initial.evaluated.node)) {
+        initial.result = body.fresh_version();
+        initial.whole.node = PlaceRef{*initial.result, anonymous_place("the value initializing '" + name + "'")};
+    }
+    return initial;
+}
+
+// `lowered`, which reads `initial`, after what evaluating it did.
+Expr after_evaluating(Lowering& body, const std::string& name, InitialValue initial, const Locals& state, CXCursor at,
+                      Expr lowered) {
+    for (const std::size_t changed : initial.invalidated) {
+        lowered = body.unknown(state, changed, std::move(lowered), at);
+    }
+    if (initial.result.has_value()) {
+        lowered = body.bind(*initial.result, anonymous_place("the value initializing '" + name + "'"),
+                            std::move(initial.evaluated), std::move(lowered), at, {});
+    }
+    return lowered;
+}
+
 // A leaf of a struct argument's type that is not among the places this body
 // tracks for it, if there is one: a write to the struct that this body follows
 // leaf by leaf would leave that leaf reading the value it held before. A type
@@ -238,7 +289,7 @@ std::optional<Expr> lower_whole_assignment(Lowering& body, CXCursor statement, c
     if (const auto* unsupported = std::get_if<Unsupported>(&evaluated->node)) {
         return body.reject(unsupported->reason);
     }
-    if (std::holds_alternative<Conditional>(evaluated->node)) {
+    if (std::holds_alternative<Conditional>(evaluated->node) && !repeatable(*evaluated)) {
         return body.reject("assigning a conditional expression choosing between two values of type '" + name +
                            "' is not modeled");
     }
@@ -310,34 +361,15 @@ std::optional<Expr> lower_initialization(Lowering& body, CXCursor declaration, c
         return body.reject("local " + *refusal);
     }
     Locals declaring = locals;
-    std::vector<std::size_t> invalidated;
-    std::optional<Expr> evaluated = body.evaluate(initializer, declaring, invalidated);
-    if (!evaluated) {
+    std::optional<InitialValue> initial = initial_value(body, name, type, initializer, declaring);
+    if (!initial) {
         return std::nullopt;
-    }
-    if (const auto* unsupported = std::get_if<Unsupported>(&evaluated->node)) {
-        return body.reject(unsupported->reason);
-    }
-    if (!same_modeled_value(type, evaluated->type)) {
-        return body.reject("initializing '" + name + "' of type '" + type.spelling + "' from '" +
-                           evaluated->type.spelling + "' is a conversion that is not modeled");
-    }
-    if (std::holds_alternative<Conditional>(evaluated->node)) {
-        return body.reject("initializing '" + name +
-                           "' from a conditional expression choosing between two values of type '" + type.spelling +
-                           "' is not modeled");
-    }
-    std::optional<std::uint32_t> result;
-    Expr whole = *evaluated;
-    if (std::holds_alternative<Call>(evaluated->node)) {
-        result = body.fresh_version();
-        whole.node = PlaceRef{*result, anonymous_place("the value initializing '" + name + "'")};
     }
     std::vector<std::uint32_t> versions;
     std::vector<Expr> values;
     const std::size_t first = declaring.size();
     for (const TypeLeaf& leaf : leaves) {
-        std::optional<Expr> member = member_at(whole, leaf.path);
+        std::optional<Expr> member = member_at(initial->whole, leaf.path);
         if (!member.has_value()) {
             return body.reject("'" + leaf.spelling + "' is not a member of the value initializing '" + name +
                                "' this implementation can state");
@@ -358,14 +390,39 @@ std::optional<Expr> lower_initialization(Lowering& body, CXCursor declaration, c
         lowered = body.bind(versions[leaf - 1], place_of(declaring, first + leaf - 1), std::move(values[leaf - 1]),
                             std::move(*lowered), declaration, leaves[leaf - 1].type);
     }
-    for (const std::size_t changed : invalidated) {
-        lowered = body.unknown(declaring, changed, std::move(*lowered), declaration);
+    return after_evaluating(body, name, std::move(*initial), declaring, declaration, std::move(*lowered));
+}
+
+// Each place of the member is written the value's member at its path, as an
+// assignment of the whole member writes it: a refined one owes its predicate,
+// and the body reads each as initialized from there on.
+std::optional<Expr> lower_member_initialization(Lowering& body, const std::string& name, const Type& type,
+                                                const std::vector<std::size_t>& leaves, std::size_t depth,
+                                                CXCursor initializer, CXCursor at, const Locals& locals,
+                                                const Rest& rest) {
+    Locals state = locals;
+    std::optional<InitialValue> initial = initial_value(body, name, type, initializer, state);
+    if (!initial) {
+        return std::nullopt;
     }
-    if (result.has_value()) {
-        lowered = body.bind(*result, anonymous_place("the value initializing '" + name + "'"), std::move(*evaluated),
-                            std::move(*lowered), declaration, {});
+    std::vector<Expr> values;
+    for (const std::size_t leaf : leaves) {
+        const std::vector<PlaceStep>& path = state[leaf].path;
+        std::optional<Expr> member =
+            path.size() > depth
+                ? member_at(initial->whole, {path.begin() + static_cast<std::ptrdiff_t>(depth), path.end()})
+                : std::nullopt;
+        if (!member.has_value()) {
+            return body.reject("'" + state[leaf].spelling + "' is not a member of the value initializing '" + name +
+                               "' this implementation can state");
+        }
+        values.push_back(std::move(*member));
     }
-    return lowered;
+    std::optional<Expr> lowered = write_leaves(body, leaves, 0, values, at, state, rest);
+    if (!lowered) {
+        return std::nullopt;
+    }
+    return after_evaluating(body, name, std::move(*initial), state, at, std::move(*lowered));
 }
 
 } // namespace cppl::clangbridge::detail::aggregates

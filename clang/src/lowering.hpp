@@ -361,6 +361,10 @@ struct BodyLowering {
     // DEFINEDBEHAVIOR-010).
     const std::vector<bool>* initialized_members = nullptr;
 
+    // The reference parameters of a constructor whose objects share no storage
+    // with the one it constructs (`designates_apart`).
+    std::unordered_set<unsigned> apart_parameters;
+
     // The standard-library models this body's lowering used (RFC 0020 §10).
     std::set<source::RepresentationKind> library_models;
 
@@ -715,6 +719,9 @@ struct BodyLowering {
         // and records whether the target guarantees that leaf initialized.
         std::optional<CXCursor> subobject_call = std::nullopt;
         std::vector<std::pair<std::size_t, bool>> receiver_embedding = {};
+        // The receiver's leaves of a member of class type that takes a whole
+        // value of its type, which `written` evaluates once.
+        std::vector<std::size_t> whole = {};
         // Whether an exception leaving this step would run a destructor of
         // the program's, that of a base or a member already constructed.
         bool unwinds = false;
@@ -728,6 +735,8 @@ struct BodyLowering {
                                                                    unsigned delegation_depth = 0);
     std::optional<Expr> lower_subobject_construction(const ConstructionPlan& plan, std::size_t step,
                                                 const std::vector<CXCursor>& statements, const Locals& locals);
+    std::optional<Expr> lower_whole_member(const ConstructionPlan& plan, std::size_t step,
+                                           const std::vector<CXCursor>& statements, const Locals& locals);
     [[nodiscard]] std::optional<std::string> default_initialized_member(const ConstructionPlan& plan,
                                                                         const Locals& locals) const;
     std::optional<Expr> lower_construction(const ConstructionPlan& plan, std::size_t step,

@@ -64,4 +64,13 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
 // any other initializer, a copy or a move included.
 std::optional<CXCursor> provided_construction(CXCursor initializer);
 
+// Whether the object reference parameter `parameter` of a constructor of
+// `record` designates shares no storage with the object the constructor runs
+// on. A parameter designates an object holding a value, no member of the object
+// constructed holds one on the constructor's entry, and C++ lets no caller name
+// one before then ([class.cdtor], TRUST.md TCB-OBJ-011). A type the bytes of any
+// object may be read as, and one whose objects may hold a `record`, whose other
+// members a caller constructing it may read, are not kept apart.
+bool designates_apart(CXCursor parameter, CXType record);
+
 } // namespace cppl::clangbridge::detail

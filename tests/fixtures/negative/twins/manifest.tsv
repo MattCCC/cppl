@@ -275,6 +275,7 @@ twin	refined_evidence_consumers.cpp	negative/twins/refined_evidence_consumers.cp
 twin	scoped_formal_invariants.cpp	negative/twins/scoped_formal_invariants.cpp	error \[kernel-rejection\]: loop invariant 'count loop at line [0-9]+ invariant 1' does not hold on entry	-	-
 covered	compound_integer_types.cpp	negative/compound_integer_claims.cpp	negative/compound_integer_types.sh	-	-
 covered	constructor_argument_calls.cpp	negative/constructor_argument_calls.cpp	negative/constructors.sh	-	-
+covered	constructor_parameters.cpp	negative/constructor_parameters_claims.cpp	negative/constructors.sh	-	-
 covered	constructor_exceptions.cpp	negative/constructor_exceptions_claims.cpp	negative/constructors.sh	-	-
 twin	dependent_signature_scopes.cpp	negative/twins/dependent_signature_scopes.cpp	error \[proof-failure\]: verified function 'outer::farthest' does not satisfy its contract	-	-
 twin	passed_objects.cpp	negative/twins/passed_objects.cpp	error \[kernel-rejection\]: call-site precondition for 'released -> Lock::~Lock' is not proven	-	-

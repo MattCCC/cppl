@@ -317,6 +317,24 @@ verified Config bump(Config c)
     return c;
 }
 
+// A value a condition chooses: each member is the chosen object's.
+verified unsigned chosen(const Config& a, const Config& b, bool first)
+    ensures (result == (first ? a.limit : b.limit))
+{
+    const Config c = first ? a : b;
+    return c.limit;
+}
+
+verified unsigned chosen_assigned(const Config& a, unsigned x)
+    expects (x <= 100u)
+    ensures (result == (x == 0u ? a.step : x))
+{
+    Config c{0u, 0u};
+    const Config other{x, x};
+    c = x == 0u ? a : other;
+    return c.step;
+}
+
 int main() {
     const Config five = make(5u);
     const Outer outer = wrap(2u, 3u);
@@ -328,5 +346,6 @@ int main() {
                 gauge_flow(), refined_after_call(), chained(), member_on_value());
     std::printf("%u %u %u %u %u %u %u\n", assigned(five), assigned_from_call(), self_assigned(), bump(five).limit,
                 holder.config().limit, holder.copy().uses, holder.limit_of());
+    std::printf("%u %u %u\n", chosen(five, outer.inner, true), chosen(five, outer.inner, false), chosen_assigned(five, 0u));
     return 0;
 }

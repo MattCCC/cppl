@@ -32,6 +32,7 @@ using bridge::record_fields;
 using bridge::record_has_base;
 using bridge::resolve_access;
 using bridge::same_modeled_value;
+using bridge::same_term;
 using bridge::stale_borrow;
 using bridge::strip_parens;
 using bridge::take;
@@ -203,7 +204,37 @@ bool leaf_paths(const Type& type, const std::vector<PlaceStep>& prefix, std::vec
     return true;
 }
 
+bool repeatable(const Expr& value) {
+    if (const auto* choice = std::get_if<Conditional>(&value.node)) {
+        return choice->operands.size() == 3 && same_term(choice->operands[0], choice->operands[0]) &&
+               repeatable(choice->operands[1]) && repeatable(choice->operands[2]);
+    }
+    if (const auto* assembled = std::get_if<Aggregate>(&value.node)) {
+        return std::ranges::all_of(assembled->operands, repeatable);
+    }
+    // Two calls spelled alike are two evaluations, so no call is one term with
+    // itself.
+    return same_term(value, value);
+}
+
 std::optional<Expr> member_at(Expr whole, const std::vector<PlaceStep>& path) {
+    if (!path.empty() && std::holds_alternative<Conditional>(whole.node) && repeatable(whole)) {
+        auto& choice = std::get<Conditional>(whole.node);
+        std::optional<Expr> chosen = member_at(std::move(choice.operands[1]), path);
+        std::optional<Expr> other = member_at(std::move(choice.operands[2]), path);
+        if (!chosen || !other || !same_modeled_value(chosen->type, other->type)) {
+            return std::nullopt;
+        }
+        Expr member;
+        member.type = chosen->type;
+        member.location = whole.location;
+        Conditional members;
+        members.operands.push_back(std::move(choice.operands[0]));
+        members.operands.push_back(std::move(*chosen));
+        members.operands.push_back(std::move(*other));
+        member.node = std::move(members);
+        return member;
+    }
     for (const PlaceStep& step : path) {
         if (step.kind == PlaceStep::Kind::SymbolicElement) {
             return std::nullopt;
