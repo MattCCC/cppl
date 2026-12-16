@@ -347,3 +347,5 @@ refused	law_exchange/relative_altered.cpp	law_exchange/relative_trusting.cpp	e2e
 twin	special_member_try_blocks.cpp	negative/twins/special_member_try_blocks.cpp	error \[kernel-rejection\]: call-site precondition for 'Meter::Meter -> Lock::~Lock' is not proven	-	-
 twin	ghost_objects.cpp	negative/twins/ghost_objects.cpp	loop invariant 'advanced loop at line [0-9]+ invariant [0-9]+' is not preserved	-	-
 twin	initializer_effects.cpp	negative/twins/initializer_effects.cpp	error \[(kernel-rejection|proof-failure)\]: .*'Counter::Counter( path [0-9]+)?' does not satisfy its contract	-	-
+twin	applied_laws.cpp	negative/twins/applied_laws.cpp	error \[kernel-rejection\]: law 'pair' is not proven	-	-
+twin	class_laws.cpp	negative/twins/class_laws.cpp	error \[kernel-rejection\]: law 'reads' is not proven	-	-

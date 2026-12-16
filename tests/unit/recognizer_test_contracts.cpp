@@ -70,12 +70,14 @@ CPPL_TEST(a_clause_after_bracketed_commas_is_still_read_as_a_clause) {
     CPPL_CHECK_EQ(trailing.syntax.verified_functions[0].clauses.size(), std::size_t{1});
 }
 
-CPPL_TEST(a_law_inside_a_class_is_refused_rather_than_half_handled) {
+CPPL_TEST(a_law_inside_a_class_is_recorded_with_its_class) {
     Recognized result;
     recognize("struct Account {\n    law nonnegative(int b)\n        proves (b == b);\n};\n", result);
 
-    CPPL_CHECK(result.engine.has_errors());
-    CPPL_CHECK(result.syntax.laws.empty());
+    CPPL_CHECK(!result.engine.has_errors());
+    CPPL_CHECK_EQ(result.syntax.laws.size(), std::size_t{1});
+    CPPL_CHECK(result.syntax.laws[0].owner.has_value());
+    CPPL_CHECK_EQ(result.syntax.laws[0].owner->name, std::string("Account"));
 }
 
 CPPL_TEST(a_law_inside_a_namespace_is_recognized) {

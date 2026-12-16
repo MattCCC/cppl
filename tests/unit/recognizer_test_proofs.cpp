@@ -171,14 +171,16 @@ CPPL_TEST(an_empty_proof_body_is_refused_rather_than_treated_as_evidence) {
     CPPL_CHECK(result.syntax.proofs.empty());
 }
 
-CPPL_TEST(a_proof_inside_a_class_is_refused_rather_than_half_handled) {
+CPPL_TEST(a_proof_inside_a_class_is_recorded_with_its_class) {
     Recognized result;
     recognize("struct S {\n    proof holds(int x)\n        proves (l(x))\n    {\n        refl;\n"
               "    }\n};\n",
               result);
 
-    CPPL_CHECK(result.engine.has_errors());
-    CPPL_CHECK(result.syntax.proofs.empty());
+    CPPL_CHECK(!result.engine.has_errors());
+    CPPL_CHECK_EQ(result.syntax.proofs.size(), std::size_t{1});
+    CPPL_CHECK(result.syntax.proofs[0].owner.has_value());
+    CPPL_CHECK_EQ(result.syntax.proofs[0].owner->name, std::string("S"));
 }
 
 CPPL_TEST(every_proof_statement_records_where_its_keyword_was_written) {
