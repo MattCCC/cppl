@@ -13,7 +13,9 @@ behavior.
 ```text
 frontend        compiler/frontend/          recognition, projection, syntax
 elaboration     compiler/elaboration/       formal elaboration
-obligations     compiler/obligations/       obligation generation, contracts, status
+obligations     compiler/obligations/       obligation generation, contracts, status, goals
+                                            in the words of the source (readable.cpp,
+                                            value_names.cpp)
 analysis        compiler/analysis/          semantic analysis
 automation      compiler/automation/        proof search, evidence
 refutation      compiler/refutation/        arithmetic refutation search, untrusted

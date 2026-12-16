@@ -488,14 +488,15 @@ end through every later label, so fall-through is a path like any other. A
 switch continues the loop around it. A condition variable is a local the
 condition initializes, lowered as a declaration is, so a side effect inside its
 initializer is a step before the dispatch, and `[[fallthrough]];` is an empty
-statement. An init-statement, of a `switch` or of a range-based `for`, is one
+statement. An init-statement of a `switch` is one
 libclang does not expose at all (not as a child, nor at its position), so the
 analysis text writes it as the statement C++ defines it to be, before the
-statement whose head holds it and in a block with it, where its objects end
+`switch` and in a block with it, where its objects end
 (`PROTOTYPE`; `e2e_head_initializers`, `negative_head_initializers`). Refused by
 name: a `case` or `default` label anywhere but directly in its switch's body
-(Duff's device), a statement before the first label, a GNU case range, and an
-init-statement of a switch whose body is no block. A
+(Duff's device), a statement before the first label, a GNU case range, an
+init-statement of a switch whose body is no block, and any init-statement of a
+range-based `for`. A
 comma operator as a statement, `a = 1, b = 2;`, or as a `for` increment,
 `++i, --j`, runs its operands in order as statements of their own
 (`e2e/switch_statements.sh`, `negative/switch_statements.sh`).
@@ -1831,7 +1832,11 @@ subset (CONSTRUCT-144, CONSTRUCT-145). A reference local to a struct or an array
 is another name for the local, parameter, implicit object, or member or element
 of one at a constant position it is bound to, and one bound to a temporary names
 an object of its own (`TRUST.md` TCB-AGGREGATE-007; `e2e_object_references`,
-`negative_object_references`). Still refused: a conditional expression
+`negative_object_references`). A verified constructor may give a member its
+value through such a reference, as `Twice::Twice` does there. Binding the
+reference gives the member no value: a constructor that writes through it on one
+path only is refused, and so is a read of a member left without a value, through
+any name of the object (`negative_constructor_adversarial`). Still refused: a conditional expression
 choosing between two structs; a reference local to a struct chosen by a
 condition, a term or a pointer, to a base subobject, or at a refinement the
 struct is not declared with; a struct-typed global; a constructor other than a copy, a
@@ -1987,8 +1992,8 @@ refined local among them; `this`, captured, is the caller's implicit object.
 What a called body writes is carried by any loop around the call, including a
 call in the loop's condition or increment, and a call in an expression writes,
 for the expression's sequencing, every local its body names by reference. A
-lambda is followed where the body creates it as a local and only calls it, or
-calls it where it is written. Refused by name: a closure named other than to
+lambda is followed where the body creates it as a local, `const` or not, and
+only calls it, or calls it where it is written. Refused by name: a closure named other than to
 call it -- copied, passed, returned or stored -- or named in an unsafe block,
 since it may be called where what it captured no longer exists, which also
 closes recursion through a closure; a `mutable` lambda; a capture of `*this` or
@@ -4105,7 +4110,11 @@ may refute a universal or show an existential and nothing else. Every operation
 is evaluated with the kernel's normalization, three-valued, and values are
 reported only where each premise is true and the conclusion definitely false:
 `counterexample: the goal is false when x = 2147483647, y = 1`
-(`compiler/automation/src/counterexample.cpp`, `model.cpp`). It is a diagnostic
+(`compiler/automation/src/counterexample.cpp`, `model.cpp`). Each value is named
+as the source names it: a parameter, a member (`l.high`), what a call returned
+(`counted(limit)`), or a variable a loop changes, as it is at the loop's head
+(`i at line 9`). A value the compiler has no name for is `binder` and its number
+(`e2e_counterexamples`, `negative_counterexamples`). It is a diagnostic
 and never evidence, and it changes no verdict (`TRUST.md` §6). Missing: goals
 about `@Seq`, `@Set` and `@Map`, whose finiteness no value tried here shows, a
 premise that quantifies over more than 64 values or over objects, and products
@@ -4142,14 +4151,22 @@ AI output must always be independently verified. Each failed obligation's
 diagnostic states its goal, the kernel's reason for rejecting the evidence, the
 obligation's content-derived id and its status, and `cppl-lsp` publishes them as
 structured LSP diagnostics; the trust report has a JSON form
-(`--cppl-emit-trust-report=<file>`, `trust_report.cpp`). The command line prints
-text only, so both rows are `PARTIAL`.
+(`--cppl-emit-trust-report=<file>`, `trust_report.cpp`), and `cppl check`,
+`cppl prove` and `cppl explain` print their results as JSON with `--cppl-json`.
 
-Counterexample feedback is `PARTIAL` for the same reason: a counterexample the
+A failed obligation also states its goal a second time, as its author would
+write it: one note `assuming: ...` for each fact that may be used, and one note
+`to prove: ...` for the claim (`compiler/obligations/src/readable.cpp`,
+`unit_readable_goal_test`). The exact form the kernel checks stays beside it as
+`goal: ...`. A diagnostic lists the last twelve facts and says how many it left
+out; `cppl explain` lists them all. Both rows are `PARTIAL`: the JSON document
+and the editor's structured data hold the goal only in the kernel's form.
+
+Counterexample feedback is `PARTIAL`: a counterexample the
 search finds (Automation status) is the note `counterexample: ...` on the
 failed obligation's diagnostic, a line of `cppl explain` and of editor hover,
-always as text. No structured form names each variable and its value, and
-most goals that are not proven get none (Counterexample extraction).
+and in JSON a list that gives each variable's name, type and value. But
+some goals that are not proven get none (Counterexample extraction).
 
 ---
 
@@ -4214,11 +4231,14 @@ is not proven, and then a count by status. `explain` prints, for each
 obligation that is not proven, or for the one `--cppl-obligation=<id>` names,
 its claim, the variables it quantifies over, its hypotheses, the goal they must
 establish, its context lines, why it is not proven and any counterexample. All
-four are `PROTOTYPE` because the driver is. What is missing: none prints JSON;
+four are `PROTOTYPE` because the driver is. `explain` gives the goal twice: in
+the kernel's form, where a variable is its position `#k` and "for all:" lists
+the name it stands for, and in the words of the source, as `assuming:` and
+`to prove:` lines (`e2e_cli_commands`). `check`, `prove` and `explain` print JSON
+with `--cppl-json` (`negative_counterexamples`). What is missing:
 `prove` reports obligations, not a claim's obligations grouped under it;
 `explain` gives the goal an obligation starts from, not a proof's state after
-each of its statements, and writes a quantified variable inside the goal as its
-de Bruijn position `#k`, with the name it stands for listed under "for all:".
+each of its statements; and the JSON has no source form of the goal.
 Trust reporting exists as `--cppl-trust-report`; `cppl trust-report` is not
 implemented as a command. The report counts partial-
 correctness contracts and loop-invariant obligations separately, lists every

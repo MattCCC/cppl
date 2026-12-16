@@ -4610,7 +4610,8 @@ the trust report does. A line that is not proven gives the reason.
 `cppl explain` takes an obligation apart: the variables its goal is stated for,
 the hypotheses the goal is stated under, and the goal they must establish. In
 the goal a variable is written by its position, `#0` for the innermost, and
-`for all:` gives the name it stands for.
+`for all:` gives the name it stands for. The lines `assuming:` and `to prove:`
+say the same in the words of your source; read those first.
 
 ```text
 obligation 3062e81f3036206c: UNRESOLVED
@@ -4620,6 +4621,8 @@ obligation 3062e81f3036206c: UNRESOLVED
   for all:        y: i32 (#0)
   hypothesis 1:   Eq<u1>(ge:i32(#0, 0:i32), 1:u1)
   goal:           Eq<u1>(eq:i32(#0, 0:i32), 0:u1)
+  assuming:       y >= 0
+  to prove:       y != 0
   context:        division by zero: the divisor 'y' of 'x / y' ('int') is not shown to be nonzero
   context:        C++ leaves '/' and '%' by zero undefined, so every evaluation owes a nonzero divisor (SPEC.md ARITH-007, DEFINEDBEHAVIOR-002)
   why:            reflexivity requires definitionally equal terms, but eq(#0, 0) reduces to eq(#0, 0) while 0 reduces to 0

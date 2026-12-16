@@ -905,6 +905,8 @@ counterexample-agreeing-values	compiler/automation/src/model.cpp	if (first.at ==
 counterexample-premise-unsupposed	compiler/automation/src/counterexample.cpp	if (conclusion == Truth::False && open.empty()) {	if (conclusion == Truth::False) {	^unit_counterexample_test$
 counterexample-element-in-range	compiler/automation/src/model.cpp	position->value >= domain->extent ||	false ||	^unit_counterexample_test$
 counterexample-conjunction-unknown	compiler/automation/src/model.cpp	return left == Truth::True && right == Truth::True ? Truth::True : Truth::Unknown;	return right == Truth::True ? Truth::True : Truth::Unknown;	^unit_counterexample_test$
+readable-goal-denied-choice-whole	compiler/obligations/src/readable.cpp	truthful->value == 1 && choice	choice	^unit_readable_goal_test$
+readable-goal-names-in-scope	compiler/obligations/src/readable.cpp	bound.push_back(binder_name(names, bound.size()));	bound.insert(bound.begin(), binder_name(names, bound.size()));	^unit_readable_goal_test$
 verify-only-writes-no-output	compiler/driver/src/arguments.cpp	if (!names_an_output(options.arguments[index]) || option_value(options, index)) {	if (!(false && names_an_output(options.arguments[index])) || option_value(options, index)) {	^e2e_cli_commands$
 verify-only-refuses-cppl-outputs	compiler/driver/src/arguments.cpp	if (!path->empty()) {	if (false) {	^e2e_cli_commands$
 analysis-override-environment-refused	compiler/driver/src/pipeline.cpp	if (const std::optional<std::string> variable = argument_editing_environment()) {	if (const std::optional<std::string> variable = (false ? argument_editing_environment() : std::nullopt)) {	^negative_analysis_options$
