@@ -3,7 +3,8 @@
 // selects after it was written is not the one a reference bound before names,
 // a binding owes its index the bound, and what a pointer designates is reached
 // through a reference only under the capability each access needs, held where
-// the access stands.
+// the access stands, and an unsafe block that names a reference may write the
+// element it is bound to.
 #include <cstddef>
 
 struct Item {
@@ -92,6 +93,20 @@ verified unsigned object_after_unsafe(Item* p)
         delete p;
     }
     return seen.count;
+}
+
+type Digit = unsigned where (self < 10u);
+
+verified unsigned element_after_unsafe(unsigned i, unsigned j)
+    expects (i < 3u && j < 3u)
+    ensures (result < 10u)
+{
+    Digit cells[3] = {1u, 2u, 3u};
+    Digit& cell = cells[i];
+    unsafe {
+        cell = 50u;
+    }
+    return cells[j];
 }
 
 int main() {

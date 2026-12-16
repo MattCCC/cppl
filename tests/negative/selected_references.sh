@@ -23,7 +23,7 @@ for standard in c++17 c++20 c++23; do
         cat "$log" >&2
         exit 1
     fi
-    for function in index_followed stale_element stale_pointee; do
+    for function in index_followed stale_element stale_pointee element_after_unsafe; do
         if ! grep -qF "return path '$function path 1' does not satisfy its contract" "$log"; then
             echo "the claim of $function was not refused ($standard)" >&2
             cat "$log" >&2
