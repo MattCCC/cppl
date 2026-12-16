@@ -49,8 +49,9 @@ struct Counter {
 
     verified explicit Counter(unsigned value)
         ensures (count == 1ul)
-        : lock{0u}, count(filled(value))
+        : lock{1u}, count(filled(value))
     {
+        lock.held = 0u;
     }
 };
 
