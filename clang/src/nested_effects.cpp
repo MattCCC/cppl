@@ -106,6 +106,17 @@ enum class Evaluation : std::uint8_t { Always, Conditional, Unknown };
 // anything else, such as an object an operator or a reference designates.
 enum class Use : std::uint8_t { Value, Discarded, Other };
 
+// A step that makes an object nothing else in the expression names, and an
+// access that writes storage.
+bool makes_object(const EffectEvent& event) {
+    return event.kind == EffectEvent::Kind::Braced || event.kind == EffectEvent::Kind::Constructed ||
+           event.kind == EffectEvent::Kind::Member;
+}
+
+bool writes_storage(const Touch& touch) {
+    return touch.write.has_value();
+}
+
 class Walk {
   public:
     Walk(const Locals& locals, const std::vector<ChosenArm>& chosen, const std::unordered_set<unsigned>& escaped,
@@ -471,10 +482,7 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
     if (kind == CXCursor_InitListExpr) {
         std::ranges::transform(children, std::back_inserter(elements), element_value);
     }
-    if (kind == CXCursor_InitListExpr && evaluation == Evaluation::Always &&
-        (children.size() > 1 || !std::ranges::equal(elements, children, [](CXCursor left, CXCursor right) {
-             return clang_equalCursors(left, right) != 0;
-         }))) {
+    if (kind == CXCursor_InitListExpr && evaluation == Evaluation::Always && !children.empty()) {
         const std::size_t id = commas_++;
         here_.commas.emplace_back(id, 0);
         std::vector<std::size_t> ends;
@@ -482,8 +490,16 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
         for (std::size_t index = 0; index < elements.size(); ++index) {
             here_.commas.back().second = index;
             const std::size_t before = events.size();
+            const std::size_t touched = touches_.size();
             visit(elements[index], Use::Other, Evaluation::Always, early, depth + 1);
-            if (events.size() != before) {
+            // An object a call returns for a member is made once, where it
+            // stands, and each place inside the member reads its own of it.
+            if (const CXCursor made = unwrapped(aggregates::copied_value(elements[index]));
+                chosen_for(chosen_, made) == nullptr && returns_object(made)) {
+                events.push_back(EffectEvent{EffectEvent::Kind::Member, made});
+            }
+            if (!std::all_of(events.begin() + static_cast<std::ptrdiff_t>(before), events.end(), makes_object) ||
+                std::any_of(touches_.begin() + static_cast<std::ptrdiff_t>(touched), touches_.end(), writes_storage)) {
                 last = index;
             }
             ends.push_back(events.size());
@@ -729,11 +745,11 @@ bool Walk::makes_temporary(CXCursor cursor) const {
 }
 
 bool Walk::made_already(CXCursor element) const {
-    const std::optional<CXCursor> construction = provided_construction(unwrapped(element));
-    return construction.has_value() && std::ranges::any_of(events, [&](const EffectEvent& event) {
-               return event.kind == EffectEvent::Kind::Constructed &&
-                      clang_equalCursors(event.cursor, *construction) != 0;
-           });
+    const CXCursor value = unwrapped(aggregates::copied_value(element));
+    const CXCursor made = provided_construction(value).value_or(value);
+    return std::ranges::any_of(events, [&](const EffectEvent& event) {
+        return makes_object(event) && clang_equalCursors(event.cursor, made) != 0;
+    });
 }
 
 // `a[i]` evaluates `a` before `i` (C++17 [expr.sub]), and an operator[]
@@ -823,15 +839,13 @@ void Walk::finish() {
     if (events.empty() || refusal) {
         return;
     }
-    // A braced list formed as a step, or a temporary made as one, where nothing
-    // is written is a value read where it stands, whatever else the expression
-    // reads.
-    if (std::ranges::all_of(events,
-                            [](const EffectEvent& event) {
-                                return event.kind == EffectEvent::Kind::Braced ||
-                                       event.kind == EffectEvent::Kind::Constructed;
-                            }) &&
-        std::ranges::none_of(touches_, [](const Touch& touch) { return touch.write.has_value(); })) {
+    // A braced list formed as a step, or an object made as one, where nothing is
+    // written is a value read where it stands, whatever else the expression
+    // reads; a call made early must write nothing at all.
+    const bool calls_early = std::ranges::any_of(
+        events, [](const EffectEvent& event) { return event.kind == EffectEvent::Kind::Member; });
+    if (std::ranges::all_of(events, makes_object) && std::ranges::none_of(touches_, writes_storage) &&
+        !(calls_early && call_refusal_.has_value())) {
         return;
     }
     if (call_refusal_) {

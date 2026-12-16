@@ -199,6 +199,13 @@ bool constructs_verified(CXCursor call, const std::vector<std::size_t>& verified
            !destroys_program_object(clang_getCursorType(call));
 }
 
+bool returns_object(CXCursor call) {
+    const std::optional<CXCursor> callee = program_callee(call);
+    const CXType returned = callee ? clang_getCanonicalType(clang_getCursorResultType(*callee)) : CXType{};
+    return callee.has_value() && returned.kind == CXType_Record && !closure_call(call).has_value() &&
+           aggregates::structural(convert_type(returned));
+}
+
 // A braced list passed for a parameter of class type taken by value
 // copy-list-initializes the parameter, and one passed for a `const` lvalue
 // reference initializes the temporary the reference binds; a mutable lvalue

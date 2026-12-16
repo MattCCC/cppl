@@ -461,6 +461,9 @@ struct BodyLowering {
         // in place of either of the above (C++ [class.base.init],
         // [dcl.init.aggr]).
         std::optional<std::int64_t> member_initializer;
+        // Where `initializer` gives a member around this leaf whole, the steps
+        // from that value to the leaf's own.
+        std::vector<PlaceStep> selected = {};
     };
 
     // The lowering's own state: the capabilities it may rely on, the one write, a
@@ -667,6 +670,14 @@ struct BodyLowering {
                                                  std::size_t& next, std::size_t from, const std::string& written,
                                                  const std::vector<PlaceStep>& prefix,
                                                  std::vector<AggregateLeaf>& leaves);
+    // A member of class type given whole: the value that gives it, an object of
+    // its type this body names or one a step already made, and its leaves, each
+    // the value's own (value_initialization.cpp).
+    [[nodiscard]] std::optional<CXCursor> given_whole(const Type& type, CXCursor initializer) const;
+    [[nodiscard]] std::optional<CXCursor> whole_source(const Type& type, CXCursor initializer,
+                                                       unsigned depth = 0) const;
+    std::optional<std::string> whole_leaves(const Type& type, CXCursor source, const std::string& written,
+                                            const std::vector<PlaceStep>& prefix, std::vector<AggregateLeaf>& leaves);
     std::optional<std::string> designated_leaves(CXCursor list, const Type& type, const std::string& written,
                                                  const std::vector<PlaceStep>& prefix,
                                                  std::vector<AggregateLeaf>& leaves);
@@ -745,6 +756,9 @@ struct BodyLowering {
         // The receiver's leaves of a member of class type that takes a whole
         // value of its type, which `written` evaluates once.
         std::vector<std::size_t> whole = {};
+        // The steps from the whole value `written` gives to the leaf's own
+        // (AggregateLeaf::selected).
+        std::vector<PlaceStep> selected = {};
         // Whether an exception leaving this step would run a destructor of
         // the program's, that of a base or a member already constructed.
         bool unwinds = false;
@@ -971,8 +985,8 @@ struct BodyLowering {
     // allows before the statement that holds them (nested_effects.cpp): a
     // write, a comma's operands, an element or an assigned value read before
     // a later effect, a braced list a call is passed, a temporary a verified
-    // constructor makes, a call computing a subscript's index, and a lambda's
-    // call.
+    // constructor makes, a call giving a braced list's member its object, a call
+    // computing a subscript's index, and a lambda's call.
     struct EffectEvent {
         enum class Kind : std::uint8_t {
             Write,
@@ -982,6 +996,7 @@ struct BodyLowering {
             Assigned,
             Braced,
             Constructed,
+            Member,
             Index,
             Closure,
             Overflow

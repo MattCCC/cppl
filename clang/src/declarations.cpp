@@ -51,6 +51,9 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
                                                         std::vector<AggregateLeaf>& leaves) {
     const bool array = type.representation.kind == source::RepresentationKind::Array ||
                        type.representation.kind == source::RepresentationKind::StdArray;
+    if (const std::optional<CXCursor> whole = prefix.empty() ? std::nullopt : given_whole(type, initializer)) {
+        return whole_leaves(type, *whole, written, prefix, leaves);
+    }
     if (auto refusal = untracked_aggregate(type, written, prefix)) {
         return refusal;
     }
@@ -86,13 +89,14 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
             // A base no element is left for is value-initialized, as a member
             // left out is ([dcl.init.aggr]).
             const bool given = first < elements.size();
-            if (given && clang_getCursorKind(strip_parens(elements[first])) != CXCursor_InitListExpr) {
+            const Type base_type = convert_type(base, 0, ReferenceModel::Opaque, refinements, DestructorModel::Scoped);
+            const std::optional<CXCursor> whole = given ? given_whole(base_type, elements[first]) : std::nullopt;
+            if (given && !whole && clang_getCursorKind(strip_parens(elements[first])) != CXCursor_InitListExpr) {
                 return "'" + written + "' of type '" + type.spelling + "' initializes its base '" +
                        take(clang_getTypeSpelling(base)) +
                        "' without braces of its own, and an initializer that leaves out a base's braces is not "
                        "modeled";
             }
-            const Type base_type = convert_type(base, 0, ReferenceModel::Opaque, refinements, DestructorModel::Scoped);
             const std::size_t members = base_type.representation.components.size();
             // A member of the base the model leaves out would shift every one
             // after it to another's place (SPEC.md CLASS-015).
@@ -110,11 +114,13 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
                 }
                 std::vector<AggregateLeaf> inherited;
                 if (auto refusal =
-                        given ? collect_leaves(base_type, elements[first], written, prefix, inherited)
-                              : left_out(base, base_type, written, prefix, 0, false,
-                                         "'" + written + "' of type '" + type.spelling + "' leaves out its base '" +
-                                             take(clang_getTypeSpelling(base)) + "', and leaves ",
-                                         inherited)) {
+                        whole   ? whole_leaves(base_type, *whole, written, prefix, inherited)
+                        : given ? collect_leaves(base_type, elements[first], written, prefix, inherited)
+                                : left_out(base, base_type, written, prefix, 0, false,
+                                           "'" + written + "' of type '" + type.spelling +
+                                               "' leaves out its base '" + take(clang_getTypeSpelling(base)) +
+                                               "', and leaves ",
+                                           inherited)) {
                     return refusal;
                 }
                 // The base's member `i` is the record's member `positions[i]`.

@@ -78,6 +78,10 @@ struct BracedArgument {
 };
 [[nodiscard]] std::vector<BracedArgument> braced_arguments(CXCursor call);
 
+// Whether `call` calls a function of the program that returns an object this
+// implementation follows member by member, by value.
+[[nodiscard]] bool returns_object(CXCursor call);
+
 // Whether `call` makes an object by a constructor of the program `verified`
 // marks, of a class whose destruction runs no destructor of the program's.
 [[nodiscard]] bool constructs_verified(CXCursor call, const std::vector<std::size_t>& verified);
