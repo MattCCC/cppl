@@ -15,7 +15,8 @@ frontend        compiler/frontend/          recognition, projection, syntax
 elaboration     compiler/elaboration/       formal elaboration
 obligations     compiler/obligations/       obligation generation, contracts, status, goals
                                             in the words of the source (readable.cpp,
-                                            value_names.cpp)
+                                            value_names.cpp), the states of a written
+                                            proof (generate_states.cpp)
 analysis        compiler/analysis/          semantic analysis
 automation      compiler/automation/        proof search, evidence
 refutation      compiler/refutation/        arithmetic refutation search, untrusted
@@ -136,7 +137,7 @@ Normative sources: `CASE-001`–`CASE-010` and `CASE-017`–`CASE-020` (SPEC §2
 | Component | Responsibility | Paths |
 | --- | --- | --- |
 | frontend | Recognize `cases` and `decompose` with their arms; a label is an id-expression whose parts may carry template arguments. Project each subject and label as an expression Clang resolves, and request completion of a subject's type so a specialization reached through a reference is instantiated. | `compiler/frontend/src/recognizer_proofs.cpp`, `compiler/frontend/src/projection_declarations.cpp` |
-| bridge | Model each resolved type's representation: identity, components and access, template arguments, enumerators at the underlying type's width and signedness, and an unscoped enumeration without a fixed type at the narrowest width and signedness holding them (`unfixed_values`). Refuse bases, unions, reference and inaccessible members, and incomplete types by name. | `clang/src/types.cpp` (`convert_type`), `clang/src/enumerations.cpp` |
+| bridge | Model each resolved type's representation: identity, components and access, template arguments, enumerators at the underlying type's width and signedness, and an unscoped enumeration without a fixed type at the narrowest width and signedness holding them (`unfixed_values`). Refuse bases, unions, reference members and incomplete types by name; mark a member its class keeps private. | `clang/src/types.cpp` (`convert_type`), `clang/src/enumerations.cpp` |
 | decomposition | Providers state the partition, each case's discriminator and binders, and which case a Clang-resolved label denotes; nothing else. | `compiler/decomposition/src/scoped_enum.cpp`, `compiler/decomposition/src/structural.cpp`, `compiler/decomposition/src/registry.cpp` |
 | elaboration | The one engine: match arms to cases, check exhaustiveness, derive the residual, scope binders, and nest. | `compiler/elaboration/src/elaborate_cases.cpp` |
 | analysis | Resolve binder types to a fixpoint for nested statements. | `compiler/analysis/src/analyze.cpp` |
@@ -778,9 +779,7 @@ tests/negative/member_forms.sh                each false claim and unmodeled mem
 Not built: calls in contracts to member functions with an implicit
 object, destructors other than verified ones (see destructors), member templates,
 members of class templates, member functions of unions and of classes with
-a virtual base or a base with data members, volatile member functions, a mutating call on an object a parameter
-designates by reference, a call on an element of an array of class type at a
-term, a call through a pointer that is not a parameter, loop clauses in an
+a virtual base or a base with data members, volatile member functions, a call through a pointer that is not a parameter, loop clauses in an
 out-of-line member definition, a static member called through an object whose
 evaluation does something, a variadic static operator, an explicit object
 parameter of deduced type, and an explicit object given as a temporary or a
@@ -864,7 +863,7 @@ Normative sources: `CONTRACT-011` (SPEC §11.10), `CLASS-004` (Annex F.6),
 | Component | Responsibility | Paths |
 | --- | --- | --- |
 | recognizer | Read `verified` before a constructor of the class it stands in, after any specifiers, with its clauses before the mem-initializers; refuse a function-try-block where written. | `compiler/frontend/src/recognizer_state.hpp` (`try_verified`), `compiler/frontend/src/recognizer_scan.cpp`, `compiler/frontend/src/recognizer_functions.cpp` (`mem_initializers_end`) |
-| bridge | Refuse what construction does that is not modeled (`constructor_refusal`); plan the initialization in C++ order, mem-initializers by declaration order, a braced list of a class or array member leaf by leaf (`collect_leaves`), constant default member initializers, the body's writes, and the summary of what it initializes (`plan_construction`); lower it with each member's flag false at entry (`lower_construction`, `extract_body`); owe each member of the summary assigned at every return (`completed`); lower `T t(a);`, `T t{a};`, `T t = T(a);` and `T t;` as a call on `t`'s places whose members outside the summary keep a flag false (`provided_construction`, `lower_constructed`). | `clang/src/constructors.cpp`, `clang/src/constructions.cpp`, `clang/src/lowering.cpp`, `clang/src/declarations.cpp`, `clang/src/signature.cpp`, `clang/src/access.cpp`, `clang/src/bridge.cpp` |
+| bridge | Refuse what construction does that is not modeled (`constructor_refusal`); plan the initialization in C++ order, mem-initializers by declaration order, a braced list of a class or array member leaf by leaf (`collect_leaves`), constant default member initializers, the body's writes, and the summary of what it initializes (`plan_construction`); lower it with each member's flag false at entry (`lower_construction`, `extract_body`); owe each member of the summary assigned at every return (`completed`); lower `T t(a);`, `T t{a};`, `T t = T(a);` and `T t;` as a call on `t`'s places whose members outside the summary keep a flag false (`provided_construction`, `lower_constructed`), and a temporary the same constructor makes as an object standing in its expression (`lower_temporary`). | `clang/src/constructors.cpp`, `clang/src/constructions.cpp`, `clang/src/constructed_objects.cpp`, `clang/src/lowering.cpp`, `clang/src/declarations.cpp`, `clang/src/signature.cpp`, `clang/src/access.cpp`, `clang/src/bridge.cpp` |
 | elaboration | Refuse a precondition that reads a member and a postcondition that reads one the construction leaves indeterminate; refuse a constructor that calls a function that may end by an exception (`may_throw`, `first_throwing_call`). | `compiler/elaboration/src/elaborate_contracts.cpp`, `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/throwing.cpp` |
 | obligations | Suppose no refinement of the object's places at entry; state an uninitialized read by where it stands. | `compiler/obligations/src/contracts_build.cpp`, `compiler/obligations/src/definedness.cpp` |
 | kernel, erasure | Unchanged: a constructor erases to itself, mem-initializers included. | — |
@@ -894,6 +893,7 @@ exceptions, virtual calls   on the object under construction are refused
 ```text
 tests/fixtures/constructors.cpp               every accepted form
 tests/fixtures/constructor_exceptions.cpp     exceptions leaving or caught in a constructor
+tests/fixtures/constructed_temporaries.cpp    temporaries a verified constructor makes, with a refused twin
 tests/e2e/constructors.sh                     counts, output, erasure in c++17/20/23
 tests/negative/constructors.sh                every refusal, tests/fixtures/negative/constructor_*.cpp
 tests/fixtures/equivalence/constructors.cpp   assembly and symbols against a hand-erased twin
@@ -902,8 +902,8 @@ tests/fixtures/subset/x062, x140              Annex X rows with their refused tw
 
 Not built: inherited constructors, virtual bases,
 members whose class constructs, copy and move
-constructors, a constructor's function-try-block, construction of a temporary,
-an array element or a member in place, and the summary of a constructor
+constructors, a constructor's function-try-block, construction of an array element
+or a member in place, and the summary of a constructor
 defined in another unit.
 
 ---
@@ -1736,7 +1736,9 @@ refinement is partial   no passing finite suite or Audit.v entry is a
    word is added to SPEC.md and to `frontend::cppl_words`
    (`compiler/frontend/src/words.cpp`) alike, which
    `tests/unit/words_test.cpp` checks, so that a rename never writes it inside
-   C++L (`ARCH-LSP-010`, `tests/unit/lsp_rename_test.cpp`).
+   C++L (`ARCH-LSP-010`, `tests/unit/lsp_rename_test.cpp`). A statement that
+   names or binds evidence records the span of that name, so that
+   `src/lsp/src/rename_check.cpp` refuses a rename to a name the proof uses.
 
 Keep required behavior as a statement of *what must hold*, not a description of
 current code. This file maps rules to where they are realized; it does not

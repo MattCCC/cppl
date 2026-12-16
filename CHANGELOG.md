@@ -53,10 +53,18 @@ the only assurance for production code (`README.md`, "Status").
 - Counterexamples are found for goals over objects and arrays, for nested quantifiers over few
   values and for premises that meet only away from the edges of their types (CEX-001, CEX-002).
   They name members, call results and loop variables as the source does, such as
-  `counted(limit) = 4` or `i at line 9 = 4`.
+  `counted(limit) = 4` or `i at line 9 = 4`. They are also found for goals over `@Seq`, `@Set`
+  and `@Map`, as `size(s) = 1, at(s, 0) = 0`.
 - A failed proof also states its goal in the words of the source: `assuming: x <= 10` for each
   fact that may be used, then `to prove: f(x) > x`. `cppl explain` prints the same lines.
+- `cppl explain` walks a written proof: what is given and what is left to prove before each
+  statement, each arm of a split, and the statement that was refused. Hover over a proof
+  statement in an editor shows the same.
 - `cppl check`, `cppl prove` and `cppl explain` print their results as JSON with `--cppl-json`.
+  `cppl prove` lists obligations under their law, proof or contract, says what became of each
+  contract, and says `not complete:` where something refused is missing from the list.
+- Evidence named by `exact`, `apply`, `let` or `assume` is accepted when it and the goal are the
+  same once `pure` functions are unfolded, at any depth of the proposition (`SPEC.md` 15.6.2).
 - `!` may negate `Eq<T>`, `forall`, `exists`, an implication and any combination of them, in laws,
   proofs, contracts and loop invariants: `ensures (!(exists (unsigned i) { i < n && i == result }))`.
   A memory capability under `!` is refused (GRAMMAR.md 25 to 33, MEM-028).
@@ -96,6 +104,18 @@ the only assurance for production code (`README.md`, "Status").
   reference to const, and a member of class type may be initialized from an object of its
   type or a call; a value a condition chooses between two objects initializes or is assigned
   to a third (CLASS-004, CLASS-015, STORAGE-007).
+- A verified constructor may make a temporary, `T(a)` or `T{a}`: passed, returned, assigned,
+  thrown, called on, or made by converting an argument (CONTRACT-011, CLASS-004).
+- An object whose class has private members is copied and passed as any other
+  (CLASS-008, VERIFIED-030).
+- An element selected at a term is followed into its members, into arrays it holds and whole:
+  `items[i].count = v`, `table[i][j]`, `items[i] = item`, `items[i].raise(v)`, and the same of
+  `p[i]` under a capability with a count. Each subscript owes its own bound (STORAGE-005,
+  CLASS-011).
+- `std::optional`, `std::variant` and `std::expected` may be compared, moved, swapped, built in
+  place and read by `value_or`, `error_or` and `->`. What one holds may be written, as in
+  `++*count` or `at->x = 7`, and may be an array or another such value; `std::expected<void, E>`
+  works too (STDMODEL-003 to STDMODEL-005).
 - A verified function declared not to throw, and a verified destructor, may throw or call
   what may throw inside a `try` block whose `catch (...)` catches it (EXCEPTCONCUR-002).
   It may also call a verified function of the unit that is not declared `noexcept`, where that
@@ -104,7 +124,9 @@ the only assurance for production code (`README.md`, "Status").
   constructors, named constants, `thread_local` variables, lambdas, handlers, ghosts, range-based
   `for`, and the elements of `std::vector` and payloads of `std::optional`. `f += 0.1` and
   `n *= 1.5` are computed as C++ computes them, a floating value converts to `bool`, and `a <=> b`
-  may be tested against 0 (FLOAT-003, CONSTRUCT-044).
+  may be tested against 0 (FLOAT-003, CONSTRUCT-044). Branches and `?:` may choose between
+  floating values, `-x` is defined of every `x`, and comparisons follow from a chain of
+  others, as `x < z` from `x < y && y <= z`.
 - A verified function may take by value an object whose class has a verified destructor: it
   owes the destructor's precondition wherever it ends (CLASS-020). A parameter of a
   standard library class whose destruction runs none of the program's code is admitted.
@@ -553,8 +575,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   undefined evaluation. The default
   floating-point environment is reported beside each claim resting on it, in
   the text and JSON trust reports and through calls and interfaces, and never
-  as a fact. `?:` on floats, `long double`, `<cmath>`, `<cfenv>` and
-  float-to-`bool` conversions are refused by name. RFC 0022's row
+  as a fact. `long double`, `<cmath>` and `<cfenv>` are refused by name. RFC 0022's row
   CONSTRUCT-002 moves from refused to verified. Verification semantics
   `cppl-verification-13`: an interface an earlier build wrote is refused, not
   read, and a proof-cache entry it wrote is not reused; `TRUST.md` TCB-ARITH-007 to TCB-ARITH-010;
@@ -809,6 +830,11 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
 - `cppl trust-report` verifies its files and prints what each result rests on, as text or, with
   `--cppl-json`, as JSON. It prints no report unless every file verifies and compiles
   (`DEVELOPER_GUIDE.md` 18.4; `e2e_cli_commands`).
+- `cppl-lsp` refuses a rename that would change what any name means, answers semantic tokens
+  for a range and as what changed, states goals on hover in the words of the source, and says
+  which accesses a trusted memory law admits.
+- `make ci-fast` and `make ci-affected` check a change against `dev` with the tests it can reach
+  (`docs/CI.md`).
 - `cppl`, `cppl-format`, `cppl-lsp` and `cppl-recheck` answer `--help`, `-h`,
   `--version` and `-v`. `cppl --help` describes C++L's commands and options, and Clang's are
   listed by `cppl --help-hidden` (`DEVELOPER_GUIDE.md` 18.4; `e2e_cli_help`).
