@@ -1008,6 +1008,9 @@ STATUS.md
 docs/DEVELOPER_GUIDE.md
     how to work in the language and extend the compiler
 
+docs/COOKBOOK.md
+    where the developer guide shows each common task
+
 docs/FAQ.md
     short answers, each naming the document that decides
 
