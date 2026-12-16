@@ -37,6 +37,7 @@ for standard in c++17 c++20 c++23; do
         "return path 'enumerator_update path 1' does not satisfy its contract" \
         "$(undefined tick 'unrepresentable bit-field store')" \
         "$(undefined lower 'unrepresentable bit-field store')" \
+        "return path 'remaining path 1' does not satisfy its contract" \
         "return path 'full path 1' does not satisfy its contract" \
         "$(undefined total 'unrepresentable bit-field store')" \
         "return path 'before_tick path 1' does not satisfy its contract"

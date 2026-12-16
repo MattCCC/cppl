@@ -56,6 +56,14 @@ verified void lower(Counter& counter)
     counter.delta -= 1;
 }
 
+// 3 % -2 at `int`, not 3 % 4294967294.
+verified void remaining(Counter& counter)
+    expects (counter.ticks == 3u)
+    ensures (counter.ticks == 3u)
+{
+    counter.ticks %= -2;
+}
+
 verified void full(Counter& counter)
     ensures (counter.full > old(counter.full))
 {
