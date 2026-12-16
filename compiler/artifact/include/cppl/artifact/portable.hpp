@@ -14,8 +14,7 @@
 namespace cppl::artifact {
 
 // Evidence for one goal, written so that another compilation can put it to its
-// own kernel: an entry of the proof-search cache (proof_cache.hpp), and a law
-// another translation unit proved (interface.hpp).
+// own kernel: an entry of the proof-search cache (proof_cache.hpp).
 //
 // A compilation numbers its definitions in the order it admits them, so what
 // else a unit defines, and where, changes the number of a definition and

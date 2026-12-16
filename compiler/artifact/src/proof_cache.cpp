@@ -7,7 +7,10 @@
 #include "cppl/kernel/version.hpp"
 #include "cppl/source/digest.hpp"
 
+#include <cstddef>
+#include <cstdint>
 #include <expected>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -33,8 +36,17 @@ std::optional<std::vector<kernel::Definition>> search_dependencies(const kernel:
 std::optional<source::Digest> search_key(const SearchIdentity& identity, const kernel::Context& context,
                                          const kernel::Proposition& goal) {
     const std::optional<std::string> question = portable_question(context, goal);
-    if (!question.has_value()) {
+    const std::optional<std::vector<kernel::Definition>> called = portable_dependencies(context, goal, nullptr);
+    if (!question.has_value() || !called.has_value()) {
         return std::nullopt;
+    }
+    // The definitions by their own numbers. The kernel orders terms by the
+    // definitions they call, and the search meets them in that order, so of two
+    // units that admit the same definitions in another order each may find
+    // another proof. Only the order reaches the search, never the numbers.
+    std::map<std::uint32_t, std::uint64_t> admitted;
+    for (std::size_t index = 0; index < called->size(); ++index) {
+        admitted.emplace((*called)[index].id.value, index);
     }
     // Every field is length-prefixed or of fixed width, so no two questions
     // are hashed as the same bytes.
@@ -47,6 +59,10 @@ std::optional<source::Digest> search_key(const SearchIdentity& identity, const k
     hasher.update_field(kernel::kKernelVersion);
     hasher.update_field(kernel::kFormalCoreVersion);
     hasher.update_field(*question);
+    hasher.update_u64(admitted.size());
+    for (const auto& [number, index] : admitted) {
+        hasher.update_u64(index);
+    }
     return hasher.finish();
 }
 

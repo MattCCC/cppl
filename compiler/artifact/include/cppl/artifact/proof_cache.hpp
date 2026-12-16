@@ -39,6 +39,9 @@ namespace cppl::artifact {
 // Version 2 numbers a definition by where the goal first reaches it rather than
 // by its place in the unit that asked (portable.hpp), so an entry answers the
 // same question asked by another unit, or by one that defines more than it did.
+// The key still tells apart the orders a unit can admit those definitions in:
+// the search compares definitions by that order, so it is part of what the
+// answer depends on, and an entry is always what the search itself would find.
 inline constexpr std::string_view kSearchCacheFormat = "cppl-proof-cache";
 inline constexpr std::uint32_t kSearchCacheVersion = 2;
 
