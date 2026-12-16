@@ -154,6 +154,18 @@ verified unsigned before_tick(Counter& counter)
     return before;
 }
 
+// The premises give the byte's value as `int`; the update converts the byte to
+// `unsigned`, the type of its operand.
+struct Byte {
+    unsigned char value;
+};
+verified void masked(Byte& byte, unsigned mask)
+    expects (byte.value == 178 && mask == 7u)
+    ensures (byte.value == 2)
+{
+    byte.value &= mask;
+}
+
 int main() {
     short a = 3;
     a += 4LL;
@@ -206,5 +218,10 @@ int main() {
     Counter written = last;
     remaining(last);
     written.laps %= -2;
-    return last.laps == written.laps ? 0 : 6;
+    if (last.laps != written.laps) {
+        return 6;
+    }
+    Byte byte{178};
+    masked(byte, 7u);
+    return byte.value == 2 ? 0 : 7;
 }

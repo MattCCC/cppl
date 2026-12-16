@@ -97,6 +97,16 @@ verified void shifted(Narrow& narrow)
     narrow.value >>= 40;
 }
 
+struct Byte {
+    unsigned char value;
+};
+verified void masked(Byte& byte, unsigned mask)
+    expects (byte.value == 178 && mask == 7u)
+    ensures (byte.value == 3)
+{
+    byte.value &= mask;
+}
+
 int main() {
     return 0;
 }
