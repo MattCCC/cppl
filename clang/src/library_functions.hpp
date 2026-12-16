@@ -1,31 +1,37 @@
 #pragma once
 
 #include "cppl/clang/ast.hpp"
+#include "cppl/source/representation.hpp"
 #include "places.hpp"
 #include "signature.hpp"
 
-#include <array>
 #include <clang-c/Index.h>
 #include <optional>
+#include <vector>
 
 // The functions of the standard library a verified body calls through a
 // trusted summary of the value they return (SPEC.md STDOBL-043).
 namespace cppl::clangbridge::detail {
 
-// `std::clamp(v, lo, hi)` over one integer type `T`, without a comparison:
-// the function Clang resolved, recognized by declaration identity in the
-// translation unit's namespace `std`, never by a spelling (SPEC.md
-// STDMODEL-010).
-struct ClampCall {
-    std::array<CXCursor, 3> arguments{clang_getNullCursor(), clang_getNullCursor(), clang_getNullCursor()};
+// A call of a function of values of one integer type `T` whose result a
+// library summary states: `std::clamp(v, lo, hi)`, `std::min` and `std::max`
+// of two values or of an initializer list, each without a comparison, and
+// `std::midpoint(a, b)`. It is the function Clang resolved, recognized by
+// declaration identity in the translation unit's namespace `std`, never by a
+// spelling (SPEC.md STDMODEL-010).
+struct ValueCall {
+    source::RepresentationKind model = source::RepresentationKind::None;
+    // The values it is handed, in order: the arguments, or the elements of the
+    // one initializer list that is its argument.
+    std::vector<CXCursor> arguments;
     CXType type{CXType_Invalid, {nullptr, nullptr}};
 };
 
-std::optional<ClampCall> clamp_call(CXCursor cursor);
+std::optional<ValueCall> value_call(CXCursor cursor);
 
-// The value of a clamp: a library call whose summary states it, owing
-// `!(hi < lo)` where it is evaluated (TRUST.md TCB-LIB-015).
-Expr clamp_expression(const ClampCall& call, CXCursor cursor, const Signature& signature, const Locals& locals,
+// The value of such a call: a library call whose summary states it, and what
+// it owes where it is evaluated (TRUST.md TCB-LIB-015).
+Expr value_expression(const ValueCall& call, CXCursor cursor, const Signature& signature, const Locals& locals,
                       unsigned depth);
 
 } // namespace cppl::clangbridge::detail

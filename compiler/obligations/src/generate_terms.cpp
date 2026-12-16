@@ -411,6 +411,35 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
                 return subject;
             return kernel::Term::project(*domain, read, std::move(*subject));
         }
+        // The least or the greatest of values a specification compares is the
+        // choice between them [alg.min.max] states, as the summary of the
+        // call states it (TRUST.md TCB-LIB-015). A body's is the result the
+        // path bound above, never this, and a definition's is refused: what
+        // unfolds it would not say what its value rests on.
+        if (call->library.has_value() && payloads_ &&
+            (call->library->operation == source::LibraryOperation::Min ||
+             call->library->operation == source::LibraryOperation::Max)) {
+            // Each comparison repeats the choice made so far.
+            constexpr std::size_t kMaxCompared = 4;
+            if (!type || !type->is_integer() || call->arguments.empty() || call->arguments.size() > kMaxCompared ||
+                std::ranges::any_of(call->arguments,
+                                    [&](const vir::Expr& value) { return !(value.type.erased() == expr.type.erased()); }))
+                return fail("malformed choice of the least or the greatest value", location);
+            const kernel::IntType integer = type->integer_type();
+            auto chosen = lower(call->arguments.front());
+            for (std::size_t next = 1; chosen && next < call->arguments.size(); ++next) {
+                auto value = lower(call->arguments[next]);
+                if (!value)
+                    return value;
+                const bool least = call->library->operation == source::LibraryOperation::Min;
+                kernel::Term passes = kernel::Term::primitive(
+                    kernel::PrimOp::Less, integer,
+                    least ? std::vector<kernel::Term>{*value, *chosen} : std::vector<kernel::Term>{*chosen, *value});
+                chosen = kernel::Term::primitive(kernel::PrimOp::Select, integer,
+                                                 {std::move(passes), std::move(*value), std::move(*chosen)});
+            }
+            return chosen;
+        }
         std::optional<kernel::DefId> callee;
         if (const auto definition = definitions_.find(call->callee.usr); definition != definitions_.end()) {
             callee = definition->second;

@@ -1,12 +1,14 @@
 // Elaborating contracts, memory assumptions, refinements and proofs from
 // the functions the projection generated for them.
 
+#include "body_walks.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/elaboration/elaborate.hpp"
 #include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/representation.hpp"
 #include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
@@ -33,9 +35,26 @@ namespace cppl::elaboration {
 using detail::elaborator::convert_place;
 using detail::elaborator::ExpressionElaborator;
 using detail::elaborator::proposition_function;
+using detail::elaborator::refuse_value_function;
 using detail::elaborator::report;
 
 namespace detail::elaborator {
+
+bool refuse_value_function(const vir::Expr& stated, const source::SourceLocation& written, const std::string& subject,
+                           diagnostics::Engine& engine) {
+    std::set<source::RepresentationKind> models;
+    collect_models(stated, models);
+    const auto named = std::ranges::find_if(models, source::is_value_function);
+    if (named == models.end()) {
+        return false;
+    }
+    report(engine, diagnostics::Category::UnsupportedSemantics, written,
+           subject + " calls '" + std::string(source::describe_model(*named)) +
+               "', which is modeled only in a verified function's body and contract",
+           "a claim of its own does not report the standard library models it rests on; state the comparison instead "
+           "(SPEC.md STDOBL-043)");
+    return true;
+}
 
 // Why a type is not modeled: the reason the bridge gave, such as the
 // floating-point semantics a unit is compiled with not being established
@@ -180,6 +199,10 @@ std::optional<std::vector<vir::Capability>> convert_stated_capabilities(
             if (!converted.has_value()) {
                 report(engine, diagnostics::Category::UnsupportedSemantics, written,
                        subject + " has an element count this implementation does not model");
+                return std::nullopt;
+            }
+            if (origin == vir::CapabilityOrigin::TrustedLaw &&
+                refuse_value_function(*converted, written, "the element count " + subject + " states", engine)) {
                 return std::nullopt;
             }
             capability.extent.push_back(std::move(*converted));
@@ -681,7 +704,8 @@ void elaborate_memory_assumption(const Request& request, const frontend::Specifi
         std::optional<vir::Expr> premise =
             convert_projected(request, specification.premise_name, written->location, next_expression_id,
                               "the precondition of " + subject, engine);
-        if (!premise.has_value()) {
+        if (!premise.has_value() ||
+            refuse_value_function(*premise, written->location, "the precondition of " + subject, engine)) {
             return;
         }
         assumption.premise = std::move(*premise);
@@ -771,6 +795,9 @@ void elaborate_refinements(const Request& request, std::uint32_t& next_expressio
                    "a refinement predicate states a proposition about 'self'");
             continue;
         }
+        if (refuse_value_function(*predicate, declaration.predicate_location, "the predicate of " + subject, engine)) {
+            continue;
+        }
         predicate->provenance.range.begin = declaration.predicate_location;
 
         vir::RefinementDeclaration refined;
@@ -794,7 +821,8 @@ std::optional<std::vector<vir::Expr>> convert_dependent_parameters(
     for (const auto& [name, location] : probes) {
         auto membership = convert_projected(request, name, location, next_expression_id,
                                             "dependent parameter membership", engine, arguments);
-        if (!membership)
+        if (!membership ||
+            refuse_value_function(*membership, location, "a dependent parameter's type", engine))
             return std::nullopt;
         auto* call = std::get_if<vir::Call>(&membership->node);
         auto* self =
@@ -894,6 +922,10 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
             }
             report(engine, diagnostics::Category::UnsupportedSemantics, location,
                    "proof '" + declaration.name + "' cannot be given formal meaning: " + reason);
+            continue;
+        }
+        if (refuse_value_function(*proposition, declaration.proposition_location, "proof '" + declaration.name + "'",
+                                  engine)) {
             continue;
         }
 

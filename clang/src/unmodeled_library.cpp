@@ -378,8 +378,8 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
         }
         called = inner.front();
     }
-    if (const std::optional<ClampCall> clamp = clamp_call(called)) {
-        for (const CXCursor argument : clamp->arguments) {
+    if (const std::optional<ValueCall> modeled = value_call(called)) {
+        for (const CXCursor argument : modeled->arguments) {
             if (visit(argument, cursor, data) == CXChildVisit_Recurse) {
                 clang_visitChildren(argument, visit, data);
             }

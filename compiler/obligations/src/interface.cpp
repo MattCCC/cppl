@@ -389,7 +389,9 @@ bool known_library_model(const artifact::Model& model) {
     return std::ranges::any_of(std::array{source::RepresentationKind::StdArray, source::RepresentationKind::Vector,
                                           source::RepresentationKind::String, source::RepresentationKind::Span,
                                           source::RepresentationKind::Optional, source::RepresentationKind::Variant,
-                                          source::RepresentationKind::Expected, source::RepresentationKind::Clamp},
+                                          source::RepresentationKind::Expected, source::RepresentationKind::Clamp,
+                                          source::RepresentationKind::Min, source::RepresentationKind::Max,
+                                          source::RepresentationKind::Midpoint},
                                [&model](source::RepresentationKind kind) {
                                    const artifact::Model known = library_model(kind);
                                    return known.identity == model.identity && known.name == model.name;

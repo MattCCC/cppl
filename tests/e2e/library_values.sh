@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Functions and class templates of the standard library whose values a verified
+# body and its contract read (SPEC.md Annex J.3 to J.6, STDOBL-043): each
+# fixture is verified with nothing left unresolved and no axiom, every claim
+# that rests on a library model says so, the program runs, and the erased
+# program, compiled by Clang alone, prints the same. Each fixture's refused
+# twin is in fixtures/negative/twins (negative/refused_twins.sh).
+set -euo pipefail
+CPPL="$1"
+FIXTURES="$2"
+WORK="$3"
+CLANG="$4"
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/library_values.XXXXXX")
+
+fail() {
+    echo "$1" >&2
+    [ ! -e "$run/report" ] || cat "$run/report" >&2
+    exit 1
+}
+
+# values <fixture> <model> <output> <standard>...: the fixture verifies in each
+# standard, resting on the library model named, and prints the output.
+values() {
+    local fixture="$1" model="$2" output="$3" standard expected line
+    shift 3
+    for standard in "$@"; do
+        "$CPPL" "-std=$standard" "$FIXTURES/$fixture.cpp" -o "$run/$fixture" \
+            --cppl-trust-report "--cppl-emit-projection=$run/$fixture.runtime.cpp" > "$run/report" ||
+            fail "$fixture is refused in $standard"
+        expected=$(grep -c '^verified ' "$FIXTURES/$fixture.cpp")
+        for line in "^Function contracts proven: +$expected\$" "rests on the $model model" \
+            '^Unresolved obligations: +0$' '^Trusted external axioms: +0$' '^Trusted solvers: +0$'; do
+            grep -Eq -- "$line" "$run/report" || fail "$fixture in $standard: the report does not state: $line"
+        done
+        [ "$("$run/$fixture")" = "$output" ] || fail "$fixture in $standard printed: $("$run/$fixture")"
+        "$CLANG" "-std=$standard" -x c++-cpp-output "$run/$fixture.runtime.cpp" -o "$run/$fixture.erased"
+        [ "$("$run/$fixture.erased")" = "$output" ] || fail "$fixture erased in $standard printed otherwise"
+    done
+}
+
+# SPEC: STDOBL-043, STDMODEL-010
+values least_and_greatest std::max '4 -3 0 100 9 2 0 4' c++17 c++20 c++23
+values midpoints std::midpoint '4 2147483646 7 3' c++20 c++23
+
+echo 'library values verified against their models, with the runtime programs unchanged'
