@@ -132,8 +132,22 @@ struct ChosenArm {
 // selection's condition selects, with the arm that route evaluates in place of
 // the selection, so what the arm reads owes its bound or capability on that route
 // alone. Within one statement only its outermost call may write, so every
-// condition reads the state before it, as C++ reads it.
+// condition reads the state before it, as C++ reads it. A value of a class the
+// statement initializes a local from, assigns or returns is one wherever a
+// condition selects it (`selected_object`).
 [[nodiscard]] std::optional<SelectedValue> selected_reading(CXCursor statement, const std::vector<ChosenArm>& chosen);
+
+// The arms of a value of a class or an array, each tracked member by member,
+// that a condition selects between, `c ? a : b`, seen through the copies and
+// moves C++ defines memberwise (selected_objects.cpp). Such a value is never one
+// term: the statement computing it is lowered once for each arm, which may be
+// a braced list, a construction or a call.
+[[nodiscard]] std::optional<SelectedValue> selected_object(CXCursor value);
+
+// The expression that gives the object `value` gives on the route having taken
+// the arms `chosen`: where `value` is such a selection the arm taken, or the arm
+// taken of that one, and `value` itself otherwise.
+[[nodiscard]] CXCursor given_object(CXCursor value, const std::vector<ChosenArm>& chosen);
 
 // The arm `chosen` holds for `selection` on this route, if any.
 [[nodiscard]] const ChosenArm* chosen_for(const std::vector<ChosenArm>& chosen, CXCursor selection);

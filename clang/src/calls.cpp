@@ -247,22 +247,28 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
         chosen->read = true;
         return chosen->constant;
     }
-    while (clang_getCursorKind(cursor) == CXCursor_UnexposedExpr || clang_getCursorKind(cursor) == CXCursor_ParenExpr) {
-        const auto children = children_of(cursor);
-        if (children.size() != 1 || !same_modeled_value(convert_type(clang_getCursorType(cursor)),
-                                                        convert_type(clang_getCursorType(children.front()))))
-            break;
-        cursor = children.front();
-    }
-    // A copy or a move C++ defines memberwise is the value it copies, so
-    // what is evaluated is that value: the call whose effects follow, when
-    // it is one (TRUST.md TCB-AGGREGATE-001).
-    cursor = aggregates::copied_value(cursor);
-    if (const ChosenArm* chosen = chosen_for(chosen_arms, cursor)) {
+    const auto read_through = [](CXCursor read) {
+        while (clang_getCursorKind(read) == CXCursor_UnexposedExpr || clang_getCursorKind(read) == CXCursor_ParenExpr) {
+            const auto children = children_of(read);
+            if (children.size() != 1 || !same_modeled_value(convert_type(clang_getCursorType(read)),
+                                                            convert_type(clang_getCursorType(children.front()))))
+                break;
+            read = children.front();
+        }
+        // A copy or a move C++ defines memberwise is the value it copies, so
+        // what is evaluated is that value: the call whose effects follow, when
+        // it is one (TRUST.md TCB-AGGREGATE-001).
+        return aggregates::copied_value(read);
+    };
+    cursor = read_through(cursor);
+    // The arm this route takes of a selection is read as it is written there,
+    // through its own copy, and may be a selection the route took an arm of.
+    for (const ChosenArm* chosen = chosen_for(chosen_arms, cursor); chosen != nullptr;
+         chosen = chosen_for(chosen_arms, cursor)) {
         chosen->read = true;
         if (!chosen->arm)
             return chosen->constant;
-        cursor = *chosen->arm;
+        cursor = read_through(*chosen->arm);
     }
     if (!form_places(cursor, state)) {
         return std::nullopt;
@@ -739,7 +745,8 @@ std::optional<Expr> BodyLowering::lower_call(CXCursor statement, const Continuat
                 return lower_statements(next, assigned, depth + 1);
             };
             const CXCursor given = clang_Cursor_getArgument(statement, 1);
-            const CXCursor value = bridge::handed_upcast(given).has_value() ? given : designated_object(given);
+            const CXCursor value =
+                bridge::handed_upcast(given).has_value() ? given : given_object(designated_object(given), chosen_arms);
             const CXCursor list = aggregates::braced_list(value);
             if (clang_Cursor_isNull(list) != 0) {
                 return assign_payload(*payload, statement, value, locals, after);
@@ -756,8 +763,8 @@ std::optional<Expr> BodyLowering::lower_call(CXCursor statement, const Continuat
         // every member of it, before the assignment reads any (C++
         // [expr.assign]).
         const CXCursor given = clang_Cursor_getArgument(statement, 1);
-        const CXCursor list =
-            aggregates::braced_list(bridge::handed_upcast(given).has_value() ? given : designated_object(given));
+        const CXCursor list = aggregates::braced_list(
+            bridge::handed_upcast(given).has_value() ? given : given_object(designated_object(given), chosen_arms));
         if (clang_Cursor_isNull(list) == 0) {
             return lower_braced(list, "assigned value", locals, statement,
                                 [&](const Expr& whole, const Locals& state) -> std::optional<Expr> {

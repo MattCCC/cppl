@@ -19,7 +19,8 @@
 // returned `?:`, `&&` or `||` is a return on each route its condition selects,
 // and a declaration of one local or an assignment computing one whose arm
 // reads through a subscript or a pointer is lowered once on each such route,
-// that route's arm evaluated in place of the selection (statements.hpp).
+// that route's arm evaluated in place of the selection (statements.hpp). So is
+// each of the three computing a value of a class (selected_objects.cpp).
 namespace cppl::clangbridge::detail {
 
 using bridge::same_modeled_value;
@@ -33,6 +34,7 @@ using bridge::take;
 // owes its bound or capability, only where it is evaluated.
 std::optional<Expr> BodyLowering::lower_returned(CXCursor value, CXCursor statement, const Locals& locals,
                                                  unsigned depth) {
+    value = given_object(value, chosen_arms);
     if (const auto selected = signature.clause ? std::nullopt : selected_value(value)) {
         const auto arm = [&](std::optional<CXCursor> part) -> Branch {
             return [&, part](const Locals& state) -> std::optional<Expr> {

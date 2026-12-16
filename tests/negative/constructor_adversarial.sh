@@ -1171,9 +1171,10 @@ verified unsigned probe(unsigned x)
 }
 CPP
 
-# Nor a choice between two constructions.
+# A choice between two constructions is the one its condition selects, and what
+# one states of the object it makes says nothing of the other's.
 refuse conditional_construction \
-    "verified function 'probe' has a body this implementation cannot state as a value: initializing 'p' from a conditional expression choosing between two values of type 'P' is not modeled" <<'CPP'
+    "return path 'probe path 2' does not satisfy its contract" <<'CPP'
 struct P {
     unsigned a;
     unsigned b;
