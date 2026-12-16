@@ -3,9 +3,9 @@
 // init-statement declares lives until its statement ends, one with static
 // storage until the program ends, a temporary until its full-expression ends,
 // and an explicit destructor call ends a lifetime the block ends again. None of
-// those destructions is modeled. An element or a member is destroyed with the
-// local holding it: `arrayed` and `held` each leave one its destructor may not
-// be run on.
+// the last three is modeled. The if and for leave the lock held. An element or
+// a member is destroyed with the local holding it. Both arrayed and held
+// leave an object its destructor may not run on.
 struct Lock {
     unsigned held;
 
@@ -19,7 +19,7 @@ verified unsigned selected(unsigned value)
     ensures (result == 0u)
 {
     if (Lock lock{0u}; value == 0u) {
-        return 0u;
+        lock.held = 1u;
     }
     return 0u;
 }
@@ -28,7 +28,7 @@ verified unsigned counted(unsigned count)
     ensures (result == count)
 {
     unsigned total = 0u;
-    for (Lock lock{0u}; total < count; total = total + 1u)
+    for (Lock lock{1u}; total < count; total = total + 1u)
         invariant (total <= count)
     {
     }
@@ -73,6 +73,21 @@ verified unsigned held(unsigned value)
 {
     Holder holder{{1u}, value};
     return holder.count;
+}
+
+// The condition declaration has a shorter lifetime than the lock.
+// Destroying the lock when that declaration ends would miss the write.
+verified unsigned enclosing(unsigned n)
+    ensures (result == 0u)
+{
+    Lock lock{0u};
+    while (unsigned v = n)
+        invariant (n == n)
+    {
+        break;
+    }
+    lock.held = 1u;
+    return 0u;
 }
 
 int main() {

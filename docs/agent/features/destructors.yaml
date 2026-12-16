@@ -18,7 +18,7 @@ summary: >
   elements and bases are destroyed after the body, in C++ order, each as such a
   call. An object passed by value is destroyed by the function it is passed
   to, which owes the precondition wherever it ends. Virtual destructors,
-  locals whose lifetime does not end with a block, temporaries, copies and explicit destructor calls are
+  static locals, condition variables requiring destruction, temporaries, copies and explicit destructor calls are
   refused. An exception leaving a local's scope runs its destructor at what the
   throwing statement may have written, before a handler or the function's
   exit. The program erases with every destructor unchanged.
@@ -97,6 +97,7 @@ implementation:
 
 interactions:
   - a destructor declared in its class and defined outside it
+  - if and for initializer locals alive through the branches and iterations
   - locals destroyed at the end of nested blocks, in reverse declaration order
   - return, break, continue, forward goto and a break out of a switch leaving a block
   - a returned value computed before the locals it reads are destroyed
@@ -148,7 +149,8 @@ required_test_categories:
   - the destruction of a member, an element and a base leaving its precondition unmet, refused
   - a destruction an exception runs leaving the precondition unmet, refused
   - a call in a condition not shown not to throw while a local is alive, refused
-  - locals of an init-statement, static locals, temporaries and explicit destructor calls refused
+  - if and for initializer destructors owed at statement exit and on early exits
+  - static locals, temporaries and explicit destructor calls refused
   - a destructor that may throw refused
   - erasure with destructors unchanged
 

@@ -38,8 +38,8 @@
 // it: a block, or a substatement C++ gives a scope of its own. That list
 // stands in the chain of what follows a point until control leaves it, so a
 // local is destroyed where control passes to a continuation whose chain no
-// longer holds its list. A local declared where its scope runs past the list,
-// an init-statement's or a condition's, is refused. An exception leaving the
+// longer holds its list. An if or for initializer keeps its declaration
+// list open through the enclosing statement. An exception leaving the
 // list runs the same destructors as it passes to a handler or out of the
 // function (unwinding.cpp, handlers.cpp).
 namespace cppl::clangbridge::detail {
@@ -359,10 +359,16 @@ std::optional<std::string> BodyLowering::schedule_destruction(CXCursor declarati
                "' runs where it ends, which is modeled only for a local a statement of a block declares (SPEC.md "
                "CLASS-005)";
     };
-    if (next.statements == nullptr || next.index == 0 || next.index > next.statements->size() ||
-        (next.outer != nullptr &&
-         (next.outer->header != nullptr || next.outer->branch != nullptr || next.outer->dispatch != nullptr))) {
+    if (next.statements == nullptr || next.index == 0 || next.index > next.statements->size())
         return refusal();
+    if (next.outer != nullptr) {
+        if (next.outer->dispatch || next.outer->decision)
+            return refusal();
+        if (next.outer->header || next.outer->branch) {
+            const auto* end = next.outer->header ? next.outer->header->exit : next.outer->branch->exit;
+            if (!end || !end->outer || end->statements != next.statements || end->index != next.statements->size())
+                return refusal();
+        }
     }
     // A label does not open a scope, so a local a labelled declaration declares
     // is the block's ([stmt.label]).

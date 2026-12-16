@@ -295,6 +295,9 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
         const std::vector<CXCursor> declared{header.variable};
         const LoopDecision decision{header.condition, &iterate, &leave};
         Continuation deciding;
+        // Declaring the condition leaves all enclosing scopes open,
+        // including a for initializer that survives every iteration.
+        deciding.outer = header.exit;
         deciding.decision = &decision;
         decided = lower_statements(Continuation{&deciding, &declared, 0}, frame.head, depth + 1);
     } else if (header.range == nullptr) {

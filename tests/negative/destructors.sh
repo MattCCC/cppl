@@ -102,13 +102,12 @@ refuse destructor_exceptions \
     "destructor_exceptions.cpp:51:5: error [kernel-rejection]: call-site precondition for 'throwing_call -> Lock::~Lock' is not proven"
 
 # SPEC: CLASS-005, STMT-008
-# A lifetime that does not end with a block, or that an explicit destructor call
-# ends early, is not one whose destruction is modeled. One that ends with the
-# array or the object holding it is, and owes the destructor's precondition.
-scoped="is declared where its lifetime does not end with a block: the destructor 'Lock::~Lock' runs where it ends, which is modeled only for a local a statement of a block declares (SPEC.md CLASS-005)"
+# Initializers remain alive until their statement ends. Both leave
+# the lock held. Static storage and early explicit destruction are refused.
 refuse destructor_scopes \
-    "destructor_scopes.cpp:18:19: error [unsupported-semantics]: verified function 'selected' $body: local 'lock' $scoped" \
-    "destructor_scopes.cpp:27:19: error [unsupported-semantics]: verified function 'counted' $body: local 'lock' $scoped" \
+    "call-site precondition for 'selected -> Lock::~Lock' is not proven" \
+    "call-site precondition for 'counted -> Lock::~Lock' is not proven" \
+    "call-site precondition for 'enclosing -> Lock::~Lock' is not proven" \
     "destructor_scopes.cpp:38:19: error [unsupported-semantics]: verified function 'kept' $body: local 'lock' has static storage and is not a constant: it keeps its value from one call to the next, and any code with access to it, another thread's included, may change it, so no value read from it is stable without a thread model, which is not modeled (SPEC.md E.19, CONCUR-002, CONSTRUCT-106)" \
     "destructor_scopes.cpp:45:19: error [unsupported-semantics]: verified function 'temporary' $body: 'Lock' is not decomposed: it or a base of it has a user-provided destructor, which runs where an object's lifetime ends and is modeled only where it is verified and the object is a local a block declares (SPEC.md CLASS-005, CLASS-015)" \
     "destructor_scopes.cpp:51:19: error [unsupported-semantics]: verified function 'ended_twice' $body: call does not resolve to an ordinary function" \

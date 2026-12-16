@@ -139,6 +139,12 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
                              [&](const Locals& settled) { return lower_statements(from, settled, depth); });
     }
     if (from.header != nullptr) {
+        // The initializer can have started an object's lifetime since the
+        // statement was scanned. Its condition and increment run inside it.
+        if (clang_Cursor_isNull(from.header->condition) == 0)
+            expose_calls(from.header->condition, from, locals);
+        if (from.header->increment)
+            expose_calls(*from.header->increment, from, locals);
         return lower_loop(*from.header, locals, depth + 1);
     }
     if (from.iteration != nullptr) {
@@ -151,6 +157,7 @@ std::optional<Expr> BodyLowering::lower_statements(const Continuation& from, con
         return leave_switch(*from.left, locals, depth + 1);
     }
     if (from.branch != nullptr) {
+        expose_calls(from.branch->parts.front(), from, locals);
         return lower_branch(*from.branch, locals, depth + 1);
     }
     if (from.decision != nullptr) {
@@ -458,7 +465,15 @@ std::optional<Expr> BodyLowering::lower_for(CXCursor statement, const Continuati
     // follows it.
     Continuation entered;
     entered.header = &header;
-    return lower_statement(*parts->initialization, entered, locals, depth);
+    if (clang_getCursorKind(*parts->initialization) != CXCursor_DeclStmt)
+        return lower_statement(*parts->initialization, entered, locals, depth);
+    // Keep the declaration list in the continuation chain through the
+    // loop, including the increment on a continue. Reaching its end after
+    // the loop uses the same leave_scopes transition as a compound statement.
+    const std::vector<CXCursor> prefix{*parts->initialization};
+    const Continuation end{&next, &prefix, prefix.size()};
+    header.exit = &end;
+    return lower_statements(Continuation{&entered, &prefix, 0}, locals, depth);
 }
 
 // Elaborate an `if` condition into the routes it selects between.
@@ -688,9 +703,13 @@ std::optional<Expr> BodyLowering::lower_if(CXCursor statement, const Continuatio
     if (condition + 1 != inside || clang_isExpression(clang_getCursorKind(parts[condition])) == 0) {
         return reject("the parts of this 'if' statement could not be resolved");
     }
+    // Both branches, and the false edge when there is no else, resume
+    // just inside the scope of the initializer. Returning or jumping out
+    // of the statement instead crosses that scope in the ordinary way.
+    const Continuation end{&next, &prefix, prefix.size()};
     const IfHeader header{statement,
                           std::vector<CXCursor>(parts.begin() + static_cast<std::ptrdiff_t>(condition), parts.end()),
-                          &next, head->constant};
+                          prefix.empty() ? &next : &end, head->constant};
     if (prefix.empty()) {
         return lower_branch(header, locals, depth);
     }

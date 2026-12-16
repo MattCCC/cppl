@@ -619,7 +619,9 @@ unread-thread-local-definition	clang/src/throwing_sites.cpp	    const CXCursor d
 destructor-postcondition-old-only	compiler/elaboration/src/elaborate_contracts.cpp	reads_parameter(*ensured, a_destroyed_member, Read::OutsideEntryState);	reads_parameter(*ensured, a_destroyed_member, Read::InEntryState);	^negative_verified_methods$
 destructor-virtual-refused	clang/src/signature.cpp	    if (destructor && clang_CXXMethod_isVirtual(cursor) != 0) {	    if (false && destructor && clang_CXXMethod_isVirtual(cursor) != 0) {	^negative_destructors$
 destructor-member-destruction-owed	clang/src/destructions.cpp	if (!requires_program_destruction(type))	if (true || !requires_program_destruction(type))	^negative_destructors$
-destructor-scheduled-in-block-only	clang/src/destructions.cpp	        (next.outer != nullptr &&	        (false &&	^negative_destructors$
+destructor-if-initializer-scope	clang/src/control.cpp	prefix.empty() ? &next : &end, head->constant};	prefix.empty() ? &end : &next, head->constant};	^(e2e_destructors|negative_destructors)$
+destructor-for-initializer-scope	clang/src/control.cpp	header.exit = &end;	(void)end; header.exit = &next;	^(e2e_destructors|negative_destructors)$
+destructor-loop-decision-outer	clang/src/loops.cpp	deciding.outer = header.exit;	deciding.outer = nullptr;	^negative_destructors$
 base-decomposed-fields	clang/src/base_subobjects.cpp	    if (!decomposed_bases(record).empty()) {	    if (false) {	^e2e_base_conversion$|^e2e_multiple_inheritance$
 base-decomposed-names	clang/src/base_subobjects.cpp	        if (!name.empty() && std::ranges::contains(names, name)) {	        if (false) {	^negative_base_conversion$
 base-decomposed-data-only	clang/src/base_subobjects.cpp	    if (!plain) {	    if (false) {	^negative_base_conversion$
