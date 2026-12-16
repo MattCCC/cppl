@@ -31,7 +31,9 @@ textDocument/onTypeFormatting               scoped to the smallest safe unit
 textDocument/completion                     C++ from Clang; C++L where the grammar
                                             admits it; case labels still owed
 textDocument/hover                          C++ from Clang; C++L as written;
-                                            a case subject's state partition
+                                            a case subject's state partition;
+                                            a proof statement's goal and what
+                                            the statement leaves
 textDocument/codeAction                     syntax migrations; canonical fix-all
 textDocument/semanticTokens/full            every name, from Clang; C++L words
                                             and names, from the frontend
@@ -661,7 +663,15 @@ evidence, why it is not proven when it is not, and the proof written for a Law
   verification says so rather than showing nothing;
 - hover over any of these, or over a name that stands for one, lists each of
   its obligations with its status, its goal, and its evidence or the reason it
-  is not proven.
+  is not proven. The goal is written in the terms of the source, with each
+  variable by its name, and the facts it may suppose on lines of their own;
+- hover over the keyword of a proof statement shows the proof's state there:
+  the facts that stand, the goal the statement was given, and the goals it
+  leaves, one for each arm of a split. These are the states `cppl explain`
+  prints. A statement is said to close its goal only in a proof the kernel
+  accepted; in any other it offers evidence, or is named as the statement that
+  was refused. Nothing is shown for a statement in the body of a verified
+  function, which has no written proof around it.
 
 A lens runs no command. A verdict is shown only for the version of the buffer
 it was computed for, so text edited since the last compile shows none rather
@@ -693,7 +703,9 @@ its `law` declaration, not a function returning `bool`, and a refinement type
 says what it refines and that it erases to its base type. `result` in a
 postcondition and `self` in a refinement predicate are declared only by
 generated code, so hover says what they mean. Inside a `cases` or `decompose`
-block, hover still shows the subject's states (see "Case arms").
+block, hover still shows the subject's states (see "Case arms"), except on the
+keyword of a proof statement, which shows the proof's state there (see
+"Verification information").
 
 For C++L entities, hover may expose:
 
@@ -1749,7 +1761,7 @@ milestone and are not implemented:
 
 ```text
 semantic tokens for a range or as a delta (whole documents only)
-proof search / interactive proof state
+proof search, and editing a proof through its state
 ```
 
 Completion and hover cover every name, from Clang for C++ and from C++L's own

@@ -614,6 +614,13 @@ target_compile_definitions(lsp_hover_test PRIVATE
     CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}"
     CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
 
+# The goal a proof statement was given, shown on its keyword.
+cppl_add_unit_test(lsp_proof_state_test unit/lsp_proof_state_test.cpp)
+target_link_libraries(lsp_proof_state_test PRIVATE cppl_lsp)
+target_compile_definitions(lsp_proof_state_test PRIVATE
+    CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}"
+    CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
+
 # Verification status, copied from the kernel's verdicts into lenses and hover.
 cppl_add_unit_test(lsp_verification_test unit/lsp_verification_test.cpp)
 target_link_libraries(lsp_verification_test PRIVATE cppl_lsp)
