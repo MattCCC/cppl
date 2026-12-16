@@ -1,6 +1,6 @@
 # Installing C++L
 
-This guide covers building, installing and packaging the three tools a C++L
+This guide covers building, installing and packaging the tools a C++L
 user runs, and what an installation depends on. What each tool does is in
 [`README.md`](../README.md), [`tools/cppl-lsp/README.md`](../tools/cppl-lsp/README.md)
 and [`tools/cppl-format/README.md`](../tools/cppl-format/README.md); what the
@@ -8,12 +8,14 @@ implementation provides is in [`STATUS.md`](./STATUS.md).
 
 ## What is installed
 
-| Path              | What it is                                                      |
-| ----------------- | --------------------------------------------------------------- |
-| `bin/cppl`        | the compiler: `clang++`'s command line, plus `--cppl-*` options |
-| `bin/cppl-lsp`    | the language server, over standard input and output             |
-| `bin/cppl-format` | the canonical formatter                                         |
-| `share/doc/cppl/` | this guide, the README and the licence                          |
+| Path               | What it is                                                      |
+| ------------------ | --------------------------------------------------------------- |
+| `bin/cppl`         | the compiler: `clang++`'s command line, plus `--cppl-*` options |
+| `bin/cppl-lsp`     | the language server, over standard input and output             |
+| `bin/cppl-format`  | the canonical formatter                                         |
+| `bin/cppl-recheck` | the checker of proof evidence, with the kernel alone            |
+| `bin/cppl-dev`     | developer utilities ([README](../tools/cppl-dev/README.md))     |
+| `share/doc/cppl/`  | this guide, the README and the licence                          |
 
 Nothing else is installed: no library, header, model file or script. The
 canonical formatting style is built into the formatter. Internal libraries,

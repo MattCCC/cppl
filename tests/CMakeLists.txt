@@ -516,6 +516,16 @@ target_link_libraries(lsp_uri_test PRIVATE cppl_lsp)
 cppl_add_unit_test(json_test unit/json_test.cpp)
 target_link_libraries(json_test PRIVATE cppl_json)
 
+# The developer tools, which are POSIX only (src/devtools/CMakeLists.txt).
+set(CPPL_DEVELOPER_TOOLS)
+if(NOT WIN32)
+    set(CPPL_DEVELOPER_TOOLS $<TARGET_FILE:cppl-dev>)
+    cppl_add_unit_test(devtools_files_test unit/devtools_files_test.cpp)
+    target_link_libraries(devtools_files_test PRIVATE cppl_devtools)
+    cppl_add_unit_test(devtools_report_test unit/devtools_report_test.cpp)
+    target_link_libraries(devtools_report_test PRIVATE cppl_devtools)
+endif()
+
 cppl_add_unit_test(lsp_transport_test unit/lsp_transport_test.cpp)
 target_link_libraries(lsp_transport_test PRIVATE cppl_lsp)
 
@@ -750,11 +760,20 @@ add_test(NAME e2e_cli_help
          COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_cli_help"
                  bash "${CMAKE_CURRENT_SOURCE_DIR}/e2e/cli_help.sh"
                  $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-format> $<TARGET_FILE:cppl-lsp> $<TARGET_FILE:cppl-recheck>
-                 "${PROJECT_VERSION}" "${CPPL_TEST_WORK}/e2e_cli_help")
+                 "${PROJECT_VERSION}" "${CPPL_TEST_WORK}/e2e_cli_help"
+                 ${CPPL_DEVELOPER_TOOLS})
 cppl_test_tier(e2e_cli_help cli_help_tier)
 set_tests_properties(e2e_cli_help PROPERTIES
     LABELS "${cli_help_tier};script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
+# The developer utilities over what the real compiler writes and says.
+function(cppl_add_tool_test name script target)
+    cppl_add_script_test(${name} ${script})
+    set_property(TEST ${name} PROPERTY ENVIRONMENT "CPPL_TOOL=$<TARGET_FILE:${target}>")
+endfunction()
+if(NOT WIN32)
+    cppl_add_tool_test(e2e_dev_reports e2e/dev_reports.sh cppl-dev)
+endif()
 cppl_add_script_test(e2e_counterexamples e2e/counterexamples.sh)
 cppl_add_script_test(negative_counterexamples negative/counterexamples.sh)
 cppl_add_script_test(e2e_written_proof e2e/written_proof.sh)
@@ -1238,6 +1257,16 @@ set_tests_properties(architecture_recheck_boundary PROPERTIES
     LABELS "architecture;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 
+# The developer tools are clients of the compiler, not parts of it.
+if(NOT WIN32)
+    add_test(NAME architecture_devtools_boundary
+             COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/devtools_boundary.sh"
+                     ${CPPL_DEVELOPER_TOOLS})
+    set_tests_properties(architecture_devtools_boundary PROPERTIES
+        LABELS "architecture;script"
+        TIMEOUT ${CPPL_TEST_TIMEOUT})
+endif()
+
 # The resource checker, and the library models it reviews asserted summaries
 # against, depend on the kernel alone, never on a producer of certificates
 # (TRUST.md 15.1, RFC 0031 MSP-048).
@@ -1359,7 +1388,8 @@ if(CPPL_ENABLE_HARDENING AND NOT WIN32)
              COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/hardening.sh"
                      "${CPPL_LLVM_READOBJ}" "${CPPL_LLVM_NM}"
                      $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-lsp> $<TARGET_FILE:cppl-format>
-                     $<TARGET_FILE:cppl-spec-rules>)
+                     $<TARGET_FILE:cppl-spec-rules>
+                     ${CPPL_DEVELOPER_TOOLS})
     set_tests_properties(architecture_hardening PROPERTIES
         LABELS "architecture;script"
         TIMEOUT ${CPPL_TEST_TIMEOUT})

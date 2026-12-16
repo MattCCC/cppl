@@ -730,8 +730,8 @@ configuring both is an error: fortified libc calls bypass what ASan
 intercepts.
 
 A flag that is set is not a mitigation that is present, so
-`architecture_hardening` reads the linked `cppl`, `cppl-lsp`, `cppl-format` and
-`cppl-spec-rules` with `llvm-readobj` and `llvm-nm`. It fails when an ELF file
+`architecture_hardening` reads the linked `cppl`, `cppl-lsp`, `cppl-format`,
+`cppl-spec-rules` and `cppl-dev` with `llvm-readobj` and `llvm-nm`. It fails when an ELF file
 is not PIE, lacks RELRO or BIND_NOW, has an executable stack, or never calls
 `__stack_chk_fail`, and when a Mach-O file lacks `MH_PIE` or the stack
 protector. A target that stops linking `cppl_project_options` loses its flags

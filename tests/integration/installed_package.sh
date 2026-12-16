@@ -46,7 +46,12 @@ mkdir -p "$run/home" "$run/tmp" "$run/project"
 "$CMAKE" --install "$BUILD" --prefix "$run/staged" --strip > "$run/install.log"
 mv "$run/staged" "$run/prefix"
 prefix="$run/prefix"
-for tool in cppl cppl-lsp cppl-format cppl-recheck; do
+tools=(cppl cppl-lsp cppl-format cppl-recheck)
+case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*) ;; # the developer tools are POSIX only
+    *) tools+=(cppl-dev) ;;
+esac
+for tool in "${tools[@]}"; do
     [ -x "$prefix/bin/$tool" ] || fail "the install holds no executable '$tool'"
 done
 [ -f "$prefix/share/doc/cppl/INSTALL.md" ] || fail "the install holds no installation guide"
@@ -57,7 +62,7 @@ done
 # so an instrumented build names its tree by construction. It is never a
 # release artifact; every uninstrumented profile runs this check.
 if [ "$KIND" = plain ]; then
-    for tool in cppl cppl-lsp cppl-format cppl-recheck; do
+    for tool in "${tools[@]}"; do
         for tree in "$SOURCE" "$BUILD"; do
             if grep -aFq "$tree" "$prefix/bin/$tool"; then
                 fail "the installed $tool names '$tree', the tree it was built in"

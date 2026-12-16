@@ -1,0 +1,22 @@
+# What the developer tools share: reading files under limits and
+# the reports the compiler writes. A client of the compiler's command line and its
+# documents, which links nothing of the compiler
+# (tests/architecture/devtools_boundary.sh).
+add_library(cppl_devtools STATIC
+    src/files.cpp
+    src/report.cpp)
+
+target_include_directories(cppl_devtools PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+
+target_link_libraries(cppl_devtools
+    PUBLIC cppl_json
+    PRIVATE cppl_project_options)
+
+# The developer tools are written to POSIX and are not built on Windows; the target stays for its headers' checks.
+if(WIN32)
+    set_target_properties(cppl_devtools PROPERTIES EXCLUDE_FROM_ALL TRUE)
+endif()
+
+# Each header is analyzed on its own (cmake/HeaderChecks.cmake).
+cppl_check_headers(cppl_devtools)
