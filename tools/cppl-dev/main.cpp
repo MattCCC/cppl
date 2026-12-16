@@ -3,6 +3,7 @@
 #include "cppl/devtools/files.hpp"
 #include "cppl/devtools/process.hpp"
 #include "cppl/devtools/report.hpp"
+#include "cppl/devtools/reproduce.hpp"
 #include "cppl/devtools/snapshot.hpp"
 #include "cppl/json/json.hpp"
 
@@ -24,6 +25,7 @@ namespace dev = cppl::devtools;
 constexpr unsigned kNone = 0;
 constexpr unsigned kCompiler = 1U << 0U;
 constexpr unsigned kMatrix = 1U << 1U;
+constexpr unsigned kStandard = 1U << 2U;
 
 constexpr int kReview = 1;
 constexpr int kError = 2;
@@ -46,7 +48,17 @@ The installation:
                                          contract and refuses a broken one, with
                                          --matrix in C++17, C++20 and C++23.
 
+A bug report:
+  reproduce <source> <directory>         Write the source, what 'cppl explain' says
+                                         of it and the compiler's identity into a
+                                         new directory.
+  minimize <source> <directory> <name>   The same, for the fewest lines found that
+                                         leave the obligation <name> unresolved for
+                                         the same reason.
+
 Options:
+  --std=<standard>                       c++17, c++20 or c++23 (default: c++20), for
+                                         the commands of a bug report.
   --cppl=<path>                          The compiler to run (default: 'cppl' on PATH).
   -h, --help                             Print this help.
   --version                              Print the version.
@@ -60,6 +72,7 @@ struct Request {
     std::vector<std::string> arguments;
     unsigned options = kNone;
     std::string compiler = "cppl";
+    std::string standard = "c++20";
 };
 
 void print(const cppl::json::Value& value) {
@@ -110,6 +123,18 @@ int doctor(const Request& request) {
     return diagnosis.healthy ? 0 : kReview;
 }
 
+int reproduce(const Request& request) {
+    print(
+        dev::reproduce(dev::Compiler(request.compiler), request.standard, request.arguments[0], request.arguments[1]));
+    return 0;
+}
+
+int minimize(const Request& request) {
+    print(dev::minimize(dev::Compiler(request.compiler), request.standard, request.arguments[0], request.arguments[1],
+                        request.arguments[2]));
+    return 0;
+}
+
 struct Command {
     std::string_view name;
     std::size_t arguments;
@@ -125,6 +150,8 @@ constexpr std::array kCommands = {
     Command{"snapshot-summary", 1, kNone, snapshot_summary},
     Command{"snapshot-diff", 2, kNone, snapshot_diff},
     Command{"doctor", 0, kCompiler | kMatrix, doctor},
+    Command{"reproduce", 2, kCompiler | kStandard, reproduce},
+    Command{"minimize", 3, kCompiler | kStandard, minimize},
 };
 
 int usage(const std::string& problem) {
@@ -145,9 +172,16 @@ int run(int argc, char** argv) {
             return 0;
         }
         constexpr std::string_view kCompilerOption = "--cppl=";
+        constexpr std::string_view kStandardOption = "--std=";
         if (argument.starts_with(kCompilerOption) && argument.size() > kCompilerOption.size()) {
             request.compiler = argument.substr(kCompilerOption.size());
             request.options |= kCompiler;
+        } else if (argument.starts_with(kStandardOption)) {
+            request.standard = argument.substr(kStandardOption.size());
+            request.options |= kStandard;
+            if (std::ranges::find(dev::kStandards, request.standard) == dev::kStandards.end()) {
+                return usage("unknown standard '" + request.standard + "'");
+            }
         } else if (argument == "--matrix") {
             request.options |= kMatrix;
         } else if (argument.starts_with("-")) {

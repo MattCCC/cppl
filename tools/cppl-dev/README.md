@@ -28,6 +28,26 @@ was named by a path; a missing one is reported and is no failure.
 
 It shows that the installation works. It does not test the compiler.
 
+## Reporting a refusal
+
+```sh
+cppl-dev reproduce src/account.cpp repro
+cppl-dev minimize src/account.cpp reduced withdraw --std=c++23
+```
+
+`reproduce` writes a new directory, readable by its owner alone, with the source as
+`repro.cpp`, what `cppl explain` says of it and the compiler's identity as
+`diagnostics.json`, and how to run it again as `README.md`.
+
+`minimize` first removes lines, in at most 256 compiles and two minutes,
+while the obligation named stays unresolved for the same reason. The source must
+compile without the files beside it and leave exactly one obligation of that name
+unresolved. No single line can be left out of a result that finished within those
+limits, but it need not be the smallest, nor mean what the original meant.
+
+Nothing is uploaded. Headers and build options are not collected. Read the files
+before sharing them: they can hold names, paths and code of the project.
+
 ## Trust reports
 
 `cppl --cppl-emit-trust-report=<file>` records what one compile proved and what

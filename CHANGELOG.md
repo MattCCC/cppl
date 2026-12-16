@@ -711,6 +711,8 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   `diff` the claims and trust boundaries that changed between two, and `badge` an SVG.
   `snapshot`, `snapshot-summary` and `snapshot-diff` do so for a named set of units.
   `doctor` checks that the compiler installed accepts and refuses what it should.
+  `reproduce` writes a source and its diagnostics into a directory for a bug report,
+  and `minimize` first removes the lines a refusal does not need.
 - Agent skills for writing applications in C++L (`skills/`), and a toolkit with checked
   examples, a documentation bundle and a starter project (`ai/`, `llms.txt`).
 - Erased headers for native consumers (RFC 0032 CLI-032; `SPEC.md` 44.1,
