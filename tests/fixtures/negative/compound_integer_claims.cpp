@@ -86,6 +86,17 @@ verified unsigned before_tick(Counter& counter)
     return before;
 }
 
+// Twelve bits promote to `int`, whatever the declared type, so a count of 40 is
+// undefined; at `unsigned long long` it would leave 0.
+struct Narrow {
+    unsigned long long value : 12;
+};
+verified void shifted(Narrow& narrow)
+    ensures (narrow.value == 0u)
+{
+    narrow.value >>= 40;
+}
+
 int main() {
     return 0;
 }
