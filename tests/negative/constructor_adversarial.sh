@@ -240,6 +240,51 @@ struct S {
 };
 CPP
 
+# A side effect inside a mem-initializer writes a member whose own initializer
+# has yet to run: no object lives there.
+refuse initializer_writes_later \
+    "writes 'this->b' before the construction gives it a value: no object lives there yet, so the write is undefined (C++ [basic.life], SPEC.md CLASS-004, DEFINEDBEHAVIOR-010)" <<'CPP'
+struct S {
+    unsigned a;
+    unsigned b;
+
+    verified S(unsigned v)
+        ensures (a == 4u && b == v) : a((b = 4u) + 0u), b(v)
+    {
+    }
+};
+CPP
+
+# A side effect in a default member initializer, which no scan of the
+# constructor's definition reads.
+refuse default_initializer_effect \
+    "stands in a default member initializer, which is not modeled; write it as a mem-initializer or in the constructor's body (SPEC.md CLASS-004, EXPR-002)" <<'CPP'
+struct S {
+    unsigned a;
+    unsigned b = a++;
+
+    verified S(unsigned v)
+        ensures (a == v && b == v) : a(v)
+    {
+    }
+};
+CPP
+
+# One operand of a mem-initializer reads what the other writes, which C++ does
+# not sequence.
+refuse initializer_unsequenced \
+    "a side effect inside this expression writes storage the same expression also reads or writes, and this implementation does not establish that C++ orders the two" <<'CPP'
+struct S {
+    unsigned a;
+
+    verified S(unsigned v)
+        expects (v < 100u)
+        ensures (a == v + v) : a(v + v++)
+    {
+    }
+};
+CPP
+
 # A mem-initializer calls a member function that reads `a` before its
 # initialization.
 refuse initializer_helper_reads \
