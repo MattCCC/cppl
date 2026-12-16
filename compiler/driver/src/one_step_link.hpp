@@ -28,7 +28,8 @@ namespace cppl::driver::detail {
 
 // Why a command that links in one step cannot be run as a compile of each
 // source and a validated link of the objects: it reads arguments cppl does not
-// see, or asks for a file named after an object it does not keep. Nothing when
+// see, asks for a file beside an object it does not keep, or would keep an
+// object where another file of the command is. Nothing when
 // it can.
 [[nodiscard]] std::optional<std::string> one_step_problem(const Options& options);
 

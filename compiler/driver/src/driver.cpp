@@ -202,7 +202,16 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
 
     const detail::PipelineOutcome result = detail::run_pipeline(request, engine);
     outcome.has_cppl = result.has_cppl || restored;
-    outcome.runtime_path = restored && !result.has_cppl ? preprocessed_path.string() : result.runtime_path;
+    outcome.runtime_path = result.runtime_path;
+    if (restored && !result.has_cppl) {
+        // Named after the source, as the runtime program of any unit is, since
+        // Clang names side files after it.
+        const std::filesystem::path runtime = scratch / (std::filesystem::path(stem).stem().string() + ".ii");
+        std::error_code error;
+        std::filesystem::copy_file(preprocessed_path, runtime, std::filesystem::copy_options::overwrite_existing,
+                                   error);
+        outcome.runtime_path = error ? preprocessed_path.string() : runtime.string();
+    }
     outcome.failed = result.failed;
     outcome.files = result.files;
     outcome.exported = result.exported;

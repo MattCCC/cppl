@@ -14,7 +14,9 @@
 #   - another input defining a bound symbol: an object, and a source the same
 #     command compiles;
 #   - an input that is no native object, and a response file;
-#   - an option that has the compile write a file beside an object the command
+#   - each of those with side files asked for, an object saved over another file
+#     of the command, an output in another spelling, and an option that has the
+#     compile write a file beside an object the command
 #     does not keep.
 set -euo pipefail
 
@@ -96,9 +98,34 @@ in_standard() {
     refused response_file "links what it compiles and reads arguments from the response file '@inputs\\.rsp'" \
         "-std=$standard" client.cpp relay.o @inputs.rsp
 
+    # A command that writes side files validates its link all the same.
+    refused covered_impostor "$unbound" "-std=$standard" --coverage client.cpp relay.o impostor.o
+    refused saved_impostor "$unbound" "-std=$standard" -save-temps client.cpp relay.o impostor.o
+
     # A file beside an object the command does not keep would be lost.
-    refused coverage "'--coverage' writes a file named after an object, and this command keeps the objects it compiles only until it has checked and linked them" \
-        "-std=$standard" --coverage client.cpp relay.o bounded.o
+    refused statistics "'-save-stats=obj' writes a file beside an object, and this command keeps the objects it compiles only until it has checked and linked them" \
+        "-std=$standard" -save-stats=obj client.cpp relay.o bounded.o
+
+    # An object saved over another input, the one bounded's records are bound
+    # to or another source's, is refused before anything is written.
+    local digest
+    digest=$(cksum < bounded.o)
+    refused saved_over_input "'-save-temps' keeps the object of 'bounded\\.cpp' as 'bounded\\.o', and 'bounded\\.o' is named or kept there too" \
+        "-std=$standard" -save-temps client.cpp bounded.cpp relay.o bounded.o
+    [ "$(cksum < bounded.o)" = "$digest" ] || fail "a refused command replaced bounded.o"
+    mkdir -p other
+    cp interposer.cpp other/client.cpp
+    refused saved_twice "'--save-temps=cwd' keeps the object of 'other/client\\.cpp' as 'client\\.o', and 'client\\.cpp' is named or kept there too" \
+        "-std=$standard" --save-temps=cwd client.cpp other/client.cpp relay.o bounded.o
+    refused saved_unknown "'-save-temps' keeps the object of each source, and 'notes\\.txt' is neither a source nor a native file cppl knows" \
+        "-std=$standard" -save-temps client.cpp relay.o bounded.o notes.txt
+
+    # Side files are named after the output, which one spelling names.
+    if "$CPPL" "-std=$standard" --coverage client.cpp relay.o bounded.o "${imports[@]}" --output=joined.bin 2> joined.err; then
+        fail "accepted side files named after an output in a spelling cppl does not read"
+    fi
+    grep -Fq "this command names its output as '--output=joined.bin'; name it as '-o <file>'" joined.err ||
+        { cat joined.err >&2; fail "the joined output was refused, but not because of its spelling"; }
 }
 
 cases_begin "$run/cases"

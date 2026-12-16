@@ -38,16 +38,36 @@ bool stops_before_link(std::string_view argument) {
     return std::ranges::contains(kOptions, argument);
 }
 
-// Whether the option has a compile write a file beside its object, named after
-// it, or a program write one there when it runs.
-bool writes_beside_object(std::string_view argument) {
+// Whether the option asks for a file a compile names after its object or after
+// what the command writes: coverage notes, split debug information, saved
+// temporaries, a time trace, stack usage, an optimization record.
+bool asks_for_side_file(std::string_view argument) {
     constexpr auto kOptions = std::to_array<std::string_view>(
         {"--coverage", "-coverage", "-ftest-coverage", "-fprofile-arcs", "-gsplit-dwarf", "-gsplit-dwarf=split",
          "-save-temps", "--save-temps", "-ftime-trace", "-fstack-usage", "-fsave-optimization-record"});
-    constexpr auto kJoined =
-        std::to_array<std::string_view>({"-save-temps=", "--save-temps=", "-fsave-optimization-record="});
+    constexpr auto kJoined = std::to_array<std::string_view>(
+        {"-save-temps=", "--save-temps=", "-fsave-optimization-record=", "-foptimization-record-passes="});
     return std::ranges::contains(kOptions, argument) ||
            std::ranges::any_of(kJoined, [argument](std::string_view option) { return argument.starts_with(option); });
+}
+
+// Clang writes the statistics of such a compile beside its temporary object,
+// among the files no one asked to keep.
+bool saves_statistics_beside_object(std::string_view argument) {
+    return argument == "-save-stats=obj" || argument == "--save-stats=obj";
+}
+
+bool records_optimization(std::string_view argument) {
+    return argument.starts_with("-fsave-optimization-record") || argument.starts_with("-foptimization-record-passes=");
+}
+
+bool reports_stack_usage(std::string_view argument) {
+    return argument == "-fstack-usage";
+}
+
+bool saves_temporaries(std::string_view argument) {
+    return argument == "-save-temps" || argument == "--save-temps" || argument.starts_with("-save-temps=") ||
+           argument.starts_with("--save-temps=");
 }
 
 // The first argument of the command that is an option `matches` holds of,
@@ -59,6 +79,57 @@ std::optional<std::string> option_where(const Options& options, bool (*matches)(
         }
     }
     return std::nullopt;
+}
+
+// The last such option, the one Clang obeys.
+std::optional<std::string> last_option_where(const Options& options, bool (*matches)(std::string_view)) {
+    std::optional<std::string> last;
+    for (std::size_t index = 0; index < options.arguments.size(); index += option_span(options, index)) {
+        if (!std::ranges::contains(options.positional, index) && matches(options.arguments[index])) {
+            last = options.arguments[index];
+        }
+    }
+    return last;
+}
+
+std::string stem_of(const std::string& source) {
+    return std::filesystem::path(source).stem().string();
+}
+
+// Where Clang keeps the object of `source` when the command saves its
+// temporaries: in the current directory, or beside the output for `obj`.
+// Nothing when the command saves none.
+std::optional<std::filesystem::path> saved_object(const Options& options, const std::string& source) {
+    const std::optional<std::string> option = last_option_where(options, saves_temporaries);
+    if (!option.has_value()) {
+        return std::nullopt;
+    }
+    const std::filesystem::path name = stem_of(source) + ".o";
+    return option->ends_with("=obj") ? std::filesystem::path(options.output).parent_path() / name : name;
+}
+
+// The options that have a compile to an object of its own write its side files
+// where the one command would: coverage notes, split debug information and a
+// time trace after `-dumpdir`, an optimization record in the current directory
+// after the source, and stack usage after the output. They stand before the
+// command's own, so a name it gives itself is the one Clang obeys.
+std::vector<std::string> side_file_options(const Options& options, const std::string& source) {
+    std::vector<std::string> arguments = {"-dumpdir",
+                                          (options.output.empty() ? std::string("a") : options.output) + "-"};
+    if (option_where(options, records_optimization).has_value()) {
+        constexpr std::string_view kFormat = "-fsave-optimization-record=";
+        const std::optional<std::string> format = last_option_where(
+            options, [](std::string_view argument) { return argument.starts_with("-fsave-optimization-record="); });
+        arguments.push_back("-foptimization-record-file=" + stem_of(source) + ".opt." +
+                            (format.has_value() ? format->substr(kFormat.size()) : std::string("yaml")));
+    }
+    if (option_where(options, reports_stack_usage).has_value()) {
+        const std::filesystem::path file = options.output.empty()
+                                               ? std::filesystem::path(stem_of(source) + ".su")
+                                               : std::filesystem::path(options.output).replace_extension(".su");
+        arguments.insert(arguments.end(), {"-Xclang", "-stack-usage-file", "-Xclang", file.string()});
+    }
+    return arguments;
 }
 
 void append(Options& command, std::string argument, bool value = false) {
@@ -126,6 +197,51 @@ bool is_source(const Options& options, std::size_t slot) {
            !native_kind(options.arguments[index]).has_value();
 }
 
+// Why the objects a command saving its temporaries keeps cannot each be the
+// one it compiled: whether Clang compiles an input is not known, two sources
+// are saved as one object, or a source's object would replace another input or
+// the output.
+std::optional<std::string> saved_objects_problem(const Options& options) {
+    const std::optional<std::string> option = last_option_where(options, saves_temporaries);
+    if (!option.has_value()) {
+        return std::nullopt;
+    }
+    const auto placed = [](const std::filesystem::path& path) {
+        std::error_code error;
+        const std::filesystem::path absolute =
+            std::filesystem::weakly_canonical(std::filesystem::absolute(path, error), error);
+        return error ? path.lexically_normal().string() : absolute.string();
+    };
+    std::map<std::string, std::string> taken;
+    for (const std::size_t index : options.positional) {
+        taken.emplace(placed(options.arguments[index]), options.arguments[index]);
+    }
+    if (!options.output.empty()) {
+        taken.emplace(placed(options.output), options.output);
+    }
+    constexpr auto kSources = std::to_array<std::string_view>({".s", ".S", ".ll", ".bc"});
+    for (std::size_t slot = 0; slot < options.positional.size(); ++slot) {
+        if (!is_source(options, slot)) {
+            continue;
+        }
+        const std::size_t index = options.positional[slot];
+        const std::string& given = options.arguments[index];
+        if (options.positional_type[slot].empty() &&
+            !std::ranges::contains(options.inputs, index, &Input::argument_index) &&
+            !std::ranges::contains(kSources, std::filesystem::path(given).extension().string())) {
+            return "'" + *option + "' keeps the object of each source, and '" + given +
+                   "' is neither a source nor a native file cppl knows; name its language with '-x'";
+        }
+        const std::filesystem::path object = saved_object(options, given).value_or(std::filesystem::path{});
+        if (const auto [other, added] = taken.emplace(placed(object), given); !added) {
+            return "'" + *option + "' keeps the object of '" + given + "' as '" + object.string() + "', and '" +
+                   other->second +
+                   "' is named or kept there too; compile each unit with '-c', and link the objects with cppl";
+        }
+    }
+    return std::nullopt;
+}
+
 // The command that compiles the input at `source`, its place in
 // Options::arguments, to `object`, as the command given would: with every
 // option that affects it, from its runtime program when it is a verified unit.
@@ -144,7 +260,9 @@ std::vector<std::string> compiling(const Options& options, std::size_t source,
         input.path = options.arguments[source];
         dependencies = dependency_output(options, input);
     }
-    std::vector<std::string> arguments = compile_arguments(alone, replaced, overlay);
+    std::vector<std::string> arguments = side_file_options(options, options.arguments[source]);
+    const std::vector<std::string> given = compile_arguments(alone, replaced, overlay);
+    arguments.insert(arguments.end(), given.begin(), given.end());
     arguments.insert(arguments.end(), dependencies.begin(), dependencies.end());
     // The last `-o` is the one Clang obeys.
     arguments.insert(arguments.end(), {"-c", "-o", object.string()});
@@ -163,12 +281,18 @@ std::optional<std::string> one_step_problem(const Options& options) {
         return "this command links what it compiles and reads arguments from the response file '" + *file +
                "', and the records it imports are bound only to inputs it names on its command line";
     }
-    if (const std::optional<std::string> option = option_where(options, writes_beside_object)) {
+    if (const std::optional<std::string> option = option_where(options, saves_statistics_beside_object)) {
         return "'" + *option +
-               "' writes a file named after an object, and this command keeps the objects it compiles only until it "
+               "' writes a file beside an object, and this command keeps the objects it compiles only until it "
                "has checked and linked them; compile each unit with '-c', and link the objects with cppl";
     }
-    return std::nullopt;
+    if (option_where(options, asks_for_side_file).has_value()) {
+        // The side files are named after the output, so it must be known.
+        if (const std::optional<std::string> problem = output_spelling_problem(options)) {
+            return *problem;
+        }
+    }
+    return saved_objects_problem(options);
 }
 
 int run_one_step_link(const Options& options, const std::map<std::size_t, std::string>& replacements,
@@ -194,7 +318,10 @@ int run_one_step_link(const Options& options, const std::map<std::size_t, std::s
             std::cerr << "cppl: error: could not create a directory for the object of '" << given << "'\n";
             return 1;
         }
-        const std::filesystem::path object = directory / (std::filesystem::path(given).stem().string() + ".o");
+        // Named apart, as Clang names its temporary objects, since a file an
+        // option puts in a directory is named after the object.
+        const std::filesystem::path object =
+            saved_object(options, given).value_or(directory / (stem_of(given) + "-" + std::to_string(slot) + ".o"));
         const ProcessResult result = run(options.clang, compiling(options, index, replacements, overlay, object));
         if (!result.started || result.signaled) {
             std::cerr << "cppl: error: " << result.error << "\n";

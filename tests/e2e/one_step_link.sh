@@ -14,6 +14,8 @@
 #   - the inputs stand in any order, and beside an ordinary C++ source the same
 #     command compiles;
 #   - it leaves no object behind, and without a trust report prints nothing;
+#   - coverage notes, split debug information, a time trace, stack usage, an
+#     optimization record and saved temporaries stand where Clang puts them;
 #   - a compile of the same unit alone still reports its reliance as
 #     conditional.
 #
@@ -84,6 +86,32 @@ in_standard() {
     for object in client.o twice.o; do
         [ ! -e "$object" ] || fail "a command that links left $object behind"
     done
+
+    # Side files stand where Clang puts those of a command that links what it
+    # compiles: after the output, or beside it, or after the source in the
+    # current directory. The link is validated as any is, and the program runs.
+    mkdir -p built
+    local side=("-std=$standard" client.cpp relay.o bounded.o "${imports[@]}" -o)
+    "$CPPL" --coverage "${side[@]}" built/covered.bin
+    [ -s built/covered.bin-client.gcno ] || fail "no coverage notes stand after the output ($standard)"
+    ./built/covered.bin || fail "the covered program did not run ($standard)"
+    [ -s built/covered.bin-client.gcda ] || fail "the program wrote no coverage data after its name ($standard)"
+    "$CPPL" -ftime-trace "${side[@]}" built/traced.bin
+    [ -s built/traced.bin-client.json ] || fail "no time trace stands after the output ($standard)"
+    "$CPPL" -fstack-usage "${side[@]}" built/stack.bin
+    [ -e built/stack.su ] || fail "no stack usage stands after the output ($standard)"
+    "$CPPL" -O1 -fsave-optimization-record "${side[@]}" built/recorded.bin
+    [ -e client.opt.yaml ] || fail "no optimization record stands after the source ($standard)"
+    if [ "$(uname -s)" = Linux ]; then
+        "$CPPL" -g -gsplit-dwarf "${side[@]}" built/split.bin
+        [ -s built/split.bin-client.dwo ] || fail "no split debug information stands after the output ($standard)"
+    fi
+    [ ! -e client.o ] || fail "a command that links left client.o behind"
+    "$CPPL" -save-temps=obj "${side[@]}" built/saved.bin
+    { [ -s built/client.o ] && [ -s built/client.s ]; } || fail "the temporaries are not beside the output ($standard)"
+    ./built/saved.bin || fail "the program linked from a saved object did not run ($standard)"
+    "$CPPL" -save-temps "${side[@]}" built/kept.bin
+    { [ -s client.o ] && [ -s client.s ]; } || fail "the temporaries are not in the current directory ($standard)"
 
     # SPEC: BIND-005 -- a compile that links nothing cannot see what will be.
     "$CPPL" "-std=$standard" -c client.cpp -o client.o "${imports[@]}" --cppl-emit-trust-report=client.json
