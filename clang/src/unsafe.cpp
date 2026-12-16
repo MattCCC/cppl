@@ -13,6 +13,7 @@
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
+#include "write_scan.hpp"
 
 #include <algorithm>
 #include <clang-c/CXSourceLocation.h>
@@ -421,8 +422,8 @@ bool writes_unsafely(UnsafeEffects* effects, CXCursor callee) {
 // The variables and parameters a subtree names, by Clang's resolution. A name
 // a structured binding declares counts: it designates a member or element of
 // the object the decomposition makes or designates, which `unsafe_reach`
-// follows to every place of that object; a reference to an object names the
-// object's declaration as well.
+// follows to every place of that object; a reference names what it is bound to
+// as well.
 std::unordered_set<unsigned> named_declarations(CXCursor root) {
     std::unordered_set<unsigned> named;
     clang_visitChildren(
@@ -440,6 +441,7 @@ std::unordered_set<unsigned> named_declarations(CXCursor root) {
             if (const std::optional<BoundObject> bound = bound_object(declaration)) {
                 found.insert(clang_hashCursor(bound->access.declaration));
             }
+            record_storage(cursor, found);
             return CXChildVisit_Recurse;
         },
         &named);
