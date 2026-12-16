@@ -23,7 +23,7 @@ Options:
   --docs=<directory>        C++L's docs/, to let the agent search them.
   --cppl=<path>             The compiler to run (default: 'cppl' on PATH).
   -h, --help                Print this help.
-  --version                 Print the version.
+  -v, --version             Print the version.
 
 Use it with workspaces you trust: compiling a source reads what it includes.
 )";
@@ -49,7 +49,7 @@ int run(int argc, char** argv) {
             std::cout << kHelp;
             return 0;
         }
-        if (argument == "--version") {
+        if (argument == "-v" || argument == "--version") {
             std::cout << "cppl-mcp " CPPL_VERSION "\n";
             return 0;
         }

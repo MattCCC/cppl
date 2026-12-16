@@ -4554,7 +4554,7 @@ cppl explain --cppl-obligation=<id> source.cpp # take apart one obligation
 `cppl --version`, or `cppl -v` without an input, prints Clang's answer, whose
 first version build systems read, then C++L's version; `cppl --cppl-version`
 prints the whole release record (`INSTALL.md`). `cppl-format`, `cppl-lsp`, `cppl-recheck`, `cppl-dev` and
-`cppl-mcp` take `--help` and `--version` too.
+`cppl-mcp` take `--help` (`-h`) and `--version` (`-v`) too.
 
 `check`, `prove` and `explain` keep every other flag, so the same build line
 works with the command put in front of it. They run Clang with `-fsyntax-only`,

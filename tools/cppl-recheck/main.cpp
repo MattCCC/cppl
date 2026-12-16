@@ -44,7 +44,7 @@ Options:
   --resource <file>    Also check a resource certificate bound to that evidence,
                        with the independent resource checker.
   -h, --help           Print this help.
-  --version            Print the version, with the kernel's.
+  -v, --version        Print the version, with the kernel's.
 
 Exits 0 only when every proof is accepted and no certificate is rejected, 1 when
 one is rejected, and 2 when the command line or the file cannot be read.
@@ -162,7 +162,7 @@ int main(int argc, char** argv) {
             std::cout << kHelp;
             return 0;
         }
-        if (argument == "--version") {
+        if (argument == "-v" || argument == "--version") {
             std::cout << "cppl-recheck " CPPL_VERSION " (" << cppl::kernel::kKernelVersion << ", "
                       << cppl::resource::kResourceCalculusVersion << ")\n";
             return 0;

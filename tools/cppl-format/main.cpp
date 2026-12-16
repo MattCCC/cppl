@@ -23,7 +23,7 @@ Options:
   --check                  Write nothing. Exit 1 if a file is not formatted.
   --clang-format=<path>    Use this clang-format for the C++ between.
   -h, --help               Print this help.
-  --version                Print the version.
+  -v, --version            Print the version.
 
 Exits 0 on success, 1 if a file could not be formatted or --check found one that
 is not, and 2 if the command line is wrong.
@@ -47,7 +47,7 @@ CommandLine parse_arguments(int argc, char** argv) {
             result.in_place = true;
         } else if (argument == "-h" || argument == "--help") {
             result.help = true;
-        } else if (argument == "--version") {
+        } else if (argument == "-v" || argument == "--version") {
             result.version = true;
         } else if (argument == "--check") {
             result.check = true;
