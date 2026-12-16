@@ -172,6 +172,29 @@ CPPL_TEST(a_postcondition_waits_for_the_type_its_result_is_deduced_as) {
     CPPL_CHECK(stated.runtime.find("auto f(unsigned x)") != std::string::npos);
 }
 
+// SPEC: TEMPLATE-001
+// A type-constraint naming a parameter is stated after the list that declares
+// it, over the named type parameter and, for a pack, every element of it, and
+// beside the requires-clause written there. The program keeps the constraint
+// where it was written.
+CPPL_TEST(a_constraint_naming_a_parameter_is_stated_after_the_parameters) {
+    const std::string text = "verified bool f(unsigned x, C<decltype(x)> auto y) ensures (result) { return true; }\n"
+                             "verified bool g(unsigned x, C<decltype(x)> auto... y) requires (P || Q) ensures (result) "
+                             "{ return true; }\n";
+    const cppl::frontend::TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+    cppl::diagnostics::Engine engine;
+    const cppl::frontend::Syntax syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+
+    cppl::frontend::ProjectionOptions options;
+    options.generated_prefix = "p_";
+    const cppl::frontend::Projection projection = cppl::frontend::project(stream, syntax, options);
+    CPPL_CHECK(projection.analysis.find("template <typename p_auto_0_0>") != std::string::npos);
+    CPPL_CHECK(projection.analysis.find("requires C<p_auto_0_0, decltype ( x ) >") != std::string::npos);
+    CPPL_CHECK(projection.analysis.find("(C<p_auto_1_0, decltype ( x ) > && ...) && (") != std::string::npos);
+    CPPL_CHECK(projection.runtime.find("f(unsigned x, C<decltype(x)> auto y)") != std::string::npos);
+}
+
 CPPL_TEST(the_analysis_program_carries_the_proposition_a_proof_claims) {
     cppl::diagnostics::Engine engine;
     const cppl::frontend::TokenStream stream = cppl::frontend::lex(kUnit, "main.cpp");

@@ -68,6 +68,12 @@ struct AddedParameter {
 // `added` as a template parameter list writes it: `typename T, C U, D... Ts`.
 std::string parameter_list(const std::vector<AddedParameter>& added);
 
+// The constraint the type-constraint written at `constraint` declares on the
+// type parameter `name`, `C<T, int>` for `C<int> T`, and for a pack the fold of
+// it over the pack (C++ [temp.param]).
+std::string declared_constraint(const TokenStream& stream, const source::ByteSpan& constraint, const std::string& name,
+                                bool pack);
+
 // The header written at `header`, with `added` after the parameters it states;
 // where `header` is empty, one that states only those.
 Header read_header(const TokenStream& stream, const source::ByteSpan& header,

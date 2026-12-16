@@ -10,6 +10,7 @@
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
 #include "formal_projection.hpp"
+#include "template_headers.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -276,6 +277,18 @@ struct Projector {
     [[nodiscard]] std::string forced_probes(const VerifiedFunction& verified, const std::vector<std::string>& probes,
                                             const std::optional<std::string>& arguments,
                                             const source::SourceLocation& at) const;
+    // Defined in projection_placeholders.cpp. Names the type parameter of each
+    // placeholder in `written` after `stem`, writes it into the header at
+    // `header`, or where that is empty into one before the declaration at
+    // `declaration_offset`, and adds each to `names`; returns the header the
+    // declaration then stands under.
+    templates::Header introduce_placeholders(const std::vector<PlaceholderType>& written,
+                                             const DeclaratorSuffix& suffix, const source::ByteSpan& header,
+                                             std::size_t declaration_offset, const std::string& stem,
+                                             std::vector<PlaceholderName>& names);
+    // Whether `definition` is the body of the verified function at `index`,
+    // which is declared without one.
+    [[nodiscard]] bool defines_apart(const TemplateDefinition& definition, std::size_t index) const;
     Generated dependent_parameter_probes(source::ByteSpan written,
                                          const std::vector<DependentParameterProjection>& dependent,
                                          const std::vector<source::ByteSpan>& defaults, std::string_view suffix,

@@ -303,6 +303,27 @@ std::string parameter_list(const std::vector<AddedParameter>& added) {
     return list;
 }
 
+std::string declared_constraint(const TokenStream& stream, const source::ByteSpan& constraint, const std::string& name,
+                                bool pack) {
+    const std::vector<Token>& tokens = stream.tokens();
+    const auto index_of = [&](std::size_t offset) {
+        const auto at =
+            std::ranges::lower_bound(tokens, offset, {}, [](const Token& token) { return token.span.offset; });
+        return static_cast<std::size_t>(at - tokens.begin());
+    };
+    const std::size_t first = index_of(constraint.offset);
+    const std::size_t last = index_of(constraint.end());
+    // The concept's own argument list is the one its last token closes.
+    std::size_t open = first;
+    while (open < last && (!tokens[open].is_punctuator("<") || list_end(tokens, open) != last)) {
+        ++open;
+    }
+    std::string declared = joined(tokens, first, open) + "<" + name;
+    declared += open + 1 < last && !tokens[open + 1].is_punctuator(">") ? ", " + joined(tokens, open + 1, last)
+                                                                        : std::string(">");
+    return pack ? "(" + declared + " && ...)" : declared;
+}
+
 Header read_header(const TokenStream& stream, const source::ByteSpan& header,
                    const std::vector<AddedParameter>& added) {
     // A pack takes every argument written after it, so a parameter that follows

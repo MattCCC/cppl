@@ -155,8 +155,17 @@ std::optional<std::vector<source::ByteSpan>> declaration_specifiers_among(const 
                                                                           std::size_t name,
                                                                           diagnostics::Engine& engine);
 
-std::optional<std::vector<PlaceholderType>> placeholder_types(const TokenStream& stream, std::size_t from,
-                                                              std::size_t to, bool refuse, diagnostics::Engine& engine);
+std::vector<PlaceholderType> placeholder_types(const std::vector<Token>& tokens, std::size_t from, std::size_t to);
+
+// Defined in recognizer_definitions.cpp. The types of the parameters whose list
+// opens at `open`, and the qualifiers and trailing return type after it up to
+// `suffix_end`, as their tokens, without the names the parameters declare: what
+// tells one function from another of its name, where two declarations spell
+// their types alike.
+std::string function_signature(const std::vector<Token>& tokens, std::size_t open, std::size_t suffix_end);
+
+// What follows the parameter list that closes at `close`, up to `end`.
+DeclaratorSuffix declarator_suffix(const std::vector<Token>& tokens, std::size_t close, std::size_t end);
 
 std::optional<source::ByteSpan> trailing_return_type(const std::vector<Token>& tokens, std::size_t from,
                                                      std::size_t end);
@@ -292,11 +301,7 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     }
     // An explicit object parameter (C++23) is written first, after `this`.
     const bool explicit_object = open + 1 < close && tokens[open + 1].is_identifier("this");
-    std::optional<std::vector<PlaceholderType>> placeholders =
-        placeholder_types(stream, open + 1, close, refuse_unsupported, engine);
-    if (!placeholders.has_value()) {
-        return false;
-    }
+    std::vector<PlaceholderType> placeholders = placeholder_types(tokens, open + 1, close);
 
     const std::optional<std::size_t> scanned = scan_function_clauses(stream, first_clause, engine, verified.clauses);
     if (!scanned.has_value()) {
@@ -324,16 +329,7 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
         terminator = cursor + 2;
     }
     const bool declaration_only = terminator < tokens.size() && tokens[terminator].is_punctuator(";");
-    // The body is where a template's contract is instantiated, and the one
-    // written apart has no name for the type parameter of an `auto`.
-    if (declaration_only && refuse_unsupported && !placeholders->empty()) {
-        report(engine, stream, tokens[*name], diagnostics::Category::UnsupportedSemantics,
-               "verified function '" + declarator_name_text(tokens, *name) +
-                   "' declares a parameter 'auto' and is not defined here",
-               "its contract is checked at each specialization of its body; define it where it is declared verified, "
-               "or write its type parameters in a template header (SPEC.md TEMPLATE-001)");
-        return false;
-    }
+
     // A constructor's clauses precede its `:`; the mem-initializers after it
     // are part of its definition, which they run before the body (GRAMMAR.md
     // 38, SPEC.md CLASS-004).
@@ -388,8 +384,10 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
                                            tokens[*header + 2].is_punctuator(">");
     }
     // Under `template <>` an `auto` is C++'s error to report.
-    if (!verified.explicit_specialization) {
-        verified.placeholders = std::move(*placeholders);
+    if (!verified.explicit_specialization && !placeholders.empty()) {
+        verified.placeholders = std::move(placeholders);
+        verified.suffix = declarator_suffix(tokens, close, first_clause);
+        verified.signature = function_signature(tokens, open, first_clause);
     }
     verified.function_name = declarator_name_text(tokens, *name);
     verified.function_location = stream.location_of(tokens[*name]);
@@ -651,7 +649,7 @@ struct Recognizer {
     void read_validations();
 
     // The definitions of the function templates, and of the members of class
-    // templates, that are declared verified without a body (recognizer_functions.cpp).
+    // templates, that are declared verified without a body (recognizer_definitions.cpp).
     void find_template_definitions();
 };
 

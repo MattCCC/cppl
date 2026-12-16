@@ -318,8 +318,8 @@ CPPL_TEST(an_explicit_object_parameter_is_recorded_and_a_deduced_one_is_a_templa
 // SPEC: TEMPLATE-001
 // Each parameter whose type holds a placeholder is recorded with its
 // type-constraint. An `auto` introducing a trailing return type, or written in a
-// default argument, is none, and a constraint naming an earlier parameter, which
-// the analysis text could not write before the list, is refused.
+// default argument, is none, and a constraint naming an earlier parameter is
+// marked as one to state after the list.
 CPPL_TEST(a_placeholder_parameter_makes_a_function_a_template) {
     const std::string text = "verified unsigned f(const C<int> auto& a, auto (*g)(int) -> int, auto&&... rest, int n = "
                              "pick([](auto v) { return v; })) ensures (result == 0u) { return 0u; }\n";
@@ -342,10 +342,50 @@ CPPL_TEST(a_placeholder_parameter_makes_a_function_a_template) {
         }
     }
 
-    Recognized refused;
-    recognize("verified unsigned f(unsigned x, C<decltype(x)> auto y) ensures (result == x) { return x; }\n", refused);
-    CPPL_CHECK(refused.engine.has_errors());
-    CPPL_CHECK(refused.syntax.verified_functions.empty());
+    Recognized late;
+    recognize("verified unsigned f(unsigned x, C<decltype(x)> auto y, C<ns::x> auto z) ensures (result == x) { return "
+              "x; }\n",
+              late);
+    CPPL_CHECK(!late.engine.has_errors());
+    CPPL_CHECK_EQ(late.syntax.verified_functions.size(), std::size_t{1});
+    if (late.syntax.verified_functions.size() == 1) {
+        const auto& placeholders = late.syntax.verified_functions[0].placeholders;
+        CPPL_CHECK_EQ(placeholders.size(), std::size_t{2});
+        if (placeholders.size() == 2) {
+            CPPL_CHECK(placeholders[0].names_parameter);
+            CPPL_CHECK(!placeholders[1].names_parameter);
+        }
+    }
+}
+
+// SPEC: TEMPLATE-001, CONTRACT-005
+// A definition without a template header is found for a declaration whose
+// parameters make it a template, by the types of its parameters whatever they
+// are called. A call, and a function declared inside another, is none.
+CPPL_TEST(a_definition_apart_is_read_for_a_placeholder_parameter) {
+    const std::string text = "namespace n {\n"
+                             "struct S { unsigned n; verified bool at(auto x, C<decltype(x)> auto y) const ensures "
+                             "(result); verified bool at(auto x) const ensures (result); };\n"
+                             "bool S::at(auto a, C<decltype(a)> auto b) const { return at(a); }\n"
+                             "bool S::at(auto) const { return true; }\n"
+                             "const bool seen = S{1u}.at(2u);\n"
+                             "}\n";
+    const cppl::frontend::TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+    cppl::diagnostics::Engine engine;
+    const cppl::frontend::Syntax syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK_EQ(syntax.verified_functions.size(), std::size_t{2});
+    CPPL_CHECK_EQ(syntax.template_definitions.size(), std::size_t{2});
+    if (syntax.verified_functions.size() == 2 && syntax.template_definitions.size() == 2) {
+        for (std::size_t index = 0; index < 2; ++index) {
+            const auto& definition = syntax.template_definitions[index];
+            CPPL_CHECK_EQ(definition.class_name, std::string("S"));
+            CPPL_CHECK_EQ(definition.template_header.length, std::size_t{0});
+            CPPL_CHECK_EQ(definition.signature, syntax.verified_functions[index].signature);
+            CPPL_CHECK(text.substr(definition.declaration_offset).starts_with("bool S::at"));
+        }
+        CPPL_CHECK(syntax.template_definitions[0].signature != syntax.template_definitions[1].signature);
+    }
 }
 
 // SPEC: VERIFIED-009, TEMPLATE-001

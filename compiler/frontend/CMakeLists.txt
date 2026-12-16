@@ -18,10 +18,12 @@ add_library(cppl_frontend STATIC
     src/projection.cpp
     src/projection_declarations.cpp
     src/projection_paths.cpp
+    src/projection_placeholders.cpp
     src/projection_refinements.cpp
     src/projection_scopes.cpp
     src/recognizer.cpp
     src/recognizer_declarators.cpp
+    src/recognizer_definitions.cpp
     src/recognizer_functions.cpp
     src/recognizer_laws.cpp
     src/recognizer_proofs.cpp
