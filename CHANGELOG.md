@@ -721,6 +721,7 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   the skills (`ai/benchmark/README.md`).
 - A showcase of four defects ordinary C++ compiles and C++L refuses (`ai/showcase/`),
   checked by the test suite with the other examples of the toolkit.
+- A CMake starter project with `cppl` as its compiler (`ai/starter-cmake/`).
 - Agent skills for writing applications in C++L (`skills/`), and a toolkit with checked
   examples, a documentation bundle and a starter project (`ai/`, `llms.txt`).
 - Erased headers for native consumers (RFC 0032 CLI-032; `SPEC.md` 44.1,
