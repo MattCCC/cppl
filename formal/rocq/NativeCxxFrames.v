@@ -151,3 +151,37 @@ Proof.
       eapply Hbody; eauto.
   - intros u Hu. apply Hend. unfold elements_at in Hu. rewrite length_map, length_seq in Hu. exact Hu.
 Qed.
+
+(* Iterators: the place of the container as it is now. *)
+Lemma wp_anchor_at : forall p c (Q : state -> place -> Prop) E s,
+  lookup (root p) (memory s) = Some c -> current p c = true ->
+  Q s (Place (root p) (Some match version p with Some g => g | None => generation c end) (path p)) -> wp (anchor p) Q E s.
+Proof. unfold wp, anchor. intros p c Q E s -> -> H. exact H. Qed.
+Lemma wp_anchor : forall M p v (Q : state -> place -> Prop) E s,
+  fetch M p = Some v -> extends M (memory s) ->
+  (forall q, fetch M q = Some v -> root q = root p -> path q = path p -> Q s q) -> wp (anchor p) Q E s.
+Proof.
+  intros M p v Q E s F X K. unfold fetch in F. destruct (lookup (root p) M) as [c|] eqn:L; [|discriminate].
+  destruct (current p c) eqn:C; [|discriminate]. apply (wp_anchor_at p c); [exact (X _ _ L) | exact C |].
+  apply K; [|reflexivity | reflexivity]. unfold fetch, current in *. cbn [root version path]. rewrite L.
+  destruct (version p) as [g|]; [rewrite C; exact F | rewrite Nat.eqb_refl; exact F].
+Qed.
+Lemma same_place_paths : forall p q, root p = root q -> path p = path q -> same_place p q = true.
+Proof.
+  intros [a v x] [b w y] R P. cbn [root path] in *. subst. unfold same_place. cbn [root path]. rewrite Nat.eqb_refl. cbn [andb].
+  induction y as [|[] y IH]; cbn; rewrite ?Pos.eqb_refl, ?Nat.eqb_refl; auto.
+Qed.
+Lemma wp_equal_iterators : forall refuse p i q j v w (Q : state -> value -> Prop) E s,
+  fetch (memory s) p = Some v -> fetch (memory s) q = Some w -> root p = root q -> path p = path q ->
+  Q s (VBool (Nat.eqb i j)) -> wp (binary refuse BEq (VIter p i) (VIter q j)) Q E s.
+Proof.
+  intros refuse p i q j v w Q E s F G R P H. cbn [binary equality]. apply wp_chain, wp_chain. eapply wp_peek; [exact F|].
+  apply wp_chain. eapply wp_peek; [exact G|]. rewrite same_place_paths by assumption. exact H.
+Qed.
+Lemma wp_differ_iterators : forall refuse p i q j v w (Q : state -> value -> Prop) E s,
+  fetch (memory s) p = Some v -> fetch (memory s) q = Some w -> root p = root q -> path p = path q ->
+  Q s (VBool (negb (Nat.eqb i j))) -> wp (binary refuse BNe (VIter p i) (VIter q j)) Q E s.
+Proof.
+  intros refuse p i q j v w Q E s F G R P H. cbn [binary equality]. apply wp_chain, wp_chain. eapply wp_peek; [exact F|].
+  apply wp_chain. eapply wp_peek; [exact G|]. rewrite same_place_paths by assumption. exact H.
+Qed.

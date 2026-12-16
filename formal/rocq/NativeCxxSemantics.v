@@ -836,7 +836,11 @@ with exec_stmt (sc : scope) (kind : result_kind) (current : option exception_kin
   | SWhile (CExpr c) a =>
       then_ (repeat fuel (r <- eval sc env c ; truth (casts T) r)
                (exec_stmt sc kind current env a (fun _ => ret CNext)) (ret CNext)) (k env)
-  | SWhile (CDecl _ _ _) _ => undefined
+  (* The variable a condition declares is made anew for every test. *)
+  | SWhile c a =>
+      then_ (repeat fuel (ret true)
+               (test sc env c (fun env x =>
+                  if x then exec_stmt sc kind current env a (fun _ => ret CNext) else ret CBreak)) (ret CNext)) (k env)
   | SFor first c e a =>
       then_ (exec_stmt sc kind current env first (fun env =>
         repeat fuel (r <- eval sc env c ; truth (casts T) r)
