@@ -49,7 +49,7 @@ prefix="$run/prefix"
 tools=(cppl cppl-lsp cppl-format cppl-recheck)
 case "$(uname -s)" in
     MINGW* | MSYS* | CYGWIN*) ;; # the developer tools are POSIX only
-    *) tools+=(cppl-dev) ;;
+    *) tools+=(cppl-dev cppl-mcp) ;;
 esac
 for tool in "${tools[@]}"; do
     [ -x "$prefix/bin/$tool" ] || fail "the install holds no executable '$tool'"

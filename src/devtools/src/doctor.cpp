@@ -48,12 +48,10 @@ json::Value probe(const Compiler& compiler, std::string_view standard, const std
     return out;
 }
 
-// Beside the compiler when it was named by a path, as an install puts it.
 json::Value companion(const Compiler& compiler, const std::string& name) {
-    const std::filesystem::path directory = std::filesystem::path(compiler.program()).parent_path();
     ProcessOptions options;
     options.timeout = std::chrono::seconds(20);
-    const ProcessResult result = run_process((directory / name).string(), {"--version"}, options);
+    const ProcessResult result = run_process(compiler.beside(name), {"--version"}, options);
     json::Value out = json::Value::object();
     out.set("name", name);
     out.set("available", result.succeeded());

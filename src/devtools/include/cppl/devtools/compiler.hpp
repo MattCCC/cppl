@@ -26,6 +26,10 @@ class Compiler {
     // What `--cppl-version` prints. Throws Failure when that is not C++L's.
     [[nodiscard]] std::string version() const;
 
+    // Another tool of the same install: beside the compiler when that was named
+    // by a path, and found on PATH otherwise.
+    [[nodiscard]] std::string beside(std::string_view tool) const;
+
     // `cppl <command> -std=<standard> [options] <source>`.
     [[nodiscard]] ProcessResult run(const std::string& command, std::string_view standard,
                                     const std::filesystem::path& source, const std::vector<std::string>& options = {},

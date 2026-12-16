@@ -66,6 +66,10 @@ std::string Compiler::version() const {
     return well_formed_utf8(result.out);
 }
 
+std::string Compiler::beside(std::string_view tool) const {
+    return (std::filesystem::path(program_).parent_path() / tool).string();
+}
+
 ProcessResult Compiler::run(const std::string& command, std::string_view standard, const std::filesystem::path& source,
                             const std::vector<std::string>& options, std::chrono::milliseconds timeout) const {
     std::vector<std::string> arguments{command, "-std=" + std::string(standard)};

@@ -4552,8 +4552,8 @@ cppl explain --cppl-obligation=<id> source.cpp # take apart one obligation
 `cppl --help` lists the commands and C++L's own options, and `cppl <command>
 --help` describes a command; `cppl --help-hidden` lists Clang's options.
 `cppl --version` is Clang's, which build systems read, and `cppl --cppl-version`
-is C++L's. `cppl-format`, `cppl-lsp`, `cppl-recheck` and `cppl-dev` take
-`--help` and `--version` too.
+is C++L's. `cppl-format`, `cppl-lsp`, `cppl-recheck`, `cppl-dev` and
+`cppl-mcp` take `--help` and `--version` too.
 
 `check`, `prove` and `explain` keep every other flag, so the same build line
 works with the command put in front of it. They run Clang with `-fsyntax-only`,
