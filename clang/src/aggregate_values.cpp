@@ -22,7 +22,6 @@
 namespace cppl::clangbridge::detail::aggregates {
 
 using bridge::children_of;
-using bridge::convert_type;
 using bridge::decomposed_bases;
 using bridge::designated_object;
 using bridge::find_binding;
