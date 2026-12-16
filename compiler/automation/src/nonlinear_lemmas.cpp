@@ -26,6 +26,11 @@ namespace cppl::automation::detail {
 namespace k = kernel;
 using Wide = k::Wide;
 
+bool arithmetic_reads(const k::Proposition& proposition) {
+    const auto* equality = std::get_if<k::Eq>(&proposition.node);
+    return equality != nullptr && equality->type.is_integer();
+}
+
 k::Term literal(const k::IntType& type, Wide value) {
     return k::Term::literal(type, value);
 }
@@ -100,8 +105,7 @@ struct Offered {
 std::optional<Offered> offered_of(std::span<const Known> facts) {
     Offered offered;
     for (const Known& fact : facts) {
-        if (!std::holds_alternative<k::Eq>(fact.proposition.node) ||
-            std::ranges::contains(offered.propositions, fact.proposition)) {
+        if (!arithmetic_reads(fact.proposition) || std::ranges::contains(offered.propositions, fact.proposition)) {
             continue;
         }
         offered.propositions.push_back(fact.proposition);

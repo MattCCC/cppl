@@ -549,7 +549,7 @@ class Leaf {
         if (!system_built_) {
             std::vector<k::Proposition> propositions;
             for (const Known& fact : facts_) {
-                if (std::holds_alternative<k::Eq>(fact.proposition.node)) {
+                if (detail::arithmetic_reads(fact.proposition)) {
                     propositions.push_back(fact.proposition);
                 }
             }
@@ -673,7 +673,9 @@ std::vector<OperandRange> operand_ranges(Refuter& refuter, std::span<const kerne
                                          std::span<const kernel::Term> operands) {
     std::vector<kernel::Proposition> premises;
     for (const auto& fact : facts) {
-        premises.push_back(fact.proposition);
+        if (detail::arithmetic_reads(fact.proposition)) {
+            premises.push_back(fact.proposition);
+        }
     }
     const auto system = kernel::arithmetic_system(refuter.context(), premises, kernel::Proposition::falsity(),
                                                    kernel::CoreLimits{}, binders);
