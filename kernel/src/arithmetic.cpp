@@ -374,14 +374,14 @@ std::optional<Wide> literal_value(const Term& term, const IntType& type) {
 // computed without a bound. An operation too large even for 128 bits is far
 // outside every supported type.
 Term representability(PrimOp op, const IntType& type, std::vector<Term> operands) {
-    // Representability is ill typed at `@Z`, whose every sum and product is a
-    // value; such a term never reaches here from the checker, and is left as
-    // it stands.
-    if (!is_machine(type)) {
-        return Term::primitive(op, type, std::move(operands));
-    }
     const auto lhs = literal_value(operands[0], type);
     const auto rhs = literal_value(operands[1], type);
+    // Every sum, difference and product of two integers is a value of `@Z`,
+    // however large. Such a term is ill typed and never reaches here from the
+    // checker.
+    if (lhs && rhs && is_unbounded(type)) {
+        return Term::literal(kBoolean, 1);
+    }
     if (lhs && rhs) {
         Wide exact = 0;
         bool overflowed = true;
@@ -407,13 +407,13 @@ Term representability(PrimOp op, const IntType& type, std::vector<Term> operands
 }
 
 // The value `operand` denotes, reduced into `type`, where it is a literal: into
-// a machine type by two's complement, and into `@Z` exactly.
+// a machine type by two's complement, and into `@Z` exactly. The result is a
+// value of `type` whenever the literal is a value of its own type; -2^127 is no
+// value of `@Z`, and typing refuses its literal wherever it stands.
 Term conversion(const IntType& type, Term operand) {
     if (const auto* literal = std::get_if<Literal>(&operand.node); literal != nullptr && is_supported(literal->type)) {
-        const Wide converted = wrap_into(type, integer_at(literal->type, literal->value));
-        if (is_representable(type, converted)) {
-            return Term::literal(type, converted);
-        }
+        const Wide value = integer_at(literal->type, literal->value);
+        return Term::literal(type, wrap_into(type, value));
     }
     return Term::primitive(PrimOp::Convert, type, {std::move(operand)});
 }
@@ -667,13 +667,13 @@ std::expected<Term, CoreError> normalize_primitive(PrimOp op, IntType type, std:
             }
             if (dividend && divisor) {
                 // At `@Z` neither result can exceed the dividend's magnitude,
-                // so a well-typed literal folds to a well-typed literal.
-                const Wide value =
-                    quotient ? wrap_into(type, divide(*dividend, *divisor)) : remainder(*dividend, *divisor);
-                if (is_representable(type, value)) {
-                    return Term::literal(type, value);
+                // so a well-typed literal folds to a well-typed literal. The
+                // quotient of -2^127, which is no value of `@Z`, may have none.
+                if (!is_representable(type, *dividend)) {
+                    return overflow();
                 }
-                return Term::primitive(op, type, std::move(operands));
+                return Term::literal(type, quotient ? wrap_into(type, divide(*dividend, *divisor))
+                                                    : remainder(*dividend, *divisor));
             }
             if (dividend && *dividend == 0) {
                 return Term::literal(type, 0);
