@@ -443,6 +443,15 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
             agrees = stated.kind == declared.kind && stated.width == declared.width &&
                      stated.is_signed == declared.is_signed && stated.representation == declared.representation;
         }
+        // Where C++ deduces the return type, the declaration gives `result` a
+        // type read back from Clang by its name, which has to name it there.
+        if (agrees && declaration.deduced_result.length != 0 && stated_count > declared_count &&
+            function.result.kind != clangbridge::TypeKind::Unsupported) {
+            const clangbridge::Type& stated = probe->parameters.back().type;
+            agrees = stated.kind == function.result.kind && stated.width == function.result.width &&
+                     stated.is_signed == function.result.is_signed &&
+                     stated.representation == function.result.representation;
+        }
         if (!agrees) {
             report(engine, diagnostics::Category::Elaboration, written,
                    subject + " was not stated over the parameters of verified function '" + function.qualified_name +

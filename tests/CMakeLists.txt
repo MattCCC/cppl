@@ -1012,6 +1012,8 @@ cppl_add_script_test(e2e_operator_calls e2e/operator_calls.sh)
 cppl_add_script_test(negative_operator_calls negative/operator_calls.sh)
 cppl_add_script_test(e2e_member_forms e2e/member_forms.sh)
 cppl_add_script_test(negative_member_forms negative/member_forms.sh)
+# Return types C++ deduces from the body; the accepted half is a refused_twins row
+cppl_add_script_test(negative_deduced_results negative/deduced_results.sh)
 cppl_add_script_test(e2e_verified_pure_applications e2e/verified_pure_applications.sh)
 cppl_add_script_test(negative_verified_pure_applications negative/verified_pure_applications.sh)
 cppl_add_script_test(e2e_bit_operations_adversarial e2e/bit_operations_adversarial.sh)

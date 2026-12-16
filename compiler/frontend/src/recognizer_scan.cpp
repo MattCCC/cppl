@@ -450,6 +450,20 @@ void Recognizer::read_declarations() {
                     verified.class_name = scope_names.back();
                     verified.class_template = scope_templates.back();
                 }
+                // Each specialization has a return type of its own, and one
+                // declaration states the contract of them all.
+                if (!tolerant && verified.deduced_result.length != 0 &&
+                    (verified.class_template || (verified.templated() && !verified.explicit_specialization))) {
+                    const auto placeholder = std::ranges::find_if(
+                        tokens.begin() + static_cast<std::ptrdiff_t>(index), tokens.end(),
+                        [&](const Token& token) { return token.span.offset >= verified.deduced_result.offset; });
+                    report(engine, stream, placeholder != tokens.end() ? *placeholder : tokens[index],
+                           diagnostics::Category::UnsupportedSemantics,
+                           "a deduced return type is not supported on a verified template",
+                           "each specialization deduces a type of its own, and the contract's 'result' is a value "
+                           "of one type written for all of them; write the return type, in terms of the template's "
+                           "parameters where it depends on them (SPEC.md TEMPLATE-001, VERIFIED-009)");
+                }
                 if (!at_namespace_scope() && !member) {
                     report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
                            "'verified' is applied outside namespace scope",

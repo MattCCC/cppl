@@ -120,16 +120,17 @@ grep -q "a trusted Law ends with ';': an assumption cannot also have a proof bod
     "$run/malformed_declarations.log"
 
 # A specifier applies to a function declaration, and the contract's 'result' is
-# a value of a return type that must be written rather than deduced.
+# a value of a return type a template has to write, where C++ would deduce one
+# for each specialization.
 refuse misapplied_specifiers
 grep -q "the 'verified' specifier applies to a function declaration" \
     "$run/misapplied_specifiers.log"
 grep -q "the 'pure' specifier applies to a function declaration" \
     "$run/misapplied_specifiers.log"
 grep -q "no function declarator follows this specifier" "$run/misapplied_specifiers.log"
-grep -q "a deduced return type is not supported on a verified function" \
+grep -q "a deduced return type is not supported on a verified template" \
     "$run/misapplied_specifiers.log"
-grep -q "the contract's 'result' is a value of the declared return type" \
+grep -q "the contract's 'result' is a value of one type written for all of them" \
     "$run/misapplied_specifiers.log"
 
 # A contract is discharged from the body, so a declaration alone states an

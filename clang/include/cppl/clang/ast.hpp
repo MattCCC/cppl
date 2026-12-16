@@ -887,6 +887,16 @@ struct Override {
     std::vector<std::string> overridden; // the functions it directly overrides
 };
 
+// The return type Clang deduced for a verified function that writes none.
+// `spelling` names it from the global namespace, at any scope, unless it is not
+// `nameable`: a lambda's type, say, or that of a class declared in the body.
+struct DeducedResult {
+    std::size_t analysis_offset = 0;
+    std::string spelling;
+    bool is_void = false;
+    bool nameable = false;
+};
+
 struct TranslationUnit {
     std::vector<Function> functions;
     std::vector<Override> overrides;
@@ -897,6 +907,9 @@ struct TranslationUnit {
     std::string target;
     // Set on the ABI-only path, from the main file libclang actually parsed.
     std::string abi_runtime_digest = {};
+    // For the declarations `Selection::deduced_offsets` names, whether or not
+    // Clang accepted the rest of the unit.
+    std::vector<DeducedResult> deduced_results = {};
 
     [[nodiscard]] const Function* find_by_usr(std::string_view usr) const;
     [[nodiscard]] const Function* find_by_name(std::string_view name) const;

@@ -371,7 +371,13 @@ void Projector::project_contracts() {
         edits.push_back(Edit{verified.clause_region,
                              projection.runtime.substr(verified.clause_region.offset, verified.clause_region.length)});
 
-        const Clause* postcondition = verified.postcondition();
+        // A return type left to deduction is the one Clang deduced. Until it is
+        // known `result` has no type, so the postcondition is left out, and the
+        // projection only asks Clang which type it is (analyze.cpp).
+        const auto deduced = options.deduced_results.find(index);
+        const bool undeduced = verified.deduced_result.length != 0 && deduced == options.deduced_results.end() &&
+                               !options.void_functions.contains(index);
+        const Clause* postcondition = undeduced ? nullptr : verified.postcondition();
 
         // Every probe for this function is declared under the function's own
         // template header, so a clause naming a template parameter resolves.
@@ -486,6 +492,11 @@ void Projector::project_contracts() {
             result_parameter += ", ";
         }
         ResultType declared_result = result_type(stream, verified);
+        if (deduced != options.deduced_results.end()) {
+            declared_result = ResultType{};
+            declared_result.text += deduced->second;
+            declared_result.spelled = deduced->second;
+        }
         const auto dependent =
             detail::dependent_result(stream, verified, {false, &syntax, options.generated_prefix, options.unit_key});
         if (dependent) {
@@ -509,7 +520,7 @@ void Projector::project_contracts() {
             declared_result.text += dependent->carrier;
             declared_result.spelled = dependent->carrier;
         }
-        const bool void_result = verified.constructor || verified.destructor ||
+        const bool void_result = verified.constructor || verified.destructor || undeduced ||
                                  options.void_functions.contains(index) || declared_result.spelled == "void";
         if (void_result) {
             result_parameter = parameter_list;

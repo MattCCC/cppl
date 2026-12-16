@@ -11,8 +11,10 @@
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/types.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <expected>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <variant>
@@ -24,6 +26,7 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
             const frontend::Syntax& syntax) {
     request.selection.offsets.clear();
     request.selection.verified_offsets.clear();
+    request.selection.deduced_offsets.clear();
     request.selection.proposition_probes.clear();
     request.selection.refinements.clear();
     for (const auto& probe : projection.proposition_probes)
@@ -53,8 +56,11 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
     for (const auto& declaration : projection.declaration_offsets)
         request.selection.offsets.push_back(declaration.analysis);
     for (const auto& function : syntax.verified_functions) {
-        if (const auto offset = projection.declaration_offset(function.function_offset))
+        if (const auto offset = projection.declaration_offset(function.function_offset)) {
             request.selection.verified_offsets.push_back(*offset);
+            if (function.deduced_result.length != 0)
+                request.selection.deduced_offsets.push_back(*offset);
+        }
     }
     for (const auto& law : projection.specification_functions)
         request.selection.offsets.push_back(law.analysis_offset);
@@ -94,6 +100,51 @@ const clangbridge::Type* subject_type(const clangbridge::TranslationUnit& unit, 
     }
     return nullptr;
 }
+
+// Gives `options` the type Clang deduced for each verified function that writes
+// none (SPEC.md VERIFIED-009), and returns whether that changed what is
+// projected. A function whose `result` still has no type is refused: its
+// projection states no postcondition.
+bool take_deduced_results(const frontend::Syntax& syntax, frontend::ProjectionOptions& options, Result& result) {
+    bool changed = false;
+    std::vector<clangbridge::Diagnostic> refusals;
+    const auto refuse = [&](const frontend::VerifiedFunction& function, const std::string& reason) {
+        refusals.push_back(
+            {clangbridge::Severity::Error, clangbridge::Category::UnsupportedSemantics,
+             "the return type of verified function '" + function.function_name + "' is deduced, and " + reason,
+             function.function_location});
+    };
+    for (std::size_t index = 0; index < syntax.verified_functions.size(); ++index) {
+        const frontend::VerifiedFunction& function = syntax.verified_functions[index];
+        if (function.deduced_result.length == 0)
+            continue;
+        const auto offset = result.projection.declaration_offset(function.function_offset);
+        const auto deduced =
+            std::ranges::find_if(result.unit.deduced_results, [&](const clangbridge::DeducedResult& candidate) {
+                return offset.has_value() && candidate.analysis_offset == *offset;
+            });
+        if (deduced == result.unit.deduced_results.end()) {
+            // Where Clang rejected the unit, its own errors say why.
+            if (!result.unit.has_errors)
+                refuse(function, "no definition in this unit gives the contract's 'result' a type; define the function "
+                                 "here, or write its return type (SPEC.md VERIFIED-009)");
+        } else if (deduced->is_void) {
+            changed = options.void_functions.insert(index).second || changed;
+        } else if (!deduced->nameable) {
+            refuse(function, "its type, '" + deduced->spelling +
+                                 "', has no name the contract's 'result' can be declared with; return a type declared "
+                                 "outside the function (SPEC.md VERIFIED-009)");
+        } else if (std::string& known = options.deduced_results[index]; known != deduced->spelling) {
+            known = deduced->spelling;
+            changed = true;
+        }
+    }
+    if (!changed && !refusals.empty()) {
+        result.unit.has_errors = true;
+        std::ranges::move(refusals, std::back_inserter(result.unit.diagnostics));
+    }
+    return changed;
+}
 } // namespace
 std::expected<Result, std::string> analyze(const frontend::TokenStream& stream, const frontend::Syntax& syntax,
                                            frontend::ProjectionOptions options, clangbridge::ParseRequest request) {
@@ -109,6 +160,8 @@ std::expected<Result, std::string> analyze(const frontend::TokenStream& stream, 
         if (!parsed)
             return std::unexpected(parsed.error());
         result.unit = std::move(*parsed);
+        if (take_deduced_results(syntax, options, result))
+            continue;
         bool changed = false;
         if (result.unit.has_errors) {
             for (std::size_t index = 0; index < syntax.verified_functions.size(); ++index) {

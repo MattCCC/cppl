@@ -12,6 +12,7 @@
 #include "cppl/source/profile.hpp"
 #include "cppl/source/projection.hpp"
 #include "cppl/source/storage.hpp"
+#include "deduced_results.hpp"
 #include "dispatch.hpp"
 #include "formal.hpp"
 #include "instantiations.hpp"
@@ -107,6 +108,7 @@ using detail::collect;
 using detail::collect_instantiations;
 using detail::Collector;
 using detail::convert_type;
+using detail::deduced_results;
 using detail::DispatchIndex;
 using detail::extract_body;
 using detail::extract_formal;
@@ -356,6 +358,10 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
     Collector collector;
     collector.selection = &request.selection;
     clang_visitChildren(clang_getTranslationUnitCursor(unit), collect, &collector);
+    // Read from a unit with errors too, as a void return type is below: they
+    // only choose what the next projection declares, which Clang then analyses
+    // afresh.
+    result.deduced_results = deduced_results(collector.functions, request.selection);
     // The specializations of verified templates this unit instantiates, which
     // are reached from their uses rather than from the declaration list
     // (SPEC.md 42). One that cannot be shown to have been found is refused

@@ -81,6 +81,10 @@ struct Selection {
     // rest on an unsafe block. A call to one is modeled as writing every
     // reference, pointer and view it hands over (TRUST.md TCB-UNSAFE-004).
     std::vector<std::string> unsafe_symbols;
+
+    // The declarations of the verified functions whose return type C++ deduces,
+    // by their offsets in the analysis text (SPEC.md VERIFIED-009).
+    std::vector<std::size_t> deduced_offsets = {};
 };
 
 // `wchar_t` as Clang resolves it for the target and the arguments: its width

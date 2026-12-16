@@ -644,14 +644,15 @@ CPP
 check c++23
 
 # A conversion function states the type it converts to, and its `result` is a
-# value of that type; one whose type is deduced states none. The projector
-# refuses it, before any other declaration of the unit is analysed, so it
-# stands alone.
+# value of that type; one of a class template whose type is deduced has another
+# in each specialization. The projector refuses it, before any other declaration
+# of the unit is analysed, so it stands alone.
 begin deduced
 
-case_of deduced_conversion 'auto()' "unsupported-semantics]: a deduced return type is not supported on a verified function" <<'CPP'
+case_of deduced_conversion 'auto()' "unsupported-semantics]: a deduced return type is not supported on a verified template" <<'CPP'
+template <typename T>
 struct Deduced {
-    unsigned value;
+    T value;
 
     verified operator auto() const
         ensures (result == value)

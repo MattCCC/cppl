@@ -276,20 +276,18 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     }
     // `auto` naming a trailing return type (`auto f(...) -> T`) still states
     // the return type explicitly, just after the parameter list and its
-    // qualifiers rather than before the name (GRAMMAR.md 43); only a genuinely
-    // deduced return type (no `->` at all) leaves `result`'s type unwritten and
-    // unsupported, wherever the `auto` stands among the specifiers.
+    // qualifiers rather than before the name (GRAMMAR.md 43). Any other `auto`
+    // in the type, wherever it stands among the specifiers, leaves the type of
+    // `result` to the body, from which Clang deduces it.
     const std::size_t first_clause = skip_ordinary_declarator_suffix(tokens, close + 1);
     const std::optional<source::ByteSpan> trailing = trailing_return_type(tokens, close + 1, first_clause);
-    const bool trailing_return = trailing.has_value();
-    for (std::size_t cursor = type_start; cursor < type_end && !constructor && !destructor && !trailing_return;
-         ++cursor) {
-        if (tokens[cursor].is_identifier("auto")) {
-            report(engine, stream, tokens[cursor], diagnostics::Category::UnsupportedSemantics,
-                   "a deduced return type is not supported on a verified function",
-                   "the contract's 'result' is a value of the declared return type, so this "
-                   "implementation requires one to be written");
-            return false;
+    for (std::size_t cursor = trailing.has_value() ? close + 1 : type_start;
+         cursor < (trailing.has_value() ? first_clause : type_end) && !constructor && !destructor; ++cursor) {
+        const source::ByteSpan& word = tokens[cursor].span;
+        if (tokens[cursor].is_identifier("auto") &&
+            (!trailing.has_value() || (word.offset >= trailing->offset && word.end() <= trailing->end()))) {
+            verified.deduced_result = word;
+            break;
         }
     }
     // An explicit object parameter (C++23) is written first, after `this`.

@@ -325,6 +325,11 @@ struct VerifiedFunction {
     // is written, and empty otherwise: `result` is a value of that type
     // (GRAMMAR.md 43).
     source::ByteSpan trailing_return;
+    // The `auto` of a return type C++ deduces from the body, `auto f()`,
+    // `operator auto()` or `auto f() -> decltype(auto)`, and empty where the
+    // type is written. `result` is then a value of the type Clang deduces
+    // (SPEC.md VERIFIED-009).
+    source::ByteSpan deduced_result;
     source::ByteSpan parameters;
 
     // The `template <...>` header introducing this function, where it has one.
