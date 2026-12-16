@@ -11,6 +11,7 @@
 #include "lowering.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
+#include "sequences.hpp"
 #include "static_storage.hpp"
 #include "types.hpp"
 
@@ -314,6 +315,44 @@ bool makes_object(CXCursor initializer) {
     });
 }
 
+// Whether `named` selects an element outside its array's extent: there is no
+// such object, and naming it is undefined whatever is read through the name (C++ [expr.sub], [expr.add]).
+bool outside_extent(CXCursor named) {
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        named = strip_parens(named);
+        const std::vector<CXCursor> children = children_of(named);
+        CXCursor array = clang_getNullCursor();
+        CXCursor position = clang_getNullCursor();
+        long long extent = -1;
+        if (const std::optional<SequenceCall> call = sequence_call(named)) {
+            if (call->constructor || call->arguments.size() != 1) {
+                return true;
+            }
+            array = call->object;
+            position = call->arguments.front();
+            const CXCursor record = clang_getTypeDeclaration(clang_getCanonicalType(clang_getCursorType(array)));
+            if (clang_Cursor_getTemplateArgumentKind(record, 1) == CXTemplateArgumentKind_Integral) {
+                extent = clang_Cursor_getTemplateArgumentValue(record, 1);
+            }
+        } else if (clang_getCursorKind(named) == CXCursor_ArraySubscriptExpr && children.size() == 2) {
+            array = strip_parens(children[0]);
+            position = children[1];
+            extent = clang_getArraySize(clang_getCanonicalType(clang_getCursorType(array)));
+        } else if (clang_getCursorKind(named) == CXCursor_MemberRefExpr && !children.empty()) {
+            named = original_base_object(children.front());
+            continue;
+        } else {
+            return false;
+        }
+        const std::optional<std::uint32_t> index = constant_index_of(position);
+        if (!index || extent < 0 || static_cast<long long>(*index) >= extent) {
+            return true;
+        }
+        named = array;
+    }
+    return true;
+}
+
 } // namespace
 
 // A reference to an object holds no storage of its own: every access through
@@ -354,6 +393,11 @@ std::optional<Expr> BodyLowering::lower_object_reference(CXCursor declaration, c
         }
         return reject("reference '" + name + "' names '" + aggregates::spelled_access(object.declaration, object.path) +
                       "', which is not an object this body tracks member by member");
+    }
+    if (outside_extent(bound->named)) {
+        return reject("reference '" + name + "' names an element of '" +
+                      aggregates::spelled_access(object.declaration, object.path) +
+                      "' outside its extent, which is undefined (SPEC.md DEFINEDBEHAVIOR-006)");
     }
     if (refinements != nullptr) {
         auto stated = refinements_of(declaration, reference_value_type(clang_getCursorType(declaration)), *refinements);
