@@ -115,7 +115,13 @@ Quantifiers and formal equality in a loop invariant (`SPEC.md` LOOP-009) are
 `PROTOTYPE`: entry, head and preservation state the same proposition at the
 versions current there (`fixtures/scoped_formal_invariants.cpp`). A memory
 capability in an invariant, and formal forms nested
-inside an ordinary C++ expression are refused. See `SPEC.md` 8, 8.1-8.2 and 9. `forall` and
+inside an ordinary C++ expression are refused; the refusal names the form.
+`!` before a formal equality, a quantifier, an implication or a connective of
+them negates it, in a law, a proof, a contract and a loop invariant
+(`PROTOTYPE`; `e2e_negated_propositions`). Such a negated proposition can be
+proven, used as a premise and owed by a caller: from `x <= y` and
+`!Eq<unsigned>(x, y)` follows `x < y`. A memory capability under `!` is refused
+(MEM-028). See `SPEC.md` 8, 8.1-8.2 and 9. `forall` and
 `->` lower onto the quantifier and implication the kernel already had, and added no
 kernel rule.
 `exists (T x) { P }` reaches the kernel as its own proposition, checked by
@@ -399,7 +405,7 @@ constructors below). A class whose constructor is not verified, or that
 declares one it does not provide, a default member initializer that is not a
 constant of its member's type, and a bit-field's default member initializer,
 which libclang does not expose, are refused where they are default-initialized. A
-local `static const` or `static constexpr`, of an integer, `bool` or
+local `static const` or `static constexpr`, of an integer, floating, `bool` or
 enumeration type, whose initializer C++ checks to be a constant expression --
 declared `constexpr`, or a literal, a negated literal or an enumerator, the
 check a namespace-scope constant passes -- is a constant C++ initializes before
@@ -412,7 +418,7 @@ read, written or incremented -- keeps its value from one call to the next and
 may be changed by any code with access to it, another thread's included, so
 with no thread model no value read from it is stable: each is refused by name,
 citing `SPEC.md` E.19 or E.20 and CONCUR-002 (`negative_static_storage`). A
-`thread_local` local of an integer, `bool` or enumeration type, with no
+`thread_local` local of an integer, floating, `bool` or enumeration type, with no
 initializer or one that passes the same check, in a body that makes no call,
 has no lambda, `new`, `delete` or `throw`, uses no value or local of class
 type and declares no class or local array, and named only to read, assign or
@@ -454,7 +460,7 @@ the head before it is declared (`e2e_loop_variables`,
 A range-based `for` is verified over a `std::vector` or `std::string` the body
 names, a `std::span` local or by-value parameter, an array local or `std::array`
 local, and a built-in array a parameter designates, when its elements are
-integers, enumerations or Booleans (`SPEC.md` LOOP-001, LOOP-004, STMT-005,
+integers, floating values, enumerations or Booleans (`SPEC.md` LOOP-001, LOOP-004, STMT-005,
 STDMODEL-019, `e2e_range_for`, `negative_range_for`, `range_for` in
 `e2e_erasure_equivalence`). It is the one loop lowering above, iterated by a
 position the body names nowhere: 0 before the loop, compared with the range's
@@ -742,7 +748,7 @@ statement as written, so in a function template whose specializations bind
 values of different types, the specializations that disagree are refused.
 
 A verified body may declare ghost state (`SPEC.md` 25): `ghost T name = value;`,
-a local of integer or Boolean type that records a value for the proof. Runtime
+a local of integer, floating or Boolean type that records a value for the proof. Runtime
 values may be copied into it; loop clauses, a claim's evidence and another
 ghost's initializer may read it. Its initializer is read like a specification
 expression, so it may have no effect and call only a `pure` function. Nothing
@@ -1337,7 +1343,7 @@ the handler names the type thrown, and a `return`, `break` or `continue` in a
 handler goes where it would outside the `try` statement. Refused in a verified
 body: a rethrow outside a handler, a class object caught by value, a handler's
 parameter read through a reference or of a type other than an unrefined
-integer or `bool`, more than 64 routes into
+integer, floating value or `bool`, more than 64 routes into
 the handlers of one `try` statement, a `throw` inside an
 expression, an exception object whose construction is not modeled, a body
 none of whose paths returns normally and that evaluates nothing owing an
@@ -1355,8 +1361,10 @@ proves it, and the body is then listed. Annex X CONSTRUCT-101 to CONSTRUCT-103 a
 subset matrix. Driven by `e2e_exceptions`, `negative_exceptions`, `e2e_exception_handlers`,
 `negative_exception_handlers` and `e2e_safety_subset`. Unwinding out of a verified body through the
 destructors of its locals is modeled (K.2, `e2e_exceptional_flow`). A function declared not to throw
-may throw and call what may inside a `try` block with a `catch (...)`
-(`negative_noexcept_bodies`). The body of a function that is no constructor and
+may throw and call what may inside a `try` block with a `catch (...)`. Outside one it
+may call a function declared not to throw, or a verified function of the unit whose own body
+shows that no exception leaves it; a verified function that may throw, and any other function
+not declared not to throw, are refused there (`negative_noexcept_bodies`). The body of a function that is no constructor and
 no destructor may be a function-try-block (`PROTOTYPE`, `fixtures/function_try_blocks.cpp`).
 `PARTIAL` because the function-try-block of a constructor or destructor and
 exception-freedom claims (EXCEPTCONCUR-002) are not modeled.
@@ -1839,7 +1847,9 @@ an object of its own (`TRUST.md` TCB-AGGREGATE-007; `e2e_object_references`,
 value through such a reference, as `Twice::Twice` does there. Binding the
 reference gives the member no value: a constructor that writes through it on one
 path only is refused, and so is a read of a member left without a value, through
-any name of the object (`negative_constructor_adversarial`). Still refused: a conditional expression
+any name of the object (`negative_constructor_adversarial`). A reference to an element the array does not have,
+`pairs[2]` of two, is refused, since naming it is undefined even if nothing is read through it.
+Still refused: a conditional expression
 choosing between two structs; a reference local to a struct chosen by a
 condition, a term or a pointer, to a base subobject, or at a refinement the
 struct is not declared with; a struct-typed global; a constructor other than a copy, a
@@ -2002,7 +2012,7 @@ since it may be called where what it captured no longer exists, which also
 closes recursion through a closure; a `mutable` lambda; a capture of `*this` or
 of a pack, an init-capture by reference and one whose initializer does more
 than compute a value; copies, parameters and results other than integers,
-`bool` and enumerations (or references to them, for parameters); a body with a
+floating values, `bool` and enumerations (or references to them, for parameters); a body with a
 loop, a `switch`, a `goto`, a `throw` or `try`, inline assembly or a C++L
 clause, ghost, unsafe block or path marker; a C variadic call operator; a call
 in an operand C++ evaluates on some paths only, or whose body calls a function
@@ -2295,9 +2305,9 @@ class that erases what it owns, and a program's allocator or deleter. This is
 `PROTOTYPE` (`e2e_passed_objects`, `negative_struct_values`).
 
 Refused by
-name: a destructor that may throw
-or calls a function not declared not to throw, since it is declared not to
-throw (DEFINEDBEHAVIOR-026); a local of such a class declared by an
+name: a destructor that may throw, or that calls a function which is neither declared not to
+throw nor a verified one shown not to, outside a `try` block whose `catch (...)` catches it,
+since a destructor is declared not to throw (DEFINEDBEHAVIOR-026); a local of such a class declared by an
 init-statement or a condition, of static storage, a temporary, a local copied from
 another, a whole object reached through a reference parameter, and an explicit
 destructor call. An exception leaving such a local's scope, by a `throw` or by
@@ -3394,15 +3404,16 @@ C++ does not order against the write, the typed variants such as
 `__builtin_saddl_overflow`, and any other address-of (CONSTRUCT-022).
 
 A three-way comparison (CONSTRUCT-044, `TRUST.md` TCB-ARITH-006) of integers,
-`bool` values or enumerations, whose result is tested against literal 0 where it
+`bool` values, enumerations or modeled floating values, whose result is tested against literal 0 where it
 stands -- by `<`, `<=`, `>`, `>=`, `==` or `!=`, with the 0 on either side, or
 by `std::is_lt`, `std::is_lteq`, `std::is_gt`, `std::is_gteq`, `std::is_eq` or
 `std::is_neq` -- is the same relation between its operands as Clang converted
 them, the 0 on the left swapping the operands; it owes nothing more, since the
-comparison of integers is defined for every value. Refused by name: an ordering
+comparison is defined for every value. Two floating values of which one is a NaN are
+unordered: of the tests only `!= 0` holds (`e2e_floating_forms`). Refused by name: an ordering
 stored, passed or returned, or produced by a class's `operator<=>`, defaulted
 or not; two orderings compared with each other, or one with anything but
-literal 0; and `<=>` of floating-point values or pointers
+literal 0; and `<=>` of pointers or of floating values where floating point is not modeled
 (`e2e_three_way`, `negative_three_way`).
 
 Floating point is `PARTIAL` (RFC 0030; `SPEC.md` FLOAT-001 to FLOAT-004,
@@ -3438,9 +3449,22 @@ rows (transitivity, irreflexivity, `<` to `<=`). The default floating-point
 environment is reported beside each claim that rests on it, never as a kernel
 fact, and travels through calls and verification interfaces
 (`e2e_floating_values`, `negative_floating_values`, `e2e_safety_subset`, the
-`float-bridge-*` mutation entries). `?:` selecting a floating value, a
-conversion to `bool`, `<cmath>` and `<cfenv>` calls and an update of a `float`
-by a `double` are refused by name.
+`float-bridge-*` mutation entries).
+
+A floating value may stand wherever a scalar is held: a member left out of an
+initializer is +0, one with a literal as its default value holds it, and
+verified constructors, braced initializers, `thread_local` variables, lambda captures
+and parameters, a handler's parameter by value, ghosts, range-based `for`, the
+elements of `std::vector`, `std::span` and `std::array` and the payloads of
+`std::optional`, `std::variant` and `std::expected` take one. A named constant, at
+namespace scope or `static`, is the value Clang computes for it where it is declared
+`constexpr` or initialized by a literal; one whose initializer overflows, is
+invalid or writes a literal outside its type's range is refused. An update is
+computed in the type C++ computes it in and converted back, as in `f += 0.1` of a
+`float` and `n *= 1.5` of an `int`, and owes that the result fits. A
+floating value converts to `bool` as `x != 0`, which is true of a NaN
+(`e2e_floating_forms`, `negative_floating_forms`). `?:` selecting a floating
+value, and `<cmath>` and `<cfenv>` calls, are refused by name.
 
 ---
 
@@ -4220,10 +4244,10 @@ file and drives `cppl-lsp` through `initialize`, a refused document,
 has been installed and tested; no archive is produced for another platform.
 
 The driver is Clang-compatible: `cppl` takes the arguments `clang++` takes. A
-first argument of `build`, `check`, `prove` or `explain`, and only the first,
-names a command (`DEVELOPER_GUIDE.md` 18.4); every other first argument is
+first argument of `build`, `check`, `prove`, `explain` or `trust-report`, and only the
+first, names a command (`DEVELOPER_GUIDE.md` 18.4); every other first argument is
 Clang's, so `cppl file.cpp -o out` compiles exactly as before. `cppl build` is
-that compile. `cppl check`, `cppl prove` and `cppl explain` run the same
+that compile. `cppl check`, `cppl prove`, `cppl explain` and `cppl trust-report` run the same
 pipeline with Clang told `-fsyntax-only`, keep every other flag, drop each
 option that names an output (`-o`, `-c`, `-MD`, `-MF`, ...), refuse an option of
 C++L's that writes a file, and verify every translation unit given even after
@@ -4232,7 +4256,7 @@ claim, its id, and the strategy and trusted grounds that decided it or why it
 is not proven, and then a count by status. `explain` prints, for each
 obligation that is not proven, or for the one `--cppl-obligation=<id>` names,
 its claim, the variables it quantifies over, its hypotheses, the goal they must
-establish, its context lines, why it is not proven and any counterexample. All
+establish, its context lines, why it is not proven and any counterexample. These
 four are `PROTOTYPE` because the driver is. `explain` gives the goal twice: in
 the kernel's form, where a variable is its position `#k` and "for all:" lists
 the name it stands for, and in the words of the source, as `assuming:` and
@@ -4241,8 +4265,10 @@ with `--cppl-json` (`negative_counterexamples`). What is missing:
 `prove` reports obligations, not a claim's obligations grouped under it;
 `explain` gives the goal an obligation starts from, not a proof's state after
 each of its statements; and the JSON has no source form of the goal.
-Trust reporting exists as `--cppl-trust-report`; `cppl trust-report` is not
-implemented as a command. The report counts partial-
+`cppl trust-report` prints the text `--cppl-trust-report` prints beside a compile or, with
+`--cppl-json`, the JSON document of `--cppl-emit-trust-report=<file>`. It prints a report only
+when every file given verifies and Clang accepts it, and otherwise fails and says that there is
+none (`e2e_cli_commands`). The report counts partial-
 correctness contracts and loop-invariant obligations separately, lists every
 proven claim with the content identity of what it states, apart by whether it
 rests on trusted laws and, if so, with each law it rests on, and lists every
@@ -4508,8 +4534,8 @@ over the length; a capability over zero elements says nothing of its pointer,
 and `writable` of `const` elements is refused where it is stated.
 
 `std::optional`, `std::variant` and `std::expected` are `PARTIAL`: verified
-code operates on them when every payload is a scalar (an integer, `bool` or an
-enumeration) or a struct whose members are all such payloads, copied memberwise
+code operates on them when every payload is a scalar (an integer, a floating value, `bool` or
+an enumeration) or a struct whose members are all such payloads, copied memberwise
 and destroyed without code of the program's, implemented and tested end to end, with no formal evidence for
 the summaries beyond what `TRUST.md` 28.2 assumes of the library. A value is
 one place whose projection 0 is its state, the signature the case providers
@@ -4547,7 +4573,7 @@ names each of them with the record it arrived through (`TRUST.md`
 TCB-LIB-010). An interface of the earlier format, which could not say, is
 refused, and so is one naming a model this compiler does not have. A range-based `for` over a modeled container is verified (`e2e_range_for`); iterators named in the body, `at`, `front`, `insert`, `resize`,
 `emplace_back`, `subspan`, `std::string_view`, static-extent spans, custom
-allocators, `std::vector<bool>`, element types other than integers and `bool`,
+allocators, `std::vector<bool>`, element types other than integers, modeled floating types and `bool`,
 and refined element types anywhere but a `vector` local (parameters, results,
 spans and `std::array`) are refused. A `std::array` a reference designates, or
 one a member of the implicit object holds, is its `N` element places, each

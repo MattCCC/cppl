@@ -57,6 +57,9 @@ the only assurance for production code (`README.md`, "Status").
 - A failed proof also states its goal in the words of the source: `assuming: x <= 10` for each
   fact that may be used, then `to prove: f(x) > x`. `cppl explain` prints the same lines.
 - `cppl check`, `cppl prove` and `cppl explain` print their results as JSON with `--cppl-json`.
+- `!` may negate `Eq<T>`, `forall`, `exists`, an implication and any combination of them, in laws,
+  proofs, contracts and loop invariants: `ensures (!(exists (unsigned i) { i < n && i == result }))`.
+  A memory capability under `!` is refused (GRAMMAR.md 25 to 33, MEM-028).
 - A loop invariant may be any proposition about values, and a carried value owes the
   membership of its type at entry and on each continuing path (LOOP-008, LOOP-009).
 - An index and an extent of different integer types are compared as exact integers,
@@ -95,6 +98,13 @@ the only assurance for production code (`README.md`, "Status").
   to a third (CLASS-004, CLASS-015, STORAGE-007).
 - A verified function declared not to throw, and a verified destructor, may throw or call
   what may throw inside a `try` block whose `catch (...)` catches it (EXCEPTCONCUR-002).
+  It may also call a verified function of the unit that is not declared `noexcept`, where that
+  function's own body shows that no exception leaves it.
+- `float` and `double` values work where integers do: default member values, verified
+  constructors, named constants, `thread_local` variables, lambdas, handlers, ghosts, range-based
+  `for`, and the elements of `std::vector` and payloads of `std::optional`. `f += 0.1` and
+  `n *= 1.5` are computed as C++ computes them, a floating value converts to `bool`, and `a <=> b`
+  may be tested against 0 (FLOAT-003, CONSTRUCT-044).
 - A verified function may take by value an object whose class has a verified destructor: it
   owes the destructor's precondition wherever it ends (CLASS-020). A parameter of a
   standard library class whose destruction runs none of the program's code is admitted.
@@ -651,6 +661,10 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
 - Soundness: `right = both;`, with `both` of a class deriving from that of `right`, took
   the first members of `both`, not those of the base assigned, so a function returning
   `right.right` was proven to return `both.left` (CLASS-015; `negative_base_objects`).
+- Soundness: value-initializing an object of a class template's specialization ignored a
+  constructor the template declares. With `Cell() : value(7) {}`, a function returning the member
+  was proven to return 0. Such an object is refused, as one of an ordinary class is, and copies
+  and destructors are read from the template too (CLASS-004; `negative_refused_twins`).
 - Soundness: an `unsafe` block could change a parameter the body does not follow member by
   member through a cast, a conditional expression, a range `for`, a structured binding, a
   `const` reference whose `const` it casts away, a function pointer or a callee with
@@ -792,6 +806,9 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
 
 ### Tools
 
+- `cppl trust-report` verifies its files and prints what each result rests on, as text or, with
+  `--cppl-json`, as JSON. It prints no report unless every file verifies and compiles
+  (`DEVELOPER_GUIDE.md` 18.4; `e2e_cli_commands`).
 - `cppl`, `cppl-format`, `cppl-lsp` and `cppl-recheck` answer `--help`, `-h`,
   `--version` and `-v`. `cppl --help` describes C++L's commands and options, and Clang's are
   listed by `cppl --help-hidden` (`DEVELOPER_GUIDE.md` 18.4; `e2e_cli_help`).

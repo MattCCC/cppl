@@ -1926,7 +1926,8 @@ The edge maps onto the resource program's node with one `Normal` and one
 `Exceptional` edge (`resource/include/cppl/resource/program.hpp`). The
 condition of an `if`, a loop or a `switch` and an unsafe block have such an edge
 too. A site no edge covers is refused by name. A function declared not to throw may
-throw inside a `try` block with a `catch (...)`, and an exception leaving a
+throw inside a `try` block with a `catch (...)`, and may call a verified function of the
+unit that the same fixpoint shows not to end by an exception, and an exception leaving a
 constructor is modeled within the limits `STATUS.md` names. The function-try-block of a constructor or a destructor, and exception-freedom claims, are not yet modeled.
 
 ---

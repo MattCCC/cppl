@@ -185,6 +185,9 @@ nested-arm-read-on-route	clang/src/expressions.cpp	if (const ChosenArm* chosen =
 nested-arm-found-in-operand	clang/src/statements.cpp	return value ? first_reading(*value, chosen, 0) : std::nullopt;	return value ? first_reading(*value, chosen, kMaxStatementDepth + 1) : std::nullopt;	^(e2e_conditions|negative_conditions)$
 invariant-implication-direction	compiler/obligations/src/specification_connectives.cpp	kernel::Proposition::implication(left.truth, std::move(right.stated)));	kernel::Proposition::implication(std::move(right.stated), left.truth));	^(e2e_conditions|negative_conditions)$
 invariant-formal-form	clang/src/loops.cpp	        if (form != nullptr) {	        if (form == nullptr && form != nullptr) {	^e2e_conditions$
+negated-disjunction-both	compiler/frontend/src/formal_projection.cpp	return joined(Kind::Conjunction, negated(begin, at), negated(at + 1, end));	return joined(Kind::Disjunction, negated(begin, at), negated(at + 1, end));	^e2e_negated_propositions$
+negated-conjunction-implies	compiler/frontend/src/formal_projection.cpp	return joined(Kind::Implication, stated(begin, at), negated(at + 1, end));	return joined(Kind::Conjunction, negated(begin, at), negated(at + 1, end));	^e2e_negated_propositions$
+negated-capability-refused	compiler/frontend/src/formal_projection.cpp	if (!projected.failure && states_resource(projected.shape)) {	if (false && !projected.failure && states_resource(projected.shape)) {	^e2e_negated_propositions$
 parenthesized-implication-operand	compiler/frontend/src/formal_projection.cpp	formal_at(stream, span_of(tokens, group, index), depth + 1, context))	depth > 4096 && formal_at(stream, span_of(tokens, group, index), depth + 1, context))	^(e2e_conditions|negative_conditions)$
 parenthesized-member-access	compiler/frontend/src/formal_projection.cpp	    if (parenthesized_member_access(tokens, begin, end))	    if (begin > end && parenthesized_member_access(tokens, begin, end))	^negative_conditions$
 element-bound-signed-lower	compiler/obligations/src/exact_counts.hpp	return kernel::Proposition::conjunction(std::move(nonnegative_index), std::move(below));	static_cast<void>(nonnegative_index); return below;	^(negative_negative_indices|e2e_member_storage)$
@@ -398,7 +401,7 @@ range-for-initialization-refused	clang/src/range_for.cpp	if (range_for_initializ
 range-for-invariant-before-variable	clang/src/loops.cpp	named_declarations(initializer).contains(clang_hashCursor(header.range->variable))) {	false) {	^negative_range_for$
 range-for-range-is-a-name	clang/src/range_for.cpp	if (clang_getCursorKind(named) != CXCursor_DeclRefExpr) {	if (false) {	^negative_range_for$|^negative_sequence_boundaries$|^negative_verified_loops$
 range-for-unmodeled-range-refused	clang/src/range_for.cpp	return reject("the range of the range-based for at " + where + " is '" + range.range + "' of type '" +	(void)std::string("the range of the range-based for at " + where + " is '" + range.range + "' of type '" +	^negative_range_for$
-range-for-aggregate-elements-refused	clang/src/range_for.cpp	held.kind != CXType_Invalid && elements.kind != TypeKind::Int && elements.kind != TypeKind::Bool) {	false) {	^negative_range_for$
+range-for-aggregate-elements-refused	clang/src/range_for.cpp	held.kind != CXType_Invalid && !scalar_type(elements)) {	false) {	^negative_range_for$
 range-for-span-parameter-reference	clang/src/range_for.cpp	if (range.reference && range.sequence && !range.region.root.has_value()) {	if (false) {	^negative_range_for$
 range-for-storage-kept	clang/src/range_for.cpp	locals[root].version == frame.head[root].version) {	true) {	^negative_range_for$|^negative_sequence_attacks$
 range-for-element-alias-carried	clang/src/range_for.cpp	    if (!range.writable) {	    if (true) {	^e2e_range_for$
@@ -604,6 +607,7 @@ handlers-route-bound	clang/src/handlers.cpp	    if (++frame.entered > kMaxHandle
 function-try-special-member	compiler/frontend/src/recognizer_state.hpp	    if (verified.function_try && refuse_unsupported && (constructor || destructor)) {	    if (false && verified.function_try && refuse_unsupported && (constructor || destructor)) {	^(negative_constructors|negative_destructors)$
 function-try-body-written	compiler/frontend/src/projection_declarations.cpp	        if (verified.function_try) {	        if (verified.function_try && false) {	^(e2e_exception_handlers|unit_projection)$
 function-try-handlers-delimited	compiler/frontend/src/recognizer_functions.cpp	        close = block_end(matching_parenthesis(tokens, close + 2) + 1);	        return block_end(matching_parenthesis(tokens, close + 2) + 1);	^(e2e_exception_handlers|unit_projection)$
+noexcept-verified-callee-shown	clang/src/throwing_sites.cpp	return ends_the_program(function) ? body_throwing_sites(root)	return false ? body_throwing_sites(root)	^negative_noexcept_bodies$
 noexcept-catch-all-only	clang/src/noexcept_bodies.cpp	    const std::vector<CXCursor> last = children_of(parts.back());	    const std::vector<CXCursor> last{children_of(parts.back()).back()};	^negative_noexcept_bodies$
 noexcept-handlers-scanned	clang/src/noexcept_bodies.cpp	        clang_visitChildren(parts[index], visitor, data);	        static_cast<void>(parts[index]);	^negative_noexcept_bodies$
 throwing-caught-call	compiler/elaboration/src/throwing.cpp	                return site.callee_usr == call->callee_usr && site.location == node.location;	                return false && site.location == node.location;	^negative_noexcept_bodies$
@@ -674,6 +678,7 @@ base-assignment-scanned	clang/src/write_scan.cpp	resolve_access(bridge::handed_o
 object-reference-resolved	clang/src/access.cpp	std::optional<BoundObject> bound = bound_through(clang_getCursorReferenced(cursor), followed);	std::optional<BoundObject> bound = false ? bound_through(clang_getCursorReferenced(cursor), followed) : std::nullopt;	^e2e_object_references$
 object-reference-fixed	clang/src/access.cpp	if (!access || access->dereferenced || !access->symbolic_indices.empty()) {	if (!access) {	^negative_object_references$
 object-reference-own-type	clang/src/access.cpp	if (!names_one(named)) {	if (false) {	^negative_object_references$
+object-reference-inside-extent	clang/src/declarations.cpp	if (outside_extent(bound->named)) {	if (false && outside_extent(bound->named)) {	^negative_object_references$
 object-reference-refinement	clang/src/declarations.cpp	if (!stated->empty() && *stated != *held) {	if (false) {	^negative_object_references$
 object-reference-unsequenced	clang/src/nested_effects.cpp	if (const std::optional<BoundObject> bound = bound_object(declaration)) {	if (const std::optional<BoundObject> bound = std::nullopt) {	^negative_object_references$
 object-reference-unsafe	clang/src/unsafe.cpp	found.insert(clang_hashCursor(bound->access.declaration));	(void)bound;	^negative_object_references$
@@ -981,7 +986,9 @@ proposition-refusal-reason	compiler/elaboration/src/elaborate_contracts.cpp	    
 goto-forward-only	clang/src/jumps.cpp	        if (position < level->index) {	        if (false) {	^negative_goto_statements$
 goto-leaves-loops	clang/src/jumps.cpp	            level = frame.exit;	            level = level->outer;	^e2e_goto_statements$
 goto-skipped-declaration	clang/src/jumps.cpp	            if (clang_getCursorKind(list[skipped]) == CXCursor_DeclStmt) {	            if (false) {	^negative_goto_statements$
-value-init-zero	clang/src/value_initialization.cpp	first.node = IntLiteral{leaf.member_initializer.value_or(0)};	first.node = IntLiteral{leaf.member_initializer.value_or(1)};	^negative_member_storage$
+class-template-members	clang/src/cursors.cpp	if (clang_Cursor_isNull(pattern) != 0 ||	if (clang_Cursor_isNull(pattern) == 0 ||	^negative_refused_twins$
+trust-report-only-compiled	compiler/driver/src/driver.cpp	if (result.exit_code != 0) {	if (result.exit_code != 0 && options.command != Command::TrustReport) {	^e2e_cli_commands$
+value-init-zero	clang/src/value_initialization.cpp	return scalar_constant(leaf.type, leaf.member_initializer.value_or(0), at);	return scalar_constant(leaf.type, leaf.member_initializer.value_or(1), at);	^negative_member_storage$
 value-init-default-member-initializer	clang/src/value_initialization.cpp	if (next.field.has_value() && has_default_member_initializer(*next.field)) {	if (next.field.has_value() && (false && has_default_member_initializer(*next.field))) {	^negative_member_storage$
 value-init-constructor	clang/src/value_initialization.cpp	if (record && (!memberwise_default(canonical) || effectful_base_construction(canonical))) {	if (record && effectful_base_construction(canonical)) {	^negative_member_storage$
 value-init-designated	clang/src/value_initialization.cpp	            if (auto refusal = left_out(clang_getCursorType(list), type, written, prefix, member, false, refused,	            if (auto refusal = left_out(clang_getCursorType(list), type, written, prefix, member, true, refused,	^negative_member_storage$
@@ -998,7 +1005,7 @@ three-way-relation-table	clang/src/three_way.cpp	{"operator<=", BinaryOp::LessEq
 three-way-named-table	clang/src/three_way.cpp	{"is_gteq", BinaryOp::GreaterEqual},	{"is_gteq", BinaryOp::Greater},	^e2e_three_way$|^negative_three_way$
 three-way-literal-zero	clang/src/three_way.cpp	if (!literal_zero(first_ordering ? second : first)) {	if (false && !literal_zero(first_ordering ? second : first)) {	^negative_three_way$
 three-way-orderings-pair	clang/src/three_way.cpp	if (first_ordering && second_ordering) {	if (false) {	^negative_three_way$
-three-way-operand-integral	clang/src/three_way.cpp	if (!integral(convert_type(clang_getCursorType(operand)))) {	if (false) {	^negative_three_way$
+three-way-operand-integral	clang/src/three_way.cpp	if (!floating && !integral(convert_type(clang_getCursorType(operand)))) {	if (!floating && false) {	^negative_three_way$
 binding-copy-is-alias	clang/src/decompositions.cpp	return Decomposed{reference && !is_prvalue(clang_Cursor_getVarDeclInitializer(decomposition)), type,	return Decomposed{!is_prvalue(clang_Cursor_getVarDeclInitializer(decomposition)), type,	^e2e_structured_bindings$|^negative_structured_bindings$
 binding-member-order	clang/src/decompositions.cpp	steps.push_back(PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(index)});	steps.push_back(PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(count - 1 - index)});	^e2e_structured_bindings$|^negative_structured_bindings$
 binding-element-order	clang/src/decompositions.cpp	steps.push_back(PlaceStep{PlaceStep::Kind::Element, static_cast<std::uint32_t>(index), 0});	steps.push_back(PlaceStep{PlaceStep::Kind::Element, static_cast<std::uint32_t>(count - 1 - index), 0});	^e2e_structured_bindings$|^negative_structured_bindings$
@@ -1217,10 +1224,10 @@ coverage-scalar-natural-equality	compiler/obligations/src/coverage_scalar_loweri
 coverage-scalar-dependent-requirement	compiler/obligations/src/coverage_scalar_lowering.hpp	required = conjoined(required, requirement(argument->conditions));	(void)required;	^e2e_dependent_signatures$
 refinement-static-receiver-not-dropped	clang/src/refinement_indices.hpp	clang_getCursorKind(definition) == CXCursor_CXXMethod && !static_call_without_receiver(cursor, function)	false	^e2e_refinement_index_resolution$
 bool-update-increment-refused	clang/src/writes.cpp	(target.type.kind != TypeKind::Bool || operands.size() != 2)	target.type.kind != TypeKind::Bool	^negative_bool_integers$
-bool-update-converted-back	clang/src/writes.cpp	return boolean_pair(operand.type, type)	return false	^(e2e|negative)_bool_integers$
+bool-update-converted-back	clang/src/conversions.cpp	return boolean_conversion(std::move(value), std::move(target), at);	return integral_conversion(std::move(value), std::move(target), at, false);	^(e2e|negative)_bool_integers$
 narrow-increment-computed-at-int	clang/src/conversions.cpp	if (!lower_rank && !narrow) {	if (!narrow) {	^negative_bit_operations_adversarial$
 compound-computed-at-operand-type	clang/src/writes.cpp	computation = std::move(common);	(void)common;	^e2e_compound_integer_types$
-compound-result-converted-back	clang/src/writes.cpp	value = converted(std::move(value), std::move(declared));	(void)declared;	^(e2e|negative)_compound_integer_types$
+compound-result-converted-back	clang/src/writes.cpp	value = converted(std::move(value), declared);	(void)declared;	^(e2e|negative)_compound_integer_types$
 pointer-update-place-bound	clang/src/writes.cpp	formed_derefs.push_back(state[formed]);	(void)formed;	^(e2e|negative)_pointer_updates$
 pointer-update-owes-readable	clang/src/writes.cpp	if (!resolve_storage(strip_parens(operands[0]), state, Capability::Kind::Readable)) {	if (!resolve_storage(strip_parens(operands[0]), state, Capability::Kind::Writable)) {	^negative_pointer_updates$
 narrow-increment-target-int	compiler/driver/src/target.cpp	target.int_width = int_width_of(*macros);	target.int_width = 32;	^negative_bit_operations_adversarial$
@@ -1369,7 +1376,7 @@ implied-premise-arithmetic-first	compiler/automation/src/arithmetic.cpp	for (con
 restated-facts	compiler/automation/src/arithmetic.cpp	if (auto fact = restating()) {	if (auto fact = std::optional<k::ArithmeticFact>{}) {	^e2e_guarded_cases$
 static-local-constant-admitted	clang/src/declarations.cpp	if (const std::optional<std::string> refused = static_local_refusal(declaration, name)) {	if (const std::optional<std::string> refused = std::optional<std::string>{"refused"}) {	^e2e_static_storage$
 static-local-mutable-refused	clang/src/static_storage.cpp	if (clang_isConstQualifiedType(declared) == 0 || clang_isVolatileQualifiedType(declared) != 0) {	if (false) {	^negative_static_storage$
-static-local-scalar-type	clang/src/static_storage.cpp	if ((canonical.kind < CXType_Bool || canonical.kind > CXType_Int128) && canonical.kind != CXType_Enum) {	if (false && canonical.kind != CXType_Enum) {	^negative_static_storage$
+static-local-scalar-type	clang/src/static_storage.cpp	if ((canonical.kind < CXType_Bool || canonical.kind > CXType_Int128) && canonical.kind != CXType_Enum &&	if (false && canonical.kind != CXType_Enum &&	^negative_static_storage$
 static-local-initializer-checked	clang/src/static_storage.cpp	if (!initializer_is_checked(declaration)) {	if (false && !initializer_is_checked(declaration)) {	^negative_static_storage$
 shared-storage-constant-read	clang/src/static_storage.cpp	if (clang_isConstQualifiedType(declared) != 0 && clang_isVolatileQualifiedType(declared) == 0) {	if (clang_isConstQualifiedType(declared) != 0 || clang_isVolatileQualifiedType(declared) == 0) {	^negative_static_storage$
 shared-storage-thread-named	clang/src/static_storage.cpp	const bool thread = clang_getCursorTLSKind(variable) != CXTLS_None;	const bool thread = false;	^negative_static_storage$
@@ -1377,7 +1384,7 @@ shared-storage-read-refused	clang/src/expressions.cpp	if (std::optional<std::str
 shared-storage-write-refused	clang/src/writes.cpp	if (const std::optional<std::string> shared = shared_storage_refusal(declaration)) {	if (const std::optional<std::string> shared = std::optional<std::string>{}) {	^negative_static_storage$
 thread-local-lowered	clang/src/declarations.cpp	if (clang_getCursorTLSKind(declaration) != CXTLS_None) {	if (false) {	^(e2e_static_storage|negative_static_storage|e2e_safety_subset)$
 thread-local-lambda-body	clang/src/thread_locals.cpp	if (!inlines.empty()) {	if (false) {	^negative_static_storage$
-thread-local-scalar-type	clang/src/thread_locals.cpp	if (((canonical < CXType_Bool || canonical > CXType_Int128) && canonical != CXType_Enum) ||	if ((canonical == CXType_Invalid) ||	^negative_static_storage$
+thread-local-scalar-type	clang/src/thread_locals.cpp	if (((canonical < CXType_Bool || canonical > CXType_Int128) && canonical != CXType_Enum &&	if (((canonical == CXType_Invalid) &&	^negative_static_storage$
 thread-local-volatile	clang/src/thread_locals.cpp	        clang_isVolatileQualifiedType(written) != 0) {	        false) {	^negative_static_storage$
 thread-local-checked-initializer	clang/src/thread_locals.cpp	        !initializer_is_checked(declaration)) {	        false) {	^negative_static_storage$
 thread-local-no-initializer	clang/src/thread_locals.cpp	if (clang_Cursor_isNull(clang_Cursor_getVarDeclInitializer(declaration)) == 0 &&	if (true &&	^e2e_static_storage$
@@ -1439,7 +1446,8 @@ float-bridge-increment-binary64	clang/src/writes.cpp	std::uint64_t{0x3FF0'0000'0
 float-bridge-literal-exponent	clang/src/floating.cpp	return sign | (static_cast<std::uint32_t>(power + 127) << 23U)	return sign | (static_cast<std::uint32_t>(power + 126) << 23U)	^e2e_floating_values$
 float-bridge-literal-subnormal	clang/src/floating.cpp	const auto shift = static_cast<unsigned>(-(power + 97));	const auto shift = static_cast<unsigned>(-(power + 98));	^e2e_floating_values$
 float-bridge-literal-sign	clang/src/floating.cpp	bits ^= std::uint64_t{1} << (type.width == 32 ? 31U : 63U);	bits ^= std::uint64_t{1} << (type.width == 32 ? 30U : 63U);	^e2e_floating_values$
-float-bridge-literal-range	clang/src/floating.cpp	if (((value >> 52U) & 0x7FFU) == 0x7FFU) {	if (false && ((value >> 52U) & 0x7FFU) == 0x7FFU) {	^negative_floating_values$
+float-bridge-to-bool	clang/src/floating.cpp	Floating{FloatOperation::NotEqual, 0,	Floating{FloatOperation::Equal, 0,	^e2e_floating_forms$
+float-bridge-literal-range	clang/src/floating.cpp	if (not_finite(*encoded, type)) {	if (false && not_finite(*encoded, type)) {	^negative_floating_values$
 float-bridge-call-in-operation	compiler/obligations/src/walks.cpp	} else if (const auto* floating = std::get_if<vir::Floating>(&expression.node)) {	} else if (const auto* floating = std::get_if<vir::Floating>(&expression.node); false && floating != nullptr) {	^e2e_floating_values$|^negative_floating_values$
 float-bridge-rewrite-inside	compiler/obligations/src/generate_evidence.cpp	    if (const auto* floating = std::get_if<kernel::FloatPrim>(&term.node)) {	    if (const auto* floating = std::get_if<kernel::FloatPrim>(&term.node); false && floating != nullptr) {	^e2e_floating_values$
 float-bridge-bounds-decisions	compiler/automation/src/arithmetic_rewriting.cpp	FloatDecisions floats = float_decisions(goal, float_search());	FloatDecisions floats;	^e2e_floating_values$
@@ -1462,7 +1470,7 @@ sum-clause-payload-state	compiler/obligations/src/definedness.cpp	site(Definedne
 sum-clause-payload-projection	compiler/obligations/src/generate_terms.cpp	return kernel::Term::project(*domain, read, std::move(*subject));	return kernel::Term::project(*domain, 0, std::move(*subject));	^e2e_sum_type_operations$
 sum-payload-copy	clang/src/sum_types.cpp	for (const aggregates::Copying copying : {aggregates::Copying::Construction, aggregates::Copying::Assignment}) {	for (const aggregates::Copying copying : std::initializer_list<aggregates::Copying>{}) {	^negative_sum_type_operations$
 sum-payload-members	clang/src/sum_types.cpp	[depth](const Type& member) { return modeled_payload(member, depth + 1); });	[depth](const Type& member) { return true || modeled_payload(member, depth + 1); });	^negative_sum_type_operations$
-sum-payload-conversion	clang/src/sum_types.cpp	value = integral_conversion(std::move(value), std::move(converted), cursor, false);	value.type = std::move(converted);	^negative_sum_type_operations$
+sum-payload-conversion	clang/src/sum_types.cpp	value = std::move(*converted);	value.type = payload;	^negative_sum_type_operations$
 overflow-builtin-stored-op	clang/src/overflow_builtins.cpp	{"__builtin_mul_overflow", BinaryOp::MulWrapping, BinaryOp::MulOverflows},	{"__builtin_mul_overflow", BinaryOp::AddWrapping, BinaryOp::MulOverflows},	^(e2e|negative)_overflow_builtins$
 overflow-builtin-tested-op	clang/src/overflow_builtins.cpp	{"__builtin_sub_overflow", BinaryOp::SubWrapping, BinaryOp::SubOverflows},	{"__builtin_sub_overflow", BinaryOp::SubWrapping, BinaryOp::AddOverflows},	^(e2e|negative)_overflow_builtins$
 overflow-builtin-flag-negated	compiler/obligations/src/generate_terms.cpp	{kernel::Term::primitive(*fits, operand->integer_type(), {std::move(*lhs), std::move(*rhs)})});	{kernel::Term::primitive(kernel::PrimOp::Not, kernel::kBoolean, {kernel::Term::primitive(*fits, operand->integer_type(), {std::move(*lhs), std::move(*rhs)})})});	^(e2e|negative)_overflow_builtins$
