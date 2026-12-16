@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <span>
 #include <utility>
@@ -227,6 +228,7 @@ void Refuter::bound() {
         numbers_.clear();
         scopes_.clear();
         answered_.clear();
+        stated_.reset();
     }
 }
 
@@ -243,22 +245,44 @@ bool Refuter::falsified(Scope& scope, std::span<const k::Proposition> facts, con
     });
 }
 
-std::optional<k::ArithmeticCertificate> Refuter::refute(std::span<const k::Type> binders,
-                                                        std::span<const k::Proposition> facts,
-                                                        const k::Proposition& goal) {
-    bound();
-    const std::size_t position = scope_of(binders);
-    std::vector<std::size_t> question{position, numbered(goal)};
+std::vector<std::size_t> Refuter::question_of(std::span<const k::Type> binders, std::span<const k::Proposition> facts,
+                                              const k::Proposition& goal) {
+    std::vector<std::size_t> question{scope_of(binders), numbered(goal)};
     question.reserve(facts.size() + question.size());
     for (const k::Proposition& fact : facts) {
         question.push_back(numbered(fact));
     }
-    const auto [answer, fresh] = answered_.try_emplace(std::move(question), std::nullopt);
-    Scope& scope = scopes_[position];
+    return question;
+}
+
+const std::expected<k::ArithmeticSystem, k::CoreError>& Refuter::stated(std::vector<std::size_t> question,
+                                                                        std::span<const k::Type> binders,
+                                                                        std::span<const k::Proposition> facts,
+                                                                        const k::Proposition& goal) {
+    if (!stated_ || stated_->question != question) {
+        stated_ =
+            Stated{std::move(question), k::arithmetic_system(context_, facts, goal, k::CoreLimits{}, binders)};
+    }
+    return stated_->system;
+}
+
+const std::expected<k::ArithmeticSystem, k::CoreError>& Refuter::system(std::span<const k::Type> binders,
+                                                                        std::span<const k::Proposition> facts,
+                                                                        const k::Proposition& goal) {
+    bound();
+    return stated(question_of(binders, facts, goal), binders, facts, goal);
+}
+
+std::optional<k::ArithmeticCertificate> Refuter::refute(std::span<const k::Type> binders,
+                                                        std::span<const k::Proposition> facts,
+                                                        const k::Proposition& goal) {
+    bound();
+    const auto [answer, fresh] = answered_.try_emplace(question_of(binders, facts, goal), std::nullopt);
+    Scope& scope = scopes_[answer->first.front()];
     if (!fresh || falsified(scope, facts, goal)) {
         return answer->second;
     }
-    const auto system = k::arithmetic_system(context_, facts, goal, k::CoreLimits{}, binders);
+    const auto& system = stated(answer->first, binders, facts, goal);
     if (!system) {
         return std::nullopt;
     }
