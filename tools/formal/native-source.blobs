@@ -15,7 +15,7 @@ f3bd0d8ca30ead60f40acb2388b6bd9cf929d3e3  kernel/include/cppl/kernel/proof.hpp  
 b64a854c0ebb800a626fed22b74063939a8d12e9  kernel/include/cppl/kernel/term_rebuild.hpp  75344ba7c766f5aa9170f648d43eec9be0c7625e211a6ebb2d306edd234e3416
 22277ab4d2143f0a86b394817d0d0f6103cf00ba  kernel/include/cppl/kernel/types.hpp  18420db63acb56ba575b24a9f682fc5d84c602aee176a06938d7322813ac48cd
 462edbb61fa5934dc655d17dcd1f9c372629fa56  kernel/include/cppl/kernel/version.hpp
-4dcf3fec3fcb4601507d4f20c186695a2c2844f3  kernel/src/arithmetic.cpp
+eff196637ef424d5951038b65ed0c824a8b75733  kernel/src/arithmetic.cpp
 3e3ad1f009d93f4edb5ee291f5701862bb2aeca8  kernel/src/certificate.cpp
 3c2ab2f0b52172fbb10e1b689ebfddfe78ac6e2e  kernel/src/check.cpp
 52730d3b2c90c3677faa012218d85e7e55edece9  kernel/src/context.cpp

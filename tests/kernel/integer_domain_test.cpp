@@ -298,6 +298,24 @@ CPPL_TEST(z_division_is_total_and_truncating) {
                         k::ProofTerm::reflexivity()));
 }
 
+CPPL_TEST(an_integer_past_the_magnitude_folds_to_no_other_integer) {
+    // Typing refuses a literal of -2^127 at z. Folding it alone keeps its value,
+    // and dividing it, whose quotient by -1 is 2^127, fails.
+    const k::Wide least = -k::kUnboundedMagnitude - 1;
+    const auto normal = [](const k::Term& term) {
+        return k::normalize({}, term, k::CoreLimits{});
+    };
+    CPPL_CHECK(normal(to(kZ, lit(kZ, least))) == lit(kZ, least));
+    for (const auto op : {k::PrimOp::Quotient, k::PrimOp::Remainder}) {
+        for (const k::Wide divisor : {k::Wide{1}, k::Wide{-1}, k::Wide{2}}) {
+            CPPL_CHECK(!normal(prim(op, kZ, {lit(kZ, least), lit(kZ, divisor)})).has_value());
+        }
+    }
+    // Every product of two integers is an integer, however large.
+    const k::Term huge = lit(kZ, k::Wide{1} << 100);
+    CPPL_CHECK(normal(prim(k::PrimOp::MulFits, kZ, {huge, huge})) == lit(k::kBoolean, 1));
+}
+
 CPPL_TEST(conversion_into_z_is_exact_and_out_of_z_wraps) {
     // Of literals: u8 255 is 255 at z; i8 -1 is -1; z 256 is 0 at u8 and z -1
     // is 2^64 - 1 at u64.
