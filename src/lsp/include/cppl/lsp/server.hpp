@@ -164,10 +164,10 @@ class Server {
 
     // Every name the document writes, as the kind of thing it names -- C++
     // from Clang, C++L's words and names from the recognizer and the compile
-    // -- as encoded semantic tokens (semantic_tokens.hpp). `std::nullopt` means
-    // the document is unknown.
+    // -- as encoded semantic tokens (semantic_tokens.hpp): all of them, or only
+    // those that touch `range`. `std::nullopt` means the document is unknown.
     [[nodiscard]] std::optional<std::vector<std::uint32_t>> text_document_semantic_tokens(
-        const TextDocumentIdentifier& id);
+        const TextDocumentIdentifier& id, const std::optional<Range>& range = std::nullopt);
 
     // Where the name at `position` is defined, declared, typed or overridden,
     // as `destination` asks (LSP `textDocument/definition`, `declaration`,

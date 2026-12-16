@@ -5,7 +5,9 @@
 #include "cppl/source/location.hpp"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -80,7 +82,22 @@ struct UnitRecognition {
 
 // `tokens`, over `text`, as LSP semantic tokens: five integers per token, each
 // position relative to the one before (LSP: `SemanticTokens.data`). They are
-// sorted by position; where two overlap, the one listed first is kept.
-[[nodiscard]] std::vector<std::uint32_t> encode(std::vector<SemanticToken> tokens, std::string_view text);
+// sorted by position; where two overlap, the one listed first is kept. Given
+// `within`, only the tokens that touch it, each the same as in the whole.
+[[nodiscard]] std::vector<std::uint32_t> encode(std::vector<SemanticToken> tokens, std::string_view text,
+                                                std::optional<source::ByteSpan> within = std::nullopt);
+
+// The one replacement that turns an encoded `before` into `after`: `removed`
+// integers from `start` give way to `data`. It covers whole tokens (LSP:
+// `SemanticTokensEdit`).
+struct TokensEdit {
+    std::size_t start = 0;
+    std::size_t removed = 0;
+    std::vector<std::uint32_t> data;
+};
+
+// `std::nullopt` when the two are the same.
+[[nodiscard]] std::optional<TokensEdit> difference(const std::vector<std::uint32_t>& before,
+                                                   const std::vector<std::uint32_t>& after);
 
 } // namespace cppl::lsp

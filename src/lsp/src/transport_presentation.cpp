@@ -3,6 +3,7 @@
 
 #include "cppl/json/json.hpp"
 #include "cppl/lsp/protocol.hpp"
+#include "cppl/lsp/semantic_tokens.hpp"
 #include "cppl/lsp/server.hpp"
 #include "transport_dispatcher.hpp"
 
@@ -19,6 +20,18 @@ using detail::transport::Dispatcher;
 using detail::transport::kInvalidParams;
 using detail::transport::parse_position;
 using detail::transport::parse_range;
+
+namespace {
+
+json::Value numbers_to_json(const std::vector<std::uint32_t>& numbers) {
+    json::Value data = json::Value::array();
+    for (const std::uint32_t value : numbers) {
+        data.push_back(json::Value(value));
+    }
+    return data;
+}
+
+} // namespace
 
 void Dispatcher::handle_folding_range(const json::Value* id, const json::Value* params) {
     if (id == nullptr) {
@@ -175,7 +188,7 @@ void Dispatcher::handle_code_lens(const json::Value* id, const json::Value* para
     respond_result(*id, std::move(items));
 }
 
-void Dispatcher::handle_semantic_tokens(const json::Value* id, const json::Value* params) {
+void Dispatcher::handle_semantic_tokens(const json::Value* id, const json::Value* params, bool delta) {
     if (id == nullptr) {
         return;
     }
@@ -185,19 +198,61 @@ void Dispatcher::handle_semantic_tokens(const json::Value* id, const json::Value
         respond_error(*id, kInvalidParams, "textDocument/semanticTokens/full missing 'textDocument.uri'");
         return;
     }
+    const auto previous = delta ? params->find_string("previousResultId") : std::nullopt;
+    if (delta && !previous) {
+        respond_error(*id, kInvalidParams, "textDocument/semanticTokens/full/delta missing 'previousResultId'");
+        return;
+    }
     TextDocumentIdentifier document_id;
     document_id.uri = *uri;
-    const std::optional<std::vector<std::uint32_t>> tokens = server_.text_document_semantic_tokens(document_id);
+    std::optional<std::vector<std::uint32_t>> tokens = server_.text_document_semantic_tokens(document_id);
     if (!tokens.has_value()) {
         respond_result(*id, json::Value(nullptr));
         return;
     }
-    json::Value data = json::Value::array();
-    for (const std::uint32_t value : *tokens) {
-        data.push_back(json::Value(value));
+    SentTokens& sent = sent_tokens_[*uri];
+    json::Value result = json::Value::object();
+    if (previous && !sent.id.empty() && *previous == sent.id) {
+        json::Value edits = json::Value::array();
+        if (const std::optional<TokensEdit> changed = difference(sent.data, *tokens)) {
+            json::Value edit = json::Value::object();
+            edit.set("start", json::Value(static_cast<std::uint32_t>(changed->start)));
+            edit.set("deleteCount", json::Value(static_cast<std::uint32_t>(changed->removed)));
+            edit.set("data", numbers_to_json(changed->data));
+            edits.push_back(std::move(edit));
+        }
+        result.set("edits", std::move(edits));
+    } else {
+        result.set("data", numbers_to_json(*tokens));
+    }
+    sent.id = std::to_string(++token_results_);
+    sent.data = std::move(*tokens);
+    result.set("resultId", json::Value(sent.id));
+    respond_result(*id, std::move(result));
+}
+
+void Dispatcher::handle_semantic_tokens_range(const json::Value* id, const json::Value* params) {
+    if (id == nullptr) {
+        return;
+    }
+    const json::Value* document = params != nullptr ? params->find("textDocument") : nullptr;
+    const auto uri = document != nullptr ? document->find_string("uri") : std::nullopt;
+    const json::Value* range_value = params != nullptr ? params->find("range") : nullptr;
+    const std::optional<Range> range = range_value != nullptr ? parse_range(*range_value) : std::nullopt;
+    if (!uri || !range) {
+        respond_error(*id, kInvalidParams,
+                      "textDocument/semanticTokens/range needs 'textDocument.uri' and a well-formed 'range'");
+        return;
+    }
+    TextDocumentIdentifier document_id;
+    document_id.uri = *uri;
+    const std::optional<std::vector<std::uint32_t>> tokens = server_.text_document_semantic_tokens(document_id, range);
+    if (!tokens.has_value()) {
+        respond_result(*id, json::Value(nullptr));
+        return;
     }
     json::Value result = json::Value::object();
-    result.set("data", std::move(data));
+    result.set("data", numbers_to_json(*tokens));
     respond_result(*id, std::move(result));
 }
 

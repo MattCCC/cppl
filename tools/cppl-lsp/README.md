@@ -35,8 +35,8 @@ textDocument/hover                          C++ from Clang; C++L as written;
                                             a proof statement's goal and what
                                             the statement leaves
 textDocument/codeAction                     syntax migrations; canonical fix-all
-textDocument/semanticTokens/full            every name, from Clang; C++L words
-                                            and names, from the frontend
+textDocument/semanticTokens/full,           every name, from Clang; C++L words
+  full/delta, range                         and names, from the frontend
 textDocument/definition                     Clang, over the document's projection
 textDocument/declaration                    the first declaration
 textDocument/typeDefinition                 through pointers, references, `auto`
@@ -193,8 +193,9 @@ the compile, never from the editor unit.
 The server advertises `textDocumentSync`, `documentFormattingProvider`,
 `documentRangeFormattingProvider`, `documentOnTypeFormattingProvider`,
 `completionProvider`, `hoverProvider`, `codeActionProvider` (kinds
-`quickfix` and `source.fixAll.cppl`), `semanticTokensProvider` (whole
-document; the legend under "Semantic tokens"), `definitionProvider`,
+`quickfix` and `source.fixAll.cppl`), `semanticTokensProvider` (a whole
+document, what changed in it, or a range; the legend under "Semantic
+tokens"), `definitionProvider`,
 `declarationProvider`, `typeDefinitionProvider`, `implementationProvider`,
 `referencesProvider`, `documentHighlightProvider`, `codeLensProvider`,
 `signatureHelpProvider`, `documentSymbolProvider`, `foldingRangeProvider`,
@@ -1052,6 +1053,11 @@ token.
 - for each name a proof statement uses, what the compile resolved it to: an
   assumption as a variable, a proof or a trusted Law as a function.
 
+A range gets the tokens that touch it, each the same as in the whole document.
+Every answer for a whole document carries a result id. A client that sends back
+the id of the last one gets the one replacement that turns those tokens into
+the current ones; one that sends any other id gets every token again.
+
 A word the recognizer left to C++, such as `int law = 1;`, is never a C++L
 token. The gating of runtime claims and splits is described under
 "Implementation status".
@@ -1760,7 +1766,6 @@ rename are implemented. The following are explicitly out of scope for this
 milestone and are not implemented:
 
 ```text
-semantic tokens for a range or as a delta (whole documents only)
 proof search, and editing a proof through its state
 ```
 

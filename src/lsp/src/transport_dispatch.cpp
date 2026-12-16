@@ -286,7 +286,11 @@ bool Dispatcher::dispatch(const json::Value& message) {
     } else if (method == "textDocument/codeAction") {
         handle_code_action(id_value, params);
     } else if (method == "textDocument/semanticTokens/full") {
-        handle_semantic_tokens(id_value, params);
+        handle_semantic_tokens(id_value, params, false);
+    } else if (method == "textDocument/semanticTokens/full/delta") {
+        handle_semantic_tokens(id_value, params, true);
+    } else if (method == "textDocument/semanticTokens/range") {
+        handle_semantic_tokens_range(id_value, params);
     } else if (method == "textDocument/definition") {
         handle_navigate(id_value, params, clangbridge::Destination::Definition, method);
     } else if (method == "textDocument/declaration") {
@@ -493,7 +497,10 @@ void Dispatcher::handle_initialize(const json::Value* id, const json::Value* par
     legend.set("tokenModifiers", std::move(token_modifiers));
     json::Value semantic_tokens = json::Value::object();
     semantic_tokens.set("legend", std::move(legend));
-    semantic_tokens.set("full", json::Value(true));
+    json::Value whole_document = json::Value::object();
+    whole_document.set("delta", json::Value(true));
+    semantic_tokens.set("range", json::Value(true));
+    semantic_tokens.set("full", std::move(whole_document));
     capabilities.set("semanticTokensProvider", std::move(semantic_tokens));
 
     // Navigation over ordinary C++ and the C++L declarations the
@@ -637,6 +644,7 @@ void Dispatcher::handle_did_close(const json::Value* params) {
         log_ << "cppl-lsp: textDocument/didClose missing 'uri'\n";
         return;
     }
+    sent_tokens_.erase(*uri);
     TextDocumentIdentifier id;
     id.uri = *uri;
     server_.text_document_did_close(id);

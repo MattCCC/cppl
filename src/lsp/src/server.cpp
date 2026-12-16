@@ -19,6 +19,7 @@
 #include "cppl/lsp/uri.hpp"
 #include "cppl/lsp/verification.hpp"
 #include "cppl/lsp/workspace_index.hpp"
+#include "cppl/source/location.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -777,7 +778,8 @@ std::optional<std::vector<CodeLens>> Server::text_document_code_lens(const TextD
     return verification_lenses(*doc);
 }
 
-std::optional<std::vector<std::uint32_t>> Server::text_document_semantic_tokens(const TextDocumentIdentifier& id) {
+std::optional<std::vector<std::uint32_t>> Server::text_document_semantic_tokens(const TextDocumentIdentifier& id,
+                                                                                const std::optional<Range>& range) {
     const Document* doc = documents_.get(id.uri);
     if (doc == nullptr) {
         return std::nullopt;
@@ -791,6 +793,12 @@ std::optional<std::vector<std::uint32_t>> Server::text_document_semantic_tokens(
     }
     if (const EditorView* view = view_for(id.uri)) {
         std::ranges::copy(view->semantic_tokens(), std::back_inserter(tokens));
+    }
+    if (range.has_value()) {
+        const PositionMapper mapper(doc->text());
+        const std::size_t start = mapper.position_to_byte_offset(range->start);
+        const std::size_t end = std::max(start, mapper.position_to_byte_offset(range->end));
+        return encode(std::move(tokens), doc->text(), source::ByteSpan{start, end - start});
     }
     return encode(std::move(tokens), doc->text());
 }
