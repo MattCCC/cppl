@@ -719,6 +719,14 @@ set_tests_properties(conformance_guide_examples PROPERTIES
     LABELS "conformance;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 
+add_test(NAME conformance_quickstart_example
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/conformance_quickstart_example"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/conformance/guide_examples.sh"
+                 $<TARGET_FILE:cppl> "${CMAKE_SOURCE_DIR}/docs/QUICKSTART.md" "${CPPL_TEST_WORK}/conformance_quickstart_example")
+set_tests_properties(conformance_quickstart_example PROPERTIES
+    LABELS "conformance;script"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
+
 cppl_add_script_test(e2e_valid_law e2e/valid_law.sh)
 
 # Every unit the compiler verifies leaves proof evidence that cppl-recheck puts
