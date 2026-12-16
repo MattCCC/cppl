@@ -308,7 +308,7 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
     } else if (std::optional<Expr> once = iterate(frame.head); once) {
         if (std::optional<Expr> after = leave(frame.head); after) {
             decided.emplace();
-            decided->type = result_type;
+            decided->type = outcome_type();
             decided->node =
                 Conditional{{range_condition(*header.range, frame.head), std::move(*once), std::move(*after)}};
         }
@@ -342,7 +342,7 @@ std::optional<Expr> BodyLowering::lower_loop(const LoopHeader& header, const Loc
     loop.operands.push_back(std::move(head));
 
     Expr lowered;
-    lowered.type = result_type;
+    lowered.type = outcome_type();
     lowered.location = location;
     lowered.node = std::move(loop);
     return lowered;
@@ -383,7 +383,7 @@ std::optional<Expr> BodyLowering::end_iteration(const LoopFrame& frame, bool aft
             }
         }
         Expr iterated;
-        iterated.type = result_type;
+        iterated.type = outcome_type();
         iterated.location = presumed_location(clang_getCursorLocation(frame.statement));
         iterated.node = std::move(next);
         return iterated;

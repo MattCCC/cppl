@@ -164,13 +164,6 @@ std::optional<std::string> unmodeled_statement_in(CXCursor cursor, const std::st
     switch (clang_getCursorKind(cursor)) {
         case CXCursor_LambdaExpr:
             return std::nullopt;
-        case CXCursor_WhileStmt:
-        case CXCursor_ForStmt:
-        case CXCursor_DoStmt:
-        case CXCursor_CXXForRangeStmt:
-            return "a loop";
-        case CXCursor_SwitchStmt:
-            return "a 'switch'";
         case CXCursor_GotoStmt:
         case CXCursor_IndirectGotoStmt:
         case CXCursor_LabelStmt:
@@ -181,11 +174,15 @@ std::optional<std::string> unmodeled_statement_in(CXCursor cursor, const std::st
         case CXCursor_GCCAsmStmt:
         case CXCursor_MSAsmStmt:
             return "inline assembly";
-        case CXCursor_VarDecl:
-            if (!prefix.empty() && take(clang_getCursorSpelling(cursor)).starts_with(prefix)) {
-                return "a loop clause, a ghost declaration, an unsafe block or a path marker";
+        case CXCursor_VarDecl: {
+            // A loop's clauses are read with the loop they stand in (loops.cpp).
+            const std::string name = take(clang_getCursorSpelling(cursor));
+            if (!prefix.empty() && name.starts_with(prefix) && !name.starts_with(prefix + "invariant_") &&
+                !name.starts_with(prefix + "measure_")) {
+                return "a ghost declaration, an unsafe block or a path marker";
             }
             break;
+        }
         default:
             break;
     }
@@ -387,11 +384,11 @@ std::expected<Captures, std::string> captures_of(CXCursor lambda) {
     return captures;
 }
 
-// A lambda's body is lowered where it is called only as straight-line code
-// with branches: what a statement this implementation lowers in a function's
-// body means in a lambda's, a loop excepted, whose clauses are written where
-// the function's body begins. A mutable lambda's copies keep what one call
-// wrote for the next, which is state a call of it does not follow.
+// A lambda's body is lowered where it is called as a function's is, a loop
+// with its clauses and a `switch` among its statements: each call lowers a loop
+// of its own, entered from the state that call runs in, so its invariants are
+// owed of every call. A mutable lambda's copies keep what one call wrote for
+// the next, which is state a call of it does not follow.
 std::optional<std::string> unmodeled_lambda(CXCursor call_operator, const std::string& prefix) {
     const std::string lambda_at = "the lambda at " + line_of(call_operator);
     if (clang_CXXMethod_isConst(call_operator) == 0) {

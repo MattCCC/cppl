@@ -120,6 +120,22 @@ CXCursor BodyLowering::returning_from() const {
     return inlines.empty() ? function : inlines.back()->call_operator;
 }
 
+const Type& BodyLowering::outcome_type() const {
+    return inlines.empty() ? result_type : inlines.front()->caller_type;
+}
+
+// The objects a lambda's body declares, its parameters among them, end with the
+// call. Each call of the lambda declares objects of its own by the same
+// declarations, so an entry of one that ended is storage no name finds: an
+// element a later call forms is its own object's, never this one's.
+void BodyLowering::end_body_of(const InlineFrame& frame, Locals& after) const {
+    for (std::size_t index = frame.locals_outside; index < after.size(); ++index) {
+        if (written_inside(after[index].declaration, frame.lambda)) {
+            after[index].declaration = clang_getNullCursor();
+        }
+    }
+}
+
 // A return: from the lambda whose body is being lowered where it was called,
 // or from the function.
 std::optional<Expr> BodyLowering::give_back(Expr value, const Locals& locals, CXCursor at) {
@@ -383,6 +399,9 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
     frame.result = result;
     frame.caller_type = result_type;
     frame.resume = &resume;
+    frame.locals_outside = locals.size();
+    frame.loops_outside = frames.size();
+    frame.switches_outside = switch_frames.size();
     const auto copied = [&](CXCursor variable) -> std::optional<std::size_t> {
         if (clang_Cursor_isNull(call->closure) == 0) {
             return copy_of(inner, call->closure, variable);
@@ -453,10 +472,23 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
 // The lambda's body left by a return, or by reaching its end: its copies leave
 // view, its parameters and locals end with it, and the caller resumes with the
 // value it returned, which the call's result type admits (SPEC.md
-// REFINEOBL-002).
+// REFINEOBL-002). A return inside a loop or a `switch` of the body leaves it:
+// the caller resumes in the loops and the switches the call stands in.
 std::optional<Expr> BodyLowering::leave_closure(Expr value, const Locals& locals, CXCursor at) {
     InlineFrame& frame = *inlines.back();
+    // What an object of the body was left holding is owed of it before the
+    // object ends.
+    const auto pending = unowed_objects(locals);
+    if (!pending) {
+        return reject(pending.error());
+    }
+    if (std::ranges::any_of(
+            *pending, [&](const ObjectLevel& level) { return written_inside(level.declaration, frame.lambda); })) {
+        return owing_objects(locals, at,
+                             [&](const Locals& settled) { return leave_closure(std::move(value), settled, at); });
+    }
     Locals after = locals;
+    end_body_of(frame, after);
     const auto show = [&](std::size_t copy, bool visible) {
         if (std::optional<Local::Capture>& capture = after[copy].capture; capture.has_value()) {
             capture->visible = visible;
@@ -479,6 +511,10 @@ std::optional<Expr> BodyLowering::leave_closure(Expr value, const Locals& locals
         returned.node = PlaceRef{version, anonymous_place(spelling)};
         valid_versions.insert(version);
     }
+    const std::vector<const LoopFrame*> loops = frames;
+    const std::vector<const SwitchFrame*> switches = switch_frames;
+    frames.resize(std::min(frames.size(), frame.loops_outside));
+    switch_frames.resize(std::min(switch_frames.size(), frame.switches_outside));
     inlines.pop_back();
     std::swap(chosen_arms, frame.arms);
     result_type = frame.caller_type;
@@ -486,6 +522,8 @@ std::optional<Expr> BodyLowering::leave_closure(Expr value, const Locals& locals
     result_type = frame.result;
     std::swap(chosen_arms, frame.arms);
     inlines.push_back(&frame);
+    frames = loops;
+    switch_frames = switches;
     if (!rest || !valued) {
         return rest;
     }

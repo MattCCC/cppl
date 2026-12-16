@@ -74,7 +74,7 @@ std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuatio
                     thrown);
     }
     Expr ended;
-    ended.type = result_type;
+    ended.type = outcome_type();
     ended.location = presumed_location(clang_getCursorLocation(thrown));
     ended.node = std::move(exit);
     return ended;
