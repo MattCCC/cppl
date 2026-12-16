@@ -13,7 +13,7 @@
 #
 #   lint-changed
 #       Run clang-tidy over only the C/C++ translation units and headers that
-#       differ from a base git ref (BASE_REF, default: merge-base with main).
+#       differ from a base git ref (BASE_REF, default: the branch's upstream).
 #       Intended for routine local development; CI still uses `lint`.
 #
 #   tidy-changed
@@ -232,7 +232,7 @@ add_custom_target(
 # `lint`/`tidy` analyze the entire compilation database, which is correct
 # for CI but too slow to run routinely during local development. These
 # targets restrict clang-tidy to files that differ from a base git ref
-# (BASE_REF, default: merge-base with main), driven by scripts/lint-changed.sh
+# (BASE_REF, default: the branch's upstream), driven by scripts/lint-changed.sh
 # with the exact same driver, binaries, and extra args as the full targets so
 # behavior never drifts between them.
 

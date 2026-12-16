@@ -23,7 +23,11 @@ JOBS="$6"
 shift 6
 EXTRA_ARGS=("$@")
 
-BASE_REF="${BASE_REF:-$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null || echo HEAD)}"
+# What this branch has not pushed, or its work since main when it tracks nothing.
+# A long-lived branch is too far ahead of main to lint on every edit; `make lint`
+# covers it all.
+BASE_REF="${BASE_REF:-$(git merge-base HEAD '@{upstream}' 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null ||
+	git merge-base HEAD main 2>/dev/null || echo HEAD)}"
 
 mapfile -t CHANGED_FILES < <(
 	{
