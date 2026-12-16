@@ -19,14 +19,16 @@ Commands:
   check      Verify, and write nothing.
   prove      Verify, and report how each obligation ended.
   explain    Verify, and take apart each obligation that is not proven.
+  trust-report
+             Verify, and print what the results rest on.
 
 Options:
   -h, --help                          Print this help, or a command's after its name.
   --version                           Print the versions of Clang and C++L.
   --cppl-version                      Print what C++L's results are bound to, its version first.
   --cppl-clang=<path>                 Use this Clang driver.
-  --cppl-trust-report                 Print what the results rest on.
-  --cppl-json                         Print diagnostics and goals as JSON with check, prove or explain.
+  --cppl-trust-report                 Print what the results rest on, beside a compile.
+  --cppl-json                         Print JSON with check, prove, explain or trust-report.
   --cppl-profile=<name>               Hold the command to a memory safety profile:
                                       memory-safe or memory-safe-strict.
   --cppl-import-interface=<file>      Read another unit's verification interface.
@@ -55,6 +57,7 @@ the build: those that name an output are dropped, and those of C++L that write
 a file are refused. Exits 0 only when everything is verified.
 
 Options:
+  --cppl-json   Print verdicts, goals and diagnostics as JSON.
   -h, --help    Print this help. 'cppl --help' lists the other options.
 
 Example:
@@ -69,6 +72,7 @@ status and what it rests on, then a count. Exits 0 only when everything is
 verified.
 
 Options:
+  --cppl-json   Print verdicts, goals and diagnostics as JSON.
   -h, --help    Print this help. 'cppl --help' lists the other options.
 
 Example:
@@ -92,6 +96,22 @@ Example:
   cppl explain -std=c++20 main.cpp
 )";
 
+constexpr std::string_view kTrustReport =
+    R"(Usage: cppl trust-report [options] <file>...
+
+Verifies like 'cppl check', and prints what the results rest on: every proven
+claim with the trusted laws, unsafe blocks, library models, runtime validations
+and imported contracts it depends on, and every assumption by name. Prints no
+report, and fails, unless everything is verified.
+
+Options:
+  --cppl-json   Print the report as JSON, as --cppl-emit-trust-report writes it.
+  -h, --help    Print this help. 'cppl --help' lists the other options.
+
+Example:
+  cppl trust-report -std=c++20 main.cpp
+)";
+
 } // namespace
 
 std::string_view help_text(Command command) {
@@ -102,6 +122,8 @@ std::string_view help_text(Command command) {
             return kProve;
         case Command::Explain:
             return kExplain;
+        case Command::TrustReport:
+            return kTrustReport;
         case Command::Build:
             break;
     }

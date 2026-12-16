@@ -2442,7 +2442,8 @@ does not reason from it unless it is the evidence named. A name that is both a
 proof and a trusted law, or two overloaded trusted laws, is refused rather than
 resolved (TRUSTED-009).
 
-`--cppl-trust-report` then says what every proven claim rests on:
+`cppl trust-report file.cpp`, or `--cppl-trust-report` beside a compile, then
+says what every proven claim rests on:
 
 ```text
 Laws proven:                 1
@@ -2488,7 +2489,8 @@ If the report cannot account for a dependency, the build fails with an internal
 error rather than printing a shorter list (`TRUST.md` 2.10).
 
 For tools, `--cppl-emit-trust-report=<file>` writes the same report as a JSON
-document. It states what the text states, with every count under `counts`, and
+document, and `cppl trust-report --cppl-json` prints it. It states what the text
+states, with every count under `counts`, and
 each claim once, with whether its trusted closure is empty and everything it
 rests on, each kind apart:
 
@@ -4568,8 +4570,8 @@ compiled with unsafe runtime operations
 ### 18.4. The cppl command
 
 `cppl` takes the arguments `clang++` takes. A first argument of `build`,
-`check`, `prove` or `explain` names a command; any other first argument, and
-any of these words later on the line, is Clang's.
+`check`, `prove`, `explain` or `trust-report` names a command; any other first
+argument, and any of these words later on the line, is Clang's.
 
 ```sh
 cppl -std=c++20 source.cpp -o program          # compile, as always
@@ -4578,6 +4580,7 @@ cppl check -std=c++20 source.cpp               # verify, write nothing
 cppl prove -std=c++20 source.cpp               # verify, and say how each obligation ended
 cppl explain -std=c++20 source.cpp             # take apart each obligation not proven
 cppl explain --cppl-obligation=<id> source.cpp # take apart one obligation
+cppl trust-report -std=c++20 source.cpp        # verify, and say what the results rest on
 ```
 
 `cppl --help` lists the commands and C++L's own options, and `cppl <command>
@@ -4587,8 +4590,8 @@ first version build systems read, then C++L's version; `cppl --cppl-version`
 prints the whole release record (`INSTALL.md`). `cppl-format`, `cppl-lsp`, `cppl-recheck`, `cppl-dev` and
 `cppl-mcp` take `--help` (`-h`) and `--version` (`-v`) too.
 
-`check`, `prove` and `explain` keep every other flag, so the same build line
-works with the command put in front of it. They run Clang with `-fsyntax-only`,
+All of them but `build` keep every other flag, so the same build line works
+with the command put in front of it. They run Clang with `-fsyntax-only`,
 drop the options that name an output (`-o`, `-c`, `-MD`, `-MF` and the like)
 and refuse those of C++L's that write a file (`--cppl-emit-interface`,
 `--cppl-emit-trust-report`, `--cppl-emit-projection`, `--cppl-emit-evidence`).
@@ -4648,6 +4651,13 @@ precondition admits `y == 0`. It is not evidence and it changes no verdict. The
 obligation was already refused; a counterexample only shows one reason why.
 When none is reported, nothing is known either way (`SPEC.md` CEX-001,
 CEX-002; `TRUST.md` §6).
+
+`cppl trust-report` verifies like `check` and prints the trust report of 12.2,
+the same text `--cppl-trust-report` prints beside a compile. With `--cppl-json`
+it prints the JSON document `--cppl-emit-trust-report=<file>` writes. It prints
+a report only when every file it was given verifies and Clang accepts it.
+Otherwise it prints none, says so, and fails: a report never describes code
+that did not verify.
 
 ### Reading verification results as JSON
 

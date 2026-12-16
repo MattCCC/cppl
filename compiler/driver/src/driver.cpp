@@ -308,7 +308,12 @@ int run_driver(int argc, const char* const* argv) {
         return status;
     }
 
-    // `cppl check`, `prove` and `explain` verify every unit and write nothing.
+    // What a trust report records the build by: the options as they were given,
+    // before the next step adds its own.
+    const std::vector<std::string> given = base_arguments(options);
+
+    // `cppl check`, `prove`, `explain` and `trust-report` verify every unit and
+    // write nothing.
     if (const std::optional<std::string> refused = detail::restrict_to_verification(options)) {
         std::cerr << "cppl: error: " << *refused << "\n";
         return 1;
@@ -396,6 +401,9 @@ int run_driver(int argc, const char* const* argv) {
     // or proof evidence of an earlier compile behind claiming that it was.
     const auto fail_with = [&options](int status) {
         detail::withdraw_artifacts(options);
+        if (options.command == Command::TrustReport) {
+            std::cerr << "cppl: error: no trust report: what this command was given does not verify and compile\n";
+        }
         return status;
     };
 
@@ -409,7 +417,9 @@ int run_driver(int argc, const char* const* argv) {
     // written or read (SPEC.md TUBOUND-005), and recorded by a trust report as
     // the build its claims were established by (TRUST.md Annex C.1).
     std::optional<artifact::Configuration> configuration;
-    if (!options.emit_interface.empty() || !options.import_interfaces.empty() || !options.emit_trust_report.empty()) {
+    const bool prints_document = options.command == Command::TrustReport && options.json_diagnostics;
+    if (!options.emit_interface.empty() || !options.import_interfaces.empty() || !options.emit_trust_report.empty() ||
+        prints_document) {
         // One configuration names one language mode, so the units it binds
         // are all compiled in it: C++ or Objective-C++, never both (RFC 0032
         // CLI-020).
@@ -421,15 +431,17 @@ int run_driver(int argc, const char* const* argv) {
         }
         if (languages.size() > 1) {
             std::cerr << "cppl: error: "
-                      << (!options.import_interfaces.empty() ? "'--cppl-import-interface'"
-                          : !options.emit_interface.empty()  ? "'--cppl-emit-interface'"
-                                                             : "'--cppl-emit-trust-report'")
+                      << (!options.import_interfaces.empty()   ? "'--cppl-import-interface'"
+                          : !options.emit_interface.empty()    ? "'--cppl-emit-interface'"
+                          : !options.emit_trust_report.empty() ? "'--cppl-emit-trust-report'"
+                                                               : "'cppl trust-report --cppl-json'")
                       << " binds what is proven to one language mode, and this command compiles units both as C++ "
                          "and as Objective-C++; compile each language's units in a command of its own\n";
             return fail_with(1);
         }
         std::expected<artifact::Configuration, std::string> current = detail::current_configuration(
-            options.clang, base_arguments(options), languages.empty() ? Language::Cpp : *languages.begin());
+            options.clang, options.command == Command::TrustReport ? given : base_arguments(options),
+            languages.empty() ? Language::Cpp : *languages.begin());
         if (!current) {
             std::cerr << "cppl: error: " << current.error() << "\n";
             return fail_with(1);
@@ -513,7 +525,7 @@ int run_driver(int argc, const char* const* argv) {
     // What `cppl prove` and `cppl explain` report, whether or not every unit
     // was verified: the verdicts are the kernel's, copied after it decided.
     bool selected = true;
-    if (options.json_diagnostics) {
+    if (options.json_diagnostics && !prints_document) {
         selected = detail::print_json(records, engine, options, std::cout);
         if (!selected) {
             std::cerr << "cppl: error: no obligation '" << options.obligation << "' was verified by this command\n";
@@ -540,7 +552,7 @@ int run_driver(int argc, const char* const* argv) {
         return 1;
     }
 
-    if (options.trust_report) {
+    if (options.trust_report && options.command != Command::TrustReport) {
         detail::print_trust_report(options, summary);
     }
 
@@ -568,6 +580,25 @@ int run_driver(int argc, const char* const* argv) {
     }
     if (result.exit_code != 0) {
         return fail_with(result.exit_code);
+    }
+
+    // `cppl trust-report` prints one report, and only of what verified and what
+    // Clang then checked whole, as `--cppl-emit-trust-report` writes one.
+    if (options.command == Command::TrustReport) {
+        if (prints_document && configuration.has_value()) {
+            const std::expected<BuildRecord, std::string> build = detail::build_record(*configuration, options.clang);
+            if (!build) {
+                std::cerr << "cppl: error: cannot record the build in the trust report: " << build.error() << "\n";
+                return fail_with(1);
+            }
+            std::cout << render_trust_report(summary, *build);
+        } else {
+            detail::print_trust_report(options, summary);
+        }
+        std::cout.flush();
+        if (!std::cout) {
+            return fail_with(1);
+        }
     }
 
     // Written only now, once the unit is verified and its object produced, so

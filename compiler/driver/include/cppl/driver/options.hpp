@@ -26,6 +26,10 @@ enum class Command : std::uint8_t {
     // `--cppl-obligation=` names: its goal, its hypotheses, why the kernel did
     // not accept it, and a counterexample when one was found.
     Explain,
+    // As `check`, and print what the results rest on: the trust report, as text
+    // or, with `--cppl-json`, as the JSON document. Nothing is reported unless
+    // everything is verified (TRUST.md 36.2).
+    TrustReport,
 };
 
 // The word that selects `command`.

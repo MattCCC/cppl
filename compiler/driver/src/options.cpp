@@ -245,7 +245,8 @@ bool has_extension(std::string_view path, std::string_view extension) {
 // and only these exact words: an input of the same name is written as a path,
 // `./check`, as it would be after any other first argument.
 std::optional<Command> command_named(std::string_view word) {
-    for (const Command command : {Command::Build, Command::Check, Command::Prove, Command::Explain}) {
+    for (const Command command :
+         {Command::Build, Command::Check, Command::Prove, Command::Explain, Command::TrustReport}) {
         if (word == describe(command)) {
             return command;
         }
@@ -336,6 +337,8 @@ const char* describe(Command command) {
             return "prove";
         case Command::Explain:
             return "explain";
+        case Command::TrustReport:
+            return "trust-report";
     }
     return "build";
 }
@@ -609,10 +612,12 @@ Options parse(int argc, const char* const* argv) {
         }
     }
 
-    if (options.json_diagnostics && (options.command == Command::Build || options.trust_report || options.passthrough ||
-                                     options.inputs.empty())) {
-        options.errors.emplace_back("'--cppl-json' needs check, prove or explain with source input and exclusive "
-                                    "use of stdout (omit --cppl-trust-report)");
+    // The trust report as a command is the one document it prints.
+    const bool two_reports = options.trust_report && options.command != Command::TrustReport;
+    if (options.json_diagnostics &&
+        (options.command == Command::Build || two_reports || options.passthrough || options.inputs.empty())) {
+        options.errors.emplace_back("'--cppl-json' needs check, prove, explain or trust-report with source input and "
+                                    "exclusive use of stdout (omit --cppl-trust-report)");
     }
     if (!options.obligation.empty() && options.command != Command::Explain) {
         options.errors.emplace_back("'--cppl-obligation' names the obligation 'cppl explain' explains, and this "
