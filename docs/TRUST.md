@@ -575,6 +575,12 @@ the goal (`SPEC.md` CEX-001, CEX-002). `cppl check`, `cppl prove` and
 `cppl explain` run the same pipeline as a compile and print what its verdicts
 already are, so they add nothing to any TCB either.
 
+The lines `assuming:` and `to prove:` state a goal in the words of the source
+(`compiler/obligations/src/readable.cpp`). They are for reading only. They are
+written from the kernel's proposition after the verdict is decided, nothing
+reads them back, and they are no part of an obligation's identity. The line
+`goal:` is what the kernel checks; if the two ever disagree, `goal:` is right.
+
 The proof search itself stops at such values (`compiler/automation/src/refuter.cpp`).
 Where the kernel's normalization makes every premise of a goal true and the goal
 false at some values of its integers, the goal has no proof, so no strategy is
@@ -676,7 +682,7 @@ The analysis text may also carry a reference whose only purpose is to make the C
 
 **[TCB-SOURCE-008]** An analysis-only reference emitted to make an entity reachable MUST name it with the spelling the source used, and MUST NOT select among candidate entities itself. What it reaches is then whatever ordinary C++ name lookup and template argument resolution select, which is the same authority every other construct is resolved by (`TCB-CLANG-002`).
 
-libclang reports no cursor for the init-statement of a `switch` or of a range-based `for`. The analysis text writes such a statement as the block C++ defines it to mean, the init-statement followed by the statement without it ([stmt.switch], [stmt.ranged]; `project_head_initializers` in `compiler/frontend/src/projection_paths.cpp`), so every reader of a body meets the init-statement where it runs; the runtime text keeps the head as written. That equivalence, and the projector's reading of the `;` that ends the init-statement and of where the statement ends, are correspondence TCB. Where it does not find the end, the head stays as written and its lowering is refused by name (`negative_head_initializers`).
+libclang reports no cursor for the init-statement of a `switch` or of a range-based `for`. The analysis text writes that of a `switch` as the block C++ defines it to mean, the init-statement followed by the statement without it ([stmt.switch]; `project_head_initializers` in `compiler/frontend/src/projection_paths.cpp`), so every reader of a body meets the init-statement where it runs; the runtime text keeps the head as written. That equivalence, and the projector's reading of the `;` that ends the init-statement and of where the statement ends, are correspondence TCB. Where it does not find the end, the head stays as written and its lowering is refused by name, as that of a range-based `for` always is (`negative_head_initializers`).
 
 A function-try-block of a function that is no constructor and no destructor is written there as a body whose one statement is that `try` statement, which is what C++ gives it ([except.pre], [except.handle]): its handlers see the parameters, whose lifetime ends after them, and the function returns where one ends (`try_verified`, `project_contracts`; `negative_exception_handlers`). That of a constructor or a destructor is refused by name, since its handlers run after the object's bases and members are destroyed and throw the exception again where they end (`negative_constructors`, `negative_destructors`).
 

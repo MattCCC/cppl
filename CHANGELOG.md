@@ -52,6 +52,11 @@ the only assurance for production code (`README.md`, "Status").
   are used where the path decides none of them (VERIFIED-008, CASE-015).
 - Counterexamples are found for goals over objects and arrays, for nested quantifiers over few
   values and for premises that meet only away from the edges of their types (CEX-001, CEX-002).
+  They name members, call results and loop variables as the source does, such as
+  `counted(limit) = 4` or `i at line 9 = 4`.
+- A failed proof also states its goal in the words of the source: `assuming: x <= 10` for each
+  fact that may be used, then `to prove: f(x) > x`. `cppl explain` prints the same lines.
+- `cppl check`, `cppl prove` and `cppl explain` print their results as JSON with `--cppl-json`.
 - A loop invariant may be any proposition about values, and a carried value owes the
   membership of its type at entry and on each continuing path (LOOP-008, LOOP-009).
 - An index and an extent of different integer types are compared as exact integers,
@@ -73,7 +78,8 @@ the only assurance for production code (`README.md`, "Status").
   virtual call in a constructor or a destructor, and one on a variable, a parameter or a
   member, is verified whatever another unit declares (CLASS-016, CLASS-017, CLASS-019).
 - A reference local may name an object: a local, a parameter, the implicit object, or a
-  member or an element of one, or a temporary it keeps alive (SPEC 12.9).
+  member or an element of one, or a temporary it keeps alive (SPEC 12.9). A constructor
+  may give a member its value through one.
 - A call may write a base of a derived object it is handed, implicitly or by a cast, and
   a derived object may be copied into an object of a base's class by initialization,
   assignment, argument or return; the other members keep their values (CLASS-015,
@@ -92,8 +98,9 @@ the only assurance for production code (`README.md`, "Status").
   standard library class whose destruction runs none of the program's code is admitted.
 - The body of a verified function may be a function-try-block, whose handlers are held to
   the contract (EXCEPT-001).
-- A `switch` and a range-based `for` may begin with an init-statement, whose objects are
-  destroyed where the statement is left (STMT-003, STMT-005, CLASS-020).
+- A `switch` may begin with an init-statement, whose objects are destroyed where the
+  statement is left (STMT-003, CLASS-020). One in the head of a range-based `for` stays
+  refused by name.
 - Refinement indices in the signatures of member functions, beside default arguments,
   over families of equal spelling and past a name a later parameter hides (DEP-006).
 
