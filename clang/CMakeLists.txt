@@ -21,6 +21,7 @@ add_library(cppl_clang STATIC
     src/closure_lowering.cpp
     src/closures.cpp
     src/collect.cpp
+    src/constants.cpp
     src/constructed_objects.cpp
     src/constructions.cpp
     src/destructions.cpp
