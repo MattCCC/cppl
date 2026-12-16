@@ -11,7 +11,6 @@
 #include "float_rows.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -29,6 +28,7 @@ namespace k = kernel;
 // table gives each (kernel/src/float_facts.cpp).
 constexpr std::uint32_t kFaddLeft = 13;      // x <= y gives x + z <= y + z
 constexpr std::uint32_t kFmulLeft = 14;      // 0 <= z gives x * z <= y * z
+constexpr std::uint32_t kFromInteger = 15;  // x <= y gives round(x) <= round(y)
 constexpr std::uint32_t kTotal = 19;         // x <= y or y <= x, neither a NaN
 constexpr std::uint32_t kNotNan = 23;        // finite gives no NaN
 constexpr std::uint32_t kNotInf = 24;        // finite gives no infinity
@@ -219,16 +219,20 @@ class Bounds {
     // Row `row` at `type`, instantiated at `arguments`, the outermost
     // quantifier's first, and applied to `premises` in order.
     std::optional<k::ProofTerm> apply(std::uint32_t row, const k::Type& type, const std::vector<k::Term>& arguments,
-                                      std::vector<k::ProofTerm> premises) {
+                                      std::vector<k::ProofTerm> premises,
+                                      std::optional<k::IntType> source = std::nullopt) {
         if (++uses_ > kMaxRowUses) {
             return std::nullopt;
         }
-        const std::array<k::Type, 1> types{type};
+        std::vector<k::Type> types{type};
+        if (source) {
+            types.emplace_back(*source);
+        }
         std::optional<k::Proposition> current = k::float_row(row, types);
         if (!current.has_value()) {
             return std::nullopt;
         }
-        k::ProofTerm proof = k::ProofTerm::float_fact(row, {type});
+        k::ProofTerm proof = k::ProofTerm::float_fact(row, std::move(types));
         for (const k::Term& argument : arguments) {
             const auto* quantified = std::get_if<k::Forall>(&current->node);
             if (quantified == nullptr) {
@@ -292,6 +296,8 @@ class Bounds {
         }
         const std::vector<k::Term>& operands = operation->arguments;
         switch (operation->op) {
+            case k::FloatOp::FOfInt:
+                return from_integer(term, operands[0], type);
             case k::FloatOp::FNeg:
                 return negation(term, operands[0], type);
             case k::FloatOp::FAdd:
@@ -305,6 +311,27 @@ class Bounds {
             default:
                 return std::nullopt;
         }
+    }
+
+    // SPEC: FLOAT-002. Monotonicity carries the two integer inequalities
+    // through rounding. Even when two endpoints round to the same value,
+    // no strict inequality or exact conversion is inferred.
+    std::optional<Range> from_integer(const k::Term& term, const k::Term& operand, const k::Type& type) {
+        auto bounds = search_.integer_bounds(operand);
+        if (!bounds) {
+            return std::nullopt;
+        }
+        const auto rounded = [&](const k::Term& endpoint) {
+            return k::normalize(*search_.context, f1(k::FloatOp::FOfInt, type, endpoint), k::CoreLimits{});
+        };
+        auto low = rounded(bounds->low);
+        auto high = rounded(bounds->high);
+        if (!low || !high || !closed(*low) || !closed(*high)) {
+            return std::nullopt;
+        }
+        auto below = apply(kFromInteger, type, {bounds->low, operand}, {std::move(bounds->below)}, bounds->type);
+        auto above = apply(kFromInteger, type, {operand, bounds->high}, {std::move(bounds->above)}, bounds->type);
+        return finish(term, type, *low, std::move(below), *high, std::move(above));
     }
 
     // `term`'s finiteness from its bounds, once both are finite literals.
@@ -359,16 +386,45 @@ class Bounds {
                 changed = true;
             }
         };
-        for (const auto& [proposition, evidence] : available_) {
-            const k::FloatPrim* stated = comparison(proposition);
-            if (stated == nullptr || !(stated->type == type)) {
-                continue;
-            }
-            const bool strict = stated->op == k::FloatOp::FLt;
-            if (stated->arguments[1] == term) {
-                consider(lower, stated->arguments[0], strict, evidence, true);
-            } else if (stated->arguments[0] == term) {
-                consider(upper, stated->arguments[1], strict, evidence, false);
+        // Follow only positive order facts, in one direction at a time.
+        // A failed floating comparison may have seen NaN and cannot be
+        // reversed. A visited term already has a path to the same endpoint.
+        for (const bool below : {true, false}) {
+            struct Path {
+                k::Term end;
+                std::optional<k::ProofTerm> proof;
+            };
+            std::vector<Path> paths{{term, std::nullopt}};
+            for (std::size_t next = 0; next < paths.size() && uses_ < kMaxRowUses; ++next) {
+                const Path path = paths[next];
+                for (const auto& [proposition, evidence] : available_) {
+                    const auto* stated = comparison(proposition);
+                    if (!stated || stated->type != type || stated->arguments[below ? 1 : 0] != path.end) {
+                        continue;
+                    }
+                    const auto& end = stated->arguments[below ? 0 : 1];
+                    if (std::ranges::contains(paths, end, &Path::end)) {
+                        continue;
+                    }
+                    const bool strict = stated->op == k::FloatOp::FLt;
+                    if (!path.proof && closed(end)) {
+                        consider(below ? lower : upper, end, strict, evidence, below);
+                        continue;
+                    }
+                    std::optional<k::ProofTerm> edge = evidence;
+                    if (strict) {
+                        edge = apply(kLtToLe, type, stated->arguments, {evidence});
+                    }
+                    if (path.proof) {
+                        edge = below ? chain(type, end, path.end, term, std::move(edge), path.proof)
+                                     : chain(type, term, path.end, end, path.proof, std::move(edge));
+                    }
+                    if (edge && closed(end)) {
+                        consider(below ? lower : upper, end, false, *edge, below);
+                    } else if (edge && paths.size() < 32) {
+                        paths.push_back({end, std::move(edge)});
+                    }
+                }
             }
         }
         if (!lower.bound.has_value() || !upper.bound.has_value()) {

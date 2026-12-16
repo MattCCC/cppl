@@ -12,6 +12,7 @@
 #include "float_bounds.hpp"
 #include "float_rows.hpp"
 #include "nonlinear.hpp"
+#include "nonlinear_detail.hpp"
 #include "quotients.hpp"
 #include "relevance.hpp"
 
@@ -21,6 +22,7 @@
 #include <optional>
 #include <ranges>
 #include <set>
+#include <span>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -191,7 +193,22 @@ std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goa
 
 FloatSearch Prover::float_search() {
     return {&context_, [this] { return premises_in_scope(); }, binders_,
-            [this](const k::Proposition& next) { return prove(next); }};
+            [this](const k::Proposition& next) { return prove(next); },
+            [this](const k::Term& term) -> std::optional<IntegerBounds> {
+                const auto ranges = operand_ranges(refuter_, binders_, *facts(), std::span{&term, 1});
+                if (ranges.empty()) {
+                    return std::nullopt;
+                }
+                const auto& range = ranges.front();
+                const auto low = k::Term::literal(range.type, range.low);
+                const auto high = k::Term::literal(range.type, range.high);
+                auto below = by_arithmetic(at_most(range.type, low, term));
+                auto above = by_arithmetic(at_most(range.type, term, high));
+                if (!below || !above) {
+                    return std::nullopt;
+                }
+                return IntegerBounds{range.type, low, high, std::move(*below), std::move(*above)};
+            }};
 }
 
 namespace {

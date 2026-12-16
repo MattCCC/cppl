@@ -218,6 +218,9 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
         return quotients;
     }
     if (!rewriting_) {
+        if (auto specialized = by_operand_cases(goal)) {
+            return specialized;
+        }
         if (auto signs = by_product_sign(goal)) {
             return signs;
         }

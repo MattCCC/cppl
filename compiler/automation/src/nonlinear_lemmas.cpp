@@ -598,6 +598,51 @@ bool covers(const Rectangle& lemma) {
 
 } // namespace
 
+// SPEC: INDUCT-001. The step uses the ring normal form a*(n+1) = a*n+a.
+// Both summands have a lower bound in the frame. There is no upper
+// endpoint, wrapping conversion or representability premise at this type.
+const Lemma* Lemmas::natural_product() {
+    if (natural_product_) {
+        return &*natural_product_;
+    }
+    constexpr auto z = k::kMathInteger;
+    const k::Type type{z};
+    const auto zero = literal(z, 0);
+    const auto nonnegative = at_most(z, zero, variable(0));
+    const auto motive = at_most(z, zero, times(z, variable(1), variable(0)));
+    auto statement = k::Proposition::for_all(
+        type, k::Proposition::implication(nonnegative, k::Proposition::for_all(
+                                                           type, k::Proposition::implication(nonnegative, motive))));
+    Frame frame(refuter_);
+    frame.bind(z);
+    frame.suppose(nonnegative);
+    auto base = linear(refuter_, frame.binders(), frame.known(), k::induction_base(z, motive));
+    if (!base) {
+        return nullptr;
+    }
+    const auto successor = k::induction_step(z, motive);
+    const auto& range = std::get<k::Implies>(std::get<k::Forall>(successor.node).body->node);
+    const auto& previous = std::get<k::Implies>(range.conclusion->node);
+    frame.bind(z);
+    frame.suppose(*range.premise);
+    frame.suppose(*previous.premise);
+    auto next = linear(refuter_, frame.binders(), frame.known(), *previous.conclusion);
+    if (!next) {
+        return nullptr;
+    }
+    auto step = k::ProofTerm::forall_introduction(
+        type, k::ProofTerm::implication_introduction(
+                  *range.premise, k::ProofTerm::implication_introduction(*previous.premise, std::move(*next))));
+    auto proof = k::ProofTerm::forall_introduction(
+        type, k::ProofTerm::implication_introduction(
+                  nonnegative, k::ProofTerm::unsigned_induction(type, std::move(*base), std::move(step))));
+    if (!k::check(refuter_.context(), statement, proof, k::CoreLimits{})) {
+        return nullptr;
+    }
+    natural_product_.emplace(Lemma{std::move(statement), std::move(proof)});
+    return &*natural_product_;
+}
+
 const Lemma* Lemmas::monotone(const Monotone& lemma) {
     if (const auto found = monotone_.find(lemma); found != monotone_.end()) {
         return found->second ? &*found->second : nullptr;

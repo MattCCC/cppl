@@ -1,0 +1,181 @@
+#include "arithmetic_prover.hpp"
+
+#include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/substitution.hpp"
+#include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
+#include "cppl/obligations/obligation.hpp"
+#include "evidence_size.hpp"
+#include "nonlinear.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace cppl::automation::detail {
+namespace {
+
+// Collect the operands that would make an opaque operation linear or
+// computable if its value were known. Prefer the divisor over a dividend.
+// An integral promotion need not itself occur in the interval system.
+struct Candidates {
+    std::vector<k::Term> values;
+    std::vector<k::Term> signs;
+    std::size_t remaining = 2048;
+
+    static void offer(std::vector<k::Term>& into, const k::Term& term) {
+        if (into.size() < 8 && !std::holds_alternative<k::Literal>(term.node) && !std::ranges::contains(into, term)) {
+            into.push_back(term);
+        }
+    }
+
+    bool visit(const k::Term& term, unsigned depth) {
+        if (depth >= 128 || remaining == 0) {
+            return false;
+        }
+        --remaining;
+        if (const auto* op = std::get_if<k::Prim>(&term.node)) {
+            const auto& args = op->arguments;
+            if (args.size() == 2 && (op->op == k::PrimOp::Quotient || op->op == k::PrimOp::Remainder)) {
+                offer(values, args[1]);
+            } else if (args.size() == 2 && (op->op == k::PrimOp::MulWrap || op->op == k::PrimOp::MulFits)) {
+                for (const auto& factor : args) {
+                    offer(values, factor);
+                    if (k::is_unbounded(op->type)) {
+                        offer(signs, factor);
+                    }
+                }
+            } else if (args.size() == 1 && op->op == k::PrimOp::Convert) {
+                offer(values, args.front());
+            }
+        } else if (const auto* fp = std::get_if<k::FloatPrim>(&term.node);
+                   fp && fp->op == k::FloatOp::FOfInt && fp->arguments.size() == 1) {
+            offer(values, fp->arguments.front());
+        }
+        return std::visit(
+            [&](const auto& node) {
+                if constexpr (requires { node.arguments; }) {
+                    for (const auto& argument : node.arguments) {
+                        if (!visit(argument, depth + 1)) {
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            },
+            term.node);
+    }
+};
+
+} // namespace
+
+// SPEC: ARITH-006, ARITH-007, CXXTYPE-011. A small range is a search
+// hint, not an exhaustive list supplied to the checker. Split on <= at
+// each midpoint. The outer leaves include everything outside the guessed
+// interval, so even a bad guess cannot discard an execution. Each leaf
+// proves the equality used to turn the divisor or factor into a literal.
+std::optional<k::ProofTerm> Prover::by_operand_cases(const k::Proposition& goal) {
+    constexpr std::size_t max_branches = 128;
+    const auto* eq = std::get_if<k::Eq>(&goal.node);
+    if (!eq || operand_depth_ >= 3 || operand_branches_ >= max_branches) {
+        return std::nullopt;
+    }
+    Candidates candidates;
+    if (!candidates.visit(eq->lhs, 0) || !candidates.visit(eq->rhs, 0) || candidates.values.empty()) {
+        return std::nullopt;
+    }
+    ++operand_depth_;
+    struct Leave {
+        std::size_t& depth;
+        ~Leave() { --depth; }
+    } leave{operand_depth_};
+
+    const auto branches = [&](const k::Term& condition, const auto& yes, const auto& no)
+        -> std::optional<k::ProofTerm> {
+        auto left = under_premise(k::predicate(condition, true), yes);
+        if (!left) {
+            return std::nullopt;
+        }
+        auto right = under_premise(k::predicate(condition, false), no);
+        if (!right) {
+            return std::nullopt;
+        }
+        return k::ProofTerm::conditional_elimination(
+            k::Type{k::kBoolean}, condition, k::Term::literal(k::kBoolean, 1), k::Term::literal(k::kBoolean, 0),
+            k::shift(goal, 1), std::move(*left), std::move(*right));
+    };
+
+    EvidenceBudget kept{kMaxKeptEvidence};
+    for (const auto& range : operand_ranges(refuter_, binders_, *facts(), candidates.values)) {
+        Wide width = 0;
+        if (__builtin_sub_overflow(range.high, range.low, &width) || width >= 32) {
+            continue;
+        }
+        const auto motive = obligations::rewrite_context(goal, range.term);
+        if (!motive) {
+            continue;
+        }
+        const auto divide = [&](auto&& self, Wide low, Wide high) -> std::optional<k::ProofTerm> {
+            if (++operand_branches_ > max_branches) {
+                return std::nullopt;
+            }
+            if (low != high) {
+                const Wide mid = low + k::divide(high - low, 2);
+                const auto condition = k::Term::primitive(k::PrimOp::LessEqual, range.type,
+                                                          {range.term, k::Term::literal(range.type, mid)});
+                return branches(condition, [&] { return self(self, low, mid); },
+                                [&] { return self(self, mid + 1, high); });
+            }
+            const auto value = k::Term::literal(range.type, low);
+            const k::Type type{range.type};
+            auto equal = by_arithmetic(k::Proposition::equality(type, range.term, value));
+            if (!equal || !can_instantiate(*motive, value)) {
+                return std::nullopt;
+            }
+            const auto concrete = k::instantiate(*motive, value);
+            auto proof = definitional(concrete) ? std::optional{k::ProofTerm::reflexivity()} : by_arithmetic(concrete);
+            if (!proof) {
+                proof = by_operand_cases(concrete);
+            }
+            if (!proof) {
+                return std::nullopt;
+            }
+            auto leaf = k::ProofTerm::equality_elimination(type, range.term, value, *motive, std::move(*equal),
+                                                           std::move(*proof));
+            if (!kept.take(evidence_size(leaf, kMaxKeptEvidence))) {
+                return std::nullopt;
+            }
+            return leaf;
+        };
+        if (auto proof = divide(divide, range.low, range.high)) {
+            return proof;
+        }
+    }
+
+    // @Z squares and products of either sign. No machine-interval lemma
+    // applies here. Each branch uses ordinary natural induction evidence.
+    for (const auto& factor : candidates.signs) {
+        if (++operand_branches_ > max_branches) {
+            return std::nullopt;
+        }
+        const auto sign = k::Term::primitive(k::PrimOp::LessEqual, k::kMathInteger,
+                                             {k::Term::literal(k::kMathInteger, 0), factor});
+        if (by_arithmetic(k::predicate(sign, true)) || by_arithmetic(k::predicate(sign, false))) {
+            continue;
+        }
+        const auto arm = [&] {
+            auto proof = nonlinear_evidence(refuter_, binders_, *facts(), goal);
+            return proof ? std::move(proof) : by_operand_cases(goal);
+        };
+        if (auto proof = branches(sign, arm, arm)) {
+            return proof;
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace cppl::automation::detail
