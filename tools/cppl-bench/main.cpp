@@ -31,7 +31,7 @@ judges its answers by the compiler and by running them (ai/benchmark/README.md).
   --trials=<count>      1 to 20 (default: 1).
   --cppl=<path>         The compiler to run (default: 'cppl' on PATH).
   -h, --help            Print this help.
-  --version             Print the version.
+  -v, --version         Print the version.
 
 Exits 0 when the comparison was completed, whatever its result, and 2 otherwise.
 )";
@@ -66,7 +66,7 @@ int run(int argc, char** argv) {
             std::cout << kHelp;
             return 0;
         }
-        if (argument == "--version") {
+        if (argument == "-v" || argument == "--version") {
             std::cout << "cppl-bench " CPPL_VERSION "\n";
             return 0;
         }

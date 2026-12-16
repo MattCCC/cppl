@@ -70,7 +70,7 @@ Options:
                                          the commands of a bug report.
   --cppl=<path>                          The compiler to run (default: 'cppl' on PATH).
   -h, --help                             Print this help.
-  --version                              Print the version.
+  -v, --version                          Print the version.
 
 Exits 0 on success, 1 if a comparison found something to review or the compiler
 failed a check, and 2 if the
@@ -201,7 +201,7 @@ int run(int argc, char** argv) {
             std::cout << kHelp;
             return 0;
         }
-        if (argument == "--version") {
+        if (argument == "-v" || argument == "--version") {
             std::cout << "cppl-dev " CPPL_VERSION "\n";
             return 0;
         }

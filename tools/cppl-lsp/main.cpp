@@ -24,7 +24,7 @@ Options:
   --clang <path>         Use this Clang driver.
   --clang-arg <flag>     Add a flag to every compile. May be given more than once.
   -h, --help             Print this help.
-  --version              Print the version.
+  -v, --version          Print the version.
 
 Any other option is ignored, so that an editor may pass its own, such as --stdio.
 )";
@@ -48,7 +48,7 @@ CommandLine parse_arguments(int argc, char** argv) {
         const std::string argument = argv[i];
         if (argument == "-h" || argument == "--help") {
             result.help = true;
-        } else if (argument == "--version") {
+        } else if (argument == "-v" || argument == "--version") {
             result.version = true;
         } else if (argument == "--clang" && i + 1 < argc) {
             result.clang = argv[++i];

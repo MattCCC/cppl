@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Every installed tool, and cppl-bench, answers `--help`, `-h` and `--version` on standard output
-# and exits 0 (docs/DEVELOPER_GUIDE.md 18.4, docs/INSTALL.md).
+# Every installed tool, and cppl-bench, answers `--help`, `-h`, `--version` and `-v`, and exits 0
+# (docs/DEVELOPER_GUIDE.md 18.4, docs/INSTALL.md).
 set -euo pipefail
 
 CPPL="$1"
@@ -70,11 +70,13 @@ answers "*clang version *" "$CPPL" check --version
 if grep -q "^C++L version" out err; then
     fail "'-v' with an input adds to Clang's output"
 fi
-answers "cppl-format $VERSION" "$CPPL_FORMAT" --version
-answers "cppl-lsp $VERSION" "$CPPL_LSP" --version
-answers "cppl-recheck $VERSION (cppl-kernel-*" "$CPPL_RECHECK" --version
-for tool in ${DEVELOPER_TOOLS[@]+"${DEVELOPER_TOOLS[@]}"}; do
-    answers "$(basename "$tool") $VERSION" "$tool" --version
+for flag in --version -v; do
+    answers "cppl-format $VERSION" "$CPPL_FORMAT" "$flag"
+    answers "cppl-lsp $VERSION" "$CPPL_LSP" "$flag"
+    answers "cppl-recheck $VERSION (cppl-kernel-*" "$CPPL_RECHECK" "$flag"
+    for tool in ${DEVELOPER_TOOLS[@]+"${DEVELOPER_TOOLS[@]}"}; do
+        answers "$(basename "$tool") $VERSION" "$tool" "$flag"
+    done
 done
 
 # Clang's own options stay listed.
@@ -95,4 +97,4 @@ status=0
 [ "$status" = 2 ] || fail "an unknown option of cppl-format exited $status, not 2"
 grep -qxF "Try 'cppl-format --help'." err || fail "cppl-format does not point to its help"
 
-echo "every tool answers --help, -h and --version"
+echo "every tool answers --help, -h, --version and -v"
