@@ -1,9 +1,12 @@
-# What the developer tools share: reading files under limits and
-# the reports the compiler writes. A client of the compiler's command line and its
+# What the developer tools share: running the compiler and reading
+# files under limits, and the reports it writes. A client of the compiler's command line and its
 # documents, which links nothing of the compiler
 # but the digest (tests/architecture/devtools_boundary.sh).
 add_library(cppl_devtools STATIC
+    src/compiler.cpp
+    src/doctor.cpp
     src/files.cpp
+    src/process.cpp
     src/report.cpp
     src/snapshot.cpp)
 
