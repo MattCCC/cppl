@@ -1,0 +1,15 @@
+# Reports of premises and records of them for audit/relations.awk: the first
+# is accepted, every other has to be refused for the reason given.
+#
+# id, the records (relation status theorem, / between), the report (kind
+# theorem relation, / between), the reason.
+#
+control	step_refines discharged M.step_holds	premise M.top step_refines / conclusion M.top run / conclusion M.step_holds step_refines	-
+unrecorded	other_refines open -	premise M.top step_refines / premise M.top other_refines / conclusion M.top run	which is not recorded
+recorded-for-nothing	step_refines open -	conclusion M.top run	assumed by no theorem
+discharged-by-itself	step_refines discharged M.step_holds	premise M.step_holds step_refines / conclusion M.step_holds step_refines	circular refinement assumption
+circular-pair	a_refines discharged M.a / b_refines discharged M.b	premise M.a b_refines / premise M.b a_refines / conclusion M.a a_refines / conclusion M.b b_refines	circular refinement assumption
+discharged-by-another	step_refines discharged M.top	premise M.top step_refines / conclusion M.top run	concludes run, not step_refines
+discharged-unaudited	step_refines discharged M.gone	premise M.top step_refines / conclusion M.top run	is not audited
+discharged-under-open	a_refines discharged M.a / b_refines open -	premise M.a b_refines / premise M.top a_refines / conclusion M.a a_refines / conclusion M.top run	only under b_refines
+qualified-name	other_refines open -	premise M.top @CppL.Deep.step_refines_at / premise M.top other_refines / conclusion M.top run	which is not recorded

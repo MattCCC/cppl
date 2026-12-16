@@ -1,0 +1,12 @@
+# Changes of the specification itself, each of one place of the named module
+# of tools/formal/audit. The lock of the definitions has to name the changed
+# one. The proofs over it are left out, so that it is the lock that answers.
+#
+#id	module	definition	anchor	replacement
+undefined-allowed	NativeObligations	NativeObligations.ends_well	| Some Undefined => False	| Some Undefined => True
+publishes-unchecked	NativeObligations	NativeObligations.ends_well	published = enc_prop (goal c) /\\ exists P, model_accepts c P	published = enc_prop (goal c)
+exhaustion-unexplained	NativeObligations	NativeObligations.ends_well	=> exists n, refused c n = true	=> True
+only-model-goals	NativeObligations	NativeObligations.callable	fits_prop (goal c) /\\ fits_evid	(exists P, goal c = native_of_prop P) /\\ fits_evid
+no-refusals	NativeObligations	NativeObligations.run	kernel (refused c) (depth c)	kernel (fun _ => false) (depth c)
+wrong-entry	KernelEntry	KernelEntry.entry_point	"kernel/src/check.cpp" "check" 0.	"kernel/src/check.cpp" "check" 1.
+refusal-read-as-publication	KernelEntry	KernelEntry.verdict_of	| None => NoVerdict\n      end\n  | RVal (VExp _ _ false _) => Refuses	| None => NoVerdict\n      end\n  | RVal (VExp _ _ false v) => Publishes v

@@ -1,0 +1,33 @@
+# What the audit of the M7 proofs has to refuse, run by
+# tools/formal/test_native_obligations.sh. Each row is one attempt to pass
+# less than the obligation for it, and the part of the audit that stops it.
+#
+# id         a short name
+# stage      type: Rocq refuses the registered statement or its witness
+#            says-more: the conclusion follows from the premises alone
+#            assumptions: Print Assumptions names what it rests on
+#            registry: the registry row is refused
+#            sentence: unsafe.awk finds the sentence
+# theorem, statement, witness    the registry row; theorems are those of
+#            NativeObligationMutants.v, the control one of the development
+#
+#id	stage	kind	theorem	statement	witness
+control	accepted	endpoint	Linear.kernel_sound	checker_is_sound	NativeWitnesses.a_sound_acceptance
+weakened-conclusion	type	endpoint	NativeObligationMutants.only_returns	native_kernel_refinement	NativeWitnesses.a_call
+omitted-path	type	endpoint	NativeObligationMutants.undefined_left_out	native_kernel_refinement	NativeWitnesses.a_call
+further-premise	type	endpoint	NativeObligationMutants.when_the_model_accepts	native_kernel_refinement	NativeWitnesses.a_call
+assumed-refinement	type	endpoint	NativeObligationMutants.given_refinement	native_kernel_soundness	NativeWitnesses.a_published_call
+abstract-relation	type	endpoint	NativeObligationMutants.for_some_relation	native_kernel_refinement	NativeWitnesses.a_call
+one-call	type	endpoint	NativeObligationMutants.at_one_call	native_kernel_refinement	NativeWitnesses.a_call
+circular-premise	says-more	endpoint	NativeObligationMutants.circular	native_kernel_refinement -> native_kernel_refinement	NativeWitnesses.a_call
+circular-under-quantifiers	says-more	endpoint	NativeObligationMutants.circular_by_call	(forall c, callable c -> ends_well c (run c)) -> forall c, callable c -> ends_well c (run c)	NativeWitnesses.a_call
+vacuous-premise	type	endpoint	NativeObligationMutants.from_nothing	forall c, callable c -> (forall n, refused c n = negb (refused c n)) -> ends_well c (run c)	NativeWitnesses.a_call
+contradicting-premises	says-more	endpoint	NativeObligationMutants.from_contradiction	forall c, callable c -> Refuses = NoVerdict -> ends_well c (run c)	NativeWitnesses.a_call
+by-axiom	assumptions	endpoint	NativeObligationMutants.by_axiom	native_kernel_refinement	NativeWitnesses.a_call
+by-unchecked-recursion	assumptions	endpoint	NativeObligationMutants.by_unchecked_recursion	native_kernel_refinement	NativeWitnesses.a_call
+no-witness	registry	endpoint	Linear.kernel_sound	checker_is_sound	-
+unknown-kind	registry	lemma	Linear.kernel_sound	checker_is_sound	-
+axiom-sentence	sentence	-	-	Axiom refinement : native_kernel_refinement.	-
+admitted-sentence	sentence	-	-	Theorem refinement : native_kernel_refinement. Proof. Admitted.	-
+guard-sentence	sentence	-	-	#[bypass_check(guard)] Fixpoint loop (n : nat) : False := loop n.	-
+hierarchy-sentence	sentence	-	-	Unset Universe Checking.	-
