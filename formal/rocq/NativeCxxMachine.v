@@ -112,6 +112,15 @@ Definition part (p : place) (st : step) : exec place := fun s =>
   | None => Some Undefined
   end.
 
+(* The place as it is now: a structural change of the object ends it. *)
+Definition anchor (p : place) : exec place := fun s =>
+  match lookup (root p) (memory s) with
+  | Some c => if current p c
+              then Some (Returned s (Place (root p) (Some match version p with Some g => g | None => generation c end) (path p)))
+              else Some Undefined
+  | None => Some Undefined
+  end.
+
 Definition read (r : rv) : exec value :=
   match r with RVal v => ret v | RLoc p | RMove p => load p end.
 (* The object itself, for an operation that reads it in place. *)
@@ -367,7 +376,7 @@ Definition equality (x y : value) : exec bool :=
       match arith BEq k a l b with Some (_, z) => ret (Z.eqb z 1) | None => undefined end
   | VPtr a, VPtr b =>
       ret match a, b with Some p, Some q => same_place p q | None, None => true | _, _ => false end
-  | VIter p i, VIter q j => if same_place p q then ret (Nat.eqb i j) else undefined
+  | VIter p i, VIter q j => _ <- peek p ; _ <- peek q ; if same_place p q then ret (Nat.eqb i j) else undefined
   | VOpt _ (Some a), VOpt _ (Some b) => of_option (same_value a b)
   | VOpt _ a, VOpt _ b => ret match a, b with None, None => true | _, _ => false end
   | VOpt _ o, _ => match o with Some a => of_option (same_value a y) | None => ret false end
@@ -500,17 +509,21 @@ Definition remove_at {A} (i : nat) (l : list A) : list A := firstn i l ++ skipn 
 
 Definition as_map (p : place) : exec (option sym * rty * rty * list (value * value)) :=
   v <- load p ; match v with VMap o k w rows => ret (o, k, w, rows) | _ => undefined end.
+(* An iterator is a position in the container as it is. Any insertion or erasure
+   ends all of them, so that none can come to mean another element; the standard
+   keeps those of a map valid, and a program that relies on it has no run here. *)
+Definition iterator (p : place) (i : nat) : exec value := q <- anchor p ; ret (VIter q i).
 (* Insert when the key is absent; the iterator and whether it inserted. *)
 Definition map_emplace (less : precedes) (p : place) (key : value) (row : exec value) : exec rv :=
   m <- as_map p ;
   let '(o, k, w, rows) := m in
   key <- of_option (coerce conversion_depth k key) ;
   at_ <- position less key rows 0 ;
-  if snd at_ then ret (RVal (VPair (VIter p (fst at_)) (VBool false)))
+  if snd at_ then it <- iterator p (fst at_) ; ret (RVal (VPair it (VBool false)))
   else
     v <- row ; v <- of_option (coerce conversion_depth w v) ;
     allocate ;; store true p (VMap o k w (insert_at (fst at_) (key, v) rows)) ;;
-    ret (RVal (VPair (VIter p (fst at_)) (VBool true))).
+    it <- iterator p (fst at_) ; ret (RVal (VPair it (VBool true))).
 Definition map_subscript (less : precedes) (p : place) (key : value) : exec rv :=
   m <- as_map p ;
   let '(o, k, w, rows) := m in
@@ -525,13 +538,15 @@ Definition map_find (less : precedes) (p : place) (key : value) : exec rv :=
   let '(_, k, _, rows) := m in
   key <- of_option (coerce conversion_depth k key) ;
   at_ <- position less key rows 0 ;
-  ret (RVal (VIter p (if snd at_ then fst at_ else List.length rows))).
+  it <- iterator p (if snd at_ then fst at_ else List.length rows) ; ret (RVal it).
 Definition map_erase (less : precedes) (p : place) (x : value) : exec rv :=
   m <- as_map p ;
   let '(o, k, w, rows) := m in
   match x with
-  | VIter _ i => if Nat.ltb i (List.length rows)
-                 then store true p (VMap o k w (remove_at i rows)) ;; ret (RVal VUnit) else undefined
+  | VIter q i =>
+      _ <- load q ;
+      if same_place p q && Nat.ltb i (List.length rows)
+      then store true p (VMap o k w (remove_at i rows)) ;; ret (RVal VUnit) else undefined
   | _ =>
       key <- of_option (coerce conversion_depth k x) ;
       at_ <- position less key rows 0 ;
@@ -605,10 +620,10 @@ Definition call_method (m : method) (obj : rv) (args : list rv) : exec rv :=
       | RLoc p | RMove p =>
           v <- load p ;
           match m, v with
-          | MBegin, (VVec _ _ | VMap _ _ _ _) => ret (RVal (VIter p 0))
-          | MEnd, (VVec _ _ | VMap _ _ _ _) => n <- of_option (size_of v) ; ret (RVal (VIter p n))
-          | MRBegin, VStr _ => ret (RVal (VIter p 0))
-          | MREnd, VStr s => ret (RVal (VIter p (String.length s)))
+          | MBegin, (VVec _ _ | VMap _ _ _ _) => it <- iterator p 0 ; ret (RVal it)
+          | MEnd, (VVec _ _ | VMap _ _ _ _) => n <- of_option (size_of v) ; it <- iterator p n ; ret (RVal it)
+          | MRBegin, VStr _ => it <- iterator p 0 ; ret (RVal it)
+          | MREnd, VStr s => it <- iterator p (String.length s) ; ret (RVal it)
           | _, _ => undefined
           end
       end
