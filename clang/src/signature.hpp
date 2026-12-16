@@ -122,6 +122,9 @@ struct Signature {
     // dispatched on the object's dynamic type names every function it may run
     // (SPEC.md CLASS-016). Set for a body that runs; a clause calls none.
     const DispatchIndex* dispatch = nullptr;
+    // Whether the body is a constructor's or a destructor's, whose implicit
+    // object has the body's own class as its dynamic type ([class.cdtor]).
+    bool own_dynamic_type = false;
     // Whether the unit's language mode sequences an assignment's right operand
     // before its left (C++17 [expr.ass]). False where the mode is earlier or
     // could not be read from the unit's arguments.

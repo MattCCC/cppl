@@ -815,7 +815,12 @@ an unverified override      of a verified function is refused where declared
 a pure virtual function     with no definition states a contract, no claim
 a dispatched call           owes P_static, supposes Q_static, relies on every
                             override's contract
-an open class               (external linkage, not final) refuses the call
+an open class               (external linkage, not final) refuses the call, but on
+                            an object whose dynamic type the call shows: a
+                            variable, a parameter, a member, or the object a
+                            constructor or a destructor runs on
+a virtual destructor        runs where an object of its class ends; each is
+                            checked against those it overrides
 a class template            that may override refuses the call
 a qualified call            runs the function it names
 writes                      an override writes only what the base may, place
@@ -831,15 +836,15 @@ the program                 erases with virtual tables and symbols unchanged
 
 ```text
 tests/fixtures/virtual_functions.cpp               every accepted form
+tests/fixtures/polymorphic_bases.cpp               bases with members, constructors, destructors
 tests/e2e/virtual_functions.sh                     counts, output, erasure in c++17/20/23
 tests/negative/virtual_functions.sh                every refusal, tests/fixtures/negative/virtual_*.cpp
 tests/fixtures/equivalence/virtual_functions.cpp   assembly and symbols against a hand-erased twin
 tests/fixtures/subset/x059, x146, x147             Annex X rows with their refused twins
 ```
 
-Not built: memory capabilities and `pure` on virtual functions, virtual
-destructors, open hierarchies across units, and polymorphic classes with a
-virtual base.
+Not built: memory capabilities and `pure` on virtual functions, `delete`, open
+hierarchies across units, and polymorphic classes with a virtual base.
 
 ---
 
@@ -893,7 +898,7 @@ tests/fixtures/equivalence/constructors.cpp   assembly and symbols against a han
 tests/fixtures/subset/x062, x140              Annex X rows with their refused twins
 ```
 
-Not built: inherited constructors, virtual and polymorphic bases,
+Not built: inherited constructors, virtual bases,
 members whose class constructs, copy and move
 constructors, function-try-blocks, construction of a temporary,
 an array element or a member in place, and the summary of a constructor

@@ -1,7 +1,10 @@
 #include "dispatch.hpp"
 
+#include "call_objects.hpp"
+#include "defaulted_members.hpp"
 #include "places.hpp"
 #include "signature.hpp"
+#include "types.hpp"
 #include "unsafe.hpp"
 
 #include <algorithm>
@@ -49,6 +52,19 @@ std::string usr_of(CXCursor cursor) {
     return take(clang_getCursorUSR(cursor));
 }
 
+// The types of the direct bases of `record`.
+std::vector<CXType> base_types(CXType record) {
+    std::vector<CXType> bases;
+    clang_visitCXXBaseClasses(
+        clang_getCanonicalType(record),
+        [](CXCursor base, CXClientData data) {
+            static_cast<std::vector<CXType>*>(data)->push_back(clang_getCanonicalType(clang_getCursorType(base)));
+            return CXVisit_Continue;
+        },
+        &bases);
+    return bases;
+}
+
 // Whether class `record` is the class `owner` names, or derives from it. A
 // hierarchy deeper than any the bridge follows is taken to.
 bool derives_from(CXType record, const std::string& owner, unsigned depth) {
@@ -58,20 +74,95 @@ bool derives_from(CXType record, const std::string& owner, unsigned depth) {
     if (usr_of(clang_getCanonicalCursor(clang_getTypeDeclaration(record))) == owner) {
         return true;
     }
-    std::vector<CXType> bases;
-    clang_visitCXXBaseClasses(
-        record,
-        [](CXCursor base, CXClientData data) {
-            static_cast<std::vector<CXType>*>(data)->push_back(clang_getCanonicalType(clang_getCursorType(base)));
-            return CXVisit_Continue;
+    return std::ranges::any_of(base_types(record),
+                               [&](CXType base) { return derives_from(base, owner, depth + 1); });
+}
+
+void collect_overridden_destructors(CXType record, unsigned depth, std::vector<CXCursor>& found) {
+    if (depth > kMaxDerivation) {
+        return;
+    }
+    for (const CXType base : base_types(record)) {
+        if (const std::optional<CXCursor> provided = provided_destructor(clang_getTypeDeclaration(base))) {
+            const CXCursor canonical = clang_getCanonicalCursor(*provided);
+            if (clang_CXXMethod_isVirtual(canonical) != 0 && std::ranges::none_of(found, [&](CXCursor known) {
+                    return clang_equalCursors(known, canonical) != 0;
+                })) {
+                found.push_back(canonical);
+            }
+            continue;
+        }
+        collect_overridden_destructors(base, depth + 1, found);
+    }
+}
+
+// Whether the destructor C++ generates for class `record` runs more of the
+// program's than one base's: a member's, or that of a second base.
+bool generated_destructor_widens(CXCursor record) {
+    const CXType type = clang_getCanonicalType(clang_getCursorType(record));
+    const std::vector<CXType> bases = base_types(type);
+    if (std::ranges::count_if(bases, [](CXType base) { return destroys_program_object(base); }) > 1) {
+        return true;
+    }
+    bool widens = false;
+    clang_Type_visitFields(
+        type,
+        [](CXCursor field, CXClientData data) {
+            bool& found = *static_cast<bool*>(data);
+            found = destroys_program_object(clang_getCursorType(field));
+            return found ? CXVisit_Break : CXVisit_Continue;
         },
-        &bases);
-    return std::ranges::any_of(bases, [&](CXType base) { return derives_from(base, owner, depth + 1); });
+        &widens);
+    return widens;
+}
+
+// The class the object of `call`, a call of `callee`, has as its dynamic type
+// where the call shows it: the class of a variable, a parameter or a member
+// that holds the object, which is then no base subobject of another
+// ([intro.object]), and the class a constructor or a destructor belongs to, of
+// the object it runs on ([class.cdtor]).
+std::optional<CXType> settled_class(CXCursor call, CXCursor callee, const Signature& signature) {
+    const std::expected<CallObject, std::string> object = call_object(call, callee);
+    if (!object.has_value()) {
+        return std::nullopt;
+    }
+    if (object->receiver && object->path.empty()) {
+        if (!signature.own_dynamic_type || !signature.receiver.has_value() ||
+            clang_equalCursors(object->declaration, signature.receiver->record) == 0) {
+            return std::nullopt;
+        }
+        return clang_getCanonicalType(clang_getCursorType(signature.receiver->record));
+    }
+    std::vector<CXCursor> named;
+    if (operator_form(call, callee)) {
+        named.push_back(clang_Cursor_getArgument(call, 0));
+    } else if (const std::vector<CXCursor> children = children_of(call);
+               !children.empty() && clang_getCursorKind(children.front()) == CXCursor_MemberRefExpr) {
+        named = children_of(children.front());
+        std::erase_if(named, [](CXCursor child) { return clang_isExpression(clang_getCursorKind(child)) == 0; });
+    }
+    if (named.size() != 1) {
+        return std::nullopt;
+    }
+    const CXCursor origin = bridge::beneath_upcasts(designated_object(named.front()));
+    if (!bridge::most_derived_object(origin)) {
+        return std::nullopt;
+    }
+    return clang_getCanonicalType(clang_getCursorType(origin));
 }
 
 } // namespace
 
+std::vector<CXCursor> overridden_destructors(CXCursor record) {
+    std::vector<CXCursor> found;
+    collect_overridden_destructors(clang_getCursorType(record), 0, found);
+    return found;
+}
+
 std::vector<CXCursor> overridden_of(CXCursor method) {
+    if (clang_getCursorKind(method) == CXCursor_Destructor) {
+        return overridden_destructors(clang_getCursorSemanticParent(method));
+    }
     std::vector<CXCursor> found;
     CXCursor* overridden = nullptr;
     unsigned count = 0;
@@ -99,7 +190,10 @@ DispatchIndex::DispatchIndex(CXCursor unit) {
         [](CXCursor cursor, CXCursor, CXClientData data) {
             auto& state = *static_cast<Visit*>(data);
             const CXCursorKind kind = clang_getCursorKind(cursor);
-            if (kind == CXCursor_CXXMethod && clang_CXXMethod_isVirtual(cursor) != 0) {
+            const bool program = clang_Location_isInSystemHeader(clang_getCursorLocation(cursor)) == 0;
+            const bool provided = kind == CXCursor_Destructor && program && !first_defaulted(cursor) &&
+                                  clang_CXXMethod_isDeleted(cursor) == 0;
+            if ((kind == CXCursor_CXXMethod || provided) && clang_CXXMethod_isVirtual(cursor) != 0) {
                 const CXCursor canonical = clang_getCanonicalCursor(cursor);
                 const std::string usr = usr_of(canonical);
                 if (!usr.empty() && state.seen.insert(usr).second) {
@@ -110,12 +204,17 @@ DispatchIndex::DispatchIndex(CXCursor unit) {
                     }
                 }
             }
+            if ((kind == CXCursor_StructDecl || kind == CXCursor_ClassDecl) && program &&
+                clang_isCursorDefinition(cursor) != 0 && !provided_destructor(cursor).has_value() &&
+                !overridden_destructors(cursor).empty() && generated_destructor_widens(cursor)) {
+                state.index->widening_destructors_.push_back(cursor);
+            }
             // A class template, or a class declared in one deriving from a
             // base its arguments decide, overrides in its specializations.
             const bool templated = kind == CXCursor_ClassTemplate ||
                                    kind == CXCursor_ClassTemplatePartialSpecialization || kind == CXCursor_StructDecl ||
                                    kind == CXCursor_ClassDecl;
-            if (templated && clang_Location_isInSystemHeader(clang_getCursorLocation(cursor)) == 0) {
+            if (templated && program) {
                 Template found{qualified_name_of(cursor), {}, {}};
                 for (const CXCursor child : children_of(cursor)) {
                     const CXCursorKind member = clang_getCursorKind(child);
@@ -239,16 +338,35 @@ std::expected<std::vector<std::string>, std::string> dispatch_of(CXCursor call, 
         return std::unexpected("a virtual call is not modeled here: it runs whichever override the object's "
                                "dynamic type selects (SPEC.md CLASS-016)");
     }
-    if (auto open = open_dispatch(callee)) {
-        return std::unexpected(*open);
+    // An object whose dynamic type the call shows runs the override of its
+    // class, whatever another unit declares.
+    const std::optional<CXType> settled = settled_class(call, callee, signature);
+    if (!settled.has_value()) {
+        if (auto open = open_dispatch(callee)) {
+            return std::unexpected(*open);
+        }
     }
     if (auto templated = signature.dispatch->templated_override(callee)) {
         return std::unexpected(*templated);
     }
-    const std::optional<std::vector<CXCursor>> overriders = signature.dispatch->overriders_of(callee);
+    std::optional<std::vector<CXCursor>> overriders = signature.dispatch->overriders_of(callee);
     if (!overriders.has_value()) {
         return std::unexpected("'" + qualified_name_of(callee) +
                                "' has more overrides than the proof resource limit allows a call to follow");
+    }
+    if (settled.has_value()) {
+        std::erase_if(*overriders, [&](CXCursor overrider) {
+            return !derives_from(*settled, usr_of(clang_getCanonicalCursor(clang_getCursorSemanticParent(overrider))),
+                                 0);
+        });
+        if (overriders->empty()) {
+            if (clang_CXXMethod_isPureVirtual(callee) != 0) {
+                return std::unexpected("the call runs pure virtual function '" + qualified_name_of(callee) +
+                                       "' on an object of its own class, which is undefined behavior (C++ "
+                                       "[class.abstract], SPEC.md CLASS-016)");
+            }
+            return std::vector<std::string>{};
+        }
     }
     // A function whose unsafe code may write what it is handed may write the
     // whole object it runs on, and storage of a derived class is no place a

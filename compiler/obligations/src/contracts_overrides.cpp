@@ -54,6 +54,13 @@ Obligation substitution(const Program& program, Origin origin, const vir::Functi
     return obligation;
 }
 
+// Whether `function` is a destructor, the one member whose own name begins with
+// `~` ([class.dtor]).
+bool is_destructor(const vir::Function& function) {
+    const std::size_t own = function.qualified_name.rfind("::~");
+    return own != std::string::npos && function.qualified_name.find("::", own + 2) == std::string::npos;
+}
+
 // The obligations checking `function` against `base`, one function it
 // overrides, whose contract `stated` states. Each is closed over the
 // override's own parameters. Base receiver leaves use the resolved subobject
@@ -97,7 +104,9 @@ std::expected<std::vector<Obligation>, Failure> against(const vir::Function& fun
             return refuse("the receiver's base subobject embedding is not injective");
         reached[index] = true;
     }
-    for (std::size_t index = 0; index < object; ++index) {
+    // A destructor ends the lifetime of every member, so none outlives it for a
+    // caller through the base to read.
+    for (std::size_t index = 0; index < object && !is_destructor(function); ++index) {
         if (!reached[index] && source::may_write(function.parameters[index].passing))
             return refuse("the override may write receiver storage not covered by the base contract");
     }

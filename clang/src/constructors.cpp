@@ -26,8 +26,8 @@
 // initialization first in the order C++ runs it (SPEC.md CONTRACT-011,
 // CLASS-004). What is refused here is construction whose semantics the receiver
 // model does not follow: a base or delegating initializer, a member whose class
-// runs a constructor of its own, a member the object's places do not cover, a
-// virtual call while the object's dynamic type is still the class's own (SPEC.md
+// runs a constructor of its own, a member the object's places do not cover, and
+// a call that may reach a pure virtual function of the class (SPEC.md
 // CLASS-015). An exception leaving the construction destroys what it constructed
 // (`BodyLowering::plan_unwinding`).
 namespace cppl::clangbridge::detail {
@@ -81,28 +81,6 @@ bool provides_constructor(CXType record) {
             return true;
         }
         if (kind == CXCursor_FunctionTemplate && clang_getTemplateCursorKind(member) == CXCursor_Constructor) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// Whether class type `record` is polymorphic: it or a base declares a virtual
-// function, so its dynamic type changes as each constructor in its hierarchy
-// runs. Past the depth bases are followed to, the answer is yes.
-bool polymorphic(CXType record, unsigned depth = 0) {
-    if (depth > kMaxPlaceDepth) {
-        return true;
-    }
-    const CXType canonical = clang_getCanonicalType(record);
-    for (const CXCursor member : children_of(clang_getCursorDefinition(clang_getTypeDeclaration(canonical)))) {
-        const CXCursorKind kind = clang_getCursorKind(member);
-        if ((kind == CXCursor_CXXMethod || kind == CXCursor_Destructor) && clang_CXXMethod_isVirtual(member) != 0) {
-            return true;
-        }
-    }
-    for (const CXCursor base : bases_of(canonical)) {
-        if (polymorphic(clang_getCursorType(base), depth + 1)) {
             return true;
         }
     }
@@ -209,36 +187,48 @@ bool takes_parameter(CXType written, const std::vector<Selection::Refinement>& k
            (source::is_sum(type.representation.kind) && type.representation.rejection.empty());
 }
 
-// What a constructor's definition runs that this implementation refuses,
-// wherever it stands in the definition.
+// What the definition of a constructor or a destructor runs that this
+// implementation refuses, wherever it stands in the definition. The object's
+// dynamic type is the definition's own class while it runs, so a virtual call
+// reaches that class's overrides (`dispatch_of`), and one reaching a pure
+// virtual function of the class is undefined ([class.abstract]). In an abstract
+// class any member call on the object, and any function handed it, may make one.
 struct Refused {
-    bool polymorphic = false;
+    bool abstract = false;
+    bool constructs = true;
     std::optional<std::string> reason;
 };
 
 CXChildVisitResult refuse_inside(CXCursor cursor, CXCursor, CXClientData data) {
     auto& refused = *static_cast<Refused*>(data);
+    if (!refused.abstract) {
+        return CXChildVisit_Break;
+    }
     const CXCursorKind kind = clang_getCursorKind(cursor);
-    // A member call on the object under construction runs while its dynamic
-    // type is the constructor's own class: a virtual call there runs that
-    // class's override, not the one a call through the object's eventual type
-    // would, and in a polymorphic class any member function may make one.
     const CXCursor callee = clang_getCursorReferenced(cursor);
+    const std::string object_of = std::string("the object it ") + (refused.constructs ? "constructs" : "destroys");
+    const std::string undefined = std::string(", whose class is abstract: a virtual call that reaches a pure virtual "
+                                              "function while the object is ") +
+                                  (refused.constructs ? "constructed" : "destroyed") +
+                                  " is undefined behavior (C++ [class.abstract], SPEC.md CLASS-015)";
     if (kind == CXCursor_CallExpr && clang_getCursorKind(callee) == CXCursor_CXXMethod &&
         clang_CXXMethod_isStatic(callee) == 0) {
         const std::expected<CallObject, std::string> object = call_object(cursor, callee);
-        const bool on_object = !object.has_value() || object->receiver;
-        if (on_object && clang_CXXMethod_isVirtual(callee) != 0) {
-            refused.reason = "it calls virtual function '" + qualified_name_of(callee) +
-                             "' on the object it constructs, whose dynamic type during construction is the "
-                             "constructor's own class, and that is not modeled (SPEC.md CLASS-015)";
+        if (!object.has_value() || (object->receiver && object->path.empty())) {
+            refused.reason =
+                std::string("it calls ") + (clang_CXXMethod_isVirtual(callee) != 0 ? "virtual" : "member") +
+                " function '" + qualified_name_of(callee) + "' on " + object_of + undefined;
             return CXChildVisit_Break;
         }
-        if (on_object && refused.polymorphic) {
-            refused.reason = "it calls member function '" + qualified_name_of(callee) +
-                             "' on the object it constructs, of a polymorphic class whose dynamic type during "
-                             "construction is not modeled (SPEC.md CLASS-015)";
-            return CXChildVisit_Break;
+    }
+    if (kind == CXCursor_CXXThisExpr) {
+        refused.reason = "it uses 'this' other than to name a member of " + object_of + undefined;
+        return CXChildVisit_Break;
+    }
+    if (kind == CXCursor_MemberRefExpr) {
+        const std::vector<CXCursor> children = children_of(cursor);
+        if (!children.empty() && original_this_record(children.front()).has_value()) {
+            return CXChildVisit_Continue;
         }
     }
     return CXChildVisit_Recurse;
@@ -297,10 +287,10 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
                                        "' in its mem-initializers, and the construction of a virtual base is not "
                                        "modeled (SPEC.md CONTRACT-011, CLASS-015)");
             if (kind != CXCursor_TypeRef || target.kind != CXType_Record || direct == bases.end() ||
-                polymorphic(target) || !bridge::base_positions(target, clang_getCursorType(record)) ||
-                index + 1 >= children.size() || clang_isExpression(clang_getCursorKind(children[index + 1])) == 0) {
-                return std::unexpected("its mem-initializers initialize what is not a direct, nonpolymorphic base "
-                                       "whose members the class holds as its own (SPEC.md CLASS-015, CLASS-019)");
+                !bridge::base_positions(target, clang_getCursorType(record)) || index + 1 >= children.size() ||
+                clang_isExpression(clang_getCursorKind(children[index + 1])) == 0) {
+                return std::unexpected("its mem-initializers initialize what is not a direct base whose members the "
+                                       "class holds as its own (SPEC.md CLASS-015, CLASS-019)");
             }
             const auto value = children[index + 1];
             const auto construction = provided_construction(value);
@@ -439,12 +429,11 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
                    "value-initialization";
         }
     }
-    Refused refused{polymorphic(record), std::nullopt};
+    Refused refused{clang_CXXRecord_isAbstract(receiver.record) != 0, /*constructs=*/true, std::nullopt};
     clang_visitChildren(definition, refuse_inside, &refused);
     // Default member expressions live in the class declaration, not the
     // constructor cursor. Scan the ones actually selected by C++ as well;
-    // otherwise a polymorphic initializer could bypass the construction-phase
-    // dispatch restriction or run an unsupported lifetime transition.
+    // otherwise an initializer could reach a pure virtual function of the class.
     for (const auto field : record_fields(record)) {
         // Delegation runs the target's selected initializers exactly once;
         // this constructor does not select its own defaults.
@@ -460,6 +449,16 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
         if (refuse_inside(*initializer, field, &refused) != CXChildVisit_Break)
             clang_visitChildren(*initializer, refuse_inside, &refused);
     }
+    return refused.reason;
+}
+
+std::optional<std::string> destructor_refusal(CXCursor destructor) {
+    const CXCursor definition = clang_getCursorDefinition(destructor);
+    if (clang_Cursor_isNull(definition) != 0) {
+        return std::nullopt;
+    }
+    Refused refused{clang_CXXRecord_isAbstract(enclosing_record(definition)) != 0, /*constructs=*/false, std::nullopt};
+    clang_visitChildren(definition, refuse_inside, &refused);
     return refused.reason;
 }
 

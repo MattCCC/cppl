@@ -1,10 +1,11 @@
 // SPEC: CLASS-015, CLASS-017
-// An override's object model follows only bases that hold no storage: one
-// whose base has data members is refused, and so stays a function a call
-// through the base cannot rely on.
+// An override whose base runs a copy constructor of its own is refused: the
+// base's members are not the derived object's as a copy of it would state them.
 namespace {
 
 struct Base {
+    Base() = default;
+    Base(const Base& other) : value(other.value) {}
     virtual ~Base() = default;
     unsigned value = 1u;
 

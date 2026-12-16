@@ -105,6 +105,7 @@ using detail::extract_formal;
 using detail::member_standing;
 using detail::MemberStanding;
 using detail::mixes_capabilities;
+using detail::overridden_destructors;
 using detail::overridden_of;
 using detail::parameters_of;
 using detail::passing_of;
@@ -601,6 +602,16 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         found.location = presumed_location(clang_getCursorLocation(canonical));
         result.overrides.push_back(std::move(found));
     }
+    for (const CXCursor& record : dispatch_index.widening_destructors()) {
+        Override found;
+        found.usr = take(clang_getCursorUSR(record));
+        for (const CXCursor overridden : overridden_destructors(record)) {
+            found.overridden.push_back(take(clang_getCursorUSR(overridden)));
+        }
+        found.qualified_name = qualified_name_of(record) + "::~" + take(clang_getCursorSpelling(record));
+        found.location = presumed_location(clang_getCursorLocation(record));
+        result.overrides.push_back(std::move(found));
+    }
     for (const auto& probe : request.selection.proposition_probes) {
         if (probe.shape.kind != source::ProjectionKind::Readable &&
             probe.shape.kind != source::ProjectionKind::Writable &&
@@ -729,7 +740,8 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         // not lowered as though it were verified without its object.
         const bool executable = std::ranges::find(request.selection.verified_offsets, function.analysis_offset) !=
                                 request.selection.verified_offsets.end();
-        if (clang_getCursorKind(cursor) == CXCursor_CXXMethod && clang_CXXMethod_isVirtual(cursor) != 0) {
+        if ((clang_getCursorKind(cursor) == CXCursor_CXXMethod || clang_getCursorKind(cursor) == CXCursor_Destructor) &&
+            clang_CXXMethod_isVirtual(cursor) != 0) {
             Function::Dispatch dispatch;
             dispatch.abstract = abstract_member(cursor);
             for (const CXCursor overridden : overridden_of(clang_getCanonicalCursor(cursor))) {
@@ -893,6 +905,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             Signature lowered{parameters_of(body_cursor), std::move(standing.receiver), !executable,
                               request.selection.refinements, executable ? &unsafe_effects : nullptr};
             lowered.dispatch = executable ? &dispatch_index : nullptr;
+            lowered.own_dynamic_type = constructor || function.destructed.has_value();
             lowered.ordered_assignment = orders_assignment(request.arguments);
             lowered.int_width = request.int_width;
             lowered.verified = executable ? &request.selection.verified_offsets : nullptr;

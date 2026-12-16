@@ -17,7 +17,9 @@ summary: >
   object's dynamic type owes the static type's precondition, supposes its
   postcondition and relies on every override's contract, and is admitted only
   where the unit sees every override: the function or its class is final, or
-  the class has internal linkage, and no class template may override it.
+  the class has internal linkage, and no class template may override it, or where
+  the call shows its object's dynamic type: a variable's, a parameter's or a
+  member's, or the class whose constructor or destructor runs on it.
   An override may write only what its base may and states a measure at most the
   base's, and recursion closed by dispatch descends against the function named.
   Memory capabilities on virtual functions are refused. The program erases with
@@ -109,6 +111,7 @@ interactions:
 tests:
   positive:
     - tests/fixtures/virtual_functions.cpp
+    - tests/fixtures/polymorphic_bases.cpp
     - tests/fixtures/equivalence/virtual_functions.cpp
     - tests/fixtures/subset/x059_virtual_call.cpp
     - tests/fixtures/subset/x146_virtual_function.cpp
@@ -125,6 +128,7 @@ tests:
     - tests/fixtures/negative/virtual_unsafe_override.cpp
     - tests/fixtures/negative/virtual_pointer_unreadable.cpp
     - tests/fixtures/negative/virtual_base_with_members.cpp
+    - tests/fixtures/negative/polymorphic_bases_claims.cpp
     - tests/fixtures/negative/virtual_effects.cpp
     - tests/fixtures/negative/virtual_dispatch_recursion.cpp
     - tests/fixtures/negative/methods_virtual_function.cpp

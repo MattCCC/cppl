@@ -17,8 +17,8 @@ summary: >
   destruction owes the precondition and reads each member. Members, array
   elements and bases are destroyed after the body, in C++ order, each as such a
   call. An object passed by value is destroyed by the function it is passed
-  to, which owes the precondition wherever it ends. Virtual destructors,
-  static locals, condition variables requiring destruction, temporaries, copies and explicit destructor calls are
+  to, which owes the precondition wherever it ends. A virtual destructor is checked
+  against each it overrides. A `delete`, static locals, condition variables requiring destruction, temporaries, copies and explicit destructor calls are
   refused. An exception leaving a local's scope runs its destructor at what the
   throwing statement may have written, before a handler or the function's
   exit. The program erases with every destructor unchanged.
@@ -51,6 +51,7 @@ rules:
   - CLASS-005
   - CLASS-015
   - CLASS-016
+  - CLASS-017
   - CLASS-020
   - STMT-008
   - DEFINEDBEHAVIOR-010

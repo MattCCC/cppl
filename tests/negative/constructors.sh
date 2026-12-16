@@ -272,9 +272,11 @@ refuse constructor_try_block \
     "constructor_try_block.cpp:9:5: note: its handlers catch the exceptions its body, and a constructor's mem-initializers, throw, and exception handlers are not modeled (SPEC.md EXCEPT-001, CLASS-015)"
 
 # SPEC: CLASS-006, CLASS-015
-# During construction the object's dynamic type is the constructor's class, so
-# a virtual call on it, or any member call in a polymorphic class, is refused.
+# During construction the object's dynamic type is the constructor's class.
+# Where that class is abstract, a virtual call on the object, or any member call,
+# may reach a pure virtual function, so it is refused.
+abstract="whose class is abstract: a virtual call that reaches a pure virtual function while the object is constructed is undefined behavior (C++ [class.abstract], SPEC.md CLASS-015)"
 refuse constructor_virtual_call \
-    "constructor_virtual_call.cpp:14:23: $unmodeled: it calls virtual function 'Meter::scale' on the object it constructs, whose dynamic type during construction is the constructor's own class, and that is not modeled (SPEC.md CLASS-015)"
+    "constructor_virtual_call.cpp:11:23: $unmodeled: it calls virtual function 'Meter::scale' on the object it constructs, $abstract"
 refuse constructor_polymorphic_member_call \
-    "constructor_polymorphic_member_call.cpp:19:23: $unmodeled: it calls member function 'Meter::doubled' on the object it constructs, of a polymorphic class whose dynamic type during construction is not modeled (SPEC.md CLASS-015)"
+    "constructor_polymorphic_member_call.cpp:16:23: $unmodeled: it calls member function 'Meter::doubled' on the object it constructs, $abstract"

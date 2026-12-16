@@ -105,7 +105,7 @@ refuse virtual_pointer_unreadable \
 
 # SPEC: CLASS-015, CLASS-017
 refuse virtual_base_with_members \
-    "virtual_base_with_members.cpp:19:23: error [unsupported-semantics]: verified member function 'Derived::get' is not verified by this implementation: its implicit object is not one this implementation models: its class has a base subobject '(anonymous namespace)::Base' with data members, whose storage the receiver model does not follow: its base '(anonymous namespace)::Base' declares a constructor, destructor or member template whose lifetime or instantiation semantics are not modeled through a base (SPEC.md CLASS-015)"
+    "virtual_base_with_members.cpp:20:23: error [unsupported-semantics]: verified member function 'Derived::get' is not verified by this implementation: its implicit object is not one this implementation models: its class has a base subobject '(anonymous namespace)::Base' with data members, whose storage the receiver model does not follow: its base '(anonymous namespace)::Base' declares a constructor, destructor or member template whose lifetime or instantiation semantics are not modeled through a base (SPEC.md CLASS-015)"
 
 # SPEC: CONTRACT-015, CLASS-018, CLASS-021, TERMINATION-006, INTERACT-036, INTERACT-037
 # An override may write no more than the function it overrides may, and states a
@@ -131,3 +131,22 @@ refuse virtual_dispatch_recursion \
     "virtual_dispatch_recursion.cpp:34:12: note: a recursive call dispatched on the object's dynamic type is verified only where each override it may run states a measure checked to be at most that of the function it names (SPEC.md TERMINATION-007, CLASS-021)" \
     "virtual_dispatch_recursion.cpp:34:12: error [proof-failure]: the termination of verified function 'walk' is not established: it calls 'Node::size', which reaches it again, and it states no measure" \
     "virtual_dispatch_recursion.cpp:27:16: error [proof-failure]: the termination of verified function 'Pair::size' is not established: it calls 'walk', which reaches it again, and it states no measure"
+
+# SPEC: CLASS-005, CLASS-015, CLASS-016, CLASS-017, CLASS-020, CONTRACT-014
+# A call that may reach a pure virtual function while an object of an abstract
+# class is constructed or destroyed, a virtual destructor that requires more
+# than the one it overrides, past a generated one too, one nothing verifies, a
+# generated one that runs a member's beside it, and an unmet destruction.
+claims="polymorphic_bases_claims.cpp"
+reaches="whose class is abstract: a virtual call that reaches a pure virtual function while the object is"
+undefined="is undefined behavior (C++ [class.abstract], SPEC.md CLASS-015)"
+requires="its precondition is not shown to follow from the overridden function's"
+refuse polymorphic_bases_claims \
+    "$claims:19:23: error [unsupported-semantics]: verified constructor 'Named::Named' is not verified by this implementation: it calls member function 'Named::label' on the object it constructs, $reaches constructed $undefined" \
+    "$claims:33:22: error [unsupported-semantics]: verified destructor 'Closing::~Closing' is not verified by this implementation: it calls virtual function 'Closing::sides' on the object it destroys, $reaches destroyed $undefined" \
+    "$claims:46:23: error [unsupported-semantics]: verified constructor 'Handing::Handing' is not verified by this implementation: it uses 'this' other than to name a member of the object it constructs, $reaches constructed $undefined" \
+    "$claims:78:9: error [kernel-rejection]: override 'Strict::~Strict' requires more than 'Keeper::~Keeper', which it overrides: $requires" \
+    "$claims:86:9: error [kernel-rejection]: override 'Last::~Last' requires more than 'Keeper::~Keeper', which it overrides: $requires" \
+    "$claims:91:5: error [unsupported-semantics]: 'Loose::~Loose' overrides verified function 'Keeper::~Keeper' and is not verified" \
+    "$claims:94:8: error [unsupported-semantics]: 'Wide::~Wide' overrides verified function 'Keeper::~Keeper' and is not verified" \
+    "$claims:117:5: error [kernel-rejection]: call-site precondition for 'left -> Sound::~Sound' is not proven"
