@@ -27,6 +27,7 @@
 #include <optional>
 #include <ranges>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -441,6 +442,128 @@ kernel::Term abstract_occurrences(const kernel::Term& term, const kernel::Term& 
     return term;
 }
 
+// Whether `available` is `goal` once the terms each equality in them compares
+// are normalized, the two being alike in every other respect: definitional
+// conversion of a proposition (SPEC.md 7.1, 15.6.2).
+bool alike(const kernel::Context& context, const kernel::Proposition& available, const kernel::Proposition& goal,
+           std::size_t& remaining, unsigned depth) {
+    if (available == goal)
+        return true;
+    if (depth > 64 || remaining == 0)
+        return false;
+    --remaining;
+    const auto beneath = [&](const kernel::Proposition& from, const kernel::Proposition& to) {
+        return alike(context, from, to, remaining, depth + 1);
+    };
+    return std::visit(
+        [&](const auto& from) {
+            using Node = std::decay_t<decltype(from)>;
+            const auto* to = std::get_if<Node>(&goal.node);
+            if (to == nullptr)
+                return false;
+            if constexpr (std::is_same_v<Node, kernel::Eq>) {
+                const auto agree = [&](const kernel::Term& one, const kernel::Term& other) {
+                    const auto left = kernel::normalize(context, one, kernel::CoreLimits{});
+                    const auto right = kernel::normalize(context, other, kernel::CoreLimits{});
+                    return left && right && *left == *right;
+                };
+                return from.type == to->type && agree(from.lhs, to->lhs) && agree(from.rhs, to->rhs);
+            } else if constexpr (std::is_same_v<Node, kernel::Implies>) {
+                return beneath(*from.premise, *to->premise) && beneath(*from.conclusion, *to->conclusion);
+            } else if constexpr (std::is_same_v<Node, kernel::And> || std::is_same_v<Node, kernel::Or>) {
+                return beneath(*from.left, *to->left) && beneath(*from.right, *to->right);
+            } else if constexpr (std::is_same_v<Node, kernel::Forall> || std::is_same_v<Node, kernel::Exists>) {
+                return from.binder == to->binder && beneath(*from.body, *to->body);
+            } else {
+                return true;
+            }
+        },
+        available.node);
+}
+
+// Definitional conversion is derived from the existing equality rule. Both
+// conversions are explicit reflexivity evidence, checked independently by the
+// kernel; normalization in the producer merely chooses when to offer them.
+kernel::ProofTerm convert_equality(const kernel::Eq* from, const kernel::Eq* to, kernel::ProofTerm evidence) {
+    const auto hole = kernel::Term::variable(kernel::VarIndex{0});
+    auto right = kernel::ProofTerm::equality_elimination(
+        to->type, to->rhs, from->rhs, kernel::Proposition::equality(to->type, kernel::shift(from->lhs, 1), hole),
+        kernel::ProofTerm::reflexivity(), std::move(evidence));
+    return kernel::ProofTerm::equality_elimination(
+        to->type, to->lhs, from->lhs, kernel::Proposition::equality(to->type, hole, kernel::shift(to->rhs, 1)),
+        kernel::ProofTerm::reflexivity(), std::move(right));
+}
+
+// Evidence for `from -> to`, which names no premise but its own, so it stands
+// beneath whatever is in scope.
+kernel::ProofTerm conversion(const kernel::Proposition& from, const kernel::Proposition& to);
+
+// Evidence for `to` from evidence for `from`.
+kernel::ProofTerm through_conversion(const kernel::Proposition& from, const kernel::Proposition& to,
+                                     kernel::ProofTerm evidence) {
+    if (from == to)
+        return evidence;
+    const auto* stated = std::get_if<kernel::Eq>(&from.node);
+    const auto* wanted = std::get_if<kernel::Eq>(&to.node);
+    if (stated != nullptr && wanted != nullptr)
+        return convert_equality(stated, wanted, std::move(evidence));
+    return kernel::ProofTerm::implication_elimination(kernel::Proposition::implication(from, to), conversion(from, to),
+                                                      std::move(evidence));
+}
+
+kernel::ProofTerm conversion(const kernel::Proposition& from, const kernel::Proposition& to) {
+    using Evidence = kernel::ProofTerm;
+    const auto premise = [](std::uint32_t index) {
+        return Evidence::hypothesis(kernel::HypothesisIndex{index});
+    };
+    const auto here = kernel::Term::variable(kernel::VarIndex{0});
+    const auto body = [&]() -> Evidence {
+        if (const auto* stated = std::get_if<kernel::Implies>(&from.node)) {
+            const auto& wanted = std::get<kernel::Implies>(to.node);
+            auto supposed = through_conversion(*wanted.premise, *stated->premise, premise(0));
+            auto concluded = Evidence::implication_elimination(from, premise(1), std::move(supposed));
+            return Evidence::implication_introduction(
+                *wanted.premise, through_conversion(*stated->conclusion, *wanted.conclusion, std::move(concluded)));
+        }
+        if (const auto* stated = std::get_if<kernel::And>(&from.node)) {
+            const auto& wanted = std::get<kernel::And>(to.node);
+            return Evidence::conjunction_introduction(
+                through_conversion(*stated->left, *wanted.left,
+                                   Evidence::conjunction_elimination(from, premise(0), false)),
+                through_conversion(*stated->right, *wanted.right,
+                                   Evidence::conjunction_elimination(from, premise(0), true)));
+        }
+        if (const auto* stated = std::get_if<kernel::Or>(&from.node)) {
+            const auto& wanted = std::get<kernel::Or>(to.node);
+            const auto side = [&](const kernel::Proposition& one, const kernel::Proposition& other, bool right) {
+                return Evidence::implication_introduction(
+                    one, Evidence::disjunction_introduction(through_conversion(one, other, premise(0)), right));
+            };
+            return Evidence::disjunction_elimination(from, premise(0), side(*stated->left, *wanted.left, false),
+                                                     side(*stated->right, *wanted.right, true));
+        }
+        if (const auto* stated = std::get_if<kernel::Forall>(&from.node)) {
+            const auto& wanted = std::get<kernel::Forall>(to.node);
+            return Evidence::forall_introduction(
+                wanted.binder,
+                through_conversion(*stated->body, *wanted.body,
+                                   Evidence::forall_elimination(kernel::shift(from, 1), premise(0), here)));
+        }
+        if (const auto* stated = std::get_if<kernel::Exists>(&from.node)) {
+            const auto& wanted = std::get<kernel::Exists>(to.node);
+            auto witnessed =
+                Evidence::existential_introduction(wanted.binder, here, kernel::shift(*wanted.body, 1, 1),
+                                                   through_conversion(*stated->body, *wanted.body, premise(0)));
+            return Evidence::existential_elimination(
+                from, premise(0),
+                Evidence::forall_introduction(stated->binder,
+                                              Evidence::implication_introduction(*stated->body, std::move(witnessed))));
+        }
+        return premise(0);
+    };
+    return Evidence::implication_introduction(from, body());
+}
+
 } // namespace
 
 namespace detail::generation {
@@ -473,49 +596,29 @@ kernel::ProofTerm quantify(const std::vector<kernel::Type>& binders, kernel::Pro
     return term;
 }
 
+bool convertible(const kernel::Context& context, const kernel::Proposition& available,
+                 const kernel::Proposition& goal) {
+    std::size_t remaining = 4096;
+    return alike(context, available, goal, remaining, 0);
+}
+
+kernel::ProofTerm converted(const kernel::Proposition& available, const kernel::Proposition& goal,
+                            kernel::ProofTerm evidence) {
+    return through_conversion(available, goal, std::move(evidence));
+}
+
 // How many premises stand between a statement's evidence and the goal.
 //
 // Deciding this needs the two propositions and nothing else, so it is settled
 // before any statement is consumed to discharge them. `exact` offers the goal
 // itself and so discharges nothing: peeling a premise is what `apply` means.
-bool convertible_equality(const kernel::Context& context, const kernel::Proposition& available,
-                          const kernel::Proposition& goal) {
-    const auto* from = std::get_if<kernel::Eq>(&available.node);
-    const auto* to = std::get_if<kernel::Eq>(&goal.node);
-    if (from == nullptr || to == nullptr || !(from->type == to->type))
-        return false;
-    const auto left_from = kernel::normalize(context, from->lhs, kernel::CoreLimits{});
-    const auto left_to = kernel::normalize(context, to->lhs, kernel::CoreLimits{});
-    const auto right_from = kernel::normalize(context, from->rhs, kernel::CoreLimits{});
-    const auto right_to = kernel::normalize(context, to->rhs, kernel::CoreLimits{});
-    return left_from && left_to && right_from && right_to && *left_from == *left_to && *right_from == *right_to;
-}
-
-// Definitional conversion is derived from the existing equality rule. Both
-// conversions are explicit reflexivity evidence, checked independently by the
-// kernel; normalization in the producer merely chooses when to offer them.
-kernel::ProofTerm convert_equality(const kernel::Proposition& available, const kernel::Proposition& goal,
-                                   kernel::ProofTerm evidence) {
-    const auto* from = std::get_if<kernel::Eq>(&available.node);
-    const auto* to = std::get_if<kernel::Eq>(&goal.node);
-    if (available == goal || from == nullptr || to == nullptr || !(from->type == to->type))
-        return evidence;
-    const auto hole = kernel::Term::variable(kernel::VarIndex{0});
-    auto right = kernel::ProofTerm::equality_elimination(
-        to->type, to->rhs, from->rhs, kernel::Proposition::equality(to->type, kernel::shift(from->lhs, 1), hole),
-        kernel::ProofTerm::reflexivity(), std::move(evidence));
-    return kernel::ProofTerm::equality_elimination(
-        to->type, to->lhs, from->lhs, kernel::Proposition::equality(to->type, hole, kernel::shift(to->rhs, 1)),
-        kernel::ProofTerm::reflexivity(), std::move(right));
-}
-
 std::optional<std::size_t> premises_before_the_goal(const kernel::Context& context,
                                                     const kernel::Proposition& available,
                                                     const kernel::Proposition& goal, bool exact, std::string& reason,
                                                     bool partial) {
     if (exact) {
-        return available == goal || convertible_equality(context, available, goal) ? std::optional<std::size_t>{0}
-                                                                                   : std::nullopt;
+        return available == goal || convertible(context, available, goal) ? std::optional<std::size_t>{0}
+                                                                          : std::nullopt;
     }
 
     const kernel::Proposition* current = &available;

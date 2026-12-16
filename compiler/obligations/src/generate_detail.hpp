@@ -191,11 +191,13 @@ std::optional<kernel::Proposition> make_rewrite_context(const kernel::Propositio
 
 kernel::ProofTerm quantify(const std::vector<kernel::Type>& binders, kernel::ProofTerm term);
 
-bool convertible_equality(const kernel::Context& context, const kernel::Proposition& available,
-                          const kernel::Proposition& goal);
+// Definitional conversion of a proposition (SPEC.md 15.6.2): `available` is
+// `goal` once the terms their equalities compare are normalized, and evidence
+// for the first becomes evidence for the second.
+bool convertible(const kernel::Context& context, const kernel::Proposition& available, const kernel::Proposition& goal);
 
-kernel::ProofTerm convert_equality(const kernel::Proposition& available, const kernel::Proposition& goal,
-                                   kernel::ProofTerm evidence);
+kernel::ProofTerm converted(const kernel::Proposition& available, const kernel::Proposition& goal,
+                            kernel::ProofTerm evidence);
 
 // With `partial`, the definedness an implication owes in front of itself counts
 // as one step towards the goal too.
