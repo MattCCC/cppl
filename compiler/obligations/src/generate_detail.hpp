@@ -112,8 +112,15 @@ class TermLowering {
 std::expected<kernel::Proposition, Failure> lower_proposition(const vir::Expr& expression, const Program& program,
                                                               const DefinitionMap& definitions,
                                                               std::size_t parameter_count);
+// What a proposition states where every operation it evaluates is defined, and
+// what that requires; stating it states both.
+std::expected<kernel::Proposition, Failure> lower_truth(const vir::Expr& expression, const Program& program,
+                                                        const DefinitionMap& definitions, std::size_t parameter_count);
 std::expected<std::optional<kernel::Proposition>, Failure> lower_proposition_requirements(
     const vir::Expr& expression, const Program& program, const DefinitionMap& definitions, std::size_t parameter_count);
+// Whether stating `expression` owes a definedness condition of its own.
+bool owes_definedness(const Program& program, const DefinitionMap& definitions, const vir::Expr& expression,
+                      std::size_t parameter_count);
 std::expected<kernel::Proposition, Failure> range_dependent_parameters(
     const Program& program, const DefinitionMap& definitions, const std::vector<vir::Parameter>& parameters,
     const std::vector<vir::Expr>& memberships, kernel::Proposition body, bool reuse_existing = false);
@@ -188,9 +195,12 @@ bool convertible_equality(const kernel::Context& context, const kernel::Proposit
 kernel::ProofTerm convert_equality(const kernel::Proposition& available, const kernel::Proposition& goal,
                                    kernel::ProofTerm evidence);
 
+// With `partial`, the definedness an implication owes in front of itself counts
+// as one step towards the goal too.
 std::optional<std::size_t> premises_before_the_goal(const kernel::Context& context,
                                                     const kernel::Proposition& available,
-                                                    const kernel::Proposition& goal, bool exact, std::string& reason);
+                                                    const kernel::Proposition& goal, bool exact, std::string& reason,
+                                                    bool partial = false);
 
 // A proof body under lowering: the evidence already built for the proofs it
 // names, the premises standing in scope, and how far through the statement
@@ -240,7 +250,21 @@ struct Body {
     // Where `induction x;` asks for evidence for each of its cases (SPEC.md
     // INDUCT-005). Absent, the short form is refused rather than guessed.
     const CaseAutomation* automation = nullptr;
+
+    // Every verification type with a membership the unit's laws and proofs
+    // range over (`ranged_types`).
+    const std::vector<vir::Type>* ranged = nullptr;
+
+    // Whether what this body proves owes the definedness of an operation it
+    // evaluates (`owes_definedness`).
+    bool partial = false;
 };
+
+// The premises standing in a body that no statement has named. A case or an
+// induction supplies an unnamed one; a range is the membership a goal supposes
+// of a variable it quantifies over. An `assume` names either.
+inline constexpr std::uint32_t kUnnamed = std::numeric_limits<std::uint32_t>::max();
+inline constexpr std::uint32_t kRange = kUnnamed - 1;
 
 // Introduces binders in front of everything a body stands under, for as long as
 // this lives: its depth, its binder types, and every premise already standing,
@@ -282,6 +306,39 @@ class Underneath {
 };
 
 std::optional<kernel::ProofTerm> prove(Body& body, const kernel::Proposition& goal, diagnostics::Engine& engine);
+
+// A term a membership may be stated of, with its type.
+struct Candidate {
+    kernel::Type type;
+    kernel::Term term;
+};
+
+// A goal beneath the quantifiers it leads with and the memberships it supposes
+// of what they range over.
+struct Opened {
+    std::vector<kernel::Type> binders = {};
+    std::vector<kernel::Proposition> memberships = {};
+    const kernel::Proposition* inner = nullptr;      // beneath the quantifiers
+    const kernel::Proposition* conclusion = nullptr; // beneath the memberships too
+};
+
+// Defined in generate_ranges.cpp.
+std::vector<vir::Type> ranged_types(const vir::Module& module);
+const vir::Type* membership_stated(const Body& body, const kernel::Proposition& premise,
+                                   const std::vector<Candidate>& candidates);
+// The same, where a statement cannot spell the membership because it quantifies
+// over a collection's keys.
+const vir::Type* unspelled_membership(const Body& body, const kernel::Proposition& premise,
+                                      const std::vector<Candidate>& candidates);
+// The variables in scope and the values of `arguments`, where they have one.
+std::vector<Candidate> candidates_of(const Body& body, const std::vector<vir::Expr>& arguments);
+Opened open_ranges(const Body& body, const kernel::Proposition& goal);
+std::optional<kernel::ProofTerm> established_here(const Body& body, const kernel::Proposition& premise);
+// `state` with the memberships it owes of `arguments` established in front of
+// what it states, and beyond the definedness it states beside that, until what
+// is left is what `reached` accepts.
+std::optional<Instantiation> at_members(const Body& body, const std::vector<Candidate>& arguments, Instantiation state,
+                                        const std::function<bool(const kernel::Proposition&)>& reached);
 
 // Defined in generate_proofs.cpp.
 std::optional<Instantiation> named_evidence(const Body& body, const vir::ProofStep& step,

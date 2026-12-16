@@ -82,6 +82,7 @@ implementation:
     - compiler/obligations/src/contracts_membership.cpp
     - compiler/obligations/src/generate_propositions.cpp
     - compiler/obligations/src/math_collections.hpp
+    - compiler/obligations/src/generate_ranges.cpp
   automation:
     - compiler/automation/src/arithmetic.cpp
 
@@ -96,6 +97,7 @@ tests:
   positive:
     - tests/fixtures/integer_domains.cpp
     - tests/fixtures/equivalence/integer_domains.cpp
+    - tests/fixtures/collection_proofs.cpp
     - tests/fixtures/mathematical_collections.cpp
     - tests/fixtures/refinement_collection_membership.cpp
     - tests/fixtures/collection_laws.cpp
@@ -121,6 +123,8 @@ tests:
     - tests/fixtures/negative/domain_sequence_unchecked_at.cpp
     - tests/fixtures/negative/domain_map_unchecked_at.cpp
     - tests/fixtures/negative/domain_collection_runtime.cpp
+    - tests/fixtures/negative/domain_collection_structure.cpp
+    - tests/fixtures/negative/collection_proofs_claims.cpp
     - tests/fixtures/negative/domain_refined_key.cpp
     - tests/fixtures/negative/domain_refined_value.cpp
     - tests/fixtures/negative/domain_unknown_spelling.cpp

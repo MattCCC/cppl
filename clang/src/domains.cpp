@@ -58,6 +58,22 @@ std::string domain_spelling(bool natural) {
     return natural ? "@N" : "@Z";
 }
 
+// The same for a collection: its family over its type arguments, each by the
+// name it is written with.
+std::string collection_spelling(source::MathDomain family, const std::vector<Type>& arguments) {
+    std::string spelled = family == source::MathDomain::Sequence ? "@Seq<"
+                          : family == source::MathDomain::Set    ? "@Set<"
+                                                                 : "@Map<";
+    for (std::size_t index = 0; index < arguments.size(); ++index) {
+        const Type& argument = arguments[index];
+        spelled += index == 0 ? "" : ", ";
+        spelled += !argument.refinements.empty()                                  ? argument.refinements.front().name
+                   : source::is_math_collection(argument.representation.identity) ? argument.representation.name
+                                                                                  : argument.spelling;
+    }
+    return spelled + ">";
+}
+
 std::optional<bool> domain_of_cursor_type(CXCursor cursor) {
     return mathematical_domain(clang_getCanonicalType(clang_getCursorType(cursor)));
 }
@@ -479,7 +495,7 @@ std::optional<Type> collection_type(CXType written, unsigned depth, const std::v
     Type result;
     result.kind = TypeKind::Value;
     result.spelling = take(clang_getTypeSpelling(canonical));
-    result.representation.name = result.spelling;
+    result.representation.name = collection_spelling(family, arguments);
     if (family == source::MathDomain::Sequence) {
         result.representation.identity = std::string(source::kMathSequence) + usr;
         result.projections = {domain_type(true), lookup_type(domain_type(true), std::move(arguments[0]))};

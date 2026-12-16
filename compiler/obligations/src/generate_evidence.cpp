@@ -511,7 +511,8 @@ kernel::ProofTerm convert_equality(const kernel::Proposition& available, const k
 
 std::optional<std::size_t> premises_before_the_goal(const kernel::Context& context,
                                                     const kernel::Proposition& available,
-                                                    const kernel::Proposition& goal, bool exact, std::string& reason) {
+                                                    const kernel::Proposition& goal, bool exact, std::string& reason,
+                                                    bool partial) {
     if (exact) {
         return available == goal || convertible_equality(context, available, goal) ? std::optional<std::size_t>{0}
                                                                                    : std::nullopt;
@@ -523,11 +524,13 @@ std::optional<std::size_t> premises_before_the_goal(const kernel::Context& conte
         if (conclusion_is_applicable(*current, goal, reason)) {
             return discharged;
         }
-        const auto* implication = std::get_if<kernel::Implies>(&current->node);
-        if (implication == nullptr) {
+        if (const auto* implication = std::get_if<kernel::Implies>(&current->node)) {
+            current = &*implication->conclusion;
+        } else if (const auto* owed = std::get_if<kernel::And>(&current->node); partial && owed != nullptr) {
+            current = &*owed->right;
+        } else {
             return std::nullopt;
         }
-        current = &*implication->conclusion;
         ++discharged;
     }
 }
