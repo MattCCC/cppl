@@ -259,6 +259,7 @@ struct Table {
     k::IntType type;
     k::Term subject;
     bool ranged = false;
+    bool compares = false;
     std::vector<k::Wide> values;
     std::set<std::uint32_t> stated;
     std::set<std::uint32_t> read;
@@ -291,17 +292,22 @@ std::optional<Table> table_in(const Scope& available, bool ranged) {
         auto table = std::ranges::find_if(
             tables, [&](const Table& known) { return known.type == found->type && known.subject == found->subject; });
         if (table == tables.end()) {
-            tables.push_back(Table{found->type, found->subject, ranged, {}, {}, {}});
+            tables.push_back(Table{found->type, found->subject, ranged, false, {}, {}, {}});
             table = std::prev(tables.end());
         }
         for (const Bound& bound : found->bounds) {
             offer_value(*table, bound.at);
+            table->compares = table->compares || !bound.equality || !bound.holds;
             if (ranged && bound.equality) {
                 offer_value(*table, bound.at - 1);
             }
         }
     }
     for (Table& table : tables) {
+        // Premises that only equate the subject are the cases of the table that is not ranged.
+        if (ranged && !table.compares) {
+            continue;
+        }
         if (table.values.size() < 2 || table.values.size() > kMaxTableValues) {
             continue;
         }
