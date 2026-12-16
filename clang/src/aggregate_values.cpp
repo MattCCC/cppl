@@ -38,11 +38,6 @@ using bridge::strip_parens;
 using bridge::take;
 using bridge::unsupported_expression;
 
-namespace {
-
-// Whether this body tracks a place strictly inside the object `declaration`
-// designates at `prefix`: the object is then storage of one place per scalar
-// leaf rather than one place of its own.
 bool tracked_inside(const Locals& locals, CXCursor declaration, const std::vector<PlaceStep>& prefix) {
     return std::ranges::any_of(locals, [&](const Local& entry) {
         return !entry.is_deref() && !entry.referent.has_value() && !entry.binder.has_value() &&
@@ -50,6 +45,8 @@ bool tracked_inside(const Locals& locals, CXCursor declaration, const std::vecto
                std::equal(prefix.begin(), prefix.end(), entry.path.begin());
     });
 }
+
+namespace {
 
 // How a member or an element of `whole` named `name` is written.
 std::string member_spelling(const std::string& whole, const std::string& name, bool element) {

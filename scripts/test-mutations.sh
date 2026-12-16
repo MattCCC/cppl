@@ -1243,6 +1243,8 @@ lambda-explicit-copy	clang/src/closures.cpp	if (!reference) {	if (false) {	^(e2e
 lambda-default-copy	clang/src/closures.cpp	if (default_copy == offset_of(clang_getCursorLocation(copy)) &&	if (false &&	^(e2e_lambdas|negative_lambdas)$
 lambda-escape-refused	clang/src/closures.cpp	state.escaped = cursor;	(void)cursor;	^negative_lambdas$
 lambda-escape-call-object	clang/src/closures.cpp	state.calls.push_back(strip_parens(clang_Cursor_getArgument(cursor, 0)));	(void)0;	^e2e_lambdas$
+lambda-written-parameter-copy-refused	clang/src/closure_lowering.cpp	signature.position_of(variable).has_value() && !aggregates::tracked_inside(declaring, variable, {})) {	signature.position_of(variable).has_value()) {	^negative_lambdas$
+lambda-written-parameter-copy-at-call	clang/src/closure_lowering.cpp	!find_local(locals, variable).has_value() && !aggregates::tracked_inside(locals, variable, {})) {	!find_local(locals, variable).has_value()) {	^negative_lambdas$
 lambda-unsafe-named-refused	clang/src/closure_lowering.cpp	if (named_declarations(block).contains(clang_hashCursor(declaration))) {	if (false) {	^negative_lambdas$
 lambda-reach-reference-writes	clang/src/closures.cpp	state.reach.named.push_back(declaration);	(void)declaration;	^negative_lambdas$
 lambda-reach-unbounded	clang/src/closures.cpp	state.reach.unnamed = true;	state.reach.unnamed = false;	^negative_lambdas$
