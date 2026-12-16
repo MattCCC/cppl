@@ -1,5 +1,6 @@
 #include "cppl/obligations/status.hpp"
 
+#include "available.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
@@ -12,9 +13,7 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <deque>
-#include <limits>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -163,12 +162,8 @@ bool Program::proof_refused(const Obligation& obligation) const {
 
 namespace {
 
-// A premise supposed on the way into a goal, with the number of binders that
-// stood over it at the time.
-struct Supposed {
-    kernel::Proposition proposition;
-    std::size_t binders = 0;
-};
+using detail::Available;
+using detail::Supposed;
 
 // How a candidate is shaped where the goal or the premises leave a choice. It
 // selects a shape; it never decides that a proposition holds, and every shape it
@@ -186,114 +181,6 @@ struct Shaping {
     // the order it is built and refuses this one there, so what would stand
     // after that goal is not built: n disjunctive premises have 2^n branches.
     bool stuck = false;
-};
-
-// Everything the supposed premises make available at one depth, innermost
-// premise first, then what their implications offer. Each entry states how its
-// evidence is reached; only the evidence a candidate uses is built.
-class Available {
-  public:
-    Available(const std::deque<Supposed>& supposed, std::size_t binders) {
-        for (std::size_t position = supposed.size(); position > 0; --position) {
-            const Supposed& entry = supposed[position - 1];
-            const kernel::Proposition* proposition = &entry.proposition;
-            if (entry.binders != binders) {
-                proposition = &shifted_.emplace_back(
-                    kernel::shift(entry.proposition, static_cast<std::uint32_t>(binders - entry.binders)));
-            }
-            reachable({proposition, Reached::Supposed, supposed.size() - position, 0});
-        }
-        chain();
-    }
-
-    [[nodiscard]] std::size_t size() const {
-        return entries_.size();
-    }
-    [[nodiscard]] const kernel::Proposition& operator[](std::size_t index) const {
-        return *entries_[index].proposition;
-    }
-    [[nodiscard]] std::optional<std::size_t> find(const kernel::Proposition& proposition, std::size_t from = 0) const {
-        for (std::size_t index = from; index < entries_.size(); ++index) {
-            if (*entries_[index].proposition == proposition) {
-                return index;
-            }
-        }
-        return std::nullopt;
-    }
-    [[nodiscard]] kernel::ProofTerm evidence(std::size_t index) const {
-        const Entry& entry = entries_[index];
-        switch (entry.reached) {
-            case Reached::Supposed:
-                return kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{static_cast<std::uint32_t>(entry.from)});
-            case Reached::Left:
-            case Reached::Right:
-                return kernel::ProofTerm::conjunction_elimination(
-                    *entries_[entry.from].proposition, evidence(entry.from), entry.reached == Reached::Right);
-            case Reached::Concluded:
-                break;
-        }
-        return kernel::ProofTerm::implication_elimination(*entries_[entry.from].proposition, evidence(entry.from),
-                                                          evidence(entry.premise));
-    }
-
-  private:
-    enum class Reached : std::uint8_t { Supposed, Left, Right, Concluded };
-    struct Entry {
-        const kernel::Proposition* proposition = nullptr;
-        Reached reached = Reached::Supposed;
-        // The hypothesis supposed, or the entry this one was reached from.
-        std::size_t from = 0;
-        std::size_t premise = 0;
-    };
-
-    // A conjunction offers itself and, by conjunction elimination, what each of
-    // its sides offers in turn.
-    //
-    // A disjunction offers only itself: neither side follows from it. Using one
-    // is the case analysis below.
-    void reachable(const Entry& entry) {
-        const std::size_t index = entries_.size();
-        entries_.push_back(entry);
-        if (const auto* conjunction = std::get_if<kernel::And>(&entry.proposition->node)) {
-            reachable({&*conjunction->left, Reached::Left, index, 0});
-            reachable({&*conjunction->right, Reached::Right, index, 0});
-        }
-    }
-
-    // An implication available here offers its conclusion wherever its premise is
-    // available too, by implication elimination: the postcondition of a verified
-    // call or of a validation relating a Boolean result to a proposition, used with
-    // the path's fact about that result (SPEC.md RUNTIMECHECK-006,
-    // RUNTIMECHECK-011). The premise must be available exactly as stated; nothing
-    // is searched for. Each implication is used at most once, so this terminates,
-    // and the conclusions are offered after everything the premises offered.
-    void chain() {
-        // How many entries each implication has been looked for among, or all
-        // there will ever be once it is used.
-        constexpr std::size_t kUsed = std::numeric_limits<std::size_t>::max();
-        std::vector<std::size_t> searched(entries_.size(), 0);
-        for (bool progress = true; progress;) {
-            progress = false;
-            for (std::size_t index = 0; index < entries_.size(); ++index) {
-                searched.resize(entries_.size(), 0);
-                const auto* implication = std::get_if<kernel::Implies>(&entries_[index].proposition->node);
-                if (implication == nullptr || searched[index] == kUsed) {
-                    continue;
-                }
-                const auto premise = find(*implication->premise, searched[index]);
-                if (!premise) {
-                    searched[index] = entries_.size();
-                    continue;
-                }
-                searched[index] = kUsed;
-                reachable({&*implication->conclusion, Reached::Concluded, index, *premise});
-                progress = true;
-            }
-        }
-    }
-
-    std::deque<kernel::Proposition> shifted_;
-    std::vector<Entry> entries_;
 };
 
 // Reflexivity, the evidence left for a goal nothing above closes, and whether
