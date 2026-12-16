@@ -3,6 +3,7 @@
 # documents, which links nothing of the compiler
 # but the digest (tests/architecture/devtools_boundary.sh).
 add_library(cppl_devtools STATIC
+    src/benchmark.cpp
     src/compiler.cpp
     src/doctor.cpp
     src/files.cpp
