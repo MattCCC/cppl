@@ -12,6 +12,7 @@ Two gates check what such a proof cannot establish about itself:
 
 Neither gate proves the correspondence. Both are deterministic, need only Rocq,
 the host compiler, bash and awk, and fail when an input or a result is missing.
+`make ci-native-kernel` runs both, and the mutation tests of section 3.
 
 ## 1. Semantics gate
 

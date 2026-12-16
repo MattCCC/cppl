@@ -204,6 +204,23 @@ domains. The generated Coq checks compare the complete snapshots against
 independent model enumerations, including refusals. A native success count or
 byte-identical snapshot alone is not that proof.
 
+The universal correspondence is stated over the kernel's source as
+`NativeCxxSemantics.v` interprets it. Two further gates check that semantics
+against ISO C++ and the proofs against independently stated obligations, and each
+has a mutation test ([NATIVE_VALIDATION.md](../tools/formal/NATIVE_VALIDATION.md)):
+
+```sh
+CXX=g++-14 bash tools/formal/verify_native_semantics.sh
+CXX=g++-14 bash tools/formal/verify_native_obligations.sh
+CXX=g++-14 bash tools/formal/test_native_semantics.sh
+CXX=g++-14 bash tools/formal/test_native_obligations.sh
+```
+
+`verify_native_semantics.sh host` compares the compiled code with the reference
+alone and needs no Rocq. The obligations gate reports what is still open;
+`verify_native_obligations.sh --complete` fails while anything is, and is the
+completion gate of the refinement.
+
 The certification of the scalar fragment is separate from this gate.
 `tools/formal/cppl-rocq` certifies the recorded observation of one unit
 ([REFINEMENT.md](../tools/formal/REFINEMENT.md)); it says nothing about the
@@ -287,7 +304,7 @@ make coq JOBS=16 COQ_KEEP_GOING=1
 make coq-profile JOBS=16
 make coq-clean JOBS=16
 make coq-selftest
-make ci-m7 JOBS=16
+make ci-native-kernel JOBS=16
 ```
 
 `coq` compiles and audits all model modules and the four generated edge
@@ -300,10 +317,12 @@ limits the number of simultaneous `coqc` processes; use a smaller value on
 machines short of memory. Direct calls to `check.sh` honor `CPPL_COQ_JOBS`
 (or `CPPL_FORMAL_JOBS`), with a default of at most eight processes.
 
-`ci-m7` runs the existing full native-source fragment gate, including native
-ASan/UBSan regressions, deterministic capture, all eleven generated-input proof
-modules and their original exact assumption-count checks. It is not a claim
-of complete M7 refinement and does not replace M5/M6 replay or mutation CI.
+`ci-native-kernel` (`tools/formal/verify_native_kernel.sh`) runs the full
+native-source fragment gate, including native ASan/UBSan regressions,
+deterministic capture, all eleven generated-input proof modules and their exact
+assumption-count checks, and then the semantics and obligations gates and their
+mutation tests. It is not a claim of complete M7 refinement and does not replace
+M5/M6 replay or mutation CI.
 The generated-input proofs are scheduled in the same dependency graph as the
 model; their native captures are still regenerated and verified on every run.
 
@@ -353,7 +372,7 @@ corruption, focused builds and graph errors using a test double; when Coq is
 installed it also runs a small real proof smoke test. Neither replaces the
 model audit.
 
-All the proof commands and `ci-m7` can also run through the existing Docker
+All the proof commands and `ci-native-kernel` can also run through the existing Docker
 formal image, with no host Coq installation:
 
 ```sh
@@ -361,7 +380,7 @@ make coq JOBS=16 COQ_DOCKER=1
 make coq-module MODULE=NativeBoundedContext JOBS=16 COQ_DOCKER=1
 make coq-profile JOBS=16 COQ_DOCKER=1
 make coq-clean JOBS=16 COQ_DOCKER=1
-make ci-m7 JOBS=16 COQ_DOCKER=1 FORMAL_CACHE=1
+make ci-native-kernel JOBS=16 COQ_DOCKER=1 FORMAL_CACHE=1
 make ci-formal JOBS=16 FORMAL_CACHE=1
 ```
 

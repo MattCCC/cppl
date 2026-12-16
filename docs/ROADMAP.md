@@ -117,7 +117,7 @@ named command, job or document shows it. The mechanics of each command are in
   (`make ci-formal-full`).
 - [ ] **M7, native kernel refinement** ([KERNEL.md](KERNEL.md#171-native-execution-refinement-m7),
   [TRUST.md](TRUST.md#55-native-kernel-correspondence-m7)): all four closure conditions
-  hold (`make ci-formal`, `make ci-m7`; `STATUS.md`,
+  hold (`make ci-formal`, `make ci-native-kernel`; `STATUS.md`,
   [native kernel refinement](STATUS.md#native-kernel-refinement-m7)):
   1. The checkpoint is stable: all modules and generated certificates compile and are
      audited, and the native host gate and the formal and replay regressions pass.
@@ -132,6 +132,9 @@ named command, job or document shows it. The mechanics of each command are in
      soundness theorem, excludes reachable undefined behavior, and is audited with all
      its dependencies. The verified commit, configuration and remaining external trust
      are recorded.
+
+  `tools/formal/verify_native_obligations.sh --complete` passes on the release commit,
+  after `make ci-native-kernel` on the same tree.
 
   Source identity, passing tests and refinement between models do not close M7.
 
