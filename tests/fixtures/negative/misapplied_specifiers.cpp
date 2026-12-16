@@ -1,10 +1,10 @@
-// A specifier applies to a function declaration, and a verified function states
+// A specifier applies to a function declaration, and a verified template states
 // its return type.
 //
-// The contract's 'result' is a value of the declared return type, so a function
-// whose result type is deduced or unwritten leaves 'result' without one. Rather
-// than infer a type for the thing a postcondition constrains, this
-// implementation requires it to be written.
+// The contract's 'result' is a value of the return type, and a template whose
+// type is deduced has another in each specialization. Its one contract would
+// constrain a value of no one type, so this implementation requires the type to
+// be written.
 #include <iostream>
 
 pure unsigned identity(unsigned x) { return x; }
@@ -14,8 +14,9 @@ verified unsigned verified_without_declarator = 0u;
 
 pure unsigned pure_without_declarator = 0u;
 
-// The result type is deduced, so 'result' has no declared type.
-verified auto deduced_result(unsigned x)
+// Each specialization deduces a type of its own, so 'result' has no one type.
+template <typename T>
+verified auto deduced_result(T x)
     ensures (result == x)
 {
     return x;

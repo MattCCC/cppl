@@ -6,7 +6,7 @@
 # CLASS-012, CLASS-015). A C++L modifier written after an ordinary specifier
 # that follows `verified` is refused by name, since `pure` follows `verified`
 # directly and `unsafe` is never combined with it, and a return type deduced
-# from `auto` after one is refused as any deduced one is. A static member
+# from `auto` after one is refused as any a template deduces is. A static member
 # function called through an object whose evaluation is not modeled -- the
 # result of a call, an element, a thread-local variable, a conditional -- is
 # refused by name rather than read with the object dropped. A member whose
@@ -139,10 +139,12 @@ verified inline unsafe unsigned same(unsigned x)
 CPP
 
 # A return type deduced from `auto` after an ordinary specifier is deduced all
-# the same: `result` would have no type written.
-case_of deduced_after_static 'auto twice' "unsupported-semantics]: a deduced return type is not supported on a verified function" <<'CPP'
+# the same: a member of a class template would give `result` a type of its own
+# in each specialization.
+case_of deduced_after_static 'auto twice' "unsupported-semantics]: a deduced return type is not supported on a verified template" <<'CPP'
+template <typename T>
 struct Deduced {
-    verified static auto twice(unsigned x)
+    verified static auto twice(T x)
         ensures (result == x + x)
     {
         return x + x;

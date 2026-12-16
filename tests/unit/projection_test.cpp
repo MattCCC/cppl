@@ -150,6 +150,28 @@ CPPL_TEST(the_analysis_program_carries_the_proposition_for_clang_to_resolve) {
     CPPL_CHECK(projection.analysis.find("#line") != std::string::npos);
 }
 
+// SPEC: VERIFIED-009
+// A postcondition over a deduced result is stated once Clang gave its type, and
+// is left out until then. The program keeps the `auto` either way.
+CPPL_TEST(a_postcondition_waits_for_the_type_its_result_is_deduced_as) {
+    const std::string text = "verified auto f(unsigned x) ensures (result == x) { return x; }\n";
+    const cppl::frontend::TokenStream stream = cppl::frontend::lex(text, "main.cpp");
+    cppl::diagnostics::Engine engine;
+    const cppl::frontend::Syntax syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+
+    cppl::frontend::ProjectionOptions options;
+    const cppl::frontend::Projection asked = cppl::frontend::project(stream, syntax, options);
+    CPPL_CHECK(asked.analysis.find("result") == std::string::npos);
+
+    options.deduced_results[0] = "unsigned int";
+    const cppl::frontend::Projection stated = cppl::frontend::project(stream, syntax, options);
+    CPPL_CHECK(stated.analysis.find("unsigned int result") != std::string::npos);
+    CPPL_CHECK(stated.analysis.find("result == x") != std::string::npos);
+    CPPL_CHECK(stated.analysis.find("auto f(unsigned x)") != std::string::npos);
+    CPPL_CHECK(stated.runtime.find("auto f(unsigned x)") != std::string::npos);
+}
+
 CPPL_TEST(the_analysis_program_carries_the_proposition_a_proof_claims) {
     cppl::diagnostics::Engine engine;
     const cppl::frontend::TokenStream stream = cppl::frontend::lex(kUnit, "main.cpp");

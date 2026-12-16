@@ -273,6 +273,11 @@ struct ProjectionOptions {
     std::string unit_key; // distinguishes generated names between units
     std::map<std::string, std::string> binding_types;
     std::set<std::size_t> void_functions = {}; // Clang-resolved return types
+    // The type Clang deduced for each verified function whose return type is
+    // written `auto`, by its index. Until it is known the projection states
+    // every clause of the contract but the postcondition, whose `result` would
+    // have no type, and no such projection is verified.
+    std::map<std::size_t, std::string> deduced_results = {};
     // The memory safety profile the unit is compiled under (RFC 0031); under
     // `Ordinary` the projection is what it has always been (MSP-004).
     source::MemoryProfile profile = source::MemoryProfile::Ordinary;

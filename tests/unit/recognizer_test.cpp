@@ -348,6 +348,47 @@ CPPL_TEST(a_placeholder_parameter_makes_a_function_a_template) {
     CPPL_CHECK(refused.syntax.verified_functions.empty());
 }
 
+// SPEC: VERIFIED-009, TEMPLATE-001
+// The `auto` of a return type C++ deduces is recorded, and one a trailing
+// return type stands for is not. A template deduces a type of its own for each
+// specialization, so it is refused.
+CPPL_TEST(a_deduced_return_type_is_recorded) {
+    for (const char* text : {"verified auto f(unsigned x) ensures (result == x) { return x; }\n",
+                             "verified static const auto f(unsigned x) ensures (result == x) { return x; }\n",
+                             "verified decltype(auto) f(unsigned x) ensures (result == x) { return x; }\n",
+                             "verified auto f(unsigned x) -> decltype(auto) ensures (result == x) { return x; }\n",
+                             "struct S { unsigned n; verified operator auto() const ensures (result == n) { return n; "
+                             "} };\n"}) {
+        const std::string owned = text;
+        const cppl::frontend::TokenStream stream = cppl::frontend::lex(owned, "main.cpp");
+        cppl::diagnostics::Engine engine;
+        const cppl::frontend::Syntax syntax = cppl::frontend::recognize(stream, engine);
+        CPPL_CHECK(!engine.has_errors());
+        CPPL_CHECK_EQ(syntax.verified_functions.size(), std::size_t{1});
+        if (syntax.verified_functions.size() == 1) {
+            CPPL_CHECK_EQ(std::string(stream.spelling(syntax.verified_functions[0].deduced_result)),
+                          std::string("auto"));
+        }
+    }
+
+    Recognized written;
+    recognize("verified auto f(unsigned x) -> unsigned ensures (result == x) { return x; }\n", written);
+    CPPL_CHECK(!written.engine.has_errors());
+    CPPL_CHECK_EQ(written.syntax.verified_functions.size(), std::size_t{1});
+    if (written.syntax.verified_functions.size() == 1) {
+        CPPL_CHECK_EQ(written.syntax.verified_functions[0].deduced_result.length, std::size_t{0});
+    }
+
+    for (const char* text : {"template <typename T> verified auto f(T x) ensures (result == x) { return x; }\n",
+                             "verified auto f(auto x) ensures (result == x) { return x; }\n",
+                             "template <typename T> struct S { verified auto f(T x) ensures (result == x) { return x; "
+                             "} };\n"}) {
+        Recognized refused;
+        recognize(text, refused);
+        CPPL_CHECK(refused.engine.has_errors());
+    }
+}
+
 // SPEC: CONTRACT-011, CLASS-004, WORD-015
 // A constructor states no return type, so `verified` before it, after any
 // ordinary specifier, introduces it: it is recognized as a verified constructor
