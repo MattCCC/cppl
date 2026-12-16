@@ -4,6 +4,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "places.hpp"
+#include "types.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -353,6 +354,21 @@ std::optional<std::string> user_provided_copy(CXType type, Copying copying, unsi
         return user_provided_copy(clang_getArrayElementType(canonical), copying, depth + 1);
     }
     if (canonical.kind != CXType_Record) {
+        return std::nullopt;
+    }
+    // What a case-analysis value of the library runs is its payloads' copies
+    // (TRUST.md TCB-LIB-014): assigning one constructs or assigns a payload.
+    if (source::is_sum(library_kind(clang_getTypeDeclaration(canonical)))) {
+        const int payloads = clang_Type_getNumTemplateArguments(canonical);
+        for (int position = 0; position < payloads; ++position) {
+            const CXType payload = clang_Type_getTemplateArgumentAsType(canonical, static_cast<unsigned>(position));
+            if (std::optional<std::string> inner = user_provided_copy(payload, Copying::Construction, depth + 1)) {
+                return inner;
+            }
+            if (std::optional<std::string> inner = user_provided_copy(payload, copying, depth + 1)) {
+                return inner;
+            }
+        }
         return std::nullopt;
     }
     const std::string name = take(clang_getTypeSpelling(canonical));

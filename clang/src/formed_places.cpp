@@ -12,6 +12,7 @@
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
+#include "sum_types.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -631,8 +632,10 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
     // CLASS-008).
     const std::vector<CXCursor> operands = children_of(cursor);
     const bool through_this = !operands.empty() && this_record(operands.front()).has_value();
+    // `o->m` of a std::optional or a std::expected selects from the payload the
+    // object holds, which owes its state and is no pointee (sum_types.cpp).
     const bool dereferences =
-        !through_this &&
+        !through_this && !payload_arrow(cursor).has_value() &&
         ((kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_Deref) ||
          ((kind == CXCursor_MemberRefExpr || kind == CXCursor_ArraySubscriptExpr) && !operands.empty() &&
           clang_getCanonicalType(clang_getCursorType(strip_parens(operands.front()))).kind == CXType_Pointer));

@@ -43,4 +43,8 @@ values() {
 values least_and_greatest std::max '4 -3 0 100 9 2 0 4' c++17 c++20 c++23
 values midpoints std::midpoint '4 2147483646 7 3' c++20 c++23
 
+# SPEC: STDMODEL-003, STDMODEL-004, STDMODEL-005
+values optional_values std::optional $'4 3 1 1 0 6 8 5\n2 2.5 4 1 0 0' c++17 c++20 c++23
+values expected_values std::expected '4 0 1 1 0 6' c++23
+
 echo 'library values verified against their models, with the runtime programs unchanged'

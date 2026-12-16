@@ -12,6 +12,7 @@
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
 #include "generate_detail.hpp"
+#include "library.hpp"
 #include "lowering.hpp"
 
 #include <algorithm>
@@ -410,6 +411,28 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
             if (!subject)
                 return subject;
             return kernel::Term::project(*domain, read, std::move(*subject));
+        }
+        // So is the value another reading operation of one states, which owes
+        // nothing (TRUST.md TCB-LIB-012).
+        if (call->library.has_value() && source::is_sum(call->library->container) && payloads_) {
+            std::vector<kernel::Type> domains;
+            std::vector<kernel::Term> values;
+            for (const vir::Expr& argument : call->arguments) {
+                const auto domain = lower_type(argument.type);
+                auto value = lower(argument);
+                if (!value)
+                    return value;
+                if (!domain)
+                    return fail("a value an operation reads has no core representation", location);
+                domains.push_back(*domain);
+                values.push_back(std::move(*value));
+            }
+            auto stated = detail::specified_value(*call->library, domains, values);
+            if (!stated)
+                return fail("'" + call->callee_name +
+                                "' is not modeled in a specification for a payload that is not an integer",
+                            location);
+            return std::move(*stated);
         }
         // The least or the greatest of values a specification compares is the
         // choice between them [alg.min.max] states, as the summary of the

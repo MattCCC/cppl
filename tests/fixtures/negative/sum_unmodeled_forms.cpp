@@ -1,12 +1,10 @@
 // SPEC: STDMODEL-003, STDMODEL-004
 // Forms whose value the model does not state, each refused where it is
-// written: a move, whose source is left as the library says; a conversion of
-// the payload; a write through a payload reference; a payload copied by code
-// of the program's, or holding a member that is neither a scalar nor a struct
-// of them; and a variant
-// whose alternatives repeat a type.
+// written: a conversion of the payload from a floating-point number; a write
+// through a payload reference; a payload copied by code of the program's, or
+// holding a member that is neither a scalar nor a value made of them; and a
+// variant whose alternatives repeat a type.
 #include <optional>
-#include <utility>
 #include <variant>
 
 struct Counted {
@@ -17,21 +15,14 @@ struct Counted {
 
 struct Measured {
     int x;
-    double weight;
+    const double* weight;
 };
 
 struct Pair {
-    int values[2];
+    const char* text;
 };
 
-verified int moved(std::optional<int> p)
-    ensures (result == 1)
-{
-    std::optional<int> o = std::move(p);
-    return 1;
-}
-
-verified int converted(bool a)
+verified int converted(float a)
     ensures (result == 1)
 {
     std::optional<long> o = a;

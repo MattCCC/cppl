@@ -246,6 +246,8 @@ covered	sum_payload_in_clause.cpp	negative/sum_payload_in_clause_unguarded.cpp	n
 covered	clamped_values.cpp	negative/clamped_values_false_claims.cpp	negative/clamped_values.sh	-	-
 twin	least_and_greatest.cpp	negative/twins/least_and_greatest.cpp	error \[kernel-rejection\]: return path 'larger path [0-9]+' does not satisfy its contract	-	-
 twin	midpoints.cpp	negative/twins/midpoints.cpp	error \[kernel-rejection\]: return path 'middle path [0-9]+' does not satisfy its contract	-	-
+twin	optional_values.cpp	negative/twins/optional_values.cpp	error \[kernel-rejection\]: return path 'or_given path [0-9]+' does not satisfy its contract	-	-
+twin	expected_values.cpp	negative/twins/expected_values.cpp	error \[kernel-rejection\]: return path 'halved path [0-9]+' does not satisfy its contract	-	-
 covered	condition_calls.cpp	negative/condition_calls_false_claims.cpp	negative/condition_calls.sh	-	-
 covered	exponent_tables.cpp	negative/exponent_tables_claims.cpp	negative/exponent_tables.sh	-	-
 covered	allowance_verdicts.cpp	negative/allowance_verdicts_claims.cpp	negative/allowance_verdicts.sh	-	-
