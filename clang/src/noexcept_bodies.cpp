@@ -1,5 +1,6 @@
 #include "noexcept_bodies.hpp"
 
+#include "library_functions.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "unsafe.hpp"
@@ -91,7 +92,7 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
     if (kind == CXCursor_CallExpr) {
         const CXCursor callee = clang_getCursorReferenced(cursor);
         if (clang_Cursor_isNull(callee) == 0 && is_function(clang_getCursorKind(callee)) &&
-            !declared_non_throwing(callee, false) &&
+            !declared_non_throwing(callee, false) && !value_call(cursor).has_value() &&
             (scan.verified == nullptr ||
              !std::ranges::contains(*scan.verified, physical_offset(clang_getCanonicalCursor(callee))))) {
             scan.refusal = "it calls '" + take(clang_getCursorSpelling(callee)) + "' at line " + line_of(cursor) +

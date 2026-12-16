@@ -185,6 +185,8 @@ std::optional<std::uint32_t> exact_binary32(std::uint64_t bits) {
     return std::nullopt;
 }
 
+} // namespace
+
 // The encoding at `type` of the value Clang evaluates `cursor` to in its type, a
 // NaN as the one a literal of the core has, or why it has none. Clang gives the
 // value as a binary64, which holds a binary32 value exactly; its encoding is
@@ -219,6 +221,8 @@ std::expected<std::uint64_t, std::string> evaluated_encoding(CXCursor cursor, co
     }
     return std::uint64_t{*narrowed};
 }
+
+namespace {
 
 // Whether `bits` encodes an infinity or a NaN in the format of `type`.
 bool not_finite(std::uint64_t bits, const Type& type) {

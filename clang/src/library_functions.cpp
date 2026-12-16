@@ -3,6 +3,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "expressions.hpp"
+#include "numeric_functions.hpp"
 #include "places.hpp"
 #include "signature.hpp"
 #include "types.hpp"
@@ -15,20 +16,17 @@
 #include <variant>
 #include <vector>
 
-// `std::clamp`, `std::min`, `std::max` and `std::midpoint` in a verified body
-// (SPEC.md STDOBL-043). Nothing of the library's implementation is unfolded or
-// verified: each call is a trusted summary of the value the standard states
-// ([alg.clamp], [alg.min.max], [numeric.ops.midpoint]), and a precondition is
-// owed where the call is evaluated (TRUST.md TCB-LIB-015).
+// `std::clamp`, `std::min`, `std::max`, `std::midpoint` and the functions of
+// numeric_functions.hpp in a verified body (SPEC.md STDOBL-043). Nothing of the
+// library's implementation is unfolded or verified: each call is a trusted
+// summary of the value the standard states ([alg.clamp], [alg.min.max],
+// [numeric.ops.midpoint], [c.math]), and a precondition is owed where the call
+// is evaluated (TRUST.md TCB-LIB-015).
 namespace cppl::clangbridge::detail {
 
 using bridge::presumed_location;
 using bridge::take;
 
-namespace {
-
-// Whether `declaration` is declared in the translation unit's namespace
-// `std`, inline namespaces and linkage specifications being transparent.
 bool in_std(CXCursor declaration) {
     CXCursor parent = bridge::enclosing_scope(declaration);
     while (clang_getCursorKind(parent) == CXCursor_Namespace && clang_Cursor_isInlineNamespace(parent) != 0) {
@@ -38,10 +36,16 @@ bool in_std(CXCursor declaration) {
            clang_getCursorKind(bridge::enclosing_scope(parent)) == CXCursor_TranslationUnit;
 }
 
-// The integer types these functions are modeled over: every standard integer type but
-// `bool` and the character types of a stated encoding.
-bool clamped_integer(CXType type) {
+namespace {
+
+// The types a function of `model` is modeled over: every standard integer type
+// but `bool` and the character types of a stated encoding, and, but for a
+// midpoint, `float` and `double`.
+bool modeled_at(source::RepresentationKind model, CXType type) {
     switch (clang_getCanonicalType(type).kind) {
+        case CXType_Float:
+        case CXType_Double:
+            return model != source::RepresentationKind::Midpoint;
         case CXType_Char_U:
         case CXType_UChar:
         case CXType_UShort:
@@ -130,6 +134,14 @@ source::LibraryOperation operation_of(source::RepresentationKind model) {
             return source::LibraryOperation::Max;
         case source::RepresentationKind::Midpoint:
             return source::LibraryOperation::Midpoint;
+        case source::RepresentationKind::IsNan:
+            return source::LibraryOperation::IsNan;
+        case source::RepresentationKind::IsInf:
+            return source::LibraryOperation::IsInf;
+        case source::RepresentationKind::IsFinite:
+            return source::LibraryOperation::IsFinite;
+        case source::RepresentationKind::Magnitude:
+            return source::LibraryOperation::Magnitude;
         default:
             return source::LibraryOperation::Clamp;
     }
@@ -140,6 +152,67 @@ source::LibraryOperation operation_of(source::RepresentationKind model) {
 constexpr std::size_t kMaxListed = 16;
 constexpr std::size_t kMaxListedInClause = 4;
 
+Expr value_expression(const ValueCall& call, CXCursor cursor, const Signature& signature, const Locals& locals,
+                      unsigned depth) {
+    const std::string name(source::describe_model(call.model));
+    const bool selects = call.model == source::RepresentationKind::Min || call.model == source::RepresentationKind::Max;
+    const bool bounds =
+        call.model == source::RepresentationKind::Clamp || call.model == source::RepresentationKind::Midpoint;
+    if (signature.clause) {
+        if (std::optional<std::string> refused = clause_refusal(call)) {
+            return unsupported_expression(cursor, std::move(*refused));
+        }
+    }
+    // The least and the greatest integer owe nothing, so a clause states them.
+    if (bounds) {
+        if (signature.clause) {
+            return unsupported_expression(
+                cursor, call.model == source::RepresentationKind::Clamp
+                            ? "'std::clamp' owes '!(hi < lo)' where it is evaluated, which a "
+                              "contract clause is not; state the bounds it needs instead "
+                              "(SPEC.md STDOBL-043)"
+                            : "'" + name +
+                                  "' is modeled where a body evaluates it, which a contract clause does "
+                                  "not; state the bounds it needs instead (SPEC.md STDOBL-043)");
+        }
+    } else if (signature.clause && call.arguments.size() > kMaxListedInClause) {
+        return unsupported_expression(cursor, "'" + name + "' of more than " + std::to_string(kMaxListedInClause) +
+                                                  " values is not modeled in a contract clause (SPEC.md STDOBL-043)");
+    }
+    const Type type = convert_type(call.type);
+    std::vector<Expr> arguments;
+    arguments.reserve(call.arguments.size());
+    for (const CXCursor argument : call.arguments) {
+        Expr value = build_expression(argument, signature, locals, depth + 1);
+        if (std::holds_alternative<Unsupported>(value.node)) {
+            return value;
+        }
+        if (!bridge::same_modeled_value(value.type, type)) {
+            return unsupported_expression(argument, "an argument of '" + name + "' is not a value of '" +
+                                                        type.spelling + "', the type it is " +
+                                                        (selects ? "compared" : "taken") + " at");
+        }
+        arguments.push_back(std::move(value));
+    }
+    Call node;
+    // One summary for each count of values, which its parameters are.
+    node.callee_usr = "cppl-library:" + name + "::" + std::string(source::describe(operation_of(call.model))) + "#" +
+                      take(clang_getTypeSpelling(call.type)) + "#" + std::to_string(arguments.size());
+    node.callee_name = name;
+    node.arguments = std::move(arguments);
+    node.library = source::LibraryCall{call.model, operation_of(call.model), 0};
+    const bool classifies = call.model == source::RepresentationKind::IsNan ||
+                            call.model == source::RepresentationKind::IsInf ||
+                            call.model == source::RepresentationKind::IsFinite;
+    const bool finite = signature.clause && call.model == source::RepresentationKind::IsFinite;
+    const std::optional<Expr> subject = finite ? std::optional{node.arguments.front()} : std::nullopt;
+    Expr expression;
+    expression.type = classifies ? convert_type(clang_getCursorType(cursor)) : type;
+    expression.location = presumed_location(clang_getCursorLocation(cursor));
+    expression.node = std::move(node);
+    return subject ? finite_in_clause(std::move(expression), *subject, cursor) : expression;
+}
+
 } // namespace
 
 std::optional<ValueCall> value_call(CXCursor cursor) {
@@ -147,13 +220,16 @@ std::optional<ValueCall> value_call(CXCursor cursor) {
     if (clang_getCursorKind(cursor) != CXCursor_CallExpr) {
         return std::nullopt;
     }
+    if (std::optional<ValueCall> numeric = numeric_call(cursor)) {
+        return numeric;
+    }
     const CXCursor callee = clang_getCursorReferenced(cursor);
     const K model = modeled_function(callee);
     if (model == K::None) {
         return std::nullopt;
     }
     const CXType type = clang_getCanonicalType(clang_Cursor_getTemplateArgumentType(callee, 0));
-    if (!clamped_integer(type)) {
+    if (!modeled_at(model, type)) {
         return std::nullopt;
     }
     ValueCall call{.model = model, .arguments = {}, .type = type};
@@ -188,52 +264,12 @@ std::optional<ValueCall> value_call(CXCursor cursor) {
     return call;
 }
 
-Expr value_expression(const ValueCall& call, CXCursor cursor, const Signature& signature, const Locals& locals,
-                      unsigned depth) {
-    const std::string name(source::describe_model(call.model));
-    const bool selects = call.model == source::RepresentationKind::Min || call.model == source::RepresentationKind::Max;
-    // The least and the greatest owe nothing, so a clause states them.
-    if (!selects) {
-        if (signature.clause) {
-            return unsupported_expression(
-                cursor, call.model == source::RepresentationKind::Clamp
-                            ? "'std::clamp' owes '!(hi < lo)' where it is evaluated, which a "
-                              "contract clause is not; state the bounds it needs instead "
-                              "(SPEC.md STDOBL-043)"
-                            : "'" + name + "' is modeled where a body evaluates it, which a contract clause does "
-                                           "not; state the bounds it needs instead (SPEC.md STDOBL-043)");
-        }
-    } else if (signature.clause && call.arguments.size() > kMaxListedInClause) {
-        return unsupported_expression(cursor, "'" + name + "' of more than " + std::to_string(kMaxListedInClause) +
-                                                  " values is not modeled in a contract clause (SPEC.md STDOBL-043)");
+std::optional<Expr> library_value(CXCursor cursor, const Signature& signature, const Locals& locals, unsigned depth) {
+    if (std::optional<Expr> constant = numeric_constant(cursor)) {
+        return constant;
     }
-    const Type type = convert_type(call.type);
-    std::vector<Expr> arguments;
-    arguments.reserve(call.arguments.size());
-    for (const CXCursor argument : call.arguments) {
-        Expr value = build_expression(argument, signature, locals, depth + 1);
-        if (std::holds_alternative<Unsupported>(value.node)) {
-            return value;
-        }
-        if (!bridge::same_modeled_value(value.type, type)) {
-            return unsupported_expression(argument, "an argument of '" + name + "' is not a value of '" +
-                                                        type.spelling + "', the type it is " +
-                                                        (selects ? "compared" : "taken") + " at");
-        }
-        arguments.push_back(std::move(value));
-    }
-    Call node;
-    // One summary for each count of values, which its parameters are.
-    node.callee_usr = "cppl-library:" + name + "::" + std::string(source::describe(operation_of(call.model))) + "#" +
-                      take(clang_getTypeSpelling(call.type)) + "#" + std::to_string(arguments.size());
-    node.callee_name = name;
-    node.arguments = std::move(arguments);
-    node.library = source::LibraryCall{call.model, operation_of(call.model), 0};
-    Expr expression;
-    expression.type = type;
-    expression.location = presumed_location(clang_getCursorLocation(cursor));
-    expression.node = std::move(node);
-    return expression;
+    const std::optional<ValueCall> call = value_call(cursor);
+    return call ? std::optional{value_expression(*call, cursor, signature, locals, depth)} : std::nullopt;
 }
 
 } // namespace cppl::clangbridge::detail

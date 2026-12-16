@@ -9,6 +9,7 @@
 #include "cppl/vir/expr.hpp"
 #include "exact_counts.hpp"
 #include "lowering.hpp"
+#include "numeric_library.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -435,7 +436,19 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
         return kernel::Term::project(summary.result, 0, post.variable(count));
     };
 
+    if (is_numeric_summary(*call.library, summary)) {
+        if (const std::optional<std::string> refused = numeric_summary(summary)) {
+            return refuse(*refused);
+        }
+        return summary;
+    }
     switch (call.library->operation) {
+        // Stated above.
+        case Op::IsNan:
+        case Op::IsInf:
+        case Op::IsFinite:
+        case Op::Magnitude:
+            return refuse("it is no numeric function");
         // A sequence of a stated length: default (0), a list (its element
         // count), a count constructor, a string literal (its length up to the
         // first null character).

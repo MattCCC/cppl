@@ -54,6 +54,7 @@ add_library(cppl_clang STATIC
     src/jumps.cpp
     src/library_destruction.cpp
     src/library_functions.cpp
+    src/numeric_functions.cpp
     src/loops.cpp
     src/lowering.cpp
     src/nested_effects.cpp

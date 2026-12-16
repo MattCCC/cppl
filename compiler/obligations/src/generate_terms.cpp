@@ -434,6 +434,14 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
                             location);
             return std::move(*stated);
         }
+        // What a floating value is classified as is the core's own
+        // classification of it, as the summary of the call states it; a body's is
+        // the result its path bound above.
+        if (call->library.has_value() && payloads_) {
+            if (auto classified = lower_classification(expr, *call)) {
+                return std::move(*classified);
+            }
+        }
         // The least or the greatest of values a specification compares is the
         // choice between them [alg.min.max] states, as the summary of the
         // call states it (TRUST.md TCB-LIB-015). A body's is the result the

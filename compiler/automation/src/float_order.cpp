@@ -182,14 +182,14 @@ std::optional<FloatOrders::Order> FloatOrders::path(const k::Term& from, const k
         const k::Term at = reached[next].end;
         for (Step& step : steps_from(at, to, type)) {
             const bool strictly = reached[next].strict || step.order.strict;
-            // A term already reached is worth reaching again only strictly.
-            if (std::ranges::any_of(
-                    reached,
-                    [&](const Reached& known) { return known.end == step.end && (known.strict || !strictly); }) ||
-                reached.size() >= kMaxReached) {
+            const bool arrived = step.end == to && (strictly || !strict);
+            // A term already reached is worth reaching again only strictly, but
+            // for the one searched for, which may be the one begun at.
+            if (!arrived && (reached.size() >= kMaxReached || std::ranges::any_of(reached, [&](const Reached& known) {
+                                 return known.end == step.end && (known.strict || !strictly);
+                             }))) {
                 continue;
             }
-            const bool arrived = step.end == to && (strictly || !strict);
             reached.push_back(Reached{std::move(step.end), strictly, next, std::move(step.order)});
             if (arrived) {
                 return joined(reached, reached.size() - 1, type);
@@ -289,7 +289,9 @@ std::optional<FloatDecision> FloatOrders::decide(const k::Term& atom) {
             return against(false, kLtLe);
         case k::FloatOp::FLe:
             if (lhs == rhs) {
-                return decided(atom, true, equals_itself_at_most(lhs, type));
+                if (std::optional<FloatDecision> itself = decided(atom, true, equals_itself_at_most(lhs, type))) {
+                    return itself;
+                }
             }
             if (std::optional<Order> ordered = path(lhs, rhs, false, type)) {
                 return decided(atom, true,

@@ -35,7 +35,13 @@ enum class RepresentationKind : std::uint8_t {
     // type, likewise functions whose value a library summary states.
     Min,
     Max,
-    Midpoint
+    Midpoint,
+    // The models of what `std::isnan`, `std::isinf` and `std::isfinite` say of
+    // one floating value, and of `std::abs` and `std::fabs` of one number.
+    IsNan,
+    IsInf,
+    IsFinite,
+    Magnitude
 };
 
 // Whether a representation is one of the modeled standard sequences whose
@@ -57,7 +63,9 @@ constexpr bool is_sum(RepresentationKind kind) {
 // and writes no storage: what it returns is all its summary states.
 constexpr bool is_value_function(RepresentationKind kind) {
     return kind == RepresentationKind::Clamp || kind == RepresentationKind::Min || kind == RepresentationKind::Max ||
-           kind == RepresentationKind::Midpoint;
+           kind == RepresentationKind::Midpoint || kind == RepresentationKind::IsNan ||
+           kind == RepresentationKind::IsInf || kind == RepresentationKind::IsFinite ||
+           kind == RepresentationKind::Magnitude;
 }
 
 // An operation of a modeled standard sequence that changes or constructs its
@@ -93,6 +101,11 @@ enum class LibraryOperation : std::uint8_t {
     HoldsValue, // whether a payload is held and equals the value given
     SameValue,  // whether two hold the same payload and it is equal, or hold none
     Store,      // the value holding another payload in the state it is in
+    // Of one floating value: whether it is a NaN, an infinity, or finite.
+    IsNan,
+    IsInf,
+    IsFinite,
+    Magnitude, // a number without its sign, owing that the type holds it
 };
 
 constexpr std::string_view describe(LibraryOperation operation) {
@@ -143,6 +156,14 @@ constexpr std::string_view describe(LibraryOperation operation) {
             return "equal";
         case LibraryOperation::Store:
             return "store";
+        case LibraryOperation::IsNan:
+            return "isnan";
+        case LibraryOperation::IsInf:
+            return "isinf";
+        case LibraryOperation::IsFinite:
+            return "isfinite";
+        case LibraryOperation::Magnitude:
+            return "abs";
     }
     return "operation";
 }
@@ -172,6 +193,14 @@ constexpr std::string_view describe_model(RepresentationKind kind) {
             return "std::max";
         case RepresentationKind::Midpoint:
             return "std::midpoint";
+        case RepresentationKind::IsNan:
+            return "std::isnan";
+        case RepresentationKind::IsInf:
+            return "std::isinf";
+        case RepresentationKind::IsFinite:
+            return "std::isfinite";
+        case RepresentationKind::Magnitude:
+            return "std::abs";
         case RepresentationKind::None:
         case RepresentationKind::ScopedEnum:
         case RepresentationKind::Pointer:

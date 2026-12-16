@@ -13,20 +13,169 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/types.hpp"
 #include "generate_detail.hpp"
 
+#include <cstddef>
 #include <expected>
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace cppl::obligations::detail::generation {
 
+namespace {
+
+// A magnitude of a floating value, `std::abs(x)` or `std::fabs(x)`.
+const vir::Call* magnitude_of(const vir::Expr& expr) {
+    const auto* call = std::get_if<vir::Call>(&expr.node);
+    return call != nullptr && call->library.has_value() &&
+                   call->library->operation == source::LibraryOperation::Magnitude && call->arguments.size() == 1 &&
+                   std::holds_alternative<vir::FloatType>(expr.type.node)
+               ? call
+               : nullptr;
+}
+
+// The magnitudes `expr` computes from, through the arithmetic and the negations
+// above them.
+std::size_t magnitudes_in(const vir::Expr& expr) {
+    if (const vir::Call* magnitude = magnitude_of(expr)) {
+        return 1 + magnitudes_in(magnitude->arguments.front());
+    }
+    std::size_t found = 0;
+    if (const auto* floating = std::get_if<vir::Floating>(&expr.node)) {
+        for (const vir::Expr& operand : floating->operands) {
+            found += magnitudes_in(operand);
+        }
+    }
+    return found;
+}
+
+// Each triples what the comparison reading it states.
+constexpr std::size_t kMaxMagnitudes = 3;
+
+} // namespace
+
+// A specification's classification of a floating value is the core's own. A
+// magnitude is a selection between floating values, which the core has none of:
+// it is stated by the comparison that reads it, below, and nowhere else.
+std::optional<std::expected<kernel::Term, Failure>> TermLowering::lower_classification(const vir::Expr& expr,
+                                                                                       const vir::Call& call) {
+    using Library = source::LibraryOperation;
+    const source::SourceLocation& location = expr.provenance.range.begin;
+    if (magnitude_of(expr) != nullptr) {
+        return fail("'" + call.callee_name +
+                        "' of a floating value is modeled in a specification only where a comparison reads it",
+                    location);
+    }
+    const Library operation = call.library.has_value() ? call.library->operation : Library::Construct;
+    if (operation != Library::IsNan && operation != Library::IsInf && operation != Library::IsFinite) {
+        return std::nullopt;
+    }
+    const std::optional<kernel::Type> type =
+        call.arguments.size() == 1 ? lower_type(call.arguments.front().type) : std::nullopt;
+    if (!type.has_value() || !type->is_float() || !expr.type.is_boolean()) {
+        return fail("malformed classification of a floating value", location);
+    }
+    std::expected<kernel::Term, Failure> value = lower(call.arguments.front());
+    if (!value) {
+        return value;
+    }
+    const kernel::FloatOp classified = operation == Library::IsNan   ? kernel::FloatOp::IsNan
+                                       : operation == Library::IsInf ? kernel::FloatOp::IsInf
+                                                                     : kernel::FloatOp::IsFinite;
+    return kernel::Term::float_primitive(classified, *type, {std::move(*value)});
+}
+
+// What `next` states of the floating value `expr`, on each side a magnitude in it
+// may take: of `-x` where `x < 0`, of +0 where `x` is a zero, and of `x` itself
+// otherwise, a NaN included (TRUST.md TCB-LIB-015).
+std::expected<kernel::Term, Failure> TermLowering::with_floating(const vir::Expr& expr, const FloatReader& next) {
+    if (const vir::Call* magnitude = magnitude_of(expr)) {
+        return with_floating(
+            magnitude->arguments.front(), [&](const kernel::Term& value) -> std::expected<kernel::Term, Failure> {
+                const std::optional<kernel::Type> type = lower_type(expr.type);
+                if (!type.has_value() || !type->is_float()) {
+                    return fail("malformed magnitude of a floating value", expr.provenance.range.begin);
+                }
+                const kernel::Term zero =
+                    kernel::Term::float_literal(std::get<kernel::FloatType>(type->node).format, 0);
+                std::expected<kernel::Term, Failure> below =
+                    next(kernel::Term::float_primitive(kernel::FloatOp::FNeg, *type, {value}));
+                std::expected<kernel::Term, Failure> none = below ? next(zero) : below;
+                std::expected<kernel::Term, Failure> above = none ? next(value) : none;
+                if (!above) {
+                    return above;
+                }
+                const auto select = [](kernel::Term condition, kernel::Term then, kernel::Term other) {
+                    return kernel::Term::primitive(kernel::PrimOp::Select, kernel::kBoolean,
+                                                   {std::move(condition), std::move(then), std::move(other)});
+                };
+                return select(kernel::Term::float_primitive(kernel::FloatOp::FLt, *type, {value, zero}),
+                              std::move(*below),
+                              select(kernel::Term::float_primitive(kernel::FloatOp::FEq, *type, {value, zero}),
+                                     std::move(*none), std::move(*above)));
+            });
+    }
+    const auto* floating = std::get_if<vir::Floating>(&expr.node);
+    if (floating == nullptr || magnitudes_in(expr) == 0) {
+        std::expected<kernel::Term, Failure> value = lower(expr);
+        return value ? next(*value) : value;
+    }
+    return with_operands(expr, *floating, {}, next);
+}
+
+// The same of the operation `expr` whose first operands are `operands`.
+std::expected<kernel::Term, Failure> TermLowering::with_operands(const vir::Expr& expr, const vir::Floating& floating,
+                                                                 const std::vector<kernel::Term>& operands,
+                                                                 const FloatReader& next) {
+    if (operands.size() == floating.operands.size()) {
+        std::expected<kernel::Term, Failure> value = operation(expr, floating, operands);
+        return value ? next(*value) : value;
+    }
+    return with_floating(floating.operands[operands.size()],
+                         [&](const kernel::Term& operand) -> std::expected<kernel::Term, Failure> {
+                             std::vector<kernel::Term> read = operands;
+                             read.push_back(operand);
+                             return with_operands(expr, floating, read, next);
+                         });
+}
+
 std::expected<kernel::Term, Failure> TermLowering::lower_floating(const vir::Expr& expr,
                                                                   const vir::Floating& floating) {
+    using Op = vir::Floating::Op;
+    const source::SourceLocation& location = expr.provenance.range.begin;
+    if (payloads_ && expr.type.is_boolean()) {
+        const std::size_t magnitudes = magnitudes_in(expr);
+        if (magnitudes > kMaxMagnitudes) {
+            return fail("a comparison in a specification reads more than " + std::to_string(kMaxMagnitudes) +
+                            " magnitudes of floating values",
+                        location);
+        }
+        if (magnitudes > 0) {
+            return with_operands(expr, floating, {}, [](const kernel::Term& compared) { return compared; });
+        }
+    }
+    std::vector<kernel::Term> operands;
+    if (floating.op != Op::Literal) {
+        for (const vir::Expr& operand : floating.operands) {
+            std::expected<kernel::Term, Failure> lowered = lower(operand);
+            if (!lowered) {
+                return lowered;
+            }
+            operands.push_back(std::move(*lowered));
+        }
+    }
+    return operation(expr, floating, std::move(operands));
+}
+
+// The term of the operation `floating`, which `expr` is, on `operands`.
+std::expected<kernel::Term, Failure> TermLowering::operation(const vir::Expr& expr, const vir::Floating& floating,
+                                                             std::vector<kernel::Term> operands) {
     using Op = vir::Floating::Op;
     const source::SourceLocation& location = expr.provenance.range.begin;
     const std::optional<kernel::Type> type = lower_type(expr.type);
@@ -40,7 +189,6 @@ std::expected<kernel::Term, Failure> TermLowering::lower_floating(const vir::Exp
         }
         return kernel::Term::float_literal(std::get<kernel::FloatType>(type->node).format, floating.bits);
     }
-    std::vector<kernel::Term> operands;
     std::vector<kernel::Type> operand_types;
     for (const vir::Expr& operand : floating.operands) {
         const std::optional<kernel::Type> operand_type = lower_type(operand.type);
@@ -48,11 +196,6 @@ std::expected<kernel::Term, Failure> TermLowering::lower_floating(const vir::Exp
             return fail("an operand of type '" + vir::describe(operand.type) + "' has no core representation",
                         location);
         }
-        std::expected<kernel::Term, Failure> lowered = lower(operand);
-        if (!lowered) {
-            return lowered;
-        }
-        operands.push_back(std::move(*lowered));
         operand_types.push_back(*operand_type);
     }
     const auto binary = [&](kernel::FloatOp op, bool swapped) -> std::expected<kernel::Term, Failure> {
