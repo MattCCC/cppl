@@ -18,6 +18,27 @@
 
 using namespace arithmetic_test_detail;
 
+// SPEC: INDUCT-001, CXXTYPE-012. Two independent predicates over
+// naturals each have their own zero and closure premise.
+CPPL_TEST(guarded_induction_below_conjunction_keeps_separate_hypotheses) {
+    const auto z = k::kMathInteger;
+    const auto lookup = k::Type::value("cppl:math:lookup", {type(z), type(k::kBoolean)});
+    const auto at = [&](std::uint32_t channel, k::Term index) {
+        return k::predicate(k::Term::element(lookup, var(channel), std::move(index)), true);
+    };
+    const auto natural = holds(k::PrimOp::LessEqual, z, lit(z, 0), var(0));
+    const auto step = [&](std::uint32_t channel) {
+        return closed(z, 1, {natural, at(channel, var(0))}, at(channel, add(z, var(0), lit(z, 1))));
+    };
+    const auto both = k::Proposition::conjunction(closed(z, 1, {natural}, at(2, var(0))),
+                                                  closed(z, 1, {natural}, at(1, var(0))));
+    const auto left = at(1, lit(z, 0));
+    const auto right = at(0, lit(z, 0));
+    CPPL_CHECK(proven(quantify({lookup, lookup}, imply_all({left, right, step(2), step(1)}, both))));
+    CPPL_CHECK(not_accepted_from_automation(quantify({lookup, lookup}, imply_all({left, right, step(2)}, both))));
+    CPPL_CHECK(not_accepted_from_automation(quantify({lookup, lookup}, imply_all({left, step(2), step(1)}, both))));
+}
+
 // SPEC: CXXTYPE-011, INDUCT-001, ARITH-007
 CPPL_TEST(exact_products_are_ordered_by_the_sign_of_the_multiplier) {
     const auto z = k::kMathInteger;

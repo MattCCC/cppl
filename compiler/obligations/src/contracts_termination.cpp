@@ -76,13 +76,15 @@ void require_measure_membership(std::vector<kernel::Proposition>& conditions, co
     }
 }
 
-// `next` strictly below `here` in the lexicographic order of their components
-// (SPEC.md TERMINATION-005): the first falls, or it stays and the rest fall.
-// Each comparison is the machine's own at its component's unsigned type, and a
-// lexicographic product of well-founded orders is well-founded.
-kernel::Proposition lexicographically_below(const std::vector<kernel::Term>& next,
-                                            const std::vector<kernel::Term>& here,
-                                            const std::vector<kernel::IntType>& types) {
+namespace {
+
+// TERMINATION-005, CLASS-021. A smaller prefix settles either comparison.
+// Only after every earlier component is equal can an override tie the
+// interface on the last component. Each operand has its component's type.
+enum class Ranking { Descent, Override };
+
+kernel::Proposition compare_ranks(const std::vector<kernel::Term>& next, const std::vector<kernel::Term>& here,
+                                  const std::vector<kernel::IntType>& types, Ranking use) {
     if (next.empty() || next.size() != here.size() || next.size() != types.size() || types.size() > 256 ||
         std::ranges::any_of(types, [](const kernel::IntType& type) {
             return !kernel::is_unbounded(type) &&
@@ -92,13 +94,9 @@ kernel::Proposition lexicographically_below(const std::vector<kernel::Term>& nex
     const auto compare = [&](kernel::PrimOp op, std::size_t index) {
         return kernel::predicate(kernel::Term::primitive(op, types[index], {next[index], here[index]}), true);
     };
-    // Malformed or empty tuples cannot establish descent. Do not index
-    // past an empty vector, or accidentally prove a decrease vacuously.
-    if (next.empty() || next.size() != here.size() || next.size() != types.size()) {
-        return kernel::Proposition::falsity();
-    }
     std::size_t index = next.size() - 1;
-    kernel::Proposition below = compare(kernel::PrimOp::Less, index);
+    const auto last = use == Ranking::Descent ? kernel::PrimOp::Less : kernel::PrimOp::LessEqual;
+    kernel::Proposition below = compare(last, index);
     while (index > 0) {
         --index;
         below = kernel::Proposition::disjunction(
@@ -106,6 +104,20 @@ kernel::Proposition lexicographically_below(const std::vector<kernel::Term>& nex
             kernel::Proposition::conjunction(compare(kernel::PrimOp::Equal, index), std::move(below)));
     }
     return below;
+}
+
+} // namespace
+
+kernel::Proposition lexicographically_below(const std::vector<kernel::Term>& next,
+                                            const std::vector<kernel::Term>& here,
+                                            const std::vector<kernel::IntType>& types) {
+    return compare_ranks(next, here, types, Ranking::Descent);
+}
+
+kernel::Proposition lexicographically_at_most(const std::vector<kernel::Term>& next,
+                                              const std::vector<kernel::Term>& here,
+                                              const std::vector<kernel::IntType>& types) {
+    return compare_ranks(next, here, types, Ranking::Override);
 }
 
 // `goal`, preceded by each definedness condition a specification states of

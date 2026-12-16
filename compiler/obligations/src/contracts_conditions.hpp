@@ -126,6 +126,12 @@ kernel::Proposition lexicographically_below(const std::vector<kernel::Term>& nex
                                             const std::vector<kernel::Term>& here,
                                             const std::vector<kernel::IntType>& types);
 
+// Only for comparing the rank of an override to the named interface
+// (CLASS-021). Recursive edges and loop iterations require strict descent.
+kernel::Proposition lexicographically_at_most(const std::vector<kernel::Term>& next,
+                                              const std::vector<kernel::Term>& here,
+                                              const std::vector<kernel::IntType>& types);
+
 kernel::Proposition defined_and(std::vector<kernel::Proposition> defined, kernel::Proposition goal);
 
 // Partial correctness (SPEC.md 23, 24).

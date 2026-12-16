@@ -25,7 +25,6 @@
 #include <cstdint>
 #include <expected>
 #include <iterator>
-#include <optional>
 #include <ranges>
 #include <string>
 #include <utility>
@@ -142,7 +141,9 @@ std::expected<std::vector<Obligation>, Failure> against(const vir::Function& fun
     // that value. Check this in the base entry context, for every possible
     // value of additional derived leaves. An override of a ranked interface
     // states its rank whether or not it recurses (SPEC.md CLASS-021).
-    if (base.contract && function.contract && !base.contract->measures.empty()) {
+    if (base.contract && !base.contract->measures.empty()) {
+        if (!function.contract)
+            return refuse("a ranked override has no contract (SPEC.md CLASS-021)");
         const auto& original = base.contract->measures;
         const auto& overriding = function.contract->measures;
         if (overriding.empty())
@@ -160,7 +161,6 @@ std::expected<std::vector<Obligation>, Failure> against(const vir::Function& fun
         std::vector<kernel::Term> ranks_base, ranks_override;
         std::vector<kernel::IntType> types;
         std::vector<kernel::Proposition> defined;
-        std::optional<kernel::Proposition> equal;
         for (std::size_t i = 0; i < original.size(); ++i) {
             auto type_base = measure_domain(original[i], "a base interface measure");
             auto type_override = measure_domain(overriding[i], "an override measure");
@@ -200,14 +200,8 @@ std::expected<std::vector<Obligation>, Failure> against(const vir::Function& fun
             ranks_base.push_back(homogeneous ? std::move(mapped) : exact_counts::value(*type_base, std::move(mapped)));
             ranks_override.push_back(homogeneous ? std::move(*b) : exact_counts::value(*type_override, std::move(*b)));
             types.push_back(homogeneous ? *type_base : kernel::kMathInteger);
-            auto same =
-                kernel::Proposition::equality(kernel::Type{types.back()}, ranks_base.back(), ranks_override.back());
-            equal = equal ? kernel::Proposition::conjunction(std::move(*equal), std::move(same)) : std::move(same);
         }
-        if (!equal)
-            return refuse("ranked overrides must have a measure component");
-        auto nonincrease = kernel::Proposition::disjunction(lexicographically_below(ranks_override, ranks_base, types),
-                                                            std::move(*equal));
+        auto nonincrease = lexicographically_at_most(ranks_override, ranks_base, types);
         owed.push_back(substitution(
             program, Origin::OverridePrecondition, function, base, function.contract->range,
             quantify(plan.parameters, supposing(defined_and(std::move(defined), std::move(nonincrease)))),

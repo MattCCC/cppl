@@ -212,7 +212,7 @@ class Prover {
     // other (decided_cases.hpp).
     bool decided_first_;
     std::optional<std::size_t> induction_at_;
-    bool induction_used_ = false;
+    std::size_t induction_roots_ = 0;
     unsigned induction_active_ = 0;
     std::size_t induction_floor_ = 0;
     std::size_t induction_nested_attempts_ = 0;

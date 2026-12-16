@@ -156,6 +156,11 @@ std::optional<k::ProofTerm> Prover::by_operand_cases(const k::Proposition& goal)
         }
     }
 
+    // A speculative induction branch may specialize bounded divisors,
+    // but must not build another induction proof for a product lemma.
+    if (induction_at_)
+        return std::nullopt;
+
     // @Z squares and products of either sign. No machine-interval lemma
     // applies here. Each branch uses ordinary natural induction evidence.
     for (const auto& factor : candidates.signs) {
