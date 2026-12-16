@@ -74,6 +74,10 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
             return reject("the value a call computing a subscript's index returns is not read where the subscript "
                           "selects its element, which is not modeled; write the call as a statement of its own");
         }
+        if (rest && event.kind == EffectEvent::Kind::Member && !read) {
+            return reject("the object a call returns for a member of a braced list is not read where the list is "
+                          "built, which is not modeled; declare it as a local of its own");
+        }
         if (rest && event.kind == EffectEvent::Kind::Overflow && !read) {
             return reject("the value a checked arithmetic builtin returns is not read where the builtin stands, which "
                           "is not modeled");
@@ -138,8 +142,10 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
     // A call computing a subscript's index is a step of its own: bound, with
     // the versions it leaves what it wrote, before the subscript reads the
     // element at the value it returned (C++17 [expr.sub]). What it wrote of
-    // an object owes the object's refinement before anything reads it.
-    if (event.kind == EffectEvent::Kind::Index) {
+    // an object owes the object's refinement before anything reads it. So is a
+    // call returning the object a member of a braced list is, which each place
+    // inside the member reads (C++ [dcl.init.aggr]).
+    if (event.kind == EffectEvent::Kind::Index || event.kind == EffectEvent::Kind::Member) {
         return forming(event.cursor, [&]() -> std::optional<Expr> {
             Locals state = locals;
             std::vector<std::size_t> invalidated;
@@ -148,7 +154,8 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
                 return std::nullopt;
             }
             const std::uint32_t version = next_version++;
-            const Place place = anonymous_place("the index a call computes");
+            const Place place = anonymous_place(event.kind == EffectEvent::Kind::Index ? "the index a call computes"
+                                                                             : "the object a call returns");
             Expr read;
             read.type = value->type;
             read.location = value->location;

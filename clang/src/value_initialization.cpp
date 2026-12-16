@@ -1,4 +1,5 @@
 #include "aggregate_values.hpp"
+#include "call_objects.hpp"
 #include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
@@ -7,6 +8,7 @@
 #include "floating.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
+#include "statements.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -201,7 +203,89 @@ std::optional<std::vector<CXType>> member_types(CXType aggregate, std::size_t co
     return members;
 }
 
+// Whether an object of class type `given` is of another type than `member` and
+// nothing converts it to that type, so the member's braces are left out and the
+// object begins the members inside it (C++ [dcl.init.aggr]). One of a class with
+// a base, a conversion function or a template may convert, as may one of a class
+// whose members Clang does not list.
+bool begins_members(CXType given, CXType member) {
+    const CXType object = clang_getUnqualifiedType(clang_getCanonicalType(given));
+    const CXType inner = clang_getUnqualifiedType(clang_getCanonicalType(member));
+    const CXCursor definition = clang_getCursorDefinition(clang_getTypeDeclaration(object));
+    if (clang_equalTypes(object, inner) != 0 || clang_Cursor_isNull(definition) != 0 ||
+        clang_Cursor_isNull(clang_getSpecializedCursorTemplate(definition)) == 0 || bridge::record_has_base(object)) {
+        return false;
+    }
+    return std::ranges::none_of(children_of(definition), [](CXCursor part) {
+        const CXCursorKind kind = clang_getCursorKind(part);
+        return kind == CXCursor_ConversionFunction || kind == CXCursor_FunctionTemplate;
+    });
+}
+
 } // namespace
+
+// The object a member of type `type` is a copy of where `initializer` gives it
+// whole: one of that very type this body names, copied member by member, or one
+// a step already made, a constructor's or a call's. A class whose copy runs a
+// constructor the program provides is none, as Clang shows the element of a list
+// without the copy it makes.
+std::optional<CXCursor> BodyLowering::whole_source(const Type& type, CXCursor initializer, unsigned depth) const {
+    if (depth > kMaxExpressionDepth || !aggregates::structural(type)) {
+        return std::nullopt;
+    }
+    const CXCursor given = bridge::strip_parens(aggregates::copied_value(initializer));
+    const CXCursor made = provided_construction(given).value_or(given);
+    if (const ChosenArm* chosen = chosen_for(chosen_arms, made)) {
+        const bool whole = chosen->arm ? whole_source(type, *chosen->arm, depth + 1).has_value()
+                                       : chosen->lowered && same_modeled_value(type, chosen->constant.type);
+        return whole ? std::optional<CXCursor>(made) : std::nullopt;
+    }
+    const CXCursor named = designated_object(given);
+    const CXCursorKind kind = clang_getCursorKind(named);
+    const bool names = kind == CXCursor_DeclRefExpr || kind == CXCursor_MemberRefExpr ||
+                       kind == CXCursor_ArraySubscriptExpr ||
+                       (kind == CXCursor_UnaryOperator &&
+                        clang_getCursorUnaryOperatorKind(named) == CXUnaryOperator_Deref);
+    if (!names || !same_modeled_value(type, convert_type(clang_getCursorType(named))) ||
+        aggregates::user_provided_copy(clang_getCursorType(named)).has_value()) {
+        return std::nullopt;
+    }
+    return named;
+}
+
+// An aggregate member given as `o` or as `{o}`, where `o` is of its own type, is
+// a copy of `o` (C++ [dcl.init.aggr], [dcl.init.list]).
+std::optional<CXCursor> BodyLowering::given_whole(const Type& type, CXCursor initializer) const {
+    const CXCursor list = aggregates::braced_list(initializer);
+    if (clang_Cursor_isNull(list) != 0) {
+        return whole_source(type, initializer);
+    }
+    const std::vector<CXCursor> elements = children_of(list);
+    if (elements.size() != 1 || designated_element(elements.front()) ||
+        clang_getCanonicalType(clang_getCursorType(elements.front())).kind != CXType_Record ||
+        declares_constructor(clang_getCanonicalType(clang_getCursorType(elements.front())))) {
+        return std::nullopt;
+    }
+    return whole_source(type, elements.front());
+}
+
+std::optional<std::string> BodyLowering::whole_leaves(const Type& type, CXCursor source, const std::string& written,
+                                                      const std::vector<PlaceStep>& prefix,
+                                                      std::vector<AggregateLeaf>& leaves) {
+    std::vector<AggregateLeaf> members;
+    if (auto refusal = collect_type_leaves(type, written, prefix, members)) {
+        return refusal;
+    }
+    if (leaves.size() + members.size() > kMaxTrackedLeaves) {
+        return "'" + written + "' has more tracked members than the proof resource limit allows";
+    }
+    for (AggregateLeaf& leaf : members) {
+        leaf.initializer = source;
+        leaf.selected.assign(leaf.path.begin() + static_cast<std::ptrdiff_t>(prefix.size()), leaf.path.end());
+        leaves.push_back(std::move(leaf));
+    }
+    return std::nullopt;
+}
 
 // Whether `type` is an aggregate an initializer is followed into, member by
 // member: a record or an array whose representation is tracked, every member
@@ -238,9 +322,10 @@ std::optional<std::string> BodyLowering::untracked_aggregate(const Type& type, c
 // The members of `type`, whose C++ type is `object`, from member `from` on,
 // matched by position to the elements from `next` on (C++ [dcl.init.aggr]): a
 // scalar member takes the next element, and a member that is itself an
-// aggregate takes it where it is a braced list or a value of a class. Any other
-// element begins that member's own members, its braces left out, and they take
-// as many of the elements as they are. Each member no element reaches is left
+// aggregate takes it where it is a braced list, a value of the member's class or
+// one that may convert to it. Any other element begins that member's own
+// members, its braces left out, and they take as many of the elements as they
+// are. Each member no element reaches is left
 // out, value-initialized (`left_out`). Refused: braces left out of a member
 // whose class declares a constructor, which would take the element instead, or
 // has a base, whose own braces would be left out as well.
@@ -284,14 +369,15 @@ std::optional<std::string> BodyLowering::positional_leaves(const Type& type, CXT
             continue;
         }
         const CXCursor element = bridge::strip_parens(elements[next]);
+        const std::optional<std::vector<CXType>> members = member_types(object, components.size());
         if (clang_getCursorKind(element) == CXCursor_InitListExpr ||
-            clang_getCanonicalType(clang_getCursorType(element)).kind == CXType_Record) {
+            (clang_getCanonicalType(clang_getCursorType(element)).kind == CXType_Record &&
+             !(members.has_value() && begins_members(clang_getCursorType(element), (*members)[member])))) {
             if (auto refusal = collect_leaves(member_type, elements[next++], member_written, path, leaves)) {
                 return refusal;
             }
             continue;
         }
-        const std::optional<std::vector<CXType>> members = member_types(object, components.size());
         if (!members.has_value()) {
             return "'" + written + "' of type '" + type.spelling +
                    "' has members this implementation does not match to the elements initializing them";
@@ -526,11 +612,19 @@ std::optional<Expr> BodyLowering::initial_value(const AggregateLeaf& leaf, Local
         // `int`. That conversion is the one Clang's own tree records, the
         // conversion of SPEC.md ARITH-008 or FLOAT-003.
         std::optional<Expr> value = evaluate(leaf.initializer, state, invalidated);
-        if (value && scalar_type(leaf.type)) {
+        if (value && leaf.selected.empty() && scalar_type(leaf.type)) {
             Expr given = *value;
             if (std::optional<Expr> converted = scalar_conversion(std::move(given), leaf.type, leaf.initializer)) {
                 return converted;
             }
+        }
+        if (value && !leaf.selected.empty() && !std::holds_alternative<Unsupported>(value->node)) {
+            std::optional<Expr> member = aggregates::member_at(std::move(*value), leaf.selected);
+            if (!member) {
+                return reject("'" + leaf.spelling +
+                              "' is not a member of the value initializing it this implementation can state");
+            }
+            return member;
         }
         return value;
     }

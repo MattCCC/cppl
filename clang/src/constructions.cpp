@@ -525,6 +525,7 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
                     return std::unexpected("an explicit base initializer does not identify a unique receiver leaf");
                 seen[*at] = true;
                 ConstructionStep step{*at, inner.initializer, std::nullopt, base->written->value};
+                step.selected = inner.selected;
                 if (inner.value_initialized || inner.member_initializer.has_value()) {
                     step.written = clang_getNullCursor();
                     step.constant = inner.member_initializer.value_or(0);
@@ -602,6 +603,7 @@ std::expected<BodyLowering::ConstructionPlan, std::string> BodyLowering::plan_co
                         return std::unexpected("its member '" + inner.spelling + "' is not one of its object's places");
                     }
                     ConstructionStep step{*at, inner.initializer, std::nullopt, written->value};
+                    step.selected = inner.selected;
                     if (inner.value_initialized || inner.member_initializer.has_value()) {
                         step.written = clang_getNullCursor();
                         step.constant = inner.member_initializer.value_or(0);
@@ -867,6 +869,12 @@ std::optional<Expr> BodyLowering::lower_construction(const ConstructionPlan& pla
         if (!invalidated.empty()) {
             return reject("the mem-initializer of '" + leaf.spelling +
                           "' makes a call with uncertain aliases, which is not modeled there");
+        }
+        if (!initialization.selected.empty() && !std::holds_alternative<Unsupported>(evaluated->node)) {
+            evaluated = aggregates::member_at(std::move(*evaluated), initialization.selected);
+            if (!evaluated)
+                return reject("'" + leaf.spelling + "' is not a member of the value initializing it this " +
+                              "implementation can state");
         }
         if (!std::holds_alternative<Unsupported>(evaluated->node) && !same_modeled_value(leaf.type, evaluated->type)) {
             const std::string given = evaluated->type.spelling;

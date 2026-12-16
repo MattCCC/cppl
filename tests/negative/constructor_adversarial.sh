@@ -1125,9 +1125,10 @@ verified unsigned probe(unsigned x)
 }
 CPP
 
-# An array element's construction is not modeled.
+# An array element a constructor makes holds what the constructor left: the
+# member it never initialized has no value the element could take over.
 refuse array_element \
-    "verified function 'probe' has a body this implementation cannot state as a value: local 'ps[0]' of type 'P' is not initialized by an aggregate initializer, so this body cannot state what each member holds" <<'CPP'
+    "read of a member its constructor left uninitialized" <<'CPP'
 struct P {
     unsigned a;
     unsigned b;

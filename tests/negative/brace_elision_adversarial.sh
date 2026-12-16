@@ -10,7 +10,8 @@
 # bit-field and breaks a refined aggregate's predicate: each is refused.
 # `fixtures/negative/brace_elision_adv_refused.cpp` leaves out the braces of a
 # member with a base, of a base and of a member whose class declares a
-# constructor, gives a record value where a nested member's members begin,
+# constructor, gives a member a value of a class deriving from its own or one
+# whose copy runs a constructor the class provides,
 # and a string literal for a character array, alone, braced, nested or in an
 # array of records, before another element: each is refused by name. None writes a program or is described as proven. The true
 # counterparts are proven and run by `e2e/brace_elision_adversarial.sh`.
@@ -73,8 +74,8 @@ taken() {
     unmodeled "$1" "$2" "local '$3' of type '$4' is given an element without braces of its own, and its class declares a constructor, which would take that element, or has a base, whose braces would be left out too; neither is modeled"
 }
 
-# unstated <line:column> <function> <local> <type>: a record value begins the
-# member.
+# unstated <line:column> <function> <local> <type>: a value of a class this
+# implementation does not copy into the member.
 unstated() {
     unmodeled "$1" "$2" "local '$3' of type '$4' is not initialized by an aggregate initializer, so this body cannot state what each member holds"
 }
@@ -106,16 +107,15 @@ for standard in c++17 c++20; do
     # SPEC: CONSTRUCT-112
     # Positions this implementation does not match are refused by name.
     refuse brace_elision_adv_refused "$standard" \
-        "$(taken 65:19 based h.d Derived)" \
-        "$(unmodeled 72:19 based_top "local 'd' of type 'const Derived' initializes its base 'Base' without braces of its own, and an initializer that leaves out a base's braces is not modeled")" \
-        "$(taken 79:19 constructed w.c Ctor)" \
-        "$(unstated 86:19 other_record c.b B)" \
-        "$(unstated 94:19 mixed c.b.a A)" \
-        "$(unstated 102:19 own_type o.in In)" \
-        "$(literal 110:19 text b.s 'unsigned char[4]')" \
-        "$(literal 127:19 braced_text t.s 'char[4]')" \
-        "$(literal 134:19 nested_text n.t.s 'char[4]')" \
-        "$(literal 141:19 listed_text 'ts[0].s' 'char[4]')"
+        "$(taken 41:19 based h.d Derived)" \
+        "$(unmodeled 48:19 based_top "local 'd' of type 'const Derived' initializes its base 'Base' without braces of its own, and an initializer that leaves out a base's braces is not modeled")" \
+        "$(taken 55:19 constructed w.c Ctor)" \
+        "$(unstated 69:19 sliced h.b Base)" \
+        "$(literal 85:19 text b.s 'unsigned char[4]')" \
+        "$(literal 102:19 braced_text t.s 'char[4]')" \
+        "$(literal 109:19 nested_text n.t.s 'char[4]')" \
+        "$(literal 116:19 listed_text 'ts[0].s' 'char[4]')" \
+        "$(unstated 128:19 copied_member h.own Own)"
 done
 
 echo 'elided braces matched off by one position or past what a member holds are refused'

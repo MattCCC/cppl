@@ -3,36 +3,12 @@
 // match by position, attacked (SPEC.md CONSTRUCT-112, EXPR-002). A nested
 // member of a class with a base, and a base itself, given elements without
 // braces; a nested member of a class that declares a constructor, which would
-// take the element; a value of another record that begins a nested member's
-// members, the same within braces given for the outer member, and a value of
-// the member's own type; and a string literal for a character array member,
-// alone, braced, nested or in an array of records, before another element.
+// take the element; a value of a class deriving from the member's, and one of the
+// member's own class whose copy runs a constructor the class provides; and a
+// string literal for a character array member, alone, braced, nested or in an
+// array of records, before another element.
 // Each is refused by name, before any claim is weighed. The forms the
 // language does match are in `brace_elision_adversarial.cpp`.
-
-struct A {
-    unsigned x;
-};
-
-struct B {
-    A a;
-    unsigned y;
-};
-
-struct C {
-    B b;
-    unsigned z;
-};
-
-struct In {
-    unsigned a;
-    unsigned b;
-};
-
-struct Out {
-    In in;
-    unsigned c;
-};
 
 struct Base {
     unsigned a;
@@ -83,29 +59,28 @@ verified unsigned constructed(unsigned x)
     return w.w;
 }
 
-verified unsigned other_record(unsigned x)
-    ensures (result == 1u)
-{
-    const A a{x};
-    const C c{a, 1u, 2u};
-    return c.z;
-}
+// A value of a class deriving from the member's converts to that class, which
+// this implementation does not follow there.
+struct HasBase {
+    Base b;
+    unsigned w;
+};
 
-verified unsigned mixed(unsigned x)
-    ensures (result == 1u)
-{
-    const A a{x};
-    const C c{{a, 1u}, 2u};
-    return c.z;
-}
-
-verified unsigned own_type(unsigned x)
+verified unsigned sliced(unsigned x)
     ensures (result == 2u)
 {
-    const In in{x, 2u};
-    const Out o{in, 3u};
-    return o.c;
+    const Derived d{{x}, 1u};
+    const HasBase h{d, 2u};
+    return h.w;
 }
+
+// A class whose copy runs a constructor of its own, held by the last case: the
+// copy is not the value it copies.
+struct Own {
+    unsigned v;
+    Own(unsigned given) : v(given) {}
+    Own(const Own& other) : v(other.v + 1u) {}
+};
 
 verified unsigned text(unsigned x)
     ensures (result == 0u)
@@ -143,4 +118,16 @@ verified unsigned listed_text(unsigned x)
 {
     const Text ts[2] = {"abc", 'x', "def", 'y'};
     return static_cast<unsigned>(ts[1].c);
+}
+
+struct HasOwn {
+    Own own;
+    unsigned w;
+};
+
+verified unsigned copied_member(const Own& given)
+    ensures (result == given.v)
+{
+    const HasOwn h{given, 2u};
+    return h.own.v;
 }
