@@ -358,9 +358,9 @@ CPPL_TEST(a_verified_destructor_after_ordinary_specifiers_is_recognized) {
 
 // SPEC: CONTRACT-005, CONTRACT-012, CLASS-015, EXCEPT-001, WORD-015
 // A constructor or a destructor defined outside its class inherits the contract
-// its declaration states, and a function-try-block's handlers are not modeled:
-// each is refused, after any ordinary specifier, rather than handed to Clang as
-// an unknown type.
+// its declaration states, and the handlers of its function-try-block run once
+// its object is gone: each is refused, after any ordinary specifier, rather than
+// handed to Clang as an unknown type.
 CPPL_TEST(a_verified_out_of_line_special_member_or_function_try_block_is_refused) {
     for (const char* text :
          {"struct Meter { verified Meter(unsigned v) try : value(v) {} catch (...) {} unsigned value; };\n",

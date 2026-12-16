@@ -122,6 +122,10 @@ refuse destructor_declarations \
     "destructor_declarations.cpp:25:14: error [unsupported-semantics]: verified function 'Calls::~Calls' $body: it calls 'plain' at line 28, which is not declared not to throw, and '~Calls' is declared not to throw" \
     "destructor_declarations.cpp:36:14: error [unsupported-semantics]: verified function 'Throws::~Throws' $body: it throws at line 40, and '~Throws' is declared not to throw"
 
+# SPEC: EXCEPT-001, CLASS-015
+refuse destructor_try_block \
+    "destructor_try_block.cpp:9:5: error [unsupported-semantics]: a function-try-block is not modeled on a verified destructor"
+
 # SPEC: CLASS-005, CONTRACT-005
 # A destructor's contract is stated in its class, and a definition outside it
 # inherits that contract.

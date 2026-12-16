@@ -636,6 +636,19 @@ void Projector::project_contracts() {
         }
 
         replacement += resume_at(stream, verified.body_end);
+        // Outside a constructor and a destructor a function-try-block means a
+        // body whose one statement is that `try` statement: its handlers see
+        // the parameters, whose lifetime ends after them, and the function
+        // returns where one ends (C++ [except.pre], [except.handle]). The
+        // analysis text writes that body; the program's own is unchanged.
+        std::string entry;
+        if (verified.function_try) {
+            Generated closing;
+            closing += "}";
+            closing += replacement;
+            replacement = std::move(closing);
+            entry = "{";
+        }
         edits.push_back(generated_edit(source::ByteSpan{verified.body_end, 0}, std::move(replacement)));
 
         // A templated function's probes are templates, and nothing has used
@@ -702,10 +715,13 @@ void Projector::project_contracts() {
                         forced += " [[maybe_unused]] auto " + options.generated_prefix + "force_" + membership.name +
                                   " = &" + membership.name + "<" + *names + ">;";
                     }
-                    forced += resume_at(stream, verified.body_open);
-                    edits.push_back(Edit{source::ByteSpan{verified.body_open, 0}, std::move(forced)});
+                    entry += forced;
                 }
             }
+        }
+        if (!entry.empty()) {
+            edits.push_back(
+                Edit{source::ByteSpan{verified.body_open, 0}, entry + resume_at(stream, verified.body_open)});
         }
         projection.contract_functions.push_back(std::move(projected));
     }

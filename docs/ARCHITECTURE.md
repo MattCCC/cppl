@@ -1927,8 +1927,7 @@ The edge maps onto the resource program's node with one `Normal` and one
 statement edge does not cover, such as one in a condition, stays refused by
 name, as is one inside a `try` block. A function declared not to throw may
 throw inside a `try` block with a `catch (...)`, and an exception leaving a
-constructor is modeled within the limits `STATUS.md` names. Function-try-blocks
-and exception-freedom claims are not yet modeled.
+constructor is modeled within the limits `STATUS.md` names. The function-try-block of a constructor or a destructor, and exception-freedom claims, are not yet modeled.
 
 ---
 

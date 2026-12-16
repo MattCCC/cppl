@@ -14,9 +14,10 @@
 # a function pointer, a lambda, a rethrow, a conversion and a copy: each call
 # may end by an exception, which would run the lock's destructor while it holds
 # 1, so each is refused by its destructor's precondition (Annex K.2).
-# `fixtures/negative/unsafe_routes_adv_try.cpp` declares a function-try-block,
-# refused by name. None writes a program or is described as proven. The
-# counterparts are proven and run by `e2e/unsafe_routes_adversarial.sh`.
+# `fixtures/negative/unsafe_routes_adv_try.cpp` declares a function-try-block
+# whose handler returns what the contract does not allow. None writes a program
+# or is described as proven. The counterparts are proven and run by
+# `e2e/unsafe_routes_adversarial.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -98,7 +99,8 @@ for standard in c++17 c++20; do
 
     # SPEC: EXCEPT-001
     refuse unsafe_routes_adv_try "$standard" \
-        'unsafe_routes_adv_try.cpp:7:58: error [unsupported-semantics]: a function-try-block is not modeled on a verified function'
+        'unsafe_routes_adv_try.cpp:12:12: error [' \
+        "return path 'tried path"
 done
 
 echo 'writes reaching bindings and exceptions raised by other routes in unsafe blocks are refused'

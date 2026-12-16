@@ -149,6 +149,10 @@ bool refused_member(const TokenStream& stream, std::size_t index, diagnostics::E
 // list is not well formed.
 std::size_t mem_initializers_end(const std::vector<Token>& tokens, std::size_t from);
 
+// The `}` of the last handler of the function-try-block whose `try` is the
+// token at `keyword`, or the number of tokens where it is not one.
+std::size_t handlers_end(const std::vector<Token>& tokens, std::size_t keyword);
+
 std::optional<std::vector<source::ByteSpan>> declaration_specifiers_among(const TokenStream& stream, std::size_t from,
                                                                           std::size_t name,
                                                                           diagnostics::Engine& engine);
@@ -332,29 +336,30 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     if (constructor && cursor < tokens.size() && tokens[cursor].is_punctuator(":")) {
         body = mem_initializers_end(tokens, cursor + 1);
     }
-    // A function-try-block's handlers catch what the body throws, and in a
-    // constructor what its mem-initializers throw too (SPEC.md EXCEPT-001).
-    // Its `try` stands before the clauses' end or, with none, before a
-    // constructor's `:`, where the declarator's suffix was read past it.
-    std::size_t handled = close + 1;
-    while (handled < body && handled < tokens.size() && !tokens[handled].is_identifier("try")) {
-        ++handled;
-    }
-    if (refuse_unsupported && handled < tokens.size() && tokens[handled].is_identifier("try")) {
-        report(engine, stream, tokens[handled], diagnostics::Category::UnsupportedSemantics,
-               "a function-try-block is not modeled on a verified function",
-               "its handlers catch the exceptions its body, and a constructor's mem-initializers, throw, and "
-               "exception handlers are not modeled (SPEC.md EXCEPT-001, CLASS-015)");
+    // The handlers of a function-try-block belong to the body, which they
+    // follow. Those of a constructor or a destructor run once the bases and
+    // members of its object are destroyed and throw the exception again where
+    // they end (C++ [except.handle]), which no statement of a body does
+    // (SPEC.md EXCEPT-001).
+    verified.function_try = body < tokens.size() && tokens[body].is_identifier("try");
+    if (verified.function_try && refuse_unsupported && (constructor || destructor)) {
+        report(engine, stream, tokens[body], diagnostics::Category::UnsupportedSemantics,
+               std::string("a function-try-block is not modeled on a verified ") +
+                   (constructor ? "constructor" : "destructor"),
+               "its handlers run after the bases and members of the object are destroyed, and throw the exception "
+               "again where they end; write the 'try' statement inside the body (SPEC.md EXCEPT-001, CLASS-015)");
         return false;
     }
-    if (body >= tokens.size() || (!tokens[body].is_punctuator("{") && !declaration_only)) {
+    if (body >= tokens.size() || (!tokens[body].is_punctuator("{") && !verified.function_try && !declaration_only)) {
         report(engine, stream, tokens[index], diagnostics::Category::UnsupportedSemantics,
                "verified function '" + declarator_name_text(tokens, *name) + "' is declared but not defined here",
                "its obligation comes from the body, so this implementation verifies a "
                "function where it is defined");
         return false;
     }
-    const std::size_t body_close = declaration_only ? terminator : matching_brace(tokens, body);
+    const std::size_t body_close = declaration_only        ? terminator
+                                   : verified.function_try ? handlers_end(tokens, body)
+                                                           : matching_brace(tokens, body);
     if (body_close >= tokens.size()) {
         return false;
     }
@@ -410,9 +415,9 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     verified.body_end_line = tokens[body_close].line;
     verified.body_end_column = tokens[body_close].column + 1;
     if (!declaration_only) {
-        verified.body_open = tokens[body].span.end();
+        verified.body_open = verified.function_try ? tokens[body].span.offset : tokens[body].span.end();
         verified.body_open_line = tokens[body].line;
-        verified.body_open_column = tokens[body].column + 1;
+        verified.body_open_column = tokens[body].column + (verified.function_try ? 0 : 1);
     }
 
     // The body is walked as usual, so anything inside it is recognized exactly

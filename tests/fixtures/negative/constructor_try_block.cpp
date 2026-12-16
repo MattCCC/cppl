@@ -1,6 +1,7 @@
 // SPEC: EXCEPT-001, CLASS-015
-// A function-try-block's handlers catch what the mem-initializers and the
-// body throw, and exception handlers are not modeled.
+// The handlers of a constructor's function-try-block also catch what its
+// mem-initializers throw, run after the members of its object are destroyed,
+// and throw the exception again where they end.
 struct Meter {
     unsigned reading;
 

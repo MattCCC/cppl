@@ -1352,7 +1352,9 @@ subset matrix. Driven by `e2e_exceptions`, `negative_exceptions`, `e2e_exception
 `negative_exception_handlers` and `e2e_safety_subset`. Unwinding out of a verified body through the
 destructors of its locals is modeled (K.2, `e2e_exceptional_flow`). A function declared not to throw
 may throw and call what may inside a `try` block with a `catch (...)`
-(`negative_noexcept_bodies`). `PARTIAL` because function-try-blocks and
+(`negative_noexcept_bodies`). The body of a function that is no constructor and
+no destructor may be a function-try-block (`PROTOTYPE`, `fixtures/function_try_blocks.cpp`).
+`PARTIAL` because the function-try-block of a constructor or destructor and
 exception-freedom claims (EXCEPTCONCUR-002) are not modeled.
 
 ---

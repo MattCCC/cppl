@@ -27,6 +27,7 @@ using detail::recognizer::contradiction_statement_end;
 using detail::recognizer::declarator_name_text;
 using detail::recognizer::find_declarator_name;
 using detail::recognizer::ghost_declaration_end;
+using detail::recognizer::handlers_end;
 using detail::recognizer::has_cppl_keyword;
 using detail::recognizer::has_specification_clause;
 using detail::recognizer::is_one_of;
@@ -464,6 +465,9 @@ void Recognizer::read_declarations() {
                     if (next < tokens.size() && tokens[next].is_punctuator("{")) {
                         verified_bodies.push_back(
                             VerifiedBody{next, matching_brace(tokens, next), syntax.verified_functions.size() - 1});
+                    } else if (syntax.verified_functions.back().function_try) {
+                        verified_bodies.push_back(
+                            VerifiedBody{next, handlers_end(tokens, next), syntax.verified_functions.size() - 1});
                     }
                 }
             }

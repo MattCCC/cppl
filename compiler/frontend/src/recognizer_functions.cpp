@@ -275,6 +275,23 @@ std::size_t mem_initializers_end(const std::vector<Token>& tokens, std::size_t f
     return tokens.size();
 }
 
+std::size_t handlers_end(const std::vector<Token>& tokens, std::size_t keyword) {
+    const auto block_end = [&](std::size_t open) {
+        return open < tokens.size() && tokens[open].is_punctuator("{") ? matching_brace(tokens, open) : tokens.size();
+    };
+    // A constructor's mem-initializers stand between the `try` and its block.
+    const bool initializes = keyword + 1 < tokens.size() && tokens[keyword + 1].is_punctuator(":");
+    std::size_t close = block_end(initializes ? mem_initializers_end(tokens, keyword + 2) : keyword + 1);
+    if (close + 1 >= tokens.size() || !tokens[close + 1].is_identifier("catch")) {
+        return tokens.size();
+    }
+    while (close + 2 < tokens.size() && tokens[close + 1].is_identifier("catch") &&
+           tokens[close + 2].is_punctuator("(")) {
+        close = block_end(matching_parenthesis(tokens, close + 2) + 1);
+    }
+    return close;
+}
+
 // A member function this implementation does not verify, refused where it is
 // written rather than recognized and left unchecked: a member function
 // template, whose probes would have to be forced at every specialization of a

@@ -391,7 +391,8 @@ std::size_t skip_ordinary_declarator_suffix(const std::vector<Token>& tokens, st
     bool awaiting_return_type = false;
     while (cursor < tokens.size()) {
         const Token& token = tokens[cursor];
-        if (token.kind == TokenKind::EndOfFile || token.is_punctuator("{") || token.is_punctuator(";")) {
+        if (token.kind == TokenKind::EndOfFile || token.is_punctuator("{") || token.is_punctuator(";") ||
+            token.is_identifier("try")) {
             break;
         }
         if (nesting == 0 && token.is_punctuator(",")) {
