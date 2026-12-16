@@ -52,6 +52,7 @@ twin	equivalence/proofs.cpp	negative/twins/equivalence_proofs.cpp	error \[proof-
 twin	equivalence/providers.cpp	negative/twins/equivalence_providers.cpp	error \[kernel-rejection\]: proof 'variant_alternatives' does not establish what it claims	-	-
 twin	equivalence/quantified_propositions.cpp	negative/twins/equivalence_quantified_propositions.cpp	error \[kernel-rejection\]: proof 'identity_everywhere_holds' does not establish law 'identity_everywh	-	-
 twin	equivalence/range_for.cpp	negative/twins/equivalence_range_for.cpp	error \[kernel-rejection\]: return path 'largest_digit path [0-9]+' does not satisfy its contract	-	-
+twin	equivalence/unnamed_member_classes.cpp	negative/twins/equivalence_unnamed_member_classes.cpp	error \[kernel-rejection\]: return path 'marked path [0-9]+' does not satisfy its contract	-	-
 twin	equivalence/refinements.cpp	negative/twins/equivalence_refinements.cpp	error \[proof-failure\]: verified function 'fifty' does not satisfy its contract	-	-
 twin	equivalence/rewritten_proof.cpp	negative/twins/equivalence_rewritten_proof.cpp	error \[kernel-rejection\]: proof 'identity_at_zero_holds' does not establish law 'identity_at_zero'	-	-
 twin	floating_equalities.cpp	negative/twins/floating_equalities.cpp	verified function 'replaced' does not satisfy its contract	-	-ffp-contract=off

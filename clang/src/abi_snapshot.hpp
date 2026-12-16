@@ -148,6 +148,61 @@ class AbiSnapshot {
         return field("attributes-end") && field(std::to_string(count));
     }
 
+    // The name of the member of `owner` that declares the unnamed class or
+    // enumeration `tag` along with itself, as `range` does in
+    // `struct { int low; } range;`.
+    static std::string declaring_member(CXCursor owner, CXCursor tag) {
+        struct Search {
+            CXCursor tag = clang_getNullCursor();
+            std::string name;
+        } search{tag, {}};
+        clang_Type_visitFields(
+            clang_getCursorType(owner),
+            [](CXCursor member, CXClientData data) {
+                auto& wanted = *static_cast<Search*>(data);
+                auto held = clang_getCanonicalType(clang_getCursorType(member));
+                while (held.kind == CXType_ConstantArray)
+                    held = clang_getCanonicalType(clang_getArrayElementType(held));
+                if (clang_equalCursors(clang_getTypeDeclaration(held), wanted.tag) == 0)
+                    return CXVisit_Continue;
+                wanted.name = bridge::take(clang_getCursorSpelling(member));
+                return wanted.name.empty() ? CXVisit_Continue : CXVisit_Break;
+            },
+            &search);
+        return search.name;
+    }
+
+    // Clang identifies an unnamed class or enumeration that declares a member by
+    // its file and offset, which the erased text does not keep. It is identified
+    // here by that member of its class, and what it declares by it. Everything
+    // else is identified by its USR.
+    static std::string identity_of(CXCursor cursor) {
+        auto usr = bridge::take(clang_getCursorUSR(cursor));
+        const auto parent = clang_getCursorSemanticParent(cursor);
+        const auto kind = clang_getCanonicalType(clang_getCursorType(parent)).kind;
+        if (kind != CXType_Record && kind != CXType_Enum)
+            return usr;
+        const auto owner = identity_of(parent);
+        const bool unnamed = clang_Cursor_isAnonymous(cursor) != 0;
+        if (unnamed) {
+            if (const auto member = declaring_member(parent, cursor); !member.empty())
+                return owner + "@type-of@" + member;
+        }
+        if (owner == bridge::take(clang_getCursorUSR(parent)))
+            return usr;
+        return owner + "@" + std::to_string(static_cast<unsigned>(clang_getCursorKind(cursor))) + "@" +
+               (unnamed ? std::string() : bridge::take(clang_getCursorSpelling(cursor)));
+    }
+
+    // The spelling of a type, or what identifies it when that is not its USR: the
+    // spelling of an unnamed one states where it is written.
+    static std::string spelling_of(CXType type) {
+        const auto declaration = clang_getTypeDeclaration(type);
+        auto known = identity_of(declaration);
+        return known == bridge::take(clang_getCursorUSR(declaration)) ? bridge::take(clang_getTypeSpelling(type))
+                                                                      : known;
+    }
+
     bool type(CXType written, unsigned depth) {
         if (depth > 32 || written.kind == CXType_Invalid)
             return false;
@@ -155,9 +210,8 @@ class AbiSnapshot {
         if (canonical.kind == CXType_Invalid)
             return false;
         const auto size = clang_Type_getSizeOf(canonical);
-        if (!field(std::to_string(static_cast<unsigned>(canonical.kind))) ||
-            !field(bridge::take(clang_getTypeSpelling(canonical))) || !field(std::to_string(size)) ||
-            !field(std::to_string(clang_Type_getAlignOf(canonical))) ||
+        if (!field(std::to_string(static_cast<unsigned>(canonical.kind))) || !field(spelling_of(canonical)) ||
+            !field(std::to_string(size)) || !field(std::to_string(clang_Type_getAlignOf(canonical))) ||
             !field(std::to_string(clang_isConstQualifiedType(canonical))) ||
             !field(std::to_string(clang_isVolatileQualifiedType(canonical))) ||
             !field(std::to_string(clang_isRestrictQualifiedType(canonical))) ||
@@ -189,8 +243,7 @@ class AbiSnapshot {
                 const auto owner = clang_getCanonicalType(clang_Type_getClassType(canonical));
                 const auto owner_declaration = clang_getTypeDeclaration(owner);
                 if (owner.kind != CXType_Record || clang_Cursor_isNull(owner_declaration) ||
-                    !field(bridge::take(clang_getTypeSpelling(owner))) ||
-                    !field(bridge::take(clang_getCursorUSR(clang_getCanonicalCursor(owner_declaration)))) ||
+                    !field(spelling_of(owner)) || !field(identity_of(clang_getCanonicalCursor(owner_declaration))) ||
                     !field(std::to_string(clang_Type_getSizeOf(owner))) ||
                     !field(std::to_string(clang_Type_getAlignOf(owner))))
                     return false;
@@ -201,12 +254,11 @@ class AbiSnapshot {
             if (target.kind == CXType_Invalid)
                 return false;
             const auto declaration = clang_getTypeDeclaration(target);
-            return field(std::to_string(static_cast<unsigned>(target.kind))) &&
-                   field(bridge::take(clang_getTypeSpelling(target))) &&
+            return field(std::to_string(static_cast<unsigned>(target.kind))) && field(spelling_of(target)) &&
                    field(std::to_string(clang_isConstQualifiedType(target))) &&
                    field(std::to_string(clang_isVolatileQualifiedType(target))) &&
                    field(std::to_string(clang_getAddressSpace(target))) &&
-                   field(bridge::take(clang_getCursorUSR(clang_getCanonicalCursor(declaration)))) &&
+                   field(identity_of(clang_getCanonicalCursor(declaration))) &&
                    field(std::to_string(clang_Type_getSizeOf(target))) &&
                    field(std::to_string(clang_Type_getAlignOf(target)));
         }
@@ -229,8 +281,7 @@ class AbiSnapshot {
         }
         if (canonical.kind == CXType_Enum) {
             const auto declaration = clang_getTypeDeclaration(canonical);
-            if (!field(bridge::take(clang_getCursorUSR(declaration))) ||
-                !type(clang_getEnumDeclIntegerType(declaration), depth + 1))
+            if (!field(identity_of(declaration)) || !type(clang_getEnumDeclIntegerType(declaration), depth + 1))
                 return false;
             const auto definition = clang_getCursorDefinition(declaration);
             if (clang_Cursor_isNull(definition) || !attributes(definition))
@@ -240,7 +291,7 @@ class AbiSnapshot {
                 if (clang_getCursorKind(enumerator) != CXCursor_EnumConstantDecl)
                     continue;
                 ++count;
-                if (!field("enumerator") || !field(bridge::take(clang_getCursorUSR(enumerator))) ||
+                if (!field("enumerator") || !field(identity_of(enumerator)) ||
                     !field(std::to_string(clang_getEnumConstantDeclValue(enumerator))) ||
                     !field(std::to_string(clang_getEnumConstantDeclUnsignedValue(enumerator))))
                     return false;
@@ -256,8 +307,7 @@ class AbiSnapshot {
         if (size < 0 || clang_Cursor_isNull(declaration))
             return false;
         const auto definition = clang_getCursorDefinition(declaration);
-        if (clang_Cursor_isNull(definition) ||
-            !field(bridge::take(clang_getCursorUSR(clang_getCanonicalCursor(declaration)))) ||
+        if (clang_Cursor_isNull(definition) || !field(identity_of(clang_getCanonicalCursor(declaration))) ||
             !field(std::to_string(static_cast<unsigned>(clang_getCursorKind(definition)))) ||
             !field(std::to_string(clang_CXXRecord_isAbstract(definition))) ||
             !field(std::to_string(clang_isPODType(canonical))) || !attributes(definition))
@@ -280,7 +330,7 @@ class AbiSnapshot {
                 const auto offset = clang_Cursor_getOffsetOfField(member);
                 v.ok = offset >= 0 && v.self->field("field") &&
                        v.self->field(bridge::take(clang_getCursorSpelling(member))) &&
-                       v.self->field(bridge::take(clang_getCursorUSR(member))) &&
+                       v.self->field(identity_of(member)) &&
                        v.self->field(std::to_string(static_cast<unsigned>(clang_getCXXAccessSpecifier(member)))) &&
                        v.self->field(std::to_string(clang_CXXField_isMutable(member))) &&
                        v.self->field(std::to_string(offset)) &&
@@ -328,7 +378,7 @@ class AbiSnapshot {
                 (kind != CXCursor_CXXMethod || spelling != "operator="))
                 continue;
             if (++specials > 256 || !field("special-member") || !field(std::to_string(static_cast<unsigned>(kind))) ||
-                !field(bridge::take(clang_getCursorUSR(clang_getCanonicalCursor(member)))) ||
+                !field(identity_of(clang_getCanonicalCursor(member))) ||
                 !field(bridge::take(clang_getTypeSpelling(clang_getCanonicalType(clang_getCursorType(member))))) ||
                 !field(std::to_string(clang_CXXMethod_isDefaulted(member))) ||
                 !field(std::to_string(clang_CXXMethod_isDeleted(member))) ||
@@ -364,8 +414,8 @@ class AbiSnapshot {
         if (!field(clang_Cursor_isNull(primary) ? "non-specialization" : "specialization"))
             return false;
         if (!clang_Cursor_isNull(primary)) {
-            const auto identity = bridge::take(clang_getCursorUSR(clang_getCanonicalCursor(primary)));
-            if (identity.empty() || !field(identity) || !attributes(primary))
+            const auto origin = identity_of(clang_getCanonicalCursor(primary));
+            if (origin.empty() || !field(origin) || !attributes(primary))
                 return false;
             const int count = clang_Type_getNumTemplateArguments(canonical);
             if (count > 256 || !field(std::to_string(count)))
@@ -393,7 +443,7 @@ class AbiSnapshot {
             if (!clang_CXXMethod_isVirtual(member))
                 continue;
             ++virtual_count;
-            if (!field("virtual") || !field(bridge::take(clang_getCursorUSR(member))) ||
+            if (!field("virtual") || !field(identity_of(member)) ||
                 !field(bridge::take(clang_Cursor_getMangling(member))) ||
                 !field(bridge::take(clang_getTypeSpelling(clang_getCanonicalType(clang_getCursorType(member))))) ||
                 !field(std::to_string(clang_CXXMethod_isPureVirtual(member))) || !attributes(member))
@@ -420,7 +470,7 @@ class AbiSnapshot {
             std::vector<std::string> identities;
             identities.reserve(count);
             for (unsigned i = 0; i < count; ++i) {
-                auto identity = bridge::take(clang_getCursorUSR(clang_getCanonicalCursor(parents[i])));
+                auto identity = identity_of(clang_getCanonicalCursor(parents[i]));
                 if (identity.empty())
                     return false;
                 identities.push_back(std::move(identity));
