@@ -32,7 +32,7 @@ verified bool empty(std::optional<int> count)
 }
 
 verified bool is_seven(std::optional<int> count)
-    ensures ((result -> count.has_value()) && (count.has_value() && *count == 7 -> result))
+    ensures ((result == true -> count.has_value()) && (count.has_value() && *count == 7 -> result))
 {
     return count == 7;
 }
@@ -56,7 +56,7 @@ verified std::optional<int> positive(int value)
 // A member of the payload, read through `->` where it is held.
 verified int across(std::optional<Point> at)
     expects (at.has_value())
-    ensures (result == at->x)
+    ensures (result == (at->x))
 {
     return at->x;
 }

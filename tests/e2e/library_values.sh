@@ -25,7 +25,7 @@ values() {
     local fixture="$1" model="$2" output="$3" standard expected line
     shift 3
     for standard in "$@"; do
-        "$CPPL" "-std=$standard" "$FIXTURES/$fixture.cpp" -o "$run/$fixture" \
+        "$CPPL" "-std=$standard" -ffp-contract=off "$FIXTURES/$fixture.cpp" -o "$run/$fixture" \
             --cppl-trust-report "--cppl-emit-projection=$run/$fixture.runtime.cpp" > "$run/report" ||
             fail "$fixture is refused in $standard"
         expected=$(grep -c '^verified ' "$FIXTURES/$fixture.cpp")

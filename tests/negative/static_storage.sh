@@ -87,9 +87,9 @@ refuse static_storage_false_claims \
     "static_storage_false_claims.cpp:70:12: note: counterexample: the goal is false when x = 0" \
     "static_storage_false_claims.cpp:80:12: error [kernel-rejection]: return path 'counted path 1' does not satisfy its contract" \
     "static_storage_false_claims.cpp:89:12: error [kernel-rejection]: return path 'halved path 1' does not satisfy its contract" \
-    "static_storage_false_claims.cpp:89:12: note: counterexample: the goal is false when binder 1 = 0" \
+    "static_storage_false_claims.cpp:89:12: note: counterexample: the goal is false when last at line 87 = 0" \
     "static_storage_false_claims.cpp:98:12: error [kernel-rejection]: return path 'switched_on path 1' does not satisfy its contract" \
-    "static_storage_false_claims.cpp:98:12: note: counterexample: the goal is false when binder 1 = 0" \
+    "static_storage_false_claims.cpp:98:12: note: counterexample: the goal is false when mode at line 96 = 0" \
     "static_storage_false_claims.cpp:116:12: error [kernel-rejection]: return path 'counted_down path 1' does not satisfy its contract"
 
 # SPEC: CONSTRUCT-106, CONSTRUCT-107, CONSTRUCT-108, E.19, E.20, CONCUR-002
