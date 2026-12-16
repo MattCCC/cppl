@@ -11,6 +11,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "evidence_size.hpp"
 #include "nonlinear.hpp"
 #include "quotients.hpp"
 #include "refuter.hpp"
@@ -32,7 +33,7 @@ namespace cppl::automation::detail {
 std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
     // Each speculative induction target starts a fresh search.
     const std::size_t max_steps = induction_at_ ? 256 : 32768;
-    if (search_steps_ >= max_steps || search_depth_ >= 256)
+    if (search_steps_ >= max_steps || search_depth_ >= 256 || refuter_.given_up())
         return std::nullopt;
     ++search_steps_;
     ++search_depth_;
@@ -96,6 +97,7 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
     if (const auto* implication = std::get_if<k::Implies>(&goal.node)) {
         premises_.push_back(Premise{*implication->premise, binders_.size()});
         premises_.back().stamp = ++stamps_;
+        premises_.back().nodes = proposition_size(premises_.back().proposition, kMaxSearchedNodes);
         auto body = prove(*implication->conclusion);
         premises_.pop_back();
         if (!body)
@@ -143,6 +145,14 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
 // Evidence for a goal that is not a quantifier, an implication or a
 // conjunction.
 std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
+    std::size_t nodes = proposition_size(goal, kMaxSearchedNodes);
+    for (const Premise& premise : premises_) {
+        nodes += premise.nodes;
+    }
+    refuter_.charge(nodes);
+    if (refuter_.given_up()) {
+        return std::nullopt;
+    }
     // A goal that fails where its premises hold has no proof. Where every
     // binder and premise in scope was introduced by the goal the whole search
     // is for, that goal fails there too.

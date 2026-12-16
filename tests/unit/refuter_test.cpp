@@ -10,6 +10,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
+#include "evidence_size.hpp"
 #include "refuter.hpp"
 
 #include <cstddef>
@@ -125,4 +126,14 @@ CPPL_TEST(values_tried_are_values_of_their_type) {
     CPPL_CHECK(refuter.fails(binders, {}, is_zero));
     CPPL_CHECK(refuter.fails(binders, {}, negative));
     CPPL_CHECK(!refuter.fails(binders, {}, k::Proposition::disjunction(is_zero, negative)));
+}
+
+// A search may copy so many nodes of propositions in all, and then ends.
+CPPL_TEST(a_search_past_its_bound_gives_up) {
+    const k::Context context;
+    cppl::automation::Refuter refuter(context);
+    refuter.charge(cppl::automation::kMaxSearchedNodes);
+    CPPL_CHECK(!refuter.given_up());
+    refuter.charge(1);
+    CPPL_CHECK(refuter.given_up());
 }

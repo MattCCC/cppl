@@ -143,6 +143,12 @@ std::size_t evidence_size(const k::ProofTerm& evidence, std::size_t limit) {
     return counter.counted();
 }
 
+std::size_t proposition_size(const k::Proposition& proposition, std::size_t limit) {
+    Counter counter(limit);
+    counter(proposition);
+    return counter.counted();
+}
+
 bool EvidenceBudget::take(std::size_t size) {
     if (size > left_) {
         return false;
