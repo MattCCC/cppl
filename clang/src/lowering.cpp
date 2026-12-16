@@ -894,8 +894,9 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         anchor.tracks_initialization = true;
         entry.push_back(std::move(anchor));
     }
-    function.returned_value = constructing ? lowering.lower_construction(construction, 0, statements, entry)
-                                           : lowering.lower_statements(Continuation{nullptr, &statements, 0}, entry, 0);
+    const Continuation body{nullptr, &statements, 0};
+    function.returned_value = constructing ? lowering.lower_construction(construction, 0, body, entry)
+                                           : lowering.lower_statements(body, entry, 0);
     if (function.returned_value) {
         for (std::size_t index = entry.size(); index > 0; --index) {
             const Local& local = entry[index - 1];
@@ -971,7 +972,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     function.path_splits = std::move(lowering.consumed_splits);
     function.unsafe_regions = std::move(lowering.consumed_unsafe);
     function.exposed_calls = lowering.uncovered(std::move(lowering.exposed_calls));
-    std::ranges::move(lowering.construction_sites(construction), std::back_inserter(function.exposed_calls));
+    std::ranges::move(lowering.terminating_initializers(construction), std::back_inserter(function.exposed_calls));
     std::ranges::move(lowering.terminating_sites(scanned), std::back_inserter(function.exposed_calls));
     if (executable_state) {
         std::vector<Function::ExposedCall> passing = lowering.argument_sites(scanned);

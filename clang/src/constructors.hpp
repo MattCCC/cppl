@@ -94,13 +94,26 @@ struct ConstructionStep {
     // The steps from the whole value `written` gives to the leaf's own
     // (AggregateLeaf::selected).
     std::vector<PlaceStep> selected = {};
-    // Whether an exception leaving this step would run a destructor of
-    // the program's, that of a base or a member already constructed.
-    bool unwinds = false;
+    // Whether an exception leaving this step may find a part of the very base
+    // or member it initializes constructed, whose destructor the program
+    // provides and C++ then runs ([except.ctor]).
+    bool partial = false;
+};
+
+// A base, a member or an element of one whose destruction runs a destructor of
+// the program's, once it is constructed: the specifier or the field declaring
+// it, the path of the object where it is a member or an element, and the number
+// of steps after which it is complete, which an exception leaving any later one
+// destroys (SPEC.md CLASS-004, CLASS-020).
+struct ConstructedPart {
+    CXCursor declared = clang_getNullCursor();
+    std::vector<PlaceStep> object;
+    std::size_t after = 0;
 };
 
 struct ConstructionPlan {
     std::vector<ConstructionStep> steps;
+    std::vector<ConstructedPart> parts; // in the order C++ constructs them
     std::vector<bool> initialized; // by receiver leaf
     std::optional<CXCursor> delegation;
 };

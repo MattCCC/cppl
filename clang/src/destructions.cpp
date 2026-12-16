@@ -123,6 +123,7 @@ std::expected<std::vector<BodyLowering::DestructionStep>, std::string> BodyLower
     std::vector<Identity> visited;
     std::vector<std::vector<PlaceStep>> used;
     std::size_t budget = 4096;
+    CXCursor declared_part = clang_getNullCursor(); // of the root, being destroyed
     // Virtual subobjects belong to one complete object. Gather their exact
     // initialization order by depth-first, declaration-order traversal,
     // recording a virtual base only after its own virtual prerequisites.
@@ -268,6 +269,8 @@ std::expected<std::vector<BodyLowering::DestructionStep>, std::string> BodyLower
                 return std::unexpected(receiver.error());
             DestructionStep step;
             step.destructor = target;
+            step.declared = declared_part;
+            step.object = prefix;
             for (auto leaf : receiver->leaves) {
                 if (leaf.path.empty() || leaf.path.front().kind != PlaceStep::Kind::Field)
                     return std::unexpected("destructor receiver leaf does not name a field");
@@ -301,6 +304,8 @@ std::expected<std::vector<BodyLowering::DestructionStep>, std::string> BodyLower
             auto path = field_path(i - 1);
             if (!path)
                 return std::unexpected("member destruction has no exact receiver path");
+            if (depth == 0)
+                declared_part = field;
             auto next = walk(walk, type, type, *path, true, depth + 1);
             if (!next)
                 return next;
@@ -318,6 +323,8 @@ std::expected<std::vector<BodyLowering::DestructionStep>, std::string> BodyLower
             const auto type = clang_getCanonicalType(clang_getCursorType(base));
             if (clang_isVirtualBase(base) || !requires_program_destruction(type))
                 continue;
+            if (depth == 0)
+                declared_part = base;
             auto next = walk(walk, type, owner, prefix, true, depth + 1);
             if (!next)
                 return next;
@@ -330,6 +337,8 @@ std::expected<std::vector<BodyLowering::DestructionStep>, std::string> BodyLower
             auto virtuals = virtual_order(current);
             if (!virtuals)
                 return std::unexpected(virtuals.error());
+            if (depth == 0)
+                declared_part = clang_getNullCursor();
             for (const CXType shared : std::ranges::reverse_view(*virtuals)) {
                 if (!requires_program_destruction(shared))
                     continue;
@@ -546,23 +555,6 @@ std::optional<Expr> BodyLowering::finish_return(Expr value, const Locals& locals
     return run_destruction(*plan, 0, root, locals, at, [&](const Locals&) -> std::optional<Expr> {
         return completed(std::move(value), locals, at);
     });
-}
-
-// What an exception leaving the body of the constructor `plan` is of destroys.
-void BodyLowering::plan_unwinding(const ConstructionPlan& plan) {
-    auto destroyed =
-        destruction_plan(clang_getCursorType(signature.receiver->record), /*include_self=*/plan.delegation.has_value());
-    if (destroyed) {
-        unwound_subobjects = std::move(*destroyed);
-    } else {
-        unwound_refusal = std::move(destroyed.error());
-    }
-}
-
-// Whether an exception leaving this body runs a destructor of the program's on
-// a part of the object it constructs.
-bool BodyLowering::unwinds_object() const {
-    return !unwound_subobjects.empty() || unwound_refusal.has_value();
 }
 
 // A normal return of `value`: the value is computed first, then every local

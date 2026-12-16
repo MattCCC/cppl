@@ -30,7 +30,7 @@
 // member whose class runs a constructor it does not resolve, a member the
 // object's places do not cover, and a call that may reach a pure virtual function
 // of the class (SPEC.md CLASS-015). An exception leaving the construction destroys what it constructed
-// (`BodyLowering::plan_unwinding`).
+// (construction_unwinding.cpp).
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;

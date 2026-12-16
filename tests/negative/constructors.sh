@@ -249,9 +249,9 @@ refuse constructor_throwing_callee \
 # SPEC: CLASS-004, CLASS-005, CLASS-020, EXCEPT-001, DEFINEDBEHAVIOR-026
 # Where an exception leaves a constructor's body, each destructor C++ runs on
 # what it constructed owes its precondition there; a normal return still owes
-# the postcondition; and an exception leaving an initializer after another
-# subobject with a destructor, a condition, or a constructor declared not to
-# throw, is refused by name.
+# the postcondition; so does each where an initializer throws after it; and an
+# exception leaving an initializer that may have constructed a part of its own
+# subobject, or a constructor declared not to throw, is refused by name.
 construction() {
     echo "constructor_exceptions_claims.cpp:$1: error [unsupported-semantics]: verified function '$2::$2' has a body this implementation cannot state as a value: it calls 'checked' at line $3 $4, and that call is not shown not to end by an exception, which would $5"
 }
@@ -262,8 +262,9 @@ refuse constructor_exceptions_claims \
     "constructor_exceptions_claims.cpp:59:6: error [" \
     "return path 'Overclaimed::Overclaimed path" \
     "constructor_exceptions_claims.cpp:76:13: error [kernel-rejection]: call-site precondition for 'Owner::Owner -> Owner::~Owner' is not proven" \
-    "$(construction 90:23 MemberFirst 92 "where an earlier base or member of the object it constructs may already be initialized" "$unwound")" \
-    "$(construction 99:23 BaseFirst 101 "where an earlier base or member of the object it constructs may already be initialized" "$unwound")" \
+    "error [kernel-rejection]: call-site precondition for 'MemberFirst::MemberFirst -> Lock::~Lock' is not proven" \
+    "error [kernel-rejection]: call-site precondition for 'BaseFirst::BaseFirst -> Lock::~Lock' is not proven" \
+    "$(construction 135:23 Parted 137 "where an earlier base or member of the object it constructs may already be initialized" "$unwound")" \
     "error [kernel-rejection]: call-site precondition for 'Conditioned::Conditioned -> Lock::~Lock' is not proven" \
     "$(construction 121:23 Quiet 123 "in a function declared not to throw" "end the program through std::terminate, not an exit any path models (SPEC.md DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002)")"
 
