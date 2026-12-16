@@ -1,4 +1,4 @@
-# What the M7 proofs owe. verify_native_obligations.sh has Rocq check that each
+# What the native proofs owe. verify_native_obligations.sh has Rocq check that each
 # theorem has exactly the statement named here, written apart from it in
 # NativeObligations.v, and rests on no axiom.
 #
@@ -22,7 +22,7 @@
 checker-sound	endpoint	Linear.kernel_sound	checker_is_sound	NativeWitnesses.a_sound_acceptance	acceptance holds in every model of the context
 checker-consistent	endpoint	Linear.kernel_consistent	checker_is_consistent	NativeWitnesses.a_model_to_be_consistent_in	no evidence establishes falsity
 certificates-refute	endpoint	NativeWitnesses.accepted_certificates_refute	certificates_refute	NativeWitnesses.an_accepted_certificate	an accepted certificate leaves no integer solution
-refinement-suffices	coverage	NativeObligations.refinement_suffices	native_kernel_refinement -> native_kernel_soundness	-	the open refinement is strong enough for what M7 claims
+refinement-suffices	coverage	NativeObligations.refinement_suffices	native_kernel_refinement -> native_kernel_soundness	-	the open refinement is strong enough for what the soundness claims
 refinement	endpoint	-	native_kernel_refinement	NativeWitnesses.a_call	every run of the pinned source of check ends as the model says: waits for the universal proof over NativeCxxSemantics.v
 termination	endpoint	-	native_kernel_terminates	NativeWitnesses.a_call	every call ends: waits for a bound on the interpreter's depth in the limits given
 native-sound	endpoint	-	native_kernel_soundness	NativeWitnesses.a_published_call	what the native kernel publishes holds: follows from refinement by refinement_suffices

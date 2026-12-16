@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One digest of everything the result of an M7 gate depends on: the kernel,
+# One digest of everything the result of a native gate depends on: the kernel,
 # the model, the probes, the reference and the tools. Evidence carries it, so
 # that a result is taken for the tree it was got from only. The locks and the
 # lists of mutations change no result they would be evidence for.

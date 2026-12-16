@@ -10,7 +10,7 @@
 #   tools/ci/linux.sh asan
 #   tools/ci/linux.sh formal [jobs] [stress-shards]
 #   tools/ci/linux.sh formal-full [jobs] [stress-shards]
-#   tools/ci/linux.sh coq|coq-clean|coq-profile|m7 [jobs]
+#   tools/ci/linux.sh coq|coq-clean|coq-profile|native-kernel [jobs]
 #   tools/ci/linux.sh coq-module [jobs] MODULE
 #   CPPL_FORMAL_CACHE=1 tools/ci/linux.sh formal [jobs] [stress-shards]
 #
@@ -33,9 +33,9 @@ case "${profile}" in
     asan-ubsan) preset=ci-asan-ubsan ;;
     tsan)    preset=ci-tsan ;;
     fuzz)    preset=ci-fuzz ;;
-    formal|formal-full|coq|coq-clean|coq-module|coq-profile|m7) preset=ci-formal ;;
+    formal|formal-full|coq|coq-clean|coq-module|coq-profile|native-kernel) preset=ci-formal ;;
     "")
-        echo "usage: tools/ci/linux.sh <gcc|clang|quality|asan|ubsan|asan-ubsan|tsan|fuzz|formal|formal-full|coq|coq-clean|coq-module|coq-profile|m7> [jobs] [stress-shards|module]" >&2
+        echo "usage: tools/ci/linux.sh <gcc|clang|quality|asan|ubsan|asan-ubsan|tsan|fuzz|formal|formal-full|coq|coq-clean|coq-module|coq-profile|native-kernel> [jobs] [stress-shards|module]" >&2
         exit 2
         ;;
     *)
@@ -228,7 +228,7 @@ docker run \
                     if [ -f "$file" ]; then cp "$file" /coq-profile/; fi
                 done
                 exit "$status" ;;
-            m7) bash tools/formal/verify_native_source.sh ;;
+            native-kernel) bash tools/formal/verify_native_kernel.sh ;;
             *)
                 cmake -E rm -rf "build/ci/${1#ci-}"
                 sh tools/ci/run-preset.sh "$1" ;;

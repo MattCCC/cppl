@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# The mechanical audit of the M7 proofs (NATIVE_VALIDATION.md): what the
+# The mechanical audit of the native proofs (NATIVE_VALIDATION.md): what the
 # development proves is what was asked, rests on nothing unstated, and says
 # which obligations are still open.
 #
 #   tools/formal/verify_native_obligations.sh [--complete | --update]
 #
 # Without an argument open obligations are reported and everything else has to
-# hold. --complete is the completion gate of M7: it fails as well while an
+# hold. --complete is the completion gate of the refinement: it fails as well while an
 # obligation is open, a defect of the semantics is recorded, a theorem is
 # unlisted or not locked, or the semantics gate has not passed on this tree.
 # --update writes the locks of statements and specification from this tree; a
@@ -137,7 +137,7 @@ fi
 
 proven=$(awk -F '\t' '!/^#/ && $3 != "-"' "$registry" | wc -l)
 {
-    echo "M7 obligations: $proven proven at their statements, $open unresolved; $(wc -l < "$out/audited") audited theorems, $(wc -l < "$out/specified") definitions of the specification"
+    echo "Native obligations: $proven proven at their statements, $open unresolved; $(wc -l < "$out/audited") audited theorems, $(wc -l < "$out/specified") definitions of the specification"
     sed 's/^/unresolved\t/' "$out/unresolved"
     awk -F '\t' '!/^#/ {print "trusted\t" $1 "\t" $2 "\t" $3}' "$audit/residual_trust.tsv"
 } > "$out/obligations-report"
@@ -149,8 +149,8 @@ fi
 { cat "$out/obligations-report"; printf 'tree\t%s\n' "$tree"; } > "$out/obligations-passed"
 if [[ $mode == --complete ]]; then
     if ((open > 0)); then
-        echo "M7 INCOMPLETE: $open unresolved obligations" >&2
+        echo "Native refinement INCOMPLETE: $open unresolved obligations" >&2
         exit 1
     fi
-    echo "M7 COMPLETE over $trusted trusted dependencies" | tee "$out/native-refinement-complete"
+    echo "Native refinement COMPLETE over $trusted trusted dependencies" | tee "$out/native-refinement-complete"
 fi

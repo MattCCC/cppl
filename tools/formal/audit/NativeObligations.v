@@ -1,4 +1,4 @@
-(* What M7 has to prove, stated apart from the development that proves it.
+(* What the native kernel refinement has to prove, stated apart from the development that proves it.
 
    Each statement is a closed proposition over the interpreter of the pinned
    kernel sources, the model's checker and its semantics. A theorem discharges

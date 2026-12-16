@@ -1,4 +1,4 @@
-(* The kernel's entry point as both gates of M7 call it: `check` of
+(* The kernel's entry point as both native gates call it: `check` of
    kernel/src/check.cpp, run from its source, and the model's evidence as the
    native object check.cpp reads. *)
 From Stdlib Require Import String List ZArith Bool.
