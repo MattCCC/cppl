@@ -38,6 +38,10 @@ namespace cppl::driver::detail {
                                                          const std::map<std::size_t, std::string>& replacements,
                                                          const std::string& overlay = {});
 
+// Preserve the original spelling, include search and diagnostic paths when
+// Clang reads scratch copies of source files.
+[[nodiscard]] std::optional<std::string> file_overlay(const std::map<std::string, std::string>& files);
+
 // A virtual file system overlay, in the JSON Clang's `-vfsoverlay` reads,
 // under which each Objective-C++ unit's path as it was given reads its runtime
 // program, `replacements` naming each. Compiled so, the unit's object records
