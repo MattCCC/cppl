@@ -7,6 +7,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/refutation/refute.hpp"
+#include "evidence_size.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -26,10 +27,11 @@ namespace {
 
 namespace k = kernel;
 
-// The propositions numbered and the answers kept; past either, all are
+// The propositions numbered, the answers kept and the nodes the former hold; past any, all are
 // forgotten.
 constexpr std::size_t kMaxPropositions = std::size_t{1} << 14U;
 constexpr std::size_t kMaxAnswers = std::size_t{1} << 15U;
+constexpr std::size_t kMaxNumberedNodes = std::size_t{1} << 22U;
 // The valuations kept for one scope, the latest ones.
 constexpr std::size_t kMaxValuations = 16;
 // Every scope starts with 0 and 1 for each of this many integers, outermost
@@ -254,7 +256,11 @@ std::size_t Refuter::Hash::operator()(const k::Proposition& proposition) const {
 }
 
 std::uint32_t Refuter::numbered(const k::Proposition& proposition) {
-    return numbers_.try_emplace(proposition, static_cast<std::uint32_t>(numbers_.size())).first->second;
+    const auto [entry, fresh] = numbers_.try_emplace(proposition, static_cast<std::uint32_t>(numbers_.size()));
+    if (fresh) {
+        numbered_nodes_ += proposition_size(proposition, kMaxNumberedNodes);
+    }
+    return entry->second;
 }
 
 std::size_t Refuter::scope_of(std::span<const k::Type> binders) {
@@ -302,9 +308,18 @@ std::optional<bool> Refuter::truth(Valuation& valuation, const k::Proposition& p
     return known;
 }
 
+void Refuter::charge(std::size_t nodes) {
+    searched_nodes_ += std::min(nodes, kMaxSearchedNodes);
+    if (searched_nodes_ > kMaxSearchedNodes) {
+        give_up();
+    }
+}
+
 void Refuter::bound() {
-    if (numbers_.size() >= kMaxPropositions || answered_.size() >= kMaxAnswers || extents_.size() >= kMaxAnswers) {
+    if (numbers_.size() >= kMaxPropositions || numbered_nodes_ >= kMaxNumberedNodes ||
+        answered_.size() >= kMaxAnswers || extents_.size() >= kMaxAnswers) {
         numbers_.clear();
+        numbered_nodes_ = 0;
         scopes_.clear();
         answered_.clear();
         extents_.clear();

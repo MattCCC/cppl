@@ -7,6 +7,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "decided_cases.hpp"
+#include "evidence_size.hpp"
 #include "float_rows.hpp"
 #include "refuter.hpp"
 #include "scope.hpp"
@@ -76,6 +77,8 @@ struct Premise {
     bool restated = false;
     // Which push put this premise in scope (`Prover::scope`).
     std::uint64_t stamp = 0;
+    // The nodes it holds (`evidence_size.hpp`).
+    std::size_t nodes = 0;
 };
 
 // What `Prover::scope` found under the premises up to the one `stamp` names. A
@@ -188,6 +191,7 @@ class Prover {
         premises_.push_back(Premise{premise, binders_.size()});
         premises_.back().restated = restated;
         premises_.back().stamp = ++stamps_;
+        premises_.back().nodes = proposition_size(premises_.back().proposition, kMaxSearchedNodes);
         auto proof = std::forward<Body>(body)();
         premises_.pop_back();
         if (!proof) {

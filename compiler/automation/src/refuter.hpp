@@ -65,11 +65,14 @@ class Refuter {
     [[nodiscard]] bool fails(std::span<const kernel::Type> binders, std::span<const kernel::Proposition> premises,
                              const kernel::Proposition& goal);
 
-    // Records that the goal the whole search is for fails at some values, which
-    // ends every strategy for it.
+    // Records that the goal the whole search is for fails at some values, or
+    // that its search reached a bound, which ends every strategy for it.
     void give_up() {
         given_up_ = true;
     }
+    // Records that the search is about to copy `nodes` nodes of propositions.
+    // Past `kMaxSearchedNodes` (evidence_size.hpp) it gives up.
+    void charge(std::size_t nodes);
     [[nodiscard]] bool given_up() const {
         return given_up_;
     }
@@ -120,6 +123,8 @@ class Refuter {
 
     const kernel::Context& context_;
     std::unordered_map<kernel::Proposition, std::uint32_t, Hash> numbers_;
+    // The nodes the propositions numbered hold.
+    std::size_t numbered_nodes_ = 0;
     std::vector<Scope> scopes_;
     // The answers given, by the scope, the goal and the facts in order.
     std::map<std::vector<std::size_t>, std::optional<kernel::ArithmeticCertificate>> answered_;
@@ -128,6 +133,7 @@ class Refuter {
     // The steps given, kept as the answers are.
     std::map<std::vector<std::size_t>, Step> steps_;
     std::optional<Stated> stated_;
+    std::size_t searched_nodes_ = 0;
     bool given_up_ = false;
 };
 

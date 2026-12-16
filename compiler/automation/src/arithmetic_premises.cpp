@@ -7,6 +7,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "decided_cases.hpp"
+#include "evidence_size.hpp"
 #include "premise_matching.hpp"
 #include "quotients.hpp"
 #include "scope.hpp"
@@ -277,6 +278,11 @@ const ScopeFound& Prover::scope() const {
     const std::uint64_t stamp = premises_.empty() ? 0 : premises_.back().stamp;
     if (scope_.available == nullptr || scope_.stamp != stamp || scope_.binders != binders_.size()) {
         auto available = std::make_shared<const Scope>(in_scope());
+        std::size_t nodes = 0;
+        for (const InScope& entry : *available) {
+            nodes += proposition_size(entry.proposition, kMaxSearchedNodes);
+        }
+        refuter_.charge(nodes);
         scope_ = ScopeFound{stamp, binders_.size(), available,
                             std::make_shared<const std::vector<k::ArithmeticFact>>(facts_of(*available))};
     }
