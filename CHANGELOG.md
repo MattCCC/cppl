@@ -100,6 +100,11 @@ the only assurance for production code (`README.md`, "Status").
   standard library class whose destruction runs none of the program's code is admitted.
 - The body of a verified function may be a function-try-block, whose handlers are held to
   the contract (EXCEPT-001).
+- `std::min` and `std::max` of two integers or of a braced list, and `std::midpoint`, may be called
+  in a verified body. `std::min` and `std::max` may also stand in its contract and loop clauses.
+  Each claim names the library model it rests on (STDOBL-043).
+- A condition or an unsafe block may throw inside a `try` block or while a local with a verified
+  destructor is alive: the destructor runs, and the handler is entered (EXCEPT-001, CLASS-005).
 - A `switch` may begin with an init-statement, whose objects are destroyed where the
   statement is left (STMT-003, CLASS-020). One in the head of a range-based `for` stays
   refused by name.

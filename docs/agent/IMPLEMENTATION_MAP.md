@@ -954,6 +954,8 @@ tests/negative/destructors.sh           every refusal, tests/fixtures/negative/d
 tests/negative/struct_values.sh          by-value parameters refused, with accepted twins
 tests/fixtures/subset/x141              Annex X row with its refused twin
 tests/e2e/exceptional_flow.sh           unwinding, tests/fixtures/exceptional_unwinding.cpp
+tests/fixtures/exception_conditions.cpp exceptions of conditions and unsafe blocks, checked by
+                                        tests/negative/refused_twins.sh beside its twin
 tests/e2e/exception_handlers.sh         handlers, tests/fixtures/exception_handlers.cpp
 ```
 

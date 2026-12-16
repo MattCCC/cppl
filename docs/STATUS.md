@@ -1330,13 +1330,14 @@ block is open, by a `throw`, a rethrow in a handler or a statement that may end
 by one, destroys the locals the block declared and enters the first handler
 whose type catches it, with what was written before the exception; where the
 types decide neither way, as for a call's exception, the handler and those
-after it are each a route. A handler's parameter holds the thrown value where
+after it are each a route. The condition of an `if`, a loop or a `switch` and an
+unsafe block that may throw enter a handler the same way
+(`fixtures/exception_conditions.cpp`, `negative_refused_twins`). A handler's parameter holds the thrown value where
 the handler names the type thrown, and a `return`, `break` or `continue` in a
 handler goes where it would outside the `try` statement. Refused in a verified
 body: a rethrow outside a handler, a class object caught by value, a handler's
 parameter read through a reference or of a type other than an unrefined
-integer or `bool`, inside a `try` block a call in a condition or an unsafe
-block that may throw and a `throw` in an unsafe block, more than 64 routes into
+integer or `bool`, more than 64 routes into
 the handlers of one `try` statement, a `throw` inside an
 expression, an exception object whose construction is not modeled, a body
 none of whose paths returns normally and that evaluates nothing owing an
@@ -2299,11 +2300,9 @@ or calls a function not declared not to throw, since it is declared not to
 throw (DEFINEDBEHAVIOR-026); a local of such a class declared by an
 init-statement or a condition, of static storage, a temporary, a local copied from
 another, a whole object reached through a reference parameter, and an explicit
-destructor call; and a site that may end a
-statement's condition by an exception while such a local is alive, or a
-`throw` or such a site in an unsafe block then (EXCEPT-001, `TRUST.md`
-TCB-EXCEPT-003). An exception leaving such a local's scope, by a `throw` or by
-a call or other site of an expression statement, a declaration or a `return`
+destructor call. An exception leaving such a local's scope, by a `throw` or by
+a call or other site of an expression statement, a declaration, a `return`, an
+unsafe block or the condition of an `if`, a loop or a `switch`,
 not shown not to end by one, runs its destructor as Annex K.2 states: each
 place the statement may have written before the exception holds a value no
 fact describes, and each destructor then runs, the latest declared first,
@@ -2312,8 +2311,8 @@ owing its precondition there (`e2e_exceptional_flow`,
 exception only where every site of its body is, as Clang declares it: a
 standard-library operation not declared not to throw, such as `push_back`, is
 one that may, whatever summary models its value (EXCEPTCONCUR-002;
-`e2e_exceptional_flow`, `negative_exceptional_flow`); and `verified` on a destructor defined
-outside its class (CONTRACT-005). A local of a class whose destructor is not
+`e2e_exceptional_flow`, `negative_exceptional_flow`). `verified` on a destructor defined
+outside its class is refused (CONTRACT-005). A local of a class whose destructor is not
 verified stays refused (CLASS-015). `fixtures/destructors.cpp`
 (`e2e_destructors`, in every supported standard) and `negative_destructors` pin
 each accepted form and each refusal.
@@ -3648,19 +3647,20 @@ read as unable to throw, a `delete` of a class object, a range-based `for`, a
 structured binding, a lambda, a `try` block, and the initialization of an
 object whose class, a member's or a base's declares a constructor, a
 constructor template or a destructor, or that is a closure, is itself a site,
-refused by name, and so are a value of a class that converts by a function of
+taken to be able to throw, and so are a value of a class that converts by a function of
 its own, which a braced list may apply out of sight, and a use of a
 `thread_local`, by name or as a member, whose dynamic initialization runs
 there or that this unit does not show initialized. A specialization of a
 class template is read as Clang instantiated it
-(`negative_unsafe_exits_adversarial`). A
-`throw` there while a local whose destructor the body runs is alive is refused,
-as a `throw` the body states is, and a call or `new` then is refused unless
-shown not to end by an exception. A function whose block holds any of them,
-unless it is declared not to throw or is a destructor, which an exception ends
-through std::terminate rather than leaves, may end by an exception in the
-unit's fixpoint: a caller cannot call it while such a local is alive or from a
-constructor, and a constructor whose own block may throw is refused
+(`negative_unsafe_exits_adversarial`). An exception
+leaving the block runs the destructor of every verified local alive, or of what
+a constructor constructed, each owing its precondition there, and enters a
+handler around the block; nothing the block may have written keeps a fact. A
+`throw` in a block of a constructor is refused where the destruction of what it
+constructed is not modeled. A function whose block holds any of them may itself
+end by an exception, and its caller is treated so. Not so one declared not to
+throw, a destructor, where the exception ends the program, or a block inside a
+`try` whose `catch (...)` catches it
 (`negative_unsafe_exits_adversarial`, `e2e_unsafe_exits_adversarial`). Proof
 syntax inside a block is refused. A contract proven across a block is partial
 correctness only, since nothing says the block terminates. What follows a block
@@ -4581,7 +4581,7 @@ associative containers, the container adaptors, `std::mdspan`,
 `std::string_view`, `std::unique_ptr`, `std::shared_ptr`, `std::weak_ptr`,
 `std::function`, `std::move_only_function`, `std::reference_wrapper`, and
 whatever `std::filesystem`, `std::chrono`, `std::pmr` and `std::ranges` declare,
-and the algorithms of `<algorithm>` and `<numeric>` but one. A comparator, hash
+and the algorithms of `<algorithm>` and `<numeric>` but four. A comparator, hash
 or deleter of such a family is never assumed pure or lawful: no claim is made.
 
 Standard algorithms are `PARTIAL`: `std::clamp(v, lo, hi)`, without a
@@ -4591,10 +4591,20 @@ character types of a stated encoding, is a trusted summary of the value
 identity in the translation unit's `std`, as the sequences are; its
 precondition `!(hi < lo)` is owed where each call is evaluated, so a call in a
 contract clause is refused; and every claim resting on it is reported as
-resting on the std::clamp model, never assumption-free. A reference bound to
-its result, the overload taking a comparison, a clamp over any other type and
-every other algorithm stay refused (`e2e_clamped_values`,
+resting on the std::clamp model, never assumption-free (`e2e_clamped_values`,
 `negative_clamped_values`).
+
+`std::min` and `std::max` of two values or of a braced list of at most 16, and
+`std::midpoint` of two integers (C++20), are modeled the same way over the same
+integer types, and each claim names the model it rests on. They owe nothing
+where they are called. `std::min` and `std::max` of at most four values may also
+stand in the contract and the loop clauses of a verified function; `std::midpoint`
+may not. A Law, a proof, a refinement type and a trusted memory assumption may
+not call any of the four, because their reports do not name a library model
+(`e2e_library_values`, with refused twins in `negative_refused_twins`). Still
+refused for all four: a reference bound to the result, the overload that takes a
+comparison, a type other than those integers, and, for `std::midpoint`, pointers.
+So is every other algorithm.
 
 ---
 

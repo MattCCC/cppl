@@ -159,7 +159,10 @@ clamp-clause-refused	clang/src/library_functions.cpp	if (signature.clause) {	if 
 clamp-arguments-scanned	clang/src/unmodeled_library.cpp	if (visit(argument, cursor, data) == CXChildVisit_Recurse) {	if (false && visit(argument, cursor, data) == CXChildVisit_Recurse) {	^negative_clamped_values$
 clamp-precondition-owed	compiler/obligations/src/library.cpp	summary.preconditions.push_back(kernel::predicate(less(pre.variable(2), pre.variable(1)), false));	(void)0;	^negative_clamped_values$
 clamp-returns-lower	compiler/obligations/src/library.cpp	both(kernel::predicate(below, true), returns(1)),	both(kernel::predicate(below, true), returns(2)),	^e2e_clamped_values$
-clamp-rests-on-model	clang/src/sum_types.cpp	(source::is_sum(call->library->container) || call->library->container == source::RepresentationKind::Clamp)) {	source::is_sum(call->library->container)) {	^e2e_clamped_values$
+least-greatest-bounds	compiler/obligations/src/library.cpp	const kernel::PrimOp bounds = least ?	const kernel::PrimOp bounds = !least ?	^e2e_library_values$
+least-greatest-in-clause	compiler/obligations/src/generate_terms.cpp	least ? std::vector<kernel::Term>{*value, *chosen}	!least ? std::vector<kernel::Term>{*value, *chosen}	^e2e_library_values$
+midpoint-bounds	compiler/obligations/src/library.cpp	post.variable(count), true),	post.variable(0), true),	^e2e_library_values$
+clamp-rests-on-model	clang/src/sum_types.cpp	(source::is_sum(call->library->container) || source::is_value_function(call->library->container))) {	source::is_sum(call->library->container)) {	^e2e_clamped_values$
 switch-init-statement-refused	clang/src/switches.cpp	return reject("a 'switch' statement with an init-statement is modeled only where its body is a block");	(void)0;	^negative_head_initializers$
 head-initializer-projected	compiler/frontend/src/projection_paths.cpp	if (!head || head->separators.size() != 1) {	if (head) {	^unit_projection_test$|^e2e_head_initializers$
 head-initializer-body-delimited	compiler/frontend/src/projection_paths.cpp	if (at >= tokens.size() || holders.contains(tokens[at].text) ||	if (at >= tokens.size() ||	^unit_projection_test$|^negative_head_initializers$
@@ -174,7 +177,7 @@ returned-arm-or-selects-false	clang/src/statements.cpp	selected.when_false = par
 returned-arm-split	clang/src/selections.cpp	if (const auto selected = signature.clause ? std::nullopt : selected_value(value)) {	if (const auto selected = std::optional<detail::SelectedValue>{}) {	^(e2e_conditions|negative_conditions)$
 returned-arm-binds-formed	clang/src/lowering.hpp	result = bind_formed_derefs(std::move(*result), at);	(void)at;	^(e2e_conditions|negative_conditions|e2e_containers|negative_containers)$
 condition-leaf-formed	clang/src/control.cpp	if (!signature.clause && !form_places(condition, state))	if (false)	^(e2e_conditions|negative_containers)$
-condition-route-loop	clang/src/loops.cpp	decided = lower_loop_condition(header.condition, iterate, leave, frame.head, depth + 1);	decided = lower_loop_condition(header.condition, leave, iterate, frame.head, depth + 1);	^(e2e_conditions|e2e_verified_loops)$
+condition-route-loop	clang/src/loops.cpp	decided = lower_loop_condition(header.condition, *header.exit, iterate, leave, frame.head, depth + 1);	decided = lower_loop_condition(header.condition, *header.exit, leave, iterate, frame.head, depth + 1);	^(e2e_conditions|e2e_verified_loops)$
 statement-arm-split	clang/src/selections.cpp	if (!selected || chosen_for(chosen_arms, selected->selection) != nullptr) {	if (true) {	^(e2e_conditions|negative_conditions)$
 statement-arm-bound-on-route	clang/src/selections.cpp	forming(statement, [&] { return lower_statement_form(statement, next, state, depth + 1); });	lower_statement_form(statement, next, state, depth + 1);	^(e2e_conditions|negative_conditions)$
 nested-arm-formed-on-route	clang/src/formed_places.cpp	return !chosen->arm.has_value() || materialize_derefs(*chosen->arm, state, depth + 1);	return chosen != nullptr;	^(e2e_conditions|negative_conditions)$
@@ -566,8 +569,8 @@ destructor-throw-unwinds	clang/src/exceptions.cpp	    if (excepting(next, locals
 destructor-exposed-call-recorded	clang/src/throwing_sites.cpp	    if ((named && declared_non_throwing(callee)) || (!prefix.empty() && spelling.starts_with(prefix))) {	    if ((named || declared_non_throwing(callee)) || (!prefix.empty() && spelling.starts_with(prefix))) {	^negative_destructors$
 destructor-exposed-call-throwing	compiler/elaboration/src/throwing.cpp	    return !usr.empty() && !throwing.contains(usr) && std::ranges::any_of(functions, [&](const auto& candidate) {	    return !usr.empty() && (throwing.empty() || true) && std::ranges::any_of(functions, [&](const auto& candidate) {	^negative_destructors$
 unsafe-binding-named	clang/src/unsafe.cpp	            if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl || decomposition_of(declaration).has_value()) {	            if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl) {	^negative_unsafe_exits_adversarial$
-unsafe-throw-while-alive	clang/src/unsafe.cpp	            if (site.construct != kThrowSite) {	            if (site.construct != kThrowSite || true) {	^(negative_unsafe_exits_adversarial|negative_exception_handlers)$
-unsafe-throwing-recorded	clang/src/lowering.cpp	    function.unsafe_throwing = lowering.unsafe_throwing(unsafe_blocks, true);	    function.unsafe_throwing = {};	^negative_unsafe_exits_adversarial$
+unsafe-throw-while-alive	clang/src/unwinding.cpp	        return unsafe_throwing({statement}, false);	        return {};	^(negative_unsafe_exits_adversarial|negative_exception_handlers)$
+unsafe-throwing-recorded	clang/src/lowering.cpp	        lowering.unsafe_throwing(uncaught_unsafe_blocks(members[body_index], invariant_prefix), true);	        {};	^negative_unsafe_exits_adversarial$
 unsafe-throwing-fixpoint	compiler/elaboration/src/throwing.cpp	                first_unshown_unsafe(function, functions, throwing) != nullptr) {	                false) {	^negative_unsafe_exits_adversarial$
 unsafe-throwing-constructor	clang/src/throwing_sites.cpp	    if (!alive.has_value() && tried == nullptr && !object) {	    if (!alive.has_value() && tried == nullptr) {	^negative_unsafe_exits_adversarial$
 unsafe-throwing-terminates	clang/src/throwing_sites.cpp	    if (leaving && terminates) {	    if (leaving && terminates && false) {	^e2e_unsafe_exits_adversarial$
@@ -577,6 +580,8 @@ library-throwing-recorded	clang/src/lowering.cpp	    function.throwing_sites = l
 library-throwing-fixpoint	compiler/elaboration/src/throwing.cpp	                first_unshown_site(function, functions, throwing) != nullptr ||	                false ||	^negative_exceptional_flow$
 library-throwing-constructor	clang/src/lowering.cpp	    std::ranges::move(lowering.construction_sites(construction), std::back_inserter(function.exposed_calls));	    (void)lowering.construction_sites(construction);	^negative_exceptional_flow$
 unwinding-statement-edge	clang/src/control.cpp	        sites = statement_throwing_sites(statement);	        sites = {};	^(e2e|negative)_exceptional_flow$
+unwinding-condition-edge	clang/src/unwinding.cpp	sites = declarator_throwing_sites(condition);	sites = {};	^(negative_exceptional_flow|negative_exception_handlers)$
+unwinding-switch-edge	clang/src/switches.cpp	sites = declarator_throwing_sites(header.condition);	sites = {};	^negative_refused_twins$
 unwinding-written-unknown	clang/src/unwinding.cpp	            (!every && !watch.written[index])) {	            (every || true)) {	^negative_exceptional_flow$
 unwinding-covered-sites	clang/src/unwinding.cpp	        return std::ranges::any_of(covered_sites,	        return true || std::ranges::any_of(covered_sites,	^negative_exceptional_flow$
 unwinding-later-declarator	clang/src/declarations.cpp	    if (index > 0 && clang_equalCursors(excepting_declarator, declaration) == 0 && excepting(next, locals)) {	    if (false && index > 0 && clang_equalCursors(excepting_declarator, declaration) == 0 && excepting(next, locals)) {	^(negative_exceptional_flow|negative_exception_handlers)$
@@ -943,7 +948,7 @@ nested-effect-postfix-value	clang/src/effect_steps.cpp	            if (effect_of
 nested-effect-conditional	clang/src/nested_effects.cpp	        if (evaluation == Evaluation::Conditional) {	        if (false) {	^negative_nested_effects$
 nested-effect-reach	clang/src/nested_effects.cpp	        if ((reached || pointers_) && !confined(write)) {	        if (false && (reached || pointers_) && !confined(write)) {	^negative_nested_effects$
 nested-effect-do-carried	clang/src/loops.cpp	                next.operands.push_back(carried_value(state, index, frame.statement));	                next.operands.push_back(carried_value(locals, index, frame.statement));	^e2e_nested_effects$
-nested-effect-switch-state	clang/src/switches.cpp	                         [&](const Locals& state) { return dispatch_switch(header, state, depth + 1); });	                         [&](const Locals&) { return dispatch_switch(header, locals, depth + 1); });	^e2e_nested_effects$
+nested-effect-switch-state	clang/src/switches.cpp	[&](const Locals& state) { return dispatch_switch(header, state, depth + 1, decided); });	[&](const Locals&) { return dispatch_switch(header, locals, depth + 1, decided); });	^e2e_nested_effects$
 nested-effect-list-capture	clang/src/nested_effects.cpp	        for (std::size_t index = last; index-- > 0;) {	        for (std::size_t index = last * 0; index-- > 0;) {	^(e2e_nested_effects|negative_nested_effects)$
 nested-effect-list-read	clang/src/effect_steps.cpp	        if (rest && event.kind == EffectEvent::Kind::Element && !read) {	        if (false) {	^(negative_nested_effects|negative_control_effects_adversarial)$
 nested-effect-condition-variable	clang/src/nested_effects.cpp	    if (kind == CXCursor_DeclStmt || kind == CXCursor_VarDecl) {	    if (kind == CXCursor_DeclStmt) {	^e2e_nested_effects$
@@ -1449,7 +1454,7 @@ float-bridge-bounds-greater	compiler/automation/src/float_bounds.cpp	apply(kGrea
 float-bridge-bounds-tightest	compiler/automation/src/float_bounds.cpp	const bool tighter = is_lower ? holds_lt(held, bound, type) : holds_lt(bound, held, type);	const bool tighter = is_lower ? holds_lt(bound, held, type) : holds_lt(held, bound, type);	^e2e_floating_values$
 float-bridge-bounds-strict-divisor	compiler/automation/src/float_bounds.cpp	const std::optional<Sign> divisor = strict_sign(b, *rb, type);	const std::optional<Sign> divisor = sign(b, *rb, type);	^e2e_floating_values$
 float-bridge-bounds-negative-divisor	compiler/automation/src/float_bounds.cpp	vary(positive ? kFdivLeft : kFdivLeftNeg, positive,	vary(positive ? kFdivLeftNeg : kFdivLeft, positive,	^e2e_floating_values$
-float-bridge-bounds-premise-side	compiler/automation/src/float_bounds.cpp	if (stated->arguments[1] == term) {	if (stated->arguments[0] == term) {	^e2e_floating_values$
+float-bridge-bounds-premise-side	compiler/automation/src/float_bounds.cpp	stated->arguments[below ? 1 : 0] != path.end) {	stated->arguments[below ? 0 : 1] != path.end) {	^e2e_floating_values$
 float-bridge-bounds-refine	compiler/automation/src/float_bounds.cpp	return premised(term, type, through_operands(term, type));	return through_operands(term, type).or_else([&] { return premised(term, type, std::nullopt); });	^e2e_floating_values$
 float-bridge-bounds-sign	compiler/automation/src/float_bounds.cpp	if (holds_le(origin, bounded.lower, type)) {	if (holds_le(bounded.lower, origin, type)) {	^e2e_floating_values$
 sum-payload-leaf	compiler/obligations/src/library.cpp	agreed = agreed ? both(std::move(*agreed), std::move(equal)) : std::move(equal);	agreed = agreed ? std::move(*agreed) : std::move(equal);	^e2e_sum_type_operations$
@@ -1467,7 +1472,7 @@ overflow-builtin-automatic-object	clang/src/overflow_builtins.cpp	    if (!autom
 overflow-builtin-operand-within	clang/src/overflow_builtins.cpp	        if (!within(*range, *target)) {	        if (false && !within(*range, *target)) {	^negative_overflow_builtins$
 overflow-builtin-loop-write	clang/src/write_scan.cpp	builtin && clang_Cursor_isNull(builtin->object) == 0) {	builtin && false) {	^(e2e|negative)_overflow_builtins$
 overflow-builtin-escape	clang/src/write_scan.cpp	state.written.push_back(strip_parens(builtin->address));	(void)builtin;	^(e2e|negative)_overflow_builtins$
-overflow-builtin-route-split	clang/src/nested_effects.cpp	splits_routes(parts.front()) ||	false ||	^(e2e|negative)_overflow_builtins$
+overflow-builtin-route-split	clang/src/control.cpp	const bool routes = splits_routes(parts[0]);	const bool routes = false;	^(e2e|negative)_overflow_builtins$
 overflow-builtin-route-leaf	clang/src/control.cpp	if (route_effects) {	if (false) {	^(e2e|negative)_overflow_builtins$
 overflow-builtin-statement-read	clang/src/nested_effects.cpp	use != Use::Other || clang_equalCursors(cursor, whole)	use != Use::Other	^(e2e|negative)_overflow_builtins$
 overflow-builtin-representability-split	compiler/automation/src/boolean_cases.cpp	(k::is_comparison(primitive->op) || k::is_representability(primitive->op))	k::is_comparison(primitive->op)	^(e2e|negative)_overflow_builtins$
