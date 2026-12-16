@@ -219,38 +219,26 @@ void Projector::project_loops() {
     }
 }
 
-// A `switch` and a range-based `for` whose head begins with an init-statement
-// mean a block holding that statement and then the same statement without it
-// (C++ [stmt.switch], [stmt.ranged]), and libclang lists the init-statement of
-// neither among its parts. The analysis text writes that block, so whatever
-// reads a body meets the init-statement as a statement, run once, in the scope
-// and for the lifetime C++ gives what it declares. The program's own text is
-// unchanged. Where the body is a statement `statement_end` does not delimit,
-// the head stays as written, and lowering it is refused by name.
+// A `switch` whose head begins with an init-statement means a block holding
+// that statement and then the same `switch` without it (C++ [stmt.switch]),
+// and libclang lists no init-statement among its parts. The analysis text
+// writes that block, so whatever reads a body meets the init-statement as a
+// statement, run once, in the scope and for the lifetime C++ gives what it
+// declares. The program's own text is unchanged. Where the body is a statement
+// `statement_end` does not delimit, the head stays as written, and lowering it
+// is refused by name, as that of a range-based `for` is (SPEC.md STDMODEL-019).
 void Projector::project_head_initializers() {
     const std::vector<Token>& tokens = stream.tokens();
     for (std::size_t at = 0; at + 1 < tokens.size(); ++at) {
         const Token& keyword = tokens[at];
-        const bool selects = keyword.is_identifier("switch");
-        if ((!selects && !keyword.is_identifier("for")) || !tokens[at + 1].is_punctuator("(") ||
-            stream.is_system(keyword.file)) {
+        if (!keyword.is_identifier("switch") || !tokens[at + 1].is_punctuator("(") || stream.is_system(keyword.file)) {
             continue;
         }
-        // Any other `for` has no `;` in its head, or two.
         const std::optional<Enclosed> head = enclosed(tokens, at + 1);
         if (!head || head->separators.size() != 1) {
             continue;
         }
-        std::size_t body = head->close + 1;
-        if (const auto loop = std::ranges::find_if(
-                syntax.loops,
-                [&](const LoopSpecification& stated) { return stated.keyword.offset == keyword.span.offset; });
-            loop != syntax.loops.end()) {
-            while (body < tokens.size() && tokens[body].span.end() < loop->body_open) {
-                ++body;
-            }
-        }
-        const std::optional<std::size_t> last = statement_end(tokens, body);
+        const std::optional<std::size_t> last = statement_end(tokens, head->close + 1);
         if (!last) {
             continue;
         }
@@ -264,7 +252,7 @@ void Projector::project_head_initializers() {
         const std::size_t separator = tokens[head->separators.front()].span.end();
         std::string statement = "\n" + line_directive(written.line, written.file);
         statement.append(written.column > 1 ? written.column - 1 : 0, ' ');
-        statement += selects ? "switch (" : "for (";
+        statement += "switch (";
         statement += resume_at(stream, separator);
         edits.push_back(Edit{source::ByteSpan{separator, 0}, std::move(statement)});
 
