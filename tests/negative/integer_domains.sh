@@ -54,6 +54,11 @@ meaning() {
 
 # SPEC: CXXTYPE-008
 refuse domain_macro "law 'signed_is_not_natural' is not proven"
+# One a macro puts together names whatever the macros make of it.
+refuse domain_assembled \
+    "protecting mathematical domain tokens (SPEC.md CXXTYPE-008): the domain at " \
+    "domain_assembled.cpp:8:" \
+    "does not come from an '@' and a name written together"
 
 # SPEC: CXXTYPE-004, CXXTYPE-013
 # Where the program run has text, a domain is refused at each place it is written.

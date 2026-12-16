@@ -43,6 +43,37 @@ ProcessResult failure(std::string reason) {
     return ProcessResult{.error = "protecting mathematical domain tokens (SPEC.md CXXTYPE-008): " + std::move(reason)};
 }
 
+// Where `text`, what Clang preprocessed `input` to, holds a domain token
+// without `marker` before its name, if it does. A protected token keeps its
+// marker through every expansion, so this one was read from a source no pass
+// protected, such as a pipe, a precompiled header or an option handed to the
+// preprocessor itself, or a macro put it together from an `@` and a name it was
+// given. Either way a macro may have chosen which domain it names.
+std::optional<std::string> unprotected_domain(std::string_view text, std::string_view marker,
+                                              const std::string& input) {
+    bool unmarked = false;
+    for (auto at = text.find('@'); at != std::string_view::npos && !unmarked; at = text.find('@', at + 1)) {
+        unmarked = marker.empty() || !text.substr(at + 1).starts_with(marker);
+    }
+    if (!unmarked)
+        return std::nullopt;
+    const std::vector<std::size_t> offsets = frontend::domain_offsets(text);
+    if (offsets.empty())
+        return std::nullopt;
+    std::string where = "'" + input + "'";
+    const auto unit = frontend::lex(text, input);
+    const auto& tokens = unit.tokens();
+    const auto token = std::ranges::find_if(
+        tokens, [&](const frontend::Token& candidate) { return candidate.span.offset == offsets.front(); });
+    if (token != tokens.end()) {
+        const auto location = unit.location_of(*token);
+        where = location.file + ":" + std::to_string(location.line) + ":" + std::to_string(location.column);
+    }
+    return "the domain at " + where +
+           " does not come from an '@' and a name written together in a source this compilation reads, so a macro may "
+           "have chosen the name; write the domain whole, in a source file or a -D definition";
+}
+
 std::optional<Options> split(const std::vector<std::string>& command) {
     std::vector<const char*> argv{"cppl"};
     for (const auto& word : command)
@@ -199,11 +230,21 @@ ProcessResult preprocess_domains(const std::string& clang, const std::vector<std
                                  const std::string& input, const std::filesystem::path& output, bool& restored) {
     restored = false;
     std::error_code error;
-    if (!std::filesystem::is_regular_file(input, error))
-        return run(clang, arguments); // Never consume a pipe ahead of Clang.
-    const auto written = bytes(input);
-    if (!written)
-        return run(clang, arguments);
+    const auto written =
+        std::filesystem::is_regular_file(input, error) ? bytes(input) : std::optional<std::string>{};
+    if (!written) {
+        // Never consume a pipe ahead of Clang. Nothing protects what it holds,
+        // so the text it expands to may name no domain.
+        auto process = run(clang, arguments);
+        if (process.started && !process.signaled && process.exit_code == 0) {
+            const auto text = bytes(output);
+            if (!text)
+                return failure("could not read Clang's output for '" + input + "'");
+            if (auto unprotected = unprotected_domain(*text, {}, input))
+                return failure(std::move(*unprotected));
+        }
+        return process;
+    }
     const ScratchDirectory scratch;
     if (scratch.path().empty())
         return failure("could not create the source overlay directory");
@@ -259,6 +300,8 @@ ProcessResult preprocess_domains(const std::string& clang, const std::vector<std
     }
     if (!text)
         return failure("missing preprocessed text for '" + input + "'");
+    if (auto unprotected = unprotected_domain(*text, domains.marker, input))
+        return failure(std::move(*unprotected));
     if (domains.files.empty() && !domains.command_defines)
         return process;
     // Stringization may have copied a protected spelling into a literal.
