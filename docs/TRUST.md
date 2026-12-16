@@ -247,7 +247,11 @@ of domain names and the driver's preprocessing overlay. A macro that changes
 `@Z` to `@N` could make a false Law about negative integers pass. Clang reads
 the domain name behind a preprocessing number, and the driver removes the
 marker from the preprocessed text, including stringized copies. Files entered
-by Clang can require a second pass with protected headers. The checker sees
+by Clang can require a second pass with protected headers. The driver
+intersects Clang's dependency rule with source files entered during
+directive processing. It repeats expansion with the protected headers even
+when an unprotected call-like spelling first caused a macro arity error.
+Only the selected expansion supplies the verification input. The checker sees
 only the resulting domain. No kernel rule or assumption changes. Regressions
 include `negative_integer_domains` and `e2e_integer_domains`, with mutations
 `domain-protect-name` and `domain-protect-includes`.

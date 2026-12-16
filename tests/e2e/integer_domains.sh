@@ -10,6 +10,17 @@ CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/integer-domains.XXXXXX")
 # SPEC: CXXTYPE-008, WORD-009
+cat > "$run/domain-cast.hpp" <<'CPP'
+law conversion(unsigned x) proves (@Z(x) >= 0);
+CPP
+cat > "$run/domain-nested.hpp" <<'CPP'
+#include "domain-cast.hpp"
+CPP
+cat > "$run/domain-cast.cpp" <<'CPP'
+#define Z(x, y) ((x) + (y))
+#include "domain-nested.hpp"
+int main() { return Z(2, 3) == 5 ? 0 : 1; }
+CPP
 cat > "$run/domain-types.hpp" <<'CPP'
 #define NATURAL @N
 law member(@Set<@Z> s, @Z x) proves (contains(s, x) == contains(s, x));
@@ -36,6 +47,13 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" '-DEXACT=@Z' "$run/domain-macros.cpp" --cppl-trust-report -o "$run/macros" > "$run/macro.report"
     grep -Eq '^Laws proven: +4$' "$run/macro.report"
     "$run/macros"
+    "$CPPL" "-std=$standard" "$run/domain-cast.cpp" -MD -MF "$run/cast.d" -MT cast \
+        --cppl-trust-report -o "$run/cast" > "$run/cast.report" 2> "$run/cast.err"
+    grep -Eq '^Laws proven: +1$' "$run/cast.report"
+    grep -q '^cast:' "$run/cast.d"
+    grep -q 'domain-cast.hpp' "$run/cast.d"
+    ! grep -q 'error:' "$run/cast.err"
+    "$run/cast"
 
     "$CPPL" "-std=$standard" -ffp-contract=off "$FIXTURES/exact_products.cpp" -o "$run/products" \
         --cppl-trust-report "--cppl-emit-projection=$run/products.cpp" > "$run/products.report"
