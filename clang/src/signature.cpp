@@ -11,6 +11,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "places.hpp"
+#include "product_types.hpp"
 #include "refinements.hpp"
 #include "types.hpp"
 
@@ -116,6 +117,27 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
             if (auto refused =
                     collect_receiver_leaves(shape->element, field, at, spelling + "[" + std::to_string(position) + "]",
                                             mutable_member, known, leaves)) {
+                return refused;
+            }
+        }
+        return std::nullopt;
+    }
+    // A pair or a tuple is its components, each a place as a member is, never
+    // one of its library layout.
+    if (is_product_type(canonical)) {
+        if (const auto refined = known != nullptr ? refined_component(written, *known) : std::nullopt) {
+            return "member '" + spelling + "' has type '" + bridge::take(clang_getTypeSpelling(canonical)) + "', and " +
+                   *refined;
+        }
+        const bool named = library_kind(clang_getTypeDeclaration(canonical)) == source::RepresentationKind::Pair;
+        const std::vector<CXType> components = component_types(canonical);
+        for (std::size_t index = 0; index < components.size(); ++index) {
+            std::vector<PlaceStep> at = path;
+            at.push_back(PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(index)});
+            const std::string component = named ? spelling + (index == 0 ? ".first" : ".second")
+                                                : "std::get<" + std::to_string(index) + ">(" + spelling + ")";
+            if (auto refused =
+                    collect_receiver_leaves(components[index], field, at, component, mutable_member, known, leaves)) {
                 return refused;
             }
         }

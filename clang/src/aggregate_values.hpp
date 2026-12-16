@@ -41,9 +41,16 @@ struct Frame {
 [[nodiscard]] bool tracked_inside(const Locals& locals, CXCursor declaration, const std::vector<PlaceStep>& prefix);
 
 // Whether a value of `type` is one a body tracks as one place per scalar leaf: a
-// record or an array, built in or `std::array`, whose members are all modeled
+// record, a `std::pair` or a `std::tuple`, or an array, built in or
+// `std::array`, whose members are all modeled
 // (SPEC.md 12.10).
 [[nodiscard]] bool structural(const Type& type);
+
+// The step from a value of `type` to its component at `member`, and how that
+// component of one spelled `whole` is written: `whole.name`, `whole[2]` or
+// `std::get<2>(whole)`.
+[[nodiscard]] PlaceStep component_step(const Type& type, std::size_t member);
+[[nodiscard]] std::string component_spelling(const std::string& whole, const Type& type, std::size_t member);
 
 // The path of every scalar leaf of a value of `type` below `prefix`, in
 // component order, appended to `paths`. False when some member is one this
@@ -104,8 +111,11 @@ enum class Copying : std::uint8_t { Construction, Assignment };
                                                             unsigned depth = 0);
 
 // The braced list an initializer is, written alone or as the operand of a
-// functional cast to the very type it initializes. A null cursor otherwise, and
-// where the object the list initializes is converted to a base of its class.
+// functional cast to the very type it initializes. Where it constructs a
+// `std::pair` or a `std::tuple` from its components, the call that does, which
+// gives each component its value as a list does (product_types.cpp). A null
+// cursor otherwise, and where the object the list initializes is converted to a
+// base of its class.
 [[nodiscard]] CXCursor braced_list(CXCursor initializer);
 
 // Why a braced list of `type`, a record or an array, is not a value where it

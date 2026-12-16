@@ -60,7 +60,7 @@ void collect_callees(const vir::Expr& expr, std::vector<vir::SymbolId>& callees)
 // when it is one (RFC 0020 §10).
 void note_model(const vir::Type& type, std::set<source::RepresentationKind>& models) {
     const source::RepresentationKind kind = type.representation.kind;
-    if (source::is_sequence(kind) || kind == source::RepresentationKind::StdArray) {
+    if (source::is_sequence(kind) || source::is_product(kind) || kind == source::RepresentationKind::StdArray) {
         models.insert(kind);
     }
 }

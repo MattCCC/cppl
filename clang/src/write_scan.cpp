@@ -9,6 +9,7 @@
 #include "decompositions.hpp"
 #include "overflow_builtins.hpp"
 #include "places.hpp"
+#include "product_types.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "sum_types.hpp"
@@ -161,7 +162,10 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
         builtin && clang_Cursor_isNull(builtin->object) == 0) {
         mark_named(clang_getCursorReferenced(builtin->object), scan);
     }
-    if (kind == CXCursor_CallExpr) {
+    // `std::get` designates a component and a pair's or a tuple's construction
+    // reads the values it is given; neither writes.
+    if (std::vector<CXCursor> given;
+        kind == CXCursor_CallExpr && !component_access(cursor) && !product_elements(cursor, given)) {
         const auto callee = clang_getCursorReferenced(cursor);
         const auto parameters = parameters_of(callee);
         bool writes = std::ranges::any_of(

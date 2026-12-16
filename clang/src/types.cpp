@@ -10,6 +10,7 @@
 #include "enumerations.hpp"
 #include "library_destruction.hpp"
 #include "places.hpp"
+#include "product_types.hpp"
 #include "refinements.hpp"
 
 #include <algorithm>
@@ -647,6 +648,14 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
                 if (count < 0 || count > 64) {
                     model.rejection = "template arguments are unresolved or exceed the proof resource limit";
                     break;
+                }
+                // A refinement written as a component's type is the base type in
+                // the specialization, as an array's element type is.
+                if (source::is_product(model.kind) && known != nullptr) {
+                    if (auto refined = refined_component(type, *known)) {
+                        model.rejection = std::move(*refined);
+                        break;
+                    }
                 }
                 if (model.kind == K::Variant || model.kind == K::Optional || model.kind == K::Expected) {
                     Type tag;

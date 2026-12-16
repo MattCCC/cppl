@@ -21,6 +21,7 @@
 #include "library_functions.hpp"
 #include "passed_objects.hpp"
 #include "places.hpp"
+#include "product_types.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
@@ -262,6 +263,17 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     if (kind == CXCursor_CallExpr) {
         if (const std::optional<SequenceCall> call = sequence_call(cursor)) {
             return sequence_expression(*call, cursor, signature, locals, depth);
+        }
+        // A component of a pair or a tuple, and a construction of one
+        // (product_types.cpp).
+        if (const std::optional<ComponentAccess> component = component_access(cursor)) {
+            return component_value(*component, cursor, signature, locals, depth);
+        }
+        if (product_construction(cursor).has_value()) {
+            return unsupported_expression(
+                cursor, "an object of type '" + take(clang_getTypeSpelling(clang_getCursorType(cursor))) +
+                            "' is constructed from its components only where it initializes a local or a member, is "
+                            "returned, is assigned, or is passed for a parameter taken by value or by const reference");
         }
     }
     // An explicit `std::span<const T>(v)` is the same conversion an argument

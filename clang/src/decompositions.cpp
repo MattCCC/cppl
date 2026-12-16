@@ -4,9 +4,11 @@
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
+#include "product_types.hpp"
 #include "signature.hpp"
 #include "types.hpp"
 
@@ -34,11 +36,12 @@
 // declares -- or, for a reference, not at all -- and each name as a reference
 // to the member or element place: the same entry a reference local is, so
 // every read, write, loop and call follows it to its referent. Only a class
-// of the program's own whose members the names bind directly, and a built-in
-// array, are decomposed. A class the standard library declares, or any class
-// in a program that specializes `std::tuple_size`, may be decomposed through
-// the tuple-like protocol, whose `get` this does not model, and is refused,
-// as are a class with a base and a name whose member is an object rather than
+// of the program's own whose members the names bind directly, a built-in
+// array, and a `std::pair`, a `std::tuple` or a `std::array`, whose names bind
+// the component or element `std::get` designates, are decomposed. Any other
+// class the standard library declares, or any class in a program that
+// specializes `std::tuple_size`, may be decomposed through a `get` this does
+// not model, and is refused, as are a class with a base and a name whose member is an object rather than
 // one modeled value. A name bound to a bit-field designates the bit-field: a
 // read of it is the bit-field's storage widened to its declared type, as any
 // read of the bit-field is, and a write through it is a store into the
@@ -120,6 +123,22 @@ std::expected<std::vector<PlaceStep>, std::string> binding_steps(CXType decompos
     if (canonical.kind != CXType_Record || clang_getCursorKind(record) == CXCursor_UnionDecl) {
         return std::unexpected("only a class of the program's own and a built-in array are decomposed");
     }
+    // The tuple-like protocol binds each name to the component or element at its
+    // position (C++ [dcl.struct.bind]).
+    const source::RepresentationKind family = library_kind(record);
+    if (source::is_product(family) || family == source::RepresentationKind::StdArray) {
+        const bool product = source::is_product(family);
+        const long long held = product ? static_cast<long long>(component_types(canonical).size())
+                                       : clang_Cursor_getTemplateArgumentValue(record, 1);
+        if (held != static_cast<long long>(count)) {
+            return std::unexpected("the names do not match the components the class holds");
+        }
+        for (std::size_t index = 0; index < count; ++index) {
+            steps.push_back(PlaceStep{product ? PlaceStep::Kind::Field : PlaceStep::Kind::Element,
+                                      static_cast<std::uint32_t>(index), 0});
+        }
+        return steps;
+    }
     if (declared_in_std(record) || clang_Location_isInSystemHeader(clang_getCursorLocation(record)) != 0) {
         return std::unexpected("a class a library declares may be decomposed through its tuple-like interface, "
                                "whose 'get' is not modeled");
@@ -175,6 +194,11 @@ std::optional<ResolvedAccess> designated(CXCursor decomposition) {
 // standard library declares, handed nothing the program names, writes nothing
 // of the program's: the literal 0 an ordering is compared with is one.
 bool call_may_write(CXCursor call) {
+    // `std::get` designates a component, and the construction of a pair or a
+    // tuple reads the values it is given.
+    if (std::vector<CXCursor> given; component_access(call).has_value() || product_elements(call, given)) {
+        return false;
+    }
     const CXCursor callee = clang_getCursorReferenced(call);
     const CXCursorKind kind = clang_getCursorKind(callee);
     if (kind == CXCursor_Constructor && declared_in_std(callee)) {
@@ -410,7 +434,8 @@ std::optional<CXCursor> bound_member(CXCursor binding) {
     const auto position =
         std::ranges::find_if(bindings, [&](CXCursor bound) { return clang_equalCursors(bound, binding) != 0; });
     const CXType canonical = clang_getCanonicalType(shape ? shape->type : CXType{});
-    if (!shape || position == bindings.end() || canonical.kind != CXType_Record) {
+    if (!shape || position == bindings.end() || canonical.kind != CXType_Record ||
+        library_kind(clang_getTypeDeclaration(canonical)) != source::RepresentationKind::Record) {
         return std::nullopt;
     }
     const std::vector<CXCursor> fields = record_fields(canonical);

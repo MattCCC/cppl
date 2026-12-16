@@ -320,6 +320,7 @@ twin	collection_proofs.cpp	negative/twins/collection_proofs.cpp	error \[kernel-r
 twin	dependent_signature_scopes.cpp	negative/twins/dependent_signature_scopes.cpp	error \[proof-failure\]: verified function 'outer::farthest' does not satisfy its contract	-	-
 twin	passed_objects.cpp	negative/twins/passed_objects.cpp	error \[kernel-rejection\]: call-site precondition for 'released -> Lock::~Lock' is not proven	-	-
 twin	private_members.cpp	negative/twins/private_members.cpp	error \[(kernel-rejection|proof-failure)\]: .*'(copied|copied path [0-9]+)' does not satisfy its contract	-	-
+twin	product_values.cpp	negative/twins/product_values.cpp	error \[(kernel-rejection|proof-failure)\]: .*'rewritten( path [0-9]+)?' does not satisfy its contract	-	-
 covered	pointer_updates.cpp	negative/pointer_update_claims.cpp	negative/pointer_updates.sh	-	-
 covered	refinement_index_resolution.cpp	negative/refinement_index_wrong_static.cpp	e2e/refinement_index_resolution.sh	-	-
 twin	memory_safety/covered_value.cpp	negative/twins/memory_safety_covered_value.cpp	error \[proof-failure\]: verified function .covered_value. does not satisfy its contract	-	--cppl-profile=memory-safe

@@ -8,6 +8,7 @@
 #include "cppl/source/storage.hpp"
 #include "expressions.hpp"
 #include "places.hpp"
+#include "product_types.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "types.hpp"
@@ -583,7 +584,7 @@ std::optional<CXCursor> binding_expression(CXCursor declaration) {
         const CXCursor record = clang_getTypeDeclaration(referenced);
         const source::RepresentationKind family = library_kind(record);
         if (clang_getCursorKind(record) == CXCursor_UnionDecl ||
-            (family != source::RepresentationKind::Record && family != source::RepresentationKind::StdArray)) {
+            (!source::has_fields(family) && family != source::RepresentationKind::StdArray)) {
             return std::nullopt;
         }
     } else if (referenced.kind != CXType_ConstantArray) {
@@ -646,6 +647,10 @@ bool selects_sequence_element(CXCursor cursor) {
                 return true;
             }
             cursor = call->object;
+            continue;
+        }
+        if (const std::optional<ComponentAccess> component = component_access(cursor)) {
+            cursor = component->object;
             continue;
         }
         const CXCursorKind kind = clang_getCursorKind(cursor);
@@ -845,6 +850,14 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
         // lands in -- the array's own, a container's, the one a span views --
         // is the caller's to decide from the object's root.
         if (kind == CXCursor_CallExpr) {
+            // `std::get` selects a component of a pair or a tuple as a member
+            // access does, and an element of a `std::array` as a subscript does.
+            if (const std::optional<ComponentAccess> component = component_access(cursor)) {
+                step(component->step, element_count(clang_getCursorType(component->object)));
+                library_array = library_array || component->family == source::RepresentationKind::StdArray;
+                cursor = component->object;
+                continue;
+            }
             const std::optional<SequenceCall> call = sequence_call(cursor);
             if (!call || call->constructor || call->name != "operator[]" || call->arguments.size() != 1) {
                 return std::nullopt;
@@ -926,6 +939,11 @@ std::optional<CallAccess> call_access(CXCursor cursor) {
     for (unsigned depth = 0; depth < kMaxPlaceDepth; ++depth) {
         const CXCursorKind kind = clang_getCursorKind(cursor);
         const std::vector<CXCursor> children = children_of(cursor);
+        if (const std::optional<ComponentAccess> component = component_access(cursor)) {
+            access.path.push_back(component->step);
+            cursor = component->object;
+            continue;
+        }
         if (kind == CXCursor_CallExpr) {
             const std::optional<SequenceCall> element = sequence_call(cursor);
             if (!element || element->constructor || element->family != source::RepresentationKind::StdArray ||

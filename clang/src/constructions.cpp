@@ -567,14 +567,14 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
             std::vector<AggregateLeaf> leaves;
             auto refusal = base->written->value_initialized
                                ? value_initialized(base->written->type, model, spelled, leaves)
-                               : collect_leaves(model, base->written->value, spelled, {}, leaves);
+                               : collect_leaves(model, base->written->value, spelled, {}, leaves, base->written->type);
             if (refusal)
                 return std::unexpected(*refusal);
             std::vector<bool> seen(receiver.leaves.size(), false);
             for (const auto& inner : leaves) {
                 auto path = inner.path;
                 if (path.empty() || path.front().kind != PlaceStep::Kind::Field ||
-                    path.front().index >= base->positions.size() || inner.indeterminate)
+                    path.front().index >= base->positions.size() || inner.indeterminate || inner.through)
                     return std::unexpected("an explicit base initializer has an unmodeled leaf");
                 path.front().index = static_cast<std::uint32_t>(base->positions[path.front().index]);
                 const auto at = receiver.leaf_at(path);
@@ -647,7 +647,7 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
                 }
                 auto refused = zero ? left_out(field_type, model, spelled, path, 0, false,
                                                "its value-initialized member leaves ", leaves)
-                                    : collect_leaves(model, written->value, spelled, path, leaves);
+                                    : collect_leaves(model, written->value, spelled, path, leaves, field_type);
                 if (refused) {
                     return std::unexpected("its mem-initializer of member '" + spelled +
                                            "' is not modeled: " + *refused);
@@ -656,6 +656,10 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
                     const std::optional<std::size_t> at = receiver.leaf_at(inner.path);
                     if (!at.has_value() || inner.indeterminate) {
                         return std::unexpected("its member '" + inner.spelling + "' is not one of its object's places");
+                    }
+                    if (inner.through) {
+                        return std::unexpected("its member '" + inner.spelling + "' is converted from a component of " +
+                                               "another pair or tuple, which is not modeled in a mem-initializer");
                     }
                     ConstructionStep step{*at, inner.initializer, std::nullopt, written->value};
                     step.selected = inner.selected;
@@ -733,8 +737,9 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
             if (!at.has_value()) {
                 return std::unexpected("its member '" + inner.spelling + "' is not one of its object's places");
             }
-            if (inner.member_initializer.has_value()) {
-                plan.steps.push_back(ConstructionStep{*at, clang_getNullCursor(), inner.member_initializer, field});
+            if (inner.member_initializer.has_value() || inner.value_initialized) {
+                plan.steps.push_back(
+                    ConstructionStep{*at, clang_getNullCursor(), inner.member_initializer.value_or(0), field});
                 plan.initialized[*at] = true;
             }
         }

@@ -49,7 +49,10 @@ using bridge::take;
 std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCursor initializer,
                                                         const std::string& written,
                                                         const std::vector<PlaceStep>& prefix,
-                                                        std::vector<AggregateLeaf>& leaves) {
+                                                        std::vector<AggregateLeaf>& leaves, CXType object) {
+    if (source::is_product(type.representation.kind)) {
+        return product_leaves(type, object, initializer, written, prefix, leaves);
+    }
     const bool array = type.representation.kind == source::RepresentationKind::Array ||
                        type.representation.kind == source::RepresentationKind::StdArray;
     if (const std::optional<CXCursor> whole = prefix.empty() ? std::nullopt : given_whole(type, initializer)) {
@@ -65,7 +68,7 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
     // though it held one. A nested member whose braces are left out takes
     // the elements that follow, as C++ matches them (`positional_leaves`).
     const CXCursor list = aggregates::braced_list(initializer);
-    if (clang_Cursor_isNull(list) != 0) {
+    if (clang_getCursorKind(list) != CXCursor_InitListExpr) {
         return "'" + written + "' of type '" + type.spelling +
                "' is not initialized by an aggregate initializer, so this body cannot state what each member holds";
     }
@@ -91,6 +94,12 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
             // left out is ([dcl.init.aggr]).
             const bool given = first < elements.size();
             const Type base_type = convert_type(base, 0, ReferenceModel::Opaque, refinements, DestructorModel::Scoped);
+            // Which of its members a pair or a tuple lays out first is the
+            // library's own choice.
+            if (source::is_product(base_type.representation.kind)) {
+                return "'" + written + "' of type '" + type.spelling + "' derives from '" + base_type.spelling +
+                       "', a class of the library's whose initialization as a base is not modeled";
+            }
             const std::optional<CXCursor> whole = given ? given_whole(base_type, elements[first]) : std::nullopt;
             if (given && !whole && clang_getCursorKind(strip_parens(elements[first])) != CXCursor_InitListExpr) {
                 return "'" + written + "' of type '" + type.spelling + "' initializes its base '" +
@@ -118,9 +127,8 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
                         whole   ? whole_leaves(base_type, *whole, written, prefix, inherited)
                         : given ? collect_leaves(base_type, elements[first], written, prefix, inherited)
                                 : left_out(base, base_type, written, prefix, 0, false,
-                                           "'" + written + "' of type '" + type.spelling +
-                                               "' leaves out its base '" + take(clang_getTypeSpelling(base)) +
-                                               "', and leaves ",
+                                           "'" + written + "' of type '" + type.spelling + "' leaves out its base '" +
+                                               take(clang_getTypeSpelling(base)) + "', and leaves ",
                                            inherited)) {
                     return refusal;
                 }
@@ -171,7 +179,7 @@ std::optional<std::string> BodyLowering::collect_type_leaves(const Type& type, c
     const auto& components = type.representation.components;
     const bool array = type.representation.kind == source::RepresentationKind::Array ||
                        type.representation.kind == source::RepresentationKind::StdArray;
-    if ((type.representation.kind != source::RepresentationKind::Record && !array) || components.empty() ||
+    if ((!source::has_fields(type.representation.kind) && !array) || components.empty() ||
         type.projections.size() != components.size()) {
         return "'" + written + "' has type '" + type.spelling + "', which is not modeled";
     }
@@ -192,11 +200,9 @@ std::optional<std::string> BodyLowering::collect_type_leaves(const Type& type, c
             return "'" + written + "' has more tracked members than the proof resource limit allows";
         }
         const Type& member_type = type.projections[member];
-        const std::string member_written =
-            array ? written + "[" + components[member].name + "]" : written + "." + components[member].name;
+        const std::string member_written = aggregates::component_spelling(written, type, member);
         std::vector<PlaceStep> path = prefix;
-        path.push_back(
-            PlaceStep{array ? PlaceStep::Kind::Element : PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)});
+        path.push_back(aggregates::component_step(type, member));
         if (member_type.kind == TypeKind::Value) {
             if (auto refusal = collect_type_leaves(member_type, member_written, path, leaves)) {
                 return refusal;
@@ -518,7 +524,7 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
         if (auto refusal = value_initialized(clang_getCursorType(declaration), type, name, leaves)) {
             return reject("local " + *refusal);
         }
-    } else if (auto refusal = collect_leaves(type, initializer, name, {}, leaves)) {
+    } else if (auto refusal = collect_leaves(type, initializer, name, {}, leaves, canonical)) {
         return reject("local " + *refusal);
     }
 

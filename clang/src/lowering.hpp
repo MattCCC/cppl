@@ -481,6 +481,9 @@ struct BodyLowering {
         // Where `initializer` gives a member around this leaf whole, the steps
         // from that value to the leaf's own.
         std::vector<PlaceStep> selected = {};
+        // The type that value has before it converts to the leaf's, where a pair
+        // or a tuple is constructed from one of other components.
+        std::optional<Type> through = std::nullopt;
     };
 
     // The lowering's own state: the capabilities it may rely on, the one write, a
@@ -685,7 +688,15 @@ struct BodyLowering {
 
     // Local declarations, aggregate ones included (declarations.cpp).
     std::optional<std::string> collect_leaves(const Type& type, CXCursor initializer, const std::string& written,
-                                              const std::vector<PlaceStep>& prefix, std::vector<AggregateLeaf>& leaves);
+                                              const std::vector<PlaceStep>& prefix, std::vector<AggregateLeaf>& leaves,
+                                              CXType object = CXType{CXType_Invalid, {nullptr, nullptr}});
+    // Those of a pair or a tuple, and of one made from another (product_types.cpp).
+    std::optional<std::string> product_leaves(const Type& type, CXType object, CXCursor initializer,
+                                              const std::string& written, const std::vector<PlaceStep>& prefix,
+                                              std::vector<AggregateLeaf>& leaves);
+    std::optional<std::string> converted_leaves(const Type& type, CXCursor source, const std::string& written,
+                                                const std::vector<PlaceStep>& prefix,
+                                                std::vector<AggregateLeaf>& leaves);
     std::optional<std::string> collect_type_leaves(const Type& type, const std::string& written,
                                                    const std::vector<PlaceStep>& prefix,
                                                    std::vector<AggregateLeaf>& leaves);
