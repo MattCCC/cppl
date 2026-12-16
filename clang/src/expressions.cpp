@@ -542,6 +542,8 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                                                               "' is a constant whose value Clang cannot compute");
                 }
                 if (!initializer_is_checked(referenced)) {
+                    // The value read is a prvalue, whose type is unqualified.
+                    constant.type.spelling = take(clang_getTypeSpelling(clang_getUnqualifiedType(declared)));
                     return computed_constant(cursor, referenced, constant.type, signature, depth);
                 }
                 return constant;
