@@ -90,8 +90,10 @@ separately from Laws. Explicit `Eq<T>` currently supports modeled integer and
 Boolean types as a complete Law, proof, precondition, postcondition, or `assume`
 proposition. Clang resolves its type and arguments; an unmodeled conversion is
 refused.
-`exact` and `apply` on equality goals can bridge definitionally equal operands
-using explicit equality-substitution and reflexivity evidence.
+Evidence used by `exact`, `apply`, `let` and `assume` need not be written as the goal
+is: it is accepted when the two become one proposition once `pure` functions are
+unfolded, inside implications, conjunctions, disjunctions and quantifiers as well as
+in an equality (`e2e_converted_propositions`). The kernel checks the conversion.
 
 A proposition may also state explicit universal quantification,
 `forall (T x, ...) { P }`, and implication, `P -> Q`, in any of those same
@@ -1745,8 +1747,12 @@ Asking the type is also what makes a base subobject visible. A record with a
 base is not decomposed by its own members -- the base carries state no member
 names -- so the member is refused by name instead of read out of a
 decomposition that left part of the object out, unless the record holds its
-bases' members as its own (see base classes below). A union and an
-inaccessible member are refused as before.
+bases' members as its own (see base classes below). A union is refused as before.
+An object whose class has private members is copied, passed by value and handed on
+by reference as any other: each private member is followed, and only the functions
+of its class name it (`fixtures/private_members.cpp` and its refused twin in
+`negative_refused_twins`). Value-initializing a class with a private member stays
+refused.
 
 A refinement erases to its base type, so it is that type as a template argument:
 `Box<Positive>` and `Box<int>` are one specialization with one member type, and
@@ -2047,8 +2053,8 @@ creates the lambda and calls it, below (CONSTRUCT-078), and `std::function`
 (STDOBL-027); a subscript or call operator returning a reference
 (CONTRACTCOMP-012); a conversion to any other type, a virtual conversion
 function and a deduced one; a call through an operator that writes its object
-inside a larger expression; and an object that is a temporary rather than a
-place the body names. `e2e_operator_calls` proves the accepted forms at C++17,
+inside a larger expression; and an object that is a temporary, other than one a
+verified constructor makes. `e2e_operator_calls` proves the accepted forms at C++17,
 C++20 and C++23 and runs the program and its erased text against each other,
 and `negative_operator_calls` refuses each false claim and each unmodeled form.
 
@@ -2243,8 +2249,13 @@ initializer after a base or member whose destruction runs a destructor of the
 program's, or leave any initializer of a constructor declared not to throw; a member
 call on the object under construction, or a use of `this` as a value, in an abstract
 class, where it may reach a pure virtual function (CLASS-015); and a construction of a class whose constructor
-is not verified. A temporary, an array element and a member constructed in
-place stay refused. `fixtures/constructors.cpp` (`e2e_constructors`, in every
+is not verified. A temporary a verified constructor makes, `T(a)` or `T{a}`, may be passed
+by value or by reference to const, returned, assigned, thrown, tested in a condition, read
+member by member and called on, and an argument may be converted to one. It holds what the
+constructor's contract states, and a member the constructor left without a value may not be
+read (`fixtures/constructed_temporaries.cpp` and its refused twin, `negative_constructor_adversarial`).
+Any other temporary, one whose destruction runs a destructor of the program's, an array
+element and a member constructed in place stay refused. `fixtures/constructors.cpp` (`e2e_constructors`, in every
 supported standard) and `negative_constructors` pin each accepted form and each
 refusal, and `fixtures/equivalence/constructors.cpp` pins that every
 constructor keeps its mem-initializers, its signature and its symbol.
@@ -2390,9 +2401,10 @@ bit-field of the implicit object is a place of its own of its width; one not
 modeled (see [Memory model status](#memory-model-status)) is refused where it
 is named. These
 receivers are refused as limitations of
-this implementation, not of `SPEC.md`: a call on an element of an array of
-class type selected at a term, whose members get no place; and a call through a
-pointer that is not a parameter, which no contract names a capability for. A
+this implementation, not of `SPEC.md`: a call through a
+pointer that is not a parameter, which no contract names a capability for; a call on an
+element of a `std::array` a pointer designates, selected at a term; and a call that may
+write part of an object a pointer designates whose type states a refinement of the whole. A
 member array of the implicit object, `std::array` or built in, is one place per
 element and is subscripted at a term against the extent its type states, as a
 local array is; one whose `std::array` element type is written as a refinement
@@ -2593,6 +2605,16 @@ invalidates what was read at `a[i]` unless `i != j` is established, and a false
 rejection is preferred to a stale fact. Refined elements owe their predicate at
 every write, symbolic or not.
 
+An element selected at a term is followed further than a scalar. `items[i].count`,
+`table[i][j]` and `shelves[i].items[j].count` are read and written; `items[i]` is copied,
+assigned, handed to a call and has member functions called on it; and the same holds of
+`p[i]` under a capability with a count, and of an array inside the object a pointer
+designates, as in `row->values[i]`. Each subscript owes its own bound. An index may itself
+be an element selected at a term. Refused: a write of part of an object a pointer
+designates whose type states a refinement of the whole, an element of a `std::array` a
+pointer designates selected at a term, a subscript on a pointer to arrays, and an element
+of an array of static storage (`e2e_selected_elements`, `negative_selected_elements`).
+
 Identity is the separate question, with the opposite conservative answer, and it
 is decided on the index term (`SPEC.md` STORAGE-010, `TRUST.md` TCB-ALIAS-006).
 A place's path records that a step was symbolic, not which element it chose, so
@@ -2652,8 +2674,8 @@ a parameter is refused rather than treated as callee-owned. `*s.p` is therefore
 never reached through this rule, and a fact about a pointee does not survive a
 write through a pointer that may designate it. A parameter that may designate
 caller storage gets none of this and is refused where it is written. A member
-array of a by-value parameter is tracked only once something writes it, so
-reading one at a symbolic index is still refused for an unknown extent.
+array of a by-value parameter is read at a term within the extent its type states,
+whether or not anything wrote it.
 
 The extent is a term rather than a count. A constant extent canonicalizes to a
 literal, and the extent a capability states does not: `readable(a, n)` bounds a
@@ -3443,9 +3465,13 @@ Where the bounds admit an overflow, a NaN, a zero divisor or a truncation the
 type does not hold, it stays unproven: a quotient by a divisor bounded below
 only by +0, which may be subnormal, among them. An operand converted from an
 integer or between the formats is bounded only by what a premise states of
-it, and a negation, a sum or a difference of unbounded unknowns stays
-unproven even where it is defined. Orders between unknowns follow from the
-rows (transitivity, irreflexivity, `<` to `<=`). The default floating-point
+it, and a sum or a difference of unbounded unknowns stays
+unproven even where it is defined. `-x` is defined of every `x`. A comparison of
+unknowns is decided by following the orders in scope from one value to the other,
+however many lie between. One that holds excludes the one that reverses it, so a path
+whose conditions contradict each other returns nothing that must be proven. A comparison
+that fails gives no order, since a NaN fails every one (`e2e_floating_orders`,
+`negative_floating_orders`). The default floating-point
 environment is reported beside each claim that rests on it, never as a kernel
 fact, and travels through calls and verification interfaces
 (`e2e_floating_values`, `negative_floating_values`, `e2e_safety_subset`, the
@@ -3463,8 +3489,12 @@ invalid or writes a literal outside its type's range is refused. An update is
 computed in the type C++ computes it in and converted back, as in `f += 0.1` of a
 `float` and `n *= 1.5` of an `int`, and owes that the result fits. A
 floating value converts to `bool` as `x != 0`, which is true of a NaN
-(`e2e_floating_forms`, `negative_floating_forms`). `?:` selecting a floating
-value, and `<cmath>` and `<cfenv>` calls, are refused by name.
+(`e2e_floating_forms`, `negative_floating_forms`). Branches may return different
+floating values. `?:` may choose between floating values in the declaration of one local, an
+assignment, an update, a call's argument, a `return` and an operand of a floating operation
+or comparison; what an arm evaluates is owed on that arm alone (`e2e_floating_selections`,
+`negative_floating_selections`). A `?:` of floating values anywhere else, such as the value
+of a ghost, or with more than 64 arms, and `<cmath>` and `<cfenv>` calls, are refused by name.
 
 ---
 
@@ -4131,8 +4161,13 @@ premise that fails ends the choice, and the values tried first are those the
 refuter's integer assignment gives the linear premises together with the
 negation of the conclusion, which is how premises that meet only away from every
 edge are met. A nested quantifier over integers is evaluated at every value its
-own premises leave where those are at most 64, and otherwise at sixteen, which
-may refute a universal or show an existential and nothing else. Every operation
+own premises leave where those are at most 64. Otherwise it is evaluated at a few
+values and at one value of each region between the points its body compares with, at
+most 64 points, where the body cannot differ inside a region; where regions do not cover
+the range, the values tried may refute a universal or show an existential and nothing else.
+A sequence, a set or a map is given a size and the few keys the goal reads, as in
+`size(s) = 1, at(s, 0) = 0`, and the report adds `where no set or map holds another key`.
+Every operation
 is evaluated with the kernel's normalization, three-valued, and values are
 reported only where each premise is true and the conclusion definitely false:
 `counterexample: the goal is false when x = 2147483647, y = 1`
@@ -4141,9 +4176,8 @@ as the source names it: a parameter, a member (`l.high`), what a call returned
 (`counted(limit)`), or a variable a loop changes, as it is at the loop's head
 (`i at line 9`). A value the compiler has no name for is `binder` and its number
 (`e2e_counterexamples`, `negative_counterexamples`). It is a diagnostic
-and never evidence, and it changes no verdict (`TRUST.md` §6). Missing: goals
-about `@Seq`, `@Set` and `@Map`, whose finiteness no value tried here shows, a
-premise that quantifies over more than 64 values or over objects, and products
+and never evidence, and it changes no verdict (`TRUST.md` §6). Missing: a
+premise that quantifies over objects or over more values than regions decide, and products
 and quotients of unknowns whose values no choice above meets. For these the
 search reports nothing, which establishes nothing.
 
@@ -4185,8 +4219,8 @@ write it: one note `assuming: ...` for each fact that may be used, and one note
 `to prove: ...` for the claim (`compiler/obligations/src/readable.cpp`,
 `unit_readable_goal_test`). The exact form the kernel checks stays beside it as
 `goal: ...`. A diagnostic lists the last twelve facts and says how many it left
-out; `cppl explain` lists them all. Both rows are `PARTIAL`: the JSON document
-and the editor's structured data hold the goal only in the kernel's form.
+out; `cppl explain` lists them all. The JSON document holds both forms, the source one
+as `assumptions` and `to_prove`. Both rows stay `PARTIAL`.
 
 Counterexample feedback is `PARTIAL`: a counterexample the
 search finds (Automation status) is the note `counterexample: ...` on the
@@ -4253,18 +4287,25 @@ option that names an output (`-o`, `-c`, `-MD`, `-MF`, ...), refuse an option of
 C++L's that writes a file, and verify every translation unit given even after
 one fails. `prove` adds a line per obligation: where it is, its status, its
 claim, its id, and the strategy and trusted grounds that decided it or why it
-is not proven, and then a count by status. `explain` prints, for each
+is not proven, and then a count by status. The lines stand under the law, proof or
+contract they belong to, and a contract says what became of it, such as `UNRESOLVED, 2 of 3
+obligations proven`. Where something was refused that is no obligation, the report ends with
+`not complete:`, since it then leaves something out. `explain` prints, for each
 obligation that is not proven, or for the one `--cppl-obligation=<id>` names,
 its claim, the variables it quantifies over, its hypotheses, the goal they must
 establish, its context lines, why it is not proven and any counterexample. These
 four are `PROTOTYPE` because the driver is. `explain` gives the goal twice: in
-the kernel's form, where a variable is its position `#k` and "for all:" lists
-the name it stands for, and in the words of the source, as `assuming:` and
-`to prove:` lines (`e2e_cli_commands`). `check`, `prove` and `explain` print JSON
-with `--cppl-json` (`negative_counterexamples`). What is missing:
-`prove` reports obligations, not a claim's obligations grouped under it;
-`explain` gives the goal an obligation starts from, not a proof's state after
-each of its statements; and the JSON has no source form of the goal.
+the words of the source, as `assuming:` and `to prove:` lines, and in
+the kernel's form as `kernel goal:`, where a variable is its position `#k` and "for all:" lists
+the name it stands for (`e2e_cli_commands`). It also walks a law's written proof: before each
+statement it shows what is given and what is left to prove, with each arm of a split as a goal
+of its own, and says which statement was refused or which goal no statement was written for. A
+statement `closes the goal` only in a proof the kernel accepted. At most 2000 goals of one
+proof are shown, and the report says when there were more (`e2e_explain_proofs`).
+`check`, `prove` and `explain` print JSON
+with `--cppl-json` (`negative_counterexamples`): the claims with their obligations, the goal in
+both forms, the states of each proof, the counterexample, and `complete`, which is false
+where the text says `not complete:`.
 `cppl trust-report` prints the text `--cppl-trust-report` prints beside a compile or, with
 `--cppl-json`, the JSON document of `--cppl-emit-trust-report=<file>`. It prints a report only
 when every file given verifies and Clang accepts it, and otherwise fails and says that there is
@@ -4401,16 +4442,22 @@ PROVEN verdict, everything the report says the claim rests on, wherever that
 arrives from. That means its trusted laws, the imported contracts, the library
 models, the unsafe blocks and the runtime validations, including those that
 come through a proof it uses or a verified function it calls (`TRUST.md` 36.3).
-A verdict is shown only for the buffer version it was computed for. This is the goal of each
-obligation, not an interactive proof state: the goal a proof has reached after
-each of its statements is not reported. A counterexample, when the bounded
+A verdict is shown only for the buffer version it was computed for. Hover states a goal in
+the words of the source, and for a trusted law about memory, which has no goal, the accesses
+it admits. Hover over the keyword of a proof statement shows the proof's state there: the
+facts that stand, the goal, and the goals the statement leaves, as `cppl explain` does
+(`lsp_proof_state_test`). A proof cannot be edited through its state, hover does not say
+what a pointer may access or a function may write at a place, and C++L written through a
+macro gets neither navigation nor hover. A counterexample, when the bounded
 search finds one (Automation status, Counterexample extraction), is shown in
 hover as `Counterexample:` beside the verdict, and as related information of
 the diagnostic. It is the only counterexample UI: there is no view of the
 instance evaluated, and nothing is shown where the search finds none. The row
 Counterexample UI is `PROTOTYPE`.
 
-`semanticTokensProvider` colors every name by what it names.
+`semanticTokensProvider` colors every name by what it names, for a whole document, a range
+of it, or as what changed since the client's last answer (`lsp_semantic_tokens_test`,
+`lsp_transport_test`).
 
 - **C++ names come from Clang.** The types are namespace, type, class, struct,
   enum, type parameter, parameter, variable, field, enumerator, function,
@@ -4473,8 +4520,12 @@ included, whole or not at all. It refuses, with the reason, a new name that is
 no C++ identifier or is a keyword, a place in a file neither open nor indexed,
 a place that no longer spells the name, a use a macro's body spells, a C++L
 word written inside C++L, and any edit after which the recognizer reads a
-file's C++L differently (ARCH-LSP-010). Collisions with other declarations are
-not checked; the compile reports them.
+file's C++L differently (ARCH-LSP-010). It also refuses a new name that changes what some
+name means. Clang reads each file the rename edits before and after: there must be no new
+error, and two places must name one thing after exactly when they did before. A name a proof
+already uses, and a Law's or proof's name the file already has, refuse it too
+(`lsp_rename_test`). Only the files a rename edits are read again, so a file that merely
+includes one of them is left to its next compile.
 
 ---
 
@@ -4535,31 +4586,43 @@ and `writable` of `const` elements is refused where it is stated.
 
 `std::optional`, `std::variant` and `std::expected` are `PARTIAL`: verified
 code operates on them when every payload is a scalar (an integer, a floating value, `bool` or
-an enumeration) or a struct whose members are all such payloads, copied memberwise
+an enumeration), or a struct, an array or another value of these three types made of such
+payloads, copied memberwise
 and destroyed without code of the program's, implemented and tested end to end, with no formal evidence for
 the summaries beyond what `TRUST.md` 28.2 assumes of the library. A value is
 one place whose projection 0 is its state, the signature the case providers
 split on. `has_value()`, the contextual conversion to `bool`, `index()` and
 `std::holds_alternative<T>` observe the state in a body and in a contract. `*o`,
-`o.value()`, `*e`, `e.value()`, `e.error()`, `std::get<i>` and `std::get<T>`
+`o.value()`, `o->m`, `*e`, `e.value()`, `e.error()`, `std::get<i>` and `std::get<T>`
 read a payload through a trusted summary that owes its state where the path
 reads it, which the kernel proves or the function is refused; a struct payload
 is stated member by member. A contract clause, a loop invariant and a
 refinement predicate read a payload as its projection, owing its state where
-the clause evaluates the read, under the operands that select it. Construction
+the clause evaluates the read, under the operands that select it. `value_or` and `error_or` give the payload or the value
+given in its place. `==` and `!=` compare one with `std::nullopt`, a payload,
+`std::unexpected(e)` or another value of its type, where the payloads are integers, `bool` or
+enumerations the program declares no `operator==` of. `valueless_by_exception()` is read too.
+Construction
 from a payload, a braced list of a struct payload's members, `std::nullopt`,
-`std::unexpected(e)`, nothing or a copy, assignment of the same, `emplace` with
-one argument and `reset()` are trusted summaries giving the place a new version
+`std::unexpected(e)`, nothing, a copy or a move, assignment of the same, construction in
+place (`std::in_place`, `std::in_place_index`, `std::in_place_type`, `std::unexpect`,
+`std::make_optional`, and `emplace` with one argument for each member of an aggregate),
+`swap` of two values, and `reset()` are trusted summaries giving the place a new version
 through the one write of tracked storage, so a stale payload fact, a write
-through a reference, a write in a loop and a write in a callee are all seen. A
+through a reference, a write in a loop and a write in a callee are all seen. A moved-from
+value keeps its state and its payload. A payload itself is written by `*o = e`, `++*o`,
+`o->m = e` and `std::get<i>(v) = e`, which owe that it is held and keep the state and the
+other members. `std::expected<void, E>` is modeled. A
 variant's alternative is chosen by an index or by exactly one alternative's
-type; an optional's payload given another integer type is converted as an
-initialization converts it, owing what that conversion owes; a repeated type,
-any other payload conversion, a move, `in_place` construction,
-`swap`, `value_or`, monadic operations, `operator->`, a payload that is neither
-a scalar nor a struct of them, a struct payload copied by code of the
-program's, a reference into a payload and a struct member of these types are
-refused (`negative_sum_type_operations`). Each claim that reads or establishes a
+type; a payload of an optional or an expected given another integer type is converted as an
+initialization converts it, owing what that conversion owes. Refused: a repeated type,
+any other payload conversion, comparing floating or struct payloads, writing a payload inside
+a payload (`**o = 5`), writing one member where the member or the whole states a refinement,
+`swap` where the program declares its own for a payload, monadic operations, a pointer
+payload, a payload copied by code of the
+program's, a reference into a payload and a struct member of these types; and in a contract,
+`value_or` and comparison of payloads that are not integers
+(`e2e_library_values`, `negative_refused_twins`, `negative_sum_type_operations`). Each claim that reads or establishes a
 payload is listed under `Library-model-dependent claims`; one that only
 observes a state is not, as before.
 

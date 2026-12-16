@@ -4097,10 +4097,8 @@ is; one marked `pure` is a definition a contract may use, as a pure function
 at namespace scope is (CLASS-012). Member function templates, members of class
 templates, volatile member functions, member functions of a union or of a
 class with a base, and a member function called through a pointer to member
-are refused rather than verified (CLASS-015). So is a mutating call on an
-object a parameter designates by reference, on an element of an array of class
-type selected at a term, and on a temporary: this implementation forms no place
-for those objects yet.
+are refused rather than verified (CLASS-015). So is a call on a temporary that no
+verified constructor makes: this implementation forms no place for that object yet.
 
 A constructor has no return-value `result`; its postcondition describes the
 initialized object.
