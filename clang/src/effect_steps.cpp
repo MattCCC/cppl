@@ -132,6 +132,15 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
                 event.passed ? DestructorModel::Scoped : DestructorModel::Refused);
         });
     }
+    // A temporary a verified constructor makes yields the object's value, its
+    // places staying its own (constructed_objects.cpp).
+    if (event.kind == EffectEvent::Kind::Constructed) {
+        return forming(event.cursor, [&] {
+            return lower_temporary(event.cursor, locals, depth, [&](const Locals& made, Expr value) {
+                return yielding(made, std::move(value));
+            });
+        });
+    }
     // A call computing a subscript's index is a step of its own: bound, with
     // the versions it leaves what it wrote, before the subscript reads the
     // element at the value it returned (C++17 [expr.sub]). What it wrote of

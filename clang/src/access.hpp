@@ -50,6 +50,9 @@ std::optional<CXCursor> implicit_object_class(CXCursor at);
 
 std::optional<std::uint32_t> constant_index_of(CXCursor subscript);
 
+std::optional<std::uint32_t> field_index_of(CXCursor field);
+std::optional<std::uint32_t> field_index_of(CXCursor field, CXCursor object);
+
 std::optional<CXCursor> this_record(CXCursor cursor);
 // Strip only a resolved, uniquely embedded implicit base conversion.
 CXCursor original_base_object(CXCursor cursor);

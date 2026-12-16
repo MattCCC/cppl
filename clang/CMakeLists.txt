@@ -21,6 +21,7 @@ add_library(cppl_clang STATIC
     src/closure_lowering.cpp
     src/closures.cpp
     src/collect.cpp
+    src/constructed_objects.cpp
     src/constructions.cpp
     src/destructions.cpp
     src/throwing_sites.cpp
@@ -42,6 +43,7 @@ add_library(cppl_clang STATIC
     src/editor_navigation.cpp
     src/editor_structure.cpp
     src/expressions.cpp
+    src/literals.cpp
     src/floating.cpp
     src/formal.cpp
     src/formed_places.cpp

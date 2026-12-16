@@ -27,7 +27,6 @@
 #include <optional>
 #include <ranges>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -57,15 +56,6 @@ using bridge::take;
 
 namespace {
 
-// A member's value as the receiver spells it, `this->m.x`, as a local `t`
-// spells it, `t.m.x`.
-std::string member_of(const std::string& local, const std::string& receiver_spelling) {
-    constexpr std::string_view kObject = "this->";
-    const std::string member =
-        receiver_spelling.starts_with(kObject) ? receiver_spelling.substr(kObject.size()) : receiver_spelling;
-    return local + "." + member;
-}
-
 // The constant Clang evaluates `value` to, when it is an integer.
 std::optional<std::int64_t> evaluated_constant(CXCursor value) {
     CXEvalResult result = clang_Cursor_Evaluate(value);
@@ -82,29 +72,6 @@ std::optional<std::int64_t> evaluated_constant(CXCursor value) {
     return constant;
 }
 
-// Whether `cursor` names the variable `declaration` anywhere inside it.
-bool names(CXCursor cursor, CXCursor declaration) {
-    struct Search {
-        CXCursor declaration = clang_getNullCursor();
-        bool found = false;
-    };
-    Search search{.declaration = declaration};
-    const auto visit = [](CXCursor child, CXCursor, CXClientData data) {
-        auto& state = *static_cast<Search*>(data);
-        if (clang_getCursorKind(child) == CXCursor_DeclRefExpr &&
-            clang_equalCursors(clang_getCursorReferenced(child), state.declaration) != 0) {
-            state.found = true;
-            return CXChildVisit_Break;
-        }
-        return CXChildVisit_Recurse;
-    };
-    if (visit(cursor, clang_getNullCursor(), &search) == CXChildVisit_Break) {
-        return true;
-    }
-    clang_visitChildren(cursor, visit, &search);
-    return search.found;
-}
-
 // What the argument of a delegating or a base initializer may evaluate.
 struct ArgumentScan {
     CXCursor owner = clang_getNullCursor(); // the constructor whose initializer holds it
@@ -114,15 +81,6 @@ struct ArgumentScan {
 
 std::optional<std::string> argument_refusal(CXCursor construction, CXCursor target, unsigned index, ArgumentScan& scan,
                                             unsigned depth);
-
-// Whether `constructor` takes a parameter by reference to const that its unsafe
-// code may write through (TRUST.md TCB-UNSAFE-004).
-bool writes_read_only_parameter(UnsafeEffects* effects, CXCursor constructor) {
-    return writes_unsafely(effects, constructor) &&
-           std::ranges::any_of(parameters_of(constructor), [](CXCursor parameter) {
-               return source::aliases_storage(passing_of(clang_getCursorType(parameter)));
-           });
-}
 
 // Whether `record` has a direct base other than `constructed`, every one where
 // that is null, whose destruction runs a destructor of the program's.
@@ -933,156 +891,6 @@ std::optional<Expr> BodyLowering::lower_construction(const ConstructionPlan& pla
         return owing_objects(written, initialization.at,
                              [&](const Locals& owed) { return lower_construction(plan, step + 1, statements, owed); });
     });
-}
-
-// `T t(a);`, `T t{a};`, `T t;` and `T t = T(a);` call the constructor on the
-// object `t` is: a call whose implicit object is `t`'s places, each entering at
-// a value nothing states and leaving at the value the constructor's
-// postcondition describes. The caller owes the precondition and supposes the
-// postcondition, as of any call (SPEC.md CONTRACT-011). Each place the
-// construction initializes is assigned afterwards, and every other one holds
-// an indeterminate value that a read owes a write before (DEFINEDBEHAVIOR-010).
-std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const std::string& name,
-                                                    CXCursor construction, const Locals& locals, const Branch& rest,
-                                                    unsigned depth) {
-    const CXCursor constructor = clang_getCursorReferenced(construction);
-    // A reference bound to the temporary the constructor makes names it.
-    const CXType written = clang_getCanonicalType(clang_getCursorType(declaration));
-    const bool reference = written.kind == CXType_LValueReference || written.kind == CXType_RValueReference;
-    const CXCursor constructed = clang_getCanonicalCursor(
-        clang_getTypeDeclaration(reference ? clang_getCanonicalType(clang_getPointeeType(written)) : written));
-    // A constructor a class inherits is declared in it, `using B::B;`, under
-    // its base's name rather than its own.
-    const std::string record_name = take(clang_getCursorSpelling(constructed));
-    const std::string spelled = take(clang_getCursorSpelling(constructor));
-    if (clang_equalCursors(enclosing_record(constructor), constructed) == 0 ||
-        spelled != record_name.substr(0, record_name.find('<'))) {
-        return reject("local '" + name + "' is initialized by '" + qualified_name_of(constructor) +
-                      "', a constructor its class inherits, and inherited construction is not modeled (SPEC.md "
-                      "CONTRACT-011, CLASS-015)");
-    }
-    std::expected<Receiver, std::string> receiver = receiver_of(constructor, refinements);
-    if (!receiver) {
-        return reject("local '" + name + "' is initialized by '" + qualified_name_of(constructor) +
-                      "', whose object is not one this implementation models: " + receiver.error() +
-                      " (SPEC.md CLASS-015)");
-    }
-    // Which places the construction initializes. A constructor defined in
-    // another unit initializes none this unit can tell, so none is supposed.
-    std::vector<bool> initialized(receiver->leaves.size(), false);
-    if (const CXCursor definition = clang_getCursorDefinition(constructor); clang_Cursor_isNull(definition) == 0) {
-        std::expected<ConstructionPlan, std::string> plan = plan_construction(definition, *receiver);
-        if (!plan) {
-            return reject("local '" + name + "' is initialized by '" + qualified_name_of(constructor) +
-                          "', which is not modeled: " + plan.error());
-        }
-        initialized = std::move(plan->initialized);
-    }
-
-    // The arguments are evaluated before the object's lifetime begins, and C++
-    // puts the object in scope inside them: its storage holds no value yet, and
-    // a member function called on it is undefined ([basic.life],
-    // DEFINEDBEHAVIOR-010). An argument naming it is refused, and the
-    // arguments see none of its places.
-    Locals state = locals;
-    std::vector<Expr> passed;
-    const int count = clang_Cursor_getNumArguments(construction);
-    if (count < 0) {
-        return reject("the arguments of the construction of '" + name + "' could not be resolved");
-    }
-    if (writes_read_only_parameter(unsafe_effects, constructor)) {
-        return reject("local '" + name + "' is initialized by '" + qualified_name_of(constructor) +
-                      "', whose unsafe code may write storage it is handed by reference to const, and what a "
-                      "construction leaves there is not modeled (TRUST.md TCB-UNSAFE-004)");
-    }
-    for (int position = 0; position < count; ++position) {
-        const CXCursor argument = clang_Cursor_getArgument(construction, static_cast<unsigned>(position));
-        if (names(argument, declaration)) {
-            return reject("local '" + name + "' is named in the arguments of its own construction, before its " +
-                          "lifetime begins: no member of it holds a value and no member function may be called on " +
-                          "it there (SPEC.md CONTRACT-011, DEFINEDBEHAVIOR-010)");
-        }
-        if (is_default_argument(argument)) {
-            passed.push_back(lower_default_argument(construction, constructor, static_cast<unsigned>(position),
-                                                    argument, signature, depth));
-            continue;
-        }
-        if (!form_places(argument, state)) {
-            return std::nullopt;
-        }
-        passed.push_back(runtime_value(build_expression(argument, signature, state, 0, false), signature.clause));
-    }
-    // The object's places as the call enters: storage nothing has given a value.
-    Locals before = state;
-    std::vector<std::size_t> entries;
-    for (const ReceiverLeaf& leaf : receiver->leaves) {
-        entries.push_back(before.size());
-        before.push_back(Local{.declaration = declaration,
-                               .version = next_version++,
-                               .type = leaf.type,
-                               .path = leaf.path,
-                               .spelling = member_of(name, leaf.spelling)});
-    }
-    Call call;
-    call.callee_usr = take(clang_getCursorUSR(constructor));
-    call.callee_name = qualified_name_of(constructor);
-    for (const std::size_t entry : entries) {
-        Expr place;
-        place.type = before[entry].type;
-        place.location = presumed_location(clang_getCursorLocation(construction));
-        place.node = PlaceRef{before[entry].version, place_of(before, entry)};
-        call.arguments.push_back(std::move(place));
-    }
-    for (Expr& argument : passed) {
-        call.arguments.push_back(std::move(argument));
-    }
-    // The object's places as the call leaves them: each holds what the
-    // constructor's postcondition describes, its refinement owed by the
-    // constructor where it returns (REFINEOBL-007).
-    Locals declaring = before;
-    std::vector<std::size_t> flags;
-    for (std::size_t leaf = 0; leaf < entries.size(); ++leaf) {
-        const std::uint32_t version = next_version++;
-        valid_versions.insert(version);
-        call.effects.push_back(CallEffect{static_cast<std::uint32_t>(leaf), version, before[entries[leaf]].type});
-        declaring[entries[leaf]].version = version;
-    }
-    for (std::size_t leaf = 0; leaf < entries.size(); ++leaf) {
-        if (initialized[leaf]) {
-            continue;
-        }
-        Local& member = declaring[entries[leaf]];
-        member.assigned = false;
-        member.left_by_constructor = true;
-        member.initialization = declaring.size();
-        flags.push_back(declaring.size());
-        Local flag{.declaration = declaration,
-                   .version = next_version++,
-                   .type = boolean_type(),
-                   .path = member.path,
-                   .spelling = "whether '" + member.spelling + "' has been assigned"};
-        flag.tracks_initialization = true;
-        declaring.push_back(std::move(flag));
-    }
-
-    std::optional<Expr> body = rest(declaring);
-    if (!body) {
-        return std::nullopt;
-    }
-    for (const std::size_t flag : std::ranges::reverse_view(flags)) {
-        body = bind(declaring[flag].version, place_of(declaring, flag), boolean_literal(false, declaration),
-                    std::move(*body), declaration, boolean_type());
-    }
-    Expr value;
-    value.type = convert_type(clang_getCursorResultType(constructor));
-    value.location = presumed_location(clang_getCursorLocation(construction));
-    value.node = std::move(call);
-    body = bind(next_version++, anonymous_place("the construction of '" + name + "'"), std::move(value),
-                std::move(*body), construction);
-    for (const std::size_t entry : std::ranges::reverse_view(entries)) {
-        body = unknown(before, entry, std::move(*body), declaration);
-    }
-    return body;
 }
 
 } // namespace cppl::clangbridge::detail

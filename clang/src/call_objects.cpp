@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "bit_fields.hpp"
+#include "constructors.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/storage.hpp"
@@ -424,10 +425,11 @@ CXCursor designated_object(CXCursor expression) {
 
 // The object `call`, a call of non-static member function `callee`, is made on.
 // Only an object this implementation can name as storage qualifies: the
-// caller's implicit object, a local or a parameter, or a member or an element
-// of one at a constant. An object reached through a pointer, a temporary, or
-// the base subobject of another object is refused, since the callee's implicit
-// object would then be storage the caller does not track.
+// caller's implicit object, a local or a parameter, a member or an element of
+// one at a constant, or a temporary a constructor of the program makes. An
+// object reached through a pointer, any other temporary, or the base subobject
+// of another object is refused, since the callee's implicit object would then
+// be storage the caller does not track.
 std::expected<CallObject, std::string> call_object(CXCursor call, CXCursor callee) {
     const std::vector<CXCursor> children = children_of(call);
     const CXCursor callee_record = enclosing_record(callee);
@@ -494,6 +496,12 @@ std::expected<CallObject, std::string> call_object(CXCursor call, CXCursor calle
     }
     const CXCursor designated = designated_object(member.front());
     const CXCursor written = original_base_object(designated);
+    // `T(a).f()` runs on the temporary `T(a)` makes, whose places the step that
+    // made it tracks under the construction (constructed_objects.cpp).
+    if (const std::optional<CXCursor> made = provided_construction(written)) {
+        const CXType made_type = clang_getCanonicalType(clang_getCursorType(written));
+        return embed(CallObject{*made, {}, false}, clang_getCanonicalCursor(clang_getTypeDeclaration(made_type)));
+    }
     const auto access = resolve_access(written);
     if (!access.has_value()) {
         return std::unexpected("the object of this call is not storage this implementation can name, such as a "

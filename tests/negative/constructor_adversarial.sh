@@ -1036,9 +1036,10 @@ verified unsigned probe(unsigned x)
 }
 CPP
 
-# A temporary's construction is not modeled.
+# A temporary holds what its constructor left: a member it never initialized holds
+# no value to read.
 refuse temporary \
-    "verified function 'probe' has a body this implementation cannot state as a value: an explicit conversion from 'P' to 'P' is not modeled: only a cast between integer types, an enumeration's value cast to an integer type, and an integer cast to an enumeration are" <<'CPP'
+    "read of a member its constructor left uninitialized" <<'CPP'
 struct P {
     unsigned a;
     unsigned b;
@@ -1076,13 +1077,13 @@ verified unsigned probe(unsigned x)
     expects (x < 100u)
     ensures (result == x)
 {
-    return P(x).a;
+    return P(x).b;
 }
 CPP
 
-# Nor a braced temporary's.
+# A braced temporary holds what its constructor states, and nothing else.
 refuse braced_temporary \
-    "verified function 'probe' has a body this implementation cannot state as a value: constructing 'P' runs a constructor that is not modeled: a value of a class is formed in a verified body only by an aggregate initializer, a copy or a move (SPEC.md CLASS-015)" <<'CPP'
+    "does not satisfy its contract" <<'CPP'
 struct P {
     unsigned a;
     unsigned b;
@@ -1118,13 +1119,13 @@ verified unsigned read_value_b(P p)
 
 verified unsigned probe(unsigned x)
     expects (x < 100u)
-    ensures (result == x)
+    ensures (result == x + 1u)
 {
     return P{x}.a;
 }
 CPP
 
-# Nor an array element's.
+# An array element's construction is not modeled.
 refuse array_element \
     "verified function 'probe' has a body this implementation cannot state as a value: local 'ps[0]' of type 'P' is not initialized by an aggregate initializer, so this body cannot state what each member holds" <<'CPP'
 struct P {

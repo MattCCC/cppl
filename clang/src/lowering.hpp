@@ -748,6 +748,8 @@ struct BodyLowering {
                                            const std::vector<CXCursor>& statements, const Locals& locals);
     std::optional<Expr> lower_constructed(CXCursor declaration, const std::string& name, CXCursor construction,
                                           const Locals& locals, const Branch& rest, unsigned depth);
+    std::optional<Expr> lower_temporary(CXCursor construction, const Locals& locals, unsigned depth,
+                                        const std::function<std::optional<Expr>(const Locals&, Expr)>& rest);
 
     // Destructors (destructions.cpp): a local whose verified destructor runs
     // where its lifetime ends, at the end of the block declaring it and at
@@ -931,10 +933,22 @@ struct BodyLowering {
     // Side effects inside a full-expression, performed in an order C++
     // allows before the statement that holds them (nested_effects.cpp): a
     // write, a comma's operands, an element or an assigned value read before
-    // a later effect, a braced list a call is passed, a call computing a
-    // subscript's index, and a lambda's call.
+    // a later effect, a braced list a call is passed, a temporary a verified
+    // constructor makes, a call computing a subscript's index, and a lambda's
+    // call.
     struct EffectEvent {
-        enum class Kind : std::uint8_t { Write, Discard, Value, Element, Assigned, Braced, Index, Closure, Overflow };
+        enum class Kind : std::uint8_t {
+            Write,
+            Discard,
+            Value,
+            Element,
+            Assigned,
+            Braced,
+            Constructed,
+            Index,
+            Closure,
+            Overflow
+        };
         Kind kind = Kind::Write;
         CXCursor cursor = clang_getNullCursor();
         // A braced list initializing a parameter taken by value, which the

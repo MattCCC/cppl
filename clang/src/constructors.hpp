@@ -2,9 +2,12 @@
 
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
+#include "places.hpp"
 #include "signature.hpp"
+#include "unsafe.hpp"
 
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -68,6 +71,14 @@ std::optional<std::string> destructor_refusal(CXCursor destructor);
 // program provides: `T t(a)`, `T t{a}`, `T t;` and `T t = T(a)`. Nothing for
 // any other initializer, a copy or a move included.
 std::optional<CXCursor> provided_construction(CXCursor initializer);
+
+// The place of the member `cursor` selects from a temporary such a construction
+// made as a step of its own, `T(a).m` (constructed_objects.cpp).
+std::optional<std::size_t> made_member(CXCursor cursor, const Locals& locals);
+
+// Whether `constructor` takes a parameter by reference to const that its unsafe
+// code may write through (constructed_objects.cpp, TRUST.md TCB-UNSAFE-004).
+bool writes_read_only_parameter(UnsafeEffects* effects, CXCursor constructor);
 
 // Whether the object reference parameter `parameter` of a constructor of
 // `record` designates shares no storage with the object the constructor runs
