@@ -9,6 +9,7 @@
 #include "expressions.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
+#include "product_comparison.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "types.hpp"
@@ -518,69 +519,6 @@ std::optional<std::uint32_t> named_payload(const SumCall& call, bool arrow) {
     return family == K::Expected && call.name == "error" ? std::optional<std::uint32_t>{2} : std::nullopt;
 }
 
-// Whether the program may apply a function `name` of its own, such as
-// `operator==` or `swap`, to values of the class or enumeration `type`, which
-// the library would then call for two payloads: one taking that type, or one of
-// its name, or a template, declared anywhere but in a namespace of the library's
-// in a system header.
-bool overloads(CXType type, std::string_view name) {
-    struct Search {
-        CXType type;
-        std::string spelled;
-        std::string_view name;
-        bool found = false;
-    };
-    const CXCursor declaration = clang_getTypeDeclaration(value_type(type));
-    Search search{value_type(type), take(clang_getCursorSpelling(declaration)), name};
-    clang_visitChildren(
-        clang_getTranslationUnitCursor(clang_Cursor_getTranslationUnit(declaration)),
-        [](CXCursor cursor, CXCursor, CXClientData data) {
-            auto& state = *static_cast<Search*>(data);
-            switch (clang_getCursorKind(cursor)) {
-                case CXCursor_Namespace: {
-                    const std::string spelled = take(clang_getCursorSpelling(cursor));
-                    const bool library = spelled == "std" || spelled.starts_with("__");
-                    return library && clang_Location_isInSystemHeader(clang_getCursorLocation(cursor)) != 0
-                               ? CXChildVisit_Continue
-                               : CXChildVisit_Recurse;
-                }
-                case CXCursor_LinkageSpec:
-                case CXCursor_UnexposedDecl:
-                case CXCursor_StructDecl:
-                case CXCursor_ClassDecl:
-                case CXCursor_UnionDecl:
-                case CXCursor_ClassTemplate:
-                case CXCursor_ClassTemplatePartialSpecialization:
-                case CXCursor_FriendDecl:
-                    return CXChildVisit_Recurse;
-                case CXCursor_FunctionTemplate:
-                    state.found = take(clang_getCursorSpelling(cursor)) == state.name;
-                    break;
-                case CXCursor_FunctionDecl:
-                    if (take(clang_getCursorSpelling(cursor)) == state.name) {
-                        for (int index = 0; index < clang_Cursor_getNumArguments(cursor); ++index) {
-                            // In a class template, a friend's parameter is of a
-                            // type that depends on it, such as a member
-                            // enumeration its specialization declares anew.
-                            const CXType parameter = value_type(
-                                clang_getCursorType(clang_Cursor_getArgument(cursor, static_cast<unsigned>(index))));
-                            state.found = state.found || clang_equalTypes(parameter, state.type) != 0 ||
-                                          parameter.kind == CXType_Unexposed ||
-                                          (parameter.kind == state.type.kind &&
-                                           take(clang_getCursorSpelling(clang_getTypeDeclaration(parameter))) ==
-                                               state.spelled);
-                        }
-                    }
-                    break;
-                default:
-                    break;
-            }
-            return state.found ? CXChildVisit_Break : CXChildVisit_Continue;
-        },
-        &search);
-    return search.found;
-}
-
 // Whether comparing two values of the enumeration `type` may call an operator
 // the program declares. `a != b` of two optionals or variants compares their
 // payloads with `!=`, and every other comparison with `==` (C++
@@ -604,7 +542,7 @@ bool swaps_with_program(CXType type, unsigned depth = 0) {
         return false;
     }
     const K family = value.kind == CXType_Record ? library_kind(clang_getTypeDeclaration(value)) : K::None;
-    if (!source::is_sum(family) && family != K::StdArray) {
+    if (!source::is_sum(family) && !source::is_product(family) && family != K::StdArray) {
         return overloads(value, "swap");
     }
     for (int position = 0; position < clang_Type_getNumTemplateArguments(value); ++position) {

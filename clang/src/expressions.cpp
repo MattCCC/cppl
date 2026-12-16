@@ -21,6 +21,7 @@
 #include "library_functions.hpp"
 #include "passed_objects.hpp"
 #include "places.hpp"
+#include "product_comparison.hpp"
 #include "product_types.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -264,10 +265,13 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         if (const std::optional<SequenceCall> call = sequence_call(cursor)) {
             return sequence_expression(*call, cursor, signature, locals, depth);
         }
-        // A component of a pair or a tuple, and a construction of one
-        // (product_types.cpp).
+        // A component of a pair or a tuple, a comparison and a construction of
+        // one (product_types.cpp, product_comparison.cpp).
         if (const std::optional<ComponentAccess> component = component_access(cursor)) {
             return component_value(*component, cursor, signature, locals, depth);
+        }
+        if (const std::optional<ProductComparison> comparison = product_comparison(cursor)) {
+            return comparison_value(*comparison, cursor, signature, locals, depth);
         }
         if (product_construction(cursor).has_value()) {
             return unsupported_expression(

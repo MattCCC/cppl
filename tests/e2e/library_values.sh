@@ -50,5 +50,6 @@ values expected_values std::expected '4 0 1 1 0 6' c++23
 
 # SPEC: STDMODEL-001, CONSTRUCT-112
 values product_values std::pair $'7 3 9 6 0 1\n2 4 6 8 5\n9 2 6' c++17 c++20 c++23
+values product_equality std::array $'1 0 1 1\n9 6 1 0' c++17 c++20 c++23
 
 echo 'library values verified against their models, with the runtime programs unchanged'

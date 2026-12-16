@@ -77,6 +77,7 @@ add_library(cppl_clang STATIC
     src/payload_writes.cpp
     src/exceptions.cpp
     src/thrown_objects.cpp
+    src/product_comparison.cpp
     src/product_types.cpp
     src/proof_instantiation.cpp
     src/proof_instantiation_cursors.cpp

@@ -4,6 +4,7 @@
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
 #include "closures.hpp"
+#include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
@@ -37,10 +38,8 @@ namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
 using bridge::presumed_location;
-using bridge::same_modeled_value;
 using bridge::strip_parens;
 using bridge::take;
-using bridge::unsupported_expression;
 
 namespace {
 
