@@ -47,7 +47,8 @@ maximum-off-by-one	formal	NativeCxxMachine	language	library_limits	ret (VInt (KU
 continue-skips-step	formal	NativeCxxMachine	language	loop_jumps	| CNext | CContinue => _ <- step ; repeat fuel condition body step	| CContinue => ret CNext | CNext => _ <- step ; repeat fuel condition body step
 no-fallthrough	formal	NativeCxxMachine	language	switch_groups	match c with CNext => run_groups gs | CBreak	match c with CNext => ret CNext | CBreak
 or-evaluates-both	formal	NativeCxxSemantics	language	logical_short_circuit	if x then ret (RVal (VBool true)) else	if x then _ <- eval sc env b ; ret (RVal (VBool true)) else
-conditional-evaluates-both	formal	NativeCxxSemantics	language	conditional_one_arm	if x then take_arm (arm_rule_of a ta tb) (eval sc env a) else	if x then _ <- eval sc env b ; take_arm (arm_rule_of a ta tb) (eval sc env a) else
+conditional-evaluates-both	formal	NativeCxxSemantics	language	conditional_one_arm	if x then take_arm (arm_rule_of a ta tb) (arm_copy_of ta tb ca cb) (eval sc env a)	if x then _ <- eval sc env b ; take_arm (arm_rule_of a ta tb) (arm_copy_of ta tb ca cb) (eval sc env a)
 conditional-keeps-arm-type	formal	NativeCxxSemantics	language	conditional_common_type	| Some c, None => if ikind_eqb k c then ArmSame else ArmConvert k c	| Some c, None => ArmSame
+conditional-keeps-lvalue	formal	NativeCxxSemantics	language	conditional_makes_value	| _, Some Prvalue => CopyValue	| _, Some Prvalue => CopyNone
 assignment-left-first	formal	NativeCxxSemantics	language	assignment_order	r <- eval sc env b ; q <- eval sc env a ;\n      match q with RLoc p => assign_from	q <- eval sc env a ; r <- eval sc env b ;\n      match q with RLoc p => assign_from
 rethrow-changes-exception	formal	NativeCxxSemantics	language	rethrown_exception	SThrow None => match current with Some e => raise e	SThrow None => match current with Some _ => raise OtherException

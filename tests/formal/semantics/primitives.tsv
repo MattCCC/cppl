@@ -31,7 +31,7 @@ language	conditional_one_arm	evaluation-order	expr.cond	value	exact	-
 language	conditional_common_type	arithmetic	expr.cond expr.arith.conv	value	exact	-
 language	conditional_literal_arm	arithmetic	expr.cond lex.icon	value	exact	-
 language	conditional_deduced_arm	arithmetic	expr.cond	value	conservative	-
-language	conditional_makes_value	copying	expr.cond class.temporary	value	defect	-
+language	conditional_makes_value	copying	expr.cond class.temporary	value	exact	-
 language	assignment_order	evaluation-order	expr.ass	value	exact	-
 language	compound_assignment_order	evaluation-order	expr.ass	value	exact	-
 language	shift_operand_order	evaluation-order	expr.shift	value	exact	-
