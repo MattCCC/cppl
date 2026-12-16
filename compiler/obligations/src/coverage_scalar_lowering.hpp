@@ -865,6 +865,10 @@ class Lowering {
             if (!l || !r || !charge(l->nodes + r->nodes + 1))
                 return std::nullopt;
             append(l->conditions, std::move(r->conditions));
+            // Each side is owed to be a value of the type the equality names.
+            if (natural_type(equal->operand_type))
+                l->conditions.push_back(
+                    joined(natural_member(l->tree, l->nodes), natural_member(r->tree, r->nodes), P::conjunction));
             return leaf({P::equality(*type, std::move(l->tree), std::move(r->tree)), l->nodes + r->nodes + 1},
                         l->conditions);
         }
