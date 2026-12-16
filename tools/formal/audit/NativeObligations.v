@@ -11,11 +11,11 @@
 From Stdlib Require Import List ZArith Bool.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear KernelFuel EvidenceReplay
   NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxMachine NativeKernelProgram
-  NativeKernelEncoding KernelEntry.
+  NativeKernelEncoding NativeCxxLogic NativeKernelInterface NativeKernelRequests KernelEntry.
 Import ListNotations.
 
 (* A caller passes an object or a place that holds it. *)
-Definition argument_is (s : state) (v : value) (r : rv) : Prop := read r s = Some (Returned s v).
+Definition argument_is (s : state) (v : value) (r : rv) : Prop := forall d, read r d s = Some (Returned s v).
 
 (* The model's context of the definitions a native Context holds. *)
 Definition rows_of (ds : list definition) : list replay_definition :=
@@ -29,23 +29,26 @@ Definition fits_limits (L : core_limits) : Prop :=
   (0 <= max_normalization_steps L < 2 ^ 64)%Z /\ uint32 (max_term_depth L) /\ uint32 (max_polynomial_terms L) /\
   uint32 (max_monomial_degree L) /\ uint32 (max_arithmetic_facts L) /\ uint32 (max_certificate_nodes L).
 
-(* One call of `check`, with any allocation refused and any native objects
-   given, the ones no model term denotes included. *)
+(* One call of `check`, with any allocation refused, by its position and its
+   size, and any native objects given, the ones no model term denotes included. *)
 Record call := Call {
-  refused : nat -> bool; depth : nat; before : state;
+  refused : nat -> nat -> bool; depth : nat; before : state;
   definitions : list definition; revision : option nat; model_context : context;
   goal : native_prop; evidence : native_evid; limits : core_limits;
   context_argument : rv; goal_argument : rv; evidence_argument : rv; limits_argument : rv }.
 Definition callable (c : call) : Prop :=
-  context_of (definitions c) (model_context c) /\
+  below (next (before c)) (memory (before c)) /\
+  context_fits (definitions c) /\ context_of (definitions c) (model_context c) /\
   fits_prop (goal c) /\ fits_evid (evidence c) /\ fits_limits (limits c) /\
   argument_is (before c) (enc_context (definitions c) (revision c)) (context_argument c) /\
   argument_is (before c) (enc_prop (goal c)) (goal_argument c) /\
   argument_is (before c) (enc_evid (evidence c)) (evidence_argument c) /\
-  argument_is (before c) (enc_limits (limits c)) (limits_argument c).
+  argument_is (before c) (enc_limits (limits c)) (limits_argument c) /\
+  realizable (enc_context (definitions c) (revision c)) /\ realizable (enc_prop (goal c)) /\
+  realizable (enc_evid (evidence c)) /\ realizable (enc_limits (limits c)).
 Definition run (c : call) : option (outcome state rv) :=
-  kernel (refused c) (depth c) entry_point
-    [context_argument c; goal_argument c; evidence_argument c; limits_argument c] (before c).
+  kernel (refused c) entry_point
+    [context_argument c; goal_argument c; evidence_argument c; limits_argument c] (depth c) (before c).
 
 (* The model accepts this goal on this evidence, the two being the trees the
    native objects are. *)
@@ -57,7 +60,7 @@ Definition model_accepts (c : call) (P : prop) : Prop :=
 
 (* Every way a run can end. An acceptance publishes the goal given, and the
    model accepts it; the caller's objects are as they were. Only a refused
-   allocation escapes as an exception, and no run has undefined behaviour or
+   allocation, of a size storage can hold, escapes as an exception, and no run has undefined behaviour or
    terminates. A run still going at this depth has said nothing. *)
 Definition ends_well (c : call) (o : option (outcome state rv)) : Prop :=
   match o with
@@ -70,7 +73,7 @@ Definition ends_well (c : call) (o : option (outcome state rv)) : Prop :=
       end /\
       argument_is after (enc_prop (goal c)) (goal_argument c) /\
       argument_is after (enc_evid (evidence c)) (evidence_argument c)
-  | Some (Raised _ AllocationFailure) => exists n, refused c n = true
+  | Some (Raised _ AllocationFailure) => exists n k, (Z.of_nat k < max_elements)%Z /\ refused c n k = true
   | Some (Raised _ _) => False
   | Some Undefined => False
   | Some Terminated => False
@@ -80,8 +83,8 @@ Definition native_kernel_refinement : Prop := forall c, callable c -> ends_well 
 (* Every call ends at some depth, and at that depth however much more is given. *)
 Definition native_kernel_terminates : Prop := forall c, callable c ->
   exists d, forall more,
-    kernel (refused c) (d + more) entry_point
-      [context_argument c; goal_argument c; evidence_argument c; limits_argument c] (before c) <> None.
+    kernel (refused c) entry_point
+      [context_argument c; goal_argument c; evidence_argument c; limits_argument c] (d + more)%nat (before c) <> None.
 
 (* What the two are for: what the native kernel publishes holds in every model
    of the admitted definitions. *)
@@ -151,7 +154,7 @@ Definition every_rule_refuses : Prop := forall r : rule, exists P e,
 
 (* The source on a goal and evidence of the model, nothing defined or refused. *)
 Definition plain_call (P : prop) (e : evid certificate) : call :=
-  Call (fun _ => false) (Z.to_nat 20000) (State [] 0) [] None empty_context (native_of_prop P) (native_of_evid e)
+  Call (fun _ k => negb (Z.ltb (Z.of_nat k) max_elements)) (Z.to_nat 20000) (State [] 0) [] None empty_context (native_of_prop P) (native_of_evid e)
     declared_limits (RVal (enc_context [] None)) (RVal (enc_of_prop P)) (RVal (enc_evid (native_of_evid e)))
     (RVal (enc_limits declared_limits)).
 Definition source_says (c : call) : verdict :=

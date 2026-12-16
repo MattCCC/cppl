@@ -142,14 +142,14 @@ Lemma wp_located : forall A p (k : place -> exec A) Q E s, wp (k p) Q E s -> wp 
 Proof. intros. exact H. Qed.
 Lemma wp_new_cell : forall v (Q : state -> nat -> Prop) E M n,
   Q (State (M ++ [(n, Cell 0 v)]) (S n)) n -> wp (new_cell v) Q E (State M n).
-Proof. intros. exact H. Qed.
+Proof. intros v Q E M n H. apply (wp_now _ _ (State (M ++ [(n, Cell 0 v)]) (S n)) n); [reflexivity | exact H]. Qed.
 Lemma wp_free_cell : forall a M M' (Q : state -> unit -> Prop) E n,
   remove_cell a M = Some M' -> Q (State M' n) tt -> wp (free_cell a) Q E (State M n).
-Proof. intros. unfold wp, free_cell. cbn. rewrite H. exact H0. Qed.
+Proof. intros a M M' Q E n H H0. apply (wp_now _ _ (State M' n) tt); [intros d; unfold free_cell; cbn [memory next]; rewrite H; reflexivity | exact H0]. Qed.
 Lemma wp_block_length : forall M b g t xs (Q : state -> nat -> Prop) E n,
   lookup b M = Some (Cell g (VVec t xs)) -> Q (State M n) (List.length xs) -> wp (block_length b) Q E (State M n).
 Proof.
-  intros. unfold block_length. apply wp_chain. eapply wp_peek; [cbn; eapply fetch_cell; eauto|]. exact H0.
+  intros. unfold block_length. apply wp_chain. eapply wp_peek; [cbn; eapply fetch_cell; eauto|]. apply wp_ret; exact H0.
 Qed.
 Lemma wp_offset : forall M b g t xs i z (Q : state -> value -> Prop) E n,
   lookup b M = Some (Cell g (VVec t xs)) -> (0 <= Z.of_nat i + z <= Z.of_nat (List.length xs))%Z ->
@@ -157,7 +157,7 @@ Lemma wp_offset : forall M b g t xs i z (Q : state -> value -> Prop) E n,
   wp (offset (VPtr (Some (slot b i))) z) Q E (State M n).
 Proof.
   intros. unfold offset, slot. apply wp_chain. eapply wp_block_length; [eauto|]. cbv zeta.
-  replace ((0 <=? Z.of_nat i + z)%Z && (Z.of_nat i + z <=? Z.of_nat (List.length xs))%Z) with true; [exact H1|].
+  replace ((0 <=? Z.of_nat i + z)%Z && (Z.of_nat i + z <=? Z.of_nat (List.length xs))%Z) with true; [apply wp_ret; exact H1|].
   symmetry. apply andb_true_intro. rewrite Z.leb_le, Z.leb_le. lia.
 Qed.
 Lemma wp_pointed_slot : forall M b g t xs i (Q : state -> place -> Prop) E n,
@@ -165,15 +165,15 @@ Lemma wp_pointed_slot : forall M b g t xs i (Q : state -> place -> Prop) E n,
   Q (State M n) (slot b i) -> wp (pointed (VPtr (Some (slot b i)))) Q E (State M n).
 Proof.
   intros. unfold pointed, slot. apply wp_chain. eapply wp_block_length; [eauto|].
-  replace (Nat.ltb i (List.length xs)) with true by (symmetry; apply Nat.ltb_lt; exact H0). exact H1.
+  replace (Nat.ltb i (List.length xs)) with true by (symmetry; apply Nat.ltb_lt; exact H0). apply wp_ret; exact H1.
 Qed.
 Lemma wp_pointed_place : forall q (Q : state -> place -> Prop) E s,
   match path q with [PIdx _] => version q <> None | _ => True end ->
   Q s q -> wp (pointed (VPtr (Some q))) Q E s.
 Proof.
   intros [a v p] Q E s H K. unfold pointed. cbn in H.
-  destruct v; [destruct p as [|[] [|]]; exact K|].
-  destruct p as [|[] [|]]; try exact K. contradiction.
+  destruct v; [destruct p as [|[] [|]]; apply wp_ret; exact K|].
+  destruct p as [|[] [|]]; try (apply wp_ret; exact K). contradiction.
 Qed.
 
 (* Copies of elements. *)
@@ -187,8 +187,8 @@ Definition copied (x : value) (Q : state -> value -> Prop) (E : state -> excepti
   end.
 Lemma wp_copy_any : forall refuse x Q E M n, copied x Q E M n -> wp (copy refuse x) Q E (State M n).
 Proof.
-  intros refuse x Q E M n H. unfold copy, copied in *. destruct (copying x); try contradiction; [|exact H].
-  destruct (owns_storage x); [|exact H]. destruct H. apply wp_chain, wp_allocate; assumption.
+  intros refuse x Q E M n H. unfold copy, copied in *. destruct (copying x); try contradiction; [|(first [exact H | apply wp_ret; exact H | apply wp_raise; exact H])].
+  destruct (owns_storage x); [|(first [exact H | apply wp_ret; exact H | apply wp_raise; exact H])]. destruct H. apply wp_chain, wp_allocate; [apply wp_ret|]; assumption.
 Qed.
 (* An element value of type t: converting it changes nothing. *)
 Definition settled (layout : sym -> option (list (sym * rty * option value))) (t : rty) (x : value) : Prop :=
@@ -214,25 +214,25 @@ Proof.
   intros refuse layout t q x Q E M n F [Ts [Px Cx]] C. rewrite into_plain by exact Ts. apply wp_chain.
   unfold obtain. apply wp_chain. eapply wp_load; [exact F | exact Px |].
   apply wp_copy_any. eapply copied_mono; [|exact C]. intros s H.
-  rewrite initialize_settled by (repeat split; assumption). exact H.
+  rewrite initialize_settled by (repeat split; assumption). (first [exact H | apply wp_ret; exact H | apply wp_raise; exact H]).
 Qed.
 Lemma wp_into_value : forall refuse layout t x (Q : state -> value -> Prop) E s,
   settled layout t x -> Q s x -> wp (into refuse layout t (RVal x)) Q E s.
 Proof.
   intros refuse layout t x Q E s S H. destruct S as [Ts [Px Cx]]. rewrite into_plain by exact Ts.
-  apply wp_chain_ret. rewrite initialize_settled by (repeat split; assumption). exact H.
+  apply wp_chain_ret. rewrite initialize_settled by (repeat split; assumption). (first [exact H | apply wp_ret; exact H | apply wp_raise; exact H]).
 Qed.
 Lemma wp_into_move : forall refuse layout t q x (Q : state -> value -> Prop) E M n,
   fetch M q = Some x -> settled layout t x ->
-  (if is_scalar x then Q (State M n) x else exists M', assign false M q VMoved = Some M' /\ Q (State M' n) x) ->
+  (if is_scalar x then Q (State M n) x else exists M', assign false M q (moved_from x) = Some M' /\ Q (State M' n) x) ->
   wp (into refuse layout t (RMove q)) Q E (State M n).
 Proof.
   intros refuse layout t q x Q E M n F [Ts [Px Cx]] H. rewrite into_plain by exact Ts. apply wp_chain.
   unfold obtain. apply wp_chain. eapply wp_load; [exact F | exact Px |].
   destruct (is_scalar x).
-  - apply wp_ret. rewrite initialize_settled by (repeat split; assumption). exact H.
+  - apply wp_ret. rewrite initialize_settled by (repeat split; assumption). (first [exact H | apply wp_ret; exact H | apply wp_raise; exact H]).
   - destruct H as [M' [A HQ]]. apply wp_chain. eapply wp_store; [exact A|].
-    apply wp_ret. rewrite initialize_settled by (repeat split; assumption). exact HQ.
+    apply wp_ret. rewrite initialize_settled by (repeat split; assumption). (first [exact HQ | apply wp_ret; exact HQ | apply wp_raise; exact HQ]).
 Qed.
 
 (* Sizes. *)
@@ -258,9 +258,9 @@ Proof.
   intros. eapply wp_compare_ints; [exact both_size_int | apply in_kind_size; auto | apply in_range; cbn; lia | eauto | auto].
 Qed.
 Lemma wp_htruth_bool : forall b (Q : state -> bool -> Prop) E s, Q s b -> wp (htruth (RVal (VBool b))) Q E s.
-Proof. intros. unfold htruth, read. apply wp_chain_ret. rewrite truthy_bool. exact H. Qed.
+Proof. intros. unfold htruth, read. apply wp_chain_ret. rewrite truthy_bool. (first [exact H | apply wp_ret; exact H | apply wp_raise; exact H]). Qed.
 Lemma wp_read_value : forall v (Q : state -> value -> Prop) E s, Q s v -> wp (read (RVal v)) Q E s.
-Proof. intros. exact H. Qed.
+Proof. intros. (first [exact H | apply wp_ret; exact H | apply wp_raise; exact H | (cbv [read]; apply wp_ret; exact H)]). Qed.
 Lemma wp_read_field : forall M a g c fs f v (Q : state -> value -> Prop) E n,
   lookup a M = Some (Cell g (VObj c fs)) -> field_get f fs = Some v -> proper v = true ->
   Q (State M n) v -> wp (read (RLoc (member (at_cell a) f))) Q E (State M n).
@@ -396,12 +396,12 @@ Proof.
 Qed.
 
 (* Locals, storage and the objects in it. *)
-Lemma wp_local_plain : forall A fuel v (k : place -> exec A) Q E M n,
+Lemma wp_local_plain : forall A v (k : place -> exec A) Q E M n,
   (forall o, v <> VUniq o) ->
   wp (k (at_cell n)) (popping n Q) (popping n E) (State ((n, Cell 0 v) :: M) (S n)) ->
-  wp (local fuel v k) Q E (State M n).
+  wp (local v k) Q E (State M n).
 Proof.
-  intros A fuel v k Q E M n U H. unfold local.
+  intros A v k Q E M n U H. unfold local.
   destruct v; try (exfalso; eapply U; reflexivity); apply wp_cell; exact H.
 Qed.
 Lemma wp_storage : forall refuse width t k (Q : state -> value -> Prop) E M n,
@@ -587,7 +587,7 @@ Lemma wp_deallocate_drop : forall M b g t k (Q : state -> unit -> Prop) E n,
 Proof. intros. eapply wp_deallocate; [eauto | eapply remove_cell_drop; eauto | exact H0]. Qed.
 Lemma wp_pointer_test : forall refuse o (Q : state -> value -> Prop) E s,
   Q s (VBool match o with Some _ => true | None => false end) -> wp (binary refuse BNe (VPtr o) (VPtr None)) Q E s.
-Proof. intros refuse [p|] Q E s H; exact H. Qed.
+Proof. intros refuse [p|] Q E s H; (first [exact H | apply wp_ret; exact H | apply wp_raise; exact H | (cbv [read]; apply wp_ret; exact H)]). Qed.
 Lemma settled_occupied : forall layout t x, settled layout t x -> is_vacant x = false.
 Proof. intros layout t x [_ [P _]]. destruct x; try reflexivity. cbn in P. discriminate. Qed.
 Lemma drop_put_same : forall a v M, drop a (put a v M) = drop a M.
@@ -637,7 +637,7 @@ Qed.
 Definition taken (r : rv) (x : value) (M M1 : heap) : Prop :=
   match r with
   | RLoc q => fetch M q = Some x /\ copying x <> CopyMoved /\ M1 = M
-  | RMove q => fetch M q = Some x /\ (if is_scalar x then M1 = M else assign false M q VMoved = Some M1)
+  | RMove q => fetch M q = Some x /\ (if is_scalar x then M1 = M else assign false M q (moved_from x) = Some M1)
   | RVal _ => False
   end.
 Definition throws (r : rv) (x : value) (e : exception_kind) : Prop :=
@@ -688,25 +688,25 @@ Lemma wp_hinto_int : forall layout refuse M q z (Q : state -> value -> Prop) E n
   wp (hinto layout refuse (RInt (KU 64)) (RLoc q)) Q E (State M n).
 Proof.
   intros. unfold hinto, hobtain, obtain. apply wp_chain. apply wp_chain. eapply wp_load; [exact H | reflexivity |].
-  apply wp_copy_any. unfold copied. cbn. unfold initialize. cbn. rewrite convert_in_kind by exact H0. exact H1.
+  apply wp_copy_any. unfold copied. cbn. unfold initialize. cbn. rewrite convert_in_kind by exact H0. (first [exact H1 | apply wp_ret; exact H1 | apply wp_raise; exact H1 | (cbv [read]; apply wp_ret; exact H1)]).
 Qed.
 Lemma wp_hinto_pointer : forall layout refuse M q o (Q : state -> value -> Prop) E n,
   fetch M q = Some (VPtr o) -> Q (State M n) (VPtr o) -> wp (hinto layout refuse RPtr (RLoc q)) Q E (State M n).
 Proof.
   intros. unfold hinto, hobtain, obtain. apply wp_chain. apply wp_chain. eapply wp_load; [exact H | reflexivity |].
-  apply wp_copy_any. unfold copied. cbn. exact H0.
+  apply wp_copy_any. unfold copied. cbn. (first [exact H0 | apply wp_ret; exact H0 | apply wp_raise; exact H0 | (cbv [read]; apply wp_ret; exact H0)]).
 Qed.
-Lemma wp_hassign_pointer : forall layout refuse fuel M p q v o M' (Q : state -> rv -> Prop) E n,
+Lemma wp_hassign_pointer : forall layout refuse M p q v o M' (Q : state -> rv -> Prop) E n,
   fetch M q = Some (VPtr v) -> fetch M p = Some (VPtr o) -> assign false M p (VPtr v) = Some M' ->
-  Q (State M' n) (RLoc p) -> wp (hassign layout refuse fuel p (RLoc q)) Q E (State M n).
+  Q (State M' n) (RLoc p) -> wp (hassign layout refuse p (RLoc q)) Q E (State M n).
 Proof.
   intros. unfold hassign, hobtain, obtain. apply wp_chain. apply wp_chain. eapply wp_load; [exact H | reflexivity |].
   apply wp_copy_any. unfold copied. cbn. apply wp_chain. eapply wp_peek; [exact H0 |]. cbv beta iota.
   apply wp_chain. eapply wp_store_pointer; [exact H0 | exact H1 |]. apply wp_ret. exact H2.
 Qed.
-Lemma wp_hassign_size : forall layout refuse fuel M p q k k0 M' (Q : state -> rv -> Prop) E n,
+Lemma wp_hassign_size : forall layout refuse M p q k k0 M' (Q : state -> rv -> Prop) E n,
   fetch M q = Some (VSize k) -> fetch M p = Some (VSize k0) -> word k -> assign false M p (VSize k) = Some M' ->
-  Q (State M' n) (RLoc p) -> wp (hassign layout refuse fuel p (RLoc q)) Q E (State M n).
+  Q (State M' n) (RLoc p) -> wp (hassign layout refuse p (RLoc q)) Q E (State M n).
 Proof.
   intros. unfold hassign, hobtain, obtain. apply wp_chain. apply wp_chain. eapply wp_load; [exact H | reflexivity |].
   apply wp_copy_any. unfold copied. cbn. apply wp_chain. eapply wp_peek; [exact H0 |]. cbv beta iota.

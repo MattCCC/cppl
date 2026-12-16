@@ -1,9 +1,13 @@
 (* The machine of the C++ subset: a computation reads and changes the store
-   and ends in one of the outcomes of NativeExecution, or in nothing when the
-   evaluator's own fuel ran out, which is no C++ outcome at all.
+   and ends in one of the outcomes of NativeExecution, or in nothing when it
+   went deeper than the evaluator was told to follow it, which is no C++
+   outcome at all. The depth bounds the calls within calls and the turns of a
+   loop; an outcome reached at one depth is the same at every larger one
+   (NativeCxxDepth).
 
-   An allocation asks `refuse` whether the allocator throws, at the store's
-   counter, so one function quantifies over every pattern of allocation
+   An allocation asks `refuse` whether the allocator throws, with the store's
+   counter and the number of elements the storage is for, 0 where it is not
+   for a vector, so one function quantifies over every pattern of allocation
    failure. The library operations are the ones the kernel uses, each stated
    on the value of its container; NativeCxxSemantics says which source
    expression is which operation. *)
@@ -11,15 +15,15 @@ From Stdlib Require Import ZArith List String Ascii Bool Arith Lia DecimalString
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger.
 Import ListNotations.
 
-Definition exec (A : Type) : Type := state -> option (outcome state A).
+Definition exec (A : Type) : Type := nat -> state -> option (outcome state A).
 
-Definition ret {A} (a : A) : exec A := fun s => Some (Returned s a).
-Definition undefined {A} : exec A := fun _ => Some Undefined.
-Definition diverge {A} : exec A := fun _ => None.
-Definition raise {A} (e : exception_kind) : exec A := fun s => Some (Raised s e).
-Definition chain {A B} (m : exec A) (f : A -> exec B) : exec B := fun s =>
-  match m s with
-  | Some (Returned t a) => f a t
+Definition ret {A} (a : A) : exec A := fun _ s => Some (Returned s a).
+Definition undefined {A} : exec A := fun _ _ => Some Undefined.
+Definition diverge {A} : exec A := fun _ _ => None.
+Definition raise {A} (e : exception_kind) : exec A := fun _ s => Some (Raised s e).
+Definition chain {A B} (m : exec A) (f : A -> exec B) : exec B := fun d s =>
+  match m d s with
+  | Some (Returned t a) => f a d t
   | Some (Raised t e) => Some (Raised t e)
   | Some Undefined => Some Undefined
   | Some Terminated => Some Terminated
@@ -33,13 +37,13 @@ Local Open Scope exec_scope.
 
 Definition of_option {A} (o : option A) : exec A :=
   match o with Some a => ret a | None => undefined end.
-Definition catching {A} (m : exec A) (h : exception_kind -> option (exec A)) : exec A := fun s =>
-  match m s with
-  | Some (Raised t e) => match h e with Some k => k t | None => Some (Raised t e) end
+Definition catching {A} (m : exec A) (h : exception_kind -> option (exec A)) : exec A := fun d s =>
+  match m d s with
+  | Some (Raised t e) => match h e with Some k => k d t | None => Some (Raised t e) end
   | r => r
   end.
-Definition quiet {A} (m : exec A) : exec A := fun s =>
-  match m s with Some (Raised _ _) => Some Terminated | r => r end.
+Definition quiet {A} (m : exec A) : exec A := fun d s =>
+  match m d s with Some (Raised _ _) => Some Terminated | r => r end.
 
 (* An object for the time of k. Its cell is the newest again at the end, both
    when k returns and when it throws. *)
@@ -48,18 +52,18 @@ Definition release (a : nat) (s : state) : option state :=
   | (b, _) :: m => if Nat.eqb a b then Some (State m (next s)) else None
   | [] => None
   end.
-Definition with_cell {A} (v : value) (k : place -> exec A) : exec A := fun s =>
+Definition with_cell {A} (v : value) (k : place -> exec A) : exec A := fun d s =>
   let a := next s in
-  match k (at_cell a) (State ((a, Cell 0 v) :: memory s) (S a)) with
+  match k (at_cell a) d (State ((a, Cell 0 v) :: memory s) (S a)) with
   | Some (Returned t x) => match release a t with Some t' => Some (Returned t' x) | None => Some Undefined end
   | Some (Raised t e) => match release a t with Some t' => Some (Raised t' e) | None => Some Undefined end
   | r => r
   end.
 (* The same with a user-written destructor, which runs on both ways out. *)
-Definition destroying {A} (d : exec unit) (m : exec A) : exec A := fun s =>
-  match m s with
+Definition destroying {A} (last : exec unit) (m : exec A) : exec A := fun d s =>
+  match m d s with
   | Some (Returned t x) =>
-      match d t with
+      match last d t with
       | Some (Returned u _) => Some (Returned u x)
       | Some (Raised _ _) => Some Terminated
       | Some Undefined => Some Undefined
@@ -67,7 +71,7 @@ Definition destroying {A} (d : exec unit) (m : exec A) : exec A := fun s =>
       | None => None
       end
   | Some (Raised t e) =>
-      match d t with
+      match last d t with
       | Some (Returned u _) => Some (Raised u e)
       | Some (Raised _ _) => Some Terminated
       | Some Undefined => Some Undefined
@@ -87,38 +91,41 @@ Definition VSize (n : nat) : value := VInt (KU 64) (Z.of_nat n).
 
 Section Machine.
 
-Variable refuse : nat -> bool.
+Variable refuse : nat -> nat -> bool.
 
-Definition allocate : exec unit := fun s =>
+Definition allocate : exec unit := fun _ s =>
   let t := State (memory s) (S (next s)) in
-  if refuse (next s) then Some (Raised t AllocationFailure) else Some (Returned t tt).
-(* Storage for a vector of n elements. Past max_size(), where the library throws
-   length_error, the run has no result here. An element takes at least two
-   bytes, so that no vector of the kernel can be larger than this. *)
-Definition max_elements : Z := 4611686018427387904.
-Definition grow (n : nat) : exec unit := if Z.ltb (Z.of_nat n) max_elements then allocate else diverge.
+  if refuse (next s) 0 then Some (Raised t AllocationFailure) else Some (Returned t tt).
+(* Storage for a vector of n elements. An element takes at least two bytes, so
+   2^61 of them are 2^62 bytes, which is below max_size() and above what any
+   address space holds: a request for so many is always refused. *)
+Definition max_elements : Z := 2305843009213693952.
+Definition grow (n : nat) : exec unit := fun _ s =>
+  let t := State (memory s) (S (next s)) in
+  if refuse (next s) n || negb (Z.ltb (Z.of_nat n) max_elements)
+  then Some (Raised t AllocationFailure) else Some (Returned t tt).
 
 (* Reading an object that is gone, uninitialized or moved from is undefined. *)
-Definition load (p : place) : exec value := fun s =>
+Definition load (p : place) : exec value := fun _ s =>
   match fetch (memory s) p with
   | Some VMoved | Some (VUninit _) | None => Some Undefined
   | Some v => Some (Returned s v)
   end.
-Definition peek (p : place) : exec value := fun s =>
+Definition peek (p : place) : exec value := fun _ s =>
   match fetch (memory s) p with Some v => Some (Returned s v) | None => Some Undefined end.
-Definition store (structural : bool) (p : place) (v : value) : exec unit := fun s =>
+Definition store (structural : bool) (p : place) (v : value) : exec unit := fun _ s =>
   match assign structural (memory s) p v with
   | Some m => Some (Returned (State m (next s)) tt)
   | None => Some Undefined
   end.
-Definition part (p : place) (st : step) : exec place := fun s =>
+Definition part (p : place) (st : step) : exec place := fun _ s =>
   match lookup (root p) (memory s) with
   | Some c => if current p c then Some (Returned s (extend (generation c) p st)) else Some Undefined
   | None => Some Undefined
   end.
 
 (* The place as it is now: a structural change of the object ends it. *)
-Definition anchor (p : place) : exec place := fun s =>
+Definition anchor (p : place) : exec place := fun _ s =>
   match lookup (root p) (memory s) with
   | Some c => if current p c
               then Some (Returned s (Place (root p) (Some match version p with Some g => g | None => generation c end) (path p)))
@@ -132,6 +139,28 @@ Definition read (r : rv) : exec value :=
 Definition located {A} (r : rv) (k : place -> exec A) : exec A :=
   match r with RVal v => with_cell v k | RLoc p | RMove p => k p end.
 
+(* What a move leaves behind. The standard library implementations leave a
+   vector, string and map empty; a moved-from unique_ptr and shared_ptr is
+   null by the standard; an optional, expected or variant keeps its state with
+   a moved-from value; a pair is moved memberwise. An object of a class may
+   have a move constructor of its own, so what it leaves is not known here and
+   the program may not read it. *)
+Fixpoint moved_from (v : value) : value :=
+  let fields := fix fields (fs : list (sym * value)) : list (sym * value) :=
+    match fs with [] => [] | (f, x) :: fs => (f, moved_from x) :: fields fs end in
+  match v with
+  | VVec t _ => VVec t []
+  | VStr _ => VStr ""
+  | VMap o k w _ => VMap o k w []
+  | VShared _ => VShared None
+  | VUniq _ => VUniq None
+  | VOpt t o => VOpt t (option_map moved_from o)
+  | VExp t e g x => VExp t e g (moved_from x)
+  | VUnexpected x => VUnexpected (moved_from x)
+  | VAlt i x => VAlt i (moved_from x)
+  | VObj c fs => if Pos.eqb c s_pair then VObj c (fields fs) else VMoved
+  | _ => if is_scalar v then v else VMoved
+  end.
 Definition copy (v : value) : exec value :=
   match copying v with
   | CopyOk => if owns_storage v then allocate ;; ret v else ret v
@@ -145,7 +174,7 @@ Definition obtain (r : rv) : exec value :=
   match r with
   | RVal v => ret v
   | RLoc p => v <- load p ; copy v
-  | RMove p => v <- load p ; if is_scalar v then ret v else store false p VMoved ;; ret v
+  | RMove p => v <- load p ; if is_scalar v then ret v else store false p (moved_from v) ;; ret v
   end.
 
 (* Types of values, by the outermost constructor. *)
@@ -403,6 +432,13 @@ Definition binary (op : binop) (x y : value) : exec value :=
       match x, y with
       | VInt k a, VInt l b => integer (arith op k a l b)
       | VStr a, VStr b => match op with BAdd => allocate ;; ret (VStr (a ++ b)) | _ => undefined end
+      (* [expr.rel]/6: enumerators of one enumeration compare by value. *)
+      | VEnum e a, VEnum f b =>
+          if Pos.eqb e f then match op with
+            | BLt => ret (VBool (a <? b)%Z) | BLe => ret (VBool (a <=? b)%Z)
+            | BGt => ret (VBool (b <? a)%Z) | BGe => ret (VBool (b <=? a)%Z)
+            | _ => undefined end
+          else undefined
       | _, _ => undefined
       end
   end.
@@ -660,7 +696,7 @@ Definition to_string (v : value) : exec value :=
 Definition make_unique (t : rty) (r : rv) : exec value := v <- into t r ; allocate ;; ret (VUniq (Some v)).
 (* A shared_ptr is only an identity here; the counter makes it new. *)
 Definition make_shared : exec value :=
-  allocate ;; fun s => Some (Returned (State (memory s) (S (next s))) (VShared (Some (next s)))).
+  allocate ;; fun _ s => Some (Returned (State (memory s) (S (next s))) (VShared (Some (next s)))).
 Definition ordering (f : comparison -> bool) (v : value) : exec value :=
   match v with VOrder c => ret (VBool (f c)) | _ => undefined end.
 Definition bit_width (v : value) : exec value :=
@@ -733,20 +769,22 @@ Definition merge (less : place -> place -> exec bool) (a b out : rv) : exec rv :
 (* Statements end normally or leave: by break, continue or return. *)
 Inductive control : Type := CNext | CBreak | CContinue | CReturn (r : rv).
 
-Fixpoint repeat (fuel : nat) (condition : exec bool) (body step : exec control) : exec control :=
-  match fuel with
+Fixpoint repeat_at (turns : nat) (condition : exec bool) (body step : exec control) : exec control :=
+  match turns with
   | O => diverge
-  | S fuel =>
+  | S turns =>
       go <- condition ;
       if go then
         c <- body ;
         match c with
         | CBreak => ret CNext
         | CReturn r => ret (CReturn r)
-        | CNext | CContinue => _ <- step ; repeat fuel condition body step
+        | CNext | CContinue => _ <- step ; repeat_at turns condition body step
         end
       else ret CNext
   end.
+Definition repeat (condition : exec bool) (body step : exec control) : exec control := fun d =>
+  repeat_at d condition body step d.
 Fixpoint for_each (ps : list place) (body : place -> exec control) : exec control :=
   match ps with
   | [] => ret CNext

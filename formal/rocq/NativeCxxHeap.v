@@ -34,23 +34,26 @@ Fixpoint remove_cell (a : nat) (m : list (nat * cell)) : option (list (nat * cel
   end.
 
 (* A new object of its own, at the oldest end of the store. *)
-Definition new_cell (v : value) : exec nat := fun s =>
+Definition new_cell (v : value) : exec nat := fun _ s =>
   Some (Returned (State (memory s ++ [(next s, Cell 0 v)])%list (S (next s))) (next s)).
-Definition free_cell (a : nat) : exec unit := fun s =>
+Definition free_cell (a : nat) : exec unit := fun _ s =>
   match remove_cell a (memory s) with
   | Some m => Some (Returned (State m (next s)) tt)
   | None => Some Undefined
   end.
-Definition terminate {A} : exec A := fun _ => Some Terminated.
+Definition terminate {A} : exec A := fun _ _ => Some Terminated.
 
 (* std::bad_array_new_length is a std::bad_alloc. *)
 Definition heap_exception (c : string) : exception_kind :=
   if String.eqb c "std::bad_array_new_length" then AllocationFailure else exception_named c.
 
-(* Deleting what a unique_ptr owns: the node's members in reverse order, then its cell. *)
+(* Deleting what a unique_ptr owns: the node's members in reverse order, then
+   its cell. The depth bounds the nodes below nodes. *)
+Definition node_of (v : value) : option nat :=
+  match v with VUniq (Some (VPtr (Some (Place a None [])))) => Some a | _ => None end.
 Fixpoint delete (depth : nat) (v : value) : exec unit :=
-  match v with
-  | VUniq (Some (VPtr (Some (Place a None [])))) =>
+  match node_of v with
+  | Some a =>
       match depth with
       | O => diverge
       | S d =>
@@ -63,8 +66,10 @@ Fixpoint delete (depth : nat) (v : value) : exec unit :=
           | _ => undefined
           end
       end
-  | _ => ret tt
+  | None => ret tt
   end.
+
+Definition deleting (v : value) : exec unit := fun d => delete d v d.
 
 Inductive hbinding : Type :=
 | HObj (t : rty) (p : place)       (* an object of this scope, of type t *)
@@ -91,13 +96,12 @@ Section Heap.
 Variable P : program.
 Variable N : names.
 Variable layout : sym -> option (list (sym * rty * option value)).
-Variable refuse : nat -> bool.
+Variable refuse : nat -> nat -> bool.
 Variable inst : list (string * rty).    (* the template arguments of the instance *)
 Variable width : Z.                     (* sizeof(T) *)
 Variable less : precedes.               (* Less{}(a, b) *)
 Variable functions : list (positive * func).
 Variable call : positive -> list rv -> exec rv.
-Variable fuel : nat.
 
 Fixpoint htype (depth : nat) (sc : scope) (t : cty) : option rty :=
   match depth with
@@ -223,14 +227,14 @@ Definition htruth (r : rv) : exec bool := v <- read r ; truthy v.
 (* A local; one that owns a node deletes it at the end of its scope. *)
 Definition local {A} (v : value) (k : place -> exec A) : exec A :=
   match v with
-  | VUniq _ => with_cell v (fun p => destroying (w <- peek p ; delete fuel w) (k p))
+  | VUniq _ => with_cell v (fun p => destroying (w <- peek p ; deleting w) (k p))
   | _ => with_cell v k
   end.
 (* Assignment; to a unique_ptr it is reset(source.release()). *)
 Definition hassign (p : place) (r : rv) : exec rv :=
   v <- hobtain r ; old <- peek p ;
   match old with
-  | VUniq _ => store false p v ;; delete fuel old ;; ret (RLoc p)
+  | VUniq _ => store false p v ;; deleting old ;; ret (RLoc p)
   | _ => store_converted layout p v ;; ret (RLoc p)
   end.
 Definition combine (op : binop) (x y : value) : exec value :=
@@ -281,6 +285,9 @@ Definition make_node (sc : scope) (t : cty) (rs : list rv) : exec value :=
       end
   | _ => undefined
   end.
+(* The element type of a std::allocator member. *)
+Definition allocator_of (t : option cty) : option cty :=
+  match t with Some (TyName n [u]) => if String.eqb n "std::allocator" then Some u else None | _ => None end.
 Definition hallocator (sc : scope) (u : cty) (m : string) (rs : list rv) : exec rv :=
   match htyped sc u with
   | Some t =>
@@ -486,8 +493,8 @@ Fixpoint heval (sc : scope) (env : henv) (e : expr) {struct e} : exec rv :=
   | ECall (EMember a m) es =>
       match a with
       | EId x _ =>
-          match assoc x env, field_type sc x with
-          | None, Some (TyName "std::allocator" [u]) => rs <- args es ; hallocator sc u m rs
+          match assoc x env, allocator_of (field_type sc x) with
+          | None, Some u => rs <- args es ; hallocator sc u m rs
           | _, _ => r <- heval sc env a ; rs <- args es ; hmethod m r rs
           end
       | _ => r <- heval sc env a ; rs <- args es ; hmethod m r rs
@@ -552,11 +559,11 @@ Fixpoint hstmt (sc : scope) (kind : result_kind) (current : option exception_kin
         if x then hstmt sc kind current env a (fun _ => ret CNext)
         else hstmt sc kind current env b (fun _ => ret CNext))) (k env)
   | SWhile (CExpr c) a =>
-      then_ (NativeCxxMachine.repeat fuel (r <- heval sc env c ; htruth r)
+      then_ (NativeCxxMachine.repeat (r <- heval sc env c ; htruth r)
                (hstmt sc kind current env a (fun _ => ret CNext)) (ret CNext)) (k env)
   (* The variable a condition declares is made anew for every test. *)
   | SWhile (CDecl t x c) a =>
-      then_ (NativeCxxMachine.repeat fuel (ret true)
+      then_ (NativeCxxMachine.repeat (ret true)
                match htyped sc t with
                | Some u =>
                    r <- heval sc env c ; v <- hinto u r ;
@@ -566,7 +573,7 @@ Fixpoint hstmt (sc : scope) (kind : result_kind) (current : option exception_kin
                end (ret CNext)) (k env)
   | SFor first c e a =>
       then_ (hstmt sc kind current env first (fun env =>
-        NativeCxxMachine.repeat fuel (r <- heval sc env c ; htruth r)
+        NativeCxxMachine.repeat (r <- heval sc env c ; htruth r)
           (hstmt sc kind current env a (fun _ => ret CNext))
           (_ <- heval sc env e ; ret CNext))) (k env)
   | SBreak => ret CBreak
@@ -598,9 +605,16 @@ Definition hconstruct (t : rty) (rs : list rv) : exec value :=
   | [r] => into refuse layout t r
   | _ => undefined
   end.
+(* The argument lists of a std::piecewise_construct initializer. *)
+Definition piecewise (i : init) : option (list expr * list expr) :=
+  match i with
+  | IParen [EId x _; ECall (EId _ _) xs; ECall (EId _ _) ys] =>
+      if String.eqb x "std::piecewise_construct" then Some (xs, ys) else None
+  | _ => None
+  end.
 Definition hinit_member (sc : scope) (env : henv) (t : rty) (i : init) : exec value :=
-  match i, t with
-  | IParen [EId "std::piecewise_construct" _; ECall (EId _ _) xs; ECall (EId _ _) ys], RPair a b =>
+  match piecewise i, t with
+  | Some (xs, ys), RPair a b =>
       rs <- hargs sc env xs ; qs <- hargs sc env ys ;
       x <- hconstruct a rs ; y <- hconstruct b qs ; ret (VPair x y)
   | _, _ => hinit sc env t i
@@ -694,12 +708,12 @@ Definition destroy (p : place) : exec unit :=
           match w with
           | VObj _ gs =>
               (fix members (gs : list (sym * value)) : exec unit :=
-                 match gs with [] => ret tt | (_, x) :: gs => delete fuel x ;; members gs end) (rev gs)
+                 match gs with [] => ret tt | (_, x) :: gs => deleting x ;; members gs end) (rev gs)
           | _ => undefined
           end
       | None => undefined
       end
-  | _ => delete fuel v
+  | _ => deleting v
   end.
 (* A defaulted move constructor: every member moved. *)
 Definition move_members (p : place) : exec value :=
@@ -718,15 +732,19 @@ Definition move_members (p : place) : exec value :=
 End Heap.
 
 (* The functions of a program, each call one deeper. *)
-Fixpoint heap_run (P : program) (N : names) (layout : sym -> option (list (sym * rty * option value)))
-    (refuse : nat -> bool) (inst : list (string * rty)) (width : Z) (less : precedes)
-    (functions : list (positive * func)) (fuel : nat) (i : positive) (args : list rv) : exec rv :=
-  match fuel with
+Fixpoint heap_at (P : program) (N : names) (layout : sym -> option (list (sym * rty * option value)))
+    (refuse : nat -> nat -> bool) (inst : list (string * rty)) (width : Z) (less : precedes)
+    (functions : list (positive * func)) (depth : nat) (i : positive) (args : list rv) : exec rv :=
+  match depth with
   | O => diverge
-  | S fuel =>
+  | S depth =>
       match table_lookup i functions with
       | Some f => hrun P N layout refuse inst width less functions
-                    (heap_run P N layout refuse inst width less functions fuel) fuel f args
+                    (heap_at P N layout refuse inst width less functions depth) f args
       | None => undefined
       end
   end.
+Definition heap_run (P : program) (N : names) (layout : sym -> option (list (sym * rty * option value)))
+    (refuse : nat -> nat -> bool) (inst : list (string * rty)) (width : Z) (less : precedes)
+    (functions : list (positive * func)) (i : positive) (args : list rv) : exec rv := fun d =>
+  heap_at P N layout refuse inst width less functions d i args d.

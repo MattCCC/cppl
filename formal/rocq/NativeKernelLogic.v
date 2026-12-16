@@ -6,7 +6,7 @@
    the code makes on unknown data, and the facts the specification asks for. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine
-  NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues
+  NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelDepth NativeKernelObjects NativeKernelEncoding NativeKernelValues
   Syntax CheckedSubstitution NativeKernelTrees.
 Import ListNotations.
 Local Open Scope exec_scope.
@@ -14,62 +14,70 @@ Local Open Scope exec_scope.
 (* What a call yields. *)
 Definition yields (v : value) (r : rv) : Prop := r = RVal v.
 
-Definition kernel_body (refuse : nat -> bool) (fuel : nat) (i : positive) (args : list rv) : exec rv :=
-  match kernel_function i with
-  | Some f => run_function kernel_names kernel_global kernel_layout refuse kernel_tables (kernel refuse fuel) fuel f args
-  | None => undefined
-  end.
-Lemma kernel_step : forall refuse fuel i args, kernel refuse (S fuel) i args = kernel_body refuse fuel i args.
-Proof. reflexivity. Qed.
-Lemma pure_fuel : forall refuse fuel i args M n P X,
-  (forall k, fuel = S k -> pure (kernel_body refuse k i args) M n P X) -> pure (kernel refuse fuel i args) M n P X.
-Proof. intros refuse [|k] i args M n P X H; [exact I | rewrite kernel_step; auto]. Qed.
-
-Lemma wp_fuel : forall refuse fuel i args Q E s,
-  (forall k, fuel = S k -> wp (kernel_body refuse k i args) Q E s) -> wp (kernel refuse fuel i args) Q E s.
-Proof. intros refuse [|k] i args Q E s H; [exact I | rewrite kernel_step; auto]. Qed.
+(* A call ends as its body does. *)
+Lemma wp_enter : forall refuse i args Q E s, wp (kernel_body refuse (kernel refuse) i args) Q E s -> wp (kernel refuse i args) Q E s.
+Proof. intros refuse i args Q E s [o [R H]]. exists o. split; [apply kernel_ends, R | exact H]. Qed.
+Lemma pure_enter : forall refuse i args M n P X,
+  pure (kernel_body refuse (kernel refuse) i args) M n P X -> pure (kernel refuse i args) M n P X.
+Proof. intros refuse i args M n P X H. apply wp_enter, H. Qed.
 
 (* The machine operations stay; everything the compiler decides is computed. *)
 Declare Reduction residual := lazy -[
   kernel ret undefined diverge raise chain catching quiet with_cell destroying allocate grow load peek store part read located
-  copy obtain initialize into bind_reference store_converted assign_from truthy equality binary compound prefix_unary cast pointee
+  copy obtain moved_from initialize into bind_reference store_converted assign_from truthy equality binary compound prefix_unary cast pointee
   subscript holds get_if get_alternative visit map_emplace map_find map_erase map_subscript call_method observe to_string
   make_unique make_shared ordering bit_width limit_max extremum overflowing swap merge repeat for_each elements members_of
-  then_ anchor run_groups select_default switch unrolled kernel_layout coerce blank fresh has_type
+  then_ anchor run_groups select_default switch recursive kernel_layout coerce blank fresh has_type
   field_access member truth dereference arrow index_any method_call finish with_order argument_values choose construct
   VBool VSize enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number].
 
 (* The body of a function for any arguments; then the arguments. *)
-Ltac residual_body refuse fuel i args :=
+Ltac residual_body refuse call i args :=
   lazymatch args with
-  | [] => let b := constr:(kernel_body refuse fuel i []) in eval residual in b
-  | [?a] => let b := constr:(fun x => kernel_body refuse fuel i [x]) in
+  | [] => let b := constr:(kernel_body refuse call i []) in eval residual in b
+  | [?a] => let b := constr:(fun x => kernel_body refuse call i [x]) in
       let r := eval residual in b in eval cbv beta in (r a)
-  | [?a; ?b'] => let b := constr:(fun x y => kernel_body refuse fuel i [x; y]) in
+  | [?a; ?b'] => let b := constr:(fun x y => kernel_body refuse call i [x; y]) in
       let r := eval residual in b in eval cbv beta in (r a b')
-  | [?a; ?b'; ?c] => let b := constr:(fun x y z => kernel_body refuse fuel i [x; y; z]) in
+  | [?a; ?b'; ?c] => let b := constr:(fun x y z => kernel_body refuse call i [x; y; z]) in
       let r := eval residual in b in eval cbv beta in (r a b' c)
-  | [?a; ?b'; ?c; ?d] => let b := constr:(fun x y z w => kernel_body refuse fuel i [x; y; z; w]) in
+  | [?a; ?b'; ?c; ?d] => let b := constr:(fun x y z w => kernel_body refuse call i [x; y; z; w]) in
       let r := eval residual in b in eval cbv beta in (r a b' c d)
-  | [?a; ?b'; ?c; ?d; ?e] => let b := constr:(fun x y z w v => kernel_body refuse fuel i [x; y; z; w; v]) in
+  | [?a; ?b'; ?c; ?d; ?e] => let b := constr:(fun x y z w v => kernel_body refuse call i [x; y; z; w; v]) in
       let r := eval residual in b in eval cbv beta in (r a b' c d e)
-  | [?a; ?b'; ?c; ?d; ?e; ?f] => let b := constr:(fun x y z w v u => kernel_body refuse fuel i [x; y; z; w; v; u]) in
+  | [?a; ?b'; ?c; ?d; ?e; ?f] => let b := constr:(fun x y z w v u => kernel_body refuse call i [x; y; z; w; v; u]) in
       let r := eval residual in b in eval cbv beta in (r a b' c d e f)
+  | [?a; ?b'; ?c; ?d; ?e; ?f; ?g] => let b := constr:(fun x y z w v u t => kernel_body refuse call i [x; y; z; w; v; u; t]) in
+      let r := eval residual in b in eval cbv beta in (r a b' c d e f g)
+  | [?a; ?b'; ?c; ?d; ?e; ?f; ?g; ?h] => let b := constr:(fun x y z w v u t s => kernel_body refuse call i [x; y; z; w; v; u; t; s]) in
+      let r := eval residual in b in eval cbv beta in (r a b' c d e f g h)
   end.
 Ltac enter :=
   lazymatch goal with
-  | |- pure (kernel ?r (S ?k) ?i ?args) ?M ?n ?P ?X => change (pure (kernel_body r k i args) M n P X)
-  | |- wp (kernel ?r (S ?k) ?i ?args) ?Q ?E ?s => change (wp (kernel_body r k i args) Q E s)
-  | |- pure (kernel _ _ _ _) _ _ _ _ => apply pure_fuel; let k := fresh "fuel" in intros k ->
-  | |- wp (kernel _ _ _ _) _ _ _ => apply wp_fuel; let k := fresh "fuel" in intros k ->
+  | |- pure (kernel _ _ _) _ _ _ _ => apply pure_enter
+  | |- wp (kernel _ _ _) _ _ _ => apply wp_enter
   | _ => idtac
   end;
   lazymatch goal with
-  | |- pure (kernel_body ?refuse ?fuel ?i ?args) ?M ?n ?P ?X =>
-      let r := residual_body refuse fuel i args in change (pure r M n P X)
-  | |- wp (kernel_body ?refuse ?fuel ?i ?args) ?Q ?E ?s =>
-      let r := residual_body refuse fuel i args in change (wp r Q E s)
+  | |- pure (kernel_body ?refuse ?call ?i ?args) ?M ?n ?P ?X =>
+      let r := residual_body refuse call i args in change (pure r M n P X)
+  | |- wp (kernel_body ?refuse ?call ?i ?args) ?Q ?E ?s =>
+      let r := residual_body refuse call i args in change (wp r Q E s)
   end.
+(* Arguments that the parameters' types make the same object. *)
+Definition alike (refuse : nat -> nat -> bool) (i : positive) (args args' : list rv) : Prop :=
+  forall call, kernel_body refuse call i args = kernel_body refuse call i args'.
+Lemma pure_alike : forall refuse i args args' M n P X, alike refuse i args args' ->
+  pure (kernel refuse i args') M n P X -> pure (kernel refuse i args) M n P X.
+Proof.
+  intros refuse i args args' M n P X A [o [[k R] H]]. exists o. split; [|exact H]. exists k. intros d L. rewrite <- (R d L). unfold kernel.
+  destruct d as [|d]; [reflexivity|]. cbn [kernel_at]. rewrite A. reflexivity.
+Qed.
+Ltac literal_arguments :=
+  intros; intros call;
+  lazymatch goal with |- kernel_body ?r _ ?i ?x = kernel_body _ _ _ ?y =>
+    let u := residual_body r call i x in let w := residual_body r call i y in change (u = w) end;
+  reflexivity.
 (* Functions whose calls are run instead of specified: the small constructors
    and forwarders. *)
 Variant inlined (i : positive) : Prop := Inlined.
@@ -183,32 +191,32 @@ Lemma wp_differ_enums : forall refuse e x y (Q : state -> value -> Prop) E s,
 Proof. intros. eapply wp_differ_values; [reflexivity | cbn; rewrite Pos.eqb_refl; reflexivity | assumption]. Qed.
 Lemma wp_into_bool : forall refuse layout b (Q : state -> value -> Prop) E s,
   Q s (VBool b) -> wp (into refuse layout (RInt KBool) (RVal (VBool b))) Q E s.
-Proof. intros refuse layout [|] Q E s H; exact H. Qed.
+Proof. intros refuse layout [|] Q E s H; returns_by H. Qed.
 
 Lemma wp_initialize_bool : forall refuse layout b (Q : state -> value -> Prop) E s,
   Q s (VBool b) -> wp (initialize refuse layout (RInt KBool) (VBool b)) Q E s.
-Proof. intros refuse layout [|] Q E s H; exact H. Qed.
+Proof. intros refuse layout [|] Q E s H; returns_by H. Qed.
 Lemma wp_store_bool : forall layout p x b (Q : state -> unit -> Prop) E s,
   fetch (memory s) p = Some (VBool x) -> wp (store false p (VBool b)) Q E s -> wp (store_converted layout p (VBool b)) Q E s.
-Proof. intros layout p x b Q E s F H. eapply (wp_store_int layout p KBool _ KBool (Z.b2z b) (Z.b2z b)); [exact F | right; eexists; reflexivity | destruct b; reflexivity | exact H]. Qed.
+Proof. intros layout p x b Q E s F H. eapply (wp_store_int layout p KBool _ KBool (Z.b2z b) (Z.b2z b)); [exact F | right; eexists; reflexivity | destruct b; reflexivity | returns_by H]. Qed.
 Lemma wp_equal_null : forall refuse a (Q : state -> value -> Prop) E s,
   Q s (VBool match a with None => true | Some _ => false end) -> wp (binary refuse BEq (VPtr a) (VPtr None)) Q E s.
-Proof. intros refuse [|] Q E s H; exact H. Qed.
+Proof. intros refuse [|] Q E s H; returns_by H. Qed.
 Lemma wp_differ_null : forall refuse a (Q : state -> value -> Prop) E s,
   Q s (VBool match a with None => false | Some _ => true end) -> wp (binary refuse BNe (VPtr a) (VPtr None)) Q E s.
-Proof. intros refuse [|] Q E s H; exact H. Qed.
+Proof. intros refuse [|] Q E s H; returns_by H. Qed.
 Lemma wp_initialize_int : forall refuse layout k l z z' (Q : state -> value -> Prop) E s,
   convert k z = z' -> Q s (VInt k z') -> wp (initialize refuse layout (RInt k) (VInt l z)) Q E s.
-Proof. intros. subst. assumption. Qed.
+Proof. intros. subst. returns_by H0. Qed.
 Lemma wp_cast_int : forall k l z z' (Q : state -> value -> Prop) E s,
   l <> KLiteral -> convert k z = z' -> Q s (VInt k z') -> wp (cast (RInt k) (VInt l z)) Q E s.
-Proof. intros k l z z' Q E s N C H. subst. destruct l; try exact H. congruence. Qed.
+Proof. intros k l z z' Q E s N C H. subst. destruct l; try returns_by H. congruence. Qed.
 Lemma wp_negate : forall k z a (Q : state -> value -> Prop) E s,
   promote k = Some a -> in_kind a (- z) = true -> Q s (VInt a (- z)) -> wp (prefix_unary UNeg (VInt k z)) Q E s.
-Proof. intros k z a Q E s P R H. unfold prefix_unary, negate. rewrite P, represent_in_kind by exact R. exact H. Qed.
+Proof. intros k z a Q E s P R H. unfold prefix_unary, negate. rewrite P, represent_in_kind by exact R. returns_by H. Qed.
 Lemma wp_complement : forall b z (Q : state -> value -> Prop) E s,
   promote (KU b) = Some (KU b) -> Q s (VInt (KU b) (2 ^ b - 1 - z)) -> wp (prefix_unary UCompl (VInt (KU b) z)) Q E s.
-Proof. intros b z Q E s P H. unfold prefix_unary, complement. rewrite P. exact H. Qed.
+Proof. intros b z Q E s P H. unfold prefix_unary, complement. rewrite P. returns_by H. Qed.
 
 (* == on the kernel's objects: the answer b is whether they are the same tree. *)
 Create HintDb comparisons discriminated.
@@ -267,7 +275,7 @@ Ltac known_tac :=
 (* Conversions and constructions of objects computed on their shape, with the
    parts that are unknown trees or numbers left alone. *)
 Declare Reduction objects := lazy -[
-  ret undefined enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number diverge raise chain allocate grow load peek store part copy obtain located with_cell of_option
+  ret undefined enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number diverge raise chain allocate grow load peek store part copy obtain moved_from located with_cell of_option
   enc_type_node enc_term_node enc_prop_node enc_certificate_node enc_evid_node enc_row
   Z.of_nat Z.to_nat Z.pow Z.leb Z.ltb Z.eqb Nat.leb Nat.ltb Nat.eqb negb andb orb Z.add Z.mul Z.sub Z.opp Z.quot Z.rem Z.modulo Z.div Z.land Z.lor Z.lxor Z.shiftl Z.shiftr
   convert in_kind map List.length List.app firstn skipn String.append String.length VBool VSize kernel].
@@ -370,7 +378,7 @@ Ltac open m Q E s :=
 (* An object of the type already. *)
 Lemma wp_initialize_same : forall refuse t v (Q : state -> value -> Prop) E s,
   initialize refuse kernel_layout t v = ret v -> Q s v -> wp (initialize refuse kernel_layout t v) Q E s.
-Proof. intros refuse t v Q E s H K. rewrite H. exact K. Qed.
+Proof. intros refuse t v Q E s H K. rewrite H. apply wp_ret, K. Qed.
 Ltac whole v := lazymatch v with enc_ty _ => idtac | enc_of_term _ => idtac | enc_of_prop _ => idtac | VVec _ _ => idtac end.
 Ltac initialize_tac t v Q E s refuse :=
   let r := eval objects in (initialize refuse kernel_layout t v) in
@@ -465,7 +473,6 @@ Ltac step :=
     | chain _ _ => apply wp_chain_later; let K := fresh "K" in let HK := fresh "HK" in intros K HK
     | ret _ => apply wp_ret; cbv beta iota
     | raise _ => apply wp_raise; cbv beta iota
-    | diverge => apply wp_diverge
     | then_ _ _ => apply wp_then_later; let K := fresh "K" in let HK := fresh "HK" in intros K HK
     | of_option (Some _) => apply wp_ret; cbv beta iota
     | catching _ _ => apply wp_catching
@@ -475,7 +482,7 @@ Ltac step :=
     | grow _ _ => apply wp_grow; [let G := fresh "G" in intros G; lazymatch type of G with (Z.of_nat ?m < _)%Z => change (fits_size m) in G end; rewrite ?length_map in G | ]; cbv beta
     | load _ => eapply wp_load; [cbn [memory]; fetch_tac | first [reflexivity | assumption] | cbv beta iota]
     | peek _ => eapply wp_peek; [cbn [memory]; fetch_tac | cbv beta iota]
-    | store _ _ _ => eapply wp_store; [assign_tac | rewrite ?update_update; cbv beta iota]
+    | store _ _ _ => repeat match goal with |- context [moved_from ?v] => let x := eval cbn [moved_from Pos.eqb is_scalar] in (moved_from v) in lazymatch x with moved_from _ => fail | _ => change (moved_from v) with x end end; eapply wp_store; [assign_tac | rewrite ?update_update; cbv beta iota]
     | copy _ ?v =>
         lazymatch eval lazy in (is_scalar v) with
         | true => change (wp (ret v) Q E s); apply wp_ret; cbv beta iota
@@ -554,16 +561,16 @@ Ltac step :=
                   eapply (wp_anchor M); [fetch_tac | cbn [memory]; extends_tac
                     | let q := fresh "q" in let F := fresh "F" in let R := fresh "R" in let P := fresh "P" in
                       intros q F R P; cbv beta iota] end ]
-    | kernel ?r ?f (fst (?i, _)) ?args => change (wp (kernel r f i args) Q E s)
-    | kernel _ _ ?i _ =>
+    | kernel ?r (fst (?i, _)) ?args => change (wp (kernel r i args) Q E s)
+    | kernel _ ?i _ =>
         first [ let H := fresh in assert (H : inlined i) by solve [auto 1 with inlined_functions nocore]; clear H; enter | 
         eapply wp_pure; [solve [eauto with kernel_specs] | result_tac; shapes
                         | cbv beta; intros; try match goal with H : nothing _ |- _ => destruct H end] ]
-    | (if ?b then _ else _) => compute_test b m Q E s
+    | (if ?b then _ else _) => lazymatch type of b with bool => compute_test b m Q E s | _ => look_at b m Q E s end
     | (match ?x with _ => _ end) => look_at x m Q E s
     | switch ?v _ => switch_tac m v Q E s
-    | repeat _ _ _ _ => fail
-    | unrolled _ _ _ => fail
+    | repeat _ _ _ => fail
+    | recursive _ _ => fail
     | for_each _ _ => fail
     | _ _ => open m Q E s
     end
@@ -687,7 +694,7 @@ Ltac report_facts :=
   end.
 Ltac report :=
   lazymatch goal with
-  | |- wp (repeat _ ?c ?b _) _ _ _ => idtac "LOOP" c
+  | |- wp (repeat ?c ?b _) _ _ _ => idtac "LOOP" c
   | |- wp (for_each ?ps _) _ _ _ => idtac "EACH" ps
   | |- wp ?m _ _ ?s => idtac "WP" m "AT" s; report_facts
   | |- returns _ _ _ ?s ?r => idtac "RETURNS" r

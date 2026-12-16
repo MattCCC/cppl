@@ -150,7 +150,7 @@ Variable P : program.
 Variable N : names.
 Variable global : string -> option value.
 Variable layout : sym -> option (list (sym * rty * option value)).
-Variable refuse : nat -> bool.
+Variable refuse : nat -> nat -> bool.
 
 Definition intern (s : string) : option sym := look (nm_syms N) s.
 Definition scoped_lookup {A} (f : string -> option A) (sc : scope) (n : string) : option A :=
@@ -258,16 +258,36 @@ Definition function_table : list (positive * func) := numbered (map with_default
 
 Definition scope_of (f : func) : scope :=
   Scope (enclosing (fn_name f)) (fn_class f) (fn_file f) (fn_template f).
-Definition defined (f : func) : bool := match fn_body f with Some _ => true | None => false end.
+(* A constructor declared `= default` with parameters copies or moves memberwise;
+   one without parameters makes the object its members' initializers give. *)
+Definition defaulted_constructor (f : func) : bool :=
+  String.eqb (fn_name f) (fn_class f ++ "::defaulted constructor").
+Definition defined (f : func) : bool :=
+  match fn_body f with
+  | Some _ => true
+  | None => defaulted_constructor f && negb (Nat.eqb (List.length (fn_params f)) 0)
+  end.
 Definition visible (sc : scope) (f : func) : bool :=
   negb (fn_internal f) || String.eqb (fn_file f) (sc_file sc).
 Fixpoint required (ds : list (option expr)) : nat :=
   match ds with [] => 0 | None :: ds => S (required ds) | Some _ :: ds => required ds end.
 
-(* A candidate and the types of its parameters, for what the arguments decide. *)
-Definition candidate := (positive * list rty)%type.
-Definition parameter_types (f : func) : list rty :=
-  map (fun p => match resolved (scope_of f) (par_type p) with Some t => t | None => RUnit end) (fn_params f).
+(* How a parameter takes its argument. A forwarding reference, T&& of a
+   template parameter T, takes any. *)
+Inductive passing : Type := ByCopy | ByLvalue | ByConstRef | ByRvalue.
+Definition passing_of (templates : list string) (t : cty) : passing :=
+  match t with
+  | TyRRef (TyName x []) => if member_of x templates then ByCopy else ByRvalue
+  | TyRRef _ => ByRvalue
+  | TyRef (TyConst _) => ByConstRef
+  | TyRef _ => ByLvalue
+  | _ => ByCopy
+  end.
+(* A candidate and its parameters, for what the arguments decide. *)
+Definition candidate := (positive * list (rty * passing))%type.
+Definition parameter_types (f : func) : list (rty * passing) :=
+  map (fun p => (match resolved (scope_of f) (par_type p) with Some t => t | None => RUnit end,
+                 passing_of (fn_template f) (par_type p))) (fn_params f).
 
 (* What name lookup needs of every defined function, computed once. *)
 Record signature := Signature {
@@ -348,14 +368,23 @@ Definition enumerator (sc : scope) (name : string) : option value := scoped_look
 
 (* Running another function, by number. *)
 Variable call : positive -> list rv -> exec rv.
-Variable fuel : nat.
 
 Definition fits (t : rty) (v : value) : bool :=
   has_type t v || match t, v with RSpan, VVec _ _ => true | _, _ => false end.
 Definition converts (t : rty) (v : value) : bool :=
   fits t v || match coerce layout conversion_depth t v with Some _ => true | None => false end.
-Fixpoint all_args (f : rty -> value -> bool) (ts : list rty) (vs : list value) : bool :=
-  match ts, vs with t :: ts, v :: vs => f t v && all_args f ts vs | _, _ => true end.
+(* An lvalue binds no rvalue reference and an rvalue no reference to non-const;
+   for an rvalue, a reference to const is the worse match. *)
+Definition binds (q : passing) (r : rv) : bool :=
+  match q, r with ByRvalue, RLoc _ | ByLvalue, (RVal _ | RMove _) => false | _, _ => true end.
+Definition binds_best (q : passing) (r : rv) : bool :=
+  match q, r with ByConstRef, (RVal _ | RMove _) => false | _, _ => binds q r end.
+Fixpoint all_args (f : rty -> passing -> rv -> value -> bool) (ts : list (rty * passing)) (rs : list rv)
+    (vs : list value) : bool :=
+  match ts, rs, vs with
+  | t :: ts, r :: rs, v :: vs => f (fst t) (snd t) r v && all_args f ts rs vs
+  | _, _, _ => true
+  end.
 Fixpoint argument_values (rs : list rv) : exec (list value) :=
   match rs with
   | [] => ret []
@@ -367,10 +396,14 @@ Definition choose (cs : list candidate) (args : list rv) : exec positive :=
   | [] => undefined
   | [c] => ret (fst c)
   | _ => vs <- argument_values args ;
-         match find (fun c => all_args has_type (snd c) vs) cs with
+         match find (fun c => all_args (fun t q r v => has_type t v && binds_best q r) (snd c) args vs) cs with
          | Some c => ret (fst c)
-         | None => match filter (fun c => all_args converts (snd c) vs) cs with
-                   | [c] => ret (fst c) | _ => undefined end
+         | None =>
+             match find (fun c => all_args (fun t q r v => has_type t v && binds q r) (snd c) args vs) cs with
+             | Some c => ret (fst c)
+             | None => match filter (fun c => all_args (fun t q r v => converts t v && binds q r) (snd c) args vs) cs with
+                       | [c] => ret (fst c) | _ => undefined end
+             end
          end
   end.
 Definition invoke (cs : list candidate) (args : list rv) : exec rv :=
@@ -460,7 +493,7 @@ Definition method_call (us : users) (library : rv -> list rv -> exec rv)
 (* T(args) and T{args}. *)
 Definition constructors (t : rty) (n : nat) : list candidate :=
   match t with
-  | RClass c => class_functions c "constructor" n
+  | RClass c => class_functions c "constructor" n ++ class_functions c "defaulted constructor" n
   | _ => []
   end.
 Definition construct (own : list candidate) (t : rty) (braces : bool) (args : list rv) : exec value :=
@@ -539,6 +572,9 @@ Fixpoint unrolled (n : nat) (body : (list rv -> exec rv) -> list rv -> exec rv) 
   | O => fun _ => diverge
   | S n => body (unrolled n body)
   end.
+(* The function that is passed to itself: `self(self, ...)` is one call deeper. *)
+Definition recursive (body : (list rv -> exec rv) -> list rv -> exec rv) (args : list rv) : exec rv := fun d =>
+  unrolled d body args d.
 
 (* [lex.icon]: an unsuffixed literal from 2^32 to 2^63 is long in every base.
    From 2^31 to 2^32, and from 2^63, its type depends on the base, which the
@@ -573,7 +609,13 @@ Definition declare {A} (sc : scope) (t : cty) (x : string) (r : rv) (env : envir
   | None => undefined
   | Some u =>
       if is_reference t then bind_reference refuse layout u r (fun p => k ((x, BRef u p) :: env)%list)
-      else v <- into refuse layout u r ; with_cell v (fun p => k ((x, BObj u p) :: env)%list)
+      else
+        let bind r := v <- into refuse layout u r ; with_cell v (fun p => k ((x, BObj u p) :: env)%list) in
+        (* A span over a temporary vector: the vector lives as long as the span. *)
+        match u, r with
+        | RSpan, RVal (VVec _ _ as w) => with_cell w (fun q => bind (RLoc q))
+        | _, _ => bind r
+        end
   end.
 Fixpoint bind_names {A} (xs : list string) (ps : list place) (env : environment)
     (k : environment -> exec A) : exec A :=
@@ -996,6 +1038,10 @@ Definition take_arm (rule : arm_rule) (copy : arm_copy) (m : exec rv) : exec rv 
   | ArmRefused => undefined
   end.
 
+(* The name whose type std::decay_t<decltype(name)> is. *)
+Definition declared_like (t : cty) : option string :=
+  match t with TyName f [TyDecl y] => if String.eqb f "std::decay_t" then Some y else None | _ => None end.
+
 Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :=
   let evals := fix evals (es : list expr) (k : list rv -> exec rv) : exec rv := match es with
     | [] => k []
@@ -1139,8 +1185,10 @@ with exec_stmt (sc : scope) (kind : result_kind) (current : option exception_kin
           let run env ps args := bind_params sc ps args env (fun env =>
             c <- exec_stmt sc rk None env body (fun _ => ret CNext) ; returned rk c) in
           match ps with
-          | Param _ "self" :: ps => k ((x, BFun (unrolled fuel (fun self => run ((("self"), BFun self) :: env)%list ps))) :: env)%list
-          | _ => k ((x, BFun (run env ps)) :: env)%list
+          | Param _ y :: qs =>
+              if String.eqb y "self" then k ((x, BFun (recursive (fun self => run (("self", BFun self) :: env)%list qs))) :: env)%list
+              else k ((x, BFun (run env ps)) :: env)%list
+          | [] => k ((x, BFun (run env ps)) :: env)%list
           end
       end
   | SDecl t x i =>
@@ -1155,13 +1203,13 @@ with exec_stmt (sc : scope) (kind : result_kind) (current : option exception_kin
       end
   | SBind t xs e => r <- eval sc env e ; declare_names sc t xs r env k
   | SUsing x t =>
-      match t with
-      | TyName "std::decay_t" [TyDecl y] =>
+      match declared_like t with
+      | Some y =>
           match assoc y env with
           | Some (BObj _ p) | Some (BRef _ p) => k ((x, BTypeOf p) :: env)%list
           | _ => undefined
           end
-      | _ => match resolved sc t with Some u => k ((x, BType u) :: env)%list | None => undefined end
+      | None => match resolved sc t with Some u => k ((x, BType u) :: env)%list | None => undefined end
       end
   | SReturn None => ret (CReturn (RVal VUnit))
   | SReturn (Some e) =>
@@ -1188,16 +1236,16 @@ with exec_stmt (sc : scope) (kind : result_kind) (current : option exception_kin
           if x then exec_stmt sc kind current env a (fun _ => ret CNext)
           else exec_stmt sc kind current env b (fun _ => ret CNext)))) (k env)
   | SWhile (CExpr c) a =>
-      then_ (repeat fuel (r <- eval sc env c ; truth (casts T) r)
+      then_ (repeat (r <- eval sc env c ; truth (casts T) r)
                (exec_stmt sc kind current env a (fun _ => ret CNext)) (ret CNext)) (k env)
   (* The variable a condition declares is made anew for every test. *)
   | SWhile c a =>
-      then_ (repeat fuel (ret true)
+      then_ (repeat (ret true)
                (test sc env c (fun env x =>
                   if x then exec_stmt sc kind current env a (fun _ => ret CNext) else ret CBreak)) (ret CNext)) (k env)
   | SFor first c e a =>
       then_ (exec_stmt sc kind current env first (fun env =>
-        repeat fuel (r <- eval sc env c ; truth (casts T) r)
+        repeat (r <- eval sc env c ; truth (casts T) r)
           (exec_stmt sc kind current env a (fun _ => ret CNext))
           (_ <- eval sc env e ; ret CNext))) (k env)
   | SForRange t xs e a =>
@@ -1206,16 +1254,18 @@ with exec_stmt (sc : scope) (kind : result_kind) (current : option exception_kin
         | _ => declare_names sc t xs (RLoc p) env (fun env => exec_stmt sc kind current env a (fun _ => ret CNext))
         end in
       let over r := ps <- elements r ; for_each ps body in
+      let forwards :=
+        r <- eval sc env e ;
+        match r with
+        | RVal (VSpan _ _ _) | RLoc _ | RMove _ => over r
+        | RVal (VInit vs) => with_cell (VVec RAny vs) (fun p => over (RLoc p))
+        | RVal v => with_cell v (fun p => over (RLoc p))
+        end in
       then_ match e with
-        | ECall (EId "std::views::reverse" _) [a] =>
-            r <- eval sc env a ; ps <- elements r ; for_each (rev ps) body
-        | _ =>
-            r <- eval sc env e ;
-            match r with
-            | RVal (VSpan _ _ _) | RLoc _ | RMove _ => over r
-            | RVal (VInit vs) => with_cell (VVec RAny vs) (fun p => over (RLoc p))
-            | RVal v => with_cell v (fun p => over (RLoc p))
-            end
+        | ECall (EId f _) [a] =>
+            if String.eqb f "std::views::reverse" then r <- eval sc env a ; ps <- elements r ; for_each (rev ps) body
+            else forwards
+        | _ => forwards
         end (k env)
   | SSwitch e groups =>
       r <- eval sc env e ; v <- read r ;
@@ -1330,6 +1380,13 @@ Definition run_function (f : func) (args : list rv) : exec rv :=
          | this :: args => located this (fun p => run [("this", BRef RAny p)]%list args)
          | [] => undefined
          end)
+  | None, _ =>
+      guarded match defaulted_constructor f, parameter_types f, args with
+      | true, [(_, ByRvalue)], [a] => v <- obtain refuse a ; ret (RVal v)
+      | true, [_], [RMove p] => v <- obtain refuse (RLoc p) ; ret (RVal v)
+      | true, [_], [a] => v <- obtain refuse a ; ret (RVal v)
+      | _, _, _ => undefined
+      end
   | _, _ => undefined
   end.
 
@@ -1349,9 +1406,9 @@ Definition no_tables : tables := Tables (PositiveMap.empty _) (PositiveMap.empty
 
 (* Constants and member defaults are initializers evaluated on their own. *)
 Definition no_call : positive -> list rv -> exec rv := fun _ _ => undefined.
-Definition never : nat -> bool := fun _ => false.
+Definition never : nat -> nat -> bool := fun _ _ => false.
 Definition closed_value (m : exec value) : option value :=
-  match m (State [] 0) with Some (Returned _ v) => Some v | _ => None end.
+  match m 0 (State [] 0) with Some (Returned _ v) => Some v | _ => None end.
 Definition file_scope (file name class : string) (templates : list string) : scope :=
   Scope (enclosing name) class file templates.
 
@@ -1363,7 +1420,7 @@ Definition member_layout (N : names) (global : string -> option value)
     (match intern N (fld_name f) with Some s => s | None => 1%positive end, t,
      match fld_init f with
      | INone => None
-     | i => closed_value (init_value N global layout never no_tables no_call 0 sc [] t i)
+     | i => closed_value (init_value N global layout never no_tables no_call sc [] t i)
      end)) (cls_fields c).
 Fixpoint table_lookup {A} (c : sym) (t : list (sym * A)) : option A :=
   match t with [] => None | (d, a) :: t => if Pos.eqb c d then Some a else table_lookup c t end.
@@ -1376,7 +1433,7 @@ Definition global_table (P : program) (N : names)
   let one file name class t i :=
     let sc := file_scope file name class [] in
     match resolved N sc t with
-    | Some u => match closed_value (init_value N (fun _ => None) layout never no_tables no_call 0 sc [] u i) with
+    | Some u => match closed_value (init_value N (fun _ => None) layout never no_tables no_call sc [] u i) with
                 | Some v => [(name, v)] | None => [] end
     | None => []
     end in

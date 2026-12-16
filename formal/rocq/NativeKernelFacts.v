@@ -41,7 +41,7 @@ Qed.
 
 Lemma wp_initialize_known : forall refuse layout t v w (Q : state -> value -> Prop) E s,
   initialize refuse layout t v = ret w -> Q s w -> wp (initialize refuse layout t v) Q E s.
-Proof. intros refuse layout t v w Q E s H K. rewrite H. exact K. Qed.
+Proof. intros refuse layout t v w Q E s H K. rewrite H. apply wp_ret, K. Qed.
 Lemma wp_initialize_vector : forall refuse layout u vs (Q : state -> value -> Prop) E s,
   initialize refuse layout (RVec u) (VInit vs) = (allocate refuse ;; ret (VVec u vs)) ->
   wp (allocate refuse ;; ret (VVec u vs)) Q E s -> wp (initialize refuse layout (RVec u) (VInit vs)) Q E s.
@@ -383,81 +383,81 @@ Qed.
 (* ------------------------------------------------------------------------ *)
 (* Factories of term.hpp that the tables call on trees of the model.         *)
 
-Lemma term_literal_spec : forall refuse fuel a b w s k v M n,
+Lemma term_literal_spec : forall refuse a b w s k v M n,
   below n M -> gives M a (V_int w s) -> gives M b (VInt k v) -> fits_width w -> fits_wide v ->
-  pure (kernel refuse fuel (term_header "Term::literal" 0) [a; b]) M n (yields (enc_of_term (Lit w s v))) only_allocation.
-Proof. intros refuse fuel a b w s k v M n B A1 A2 W V. numerals. enter. unfold pure. fact_run. all: close. Qed.
+  pure (kernel refuse (term_header "Term::literal" 0) [a; b]) M n (yields (enc_of_term (Lit w s v))) only_allocation.
+Proof. intros refuse a b w s k v M n B A1 A2 W V. numerals. enter. unfold pure. fact_run. all: close. Qed.
 #[export] Hint Resolve term_literal_spec : kernel_specs.
 
 (* ------------------------------------------------------------------------ *)
 (* int_facts.cpp.                                                            *)
 
-Lemma int_var_spec : forall refuse fuel a k i M n,
+Lemma int_var_spec : forall refuse a k i M n,
   below n M -> gives M a (VInt k (Z.of_nat i)) -> fits_index i ->
-  pure (kernel refuse fuel (ints "var" 0) [a]) M n (yields (enc_of_term (Var i))) only_allocation.
-Proof. intros refuse fuel a k i M n B A I. numerals. enter. inline_terms. unfold pure. fact_run. all: close. Qed.
-Lemma int_p2_spec : forall refuse fuel a b c d o w s x y M n,
+  pure (kernel refuse (ints "var" 0) [a]) M n (yields (enc_of_term (Var i))) only_allocation.
+Proof. intros refuse a k i M n B A I. numerals. enter. inline_terms. unfold pure. fact_run. all: close. Qed.
+Lemma int_p2_spec : forall refuse a b c d o w s x y M n,
   below n M -> gives M a (VEnum E_PrimOp (Z.of_nat (op_number o))) -> gives M (RLoc b) (V_int w s) ->
   gives M c (enc_of_term x) -> gives M d (enc_of_term y) -> fits_width w -> term_fits x -> term_fits y ->
-  pure (kernel refuse fuel (ints "p2" 0) [a; RLoc b; c; d]) M n (yields (enc_of_term (Prim o w s [x; y]))) only_allocation.
-Proof. intros refuse fuel a b c d o w s x y M n B A1 A2 A3 A4 W X Y. references. numerals. enter. inline_terms. unfold pure. fact_run. all: close. Qed.
-Lemma int_is1_spec : forall refuse fuel a t M n,
+  pure (kernel refuse (ints "p2" 0) [a; RLoc b; c; d]) M n (yields (enc_of_term (Prim o w s [x; y]))) only_allocation.
+Proof. intros refuse a b c d o w s x y M n B A1 A2 A3 A4 W X Y. references. numerals. enter. inline_terms. unfold pure. fact_run. all: close. Qed.
+Lemma int_is1_spec : forall refuse a t M n,
   below n M -> gives M a (enc_of_term t) -> term_fits t ->
-  pure (kernel refuse fuel (ints "is1" 0) [a]) M n (yields (enc_of_prop (IntFacts.is1 t))) only_allocation.
-Proof. intros refuse fuel a t M n B A T. enter. inline_terms. inline_props. unfold pure. fact_run. all: close. Qed.
-Lemma int_is0_spec : forall refuse fuel a t M n,
+  pure (kernel refuse (ints "is1" 0) [a]) M n (yields (enc_of_prop (IntFacts.is1 t))) only_allocation.
+Proof. intros refuse a t M n B A T. enter. inline_terms. inline_props. unfold pure. fact_run. all: close. Qed.
+Lemma int_is0_spec : forall refuse a t M n,
   below n M -> gives M a (enc_of_term t) -> term_fits t ->
-  pure (kernel refuse fuel (ints "is0" 0) [a]) M n (yields (enc_of_prop (IntFacts.is0 t))) only_allocation.
-Proof. intros refuse fuel a t M n B A T. enter. inline_terms. inline_props. unfold pure. fact_run. all: close. Qed.
-Lemma int_implies_spec : forall refuse fuel a b P Q M n,
+  pure (kernel refuse (ints "is0" 0) [a]) M n (yields (enc_of_prop (IntFacts.is0 t))) only_allocation.
+Proof. intros refuse a t M n B A T. enter. inline_terms. inline_props. unfold pure. fact_run. all: close. Qed.
+Lemma int_implies_spec : forall refuse a b P Q M n,
   below n M -> gives M a (enc_of_prop P) -> gives M b (enc_of_prop Q) -> prop_fits P -> prop_fits Q ->
-  pure (kernel refuse fuel (ints "implies" 0) [a; b]) M n (yields (enc_of_prop (PImp P Q))) only_allocation.
-Proof. intros refuse fuel a b P Q M n B A1 A2 H1 H2. enter. inline_props. unfold pure. fact_run. all: close. Qed.
-Lemma int_all2_spec : forall refuse fuel a b w s P M n,
+  pure (kernel refuse (ints "implies" 0) [a; b]) M n (yields (enc_of_prop (PImp P Q))) only_allocation.
+Proof. intros refuse a b P Q M n B A1 A2 H1 H2. enter. inline_props. unfold pure. fact_run. all: close. Qed.
+Lemma int_all2_spec : forall refuse a b w s P M n,
   below n M -> gives M (RLoc a) (V_int w s) -> gives M b (enc_of_prop P) -> fits_width w -> prop_fits P ->
-  pure (kernel refuse fuel (ints "all2" 0) [RLoc a; b]) M n
+  pure (kernel refuse (ints "all2" 0) [RLoc a; b]) M n
     (yields (enc_of_prop (PAll (TInt w s) (PAll (TInt w s) P)))) only_allocation.
-Proof. intros refuse fuel a b w s P M n B A1 A2 W H. references. numerals. enter. inline_props. unfold pure. fact_run. all: close. Qed.
-Lemma int_all3_spec : forall refuse fuel a b w s P M n,
+Proof. intros refuse a b w s P M n B A1 A2 W H. references. numerals. enter. inline_props. unfold pure. fact_run. all: close. Qed.
+Lemma int_all3_spec : forall refuse a b w s P M n,
   below n M -> gives M (RLoc a) (V_int w s) -> gives M b (enc_of_prop P) -> fits_width w -> prop_fits P ->
-  pure (kernel refuse fuel (ints "all3" 0) [RLoc a; b]) M n
+  pure (kernel refuse (ints "all3" 0) [RLoc a; b]) M n
     (yields (enc_of_prop (PAll (TInt w s) (PAll (TInt w s) (PAll (TInt w s) P))))) only_allocation.
 Proof.
-  intros refuse fuel a b w s P M n B A1 A2 W H. references. numerals. enter. inline_props. inline (ints "all2" 0).
+  intros refuse a b w s P M n B A1 A2 W H. references. numerals. enter. inline_props. inline (ints "all2" 0).
   unfold pure. fact_run. all: close.
 Qed.
 #[export] Hint Resolve int_var_spec int_p2_spec int_is1_spec int_is0_spec int_implies_spec int_all2_spec int_all3_spec
   : kernel_specs.
 
-Lemma quotient_product_fits_spec : forall refuse fuel a b w s P M n,
+Lemma quotient_product_fits_spec : forall refuse a b w s P M n,
   below n M -> gives M (RLoc a) (V_int w s) -> gives M b (enc_of_prop P) -> fits_width w -> prop_fits P ->
-  pure (kernel refuse fuel (ints "quotient_product_fits" 0) [RLoc a; b]) M n
+  pure (kernel refuse (ints "quotient_product_fits" 0) [RLoc a; b]) M n
     (yields (enc_of_prop (PAll (TInt w s) (PAll (TInt w s)
        (PImp P (IntFacts.is1 (Prim MulFits w s [Prim OQuot w s [Var 1; Var 0]; Var 0]))))))) only_allocation.
 Proof.
-  intros refuse fuel a b w s P M n B A1 A2 W H. references. numerals. enter. inline_props. inline (ints "implies" 0). inline (ints "all2" 0).
+  intros refuse a b w s P M n B A1 A2 W H. references. numerals. enter. inline_props. inline (ints "implies" 0). inline (ints "all2" 0).
   named_consts. unfold pure. fact_run. all: close.
 Qed.
-Lemma toward_zero_spec : forall refuse fuel a b c w s S T M n,
+Lemma toward_zero_spec : forall refuse a b c w s S T M n,
   below n M -> gives M (RLoc a) (V_int w s) -> gives M b (enc_of_prop S) -> gives M c (enc_of_prop T) ->
   fits_width w -> prop_fits S -> prop_fits T ->
-  pure (kernel refuse fuel (ints "toward_zero" 0) [RLoc a; b; c]) M n
+  pure (kernel refuse (ints "toward_zero" 0) [RLoc a; b; c]) M n
     (yields (enc_of_prop (PAll (TInt w s) (PAll (TInt w s) (PAll (TInt w s)
        (PImp S (PImp T (PImp (IntFacts.is1 (Prim MulFits w s [Var 1; Var 0])) (IntFacts.is1 (Prim MulFits w s [Var 2; Var 0])))))))))) only_allocation.
 Proof.
-  intros refuse fuel a b c w s S T M n B A1 A2 A3 W H1 H2. references. numerals. enter. inline_props.
+  intros refuse a b c w s S T M n B A1 A2 A3 W H1 H2. references. numerals. enter. inline_props.
   inline (ints "implies" 0). inline (ints "all2" 0). inline (ints "all3" 0).
   named_consts. unfold pure. fact_run. all: close.
 Qed.
-Lemma antitone_spec : forall refuse fuel a b c d w s S x y M n,
+Lemma antitone_spec : forall refuse a b c d w s S x y M n,
   below n M -> gives M (RLoc a) (V_int w s) -> gives M b (enc_of_prop S) -> gives M c (enc_of_term x) ->
   gives M d (enc_of_term y) -> fits_width w -> prop_fits S -> term_fits x -> term_fits y ->
-  pure (kernel refuse fuel (ints "antitone" 0) [RLoc a; b; c; d]) M n
+  pure (kernel refuse (ints "antitone" 0) [RLoc a; b; c; d]) M n
     (yields (enc_of_prop (PAll (TInt w s) (PAll (TInt w s) (PAll (TInt w s)
        (PImp S (PImp (IntFacts.is1 (Prim OLt w s [Lit w s 0; Var 1])) (PImp (IntFacts.is1 (Prim OLe w s [Var 1; Var 0]))
           (IntFacts.is1 (Prim OLe w s [x; y])))))))))) only_allocation.
 Proof.
-  intros refuse fuel a b c d w s S x y M n B A1 A2 A3 A4 W H X Y. references. numerals. enter. inline_terms. inline_props.
+  intros refuse a b c d w s S x y M n B A1 A2 A3 A4 W H X Y. references. numerals. enter. inline_terms. inline_props.
   inline (ints "p2" 0). inline (ints "is1" 0). inline (ints "implies" 0). inline (ints "all2" 0). inline (ints "all3" 0).
   named_consts. unfold pure. fact_run. all: close.
 Qed.
@@ -501,12 +501,12 @@ Ltac row_close :=
   | cbn [float_row int_row]; row_conditions; row_fits ].
 Ltac no_row := leave; split; [reflexivity | exact Logic.I].
 
-Lemma int_row_spec : forall refuse fuel a b k ts M n,
+Lemma int_row_spec : forall refuse a b k ts M n,
   below n M -> gives M a (V_index k) -> shown M b (map enc_ty ts) -> fits_index k -> fits_size (List.length ts) ->
   every ty_fits ts ->
-  pure (kernel refuse fuel (ints "int_row" 0) [a; b]) M n (fitting_row (int_row k ts)) only_allocation.
+  pure (kernel refuse (ints "int_row" 0) [a; b]) M n (fitting_row (int_row k ts)) only_allocation.
 Proof.
-  intros refuse fuel a b k ts M n B A Sh K S W. numerals.
+  intros refuse a b k ts M n B A Sh K S W. numerals.
   destruct ts as [|T ts]; [|cbn [every] in W; destruct W as [WT W]].
   2: destruct T as [w [|]|i us|U x|F]; destruct ts as [|T' ts].
   all: try match goal with WT : ty_fits (TInt ?w _) |- _ =>
@@ -523,94 +523,94 @@ Qed.
 (* ------------------------------------------------------------------------ *)
 (* float_facts.cpp.                                                          *)
 
-Lemma float_var_spec : forall refuse fuel a k i M n,
+Lemma float_var_spec : forall refuse a k i M n,
   below n M -> gives M a (VInt k (Z.of_nat i)) -> fits_index i ->
-  pure (kernel refuse fuel (floats "var" 0) [a]) M n (yields (enc_of_term (Var i))) only_allocation.
-Proof. intros refuse fuel a k i M n B A I. numerals. enter. inline_terms. unfold pure. fact_run. all: close. Qed.
-Lemma float_f1_spec : forall refuse fuel a b c o F x M n,
+  pure (kernel refuse (floats "var" 0) [a]) M n (yields (enc_of_term (Var i))) only_allocation.
+Proof. intros refuse a k i M n B A I. numerals. enter. inline_terms. unfold pure. fact_run. all: close. Qed.
+Lemma float_f1_spec : forall refuse a b c o F x M n,
   below n M -> gives M a (VEnum E_FloatOp (Z.of_nat (fop_number o))) -> gives M b (V_fmt F) ->
   gives M c (enc_of_term x) -> term_fits x ->
-  pure (kernel refuse fuel (floats "f1" 0) [a; b; c]) M n (yields (enc_of_term (FloatFacts.f1 o F x))) only_allocation.
-Proof. intros refuse fuel a b c o F x M n B A1 A2 A3 X. enter. inline_terms. unfold pure. fact_run. all: close. Qed.
-Lemma float_f2_spec : forall refuse fuel a b c d o F x y M n,
+  pure (kernel refuse (floats "f1" 0) [a; b; c]) M n (yields (enc_of_term (FloatFacts.f1 o F x))) only_allocation.
+Proof. intros refuse a b c o F x M n B A1 A2 A3 X. enter. inline_terms. unfold pure. fact_run. all: close. Qed.
+Lemma float_f2_spec : forall refuse a b c d o F x y M n,
   below n M -> gives M a (VEnum E_FloatOp (Z.of_nat (fop_number o))) -> gives M b (V_fmt F) ->
   gives M c (enc_of_term x) -> gives M d (enc_of_term y) -> term_fits x -> term_fits y ->
-  pure (kernel refuse fuel (floats "f2" 0) [a; b; c; d]) M n (yields (enc_of_term (FloatFacts.f2 o F x y))) only_allocation.
-Proof. intros refuse fuel a b c d o F x y M n B A1 A2 A3 A4 X Y. enter. inline_terms. unfold pure. fact_run. all: close. Qed.
-Lemma float_is1_spec : forall refuse fuel a t M n,
+  pure (kernel refuse (floats "f2" 0) [a; b; c; d]) M n (yields (enc_of_term (FloatFacts.f2 o F x y))) only_allocation.
+Proof. intros refuse a b c d o F x y M n B A1 A2 A3 A4 X Y. enter. inline_terms. unfold pure. fact_run. all: close. Qed.
+Lemma float_is1_spec : forall refuse a t M n,
   below n M -> gives M a (enc_of_term t) -> term_fits t ->
-  pure (kernel refuse fuel (floats "is1" 0) [a]) M n (yields (enc_of_prop (FloatFacts.is1 t))) only_allocation.
-Proof. intros refuse fuel a t M n B A T. enter. inline_terms. inline_props. unfold pure. fact_run. all: close. Qed.
-Lemma float_is0_spec : forall refuse fuel a t M n,
+  pure (kernel refuse (floats "is1" 0) [a]) M n (yields (enc_of_prop (FloatFacts.is1 t))) only_allocation.
+Proof. intros refuse a t M n B A T. enter. inline_terms. inline_props. unfold pure. fact_run. all: close. Qed.
+Lemma float_is0_spec : forall refuse a t M n,
   below n M -> gives M a (enc_of_term t) -> term_fits t ->
-  pure (kernel refuse fuel (floats "is0" 0) [a]) M n (yields (enc_of_prop (FloatFacts.is0 t))) only_allocation.
-Proof. intros refuse fuel a t M n B A T. enter. inline_terms. inline_props. unfold pure. fact_run. all: close. Qed.
-Lemma float_implies_spec : forall refuse fuel a b P Q M n,
+  pure (kernel refuse (floats "is0" 0) [a]) M n (yields (enc_of_prop (FloatFacts.is0 t))) only_allocation.
+Proof. intros refuse a t M n B A T. enter. inline_terms. inline_props. unfold pure. fact_run. all: close. Qed.
+Lemma float_implies_spec : forall refuse a b P Q M n,
   below n M -> gives M a (enc_of_prop P) -> gives M b (enc_of_prop Q) -> prop_fits P -> prop_fits Q ->
-  pure (kernel refuse fuel (floats "implies" 0) [a; b]) M n (yields (enc_of_prop (PImp P Q))) only_allocation.
-Proof. intros refuse fuel a b P Q M n B A1 A2 H1 H2. enter. inline_props. unfold pure. fact_run. all: close. Qed.
-Lemma float_all1_spec : forall refuse fuel a b F P M n,
+  pure (kernel refuse (floats "implies" 0) [a; b]) M n (yields (enc_of_prop (PImp P Q))) only_allocation.
+Proof. intros refuse a b P Q M n B A1 A2 H1 H2. enter. inline_props. unfold pure. fact_run. all: close. Qed.
+Lemma float_all1_spec : forall refuse a b F P M n,
   below n M -> gives M a (V_fmt F) -> gives M b (enc_of_prop P) -> prop_fits P ->
-  pure (kernel refuse fuel (floats "all1" 0) [a; b]) M n (yields (enc_of_prop (FloatFacts.all1 F P))) only_allocation.
-Proof. intros refuse fuel a b F P M n B A1 A2 H. enter. inline_terms. inline_props. unfold pure. fact_run. all: close. Qed.
-Lemma float_all2_spec : forall refuse fuel a b F P M n,
+  pure (kernel refuse (floats "all1" 0) [a; b]) M n (yields (enc_of_prop (FloatFacts.all1 F P))) only_allocation.
+Proof. intros refuse a b F P M n B A1 A2 H. enter. inline_terms. inline_props. unfold pure. fact_run. all: close. Qed.
+Lemma float_all2_spec : forall refuse a b F P M n,
   below n M -> gives M a (V_fmt F) -> gives M b (enc_of_prop P) -> prop_fits P ->
-  pure (kernel refuse fuel (floats "all2" 0) [a; b]) M n (yields (enc_of_prop (FloatFacts.all2 F P))) only_allocation.
+  pure (kernel refuse (floats "all2" 0) [a; b]) M n (yields (enc_of_prop (FloatFacts.all2 F P))) only_allocation.
 Proof.
-  intros refuse fuel a b F P M n B A1 A2 H. enter. inline_terms. inline_props. inline (floats "all1" 0).
+  intros refuse a b F P M n B A1 A2 H. enter. inline_terms. inline_props. inline (floats "all1" 0).
   unfold pure. fact_run. all: close.
 Qed.
-Lemma float_all3_spec : forall refuse fuel a b F P M n,
+Lemma float_all3_spec : forall refuse a b F P M n,
   below n M -> gives M a (V_fmt F) -> gives M b (enc_of_prop P) -> prop_fits P ->
-  pure (kernel refuse fuel (floats "all3" 0) [a; b]) M n (yields (enc_of_prop (FloatFacts.all3 F P))) only_allocation.
+  pure (kernel refuse (floats "all3" 0) [a; b]) M n (yields (enc_of_prop (FloatFacts.all3 F P))) only_allocation.
 Proof.
-  intros refuse fuel a b F P M n B A1 A2 H. enter. inline_terms. inline_props. inline (floats "all1" 0). inline (floats "all2" 0).
+  intros refuse a b F P M n B A1 A2 H. enter. inline_terms. inline_props. inline (floats "all1" 0). inline (floats "all2" 0).
   unfold pure. fact_run. all: close.
 Qed.
 #[export] Hint Resolve float_var_spec float_f1_spec float_f2_spec float_is1_spec float_is0_spec float_implies_spec
   float_all1_spec float_all2_spec float_all3_spec : kernel_specs.
 
-Lemma float_fin_spec : forall refuse fuel a b F x M n,
+Lemma float_fin_spec : forall refuse a b F x M n,
   below n M -> gives M a (V_fmt F) -> gives M b (enc_of_term x) -> term_fits x ->
-  pure (kernel refuse fuel (floats "fin" 0) [a; b]) M n (yields (enc_of_prop (FloatFacts.fin F x))) only_allocation.
+  pure (kernel refuse (floats "fin" 0) [a; b]) M n (yields (enc_of_prop (FloatFacts.fin F x))) only_allocation.
 Proof.
-  intros refuse fuel a b F x M n B A1 A2 X. enter. inline_terms. inline_props. inline (floats "f1" 0). inline (floats "is1" 0).
+  intros refuse a b F x M n B A1 A2 X. enter. inline_terms. inline_props. inline (floats "f1" 0). inline (floats "is1" 0).
   named_consts. unfold pure. fact_run. all: close.
 Qed.
-Lemma float_fle_spec : forall refuse fuel a b c F x y M n,
+Lemma float_fle_spec : forall refuse a b c F x y M n,
   below n M -> gives M a (V_fmt F) -> gives M b (enc_of_term x) -> gives M c (enc_of_term y) -> term_fits x -> term_fits y ->
-  pure (kernel refuse fuel (floats "fle" 0) [a; b; c]) M n (yields (enc_of_prop (FloatFacts.fle F x y))) only_allocation.
+  pure (kernel refuse (floats "fle" 0) [a; b; c]) M n (yields (enc_of_prop (FloatFacts.fle F x y))) only_allocation.
 Proof.
-  intros refuse fuel a b c F x y M n B A1 A2 A3 X Y. enter. inline_terms. inline_props. inline (floats "f2" 0). inline (floats "is1" 0).
+  intros refuse a b c F x y M n B A1 A2 A3 X Y. enter. inline_terms. inline_props. inline (floats "f2" 0). inline (floats "is1" 0).
   named_consts. unfold pure. fact_run. all: close.
 Qed.
-Lemma float_flt_spec : forall refuse fuel a b c F x y M n,
+Lemma float_flt_spec : forall refuse a b c F x y M n,
   below n M -> gives M a (V_fmt F) -> gives M b (enc_of_term x) -> gives M c (enc_of_term y) -> term_fits x -> term_fits y ->
-  pure (kernel refuse fuel (floats "flt" 0) [a; b; c]) M n (yields (enc_of_prop (FloatFacts.flt F x y))) only_allocation.
+  pure (kernel refuse (floats "flt" 0) [a; b; c]) M n (yields (enc_of_prop (FloatFacts.flt F x y))) only_allocation.
 Proof.
-  intros refuse fuel a b c F x y M n B A1 A2 A3 X Y. enter. inline_terms. inline_props. inline (floats "f2" 0). inline (floats "is1" 0).
+  intros refuse a b c F x y M n B A1 A2 A3 X Y. enter. inline_terms. inline_props. inline (floats "f2" 0). inline (floats "is1" 0).
   named_consts. unfold pure. fact_run. all: close.
 Qed.
 #[export] Hint Resolve float_fin_spec float_fle_spec float_flt_spec : kernel_specs.
 
 (* The encodings of +0, -0 and 1, and the precision. *)
 Ltac format_close F := leave; unfold yields; destruct F; cbn [fmt_number] in *; first [reflexivity | exfalso; lia].
-Lemma float_zero_spec : forall refuse fuel a F M n,
+Lemma float_zero_spec : forall refuse a F M n,
   below n M -> gives M a (V_fmt F) ->
-  pure (kernel refuse fuel (floats "zero" 0) [a]) M n (yields (enc_of_term (FLit F 0))) only_allocation.
-Proof. intros refuse fuel a F M n B A. enter. inline_terms. unfold pure. fact_run. all: close. Qed.
-Lemma float_negative_zero_spec : forall refuse fuel a F M n,
+  pure (kernel refuse (floats "zero" 0) [a]) M n (yields (enc_of_term (FLit F 0))) only_allocation.
+Proof. intros refuse a F M n B A. enter. inline_terms. unfold pure. fact_run. all: close. Qed.
+Lemma float_negative_zero_spec : forall refuse a F M n,
   below n M -> gives M a (V_fmt F) ->
-  pure (kernel refuse fuel (floats "negative_zero" 0) [a]) M n (yields (enc_of_term (FLit F (nzero_bits F)))) only_allocation.
-Proof. intros refuse fuel a F M n B A. enter. inline_terms. unfold pure. fact_run. all: format_close F. Qed.
-Lemma float_one_spec : forall refuse fuel a F M n,
+  pure (kernel refuse (floats "negative_zero" 0) [a]) M n (yields (enc_of_term (FLit F (nzero_bits F)))) only_allocation.
+Proof. intros refuse a F M n B A. enter. inline_terms. unfold pure. fact_run. all: format_close F. Qed.
+Lemma float_one_spec : forall refuse a F M n,
   below n M -> gives M a (V_fmt F) ->
-  pure (kernel refuse fuel (floats "one" 0) [a]) M n (yields (enc_of_term (FLit F (one_bits F)))) only_allocation.
-Proof. intros refuse fuel a F M n B A. enter. inline_terms. unfold pure. fact_run. all: format_close F. Qed.
-Lemma float_precision_spec : forall refuse fuel a F M n,
+  pure (kernel refuse (floats "one" 0) [a]) M n (yields (enc_of_term (FLit F (one_bits F)))) only_allocation.
+Proof. intros refuse a F M n B A. enter. inline_terms. unfold pure. fact_run. all: format_close F. Qed.
+Lemma float_precision_spec : forall refuse a F M n,
   below n M -> gives M a (V_fmt F) ->
-  pure (kernel refuse fuel (floats "precision" 0) [a]) M n (yields (VInt (KU 16) (Z.of_nat (prec_nat F)))) only_allocation.
-Proof. intros refuse fuel a F M n B A. enter. unfold pure. fact_run. all: format_close F. Qed.
+  pure (kernel refuse (floats "precision" 0) [a]) M n (yields (VInt (KU 16) (Z.of_nat (prec_nat F)))) only_allocation.
+Proof. intros refuse a F M n B A. enter. unfold pure. fact_run. all: format_close F. Qed.
 #[export] Hint Resolve float_zero_spec float_negative_zero_spec float_one_spec float_precision_spec : kernel_specs.
 
 (* mono, for its zero, one and two premises: the list is braced at each call. *)
@@ -618,57 +618,57 @@ Ltac mono_proof :=
   enter; inline_terms; inline_props; inline (floats "implies" 0); inline (floats "fle" 0); inline (floats "f2" 0);
   inline (floats "is1" 0); inline (floats "all1" 0); inline (floats "all2" 0); inline (floats "all3" 0);
   named_consts; unfold pure; fact_run; close.
-Lemma float_mono0_spec : forall refuse fuel a c d F x y M n,
+Lemma float_mono0_spec : forall refuse a c d F x y M n,
   below n M -> gives M a (V_fmt F) -> gives M c (enc_of_term x) -> gives M d (enc_of_term y) -> term_fits x -> term_fits y ->
-  pure (kernel refuse fuel (floats "mono" 0) [a; RVal (VInit []); c; d]) M n
+  pure (kernel refuse (floats "mono" 0) [a; RVal (VInit []); c; d]) M n
     (yields (enc_of_prop (FloatFacts.mono F [] x y))) only_allocation.
-Proof. intros refuse fuel a c d F x y M n B A1 A3 A4 X Y. mono_proof. Qed.
-Lemma float_mono1_spec : forall refuse fuel a c d F P x y M n,
+Proof. intros refuse a c d F x y M n B A1 A3 A4 X Y. mono_proof. Qed.
+Lemma float_mono1_spec : forall refuse a c d F P x y M n,
   below n M -> gives M a (V_fmt F) -> gives M c (enc_of_term x) ->
   gives M d (enc_of_term y) -> prop_fits P -> term_fits x -> term_fits y ->
-  pure (kernel refuse fuel (floats "mono" 0) [a; RVal (VInit [enc_of_prop P]); c; d]) M n
+  pure (kernel refuse (floats "mono" 0) [a; RVal (VInit [enc_of_prop P]); c; d]) M n
     (yields (enc_of_prop (FloatFacts.mono F [P] x y))) only_allocation.
-Proof. intros refuse fuel a c d F P x y M n B A1 A3 A4 H X Y. mono_proof. Qed.
-Lemma float_mono2_spec : forall refuse fuel a c d F P Q x y M n,
+Proof. intros refuse a c d F P x y M n B A1 A3 A4 H X Y. mono_proof. Qed.
+Lemma float_mono2_spec : forall refuse a c d F P Q x y M n,
   below n M -> gives M a (V_fmt F) -> gives M c (enc_of_term x) ->
   gives M d (enc_of_term y) -> prop_fits P -> prop_fits Q -> term_fits x -> term_fits y ->
-  pure (kernel refuse fuel (floats "mono" 0) [a; RVal (VInit [enc_of_prop P; enc_of_prop Q]); c; d]) M n
+  pure (kernel refuse (floats "mono" 0) [a; RVal (VInit [enc_of_prop P; enc_of_prop Q]); c; d]) M n
     (yields (enc_of_prop (FloatFacts.mono F [P; Q] x y))) only_allocation.
-Proof. intros refuse fuel a c d F P Q x y M n B A1 A3 A4 H1 H2 X Y. mono_proof. Qed.
+Proof. intros refuse a c d F P Q x y M n B A1 A3 A4 H1 H2 X Y. mono_proof. Qed.
 #[export] Hint Resolve float_mono0_spec float_mono1_spec float_mono2_spec : kernel_specs.
 
 
-Lemma negation_keeps_spec : forall refuse fuel a b o F M n,
+Lemma negation_keeps_spec : forall refuse a b o F M n,
   below n M -> gives M a (VEnum E_FloatOp (Z.of_nat (fop_number o))) -> gives M b (V_fmt F) ->
-  pure (kernel refuse fuel (floats "negation_keeps" 0) [a; b]) M n
+  pure (kernel refuse (floats "negation_keeps" 0) [a; b]) M n
     (yields (enc_of_prop (FloatFacts.all1 F (PEq u1 (FloatFacts.f1 o F (FloatFacts.f1 FNeg F (Var 0))) (FloatFacts.f1 o F (Var 0))))))
     only_allocation.
 Proof.
-  intros refuse fuel a b o F M n B A1 A2. enter. inline_terms. inline_props. inline (floats "all1" 0).
+  intros refuse a b o F M n B A1 A2. enter. inline_terms. inline_props. inline (floats "all1" 0).
   named_consts. unfold pure. fact_run. all: close.
 Qed.
-Lemma nan_operand_spec : forall refuse fuel a b c o F k i M n,
+Lemma nan_operand_spec : forall refuse a b c o F k i M n,
   below n M -> gives M a (VEnum E_FloatOp (Z.of_nat (fop_number o))) -> gives M b (V_fmt F) -> gives M c (VInt k (Z.of_nat i)) ->
   fits_index i ->
-  pure (kernel refuse fuel (floats "nan_operand" 0) [a; b; c]) M n
+  pure (kernel refuse (floats "nan_operand" 0) [a; b; c]) M n
     (yields (enc_of_prop (FloatFacts.all2 F (PImp (FloatFacts.is1 (FloatFacts.f1 IsNan F (Var i)))
        (FloatFacts.is1 (FloatFacts.f1 IsNan F (FloatFacts.f2 o F (Var 1) (Var 0)))))))) only_allocation.
-Proof. intros refuse fuel a b c o F k i M n B A1 A2 A3 I. numerals. enter. named_consts. unfold pure. fact_run. all: close. Qed.
-Lemma finite_not_nan_spec : forall refuse fuel a b o F M n,
+Proof. intros refuse a b c o F k i M n B A1 A2 A3 I. numerals. enter. named_consts. unfold pure. fact_run. all: close. Qed.
+Lemma finite_not_nan_spec : forall refuse a b o F M n,
   below n M -> gives M a (VEnum E_FloatOp (Z.of_nat (fop_number o))) -> gives M b (V_fmt F) ->
-  pure (kernel refuse fuel (floats "finite_not_nan" 0) [a; b]) M n
+  pure (kernel refuse (floats "finite_not_nan" 0) [a; b]) M n
     (yields (enc_of_prop (FloatFacts.all2 F (PImp (FloatFacts.is1 (FloatFacts.f1 IsFinite F (Var 1)))
        (PImp (FloatFacts.is1 (FloatFacts.f1 IsFinite F (Var 0)))
           (FloatFacts.is0 (FloatFacts.f1 IsNan F (FloatFacts.f2 o F (Var 1) (Var 0))))))))) only_allocation.
-Proof. intros refuse fuel a b o F M n B A1 A2. enter. named_consts. unfold pure. fact_run. all: close. Qed.
+Proof. intros refuse a b o F M n B A1 A2. enter. named_consts. unfold pure. fact_run. all: close. Qed.
 #[export] Hint Resolve negation_keeps_spec nan_operand_spec finite_not_nan_spec : kernel_specs.
 
 
-Lemma float_row_at_spec : forall refuse fuel a b k F M n,
+Lemma float_row_at_spec : forall refuse a b k F M n,
   below n M -> gives M a (V_index k) -> gives M b (V_fmt F) -> fits_index k ->
-  pure (kernel refuse fuel (floats "float_row_at" 0) [a; b]) M n (fitting_row (float_row k [TFloat F])) only_allocation.
+  pure (kernel refuse (floats "float_row_at" 0) [a; b]) M n (fitting_row (float_row k [TFloat F])) only_allocation.
 Proof.
-  intros refuse fuel a b k F M n B A1 A2 K. numerals. enter.
+  intros refuse a b k F M n B A1 A2 K. numerals. enter.
   inline (type_header "Type::floating" 0). inline_props.
   inline (floats "all1" 0). inline (floats "all2" 0). inline (floats "all3" 0). inline (floats "implies" 0).
   named_consts. unfold pure. fact_run.
@@ -702,12 +702,12 @@ Proof.
   enumerate k 51 ltac:(destruct T; reflexivity) ltac:(exfalso; lia).
 Qed.
 
-Lemma float_row_from_spec : forall refuse fuel a b c k F w s M n,
+Lemma float_row_from_spec : forall refuse a b c k F w s M n,
   below n M -> gives M a (V_index k) -> gives M b (V_fmt F) -> gives M (RLoc c) (V_int w s) -> fits_index k -> fits_width w ->
-  pure (kernel refuse fuel (floats "float_row_from" 0) [a; b; RLoc c]) M n
+  pure (kernel refuse (floats "float_row_from" 0) [a; b; RLoc c]) M n
     (fitting_row (float_row k [TFloat F; TInt w s])) only_allocation.
 Proof.
-  intros refuse fuel a b c k F w s M n B A1 A2 A3 K W. references. pose proof (prec_range F). numerals. enter. inline_terms. inline_props.
+  intros refuse a b c k F w s M n B A1 A2 A3 K W. references. pose proof (prec_range F). numerals. enter. inline_terms. inline_props.
   inline (floats "is1" 0). inline (floats "implies" 0).
   named_consts. unfold pure. fact_run.
   all: try (known_row; row_close).
@@ -720,12 +720,12 @@ Ltac widths :=
   repeat match goal with H : ty_fits (TInt ?w _) |- _ =>
     lazymatch goal with _ : fits_width w |- _ => fail | _ => let Ww := fresh "Ww" in pose proof H as Ww; cbn [ty_fits] in Ww end
   end.
-Lemma float_row_spec : forall refuse fuel a b k ts M n,
+Lemma float_row_spec : forall refuse a b k ts M n,
   below n M -> gives M a (V_index k) -> shown M b (map enc_ty ts) -> fits_index k -> fits_size (List.length ts) ->
   every ty_fits ts ->
-  pure (kernel refuse fuel (floats "float_row" 0) [a; b]) M n (fitting_row (float_row k ts)) only_allocation.
+  pure (kernel refuse (floats "float_row" 0) [a; b]) M n (fitting_row (float_row k ts)) only_allocation.
 Proof.
-  intros refuse fuel a b k ts M n B A Sh K S W. numerals.
+  intros refuse a b k ts M n B A Sh K S W. numerals.
   destruct ts as [|[w s|i us|U x|F] [|[w' s'|i' us'|U' x'|F'] [|T'' ts]]]; cbn [every] in W;
     repeat match goal with H : _ /\ _ |- _ => destruct H end; widths;
     enter; named_consts; unfold pure; fact_run.
@@ -746,16 +746,16 @@ Qed.
    over one.                                                                 *)
 
 Definition shown_row_refines (i : positive) (row : nat -> list ty -> option prop) : Prop :=
-  forall refuse fuel a b k ts M n,
+  forall refuse a b k ts M n,
   below n M -> gives M a (V_index k) -> shown M b (map enc_ty ts) ->
   fits_index k -> fits_size (List.length ts) -> every ty_fits ts ->
-  pure (kernel refuse fuel i [a; b]) M n
+  pure (kernel refuse i [a; b]) M n
     (fun r => exists o, r = RVal (enc_optional_prop o) /\
        match o with Some P => prop_fits P /\ row k ts = Some P | None => True end) only_allocation.
 
 Lemma fitting_row_refines : forall i row,
-  (forall refuse fuel a b k ts M n, below n M -> gives M a (V_index k) -> shown M b (map enc_ty ts) -> fits_index k ->
-     fits_size (List.length ts) -> every ty_fits ts -> pure (kernel refuse fuel i [a; b]) M n (fitting_row (row k ts)) only_allocation) ->
+  (forall refuse a b k ts M n, below n M -> gives M a (V_index k) -> shown M b (map enc_ty ts) -> fits_index k ->
+     fits_size (List.length ts) -> every ty_fits ts -> pure (kernel refuse i [a; b]) M n (fitting_row (row k ts)) only_allocation) ->
   shown_row_refines i row.
 Proof.
   intros i row H refuse fuel a b k ts M n B A Sh K S W. eapply wp_mono; [apply H; eauto | | ]; [|auto].

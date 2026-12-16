@@ -4,7 +4,7 @@
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Checker CheckedSubstitution NativeExecution NativeCxxSyntax NativeCxxParser
   NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
-  NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
+  NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelSizes NativeKernelTypes
   NativeKernelBoxes NativeTermIdentity NativeKernelInterface NativeKernelSubstitution.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -18,29 +18,29 @@ Abbreviation of_type name nth := ltac:(function_number "kernel/src/types.cpp" na
 Definition substitution_fails (e : exception_kind) : Prop := e = AllocationFailure \/ e = SubstitutionFailure.
 Definition states (P : prop) (r : rv) : Prop := r = RVal (enc_of_prop P) /\ prop_fits P.
 
-Definition predicate_refines : Prop := forall refuse fuel a b c pos M n,
+Definition predicate_refines : Prop := forall refuse a b c pos M n,
   below n M -> gives M a (enc_of_term c) -> gives M b (VBool pos) -> term_fits c ->
-  pure (kernel refuse fuel (proposition_function "predicate" 0) [a; b]) M n (states (pred c pos)) only_allocation.
+  pure (kernel refuse (proposition_function "predicate" 0) [a; b]) M n (states (pred c pos)) only_allocation.
 Definition induction_body (w : nat) (s : bool) (Q : prop) : option prop :=
   if int_ok w && negb s then Some Q else if Nat.eqb w 0 && s then strip_nat_guard 0 Q else None.
 (* Nothing is claimed of an empty answer, which only refuses the rule. *)
-Definition induction_motive_refines : Prop := forall refuse fuel a b w s Q M n,
+Definition induction_motive_refines : Prop := forall refuse a b w s Q M n,
   below n M -> gives M a (enc_int w (sign_number s)) -> gives M b (enc_of_prop Q) -> fits_width w -> prop_fits Q ->
-  pure (kernel refuse fuel (goal_function "induction_motive" 0) [a; b]) M n
+  pure (kernel refuse (goal_function "induction_motive" 0) [a; b]) M n
     (fun r => exists o, r = RVal (enc_optional_prop o) /\
        match o with Some B => prop_fits B /\ induction_body w s Q = Some B | None => True end) only_allocation.
-Definition induction_base_refines : Prop := forall refuse fuel a b w s B M n,
+Definition induction_base_refines : Prop := forall refuse a b w s B M n,
   below n M -> gives M a (enc_int w (sign_number s)) -> gives M b (enc_of_prop B) -> fits_width w -> prop_fits B ->
-  pure (kernel refuse fuel (goal_function "induction_base" 0) [a; b]) M n (states (pinst (Lit w s 0) 0 B)) substitution_fails.
-Definition induction_step_refines : Prop := forall refuse fuel a b w s B M n,
+  pure (kernel refuse (goal_function "induction_base" 0) [a; b]) M n (states (pinst (Lit w s 0) 0 B)) substitution_fails.
+Definition induction_step_refines : Prop := forall refuse a b w s B M n,
   below n M -> gives M a (enc_int w (sign_number s)) -> gives M b (enc_of_prop B) -> fits_width w -> prop_fits B ->
   int_ok w = true /\ s = false \/ w = 0 /\ s = true ->
-  pure (kernel refuse fuel (goal_function "induction_step" 0) [a; b]) M n
+  pure (kernel refuse (goal_function "induction_step" 0) [a; b]) M n
     (states (if s then nat_ind_step B else ind_step w B)) substitution_fails.
-Definition existential_premise_refines : Prop := forall refuse fuel a b T B P M n,
+Definition existential_premise_refines : Prop := forall refuse a b T B P M n,
   below n M -> gives M a (VObj C_Exists [(F_binder, enc_ty T); (F_body, box (enc_of_prop B))]) -> gives M b (enc_of_prop P) ->
   ty_fits T -> prop_fits B -> prop_fits P ->
-  pure (kernel refuse fuel (goal_function "existential_premise" 0) [a; b]) M n
+  pure (kernel refuse (goal_function "existential_premise" 0) [a; b]) M n
     (states (PAll T (PImp B (pshift 1 0 P)))) substitution_fails.
 
 Lemma inlined_literal : inlined (of_term "Term::literal" 0). Proof. constructor. Qed.
@@ -72,18 +72,18 @@ Proof. intros c pos t p S N. unfold pred. rewrite S, (strip_plain t p N). reflex
 
 Lemma predicate_spec : predicate_refines.
 Proof.
-  intros refuse fuel a b c pos M n B A1 A2 C. enter. bind. unfold pure. run.
-  lazymatch goal with |- wp (repeat _ _ _ _) _ _ (State ((?t, _) :: (?p, _) :: ?N) _) =>
-    eapply (wp_repeat (fun s => exists d pos' q g g' m,
+  intros refuse a b c pos M n B A1 A2 C. enter. bind. unfold pure. run.
+  lazymatch goal with |- wp (repeat _ _ _) _ _ (State ((?t, _) :: (?p, _) :: ?N) _) =>
+    eapply (wp_repeat (fun k s => exists d pos' q g g' m, k = term_size d /\
       s = State ((t, Cell g (VPtr (Some q))) :: (p, Cell g' (VBool pos')) :: N) m /\
-      strip_not c pos = strip_not d pos' /\ fetch M0 q = Some (enc_of_term d) /\ term_fits d /\ S t <= m /\ S p <= m)) end.
-  { eexists c, pos, _, _, _, _. split; [reflexivity|]. repeat split; first [assumption | eassumption | lia]. }
-  intros s (d & pos' & q & g & g' & m & -> & S0 & Fq & Td & Lt & Lp).
+      strip_not c pos = strip_not d pos' /\ fetch M0 q = Some (enc_of_term d) /\ term_fits d /\ S t <= m /\ S p <= m) _ _ _ _ _ (term_size c)) end.
+  { eexists c, pos, _, _, _, _. split; [reflexivity|]. split; [reflexivity|]. repeat split; first [assumption | eassumption | lia]. }
+  intros ? s (d & pos' & q & g & g' & m & -> & -> & S0 & Fq & Td & Lt & Lp).
   destruct (negated d) as [x|] eqn:Nd.
   - (* One more negation. *)
     destruct d as [| | |o w s ts| | | |]; try discriminate. destruct o; try discriminate. destruct ts as [|y [|? ?]]; try discriminate.
     injection Nd as ->. known_bounds. run; try (exfalso; cbn [List.length map op_number] in *; lia).
-    all: eexists x, (negb pos'), _, _, _, _; split; [reflexivity|]; split; [exact S0|]; repeat split; first [assumption | eassumption | lia].
+    all: exists (term_size x); split; [size_tac|]; eexists x, (negb pos'), _, _, _, _; split; [reflexivity|]; split; [reflexivity|]; split; [exact S0|]; repeat split; first [assumption | eassumption | lia].
   - destruct d as [i | w s v | k ts | o w s ts | D i u | D u x | Fl b0 | o U ts].
     4: destruct (Nat.eq_dec (List.length ts) 2) as [T2|T2]; [destruct ts as [|x [|y [|? ?]]]; try discriminate|].
     all: known_bounds; run.
@@ -99,41 +99,42 @@ Definition predicate_rule := rule predicate_spec.
 (* The kernel states a condition it has just built, the term c of the model. *)
 Ltac built := cbn [gives]; rewrite ?enc_term_prim; cbn [map]; rewrite ?enc_term_lit, ?enc_term_var; reflexivity.
 Ltac stating c :=
-  eapply wp_pure; [eapply (predicate_spec _ _ _ _ c true); [below_tac | built | reflexivity | fits_tac] | |];
+  eapply wp_pure; [eapply (predicate_spec _ _ _ c true); [below_tac | built | reflexivity | fits_tac] | |];
   [let P := fresh in intros ? ? ? [-> P]; run_once | intros; run_once].
 
 (* The natural guard and the body behind it. *)
 Definition natural_fact (t : term) : prop := pred (Prim OLe 0 true [Lit 0 true 0; t]) true.
 Lemma natural_fact_fits : forall t, term_fits t -> prop_fits (natural_fact t).
 Proof. intros t T. unfold natural_fact, pred. cbn [strip_not]. fits_tac. Qed.
-Lemma natural_guard_spec : forall refuse fuel a t M n,
+Lemma natural_guard_spec : forall refuse a t M n,
   below n M -> gives M a (enc_of_term t) -> term_fits t ->
-  pure (kernel refuse fuel (goal_function "natural_guard" 0) [a]) M n (states (natural_fact t)) only_allocation.
+  pure (kernel refuse (goal_function "natural_guard" 0) [a]) M n (states (natural_fact t)) only_allocation.
 Proof.
-  intros refuse fuel a t M n B A T. enter. repeat bind. run.
+  intros refuse a t M n B A T. enter. repeat bind. run.
   all: stating (Prim OLe 0 true [Lit 0 true 0; t]).
   all: leave; first [assumption | split; [reflexivity | assumption]].
 Qed.
 #[export] Hint Resolve natural_guard_spec natural_fact_fits : kernel_specs.
-Lemma strip_natural_guard_spec : forall refuse fuel a b Q i M n,
+Lemma strip_natural_guard_spec : forall refuse a b Q i M n,
   below n M -> gives M a (enc_of_prop Q) -> gives M b (V_index i) -> prop_fits Q -> fits_index i ->
-  pure (kernel refuse fuel (goal_function "strip_natural_guard" 0) [a; b]) M n
+  pure (kernel refuse (goal_function "strip_natural_guard" 0) [a; b]) M n
     (fun r => exists o, r = RVal (enc_optional_prop o) /\
        match o with Some B => prop_fits B /\ strip_nat_guard i Q = Some B | None => True end) only_allocation.
 Proof.
-  intros refuse. induction fuel as [|fuel IH]; intros a b Q i M n B A1 A2 HQ I; [exact Logic.I|].
+  intros refuse a b Q i M n B A1 A2 HQ I. bounded (prop_size Q) by j. revert a b Q i M n B A1 A2 HQ I.
+  induction j as [|j IH]; intros a b Q i M n B A1 A2 HQ I Z; [lia|].
   enter. known_bounds. repeat bind. destruct Q as [T x y | T Q | T Q | P Q | P Q | P Q |]; known_bounds.
   all: try solve [run; leave; exists None; split; [reflexivity | exact Logic.I]].
   - (* Another binder: the index of the guarded variable is one more. *)
     run; try solve [leave; exists None; split; [reflexivity | exact Logic.I]].
     numerals. change (2 ^ 32 - 1)%Z with 4294967295%Z in *.
-    eapply wp_pure; [eapply (IH _ _ Q (S i)); [below_tac | gives_tac | cbn [gives]; do 2 f_equal; numerals; lia | assumption | numerals; lia] | |].
+    eapply wp_pure; [eapply (IH _ _ Q (S i)); [below_tac | gives_tac | cbn [gives]; do 2 f_equal; numerals; lia | assumption | numerals; lia | size_tac] | |].
     + intros m r Lm ([Rest|] & -> & Found); [destruct Found as [FR SR] | ]; unfold enc_optional_prop in *; cbn [option_map]; run;
         leave; first [ exists (Some (PAll T Rest)); split; [cbn [enc_optional_prop option_map]; rewrite enc_prop_all; reflexivity |
                          split; [fits_tac | cbn [strip_nat_guard]; rewrite SR; reflexivity]]
                      | exists None; split; [reflexivity | exact Logic.I] ].
     + intros; run.
-  - run; (eapply wp_pure; [eapply (natural_guard_spec _ _ _ (Var i)); [below_tac | built | fits_tac] | intros ? ? ? [-> ?]; run | intros; run]);
+  - run; (eapply wp_pure; [eapply (natural_guard_spec _ _ (Var i)); [below_tac | built | fits_tac] | intros ? ? ? [-> ?]; run | intros; run]);
     change (natural_fact (Var i)) with (nat_guard_at i) in *;
     lazymatch goal with
       | D : ?b = true <-> P = _, E : ?b = true |- returns _ _ _ _ _ =>
@@ -151,23 +152,22 @@ Qed.
 #[export] Hint Resolve strip_natural_guard_spec : kernel_specs.
 
 (* From the goal's own variable, whose index is written 0. *)
-Lemma strip_literal_index : forall refuse fuel a,
-  kernel refuse fuel (goal_function "strip_natural_guard" 0) [a; RVal (VInt (KI 32) 0)] =
-  kernel refuse fuel (goal_function "strip_natural_guard" 0) [a; RVal (V_index 0)].
+Lemma strip_literal_index : forall refuse a,
+  alike refuse (goal_function "strip_natural_guard" 0) [a; RVal (VInt (KI 32) 0)] [a; RVal (V_index 0)].
 Proof. literal_arguments. Qed.
-Lemma strip_from_zero : forall refuse fuel a Q M n,
+Lemma strip_from_zero : forall refuse a Q M n,
   below n M -> gives M a (enc_of_prop Q) -> prop_fits Q ->
-  pure (kernel refuse fuel (goal_function "strip_natural_guard" 0) [a; RVal (VInt (KI 32) 0)]) M n
+  pure (kernel refuse (goal_function "strip_natural_guard" 0) [a; RVal (VInt (KI 32) 0)]) M n
     (fun r => exists o, r = RVal (enc_optional_prop o) /\
        match o with Some B => prop_fits B /\ strip_nat_guard 0 Q = Some B | None => True end) only_allocation.
 Proof.
-  intros refuse fuel a Q M n B A HQ. rewrite strip_literal_index.
+  intros refuse a Q M n B A HQ. eapply pure_alike; [apply strip_literal_index|].
   apply strip_natural_guard_spec; first [assumption | reflexivity | numerals; lia].
 Qed.
 #[export] Hint Resolve strip_from_zero : kernel_specs.
 Lemma induction_motive_spec : induction_motive_refines.
 Proof.
-  intros refuse fuel a b w s Q M n B A1 A2 W HQ. enter. repeat bind. unfold induction_body. destruct s; cbn [sign_number negb] in *.
+  intros refuse a b w s Q M n B A1 A2 W HQ. enter. repeat bind. unfold induction_body. destruct s; cbn [sign_number negb] in *.
   all: run.
   all: unfold machine, unbounded in *; cbn [Nat.ltb Nat.leb Nat.eqb] in *; rewrite ?andb_true_r, ?andb_false_r in *.
   all: try solve [leave; exists None; split; [reflexivity | exact Logic.I]].
@@ -190,13 +190,13 @@ Ltac substituted :=
 (* A proposition is instantiated with the term u, which the kernel has just built. *)
 Ltac placed := cbn [gives]; etransitivity; [fetch_tac | f_equal; symmetry; built].
 Ltac instantiating u :=
-  eapply wp_pure; [eapply (instantiate_outermost_spec _ _ _ _ _ u); [below_tac | gives_tac | first [built | placed] | assumption | fits_tac] | |];
+  eapply wp_pure; [eapply (instantiate_outermost_spec _ _ _ _ u); [below_tac | gives_tac | first [built | placed] | assumption | fits_tac] | |];
   [let O := fresh in let R := fresh in intros ? ? ? (? & O & -> & R); run_once | intros; run_once].
 Ltac substitution_failed := leave; match goal with H : overflows _ _ |- _ => destruct H as [-> | [-> _]]; [left | right]; reflexivity end.
 Ltac failed := solve [leave; first [left; reflexivity | left; assumption | assumption] | substitution_failed].
 Lemma induction_base_spec : induction_base_refines.
 Proof.
-  intros refuse fuel a b w s B M n B0 A1 A2 W HB. enter. repeat bind. run.
+  intros refuse a b w s B M n B0 A1 A2 W HB. enter. repeat bind. run.
   all: try solve [leave; left; reflexivity].
   all: instantiating (Lit w s 0).
   all: try solve [leave; left; reflexivity | substitution_failed].
@@ -210,15 +210,15 @@ Proof. intros w H. unfold highest_value, machine. rewrite H. reflexivity. Qed.
 (* The greatest value of an unsigned type, as a number of its own. *)
 Lemma greatest_unsigned_spec : forall refuse w, fits_width w -> int_ok w = true ->
   exists h, h = max_int w false /\ (0 <= h <= 2 ^ 64 - 1)%Z /\
-    forall fuel a M n, below n M -> gives M a (enc_int w 1) ->
-      pure (kernel refuse fuel (of_type "maximum_value" 0) [a]) M n (yields (V_wide h)) only_allocation.
+    forall a M n, below n M -> gives M a (enc_int w 1) ->
+      pure (kernel refuse (of_type "maximum_value" 0) [a]) M n (yields (V_wide h)) only_allocation.
 Proof.
   intros refuse w W K. exists (highest_value w 1). split; [apply greatest_unsigned, K|]. split; [apply value_bounds|].
   intros. apply maximum_value_spec; assumption.
 Qed.
 Lemma induction_step_spec : induction_step_refines.
 Proof.
-  intros refuse fuel a b w s B M n B0 A1 A2 W HB [[K ->] | [-> ->]]; enter; repeat bind; cbn [sign_number] in *.
+  intros refuse a b w s B M n B0 A1 A2 W HB [[K ->] | [-> ->]]; enter; repeat bind; cbn [sign_number] in *.
   - destruct (greatest_unsigned_spec refuse w W K) as (h & Eh & Bh & Max).
     assert (U : unbounded w 1 = false) by apply andb_false_r.
     run_once.
@@ -230,7 +230,7 @@ Proof.
     all: subst h; substituted; leave; split; [unfold ind_step; rewrite enc_prop_all, !enc_prop_imp; reflexivity | unfold ind_step; fits_tac].
   - assert (U : unbounded 0 0 = true) by reflexivity.
     run_once; try failed.
-    all: try (eapply wp_pure; [eapply (natural_guard_spec _ _ _ (Var 0)); [below_tac | first [built | placed] | fits_tac] | intros ? ? ? [-> ?]; run_once | intros; run_once]; try failed).
+    all: try (eapply wp_pure; [eapply (natural_guard_spec _ _ (Var 0)); [below_tac | first [built | placed] | fits_tac] | intros ? ? ? [-> ?]; run_once | intros; run_once]; try failed).
     all: cbn [filter fst]; run_once; try failed.
     all: try (instantiating (Prim AddWrap 0 true [Var 0; Lit 0 true 1]); try failed).
     all: substituted; leave; split; [unfold nat_ind_step; rewrite enc_prop_all, !enc_prop_imp; reflexivity | unfold nat_ind_step; fits_tac].
@@ -240,7 +240,7 @@ Definition induction_step_rule := rule induction_step_spec.
 
 Lemma existential_premise_spec : existential_premise_refines.
 Proof.
-  intros refuse fuel a b T B P M n B0 A1 A2 HT HB HP. enter. repeat bind. run_once.
+  intros refuse a b T B P M n B0 A1 A2 HT HB HP. enter. repeat bind. run_once.
   all: try failed.
   all: cbn [filter fst]; run_once; try failed.
   all: substituted; leave; split; [rewrite enc_prop_all, enc_prop_imp; reflexivity | fits_tac].

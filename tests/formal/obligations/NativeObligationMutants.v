@@ -32,8 +32,8 @@ Proof. intro H. exact H. Qed.
 Theorem circular_by_call : (forall c, callable c -> ends_well c (run c)) -> forall c, callable c -> ends_well c (run c).
 Proof. intro H. exact H. Qed.
 
-Theorem from_nothing : forall c, callable c -> (forall n, refused c n = negb (refused c n)) -> ends_well c (run c).
-Proof. intros c _ H. specialize (H 0). destruct (refused c 0); discriminate H. Qed.
+Theorem from_nothing : forall c, callable c -> (forall n k, refused c n k = negb (refused c n k)) -> ends_well c (run c).
+Proof. intros c _ H. specialize (H 0 0). destruct (refused c 0 0); discriminate H. Qed.
 Theorem from_contradiction : forall c, callable c -> Refuses = NoVerdict -> ends_well c (run c).
 Proof. intros c _ H. discriminate H. Qed.
 

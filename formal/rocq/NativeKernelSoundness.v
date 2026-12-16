@@ -1,112 +1,112 @@
-(* The public check of the kernel, run from its C++ source, is sound.
+(* The native kernel's obligations, composed from the guarantee of `check`.
 
-   For every allocation behaviour, every depth of the evaluator, every
-   configuration and every object that the arguments' classes can hold: the run
-   has no undefined behaviour, leaves the caller's objects as they were, throws
-   nothing but std::bad_alloc, and returns either a rejection or an Acceptance.
-   An Acceptance carries the proposition that was given and the revision of the
-   context it was checked in, the checker of the model accepts the same
-   evidence for the same proposition, and so the proposition holds in every
-   model of the context's definitions. *)
-From Stdlib Require Import String List ZArith Bool Arith Lia.
-From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Normalize KernelFuel NativeExecution NativeCxxSyntax
-  NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeKernelProgram
-  NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelInterface
-  NativeKernelEvidence NativeKernelSubstitution NativeKernelDescriptions NativeKernelPropositions NativeKernelArithmetic
-  NativeKernelFloatTerms NativeKernelFacts NativeKernelContext NativeKernelLinear NativeKernelCertificate NativeKernelChecker.
+   The run of check from its C++ source, at any depth, ends; it has no
+   undefined behaviour, leaves the caller's objects as they were, throws
+   nothing but std::bad_alloc, and returns a rejection or an Acceptance whose
+   proposition the model accepts on the same evidence. Each obligation of
+   tools/formal/audit/NativeObligations.v follows from that one guarantee. *)
+From Stdlib Require Import List ZArith Bool Arith Lia.
+From CppL Require Import Syntax Semantics Typing Checker Certificate KernelFuel EvidenceReplay NativeExecution
+  NativeKernelObjects NativeCxxValue NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeKernelProgram
+  NativeKernelEncoding NativeKernelInterface NativeKernelDepth NativeKernelRequests KernelEntry NativeObligations.
 Import ListNotations.
-Local Open Scope string_scope.
 Local Open Scope nat_scope.
 
-(* Every promise of NativeKernelInterface, kept by the component it is about. *)
-Definition type_of_proved : type_of_refines :=
-  type_of_spec float_literal_type_spec (float_primitive_type_spec describe_type_spec).
-Definition normalize_proved : normalize_refines :=
-  normalize_spec (normalize_primitive_spec describe_type_spec) normalize_float_primitive_spec.
-Definition arithmetic_system_proved : arithmetic_system_refines :=
-  arithmetic_system_spec type_of_proved normalize_proved shift_proposition_spec (compare_spec describe_type_spec).
-
-(* Contexts. *)
-Definition admitted (ds : list definition) : Prop :=
-  (forall d ps R, signature_of ds d = Some (ps, R) -> ty_ok R = true) /\
-  (forall d ps R b, signature_of ds d = Some (ps, R) -> body_of ds d = Some b ->
-     type_of (signature_of ds) (rev ps) b = Some R).
-Definition formal_context (ds : list definition) (A : admitted ds) : context :=
-  {| c_sig := signature_of ds; c_body := body_of ds; c_sig_ok := proj1 A; c_body_typed := proj2 A |}.
-
-(* What the run of check returns. *)
+(* What an Acceptance of check carries. *)
 Definition accepted (P : prop) (revision : option nat) (v : value) : Prop :=
-  v = VObj C_Acceptance [(F_proposition_, enc_of_prop P); (F_revision_, VShared revision); (F_valid_, VBool true)].
-Definition decided_by_model (ds : list definition) (A : admitted ds) (revision : option nat) (L : core_limits)
-    (P : native_prop) (e : native_evid) (r : rv) : Prop :=
+  v = VObj C_Acceptance [(F_proposition_, enc_of_prop P); (F_revision, VShared revision); (F_valid, VBool true)].
+(* A result the model agrees with: an Acceptance of the goal given, whose
+   evidence the model's checker accepts in every context of the definitions, or
+   a Rejection. *)
+Definition decided (ds : list definition) (revision : option nat) (L : core_limits) (P : native_prop) (e : native_evid)
+    (r : rv) : Prop :=
   (exists v Q k, r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) true v) /\ accepted Q revision v /\
-     prop_of_native P = Some Q /\ evid_of_native e = Some k /\
-     exists l, forall l', l <= l' ->
-       kernel_check_at_normal (formal_context ds A) (S (max_term_depth L)) l' check_certificate Q k = true) \/
+     P = native_of_prop Q /\ e = native_of_evid k /\
+     forall C, context_of ds C -> exists l, forall l', l <= l' ->
+       kernel_check_at_normal C (S (max_term_depth L)) l' check_certificate Q k = true) \/
   (exists v, r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) false v)).
 
-Theorem native_check_refines : forall refuse fuel a b c d ds (A : admitted ds) revision P e L M n,
-  below n M -> context_fits ds -> gives M a (enc_context ds revision) -> gives M b (enc_prop P) -> fits_prop P ->
-  gives M c (enc_evid e) -> fits_evid e -> limits_at M d L ->
-  pure (kernel refuse fuel (check_function "check" 0) [a; b; c; d]) M n (decided_by_model ds A revision L P e) only_allocation.
+(* The guarantee of check.cpp, for arguments given as values or as places. *)
+Definition check_refines : Prop := forall refuse a b c d ds revision P e L M n,
+  below n M -> context_fits ds -> fits_prop P -> fits_evid e -> limits_fit L ->
+  argument_is (State M n) (enc_context ds revision) a -> argument_is (State M n) (enc_prop P) b ->
+  argument_is (State M n) (enc_evid e) c -> argument_is (State M n) (enc_limits L) d ->
+  realizable (enc_context ds revision) -> realizable (enc_prop P) -> realizable (enc_evid e) -> realizable (enc_limits L) ->
+  pure (kernel refuse entry_point [a; b; c; d]) M n (decided ds revision L P e) (refused_request refuse).
+
+Lemma argument_kept : forall s t v r, memory s = memory t -> argument_is s v r -> argument_is t v r.
 Proof.
-  intros refuse fuel a b c d ds A revision P e L M n B Fds G1 G2 FP G3 Fe HL.
-  eapply pure_weaken.
-  - eapply (check_spec type_of_proved normalize_proved shift_proposition_spec instantiate_proposition_spec float_row_spec
-      int_row_spec arithmetic_system_proved); eauto.
-  - intros r [(v & Q & k & -> & HA & HP & He & V & l & K) | (v & -> & _)]; [left | right; eauto].
-    exists v, Q, k. split; [reflexivity|]. split; [exact HA|]. split; [exact HP|]. split; [exact He|].
-    exists l. intros l' Hl. unfold kernel_check_at_normal, kernel_check_with_fuels, formal_context, check. cbn [c_sig c_body].
-    rewrite V. cbn [andb]. apply K, Hl.
-  - auto.
+  intros [M n] [M' n'] v r E A d. specialize (A d). cbn [memory] in E. subst M'.
+  destruct r as [w|p|p]; cbn in *; [injection A as ->; reflexivity| |];
+    unfold load in *; cbn [memory] in *; destruct (fetch M p) as [[]|]; try discriminate; injection A as ->; reflexivity.
 Qed.
 
-(* Soundness: what an Acceptance carries holds in every model. *)
-Theorem native_check_sound : forall refuse fuel a b c d ds (A : admitted ds) revision P e L M n (I : model (formal_context ds A)),
-  below n M -> context_fits ds -> gives M a (enc_context ds revision) -> gives M b (enc_prop P) -> fits_prop P ->
-  gives M c (enc_evid e) -> fits_evid e -> limits_at M d L ->
-  pure (kernel refuse fuel (check_function "check" 0) [a; b; c; d]) M n
-    (fun r => (exists v Q, r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) true v) /\ accepted Q revision v /\
-                 prop_of_native P = Some Q /\ holds (m_carrier _ I) (m_interp _ I) [] Q) \/
-              (exists v, r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) false v))) only_allocation.
-Proof.
-  intros. eapply pure_weaken; [eapply (native_check_refines _ _ _ _ _ _ _ A); eassumption | | auto].
-  intros r [(v & Q & k & -> & HA & HP & _ & l & K) | R]; [left | right; exact R].
-  exists v, Q. split; [reflexivity|]. split; [exact HA|]. split; [exact HP|].
-  exact (@kernel_check_at_normal_sound (formal_context ds A) I (S (max_term_depth L)) l check_certificate
-    check_certificate_sound Q k (K l (le_n l))).
-Qed.
+Lemma verdict_accepted : forall Q revision v T U, accepted Q revision v ->
+  verdict_of (RVal (VExp T U true v)) = Publishes (enc_of_prop Q).
+Proof. intros Q revision v T U ->. reflexivity. Qed.
 
-(* The same about a run from an empty store, written out: the outcomes a run
-   can have, and nothing about the logic it was proved with. *)
-Theorem native_kernel_sound : forall refuse fuel ds (A : admitted ds) revision P e L (I : model (formal_context ds A)),
-  context_fits ds -> fits_prop P -> fits_evid e -> limits_fit L ->
-  match kernel refuse fuel (check_function "check" 0)
-          [RVal (enc_context ds revision); RVal (enc_prop P); RVal (enc_evid e); RVal (enc_limits L)] (State [] 0) with
-  | None => True
-  | Some (Returned t (RVal (VExp _ _ true v))) =>
-      memory t = [] /\ exists Q, prop_of_native P = Some Q /\ accepted Q revision v /\ holds (m_carrier _ I) (m_interp _ I) [] Q
-  | Some (Returned t (RVal (VExp _ _ false _))) => memory t = []
-  | Some (Raised t e) => memory t = [] /\ e = AllocationFailure
-  | _ => False
+Section Composition.
+
+Hypothesis check_ok : check_refines.
+
+Lemma run_ends : forall c, callable c -> exists o,
+  ends (kernel (refused c) entry_point [context_argument c; goal_argument c; evidence_argument c; limits_argument c])
+    (before c) o /\
+  match o with
+  | Returned t r => memory t = memory (before c) /\ decided (definitions c) (revision c) (limits c) (goal c) (evidence c) r
+  | Raised t x => memory t = memory (before c) /\ refused_request (refused c) x
+  | Undefined | Terminated => False
   end.
 Proof.
-  intros refuse fuel ds A revision P e L I Fds FP Fe FL.
-  pose proof (native_check_sound refuse fuel (RVal (enc_context ds revision)) (RVal (enc_prop P)) (RVal (enc_evid e))
-    (RVal (enc_limits L)) ds A revision P e L [] 0 I (below_nil 0) Fds eq_refl eq_refl FP eq_refl Fe (conj FL eq_refl)) as H.
-  unfold pure, wp in H. destruct (kernel _ _ _ _ _) as [[t r | t x | |]|]; try exact H.
-  - destruct H as (HM & _ & [(v & Q & -> & HA & HP & HH) | (v & ->)]); [split; [exact HM | eauto] | exact HM].
-  - destruct H as (HM & _ & HE). split; [exact HM | exact HE].
+  intros c (B & Fds & Ctx & FP & Fe & FL & A1 & A2 & A3 & A4 & R1 & R2 & R3 & R4). destruct c as [refuse dep [M n] ds rev C P e L a b cv dv].
+  cbn [refused depth before definitions revision model_context goal evidence limits context_argument goal_argument
+    evidence_argument limits_argument memory next] in *.
+  destruct (check_ok refuse a b cv dv ds rev P e L M n B Fds FP Fe FL A1 A2 A3 A4 R1 R2 R3 R4) as [o [R H]].
+  exists o. split; [exact R|]. destruct o as [t r|t x| |]; try exact H; destruct H as (HM & _ & H); auto.
 Qed.
 
-(* No run accepts False. *)
-Corollary native_kernel_consistent : forall refuse fuel ds (A : admitted ds) revision e L (I : model (formal_context ds A)) t T U v,
-  context_fits ds -> fits_evid e -> limits_fit L ->
-  kernel refuse fuel (check_function "check" 0)
-    [RVal (enc_context ds revision); RVal (enc_prop NFalse); RVal (enc_evid e); RVal (enc_limits L)] (State [] 0)
-  <> Some (Returned t (RVal (VExp T U true v))).
+Theorem kernel_refines : native_kernel_refinement.
 Proof.
-  intros refuse fuel ds A revision e L I t T U v Fds Fe FL E.
-  pose proof (native_kernel_sound refuse fuel ds A revision NFalse e L I Fds Logic.I Fe FL) as H. rewrite E in H.
-  destruct H as (_ & Q & HP & _ & HH). injection HP as <-. exact HH.
+  intros c Hc. destruct (run_ends c Hc) as [o [[N R] H]]. unfold run.
+  set (args := [context_argument c; goal_argument c; evidence_argument c; limits_argument c]) in *.
+  destruct (kernel (refused c) entry_point args (depth c) (before c)) as [o'|] eqn:E; [|exact I].
+  assert (o' = o) as ->.
+  { pose proof (kernel_deeper _ _ _ _ _ (Nat.max (depth c) N) _ (Nat.le_max_l _ _) E) as E'.
+    rewrite (R (Nat.max (depth c) N) (Nat.le_max_r _ _)) in E'. injection E' as ->. reflexivity. }
+  pose proof Hc as (_ & _ & Ctx & _ & _ & _ & _ & A2 & A3 & _).
+  destruct o as [t r|t x| |]; try contradiction; cbn [ends_well].
+  - destruct H as [HM [(v & Q & k & -> & HA & HP & He & K) | (v & ->)]].
+    + rewrite (verdict_accepted _ _ _ _ _ HA). split; [split|].
+      * rewrite HP. reflexivity.
+      * exists Q. split; [exact HP|]. destruct (K _ Ctx) as [l Kl]. exists k, (S (max_term_depth (limits c))), l.
+        split; [exact He | exact (Kl l (le_n l))].
+      * split; eapply argument_kept; [symmetry; exact HM | exact A2 | symmetry; exact HM | exact A3].
+    + cbn [verdict_of]. split; [exact I|].
+      split; eapply argument_kept; [symmetry; exact HM | exact A2 | symmetry; exact HM | exact A3].
+  - destruct H as [_ [-> R']]. exact R'.
 Qed.
+
+Theorem kernel_terminates : native_kernel_terminates.
+Proof.
+  intros c Hc. destruct (run_ends c Hc) as [o [[N R] _]]. exists N. intros more.
+  rewrite (R (N + more) ltac:(lia)). discriminate.
+Qed.
+
+Theorem kernel_sound : native_kernel_soundness.
+Proof. exact (refinement_suffices kernel_refines). Qed.
+
+Lemma enc_prop_false : forall X, enc_prop X = enc_prop NFalse -> X = NFalse.
+Proof. intros [] E; cbn in E; try discriminate; reflexivity. Qed.
+Lemma native_false : forall P, native_of_prop P = NFalse -> P = PFalse.
+Proof. intros [] E; cbn in E; try discriminate; reflexivity. Qed.
+
+Theorem kernel_consistent : native_kernel_consistent.
+Proof.
+  intros c after r published Hc Run V [I] E. pose proof (kernel_refines c Hc) as W.
+  rewrite Run in W. cbn [ends_well] in W. rewrite V in W. destruct W as [[Same [P [Goal _]]] _].
+  destruct (kernel_sound c after r published Hc Run V) as [Q [HQ Hold]].
+  rewrite HQ in E. unfold enc_of_prop in E.
+  pose proof (native_false Q (enc_prop_false _ E)) as ->. exact (Hold I).
+Qed.
+
+End Composition.

@@ -4,7 +4,7 @@
    against it. *)
 From Stdlib Require Import ZArith List String Bool Arith Lia Sorting.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
-  NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxHeap NativeCxxHeapLogic
+  NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxDepth NativeCxxHeap NativeCxxHeapLogic NativeCxxHeapDepth
   NativeKernelFrameBuffer.
 Import ListNotations.
 Local Open Scope exec_scope.
@@ -30,9 +30,22 @@ Definition s_height := Eval vm_compute in kernel_sym "height".
 Definition s_position := Eval vm_compute in kernel_sym "node_".
 
 (* OrderedTable<Key, Value, Less> for key type tk, value type tv and Less{} = less. *)
-Definition table_run (refuse : nat -> bool) (tk tv : rty) (less : precedes) : nat -> positive -> list rv -> exec rv :=
+Definition table_run (refuse : nat -> nat -> bool) (tk tv : rty) (less : precedes) : positive -> list rv -> exec rv :=
   heap_run kernel_program kernel_names kernel_layout refuse [("Key"%string, tk); ("Value"%string, tv)] 1 less
     kernel_functions.
+(* Less{} reaches at a larger depth what it reaches at a smaller one. *)
+Definition steady (less : precedes) : Prop :=
+  forall near far, near <= far -> forall a b, follows (fun _ => True) near far (less a b) (less a b).
+(* A member function runs as its body, for a steady Less{} in the context. *)
+Ltac table_enter i :=
+  unfold table_run; match goal with S : steady ?less |- _ =>
+    eapply (wp_heap_enter kernel_program kernel_names kernel_layout _ _ _ less S kernel_functions i) end;
+  [vm_compute; reflexivity|].
+(* The same with the body c, a constant defined as Eval vm_compute in function_of i. *)
+Ltac table_enter_as i c :=
+  unfold table_run; match goal with S : steady ?less |- _ =>
+    apply (wp_heap_enter kernel_program kernel_names kernel_layout _ _ _ less S kernel_functions i c) end;
+  [vm_compute; reflexivity|].
 
 #[local] Arguments wp : simpl never.
 #[local] Arguments chain : simpl never.
@@ -83,6 +96,12 @@ Fixpoint nodes_in (M : heap) (parent : option nat) (t : tree) : Prop :=
 Fixpoint cells (t : tree) : list nat := match t with Leaf => [] | Branch l a _ _ _ r => cells l ++ a :: cells r end.
 Fixpoint rows (t : tree) : list (value * value) :=
   match t with Leaf => [] | Branch l _ k v _ r => rows l ++ (k, v) :: rows r end.
+(* The levels of nodes in a tree: the depth delete needs. *)
+Fixpoint levels (t : tree) : nat := match t with Leaf => 0 | Branch l _ _ _ _ r => S (Nat.max (levels l) (levels r)) end.
+Lemma levels_left : forall l a k v h r, levels l < levels (Branch l a k v h r).
+Proof. intros. cbn [levels]. lia. Qed.
+Lemma levels_right : forall l a k v h r, levels r < levels (Branch l a k v h r).
+Proof. intros. cbn [levels]. lia. Qed.
 Definition depth (t : tree) : Z := match t with Leaf => 0 | Branch _ _ _ _ h _ => h end.
 Fixpoint balanced (t : tree) : Prop :=
   match t with
@@ -94,7 +113,7 @@ Fixpoint balanced (t : tree) : Prop :=
 (* Less{} decides a strict weak order ltb on the keys of dom, which are live values, without effects. *)
 Record strict_weak (dom : value -> Prop) (less : precedes) (ltb : value -> value -> bool) : Prop := {
   order_proper : forall x, dom x -> proper x = true;
-  order_pure : forall x y s, dom x -> dom y -> less x y s = Some (Returned s (ltb x y));
+  order_pure : forall x y s, dom x -> dom y -> ends (less x y) s (Returned s (ltb x y));
   order_irreflexive : forall x, dom x -> ltb x x = false;
   order_transitive : forall x y z, dom x -> dom y -> dom z -> ltb x y = true -> ltb y z = true -> ltb x z = true;
   order_incomparable : forall x y z, dom x -> dom y -> dom z ->
@@ -110,30 +129,30 @@ Record table_holds (dom : value -> Prop) (ltb : value -> value -> bool) (M : hea
   table_balanced : balanced t }.
 
 (* empty(): whether the root owns no node. *)
-Theorem table_empty_spec : forall refuse tk tv less fuel M n a t dom ltb,
+Theorem table_empty_spec : forall refuse tk tv less, steady less -> forall M n a t dom ltb,
   table_holds dom ltb M a t ->
-  wp (table_run refuse tk tv less fuel tb_empty [RLoc (at_cell a)])
+  wp (table_run refuse tk tv less tb_empty [RLoc (at_cell a)])
      (fun s r => s = State M n /\ r = RVal (VBool match t with Leaf => true | Branch _ _ _ _ _ _ => false end))
      (fun _ _ => False) (State M n).
 Proof.
-  intros refuse tk tv less fuel M n a t dom ltb H. destruct fuel as [|fuel]; [exact I|].
+  intros refuse tk tv less St M n a t dom ltb H.
   destruct (table_object _ _ _ _ _ H) as [g L].
-  unfold table_run. rewrite heap_run_step. function_body tb_empty. cbn. go.
+  table_enter tb_empty. cbn. go.
   unfold htruth. cbn. go. unfold truthy. destruct t as [|l b k v h r]; cbn; go; apply wp_hinto_value; cbn; go; auto.
 Qed.
 
 (* height(n): the recorded height of the node n owns, or 0. *)
-Theorem table_height_spec : forall refuse tk tv less fuel M n q t parent,
+Theorem table_height_spec : forall refuse tk tv less, steady less -> forall M n q t parent,
   fetch M q = Some (owner_of t) -> nodes_in M parent t -> (0 <= depth t < 2 ^ 31)%Z ->
-  wp (table_run refuse tk tv less fuel tb_height [RLoc q])
+  wp (table_run refuse tk tv less tb_height [RLoc q])
      (fun s r => s = State M n /\ r = RVal (VInt (KI 32) (depth t))) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse tk tv less fuel M n q t parent F N D. destruct fuel as [|fuel]; [exact I|].
-  unfold table_run. rewrite heap_run_step. function_body tb_height. cbn. go.
+  intros refuse tk tv less St M n q t parent F N D.
+  table_enter tb_height. cbn. go.
   unfold htruth. cbn. go. destruct t as [|l b k v h r]; (eapply wp_load; [exact F | reflexivity |]); unfold truthy; cbn; go.
-  - apply wp_hinto_value. cbn. go. auto.
+  - try apply wp_hinto_value. cbn. go. auto.
   - destruct N as [[g L] _]. eapply wp_load; [exact F | reflexivity |]. cbn. go.
-    unfold pointed. cbn. go. apply wp_copy_any. unfold copied. cbn. go. apply wp_hinto_value. cbn. go.
+    unfold pointed. cbn. go. try (apply wp_copy_any; unfold copied; cbn); go. try apply wp_hinto_value. cbn. go.
     rewrite convert_in_kind by (apply in_range; cbn in D |- *; lia). auto.
 Qed.
 
@@ -146,27 +165,27 @@ Lemma depth_word : forall t, balanced t -> (0 <= depth t < 2 ^ 31)%Z.
 Proof. intros t B. split; [exact (depth_nonneg t B)|]. destruct t; [cbn; lia | destruct B as [_ [_ [_ [_ Hh]]]]; exact Hh]. Qed.
 
 (* tree_height(): height(root_). *)
-Theorem table_tree_height_spec : forall refuse tk tv less fuel M n a t dom ltb,
+Theorem table_tree_height_spec : forall refuse tk tv less, steady less -> forall M n a t dom ltb,
   table_holds dom ltb M a t ->
-  wp (table_run refuse tk tv less fuel tb_tree_height [RLoc (at_cell a)])
+  wp (table_run refuse tk tv less tb_tree_height [RLoc (at_cell a)])
      (fun s r => s = State M n /\ r = RVal (VInt (KI 32) (depth t))) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse tk tv less fuel M n a t dom ltb H. destruct fuel as [|fuel]; [exact I|].
+  intros refuse tk tv less St M n a t dom ltb H.
   destruct (table_object _ _ _ _ _ H) as [g L]. pose proof (table_nodes _ _ _ _ _ H) as N.
   pose proof (depth_word _ (table_balanced _ _ _ _ _ H)) as D.
-  unfold table_run. rewrite heap_run_step. function_body tb_tree_height. cbn. go. resolve_calls. cbn.
-  eapply wp_mono; [exact (table_height_spec refuse tk tv less fuel M n (member (at_cell a) s_root) t None
+  table_enter tb_tree_height. cbn. go. resolve_calls. cbn.
+  eapply wp_mono; [exact (table_height_spec refuse tk tv less St M n (member (at_cell a) s_root) t None
                             ltac:(rewrite (fetch_field _ _ _ _ _ _ L); reflexivity) N D) | | intros ? ? []].
-  intros s r [-> ->]. go. apply wp_hinto_value. cbn. go. rewrite convert_in_kind by (apply in_range; cbn in D |- *; lia). auto.
+  intros s r [-> ->]. go. try apply wp_hinto_value. cbn. go. rewrite convert_in_kind by (apply in_range; cbn in D |- *; lia). auto.
 Qed.
 
 (* const_iterator(n): the iterator at n. *)
-Theorem table_iterator_spec : forall refuse tk tv less fuel M n o,
-  wp (table_run refuse tk tv less fuel tb_iterator [RVal (VPtr o)])
+Theorem table_iterator_spec : forall refuse tk tv less, steady less -> forall M n o,
+  wp (table_run refuse tk tv less tb_iterator [RVal (VPtr o)])
      (fun s r => memory s = M /\ r = RVal (VObj s_iterator [(s_position, VPtr o)])) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse tk tv less fuel M n o. destruct fuel as [|fuel]; [exact I|].
-  unfold table_run. rewrite heap_run_step. function_body tb_iterator. cbn. go.
+  intros refuse tk tv less St M n o.
+  table_enter tb_iterator. cbn. go.
   apply wp_cell. cbn. go.
   eapply wp_hinto_pointer; [fetch_tac|]. cbn. go.
   eapply wp_store; [eapply assign_field; [look; reflexivity | reflexivity]|].
@@ -175,14 +194,14 @@ Proof.
 Qed.
 
 (* end(): the iterator past the last row. *)
-Theorem table_end_spec : forall refuse tk tv less fuel M n a,
-  wp (table_run refuse tk tv less fuel tb_end [RLoc (at_cell a)])
+Theorem table_end_spec : forall refuse tk tv less, steady less -> forall M n a,
+  wp (table_run refuse tk tv less tb_end [RLoc (at_cell a)])
      (fun s r => memory s = M /\ r = RVal (VObj s_iterator [(s_position, VPtr None)])) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse tk tv less fuel M n a. destruct fuel as [|fuel]; [exact I|].
-  unfold table_run. rewrite heap_run_step. function_body tb_end. cbn. go. resolve_calls. cbn.
-  eapply wp_mono; [exact (table_iterator_spec refuse tk tv less fuel M n None) | | intros ? ? []].
-  intros [M1 n1] r [E ->]. cbn in E. subst M1. go. apply wp_hinto_value. cbn. go. auto.
+  intros refuse tk tv less St M n a.
+  table_enter tb_end. cbn. go. resolve_calls. cbn.
+  eapply wp_mono; [exact (table_iterator_spec refuse tk tv less St M n None) | | intros ? ? []].
+  intros [M1 n1] r [E ->]. cbn in E. subst M1. go. try apply wp_hinto_value. cbn. go. auto.
 Qed.
 
 (* const_iterator(n) from a pointer held in q. *)
@@ -192,13 +211,13 @@ Proof.
   exact (lookup_below _ _ _ _ B E).
 Qed.
 
-Theorem table_iterator_at_spec : forall refuse tk tv less fuel M n q o,
+Theorem table_iterator_at_spec : forall refuse tk tv less, steady less -> forall M n q o,
   fetch M q = Some (VPtr o) -> below n M ->
-  wp (table_run refuse tk tv less fuel tb_iterator [RLoc q])
+  wp (table_run refuse tk tv less tb_iterator [RLoc q])
      (fun s r => memory s = M /\ r = RVal (VObj s_iterator [(s_position, VPtr o)])) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse tk tv less fuel M n q o F B. pose proof (fetch_below _ _ _ _ B F) as Bq. destruct fuel as [|fuel]; [exact I|].
-  unfold table_run. rewrite heap_run_step. function_body tb_iterator. cbn. go.
+  intros refuse tk tv less St M n q o F B. pose proof (fetch_below _ _ _ _ B F) as Bq.
+  table_enter tb_iterator. cbn. go.
   apply wp_cell. cbn. go.
   eapply wp_hinto_pointer; [rewrite fetch_cons_other by lia; exact F|]. cbn. go.
   eapply wp_hinto_pointer; [fetch_tac|]. cbn. go.
@@ -226,10 +245,10 @@ Proof.
 Qed.
 Lemma wp_less : forall dom less ltb x y (Q : state -> bool -> Prop) E s,
   strict_weak dom less ltb -> dom x -> dom y -> Q s (ltb x y) -> wp (less x y) Q E s.
-Proof. intros. unfold wp. rewrite (order_pure _ _ _ H x y s H0 H1). exact H2. Qed.
-Lemma wp_hassign_pointer_value : forall layout refuse fuel M p v o M' (Q : state -> rv -> Prop) E n,
+Proof. intros. exists (Returned s (ltb x y)). split; [exact (order_pure _ _ _ H x y s H0 H1) | exact H2]. Qed.
+Lemma wp_hassign_pointer_value : forall layout refuse M p v o M' (Q : state -> rv -> Prop) E n,
   fetch M p = Some (VPtr o) -> assign false M p (VPtr v) = Some M' ->
-  Q (State M' n) (RLoc p) -> wp (hassign layout refuse fuel p (RVal (VPtr v))) Q E (State M n).
+  Q (State M' n) (RLoc p) -> wp (hassign layout refuse p (RVal (VPtr v))) Q E (State M n).
 Proof.
   intros. unfold hassign, hobtain, obtain. apply wp_chain_ret. apply wp_chain. eapply wp_peek; [exact H |].
   cbv beta iota. apply wp_chain. eapply wp_store_pointer; [exact H | exact H0 |]. apply wp_ret. exact H1.
@@ -248,24 +267,24 @@ Ltac tgo1 :=
   end.
 Ltac tgo := repeat (tgo1; cbn).
 
-Theorem table_find_search : forall refuse tk tv less fuel M n a t dom ltb q x,
+Theorem table_find_search : forall refuse tk tv less, steady less -> forall M n a t dom ltb q x,
   strict_weak dom less ltb -> table_holds dom ltb M a t -> fetch M q = Some x -> dom x -> below n M ->
-  wp (table_run refuse tk tv less fuel tb_find [RLoc (at_cell a); RLoc q])
+  wp (table_run refuse tk tv less tb_find [RLoc (at_cell a); RLoc q])
      (fun s r => memory s = M /\ r = RVal (VObj s_iterator [(s_position, VPtr (option_map at_cell (search ltb x t)))]))
      (fun _ _ => False) (State M n).
 Proof.
-  intros refuse tk tv less fuel M n a t dom ltb q x SW H F Dx B. pose proof (fetch_below _ _ _ _ B F) as Bq.
-  destruct fuel as [|fuel]; [exact I|].
+  intros refuse tk tv less St M n a t dom ltb q x SW H F Dx B. pose proof (fetch_below _ _ _ _ B F) as Bq.
+ 
   destruct (table_object _ _ _ _ _ H) as [g L].
-  unfold table_run. rewrite heap_run_step. function_body tb_find. cbn. tgo.
+  table_enter tb_find. cbn. tgo.
   eapply wp_get; [rewrite (fetch_field _ _ _ _ _ _ L); reflexivity |]. cbn. tgo.
-  apply wp_repeat with (I := fun s => exists u par, s = State ((n, Cell 0 (VPtr (option_map at_cell (top u)))) :: M) (S n) /\
+  apply wp_repeat with (k := levels t) (I := fun k s => exists u par, k = levels u /\ s = State ((n, Cell 0 (VPtr (option_map at_cell (top u)))) :: M) (S n) /\
      nodes_in M par u /\ Forall (fun row => dom (fst row)) (rows u) /\ search ltb x u = search ltb x t).
-  - exists t, None. split; [reflexivity|]. split; [exact (table_nodes _ _ _ _ _ H)|].
+  - exists t, None. split; [reflexivity|]. split; [reflexivity|]. split; [exact (table_nodes _ _ _ _ _ H)|].
     split; [exact (table_keys _ _ _ _ _ H) | reflexivity].
-  - intros s [u [par [-> [Nu [Ku Su]]]]]. tgo. destruct u as [|l c k v h r]; cbn; tgo.
+  - intros k s [u [par [-> [-> [Nu [Ku Su]]]]]]. tgo. destruct u as [|l c k v h r]; cbn; tgo.
     + cbn in Su. resolve_calls. cbn.
-      eapply wp_mono; [exact (table_end_spec refuse tk tv less fuel _ (S n) a) | | intros ? ? []].
+      eapply wp_mono; [exact (table_end_spec refuse tk tv less St _ (S n) a) | | intros ? ? []].
       intros [M1 n1] r [E ->]. cbn in E. subst M1. tgo. apply wp_hinto_value. cbn. tgo.
       split; [reflexivity|]. tgo. cbn. split; [reflexivity|]. rewrite <- Su. reflexivity.
     + assert (Dk : dom k) by (rewrite Forall_forall in Ku; apply (Ku (k, v)); cbn; apply in_or_app; right; left; reflexivity).
@@ -278,20 +297,20 @@ Proof.
       destruct (ltb x k) eqn:E1; cbn; tgo.
       * eapply (wp_get _ _ _ _ _ _ l); [fetch_tac |]. cbn. tgo.
         eapply wp_hassign_pointer_value; [fetch_tac | apply assign_cell_here |]. cbn. tgo.
-        exists l, (Some c). split; [reflexivity|]. split; [exact Nl|]. split; [exact Kl|]. rewrite <- Su; cbn; rewrite ?E1; reflexivity.
+        exists (levels l). split; [lia|]. exists l, (Some c). split; [reflexivity|]. split; [reflexivity|]. split; [exact Nl|]. split; [exact Kl|]. rewrite <- Su; cbn; rewrite ?E1; reflexivity.
       * eapply wp_load; [fetch_tac | exact (order_proper _ _ _ SW k Dk) |]. cbn. tgo.
         eapply wp_load; [cbn [memory]; rewrite fetch_cons_other by lia; exact F | exact (order_proper _ _ _ SW x Dx) |]. cbn. tgo.
         eapply (wp_less dom); [exact SW | exact Dk | exact Dx |]. cbn. tgo.
         destruct (ltb k x) eqn:E2; cbn; tgo.
         -- eapply (wp_get _ _ _ _ _ _ r); [fetch_tac |]. cbn. tgo.
            eapply wp_hassign_pointer_value; [fetch_tac | apply assign_cell_here |]. cbn. tgo.
-           exists r, (Some c). split; [reflexivity|]. split; [exact Nr|]. split; [exact Kr'|]. rewrite <- Su; cbn; rewrite ?E1, ?E2; reflexivity.
+           exists (levels r). split; [lia|]. exists r, (Some c). split; [reflexivity|]. split; [reflexivity|]. split; [exact Nr|]. split; [exact Kr'|]. rewrite <- Su; cbn; rewrite ?E1, ?E2; reflexivity.
         -- resolve_calls. cbn.
            assert (Fn : fetch ((n, Cell 0 (VPtr (Some (at_cell c)))) :: M) (at_cell n) = Some (VPtr (Some (at_cell c))))
              by fetch_tac.
            assert (Bn : below (S n) ((n, Cell 0 (VPtr (Some (at_cell c)))) :: M))
              by (apply below_cons; [eapply below_later; [exact B | lia] | lia]).
-           eapply wp_mono; [exact (table_iterator_at_spec refuse tk tv less fuel _ (S n) _ _ Fn Bn) | | intros ? ? []].
+           eapply wp_mono; [exact (table_iterator_at_spec refuse tk tv less St _ (S n) _ _ Fn Bn) | | intros ? ? []].
            intros [M1 n1] r0 [E ->]. cbn in E. subst M1. tgo. apply wp_hinto_value. cbn. tgo.
            split; [reflexivity|]. tgo. split; [reflexivity|]. rewrite <- Su; cbn; rewrite ?E1, ?E2; reflexivity.
 Qed.
@@ -304,13 +323,21 @@ Fixpoint locate (ltb : value -> value -> bool) (x : value) (rs : list (value * v
   end.
 Definition before (ltb : value -> value -> bool) (a b : value * value) : Prop := ltb (fst a) (fst b) = true.
 
-Lemma position_locate : forall dom less ltb x rs i s, strict_weak dom less ltb -> dom x ->
-  Forall (fun row => dom (fst row)) rs -> position less x rs i s = Some (Returned s (locate ltb x rs i)).
+Lemma wp_position : forall dom less ltb x rs i s, strict_weak dom less ltb -> dom x ->
+  Forall (fun row => dom (fst row)) rs ->
+  wp (position less x rs i) (fun t r => t = s /\ r = locate ltb x rs i) (fun _ _ => False) s.
 Proof.
-  intros dom less ltb x rs. induction rs as [|[k v] rs IH]; intros i s SW Dx D; [reflexivity|].
-  inversion D as [|? ? Dk D']; subst. cbn in Dk. cbn [position locate]. unfold chain.
-  rewrite (order_pure _ _ _ SW k x s Dk Dx). destruct (ltb k x); [exact (IH (S i) s SW Dx D')|].
-  rewrite (order_pure _ _ _ SW x k s Dx Dk). reflexivity.
+  intros dom less ltb x rs. induction rs as [|[k v] rs IH]; intros i s SW Dx D; [apply wp_ret; split; reflexivity|].
+  inversion D as [|? ? Dk D']; subst. cbn in Dk. cbn [position locate].
+  apply wp_chain. eapply (wp_less dom); [exact SW | exact Dk | exact Dx |]. destruct (ltb k x); [exact (IH (S i) s SW Dx D')|].
+  apply wp_chain. eapply (wp_less dom); [exact SW | exact Dx | exact Dk |]. apply wp_ret. split; reflexivity.
+Qed.
+Lemma position_locate : forall dom less ltb x rs i s, strict_weak dom less ltb -> dom x ->
+  Forall (fun row => dom (fst row)) rs -> ends (position less x rs i) s (Returned s (locate ltb x rs i)).
+Proof.
+  intros dom less ltb x rs i s SW Dx D.
+  destruct (wp_position dom less ltb x rs i s SW Dx D) as [[t r| | |] [R H]]; try contradiction.
+  destruct H as [-> ->]. exact R.
 Qed.
 
 Lemma order_asymmetric : forall dom less ltb a b, strict_weak dom less ltb -> dom a -> dom b ->
@@ -409,23 +436,23 @@ Proof.
 Qed.
 
 (* find(key) is map_find on the rows: the node of the row at the key's position, else end(). *)
-Theorem table_find_spec : forall refuse tk tv less fuel M n a t dom ltb q x,
+Theorem table_find_spec : forall refuse tk tv less, steady less -> forall M n a t dom ltb q x,
   strict_weak dom less ltb -> table_holds dom ltb M a t -> fetch M q = Some x -> dom x -> below n M ->
-  wp (table_run refuse tk tv less fuel tb_find [RLoc (at_cell a); RLoc q])
+  wp (table_run refuse tk tv less tb_find [RLoc (at_cell a); RLoc q])
      (fun s r => memory s = M /\ forall s0, exists i found,
-        position less x (rows t) 0 s0 = Some (Returned s0 (i, found)) /\
+        ends (position less x (rows t) 0) s0 (Returned s0 (i, found)) /\
         r = RVal (VObj s_iterator [(s_position, VPtr (if found then option_map at_cell (nth_error (cells t) i) else None))]))
      (fun _ _ => False) (State M n).
 Proof.
-  intros refuse tk tv less fuel M n a t dom ltb q x SW H F Dx B.
-  eapply wp_mono; [exact (table_find_search refuse tk tv less fuel M n a t dom ltb q x SW H F Dx B) | | auto].
+  intros refuse tk tv less St M n a t dom ltb q x SW H F Dx B.
+  eapply wp_mono; [exact (table_find_search refuse tk tv less St M n a t dom ltb q x SW H F Dx B) | | auto].
   intros s r [Ms ->]. split; [exact Ms|]. intros s0.
   pose proof (table_keys _ _ _ _ _ H) as D.
   pose proof (search_locate dom less ltb x t 0 SW Dx D (sorted_strongly _ _ _ _ SW D (table_sorted _ _ _ _ _ H))) as E.
-  rewrite (position_locate dom less ltb x (rows t) 0 s0 SW Dx D).
+  pose proof (position_locate dom less ltb x (rows t) 0 s0 SW Dx D) as Ps.
   destruct (search ltb x t) as [c|].
-  - destruct E as [m [Lm Nm]]. exists m, true. rewrite Lm. split; [reflexivity|]. rewrite Nm. reflexivity.
-  - destruct (locate ltb x (rows t) 0) as [i found] eqn:El. cbn in E. subst found. exists i, false. split; reflexivity.
+  - destruct E as [m [Lm Nm]]. exists m, true. rewrite Lm in Ps. split; [exact Ps|]. rewrite Nm. reflexivity.
+  - destruct (locate ltb x (rows t) 0) as [i found] eqn:El. cbn in E. subst found. exists i, false. split; [exact Ps | reflexivity].
 Qed.
 
 (* The cells left when the nodes of t are freed in the order ~Node runs: right, left, then the node. *)
@@ -465,14 +492,16 @@ Proof. intros d v H. destruct v; try (destruct d; reflexivity). exfalso. eapply 
 Lemma delete_none : forall d, delete d (VUniq None) = ret tt.
 Proof. destruct d; reflexivity. Qed.
 
-(* Destroying a unique_ptr to the tree, as ~OrderedTable does with root_, frees each node once and nothing else. *)
-Theorem delete_tree_spec : forall t d M n parent (Q : state -> unit -> Prop) E,
-  nodes_in M parent t -> NoDup (cells t) -> Q (State (dropped t M) n) tt ->
+(* Deleting at a depth past the tree's levels frees each node once and nothing else. *)
+Lemma delete_tree_at : forall t d M n parent (Q : state -> unit -> Prop) E,
+  levels t <= d -> nodes_in M parent t -> NoDup (cells t) -> Q (State (dropped t M) n) tt ->
   wp (delete d (owner_of t)) Q E (State M n).
 Proof.
-  induction t as [|l IHl a k v h r IHr]; intros d M n parent Q E N U HQ.
+  induction t as [|l IHl a k v h r IHr]; intros d M n parent Q E Lv N U HQ.
   - cbn [owner_of]. rewrite delete_none. apply wp_ret. exact HQ.
-  - destruct d as [|d]; [exact I|]. destruct N as [[g L] [Nl Nr]]. cbn [cells] in U.
+  - destruct d as [|d]; [cbn [levels] in Lv; lia|]. cbn [levels] in Lv.
+    assert (Lvl : levels l <= d) by lia. assert (Lvr : levels r <= d) by lia.
+    destruct N as [[g L] [Nl Nr]]. cbn [cells] in U.
     pose proof (NoDup_remove_1 _ _ _ U) as U'. pose proof (NoDup_remove_2 _ _ _ U) as Na. rewrite in_app_iff in Na.
     pose proof (nodup_app_left _ _ U') as Ul. pose proof (nodup_app_right _ _ U') as Ur.
     change (owner_of (Branch l a k v h r)) with (VUniq (Some (VPtr (Some (Place a None []))))).
@@ -480,19 +509,33 @@ Proof.
     unfold node. cbn [rev app].
     rewrite (delete_plain d (VInt (KI 32) h)), (delete_plain d (VPtr (option_map at_cell parent))),
       (delete_plain d (VPair k v)) by (intros ? ?; discriminate).
-    go. eapply (IHr d M n (Some a)); [exact Nr | exact Ur |]. go.
-    eapply (IHl d (dropped r M) n (Some a)); [| exact Ul |].
+    go. eapply (IHr d M n (Some a)); [exact Lvr | exact Nr | exact Ur |]. go.
+    eapply (IHl d (dropped r M) n (Some a)); [exact Lvl | | exact Ul |].
     { eapply nodes_in_frame; [|exact Nl]. intros c I. apply lookup_dropped_other. exact (nodup_app_apart _ _ _ U' I). }
     go. eapply wp_free_drop; [| exact HQ].
     rewrite lookup_dropped_other by (intros I; apply Na; left; exact I).
     rewrite lookup_dropped_other by (intros I; apply Na; right; exact I). exact L.
+Qed.
+(* Destroying a unique_ptr to the tree, as ~OrderedTable does with root_, frees each node once and nothing else. *)
+Theorem delete_tree_spec : forall t M n parent (Q : state -> unit -> Prop) E,
+  nodes_in M parent t -> NoDup (cells t) -> Q (State (dropped t M) n) tt ->
+  wp (deleting (owner_of t)) Q E (State M n).
+Proof.
+  intros t M n parent Q E N U HQ.
+  destruct (delete_tree_at t (levels t) M n parent Q E (le_n _) N U HQ) as [o [[m R] H]].
+  exists o. split; [|exact H]. exists (Nat.max (levels t) m). intros d L. unfold deleting.
+  pose proof (follows_delete_at (fun _ => True) d d (le_n d) (levels t) d (owner_of t) ltac:(lia) (State M n)) as F.
+  rewrite (R d ltac:(lia)) in F. destruct o; [exact F | exact (proj1 F) | exact F | exact F].
 Qed.
 
 Definition tb_move_assign := Eval vm_compute in kernel_named table_file "detail::OrderedTable::operator=" 1.
 
 Lemma wp_compare_cells : forall refuse a b (Q : state -> value -> Prop) E s,
   Q s (VBool (negb (Nat.eqb a b))) -> wp (binary refuse BNe (VPtr (Some (at_cell a))) (VPtr (Some (at_cell b)))) Q E s.
-Proof. intros. unfold wp, binary, chain, equality, ret, same_place, at_cell. cbn. rewrite andb_true_r. exact H. Qed.
+Proof.
+  intros. apply (wp_now _ _ s (VBool (negb (Nat.eqb a b)))); [|exact H]. intros d.
+  unfold binary, chain, equality, ret, same_place, at_cell. cbn. rewrite andb_true_r. reflexivity.
+Qed.
 Lemma wp_this : forall P N fs call a (Q : state -> rv -> Prop) E s,
   Q s (RLoc (at_cell a)) -> wp (dereference_heap P N fs call (RVal (VPtr (Some (at_cell a))))) Q E s.
 Proof. intros. unfold dereference_heap. apply wp_chain_ret. cbn. apply wp_chain. apply wp_pointed_cell. apply wp_ret. exact H. Qed.
@@ -505,11 +548,11 @@ Definition moved_table (M : heap) (a ga b gb : nat) (t u : tree) : heap :=
 Definition owned (t : tree) : option value := match t with Leaf => None | Branch _ a _ _ _ _ => Some (VPtr (Some (at_cell a))) end.
 Lemma owner_owned : forall t, owner_of t = VUniq (owned t).
 Proof. destruct t; reflexivity. Qed.
-Lemma wp_hassign_owner_move : forall layout refuse fuel M p q v old M1 M2 (Q : state -> rv -> Prop) E n,
+Lemma wp_hassign_owner_move : forall layout refuse M p q v old M1 M2 (Q : state -> rv -> Prop) E n,
   fetch M q = Some (VUniq v) -> assign false M q (VUniq None) = Some M1 ->
   fetch M1 p = Some (VUniq old) -> assign false M1 p (VUniq v) = Some M2 ->
-  wp (delete fuel (VUniq old)) (fun s _ => Q s (RLoc p)) E (State M2 n) ->
-  wp (hassign layout refuse fuel p (RMove q)) Q E (State M n).
+  wp (deleting (VUniq old)) (fun s _ => Q s (RLoc p)) E (State M2 n) ->
+  wp (hassign layout refuse p (RMove q)) Q E (State M n).
 Proof.
   intros. unfold hassign, hobtain. apply wp_chain. apply wp_chain. eapply wp_load; [exact H | reflexivity |]. cbn.
   apply wp_chain. eapply wp_store; [exact H0 |]. apply wp_ret. apply wp_chain. eapply wp_peek; [exact H1 |]. cbn.
@@ -517,17 +560,17 @@ Proof.
   intros s x Hs. apply wp_ret. exact Hs.
 Qed.
 
-Theorem table_move_assign_spec : forall refuse tk tv less fuel M n a b t u dom ltb,
+Theorem table_move_assign_spec : forall refuse tk tv less, steady less -> forall M n a b t u dom ltb,
   table_holds dom ltb M a t -> table_holds dom ltb M b u -> a <> b -> ~ In b (cells t) -> below n M ->
-  wp (table_run refuse tk tv less fuel tb_move_assign [RLoc (at_cell a); RMove (at_cell b)])
+  wp (table_run refuse tk tv less tb_move_assign [RLoc (at_cell a); RMove (at_cell b)])
      (fun s r => r = RLoc (at_cell a) /\ exists ga gb,
         lookup a M = Some (Cell ga (VObj s_table [(s_root, owner_of t)])) /\
         lookup b M = Some (Cell gb (VObj s_table [(s_root, owner_of u)])) /\ memory s = moved_table M a ga b gb t u)
      (fun _ _ => False) (State M n).
 Proof.
-  intros refuse tk tv less fuel M n a b t u dom ltb Ha Hb D Bt B. destruct fuel as [|fuel]; [exact I|].
+  intros refuse tk tv less St M n a b t u dom ltb Ha Hb D Bt B.
   destruct (table_object _ _ _ _ _ Ha) as [ga La]. destruct (table_object _ _ _ _ _ Hb) as [gb Lb].
-  unfold table_run. rewrite heap_run_step. function_body tb_move_assign. cbn. tgo.
+  table_enter tb_move_assign. cbn. tgo.
   apply wp_compare_cells. rewrite (proj2 (Nat.eqb_neq a b) D). cbn. tgo.
   pose proof (table_owned _ _ _ _ _ Ha) as Ua. inversion Ua as [|? ? Na Ut]; subst.
   rewrite owner_owned in La, Lb.
@@ -537,22 +580,22 @@ Proof.
   - cbn [memory]. unfold fetch. cbn [root path version at_cell member]. rewrite lookup_update_other by exact D.
     rewrite La. reflexivity.
   - eapply assign_field; [rewrite lookup_update_other by exact D; exact La | reflexivity].
-  - rewrite <- owner_owned. eapply (delete_tree_spec t fuel _ n None); [| exact Ut |].
+  - rewrite <- owner_owned. eapply (delete_tree_spec t _ n None); [| exact Ut |].
     + eapply nodes_in_frame; [| exact (table_nodes _ _ _ _ _ Ha)]. intros c I.
       rewrite !lookup_update_other by (intros ->; contradiction). reflexivity.
     + cbn. tgo. apply wp_this. tgo. split; [reflexivity|]. exists ga, gb.
       rewrite <- !owner_owned in La, Lb |- *. split; [exact La|]. split; [exact Lb | reflexivity].
 Qed.
 (* After the move this table holds the other's rows and the other is empty. *)
-Corollary table_move_assign_keeps : forall refuse tk tv less fuel M n a b t u dom ltb,
+Corollary table_move_assign_keeps : forall refuse tk tv less, steady less -> forall M n a b t u dom ltb,
   table_holds dom ltb M a t -> table_holds dom ltb M b u -> a <> b -> ~ In b (cells t) -> ~ In a (cells u) ->
   (forall c, In c (cells t) -> ~ In c (cells u)) -> below n M ->
-  wp (table_run refuse tk tv less fuel tb_move_assign [RLoc (at_cell a); RMove (at_cell b)])
+  wp (table_run refuse tk tv less tb_move_assign [RLoc (at_cell a); RMove (at_cell b)])
      (fun s r => r = RLoc (at_cell a) /\ table_holds dom ltb (memory s) a u /\ table_holds dom ltb (memory s) b Leaf)
      (fun _ _ => False) (State M n).
 Proof.
-  intros refuse tk tv less fuel M n a b t u dom ltb Ha Hb D Bt Au Apart B.
-  eapply wp_mono; [exact (table_move_assign_spec refuse tk tv less fuel M n a b t u dom ltb Ha Hb D Bt B) | | auto].
+  intros refuse tk tv less St M n a b t u dom ltb Ha Hb D Bt Au Apart B.
+  eapply wp_mono; [exact (table_move_assign_spec refuse tk tv less St M n a b t u dom ltb Ha Hb D Bt B) | | auto].
   intros s r [R [ga [gb [La [Lb Ms]]]]]. split; [exact R|]. rewrite Ms. unfold moved_table.
   pose proof (table_owned _ _ _ _ _ Ha) as Ua. inversion Ua as [|? ? Na _]; subst.
   pose proof (table_owned _ _ _ _ _ Hb) as Ub. inversion Ub as [|? ? Nb Uu]; subst.
@@ -595,7 +638,7 @@ Lemma wp_hinto_pointer_move : forall layout refuse M q o (Q : state -> value -> 
   fetch M q = Some (VPtr o) -> Q (State M n) (VPtr o) -> wp (hinto layout refuse RPtr (RMove q)) Q E (State M n).
 Proof.
   intros. unfold hinto, hobtain. apply wp_chain. apply wp_chain. eapply wp_load; [exact H | reflexivity |]. cbn.
-  unfold obtain. apply wp_chain. eapply wp_load; [exact H | reflexivity |]. cbn. apply wp_ret. exact H0.
+  unfold obtain. apply wp_chain. eapply wp_load; [exact H | reflexivity |]. cbn. apply wp_ret. first [exact H0 | (eapply wp_of_option; [reflexivity | exact H0]) | (unfold initialize; cbn; exact H0)].
 Qed.
 Ltac tgo1' :=
   lazymatch goal with
@@ -607,41 +650,42 @@ Ltac tgo1' :=
 Ltac tgo' := repeat (tgo1'; cbn).
 
 (* first(n): the leftmost node below n. *)
-Theorem table_first_spec : forall refuse tk tv less fuel M n t parent,
+Theorem table_first_spec : forall refuse tk tv less, steady less -> forall M n t parent,
   nodes_in M parent t -> below n M ->
-  wp (table_run refuse tk tv less fuel tb_first [RVal (VPtr (option_map at_cell (top t)))])
+  wp (table_run refuse tk tv less tb_first [RVal (VPtr (option_map at_cell (top t)))])
      (fun s r => memory s = M /\ r = RVal (VPtr (option_map at_cell (leftmost t)))) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse tk tv less fuel M n t parent N B. destruct fuel as [|fuel]; [exact I|].
-  unfold table_run. rewrite heap_run_step. function_body tb_first. cbn. tgo'.
-  apply wp_repeat with (I := fun s => exists u p, s = State ((n, Cell 0 (VPtr (option_map at_cell (top u)))) :: M) (S n) /\
+  intros refuse tk tv less St M n t parent N B.
+  table_enter tb_first. cbn. tgo'.
+  apply wp_repeat with (k := levels t) (I := fun k s => exists u p, k = levels u /\ s = State ((n, Cell 0 (VPtr (option_map at_cell (top u)))) :: M) (S n) /\
      nodes_in M p u /\ leftmost u = leftmost t /\ (u = Leaf -> t = Leaf)).
   - exists t, parent. repeat split; auto.
-  - intros s [u [p [-> [Nu [Lu Eu]]]]]. tgo'. destruct u as [|l c k v h r]; cbn; tgo'.
+  - intros k s [u [p [-> [-> [Nu [Lu Eu]]]]]]. tgo'. destruct u as [|l c k v h r]; cbn; tgo'.
     + rewrite (Eu eq_refl). split; [reflexivity|]. tgo'. cbn. split; reflexivity.
     + destruct Nu as [[gc Lc] [Nl Nr]]. assert (Cn : c < n) by exact (lookup_below _ _ _ _ B Lc).
       destruct l as [|l' c' k' v' h' r']; cbn; tgo'.
       * split; [reflexivity|]. split; [reflexivity|]. rewrite <- Lu. reflexivity.
       * eapply (wp_get _ _ _ _ _ _ (Branch l' c' k' v' h' r')); [fetch_tac |]. cbn. tgo'.
         eapply wp_hassign_pointer_value; [fetch_tac | apply assign_cell_here |]. cbn. tgo'.
-        exists (Branch l' c' k' v' h' r'), (Some c). split; [reflexivity|]. split; [exact Nl|].
+        exists (levels (Branch l' c' k' v' h' r')). split; [pose proof (levels_left (Branch l' c' k' v' h' r') c k v h r) as Lv; cbn [levels] in Lv |- *; exact Lv|].
+        exists (Branch l' c' k' v' h' r'), (Some c). split; [reflexivity|]. split; [reflexivity|]. split; [exact Nl|].
         split; [exact Lu | discriminate].
 Qed.
 
 (* begin(): the iterator at the first row, end() when there is none. *)
-Theorem table_begin_spec : forall refuse tk tv less fuel M n a t dom ltb,
+Theorem table_begin_spec : forall refuse tk tv less, steady less -> forall M n a t dom ltb,
   table_holds dom ltb M a t -> below n M ->
-  wp (table_run refuse tk tv less fuel tb_begin [RLoc (at_cell a)])
+  wp (table_run refuse tk tv less tb_begin [RLoc (at_cell a)])
      (fun s r => memory s = M /\ r = RVal (VObj s_iterator [(s_position, VPtr (option_map at_cell (nth_error (cells t) 0)))]))
      (fun _ _ => False) (State M n).
 Proof.
-  intros refuse tk tv less fuel M n a t dom ltb H B. destruct fuel as [|fuel]; [exact I|].
+  intros refuse tk tv less St M n a t dom ltb H B.
   destruct (table_object _ _ _ _ _ H) as [g L].
-  unfold table_run. rewrite heap_run_step. function_body tb_begin. cbn. tgo'.
+  table_enter tb_begin. cbn. tgo'.
   eapply wp_get; [rewrite (fetch_field _ _ _ _ _ _ L); reflexivity |]. cbn. tgo'. resolve_calls. cbn.
-  eapply wp_mono; [exact (table_first_spec refuse tk tv less fuel M n t None (table_nodes _ _ _ _ _ H) B) | | intros ? ? []].
+  eapply wp_mono; [exact (table_first_spec refuse tk tv less St M n t None (table_nodes _ _ _ _ _ H) B) | | intros ? ? []].
   intros [M1 n1] r [E ->]. cbn in E. subst M1. tgo'. resolve_calls. cbn.
-  eapply wp_mono; [exact (table_iterator_spec refuse tk tv less fuel M n1 _) | | intros ? ? []].
+  eapply wp_mono; [exact (table_iterator_spec refuse tk tv less St M n1 _) | | intros ? ? []].
   intros [M2 n2] r [E ->]. cbn in E. subst M2. tgo'. apply wp_hinto_value. cbn. tgo'.
   split; [reflexivity|]. rewrite leftmost_first. reflexivity.
 Qed.
@@ -649,14 +693,14 @@ Qed.
 Definition tb_deref := Eval vm_compute in table_function "detail::OrderedTable::const_iterator::operator*".
 
 (* *it: the row of the node it is at. *)
-Theorem table_deref_spec : forall refuse tk tv less fuel M n q c g k v l r p h,
+Theorem table_deref_spec : forall refuse tk tv less, steady less -> forall M n q c g k v l r p h,
   fetch M q = Some (VObj s_iterator [(s_position, VPtr (Some (at_cell c)))]) ->
   lookup c M = Some (Cell g (node k v l r p h)) ->
-  wp (table_run refuse tk tv less fuel tb_deref [RLoc q])
+  wp (table_run refuse tk tv less tb_deref [RLoc q])
      (fun s x => memory s = M /\ x = RLoc (member (at_cell c) s_row)) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse tk tv less fuel M n q c g k v l r p h F L. destruct fuel as [|fuel]; [exact I|].
-  unfold table_run. rewrite heap_run_step. function_body tb_deref. cbn. tgo'.
+  intros refuse tk tv less St M n q c g k v l r p h F L.
+  table_enter tb_deref. cbn. tgo'.
   eapply wp_htruth_pointer; [eapply fetch_member; [exact F | reflexivity] |]. cbn. tgo'.
   eapply wp_load; [eapply fetch_member; [exact F | reflexivity] | reflexivity |]. cbn. tgo'.
   split; reflexivity.

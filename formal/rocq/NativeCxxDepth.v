@@ -1,23 +1,31 @@
 (* Two facts about every run of NativeCxxSemantics, whatever the program does:
-   a run that ended with some fuel ends the same way with more, and a run that
-   ends in bad_alloc had an allocation refused, unless the program throws
-   bad_alloc itself. *)
+   a run that ended at some depth ends the same way at every larger one, and
+   every exception it lets out is `allowed`: for any predicate that allows
+   bad_alloc where the allocator refuses and everything other than bad_alloc,
+   as long as the program does not throw bad_alloc itself. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
-From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic
   NativeCxxInduction.
 Import ListNotations.
 Local Open Scope exec_scope.
 
-Section Runs.
-Variable refuse : nat -> bool.
+Create HintDb runs discriminated.
+#[export] Hint Constants Opaque : runs.
 
-Definition honest (e : exception_kind) : Prop := e = AllocationFailure -> exists n, refuse n = true.
-(* Where m ended, m' ends in the same way. *)
+Section Runs.
+Variable refuse : nat -> nat -> bool.
+Variable allowed : exception_kind -> Prop.
+Hypothesis refusal : forall n k, refuse n k = true \/ (max_elements <= Z.of_nat k)%Z -> allowed AllocationFailure.
+Hypothesis others : forall e, e <> AllocationFailure -> allowed e.
+Variables near far : nat.
+Hypothesis nearer : near <= far.
+
+(* Where m ended at the one depth, m' ends in the same way at the other. *)
 Definition follows {A} (m m' : exec A) : Prop := forall s,
-  match m s with
+  match m near s with
   | None => True
-  | Some (Raised t e) => m' s = Some (Raised t e) /\ honest e
-  | Some o => m' s = Some o
+  | Some (Raised t e) => m' far s = Some (Raised t e) /\ allowed e
+  | Some o => m' far s = Some o
   end.
 
 Lemma follows_ret : forall A (a : A), follows (ret a) (ret a).
@@ -26,22 +34,22 @@ Lemma follows_undefined : forall A, follows (A := A) undefined undefined.
 Proof. intros A s. reflexivity. Qed.
 Lemma follows_diverge : forall A (m : exec A), follows diverge m.
 Proof. intros A m s. exact I. Qed.
-Lemma follows_raise : forall A e, honest e -> follows (A := A) (raise e) (raise e).
+Lemma follows_raise : forall A e, allowed e -> follows (A := A) (raise e) (raise e).
 Proof. intros A e H s. split; [reflexivity | exact H]. Qed.
 Lemma follows_chain : forall A B (m m' : exec A) (k k' : A -> exec B),
   follows m m' -> (forall a, follows (k a) (k' a)) -> follows (chain m k) (chain m' k').
 Proof.
-  intros A B m m' k k' H K s. unfold chain. specialize (H s). destruct (m s) as [[t a|t e| |]|]; [|destruct H as [-> H]| | |exact I].
+  intros A B m m' k k' H K s. unfold chain. specialize (H s). destruct (m near s) as [[t a|t e| |]|]; [|destruct H as [-> H]| | |exact I].
   - rewrite H. apply K.
   - split; [reflexivity | exact H].
   - rewrite H. reflexivity.
   - rewrite H. reflexivity.
 Qed.
 Lemma follows_catching : forall A (m m' : exec A) h h',
-  follows m m' -> (forall e, honest e -> match h e, h' e with Some k, Some k' => follows k k' | None, None => True | _, _ => False end) ->
+  follows m m' -> (forall e, allowed e -> match h e, h' e with Some k, Some k' => follows k k' | None, None => True | _, _ => False end) ->
   follows (catching m h) (catching m' h').
 Proof.
-  intros A m m' h h' H K s. unfold catching. specialize (H s). destruct (m s) as [[t a|t e| |]|]; [|destruct H as [-> H]| | |exact I].
+  intros A m m' h h' H K s. unfold catching. specialize (H s). destruct (m near s) as [[t a|t e| |]|]; [|destruct H as [-> H]| | |exact I].
   - rewrite H. reflexivity.
   - specialize (K e H). destruct (h e) as [k|], (h' e) as [k'|]; try contradiction; [apply K | split; [reflexivity | exact H]].
   - rewrite H. reflexivity.
@@ -49,13 +57,13 @@ Proof.
 Qed.
 Lemma follows_quiet : forall A (m m' : exec A), follows m m' -> follows (quiet m) (quiet m').
 Proof.
-  intros A m m' H s. unfold quiet. specialize (H s). destruct (m s) as [[t a|t e| |]|]; [|destruct H as [-> H]| | |exact I];
+  intros A m m' H s. unfold quiet. specialize (H s). destruct (m near s) as [[t a|t e| |]|]; [|destruct H as [-> H]| | |exact I];
     try rewrite H; reflexivity.
 Qed.
 Lemma follows_cell : forall A v (k k' : place -> exec A), (forall p, follows (k p) (k' p)) -> follows (with_cell v k) (with_cell v k').
 Proof.
   intros A v k k' K s. unfold with_cell. specialize (K (at_cell (next s)) (State ((next s, Cell 0 v) :: memory s) (S (next s)))).
-  destruct (k _ _) as [[t a|t e| |]|]; [|destruct K as [-> K]| | |exact I].
+  destruct (k _ _ _) as [[t a|t e| |]|]; [|destruct K as [-> K]| | |exact I].
   - rewrite K. destruct (release (next s) t); reflexivity.
   - destruct (release (next s) t); [split; [reflexivity | exact K] | reflexivity].
   - rewrite K. reflexivity.
@@ -63,40 +71,46 @@ Proof.
 Qed.
 Lemma follows_destroying : forall A d d' (m m' : exec A), follows d d' -> follows m m' -> follows (destroying d m) (destroying d' m').
 Proof.
-  intros A d d' m m' D H s. unfold destroying. specialize (H s). destruct (m s) as [[t a|t e| |]|]; [|destruct H as [-> H]| | |exact I].
-  - rewrite H. specialize (D t). destruct (d t) as [[u b|u f| |]|]; [|destruct D as [-> D]| | |exact I]; try rewrite D; reflexivity.
-  - specialize (D t). destruct (d t) as [[u b|u f| |]|]; [|destruct D as [-> D]| | |exact I]; try rewrite D;
+  intros A d d' m m' D H s. unfold destroying. specialize (H s). destruct (m near s) as [[t a|t e| |]|]; [|destruct H as [-> H]| | |exact I].
+  - rewrite H. specialize (D t). destruct (d near t) as [[u b|u f| |]|]; [|destruct D as [-> D]| | |exact I]; try rewrite D; reflexivity.
+  - specialize (D t). destruct (d near t) as [[u b|u f| |]|]; [|destruct D as [-> D]| | |exact I]; try rewrite D;
       first [split; [reflexivity | exact H] | reflexivity].
   - rewrite H. reflexivity.
   - rewrite H. reflexivity.
 Qed.
 
 (* Operations on the store alone never throw. *)
-Lemma follows_plain : forall A (m : exec A), (forall s, match m s with Some (Raised _ _) => False | _ => True end) -> follows m m.
-Proof. intros A m H s. specialize (H s). destruct (m s) as [[t a|t e| |]|]; first [reflexivity | contradiction | exact I]. Qed.
+Lemma follows_plain : forall A (m : exec A), (forall n s, match m n s with Some (Raised _ _) => False | _ => True end) -> (forall n n' s, m n s = m n' s) -> follows m m.
+Proof.
+  intros A m H C s. specialize (H near s). rewrite (C far near s).
+  destruct (m near s) as [[t a|t e| |]|]; first [reflexivity | contradiction | exact I].
+Qed.
 Lemma follows_load : forall p, follows (load p) (load p).
-Proof. intros p. apply follows_plain. intros s. unfold load. destruct (fetch (memory s) p) as [[]|]; exact I. Qed.
+Proof. intros p. apply follows_plain; [|reflexivity]. intros n s. unfold load. destruct (fetch (memory s) p) as [[]|]; exact I. Qed.
 Lemma follows_peek : forall p, follows (peek p) (peek p).
-Proof. intros p. apply follows_plain. intros s. unfold peek. destruct (fetch (memory s) p); exact I. Qed.
+Proof. intros p. apply follows_plain; [|reflexivity]. intros n s. unfold peek. destruct (fetch (memory s) p); exact I. Qed.
 Lemma follows_store : forall b p v, follows (store b p v) (store b p v).
-Proof. intros b p v. apply follows_plain. intros s. unfold store. destruct (assign b (memory s) p v); exact I. Qed.
+Proof. intros b p v. apply follows_plain; [|reflexivity]. intros n s. unfold store. destruct (assign b (memory s) p v); exact I. Qed.
 Lemma follows_part : forall p i, follows (part p i) (part p i).
-Proof. intros p i. apply follows_plain. intros s. unfold part. destruct (lookup (root p) (memory s)) as [c|]; [destruct (current p c)|]; exact I. Qed.
+Proof. intros p i. apply follows_plain; [|reflexivity]. intros n s. unfold part. destruct (lookup (root p) (memory s)) as [c|]; [destruct (current p c)|]; exact I. Qed.
 Lemma follows_anchor : forall p, follows (anchor p) (anchor p).
-Proof. intros p. apply follows_plain. intros s. unfold anchor. destruct (lookup (root p) (memory s)) as [c|]; [destruct (current p c)|]; exact I. Qed.
+Proof. intros p. apply follows_plain; [|reflexivity]. intros n s. unfold anchor. destruct (lookup (root p) (memory s)) as [c|]; [destruct (current p c)|]; exact I. Qed.
 Lemma follows_allocate : follows (allocate refuse) (allocate refuse).
 Proof.
-  intros s. unfold allocate. destruct (refuse (next s)) eqn:R; [|reflexivity].
-  split; [reflexivity | intros _; exists (next s); exact R].
+  intros s. unfold allocate. destruct (refuse (next s) 0) eqn:R; [|reflexivity].
+  split; [reflexivity | apply (refusal (next s) 0); left; exact R].
+Qed.
+Lemma follows_grow : forall k, follows (grow refuse k) (grow refuse k).
+Proof.
+  intros k s. unfold grow. destruct (refuse (next s) k || negb (Z.ltb (Z.of_nat k) max_elements)) eqn:R; [|reflexivity].
+  split; [reflexivity|]. apply (refusal (next s) k). apply orb_prop in R as [R|R]; [left; exact R | right].
+  apply negb_true_iff, Z.ltb_ge in R. exact R.
 Qed.
 Lemma follows_make_shared : follows (make_shared refuse) (make_shared refuse).
-Proof. apply follows_chain; [apply follows_allocate|]. intros _. apply follows_plain. intros s. exact I. Qed.
-Lemma honest_other : forall e, e <> AllocationFailure -> honest e.
-Proof. intros e N H. contradiction. Qed.
+Proof. apply follows_chain; [apply follows_allocate|]. intros _. apply follows_plain; [|reflexivity]. intros n s. exact I. Qed.
 
-Create HintDb runs.
 Hint Resolve follows_ret follows_undefined follows_diverge follows_load follows_peek follows_store follows_part follows_anchor
-  follows_allocate follows_make_shared : runs.
+  follows_allocate follows_grow follows_make_shared : runs.
 
 (* One step towards the parts of two runs of the same shape. *)
 Ltac follow_step :=
@@ -104,7 +118,7 @@ Ltac follow_step :=
   | |- forall _, _ => intro
   | |- follows (chain _ _) (chain _ _) => apply follows_chain
   | |- follows (with_cell _ _) (with_cell _ _) => apply follows_cell
-  | |- follows (raise _) (raise _) => apply follows_raise; first [assumption | apply honest_other; discriminate]
+  | |- follows (raise _) (raise _) => apply follows_raise; first [assumption | apply others; discriminate]
   | |- follows (let _ := ?x in _) _ => cbv zeta
   | |- follows (match ?x with _ => _ end) (match ?x with _ => _ end) => destruct x
   | |- follows (?f ?x) (?f' ?x) => first [solve [eauto 3 with runs] | fail]
@@ -114,8 +128,6 @@ Ltac follow := repeat (cbv beta iota zeta; first [assumption | solve [eauto 2 wi
 
 Lemma follows_of_option : forall A (o : option A), follows (of_option o) (of_option o).
 Proof. intros A o. unfold of_option. follow. Qed.
-Lemma follows_grow : forall n, follows (grow refuse n) (grow refuse n).
-Proof. intros n. unfold grow. follow. Qed.
 Lemma follows_read : forall r, follows (read r) (read r).
 Proof. intros r. unfold read. follow. Qed.
 Lemma follows_located : forall A r (k k' : place -> exec A), (forall p, follows (k p) (k' p)) -> follows (located r k) (located r k').
@@ -255,13 +267,26 @@ Hint Resolve follows_elements follows_members_of : runs.
 (* Control. *)
 Lemma follows_then : forall m m' k k', follows m m' -> follows k k' -> follows (then_ m k) (then_ m' k').
 Proof. intros m m' k k' H K. unfold then_. apply follows_chain; [exact H|]. follow. Qed.
-Lemma follows_repeat : forall fuel fuel' c c' b b' t t', fuel <= fuel' -> follows c c' -> follows b b' -> follows t t' ->
-  follows (repeat fuel c b t) (repeat fuel' c' b' t').
+Lemma follows_turns : forall turns turns' c c' b b' t t', turns <= turns' -> follows c c' -> follows b b' -> follows t t' ->
+  follows (repeat_at turns c b t) (repeat_at turns' c' b' t').
 Proof.
-  induction fuel as [|fuel IH]; intros [|fuel'] c c' b b' t t' L C B T; cbn [repeat]; try apply follows_diverge; [lia|].
+  induction turns as [|turns IH]; intros [|turns'] c c' b b' t t' L C B T; cbn [repeat_at]; try apply follows_diverge; [lia|].
   apply follows_chain; [exact C|]. intros []; [|follow]. apply follows_chain; [exact B|].
   intros []; try solve [follow]; (apply follows_chain; [exact T | intros _; apply IH; auto; lia]).
 Qed.
+Lemma follows_repeat : forall c c' b b' t t', follows c c' -> follows b b' -> follows t t' -> follows (repeat c b t) (repeat c' b' t').
+Proof. intros c c' b b' t t' C B T s. exact (follows_turns near far c c' b b' t t' nearer C B T s). Qed.
+Lemma follows_unrolled : forall (run run' : (list rv -> exec rv) -> list rv -> exec rv) n n' args, n <= n' ->
+  (forall self self', (forall args, follows (self args) (self' args)) -> forall args, follows (run self args) (run' self' args)) ->
+  follows (unrolled n run args) (unrolled n' run' args).
+Proof.
+  intros run run' n n' args L R. revert n' args L. induction n as [|n IH]; intros [|n'] args L; cbn [unrolled]; try apply follows_diverge; [lia|].
+  apply R. intros bs. apply IH. lia.
+Qed.
+Lemma follows_recursive : forall (run run' : (list rv -> exec rv) -> list rv -> exec rv) args,
+  (forall self self', (forall args, follows (self args) (self' args)) -> forall args, follows (run self args) (run' self' args)) ->
+  follows (recursive run args) (recursive run' args).
+Proof. intros run run' args R s. exact (follows_unrolled run run' near far args nearer R s). Qed.
 Lemma follows_for_each : forall ps b b', (forall p, follows (b p) (b' p)) -> follows (for_each ps b) (for_each ps b').
 Proof.
   intros ps b b' B. induction ps as [|p ps IH]; cbn [for_each]; [follow|]. apply follows_chain; [apply B|]. follow.
@@ -286,3 +311,39 @@ Qed.
 
 End Library.
 End Runs.
+
+(* One step towards the parts of two runs of the same shape. *)
+Ltac follow_step :=
+  lazymatch goal with
+  | |- forall _, _ => intro
+  | |- follows _ _ _ (chain _ _) (chain _ _) => apply follows_chain
+  | |- follows _ _ _ (with_cell _ _) (with_cell _ _) => apply follows_cell
+  | |- follows _ _ _ (raise _) (raise _) => apply follows_raise; first [assumption | match goal with O : forall e, e <> AllocationFailure -> _ |- _ => apply O; discriminate end]
+  | |- follows _ _ _ (let _ := ?x in _) _ => cbv zeta
+  | |- follows _ _ _ (match ?x with _ => _ end) (match ?x with _ => _ end) => destruct x
+  | |- follows _ _ _ (?f ?x) (?f' ?x) => first [solve [eauto 3 with runs] | fail]
+  | |- _ => solve [eauto 3 with runs]
+  end.
+Ltac follow := repeat (cbv beta iota zeta; first [assumption | solve [eauto 2 with runs] | follow_step]).
+#[export] Hint Resolve follows_ret follows_undefined follows_diverge follows_load follows_peek follows_store follows_part
+  follows_anchor follows_allocate follows_make_shared follows_of_option follows_grow follows_read follows_copy follows_obtain
+  follows_initialize follows_into follows_store_converted follows_assign_from follows_truthy follows_integer follows_order_int
+  follows_equality follows_binary follows_compound follows_prefix_unary follows_cast follows_pointee follows_subscript
+  follows_holds follows_get_if follows_get_alternative follows_position follows_as_map follows_iterator orders_natural
+  follows_map_emplace follows_map_subscript follows_map_find follows_map_erase follows_observe follows_call_method
+  follows_to_string follows_make_unique follows_ordering follows_bit_width follows_limit_max follows_extremum
+  follows_overflowing follows_swap follows_elements follows_members_of : runs.
+
+(* A function that is passed to itself ends when its body does, on a self that
+   is the function. The body has to answer alike however deep its calls go. *)
+Definition uniform (body : (list rv -> exec rv) -> list rv -> exec rv) : Prop := forall near far, near <= far ->
+  forall self self', (forall args, follows (fun _ => True) near far (self args) (self' args)) ->
+  forall args, follows (fun _ => True) near far (body self args) (body self' args).
+Lemma wp_recursive : forall body args Q E s, uniform body -> wp (body (recursive body) args) Q E s -> wp (recursive body args) Q E s.
+Proof.
+  intros body args Q E s U [o [[n R] H]]. exists o. split; [|exact H]. exists (S n). intros [|d] L; [lia|]. unfold recursive. cbn [unrolled].
+  assert (N : d <= S d) by lia.
+  pose proof (U d (S d) N (recursive body) (unrolled d body)
+    (fun bs u => follows_unrolled (fun _ => True) d (S d) N body body d d bs (le_n d) (U d (S d) N) u) args s) as F.
+  rewrite (R d ltac:(lia)) in F. destruct o; [exact F | exact (proj1 F) | exact F | exact F].
+Qed.

@@ -389,7 +389,7 @@ Ltac tidy :=
 (* U{x}: a braced initializer that does not narrow. *)
 Lemma wp_initialize_braced : forall refuse layout k l z (Q : state -> value -> Prop) E s,
   in_kind k z = true -> Q s (VInt k z) -> wp (initialize refuse layout (RInt k) (VInit [VInt l z])) Q E s.
-Proof. intros refuse layout k l z Q E s R H. unfold initialize. cbn [coerce conversion_depth]. rewrite R. exact H. Qed.
+Proof. intros refuse layout k l z Q E s R H. unfold initialize. cbn [coerce conversion_depth]. rewrite R. apply wp_ret, H. Qed.
 Ltac braced :=
   lazymatch goal with
   | |- wp (initialize _ _ (RInt _) (VInit [VInt _ _])) _ _ _ => eapply wp_initialize_braced; [solve [range] | cbv beta iota]
@@ -483,7 +483,7 @@ Ltac sign_test :=
 Lemma wp_order_wide : forall refuse k x l y c (Q : state -> value -> Prop) E s,
   both k l = Some c -> in_kind c x = true -> in_kind c y = true -> Q s (VOrder (Z.compare x y)) ->
   wp (binary refuse BSpaceship (VInt k x) (VInt l y)) Q E s.
-Proof. intros refuse k x l y c Q E s H X Y K. unfold binary, order_int. rewrite H, !convert_in_kind by assumption. exact K. Qed.
+Proof. intros refuse k x l y c Q E s H X Y K. unfold binary, order_int. rewrite H, !convert_in_kind by assumption. apply wp_ret, K. Qed.
 Ltac spaceship :=
   lazymatch goal with
   | |- wp (binary _ BSpaceship (VInt _ _) (VInt _ _)) _ _ _ => eapply wp_order_wide; [reflexivity | range | range | cbv beta iota]
@@ -543,25 +543,6 @@ Ltac truth :=
   | |- context [(?a <? ?b)%Z] => destruct (Z.ltb_spec a b)
   | |- context [(?a <=? ?b)%Z] => destruct (Z.leb_spec a b)
   end; cbn [andb orb negb]; first [reflexivity | exfalso; arithmetic].
-(* `enter` for the members of seven and eight arguments. *)
-Ltac residual_wide refuse fuel i args :=
-  lazymatch args with
-  | [?a1; ?a2; ?a3; ?a4; ?a5; ?a6; ?a7] =>
-      let b := constr:(fun x1 x2 x3 x4 x5 x6 x7 => kernel_body refuse fuel i [x1; x2; x3; x4; x5; x6; x7]) in
-      let r := eval residual in b in eval cbv beta in (r a1 a2 a3 a4 a5 a6 a7)
-  | [?a1; ?a2; ?a3; ?a4; ?a5; ?a6; ?a7; ?a8] =>
-      let b := constr:(fun x1 x2 x3 x4 x5 x6 x7 x8 => kernel_body refuse fuel i [x1; x2; x3; x4; x5; x6; x7; x8]) in
-      let r := eval residual in b in eval cbv beta in (r a1 a2 a3 a4 a5 a6 a7 a8)
-  end.
-Ltac enter_wide :=
-  lazymatch goal with
-  | |- pure (kernel ?r (S ?k) ?i ?args) ?M ?n ?P ?X => change (pure (kernel_body r k i args) M n P X)
-  | |- pure (kernel _ _ _ _) _ _ _ _ => apply pure_fuel; let k := fresh "fuel" in intros k ->
-  end;
-  lazymatch goal with
-  | |- pure (kernel_body ?refuse ?fuel ?i ?args) ?M ?n ?P ?X =>
-      let r := residual_wide refuse fuel i args in change (pure r M n P X)
-  end.
 (* Results of finish and sign bits below 2^64, and equal calls by equal arguments. *)
 Ltac finish_mods :=
   repeat match goal with
@@ -603,11 +584,11 @@ Ltac same_args := first [reflexivity | lia | f_equal; same_args].
   cbn [gives]; unfold extend, at_cell; cbn [root version path List.app is_dynamic]; fetch_tac : kernel_specs.
 
 (* The helpers of the unnamed namespace. *)
-Lemma log2_spec : forall refuse fuel a ka z M k,
+Lemma log2_spec : forall refuse a ka z M k,
   below k M -> gives M a (VInt ka z) -> (0 <= z < 2 ^ 128)%Z ->
-  pure (kernel refuse fuel (here "floating::log2") [a]) M k (yields (VInt (KI 64) (Z.log2 z))) nothing.
+  pure (kernel refuse (here "floating::log2") [a]) M k (yields (VInt (KI 64) (Z.log2 z))) nothing.
 Proof.
-  intros refuse fuel a ka z M k B A R. pose proof (Z.log2_nonneg z) as L0.
+  intros refuse a ka z M k B A R. pose proof (Z.log2_nonneg z) as L0.
   assert (L1 : (Z.log2 z < 128)%Z) by (destruct (Z.eq_dec z 0) as [->|]; [cbn; lia | apply Z.log2_lt_pow2; lia]).
   pose proof (Z.log2_nonneg (z / 2 ^ 64)) as L2.
   assert (L3 : (Z.log2 (z / 2 ^ 64) < 64)%Z).
@@ -623,21 +604,21 @@ Proof.
 Qed.
 #[export] Hint Resolve log2_spec : kernel_specs.
 
-Lemma pow2_spec : forall refuse fuel a ka z M k,
+Lemma pow2_spec : forall refuse a ka z M k,
   below k M -> gives M a (VInt ka z) -> (0 <= z < 128)%Z ->
-  pure (kernel refuse fuel (here "floating::pow2") [a]) M k (yields (VInt (KU 128) (2 ^ z))) nothing.
+  pure (kernel refuse (here "floating::pow2") [a]) M k (yields (VInt (KU 128) (2 ^ z))) nothing.
 Proof.
-  intros refuse fuel a ka z M k B A R. pose proof (pow2_pos z ltac:(lia)).
+  intros refuse a ka z M k B A R. pose proof (pow2_pos z ltac:(lia)).
   assert (2 ^ z < 2 ^ 128)%Z by (apply Z.pow_lt_mono_r; lia).
   numerals. enter. repeat bind. drive. all: try lia. all: leaf; small_mods; lia.
 Qed.
 #[export] Hint Resolve pow2_spec : kernel_specs.
 
-Lemma shifted_down_spec : forall refuse fuel a b ka kb n z M k,
+Lemma shifted_down_spec : forall refuse a b ka kb n z M k,
   below k M -> gives M a (VInt ka n) -> gives M b (VInt kb z) -> (0 <= n < 2 ^ 128)%Z -> (0 <= z < 2 ^ 63)%Z ->
-  pure (kernel refuse fuel (here "floating::shifted_down") [a; b]) M k (yields (VInt (KU 128) (n / 2 ^ z))) nothing.
+  pure (kernel refuse (here "floating::shifted_down") [a; b]) M k (yields (VInt (KU 128) (n / 2 ^ z))) nothing.
 Proof.
-  intros refuse fuel a b ka kb n z M k B A1 A2 N R.
+  intros refuse a b ka kb n z M k B A1 A2 N R.
   assert (S : (128 <= z)%Z -> (n / 2 ^ z = 0)%Z).
   { intros H. apply Z.div_small. split; [lia|]. apply Z.lt_le_trans with (2 ^ 128)%Z; [lia | apply Z.pow_le_mono_r; lia]. }
   pose proof (quotient_bounds n (2 ^ z) ltac:(lia) ltac:(apply Z.pow_pos_nonneg; lia)) as Q.
@@ -646,11 +627,11 @@ Proof.
 Qed.
 #[export] Hint Resolve shifted_down_spec : kernel_specs.
 
-Lemma low_bits_spec : forall refuse fuel a b ka kb n z M k,
+Lemma low_bits_spec : forall refuse a b ka kb n z M k,
   below k M -> gives M a (VInt ka n) -> gives M b (VInt kb z) -> (0 <= n < 2 ^ 128)%Z -> (0 <= z < 2 ^ 63)%Z ->
-  pure (kernel refuse fuel (here "floating::low_bits") [a; b]) M k (yields (VInt (KU 128) (n mod 2 ^ z))) nothing.
+  pure (kernel refuse (here "floating::low_bits") [a; b]) M k (yields (VInt (KU 128) (n mod 2 ^ z))) nothing.
 Proof.
-  intros refuse fuel a b ka kb n z M k B A1 A2 N R.
+  intros refuse a b ka kb n z M k B A1 A2 N R.
   assert (S : (128 <= z)%Z -> (n mod 2 ^ z = n)%Z).
   { intros H. apply Z.mod_small. split; [lia|]. apply Z.lt_le_trans with (2 ^ 128)%Z; [lia | apply Z.pow_le_mono_r; lia]. }
   assert (P : (z < 128)%Z -> (0 < 2 ^ z < 2 ^ 128)%Z) by
@@ -662,149 +643,149 @@ Qed.
 #[export] Hint Resolve low_bits_spec : kernel_specs.
 
 (* The format and the fields of an encoding. *)
-Lemma format_of_spec : forall refuse fuel a F M k,
+Lemma format_of_spec : forall refuse a F M k,
   below k M -> gives M a (V_fmt F) ->
-  pure (kernel refuse fuel (here "floating::format_of") [a]) M k (yields (V_format F)) nothing.
-Proof. intros refuse fuel a F M k B A. destruct F; enter; repeat bind; drive; leaf; reflexivity. Qed.
+  pure (kernel refuse (here "floating::format_of") [a]) M k (yields (V_format F)) nothing.
+Proof. intros refuse a F M k B A. destruct F; enter; repeat bind; drive; leaf; reflexivity. Qed.
 #[export] Hint Resolve format_of_spec : kernel_specs.
 
-Lemma hp_spec : forall refuse fuel a F M k,
+Lemma hp_spec : forall refuse a F M k,
   below k M -> gives M a (V_fmt F) ->
-  pure (kernel refuse fuel (here "floating::hp") [a]) M k (yields (VInt (KU 64) (FloatEncode.hp (model F)))) nothing.
-Proof. intros refuse fuel a F M k B A. destruct F; enter; repeat bind; drive; leaf; numbers; reflexivity. Qed.
+  pure (kernel refuse (here "floating::hp") [a]) M k (yields (VInt (KU 64) (FloatEncode.hp (model F)))) nothing.
+Proof. intros refuse a F M k B A. destruct F; enter; repeat bind; drive; leaf; numbers; reflexivity. Qed.
 #[export] Hint Resolve hp_spec : kernel_specs.
 
-Lemma top_spec : forall refuse fuel a F M k,
+Lemma top_spec : forall refuse a F M k,
   below k M -> gives M a (V_fmt F) ->
-  pure (kernel refuse fuel (here "floating::top") [a]) M k (yields (VInt (KU 64) (FloatEncode.top (model F)))) nothing.
-Proof. intros refuse fuel a F M k B A. destruct F; enter; repeat bind; drive; leaf; numbers; reflexivity. Qed.
+  pure (kernel refuse (here "floating::top") [a]) M k (yields (VInt (KU 64) (FloatEncode.top (model F)))) nothing.
+Proof. intros refuse a F M k B A. destruct F; enter; repeat bind; drive; leaf; numbers; reflexivity. Qed.
 #[export] Hint Resolve top_spec : kernel_specs.
 
-Lemma span_spec : forall refuse fuel a F M k,
+Lemma span_spec : forall refuse a F M k,
   below k M -> gives M a (V_fmt F) ->
-  pure (kernel refuse fuel (here "floating::span") [a]) M k (yields (VInt (KU 64) (FloatEncode.span (model F)))) nothing.
-Proof. intros refuse fuel a F M k B A. destruct F; enter; repeat bind; drive; leaf; numbers; reflexivity. Qed.
+  pure (kernel refuse (here "floating::span") [a]) M k (yields (VInt (KU 64) (FloatEncode.span (model F)))) nothing.
+Proof. intros refuse a F M k B A. destruct F; enter; repeat bind; drive; leaf; numbers; reflexivity. Qed.
 #[export] Hint Resolve span_spec : kernel_specs.
 
-Lemma sbit_spec : forall refuse fuel a b F s M k,
+Lemma sbit_spec : forall refuse a b F s M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VBool s) ->
-  pure (kernel refuse fuel (here "floating::sbit") [a; b]) M k (yields (VInt (KU 64) (FloatEncode.sbit (model F) s))) nothing.
+  pure (kernel refuse (here "floating::sbit") [a; b]) M k (yields (VInt (KU 64) (FloatEncode.sbit (model F) s))) nothing.
 Proof.
-  intros refuse fuel a b F s M k B A1 A2. destruct F, s; enter; repeat bind; drive; leaf; numbers; reflexivity.
+  intros refuse a b F s M k B A1 A2. destruct F, s; enter; repeat bind; drive; leaf; numbers; reflexivity.
 Qed.
 #[export] Hint Resolve sbit_spec : kernel_specs.
 
-Lemma fsign_spec : forall refuse fuel a b F x M k,
+Lemma fsign_spec : forall refuse a b F x M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> (0 <= x < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::fsign") [a; b]) M k (yields (VBool (FloatKernel.fsign (model F) x))) nothing.
+  pure (kernel refuse (here "floating::fsign") [a; b]) M k (yields (VBool (FloatKernel.fsign (model F) x))) nothing.
 Proof.
-  intros refuse fuel a b F x M k B A1 A2 X.
+  intros refuse a b F x M k B A1 A2 X.
   destruct F; numerals; enter; repeat bind; drive; leaf; unfold FloatKernel.fsign; numbers; reflexivity.
 Qed.
 #[export] Hint Resolve fsign_spec : kernel_specs.
 
-Lemma fexp_spec : forall refuse fuel a b F x M k,
+Lemma fexp_spec : forall refuse a b F x M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> (0 <= x < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::fexp") [a; b]) M k (yields (VInt (KU 64) (FloatKernel.fexp (model F) x))) nothing.
+  pure (kernel refuse (here "floating::fexp") [a; b]) M k (yields (VInt (KU 64) (FloatKernel.fexp (model F) x))) nothing.
 Proof.
-  intros refuse fuel a b F x M k B A1 A2 X.
+  intros refuse a b F x M k B A1 A2 X.
   destruct F; numerals; enter; repeat bind; drive; leaf; unfold FloatKernel.fexp; numbers; reflexivity.
 Qed.
 #[export] Hint Resolve fexp_spec : kernel_specs.
 
-Lemma ffrac_spec : forall refuse fuel a b F x M k,
+Lemma ffrac_spec : forall refuse a b F x M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> (0 <= x < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::ffrac") [a; b]) M k (yields (VInt (KU 64) (FloatKernel.ffrac (model F) x))) nothing.
+  pure (kernel refuse (here "floating::ffrac") [a; b]) M k (yields (VInt (KU 64) (FloatKernel.ffrac (model F) x))) nothing.
 Proof.
-  intros refuse fuel a b F x M k B A1 A2 X.
+  intros refuse a b F x M k B A1 A2 X.
   destruct F; numerals; enter; repeat bind; drive; leaf; unfold FloatKernel.ffrac; numbers; reflexivity.
 Qed.
 #[export] Hint Resolve ffrac_spec : kernel_specs.
 
-Lemma kfin_m_spec : forall refuse fuel a b F x M k,
+Lemma kfin_m_spec : forall refuse a b F x M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> (0 <= x < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::kfin_m") [a; b]) M k (yields (VInt (KU 64) (FloatKernel.kfin_m (model F) x))) nothing.
+  pure (kernel refuse (here "floating::kfin_m") [a; b]) M k (yields (VInt (KU 64) (FloatKernel.kfin_m (model F) x))) nothing.
 Proof.
-  intros refuse fuel a b F x M k B A1 A2 X. pose proof (FloatKernel.fields_range (model F) x) as (E & T & _).
+  intros refuse a b F x M k B A1 A2 X. pose proof (FloatKernel.fields_range (model F) x) as (E & T & _).
   destruct F; numbers; numerals; enter; repeat bind; drive.
   all: leaf; unfold FloatKernel.kfin_m; model_side.
 Qed.
 #[export] Hint Resolve kfin_m_spec : kernel_specs.
 
-Lemma kfin_q_spec : forall refuse fuel a b F x M k,
+Lemma kfin_q_spec : forall refuse a b F x M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> (0 <= x < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::kfin_q") [a; b]) M k (yields (VInt (KI 64) (FloatKernel.kfin_q (model F) x))) nothing.
+  pure (kernel refuse (here "floating::kfin_q") [a; b]) M k (yields (VInt (KI 64) (FloatKernel.kfin_q (model F) x))) nothing.
 Proof.
-  intros refuse fuel a b F x M k B A1 A2 X. pose proof (FloatKernel.fields_range (model F) x) as (E & T & _).
+  intros refuse a b F x M k B A1 A2 X. pose proof (FloatKernel.fields_range (model F) x) as (E & T & _).
   destruct F; numbers; numerals; enter; repeat bind; drive.
   all: leaf; unfold FloatKernel.kfin_q; model_side.
 Qed.
 #[export] Hint Resolve kfin_q_spec : kernel_specs.
 
-Lemma classify_spec : forall refuse fuel a b F x M k,
+Lemma classify_spec : forall refuse a b F x M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> (0 <= x < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::classify") [a; b]) M k
+  pure (kernel refuse (here "floating::classify") [a; b]) M k
     (yields (VEnum E_KClass (class_number (FloatKernel.classify (model F) x)))) nothing.
 Proof.
-  intros refuse fuel a b F x M k B A1 A2 X. pose proof (FloatKernel.fields_range (model F) x) as (E & T & _).
+  intros refuse a b F x M k B A1 A2 X. pose proof (FloatKernel.fields_range (model F) x) as (E & T & _).
   destruct F; numbers; numerals; enter; repeat bind; drive.
   all: leaf; unfold FloatKernel.classify; model_side.
 Qed.
 #[export] Hint Resolve classify_spec : kernel_specs.
 
-Lemma knan_spec : forall refuse fuel a F M k,
+Lemma knan_spec : forall refuse a F M k,
   below k M -> gives M a (V_fmt F) ->
-  pure (kernel refuse fuel (here "floating::knan") [a]) M k (yields (VInt (KU 64) (FloatKernel.knan (model F)))) nothing.
-Proof. intros refuse fuel a F M k B A. destruct F; enter; repeat bind; drive; leaf; reflexivity. Qed.
+  pure (kernel refuse (here "floating::knan") [a]) M k (yields (VInt (KU 64) (FloatKernel.knan (model F)))) nothing.
+Proof. intros refuse a F M k B A. destruct F; enter; repeat bind; drive; leaf; reflexivity. Qed.
 #[export] Hint Resolve knan_spec : kernel_specs.
 
-Lemma kinf_spec : forall refuse fuel a b F s M k,
+Lemma kinf_spec : forall refuse a b F s M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VBool s) ->
-  pure (kernel refuse fuel (here "floating::kinf") [a; b]) M k (yields (VInt (KU 64) (FloatKernel.kinf (model F) s))) nothing.
-Proof. intros refuse fuel a b F s M k B A1 A2. destruct F, s; enter; repeat bind; drive; leaf; reflexivity. Qed.
+  pure (kernel refuse (here "floating::kinf") [a; b]) M k (yields (VInt (KU 64) (FloatKernel.kinf (model F) s))) nothing.
+Proof. intros refuse a b F s M k B A1 A2. destruct F, s; enter; repeat bind; drive; leaf; reflexivity. Qed.
 #[export] Hint Resolve kinf_spec : kernel_specs.
 
-Lemma canonicalb_spec : forall refuse fuel a b F x M k,
+Lemma canonicalb_spec : forall refuse a b F x M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> (0 <= x < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::canonicalb") [a; b]) M k
+  pure (kernel refuse (here "floating::canonicalb") [a; b]) M k
     (yields (VBool (FloatEncode.canonicalb (model F) x))) nothing.
 Proof.
-  intros refuse fuel a b F x M k B A1 A2 X. pose proof (FloatKernel.fields_range (model F) x) as (E & T & _).
+  intros refuse a b F x M k B A1 A2 X. pose proof (FloatKernel.fields_range (model F) x) as (E & T & _).
   destruct F; numbers; numerals; enter; repeat bind; drive.
   all: leaf; unfold FloatEncode.canonicalb; fold_fields; numbers; truth.
 Qed.
 #[export] Hint Resolve canonicalb_spec : kernel_specs.
 
 (* The evaluator. *)
-Lemma evaluator_spec : forall refuse fuel a F M k,
+Lemma evaluator_spec : forall refuse a F M k,
   below k M -> gives M a (V_fmt F) ->
-  pure (kernel refuse fuel (here "floating::Evaluator::constructor") [a]) M k (yields (V_evaluator F)) nothing.
-Proof. intros refuse fuel a F M k B A. destruct F; enter; repeat bind; drive; leaf; reflexivity. Qed.
+  pure (kernel refuse (here "floating::Evaluator::constructor") [a]) M k (yields (V_evaluator F)) nothing.
+Proof. intros refuse a F M k B A. destruct F; enter; repeat bind; drive; leaf; reflexivity. Qed.
 #[export] Hint Resolve evaluator_spec : kernel_specs.
 
-Lemma failed_spec : forall refuse fuel p F M k,
+Lemma failed_spec : forall refuse p F M k,
   below k M -> gives M (RLoc p) (V_evaluator F) ->
-  pure (kernel refuse fuel (here "floating::Evaluator::failed") [RLoc p]) M k (yields (VBool false)) nothing.
-Proof. intros refuse fuel p F M k B A. this_place. enter. drive. leaf; reflexivity. Qed.
+  pure (kernel refuse (here "floating::Evaluator::failed") [RLoc p]) M k (yields (VBool false)) nothing.
+Proof. intros refuse p F M k B A. this_place. enter. drive. leaf; reflexivity. Qed.
 #[export] Hint Resolve failed_spec : kernel_specs.
 
-Lemma rne_j_spec : forall refuse fuel a b ka J ex M k,
+Lemma rne_j_spec : forall refuse a b ka J ex M k,
   below k M -> gives M a (VInt ka J) -> gives M b (VBool ex) -> (0 <= J < 2 ^ 128)%Z ->
-  pure (kernel refuse fuel (here "floating::Evaluator::rne_j") [a; b]) M k
+  pure (kernel refuse (here "floating::Evaluator::rne_j") [a; b]) M k
     (yields (VInt (KU 128) (FloatCell.rne_j J ex))) nothing.
 Proof.
-  intros refuse fuel a b ka J ex M k B A1 A2 R. rewrite rne_j_bits.
+  intros refuse a b ka J ex M k B A1 A2 R. rewrite rne_j_bits.
   pose proof (Z.div_pos J 2 ltac:(lia) ltac:(lia)). assert (J / 2 < 2 ^ 127)%Z by (apply Z.div_lt_upper_bound; lia).
   numerals. destruct ex; enter; repeat bind; drive. all: leaf; model_side.
 Qed.
 #[export] Hint Resolve rne_j_spec : kernel_specs.
 
-Lemma log2_cell_spec : forall refuse fuel a b ka kb n e M k,
+Lemma log2_cell_spec : forall refuse a b ka kb n e M k,
   below k M -> gives M a (VInt ka n) -> gives M b (VInt kb e) -> (0 <= n < 2 ^ 128)%Z -> (0 <= e <= 2 ^ 16)%Z ->
-  pure (kernel refuse fuel (here "floating::Evaluator::log2_cell") [a; b]) M k
+  pure (kernel refuse (here "floating::Evaluator::log2_cell") [a; b]) M k
     (yields (VInt (KI 64) (FloatCell.log2_cell n e))) nothing.
 Proof.
-  intros refuse fuel a b ka kb n e M k B A1 A2 N E. pose proof (Z.log2_nonneg n).
+  intros refuse a b ka kb n e M k B A1 A2 N E. pose proof (Z.log2_nonneg n).
   assert (Z.log2 n < 128)%Z by (destruct (Z.eq_dec n 0) as [->|]; [cbn; lia | apply Z.log2_lt_pow2; lia]).
   assert (0 <= n / 2 < 2 ^ 128)%Z by (split; [apply Z.div_pos | apply Z.div_lt_upper_bound]; lia).
   pose proof (Z.log2_nonneg (n / 2)).
@@ -813,13 +794,13 @@ Proof.
 Qed.
 #[export] Hint Resolve log2_cell_spec : kernel_specs.
 
-Lemma round_cell_spec : forall refuse fuel p a b c ka kb F n e s M k,
+Lemma round_cell_spec : forall refuse p a b c ka kb F n e s M k,
   below k M -> gives M (RLoc p) (V_evaluator F) -> gives M a (VInt ka n) -> gives M b (VInt kb e) ->
   gives M c (VBool s) -> fine (model F) (n, e, s) ->
-  pure (kernel refuse fuel (here "floating::Evaluator::round_cell") [RLoc p; a; b; c]) M k
+  pure (kernel refuse (here "floating::Evaluator::round_cell") [RLoc p; a; b; c]) M k
     (yields (V_rounded (FloatCell.round_cell (model F) n e s))) nothing.
 Proof.
-  intros refuse fuel p a b c ka kb F n e s M k B T A1 A2 A3 (N & E & Fn). cbn [fst snd] in *.
+  intros refuse p a b c ka kb F n e s M k B T A1 A2 A3 (N & E & Fn). cbn [fst snd] in *.
   pose proof (round_window (model F) n e N ltac:(lia) Fn) as [W1 W2].
   pose proof (Z.log2_nonneg n). pose proof (log2_cell_bounds n e ltac:(lia) ltac:(lia)). this_place.
   pose proof (pow2_pos (Z.max 0 (FloatCell.log2_cell n e - prec (model F) + 1) - e) ltac:(lia)) as P.
@@ -832,14 +813,14 @@ Proof.
 Qed.
 #[export] Hint Resolve round_cell_spec : kernel_specs.
 
-Lemma norm_spec : forall refuse fuel p a b ka kb F n e M k,
+Lemma norm_spec : forall refuse p a b ka kb F n e M k,
   below k M -> gives M (RLoc p) (V_evaluator F) -> gives M a (VInt ka n) -> gives M b (VInt kb e) ->
   (0 < n < 2 ^ 128)%Z -> (0 <= e <= 2 ^ 16)%Z ->
-  pure (kernel refuse fuel (here "floating::Evaluator::norm") [RLoc p; a; b]) M k
+  pure (kernel refuse (here "floating::Evaluator::norm") [RLoc p; a; b]) M k
     (yields (VPair (VInt (KU 128) (fst (FloatKernel.norm (model F) n e))) (VInt (KI 64) (snd (FloatKernel.norm (model F) n e)))))
     nothing.
 Proof.
-  intros refuse fuel p a b ka kb F n e M k B T A1 A2 N E. this_place.
+  intros refuse p a b ka kb F n e M k B T A1 A2 N E. this_place.
   pose proof (Z.log2_nonneg n). pose proof (Z.log2_spec n ltac:(lia)) as [S1 S2].
   assert (Z.log2 n < 128)%Z by (apply Z.log2_lt_pow2; lia).
   destruct (Z.ltb_spec n (2 ^ prec (model F))) as [Small|Big].
@@ -851,13 +832,13 @@ Proof.
 Qed.
 #[export] Hint Resolve norm_spec : kernel_specs.
 
-Lemma exact_cell_spec : forall refuse fuel p a b ka kb F m z M k,
+Lemma exact_cell_spec : forall refuse p a b ka kb F m z M k,
   below k M -> gives M (RLoc p) (V_evaluator F) -> gives M a (VInt ka m) -> gives M b (VInt kb z) ->
   (0 < m < 2 ^ 128)%Z -> (- 2 ^ 16 <= z <= 2 ^ 16)%Z ->
-  pure (kernel refuse fuel (here "floating::Evaluator::exact_cell") [RLoc p; a; b]) M k
+  pure (kernel refuse (here "floating::Evaluator::exact_cell") [RLoc p; a; b]) M k
     (yields (V_cell (FloatKernel.exact_cell (model F) m z))) nothing.
 Proof.
-  intros refuse fuel p a b ka kb F m z M k B T A1 A2 N Z. this_place.
+  intros refuse p a b ka kb F m z M k B T A1 A2 N Z. this_place.
   destruct (Z.ltb_spec z 0) as [Neg|Pos].
   - pose proof (shift_bounds m (- z) ltac:(lia) ltac:(lia)) as (Q1 & Q2).
     destruct F; numbers; enter; drive.
@@ -868,13 +849,13 @@ Proof.
 Qed.
 #[export] Hint Resolve exact_cell_spec : kernel_specs.
 
-Lemma sticky_cell_spec : forall refuse fuel a b c ka kb n z s M k,
+Lemma sticky_cell_spec : forall refuse a b c ka kb n z s M k,
   below k M -> gives M a (VInt ka n) -> gives M b (VInt kb z) -> gives M c (VBool s) ->
   (0 <= n < 2 ^ 128)%Z -> (- 2 ^ 16 <= z <= 2 ^ 16)%Z ->
-  pure (kernel refuse fuel (here "floating::Evaluator::sticky_cell") [a; b; c]) M k
+  pure (kernel refuse (here "floating::Evaluator::sticky_cell") [a; b; c]) M k
     (yields (V_cell (FloatKernel.sticky_cell n z s))) nothing.
 Proof.
-  intros refuse fuel a b c ka kb n z s M k B A1 A2 A3 N Z.
+  intros refuse a b c ka kb n z s M k B A1 A2 A3 N Z.
   destruct (Z.ltb_spec z 0) as [Neg|Pos].
   - pose proof (shift_bounds n (- z) ltac:(lia) ltac:(lia)) as (Q1 & Q2).
     numerals. destruct s; enter; repeat bind; drive.
@@ -884,12 +865,12 @@ Proof.
 Qed.
 #[export] Hint Resolve sticky_cell_spec : kernel_specs.
 
-Lemma finish_spec : forall refuse fuel p a q F rs c M k,
+Lemma finish_spec : forall refuse p a q F rs c M k,
   below k M -> gives M (RLoc p) (V_evaluator F) -> gives M a (VBool rs) -> gives M q (V_cell c) -> fine (model F) c ->
-  pure (kernel refuse fuel (here "floating::Evaluator::finish") [RLoc p; a; q]) M k
+  pure (kernel refuse (here "floating::Evaluator::finish") [RLoc p; a; q]) M k
     (yields (VInt (KU 64) (FloatKernel.finish (model F) rs c))) nothing.
 Proof.
-  intros refuse fuel p a q F rs c M k B T A Q Hc. pose proof Hc as (N & E & Fn).
+  intros refuse p a q F rs c M k B T A Q Hc. pose proof Hc as (N & E & Fn).
   destruct c as [[n e] s]. cbn [fst snd] in *. this_place.
   destruct q as [w|l|l]; cbn [gives] in Q; [subst w | | contradiction].
   all: destruct (FloatCell.round_cell (model F) n e s) as [[m g]|] eqn:R.
@@ -901,26 +882,26 @@ Qed.
 #[export] Hint Resolve finish_spec : kernel_specs.
 
 (* The same for a cell built in place, given by its three members. *)
-Lemma finish_members_spec : forall refuse fuel p a q F rs n e s M k,
+Lemma finish_members_spec : forall refuse p a q F rs n e s M k,
   below k M -> gives M (RLoc p) (V_evaluator F) -> gives M a (VBool rs) ->
   gives M q (VObj C_Cell [(F_n, VInt (KU 128) n); (F_e, VInt (KI 64) e); (F_s, VBool s)]) ->
   fine (model F) (n, e, s) ->
-  pure (kernel refuse fuel (here "floating::Evaluator::finish") [RLoc p; a; q]) M k
+  pure (kernel refuse (here "floating::Evaluator::finish") [RLoc p; a; q]) M k
     (yields (VInt (KU 64) (FloatKernel.finish (model F) rs (n, e, s)))) nothing.
 Proof. intros. apply finish_spec; assumption. Qed.
 #[export] Hint Resolve finish_members_spec : kernel_specs.
 
 
 (* The operations on operands, from FloatKernel.v. *)
-Lemma kadd_ord_spec : forall refuse fuel p a1 a2 a3 a4 a5 a6 a7 k3 k4 k6 k7 F z sa ma qa sb mb qb M k,
+Lemma kadd_ord_spec : forall refuse p a1 a2 a3 a4 a5 a6 a7 k3 k4 k6 k7 F z sa ma qa sb mb qb M k,
   below k M -> gives M (RLoc p) (V_evaluator F) ->
   gives M a1 (VBool z) -> gives M a2 (VBool sa) -> gives M a3 (VInt k3 ma) -> gives M a4 (VInt k4 qa) ->
   gives M a5 (VBool sb) -> gives M a6 (VInt k6 mb) -> gives M a7 (VInt k7 qb) ->
   FloatKernel.operand (model F) ma qa -> FloatKernel.operand (model F) mb qb -> (qb <= qa)%Z ->
-  pure (kernel refuse fuel (here "floating::Evaluator::kadd_ord") [RLoc p; a1; a2; a3; a4; a5; a6; a7]) M k
+  pure (kernel refuse (here "floating::Evaluator::kadd_ord") [RLoc p; a1; a2; a3; a4; a5; a6; a7]) M k
     (yields (VInt (KU 64) (FloatKernel.kadd_ord (model F) z sa ma qa sb mb qb))) nothing.
 Proof.
-  intros refuse fuel p a1 a2 a3 a4 a5 a6 a7 k3 k4 k6 k7 F z sa ma qa sb mb qb M k B T A1 A2 A3 A4 A5 A6 A7
+  intros refuse p a1 a2 a3 a4 a5 a6 a7 k3 k4 k6 k7 F z sa ma qa sb mb qb M k B T A1 A2 A3 A4 A5 A6 A7
     (Ma & Qa & Na) (Mb & Qb & Nb) Q. this_place.
   pose proof (pow2_pos (qa - qb) ltac:(lia)) as P.
   destruct (Z.leb_spec (qa - qb) (prec (model F) + 2)) as [Near|Far].
@@ -928,62 +909,62 @@ Proof.
     pose proof (pow2_le (prec (model F) + 2) 60 ltac:(destruct F; cbn; lia)) as P3.
     pose proof (pow2_le (prec (model F)) 60 ltac:(destruct F; cbn; lia)) as P4.
     assert (BX : (0 <= ma * 2 ^ (qa - qb) < 2 ^ 120)%Z) by (change (2 ^ 120)%Z with (2 ^ 60 * 2 ^ 60)%Z; nia).
-    destruct F, sa, sb; numbers; powers; enter_wide; drive.
+    destruct F, sa, sb; numbers; powers; enter; drive.
     all: leaf; unfold FloatKernel.kadd_ord; cbv zeta; cbn [FloatKernel.signed Bool.eqb]; finish_mods; model_side.
     all: same_args.
   - pose proof (prec_ge_2 (model F)). assert (0 < qa)%Z by lia. specialize (Na ltac:(lia)).
-    destruct F, sa, sb; numbers; powers; enter_wide; drive.
+    destruct F, sa, sb; numbers; powers; enter; drive.
     all: leaf; unfold FloatKernel.kadd_ord; cbv zeta; cbn [FloatKernel.signed Bool.eqb]; finish_mods; model_side.
     all: same_args.
 Qed.
 #[export] Hint Resolve kadd_ord_spec : kernel_specs.
 
-Lemma kadd_fin_spec : forall refuse fuel p a1 a2 a3 a4 a5 a6 k2 k3 k5 k6 F sx mx qx sy my qy M k,
+Lemma kadd_fin_spec : forall refuse p a1 a2 a3 a4 a5 a6 k2 k3 k5 k6 F sx mx qx sy my qy M k,
   below k M -> gives M (RLoc p) (V_evaluator F) ->
   gives M a1 (VBool sx) -> gives M a2 (VInt k2 mx) -> gives M a3 (VInt k3 qx) ->
   gives M a4 (VBool sy) -> gives M a5 (VInt k5 my) -> gives M a6 (VInt k6 qy) ->
   FloatKernel.operand (model F) mx qx -> FloatKernel.operand (model F) my qy ->
-  pure (kernel refuse fuel (here "floating::Evaluator::kadd_fin") [RLoc p; a1; a2; a3; a4; a5; a6]) M k
+  pure (kernel refuse (here "floating::Evaluator::kadd_fin") [RLoc p; a1; a2; a3; a4; a5; a6]) M k
     (yields (VInt (KU 64) (FloatKernel.kadd_fin (model F) sx mx qx sy my qy))) nothing.
 Proof.
-  intros refuse fuel p a1 a2 a3 a4 a5 a6 k2 k3 k5 k6 F sx mx qx sy my qy M k B T A1 A2 A3 A4 A5 A6 Ox Oy.
+  intros refuse p a1 a2 a3 a4 a5 a6 k2 k3 k5 k6 F sx mx qx sy my qy M k B T A1 A2 A3 A4 A5 A6 Ox Oy.
   pose proof Ox as (Mx & Qx & _). pose proof Oy as (My & Qy & _). this_place.
   destruct (Z.ltb_spec qx qy) as [L|L].
   - pose proof (kadd_ord_range F (sx && sy) sy my qy sx mx qx Oy Ox ltac:(lia)) as R.
-    destruct F, sx, sy; cbn [andb] in R |- *; numbers; enter_wide; drive.
+    destruct F, sx, sy; cbn [andb] in R |- *; numbers; enter; drive.
     all: leaf; unfold FloatKernel.kadd_fin; model_side.
   - pose proof (kadd_ord_range F (sx && sy) sx mx qx sy my qy Ox Oy ltac:(lia)) as R.
-    destruct F, sx, sy; cbn [andb] in R |- *; numbers; enter_wide; drive.
+    destruct F, sx, sy; cbn [andb] in R |- *; numbers; enter; drive.
     all: leaf; unfold FloatKernel.kadd_fin; model_side.
 Qed.
 #[export] Hint Resolve kadd_fin_spec : kernel_specs.
 
-Lemma kmul_fin_spec : forall refuse fuel p a1 a2 a3 a4 a5 a6 k2 k3 k5 k6 F sx mx qx sy my qy M k,
+Lemma kmul_fin_spec : forall refuse p a1 a2 a3 a4 a5 a6 k2 k3 k5 k6 F sx mx qx sy my qy M k,
   below k M -> gives M (RLoc p) (V_evaluator F) ->
   gives M a1 (VBool sx) -> gives M a2 (VInt k2 mx) -> gives M a3 (VInt k3 qx) ->
   gives M a4 (VBool sy) -> gives M a5 (VInt k5 my) -> gives M a6 (VInt k6 qy) ->
   FloatKernel.operand (model F) mx qx -> FloatKernel.operand (model F) my qy ->
-  pure (kernel refuse fuel (here "floating::Evaluator::kmul_fin") [RLoc p; a1; a2; a3; a4; a5; a6]) M k
+  pure (kernel refuse (here "floating::Evaluator::kmul_fin") [RLoc p; a1; a2; a3; a4; a5; a6]) M k
     (yields (VInt (KU 64) (FloatKernel.kmul_fin (model F) sx mx qx sy my qy))) nothing.
 Proof.
-  intros refuse fuel p a1 a2 a3 a4 a5 a6 k2 k3 k5 k6 F sx mx qx sy my qy M k B T A1 A2 A3 A4 A5 A6 Ox Oy.
+  intros refuse p a1 a2 a3 a4 a5 a6 k2 k3 k5 k6 F sx mx qx sy my qy M k B T A1 A2 A3 A4 A5 A6 Ox Oy.
   pose proof (kmul_fin_range F sx mx qx sy my qy Ox Oy) as R. destruct Ox as (Mx & Qx & _), Oy as (My & Qy & _).
   this_place. pose proof (pow2_le (prec (model F)) 60 ltac:(destruct F; cbn; lia)) as P4.
   assert (BX : (0 < mx * my < 2 ^ 120)%Z) by (change (2 ^ 120)%Z with (2 ^ 60 * 2 ^ 60)%Z; nia).
-  destruct F, sx, sy; numbers; powers; enter_wide; drive.
+  destruct F, sx, sy; numbers; powers; enter; drive.
   all: leaf; unfold FloatKernel.kmul_fin in *; cbn [xorb] in *; finish_mods; model_side.
 Qed.
 #[export] Hint Resolve kmul_fin_spec : kernel_specs.
 
-Lemma kdiv_fin_spec : forall refuse fuel p a1 a2 a3 a4 a5 a6 k2 k3 k5 k6 F sx mx qx sy my qy M k,
+Lemma kdiv_fin_spec : forall refuse p a1 a2 a3 a4 a5 a6 k2 k3 k5 k6 F sx mx qx sy my qy M k,
   below k M -> gives M (RLoc p) (V_evaluator F) ->
   gives M a1 (VBool sx) -> gives M a2 (VInt k2 mx) -> gives M a3 (VInt k3 qx) ->
   gives M a4 (VBool sy) -> gives M a5 (VInt k5 my) -> gives M a6 (VInt k6 qy) ->
   FloatKernel.operand (model F) mx qx -> FloatKernel.operand (model F) my qy ->
-  pure (kernel refuse fuel (here "floating::Evaluator::kdiv_fin") [RLoc p; a1; a2; a3; a4; a5; a6]) M k
+  pure (kernel refuse (here "floating::Evaluator::kdiv_fin") [RLoc p; a1; a2; a3; a4; a5; a6]) M k
     (yields (VInt (KU 64) (FloatKernel.kdiv_fin (model F) sx mx qx sy my qy))) only_allocation.
 Proof.
-  intros refuse fuel p a1 a2 a3 a4 a5 a6 k2 k3 k5 k6 F sx mx qx sy my qy M k B T A1 A2 A3 A4 A5 A6 Ox Oy.
+  intros refuse p a1 a2 a3 a4 a5 a6 k2 k3 k5 k6 F sx mx qx sy my qy M k B T A1 A2 A3 A4 A5 A6 Ox Oy.
   pose proof (kdiv_fin_range F sx mx qx sy my qy Ox Oy) as R.
   pose proof Ox as (Mx & Qx & _). pose proof Oy as (My & Qy & _).
   pose proof (quotient_wide (model F) mx my ltac:(lia) ltac:(lia)) as Wq.
@@ -998,17 +979,17 @@ Proof.
   pose proof (Z.rem_mod_nonneg (mx * 2 ^ (prec (model F) + 1 + Z.log2 my - Z.log2 mx)) my ltac:(nia) ltac:(lia)) as Dr.
   pose proof (Z.div_mul mx (2 ^ (prec (model F) + 1 + Z.log2 my - Z.log2 mx)) ltac:(lia)).
   pose proof (pow2_le (2 * prec (model F) + 1) 120 ltac:(destruct F; cbn; lia)) as P4.
-  this_place. destruct F, sx, sy; numbers; powers; enter_wide; drive.
+  this_place. destruct F, sx, sy; numbers; powers; enter; drive.
   all: leaf; unfold FloatKernel.kdiv_fin; cbv zeta; rewrite ?Dq, ?Dr; cbn [xorb]; finish_mods; model_side.
 Qed.
 #[export] Hint Resolve kdiv_fin_spec : kernel_specs.
 
-Lemma evaluator_kof_int_spec : forall refuse fuel p a F z M k,
+Lemma evaluator_kof_int_spec : forall refuse p a F z M k,
   below k M -> gives M (RLoc p) (V_evaluator F) -> gives M a (V_wide z) -> fits_wide z ->
-  pure (kernel refuse fuel (here "floating::Evaluator::kof_int") [RLoc p; a]) M k
+  pure (kernel refuse (here "floating::Evaluator::kof_int") [RLoc p; a]) M k
     (yields (VInt (KU 64) (FloatKernel.kof_int (model F) z))) nothing.
 Proof.
-  intros refuse fuel p a F z M k B T A R. this_place. pose proof (kof_int_range F z R) as Rk. unfold fits_wide in R.
+  intros refuse p a F z M k B T A R. this_place. pose proof (kof_int_range F z R) as Rk. unfold fits_wide in R.
   destruct (Z.ltb_spec z 0) as [Neg|Pos].
   - pose proof (Z.mod_unique z (2 ^ 128) (-1) (z + 2 ^ 128) ltac:(lia) ltac:(lia)) as Zm.
     destruct F; numbers; powers; enter; drive.
@@ -1018,31 +999,31 @@ Proof.
 Qed.
 #[export] Hint Resolve evaluator_kof_int_spec : kernel_specs.
 
-Lemma kconvert_fin_spec : forall refuse fuel p a1 a2 a3 a4 k3 k4 F G s m q M k,
+Lemma kconvert_fin_spec : forall refuse p a1 a2 a3 a4 k3 k4 F G s m q M k,
   below k M -> gives M (RLoc p) (V_evaluator F) -> gives M a1 (V_fmt G) ->
   gives M a2 (VBool s) -> gives M a3 (VInt k3 m) -> gives M a4 (VInt k4 q) ->
   FloatKernel.operand (model G) m q ->
-  pure (kernel refuse fuel (here "floating::Evaluator::kconvert_fin") [RLoc p; a1; a2; a3; a4]) M k
+  pure (kernel refuse (here "floating::Evaluator::kconvert_fin") [RLoc p; a1; a2; a3; a4]) M k
     (yields (VInt (KU 64) (FloatKernel.kconvert_fin (model G) (model F) s m q))) nothing.
 Proof.
-  intros refuse fuel p a1 a2 a3 a4 k3 k4 F G s m q M k B T A1 A2 A3 A4 O. this_place.
+  intros refuse p a1 a2 a3 a4 k3 k4 F G s m q M k B T A1 A2 A3 A4 O. this_place.
   pose proof (kconvert_fin_range G F s m q O) as R. destruct O as (Hm & Hq & _).
   destruct F, G; numbers; powers; enter; drive.
   all: leaf; unfold FloatKernel.kconvert_fin; finish_mods; model_side.
 Qed.
 #[export] Hint Resolve kconvert_fin_spec : kernel_specs.
 
-Lemma checked_spec : forall refuse fuel a b kb F r M k,
+Lemma checked_spec : forall refuse a b kb F r M k,
   below k M -> gives M a (V_evaluator F) -> gives M b (VInt kb r) -> (0 <= r < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::checked") [a; b]) M k (yields (V_result r)) nothing.
-Proof. intros refuse fuel a b kb F r M k B A1 A2 R. numerals. enter. repeat bind. drive. leaf; reflexivity. Qed.
+  pure (kernel refuse (here "floating::checked") [a; b]) M k (yields (V_result r)) nothing.
+Proof. intros refuse a b kb F r M k B A1 A2 R. numerals. enter. repeat bind. drive. leaf; reflexivity. Qed.
 #[export] Hint Resolve checked_spec : kernel_specs.
 
-Lemma key_spec : forall refuse fuel a b F x M k,
+Lemma key_spec : forall refuse a b F x M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> (0 <= x < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::key") [a; b]) M k (yields (V_wide (FloatKernel.key (model F) x))) nothing.
+  pure (kernel refuse (here "floating::key") [a; b]) M k (yields (V_wide (FloatKernel.key (model F) x))) nothing.
 Proof.
-  intros refuse fuel a b F x M k B A1 A2 X.
+  intros refuse a b F x M k B A1 A2 X.
   pose proof (Z.mod_pos_bound x (FloatEncode.span (model F)) ltac:(apply FloatEncode.span_pos)).
   destruct F; numbers; numerals; enter; repeat bind; drive.
   all: leaf; unfold FloatKernel.key; model_side; cbn [FloatKernel.signed]; reflexivity.
@@ -1050,12 +1031,12 @@ Qed.
 #[export] Hint Resolve key_spec : kernel_specs.
 
 (* The primitives. *)
-Lemma kadd_spec : forall refuse fuel a b c F x y M k,
+Lemma kadd_spec : forall refuse a b c F x y M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> gives M c (VInt (KU 64) y) ->
   (0 <= x < 2 ^ 64)%Z -> (0 <= y < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::kadd") [a; b; c]) M k (yields (V_result (FloatKernel.kadd (model F) x y))) nothing.
+  pure (kernel refuse (here "floating::kadd") [a; b; c]) M k (yields (V_result (FloatKernel.kadd (model F) x y))) nothing.
 Proof.
-  intros refuse fuel a b c F x y M k B A1 A2 A3 X Y. pose proof (FloatKernel.operand_view (model F) x) as Ox.
+  intros refuse a b c F x y M k B A1 A2 A3 X Y. pose proof (FloatKernel.operand_view (model F) x) as Ox.
   pose proof (FloatKernel.operand_view (model F) y) as Oy.
   pose proof (FloatKernel.fields_range (model F) x) as (Ex & Tx & _). pose proof (FloatKernel.fields_range (model F) y) as (Ey & Ty & _).
   destruct (FloatKernel.classify (model F) x) eqn:Cx, (FloatKernel.classify (model F) y) eqn:Cy;
@@ -1067,11 +1048,11 @@ Qed.
 #[export] Hint Resolve kadd_spec : kernel_specs.
 
 (* For binary32 the words of the format only: from 2^64 - 2^31 on, the source's x + span wraps. *)
-Lemma kneg_spec : forall refuse fuel a b F x M k,
+Lemma kneg_spec : forall refuse a b F x M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> (0 <= x < 2 * FloatEncode.span (model F))%Z ->
-  pure (kernel refuse fuel (here "floating::kneg") [a; b]) M k (yields (V_result (FloatKernel.kneg (model F) x))) nothing.
+  pure (kernel refuse (here "floating::kneg") [a; b]) M k (yields (V_result (FloatKernel.kneg (model F) x))) nothing.
 Proof.
-  intros refuse fuel a b F x M k B A1 A2 X. pose proof (FloatEncode.span_pos (model F)).
+  intros refuse a b F x M k B A1 A2 X. pose proof (FloatEncode.span_pos (model F)).
   assert (S : (FloatKernel.fsign (model F) x = true -> FloatEncode.span (model F) <= x)%Z /\
               (FloatKernel.fsign (model F) x = false -> x < FloatEncode.span (model F))%Z).
   { unfold FloatKernel.fsign. split; intro E; [apply Z.eqb_eq in E | apply Z.eqb_neq in E]; Z.div_mod_to_equations; nia. }
@@ -1089,23 +1070,23 @@ Proof.
     destruct (Z.eqb_spec (x / FloatEncode.span f) 1) as [E|E]; Z.div_mod_to_equations; nia.
 Qed.
 
-Lemma ksub_spec : forall refuse fuel a b c F x y M k,
+Lemma ksub_spec : forall refuse a b c F x y M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> gives M c (VInt (KU 64) y) ->
   (0 <= x < 2 ^ 64)%Z -> (0 <= y < 2 * FloatEncode.span (model F))%Z ->
-  pure (kernel refuse fuel (here "floating::ksub") [a; b; c]) M k (yields (V_result (FloatKernel.ksub (model F) x y))) nothing.
+  pure (kernel refuse (here "floating::ksub") [a; b; c]) M k (yields (V_result (FloatKernel.ksub (model F) x y))) nothing.
 Proof.
-  intros refuse fuel a b c F x y M k B A1 A2 A3 X Y. pose proof (kneg_range (model F) y Y) as R.
+  intros refuse a b c F x y M k B A1 A2 A3 X Y. pose proof (kneg_range (model F) y Y) as R.
   destruct F; numbers; numerals; enter; repeat bind; drive.
   all: leaf; reflexivity.
 Qed.
 #[export] Hint Resolve ksub_spec : kernel_specs.
 
-Lemma kmul_spec : forall refuse fuel a b c F x y M k,
+Lemma kmul_spec : forall refuse a b c F x y M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> gives M c (VInt (KU 64) y) ->
   (0 <= x < 2 ^ 64)%Z -> (0 <= y < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::kmul") [a; b; c]) M k (yields (V_result (FloatKernel.kmul (model F) x y))) nothing.
+  pure (kernel refuse (here "floating::kmul") [a; b; c]) M k (yields (V_result (FloatKernel.kmul (model F) x y))) nothing.
 Proof.
-  intros refuse fuel a b c F x y M k B A1 A2 A3 X Y. pose proof (FloatKernel.operand_view (model F) x) as Ox.
+  intros refuse a b c F x y M k B A1 A2 A3 X Y. pose proof (FloatKernel.operand_view (model F) x) as Ox.
   pose proof (FloatKernel.operand_view (model F) y) as Oy.
   destruct (FloatKernel.classify (model F) x) eqn:Cx, (FloatKernel.classify (model F) y) eqn:Cy;
     try specialize (Ox eq_refl); try specialize (Oy eq_refl).
@@ -1115,13 +1096,13 @@ Proof.
 Qed.
 #[export] Hint Resolve kmul_spec : kernel_specs.
 
-Lemma kdiv_spec : forall refuse fuel a b c F x y M k,
+Lemma kdiv_spec : forall refuse a b c F x y M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> gives M c (VInt (KU 64) y) ->
   (0 <= x < 2 ^ 64)%Z -> (0 <= y < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::kdiv") [a; b; c]) M k (yields (V_result (FloatKernel.kdiv (model F) x y)))
+  pure (kernel refuse (here "floating::kdiv") [a; b; c]) M k (yields (V_result (FloatKernel.kdiv (model F) x y)))
     only_allocation.
 Proof.
-  intros refuse fuel a b c F x y M k B A1 A2 A3 X Y. pose proof (FloatKernel.operand_view (model F) x) as Ox.
+  intros refuse a b c F x y M k B A1 A2 A3 X Y. pose proof (FloatKernel.operand_view (model F) x) as Ox.
   pose proof (FloatKernel.operand_view (model F) y) as Oy.
   destruct (FloatKernel.classify (model F) x) eqn:Cx, (FloatKernel.classify (model F) y) eqn:Cy;
     try specialize (Ox eq_refl); try specialize (Oy eq_refl).
@@ -1131,22 +1112,22 @@ Proof.
 Qed.
 #[export] Hint Resolve kdiv_spec : kernel_specs.
 
-Lemma kof_int_spec : forall refuse fuel a b F z M k,
+Lemma kof_int_spec : forall refuse a b F z M k,
   below k M -> gives M a (V_fmt F) -> gives M b (V_wide z) -> fits_wide z ->
-  pure (kernel refuse fuel (here "floating::kof_int") [a; b]) M k (yields (V_result (FloatKernel.kof_int (model F) z))) nothing.
+  pure (kernel refuse (here "floating::kof_int") [a; b]) M k (yields (V_result (FloatKernel.kof_int (model F) z))) nothing.
 Proof.
-  intros refuse fuel a b F z M k B A1 A2 R. pose proof (kof_int_range F z R) as Rk.
+  intros refuse a b F z M k B A1 A2 R. pose proof (kof_int_range F z R) as Rk.
   destruct F; numerals; enter; repeat bind; drive.
   all: leaf; reflexivity.
 Qed.
 #[export] Hint Resolve kof_int_spec : kernel_specs.
 
-Lemma kconvert_spec : forall refuse fuel a b c G F x M k,
+Lemma kconvert_spec : forall refuse a b c G F x M k,
   below k M -> gives M a (V_fmt G) -> gives M b (V_fmt F) -> gives M c (VInt (KU 64) x) -> (0 <= x < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::kconvert") [a; b; c]) M k
+  pure (kernel refuse (here "floating::kconvert") [a; b; c]) M k
     (yields (V_result (FloatKernel.kconvert (model G) (model F) x))) nothing.
 Proof.
-  intros refuse fuel a b c G F x M k B A1 A2 A3 X. pose proof (FloatKernel.operand_view (model G) x) as Ox.
+  intros refuse a b c G F x M k B A1 A2 A3 X. pose proof (FloatKernel.operand_view (model G) x) as Ox.
   destruct (FloatKernel.classify (model G) x) eqn:Cx; try specialize (Ox eq_refl).
   all: try pose proof (kconvert_fin_range G F (FloatKernel.fsign (model G) x) _ _ Ox) as Rk.
   all: destruct G, F; numerals; enter; repeat bind; drive.
@@ -1154,13 +1135,13 @@ Proof.
 Qed.
 #[export] Hint Resolve kconvert_spec : kernel_specs.
 
-Lemma kcompare_spec : forall refuse fuel a b c F x y M k,
+Lemma kcompare_spec : forall refuse a b c F x y M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> gives M c (VInt (KU 64) y) ->
   (0 <= x < 2 ^ 64)%Z -> (0 <= y < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::kcompare") [a; b; c]) M k
+  pure (kernel refuse (here "floating::kcompare") [a; b; c]) M k
     (yields (VOpt ROrder (option_map VOrder (FloatKernel.kcompare (model F) x y)))) nothing.
 Proof.
-  intros refuse fuel a b c F x y M k B A1 A2 A3 X Y.
+  intros refuse a b c F x y M k B A1 A2 A3 X Y.
   assert (K : forall f z, (0 <= z < 2 ^ 64)%Z -> (- 2 ^ 64 < FloatKernel.key f z < 2 ^ 64)%Z).
   { intros f z Z. pose proof (FloatEncode.span_pos f). pose proof (Z.mod_pos_bound z (FloatEncode.span f) ltac:(lia)).
     pose proof (Z.mod_le z (FloatEncode.span f) ltac:(lia) ltac:(lia)).
@@ -1172,11 +1153,11 @@ Proof.
 Qed.
 #[export] Hint Resolve kcompare_spec : kernel_specs.
 
-Lemma ksignbit_spec : forall refuse fuel a b F x M k,
+Lemma ksignbit_spec : forall refuse a b F x M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> (0 <= x < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::ksignbit") [a; b]) M k (yields (VBool (FloatKernel.ksignbit (model F) x))) nothing.
+  pure (kernel refuse (here "floating::ksignbit") [a; b]) M k (yields (VBool (FloatKernel.ksignbit (model F) x))) nothing.
 Proof.
-  intros refuse fuel a b F x M k B A1 A2 X.
+  intros refuse a b F x M k B A1 A2 X.
   destruct (FloatKernel.classify (model F) x) eqn:Cx.
   all: destruct F; numerals; enter; repeat bind; drive.
   all: leaf; unfold FloatKernel.ksignbit; model_side.
@@ -1211,14 +1192,14 @@ Ltac wrapped_mods :=
       rewrite (Z.mod_small (wrapped w s z + h) m) by (numbers; lia); clear H; rewrite Z.add_simpl_r
   end.
 
-Lemma ktrunc_wrap_spec : forall refuse fuel a b c F x w s M k,
+Lemma ktrunc_wrap_spec : forall refuse a b c F x w s M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> gives M c (enc_int w s) -> fits_width w ->
   (0 <= x < 2 ^ 64)%Z ->
-  pure (kernel refuse fuel (here "floating::ktrunc_wrap") [a; b; c]) M k
+  pure (kernel refuse (here "floating::ktrunc_wrap") [a; b; c]) M k
     (yields (VOpt (RInt (KI 128))
        (if machine w s then Some (V_wide (wrapped w s (FloatKernel.ktrunc (model F) x))) else None))) only_allocation.
 Proof.
-  intros refuse fuel a b c F x w s M k B A1 A2 A3 W X. pose proof (FloatKernel.operand_view (model F) x) as Ox.
+  intros refuse a b c F x w s M k B A1 A2 A3 W X. pose proof (FloatKernel.operand_view (model F) x) as Ox.
   destruct (machine w s) eqn:Hm.
   2: destruct F; enter; repeat bind; drive; leaf; reflexivity.
   pose proof (machine_facts w s Hm) as (W1 & W2 & P1 & P2).

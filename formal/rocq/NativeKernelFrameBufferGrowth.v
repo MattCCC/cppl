@@ -89,31 +89,31 @@ Proof.
 Qed.
 
 (* reserve(requested): nothing when it fits, else storage for exactly requested elements. *)
-Theorem frame_reserve_spec : forall refuse t width fuel M n a data xs cap r k,
+Theorem frame_reserve_spec : forall refuse t width M n a data xs cap r k,
   sizeof_ok width -> holds t width M a data xs cap -> below n M -> gives M r (VSize k) -> word k ->
-  wp (frame_run refuse t width fuel fb_reserve [RLoc (at_cell a); r])
+  wp (frame_run refuse t width fb_reserve [RLoc (at_cell a); r])
      (fun s v => v = RVal VUnit /\ n <= next s /\
         (k <= cap /\ memory s = M \/
          cap < k /\ (Z.of_nat k <= max_frame width)%Z /\ exists b', n <= b' < next s /\ memory s = moved_to t M a data b' xs k))
      (fun s e => n <= next s /\ memory s = M /\ e = AllocationFailure) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap r k W H B G Wk. destruct fuel as [|fuel]; [exact I|].
+  intros refuse t width M n a data xs cap r k W H B G Wk.
   destruct (holds_word _ _ _ _ _ _ _ W H) as [W1 [W2 [W3 W4]]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
   pose proof (holds_size _ _ _ _ _ _ _ H) as Hs. pose proof (holds_storage _ _ _ _ _ _ _ H) as Hb.
   assert (An : a < n) by exact (lookup_below _ _ _ _ B L).
-  unfold frame_run. rewrite heap_run_step. function_body fb_reserve. cbn. apply wp_chain.
+  frame_enter fb_reserve. cbn. apply wp_chain.
   eapply wp_hinto_size_gives; [exact G | exact Wk |]. cbn. apply wp_local_plain; [discriminate|]. cbn. go.
   eapply wp_compare_sizes; [exact Wk | exact W1 | reflexivity |]. cbn. go.
   destruct (Z.leb_spec (Z.of_nat k) (Z.of_nat cap)) as [Le|Gt]; cbn; go.
   - split; [reflexivity|]. split; [reflexivity|]. split; [lia|]. left. split; [lia | reflexivity].
   - resolve_calls. cbn.
-    eapply wp_mono; [exact (frame_allocate_spec refuse t width fuel ((n, Cell 0 (VSize k)) :: M) (S n) a (RLoc (at_cell n)) k W
+    eapply wp_mono; [exact (frame_allocate_spec refuse t width ((n, Cell 0 (VSize k)) :: M) (S n) a (RLoc (at_cell n)) k W
         ltac:(apply below_cons; [eapply below_later; [exact B | lia] | lia]) ltac:(lia) ltac:(cbn; apply fetch_top) Wk) | |
       intros [M3 n3] e [Hm3 [Hn3 ->]]; cbn in Hm3, Hn3; subst M3; cbn;
       split; [reflexivity|]; split; [lia|]; split; reflexivity].
     intros [M3 n3] v [Mk [Hn3 [b' [Hb1 [Hb2 [Hm3 ->]]]]]]. cbn in Hn3, Hb1, Hb2, Hm3. subst M3. go.
     resolve_calls. cbn.
-    eapply wp_mono; [eapply (frame_relocate_spec refuse t width fuel _ _ a data xs cap (at_cell n3) (at_cell n) b' 0
+    eapply wp_mono; [eapply (frame_relocate_spec refuse t width _ _ a data xs cap (at_cell n3) (at_cell n) b' 0
         (List.repeat vacant (k - List.length xs)) k W);
       [ eapply holds_moved; [exact H | look; reflexivity
         | intros b0 E0; subst data; destruct Hb as [_ [gb0 Lb0]]; pose proof (lookup_below _ _ _ _ B Lb0); look; reflexivity]
@@ -141,36 +141,36 @@ Proof.
 Qed.
 
 (* push_back(const T&) and push_back(T&&) are append. *)
-Theorem frame_push_copy_spec : forall refuse t width fuel M n a data xs cap q x,
+Theorem frame_push_copy_spec : forall refuse t width M n a data xs cap q x,
   sizeof_ok width -> holds t width M a data xs cap -> below n M ->
   fetch M q = Some x -> copying x <> CopyMoved -> settled kernel_layout t x ->
-  wp (frame_run refuse t width fuel fb_push_copy [RLoc (at_cell a); RLoc q])
+  wp (frame_run refuse t width fb_push_copy [RLoc (at_cell a); RLoc q])
      (fun s v => v = RVal VUnit /\ n <= next s /\
         (List.length xs < cap /\ memory s = stored t M a data (xs ++ [x]) cap \/
          List.length xs = cap /\ (Z.of_nat (S (List.length xs)) <= max_frame width)%Z /\
          exists b', n <= b' < next s /\ memory s = grown t M a data b' (xs ++ [x])))
      (fun s e => n <= next s /\ memory s = M /\ throws (RLoc q) x e) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap q x W H B F C Sx. destruct fuel as [|fuel]; [exact I|].
-  unfold frame_run. rewrite heap_run_step. function_body fb_push_copy. cbn. go. resolve_calls. cbn.
-  eapply wp_mono; [exact (frame_append_spec refuse t width fuel M n a data xs cap (RLoc q) x M W H B
+  intros refuse t width M n a data xs cap q x W H B F C Sx.
+  frame_enter fb_push_copy. cbn. go. resolve_calls. cbn.
+  eapply wp_mono; [exact (frame_append_spec refuse t width M n a data xs cap (RLoc q) x M W H B
                             (conj F (conj C eq_refl)) Sx I) | |].
   - intros s v [-> P]. go. split; [reflexivity | exact P].
   - intros s e P. exact P.
 Qed.
-Theorem frame_push_move_spec : forall refuse t width fuel M n a data xs cap q x M1,
+Theorem frame_push_move_spec : forall refuse t width M n a data xs cap q x M1,
   sizeof_ok width -> holds t width M a data xs cap -> below n M ->
   taken (RMove q) x M M1 -> settled kernel_layout t x -> keeps (RMove q) a data ->
-  wp (frame_run refuse t width fuel fb_push_move [RLoc (at_cell a); RMove q])
+  wp (frame_run refuse t width fb_push_move [RLoc (at_cell a); RMove q])
      (fun s v => v = RVal VUnit /\ n <= next s /\
         (List.length xs < cap /\ memory s = stored t M1 a data (xs ++ [x]) cap \/
          List.length xs = cap /\ (Z.of_nat (S (List.length xs)) <= max_frame width)%Z /\
          exists b', n <= b' < next s /\ memory s = grown t M1 a data b' (xs ++ [x])))
      (fun s e => n <= next s /\ memory s = M /\ throws (RMove q) x e) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap q x M1 W H B T Sx K. destruct fuel as [|fuel]; [exact I|].
-  unfold frame_run. rewrite heap_run_step. function_body fb_push_move. cbn. go. resolve_calls. cbn.
-  eapply wp_mono; [exact (frame_append_spec refuse t width fuel M n a data xs cap (RMove q) x M1 W H B T Sx K) | |].
+  intros refuse t width M n a data xs cap q x M1 W H B T Sx K.
+  frame_enter fb_push_move. cbn. go. resolve_calls. cbn.
+  eapply wp_mono; [exact (frame_append_spec refuse t width M n a data xs cap (RMove q) x M1 W H B T Sx K) | |].
   - intros s v [-> P]. go. split; [reflexivity | exact P].
   - intros s e P. exact P.
 Qed.
@@ -188,78 +188,78 @@ Proof.
     apply Forall_app. split; [exact (holds_elements _ _ _ _ _ _ _ H) | constructor; auto].
   - exists (Some b'), (S (List.length xs)). eapply grown_holds; [exact H | exact B | lia | exact Sx | exact Mk].
 Qed.
-Corollary frame_append_keeps : forall refuse t width fuel M n a data xs cap r x M1,
+Corollary frame_append_keeps : forall refuse t width M n a data xs cap r x M1,
   sizeof_ok width -> holds t width M a data xs cap -> below n M ->
   taken r x M M1 -> settled kernel_layout t x -> keeps r a data ->
-  wp (frame_run refuse t width fuel fb_append [RLoc (at_cell a); r])
+  wp (frame_run refuse t width fb_append [RLoc (at_cell a); r])
      (fun s v => v = RVal VUnit /\ exists data' cap', holds t width (memory s) a data' (xs ++ [x]) cap')
      (fun s e => memory s = M /\ throws r x e) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap r x M1 W H B T Sx K. destruct (taken_keeps _ _ _ _ _ _ T K) as [LA LB].
-  eapply wp_mono; [exact (frame_append_spec refuse t width fuel M n a data xs cap r x M1 W H B T Sx K) | |].
+  intros refuse t width M n a data xs cap r x M1 W H B T Sx K. destruct (taken_keeps _ _ _ _ _ _ T K) as [LA LB].
+  eapply wp_mono; [exact (frame_append_spec refuse t width M n a data xs cap r x M1 W H B T Sx K) | |].
   - intros s v [R [_ P]]. split; [exact R|].
     exact (appended_holds _ _ _ _ _ _ _ _ _ _ (holds_moved _ _ _ _ _ _ _ _ H LA LB) (taken_below _ _ _ _ _ T B) Sx P).
   - intros s e [_ P]. exact P.
 Qed.
-Corollary frame_push_copy_keeps : forall refuse t width fuel M n a data xs cap q x,
+Corollary frame_push_copy_keeps : forall refuse t width M n a data xs cap q x,
   sizeof_ok width -> holds t width M a data xs cap -> below n M ->
   fetch M q = Some x -> copying x <> CopyMoved -> settled kernel_layout t x ->
-  wp (frame_run refuse t width fuel fb_push_copy [RLoc (at_cell a); RLoc q])
+  wp (frame_run refuse t width fb_push_copy [RLoc (at_cell a); RLoc q])
      (fun s v => v = RVal VUnit /\ exists data' cap', holds t width (memory s) a data' (xs ++ [x]) cap')
      (fun s e => memory s = M /\ throws (RLoc q) x e) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap q x W H B F C Sx.
-  eapply wp_mono; [exact (frame_push_copy_spec refuse t width fuel M n a data xs cap q x W H B F C Sx) | |].
+  intros refuse t width M n a data xs cap q x W H B F C Sx.
+  eapply wp_mono; [exact (frame_push_copy_spec refuse t width M n a data xs cap q x W H B F C Sx) | |].
   - intros s v [R [_ P]]. split; [exact R|]. exact (appended_holds _ _ _ _ _ _ _ _ _ _ H B Sx P).
   - intros s e [_ P]. exact P.
 Qed.
-Corollary frame_push_move_keeps : forall refuse t width fuel M n a data xs cap q x M1,
+Corollary frame_push_move_keeps : forall refuse t width M n a data xs cap q x M1,
   sizeof_ok width -> holds t width M a data xs cap -> below n M ->
   taken (RMove q) x M M1 -> settled kernel_layout t x -> keeps (RMove q) a data ->
-  wp (frame_run refuse t width fuel fb_push_move [RLoc (at_cell a); RMove q])
+  wp (frame_run refuse t width fb_push_move [RLoc (at_cell a); RMove q])
      (fun s v => v = RVal VUnit /\ exists data' cap', holds t width (memory s) a data' (xs ++ [x]) cap')
      (fun s e => memory s = M /\ throws (RMove q) x e) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap q x M1 W H B T Sx K. destruct (taken_keeps _ _ _ _ _ _ T K) as [LA LB].
-  eapply wp_mono; [exact (frame_push_move_spec refuse t width fuel M n a data xs cap q x M1 W H B T Sx K) | |].
+  intros refuse t width M n a data xs cap q x M1 W H B T Sx K. destruct (taken_keeps _ _ _ _ _ _ T K) as [LA LB].
+  eapply wp_mono; [exact (frame_push_move_spec refuse t width M n a data xs cap q x M1 W H B T Sx K) | |].
   - intros s v [R [_ P]]. split; [exact R|].
     exact (appended_holds _ _ _ _ _ _ _ _ _ _ (holds_moved _ _ _ _ _ _ _ _ H LA LB) (taken_below _ _ _ _ _ T B) Sx P).
   - intros s e [_ P]. exact P.
 Qed.
-Corollary frame_reserve_keeps : forall refuse t width fuel M n a data xs cap r k,
+Corollary frame_reserve_keeps : forall refuse t width M n a data xs cap r k,
   sizeof_ok width -> holds t width M a data xs cap -> below n M -> gives M r (VSize k) -> word k ->
-  wp (frame_run refuse t width fuel fb_reserve [RLoc (at_cell a); r])
+  wp (frame_run refuse t width fb_reserve [RLoc (at_cell a); r])
      (fun s v => v = RVal VUnit /\ exists data' cap', holds t width (memory s) a data' xs cap' /\ k <= cap')
      (fun s e => memory s = M /\ e = AllocationFailure) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap r k W H B G Wk.
-  eapply wp_mono; [exact (frame_reserve_spec refuse t width fuel M n a data xs cap r k W H B G Wk) | |].
+  intros refuse t width M n a data xs cap r k W H B G Wk.
+  eapply wp_mono; [exact (frame_reserve_spec refuse t width M n a data xs cap r k W H B G Wk) | |].
   - intros s v [R [_ [[Le Hm] | [Lt [Mk [b' [Nb Hm]]]]]]]; (split; [exact R | rewrite Hm]).
     + exists data, cap. split; [exact H | exact Le].
     + exists (Some b'), k. split; [| lia].
       eapply moved_to_holds; [exact H | exact B | lia | pose proof (holds_size _ _ _ _ _ _ _ H); lia | exact Mk | exact (holds_elements _ _ _ _ _ _ _ H)].
   - intros s e [_ P]. exact P.
 Qed.
-Corollary frame_pop_back_keeps : forall refuse t width fuel M n a data xs cap,
+Corollary frame_pop_back_keeps : forall refuse t width M n a data xs cap,
   sizeof_ok width -> holds t width M a data xs cap ->
-  wp (frame_run refuse t width fuel fb_pop_back [RLoc (at_cell a)])
+  wp (frame_run refuse t width fb_pop_back [RLoc (at_cell a)])
      (fun s r => r = RVal VUnit /\ xs <> [] /\ holds t width (memory s) a data (removelast xs) cap)
      (fun s e => memory s = M /\ e = OtherException /\ xs = []) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap W H.
-  eapply wp_mono; [exact (frame_pop_back_spec refuse t width fuel M n a data xs cap W H) | | auto].
+  intros refuse t width M n a data xs cap W H.
+  eapply wp_mono; [exact (frame_pop_back_spec refuse t width M n a data xs cap W H) | | auto].
   intros s r [R [N Hm]]. split; [exact R|]. split; [exact N|]. rewrite Hm.
   destruct (snoc_cases _ xs) as [->|[ys [y ->]]]; [contradiction|]. rewrite removelast_last.
   pose proof (holds_size _ _ _ _ _ _ _ H) as Sz. pose proof (holds_elements _ _ _ _ _ _ _ H) as F.
   rewrite length_app in Sz. apply Forall_app in F. destruct F as [F _].
   eapply stored_holds; [exact H | cbn in Sz; lia | exact F].
 Qed.
-Corollary frame_clear_keeps : forall refuse t width fuel M n a data xs cap,
+Corollary frame_clear_keeps : forall refuse t width M n a data xs cap,
   sizeof_ok width -> holds t width M a data xs cap ->
-  wp (frame_run refuse t width fuel fb_clear [RLoc (at_cell a)])
+  wp (frame_run refuse t width fb_clear [RLoc (at_cell a)])
      (fun s r => r = RVal VUnit /\ holds t width (memory s) a data [] cap) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse t width fuel M n a data xs cap W H.
-  eapply wp_mono; [exact (frame_clear_spec refuse t width fuel M n a data xs cap W H) | | auto].
+  intros refuse t width M n a data xs cap W H.
+  eapply wp_mono; [exact (frame_clear_spec refuse t width M n a data xs cap W H) | | auto].
   intros s r [R Hm]. split; [exact R|]. rewrite Hm. eapply stored_holds; [exact H | cbn; lia | constructor].
 Qed.

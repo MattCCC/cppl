@@ -156,7 +156,10 @@ Qed.
 Lemma wp_anchor_at : forall p c (Q : state -> place -> Prop) E s,
   lookup (root p) (memory s) = Some c -> current p c = true ->
   Q s (Place (root p) (Some match version p with Some g => g | None => generation c end) (path p)) -> wp (anchor p) Q E s.
-Proof. unfold wp, anchor. intros p c Q E s -> -> H. exact H. Qed.
+Proof.
+  intros p c Q E s L C H. apply (wp_now _ _ s (Place (root p) (Some match version p with Some g => g | None => generation c end) (path p))); [|exact H].
+  intros d. unfold anchor. rewrite L, C. reflexivity.
+Qed.
 Lemma wp_anchor : forall M p v (Q : state -> place -> Prop) E s,
   fetch M p = Some v -> extends M (memory s) ->
   (forall q, fetch M q = Some v -> root q = root p -> path q = path p -> Q s q) -> wp (anchor p) Q E s.
@@ -176,12 +179,12 @@ Lemma wp_equal_iterators : forall refuse p i q j v w (Q : state -> value -> Prop
   Q s (VBool (Nat.eqb i j)) -> wp (binary refuse BEq (VIter p i) (VIter q j)) Q E s.
 Proof.
   intros refuse p i q j v w Q E s F G R P H. cbn [binary equality]. apply wp_chain, wp_chain. eapply wp_peek; [exact F|].
-  apply wp_chain. eapply wp_peek; [exact G|]. rewrite same_place_paths by assumption. exact H.
+  apply wp_chain. eapply wp_peek; [exact G|]. rewrite same_place_paths by assumption. returns_by H.
 Qed.
 Lemma wp_differ_iterators : forall refuse p i q j v w (Q : state -> value -> Prop) E s,
   fetch (memory s) p = Some v -> fetch (memory s) q = Some w -> root p = root q -> path p = path q ->
   Q s (VBool (negb (Nat.eqb i j))) -> wp (binary refuse BNe (VIter p i) (VIter q j)) Q E s.
 Proof.
   intros refuse p i q j v w Q E s F G R P H. cbn [binary equality]. apply wp_chain, wp_chain. eapply wp_peek; [exact F|].
-  apply wp_chain. eapply wp_peek; [exact G|]. rewrite same_place_paths by assumption. exact H.
+  apply wp_chain. eapply wp_peek; [exact G|]. rewrite same_place_paths by assumption. returns_by H.
 Qed.
