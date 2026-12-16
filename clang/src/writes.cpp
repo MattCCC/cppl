@@ -11,6 +11,7 @@
 #include "lowering.hpp"
 #include "nested_effects.hpp"
 #include "places.hpp"
+#include "product_types.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "static_storage.hpp"
@@ -78,6 +79,7 @@ std::optional<std::optional<std::size_t>> BodyLowering::read_reference(CXCursor 
 
 std::optional<std::size_t> BodyLowering::written_local(CXCursor target, Locals& locals) {
     target = strip_parens(target);
+    note_product_models(target, library_models);
     // An element of a vector, a string or a span is written through its
     // element place at the current generation, owing its bound and the
     // element type's refinement (RFC 0020 §3, §6).

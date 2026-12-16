@@ -8,6 +8,7 @@
 #include "floating.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
+#include "product_types.hpp"
 #include "statements.hpp"
 #include "types.hpp"
 
@@ -180,8 +181,9 @@ bool declares_constructor(CXType record) {
 }
 
 // The type of each member of `aggregate`, canonical, in component order: its
-// data members, its elements, or a `std::array`'s elements. Nothing when its
-// members are not ones this reads, which refuses.
+// data members, its elements, a `std::array`'s elements, or the components of a
+// pair or a tuple. Nothing when its members are not ones this reads, which
+// refuses.
 std::optional<std::vector<CXType>> member_types(CXType aggregate, std::size_t components) {
     const CXType canonical = clang_getCanonicalType(aggregate);
     std::vector<CXType> members;
@@ -190,6 +192,8 @@ std::optional<std::vector<CXType>> member_types(CXType aggregate, std::size_t co
     } else if (canonical.kind == CXType_Record &&
                library_kind(clang_getTypeDeclaration(canonical)) == source::RepresentationKind::StdArray) {
         members.assign(components, clang_Type_getTemplateArgumentAsType(canonical, 0));
+    } else if (is_product_type(canonical)) {
+        members = component_types(canonical);
     } else if (canonical.kind == CXType_Record &&
                library_kind(clang_getTypeDeclaration(canonical)) == source::RepresentationKind::Record) {
         for (const CXCursor field : record_fields(canonical)) {
@@ -242,10 +246,9 @@ std::optional<CXCursor> BodyLowering::whole_source(const Type& type, CXCursor in
     }
     const CXCursor named = designated_object(given);
     const CXCursorKind kind = clang_getCursorKind(named);
-    const bool names = kind == CXCursor_DeclRefExpr || kind == CXCursor_MemberRefExpr ||
-                       kind == CXCursor_ArraySubscriptExpr ||
-                       (kind == CXCursor_UnaryOperator &&
-                        clang_getCursorUnaryOperatorKind(named) == CXUnaryOperator_Deref);
+    const bool names =
+        kind == CXCursor_DeclRefExpr || kind == CXCursor_MemberRefExpr || kind == CXCursor_ArraySubscriptExpr ||
+        (kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(named) == CXUnaryOperator_Deref);
     if (!names || !same_modeled_value(type, convert_type(clang_getCursorType(named))) ||
         aggregates::user_provided_copy(clang_getCursorType(named)).has_value()) {
         return std::nullopt;
@@ -257,7 +260,7 @@ std::optional<CXCursor> BodyLowering::whole_source(const Type& type, CXCursor in
 // a copy of `o` (C++ [dcl.init.aggr], [dcl.init.list]).
 std::optional<CXCursor> BodyLowering::given_whole(const Type& type, CXCursor initializer) const {
     const CXCursor list = aggregates::braced_list(initializer);
-    if (clang_Cursor_isNull(list) != 0) {
+    if (clang_getCursorKind(list) != CXCursor_InitListExpr) {
         return whole_source(type, initializer);
     }
     const std::vector<CXCursor> elements = children_of(list);
@@ -297,13 +300,14 @@ std::optional<std::string> BodyLowering::untracked_aggregate(const Type& type, c
     // (RFC 0020 §3, SPEC.md STDMODEL-011).
     const bool array = type.representation.kind == source::RepresentationKind::Array ||
                        type.representation.kind == source::RepresentationKind::StdArray;
-    if (type.representation.kind == source::RepresentationKind::StdArray) {
-        library_models.insert(source::RepresentationKind::StdArray);
+    if (type.representation.kind == source::RepresentationKind::StdArray ||
+        source::is_product(type.representation.kind)) {
+        library_models.insert(type.representation.kind);
     }
     if (const std::string& unmodeled = type.representation.rejection; !unmodeled.empty()) {
         return "'" + written + "' has type '" + type.spelling + "', which is not modeled: " + unmodeled;
     }
-    if ((type.representation.kind != source::RepresentationKind::Record && !array) || components.empty() ||
+    if ((!source::has_fields(type.representation.kind) && !array) || components.empty() ||
         type.projections.size() != components.size()) {
         return "'" + written + "' has type '" + type.spelling + "', which is not modeled";
     }
@@ -370,10 +374,13 @@ std::optional<std::string> BodyLowering::positional_leaves(const Type& type, CXT
         }
         const CXCursor element = bridge::strip_parens(elements[next]);
         const std::optional<std::vector<CXType>> members = member_types(object, components.size());
-        if (clang_getCursorKind(element) == CXCursor_InitListExpr ||
+        // A pair or a tuple is no aggregate: the next element initializes it.
+        if (source::is_product(member_type.representation.kind) ||
+            clang_getCursorKind(element) == CXCursor_InitListExpr ||
             (clang_getCanonicalType(clang_getCursorType(element)).kind == CXType_Record &&
              !(members.has_value() && begins_members(clang_getCursorType(element), (*members)[member])))) {
-            if (auto refusal = collect_leaves(member_type, elements[next++], member_written, path, leaves)) {
+            if (auto refusal = collect_leaves(member_type, elements[next++], member_written, path, leaves,
+                                              members ? (*members)[member] : CXType{})) {
                 return refusal;
             }
             continue;
@@ -462,7 +469,8 @@ std::optional<std::string> BodyLowering::designated_leaves(CXCursor list, const 
         std::vector<PlaceStep> path = prefix;
         path.push_back(PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)});
         if (member_type.kind == TypeKind::Value) {
-            if (auto refusal = collect_leaves(member_type, by_member[member], member_written, path, leaves)) {
+            if (auto refusal = collect_leaves(member_type, by_member[member], member_written, path, leaves,
+                                              clang_getCursorType(fields[member]))) {
                 return refusal;
             }
             continue;
@@ -497,11 +505,12 @@ std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& 
         std::vector<PlaceStep> path;
         std::string spelling;
         std::optional<CXCursor> field;
+        bool indeterminate;
     };
     std::vector<Pending> pending;
     const auto enqueue = [&](CXType object, const Type& model, const std::vector<PlaceStep>& at,
-                             const std::string& spelled, std::size_t first,
-                             std::size_t last) -> std::optional<std::string> {
+                             const std::string& spelled, std::size_t first, std::size_t last,
+                             bool unset) -> std::optional<std::string> {
         if (at.size() >= kMaxPlaceDepth) {
             return "'" + spelled + "' nests deeper than this implementation tracks";
         }
@@ -516,22 +525,20 @@ std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& 
                    "' has no resolved memberwise default construction";
         }
         const std::vector<CXCursor> fields = record ? record_fields(canonical) : std::vector<CXCursor>{};
+        // The default constructor of a pair or a tuple value-initializes each
+        // component (C++ [pairs.pair], [tuple.cnstr]).
+        const bool left_unset = unset && !source::is_product(model.representation.kind);
         for (std::size_t index = std::min(last, model.representation.components.size()); index > first; --index) {
             const std::size_t at_member = index - 1;
             std::vector<PlaceStep> path = at;
-            path.push_back(PlaceStep{record ? PlaceStep::Kind::Field : PlaceStep::Kind::Element,
-                                     static_cast<std::uint32_t>(at_member)});
-            std::string member_spelling = spelled;
-            member_spelling += record ? "." : "[";
-            member_spelling += model.representation.components[at_member].name;
-            member_spelling += record ? "" : "]";
+            path.push_back(aggregates::component_step(model, at_member));
             pending.push_back(Pending{(*members)[at_member], &model.projections[at_member], std::move(path),
-                                      std::move(member_spelling),
-                                      record ? std::optional<CXCursor>{fields[at_member]} : std::nullopt});
+                                      aggregates::component_spelling(spelled, model, at_member),
+                                      record ? std::optional<CXCursor>{fields[at_member]} : std::nullopt, left_unset});
         }
         return std::nullopt;
     };
-    if (auto refusal = enqueue(aggregate, type, prefix, written, from, until)) {
+    if (auto refusal = enqueue(aggregate, type, prefix, written, from, until, indeterminate)) {
         return refusal;
     }
     // Taken last-in first-out, so the leaves are recorded in declaration order.
@@ -564,16 +571,16 @@ std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& 
                                                false, member_initializer});
                 continue;
             }
-            leaves.push_back(AggregateLeaf{next.path, *next.model, clang_getNullCursor(), next.spelling, !indeterminate,
-                                           indeterminate, std::nullopt});
+            leaves.push_back(AggregateLeaf{next.path, *next.model, clang_getNullCursor(), next.spelling,
+                                           !next.indeterminate, next.indeterminate, std::nullopt});
             continue;
         }
         if (next.model->kind != TypeKind::Value) {
             return refused + "'" + next.spelling + "' of type '" + next.model->spelling +
                    "', whose initialization there is not modeled";
         }
-        if (auto refusal =
-                enqueue(next.type, *next.model, next.path, next.spelling, 0, std::numeric_limits<std::size_t>::max())) {
+        if (auto refusal = enqueue(next.type, *next.model, next.path, next.spelling, 0,
+                                   std::numeric_limits<std::size_t>::max(), next.indeterminate)) {
             return refusal;
         }
     }
@@ -612,6 +619,21 @@ std::optional<Expr> BodyLowering::initial_value(const AggregateLeaf& leaf, Local
         // `int`. That conversion is the one Clang's own tree records, the
         // conversion of SPEC.md ARITH-008 or FLOAT-003.
         std::optional<Expr> value = evaluate(leaf.initializer, state, invalidated);
+        const auto converted_to_leaf = [&](std::optional<Expr> given) -> std::optional<Expr> {
+            for (const Type& type : {leaf.through.value_or(leaf.type), leaf.type}) {
+                std::optional<Expr> converted =
+                    given ? scalar_conversion(*given, type, leaf.initializer) : std::nullopt;
+                if (!converted) {
+                    return reject("initializing '" + leaf.spelling + "' of type '" + leaf.type.spelling +
+                                  "' is a conversion that is not modeled");
+                }
+                given = std::move(converted);
+            }
+            return given;
+        };
+        if (value && leaf.selected.empty() && leaf.through && !std::holds_alternative<Unsupported>(value->node)) {
+            return converted_to_leaf(std::move(value));
+        }
         if (value && leaf.selected.empty() && scalar_type(leaf.type)) {
             Expr given = *value;
             if (std::optional<Expr> converted = scalar_conversion(std::move(given), leaf.type, leaf.initializer)) {
@@ -624,7 +646,7 @@ std::optional<Expr> BodyLowering::initial_value(const AggregateLeaf& leaf, Local
                 return reject("'" + leaf.spelling +
                               "' is not a member of the value initializing it this implementation can state");
             }
-            return member;
+            return leaf.through ? converted_to_leaf(std::move(member)) : member;
         }
         return value;
     }
@@ -659,7 +681,7 @@ bool implicitly_value_initializes(CXCursor initializer) {
 std::optional<std::string> BodyLowering::value_initialized(CXType declared, const Type& type,
                                                            const std::string& written,
                                                            std::vector<AggregateLeaf>& leaves) {
-    if (!aggregates::structural(type) || type.representation.kind != source::RepresentationKind::Record) {
+    if (!aggregates::structural(type) || !source::has_fields(type.representation.kind)) {
         return "'" + written + "' of type '" + type.spelling +
                "' is value-initialized, and its members are not ones this implementation tracks";
     }

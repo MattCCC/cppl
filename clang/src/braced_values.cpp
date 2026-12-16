@@ -41,12 +41,10 @@ std::optional<Expr> assemble(const Type& type, const std::vector<PlaceStep>& pat
     if (!aggregates::structural(type) || path.size() >= kMaxPlaceDepth) {
         return std::nullopt;
     }
-    const bool array = type.representation.kind != source::RepresentationKind::Record;
     Aggregate assembled;
     for (std::size_t member = 0; member < type.projections.size(); ++member) {
         std::vector<PlaceStep> reached = path;
-        reached.push_back(
-            PlaceStep{array ? PlaceStep::Kind::Element : PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)});
+        reached.push_back(aggregates::component_step(type, member));
         if (type.projections[member].kind == TypeKind::Value) {
             std::optional<Expr> nested = assemble(type.projections[member], reached, leaves, reads, next, at);
             if (!nested) {
@@ -75,7 +73,7 @@ std::optional<Expr> BodyLowering::lower_braced(CXCursor list, const std::string&
                                                DestructorModel destructors) {
     const Type type = convert_type(clang_getCursorType(list), 0, ReferenceModel::Opaque, refinements, destructors);
     std::vector<AggregateLeaf> leaves;
-    if (auto refusal = collect_leaves(type, list, written, {}, leaves)) {
+    if (auto refusal = collect_leaves(type, list, written, {}, leaves, clang_getCursorType(list))) {
         return reject(*refusal);
     }
     Locals state = locals;

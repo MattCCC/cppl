@@ -59,6 +59,18 @@ constexpr bool is_sum(RepresentationKind kind) {
            kind == RepresentationKind::Expected;
 }
 
+// Whether a representation is one of the library's products of components of
+// any types, `std::pair` or `std::tuple` (SPEC.md Annex J.6).
+constexpr bool is_product(RepresentationKind kind) {
+    return kind == RepresentationKind::Pair || kind == RepresentationKind::Tuple;
+}
+
+// Whether the components of a representation are members, reached by name or
+// position, rather than the elements of an array.
+constexpr bool has_fields(RepresentationKind kind) {
+    return kind == RepresentationKind::Record || is_product(kind);
+}
+
 // Whether a model is of a library function of scalar values alone, which reads
 // and writes no storage: what it returns is all its summary states.
 constexpr bool is_value_function(RepresentationKind kind) {
@@ -171,6 +183,10 @@ constexpr std::string_view describe(LibraryOperation operation) {
 // The standard type a model describes, as the trust report names it.
 constexpr std::string_view describe_model(RepresentationKind kind) {
     switch (kind) {
+        case RepresentationKind::Pair:
+            return "std::pair";
+        case RepresentationKind::Tuple:
+            return "std::tuple";
         case RepresentationKind::StdArray:
             return "std::array";
         case RepresentationKind::Vector:
@@ -206,8 +222,6 @@ constexpr std::string_view describe_model(RepresentationKind kind) {
         case RepresentationKind::Pointer:
         case RepresentationKind::Record:
         case RepresentationKind::Array:
-        case RepresentationKind::Pair:
-        case RepresentationKind::Tuple:
             break;
     }
     return "";

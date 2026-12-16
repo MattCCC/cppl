@@ -238,12 +238,14 @@ std::optional<Expr> BodyLowering::store_payload(const PayloadAccess& target, std
         return reject(refused->reason);
     }
     library_models.insert(target.call.type.representation.kind);
-    // That `operator[]` of a `std::array` designates element `i` is what the
-    // std::array model trusts (TRUST.md TCB-LIB-007).
+    // That `operator[]` of a `std::array` designates element `i`, and what
+    // `std::get` designates of a pair or a tuple, are what their models trust
+    // (TRUST.md TCB-LIB-007).
     Type reached = target.call.type.projections[target.projection];
     for (const PlaceStep& step : target.path) {
-        if (reached.representation.kind == source::RepresentationKind::StdArray) {
-            library_models.insert(source::RepresentationKind::StdArray);
+        if (reached.representation.kind == source::RepresentationKind::StdArray ||
+            source::is_product(reached.representation.kind)) {
+            library_models.insert(reached.representation.kind);
         }
         Type inner = reached.projections[step.index];
         reached = std::move(inner);

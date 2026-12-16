@@ -10,6 +10,7 @@
 #include "lowering.hpp"
 #include "overflow_builtins.hpp"
 #include "places.hpp"
+#include "product_types.hpp"
 #include "sequences.hpp"
 #include "statements.hpp"
 #include "sum_types.hpp"
@@ -252,6 +253,9 @@ Walk::Target Walk::target_of(CXCursor place, unsigned depth) const {
     if (const std::optional<PayloadAccess> payload = payload_access(place)) {
         return target_of(payload->call.object, depth + 1);
     }
+    if (const std::optional<ComponentAccess> component = component_access(place)) {
+        return target_of(component->object, depth + 1);
+    }
     if (kind == CXCursor_MemberRefExpr) {
         if (operands.empty() || clang_getCursorKind(unwrapped(operands.front())) == CXCursor_CXXThisExpr) {
             return Target{Key{true, 0}, clang_getNullCursor(), false};
@@ -483,13 +487,15 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
     if (kind == CXCursor_InitListExpr) {
         std::ranges::transform(children, std::back_inserter(elements), element_value);
     }
-    if (kind == CXCursor_InitListExpr && evaluation == Evaluation::Always && !children.empty()) {
+    // A pair or a tuple is made once each component's value is evaluated.
+    const bool product = product_elements(cursor, elements);
+    if ((kind == CXCursor_InitListExpr || product) && evaluation == Evaluation::Always && !elements.empty()) {
         const std::size_t id = commas_++;
         here_.commas.emplace_back(id, 0);
         std::vector<std::size_t> ends;
         std::size_t last = 0;
         for (std::size_t index = 0; index < elements.size(); ++index) {
-            here_.commas.back().second = index;
+            here_.commas.back().second = product ? 0 : index;
             const std::size_t before = events.size();
             const std::size_t touched = touches_.size();
             visit(elements[index], Use::Other, Evaluation::Always, early, depth + 1);
@@ -506,7 +512,7 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
             ends.push_back(events.size());
         }
         here_.commas.pop_back();
-        for (std::size_t index = last; index-- > 0;) {
+        for (std::size_t index = product ? 0 : last; index-- > 0;) {
             if (yields_already(elements[index]) || made_already(elements[index])) {
                 continue;
             }
@@ -864,8 +870,8 @@ void Walk::finish() {
     // A braced list formed as a step, or an object made as one, where nothing is
     // written is a value read where it stands, whatever else the expression
     // reads; a call made early must write nothing at all.
-    const bool calls_early = std::ranges::any_of(
-        events, [](const EffectEvent& event) { return event.kind == EffectEvent::Kind::Member; });
+    const bool calls_early =
+        std::ranges::any_of(events, [](const EffectEvent& event) { return event.kind == EffectEvent::Kind::Member; });
     if (std::ranges::all_of(events, makes_object) && std::ranges::none_of(touches_, writes_storage) &&
         !(calls_early && call_refusal_.has_value())) {
         return;

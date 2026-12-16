@@ -74,12 +74,10 @@ std::optional<Expr> assembled_member(const Receiver& receiver, const Type& type,
         type.representation.components.size() != type.projections.size()) {
         return std::nullopt;
     }
-    const bool array = type.representation.kind != source::RepresentationKind::Record;
     Aggregate assembled;
     for (std::size_t member = 0; member < type.representation.components.size(); ++member) {
         std::vector<PlaceStep> reached = path;
-        reached.push_back(
-            PlaceStep{array ? PlaceStep::Kind::Element : PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)});
+        reached.push_back(aggregates::component_step(type, member));
         const Type& member_type = type.projections[member];
         if (member_type.kind == TypeKind::Value) {
             std::optional<Expr> nested = assembled_member(receiver, member_type, reached, location);
@@ -126,11 +124,10 @@ std::expected<void, std::string> collect_premises(const Receiver& receiver, cons
         premises.push_back(std::move(*assembled));
         return {};
     }
-    const bool array = !path.empty() && type.representation.kind != source::RepresentationKind::Record;
     for (std::size_t member = 0; member < type.projections.size(); ++member) {
         std::vector<PlaceStep> reached = path;
-        reached.push_back(
-            PlaceStep{array ? PlaceStep::Kind::Element : PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)});
+        reached.push_back(path.empty() ? PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)}
+                                       : aggregates::component_step(type, member));
         if (auto collected = collect_premises(receiver, type.projections[member], reached, location, premises);
             !collected)
             return collected;

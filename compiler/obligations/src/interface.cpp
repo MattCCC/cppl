@@ -386,7 +386,8 @@ bool known_library_model(const artifact::Model& model) {
     if (model == floating_environment_model()) {
         return true;
     }
-    return std::ranges::any_of(std::array{source::RepresentationKind::StdArray, source::RepresentationKind::Vector,
+    return std::ranges::any_of(std::array{source::RepresentationKind::Pair, source::RepresentationKind::Tuple,
+                                          source::RepresentationKind::StdArray, source::RepresentationKind::Vector,
                                           source::RepresentationKind::String, source::RepresentationKind::Span,
                                           source::RepresentationKind::Optional, source::RepresentationKind::Variant,
                                           source::RepresentationKind::Expected, source::RepresentationKind::Clamp,

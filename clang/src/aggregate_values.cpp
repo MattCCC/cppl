@@ -4,6 +4,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "places.hpp"
+#include "product_types.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -47,12 +48,20 @@ bool tracked_inside(const Locals& locals, CXCursor declaration, const std::vecto
     });
 }
 
-namespace {
-
-// How a member or an element of `whole` named `name` is written.
-std::string member_spelling(const std::string& whole, const std::string& name, bool element) {
-    return element ? whole + "[" + name + "]" : whole + "." + name;
+PlaceStep component_step(const Type& type, std::size_t member) {
+    return PlaceStep{source::has_fields(type.representation.kind) ? PlaceStep::Kind::Field : PlaceStep::Kind::Element,
+                     static_cast<std::uint32_t>(member)};
 }
+
+std::string component_spelling(const std::string& whole, const Type& type, std::size_t member) {
+    const std::string& name = type.representation.components[member].name;
+    if (type.representation.kind == source::RepresentationKind::Tuple) {
+        return "std::get<" + name + ">(" + whole + ")";
+    }
+    return source::has_fields(type.representation.kind) ? whole + "." + name : whole + "[" + name + "]";
+}
+
+namespace {
 
 // Why a value of `whole` cannot be assembled where its member `member` is not
 // one of the places this body tracks.
@@ -83,14 +92,11 @@ Expr assemble_object(const Locals& locals, const Frame& frame, CXCursor declarat
     const std::optional<std::uint32_t> parameter =
         passing_of(clang_getCursorType(declaration)) == source::ParameterPassing::Value ? frame.position_of(declaration)
                                                                                         : std::nullopt;
-    const bool array = type.representation.kind != source::RepresentationKind::Record;
     Aggregate assembled;
     for (std::size_t member = 0; member < type.representation.components.size(); ++member) {
         std::vector<PlaceStep> reached = path;
-        reached.push_back(
-            PlaceStep{array ? PlaceStep::Kind::Element : PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)});
-        const std::string& name = type.representation.components[member].name;
-        const std::string written = member_spelling(spelling, name, array);
+        reached.push_back(component_step(type, member));
+        const std::string written = component_spelling(spelling, type, member);
         const Type& member_type = type.projections[member];
         if (member_type.kind == TypeKind::Value) {
             Expr nested =
@@ -177,7 +183,7 @@ std::string braced_value_refusal(const Type& type) {
 bool structural(const Type& type) {
     using K = source::RepresentationKind;
     return type.kind == TypeKind::Value &&
-           (type.representation.kind == K::Record || type.representation.kind == K::Array ||
+           (source::has_fields(type.representation.kind) || type.representation.kind == K::Array ||
             type.representation.kind == K::StdArray) &&
            type.representation.rejection.empty() && !type.representation.components.empty() &&
            type.projections.size() == type.representation.components.size();
@@ -188,14 +194,12 @@ bool leaf_paths(const Type& type, const std::vector<PlaceStep>& prefix, std::vec
     if (!structural(type) || prefix.size() >= kMaxPlaceDepth) {
         return false;
     }
-    const bool array = type.representation.kind != source::RepresentationKind::Record;
     for (std::size_t member = 0; member < type.projections.size(); ++member) {
         if (paths.size() >= kMaxTrackedLeaves) {
             return false;
         }
         std::vector<PlaceStep> reached = prefix;
-        reached.push_back(
-            PlaceStep{array ? PlaceStep::Kind::Element : PlaceStep::Kind::Field, static_cast<std::uint32_t>(member)});
+        reached.push_back(component_step(type, member));
         const Type& member_type = type.projections[member];
         if (member_type.kind == TypeKind::Value) {
             if (!leaf_paths(member_type, reached, paths)) {
@@ -286,9 +290,13 @@ std::string spelled_access(CXCursor declaration, const std::vector<PlaceStep>& p
             return at_term ? text + "[?]" : text;
         }
         const bool through_this = receiver && text == "this";
-        text += current.representation.kind == source::RepresentationKind::Record
-                    ? (through_this ? "->" : ".") + components[component].name
-                    : "[" + (at_term ? std::string("?") : components[component].name) + "]";
+        if (at_term) {
+            text += "[?]";
+        } else if (through_this && source::has_fields(current.representation.kind)) {
+            text += "->" + components[component].name;
+        } else {
+            text = component_spelling(text, current, component);
+        }
         Type next = current.projections[component];
         current = std::move(next);
     }
@@ -364,6 +372,16 @@ std::optional<std::string> user_provided_copy(CXType type, Copying copying, unsi
         return user_provided_copy(clang_getArrayElementType(canonical), copying, depth + 1);
     }
     if (canonical.kind != CXType_Record) {
+        return std::nullopt;
+    }
+    // A copy of a pair or a tuple copies each component as it is copied itself
+    // (C++ [pairs.pair], [tuple.cnstr], [tuple.assign]).
+    if (is_product_type(canonical)) {
+        for (const CXType component : component_types(canonical)) {
+            if (std::optional<std::string> inner = user_provided_copy(component, copying, depth + 1)) {
+                return inner;
+            }
+        }
         return std::nullopt;
     }
     // What a case-analysis value of the library runs is its payloads' copies
@@ -446,7 +464,8 @@ CXCursor braced_list(CXCursor initializer) {
             }
         }
     }
-    return clang_getNullCursor();
+    const std::optional<ProductConstruction> made = product_construction(stripped);
+    return made.has_value() ? made->formed : clang_getNullCursor();
 }
 
 // The constructor is a copy or move constructor C++ defines, of a type tracked

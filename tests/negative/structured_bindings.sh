@@ -72,8 +72,9 @@ for standard in c++17 c++20 c++23; do
     # states, and no more.
     refuse structured_bindings_constructed "$standard" "error [kernel-rejection]: return path 'made_sum path 1' does not satisfy its contract"
 
-    # Only a class of the program's own or a built-in array, decomposed into
-    # members or elements that are each one modeled value, is modeled.
+    # Only a class of the program's own, a built-in array, a pair, a tuple or a
+    # std::array, decomposed into members or elements that are each one modeled
+    # value, is modeled.
     refuse structured_bindings_library_class "$standard" "$(body first_of "$(refused '[a, b]' "a class a library declares may be decomposed through its tuple-like interface, whose 'get' is not modeled")")"
     refuse structured_bindings_tuple_size "$standard" "$(body first_name "$(refused '[d, e]' "this program specializes 'std::tuple_size', so a class may be decomposed through its tuple-like interface, whose 'get' is not modeled")")"
     refuse structured_bindings_base "$standard" "$(body inherited "$(refused '[a]' 'a class with a base is not decomposed')")"

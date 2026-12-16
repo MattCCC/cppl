@@ -11,6 +11,7 @@
 #include "defaulted_members.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
+#include "product_types.hpp"
 #include "signature.hpp"
 #include "types.hpp"
 
@@ -132,6 +133,15 @@ std::optional<std::string> untracked_type(CXType written, const std::string& nam
         return untracked_type(clang_getArrayElementType(canonical), name + "[]", depth + 1);
     }
     const std::string spelled = take(clang_getTypeSpelling(canonical));
+    // A pair or a tuple constructs each component from the value it is given.
+    if (is_product_type(canonical)) {
+        for (const CXType component : component_types(canonical)) {
+            if (std::optional<std::string> untracked = untracked_type(component, name + "<>", depth + 1)) {
+                return untracked;
+            }
+        }
+        return std::nullopt;
+    }
     if (canonical.kind == CXType_Record) {
         const CXCursor declaration = clang_getTypeDeclaration(canonical);
         if (clang_Cursor_isNull(clang_getCursorDefinition(declaration)) != 0 ||
@@ -473,6 +483,9 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
                                        "class holds as its own (SPEC.md CLASS-015, CLASS-019)");
             }
             const auto value = children[index + 1];
+            if (is_product_type(target))
+                return std::unexpected("it initializes base '" + take(clang_getTypeSpelling(target)) +
+                                       "', a class of the library's whose initialization as a base is not modeled");
             const auto construction = provided_construction(value);
             const auto list = aggregates::braced_list(value);
             const bool zero = !construction && clang_Cursor_isNull(list) != 0 && implicitly_value_initializes(value);
@@ -683,7 +696,8 @@ std::optional<CXCursor> provided_construction(CXCursor initializer) {
     if (clang_getCursorKind(construction) != CXCursor_CallExpr ||
         clang_getCursorKind(constructor) != CXCursor_Constructor ||
         clang_CXXConstructor_isCopyConstructor(constructor) != 0 ||
-        clang_CXXConstructor_isMoveConstructor(constructor) != 0 || clang_CXXMethod_isDefaulted(constructor) != 0) {
+        clang_CXXConstructor_isMoveConstructor(constructor) != 0 || clang_CXXMethod_isDefaulted(constructor) != 0 ||
+        is_product_type(clang_getCursorType(construction))) {
         return std::nullopt;
     }
     return construction;
