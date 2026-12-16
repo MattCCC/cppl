@@ -162,6 +162,12 @@ class ExpressionElaborator {
     std::optional<Failure> failure_;
 };
 
+// Whether `expr` is an element, or a component of one, that a term selects of an
+// array a value holds, and what it is over the components of that value; nothing
+// where the core does not state it. Defined in elaborate_elements.cpp.
+bool selects_at_term(const clangbridge::Expr& expr);
+std::optional<clangbridge::Expr> element_at_term(const clangbridge::Expr& expr);
+
 // Defined in elaborate_statements.cpp.
 const clangbridge::Call* first_unmodeled_call(const clangbridge::Expr& expr,
                                               const std::function<bool(const std::string&)>& modeled);
