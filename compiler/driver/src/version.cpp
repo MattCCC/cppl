@@ -2,6 +2,7 @@
 
 #include "cppl/artifact/interface.hpp"
 #include "cppl/clang/bridge.hpp"
+#include "cppl/driver/options.hpp"
 #include "cppl/driver/scratch.hpp"
 #include "cppl/driver/source_identity.hpp"
 #include "cppl/driver/trust_report.hpp"
@@ -11,6 +12,7 @@
 #include "cppl/verifier_semantics.hpp"
 #include "target.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <expected>
 #include <filesystem>
@@ -112,6 +114,15 @@ std::expected<BuildRecord, std::string> build_record(const artifact::Configurati
     build.target = configuration.target;
     build.semantic_flags = configuration.flags;
     return build;
+}
+
+void name_version(const Options& options) {
+    constexpr std::string_view kVersion = "C++L version " CPPL_VERSION "\n";
+    if (std::ranges::contains(options.arguments, std::string("--version"))) {
+        std::cout << kVersion;
+    } else if (options.positional.empty() && std::ranges::contains(options.arguments, std::string("-v"))) {
+        std::cerr << kVersion;
+    }
 }
 
 int print_version(const std::string& clang, const std::vector<std::string>& arguments, const std::string& standard) {

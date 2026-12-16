@@ -7,7 +7,7 @@ documents of the release you install.
 ## 1. Check the compiler
 
 ```sh
-cppl --cppl-version
+cppl --version
 cppl-dev doctor
 ```
 

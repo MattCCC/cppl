@@ -706,6 +706,7 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
 - `cppl`, `cppl-format`, `cppl-lsp` and `cppl-recheck` answer `--help`, `-h` and
   `--version`. `cppl --help` describes C++L's commands and options, and Clang's are
   listed by `cppl --help-hidden` (`DEVELOPER_GUIDE.md` 18.4; `e2e_cli_help`).
+  `cppl --version`, and `cppl -v` without an input, name Clang first and C++L last.
 - `cppl-dev`, installed beside the compiler except on Windows: utilities that read
   trust reports (`tools/cppl-dev/README.md`). `summary` gives one report's totals,
   `diff` the claims and trust boundaries that changed between two, and `badge` an SVG.

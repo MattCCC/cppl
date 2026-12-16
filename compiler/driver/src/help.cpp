@@ -22,8 +22,8 @@ Commands:
 
 Options:
   -h, --help                          Print this help, or a command's after its name.
-  --version                           Print the version of Clang.
-  --cppl-version                      Print the version of C++L and what its results are bound to.
+  --version                           Print the versions of Clang and C++L.
+  --cppl-version                      Print what C++L's results are bound to, its version first.
   --cppl-clang=<path>                 Use this Clang driver.
   --cppl-trust-report                 Print what the results rest on.
   --cppl-profile=<name>               Hold the command to a memory safety profile:
