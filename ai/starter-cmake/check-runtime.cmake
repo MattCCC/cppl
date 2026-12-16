@@ -1,0 +1,8 @@
+if(NOT DEFINED EXPECTED_EXIT OR NOT DEFINED EXPECTED_OUTPUT OR NOT DEFINED INPUT)
+    message(FATAL_ERROR "Missing runtime test arguments")
+endif()
+execute_process(COMMAND "${APP}" "${INPUT}" RESULT_VARIABLE status OUTPUT_VARIABLE output TIMEOUT 10)
+string(STRIP "${output}" output)
+if(NOT status STREQUAL EXPECTED_EXIT OR NOT output STREQUAL EXPECTED_OUTPUT)
+    message(FATAL_ERROR "Unexpected boundary result (status=${status}, output=${output})")
+endif()

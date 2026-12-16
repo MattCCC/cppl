@@ -1285,6 +1285,9 @@ if(NOT WIN32)
     add_test(NAME ci_ai_toolkit
              COMMAND bash "${CPPL_BOUNDED}" sh "${CMAKE_SOURCE_DIR}/ai/tests/self-test.sh")
     set_tests_properties(e2e_ai_examples PROPERTIES LABELS "e2e;script" TIMEOUT ${CPPL_TEST_TIMEOUT})
+    cppl_add_script_test(e2e_starter_cmake e2e/starter_cmake.sh)
+    set_property(TEST e2e_starter_cmake PROPERTY ENVIRONMENT 
+        "CPPL_GENERATOR=${CMAKE_GENERATOR};CPPL_CMAKE=${CMAKE_COMMAND};CPPL_CTEST=${CMAKE_CTEST_COMMAND}")
     set_tests_properties(ci_ai_toolkit PROPERTIES LABELS "ci;script" TIMEOUT ${CPPL_TEST_TIMEOUT})
 endif()
 

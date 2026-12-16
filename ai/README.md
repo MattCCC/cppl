@@ -62,7 +62,8 @@ recorded in STATUS.md and INSTALL.md.
 Copy [starter/](starter/) into a new project (do not overwrite existing files).
 It includes an application-level AGENTS.md, a small verified example, an
 explicit runtime input boundary and a Makefile for proof, build and smoke tests.
-It needs only the matching C++L installation, a shell and Make. Install the
+It needs only the matching C++L installation, a shell and Make. The
+[CMake starter](starter-cmake/README.md) is the same application built by CMake. Install the
 skills separately using their README. The template is intentionally single-unit:
 for multiple translation units follow the developer guide's interface export,
 import and link binding instructions instead of assuming headers prove bodies.
