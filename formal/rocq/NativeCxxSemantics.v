@@ -60,9 +60,11 @@ Definition enclosing (name : string) : list string :=
 Fixpoint first_some {A B} (f : A -> option B) (l : list A) : option B :=
   match l with [] => None | a :: l => match f a with Some b => Some b | None => first_some f l end end.
 
+(* An object and a reference carry the type C++ gives them, RAny where it is
+   not known here. *)
 Inductive binding : Type :=
-| BObj (p : place)                        (* an object of this scope *)
-| BRef (p : place)                        (* a reference *)
+| BObj (t : rty) (p : place)              (* an object of this scope *)
+| BRef (t : rty) (p : place)              (* a reference *)
 | BFun (f : list rv -> exec rv)           (* a named lambda *)
 | BType (t : rty)
 | BTypeOf (p : place).                    (* std::decay_t<decltype(x)> *)
@@ -118,7 +120,6 @@ Definition library_methods : list (string * method) :=
    ("begin", MBegin); ("end", MEnd); ("rbegin", MRBegin); ("rend", MREnd);
    ("has_value", MHasValue); ("error", MError); ("get", MGet); ("index", MIndex); ("reset", MReset)].
 
-Definition is_literal (e : expr) : bool := match e with EInt _ _ => true | _ => false end.
 Definition is_lambda (i : init) : bool := match i with IEq (ELambda _ _ _ _) => true | _ => false end.
 
 (* What the names of a program stand for, computed once. Every field, class and
@@ -306,19 +307,22 @@ Record tables := Tables {
 }.
 Variable T : tables.
 
+Definition visible_signatures (sc : scope) (full : string) (n : nat) : list signature :=
+  filter (fun f => takes n f && visible sc (sg_function f))
+    (match look (functions T) full with Some fs => fs | None => [] end).
 Definition candidates (sc : scope) (full : string) (n : nat) : list candidate :=
-  map sg_candidate
-    (filter (fun f => takes n f && visible sc (sg_function f))
-      (match look (functions T) full with Some fs => fs | None => [] end)).
-Definition scoped_candidates (sc : scope) (name : string) (n : nat) : list candidate :=
-  let found name := scoped_lookup (fun full => match candidates sc full n with [] => None | cs => Some cs end) sc name in
+  map sg_candidate (visible_signatures sc full n).
+Definition scoped_signatures (sc : scope) (name : string) (n : nat) : list signature :=
+  let found name := scoped_lookup (fun full => match visible_signatures sc full n with [] => None | cs => Some cs end) sc name in
   match found name with
   | Some cs => cs
   | None => match look (nm_aliases N) name with
-            | Some (TyName full _) => candidates sc full n
+            | Some (TyName full _) => visible_signatures sc full n
             | _ => []
             end
   end.
+Definition scoped_candidates (sc : scope) (name : string) (n : nat) : list candidate :=
+  map sg_candidate (scoped_signatures sc name n).
 
 Fixpoint for_class {A} (c : sym) (l : list (sym * A)) : option A :=
   match l with [] => None | (d, a) :: l => if Pos.eqb c d then Some a else for_class c l end.
@@ -536,9 +540,13 @@ Fixpoint unrolled (n : nat) (body : (list rv -> exec rv) -> list rv -> exec rv) 
   | S n => body (unrolled n body)
   end.
 
+(* [lex.icon]: an unsuffixed literal from 2^32 to 2^63 is long in every base.
+   From 2^31 to 2^32, and from 2^63, its type depends on the base, which the
+   tree does not keep: it has no value. *)
 Definition literal_value (z : Z) (s : lit_suffix) : option value :=
   match s with
-  | SufNone => if (z <? 2 ^ 31)%Z then Some (VInt (KI 32) z) else None
+  | SufNone => if (z <? 2 ^ 31)%Z then Some (VInt (KI 32) z)
+               else if (2 ^ 32 <=? z)%Z && (z <? 2 ^ 63)%Z then Some (VInt (KI 64) z) else None
   | SufU => if (z <? 2 ^ 32)%Z then Some (VInt (KU 32) z) else if (z <? 2 ^ 64)%Z then Some (VInt (KU 64) z) else None
   | SufL => if (z <? 2 ^ 63)%Z then Some (VInt (KI 64) z) else None
   | SufUL => if (z <? 2 ^ 64)%Z then Some (VInt (KU 64) z) else None
@@ -564,14 +572,14 @@ Definition declare {A} (sc : scope) (t : cty) (x : string) (r : rv) (env : envir
   match resolved sc t with
   | None => undefined
   | Some u =>
-      if is_reference t then bind_reference refuse layout u r (fun p => k ((x, BRef p) :: env)%list)
-      else v <- into refuse layout u r ; with_cell v (fun p => k ((x, BObj p) :: env)%list)
+      if is_reference t then bind_reference refuse layout u r (fun p => k ((x, BRef u p) :: env)%list)
+      else v <- into refuse layout u r ; with_cell v (fun p => k ((x, BObj u p) :: env)%list)
   end.
 Fixpoint bind_names {A} (xs : list string) (ps : list place) (env : environment)
     (k : environment -> exec A) : exec A :=
   match xs, ps with
   | [], [] => k env
-  | x :: xs, p :: ps => bind_names xs ps ((x, BRef p) :: env)%list k
+  | x :: xs, p :: ps => bind_names xs ps ((x, BRef RAny p) :: env)%list k
   | _, _ => undefined
   end.
 Definition declare_names {A} (sc : scope) (t : cty) (xs : list string) (r : rv) (env : environment)
@@ -593,11 +601,11 @@ Definition with_object {A} (t : rty) (v : value) (k : place -> exec A) : exec A 
     end).
 
 Definition this_place (env : environment) : option place :=
-  match assoc "this" env with Some (BRef p) => Some p | _ => None end.
+  match assoc "this" env with Some (BRef _ p) => Some p | _ => None end.
 
 Definition variable_named (sc : scope) (env : environment) (x : string) : exec rv :=
   match assoc x env with
-  | Some (BObj p) | Some (BRef p) => ret (RLoc p)
+  | Some (BObj _ p) | Some (BRef _ p) => ret (RLoc p)
   | Some _ => undefined
   | None =>
       if existsb (fun f => String.eqb (fld_name f) x) (fields_of_class (sc_class sc)) then
@@ -641,6 +649,207 @@ Fixpoint type_arguments {A} (sc : scope) (env : environment) (ts : list cty) (k 
       | _ => type_arguments sc env ts (fun us => k (resolved sc t :: us))
       end
   end%list.
+
+(* The type C++ gives an expression, where it is known here: from the declared
+   types of objects, members and functions, and the built-in operators. None
+   where it is not. The class of an object is its declared one, but an element
+   or pointee keeps an arithmetic type only up to conversions this semantics
+   does not make, so only a type that is not arithmetic is taken from it. *)
+Definition definite (t : rty) : option rty := match t with RAny => None | _ => Some t end.
+Definition non_arithmetic (t : rty) : option rty :=
+  match t with RAny | RInt _ | REnum _ => None | _ => Some t end.
+Definition arithmetic_type (t : option rty) : bool :=
+  match t with Some (RInt _) | Some (REnum _) => true | _ => false end.
+Fixpoint rty_eqb (a b : rty) : bool :=
+  let all := fix all (xs ys : list rty) := match xs, ys with
+    | [], [] => true | x :: xs, y :: ys => rty_eqb x y && all xs ys | _, _ => false end in
+  match a, b with
+  | RInt k, RInt l => ikind_eqb k l
+  | REnum x, REnum y | RClass x, RClass y => Pos.eqb x y
+  | RStr, RStr | RPtr, RPtr | RSpan, RSpan | RShared, RShared | ROrder, ROrder | RUnit, RUnit => true
+  | RPair a c, RPair b d | RExp a c, RExp b d => rty_eqb a b && rty_eqb c d
+  | RVec a, RVec b | ROpt a, ROpt b | RUniq a, RUniq b => rty_eqb a b
+  | RMap o a c, RMap q b d =>
+      match o, q with Some o, Some q => Pos.eqb o q | None, None => true | _, _ => false end
+      && rty_eqb a b && rty_eqb c d
+  | RVariant xs, RVariant ys => all xs ys
+  | _, _ => false
+  end%list.
+
+Definition class_of_sym (c : sym) : option class :=
+  find (fun k => match intern (cls_name k) with Some s => Pos.eqb s c | None => false end)
+    (map snd (PositiveMap.elements (nm_classes N))).
+Definition class_scope (k : class) : scope := Scope (enclosing (cls_name k ++ "::")) (cls_name k) "" (cls_template k).
+Definition static_field (k : class) (f : string) : option rty :=
+  match find (fun x => String.eqb (fld_name x) f) (cls_fields k) with
+  | Some x => match resolved (class_scope k) (fld_type x) with
+              | Some t => if is_reference (fld_type x) then non_arithmetic t else definite t
+              | None => None
+              end
+  | None => None
+  end.
+Definition static_member (t : rty) (f : string) : option rty :=
+  match t with
+  | RClass c => match class_of_sym c with Some k => static_field k f | None => None end
+  | RPair a b => if String.eqb f "first" then definite a else if String.eqb f "second" then definite b else None
+  | _ => None
+  end.
+Definition static_value (v : value) : option rty :=
+  match v with
+  | VInt KLiteral _ => None
+  | VInt k _ => Some (RInt k)
+  | VEnum e _ => Some (REnum e)
+  | VStr _ => Some RStr
+  | VObj c _ => if Pos.eqb c s_pair then None else Some (RClass c)
+  | _ => None
+  end.
+(* The return type that all the candidates of a call agree on. *)
+Definition static_return (g : signature) : option rty :=
+  let f := sg_function g in
+  match resolved (scope_of f) (fn_return f) with
+  | Some t => if is_reference (fn_return f) then non_arithmetic t else definite t
+  | None => None
+  end.
+Fixpoint static_returns (gs : list signature) : option rty :=
+  match gs with
+  | [] => None
+  | [g] => static_return g
+  | g :: gs => match static_return g, static_returns gs with
+               | Some t, Some u => if rty_eqb t u then Some t else None
+               | _, _ => None
+               end
+  end.
+Definition static_library (f : string) (argument : option rty) : option rty :=
+  if String.eqb f "std::move" || String.eqb f "std::forward" then argument
+  else if String.eqb f "std::bit_width" then Some (RInt (KI 32))
+  else if member_of f ["std::is_eq"; "std::is_neq"; "std::is_lt"; "std::is_gt"; "std::is_lteq"; "std::holds_alternative"]
+  then Some (RInt KBool)
+  else if String.eqb f "std::to_string" then Some RStr
+  else None.
+(* [expr.cond]/7: the type of a conditional. *)
+Definition conditional_type (a b : option rty) : option rty :=
+  match a, b with
+  | Some (RInt k), Some (RInt l) => if ikind_eqb k l then a else option_map RInt (both k l)
+  | Some t, Some u => if rty_eqb t u then a else None
+  | _, _ => None
+  end.
+
+Fixpoint static_type (sc : scope) (env : environment) (e : expr) {struct e} : option rty :=
+  let go := static_type sc env in
+  let named x := match enumerator sc x with
+    | Some v => static_value v
+    | None => match scoped_lookup global sc x with Some v => static_value v | None => None end
+    end in
+  match e with
+  | EInt z s => match literal_value z s with Some v => static_value v | None => None end
+  | EBool _ => Some (RInt KBool)
+  | EChr _ => Some (RInt KChar)
+  | EStr _ => Some RStr
+  | ENull | EThis => Some RPtr
+  | EId x _ =>
+      if String.eqb x "std::is_same_v" then Some (RInt KBool)
+      else match assoc x env with
+      | Some (BObj t _) | Some (BRef t _) => definite t
+      | Some _ => None
+      | None =>
+          match look (nm_classes N) (sc_class sc) with
+          | Some k => if existsb (fun f => String.eqb (fld_name f) x) (cls_fields k) then static_field k x else named x
+          | None => named x
+          end
+      end
+  | EMember a f => match go a with Some t => static_member t f | None => None end
+  | EArrow a f =>
+      match go a with
+      | Some (ROpt t) | Some (RUniq t) | Some (RExp t _) => static_member t f
+      | _ => None
+      end
+  | EIndex a _ =>
+      match go a with
+      | Some (RVec t) | Some (RMap _ _ t) => non_arithmetic t
+      | Some RStr => Some (RInt KChar)
+      | _ => None
+      end
+  | EBraced t _ | ECast t _ => match resolved sc t with Some u => definite u | None => None end
+  | EUn UDeref a =>
+      match go a with
+      | Some (ROpt t) | Some (RUniq t) | Some (RExp t _) => non_arithmetic t
+      | _ => None
+      end
+  | EUn UAddr _ => Some RPtr
+  | EUn UNot _ => Some (RInt KBool)
+  | EUn (UPreInc | UPreDec) a => go a
+  | EUn (UNeg | UCompl) a => match go a with Some (RInt k) => option_map RInt (promote k) | _ => None end
+  | EBin (BLogAnd | BLogOr | BEq | BNe | BLt | BLe | BGt | BGe) _ _ => Some (RInt KBool)
+  | EBin BSpaceship _ _ => Some ROrder
+  | EBin (BShl | BShr) a _ => match go a with Some (RInt k) => option_map RInt (promote k) | _ => None end
+  | EBin op a b =>
+      match go a, go b with
+      | Some (RInt k), Some (RInt l) => option_map RInt (both k l)
+      | Some RStr, Some RStr => match op with BAdd => Some RStr | _ => None end
+      | _, _ => None
+      end
+  | EAssign a _ | EOpAssign _ a _ => go a
+  | ECond _ a b => conditional_type (go a) (go b)
+  | ECall (EId f targs) es =>
+      match assoc f env with
+      | Some _ => None
+      | None =>
+          if String.eqb f "std::visit" || String.eqb f "std::ranges::merge" then None
+          else if is_library f && negb (String.eqb f "std::string") then
+            match es with [a] => static_library f (go a) | _ => None end
+          else match resolved sc (TyName f targs) with
+          | Some t => definite t
+          | None =>
+              let n := List.length es in
+              let mine := match intern (sc_class sc) with Some c => member_signatures c f | None => [] end in
+              if existsb (fun _ => true) mine then static_returns (filter (takes n) mine)
+              else static_returns (scoped_signatures sc f n)
+          end
+      end
+  | EList _ | ECall _ _ | EExpand _ | ELambda _ _ _ _ => None
+  end.
+
+(* The type an object declared `auto x = e` has. *)
+Definition declared_type (sc : scope) (env : environment) (t : rty) (i : init) : rty :=
+  match t, i with
+  | RAny, IEq e => match static_type sc env e with Some u => u | None => RAny end
+  | _, _ => t
+  end.
+
+(* What [expr.cond] does to the arm it takes, given the types of both arms. *)
+Inductive arm_rule : Type :=
+| ArmSame                         (* no conversion: one type, or neither is arithmetic *)
+| ArmConvert (from to : ikind)    (* the usual arithmetic conversions *)
+| ArmValue (v : value)            (* a literal, converted already *)
+| ArmUnknown                      (* a type not known here: only a value that is not arithmetic *)
+| ArmRefused.
+Definition arm_literal (e : expr) : option Z :=
+  match e with EInt z _ | EChr z => Some z | EBool b => Some (Z.b2z b) | _ => None end.
+Definition arm_rule_of (e : expr) (mine other : option rty) : arm_rule :=
+  match mine, other with
+  | Some (RInt k), Some (RInt l) =>
+      if ikind_eqb k l then ArmSame
+      else match both k l, arm_literal e with
+           | Some c, Some z => ArmValue (VInt c (convert c z))
+           | Some c, None => if ikind_eqb k c then ArmSame else ArmConvert k c
+           | None, _ => ArmRefused
+           end
+  | Some (REnum x), Some (REnum y) => if Pos.eqb x y then ArmSame else ArmRefused
+  | Some _, Some _ => if arithmetic_type mine || arithmetic_type other then ArmRefused else ArmSame
+  | _, _ => if arithmetic_type mine || arithmetic_type other then ArmRefused else ArmUnknown
+  end.
+Definition take_arm (rule : arm_rule) (m : exec rv) : exec rv :=
+  match rule with
+  | ArmSame => m
+  | ArmValue v => ret (RVal v)
+  | ArmConvert k c =>
+      r <- m ; v <- read r ;
+      match v with VInt l z => if ikind_eqb k l then ret (RVal (VInt c (convert c z))) else undefined | _ => undefined end
+  | ArmUnknown =>
+      r <- m ; v <- match r with RVal v => ret v | RLoc p | RMove p => peek p end ;
+      match v with VInt _ _ | VEnum _ _ | VUninit _ => undefined | _ => ret r end
+  | ArmRefused => undefined
+  end.
 
 Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :=
   let evals := fix evals (es : list expr) (k : list rv -> exec rv) : exec rv := match es with
@@ -706,10 +915,8 @@ Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :
       match q with RLoc p => compound refuse layout op p r | _ => undefined end
   | ECond c a b =>
       r <- eval sc env c ; x <- truth (casts T) r ;
-      let literal (mine other : expr) (r : rv) : exec rv :=
-        if is_literal mine && negb (is_literal other)
-        then match r with RVal (VInt _ z) => ret (RVal (VInt KLiteral z)) | _ => undefined end else ret r in
-      if x then r <- eval sc env a ; literal a b r else r <- eval sc env b ; literal b a r
+      let ta := static_type sc env a in let tb := static_type sc env b in
+      if x then take_arm (arm_rule_of a ta tb) (eval sc env a) else take_arm (arm_rule_of b tb ta) (eval sc env b)
   | ECast t a =>
       match resolved sc t with
       | Some u => r <- eval sc env a ; v <- read r ; w <- cast u v ; ret (RVal w)
@@ -797,14 +1004,14 @@ with exec_stmt (sc : scope) (kind : result_kind) (current : option exception_kin
         end
       else match local_type sc env t with
       | None => undefined
-      | Some u => v <- init_value sc env u i ; with_object u v (fun p => k ((x, BObj p) :: env)%list)
+      | Some u => v <- init_value sc env u i ; with_object u v (fun p => k ((x, BObj (declared_type sc env u i) p) :: env)%list)
       end
   | SBind t xs e => r <- eval sc env e ; declare_names sc t xs r env k
   | SUsing x t =>
       match t with
       | TyName "std::decay_t" [TyDecl y] =>
           match assoc y env with
-          | Some (BObj p) | Some (BRef p) => k ((x, BTypeOf p) :: env)%list
+          | Some (BObj _ p) | Some (BRef _ p) => k ((x, BTypeOf p) :: env)%list
           | _ => undefined
           end
       | _ => match resolved sc t with Some u => k ((x, BType u) :: env)%list | None => undefined end
@@ -814,7 +1021,7 @@ with exec_stmt (sc : scope) (kind : result_kind) (current : option exception_kin
       match e, kind with
       | EId x _, ByValue t =>
           match assoc x env with
-          | Some (BObj p) => v <- load p ; w <- initialize refuse layout t v ; ret (CReturn (RVal w))
+          | Some (BObj _ p) => v <- load p ; w <- initialize refuse layout t v ; ret (CReturn (RVal w))
           | _ => r <- eval sc env e ; finish kind r
           end
       | _, _ => r <- eval sc env e ; finish kind r
@@ -910,7 +1117,7 @@ with test (sc : scope) (env : environment) (c : condition)
       r <- eval sc env e ;
       declare sc t x r env (fun env =>
         match env with
-        | (_, (BObj p | BRef p)) :: _ => b <- truth (casts T) (RLoc p) ; k env b
+        | (_, (BObj _ p | BRef _ p)) :: _ => b <- truth (casts T) (RLoc p) ; k env b
         | _ => undefined
         end)
   end.
@@ -965,7 +1172,7 @@ Definition run_function (f : func) (args : list rv) : exec rv :=
                complete sc f args (fun args =>
                with_cell (VObj c (map (fun x => (match intern (fld_name x) with Some s => s | None => 1%positive end, VMoved)) fields))
                  (fun this =>
-                   bind_params sc (fn_params f) args [("this", BRef this)] (fun env =>
+                   bind_params sc (fn_params f) args [("this", BRef RAny this)] (fun env =>
                      init_members sc env this (fn_inits f) fields ;;
                      c <- exec_stmt sc (ByValue RUnit) None env body (fun _ => ret CNext) ;
                      _ <- returned (ByValue RUnit) c ;
@@ -973,7 +1180,7 @@ Definition run_function (f : func) (args : list rv) : exec rv :=
            | None => undefined
            end
          else match args with
-         | this :: args => located this (fun p => run [("this", BRef p)]%list args)
+         | this :: args => located this (fun p => run [("this", BRef RAny p)]%list args)
          | [] => undefined
          end)
   | _, _ => undefined
