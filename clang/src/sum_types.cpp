@@ -182,13 +182,15 @@ std::size_t scalar_count(const Type& type, unsigned depth = 0) {
     return count;
 }
 
+} // namespace
+
 // Whether a payload of `type` is one the summaries state: a scalar, a struct or
 // an array whose every member is such a payload, which they state member by
 // member, or another case-analysis value of such payloads, stated by its state
 // and its payloads (TRUST.md TCB-LIB-012, TCB-LIB-014). A struct the bridge
 // models has no user-provided destructor at any depth (`convert_type`), so
 // destroying the payload runs no code of the program's.
-bool modeled_payload(const Type& type, unsigned depth = 0) {
+bool modeled_payload(const Type& type, unsigned depth) {
     if (scalar_type(type) || empty_value(type)) {
         return true;
     }
@@ -200,6 +202,8 @@ bool modeled_payload(const Type& type, unsigned depth = 0) {
     return std::ranges::all_of(type.projections,
                                [depth](const Type& member) { return modeled_payload(member, depth + 1); });
 }
+
+namespace {
 
 // The C++ type of payload `projection` of `written`: the template argument that
 // payload is, in the order of the type's own arguments (C++ [optional],

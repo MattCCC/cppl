@@ -64,7 +64,15 @@ struct BoundStorage {
 [[nodiscard]] PlaceStep component_step(const Type& type, std::size_t member);
 [[nodiscard]] std::string component_spelling(const std::string& whole, const Type& type, std::size_t member);
 
-// The path of every scalar leaf of a value of `type` below `prefix`, in
+// Whether a member of `type` is followed as one place although it has
+// projections: a std::optional, a std::variant or a std::expected of modeled
+// payloads, which every write replaces whole. `nests` is whether a member is
+// followed into members of its own instead.
+[[nodiscard]] bool held_whole(const Type& type);
+[[nodiscard]] bool nests(const Type& type);
+
+// The path of every leaf of a value of `type` below `prefix`, a scalar or a
+// member held whole, in
 // component order, appended to `paths`. False when some member is one this
 // implementation does not track.
 bool leaf_paths(const Type& type, const std::vector<PlaceStep>& prefix, std::vector<std::vector<PlaceStep>>& paths);

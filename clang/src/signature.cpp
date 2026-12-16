@@ -158,7 +158,7 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
     // The implicit object's own class may derive from bases that hold no
     // storage, which `receiver_of` has checked (`base_storage`): its places are
     // then its own members. A member of class type with a base has none.
-    if (canonical.kind == CXType_Record) {
+    if (canonical.kind == CXType_Record && !source::is_sum(library_kind(clang_getTypeDeclaration(canonical)))) {
         const CXCursor declaration = clang_getTypeDeclaration(canonical);
         const CXCursor definition = clang_getCursorDefinition(declaration);
         if (clang_Cursor_isNull(definition) != 0 || clang_getCursorKind(definition) == CXCursor_UnionDecl ||
@@ -203,7 +203,9 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
         return std::nullopt;
     }
     Type converted = convert_type(written, 0, ReferenceModel::Opaque, known);
-    if (path.empty() || !scalar_type(converted)) {
+    // A std::optional, a std::variant or a std::expected is one place, an object
+    // of its own that shares its storage with no other member.
+    if (path.empty() || (!scalar_type(converted) && !aggregates::held_whole(converted))) {
         return std::nullopt;
     }
     if (known != nullptr) {

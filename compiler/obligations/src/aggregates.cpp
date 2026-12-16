@@ -5,7 +5,9 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
+#include "cppl/vir/types.hpp"
 #include "lowering.hpp"
 
 #include <cstddef>
@@ -25,11 +27,47 @@ std::unexpected<Failure> fail(std::string reason, const source::SourceLocation& 
     return std::unexpected(Failure{std::move(reason), location, {}});
 }
 
+// Supposes that `held`, a std::optional, a std::variant or a std::expected of
+// `type`, is `given`: its state, and each scalar each of its payloads is made
+// of, agree, as a summary storing the same value states it (library.cpp). False
+// where some member is one no such equality states, which is never left out.
+bool supposed_equal(const vir::Type& type, kernel::Term held, kernel::Term given,
+                    std::vector<kernel::Proposition>& supposed) {
+    const std::optional<kernel::Type> domain = core_type(type);
+    if (!domain.has_value()) {
+        return false;
+    }
+    if (!type.is_value()) {
+        supposed.push_back(kernel::Proposition::equality(*domain, std::move(held), std::move(given)));
+        return true;
+    }
+    const auto& members = std::get<vir::ValueType>(type.node).projections;
+    // The value of `std::expected<void, E>` holds nothing.
+    if (members.empty()) {
+        return type.representation.identity == "unit";
+    }
+    const source::RepresentationKind kind = type.representation.kind;
+    if (!source::is_sum(kind) && !source::has_fields(kind) && kind != source::RepresentationKind::Array &&
+        kind != source::RepresentationKind::StdArray) {
+        return false;
+    }
+    for (std::size_t index = 0; index < members.size(); ++index) {
+        const auto at = static_cast<std::uint32_t>(index);
+        if (!supposed_equal(members[index], kernel::Term::project(*domain, at, held),
+                            kernel::Term::project(*domain, at, given), supposed)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // What `subject`, a value of `domain` stated under the fresh binder, is supposed
 // to hold when it was assembled as `aggregate`: for each member in order, that
 // its projection is the member value, following a member that is itself
-// assembled into its own members. Every leaf is a scalar, so each supposition is
-// an equality the arithmetic decides with, and none equates two struct values.
+// assembled into its own members, and a std::optional, a std::variant or a
+// std::expected held whole into its state and payloads. Every leaf is a scalar,
+// so each supposition is an equality the arithmetic decides with, and none
+// equates two struct values.
 // Each operand must stand for the member at its position, with that member's
 // type: one supposed of the wrong member would be a false fact.
 std::expected<void, Failure> leaf_equations(const vir::Expr& aggregate, const kernel::Type& domain,
@@ -57,6 +95,16 @@ std::expected<void, Failure> leaf_equations(const vir::Expr& aggregate, const ke
             }
             if (auto nested = leaf_equations(member, *type, projected, lower, supposed); !nested) {
                 return nested;
+            }
+            continue;
+        }
+        if (type->is_value() && source::is_sum(member.type.representation.kind)) {
+            auto value = lower(member);
+            if (!value) {
+                return std::unexpected(value.error());
+            }
+            if (!supposed_equal(member.type, std::move(projected), kernel::shift(*value, 1), supposed)) {
+                return fail("a member of an assembled struct value holds a payload no equality is stated of", location);
             }
             continue;
         }
@@ -113,7 +161,8 @@ bool contains_aggregate(const vir::Expr& expression) {
 
 // That supposes only that an object of the type with those member values
 // exists, which holds of every type the bridge assembles: a record or an array
-// whose every member is a modeled scalar, record or array.
+// whose every member is a modeled scalar, record, array or case-analysis value
+// of the library.
 std::expected<void, Failure> bind_assembled(const vir::Expr& expression, const CallBindings& bound,
                                             const MemberLowering& lower, const BindAssembled& bind) {
     std::vector<const vir::Expr*> sites;

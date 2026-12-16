@@ -81,7 +81,7 @@ std::optional<Expr> assembled_member(const Receiver& receiver, const Type& type,
         std::vector<PlaceStep> reached = path;
         reached.push_back(aggregates::component_step(type, member));
         const Type& member_type = type.projections[member];
-        if (member_type.kind == TypeKind::Value) {
+        if (aggregates::nests(member_type)) {
             std::optional<Expr> nested = assembled_member(receiver, member_type, reached, location);
             if (!nested.has_value()) {
                 return std::nullopt;

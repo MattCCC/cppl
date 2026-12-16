@@ -10,6 +10,7 @@
 #include "places.hpp"
 #include "product_types.hpp"
 #include "statements.hpp"
+#include "sum_members.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -374,8 +375,9 @@ std::optional<std::string> BodyLowering::positional_leaves(const Type& type, CXT
         }
         const CXCursor element = bridge::strip_parens(elements[next]);
         const std::optional<std::vector<CXType>> members = member_types(object, components.size());
-        // A pair or a tuple is no aggregate: the next element initializes it.
-        if (source::is_product(member_type.representation.kind) ||
+        // A pair, a tuple, an optional, a variant and an expected are no
+        // aggregates: the next element initializes the one it reaches.
+        if (source::is_product(member_type.representation.kind) || aggregates::held_whole(member_type) ||
             clang_getCursorKind(element) == CXCursor_InitListExpr ||
             (clang_getCanonicalType(clang_getCursorType(element)).kind == CXType_Record &&
              !(members.has_value() && begins_members(clang_getCursorType(element), (*members)[member])))) {
@@ -545,6 +547,26 @@ std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& 
     while (!pending.empty()) {
         Pending next = std::move(pending.back());
         pending.pop_back();
+        // A std::optional, a std::variant or a std::expected runs its default
+        // constructor, whether what holds it is default- or value-initialized.
+        if (aggregates::held_whole(*next.model)) {
+            AggregateLeaf leaf{next.path, *next.model, clang_getNullCursor(), next.spelling, true, false, std::nullopt};
+            leaf.written = next.type;
+            if (next.field.has_value() && has_default_member_initializer(*next.field)) {
+                const std::optional<CXCursor> given = constant_sum_initializer(*next.field);
+                if (!given.has_value()) {
+                    return refused + "'" + next.spelling +
+                           "', whose default member initializer names more than constants, which is not modeled";
+                }
+                leaf.initializer = *given;
+                leaf.value_initialized = false;
+            }
+            if (leaves.size() >= kMaxTrackedLeaves) {
+                return "'" + written + "' has more tracked members than the proof resource limit allows";
+            }
+            leaves.push_back(std::move(leaf));
+            continue;
+        }
         std::optional<std::int64_t> member_initializer;
         if (next.field.has_value() && has_default_member_initializer(*next.field)) {
             // libclang shows a bit-field's width among its children and never
@@ -612,6 +634,9 @@ std::optional<std::string> BodyLowering::default_initialized(CXType declared, co
 // of that zero as one given a value does.
 std::optional<Expr> BodyLowering::initial_value(const AggregateLeaf& leaf, Locals& state,
                                                 std::vector<std::size_t>& invalidated, CXCursor at) {
+    if (leaf.selected.empty() && aggregates::held_whole(leaf.type)) {
+        return initial_sum(*this, leaf, state, at);
+    }
     if (!leaf.value_initialized && !leaf.member_initializer.has_value()) {
         // An element copy-initializes its member (C++ [dcl.init.aggr]), and
         // the list Clang shows is the one written, without the integral

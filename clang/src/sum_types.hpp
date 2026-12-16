@@ -37,6 +37,9 @@ struct SumCall {
 
 std::optional<SumCall> sum_call(CXCursor cursor);
 
+// Whether a payload of `type` is one the summaries state.
+[[nodiscard]] bool modeled_payload(const Type& type, unsigned depth = 0);
+
 // Whether the call establishes a new state of its object: an assignment,
 // `emplace` or `reset`. It is modeled only as a statement of its own.
 bool is_sum_write(const SumCall& call);

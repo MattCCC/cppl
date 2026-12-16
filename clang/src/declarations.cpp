@@ -53,6 +53,13 @@ std::optional<std::string> BodyLowering::collect_leaves(const Type& type, CXCurs
     if (source::is_product(type.representation.kind)) {
         return product_leaves(type, object, initializer, written, prefix, leaves);
     }
+    // A std::optional, a std::variant or a std::expected is one place, given
+    // its value as a local of its type is (sum_members.cpp).
+    if (aggregates::held_whole(type)) {
+        leaves.push_back(AggregateLeaf{prefix, type, initializer, written, false, false, std::nullopt});
+        leaves.back().written = object;
+        return std::nullopt;
+    }
     const bool array = type.representation.kind == source::RepresentationKind::Array ||
                        type.representation.kind == source::RepresentationKind::StdArray;
     if (const std::optional<CXCursor> whole = prefix.empty() ? std::nullopt : given_whole(type, initializer)) {
@@ -203,7 +210,7 @@ std::optional<std::string> BodyLowering::collect_type_leaves(const Type& type, c
         const std::string member_written = aggregates::component_spelling(written, type, member);
         std::vector<PlaceStep> path = prefix;
         path.push_back(aggregates::component_step(type, member));
-        if (member_type.kind == TypeKind::Value) {
+        if (aggregates::nests(member_type)) {
             if (auto refusal = collect_type_leaves(member_type, member_written, path, leaves)) {
                 return refusal;
             }

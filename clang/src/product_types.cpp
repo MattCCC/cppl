@@ -546,6 +546,12 @@ std::optional<std::string> BodyLowering::product_leaves(const Type& type, CXType
             leaves.push_back(AggregateLeaf{std::move(path), component, element, spelled, false, false, std::nullopt});
             continue;
         }
+        if (aggregates::held_whole(component)) {
+            if (auto refusal = collect_leaves(component, element, spelled, path, leaves, components[index])) {
+                return refusal;
+            }
+            continue;
+        }
         // The component is copied or moved from the argument, by its class's
         // own constructor.
         if (const std::optional<std::string> copied = aggregates::user_provided_copy(components[index])) {

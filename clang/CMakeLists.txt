@@ -102,6 +102,7 @@ add_library(cppl_clang STATIC
     src/signature.cpp
     src/specification_effects.cpp
     src/statements.cpp
+    src/sum_members.cpp
     src/sum_types.cpp
     src/switches.cpp
     src/three_way.cpp

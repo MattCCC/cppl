@@ -45,7 +45,7 @@ std::optional<Expr> assemble(const Type& type, const std::vector<PlaceStep>& pat
     for (std::size_t member = 0; member < type.projections.size(); ++member) {
         std::vector<PlaceStep> reached = path;
         reached.push_back(aggregates::component_step(type, member));
-        if (type.projections[member].kind == TypeKind::Value) {
+        if (aggregates::nests(type.projections[member])) {
             std::optional<Expr> nested = assemble(type.projections[member], reached, leaves, reads, next, at);
             if (!nested) {
                 return std::nullopt;
