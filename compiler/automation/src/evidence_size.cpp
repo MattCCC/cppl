@@ -143,13 +143,11 @@ std::size_t evidence_size(const k::ProofTerm& evidence, std::size_t limit) {
     return counter.counted();
 }
 
-bool EvidenceBudget::take(const k::ProofTerm& evidence, std::size_t copies) {
-    const std::size_t each = left_ / copies;
-    const std::size_t size = evidence_size(evidence, each + 1);
-    if (size > each) {
+bool EvidenceBudget::take(std::size_t size) {
+    if (size > left_) {
         return false;
     }
-    left_ -= size * copies;
+    left_ -= size;
     return true;
 }
 

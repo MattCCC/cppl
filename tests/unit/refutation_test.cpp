@@ -10,6 +10,7 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/refutation/refute.hpp"
 #include "cppl/testing/test.hpp"
@@ -221,6 +222,39 @@ k::ArithmeticSystem differs_from_every_label(Wide allowed) {
 
 CPPL_TEST(a_wrap_the_rows_fix_is_known_before_many_disequalities_are_split_on) {
     CPPL_CHECK(refuted(differs_from_every_label(-1)));
+}
+
+// 3x - 5y = 1 with x and y each 0 or 1 has rational solutions and no integer
+// one, so the values of the quotient x have to be tried. Each bound is stated after a weaker one
+// of the same form, which alone would leave x too many values to try.
+CPPL_TEST(an_unknown_is_bounded_by_the_strongest_of_the_rows_alike) {
+    const k::IntType word{32, k::Signedness::Unsigned};
+    auto system = over(2);
+    system.variables[0].term = k::Term::primitive(
+        k::PrimOp::Quotient, word, {k::Term::variable(k::VarIndex{1}), k::Term::variable(k::VarIndex{0})});
+    for (const Wide bound : {Wide{1000000}, Wide{1}}) {
+        system.constraints.push_back(row({1, 0}, -bound));
+        system.constraints.push_back(row({0, 1}, -bound));
+    }
+    system.constraints.push_back(row({-1, 0}, 0));
+    system.constraints.push_back(row({0, -1}, 0));
+    equal(system, {3, -5}, -1);
+    CPPL_CHECK(refuted(system));
+}
+
+// 4x = 100y is x = 25y, so 3x - 10z = 4 is 75y - 10z = 4, whose left side is a
+// multiple of 5. No equality has an unknown of coefficient 1 before 4x = 100y
+// is divided by 4.
+CPPL_TEST(an_equality_is_divided_by_its_common_factor_before_it_substitutes) {
+    auto system = over(3);
+    equal(system, {4, -100, 0}, 0);
+    equal(system, {3, 0, -10}, -4);
+    CPPL_CHECK(refuted(system));
+
+    auto solvable = over(3);
+    equal(solvable, {4, -100, 0}, 0);
+    equal(solvable, {3, 0, -10}, -5); // x = 25, y = 1, z = 7
+    CPPL_CHECK(!refuted(solvable));
 }
 
 CPPL_TEST(a_label_left_out_of_the_disequalities_leaves_a_solution) {

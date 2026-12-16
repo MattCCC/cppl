@@ -6,8 +6,10 @@
 #include "cppl/kernel/types.hpp"
 #include "refuter.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <tuple>
@@ -19,11 +21,58 @@
 // checks every lemma when it is built and the whole proof when it is used.
 namespace cppl::automation::detail {
 
+// Evidence for a fact: a proof, held once for every fact drawn from it, and the
+// conjunction eliminations that reach the fact from what it proves. A fact is
+// copied, and the facts of a conjunction drawn, without copying the proof.
+class Held {
+  public:
+    Held(kernel::ProofTerm proof) : root_(std::make_shared<Root>(Root{std::move(proof), {}})) {}
+
+    // The evidence for one side of `whole`, the conjunction this is for.
+    [[nodiscard]] Held side(std::shared_ptr<const kernel::Proposition> whole, bool right) const;
+
+    [[nodiscard]] kernel::ProofTerm proof() const&;
+    // The same, leaving nothing here, without a copy where no other fact holds
+    // the proof.
+    [[nodiscard]] kernel::ProofTerm proof() &&;
+    // The eliminations from `from`, evidence for what the proof held proves.
+    [[nodiscard]] kernel::ProofTerm reached(kernel::ProofTerm from) const;
+
+    // The proof itself, of what it proves.
+    [[nodiscard]] const kernel::ProofTerm& held() const {
+        return root_->proof;
+    }
+    // What the proof held proves, where that is not the fact itself.
+    [[nodiscard]] const kernel::Proposition* whole() const {
+        return sides_.empty() ? nullptr : sides_.front().whole.get();
+    }
+    [[nodiscard]] bool shares(const Held& other) const {
+        return root_ == other.root_;
+    }
+    // The nodes of the proof held, counted once, no further than one step or
+    // one search may hold.
+    [[nodiscard]] std::size_t size() const;
+
+  private:
+    struct Root {
+        kernel::ProofTerm proof;
+        std::optional<std::size_t> size;
+    };
+    struct Side {
+        std::shared_ptr<const kernel::Proposition> whole;
+        bool right = false;
+    };
+
+    std::shared_ptr<Root> root_;
+    // Outermost conjunction first.
+    std::vector<Side> sides_;
+};
+
 // A proposition stated where evidence is being built, with evidence for it
 // there.
 struct Known {
     kernel::Proposition proposition;
-    kernel::ProofTerm evidence;
+    Held evidence;
 };
 
 [[nodiscard]] kernel::Term literal(const kernel::IntType& type, kernel::Wide value);
@@ -36,7 +85,7 @@ struct Known {
 [[nodiscard]] kernel::Proposition at_most(const kernel::IntType& type, kernel::Term lhs, kernel::Term rhs);
 
 // `proposition` and, by conjunction elimination, each side of it.
-void split(const kernel::Proposition& proposition, kernel::ProofTerm evidence, std::vector<Known>& into);
+void split(const kernel::Proposition& proposition, const Held& evidence, std::vector<Known>& into);
 
 // Evidence for `goal`, an equality of integers or `False`, by one linear
 // arithmetic step over the equalities among `facts`, whose certificate the

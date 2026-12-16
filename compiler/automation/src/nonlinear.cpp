@@ -220,12 +220,6 @@ Wide centered(const k::IntType& type, Wide residue) {
     return value > modulus / 2 ? value - modulus : value;
 }
 
-// The facts `detail::split` makes of `proposition`.
-std::size_t conjuncts(const k::Proposition& proposition) {
-    const auto* conjunction = std::get_if<k::And>(&proposition.node);
-    return conjunction == nullptr ? 1 : 1 + conjuncts(*conjunction->left) + conjuncts(*conjunction->right);
-}
-
 class Leaf {
   public:
     Leaf(Refuter& refuter, std::span<const k::Type> binders, std::span<const k::ArithmeticFact> facts)
@@ -444,11 +438,11 @@ class Leaf {
         if (!used) {
             return;
         }
-        if (!kept_.take(used->evidence, conjuncts(used->proposition))) {
+        if (!kept_.take(used->evidence.size())) {
             return;
         }
         std::vector<Known> parts;
-        detail::split(used->proposition, std::move(used->evidence), parts);
+        detail::split(used->proposition, used->evidence, parts);
         for (auto& part : parts) {
             if (std::holds_alternative<k::Eq>(part.proposition.node) &&
                 std::ranges::none_of(facts_,

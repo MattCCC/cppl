@@ -1,8 +1,8 @@
 #include "integer_rounding.hpp"
 
 #include "cppl/kernel/linear.hpp"
-#include "cppl/kernel/types.hpp"
 #include "row_hash.hpp"
+#include "sparse_row.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -18,41 +18,12 @@ namespace cppl::refutation {
 namespace {
 
 namespace k = kernel;
-using Wide = k::Wide;
-
-[[nodiscard]] bool multiply(Wide lhs, Wide rhs, Wide& out) {
-    return !__builtin_mul_overflow(lhs, rhs, &out);
-}
-
-Wide magnitude(Wide value) {
-    return value < 0 && value != std::numeric_limits<Wide>::min() ? -value : value;
-}
-
-Wide gcd(Wide lhs, Wide rhs) {
-    lhs = magnitude(lhs);
-    rhs = magnitude(rhs);
-    while (rhs != 0) {
-        const Wide rest = k::remainder(lhs, rhs);
-        lhs = rhs;
-        rhs = rest;
-    }
-    return lhs;
-}
 
 // `coefficients · x + constant <= 0`.
 struct Row {
-    std::vector<Wide> coefficients;
+    Entries coefficients;
     Wide constant = 0;
 };
-
-bool vanishes(const Row& row) {
-    return std::ranges::all_of(row.coefficients, [](Wide value) { return value == 0; });
-}
-
-bool opposite(const Row& lhs, const Row& rhs) {
-    return lhs.constant == -rhs.constant &&
-           std::ranges::equal(lhs.coefficients, rhs.coefficients, [](Wide left, Wide right) { return left == -right; });
-}
 
 // Whether a row of `active` already says `form <= bound`, or more.
 bool stated(const std::vector<k::LinearConstraint>& active, const Cut& cut) {
@@ -70,30 +41,28 @@ constexpr std::size_t kMaxCandidateCuts = 256;
 // `c`: `f <= floor(-c / g)`. None where the numbers leave 64 bits.
 std::optional<Cut> cut_of(const Row& row) {
     Wide divisor = 0;
-    for (const Wide value : row.coefficients) {
-        divisor = gcd(divisor, value);
+    for (const Entry& entry : row.coefficients) {
+        divisor = gcd(divisor, entry.value);
         if (divisor == 1) {
             return std::nullopt;
         }
     }
-    if (divisor < 2 || row.constant == std::numeric_limits<Wide>::min() || k::remainder(row.constant, divisor) == 0) {
+    if (divisor < 2 || row.constant == std::numeric_limits<Wide>::min() ||
+        quotient(row.constant, divisor) * divisor == row.constant) {
         return std::nullopt;
     }
     Cut cut;
-    for (std::size_t variable = 0; variable < row.coefficients.size(); ++variable) {
-        const Wide coefficient = k::divide(row.coefficients[variable], divisor);
-        if (coefficient == 0) {
-            continue;
-        }
+    cut.form.reserve(row.coefficients.size());
+    for (const auto& [variable, value] : row.coefficients) {
+        const Wide coefficient = quotient(value, divisor);
         if (coefficient > std::numeric_limits<std::int64_t>::max() ||
             coefficient < std::numeric_limits<std::int64_t>::min()) {
             return std::nullopt;
         }
-        cut.form.emplace_back(static_cast<std::uint32_t>(variable), static_cast<std::int64_t>(coefficient));
+        cut.form.emplace_back(variable, static_cast<std::int64_t>(coefficient));
     }
     // g·f <= -c, so f <= floor(-c / g).
-    const Wide quotient = k::divide(-row.constant, divisor);
-    const Wide bound = k::remainder(-row.constant, divisor) < 0 ? quotient - 1 : quotient;
+    const Wide bound = floor_divide(-row.constant, divisor);
     if (bound >= std::numeric_limits<std::int64_t>::max() || bound <= std::numeric_limits<std::int64_t>::min()) {
         return std::nullopt;
     }
@@ -101,17 +70,41 @@ std::optional<Cut> cut_of(const Row& row) {
     return cut;
 }
 
+// Takes `factor` times `equal` from `row`; false where a value leaves the
+// core's integers.
+[[nodiscard]] bool subtract(Row& row, Wide factor, const Row& equal) {
+    const auto minus = [&](Wide& value, Wide taken) {
+        Wide product = 0;
+        return !__builtin_mul_overflow(factor, taken, &product) && !__builtin_sub_overflow(value, product, &value);
+    };
+    Entries coefficients;
+    coefficients.reserve(row.coefficients.size() + equal.coefficients.size());
+    auto own = row.coefficients.begin();
+    for (const Entry& entry : equal.coefficients) {
+        while (own != row.coefficients.end() && own->index < entry.index) {
+            coefficients.push_back(*own++);
+        }
+        const bool shared = own != row.coefficients.end() && own->index == entry.index;
+        Entry rest{entry.index, shared ? (own++)->value : Wide{0}};
+        if (!minus(rest.value, entry.value)) {
+            return false;
+        }
+        if (rest.value != 0) {
+            coefficients.push_back(rest);
+        }
+    }
+    coefficients.insert(coefficients.end(), own, row.coefficients.end());
+    row.coefficients = std::move(coefficients);
+    return minus(row.constant, equal.constant);
+}
+
 } // namespace
 
-std::vector<Cut> integer_cuts(const std::vector<k::LinearConstraint>& active, std::size_t variables) {
+std::vector<Cut> integer_cuts(const std::vector<k::LinearConstraint>& active) {
     std::vector<Row> rows;
     rows.reserve(active.size());
     for (const k::LinearConstraint& constraint : active) {
-        Row row{std::vector<Wide>(variables, 0), constraint.constant};
-        for (const auto& [variable, coefficient] : constraint.terms) {
-            row.coefficients[variable] = coefficient;
-        }
-        rows.push_back(std::move(row));
+        rows.push_back(Row{entries_of(constraint.terms), constraint.constant});
     }
     // The least bound found for each form.
     std::map<std::vector<std::pair<std::uint32_t, std::int64_t>>, std::int64_t> found;
@@ -136,59 +129,50 @@ std::vector<Cut> integer_cuts(const std::vector<k::LinearConstraint>& active, st
     for (std::size_t index = 0; index < rows.size() && found.size() < kMaxCandidateCuts; ++index) {
         offer(rows[index]);
     }
+    RowTable stated_rows;
     while (found.size() < kMaxCandidateCuts) {
         // A row divided by a factor of all its numbers says the same: that
         // makes `4x - 100y = 0` the equality `x - 25y = 0`, which then
         // substitutes `x`.
         for (Row& row : rows) {
             Wide divisor = row.constant;
-            for (std::size_t variable = 0; variable < variables && divisor != 1; ++variable) {
-                divisor = gcd(divisor, row.coefficients[variable]);
+            for (const Entry& entry : row.coefficients) {
+                if (divisor == 1) {
+                    break;
+                }
+                divisor = gcd(divisor, entry.value);
             }
             if (divisor >= 2) {
-                for (Wide& value : row.coefficients) {
-                    value = k::divide(value, divisor);
-                }
-                row.constant = k::divide(row.constant, divisor);
+                divide_all(row.coefficients, divisor);
+                row.constant = quotient(row.constant, divisor);
             }
         }
-        // Each row's hash with its position, the first stated first.
+        // Added last to first, so that the first stated of the rows of one hash
+        // is met first.
         std::vector<std::uint64_t> hash(rows.size());
-        std::vector<std::pair<std::uint64_t, std::size_t>> stated;
-        stated.reserve(rows.size());
-        for (std::size_t index = 0; index < rows.size(); ++index) {
+        stated_rows.reset(rows.size());
+        for (std::size_t index = rows.size(); index-- > 0;) {
             hash[index] = row_hash(part_hash(rows[index].coefficients), rows[index].constant);
-            stated.emplace_back(hash[index], index);
+            stated_rows.add(hash[index], index);
         }
-        std::ranges::sort(stated);
         // An equality `e = 0` stated as `e <= 0` and `-e <= 0`, and an unknown
         // of coefficient 1 in `e`.
         std::optional<std::pair<std::size_t, std::size_t>> equality;
         std::size_t unknown = 0;
         for (std::size_t index = 0; index < rows.size() && !equality; ++index) {
             const Row& row = rows[index];
-            const std::uint64_t wanted = std::uint64_t{0} - hash[index];
-            auto entry = std::ranges::lower_bound(stated, std::pair{wanted, std::size_t{0}});
-            if (entry == stated.end() || entry->first != wanted || row.constant == std::numeric_limits<Wide>::min() ||
-                std::ranges::contains(row.coefficients, std::numeric_limits<Wide>::min())) {
+            const auto unit = std::ranges::find(row.coefficients, Wide{1}, &Entry::value);
+            if (unit == row.coefficients.end() || row.constant == std::numeric_limits<Wide>::min()) {
                 continue;
             }
-            std::optional<std::size_t> partner;
-            for (; entry != stated.end() && entry->first == wanted; ++entry) {
-                if (opposite(rows[entry->second], row)) {
-                    partner = entry->second;
-                    break;
-                }
+            std::size_t partner = stated_rows.first(std::uint64_t{0} - hash[index]);
+            while (partner != RowTable::kNone && (rows[partner].constant != -row.constant ||
+                                                  !opposite(rows[partner].coefficients, row.coefficients))) {
+                partner = stated_rows.after(partner);
             }
-            if (!partner || *partner == index) {
-                continue;
-            }
-            for (std::size_t variable = 0; variable < variables; ++variable) {
-                if (row.coefficients[variable] == 1) {
-                    equality = std::pair{index, *partner};
-                    unknown = variable;
-                    break;
-                }
+            if (partner != RowTable::kNone) {
+                equality = std::pair{index, partner};
+                unknown = unit->index;
             }
         }
         if (!equality) {
@@ -207,22 +191,11 @@ std::vector<Cut> integer_cuts(const std::vector<k::LinearConstraint>& active, st
                 continue;
             }
             Row row = std::move(rows[index]);
-            const Wide factor = row.coefficients[unknown];
-            if (factor != 0) {
-                for (std::size_t variable = 0; variable < variables; ++variable) {
-                    Wide product = 0;
-                    if (!multiply(factor, equal.coefficients[variable], product) ||
-                        __builtin_sub_overflow(row.coefficients[variable], product, &row.coefficients[variable])) {
-                        return cuts();
-                    }
-                }
-                Wide product = 0;
-                if (!multiply(factor, equal.constant, product) ||
-                    __builtin_sub_overflow(row.constant, product, &row.constant)) {
-                    return cuts();
-                }
+            const Wide factor = value_at(row.coefficients, unknown);
+            if (factor != 0 && !subtract(row, factor, equal)) {
+                return cuts();
             }
-            if (!vanishes(row)) {
+            if (!row.coefficients.empty()) {
                 if (factor != 0) {
                     changed.push_back(next.size());
                 }

@@ -8,13 +8,16 @@
 #include "cppl/automation/evidence.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
+#include "evidence_size.hpp"
 #include "nonlinear_detail.hpp"
 #include "refuter.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <ranges>
@@ -148,4 +151,34 @@ CPPL_TEST(lemma_statement_with_another_lemmas_proof_is_refused) {
     CPPL_CHECK(k::check(context, narrow->statement, narrow->proof, k::CoreLimits{}).has_value());
     CPPL_CHECK(!k::check(context, narrow->statement, wide->proof, k::CoreLimits{}).has_value());
     CPPL_CHECK(!k::check(context, wide->statement, narrow->proof, k::CoreLimits{}).has_value());
+}
+
+// `x + y <= 7` needs both sides of `x <= 3 && y <= 4`: the proof of the
+// conjunction stands in the step once, and the kernel accepts the step.
+CPPL_TEST(a_step_that_uses_two_sides_holds_their_proof_once) {
+    const k::Context context;
+    cppl::automation::Refuter refuter(context);
+    const std::vector<k::Type> binders{k::Type{kU32}, k::Type{kU32}};
+    const k::Proposition both =
+        k::Proposition::conjunction(le(kU32, var(1), lit(kU32, 3)), le(kU32, var(0), lit(kU32, 4)));
+    k::ProofTerm proof = k::ProofTerm::hypothesis(k::HypothesisIndex{0});
+    for (int doubled = 0; doubled < 8; ++doubled) {
+        proof = k::ProofTerm::conjunction_elimination(k::Proposition::conjunction(both, both),
+                                                      k::ProofTerm::conjunction_introduction(proof, proof), false);
+    }
+    const std::size_t size = cppl::automation::evidence_size(proof, cppl::automation::kMaxStepEvidence);
+    std::vector<d::Known> facts;
+    d::split(both, proof, facts);
+    const k::Term sum = k::Term::primitive(k::PrimOp::AddWrap, kU32, {var(1), var(0)});
+    const auto step = d::linear(refuter, binders, facts, le(kU32, sum, lit(kU32, 7)));
+    CPPL_CHECK(step.has_value());
+    const std::size_t whole = cppl::automation::evidence_size(*step, cppl::automation::kMaxStepEvidence);
+    CPPL_CHECK(whole > size);
+    CPPL_CHECK(whole < size + (size / 2));
+    const k::Proposition goal = over_two(kU32, {both}, le(kU32, sum, lit(kU32, 7)));
+    const k::ProofTerm closed = k::ProofTerm::forall_introduction(
+        k::Type{kU32},
+        k::ProofTerm::forall_introduction(k::Type{kU32}, k::ProofTerm::implication_introduction(both, *step)));
+    CPPL_CHECK(k::check(context, goal, closed, k::CoreLimits{}).has_value());
+    CPPL_CHECK(!d::linear(refuter, binders, facts, le(kU32, sum, lit(kU32, 6))).has_value());
 }

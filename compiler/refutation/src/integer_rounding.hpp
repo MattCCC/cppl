@@ -10,7 +10,6 @@
 
 #include "cppl/kernel/linear.hpp"
 
-#include <cstddef>
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -26,7 +25,7 @@ struct Cut {
 // The cuts the rows of `active` allow, and those of the rows derived from them
 // by substituting each equality for an unknown of coefficient 1, none of
 // which a row of `active` already states. Bounded in number.
-[[nodiscard]] std::vector<Cut> integer_cuts(const std::vector<kernel::LinearConstraint>& active, std::size_t variables);
+[[nodiscard]] std::vector<Cut> integer_cuts(const std::vector<kernel::LinearConstraint>& active);
 
 // `form - bound <= 0`.
 [[nodiscard]] kernel::LinearConstraint at_most(const Cut& cut);

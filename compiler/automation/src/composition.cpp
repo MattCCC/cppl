@@ -337,11 +337,11 @@ std::expected<Evidence, std::string> Composition::propose_condition(const Condit
     if (stated.origin == obligations::Origin::OmittedCase) {
         return std::unexpected("an omitted case is shown not to occur only by the contradiction written for it");
     }
-    const auto candidate = automation::propose(program_.context, stated.goal, cache_);
+    auto candidate = automation::propose(program_.context, stated.goal, cache_);
     if (!candidate.has_value()) {
         return std::unexpected("no strategy produced candidate evidence");
     }
-    return Evidence{candidate->proof, "partial-correctness condition by " + candidate->strategy};
+    return Evidence{std::move(candidate->proof), "partial-correctness condition by " + candidate->strategy};
 }
 
 std::expected<Evidence, std::string> Composition::propose(std::size_t obligation) const {
@@ -375,11 +375,16 @@ std::expected<Evidence, std::string> Composition::propose(std::size_t obligation
         }
     }
 
-    const auto candidate = automation::propose(program_.context, *stage.reasoning, cache_);
+    auto candidate = automation::propose(program_.context, *stage.reasoning, cache_);
     if (!candidate.has_value()) {
         return std::unexpected("no evidence for reasoning from the callee contracts");
     }
-    const auto checked = kernel::check(program_.context, *stage.reasoning, candidate->proof, {});
+    // The kernel answers once for one candidate, goal and context.
+    const bool answered = candidate->acceptance && candidate->acceptance->matches_context(program_.context) &&
+                          candidate->acceptance->proposition() == *stage.reasoning;
+    const kernel::CheckResult checked = answered
+                                            ? kernel::CheckResult{std::move(*candidate->acceptance)}
+                                            : kernel::check(program_.context, *stage.reasoning, candidate->proof, {});
 #ifdef CPPL_CAPTURE_REPLAY
     obligations::observe_auxiliary_check(program_, "contract-only reasoning", program_.context, *stage.reasoning,
                                          candidate->proof, source::SourceLocation{"<contract-only reasoning>", 1, 1},
@@ -390,7 +395,7 @@ std::expected<Evidence, std::string> Composition::propose(std::size_t obligation
                                checked.error().detail);
     }
 
-    auto reasoning = instantiate(Step{*stage.reasoning, candidate->proof}, parameters_of(function));
+    auto reasoning = instantiate(Step{*stage.reasoning, std::move(candidate->proof)}, parameters_of(function));
     std::vector<kernel::Term> values;
     values.reserve(stage.prefix);
     for (std::size_t index = 0; index < stage.prefix; ++index) {
