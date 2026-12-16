@@ -189,6 +189,11 @@ equivalent ghost_state '3 4' \
 equivalent unsafe_boundaries '42 3 9 4' \
     'Function contracts proven: +2' '  relying on unsafe code: +2' 'Unsafe regions: +5'
 
+# SPEC: ABI-001, ERASE-010
+# A class that declares members along with unnamed classes, unions and
+# enumerations keeps the binary interface of every function that takes it.
+equivalent unnamed_member_classes '3 4' 'Function contracts proven: +2'
+
 # SPEC: CLASS-013, ABI-001
 # A verified member function erases to the member function as written: const,
 # mutating, static, overloaded, reference-qualified and declared in its class,
