@@ -341,6 +341,11 @@ struct VerifiedFunction {
     std::uint32_t body_open_line = 0;
     std::uint32_t body_open_column = 0;
 
+    // Whether the body is a function-try-block (C++ [dcl.fct.def.general]).
+    // It has no brace of its own, so `body_open` is where its `try` stands and
+    // `body_end` past its last handler.
+    bool function_try = false;
+
     [[nodiscard]] const Clause* postcondition() const;
     [[nodiscard]] std::vector<const Clause*> preconditions() const; // in source order
     // The `decreases` clause asking that the function terminate, if written

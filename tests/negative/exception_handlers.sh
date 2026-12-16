@@ -56,6 +56,17 @@ body() {
     echo "error [unsupported-semantics]: verified function '$1' has a body this implementation cannot state as a value: $2"
 }
 
+# SPEC: EXCEPT-001, EXCEPTCONCUR-007, EXCEPTCONCUR-009, CLASS-020
+# The handlers of a function-try-block belong to the function: what one returns,
+# what it leaves in a referent, and the state in which it leaves the function's
+# own by-value object to be destroyed are owed.
+refuse function_try_blocks_claims \
+    "function_try_blocks_claims.cpp:27:12: error [" \
+    "return path 'swallowed path" \
+    "function_try_blocks_claims.cpp:36:" \
+    "return path 'unsettled path" \
+    "call-site precondition for 'unreleased -> Lock::~Lock' is not proven"
+
 # SPEC: EXCEPT-001, EXCEPTCONCUR-007, EXCEPTCONCUR-008, EXCEPTCONCUR-009
 # The handler's parameter holds the value thrown, and the first handler
 # naming its type catches it; a rethrow throws that value again. What the

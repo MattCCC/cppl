@@ -595,6 +595,9 @@ handlers-frames-outside	clang/src/handlers.cpp	    frames.resize(std::min(frames
 handlers-pause-watches	clang/src/handlers.cpp	        if (watch->active) {	        if (false) {	^e2e_exception_handlers$
 handlers-rethrow	clang/src/exceptions.cpp	        const Thrown* again = rethrown(&next);	        const Thrown* again = nullptr;	^e2e_exception_handlers$
 handlers-route-bound	clang/src/handlers.cpp	    if (++frame.entered > kMaxHandlerRoutes) {	    if (++frame.entered > kMaxHandlerRoutes * 4) {	^negative_exception_handlers$
+function-try-special-member	compiler/frontend/src/recognizer_state.hpp	    if (verified.function_try && refuse_unsupported && (constructor || destructor)) {	    if (false && verified.function_try && refuse_unsupported && (constructor || destructor)) {	^(negative_constructors|negative_destructors)$
+function-try-body-written	compiler/frontend/src/projection_declarations.cpp	        if (verified.function_try) {	        if (verified.function_try && false) {	^(e2e_exception_handlers|unit_projection)$
+function-try-handlers-delimited	compiler/frontend/src/recognizer_functions.cpp	        close = block_end(matching_parenthesis(tokens, close + 2) + 1);	        return block_end(matching_parenthesis(tokens, close + 2) + 1);	^(e2e_exception_handlers|unit_projection)$
 noexcept-catch-all-only	clang/src/noexcept_bodies.cpp	    const std::vector<CXCursor> last = children_of(parts.back());	    const std::vector<CXCursor> last{children_of(parts.back()).back()};	^negative_noexcept_bodies$
 noexcept-handlers-scanned	clang/src/noexcept_bodies.cpp	        clang_visitChildren(parts[index], visitor, data);	        static_cast<void>(parts[index]);	^negative_noexcept_bodies$
 throwing-caught-call	compiler/elaboration/src/throwing.cpp	                return site.callee_usr == call->callee_usr && site.location == node.location;	                return false && site.location == node.location;	^negative_noexcept_bodies$

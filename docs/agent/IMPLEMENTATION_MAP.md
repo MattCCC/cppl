@@ -900,7 +900,7 @@ tests/fixtures/subset/x062, x140              Annex X rows with their refused tw
 
 Not built: inherited constructors, virtual bases,
 members whose class constructs, copy and move
-constructors, function-try-blocks, construction of a temporary,
+constructors, a constructor's function-try-block, construction of a temporary,
 an array element or a member in place, and the summary of a constructor
 defined in another unit.
 

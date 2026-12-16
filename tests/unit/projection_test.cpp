@@ -490,6 +490,46 @@ CPPL_TEST(a_loop_measure_leaves_the_runtime_and_reaches_clang_as_a_value) {
     CPPL_CHECK_EQ(measures, std::size_t{1});
 }
 
+CPPL_TEST(a_function_try_block_reaches_clang_as_the_statement_of_a_body) {
+    const std::string text = "template <typename T>\n"
+                             "verified T f(T x) ensures (result == x) try {\n"
+                             "    return g(x);\n"
+                             "} catch (int) {\n"
+                             "    return x;\n"
+                             "} catch (...) {\n"
+                             "    throw;\n"
+                             "}\n"
+                             "verified void h(unsigned& x) noexcept try { x = 0u; } catch (...) {}\n"
+                             "int after;\n";
+    cppl::diagnostics::Engine engine;
+    const auto stream = cppl::frontend::lex(text, "blocks.cpp");
+    const auto syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK_EQ(syntax.verified_functions.size(), std::size_t{2});
+    CPPL_CHECK_EQ(syntax.verified_functions[0].body_end, text.find("\nverified void h"));
+    CPPL_CHECK_EQ(syntax.verified_functions[1].body_end, text.find("\nint after"));
+    const auto projection = cppl::frontend::project(stream, syntax, {});
+    const auto erased = cppl::erasure::erase(stream, syntax, projection, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK(erased.report.only_deletions);
+    CPPL_CHECK(projection.runtime.find("T f(T x)") != std::string::npos);
+    CPPL_CHECK(projection.runtime.find(" try {\n    return g(x);\n} catch (int) {\n") != std::string::npos);
+
+    const std::string& analysis = projection.analysis;
+    CPPL_CHECK(analysis.find("\n    throw;\n}}") != std::string::npos);
+    CPPL_CHECK(analysis.find("catch (...) {}}") != std::string::npos);
+    CPPL_CHECK_EQ(std::ranges::count(analysis, '{'), std::ranges::count(analysis, '}'));
+
+    // The `try` keeps its line and column behind the brace written before it.
+    const auto lexed = cppl::frontend::lex(analysis, "blocks.cpp");
+    const std::size_t tries =
+        static_cast<std::size_t>(std::ranges::count_if(lexed.tokens(), [&](const cppl::frontend::Token& token) {
+            const auto at = lexed.location_of(token);
+            return token.text == "try" && ((at.line == 2 && at.column == 41) || (at.line == 9 && at.column == 39));
+        }));
+    CPPL_CHECK_EQ(tries, std::size_t{2});
+}
+
 CPPL_TEST(an_init_statement_in_a_head_reaches_clang_as_a_statement_before_it) {
     const std::string text = "verified unsigned f(unsigned x, unsigned n) ensures (true) {\n"
                              "    unsigned i = 0u;\n"

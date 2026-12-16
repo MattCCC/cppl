@@ -38,4 +38,24 @@ for standard in c++17 c++20 c++23; do
         echo "exception_handlers ($standard) printed '$output'" >&2
         exit 1
     fi
+
+    # SPEC: EXCEPT-001, EXCEPTCONCUR-007, EXCEPTCONCUR-009
+    # The body of a function that is no constructor and no destructor may be a
+    # function-try-block, whose handlers are part of it.
+    "$CPPL" "-std=$standard" "$FIXTURES/function_try_blocks.cpp" -o "$run/blocks_$standard" \
+        --cppl-trust-report > "$run/blocks_$standard.report"
+    for line in 'Function contracts proven: +9' ' +partial correctness only: +0' 'Unresolved obligations: +0' \
+        'Trusted external axioms: +0' 'Unsafe regions: +0'; do
+        if ! grep -Eq "^$line\$" "$run/blocks_$standard.report"; then
+            echo "function_try_blocks ($standard) does not report '$line'" >&2
+            cat "$run/blocks_$standard.report" >&2
+            exit 1
+        fi
+    done
+    output=$("$run/blocks_$standard")
+    expected=$(printf '3 8\n5 0\n4 7\n5 9\n6 0 8\n4 0')
+    if [ "$output" != "$expected" ]; then
+        echo "function_try_blocks ($standard) printed '$output'" >&2
+        exit 1
+    fi
 done
