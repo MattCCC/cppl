@@ -122,6 +122,40 @@ grep -q ": PROVEN .*, relative to trusted law sensor_identity" prove_trusted.out
 grep -Eq "^[0-9]+ obligations: [0-9]+ PROVEN, [1-9][0-9]* TRUSTED, 0 UNRESOLVED$" prove_trusted.out ||
     fail "'cppl prove' did not count the trusted laws"
 
+# Obligations stand under the claim they belong to, and the claim is PROVEN
+# only when every one of them is.
+expect 0 prove_claims prove -std=c++20 "$FIXTURES/counterexamples.cpp"
+grep -A1 "^$FIXTURES/counterexamples.cpp:[0-9:]*: contract of 'ratio': PROVEN, \([0-9]*\) of \1 obligations proven$" \
+    prove_claims.out | grep -q "^  $FIXTURES/counterexamples.cpp:[0-9:]*: PROVEN .*'ratio' \[obligation " ||
+    fail "'cppl prove' did not list a contract's obligations under it"
+grep -q "^$FIXTURES/counterexamples.cpp:[0-9:]*: PROVEN law proposition 'successor_of_a_value_below_max_is_larger' " \
+    prove_claims.out || fail "'cppl prove' did not report a law as a claim of its own"
+expect 1 prove_division prove -std=c++20 "$division"
+grep -q "^$division:[0-9:]*: contract of 'divided_by_nonnegative': UNRESOLVED, [0-9]* of [0-9]* obligations proven$" \
+    prove_division.out || fail "'cppl prove' did not say what became of a contract with an unproven obligation"
+grep -q "^  $division:7:12: UNRESOLVED operation has defined behavior 'divided_by_nonnegative' " prove_division.out ||
+    fail "'cppl prove' did not list the unproven obligation under its contract"
+# A case a proof omits stands under the law that proof is for.
+expect 0 prove_omitted prove -std=c++20 "$FIXTURES/omitted_case.cpp"
+grep -A1 ": PROVEN law proposition 'residual_omitted' " prove_omitted.out |
+    grep -q "^  .*: PROVEN .*'case 'unnamed' of proof 'residual_omitted_holds'' " ||
+    fail "'cppl prove' did not list an omitted case under the law it is proven for"
+
+# The same in JSON: claims name their obligations, obligations their claim.
+expect 1 claims_json prove --cppl-json -std=c++20 "$division"
+grep -q '"complete": true' claims_json.out || fail "a report of every obligation is not said to be complete"
+grep -A7 '"kind": "contract"' claims_json.out | grep -q '"status": "UNRESOLVED"' ||
+    fail "a contract with an unproven obligation is not UNRESOLVED as JSON"
+for field in '"to_prove": "y != 0"' '"y >= 0"' '"claim": 0' "\"$division_id\""; do
+    grep -qF "$field" claims_json.out || fail "'cppl prove --cppl-json' does not state $field"
+done
+# What was refused for something that is no obligation is said to be missing.
+unmodeled="$FIXTURES/negative/goto_backward.cpp"
+expect 1 incomplete prove -std=c++20 "$unmodeled"
+grep -q "^not complete: " incomplete.out || fail "'cppl prove' passed a partial report for a whole one"
+expect 1 incomplete_json prove --cppl-json -std=c++20 "$unmodeled"
+grep -q '"complete": false' incomplete_json.out || fail "'cppl prove --cppl-json' passed a partial report for a whole one"
+
 # --- explain: the obligations not proven, taken apart -------------------------
 expect 1 explain explain -std=c++20 "$false_law"
 cat > explain.expected <<EOF
@@ -129,33 +163,35 @@ obligation $false_id: UNRESOLVED
   claim:          law proposition 'add_one_changes_nothing'
   at:             $false_law:8:5
   for all:        x: u32 (#0)
-  hypotheses:     none
-  goal:           Eq<u32>(def#0(#0), #0)
+  assuming:       nothing
   to prove:       add_one(x) == x
+  kernel goal:    forall u32. Eq<u32>(def#0(#0), #0)
   why:            reflexivity requires definitionally equal terms, but add_one(#0) reduces to add_wrap(#0, 1) while #0 reduces to #0
   counterexample: the goal is false when x = 0
 EOF
 same explain explain.expected
 
-# Hypotheses are the premises the goal is stated under, each binder named, and
-# the goal is stated again as its author would write it.
+# The goal and what it supposes are stated as their author would write them,
+# with the goal the kernel was given last, and the claim it is a part of.
 expect 1 explain_division explain -std=c++20 "$division"
+grep -q "^  part of:        contract of 'divided_by_nonnegative': UNRESOLVED, [0-9]* of [0-9]* obligations proven$" \
+    explain_division.out || fail "'cppl explain' did not name the claim the obligation is a part of"
+grep -v '^  part of: ' explain_division.out > explain_rest.out
 cat > explain_division.expected <<EOF
 obligation $division_id: UNRESOLVED
   claim:          operation has defined behavior 'divided_by_nonnegative'
   at:             $division:7:12
   for all:        x: i32 (#1)
   for all:        y: i32 (#0)
-  hypothesis 1:   Eq<u1>(ge:i32(#0, 0:i32), 1:u1)
-  goal:           Eq<u1>(eq:i32(#0, 0:i32), 0:u1)
   assuming:       y >= 0
   to prove:       y != 0
   context:        division by zero: the divisor 'y' of 'x / y' ('int') is not shown to be nonzero
   context:        C++ leaves '/' and '%' by zero undefined, so every evaluation owes a nonzero divisor (SPEC.md ARITH-007, DEFINEDBEHAVIOR-002)
+  kernel goal:    forall i32. forall i32. (Eq<u1>(ge:i32(#0, 0:i32), 1:u1) -> Eq<u1>(eq:i32(#0, 0:i32), 0:u1))
   why:            reflexivity requires definitionally equal terms, but eq(#0, 0) reduces to eq(#0, 0) while 0 reduces to 0
   counterexample: the goal is false when x = 0, y = 0
 EOF
-same explain_division explain_division.expected
+same explain_rest explain_division.expected
 
 # One obligation by its identity, whatever its status.
 expect 0 explain_proven explain -std=c++20 --cppl-obligation=$identity_id "$identity"
@@ -164,9 +200,9 @@ obligation $identity_id: PROVEN
   claim:          law proposition 'identity_returns_input'
   at:             $identity:7:5
   for all:        x: i32 (#0)
-  hypotheses:     none
-  goal:           Eq<i32>(def#0(#0), #0)
+  assuming:       nothing
   to prove:       identity(x) == x
+  kernel goal:    forall i32. Eq<i32>(def#0(#0), #0)
   proven by:      definitional-equality
 EOF
 same explain_proven explain_proven.expected

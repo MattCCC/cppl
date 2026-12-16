@@ -189,6 +189,7 @@ void record_omission(const Body& body, const vir::CaseArm& arm, const vir::Refer
     }
     obligation.origin = Origin::OmittedCase;
     obligation.subject = "case '" + arm.label + "' of proof '" + body.proof.name + "'";
+    obligation.written_in = body.proof.id;
     if (const auto* proof = std::get_if<vir::ProofRef>(&named.node)) {
         if (const auto built = body.built_index.find(proof->proof.value); built != body.built_index.end()) {
             const WrittenProof& used = body.built[built->second];

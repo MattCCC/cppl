@@ -67,9 +67,9 @@ Example:
 constexpr std::string_view kProve =
     R"(Usage: cppl prove [options] <file>...
 
-Verifies like 'cppl check', and prints one line for each obligation with its
-status and what it rests on, then a count. Exits 0 only when everything is
-verified.
+Verifies like 'cppl check', and prints each law, proof and contract with its
+obligations beneath it, one line for each with its status and what it rests on,
+then a count. Exits 0 only when everything is verified.
 
 Options:
   --cppl-json   Print verdicts, goals and diagnostics as JSON.
@@ -83,8 +83,9 @@ constexpr std::string_view kExplain =
     R"(Usage: cppl explain [options] <file>...
 
 Verifies like 'cppl check', and takes apart each obligation that is not proven:
-its variables, hypotheses and goal, why the kernel refused it, and a
-counterexample when one was found. Exits 0 only when everything is verified.
+its variables, what it assumes and what is to be proven, why the kernel refused
+it, and a counterexample when one was found. Exits 0 only when everything is
+verified.
 
 Options:
   --cppl-obligation=<id>    Explain only this obligation, proven or not. Its

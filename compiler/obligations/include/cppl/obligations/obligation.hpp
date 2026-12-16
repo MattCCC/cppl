@@ -171,6 +171,12 @@ struct Obligation {
     // the values it gives them; never part of the obligation's identity and
     // never read by anything that decides it.
     std::vector<std::string> binder_names = {};
+
+    // The written proof whose body omits the case, for an omitted case of one,
+    // so a report shows it with the claim that proof is for. Absent for any
+    // other obligation, a case omitted in a verified body included: that one is
+    // its contract's. For reporting only.
+    std::optional<vir::ProofId> written_in = std::nullopt;
 };
 
 // A claim that a runtime path cannot occur, `contradiction evidence;` written
