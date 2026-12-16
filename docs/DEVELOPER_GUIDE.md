@@ -1996,6 +1996,10 @@ proof natural_commutes(@N n, @N m)
 
 A signed integer and `@Z` have no least value and are refused.
 
+The subject may already stand introduced, by an earlier `assume` or as the `pred` of an
+enclosing arm. Each premise that mentions it is then supposed of the value an arm proves,
+and is named there again with `assume`.
+
 `pred` binds the predecessor value.
 
 `assume ih : P;` names the hypothesis supplied by the induction principle. It

@@ -409,6 +409,121 @@ std::optional<kernel::ProofTerm> automatic_case(const Body& body, const kernel::
 
 namespace detail::generation {
 
+namespace {
+
+// `premise` stated outside the innermost `binders` it stands under, where it
+// mentions none of them.
+std::optional<kernel::Proposition> stated_outside(const kernel::Proposition& premise, std::uint32_t binders) {
+    const kernel::Term innermost = kernel::Term::variable(kernel::VarIndex{0});
+    kernel::Proposition outside = premise;
+    for (std::uint32_t index = 0; index < binders; ++index) {
+        outside = kernel::instantiate(outside, innermost);
+    }
+    return kernel::shift(outside, binders) == premise ? std::optional{std::move(outside)} : std::nullopt;
+}
+
+// Induction over a variable that a statement, or an enclosing arm, has already
+// introduced. The principle establishes a claim about every value, so the goal
+// is restated of every value of the subject: the quantifiers from the subject
+// inwards are put back, and every premise standing here that mentions one of
+// them is supposed again in front of the goal. A premise that mentions none
+// keeps standing in both arms. The restatement is proved by induction, closed
+// over what stands outside it, and eliminated at the variables and premises it
+// was restated over, so nothing proved of one value is used at another.
+std::optional<kernel::ProofTerm> restated_induction(const Body& body, const vir::ProofStep& step,
+                                                    const vir::InductionStep& induction,
+                                                    const kernel::Proposition& goal, diagnostics::Engine& engine) {
+    const std::size_t level = induction.level;
+    const auto reopened = static_cast<std::uint32_t>(body.depth - level);
+    const Opened opened = open_ranges(body, goal);
+
+    Body outer = body;
+    outer.assumptions.clear();
+    std::vector<std::size_t> kept;
+    std::vector<std::size_t> supposed;
+    for (std::size_t index = 0; index < body.assumptions.size(); ++index) {
+        const auto& [name, premise] = body.assumptions[index];
+        if (std::optional<kernel::Proposition> outside = stated_outside(premise, reopened)) {
+            kept.push_back(index);
+            outer.assumptions.emplace_back(name, std::move(*outside));
+            continue;
+        }
+        // A membership made to stand for a statement is still in front of the
+        // goal that statement was given.
+        if (name == kRange && opened.binders.empty() && std::ranges::contains(opened.memberships, premise)) {
+            continue;
+        }
+        supposed.push_back(index);
+        outer.restated.emplace_back(name, induction.subject);
+    }
+
+    kernel::Proposition current = goal;
+    for (const std::size_t index : std::views::reverse(supposed)) {
+        current = kernel::Proposition::implication(body.assumptions[index].second, std::move(current));
+    }
+    for (std::size_t position = body.depth; position > level; --position) {
+        current = kernel::Proposition::for_all(body.binders[position - 1], std::move(current));
+    }
+    outer.depth = level;
+    outer.binders.erase(outer.binders.begin() + static_cast<std::ptrdiff_t>(level), outer.binders.end());
+
+    std::optional<kernel::ProofTerm> proven = prove_induction(outer, step, induction, current, engine);
+    if (!proven.has_value()) {
+        return std::nullopt;
+    }
+
+    kernel::ProofTerm term = std::move(*proven);
+    for (const auto& [name, premise] : std::views::reverse(outer.assumptions)) {
+        current = kernel::Proposition::implication(premise, std::move(current));
+        term = kernel::ProofTerm::implication_introduction(premise, std::move(term));
+    }
+    for (const kernel::Type& binder : std::views::reverse(outer.binders)) {
+        current = kernel::Proposition::for_all(binder, std::move(current));
+        term = kernel::ProofTerm::forall_introduction(binder, std::move(term));
+    }
+    const std::size_t trusted = body.trusted != nullptr ? body.trusted->size() : 0;
+    for (std::size_t position = trusted; position > 0; --position) {
+        const kernel::Proposition& premise = (*body.trusted)[position - 1].proposition;
+        current = kernel::Proposition::implication(premise, std::move(current));
+        term = kernel::ProofTerm::implication_introduction(premise, std::move(term));
+    }
+
+    const auto at_variable = [&](std::size_t position) {
+        const kernel::Term variable = kernel::Term::variable(kernel::parameter_reference(body.depth, position));
+        kernel::Proposition instance = kernel::instantiate(*std::get<kernel::Forall>(current.node).body, variable);
+        term = kernel::ProofTerm::forall_elimination(std::move(current), std::move(term), variable);
+        current = std::move(instance);
+    };
+    // A hypothesis counts back from the innermost, and a trusted premise stands
+    // outside every other.
+    const std::size_t standing = trusted + body.assumptions.size();
+    const auto from_hypothesis = [&](std::size_t position) {
+        kernel::Proposition conclusion = *std::get<kernel::Implies>(current.node).conclusion;
+        term = kernel::ProofTerm::implication_elimination(std::move(current), std::move(term),
+                                                          kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{
+                                                              static_cast<std::uint32_t>(standing - 1 - position)}));
+        current = std::move(conclusion);
+    };
+    for (std::size_t position = 0; position < trusted; ++position) {
+        from_hypothesis(position);
+    }
+    for (std::size_t position = 0; position < level; ++position) {
+        at_variable(position);
+    }
+    for (const std::size_t index : kept) {
+        from_hypothesis(trusted + index);
+    }
+    for (std::size_t position = level; position < body.depth; ++position) {
+        at_variable(position);
+    }
+    for (const std::size_t index : supposed) {
+        from_hypothesis(trusted + index);
+    }
+    return term;
+}
+
+} // namespace
+
 // `induction x { zero => ... successor(pred) => ... }` and `induction x;`
 // (SPEC.md 21, GRAMMAR.md 5.8).
 //
@@ -423,20 +538,13 @@ namespace detail::generation {
 // premises are the step's own implication introductions, so neither exists
 // outside the successor arm (FOUNDATIONS.md 10).
 //
-// The quantifier must still stand in the goal: a statement that has already
-// introduced it, such as an earlier `assume`, leaves a variable, and induction
-// over a variable would need the premises mentioning it generalized first,
-// which this implementation does not do. That is refused rather than read as
-// induction over something else.
+// Where a statement or an enclosing arm has already introduced the quantifier,
+// the goal is first restated with it (`restated_induction`).
 std::optional<kernel::ProofTerm> prove_induction(Body& body, const vir::ProofStep& step,
                                                  const vir::InductionStep& induction, const kernel::Proposition& goal,
                                                  diagnostics::Engine& engine) {
     if (body.depth > induction.level) {
-        report(engine, diagnostics::Category::ProofFailure, step.location,
-               "induction over '" + induction.subject + "' comes after a statement that already introduced it",
-               "write 'induction' before any 'assume', 'rewrite', 'cases' or 'apply' that introduces the "
-               "quantifiers the goal leads with");
-        return std::nullopt;
+        return restated_induction(body, step, induction, goal, engine);
     }
 
     std::vector<kernel::Type> binders;

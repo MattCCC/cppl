@@ -2764,7 +2764,11 @@ refused twin (`e2e_induction`, `negative_induction`). With written arms it is
 accepted exactly when the zero arm proves the base and the successor arm the
 successor's case with those two supposed, and it is sound (`chk_induction`,
 `induction_sound` in `formal/rocq/Derived.v`, `KERNEL.md` 17); it erases whole
-(`fixtures/equivalence/induction.cpp`). A signed integer, an unguarded `@Z`, an
+(`fixtures/equivalence/induction.cpp`). The subject may be a variable a statement has
+already introduced, or the predecessor of an enclosing successor arm: the goal is
+stated again of every value of it, with each premise that mentions it, and the
+kernel checks that restatement and its use at the variable
+(`fixtures/induction_restated.cpp`). A signed integer, an unguarded `@Z`, an
 enumeration, a refinement, a pointer and a class have no principle and are refused
 (INDUCT-004), and the specification defines none over pointer structures and
 collections.

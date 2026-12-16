@@ -401,9 +401,14 @@ std::optional<Instantiation> named_evidence(const Body& body, const vir::ProofSt
         const auto found = std::ranges::find_if(
             body.assumptions, [&assumed](const auto& entry) { return entry.first == assumed->assumption; });
         if (found == body.assumptions.end()) {
+            const auto restated = std::ranges::find_if(
+                body.restated, [&assumed](const auto& entry) { return entry.first == assumed->assumption; });
             report(engine, diagnostics::Category::ProofFailure, step.location,
                    "the premise '" + reference.name + "' names is not in scope here",
-                   "it was assumed for a goal that has already been closed");
+                   restated != body.restated.end()
+                       ? "induction over '" + restated->second +
+                             "' supposes it of the value each arm proves; name it " + "there with 'assume'"
+                       : "it was assumed for a goal that has already been closed");
             return std::nullopt;
         }
 

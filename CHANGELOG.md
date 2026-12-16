@@ -40,6 +40,9 @@ the only assurance for production code (`README.md`, "Status").
   declaration writes, `exact` and `apply` establish the memberships their arguments owe, `refl` closes
   an equality of partial operations that are defined there, and `rewrite` with an equality of
   collections rewrites every reading of the left one (PROOF-008, PROOF-011, PROOF-016).
+- `induction` applies to a variable an earlier statement introduced and to the predecessor of an
+  enclosing induction: the goal and the premises that mention it are stated again of every value,
+  and each arm supposes them of the value it proves (INDUCT-001 to INDUCT-003).
 - A loop invariant may be any proposition about values, and a carried value owes the
   membership of its type at entry and on each continuing path (LOOP-008, LOOP-009).
 - An index and an extent of different integer types are compared as exact integers,

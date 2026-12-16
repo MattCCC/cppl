@@ -258,6 +258,10 @@ struct Body {
     // Whether what this body proves owes the definedness of an operation it
     // evaluates (`owes_definedness`).
     bool partial = false;
+
+    // The premises an enclosing induction states of every value of its subject,
+    // each with that subject's name. None stands in the arms.
+    std::vector<std::pair<std::uint32_t, std::string>> restated = {};
 };
 
 // The premises standing in a body that no statement has named. A case or an

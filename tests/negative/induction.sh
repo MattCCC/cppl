@@ -140,14 +140,79 @@ CPP
 
 # SPEC: INDUCT-004
 # The subject is a quantifier the claim states, so it is a parameter of the
-# proof: never a quantifier binder, which has no name a statement can use, and
-# never an arm's own binder.
+# proof, or the predecessor that stands in its place: never a quantifier binder,
+# which has no name a statement can use, and never the binder of a case.
 reject binder_subject "use of undeclared identifier 'n'" <<'CPP'
 proof q() proves (forall (unsigned n) { add(n, 0u) == n }) {
     induction n;
 }
 CPP
-reject predecessor_subject "induction is over a parameter of proof 'q', and 'pred' is not one" <<'CPP'
+reject residual_subject "induction is over a parameter of proof 'q' or the predecessor an enclosing induction binds, and 'rest' is neither" <<'CPP'
+enum class Mode : unsigned { idle = 0u, busy = 1u };
+proof q(Mode m) proves (add(0u, 1u) == 1u) {
+    cases m {
+        Mode::idle => {
+            refl;
+        }
+
+        Mode::busy => {
+            refl;
+        }
+
+        unnamed(rest) => {
+            induction rest;
+        }
+    }
+}
+CPP
+
+# SPEC: INDUCT-001, INDUCT-003
+# Induction over a variable already introduced states the goal of every value of
+# it, and each premise about it with the goal. The premise is then supposed of
+# the value an arm proves: the name it was given before the induction denotes
+# nothing in the arms, and neither does the variable.
+reject stale_premise "the premise 'small' names is not in scope here" \
+    "induction over 'x' supposes it of the value each arm proves; name it there with 'assume'" <<'CPP'
+law l(unsigned x) expects (x < 5u) proves (x < 5u);
+proof q(unsigned x) proves (l(x)) {
+    assume small : x < 5u;
+    induction x {
+        zero => {
+            refl;
+        }
+
+        successor(pred) => {
+            exact small;
+        }
+    }
+}
+CPP
+reject premise_at_the_predecessor "'small' has no matching premise to stand for" <<'CPP'
+law l(unsigned x) expects (x < 5u) proves (add(x, 0u) == x);
+proof q(unsigned x) proves (l(x)) {
+    assume small : x < 5u;
+    induction x {
+        zero => {
+            refl;
+        }
+
+        successor(pred) => {
+            assume small : pred < 5u;
+            refl;
+        }
+    }
+}
+CPP
+# True of every value the premise admits but the largest, so the step from the
+# one before it fails.
+reject false_at_the_bound "automation does not establish the 'successor' case of induction over 'x'" <<'CPP'
+law l(unsigned x) expects (x < 5u) proves (x < 4u);
+proof q(unsigned x) proves (l(x)) {
+    assume small : x < 5u;
+    induction x;
+}
+CPP
+reject consumed_predecessor "'pred' is not in scope inside the arms of its own induction" <<'CPP'
 proof q(unsigned x) proves (add(x, 0u) == x) {
     induction x {
         zero => {
@@ -155,20 +220,39 @@ proof q(unsigned x) proves (add(x, 0u) == x) {
         }
 
         successor(pred) => {
-            induction pred;
+            induction pred {
+                zero => {
+                    refl;
+                }
+
+                successor(before) => {
+                    assume below : pred < 4294967295u;
+                    refl;
+                }
+            }
         }
     }
 }
 CPP
+reject predecessor_again "'pred' is not in scope inside the arms of its own induction" <<'CPP'
+proof q(unsigned x) proves (add(x, 0u) == x) {
+    induction x {
+        zero => {
+            refl;
+        }
 
-# The quantifier must still stand in the goal. A statement that introduced it
-# leaves a variable, and induction over a variable would need the premises
-# about it generalized first, which is not done.
-reject after_assume "error [proof-failure]: induction over 'x' comes after a statement that already introduced it" <<'CPP'
-law l(unsigned x) expects (x < 5u) proves (add(x, 0u) == x);
-proof q(unsigned x) proves (l(x)) {
-    assume small : x < 5u;
-    induction x;
+        successor(pred) => {
+            induction pred {
+                zero => {
+                    refl;
+                }
+
+                successor(before) => {
+                    induction pred;
+                }
+            }
+        }
+    }
 }
 CPP
 
