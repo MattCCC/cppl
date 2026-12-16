@@ -180,7 +180,7 @@ named command, job or document shows it. The mechanics of each command are in
 
 - [ ] Verification time and memory of the fixture suite and of the validated projects are
   recorded for the release commit next to those of 1.1.0, and no unexplained regression
-  remains. No gate measures this yet: `CI.md` has to define the measurement first.
+  remains (`CI.md`, "Release performance evidence (1.2.0)").
 - [ ] Each obligation that fails names its source, its goal and what was assumed, and
   internal names do not reach the user (`negative_*` tests; `DEVELOPER_GUIDE.md` 18).
 - [ ] The release archive builds reproducibly from the tagged commit, installs, passes its
