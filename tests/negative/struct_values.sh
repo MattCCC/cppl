@@ -113,6 +113,14 @@ refuse members_kept_in_order "$contract" <<'CPP'
 verified Config f(const Config& c) ensures (result.limit == c.step) { Config d = c; return d; }
 CPP
 
+# The library compares the components of a pair by the program's own operator.
+refuse pair_compared_by_the_program "a component of type 'Tone' is compared, which is modeled only for integers, 'bool' and enumerations the program declares no 'operator==' of" <<'CPP'
+#include <utility>
+enum class Tone { low, high };
+constexpr bool operator==(Tone, Tone) { return true; }
+verified bool f(std::pair<int, Tone> a, std::pair<int, Tone> b) ensures (!result || a.first == b.first) { return a == b; }
+CPP
+
 refuse nested_member "$contract" <<'CPP'
 verified unsigned f(const Outer& o) ensures (result == o.tag) { Config d = o.inner; return d.step; }
 CPP

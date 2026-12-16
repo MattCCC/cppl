@@ -9,6 +9,7 @@
 #include "expressions.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
+#include "product_comparison.hpp"
 #include "product_types.hpp"
 #include "refinements.hpp"
 #include "sequences.hpp"
@@ -819,6 +820,9 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
         library_models.insert(source::RepresentationKind::StdArray);
     }
     note_product_models(cursor, library_models);
+    if (const std::optional<ProductComparison> comparison = product_comparison(cursor)) {
+        library_models.insert(comparison->family);
+    }
     // An access selecting an element at a term, `a[i]`, `a[i].x` or `t[i][j]`,
     // forms the places it names, after what its indices read; an array a
     // parameter holds as one value is observed at the index. A subscript of a
