@@ -57,4 +57,34 @@ trusted law quotient(unsigned x, unsigned d) proves (x / d <= x);
 law wrong(unsigned x) proves (quotient(x, 0u) -> x == 1u);
 CPP
 
+# A law is stated once every law it applies is, so none is ever stated by way of
+# itself: alone, under a connective or in its own premise.
+reject applies_itself "it applies law 'loop', which is not stated to the formal core before it" <<'CPP'
+law loop(unsigned x) proves (loop(x));
+CPP
+reject applies_itself_under_a_connective \
+    "it applies law 'loop', which is not stated to the formal core before it" <<'CPP'
+law loop(unsigned x) proves (x == 0u -> loop(x));
+CPP
+reject supposes_itself "it applies law 'loop', which is not stated to the formal core before it" <<'CPP'
+law loop(unsigned x) expects (loop(x)) proves (identity(x) == 0u);
+CPP
+# A law declared later is not found, which leaves no way round through another.
+reject through_another_law "use of undeclared identifier 'second'" <<'CPP'
+law first(unsigned x) proves (second(x));
+law second(unsigned x) proves (first(x));
+CPP
+# Nor do proofs of two laws, one stated by applying the other, establish both.
+reject circular_evidence "depends on itself through the proofs it uses" <<'CPP'
+law first(unsigned x) proves (identity(x) == 0u);
+law second(unsigned x) proves (first(x));
+proof one(unsigned x) proves (first(x)) { exact two(x); }
+proof two(unsigned x) proves (second(x)) { exact one(x); }
+CPP
+# Applying a trusted law states what it claims and never grants it.
+reject trusted_statement "law 'wrong' is not proven" <<'CPP'
+trusted law claimed(unsigned x) proves (identity(x) == 0u);
+law wrong(unsigned x) proves (claimed(x));
+CPP
+
 echo 'laws applied inside propositions checked'
