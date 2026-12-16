@@ -424,6 +424,30 @@ verified int std_function(int x)
     return same(x);
 }
 
+// A copy of a class parameter the body writes holds what it held when the
+// lambda was created, not what the body writes since.
+verified int written_parameter_copy(Pair pair)
+    expects (pair.a == 1)
+    ensures (result == 5)
+{
+    auto first = [pair]() {
+        return pair.a;
+    };
+    pair.a = 5;
+    return first();
+}
+
+// One the body changes before the call reads it at the call.
+verified int invoked_parameter_copy(Pair pair)
+    expects (pair.a == 1)
+    ensures (result == 5)
+{
+    pair.a = 5;
+    return [pair]() {
+        return pair.a;
+    }();
+}
+
 int main() {
     return pack_capture(1, 2) >= 0 ? 0 : 1;
 }

@@ -1,4 +1,5 @@
 #include "access.hpp"
+#include "aggregate_values.hpp"
 #include "call_objects.hpp"
 #include "closures.hpp"
 #include "cppl/clang/ast.hpp"
@@ -164,9 +165,10 @@ std::optional<Expr> BodyLowering::lower_closure(const std::vector<CXCursor>& dec
         const std::optional<std::size_t> entry = find_local(declaring, variable);
         // A parameter this body never writes holds what it was passed
         // throughout, so the copy holds that, and the body reads it as the
-        // parameter it is.
+        // parameter it is. One of class type the body writes is tracked member
+        // by member, and its members here are not the copy's.
         if (!entry.has_value() && clang_getCursorKind(variable) == CXCursor_ParmDecl &&
-            signature.position_of(variable).has_value()) {
+            signature.position_of(variable).has_value() && !aggregates::tracked_inside(declaring, variable, {})) {
             continue;
         }
         const auto unmodeled_copy = [&](const std::string& type) {
@@ -400,7 +402,7 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
         const std::optional<std::size_t> made = copied(variable);
         if (!made.has_value()) {
             if (clang_getCursorKind(variable) == CXCursor_ParmDecl && signature.position_of(variable).has_value() &&
-                !find_local(locals, variable).has_value()) {
+                !find_local(locals, variable).has_value() && !aggregates::tracked_inside(locals, variable, {})) {
                 continue;
             }
             return reject(called + " captures '" + take(clang_getCursorSpelling(variable)) +

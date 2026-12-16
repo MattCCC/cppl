@@ -31,6 +31,11 @@ struct Frame {
     [[nodiscard]] std::optional<std::uint32_t> position_of(CXCursor declaration) const;
 };
 
+// Whether this body tracks a place strictly inside the object `declaration`
+// designates at `prefix`: the object is then storage of one place per scalar
+// leaf rather than one place of its own.
+[[nodiscard]] bool tracked_inside(const Locals& locals, CXCursor declaration, const std::vector<PlaceStep>& prefix);
+
 // Whether a value of `type` is one a body tracks as one place per scalar leaf: a
 // record or an array, built in or `std::array`, whose members are all modeled
 // (SPEC.md 12.10).

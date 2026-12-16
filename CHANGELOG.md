@@ -605,6 +605,10 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 
 ### Fixes
 
+- A lambda that captures by copy a class parameter the body writes is now
+  refused. The copy was read as the parameter's current members, so a write
+  between the lambda's creation and its call changed what the copy was taken to
+  hold (SPEC.md CONSTRUCT-078).
 Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses them.
 
 - Soundness: a parameter passed by value whose destructor the program provides was
