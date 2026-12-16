@@ -717,6 +717,8 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
 - `cppl-mcp`, installed with it: a Model Context Protocol server that lets a coding
   agent check, prove and explain the sources of one workspace
   (`tools/cppl-mcp/README.md`).
+- `cppl-bench`, built and not installed: a comparison of coding agents with and without
+  the skills (`ai/benchmark/README.md`).
 - Agent skills for writing applications in C++L (`skills/`), and a toolkit with checked
   examples, a documentation bundle and a starter project (`ai/`, `llms.txt`).
 - Erased headers for native consumers (RFC 0032 CLI-032; `SPEC.md` 44.1,

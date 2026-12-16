@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every installed tool answers `--help`, `-h` and `--version` on standard output
+# Every installed tool, and cppl-bench, answers `--help`, `-h` and `--version` on standard output
 # and exits 0 (docs/DEVELOPER_GUIDE.md 18.4, docs/INSTALL.md).
 set -euo pipefail
 
