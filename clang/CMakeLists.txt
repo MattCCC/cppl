@@ -52,6 +52,7 @@ add_library(cppl_clang STATIC
     src/function_try.cpp
     src/formed_places.cpp
     src/ghost.cpp
+    src/ghost_types.cpp
     src/handlers.cpp
     src/instantiations.cpp
     src/intrinsics.cpp

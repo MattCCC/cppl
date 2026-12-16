@@ -3,11 +3,38 @@
 #include "cppl/clang/ast.hpp"
 
 #include <clang-c/Index.h>
+#include <optional>
 #include <string>
 #include <vector>
 
-// Ghost state in a verified body (ghost.cpp, where each is documented).
+// Ghost state in a verified body (ghost.cpp and ghost_types.cpp, where each is
+// documented).
 namespace cppl::clangbridge::detail {
+
+// Why ghost state may not be of `type`, if it may not: an object of it would
+// alias or own what the program has, or copying or destroying it would run code
+// of the program, which erasing the declaration would drop (SPEC.md GHOST-001).
+[[nodiscard]] std::optional<std::string> ghost_type_refusal(CXType type);
+
+// A default member initializer C++ evaluates where an object is initialized
+// without one written for that member, and the member it initializes.
+struct ImpliedInitializer {
+    CXCursor value;
+    std::string member;
+};
+
+// Those an object of `type` declared without an initializer evaluates, and
+// those the construction or the braced list `expression` does.
+[[nodiscard]] std::vector<ImpliedInitializer> default_initializers(CXType type);
+[[nodiscard]] std::vector<ImpliedInitializer> implied_initializers(CXCursor expression);
+
+// Whether `expression` makes an object whose destructor the program provides.
+[[nodiscard]] bool destroys_temporary(CXCursor expression);
+
+// Whether evaluating `call` runs no code of the program beyond its operands: an
+// operation of a mathematical domain, a construction C++ defines member by
+// member, or a modeled function of the standard library that only observes.
+[[nodiscard]] bool evaluates_silently(CXCursor call);
 
 // What a verified body declares as ghost state, and every error in how it
 // declares or uses it (SPEC.md GHOST-001, GHOST-002).
@@ -35,6 +62,10 @@ class GhostScan {
     void declare(CXCursor cursor, unsigned depth);
 
     void admit(CXCursor declaration);
+
+    // Whether `initializer` has no effect, its calls being collected; an effect
+    // is an error at `at`, named as one of `what`.
+    bool admit_initializer(CXCursor initializer, const std::string& ghost, const std::string& what, CXCursor at);
 
     void collect_calls(CXCursor cursor, const std::string& ghost, unsigned depth);
 

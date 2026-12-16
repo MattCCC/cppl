@@ -5,6 +5,7 @@
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/math_domain.hpp"
+#include "cppl/source/representation.hpp"
 #include "default_arguments.hpp"
 #include "domains.hpp"
 #include "expressions.hpp"
@@ -35,38 +36,11 @@ using bridge::take;
 
 namespace {
 
-// Ghost state is a scalar or a proof-only mathematical collection. The
-// generated analysis-only collection declarations are not runtime classes.
-// Ordinary classes, pointers, references and arrays remain refused.
-bool ghost_scalar(CXType type) {
-    const CXType canonical = clang_getCanonicalType(type);
-    if (clang_isVolatileQualifiedType(canonical) != 0 || canonical.kind == CXType_LValueReference ||
-        canonical.kind == CXType_RValueReference) {
-        return false;
-    }
-    if (const auto collection = collection_type(type, 0, nullptr))
-        return collection->kind == TypeKind::Value;
-    switch (canonical.kind) {
-        case CXType_Bool:
-        case CXType_Char_U:
-        case CXType_UChar:
-        case CXType_UShort:
-        case CXType_UInt:
-        case CXType_ULong:
-        case CXType_ULongLong:
-        case CXType_Char_S:
-        case CXType_SChar:
-        case CXType_Short:
-        case CXType_Int:
-        case CXType_Long:
-        case CXType_LongLong:
-            return true;
-        default:
-            // `@Z` and `@N` are ghost state by nature: no runtime has them
-            // (SPEC.md 19.1, GHOST-001). `float` and `double` are scalars
-            // where the target models them (SPEC.md FLOAT-004).
-            return mathematical_domain(canonical).has_value() || convert_type(canonical).kind == TypeKind::Float;
-    }
+// Whether a ghost of `type` is a value of a mathematical domain, which no C++
+// object holds (SPEC.md 19.1).
+bool mathematical_ghost(CXType type) {
+    return mathematical_domain(clang_getCanonicalType(type)).has_value() ||
+           collection_type(type, 0, nullptr).has_value();
 }
 
 // The first effect a ghost initializer would have if it ran, if any. It never
@@ -100,13 +74,22 @@ std::optional<std::string> ghost_effect(CXCursor cursor, unsigned depth) {
     if (kind == CXCursor_LambdaExpr || kind == CXCursor_StmtExpr) {
         return "code of its own";
     }
-    if (kind == CXCursor_DeclRefExpr &&
-        clang_isVolatileQualifiedType(clang_getCursorType(clang_getCursorReferenced(cursor))) != 0) {
-        return "a volatile read";
+    if (const CXType read = clang_getCanonicalType(clang_getCursorType(cursor));
+        clang_isExpression(kind) != 0 && (clang_isVolatileQualifiedType(read) != 0 || read.kind == CXType_Atomic)) {
+        return read.kind == CXType_Atomic ? "an atomic read" : "a volatile read";
+    }
+    if (destroys_temporary(cursor)) {
+        return "a temporary whose destructor the program provides";
     }
     for (const CXCursor child : children) {
         if (std::optional<std::string> found = ghost_effect(child, depth + 1)) {
             return found;
+        }
+    }
+    // So does a default member initializer of an object the expression makes.
+    for (const ImpliedInitializer& implied : implied_initializers(cursor)) {
+        if (std::optional<std::string> found = ghost_effect(implied.value, depth + 1)) {
+            return *found + " in the default member initializer of '" + implied.member + "'";
         }
     }
     // A default argument a call relies on is evaluated by the call, so its
@@ -191,39 +174,65 @@ void GhostScan::admit(CXCursor declaration) {
         return;
     }
     const CXType type = clang_getCursorType(declaration);
-    if (!ghost_scalar(type)) {
+    if (const std::optional<std::string> refusal = ghost_type_refusal(type)) {
         error("ghost '" + name + "' has type '" + take(clang_getTypeSpelling(type)) +
-                  "'; ghost state is an integer, a floating or a Boolean value, or a modeled mathematical collection",
-              "a class, a pointer, a reference or an array could construct, destroy or alias runtime objects, "
-              "and a volatile object is read by an effect (SPEC.md GHOST-001, GHOST-002)",
+                  "', which ghost state may not have: " + *refusal,
+              "ghost state is a value: a scalar, an enumeration, a class or an array of such values, or a "
+              "mathematical value, whose copy and destruction have no effect (SPEC.md GHOST-001, GHOST-002)",
               declaration);
         return;
     }
     const CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
-    if (clang_Cursor_isNull(initializer) != 0) {
-        error("ghost '" + name + "' is declared without a value",
-              "ghost state holds the value it is declared with, and nothing may write it later", declaration);
+    if (clang_Cursor_isNull(initializer) == 0) {
+        admit_initializer(initializer, name, "the initializer of ghost '" + name + "'", initializer);
         return;
     }
+    // Declared without a value, a ghost of a machine type holds what C++ leaves
+    // such a local: an indeterminate value no proof may read, or for a class
+    // what its default member initializers give. A mathematical value is never
+    // indeterminate (SPEC.md 19.1).
+    if (mathematical_ghost(type)) {
+        error("ghost '" + name + "' is declared without a value",
+              "a mathematical value has no indeterminate state, and nothing may write ghost state later", declaration);
+        return;
+    }
+    for (const ImpliedInitializer& implied : default_initializers(type)) {
+        if (!admit_initializer(implied.value, name,
+                               "the default member initializer of '" + implied.member + "', which ghost '" + name +
+                                   "' evaluates,",
+                               declaration)) {
+            return;
+        }
+    }
+}
+
+bool GhostScan::admit_initializer(CXCursor initializer, const std::string& ghost, const std::string& what,
+                                  CXCursor at) {
     if (const std::optional<std::string> effect = ghost_effect(initializer, 0)) {
-        error("the initializer of ghost '" + name + "' has " + *effect,
+        error(what + " has " + *effect,
               "a ghost declaration leaves the program whole, so its initializer never runs and may have no effect "
               "(SPEC.md GHOST-001)",
-              initializer);
-        return;
+              at);
+        return false;
     }
-    collect_calls(initializer, name, 0);
+    collect_calls(initializer, ghost, 0);
+    return true;
 }
 
 void GhostScan::collect_calls(CXCursor cursor, const std::string& ghost, unsigned depth) {
     if (depth > kMaxExpressionDepth) {
         return;
     }
+    for (const ImpliedInitializer& implied : implied_initializers(cursor)) {
+        collect_calls(implied.value, ghost, depth + 1);
+    }
     if (clang_getCursorKind(cursor) == CXCursor_CallExpr && !mathematical_intrinsic_call(cursor)) {
         const CXCursor callee = clang_getCursorReferenced(cursor);
-        calls.push_back(Function::GhostCall{
-            clang_Cursor_isNull(callee) != 0 ? std::string{} : take(clang_getCursorUSR(callee)),
-            take(clang_getCursorSpelling(cursor)), ghost, presumed_location(clang_getCursorLocation(cursor))});
+        if (!evaluates_silently(cursor)) {
+            calls.push_back(Function::GhostCall{
+                clang_Cursor_isNull(callee) != 0 ? std::string{} : take(clang_getCursorUSR(callee)),
+                take(clang_getCursorSpelling(cursor)), ghost, presumed_location(clang_getCursorLocation(cursor))});
+        }
         // What a default argument the call relies on calls, the initializer
         // calls too (SPEC.md R.16). One that is not resolved has been
         // refused by `ghost_effect` already.
@@ -283,7 +292,7 @@ bool ghost_marker_of(CXCursor statement, const std::string& prefix) {
 // versions current here. Its initializer never runs, so it is read the way a
 // specification expression is, and nothing it names is written. Whether the
 // declaration and every use of it are admissible was decided before the body
-// was lowered (`scan_ghost_state`).
+// was lowered (`GhostScan`).
 std::optional<Expr> BodyLowering::lower_ghost(const Continuation& from, const Locals& locals, unsigned depth) {
     const std::vector<CXCursor>& statements = *from.statements;
     if (from.index + 1 >= statements.size() || clang_getCursorKind(statements[from.index + 1]) != CXCursor_DeclStmt) {
@@ -301,18 +310,37 @@ std::optional<Expr> BodyLowering::lower_ghost_declaration(const std::vector<CXCu
     if (index == declared.size()) {
         return lower_statements(next, locals, depth + 1);
     }
-    const CXCursor declaration = declared[index];
+    // The places one declarator reads are bound around it and what follows, as
+    // a statement's are.
+    return forming(declared[index], [&] {
+        return lower_ghost_variable(
+            declared[index], locals,
+            [&](const Locals& declaring) {
+                return lower_ghost_declaration(declared, index + 1, next, declaring, depth);
+            },
+            depth);
+    });
+}
+
+// One ghost, then `rest` with it in scope. A ghost of a class or an array is
+// tracked member by member, as a local of that type is, and one of a machine
+// type without a value as a local nothing has assigned: every read of it owes
+// that something has (SPEC.md DEFINEDBEHAVIOR-010), and nothing can, since no
+// code that runs names it.
+std::optional<Expr> BodyLowering::lower_ghost_variable(CXCursor declaration, const Locals& locals, const Branch& rest,
+                                                       unsigned depth) {
     const std::string name = take(clang_getCursorSpelling(declaration));
-    CXCursor initializer = clang_getCursorKind(declaration) == CXCursor_VarDecl
-                               ? clang_Cursor_getVarDeclInitializer(declaration)
-                               : clang_getNullCursor();
-    if (clang_Cursor_isNull(initializer) != 0) {
+    if (clang_getCursorKind(declaration) != CXCursor_VarDecl) {
         return reject("ghost '" + name + "' was not resolved");
     }
     const CXType written = clang_getCursorType(declaration);
     Type type = convert_type(written, 0, ReferenceModel::Opaque, refinements);
     const bool collection = type.kind == TypeKind::Value && source::is_math_collection(type.representation.identity);
-    if (!scalar_type(type) && !collection) {
+    const bool sum = source::is_sum(type.representation.kind) && type.representation.rejection.empty();
+    if (type.kind == TypeKind::Value && !collection && !sum) {
+        return lower_object(declaration, name, type, locals, rest, depth);
+    }
+    if (!scalar_type(type) && !collection && !sum) {
         return reject("ghost '" + name + "' has type '" + type.spelling + "', which is not modeled");
     }
     if (refinements != nullptr) {
@@ -321,23 +349,47 @@ std::optional<Expr> BodyLowering::lower_ghost_declaration(const std::vector<CXCu
             return reject(resolved.error().message);
         type.refinements = std::move(*resolved);
     }
-    if (clang_getCursorKind(initializer) == CXCursor_InitListExpr) {
+    CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
+    const bool mathematical = mathematical_ghost(written);
+    if (clang_Cursor_isNull(initializer) != 0) {
+        if (mathematical) {
+            return reject("ghost '" + name + "' was not resolved");
+        }
+        return lower_unassigned(declaration, name, type, locals, rest);
+    }
+    const bool listed = clang_getCursorKind(initializer) == CXCursor_InitListExpr;
+    if (listed) {
+        // `T x{}` is the zero of its type, which the list itself evaluates to.
         const std::vector<CXCursor> elements = children_of(initializer);
-        if (elements.size() != 1) {
+        if (elements.size() > 1 || (elements.empty() && mathematical)) {
             return reject("the initializer of ghost '" + name + "' is not a single modeled value");
         }
-        initializer = elements[0];
+        if (elements.size() == 1) {
+            initializer = elements[0];
+        }
     }
-    Expr value = build_expression(initializer, signature, locals, 0);
+    Locals declaring = locals;
+    if (!form_places(initializer, declaring)) {
+        return std::nullopt;
+    }
+    Expr value = build_expression(initializer, signature, declaring, 0);
+    // The element of a braced list is shown as written, without the conversion
+    // its initialization performs, which no mathematical domain has (SPEC.md
+    // CXXTYPE-007).
+    if (listed && scalar_type(type) && !mathematical && (value.type.kind != TypeKind::Int || value.type.width != 0)) {
+        Expr given = value;
+        if (std::optional<Expr> converted = scalar_conversion(std::move(given), type, initializer)) {
+            value = std::move(*converted);
+        }
+    }
     if (!std::holds_alternative<Unsupported>(value.node) &&
         (!same_modeled_value(type, value.type) || (collection && !same_math_value_type(type, value.type)))) {
         return reject("initializing ghost '" + name + "' of type '" + type.spelling + "' from '" + value.type.spelling +
                       "' is a conversion that is not modeled");
     }
     const std::uint32_t version = next_version++;
-    Locals declaring = locals;
     declaring.push_back(Local{.declaration = declaration, .version = version, .type = type, .spelling = name});
-    std::optional<Expr> body = lower_ghost_declaration(declared, index + 1, next, declaring, depth);
+    std::optional<Expr> body = rest(declaring);
     if (!body) {
         return std::nullopt;
     }

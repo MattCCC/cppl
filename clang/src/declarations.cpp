@@ -724,7 +724,9 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     }
     CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
     if (clang_Cursor_isNull(initializer) != 0) {
-        return lower_unassigned(declaration, name, type, declared, index, next, locals, depth);
+        return lower_unassigned(declaration, name, type, locals, [&](const Locals& declaring) {
+            return lower_declaration(declared, index + 1, next, declaring, depth);
+        });
     }
     std::optional<std::size_t> referent;
     std::optional<Local::Generation> borrows;
@@ -844,8 +846,7 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
 // (SPEC.md REFINEOBL-002, REFINE-010). A write through a pointer or an unsafe
 // block that may reach the local leaves the flag unknown (`may_alias`).
 std::optional<Expr> BodyLowering::lower_unassigned(CXCursor declaration, const std::string& name, const Type& type,
-                                                   const std::vector<CXCursor>& declared, std::size_t index,
-                                                   const Continuation& next, const Locals& locals, unsigned depth) {
+                                                   const Locals& locals, const Branch& rest) {
     if (!scalar_type(type) || (type.representation.kind != source::RepresentationKind::None &&
                                type.representation.kind != source::RepresentationKind::ScopedEnum)) {
         return reject("local '" + name + "' is declared without an initializer and has type '" + type.spelling +
@@ -862,7 +863,7 @@ std::optional<Expr> BodyLowering::lower_unassigned(CXCursor declaration, const s
                               .type = boolean_type(),
                               .spelling = "whether '" + name + "' has been assigned"});
     declaring.back().tracks_initialization = true;
-    std::optional<Expr> body = lower_declaration(declared, index + 1, next, declaring, depth);
+    std::optional<Expr> body = rest(declaring);
     if (!body) {
         return std::nullopt;
     }

@@ -787,8 +787,7 @@ struct BodyLowering {
     std::optional<Expr> lower_array_copy(CXCursor declaration, const std::string& name, CXCursor source,
                                          const Locals& locals, const Branch& rest);
     std::optional<Expr> lower_unassigned(CXCursor declaration, const std::string& name, const Type& type,
-                                         const std::vector<CXCursor>& declared, std::size_t index,
-                                         const Continuation& next, const Locals& locals, unsigned depth);
+                                         const Locals& locals, const Branch& rest);
     // A function-local `thread_local` variable (thread_locals.cpp).
     std::optional<Expr> lower_thread_local(CXCursor declaration, const std::string& name,
                                            const std::vector<CXCursor>& declared, std::size_t index,
@@ -1012,6 +1011,8 @@ struct BodyLowering {
     std::optional<Expr> lower_ghost(const Continuation& from, const Locals& locals, unsigned depth);
     std::optional<Expr> lower_ghost_declaration(const std::vector<CXCursor>& declared, std::size_t index,
                                                 const Continuation& next, const Locals& locals, unsigned depth);
+    std::optional<Expr> lower_ghost_variable(CXCursor declaration, const Locals& locals, const Branch& rest,
+                                             unsigned depth);
 
     // Writes: the place a write targets, assignments and updates (writes.cpp).
     std::optional<std::optional<std::size_t>> read_reference(CXCursor argument, Locals& locals, CXCursor callee,
