@@ -1,9 +1,10 @@
 (* Linear constraints in canonical form: variables in increasing order, each
    once, with the total of its coefficients when that is not zero. The kernel
    keeps its systems in this form (kernel/src/linear.cpp) while the model of
-   Linear.v keeps the terms as they come; a certificate says the same of both. *)
+   Linear.v keeps the terms as they come; a certificate for the first is one for
+   the second. *)
 From Stdlib Require Import List ZArith Bool Arith Lia Sorting.Sorted.
-From CppL Require Import Certificate.
+From CppL Require Import Certificate NativeBuilderArithmetic NativeSystemTransport.
 Import ListNotations.
 Local Close Scope Z_scope.
 
@@ -137,105 +138,36 @@ Proof.
   intros w. rewrite !coeff_filter, M2, C, coeff_nil. lia.
 Qed.
 
-Lemma coeff_canon : forall ts w, coeff (canon ts) w = coeff ts w.
-Proof.
-  intros. unfold canon, merge_rows. rewrite coeff_filter.
-  destruct (merge_rows_spec ts [] ltac:(constructor)) as [_ M]. rewrite M, coeff_nil. lia.
-Qed.
-
 (* ------------------------------------------------------------------------ *)
 (* Certificates.                                                            *)
 
-Lemma coeff_add_coeff : forall m v a w, coeff (add_coeff v a m) w = (coeff m w + (if Nat.eqb v w then a else 0))%Z.
+Lemma linear_add_row : forall sg acc v c, linear sg (add_row v c acc) = (c * sg v + linear sg acc)%Z.
 Proof.
-  induction m as [|[u b] m IH]; intros v a w; cbn [add_coeff].
-  - rewrite coeff_cons, coeff_nil. cbn [fst snd]. lia.
-  - destruct (Nat.eqb_spec u v) as [->|]; rewrite !coeff_cons; cbn [fst snd]; [destruct (Nat.eqb v w); lia|].
-    rewrite IH. lia.
+  intros sg. induction acc as [|[u d] acc IH]; intros v c; cbn [add_row]; [reflexivity|].
+  destruct (Nat.ltb v u); [reflexivity|]. destruct (Nat.eqb_spec v u) as [->|]; cbn [linear fold_right fst snd] in *; [unfold linear; lia|].
+  fold (linear sg (add_row v c acc)). rewrite IH. unfold linear. lia.
 Qed.
-Lemma coeff_add_scaled : forall k ts m w, coeff (add_scaled k ts m) w = (k * coeff ts w + coeff m w)%Z.
+Lemma linear_merge : forall sg ts acc,
+  linear sg (fold_left (fun acc r => add_row (fst r) (snd r) acc) ts acc) = (linear sg ts + linear sg acc)%Z.
 Proof.
-  induction ts as [|r ts IH]; intros m w; unfold add_scaled in *; cbn [fold_right]; [rewrite coeff_nil; lia|].
-  rewrite coeff_add_coeff, IH, coeff_cons. destruct (Nat.eqb (fst r) w); lia.
+  intros sg. induction ts as [|r ts IH]; intros acc; cbn [fold_left]; [unfold linear; cbn; lia|].
+  rewrite IH, linear_add_row. unfold linear. cbn [fold_right]. lia.
 Qed.
-Lemma add_coeff_keys : forall m v a u, In u (map fst (add_coeff v a m)) -> u = v \/ In u (map fst m).
+Lemma linear_canon : forall sg ts, linear sg (canon ts) = linear sg ts.
 Proof.
-  induction m as [|[x b] m IH]; intros v a u H; cbn [add_coeff] in H; [destruct H as [<-|[]]; left; reflexivity|].
-  destruct (Nat.eqb_spec x v); cbn [map fst In] in *; [tauto|]. destruct H as [H|H]; [tauto|]. destruct (IH v a u H); tauto.
+  intros sg ts. unfold canon, merge_rows. transitivity (linear sg (fold_left (fun acc r => add_row (fst r) (snd r) acc) ts [])).
+  - generalize (fold_left (fun acc r => add_row (fst r) (snd r) acc) ts []). intros rows.
+    induction rows as [|r rows IH]; [reflexivity|]. cbn [filter]. unfold linear in *. cbn [fold_right].
+    destruct (Z.eqb_spec (snd r) 0) as [E|]; cbn [negb fold_right]; rewrite IH; [rewrite E|]; lia.
+  - rewrite linear_merge. unfold linear at 2. cbn [fold_right]. lia.
 Qed.
-Lemma add_coeff_distinct : forall m v a, NoDup (map fst m) -> NoDup (map fst (add_coeff v a m)).
-Proof.
-  induction m as [|[x b] m IH]; intros v a H; cbn [add_coeff]; [repeat constructor; intros []|].
-  destruct (Nat.eqb_spec x v) as [|N]; [exact H|]. cbn [map fst] in *. inversion H as [|? ? H1 H2]; subst.
-  constructor; [|apply IH, H2]. intros K. apply add_coeff_keys in K as [K|K]; [exact (N K) | exact (H1 K)].
-Qed.
-Lemma add_scaled_distinct : forall k ts m, NoDup (map fst m) -> NoDup (map fst (add_scaled k ts m)).
-Proof. induction ts as [|r ts IH]; intros m H; unfold add_scaled in *; cbn [fold_right]; [exact H | apply add_coeff_distinct, IH, H]. Qed.
+Lemma canonical_equiv : forall c, constraint_equiv (canonical c) c.
+Proof. intros c sg. unfold Certificate.value. cbn [canonical terms constant]. rewrite linear_canon. reflexivity. Qed.
 
-Lemma coeff_absent : forall m w, ~ In w (map fst m) -> coeff m w = 0%Z.
+(* A certificate accepted for the canonical form is accepted for the system. *)
+Theorem check_certificate_canonical : forall s k, check_certificate (canonical_system s) k = true -> check_certificate s k = true.
 Proof.
-  induction m as [|r m IH]; intros w H; [reflexivity|]. cbn [map In] in H. rewrite coeff_cons, IH by tauto.
-  destruct (Nat.eqb_spec (fst r) w); [tauto | reflexivity].
-Qed.
-Lemma all_zero_totals : forall m, NoDup (map fst m) -> (all_zero m = true <-> forall w, coeff m w = 0%Z).
-Proof.
-  induction m as [|r m IH]; intros H; [split; reflexivity|]. cbn [map] in H. inversion H as [|? ? H1 H2]; subst.
-  unfold all_zero in *. cbn [forallb]. rewrite andb_true_iff, Z.eqb_eq, (IH H2). split.
-  - intros [E K] w. rewrite coeff_cons, K, E. destruct (Nat.eqb (fst r) w); reflexivity.
-  - intros K. assert (E : snd r = 0%Z).
-    { specialize (K (fst r)). rewrite coeff_cons, Nat.eqb_refl, (coeff_absent m _ H1) in K. lia. }
-    split; [exact E|]. intros w. specialize (K w). rewrite coeff_cons, E in K. destruct (Nat.eqb (fst r) w); lia.
-Qed.
-
-(* Two constraints with the same totals. *)
-Definition same_totals (c d : constraint) : Prop := (forall v, coeff (terms c) v = coeff (terms d) v) /\ constant c = constant d.
-Lemma same_totals_refl : forall c, same_totals c c.
-Proof. split; reflexivity. Qed.
-Lemma canonical_totals : forall c, same_totals c (canonical c).
-Proof. intros c. split; [intros v; symmetry; apply coeff_canon | reflexivity]. Qed.
-
-Lemma same_totals_nth : forall xs ys i z, Forall2 same_totals xs ys -> same_totals (nth i xs z) (nth i ys z).
-Proof. intros xs ys i z H. revert i. induction H; intros [|i]; cbn [nth]; auto using same_totals_refl. Qed.
-
-Lemma farkas_totals : forall xs ys ms, Forall2 same_totals xs ys -> farkas xs ms = farkas ys ms.
-Proof.
-  intros xs ys ms H. destruct ms as [|pm ms']; [reflexivity|]. unfold farkas. rewrite (Forall2_length H).
-  remember (pm :: ms') as ms eqn:E. clear E pm ms'. set (z := {| terms := []; constant := 0%Z |}).
-  set (sum := fun active => fold_right (fun pm acc => add_scaled (snd pm) (terms (nth (fst pm) active z)) acc) [] ms).
-  set (total := fun active => fold_right (fun pm acc => (snd pm * constant (nth (fst pm) active z) + acc)%Z) 0%Z ms).
-  change (Certificate.increasing (map fst ms) && forallb (fun pm => Nat.ltb (fst pm) (length ys) && Z.ltb 0 (snd pm)) ms &&
-    (all_zero (sum xs) && Z.ltb 0 (total xs)) =
-    Certificate.increasing (map fst ms) && forallb (fun pm => Nat.ltb (fst pm) (length ys) && Z.ltb 0 (snd pm)) ms &&
-    (all_zero (sum ys) && Z.ltb 0 (total ys))).
-  assert (T : total xs = total ys).
-  { unfold total. induction ms as [|r ms IH]; cbn [fold_right]; [reflexivity|].
-    destruct (same_totals_nth _ _ (fst r) z H) as [_ ->]. rewrite IH. reflexivity. }
-  assert (D : forall active, NoDup (map fst (sum active))).
-  { intros active. unfold sum. induction ms as [|r ms IH]; cbn [fold_right]; [constructor | apply add_scaled_distinct, IH; unfold total in *; cbn [fold_right] in T; destruct (same_totals_nth _ _ (fst r) z H) as [_ K]; rewrite K in T; lia]. }
-  assert (C : forall w, coeff (sum xs) w = coeff (sum ys) w).
-  { intros w. clear D T. unfold sum. induction ms as [|r ms IH]; cbn [fold_right]; [reflexivity|].
-    rewrite !coeff_add_scaled, IH. destruct (same_totals_nth _ _ (fst r) z H) as [K _]. rewrite K. reflexivity. }
-  rewrite T. replace (all_zero (sum ys)) with (all_zero (sum xs)); [reflexivity|].
-  apply eq_true_iff_eq. rewrite (all_zero_totals _ (D xs)), (all_zero_totals _ (D ys)).
-  split; intros K w; [rewrite <- C | rewrite C]; apply K.
-Qed.
-
-Lemma refutes_canonical : forall s k xs ys, Forall2 same_totals xs ys -> refutes (canonical_system s) ys k = refutes s xs k.
-Proof.
-  intros s k. induction k as [ms|ts k below IHb above IHa|d first IHf second IHs]; intros xs ys H; cbn [refutes].
-  - symmetry. apply farkas_totals, H.
-  - cbn [canonical_system nvars]. f_equal; [f_equal|].
-    + apply IHb, Forall2_app; [exact H | repeat constructor].
-    + apply IHa, Forall2_app; [exact H | repeat constructor].
-  - cbn [canonical_system disjunctions]. rewrite nth_error_map.
-    destruct (nth_error (disjunctions s) d) as [[a b]|]; [|reflexivity]. cbn [option_map canonical_pair fst snd]. f_equal.
-    + apply IHf, Forall2_app; [exact H | constructor; [apply canonical_totals | constructor]].
-    + apply IHs, Forall2_app; [exact H | constructor; [apply canonical_totals | constructor]].
-Qed.
-
-(* A certificate is accepted for a system exactly when it is for its canonical form. *)
-Theorem check_certificate_canonical : forall s k, check_certificate (canonical_system s) k = check_certificate s k.
-Proof.
-  intros s k. unfold check_certificate. apply refutes_canonical. cbn [canonical_system constraints].
-  induction (constraints s); cbn [map]; constructor; [apply canonical_totals | assumption].
+  intros s k. apply certificate_transport. split; [reflexivity|]. cbn [canonical_system constraints disjunctions]. split.
+  - induction (constraints s); cbn [map]; constructor; [apply canonical_equiv | assumption].
+  - induction (disjunctions s); cbn [map]; constructor; [split; apply canonical_equiv | assumption].
 Qed.
