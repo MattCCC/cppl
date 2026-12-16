@@ -140,6 +140,19 @@ verified unsigned through_index(unsigned i, unsigned v)
     return v;
 }
 
+verified unsigned updated_through_index(unsigned* p, std::size_t n, std::size_t i, unsigned v)
+    expects (readable(p, n) && writable(p, n) && i < 2u)
+    ensures (result == v + 1u)
+{
+    const std::size_t order[2] = {1u, 0u};
+    if (order[i] < n) {
+        p[order[i]] = v;
+        p[order[i]] += 1u;
+        return p[order[i]];
+    }
+    return v + 1u;
+}
+
 // The first write of an element gives it its value.
 verified unsigned first_write(unsigned i, unsigned v)
     expects (i < 2u)
@@ -197,5 +210,8 @@ int main() {
     Row row{{1u, 2u, 3u, 4u}, 5u};
     const unsigned inside = inside_pointee(&row, 3u, 23u);
     std::printf("%u %u %u %u %d\n", inside, row.values[2], row.values[3], row.tag, by_value(row, 3u) ? 1 : 0);
+    unsigned cells[2] = {1u, 2u};
+    const unsigned updated = updated_through_index(cells, 2u, 0u, 24u);
+    std::printf("%u %u %u\n", updated, cells[0], cells[1]);
     return 0;
 }
