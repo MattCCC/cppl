@@ -224,4 +224,32 @@ capped "$CPPL" -std=c++17 --cppl-trust-report -c "$run/shifted_member_twin.cpp" 
 grep -Eq '^Function contracts proven: +1$' "$run/shifted_member_twin.log" ||
     fail "a true claim of a shifted member is not reported proven" "$run/shifted_member_twin.log"
 
+# A false claim of a bit-field shifted left by an unknown count, whose value
+# the core masks to 40 bits: each lemma about a product of two bits restates the
+# evidence of the bounds it starts from, so the facts of a few of them once grew
+# past 50 GB. Evidence past what a document may hold is not built
+# (`kMaxKeptEvidence`, compiler/automation/src/evidence_size.hpp).
+shifted_bit_field() {
+    cat <<CPP
+struct Field { unsigned long long value : 40; };
+verified void f(Field& field, long count)
+    expects (field.value == 0ull && count == 7l)
+    ensures (field.value == $1)
+{
+    field.value <<= count;
+}
+CPP
+}
+for standard in c++17 c++20 c++23; do
+    refuse "shifted_bit_field_${standard//+/}" "$standard" \
+        "error [kernel-rejection]: return path 'f path 1' does not satisfy its contract" \
+        < <(shifted_bit_field 1099511627775ull)
+    shifted_bit_field 0ull > "$run/shifted_bit_field_twin.cpp"
+    capped "$CPPL" "-std=$standard" --cppl-trust-report -c "$run/shifted_bit_field_twin.cpp" \
+        -o "$run/shifted_bit_field_twin.o" > "$run/shifted_bit_field_twin.log" 2>&1 ||
+        fail "a true claim of a shifted bit-field was not verified ($standard)" "$run/shifted_bit_field_twin.log"
+    grep -Eq '^Function contracts proven: +1$' "$run/shifted_bit_field_twin.log" ||
+        fail "a true claim of a shifted bit-field is not reported proven ($standard)" "$run/shifted_bit_field_twin.log"
+done
+
 echo 'shift and bitwise terms past the bound are refused before they are built, never by a crash'

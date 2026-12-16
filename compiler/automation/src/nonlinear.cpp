@@ -10,6 +10,7 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "evidence_size.hpp"
 #include "nonlinear_detail.hpp"
 #include "refuter.hpp"
 
@@ -217,6 +218,12 @@ Wide centered(const k::IntType& type, Wide residue) {
     const Wide modulus = Wide{1} << type.width;
     const Wide value = Wide{residue} & (modulus - 1);
     return value > modulus / 2 ? value - modulus : value;
+}
+
+// The facts `detail::split` makes of `proposition`.
+std::size_t conjuncts(const k::Proposition& proposition) {
+    const auto* conjunction = std::get_if<k::And>(&proposition.node);
+    return conjunction == nullptr ? 1 : 1 + conjuncts(*conjunction->left) + conjuncts(*conjunction->right);
 }
 
 class Leaf {
@@ -437,6 +444,9 @@ class Leaf {
         if (!used) {
             return;
         }
+        if (!kept_.take(used->evidence, conjuncts(used->proposition))) {
+            return;
+        }
         std::vector<Known> parts;
         detail::split(used->proposition, std::move(used->evidence), parts);
         for (auto& part : parts) {
@@ -597,6 +607,7 @@ class Leaf {
         bool built = false;
         std::vector<Bound> bounds;
     };
+    EvidenceBudget kept_{kMaxKeptEvidence};
     k::ArithmeticSystem system_;
     bool system_built_ = false;
     Guess unwrapped_;

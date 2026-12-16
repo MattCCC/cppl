@@ -6,6 +6,7 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "evidence_size.hpp"
 #include "nonlinear_detail.hpp"
 #include "refuter.hpp"
 
@@ -91,7 +92,8 @@ bool follows(Refuter& refuter, std::span<const k::Type> binders, std::span<const
 
 // Each fact carries its own evidence, a lemma's whole proof among them, so a
 // step that restated every fact in scope would copy every proof into every
-// step; `Refuter::step` names those its certificate draws on.
+// step; `Refuter::step` names those its certificate draws on. A step whose
+// copies would pass its bound is not built.
 std::optional<k::ProofTerm> linear(Refuter& refuter, std::span<const k::Type> binders, std::span<const Known> facts,
                                    const k::Proposition& goal) {
     const auto offered = offered_of(facts);
@@ -100,6 +102,11 @@ std::optional<k::ProofTerm> linear(Refuter& refuter, std::span<const k::Type> bi
     }
     auto step = refuter.step(binders, offered->propositions, goal);
     if (!step) {
+        return std::nullopt;
+    }
+    EvidenceBudget copied(kMaxStepEvidence);
+    if (!std::ranges::all_of(step->facts,
+                             [&](std::size_t index) { return copied.take(offered->facts[index]->evidence); })) {
         return std::nullopt;
     }
     std::vector<k::ArithmeticFact> used;

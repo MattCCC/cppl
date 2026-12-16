@@ -29,10 +29,10 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/quotient_bounds.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" "--cppl-emit-evidence=$run/evidence" > "$run/report"
     # SPEC: ARITH-006, ARITH-007, DEFINEDBEHAVIOR-001, LOOP-001
-    expect '^Function contracts proven: +9$'
+    expect '^Function contracts proven: +10$'
     expect '^  partial correctness only: +0$'
-    expect '^  assumption-free: +9$'
-    expect '^Defined operations proven: +46$'
+    expect '^  assumption-free: +10$'
+    expect '^Defined operations proven: +48$'
     expect '^Loop invariants proven: +2$'
     expect '^Loop measures proven: +1$'
     expect '^Unresolved obligations: +0$'

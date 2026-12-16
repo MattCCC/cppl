@@ -12,6 +12,7 @@ add_library(cppl_automation STATIC
     src/decided_cases.cpp
     src/decidable_sides.cpp
     src/evidence.cpp
+    src/evidence_size.cpp
     src/bit_bounds.cpp
     src/float_rows.cpp
     src/float_bounds.cpp
