@@ -391,7 +391,9 @@ bool known_library_model(const artifact::Model& model) {
                                           source::RepresentationKind::Optional, source::RepresentationKind::Variant,
                                           source::RepresentationKind::Expected, source::RepresentationKind::Clamp,
                                           source::RepresentationKind::Min, source::RepresentationKind::Max,
-                                          source::RepresentationKind::Midpoint},
+                                          source::RepresentationKind::Midpoint, source::RepresentationKind::IsNan,
+                                          source::RepresentationKind::IsInf, source::RepresentationKind::IsFinite,
+                                          source::RepresentationKind::Magnitude},
                                [&model](source::RepresentationKind kind) {
                                    const artifact::Model known = library_model(kind);
                                    return known.identity == model.identity && known.name == model.name;

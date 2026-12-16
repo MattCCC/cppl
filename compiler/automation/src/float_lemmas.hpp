@@ -26,7 +26,8 @@ struct FloatRange {
 };
 
 // The premises in scope and each side of a conjunction among them, with the
-// evidence that reaches it.
+// evidence that reaches it; and what a comparison or a classification comes to
+// where one states a truth value equal to it and another what that value is.
 using FloatPremises = std::vector<std::pair<kernel::Proposition, kernel::ProofTerm>>;
 
 // `premises`, the oldest first, as their hypotheses reach them.

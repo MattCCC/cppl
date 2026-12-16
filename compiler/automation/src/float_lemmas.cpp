@@ -35,6 +35,52 @@ void offer(const k::Proposition& proposition, k::ProofTerm evidence, FloatPremis
     available.emplace_back(proposition, std::move(evidence));
 }
 
+// `test == value`, where `relation` states a truth value and a comparison or a
+// classification `test` equal and `stated` that truth value equal to the literal
+// `value`: what a call returned, related to floating values by its contract and
+// known on a path. `reversed` where `relation` states `test` first.
+std::pair<k::Proposition, k::ProofTerm> valued(const k::Eq& relation, const k::ProofTerm& related, bool reversed,
+                                               const k::Term& value, const k::ProofTerm& stated) {
+    const k::Type boolean{k::kBoolean};
+    const k::Term hole = k::Term::variable(k::VarIndex{0});
+    const k::Term& named = reversed ? relation.rhs : relation.lhs;
+    const k::Term& test = reversed ? relation.lhs : relation.rhs;
+    k::ProofTerm equal =
+        reversed ? related
+                 : k::ProofTerm::equality_elimination(boolean, named, test,
+                                                      k::Proposition::equality(boolean, k::shift(test, 1), hole),
+                                                      related, k::ProofTerm::reflexivity());
+    return {k::Proposition::equality(boolean, test, value),
+            k::ProofTerm::equality_elimination(boolean, test, named, k::Proposition::equality(boolean, hole, value),
+                                               std::move(equal), stated)};
+}
+
+void relate(FloatPremises& available) {
+    const k::Type boolean{k::kBoolean};
+    FloatPremises derived;
+    for (const auto& [relating, related] : available) {
+        const auto* relation = std::get_if<k::Eq>(&relating.node);
+        if (relation == nullptr || !(relation->type == boolean)) {
+            continue;
+        }
+        for (const bool reversed : {false, true}) {
+            const k::Term& named = reversed ? relation->rhs : relation->lhs;
+            const k::Term& test = reversed ? relation->lhs : relation->rhs;
+            if (!is_float_test(test) || std::holds_alternative<k::Literal>(named.node)) {
+                continue;
+            }
+            for (const auto& [valuing, stated] : available) {
+                const auto* value = std::get_if<k::Eq>(&valuing.node);
+                if (value != nullptr && value->type == boolean && value->lhs == named &&
+                    std::holds_alternative<k::Literal>(value->rhs.node)) {
+                    derived.push_back(valued(*relation, related, reversed, value->rhs, stated));
+                }
+            }
+        }
+    }
+    available.insert(available.end(), derived.begin(), derived.end());
+}
+
 } // namespace
 
 FloatPremises float_premises(const std::vector<k::Proposition>& premises) {
@@ -44,6 +90,7 @@ FloatPremises float_premises(const std::vector<k::Proposition>& premises) {
               k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises.size() - 1 - index)}),
               available);
     }
+    relate(available);
     return available;
 }
 

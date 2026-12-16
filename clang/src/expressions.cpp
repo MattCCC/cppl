@@ -276,10 +276,10 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         if (const std::optional<SumCall> call = sum_call(cursor)) {
             return sum_expression(*call, cursor, signature, locals, depth);
         }
-        // `std::clamp`, `std::min`, `std::max` or `std::midpoint` over one
-        // integer type (SPEC.md STDOBL-043).
-        if (const std::optional<ValueCall> function = value_call(cursor)) {
-            return value_expression(*function, cursor, signature, locals, depth);
+        // A function of values of one arithmetic type, or a constant the
+        // library states by a call (SPEC.md STDOBL-043).
+        if (std::optional<Expr> value = library_value(cursor, signature, locals, depth)) {
+            return std::move(*value);
         }
         // A three-way comparison's result tested against literal 0 is the
         // comparison of its operands (SPEC.md CONSTRUCT-044).

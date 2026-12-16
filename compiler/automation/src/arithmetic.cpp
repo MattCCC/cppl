@@ -12,6 +12,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "evidence_size.hpp"
+#include "float_rows.hpp"
 #include "nonlinear.hpp"
 #include "quotients.hpp"
 #include "refuter.hpp"
@@ -205,6 +206,13 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
         }
         if (auto branch = by_conditional(goal)) {
             return branch;
+        }
+        // Two floating values neither of which is a NaN are in one order or the
+        // other, a row of the table that neither side is alone.
+        if (rewriting_) {
+            if (auto ordered = float_row_evidence(goal, float_search(), float_budget_)) {
+                return ordered;
+            }
         }
         return by_implied_or_selection(goal);
     }

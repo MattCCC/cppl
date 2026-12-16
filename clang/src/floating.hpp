@@ -36,6 +36,10 @@ Expr floating_conversion(Expr operand, const Type& to, CXCursor at);
 // ([lex.fcon]), though Clang reads it as an infinity, and has none.
 std::expected<std::uint64_t, std::string> floating_constant(CXCursor expression, const Type& type);
 
+// The encoding at `type` of the value Clang evaluates `cursor` to in its type,
+// an infinity and a NaN included, or why it has none.
+std::expected<std::uint64_t, std::string> evaluated_encoding(CXCursor cursor, const Type& type);
+
 // Whether `expression` is a value nothing of which could be undefined: a
 // literal or a constant C++ checks, beneath a written sign, braces, parentheses
 // and the conversions Clang put around it. Clang folds arithmetic it can, a

@@ -57,6 +57,7 @@ covered	floating_orders.cpp	negative/floating_orders.cpp	negative/floating_order
 covered	floating_selections.cpp	negative/floating_selections.cpp	negative/floating_selections.sh	-	-
 covered	floating_values.cpp	negative/floating_claims.cpp	negative/floating_values.sh	-	-
 covered	nullable_capabilities.cpp	negative/nullable_capabilities_refused.cpp	negative/nullable_capabilities.sh	-	-
+covered	numeric_functions.cpp	negative/numeric_functions.cpp	negative/numeric_functions.sh	-	-
 covered	overflow_builtins.cpp	negative/overflow_builtins_claims.cpp	negative/overflow_builtins.sh	-	-
 twin	operator_calls.cpp	negative/twins/operator_calls.cpp	error \[kernel-rejection\]: return path 'fourth path [0-9]+' does not satisfy its contract	-	-
 twin	member_specifiers.cpp	negative/twins/member_specifiers.cpp	error \[kernel-rejection\]: return path 'through_objects path [0-9]+' does not satisfy its contract	-	-

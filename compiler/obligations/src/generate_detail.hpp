@@ -95,6 +95,16 @@ class TermLowering {
   private:
     // Defined in float_terms.cpp.
     std::expected<kernel::Term, Failure> lower_floating(const vir::Expr& expr, const vir::Floating& floating);
+    std::optional<std::expected<kernel::Term, Failure>> lower_classification(const vir::Expr& expr,
+                                                                             const vir::Call& call);
+    // What is stated of a floating value, as a term of the type `bool`.
+    using FloatReader = std::function<std::expected<kernel::Term, Failure>(const kernel::Term&)>;
+    std::expected<kernel::Term, Failure> with_floating(const vir::Expr& expr, const FloatReader& next);
+    std::expected<kernel::Term, Failure> with_operands(const vir::Expr& expr, const vir::Floating& floating,
+                                                       const std::vector<kernel::Term>& operands,
+                                                       const FloatReader& next);
+    static std::expected<kernel::Term, Failure> operation(const vir::Expr& expr, const vir::Floating& floating,
+                                                          std::vector<kernel::Term> operands);
 
     const DefinitionMap& definitions_;
     const std::vector<GuardedDefinition>* guarded_ = nullptr;
