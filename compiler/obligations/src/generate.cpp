@@ -24,6 +24,7 @@
 #include "exact_counts.hpp"
 #include "generate_detail.hpp"
 #include "lowering.hpp"
+#include "value_names.hpp"
 #include "walks.hpp"
 
 #include <algorithm>
@@ -138,6 +139,7 @@ ObligationId identify_impossibility(Origin origin, const kernel::Context& contex
 Program generate(const vir::Module& module, const elaboration::Result& elaborated, diagnostics::Engine& engine,
                  const Imports& imports, const CaseAutomation& automation) {
     Program program;
+    program.observations = detail::names::observations_of(module);
     DefinitionMap definitions;
     std::map<std::string, Failure> deferred;
     // A verified pure function whose body is not a definition only for its

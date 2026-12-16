@@ -20,6 +20,7 @@
 #include "definedness.hpp"
 #include "exact_counts.hpp"
 #include "lowering.hpp"
+#include "value_names.hpp"
 #include "walks.hpp"
 
 #include <algorithm>
@@ -259,6 +260,7 @@ std::expected<void, Failure> Conditions::bind_aggregates(const vir::Expr& expres
         expression, scope.calls, [&](const vir::Expr& member) { return lower(member, scope); },
         [&](const vir::Expr& site, const kernel::Type& type, std::vector<kernel::Proposition> facts) {
             scope.calls.emplace(site.id.value, scope.binders.size());
+            scope.names.emplace(scope.binders.size(), names::of_aggregate(site));
             scope.binders.push_back(type);
             scope.events.emplace_back(type);
             for (kernel::Proposition& fact : facts) {
@@ -522,6 +524,7 @@ std::expected<void, Failure> Conditions::suppose_call(const vir::Call& call, con
                 return fail("malformed shared call mutation", site.provenance.range.begin);
         } else {
             scope.opaque.emplace(effect.version, scope.binders.size());
+            scope.names.emplace(scope.binders.size(), names::after_call(call, effect.argument));
             scope.binders.push_back(*type);
             scope.events.emplace_back(*type);
         }
@@ -529,6 +532,7 @@ std::expected<void, Failure> Conditions::suppose_call(const vir::Call& call, con
             kernel::Term::variable(kernel::VarIndex{static_cast<std::uint32_t>(post_positions.size() - position)});
     }
     scope.calls.emplace(site.id.value, scope.binders.size());
+    scope.names.emplace(scope.binders.size(), names::of_call(call));
     scope.binders.push_back(result);
     scope.events.emplace_back(result);
     if (callee != nullptr) {

@@ -60,6 +60,32 @@ refuse negative/arith_division_by_zero.cpp "x = 0, y = 0"
 refuse false_law.cpp "x = 0"
 refuse negative/counterexample_none_for_a_true_law.cpp none
 
+# states <fixture> <pattern>...: the fixture is refused, and its diagnostic has
+# a note matching each pattern whole. Values the path binds are named by what
+# they are: a member, a loop's state at its head, a call's result.
+states() {
+    local fixture="$1" name pattern
+    name=$(basename "$fixture" .cpp)
+    shift
+    if "$CPPL" -std=c++20 "$fixture" -o "$run/$name" > "$run/$name.out" 2> "$run/$name.err"; then
+        fail "$fixture was accepted"
+    fi
+    [ ! -e "$run/$name" ] || fail "a program was produced for $fixture"
+    for pattern in "$@"; do
+        grep -Eqx "  $fixture:[0-9]+:[0-9]+: note: $pattern" "$run/$name.err" || {
+            cat "$run/$name.err" >&2
+            fail "$fixture: no note '$pattern'"
+        }
+    done
+}
+false_when="counterexample: the goal is false when"
+states negative/counterexample_member.cpp "$false_when l\.low = 3, l\.high = 4" \
+    "assuming: l\.low == 3" "assuming: l\.high <= 4" "to prove: l\.high <= l\.low"
+states negative/counterexample_loop_state.cpp "$false_when limit = ([0-9]+), i at line 9 = \1" \
+    "assuming: i at line 9 <= limit" "assuming: i at line 9 >= limit" "to prove: i at line 9 < limit"
+states negative/counterexample_call_result.cpp "$false_when limit = ([0-9]+), counted\(limit\) = \1" \
+    "assuming: counted\(limit\) <= limit" "to prove: counted\(limit\) < limit"
+
 for command in check prove explain; do
     "$CPPL" "$command" --cppl-json -std=c++20 negative/counterexample_law_at_max.cpp \
         > "$run/rejected.json" 2> "$run/rejected.err" && fail "JSON changed the verdict"
@@ -92,6 +118,8 @@ law_at_max_id=$(unresolved_id "$run/counterexample_law_at_max.err")
 cat > "$run/law_at_max.expected" <<EOF
 negative/counterexample_law_at_max.cpp:10:5: error [kernel-rejection]: law 'successor_is_larger' is not proven
   negative/counterexample_law_at_max.cpp:10:5: note: goal: forall u32. (Eq<u1>(le:u32(#0, 4294967295:u32), 1:u1) -> Eq<u1>(gt:u32(def#0(#0), #0), 1:u1))
+  negative/counterexample_law_at_max.cpp:10:5: note: assuming: x <= 4294967295
+  negative/counterexample_law_at_max.cpp:10:5: note: to prove: successor(x) > x
   negative/counterexample_law_at_max.cpp:10:5: note: counterexample: the goal is false when x = 4294967295
   negative/counterexample_law_at_max.cpp:10:5: note: the kernel did not accept the evidence: reflexivity requires definitionally equal terms, but gt(successor(#0), #0) reduces to lt(#0, add_wrap(#0, 1)) while 1 reduces to 1
   negative/counterexample_law_at_max.cpp:10:5: note: obligation $law_at_max_id, status UNRESOLVED

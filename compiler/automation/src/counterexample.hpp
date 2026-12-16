@@ -3,6 +3,7 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/readable.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -81,10 +82,12 @@ struct Counterexample {
 // A variable the goal is false whatever the value of may be left out. `names`
 // are the source names of the variables, outermost first, as far as the
 // obligation knows them; an empty or missing name is reported by its position.
+// `observations` is how the source writes a part of a value.
 [[nodiscard]] std::optional<Counterexample> find_counterexample(const kernel::Context& context,
                                                                 const kernel::Proposition& goal,
                                                                 const std::vector<std::string>& names,
-                                                                const CounterexampleLimits& limits = {});
+                                                                const CounterexampleLimits& limits = {},
+                                                                const obligations::Observations& observations = {});
 
 // "the goal is false when x = 2147483647, y = 1"
 [[nodiscard]] std::string describe(const Counterexample& counterexample);

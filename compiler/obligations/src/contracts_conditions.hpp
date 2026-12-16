@@ -190,6 +190,8 @@ class Conditions {
 
     struct Scope {
         std::vector<kernel::Type> binders; // the parameters, then each fresh value
+        // What a diagnostic calls a fresh value, by its position among them.
+        std::map<std::size_t, std::string> names;
         std::vector<Event> events;
         CallBindings calls;
         VersionBindings versions;

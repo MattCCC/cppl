@@ -34,11 +34,13 @@ add_library(cppl_obligations STATIC
     src/definedness_diagnostics.cpp
     src/specification_connectives.cpp
     src/library.cpp
+    src/readable.cpp
     src/resource_call.cpp
     src/resource_certificate.cpp
     src/resource_contract.cpp
     src/status.cpp
     src/trust.cpp
+    src/value_names.cpp
     src/walks.cpp)
 
 target_include_directories(cppl_obligations PUBLIC

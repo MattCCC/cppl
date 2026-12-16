@@ -7,6 +7,7 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/readable.hpp"
 #include "cppl/refutation/refute.hpp"
 #include "model.hpp"
 
@@ -458,33 +459,30 @@ class Guided {
     bool narrowed_ = false;
 };
 
-// `x`, `x.0` and `x.0[3]`: a variable, a projection of it and an element of
+// `x`, `x.count` and `x.cells[3]`: a variable, a part of it and an element of
 // that one.
-std::string displayed(std::string name, const kernel::Type& type, const Observation& at) {
+std::string displayed(std::string name, const kernel::Type& type, const Observation& at,
+                      const obligations::Observations& observations) {
     const kernel::Type* current = &type;
     for (const std::uint64_t step : at.path) {
+        name = obligations::observed(observations, name, *current, step);
         if (const auto* record = std::get_if<kernel::ValueType>(&current->node)) {
-            name += "." + std::to_string(step);
             current = &record->projections[step];
         } else {
-            name += "[" + std::to_string(step) + "]";
             current = &std::get<kernel::IndexedType>(current->node).element.front();
         }
     }
     return name;
 }
 
-Counterexample reported(const Spine& spine, const std::vector<Reading>& readings,
-                        const std::vector<std::string>& names) {
+Counterexample reported(const Spine& spine, const std::vector<Reading>& readings, const std::vector<std::string>& names,
+                        const obligations::Observations& observations) {
     Counterexample counterexample;
     for (const Reading& reading : readings) {
         const std::size_t binder = reading.at.binder;
-        std::string name = binder < names.size() ? names[binder] : std::string{};
-        if (name.empty()) {
-            name = "binder " + std::to_string(binder + 1);
-        }
-        counterexample.assignments.push_back(Assignment{displayed(std::move(name), *spine.binders[binder], reading.at),
-                                                        *reading.type, value_of_literal(reading.value).value_or(0)});
+        counterexample.assignments.push_back(Assignment{
+            displayed(obligations::binder_name(names, binder), *spine.binders[binder], reading.at, observations),
+            *reading.type, value_of_literal(reading.value).value_or(0)});
     }
     return counterexample;
 }
@@ -493,7 +491,8 @@ Counterexample reported(const Spine& spine, const std::vector<Reading>& readings
 
 std::optional<Counterexample> find_counterexample(const kernel::Context& context, const kernel::Proposition& goal,
                                                   const std::vector<std::string>& names,
-                                                  const CounterexampleLimits& limits) {
+                                                  const CounterexampleLimits& limits,
+                                                  const obligations::Observations& observations) {
     const Spine spine = extended({}, goal);
     kernel::CoreLimits core;
     core.max_normalization_steps = limits.steps_per_normalization;
@@ -508,7 +507,7 @@ std::optional<Counterexample> find_counterexample(const kernel::Context& context
         spine.binders, [](const kernel::Type* binder) { return binder->is_integer() || binder->is_float(); });
     if (scalars && spine.binders.size() <= limits.max_enumerated_binders) {
         if (const auto found = Enumeration(context, spine, literals, limits).search()) {
-            return reported(spine, *found, names);
+            return reported(spine, *found, names, observations);
         }
     }
     std::vector<Spine> conclusions;
@@ -523,7 +522,7 @@ std::optional<Counterexample> find_counterexample(const kernel::Context& context
     share.max_steps = shared(limits.max_steps / 4);
     for (const Spine& conclusion : conclusions) {
         if (const auto found = Guided(context, conclusion, literals, share).search()) {
-            return reported(conclusion, *found, names);
+            return reported(conclusion, *found, names, observations);
         }
     }
     return std::nullopt;

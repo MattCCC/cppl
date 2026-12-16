@@ -10,6 +10,7 @@
 #include "cppl/driver/buffer_compile.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/options.hpp"
+#include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
 
 #include <ostream>
@@ -21,8 +22,10 @@ namespace cppl::driver::detail {
 // Fills what `cppl explain` reads of a record from the obligation it records:
 // its identity, the goal taken apart into its leading quantifiers, the premises
 // beneath them and the conclusion they are stated for, the obligation's own
-// explanation, and the counterexample verification found, if any.
-void describe_goal(const obligations::ObligationResult& result, ObligationRecord& record);
+// explanation, the same goal as its author would write it, and the
+// counterexample verification found, if any.
+void describe_goal(const obligations::Program& program, const obligations::ObligationResult& result,
+                   ObligationRecord& record);
 
 [[nodiscard]] bool print_json(const std::vector<ObligationRecord>& records, const diagnostics::Engine& engine,
                               const Options& options, std::ostream& out);

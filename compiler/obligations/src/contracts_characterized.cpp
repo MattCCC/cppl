@@ -39,6 +39,7 @@ kernel::Proposition Conditions::open(kernel::Proposition clause, const Applicati
     }
     const std::size_t first = scope.binders.size();
     for (const Application& applied : applications.applied) {
+        scope.names.emplace(scope.binders.size(), program_.contracts[applied.callee].name + "(...)");
         scope.binders.push_back(applied.result);
         scope.events.emplace_back(applied.result);
         clause = kernel::Proposition{*std::get<kernel::Forall>(clause.node).body};
