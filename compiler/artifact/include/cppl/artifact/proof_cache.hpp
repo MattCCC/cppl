@@ -35,8 +35,12 @@ namespace cppl::artifact {
 // writes for the goal asked, under the definitions the goal has now, with the
 // answer it holds. Whether that proof proves the goal is decided by the kernel
 // each time the entry is used, never by the cache.
+//
+// Version 2 numbers a definition by where the goal first reaches it rather than
+// by its place in the unit that asked (portable.hpp), so an entry answers the
+// same question asked by another unit, or by one that defines more than it did.
 inline constexpr std::string_view kSearchCacheFormat = "cppl-proof-cache";
-inline constexpr std::uint32_t kSearchCacheVersion = 1;
+inline constexpr std::uint32_t kSearchCacheVersion = 2;
 
 // What, besides its question, a search's answer depends on: the compiler that
 // searched, by its version, its declared verification semantics and the
@@ -56,10 +60,9 @@ struct SearchAnswer {
 };
 
 // The definitions of `context` that `goal`, and `proof` when given, depend on:
-// each one either calls, and each one those call in turn, in the order the
-// context admitted them. Nothing when one of them is not in the context: a
-// dependency that cannot be named is never reuse's to assume (TRUST.md
-// TCB-CACHE-004).
+// each one either calls, and each one those call in turn, each after those it
+// calls. Nothing when one of them is not in the context: a dependency that
+// cannot be named is never reuse's to assume (TRUST.md TCB-CACHE-004).
 [[nodiscard]] std::optional<std::vector<kernel::Definition>> search_dependencies(const kernel::Context& context,
                                                                                  const kernel::Proposition& goal,
                                                                                  const kernel::ProofTerm* proof);

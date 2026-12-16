@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
@@ -7,6 +8,7 @@
 #include "evidence_names.hpp"
 
 #include <cstdint>
+#include <map>
 #include <set>
 #include <string>
 #include <string_view>
@@ -15,6 +17,10 @@
 
 namespace cppl::artifact::detail {
 
+// The number each definition is written as, by the number the context that
+// admitted it gave it.
+using Numbers = std::map<std::uint32_t, std::uint32_t>;
+
 // The writer of the canonical text the evidence format is spelled in
 // (evidence.hpp): its tokens and every kernel former. The evidence document
 // and the resource certificate (certificate.hpp) are both written with it, so
@@ -22,9 +28,27 @@ namespace cppl::artifact::detail {
 class Writer {
   public:
     std::string text;
-    // When set, receives the callee of every call written, so the definitions
-    // a form depends on are found by the same walk that writes every former.
-    std::set<std::uint32_t>* callees = nullptr;
+    // When set, receives the callee of every call written, each once in the
+    // order first called, so the definitions a form depends on are found by the
+    // same walk that writes every former.
+    std::vector<std::uint32_t>* callees = nullptr;
+    // When set, the number each callee is written as in place of its own, so a
+    // form is renumbered by that walk too (portable.cpp). A callee with no
+    // number here is written as its own and noted in `unnumbered`.
+    const Numbers* numbers = nullptr;
+    bool unnumbered = false;
+
+    [[nodiscard]] std::uint32_t number_of(std::uint32_t callee) {
+        if (numbers == nullptr) {
+            return callee;
+        }
+        const auto found = numbers->find(callee);
+        if (found == numbers->end()) {
+            unnumbered = true;
+            return callee;
+        }
+        return found->second;
+    }
 
     void open(std::string_view tag) {
         separate();
@@ -113,11 +137,11 @@ class Writer {
                            close();
                        },
                        [&](const kernel::Call& call) {
-                           if (callees != nullptr) {
-                               callees->insert(call.callee.value);
+                           if (callees != nullptr && met_.insert(call.callee.value).second) {
+                               callees->push_back(call.callee.value);
                            }
                            open("call");
-                           number(call.callee.value);
+                           number(number_of(call.callee.value));
                            terms(call.arguments);
                            close();
                        },
@@ -382,6 +406,8 @@ class Writer {
     // Whether the next item starts a line, and so takes no space before it.
     // Kept apart from the text, whose last byte may be a string's.
     bool line_start_ = true;
+    // The callees already in `callees`.
+    std::set<std::uint32_t> met_;
 
     void separate() {
         if (!line_start_) {
@@ -412,5 +438,9 @@ class Writer {
         symbol(right ? "right" : "left");
     }
 };
+
+// The text of `document`, each definition and call of it numbered by `numbers`,
+// or by its own number where there are none.
+[[nodiscard]] std::string document_text(const EvidenceDocument& document, const Numbers* numbers);
 
 } // namespace cppl::artifact::detail
