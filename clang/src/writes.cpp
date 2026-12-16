@@ -6,6 +6,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "expressions.hpp"
+#include "floating.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "sequences.hpp"
@@ -407,9 +408,9 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
     // being updated, not the declaration of its containing object or pointer.
     const CXType updated_type = clang_getCanonicalType(clang_getCursorType(updated));
     const bool shift = op == BinaryOp::ShiftLeft || op == BinaryOp::ShiftRight;
-    const bool floating = target.type.kind == TypeKind::Float;
     // No `bool` is incremented or decremented since C++17.
-    if (!floating && !integral(target.type) && (target.type.kind != TypeKind::Bool || operands.size() != 2)) {
+    if (target.type.kind != TypeKind::Float && !integral(target.type) &&
+        (target.type.kind != TypeKind::Bool || operands.size() != 2)) {
         return reject("updating '" + name + "' requires an integral promotion whose computation type is not modeled");
     }
     // A bit-field is read, and its update converted back, at its declared type;
@@ -422,7 +423,7 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
     Expr current = widened_bit_field(previous, updated, signature.refinements);
 
     Type computation = declared;
-    if (!floating && (shift || operands.size() == 1)) {
+    if (target.type.kind != TypeKind::Float && (shift || operands.size() == 1)) {
         // A shift computes at the promoted type of the place alone, and adding
         // one to it does not change that type, whose rank is at least `int`'s.
         std::optional<Type> promoted = promoted_type(target.type, updated_type, signature.int_width);
@@ -444,23 +445,25 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
             if (stated && !integral(amount.type)) {
                 return reject("shifting '" + name + "' by '" + amount.type.spelling + "' is not modeled");
             }
-        } else if (!floating) {
+        } else {
             // Clang leaves the place as written and converts the right operand
             // to the type the operation is computed in, so that operand's
-            // resolved type is the computation type ([expr.ass], [expr.arith.conv]).
+            // resolved type is the computation type ([expr.ass],
+            // [expr.arith.conv]): a `float` updated by a `double` is computed
+            // in `double`, as is an `int`, and the result converted back.
             const CXType computed = clang_getCursorType(operands[1]);
             Type common = convert_type(computed);
             if (stated) {
-                if (!integral(common) || promoted_before_arithmetic(computed) || amount.type.bit_width != 0 ||
-                    !same_modeled_value(common, amount.type)) {
+                const bool computes = common.kind == TypeKind::Float
+                                          ? floating_pair(declared, common)
+                                          : target.type.kind != TypeKind::Float && integral(common) &&
+                                                !promoted_before_arithmetic(computed) && amount.type.bit_width == 0;
+                if (!computes || !same_modeled_value(common, amount.type)) {
                     return reject("updating '" + name + "' of type '" + target.type.spelling + "' by '" +
                                   amount.type.spelling + "' is a conversion that is not modeled");
                 }
                 computation = std::move(common);
             }
-        } else if (stated && !same_modeled_value(computation, amount.type)) {
-            return reject("updating '" + name + "' of type '" + target.type.spelling + "' by '" + amount.type.spelling +
-                          "' is a conversion that is not modeled");
         }
     } else {
         amount.type = computation;
@@ -468,12 +471,25 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
         amount.node = IntLiteral{1};
     }
 
+    // The operation is stated at its computation type, so its definedness is
+    // owed there, and the conversions on either side of it owe theirs. The
+    // promotion and the usual arithmetic conversion of an integer keep or
+    // reduce the value read exactly as one conversion to the computation type
+    // does.
+    const auto converted = [&](Expr operand, const Type& type) {
+        const std::string from = operand.type.spelling;
+        std::optional<Expr> given = scalar_conversion(std::move(operand), type, statement);
+        return given ? std::move(*given)
+                     : unsupported_expression(statement, "updating '" + name + "' converts '" + from + "' to '" +
+                                                             type.spelling + "', which is not modeled");
+    };
     Expr value;
     value.type = computation;
     value.location = presumed_location(clang_getCursorLocation(statement));
+    current = converted(std::move(current), computation);
     // A floating update is the floating operation it names, by one where it
     // is an increment or a decrement (floating.cpp).
-    if (floating) {
+    if (computation.kind == TypeKind::Float) {
         const std::optional<FloatOperation> operation = op == BinaryOp::Add   ? FloatOperation::Add
                                                         : op == BinaryOp::Sub ? FloatOperation::Sub
                                                         : op == BinaryOp::Mul ? FloatOperation::Mul
@@ -491,22 +507,9 @@ std::optional<Expr> BodyLowering::update_then(CXCursor statement, const Locals& 
         }
         value.node = Floating{*operation, 0, {std::move(current), std::move(amount)}};
     } else {
-        // The operation is stated at its computation type, so its definedness
-        // is owed there, and the conversions on either side of it owe theirs.
-        // The promotion and the usual arithmetic conversion keep or reduce the
-        // value read exactly as one conversion to the computation type does.
-        const auto converted = [&](Expr operand, Type type) {
-            if (same_modeled_value(type, operand.type) || std::holds_alternative<Unsupported>(operand.node)) {
-                return operand;
-            }
-            return boolean_pair(operand.type, type)
-                       ? boolean_conversion(std::move(operand), std::move(type), statement)
-                       : integral_conversion(std::move(operand), std::move(type), statement, false);
-        };
-        current = converted(std::move(current), computation);
         value.node = Binary{op, {std::move(current), std::move(amount)}};
-        value = converted(std::move(value), std::move(declared));
     }
+    value = converted(std::move(value), declared);
     const std::size_t written = *local;
     return write_then(written, std::move(value), statement, state, [&](const Locals& updated) {
         return owing_objects(updated, statement,

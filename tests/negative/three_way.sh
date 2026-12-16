@@ -3,8 +3,9 @@
 # What a three-way comparison cannot let through (C++ [expr.spaceship]): a
 # claim about the wrong relation or the wrong side of the 0, and every use of
 # an ordering other than a built-in `<=>` on integers, `bool` values or
-# enumerations tested against literal 0. The accepted twin is
-# `fixtures/three_way.cpp`, driven by `e2e/three_way.sh`.
+# enumerations tested against literal 0, a `double` here being a type the
+# options do not model. The accepted twin is `fixtures/three_way.cpp`, driven by
+# `e2e/three_way.sh`; floating operands are in `fixtures/floating_forms.cpp`.
 set -euo pipefail
 
 CPPL="$1"
@@ -51,7 +52,7 @@ body() {
     echo "error [unsupported-semantics]: verified function '$1' has a body this implementation cannot state as a value: $2"
 }
 operands() {
-    echo "a three-way comparison of '$1' values is not modeled: only integers, 'bool' values and enumerations are (SPEC.md CONSTRUCT-044)"
+    echo "a three-way comparison of '$1' values is not modeled: only integers, 'bool' values, enumerations and modeled floating values are (SPEC.md CONSTRUCT-044)"
 }
 
 for standard in c++20 c++23; do

@@ -1,3 +1,4 @@
+#include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "domains.hpp"
@@ -178,11 +179,12 @@ std::optional<Expr> BodyLowering::lower_thread_local(CXCursor declaration, const
     }
     const CXType written = clang_getCursorType(declaration);
     const CXTypeKind canonical = clang_getCanonicalType(written).kind;
-    if (((canonical < CXType_Bool || canonical > CXType_Int128) && canonical != CXType_Enum) ||
+    if (((canonical < CXType_Bool || canonical > CXType_Int128) && canonical != CXType_Enum &&
+         convert_type(written).kind != TypeKind::Float) ||
         clang_isVolatileQualifiedType(written) != 0) {
         return reject(local + " has type '" + take(clang_getTypeSpelling(written)) +
-                      "'; a thread-local variable is modeled for an integer, 'bool' or an enumeration only, not "
-                      "'volatile' (SPEC.md CONSTRUCT-107)");
+                      "'; a thread-local variable is modeled for an integer, a floating value, 'bool' or an "
+                      "enumeration only, not 'volatile' (SPEC.md CONSTRUCT-107)");
     }
     // None zero-initializes it; a checked one initializes it before anything
     // reads it, so nothing runs, or throws, where it is declared
@@ -213,9 +215,8 @@ std::optional<Expr> BodyLowering::lower_thread_local(CXCursor declaration, const
                               "CONCUR-002, CONSTRUCT-107)");
     }
     Type type = convert_type(written, 0, ReferenceModel::Opaque, refinements, DestructorModel::Refused);
-    if ((type.kind != TypeKind::Int && type.kind != TypeKind::Bool) ||
-        (type.representation.kind != source::RepresentationKind::None &&
-         type.representation.kind != source::RepresentationKind::ScopedEnum)) {
+    if (!scalar_type(type) || (type.representation.kind != source::RepresentationKind::None &&
+                               type.representation.kind != source::RepresentationKind::ScopedEnum)) {
         return reject(local + " has type '" + type.spelling + "', which is not modeled");
     }
     if (refinements != nullptr) {

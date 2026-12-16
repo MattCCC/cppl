@@ -4,6 +4,7 @@
 #include "aggregate_values.hpp"
 #include "bit_fields.hpp"
 #include "constructors.hpp"
+#include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
@@ -179,7 +180,7 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
         return std::nullopt;
     }
     Type converted = convert_type(written, 0, ReferenceModel::Opaque, known);
-    if (path.empty() || (converted.kind != TypeKind::Int && converted.kind != TypeKind::Bool)) {
+    if (path.empty() || !scalar_type(converted)) {
         return std::nullopt;
     }
     if (known != nullptr) {

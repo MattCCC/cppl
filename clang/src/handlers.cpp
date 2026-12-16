@@ -1,4 +1,5 @@
 #include "access.hpp"
+#include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
@@ -184,13 +185,14 @@ std::expected<std::optional<Type>, std::string> BodyLowering::caught_parameter(C
     const CXTypeKind kind = clang_getCanonicalType(written).kind;
     const bool reference = kind == CXType_LValueReference || kind == CXType_RValueReference;
     const Type type = reference ? Type{} : convert_type(written, 0, ReferenceModel::Opaque, refinements);
-    const bool modeled = !reference && (type.kind == TypeKind::Int || type.kind == TypeKind::Bool) &&
+    const bool modeled = !reference && scalar_type(type) &&
                          type.representation.kind == source::RepresentationKind::None && type.refinements.empty();
     if (!modeled) {
-        return std::unexpected("the handler at line " + line_of(handler) + " reads its parameter '" +
-                               take(clang_getCursorSpelling(parameter)) + "' of type '" + spelled +
-                               "', which is modeled only for an integer or a 'bool' caught by value, of a type "
-                               "stating no refinement (SPEC.md EXCEPTCONCUR-008)");
+        return std::unexpected(
+            "the handler at line " + line_of(handler) + " reads its parameter '" +
+            take(clang_getCursorSpelling(parameter)) + "' of type '" + spelled +
+            "', which is modeled only for an integer, a floating value or a 'bool' caught by value, of a type "
+            "stating no refinement (SPEC.md EXCEPTCONCUR-008)");
     }
     return std::optional<Type>{type};
 }

@@ -1244,7 +1244,7 @@ verified unsigned n_vector_bool()
 }
 
 CPP
-refused n_vector_float "local 'v' has type 'std::vector<float>', which is not modeled: its element type 'float' is not modeled: a modeled sequence holds built-in integers or bool" <<'CPP'
+refused n_vector_float "local 'v' has type 'std::vector<float>', which is not modeled: its element type 'float' is not modeled: a modeled sequence holds built-in integers, floating values or bool" <<'CPP'
 verified unsigned n_vector_float()
     ensures (result == result)
 {
@@ -1253,7 +1253,7 @@ verified unsigned n_vector_float()
 }
 
 CPP
-refused n_vector_nested "local 'v' has type 'std::vector<std::vector<unsigned int>>', which is not modeled: its element type 'std::vector<unsigned int>' is not modeled: a modeled sequence holds built-in integers or bool" <<'CPP'
+refused n_vector_nested "local 'v' has type 'std::vector<std::vector<unsigned int>>', which is not modeled: its element type 'std::vector<unsigned int>' is not modeled: a modeled sequence holds built-in integers, floating values or bool" <<'CPP'
 verified unsigned n_vector_nested()
     ensures (result == result)
 {

@@ -17,7 +17,7 @@ mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/const_access_paths.XXXXXX")
 
 # A span is C++20.
-span="212:15: error [unsupported-semantics]: verified function 'through_span' has a body this implementation cannot state as a value: parameter 'caches' has type 'std::span<const (anonymous namespace)::Cache>', which is not modeled: its element type 'const (anonymous namespace)::Cache' is not modeled: a modeled sequence holds built-in integers or bool"
+span="212:15: error [unsupported-semantics]: verified function 'through_span' has a body this implementation cannot state as a value: parameter 'caches' has type 'std::span<const (anonymous namespace)::Cache>', which is not modeled: its element type 'const (anonymous namespace)::Cache' is not modeled: a modeled sequence holds built-in integers, floating values or bool"
 
 for standard in c++17 c++20 c++23; do
     claims=()

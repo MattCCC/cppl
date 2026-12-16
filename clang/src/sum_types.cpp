@@ -159,17 +159,13 @@ std::optional<CXCursor> unexpected_operand(CXCursor argument) {
     return operand;
 }
 
-bool scalar(const Type& type) {
-    return type.kind == TypeKind::Int || type.kind == TypeKind::Bool;
-}
-
 // Whether a payload of `type` is one the summaries state: a scalar, or a struct
 // whose every member is such a payload, which they state member by member
 // (TRUST.md TCB-LIB-012, TCB-LIB-014). A struct the bridge models has no
 // user-provided destructor at any depth (`convert_type`), so destroying the
 // payload runs no code of the program's.
 bool modeled_payload(const Type& type, unsigned depth = 0) {
-    if (scalar(type)) {
+    if (scalar_type(type)) {
         return true;
     }
     if (depth > kMaxPlaceDepth || type.representation.kind != source::RepresentationKind::Record ||
@@ -191,7 +187,7 @@ CXType payload_type(CXType written, std::uint32_t projection) {
 // the model holds; nothing where it is. A struct payload enters and leaves the
 // value through C++'s memberwise copies only (TRUST.md TCB-AGGREGATE-002).
 std::optional<std::string> payload_refusal(const Type& payload, CXType written) {
-    if (scalar(payload)) {
+    if (scalar_type(payload)) {
         return std::nullopt;
     }
     if (!modeled_payload(payload)) {
@@ -250,16 +246,14 @@ Expr emplace_payload(const SumCall& call, std::uint32_t projection, Expr value, 
     // An optional's converting construction, assignment and `emplace`
     // initialize the payload from the value given, converted as an
     // initialization converts it (C++ [optional.ctor], [optional.assign]):
-    // between integer types, the integral conversion, which owes what any
+    // between scalar types, the conversion between them, which owes what any
     // conversion owes where its target may not hold the value (SPEC.md
-    // ARITH-008). A variant's alternative chosen by a conversion is refused
-    // where it is chosen.
-    if (!same_modeled_value(payload, value.type) && family == K::Optional && integral(payload) &&
-        integral(value.type)) {
-        Type converted = payload;
-        converted.refinements.clear();
-        converted.bit_width = 0;
-        value = integral_conversion(std::move(value), std::move(converted), cursor, false);
+    // ARITH-008, FLOAT-003). A variant's alternative chosen by a conversion is
+    // refused where it is chosen.
+    if (family == K::Optional && scalar_type(payload) && scalar_type(value.type)) {
+        if (std::optional<Expr> converted = scalar_conversion(value, payload, cursor)) {
+            value = std::move(*converted);
+        }
     }
     if (!same_modeled_value(payload, value.type)) {
         return unsupported_expression(cursor, "'" + qualified + "' is given '" + value.type.spelling +
@@ -492,12 +486,10 @@ Expr sum_value(const SumCall& call, CXCursor cursor, const Signature& signature,
             if (std::holds_alternative<Unsupported>(value.node)) {
                 return value;
             }
-        } else if (scalar(call.type.projections[projection])) {
+        } else if (scalar_type(call.type.projections[projection])) {
             // A payload constructed from no argument is value-initialized,
             // which for a scalar is zero (C++ [dcl.init]).
-            value.type = call.type.projections[projection];
-            value.location = presumed_location(clang_getCursorLocation(cursor));
-            value.node = IntLiteral{0};
+            value = scalar_constant(call.type.projections[projection], 0, cursor);
         } else {
             return unsupported_expression(cursor, "'" + qualified + "' value-initializes a payload of type '" +
                                                       call.type.projections[projection].spelling +

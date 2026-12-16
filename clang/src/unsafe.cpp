@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
+#include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/storage.hpp"
@@ -97,7 +98,7 @@ std::expected<Expr, std::string> unknown_value(const Type& type, const std::stri
     Expr value;
     value.type = type;
     value.location = presumed_location(clang_getCursorLocation(at));
-    const bool scalar = type.kind == TypeKind::Int || type.kind == TypeKind::Bool;
+    const bool scalar = scalar_type(type);
     if (!type.refinements.empty() && (depth > 0 || !scalar)) {
         return std::unexpected("the value would have to satisfy the refinement '" + type.refinements.front().name +
                                "', which nothing establishes of it");

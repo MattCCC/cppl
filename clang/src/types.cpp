@@ -194,8 +194,9 @@ Type length_type(CXCursor anywhere) {
 }
 
 // Whether an element type is one a modeled sequence may hold: a built-in
-// integer or `bool`, whatever cv-qualification the view adds (RFC 0020 §1).
-// Anything else would give an element place a value no version could state.
+// integer, `bool`, or a floating type the target models, whatever
+// cv-qualification the view adds (RFC 0020 §1). Anything else would give an
+// element place a value no version could state.
 bool modeled_element(CXType element) {
     switch (clang_getCanonicalType(element).kind) {
         case CXType_Bool:
@@ -212,6 +213,10 @@ bool modeled_element(CXType element) {
         case CXType_ULong:
         case CXType_ULongLong:
             return clang_isVolatileQualifiedType(clang_getCanonicalType(element)) == 0;
+        case CXType_Float:
+        case CXType_Double:
+            return clang_isVolatileQualifiedType(clang_getCanonicalType(element)) == 0 &&
+                   convert_type(element).kind == TypeKind::Float;
         default:
             return false;
     }
@@ -265,7 +270,7 @@ std::optional<std::string> sequence_refusal(CXType canonical, CXCursor declarati
     }
     if (!modeled_element(element)) {
         return "its element type '" + take(clang_getTypeSpelling(element)) +
-               "' is not modeled: a modeled sequence holds built-in integers or bool";
+               "' is not modeled: a modeled sequence holds built-in integers, floating values or bool";
     }
     return std::nullopt;
 }

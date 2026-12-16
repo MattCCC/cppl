@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
+#include "floating.hpp"
 #include "places.hpp"
 
 #include <algorithm>
@@ -83,6 +84,43 @@ Expr boolean_conversion(Expr operand, Type type, CXCursor at) {
 // Whether `from` and `to` are a modeled integer type and `bool`, in either order.
 bool boolean_pair(const Type& from, const Type& to) {
     return (from.kind == TypeKind::Bool && integral(to)) || (integral(from) && to.kind == TypeKind::Bool);
+}
+
+bool scalar_type(const Type& type) {
+    return type.kind == TypeKind::Int || type.kind == TypeKind::Bool || type.kind == TypeKind::Float;
+}
+
+Expr scalar_constant(const Type& type, std::int64_t value, CXCursor at) {
+    Expr constant;
+    constant.type = type;
+    constant.type.refinements.clear(); // a value is not the storage's type
+    constant.type.bit_width = 0;       // nor its width: it is stored into it
+    constant.location = presumed_location(clang_getCursorLocation(at));
+    if (type.kind == TypeKind::Float) {
+        constant.node = Floating{FloatOperation::Literal, static_cast<std::uint64_t>(value), {}};
+    } else {
+        constant.node = IntLiteral{value};
+    }
+    return constant;
+}
+
+std::optional<Expr> scalar_conversion(Expr value, const Type& type, CXCursor at) {
+    Type target = type;
+    target.refinements.clear();
+    target.bit_width = 0;
+    if (std::holds_alternative<Unsupported>(value.node) || same_modeled_value(target, value.type)) {
+        return value;
+    }
+    if (integral(target) && integral(value.type)) {
+        return integral_conversion(std::move(value), std::move(target), at, false);
+    }
+    if (boolean_pair(value.type, target)) {
+        return boolean_conversion(std::move(value), std::move(target), at);
+    }
+    if (floating_pair(value.type, target)) {
+        return floating_conversion(std::move(value), target, at);
+    }
+    return std::nullopt;
 }
 
 // Whether C++ may perform arithmetic on this type only after an integral

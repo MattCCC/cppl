@@ -384,12 +384,8 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
                     return reject("the fill value of '" + name + "' is a conversion that is not modeled");
                 }
                 charged.emplace_back(std::move(fill), element_type);
-            } else if (element_type.kind == TypeKind::Int || element_type.kind == TypeKind::Bool) {
-                Expr zero;
-                zero.type = element_type;
-                zero.location = presumed_location(clang_getCursorLocation(written_initializer));
-                zero.node = IntLiteral{0};
-                charged.emplace_back(std::move(zero), element_type);
+            } else if (scalar_type(element_type)) {
+                charged.emplace_back(scalar_constant(element_type, 0, written_initializer), element_type);
             }
         } else if (family == K::String && count == 1 &&
                    clang_getCursorKind(strip_parens(constructed->arguments.front())) == CXCursor_StringLiteral) {
