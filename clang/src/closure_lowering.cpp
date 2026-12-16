@@ -38,7 +38,6 @@ namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
 using bridge::presumed_location;
-using bridge::same_modeled_value;
 using bridge::take;
 
 namespace {
