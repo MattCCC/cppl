@@ -417,6 +417,10 @@ std::vector<EditorView::Named> EditorView::all_mentions() const {
     return named();
 }
 
+std::vector<std::string> EditorView::errors() const {
+    return unit_ == nullptr ? std::vector<std::string>{} : unit_->errors();
+}
+
 const std::vector<EditorView::Named>& EditorView::named() const {
     if (named_.has_value()) {
         return *named_;

@@ -2,6 +2,7 @@
 
 #include "editor_state.hpp"
 
+#include <clang-c/CXDiagnostic.h>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/CXString.h>
 #include <clang-c/Index.h>
@@ -104,6 +105,23 @@ const std::string& EditorUnit::main_path() const noexcept {
 
 const std::string& EditorUnit::main_text() const noexcept {
     return state_->main.text;
+}
+
+std::vector<std::string> EditorUnit::errors() const {
+    std::vector<std::string> found;
+    if (state_->unit == nullptr) {
+        return found;
+    }
+    const unsigned count = clang_getNumDiagnostics(state_->unit);
+    for (unsigned position = 0; position < count; ++position) {
+        CXDiagnostic diagnostic = clang_getDiagnostic(state_->unit, position);
+        const CXDiagnosticSeverity severity = clang_getDiagnosticSeverity(diagnostic);
+        if (severity == CXDiagnostic_Error || severity == CXDiagnostic_Fatal) {
+            found.push_back(take(clang_getDiagnosticSpelling(diagnostic)));
+        }
+        clang_disposeDiagnostic(diagnostic);
+    }
+    return found;
 }
 
 } // namespace cppl::clangbridge

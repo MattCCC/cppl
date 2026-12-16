@@ -7,6 +7,7 @@
 #include "cppl/lsp/position.hpp"
 #include "cppl/lsp/protocol.hpp"
 #include "cppl/lsp/rename.hpp"
+#include "cppl/lsp/rename_check.hpp"
 #include "cppl/lsp/server.hpp"
 #include "cppl/lsp/uri.hpp"
 #include "cppl/testing/test.hpp"
@@ -475,6 +476,75 @@ CPPL_TEST(an_assumption_is_renamed_in_the_statements_that_name_it_and_no_other_p
         // The next proof binds its own `h`, which is another name.
         CPPL_CHECK(after.find("assume h : x == 0u;\n    rewrite h;", second) != std::string::npos);
     }
+}
+
+CPPL_TEST(a_name_already_taken_where_the_rename_writes_it_refuses_the_rename) {
+    Server server(CPPL_TEST_DEFAULT_CLANG, {"-std=c++20"});
+    const std::string text = "int total = 7;\n"
+                             "int sum(int count) {\n"
+                             "    int rest = 1;\n"
+                             "    { int inner = 2; rest += count + inner; }\n"
+                             "    return count + total + rest;\n"
+                             "}\n"
+                             "int scale(int v) { return v; }\n"
+                             "int widen(int v) { return v + 1; }\n"
+                             "long shift(long v) { return v; }\n"
+                             "int both() { return scale(1) + widen(2) + (int)shift(3L); }\n";
+    open(server, "file:///work/taken.cpp", text);
+    const auto to = [&](const std::string& needle, const std::string& name) {
+        return refusal(rename(server, "file:///work/taken.cpp", position_of(text, needle), name));
+    };
+    // The parameter would hide the global its function uses, and the global
+    // would be hidden by it.
+    CPPL_CHECK(to("count) {", "total").starts_with("renaming to 'total' would change what is named at "));
+    CPPL_CHECK(to("total = 7", "count").starts_with("renaming to 'count' would change what is named at "));
+    // An outer local would be hidden by an inner one where it is used.
+    CPPL_CHECK(to("rest = 1", "inner").starts_with("renaming to 'inner' would change what is named at "));
+    // A declaration would be repeated in its own scope.
+    CPPL_CHECK(to("rest = 1", "count").starts_with("renaming to 'count' would break "));
+    CPPL_CHECK(to("scale(int", "widen").starts_with("renaming to 'widen' would break "));
+    // The matched pair: names that are free, one of them an overload's that
+    // leaves every call where it was.
+    CPPL_CHECK_EQ(to("count) {", "amount"), std::string("renamed"));
+    CPPL_CHECK_EQ(to("inner = 2", "total"), std::string("renamed"));
+    CPPL_CHECK_EQ(to("scale(int", "shift"), std::string("renamed"));
+}
+
+CPPL_TEST(a_collision_in_another_file_the_rename_edits_refuses_it) {
+    Server server(CPPL_TEST_DEFAULT_CLANG, {"-std=c++20", "-I/work"});
+    const std::string header = "#pragma once\nint shared_value();\n";
+    const std::string text = "#include \"h.hpp\"\n"
+                             "int use(int local) { return shared_value() + local; }\n";
+    open(server, "file:///work/h.hpp", header);
+    open(server, "file:///work/main.cpp", text);
+    const Position at = position_of(header, "shared_value");
+    // The header alone would compile either way.
+    CPPL_CHECK(refusal(rename(server, "file:///work/h.hpp", at, "local")).starts_with("renaming to 'local' would "));
+    CPPL_CHECK_EQ(refusal(rename(server, "file:///work/h.hpp", at, "common_value")), std::string("renamed"));
+}
+
+CPPL_TEST(a_proof_name_the_proof_already_uses_refuses_the_rename) {
+    const std::string text = "law holds(unsigned x)\n"
+                             "    expects (x == 0u)\n"
+                             "    proves (x == 0u);\n"
+                             "proof holds_by_premise(unsigned x)\n"
+                             "    proves (holds(x))\n"
+                             "{\n"
+                             "    assume first : x == 0u;\n"
+                             "    let second : x == 0u = first;\n"
+                             "    exact second;\n"
+                             "}\n";
+    const std::vector<TextEdit> second = {edit_at(text, "second : x", 6, "first"),
+                                          edit_at(text, "second;", 6, "first")};
+    CPPL_CHECK_EQ(mixes_proof_names("/work/p.cpp", text, second, "first").value_or(""),
+                  std::string("'first' is already a name the proof 'holds_by_premise' uses in /work/p.cpp"));
+    CPPL_CHECK(!mixes_proof_names("/work/p.cpp", text, second, "third").has_value());
+    CPPL_CHECK_EQ(mixes_proof_names("/work/p.cpp", text, {edit_at(text, "holds_by_premise", 16, "holds")}, "holds")
+                      .value_or(""),
+                  std::string("'holds' is already a Law or a proof in /work/p.cpp"));
+    // A C++ name is Clang's to answer for, whatever a proof binds.
+    const std::vector<TextEdit> parameter = {edit_at(text, "x)\n    expects", 1, "first")};
+    CPPL_CHECK(!mixes_proof_names("/work/p.cpp", text, parameter, "first").has_value());
 }
 
 CPPL_TEST(a_law_is_renamed_where_it_is_declared_stated_and_used_as_evidence) {

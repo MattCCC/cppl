@@ -193,8 +193,9 @@ class Server {
     // them. It is refused, saying why, unless every place still spells the
     // name and lies in a file the editor holds open or the workspace index
     // reads, the new name is a C++ identifier and no keyword, and each file's
-    // C++L reads the same afterwards (rename.hpp). Preparing names the place
-    // under the cursor a rename would rewrite.
+    // C++L reads the same afterwards (rename.hpp) and every name still means
+    // what it meant (rename_check.hpp). Preparing names the place under the
+    // cursor a rename would rewrite.
     [[nodiscard]] std::expected<PrepareRename, std::string> text_document_prepare_rename(
         const TextDocumentIdentifier& id, const Position& position);
     [[nodiscard]] std::expected<WorkspaceEdit, std::string> text_document_rename(const TextDocumentIdentifier& id,
