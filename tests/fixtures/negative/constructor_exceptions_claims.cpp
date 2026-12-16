@@ -107,7 +107,7 @@ struct Conditioned {
 
     verified explicit Conditioned(unsigned value)
         ensures (true)
-        : lock{0u}
+        : lock{1u}
     {
         if (checked(value) == 3u) {
             lock.held = 0u;
