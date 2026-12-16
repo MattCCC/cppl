@@ -2,9 +2,10 @@
 // `a & b`, `a | b` and `a ^ b` of two unknowns, as the lowering states them
 // (compiler/obligations/src/bits.cpp), are related to their operands by facts
 // the kernel proves, at every width and either signedness: `a & b` is at most
-// each operand, `a | b` at least each and at most their sum, and `a ^ b` at
-// most `a | b`. A bound one past what holds gets no evidence the kernel
-// accepts (SPEC.md ARITH-005, ARITH-006; KERNEL.md 12).
+// each operand, `a | b` at least each and at most their sum, `a ^ b` at most
+// `a | b`, and the last two below a power of two both operands are below, where
+// an operand may itself be such an operator. A bound one past what holds gets
+// no evidence the kernel accepts (SPEC.md ARITH-005, ARITH-006; KERNEL.md 12).
 
 #include "bits.hpp"
 #include "cppl/automation/evidence.hpp"
@@ -41,8 +42,18 @@ k::Proposition over_two(const k::IntType& type, k::Proposition goal) {
     return k::Proposition::for_all(k::Type{type}, k::Proposition::for_all(k::Type{type}, std::move(goal)));
 }
 
+// forall a b c : T. goal, with a as #2, b as #1 and c as #0.
+k::Proposition over_three(const k::IntType& type, k::Proposition goal) {
+    return k::Proposition::for_all(k::Type{type}, over_two(type, std::move(goal)));
+}
+
 k::Term operation(bits::BitOperation operation, const k::IntType& type) {
     return bits::bitwise(operation, type, var(1), var(0));
+}
+
+// The operator of three operands, as `a op b op c` is read.
+k::Term of_three(bits::BitOperation operation, const k::IntType& type) {
+    return bits::bitwise(operation, type, bits::bitwise(operation, type, var(2), var(1)), var(0));
 }
 
 bool proven(const k::Proposition& goal) {
@@ -97,6 +108,40 @@ CPPL_TEST(disjunction_is_at_most_the_sum_where_the_sum_fits) {
     CPPL_CHECK(proven(over_two(
         kU32, given(at_most(kU32, var(1), bound), given(at_most(kU32, var(0), bound), at_most(kU32, either, sum))))));
     CPPL_CHECK(!proven(over_two(kU32, at_most(kU32, either, sum))));
+}
+
+// Where both operands are below a power of two, so are `a | b` and `a ^ b`, and
+// no less is: 2^n - 1 is `a | b` of itself and 0.
+CPPL_TEST(disjunction_is_below_a_power_of_two_both_operands_are_below) {
+    const std::pair<k::IntType, std::int64_t> cases[] = {{kU8, 15}, {kU32, 1}, {kU32, 255}, {kU64, 65535}};
+    for (const auto& [type, greatest] : cases) {
+        const k::Term either = operation(bits::BitOperation::Or, type);
+        const k::Term exclusive = operation(bits::BitOperation::Xor, type);
+        const k::Term bound = literal(type, greatest);
+        const auto bounded = [&](k::Proposition goal) {
+            return over_two(type,
+                            given(at_most(type, var(1), bound), given(at_most(type, var(0), bound), std::move(goal))));
+        };
+        CPPL_CHECK(proven(bounded(at_most(type, either, bound))));
+        CPPL_CHECK(proven(bounded(at_most(type, exclusive, bound))));
+        CPPL_CHECK(!proven(bounded(at_most(type, either, literal(type, greatest - 1)))));
+        CPPL_CHECK(!proven(over_two(type, given(at_most(type, var(1), bound), at_most(type, either, bound)))));
+    }
+}
+
+CPPL_TEST(an_operand_that_is_itself_an_operator_is_bounded_as_an_unknown) {
+    for (const k::IntType& type : {kU8, kU32}) {
+        const k::Term both = of_three(bits::BitOperation::And, type);
+        const k::Term either = of_three(bits::BitOperation::Or, type);
+        for (const std::uint32_t operand : {0U, 1U, 2U}) {
+            CPPL_CHECK(proven(over_three(type, at_most(type, both, var(operand)))));
+            CPPL_CHECK(proven(over_three(type, at_most(type, var(operand), either))));
+        }
+    }
+    const k::Term both = of_three(bits::BitOperation::And, kU8);
+    const k::Term either = of_three(bits::BitOperation::Or, kU8);
+    CPPL_CHECK(!proven(over_three(kU8, at_most(kU8, apply(k::PrimOp::AddWrap, kU8, both, literal(kU8, 1)), var(2)))));
+    CPPL_CHECK(!proven(over_three(kU8, at_most(kU8, either, var(2)))));
 }
 
 // A signed operand's bits are its two's-complement representation, so the

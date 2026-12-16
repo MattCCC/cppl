@@ -44,12 +44,23 @@ namespace cppl::automation {
 //     a & b <= a,  a & b <= b,  a <= a | b,  b <= a | b,  a ^ b <= a | b,
 //     and a | b <= a + b where a <= max - b
 //
+// Where that closes nothing and the path bounds both operands below a power of
+// two, the same blocks, in which every bit from that power's position on is
+// zero, state that `a | b` is below it as well, and so `a ^ b`:
+//
+//     a | b <= 2^s - 1 where a <= 2^s - 1 and b <= 2^s - 1
+//
+// An operand that is itself such an operator of unknowns, as `x & y` is in
+// `x & y & z`, has an unknown put in its place, of which what the lemmas state
+// of the operand is supposed, so that no bit is stated of it.
+//
 // Every wrap these involve is decided inside a lemma over a few unknowns, so
 // the goal's own step relates the same terms and decides none. The whole is one
-// lemma for each type, `forall a b`, built and checked once for each thread,
-// whose evidence every goal that uses it carries; within it, and at its use,
-// the lemmas and facts used more than once are supposed as hypotheses and
-// discharged once, so that no evidence is copied into each step that uses it.
+// lemma for each type, and each `s` met, `forall a b`, built and checked once
+// for each thread, whose evidence every goal that uses it carries; within it,
+// and at its use, the lemmas and facts used more than once are supposed as
+// hypotheses and discharged once, so that no evidence is copied into each step
+// that uses it.
 //
 // Everything returned is a proposal: the kernel checks each lemma when it is
 // built and the whole evidence when it is used, and nothing here is believed.
