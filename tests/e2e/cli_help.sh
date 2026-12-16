@@ -34,7 +34,7 @@ answers() {
 for flag in --help -h; do
     answers "Usage: cppl \[command\]*" "$CPPL" "$flag"
     answers "Usage: cppl \[command\]*" "$CPPL" build "$flag"
-    for command in check prove explain; do
+    for command in check prove explain trust-report; do
         answers "Usage: cppl $command *" "$CPPL" "$command" "$flag"
     done
     answers "Usage: cppl-format *" "$CPPL_FORMAT" "$flag"

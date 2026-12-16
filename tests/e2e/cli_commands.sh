@@ -177,6 +177,30 @@ expect 0 explain_nothing explain -std=c++20 "$identity"
 printf 'nothing to explain: 1 obligation was verified, and none is unproven\n' > explain_nothing.expected
 same explain_nothing explain_nothing.expected
 
+# --- trust-report: what the results rest on -------------------------------------
+# The command prints the report the option of the same name prints beside a
+# compile, and as JSON the document `--cppl-emit-trust-report` writes.
+closure="$FIXTURES/trust_closure.cpp"
+expect 0 trust_option -std=c++20 -fsyntax-only --cppl-trust-report --cppl-emit-trust-report=closure.json "$closure"
+expect 0 trust trust-report -std=c++20 -c -o trust.o "$closure"
+[ ! -e trust.o ] || fail "'cppl trust-report' wrote an object"
+same trust trust_option.out
+expect 0 trust_json trust-report -std=c++20 -fsyntax-only --cppl-json "$closure"
+same trust_json closure.json
+# A claim that rests on a trusted law is never listed as resting on nothing.
+grep -q "rests on sensor_identity" trust.out || fail "'cppl trust-report' does not name what a claim rests on"
+
+# What does not verify has no report, in either form, whatever else verified.
+for form in "" --cppl-json; do
+    expect 1 trust_false trust-report -std=c++20 ${form:+"$form"} "$identity" "$false_law"
+    [ ! -s trust_false.out ] || fail "'cppl trust-report $form' reported a compile that does not verify"
+    grep -qxF "cppl: error: no trust report: what this command was given does not verify and compile" \
+        trust_false.err || fail "'cppl trust-report $form' did not say why there is no report"
+done
+# Nor has C++ that Clang refuses.
+expect 1 trust_cpp trust-report ordinary_error.cpp
+[ ! -s trust_cpp.out ] || fail "'cppl trust-report' reported C++ that Clang refuses"
+
 # --- what the commands refuse --------------------------------------------------
 refused() {
     local name="$1" message="$2"
@@ -204,6 +228,8 @@ refused explain_projection "'cppl explain' writes nothing, and '--cppl-emit-proj
     explain --cppl-emit-projection=projection.cpp "$identity"
 refused check_evidence "'cppl check' writes nothing, and '--cppl-emit-evidence' names a file to write" \
     check --cppl-emit-evidence=identity.evidence "$identity"
+refused trust_report_file "'cppl trust-report' writes nothing, and '--cppl-emit-trust-report' names a file to write" \
+    trust-report --cppl-emit-trust-report=report.json "$identity"
 refused check_preprocess "'cppl check' verifies translation units, and this command compiles none" \
     check -E "$identity"
 refused check_nothing "'cppl check' verifies translation units, and this command compiles none" check

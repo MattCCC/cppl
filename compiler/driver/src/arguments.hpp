@@ -54,7 +54,7 @@ namespace cppl::driver::detail {
                                                          const std::map<std::size_t, std::string>& replacements);
 
 // Makes a command that verifies and writes nothing of the command `cppl check`,
-// `cppl prove` or `cppl explain` was given: the build's own, with every option
+// `cppl prove`, `cppl explain` or `cppl trust-report` was given: the build's own, with every option
 // that names a file the compile would write left out, and `-fsyntax-only` and
 // `-Qunused-arguments` put first, so Clang checks every unit, the runtime
 // programs included, and an option only a link or an output reads is not

@@ -121,8 +121,8 @@ CPPL_TEST(evidence_is_written_for_exactly_one_unit) {
     CPPL_CHECK_EQ(read({"main.cpp", "--cppl-emit-evidence=x", "--cppl-emit-evidence=y"}).errors.size(), 1U);
 }
 
-// The first argument alone names a command, and only as one of its four exact
-// words: anything else, there or later, is read as Clang reads it.
+// The first argument alone names a command, and only in one of the commands'
+// exact words: anything else, there or later, is read as Clang reads it.
 CPPL_TEST(only_the_first_argument_names_a_command) {
     using cppl::driver::Command;
     CPPL_CHECK(read({"x.cpp", "-o", "x"}).command == Command::Build);
@@ -133,6 +133,11 @@ CPPL_TEST(only_the_first_argument_names_a_command) {
     CPPL_CHECK_EQ(checked.inputs.size(), std::size_t{1});
     CPPL_CHECK(read({"prove", "x.cpp"}).command == Command::Prove);
     CPPL_CHECK(read({"explain", "x.cpp"}).command == Command::Explain);
+    const Options reported = read({"trust-report", "--cppl-json", "x.cpp"});
+    CPPL_CHECK(reported.command == Command::TrustReport);
+    CPPL_CHECK(reported.errors.empty());
+    CPPL_CHECK(read({"trust_report", "x.cpp"}).command == Command::Build);
+    CPPL_CHECK_EQ(read({"prove", "--cppl-json", "--cppl-trust-report", "x.cpp"}).errors.size(), std::size_t{1});
     // A later word is an argument, an input to Clang.
     const Options later = read({"x.cpp", "check"});
     CPPL_CHECK(later.command == Command::Build);
