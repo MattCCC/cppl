@@ -86,10 +86,17 @@ Expr after_evaluating(Lowering& body, const std::string& name, InitialValue init
 // whose leaves cannot be listed is answered with the struct itself.
 std::optional<std::vector<PlaceStep>> untracked_leaf(const ArgumentGroup& group, const Locals& state) {
     std::vector<std::vector<PlaceStep>> expected;
-    if (!leaf_paths(group.type, group.prefix, expected)) {
+    if (!leaf_paths(group.type, {}, expected)) {
         return group.prefix;
     }
     for (std::vector<PlaceStep>& path : expected) {
+        if (group.base.has_value()) {
+            if (path.front().index >= group.base->size()) {
+                return group.prefix;
+            }
+            path.front().index = static_cast<std::uint32_t>((*group.base)[path.front().index]);
+        }
+        path.insert(path.begin(), group.prefix.begin(), group.prefix.end());
         if (std::ranges::none_of(group.leaves, [&](std::size_t leaf) { return state[leaf].path == path; })) {
             return std::move(path);
         }
@@ -97,9 +104,26 @@ std::optional<std::vector<PlaceStep>> untracked_leaf(const ArgumentGroup& group,
     return std::nullopt;
 }
 
-// The path of `leaf` inside the struct `group` designates.
-std::vector<PlaceStep> inside(const ArgumentGroup& group, const Local& leaf) {
-    return {leaf.path.begin() + static_cast<std::ptrdiff_t>(group.prefix.size()), leaf.path.end()};
+// Where the place at `path`, inside the object `group` designates, lies inside
+// the struct it is handed on as. Nothing for a member of a derived object that
+// is none of the base's.
+std::optional<std::vector<PlaceStep>> inside(const ArgumentGroup& group, const std::vector<PlaceStep>& path) {
+    std::vector<PlaceStep> reached(path.begin() + static_cast<std::ptrdiff_t>(group.prefix.size()), path.end());
+    if (group.base.has_value() && !reached.empty()) {
+        const auto member = std::ranges::find(*group.base, static_cast<std::size_t>(reached.front().index));
+        if (reached.front().kind != PlaceStep::Kind::Field || member == group.base->end()) {
+            return std::nullopt;
+        }
+        reached.front().index = static_cast<std::uint32_t>(member - group.base->begin());
+    }
+    return reached;
+}
+
+// The member of `whole`, a value of the struct `group` is handed on as, that
+// the place `leaf` holds.
+std::optional<Expr> member_held(const ArgumentGroup& group, const Local& leaf, Expr whole) {
+    const std::optional<std::vector<PlaceStep>> path = inside(group, leaf.path);
+    return path.has_value() ? member_at(std::move(whole), *path) : std::nullopt;
 }
 
 // Writes `values[at]` to `leaves[at]` and every leaf after it, one after
@@ -119,13 +143,23 @@ std::optional<Expr> write_leaves(Lowering& body, const std::vector<std::size_t>&
 } // namespace
 
 // The implicit object is tracked one place per leaf, so it, or a member of it,
-// is a group of places as a local is. A temporary, an object tracked as one
-// place and storage this body does not track designate no group, and the
-// reference positions then decide them as before.
+// is a group of places as a local is. An object handed on as a base of its class
+// is the places its members of that base are (TRUST.md TCB-OBJ-013). A
+// temporary, an object tracked as one place and storage this body does not
+// track designate no group, and the reference positions then decide them as
+// before.
 std::optional<ArgumentGroup> argument_group(CXCursor argument, CXType bound, const Locals& state, const Frame& frame) {
-    const CXCursor designated = designated_object(argument);
-    const Type type = convert_type(clang_getCursorType(designated));
-    if (!structural(type) || !same_modeled_value(type, convert_type(bound))) {
+    const CXCursor designated = bridge::handed_object(argument);
+    Type type = convert_type(clang_getCursorType(designated));
+    std::optional<std::vector<std::size_t>> base;
+    if (Type handed = convert_type(bound); !same_modeled_value(type, handed)) {
+        base = bridge::base_positions(bound, clang_getCursorType(designated));
+        if (!base.has_value()) {
+            return std::nullopt;
+        }
+        type = std::move(handed);
+    }
+    if (!structural(type)) {
         return std::nullopt;
     }
     const std::optional<ResolvedAccess> access = resolve_access(designated);
@@ -137,7 +171,8 @@ std::optional<ArgumentGroup> argument_group(CXCursor argument, CXType bound, con
     ArgumentGroup group;
     group.declaration = access->declaration;
     group.prefix = access->path;
-    group.type = type;
+    group.type = std::move(type);
+    group.base = std::move(base);
     for (std::size_t index = 0; index < state.size(); ++index) {
         const Local& entry = state[index];
         if (entry.is_deref() || entry.referent.has_value() || entry.binder.has_value() || entry.tracks_initialization ||
@@ -149,6 +184,9 @@ std::optional<ArgumentGroup> argument_group(CXCursor argument, CXType bound, con
         // The object itself is one tracked place, not a group of them.
         if (entry.path.size() == access->path.size()) {
             return std::nullopt;
+        }
+        if (!inside(group, entry.path).has_value()) {
+            continue;
         }
         (entry.has_symbolic_step() ? group.others : group.leaves).push_back(index);
     }
@@ -198,7 +236,8 @@ bool post_states(Lowering& body, const GroupCall& call, Locals& state, std::vect
         }
         std::optional<std::uint32_t> version;
         for (const auto& [earlier, earlier_version] : earlier_states) {
-            if (clang_equalCursors(earlier->declaration, group.declaration) != 0 && earlier->prefix == group.prefix) {
+            if (clang_equalCursors(earlier->declaration, group.declaration) != 0 && earlier->prefix == group.prefix &&
+                same_modeled_value(earlier->type, group.type)) {
                 version = earlier_version;
             }
         }
@@ -227,7 +266,7 @@ bool post_states(Lowering& body, const GroupCall& call, Locals& state, std::vect
             post.type = group.type;
             post.location = presumed_location(clang_getCursorLocation(call.cursor));
             post.node = PlaceRef{*version, anonymous_place("the post-state of '" + spelled + "'")};
-            std::optional<Expr> member = member_at(std::move(post), inside(group, state[leaf]));
+            std::optional<Expr> member = member_held(group, state[leaf], std::move(post));
             if (!member.has_value()) {
                 body.reject("'" + state[leaf].spelling + "' is not a member of '" + spelled +
                             "' this implementation can state after the call to '" + qualified_name_of(call.callee) +
@@ -278,16 +317,23 @@ std::optional<Expr> lower_whole_assignment(Lowering& body, CXCursor statement, c
     Locals state = locals;
     std::vector<std::size_t> invalidated;
     // `std::move(b)` designates `b`, whose members a move C++ defines memberwise
-    // reads as a copy would.
+    // reads as a copy would. An object of a class deriving from the assigned one
+    // gives it the members of its base subobject alone.
+    const CXCursor given = clang_Cursor_getArgument(statement, 1);
     std::optional<Expr> evaluated =
         assigned_value != nullptr
             ? std::optional<Expr>(*assigned_value)
-            : body.evaluate(designated_object(clang_Cursor_getArgument(statement, 1)), state, invalidated);
+            : body.evaluate(bridge::handed_upcast(given).has_value() ? given : designated_object(given), state,
+                            invalidated);
     if (!evaluated) {
         return std::nullopt;
     }
     if (const auto* unsupported = std::get_if<Unsupported>(&evaluated->node)) {
         return body.reject(unsupported->reason);
+    }
+    if (!same_modeled_value(convert_type(assigned), evaluated->type)) {
+        return body.reject("assigning a value of type '" + evaluated->type.spelling + "' to an object of type '" +
+                           name + "' is a conversion that is not modeled");
     }
     if (std::holds_alternative<Conditional>(evaluated->node) && !repeatable(*evaluated)) {
         return body.reject("assigning a conditional expression choosing between two values of type '" + name +
@@ -321,7 +367,7 @@ std::optional<Expr> lower_whole_assignment(Lowering& body, CXCursor statement, c
     }
     std::vector<Expr> values;
     for (const std::size_t leaf : group->leaves) {
-        std::optional<Expr> member = member_at(whole, inside(*group, state[leaf]));
+        std::optional<Expr> member = member_held(*group, state[leaf], whole);
         if (!member.has_value()) {
             return body.reject("'" + state[leaf].spelling +
                                "' is not a member of the assigned value this implementation can state");

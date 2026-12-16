@@ -1,5 +1,6 @@
 #include "base_upcasts.hpp"
 
+#include "call_objects.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "expressions.hpp"
@@ -30,10 +31,11 @@ using bridge::take;
 // lists it (TRUST.md TCB-AGGREGATE-001, TCB-OBJ-013).
 Expr upcast_value(CXCursor cursor, CXCursor derived_cursor, const Signature& signature, const Locals& locals,
                   unsigned depth) {
+    const CXCursor object = designated_object(derived_cursor);
     const CXType outer = clang_getCanonicalType(clang_getCursorType(cursor));
-    const CXType nested = clang_getCanonicalType(clang_getCursorType(derived_cursor));
+    const CXType nested = clang_getCanonicalType(clang_getCursorType(object));
     const Type converted = convert_type(outer);
-    Expr derived = build_expression(derived_cursor, signature, locals, depth + 1);
+    Expr derived = build_expression(object, signature, locals, depth + 1);
     if (std::holds_alternative<Unsupported>(derived.node)) {
         return derived;
     }

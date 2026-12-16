@@ -96,6 +96,17 @@ refuse unsafe_view_reassigned \
     "the unsafe block at" "unsafe_view_reassigned.cpp:15 may change parameter 's' itself, which this body does not track"
 refuse unsafe_operator_argument \
     "the unsafe block at" "unsafe_operator_argument.cpp:21 may change parameter 's' itself, which this body does not track"
+# A place named through a cast, a choice, a range `for`, a binding, a function
+# pointer or a callee with unsafe code is the parameter's storage all the same.
+refuse unsafe_place_routes \
+    "unsafe_place_routes.cpp:42 may change parameter 's' itself, which this body does not track" \
+    "unsafe_place_routes.cpp:51 may change parameter 's' itself, which this body does not track" \
+    "unsafe_place_routes.cpp:60 may change parameter 's' itself, which this body does not track" \
+    "unsafe_place_routes.cpp:69 may change parameter 's' itself, which this body does not track" \
+    "unsafe_place_routes.cpp:80 may change parameter 's' itself, which this body does not track" \
+    "unsafe_place_routes.cpp:90 may change parameter 's' itself, which this body does not track" \
+    "unsafe_place_routes.cpp:100 may change parameter 's' itself, which this body does not track" \
+    "unsafe_place_routes.cpp:109 may change parameter 's' itself, which this body does not track"
 refuse unsafe_capability_revoked_write \
     "writing through 'q' requires 'writable(q)', which no longer holds after the unsafe block at" \
     "unsafe_capability_revoked_write.cpp:8: what that block did to the storage was not checked"

@@ -95,7 +95,8 @@ enum class Copying : std::uint8_t { Construction, Assignment };
                                                             unsigned depth = 0);
 
 // The braced list an initializer is, written alone or as the operand of a
-// functional cast to the very type it initializes. A null cursor otherwise.
+// functional cast to the very type it initializes. A null cursor otherwise, and
+// where the object the list initializes is converted to a base of its class.
 [[nodiscard]] CXCursor braced_list(CXCursor initializer);
 
 // Why a braced list of `type`, a record or an array, is not a value where it
@@ -104,12 +105,14 @@ enum class Copying : std::uint8_t { Construction, Assignment };
 [[nodiscard]] std::string braced_value_refusal(const Type& type);
 
 // The operand of `construction`, a constructor call, when the constructor copies
-// or moves a value C++ defines memberwise; otherwise why it is not modeled.
+// or moves a value C++ defines memberwise; otherwise why it is not modeled. One
+// of a class deriving from the constructed one is its conversion to that base.
 [[nodiscard]] std::expected<CXCursor, std::string> copied_operand(
     CXCursor construction, DestructorModel destructors = DestructorModel::Refused);
 
 // The value a copy or move expression copies, through every copy or move C++
-// defines memberwise that wraps it; `cursor` itself when it is no such copy.
+// defines memberwise that wraps it, up to a conversion of it to a base of its
+// class; `cursor` itself when it is no such copy.
 [[nodiscard]] CXCursor copied_value(CXCursor cursor);
 
 // Whether `initializer`, of a struct local, is a whole value of its type
@@ -129,13 +132,16 @@ struct ArgumentGroup {
     std::vector<PlaceStep> prefix;   // where the object lies within its declaration's storage
     std::vector<std::size_t> leaves; // its leaf places, each reached by constant steps
     std::vector<std::size_t> others; // element places inside it formed at a term
-    Type type;                       // the struct's, as the parameter is declared at
-    bool writable = false;           // bound by a reference the callee may write through
+    // Where each member of `type` stands among the members of the object, when
+    // the argument hands it on as a base of its class (`bridge::base_positions`).
+    std::optional<std::vector<std::size_t>> base;
+    Type type;             // the struct's, as the parameter is declared at
+    bool writable = false; // bound by a reference the callee may write through
 };
 
 // The group of places a struct expression designates, when this body tracks
-// that object member by member and it is bound as a `bound` as it is. Nothing
-// when it designates no such object.
+// that object member by member and it is bound as a `bound`, as it is or as a
+// base of its class. Nothing when it designates no such object.
 [[nodiscard]] std::optional<ArgumentGroup> argument_group(CXCursor argument, CXType bound, const Locals& state,
                                                           const Frame& frame);
 

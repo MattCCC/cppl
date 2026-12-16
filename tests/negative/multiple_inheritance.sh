@@ -14,11 +14,10 @@
 # taken to read the first, and a member of a class declaring a virtual function
 # taken for another base's. So is every use the model does not follow: a class
 # that is a base both virtually and otherwise, a virtual base's
-# mem-initializer, a second base a callee may write, a class declaring a
-# virtual function with a virtual base, and a copy of a second base. Each must
-# fail for its own reason, stated where it was
-# written, with no other error, and none may be described as proven. The
-# accepted half is driven by `e2e/multiple_inheritance.sh`.
+# mem-initializer, and a class declaring a virtual function with a virtual
+# base. Each must fail for its own reason, stated where it was written, with no
+# other error, and none may be described as proven. The accepted half is driven
+# by `e2e/multiple_inheritance.sh`.
 set -euo pipefail
 
 CPPL="$1"
@@ -88,11 +87,12 @@ refuse multiple_inheritance_claims \
     "$claims:167:5: error [kernel-rejection]: return path 'dispatched path 1' does not satisfy its contract"
 
 # SPEC: CLASS-015, CONSTRUCT-150, CONSTRUCT-151, CONTRACT-011
-# Every use of multiple and virtual inheritance the model does not follow.
+# Every use of multiple and virtual inheritance the model does not follow, and a
+# second base written and copied, each taken for the first.
 refused=multiple_inheritance_refused.cpp
 refuse multiple_inheritance_refused \
     "$refused:24:19: error [unsupported-semantics]: verified function 'mixed' $body: 'const Mixed' $undecomposed: its base 'Root' is a base subobject of it more than once, so a member of it names no one member (SPEC.md CLASS-015)" \
     "$refused:46:23: error [unsupported-semantics]: verified constructor 'Started::Started' is not verified by this implementation: it initializes virtual base 'Left' in its mem-initializers, and the construction of a virtual base is not modeled (SPEC.md CONTRACT-011, CLASS-015)" \
-    "$refused:56:19: error [unsupported-semantics]: verified function 'written' $body: 'set_spare' may write the derived object handed to it as its base 'Right', and the post-state of a base subobject is not modeled (SPEC.md CLASS-015)" \
+    "$refused:60:5: error [kernel-rejection]: return path 'written path 1' does not satisfy its contract" \
     "$refused:69:19: error [unsupported-semantics]: verified function 'dispatched' $body: 'const Dispatched' $undecomposed: it has a virtual base and a virtual function, and the lifetime of such an object is not modeled (SPEC.md CLASS-015)" \
-    "$refused:75:19: error [unsupported-semantics]: verified function 'sliced' $body: copying 'const Right' from a value of type 'const Both' is not modeled"
+    "$refused:79:5: error [kernel-rejection]: return path 'sliced path 1' does not satisfy its contract"

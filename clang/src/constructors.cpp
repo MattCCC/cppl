@@ -66,7 +66,9 @@ bool holds_object_of(CXType outer, CXType record, unsigned depth) {
     if (type.kind != CXType_Record) {
         return false;
     }
-    const auto holds = [&](CXCursor part) { return holds_object_of(clang_getCursorType(part), record, depth + 1); };
+    const auto holds = [&](CXCursor part) {
+        return holds_object_of(clang_getCursorType(part), record, depth + 1);
+    };
     return std::ranges::any_of(bases_of(type), holds) || std::ranges::any_of(record_fields(type), holds);
 }
 
@@ -141,8 +143,8 @@ std::optional<std::string> untracked_members(CXType record, const std::string& o
         const auto type = clang_getCanonicalType(written);
         if (parts && type.kind == CXType_Record && provides_constructor(type) &&
             (parts->delegation || std::ranges::any_of(parts->members, [&](const MemberInitializer& init) {
-                return clang_equalCursors(init.field, field) && provided_construction(init.value).has_value();
-            })))
+                 return clang_equalCursors(init.field, field) && provided_construction(init.value).has_value();
+             })))
             continue;
         if (std::optional<std::string> untracked = untracked_type(written, name, depth)) {
             return untracked;
@@ -180,8 +182,8 @@ bool takes_parameter(CXType written, const std::vector<Selection::Refinement>& k
     if (source::may_write(passing)) {
         return false;
     }
-    const Type type = convert_type(reference ? reference_value_type(written) : written, 0, ReferenceModel::Opaque,
-                                   &known);
+    const Type type =
+        convert_type(reference ? reference_value_type(written) : written, 0, ReferenceModel::Opaque, &known);
     return type.kind == TypeKind::Int || type.kind == TypeKind::Bool || type.kind == TypeKind::Float ||
            aggregates::structural(type) ||
            (source::is_sum(type.representation.kind) && type.representation.rejection.empty());
@@ -215,9 +217,9 @@ CXChildVisitResult refuse_inside(CXCursor cursor, CXCursor, CXClientData data) {
         clang_CXXMethod_isStatic(callee) == 0) {
         const std::expected<CallObject, std::string> object = call_object(cursor, callee);
         if (!object.has_value() || (object->receiver && object->path.empty())) {
-            refused.reason =
-                std::string("it calls ") + (clang_CXXMethod_isVirtual(callee) != 0 ? "virtual" : "member") +
-                " function '" + qualified_name_of(callee) + "' on " + object_of + undefined;
+            refused.reason = std::string("it calls ") +
+                             (clang_CXXMethod_isVirtual(callee) != 0 ? "virtual" : "member") + " function '" +
+                             qualified_name_of(callee) + "' on " + object_of + undefined;
             return CXChildVisit_Break;
         }
     }
@@ -463,8 +465,7 @@ std::optional<std::string> destructor_refusal(CXCursor destructor) {
 }
 
 bool designates_apart(CXCursor parameter, CXType record) {
-    const CXType designated =
-        clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(parameter)));
+    const CXType designated = clang_getPointeeType(clang_getCanonicalType(clang_getCursorType(parameter)));
     return clang_Type_getSizeOf(designated) > 1 && !holds_object_of(designated, record, 0);
 }
 

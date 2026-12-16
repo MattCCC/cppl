@@ -734,7 +734,7 @@ struct BodyLowering {
     std::expected<ConstructionPlan, std::string> plan_construction(CXCursor definition, const Receiver& receiver,
                                                                    unsigned delegation_depth = 0);
     std::optional<Expr> lower_subobject_construction(const ConstructionPlan& plan, std::size_t step,
-                                                const std::vector<CXCursor>& statements, const Locals& locals);
+                                                     const std::vector<CXCursor>& statements, const Locals& locals);
     std::optional<Expr> lower_whole_member(const ConstructionPlan& plan, std::size_t step,
                                            const std::vector<CXCursor>& statements, const Locals& locals);
     [[nodiscard]] std::optional<std::string> default_initialized_member(const ConstructionPlan& plan,

@@ -1,9 +1,9 @@
 // SPEC: CLASS-015, CONSTRUCT-150, CONSTRUCT-151, CONTRACT-011
 // Uses of multiple and virtual inheritance this implementation does not model,
 // each refused by name where it is written: a class that is a base of another
-// both virtually and otherwise, a virtual base given a mem-initializer, a
-// second base a callee may write, a class with a virtual base declaring a
-// virtual function, and a copy of a second base.
+// both virtually and otherwise, a virtual base given a mem-initializer, and a
+// class with a virtual base declaring a virtual function. A second base a
+// callee writes and a copy of one are modeled, and each is claimed wrongly.
 
 struct Root {
     unsigned root;
@@ -54,7 +54,7 @@ verified void set_spare(Right& base, unsigned value)
 }
 
 verified unsigned written(Both& both)
-    ensures (result == both.spare)
+    ensures (result == both.right)
 {
     set_spare(both, 1u);
     return both.spare;
@@ -73,7 +73,7 @@ verified unsigned dispatched(const Dispatched& value)
 }
 
 verified unsigned sliced(const Both& both)
-    ensures (result == both.right)
+    ensures (result == both.left)
 {
     const Right right = both;
     return right.right;

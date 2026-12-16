@@ -407,6 +407,15 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             if (kind != CXCursor_CXXFunctionalCastExpr && upcast_operand(*operand).has_value()) {
                 return build_expression(*operand, signature, locals, depth + 1);
             }
+            // A cast to a class by value copies its operand, or the operand's
+            // base subobject of that class ([expr.static.cast]/4).
+            if (const CXCursor copy = strip_parens(*operand);
+                destination.kind == TypeKind::Value && same_modeled_value(destination, source) &&
+                clang_getCursorKind(copy) == CXCursor_CallExpr &&
+                clang_getCursorKind(clang_getCursorReferenced(copy)) == CXCursor_Constructor &&
+                aggregates::copied_operand(copy).has_value()) {
+                return build_expression(copy, signature, locals, depth + 1);
+            }
             // Clang puts the conversion a cast to or from `bool` performs in an
             // implicit node beneath it, so a cast to `bool` reads a `bool`.
             if (destination.kind == TypeKind::Bool && source.kind == TypeKind::Bool) {

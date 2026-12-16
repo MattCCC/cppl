@@ -2318,7 +2318,11 @@ functions and constructors too, whose implicit object holds the base's members
 as places of its own; a derived object converts to a reference to any of its
 bases, implicitly at an argument or by a cast to the reference, as the value
 those members hold; and the shared base of a diamond is one subobject, so a
-write along one path is read along the other. An aggregate initializer gives
+write along one path is read along the other. A call handed a base may write
+its members and no others of the object, and a copy of a derived object into an
+object of a base's class, by initialization, assignment, argument or return,
+takes that base's members (`PROTOTYPE`; `fixtures/base_objects.cpp`,
+`e2e_base_objects`, `negative_base_objects`). An aggregate initializer gives
 each base its own braced element, in the order the bases are declared, and
 value-initializes a base it leaves out; a class with a virtual base, which is
 no aggregate, is value-initialized by `T x{}` and by `T()`, and copied. A
@@ -2333,11 +2337,11 @@ too, and designates that object or its subobject of that class; a
 virtual base, a base that is a template specialization, one that is a base subobject twice, virtually and
 otherwise included, two members of one name, an aggregate's base initialized without its
 own braces, a pointer to a base and a pointer cast, a
-copy of a base, a
-derived object handed as its base to a call that may write it, through a
-mutable reference to the base, by unsafe code or through another argument the
-alias model does not keep apart from it, since the callee's contract describes
-the base at the value the call leaves; a downcast of an object whose dynamic
+derived object handed as its base to unsafe code, which may write past that
+base; one this body follows as one value, because a member of it is refined as
+an object, handed as its base to a call that may write it; a copy of a base
+whose destructor the program provides, made for a by-value parameter; a
+downcast of an object whose dynamic
 type is not known to be the class cast to -- one reached through a reference
 or `this` that is of the base's class, one of a pointer, and one of a
 most-derived object of the base, whose behavior is undefined, refused wherever

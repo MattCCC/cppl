@@ -19,9 +19,10 @@ summary: >
   A downcast is modeled where the object beneath its upcasts is of the class
   cast to or derives from it, and refused by name where its dynamic type is not
   known or is not that class. Other bases, pointer upcasts and downcasts, a
-  dynamic_cast that tests a dynamic type, typeid, copies of a base and a base
-  handed to a call that may write it are refused. A base's member function runs
-  on the places of the base subobject.
+  dynamic_cast that tests a dynamic type and typeid are refused. A base's member
+  function runs on the places of the base subobject, a call handed a base writes
+  them and no others, and a copy of a derived object into a base's class takes
+  them.
 
 normative_sources:
   spec:
@@ -48,6 +49,7 @@ rule_families:
 # The rules this feature realizes, within that family and outside it.
 rules:
   - CLASS-015
+  - CLASS-021
   - CONSTRUCT-148
   - CONSTRUCT-149
   - CONSTRUCT-150
@@ -76,6 +78,8 @@ implementation:
     - clang/src/declarations.cpp
     - clang/src/value_initialization.cpp
     - clang/src/aggregate_values.cpp
+    - clang/src/aggregate_effects.cpp
+    - clang/src/write_scan.cpp
 
 interactions:
   - a chain of bases
@@ -88,6 +92,8 @@ interactions:
   - base members in contracts, `old` included
   - implicit and written conversions to a reference to the base at an argument
   - a base handed beside a write of the same call that cannot reach it
+  - bases written by a call, through a reference or a cast, in a loop, two of one object, and a shared virtual base
+  - a derived object initializing, assigned to, passed as and returned as an object of its base's class
   - aggregate initialization with the base's own braces
   - a default-initialized derived local
   - erasure with bases and casts unchanged
@@ -96,6 +102,7 @@ tests:
   positive:
     - tests/fixtures/base_conversion.cpp
     - tests/fixtures/multiple_inheritance.cpp
+    - tests/fixtures/base_objects.cpp
     - tests/fixtures/downcasts.cpp
     - tests/fixtures/subset/x148_base_class_conversion.cpp
     - tests/fixtures/subset/x149_downcast.cpp
@@ -104,11 +111,13 @@ tests:
   negative:
     - tests/negative/base_conversion.sh
     - tests/negative/multiple_inheritance.sh
+    - tests/negative/base_objects.sh
     - tests/negative/downcasts.sh
     - tests/fixtures/negative/base_conversion_bases.cpp
     - tests/fixtures/negative/base_conversion_uses.cpp
     - tests/fixtures/negative/multiple_inheritance_claims.cpp
     - tests/fixtures/negative/multiple_inheritance_refused.cpp
+    - tests/fixtures/negative/base_objects_claims.cpp
     - tests/fixtures/negative/downcasts_claims.cpp
     - tests/fixtures/negative/downcasts_refused.cpp
     - tests/fixtures/negative/twins/base_conversion.cpp
@@ -119,6 +128,7 @@ tests:
   end_to_end:
     - tests/e2e/base_conversion.sh
     - tests/e2e/multiple_inheritance.sh
+    - tests/e2e/base_objects.sh
     - tests/e2e/downcasts.sh
     - tests/e2e/safety_subset.sh
 
@@ -128,15 +138,15 @@ required_test_categories:
   - each claim about several bases, a virtual base and a downcast, made wrongly, refused
   - a downcast whose dynamic type is not known or is not the class cast to refused by name
   - a dynamic_cast that tests a dynamic type, and typeid, refused by name
-  - pointer upcasts and casts by value refused
+  - pointer upcasts refused, and a copy of a base claimed to hold another base's members refused
   - a base initialized without its own braces refused
   - a base member call claiming more than the base's contract refused
-  - a base handed to a call that may write it, by its own reference, by unsafe code or by an aliasing argument, refused
+  - a base handed to unsafe code, or of an object followed whole to a call that may write it, refused
+  - a base a call wrote claimed at its old value, and another member claimed written, refused
   - erasure with bases and casts unchanged
 
 completion_requires:
   - a base's member function is called on a derived object with its base subobject as its object
-  - a derived object is handed to a call that may write its base, which leaves the base subobject a post-state
   - a base mem-initializer constructs the base subobject
   - a polymorphic class with bases is decomposed, so a dynamic_cast tests its dynamic type and typeid names it
   - a pointer upcast and downcast designate the base subobject and the object holding it

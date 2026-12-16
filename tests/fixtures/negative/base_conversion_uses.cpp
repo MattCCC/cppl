@@ -1,13 +1,13 @@
-// SPEC: CLASS-015, CONSTRUCT-148
-// A derived object converts to a reference to its base, implicitly or by a
-// cast, and its base members are read and written through it, by a member
-// function of the derived class too. A pointer to the base, a copy of the
-// base, a base initialized without braces of its own, a call of a base's
-// member function on an object a pointer designates, a base its callee may
-// write, through a mutable reference or by unsafe code, and a base a write of
-// the same call may reach are not modeled: the callee's contract describes the
-// base at the value it leaves. A base's member function called on a named
-// object is, and `base_call` claims the wrong member of it.
+// SPEC: CLASS-015, CLASS-021, CONSTRUCT-148
+// A derived object converts to its base, by reference or by value, and a callee
+// handed the base writes its members alone. `base_call`, `value_cast`,
+// `written` and `aliased` each claim the wrong value of one.
+//
+// A pointer to the base, a base initialized without braces of its own, a call
+// of a base's member function on an object a pointer designates, a base handed
+// to unsafe code, which may write the rest of the object, and a base of an
+// object followed whole, because one of its members is refined as an object,
+// are refused.
 struct Plain {
     unsigned tag;
 
@@ -50,7 +50,7 @@ verified unsigned pointer_cast(const Extended& extended)
 }
 
 verified unsigned value_cast(const Extended& extended)
-    ensures (result == extended.tag)
+    ensures (result == extended.extra)
 {
     return ((Plain)extended).tag;
 }
@@ -69,7 +69,7 @@ verified unsigned base_call(const Extended& extended)
 }
 
 verified unsigned written(Extended& extended)
-    ensures (result == 5u)
+    ensures (result == 4u)
 {
     set_tag(extended, 5u);
     return extended.tag;
@@ -110,6 +110,35 @@ verified unsigned pointer_call(const Extended* extended)
     ensures (result == (*extended).tag)
 {
     return (*extended).get();
+}
+
+struct Range {
+    unsigned low;
+    unsigned high;
+};
+
+type Ordered = Range where (self.low <= self.high);
+
+struct Marked : Plain {
+    Ordered range;
+};
+
+verified void copy_tag(const Plain& plain, unsigned& out)
+    ensures (out == old(plain.tag))
+{
+    out = plain.tag;
+}
+
+verified void beside(const Marked& marked, unsigned& out)
+    ensures (out == old(marked.tag))
+{
+    copy_tag(marked, out);
+}
+
+verified void marked_whole(Marked& marked)
+    ensures (marked.tag == 5u)
+{
+    set_tag(marked, 5u);
 }
 
 int main() {

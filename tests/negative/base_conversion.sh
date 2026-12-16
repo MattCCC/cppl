@@ -6,10 +6,10 @@
 # subobject of the class once, provides no copy constructor, and shares no
 # member name with the class's other members. Each program here derives
 # otherwise, uses a derived object in a way that model does not follow -- a
-# pointer to the base, a copy of the base, a base initialized without braces of
-# its own, a base's member function called through a pointer, a base its callee
-# may write and a base a write of the same call may reach -- or claims a base's
-# member where the derived class's own is meant.
+# pointer to the base, a base initialized without braces of its own, a base's
+# member function called through a pointer, a base handed to unsafe code and a
+# base of an object followed whole -- or claims a base's member where the
+# derived class's own is meant, or the value it held before a call wrote it.
 # Each must fail for its own reason, stated where it was written, and none may
 # be described as proven. The accepted halves are `fixtures/base_conversion.cpp`
 # and `fixtures/multiple_inheritance.cpp`, driven by `e2e/base_conversion.sh`
@@ -70,21 +70,21 @@ refuse base_conversion_bases \
     "base_conversion_bases.cpp:82:5: error [kernel-rejection]: return path 'built path 1' does not satisfy its contract" \
     "base_conversion_bases.cpp:95:19: error [unsupported-semantics]: verified function 'copied' $body: 'const FromCopied' $undecomposed: its base 'Copied' declares a constructor, destructor or member template whose lifetime or instantiation semantics are not modeled through a base (SPEC.md CLASS-015)"
 
-# SPEC: CLASS-015, CONSTRUCT-148
-# A pointer to the base, a copy of it, a base initialized without braces of its
-# own, a base's member function called through a pointer, a base a callee may
-# write, through a mutable reference or by unsafe code, and a base a write of
-# the same call may reach are refused: the callee's contract describes the base
-# at the value the call leaves, which no place states. A member function of the
-# derived class, and one of the base called on a named object, read the base's
-# members as the object's own, so a false claim about one is refused.
+# SPEC: CLASS-015, CLASS-021, CONSTRUCT-148
+# A pointer to the base, a base initialized without braces of its own, a base's
+# member function called through a pointer, a base handed to unsafe code and a
+# base of an object followed whole are refused. A copy of the base, a base a
+# callee writes, and one a write of the same call reaches hold the values the
+# object's own members do, so a false claim about one is refused.
 refuse base_conversion_uses \
     "base_conversion_uses.cpp:38:19: error [unsupported-semantics]: verified function 'through_pointer' $body: local 'pointer' has type 'const Plain *', which is not modeled" \
     "base_conversion_uses.cpp:46:19: error [unsupported-semantics]: verified function 'pointer_cast' $body: an explicit conversion from 'const Plain *' to 'const Plain *' is not modeled" \
-    "base_conversion_uses.cpp:52:19: error [unsupported-semantics]: verified function 'value_cast' $body: an explicit conversion from 'Plain' to 'Plain' is not modeled" \
+    "base_conversion_uses.cpp:55:5: error [kernel-rejection]: return path 'value_cast path 1' does not satisfy its contract" \
     "base_conversion_uses.cpp:58:19: error [unsupported-semantics]: verified function 'elided' $body: local 'extended' of type 'Extended' initializes its base 'Plain' without braces of its own, and an initializer that leaves out a base's braces is not modeled" \
     "base_conversion_uses.cpp:68:5: error [kernel-rejection]: return path 'base_call path 1' does not satisfy its contract" \
-    "base_conversion_uses.cpp:71:19: error [unsupported-semantics]: verified function 'written' $body: 'set_tag' may write the derived object handed to it as its base 'Plain', and the post-state of a base subobject is not modeled (SPEC.md CLASS-015)" \
-    "base_conversion_uses.cpp:85:19: error [unsupported-semantics]: verified function 'aliased' $body: 'read_after' reads 'extended' as its base 'Plain', and a write the call makes may reach it; the post-state of a base subobject is not modeled (SPEC.md CLASS-015)" \
-    "base_conversion_uses.cpp:101:19: error [unsupported-semantics]: verified function 'unsafe_read' $body: 'overwritten' may write the derived object handed to it as its base 'Plain', and the post-state of a base subobject is not modeled (SPEC.md CLASS-015)" \
-    "base_conversion_uses.cpp:108:19: error [unsupported-semantics]: verified function 'pointer_call' $body: this call converts its object to a base class, whose place in the object is not modeled: the object is reached through a pointer, whose capability is stated for its own type only (SPEC.md CLASS-015)"
+    "base_conversion_uses.cpp:75:5: error [kernel-rejection]: return path 'written path 1' does not satisfy its contract" \
+    "base_conversion_uses.cpp:89:12: error [kernel-rejection]: return path 'aliased path 1' does not satisfy its contract" \
+    "base_conversion_uses.cpp:101:19: error [unsupported-semantics]: verified function 'unsafe_read' $body: 'overwritten' has unsafe code that may write the derived object handed to it as its base 'Plain' beyond that base, which is not modeled (SPEC.md CLASS-015)" \
+    "base_conversion_uses.cpp:108:19: error [unsupported-semantics]: verified function 'pointer_call' $body: this call converts its object to a base class, whose place in the object is not modeled: the object is reached through a pointer, whose capability is stated for its own type only (SPEC.md CLASS-015)" \
+    "base_conversion_uses.cpp:132:15: error [unsupported-semantics]: verified function 'beside' $body: 'copy_tag' reads 'marked' as its base 'Plain', and a write the call makes may reach it; the post-state of a base subobject is not modeled (SPEC.md CLASS-015)" \
+    "base_conversion_uses.cpp:138:15: error [unsupported-semantics]: verified function 'marked_whole' $body: 'set_tag' may write the derived object handed to it as its base 'Plain', which this body does not track member by member (SPEC.md CLASS-015)"

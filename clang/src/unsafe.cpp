@@ -156,18 +156,76 @@ std::optional<std::string> collect_exits(CXCursor cursor, CXCursor block, unsign
     return std::nullopt;
 }
 
+bool is_cast(CXCursorKind kind) {
+    return kind == CXCursor_CXXStaticCastExpr || kind == CXCursor_CXXConstCastExpr ||
+           kind == CXCursor_CXXReinterpretCastExpr || kind == CXCursor_CXXDynamicCastExpr ||
+           kind == CXCursor_CStyleCastExpr || kind == CXCursor_CXXFunctionalCastExpr;
+}
+
+std::vector<CXCursor> operands_of(CXCursor expression) {
+    std::vector<CXCursor> operands = children_of(expression);
+    std::erase_if(operands, [](CXCursor child) { return clang_isExpression(clang_getCursorKind(child)) == 0; });
+    return operands;
+}
+
 // Whether `cursor` names storage of `declaration`: the declaration itself, or a
-// member or an element of it, parentheses and value-preserving conversions
-// aside. A dereference names what a pointer designates rather than the
-// pointer's own storage, so it is not storage of the pointer.
+// member or an element of it, parentheses, casts and value-preserving
+// conversions aside. A dereference names what a pointer designates rather than
+// the pointer's own storage, so it is not storage of the pointer.
 //
 // A member is part of its object, so writing one changes what the object holds.
 // Asking only whether the declaration is named directly would miss `s.x = 5`,
 // and an unsafe block writing a member of a parameter this body does not track
-// would leave a stale value standing after it (SPEC.md UNSAFE-005).
-bool rooted_in(CXCursor cursor, CXCursor declaration) {
-    const auto access = resolve_access(strip_parens(cursor));
-    return access.has_value() && !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;
+// would leave a stale value standing after it (SPEC.md UNSAFE-005). A place the
+// model does not follow, one named through a cast or chosen by a condition, is
+// still storage of the object it is named through.
+bool rooted_in(CXCursor cursor, CXCursor declaration, unsigned depth = 0) {
+    if (depth > kMaxExpressionDepth) {
+        return true;
+    }
+    cursor = strip_parens(cursor);
+    if (const auto access = resolve_access(cursor)) {
+        return !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;
+    }
+    const std::vector<CXCursor> operands = operands_of(cursor);
+    if (operands.empty()) {
+        return false;
+    }
+    const CXCursorKind kind = clang_getCursorKind(cursor);
+    if (kind == CXCursor_MemberRefExpr || kind == CXCursor_ArraySubscriptExpr) {
+        const CXCursor object = strip_parens(operands.front());
+        return clang_getCanonicalType(clang_getCursorType(object)).kind != CXType_Pointer &&
+               rooted_in(object, declaration, depth + 1);
+    }
+    if (kind == CXCursor_ConditionalOperator) {
+        return std::ranges::any_of(operands,
+                                   [&](CXCursor operand) { return rooted_in(operand, declaration, depth + 1); });
+    }
+    const bool comma =
+        kind == CXCursor_BinaryOperator && clang_getCursorBinaryOperatorKind(cursor) == CXBinaryOperator_Comma;
+    return (is_cast(kind) || comma) && rooted_in(operands.back(), declaration, depth + 1);
+}
+
+// Whether code in `root` casts a `const` away, after which a `const` access
+// path the code holds is none that only reads (TRUST.md TCB-UNSAFE-004).
+bool casts_away_const(CXCursor root, unsigned depth = 0) {
+    if (depth > kMaxExpressionDepth) {
+        return true;
+    }
+    if (is_cast(clang_getCursorKind(root))) {
+        if (const std::vector<CXCursor> operands = operands_of(root); !operands.empty()) {
+            CXType given = clang_getCanonicalType(clang_getCursorType(operands.back()));
+            CXType made = clang_getCanonicalType(clang_getCursorType(root));
+            if (given.kind == CXType_Pointer && made.kind == CXType_Pointer) {
+                given = clang_getPointeeType(given);
+                made = clang_getPointeeType(made);
+            }
+            if (clang_isConstQualifiedType(given) != 0 && clang_isConstQualifiedType(made) == 0) {
+                return true;
+            }
+        }
+    }
+    return std::ranges::any_of(children_of(root), [&](CXCursor child) { return casts_away_const(child, depth + 1); });
 }
 
 // Whether `call` runs member function `callee` written as an operator -- `s =
@@ -350,15 +408,18 @@ std::unordered_set<unsigned> named_declarations(CXCursor root) {
     return named;
 }
 
-// Whether code in `root` may change what `declaration` itself holds, now or
-// later: by writing it or a member or element of it, by taking the address of
-// any of those, by binding a reference to one that is not const, by calling a
-// member function on it, or by capturing it in a lambda. Reading it, passing it
-// by value and reaching what it points to leave it as it was.
-bool may_rebind(CXCursor root, CXCursor declaration, unsigned depth) {
+namespace {
+
+// `casting` states that the code casts a `const` away, so a `const` reference
+// it binds may be written through as well.
+bool rebinds(CXCursor root, CXCursor declaration, UnsafeEffects* effects, bool casting, unsigned depth) {
     if (depth > kMaxExpressionDepth) {
         return true;
     }
+    const auto writable = [&](CXCursor reference) {
+        const source::ParameterPassing passing = passing_of(clang_getCursorType(reference));
+        return source::may_write(passing) || (casting && source::aliases_storage(passing));
+    };
     const CXCursorKind kind = clang_getCursorKind(root);
     const std::vector<CXCursor> children = children_of(root);
     if (kind == CXCursor_LambdaExpr) {
@@ -377,12 +438,21 @@ bool may_rebind(CXCursor root, CXCursor declaration, unsigned depth) {
             return true;
         }
     }
-    if (kind == CXCursor_VarDecl && source::aliases_storage(passing_of(clang_getCursorType(root))) &&
-        passing_of(clang_getCursorType(root)) != source::ParameterPassing::ConstReference) {
+    if ((kind == CXCursor_VarDecl || is_decomposition(root)) && writable(root)) {
         const CXCursor initializer = clang_Cursor_getVarDeclInitializer(root);
         if (clang_Cursor_isNull(initializer) == 0 && rooted_in(initializer, declaration)) {
             return true;
         }
+    }
+    // The elements a range `for` names by reference are those of its range.
+    if (kind == CXCursor_CXXForRangeStmt &&
+        std::ranges::any_of(children,
+                            [&](CXCursor child) {
+                                return (clang_getCursorKind(child) == CXCursor_VarDecl || is_decomposition(child)) &&
+                                       writable(child);
+                            }) &&
+        std::ranges::any_of(operands_of(root), [&](CXCursor range) { return rooted_in(range, declaration); })) {
+        return true;
     }
     if (kind == CXCursor_CallExpr) {
         const CXCursor callee = clang_getCursorReferenced(root);
@@ -392,11 +462,18 @@ bool may_rebind(CXCursor root, CXCursor declaration, unsigned depth) {
         const bool as_operator = called_as_operator(root, callee);
         const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;
         const int count = clang_Cursor_getNumArguments(root) - skipped;
+        const bool opaque = writes_unsafely(effects, callee);
+        // A call through a pointer names no function whose parameters say how
+        // its arguments are passed.
+        const bool unresolved = clang_Cursor_getNumArguments(callee) < 0;
         for (int index = 0; index >= 0 && index < count; ++index) {
             const CXCursor argument = clang_Cursor_getArgument(root, static_cast<unsigned>(index + skipped));
+            const auto position = static_cast<std::size_t>(index);
             const bool by_reference =
-                static_cast<std::size_t>(index) < parameters.size() &&
-                source::may_write(passing_of(clang_getCursorType(parameters[static_cast<std::size_t>(index)])));
+                unresolved ||
+                (position < parameters.size() &&
+                 (writable(parameters[position]) ||
+                  (opaque && source::aliases_storage(passing_of(clang_getCursorType(parameters[position]))))));
             if (by_reference && rooted_in(argument, declaration)) {
                 return true;
             }
@@ -418,7 +495,19 @@ bool may_rebind(CXCursor root, CXCursor declaration, unsigned depth) {
             }
         }
     }
-    return std::ranges::any_of(children, [&](CXCursor child) { return may_rebind(child, declaration, depth + 1); });
+    return std::ranges::any_of(
+        children, [&](CXCursor child) { return rebinds(child, declaration, effects, casting, depth + 1); });
+}
+
+} // namespace
+
+// Whether code in `root` may change what `declaration` itself holds, now or
+// later: by writing it or a member or element of it, by taking the address of
+// any of those, by binding a reference to one that may be written through, by
+// calling a member function on it, or by capturing it in a lambda. Reading it,
+// passing it by value and reaching what it points to leave it as it was.
+bool may_rebind(CXCursor root, CXCursor declaration, UnsafeEffects* effects) {
+    return rebinds(root, declaration, effects, casts_away_const(root), 0);
 }
 
 // The places an unsafe block could have written: a pointee, the storage a
