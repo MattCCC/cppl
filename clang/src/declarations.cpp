@@ -12,6 +12,7 @@
 #include "places.hpp"
 #include "refinements.hpp"
 #include "sequences.hpp"
+#include "statements.hpp"
 #include "static_storage.hpp"
 #include "types.hpp"
 
@@ -467,8 +468,9 @@ std::optional<Expr> BodyLowering::lower_object(CXCursor declaration, const std::
     // A local initialized from a whole value of its type -- a copy or a
     // move of another object, or a call's result -- takes each member from
     // that value rather than from an initializer per member (TRUST.md
-    // TCB-AGGREGATE-001).
-    const CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
+    // TCB-AGGREGATE-001). One a condition selects is the arm this route takes
+    // (selected_objects.cpp).
+    const CXCursor initializer = given_object(clang_Cursor_getVarDeclInitializer(declaration), chosen_arms);
     // A constructor the program provides initializes the local by its call
     // (SPEC.md CONTRACT-011).
     if (const std::optional<CXCursor> construction = provided_construction(initializer)) {

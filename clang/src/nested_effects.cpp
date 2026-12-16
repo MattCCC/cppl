@@ -929,12 +929,13 @@ std::optional<std::vector<EffectEvent>> BodyLowering::nested_effects(CXCursor st
                 continue;
             }
             initializers.push_back(initializer);
-            if (const std::optional<CXCursor> construction = provided_construction(initializer)) {
+            if (const std::optional<CXCursor> construction =
+                    provided_construction(given_object(initializer, chosen_arms))) {
                 walk.declared.push_back(*construction);
             }
         }
         if (initializers.size() == 1) {
-            walk.whole = unwrapped(aggregates::copied_value(initializers.front()));
+            walk.whole = unwrapped(aggregates::copied_value(given_object(initializers.front(), chosen_arms)));
         }
         for (const CXCursor initializer : initializers) {
             walk.visit(initializer, Use::Value, Evaluation::Always, false, 0);
@@ -950,7 +951,7 @@ std::optional<std::vector<EffectEvent>> BodyLowering::nested_effects(CXCursor st
             result == CXType_RValueReference) {
             return std::vector<EffectEvent>{};
         }
-        walk.whole = unwrapped(aggregates::copied_value(parts.front()));
+        walk.whole = unwrapped(aggregates::copied_value(given_object(parts.front(), chosen_arms)));
         walk.visit(parts.front(), Use::Value, Evaluation::Always, false, 0);
     } else if (clang_getCursorKind(unwrapped(statement)) == CXCursor_CXXThrowExpr) {
         // The value thrown initializes the exception object ([except.throw]).

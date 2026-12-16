@@ -291,11 +291,38 @@ verified Reading make_reading() ensures (true) { Reading r{1u, 2.0}; return r; }
 verified unsigned f() ensures (true) { Reading r = make_reading(); return r.raw; }
 CPP
 
-refuse conditional_between_two_structs "from a conditional expression choosing between two values of type 'Config'" <<'CPP'
+refuse conditional_between_two_structs "return path 'f path" <<'CPP'
 verified Config made(unsigned l) ensures (result.limit == l) { Config c{l, 1u}; return c; }
-verified unsigned f(const Config& a, bool first) ensures (true) {
+verified unsigned f(const Config& a, bool first) ensures (result == a.limit) {
     Config d = first ? a : made(1u);
     return d.limit;
+}
+CPP
+
+refuse conditional_call_unmet "call-site precondition for 'f -> made' is not proven" <<'CPP'
+verified Config made(unsigned l) expects (l < 8u) ensures (result.limit == l) { Config c{l, 1u}; return c; }
+verified Config f(unsigned x) ensures (true) {
+    return x < 8u ? Config{0u, 1u} : made(x);
+}
+CPP
+
+refuse conditional_assigned_other "return path 'f path" <<'CPP'
+verified unsigned f(const Config& a, unsigned x) ensures (result == a.limit) {
+    Config d{0u, 1u};
+    d = x == 0u ? a : Config{x, 1u};
+    return d.limit;
+}
+CPP
+
+refuse conditional_copy_runs_code "the copy constructor of 'Counted' is user-provided" <<'CPP'
+struct Counted {
+    unsigned value;
+    explicit Counted(unsigned v) : value(v) {}
+    Counted(const Counted& other) : value(other.value + 1u) {}
+};
+verified unsigned f(const Counted& a, const Counted& b, bool first) ensures (true) {
+    const Counted c = first ? a : b;
+    return c.value;
 }
 CPP
 

@@ -1,5 +1,6 @@
 #include "statements.hpp"
 
+#include "aggregate_values.hpp"
 #include "cppl/clang/ast.hpp"
 #include "places.hpp"
 
@@ -395,12 +396,35 @@ std::optional<SelectedValue> first_reading(CXCursor cursor, const std::vector<Ch
     return std::nullopt;
 }
 
+// The whole value of a class or an array `statement` initializes its one local
+// from, assigns or returns, where it does one of them. A reference is bound to
+// an object rather than initialized from its value.
+std::optional<CXCursor> whole_object(CXCursor statement, const std::vector<CXCursor>& parts) {
+    const CXCursorKind kind = clang_getCursorKind(statement);
+    if (kind == CXCursor_DeclStmt && parts.size() == 1 && clang_getCursorKind(parts.front()) == CXCursor_VarDecl) {
+        const CXTypeKind declared = clang_getCanonicalType(clang_getCursorType(parts.front())).kind;
+        if (declared != CXType_LValueReference && declared != CXType_RValueReference) {
+            return clang_Cursor_getVarDeclInitializer(parts.front());
+        }
+    } else if (kind == CXCursor_CallExpr && aggregates::assigns_whole(statement)) {
+        return bridge::designated_object(clang_Cursor_getArgument(statement, 1));
+    } else if (kind == CXCursor_ReturnStmt && parts.size() == 1) {
+        return parts.front();
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 std::optional<SelectedValue> selected_reading(CXCursor statement, const std::vector<ChosenArm>& chosen) {
     std::optional<CXCursor> value;
     const CXCursorKind kind = clang_getCursorKind(statement);
     const std::vector<CXCursor> parts = children_of(statement);
+    if (const std::optional<CXCursor> object = whole_object(statement, parts)) {
+        if (std::optional<SelectedValue> selected = selected_object(given_object(*object, chosen))) {
+            return selected;
+        }
+    }
     if (kind == CXCursor_DeclStmt && parts.size() == 1 && clang_getCursorKind(parts.front()) == CXCursor_VarDecl &&
         clang_Cursor_isNull(clang_Cursor_getVarDeclInitializer(parts.front())) == 0) {
         value = clang_Cursor_getVarDeclInitializer(parts.front());
