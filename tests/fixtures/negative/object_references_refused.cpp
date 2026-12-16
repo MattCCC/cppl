@@ -1,6 +1,6 @@
 // Every way a reference local to an object is bound that this implementation
 // does not follow, one function each, refused by name (SPEC.md 12.9): an object
-// chosen by a condition; a pointee in a refined object or without a capability;
+// chosen by a condition; a pointee without the capability to read it;
 // a base subobject; storage the function does not own; a refinement only the
 // reference states; the reference itself; a copy of the object a lambda
 // captures; a write through one name unsequenced with a read through the other;
@@ -31,12 +31,12 @@ verified unsigned chosen(bool first)
 }
 
 verified unsigned refined_pointee(Ordered* p)
-    expects (readable(p) && writable(p))
+    expects (writable(p))
     ensures (result == 5u)
 {
     Pair& pair = *p;
     pair.a = 5u;
-    return pair.a;
+    return 5u;
 }
 
 verified unsigned pointed(const Pair* p)

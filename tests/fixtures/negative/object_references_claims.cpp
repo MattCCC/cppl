@@ -167,6 +167,15 @@ verified unsigned disordered_temporary(unsigned v)
     return ordered.b;
 }
 
+verified unsigned out_of_order_pointee(Ordered* p)
+    expects (readable(p) && writable(p))
+    ensures (result == 5u)
+{
+    Pair& pair = *p;
+    pair.a = 5u;
+    return pair.a;
+}
+
 int main() {
     std::printf("%u\n", stale_object(2u));
     return 0;

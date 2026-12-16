@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <clang-c/Index.h>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <limits>
 #include <optional>
@@ -244,7 +245,9 @@ std::vector<std::size_t> BodyLowering::invalidate_aliases(std::size_t storage, L
             continue;
         }
         if (Local& reached = state[index]; may_alias(target, reached)) {
+            const std::uint32_t before = reached.version;
             reached.version = next_version++;
+            settle_reached({&target}, reached, before);
             // A container reached this way has a new storage generation
             // too, and a view of it formed before is stale (STDMODEL-015).
             if (reached.sequence.has_value()) {
@@ -273,7 +276,9 @@ std::vector<std::size_t> BodyLowering::invalidate_pointee_aliases(Locals& state,
             continue;
         }
         if (Local& reached = state[index]; may_alias(pointee, reached)) {
+            const std::uint32_t before = reached.version;
             reached.version = next_version++;
+            settle_reached({}, reached, before);
             if (reached.sequence.has_value()) {
                 reached.sequence->invalidated = "a call that may write through a pointer designating it";
             }

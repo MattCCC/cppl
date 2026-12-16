@@ -107,6 +107,12 @@ Expr BodyLowering::bind_formed_derefs(Expr body, CXCursor at) {
         if (!entry.bound_only) {
             Locals one{entry};
             body = unknown(one, 0, std::move(body), at, confined_element(entry));
+            // The value an element's places hold the members of stands before
+            // the first of them (refined_objects.cpp).
+            if (const auto whole = held_elements.find(entry.version); whole != held_elements.end()) {
+                one.front() = whole->second;
+                body = unknown(one, 0, std::move(body), at, confined_element(whole->second));
+            }
         }
         // A symbolic element owes `index < extent` of each of its indices where
         // it was formed. The bounds wrap the binding, so the obligations stand
@@ -277,6 +283,7 @@ Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
         std::uint32_t version = 0;
         Expr value;
         std::string spelling;
+        Type declared = {};
     };
     std::vector<AssembledState> assembled_states;
     for (std::size_t index = 0; index < parameters.size(); ++index) {
@@ -318,6 +325,31 @@ Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
             state.operands.push_back(std::move(input));
         }
     }
+    // A caller supposes of the object a reference parameter designates the
+    // refinement its type states of it whole, which each write owed. One no
+    // route owed by here is owed where the function returns (SPEC.md
+    // REFINE-062, REFINEOBL-002).
+    const auto pending = unowed_objects(locals);
+    if (!pending) {
+        return unsupported_expression(at, pending.error());
+    }
+    for (const ObjectLevel& level : *pending) {
+        if (!level.pointee.has_value() &&
+            (clang_getCursorKind(level.declaration) != CXCursor_ParmDecl ||
+             !source::aliases_storage(passing_of(clang_getCursorType(level.declaration))))) {
+            continue;
+        }
+        Expr whole = level.pointee.has_value()
+                         ? pointee_at(locals, level, at)
+                         : aggregates::object_at(locals, frame_of(signature), level.declaration, level.path, level.type,
+                                                 at, level.terms);
+        if (std::holds_alternative<Unsupported>(whole.node)) {
+            return whole;
+        }
+        assembled_states.push_back(AssembledState{
+            next_version++, std::move(whole),
+            "the post-state of '" + take(clang_getCursorSpelling(level.declaration)) + "'", level.type});
+    }
     Expr result;
     result.type = result_type;
     result.location = clang_Cursor_isNull(at) ? completion_location : presumed_location(clang_getCursorLocation(at));
@@ -329,7 +361,7 @@ Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
     const auto where = result.location;
     for (AssembledState& assembled : std::ranges::reverse_view(assembled_states)) {
         result = bind(assembled.version, anonymous_place(assembled.spelling), std::move(assembled.value),
-                      std::move(result), at, {});
+                      std::move(result), at, std::move(assembled.declared));
         result.location = where;
     }
     for (const std::size_t local : std::ranges::reverse_view(unestablished)) {
@@ -792,11 +824,12 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         // other reference, so a write to one member leaves the others, and a
         // member call or a call handed the object takes each leaf's effect. A
         // normal return hands back the value its leaves assemble (TRUST.md
-        // TCB-AGGREGATE-003). An object whose own type, or a nested member's,
-        // states a refinement keeps one place: its predicate is charged of the
-        // whole, which leaf-by-leaf writes would never be.
+        // TCB-AGGREGATE-003). A refinement its own type, or a nested member's,
+        // states of a whole object holds where the function is entered, and is
+        // owed of what each write that may reach the object leaves
+        // (refined_objects.cpp).
         if (source::aliases_storage(parameter.passing) && parameter.type.kind == TypeKind::Value &&
-            aggregates::structural(parameter.type) && !refines_an_object(parameter.type)) {
+            aggregates::structural(parameter.type)) {
             std::vector<BodyLowering::AggregateLeaf> leaves;
             const std::string name = take(clang_getCursorSpelling(parameters[index]));
             if (!lowering.collect_type_leaves(parameter.type, name, {}, leaves)) {
@@ -808,6 +841,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                     member.external = true;
                     candidates.push_back(std::move(member));
                 }
+                lowering.register_refined_object(parameters[index], parameter.type);
                 continue;
             }
         }

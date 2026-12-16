@@ -255,6 +255,7 @@ covered	object_references.cpp	negative/object_references_claims.cpp	negative/obj
 covered	selected_elements.cpp	negative/selected_elements_claims.cpp	negative/selected_elements.sh	-	-
 covered	selected_references.cpp	negative/selected_references_claims.cpp	negative/selected_references.sh	-	-
 covered	range_elements.cpp	negative/range_elements_claims.cpp	negative/range_elements.sh	-	-
+covered	refined_references.cpp	negative/refined_references_claims.cpp	negative/refined_references.sh	-	-
 covered	head_initializers.cpp	negative/head_initializers_claims.cpp	negative/head_initializers.sh	-	-
 covered	downcasts.cpp	negative/downcasts_claims.cpp	negative/downcasts.sh	-	-
 twin	shared_headers/half.cpp	negative/twins/shared_headers_half.cpp	error \[kernel-rejection\]: return path 'half path [0-9]+' does not satisfy its contract	-	-

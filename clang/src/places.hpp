@@ -170,6 +170,17 @@ struct Local {
     // until a route settles it, so a place none settled is owed.
     std::optional<std::uint32_t> refinement_owed = std::nullopt;
 
+    // The version a write through an element selected at a term left this leaf
+    // of the same array at, where it was owed before: the element this leaf lies
+    // in is then the one written, which owes its refinement where it was
+    // written, or unchanged. So the objects at least `steps` steps into the
+    // path owe nothing more, and what encloses the array does.
+    struct ElementOwed {
+        std::uint32_t version = 0;
+        std::size_t steps = 0;
+    };
+    std::optional<ElementOwed> owed_at_element = std::nullopt;
+
     // The root of a modeled sequence (RFC 0020 §3): the entry whose versions
     // carry a vector's, a string's or a span's abstract value, its length. The
     // version of a root is the storage generation of what it owns or views

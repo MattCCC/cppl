@@ -285,13 +285,16 @@ struct BodyLowering {
     // body carries: loop clauses, contradiction blocks, instantiation markers.
     std::string invariant_prefix;
     const std::vector<Selection::Refinement>* refinements = nullptr;
-    // Each local and by-value parameter whose type, or a member's at some
-    // depth, states a refinement over a whole object rather than over one
-    // scalar, with that type and its refinements, and the statement being
-    // lowered, where what it wrote owes them (refined_objects.cpp).
+    // Each local, parameter and implicit object, and each object a pointer
+    // parameter designates that the body writes a part of, whose type, or a
+    // member's at some depth, states a refinement over a whole object rather
+    // than over one scalar, with that type and its refinements, and the
+    // statement being lowered, where what it wrote owes them
+    // (refined_objects.cpp, refined_pointees.cpp).
     struct RefinedObject {
         CXCursor declaration = clang_getNullCursor();
         Type type;
+        bool pointee = false; // what the pointer `declaration` designates
     };
     std::vector<RefinedObject> refined_objects;
     CXCursor current_statement = clang_getNullCursor();
@@ -533,7 +536,6 @@ struct BodyLowering {
                                                 Capability::Kind required, const std::vector<Expr>& terms);
     std::optional<PointeeBounds> reach_pointee(const ResolvedAccess& access, Capability::Kind required,
                                                const std::vector<Expr>& terms);
-    [[nodiscard]] std::optional<std::string> refined_pointee(CXCursor pointer) const;
     [[nodiscard]] std::uint64_t tracked_extent(const Locals& state, CXCursor declaration,
                                                const std::vector<PlaceStep>& path, std::size_t step) const;
     std::optional<std::size_t> resolve_symbolic_element(Locals& state, const ResolvedAccess& access);
@@ -770,9 +772,35 @@ struct BodyLowering {
         CXCursor declaration = clang_getNullCursor();
         std::vector<PlaceStep> path;
         Type type;
+        std::vector<Expr> terms; // what the steps of `path` that select at a term select at
+        // For an object a pointer designates, the pointer and its version.
+        std::optional<std::pair<std::size_t, std::uint32_t>> pointee = std::nullopt;
     };
     void register_refined_object(CXCursor declaration, Type type);
     [[nodiscard]] std::expected<std::vector<ObjectLevel>, std::string> unowed_objects(const Locals& locals) const;
+    // An element selected at a term: the outermost object its type refines that
+    // a path leads into past its last such step, and the places it is tracked as.
+    struct RefinedElement {
+        std::vector<PlaceStep> prefix;
+        Type type;
+        std::vector<std::vector<PlaceStep>> leaves;
+    };
+    [[nodiscard]] std::optional<RefinedElement> refined_element(CXCursor declaration,
+                                                                const std::vector<PlaceStep>& path) const;
+    void hold_refinement(const RefinedElement& element, Local whole, const Locals& state,
+                         const std::vector<Local>& leaves);
+    // The value of each such element whose refinement is known to hold, by the
+    // version the first of its places was formed at.
+    std::unordered_map<std::uint32_t, Local> held_elements;
+    void settle_reached(const std::vector<const Local*>& writers, Local& reached, std::uint32_t before) const;
+    [[nodiscard]] std::expected<std::vector<Refinement>, std::string> selected_refinements(
+        const ResolvedAccess& access) const;
+    // Such an object a pointer parameter designates (refined_pointees.cpp).
+    [[nodiscard]] std::expected<std::optional<Type>, std::string> refined_pointee(CXCursor pointer) const;
+    bool register_refined_pointee(CXCursor pointer);
+    bool form_refined_pointee(const ResolvedAccess& access, const std::vector<Expr>& terms, std::size_t root,
+                              std::uint32_t version, const std::vector<Expr>& indices, Locals& state);
+    [[nodiscard]] static Expr pointee_at(const Locals& locals, const ObjectLevel& level, CXCursor at);
     std::optional<Expr> owing_objects(const Locals& locals, CXCursor at, const Branch& rest);
     std::optional<Expr> owing_in_turn(const Locals& before, const Locals& after, CXCursor at, const Branch& rest);
     std::optional<Expr> lower_declaration(const std::vector<CXCursor>& declared, std::size_t index,
