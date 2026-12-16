@@ -198,3 +198,42 @@ Proof.
 Qed.
 Definition instantiate_proposition_rule := rule instantiate_proposition_spec.
 #[export] Hint Resolve instantiate_proposition_rule | 1 : kernel_specs.
+
+(* The depth that a call leaves out is zero, and the kernel writes the others
+   as literals. *)
+Lemma shift_outermost : forall refuse fuel a b,
+  kernel refuse fuel (here "shift" 1) [a; b] = kernel refuse fuel (here "shift" 1) [a; b; RVal (V_index 0)].
+Proof. literal_arguments. Qed.
+Lemma shift_once : forall refuse fuel a,
+  kernel refuse fuel (here "shift" 1) [a; RVal (VInt (KI 32) 1); RVal (VInt (KI 32) 0)] =
+  kernel refuse fuel (here "shift" 1) [a; RVal (V_index 1); RVal (V_index 0)].
+Proof. literal_arguments. Qed.
+Lemma shift_once_above : forall refuse fuel a,
+  kernel refuse fuel (here "shift" 1) [a; RVal (VInt (KI 32) 1); RVal (VInt (KI 32) 1)] =
+  kernel refuse fuel (here "shift" 1) [a; RVal (V_index 1); RVal (V_index 1)].
+Proof. literal_arguments. Qed.
+Lemma instantiate_outermost : forall refuse fuel a b,
+  kernel refuse fuel (here "instantiate" 1) [a; b] = kernel refuse fuel (here "instantiate" 1) [a; b; RVal (V_index 0)].
+Proof. literal_arguments. Qed.
+Ltac with_indices E spec := intros; rewrite E; eapply spec; first [eassumption | reflexivity | numerals; lia].
+Lemma shift_outermost_spec : forall refuse fuel a b P n M m,
+  below m M -> gives M a (enc_of_prop P) -> gives M b (V_index n) -> prop_fits P -> fits_index n ->
+  pure (kernel refuse fuel (here "shift" 1) [a; b]) M m
+    (computes (checked_pshift index_bound n 0 P) enc_of_prop prop_fits) (overflows (checked_pshift index_bound n 0 P)).
+Proof. with_indices shift_outermost shift_proposition_spec. Qed.
+Lemma shift_once_spec : forall refuse fuel a P M m,
+  below m M -> gives M a (enc_of_prop P) -> prop_fits P ->
+  pure (kernel refuse fuel (here "shift" 1) [a; RVal (VInt (KI 32) 1); RVal (VInt (KI 32) 0)]) M m
+    (computes (checked_pshift index_bound 1 0 P) enc_of_prop prop_fits) (overflows (checked_pshift index_bound 1 0 P)).
+Proof. with_indices shift_once shift_proposition_spec. Qed.
+Lemma shift_once_above_spec : forall refuse fuel a P M m,
+  below m M -> gives M a (enc_of_prop P) -> prop_fits P ->
+  pure (kernel refuse fuel (here "shift" 1) [a; RVal (VInt (KI 32) 1); RVal (VInt (KI 32) 1)]) M m
+    (computes (checked_pshift index_bound 1 1 P) enc_of_prop prop_fits) (overflows (checked_pshift index_bound 1 1 P)).
+Proof. with_indices shift_once_above shift_proposition_spec. Qed.
+Lemma instantiate_outermost_spec : forall refuse fuel a b P u M m,
+  below m M -> gives M a (enc_of_prop P) -> gives M b (enc_of_term u) -> prop_fits P -> term_fits u ->
+  pure (kernel refuse fuel (here "instantiate" 1) [a; b]) M m
+    (computes (checked_pinst index_bound u 0 P) enc_of_prop prop_fits) (overflows (checked_pinst index_bound u 0 P)).
+Proof. with_indices instantiate_outermost instantiate_proposition_spec. Qed.
+#[export] Hint Resolve shift_outermost_spec shift_once_spec shift_once_above_spec instantiate_outermost_spec | 1 : kernel_specs.
