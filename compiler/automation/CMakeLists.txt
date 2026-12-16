@@ -33,6 +33,7 @@ add_library(cppl_automation STATIC
     src/witnesses.cpp
     src/candidates.cpp
     src/model.cpp
+    src/model_objects.cpp
     src/counterexample.cpp)
 
 target_include_directories(cppl_automation PUBLIC

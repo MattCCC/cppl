@@ -19,6 +19,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -344,6 +345,102 @@ CPPL_TEST(a_goal_over_collections_is_refuted_by_the_keys_they_hold) {
     const k::Term observed = k::Term::element(table, var(0), lit(kI32, 0));
     CPPL_CHECK(search(k::Proposition::for_all(table, equal(kI32, observed, lit(kI32, 5)))).has_value());
     CPPL_CHECK(!search(k::Proposition::for_all(table, equal(kI32, observed, observed))).has_value());
+}
+
+// What a quantifier over an object states is decided by the parts it reads, each
+// over its whole range.
+CPPL_TEST(a_nested_quantifier_over_an_object_is_decided_through_its_parts) {
+    const k::Type point = k::Type::value("Point", {k::Type{kI32}, k::Type{kI32}});
+    const auto at = [&](std::uint32_t part, std::uint32_t variable) {
+        return k::Term::project(point, part, var(variable));
+    };
+    const auto below = [](k::Term left, k::Term right) {
+        return holds(k::PrimOp::Less, kI32, std::move(left), std::move(right));
+    };
+    // forall n. (forall p. p.0 < 10 -> p.0 < n) -> claimed < n
+    const auto bounded = [&](k::Wide claimed) {
+        return over(kI32, k::Proposition::implication(
+                              k::Proposition::for_all(
+                                  point, k::Proposition::implication(below(at(0, 0), lit(kI32, 10)),
+                                                                     below(at(0, 0), var(1)))),
+                              below(lit(kI32, claimed), var(0))));
+    };
+    const auto found = search(bounded(20), {"n"});
+    CPPL_CHECK(found.has_value());
+    CPPL_CHECK(found->assignments[0].value >= 10 && found->assignments[0].value <= 20);
+    CPPL_CHECK(!search(bounded(9), {"n"}).has_value());
+    // forall n. (exists p. p.0 == n && p.1 == 7) -> n == 3
+    {
+        const auto shown = k::Proposition::exists(
+            point, k::Proposition::conjunction(equal(kI32, at(0, 0), var(1)), equal(kI32, at(1, 0), lit(kI32, 7))));
+        CPPL_CHECK(search(over(kI32, k::Proposition::implication(shown, equal(kI32, var(0), lit(kI32, 3)))), {"n"})
+                       .has_value());
+    }
+    // forall n. exists p. p.0 < n && n < p.0: no object is on both sides of n.
+    CPPL_CHECK(search(over(kI32, k::Proposition::exists(point, k::Proposition::conjunction(
+                                                                   below(at(0, 0), var(1)), below(var(1), at(0, 0))))))
+                   .has_value());
+    // forall q. (forall p. p.0 == q.0 -> p.1 == q.1 -> p == q) -> false: an object
+    // with the members of another need not be it, so the premise is not known.
+    {
+        const auto agreeing = k::Proposition::for_all(
+            point, k::Proposition::implication(
+                       equal(kI32, at(0, 0), at(0, 1)),
+                       k::Proposition::implication(equal(kI32, at(1, 0), at(1, 1)),
+                                                   k::Proposition::equality(point, var(0), var(1)))));
+        CPPL_CHECK(!search(k::Proposition::for_all(
+                               point, k::Proposition::implication(agreeing, k::Proposition::falsity())))
+                        .has_value());
+    }
+}
+
+// An object and a float are keys as integers are: one by its parts, the other by
+// its bits.
+CPPL_TEST(a_key_that_is_an_object_or_a_float_is_told_apart_by_what_it_holds) {
+    const auto set_of = [](const std::string& name, const k::Type& key) {
+        return k::Type::value("cppl:math:set:" + name,
+                              {k::Type::value("cppl:math:lookup", {key, k::Type{k::kBoolean}})});
+    };
+    const auto contains = [](const k::Type& set, std::uint32_t collection, k::Term key, k::Wide answer) {
+        const k::Type members = std::get<k::ValueType>(set.node).projections.front();
+        return equal(k::kBoolean, k::Term::element(members, k::Term::project(set, 0, var(collection)), std::move(key)),
+                     lit(k::kBoolean, answer));
+    };
+    const k::Type point = k::Type::value("Point", {k::Type{kI32}, k::Type{kI32}});
+    const k::Type points = set_of("point", point);
+    const auto row_at_least = [&](k::Wide least) {
+        return holds(k::PrimOp::GreaterEqual, kI32, k::Term::project(point, 0, var(0)), lit(kI32, least));
+    };
+    // forall s. (forall k. contains(s, k) -> k.0 >= 1) -> forall p. contains(s, p) -> p.0 >= least
+    const auto claimed = [&](k::Wide least) {
+        return k::Proposition::for_all(
+            points,
+            k::Proposition::implication(
+                k::Proposition::for_all(point,
+                                        k::Proposition::implication(contains(points, 1, var(0), 1), row_at_least(1))),
+                k::Proposition::for_all(
+                    point, k::Proposition::implication(contains(points, 1, var(0), 1), row_at_least(least)))));
+    };
+    const auto found = search(claimed(2), {"s", "p"});
+    CPPL_CHECK(found.has_value());
+    CPPL_CHECK(found->closed);
+    CPPL_CHECK_EQ(found->assignments.size(), std::size_t{3});
+    CPPL_CHECK(a::describe(*found).find("contains(s, {1, ") != std::string::npos);
+    CPPL_CHECK(!search(claimed(1), {"s", "p"}).has_value());
+
+    const k::Type f64 = k::Type::floating(k::FloatFormat::Binary64);
+    const k::Type floats = set_of("double", f64);
+    const k::Term one = k::Term::float_literal(k::FloatFormat::Binary64, 0x3ff0000000000000ULL);
+    const k::Term two = k::Term::float_literal(k::FloatFormat::Binary64, 0x4000000000000000ULL);
+    // forall s. (forall x. contains(s, x) -> x == 1.0) -> !contains(s, key)
+    const auto excludes = [&](const k::Term& key) {
+        const auto only_one = k::Proposition::for_all(
+            f64,
+            k::Proposition::implication(contains(floats, 1, var(0), 1), k::Proposition::equality(f64, var(0), one)));
+        return k::Proposition::for_all(floats, k::Proposition::implication(only_one, contains(floats, 0, key, 0)));
+    };
+    CPPL_CHECK(search(excludes(one), {"s"}).has_value());
+    CPPL_CHECK(!search(excludes(two), {"s"}).has_value());
 }
 
 // A premise over every value of a type is decided between the values it is
