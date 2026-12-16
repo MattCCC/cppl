@@ -1,4 +1,4 @@
-# What the M7 statements rest on besides proofs, printed with every result of
+# What the native statements rest on besides proofs, printed with every result of
 # verify_native_obligations.sh. Nothing here is an obligation that could be
 # discharged inside Rocq; an obligation that could is open in obligations.tsv.
 #

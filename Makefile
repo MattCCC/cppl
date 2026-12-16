@@ -85,7 +85,7 @@ endif
 	rocq-module \
 	rocq-profile \
 	rocq-selftest \
-	ci-m7 \
+	ci-native-kernel \
 	ci-quality \
 	ci-asan \
 	ci-ubsan \
@@ -135,7 +135,7 @@ help:
 		'  rocq-module       Compile MODULE=Name and its dependency closure only' \
 		'  rocq-profile      Fresh compilation with per-command Rocq timings' \
 		'  rocq-selftest     Test dependency scheduler and cache (real Rocq if installed)' \
-		'  ci-m7             Native regression, source capture and generated Coq audits' \
+		'  ci-native-kernel  Native regression, semantics, proof audits and their mutation tests' \
 		'  COQ_KEEP_GOING=1  Report independent failures in the same build' \
 		'  FORMAL_CACHE=1    Opt in to persistent Coq objects for Docker formal CI' \
 		'' \
@@ -381,9 +381,9 @@ rocq-module: coq-module
 rocq-profile: coq-profile
 rocq-selftest: coq-selftest
 
-## ci-m7: Native source gate, without claiming complete M7 refinement
-ci-m7:
-	$(COQ_RUN) m7
+## ci-native-kernel: Every native kernel check, without claiming complete M7 refinement
+ci-native-kernel:
+	$(COQ_RUN) native-kernel
 
 ## ci-quality: The Quality job (repository checks, formatting, static analysis)
 ## on Linux, where GitHub runs it: natively on a Linux host, else through Docker

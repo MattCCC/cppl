@@ -5,7 +5,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 action=${1:-}
 case "$action:$#" in
-    coq:1|coq-clean:1|coq-profile:1|m7:1) ;;
+    coq:1|coq-clean:1|coq-profile:1|native-kernel:1) ;;
     coq-module:2)
         case "$2" in ''|*[!A-Za-z0-9_]*) echo 'coq-module requires MODULE=Name' >&2; exit 2 ;; esac ;;
     *) echo "invalid Coq developer action: $action" >&2; exit 2 ;;
@@ -22,5 +22,5 @@ case "$action" in
     coq-module) exec sh tools/formal/check.sh "$out" --module "$2" ;;
     coq-profile)
         CPPL_COQ_CLEAN=1 CPPL_COQ_PROFILE=1 exec sh tools/formal/check.sh "${CPPL_COQ_PROFILE_DIR:-build/formal-profile}" ;;
-    m7) exec bash tools/formal/verify_native_source.sh ;;
+    native-kernel) exec bash tools/formal/verify_native_kernel.sh ;;
 esac

@@ -1,4 +1,4 @@
-# What the audit of the M7 proofs has to refuse, run by
+# What the audit of the native proofs has to refuse, run by
 # tools/formal/test_native_obligations.sh. Each row is one attempt to pass
 # less than the obligation for it, and the part of the audit that stops it.
 #

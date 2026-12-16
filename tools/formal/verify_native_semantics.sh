@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Validates the semantics the M7 refinement reads the kernel's C++ with
+# Validates the semantics the native refinement reads the kernel's C++ with
 # (NATIVE_VALIDATION.md): the ISO-derived reference of
 # tests/formal/semantics/reference, the host compiler and the interpreter of
 # NativeCxxSemantics.v have to agree on every enumerated state, and every

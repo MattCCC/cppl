@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mutation test of the audit of the M7 proofs: what tests/formal/obligations
+# Mutation test of the audit of the native proofs: what tests/formal/obligations
 # holds is less than an obligation, or a changed specification, and the audit
 # has to refuse each for the stated reason and accept the control.
 #

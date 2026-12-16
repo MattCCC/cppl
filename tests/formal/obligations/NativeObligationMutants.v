@@ -1,4 +1,4 @@
-(* Theorems that look like the M7 refinement and are not, for
+(* Theorems that look like the native refinement and are not, for
    tools/formal/test_native_obligations.sh. None may pass as one. *)
 From Stdlib Require Import List.
 From CppL Require Import Syntax NativeExecution NativeCxxValue NativeCxxMachine NativeKernelObjects NativeKernelEncoding
