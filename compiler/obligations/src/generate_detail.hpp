@@ -395,6 +395,18 @@ std::optional<Instantiation> at_members(const Body& body, const std::vector<Cand
 std::optional<Instantiation> named_evidence(const Body& body, const vir::ProofStep& step,
                                             const vir::Reference& reference, diagnostics::Engine& engine);
 
+// Defined in generate_inference.cpp. The arguments `apply` leaves out (SPEC.md
+// 15.6.3): a term for each quantifier evidence for `available` states on the way
+// to the conclusion that is `goal` at them, the outermost first, and how many
+// premises stand before that conclusion. Absent where the goal does not decide
+// them, and `reason` then says which.
+struct InferredArguments {
+    std::vector<kernel::Term> terms;
+    std::size_t premises = 0;
+};
+std::optional<InferredArguments> inferred_arguments(const Body& body, const kernel::Proposition& available,
+                                                    const kernel::Proposition& goal, std::string& reason);
+
 // Defined in generate_cases.cpp. Close a required premise over the actual
 // scope, check the candidate in the ordinary kernel, and reopen it with the
 // original binders and hypothesis evidence. No trusted premise is added by

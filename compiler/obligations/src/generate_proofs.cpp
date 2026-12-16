@@ -45,6 +45,7 @@ using detail::generation::certify_instantiation;
 using detail::generation::converted;
 using detail::generation::convertible;
 using detail::generation::established_here;
+using detail::generation::inferred_arguments;
 using detail::generation::instantiate_evidence;
 using detail::generation::Instantiation;
 using detail::generation::kRange;
@@ -297,11 +298,31 @@ std::optional<kernel::ProofTerm> with_ranges(Body& body, const kernel::Propositi
 std::optional<kernel::ProofTerm> consume(Body& body, const vir::ProofStep& step, const std::string& name,
                                          const std::vector<vir::Expr>& arguments, Instantiation state,
                                          std::size_t premises, const kernel::Proposition& target,
-                                         diagnostics::Engine& engine) {
+                                         const std::vector<kernel::Term>& inferred, diagnostics::Engine& engine) {
     if (!certify_instantiation(body, state, step.location, name, engine)) {
         return std::nullopt;
     }
-    const std::vector<Candidate> candidates = premises > 0 ? candidates_of(body, arguments) : std::vector<Candidate>{};
+    std::vector<Candidate> candidates = premises > 0 ? candidates_of(body, arguments) : std::vector<Candidate>{};
+    for (const kernel::Term& term : inferred) {
+        if (const auto type = kernel::type_of(body.context, body.binders, term)) {
+            candidates.push_back(Candidate{*type, term});
+        }
+    }
+    std::size_t eliminated = 0;
+    const auto instantiated = [&] {
+        while (eliminated < inferred.size()) {
+            const auto* quantified = std::get_if<kernel::Forall>(&state.proposition.node);
+            if (quantified == nullptr) {
+                return;
+            }
+            const kernel::Term& argument = inferred[eliminated++];
+            kernel::Proposition stated = kernel::instantiate(*quantified->body, argument);
+            state.term =
+                kernel::ProofTerm::forall_elimination(std::move(state.proposition), std::move(state.term), argument);
+            state.proposition = std::move(stated);
+        }
+    };
+    instantiated();
     const std::size_t count = premises;
     for (; premises > 0; --premises) {
         if (const auto* owed = std::get_if<kernel::And>(&state.proposition.node)) {
@@ -309,6 +330,7 @@ std::optional<kernel::ProofTerm> consume(Body& body, const vir::ProofStep& step,
             state.term =
                 kernel::ProofTerm::conjunction_elimination(std::move(state.proposition), std::move(state.term), true);
             state.proposition = std::move(stated);
+            instantiated();
             continue;
         }
         const auto& implication = std::get<kernel::Implies>(state.proposition.node);
@@ -345,6 +367,7 @@ std::optional<kernel::ProofTerm> consume(Body& body, const vir::ProofStep& step,
         state.term = kernel::ProofTerm::implication_elimination(std::move(state.proposition), std::move(state.term),
                                                                 std::move(*discharged));
         state.proposition = std::move(conclusion);
+        instantiated();
     }
     if (convertible(body.context, state.proposition, target)) {
         return converted(state.proposition, target, std::move(state.term));
@@ -356,11 +379,12 @@ std::optional<kernel::ProofTerm> consume(Body& body, const vir::ProofStep& step,
 // its quantifiers is what the evidence states: the goal is read beneath the
 // memberships it supposes, and `exact` establishes those its arguments owe. A
 // goal that owes an operation's definedness is then read beyond that condition,
-// which is established here. Absent where no reading reaches the goal.
+// which is established here. What `apply` leaves out of its evidence's arguments is
+// read off the goal (SPEC.md 15.6.3). Absent where no reading reaches the goal.
 std::optional<std::optional<kernel::ProofTerm>> use_in_range(Body& body, const vir::ProofStep& step,
                                                              const vir::Reference& reference,
                                                              const std::vector<vir::Expr>& arguments, bool exact,
-                                                             const kernel::Proposition& goal,
+                                                             const kernel::Proposition& goal, std::string& reason,
                                                              diagnostics::Engine& engine) {
     const Opened opened = open_ranges(body, goal);
     std::optional<kernel::ProofTerm> term;
@@ -381,12 +405,23 @@ std::optional<std::optional<kernel::ProofTerm>> use_in_range(Body& body, const v
         }
         const std::vector<Candidate> candidates = candidates_of(body, arguments);
         std::optional<std::size_t> premises;
-        const auto reading = [&](const kernel::Proposition& target) {
-            return at_members(body, candidates, *state, [&](const kernel::Proposition& stated) {
-                std::string reason;
-                premises = premises_before_the_goal(body.context, stated, target, exact, reason, body.partial);
+        std::vector<kernel::Term> inferred;
+        const auto reading = [&](const kernel::Proposition& target) -> std::optional<Instantiation> {
+            auto found = at_members(body, candidates, *state, [&](const kernel::Proposition& stated) {
+                std::string unstated;
+                premises = premises_before_the_goal(body.context, stated, target, exact, unstated, body.partial);
                 return premises.has_value();
             });
+            if (found.has_value() || exact) {
+                return found;
+            }
+            auto read = inferred_arguments(body, state->proposition, target, reason);
+            if (!read.has_value()) {
+                return std::nullopt;
+            }
+            premises = read->premises;
+            inferred = std::move(read->terms);
+            return *state;
         };
         const kernel::Proposition* target = opened.conclusion;
         std::optional<kernel::ProofTerm> required;
@@ -403,7 +438,8 @@ std::optional<std::optional<kernel::ProofTerm>> use_in_range(Body& body, const v
         if (!reached.has_value()) {
             return std::nullopt;
         }
-        term = consume(body, step, reference.name, arguments, std::move(*reached), *premises, *target, engine);
+        term =
+            consume(body, step, reference.name, arguments, std::move(*reached), *premises, *target, inferred, engine);
         if (term.has_value() && required.has_value()) {
             term = kernel::ProofTerm::conjunction_introduction(std::move(*required), std::move(*term));
         }
@@ -998,8 +1034,18 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
             reason = std::move(deeper);
     }
 
+    // Quantified evidence of the goal's own shape may state it only at arguments
+    // left out, which the goal decides.
+    if (discharge.has_value() && exact == nullptr &&
+        std::holds_alternative<kernel::Forall>(instantiated->proposition.node) &&
+        !convertible(body.context, instantiated->proposition, goal)) {
+        if (auto inferred = use_in_range(body, step, reference, arguments, false, goal, reason, engine)) {
+            return std::move(*inferred);
+        }
+    }
+
     if (!discharge.has_value()) {
-        if (auto ranged = use_in_range(body, step, reference, arguments, exact != nullptr, goal, engine)) {
+        if (auto ranged = use_in_range(body, step, reference, arguments, exact != nullptr, goal, reason, engine)) {
             return std::move(*ranged);
         }
         std::string note = "it establishes " + kernel::describe(instantiated->proposition);
@@ -1026,7 +1072,7 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
     {
         const kernel::Proposition& target = binders.empty() ? goal : *inner;
         const Underneath introduced(body, binders);
-        term = consume(body, step, reference.name, arguments, std::move(*instantiated), *discharge, target, engine);
+        term = consume(body, step, reference.name, arguments, std::move(*instantiated), *discharge, target, {}, engine);
     }
     if (!term.has_value()) {
         return std::nullopt;
