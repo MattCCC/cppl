@@ -29,7 +29,7 @@ class Meter {
 
     // A member named alone and through `this` is one place of one object.
     law one_object()
-        proves (reading_ == this->reading_);
+        proves (reading_ == (this->reading_));
 
     // Every object and every argument, under a premise about both.
     law reads(unsigned x)
