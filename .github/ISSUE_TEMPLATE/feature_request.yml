@@ -1,0 +1,19 @@
+name: Language or tool proposal
+description: Something C++L or its tools cannot do yet.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: The property or the work you cannot express or do today, with an example.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The proposal
+      description: >-
+        What you would write or run, what else you considered, and what it would change in
+        the language's meaning, its trust or its compatibility, if anything.
+    validations:
+      required: true
