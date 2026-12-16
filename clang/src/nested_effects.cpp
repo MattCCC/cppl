@@ -539,8 +539,8 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
 
     if (kind == CXCursor_DeclRefExpr) {
         const CXCursor declaration = clang_getCursorReferenced(cursor);
-        const CXCursorKind declared = clang_getCursorKind(declaration);
-        if (declared == CXCursor_VarDecl || declared == CXCursor_ParmDecl) {
+        const CXCursorKind named = clang_getCursorKind(declaration);
+        if (named == CXCursor_VarDecl || named == CXCursor_ParmDecl) {
             const std::optional<Target> storage = storage_of(declaration);
             if (!storage || !storage->key) {
                 unresolved_ = true;
