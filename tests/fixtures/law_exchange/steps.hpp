@@ -5,10 +5,10 @@
 // beside them that must not be given the proof.
 #pragma once
 
-inline pure unsigned scaled_square(unsigned k, unsigned m) {
-    return k * m * m;
+inline pure unsigned scaled_oblong(unsigned k, unsigned m) {
+    return k * m * (m + 1u);
 }
 
 law constant_from_steps(unsigned k, unsigned n)
-    expects (forall (unsigned m) { scaled_square(k, m + 1u) == scaled_square(k, m) })
-    proves (scaled_square(k, n) == scaled_square(k, 0u));
+    expects (forall (unsigned m) { scaled_oblong(k, m + 1u) == scaled_oblong(k, m) })
+    proves (scaled_oblong(k, n) == scaled_oblong(k, 0u));

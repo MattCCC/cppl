@@ -12,5 +12,5 @@ law later_follows(unsigned x)
 #include "steps.hpp"
 
 unsigned used_here() {
-    return later(scaled_square(2u, 3u));
+    return later(scaled_oblong(2u, 3u));
 }
