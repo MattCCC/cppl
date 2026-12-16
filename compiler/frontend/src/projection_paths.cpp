@@ -194,7 +194,9 @@ void Projector::project_loops() {
                 diagnostic.severity = diagnostics::Severity::Error;
                 diagnostic.category = diagnostics::Category::UnsupportedSemantics;
                 diagnostic.location = loop.decreases->location;
-                diagnostic.message = "formal syntax in a loop measure is not supported yet";
+                diagnostic.message =
+                    "a loop measure is a value, and this one states a proposition: a quantifier, an "
+                    "implication and 'Eq<T>(...)' have no order to descend in (SPEC.md TERMINATION-005)";
                 projection.diagnostics.push_back(std::move(diagnostic));
             }
             for (const MeasureComponent& component : measure_components(stream, *loop.decreases)) {
