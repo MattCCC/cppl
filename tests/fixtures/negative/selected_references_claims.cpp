@@ -44,12 +44,14 @@ verified unsigned stale_pointee(Item* p, unsigned v)
 }
 
 verified void object_unbounded(unsigned i)
+    ensures (true)
 {
     Item items[3] = {{1u, 2u}, {3u, 4u}, {5u, 6u}};
     [[maybe_unused]] Item& item = items[i];
 }
 
 verified void scalar_unbounded(unsigned i)
+    ensures (true)
 {
     unsigned cells[3] = {1u, 2u, 3u};
     [[maybe_unused]] unsigned& cell = cells[i];
@@ -57,6 +59,7 @@ verified void scalar_unbounded(unsigned i)
 
 verified void region_unbounded(Item* items, std::size_t n, std::size_t i)
     expects (readable(items, n))
+    ensures (true)
 {
     [[maybe_unused]] const Item& item = items[i];
 }

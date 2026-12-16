@@ -39,7 +39,7 @@ for standard in c++17 c++20 c++23; do
     done
     for refusal in \
         "verified function 'call_on_one_object' has a body this implementation cannot state as a value: subscripting 'items' requires 'readable(items, n)'" \
-        "selected_elements_claims.cpp:141:5: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Ordered'" \
+        "selected_elements_claims.cpp:149:5: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Ordered'" \
         "verified function 'shared_element' has a body this implementation cannot state as a value: 'shared' has static storage and is not a constant"; do
         if ! grep -qF -- "$refusal" "$log"; then
             echo "selected_elements_claims did not fail in $standard for the stated reason: $refusal" >&2
