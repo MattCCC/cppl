@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# SPEC: FLOAT-001, FLOAT-003, STDOBL-043, ARITH-010
+# Claims past what the models of the numeric library functions state, and calls
+# whose precondition is not shown, are refused at their functions, and nothing is
+# described as proven. The accepted counterpart is
+# `fixtures/numeric_functions.cpp`, driven by `e2e/numeric_functions.sh`.
+set -euo pipefail
+CPPL="$1"
+FIXTURES="$2"
+WORK="$3"
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/numeric-functions.XXXXXX")
+log="$run/numeric.log"
+fail() {
+    echo "$1" >&2
+    cat "$log" >&2
+    exit 1
+}
+for standard in c++17 c++20 c++23; do
+    if "$CPPL" "-std=$standard" -ffp-contract=off --cppl-trust-report "$FIXTURES/negative/numeric_functions.cpp" \
+        -o "$run/program" > "$log" 2>&1; then
+        fail "numeric_functions.cpp was accepted in $standard"
+    fi
+    [ ! -e "$run/program" ] || fail "a program was produced in $standard"
+    ! grep -qE 'PROVEN|C\+\+L Trust Report' "$log" || fail "something was described as proven in $standard"
+    for name in size kept positive; do
+        grep -Eq "error \[(kernel-rejection|proof-failure)\]: (verified function|return path) '$name( path [0-9]+)?' does not satisfy its contract" \
+            "$log" || fail "'$name' was not refused for its false claim in $standard"
+    done
+    for call in 'steps -> std::abs' 'larger -> std::max' 'limited -> std::clamp'; do
+        grep -q "call-site precondition for '$call' is not proven" "$log" ||
+            fail "'$call' did not owe its precondition in $standard"
+    done
+    grep -q "an operation in verified function 'doubled' is not shown to have defined behavior: floating overflow" "$log" ||
+        fail "'doubled' did not owe its range in $standard"
+done
+echo 'claims past the models of the numeric library functions and calls outside their preconditions refused'
