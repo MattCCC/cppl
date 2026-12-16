@@ -4,6 +4,7 @@
 #include "cppl/devtools/process.hpp"
 #include "cppl/devtools/report.hpp"
 #include "cppl/devtools/reproduce.hpp"
+#include "cppl/devtools/skills.hpp"
 #include "cppl/devtools/snapshot.hpp"
 #include "cppl/json/json.hpp"
 
@@ -26,6 +27,7 @@ constexpr unsigned kNone = 0;
 constexpr unsigned kCompiler = 1U << 0U;
 constexpr unsigned kMatrix = 1U << 1U;
 constexpr unsigned kStandard = 1U << 2U;
+constexpr unsigned kFrom = 1U << 3U;
 
 constexpr int kReview = 1;
 constexpr int kError = 2;
@@ -56,7 +58,14 @@ A bug report:
                                          leave the obligation <name> unresolved for
                                          the same reason.
 
+Agent skills (skills/README.md of a C++L source tree), for 'codex' or 'claude':
+  skills install <project> <client>      Put the skills of --from into a project.
+  skills update <project> <client>       Replace them, unless they were changed.
+  skills uninstall <project> <client>    Remove them, unless they were changed.
+
 Options:
+  --from=<directory>                     The skills to install, from the release
+                                         that matches the compiler.
   --std=<standard>                       c++17, c++20 or c++23 (default: c++20), for
                                          the commands of a bug report.
   --cppl=<path>                          The compiler to run (default: 'cppl' on PATH).
@@ -73,6 +82,7 @@ struct Request {
     unsigned options = kNone;
     std::string compiler = "cppl";
     std::string standard = "c++20";
+    std::string from;
 };
 
 void print(const cppl::json::Value& value) {
@@ -135,6 +145,29 @@ int minimize(const Request& request) {
     return 0;
 }
 
+int skills(const Request& request) {
+    const std::string& operation = request.arguments[0];
+    const std::string& project = request.arguments[1];
+    const std::string& name = request.arguments[2];
+    if (name != "codex" && name != "claude") {
+        throw dev::Failure("unknown client '" + name + "': 'codex' or 'claude'");
+    }
+    const dev::SkillsClient client = name == "codex" ? dev::SkillsClient::Codex : dev::SkillsClient::Claude;
+    if (operation == "uninstall") {
+        print(dev::uninstall_skills(project, client));
+        return 0;
+    }
+    if (operation != "install" && operation != "update") {
+        throw dev::Failure("unknown operation '" + operation + "': 'install', 'update' or 'uninstall'");
+    }
+    if (request.from.empty()) {
+        throw dev::Failure("'skills " + operation + "' needs --from=<directory>");
+    }
+    print(operation == "install" ? dev::install_skills(project, client, request.from)
+                                 : dev::update_skills(project, client, request.from));
+    return 0;
+}
+
 struct Command {
     std::string_view name;
     std::size_t arguments;
@@ -152,6 +185,7 @@ constexpr std::array kCommands = {
     Command{"doctor", 0, kCompiler | kMatrix, doctor},
     Command{"reproduce", 2, kCompiler | kStandard, reproduce},
     Command{"minimize", 3, kCompiler | kStandard, minimize},
+    Command{"skills", 3, kFrom, skills},
 };
 
 int usage(const std::string& problem) {
@@ -173,6 +207,7 @@ int run(int argc, char** argv) {
         }
         constexpr std::string_view kCompilerOption = "--cppl=";
         constexpr std::string_view kStandardOption = "--std=";
+        constexpr std::string_view kFromOption = "--from=";
         if (argument.starts_with(kCompilerOption) && argument.size() > kCompilerOption.size()) {
             request.compiler = argument.substr(kCompilerOption.size());
             request.options |= kCompiler;
@@ -182,6 +217,9 @@ int run(int argc, char** argv) {
             if (std::ranges::find(dev::kStandards, request.standard) == dev::kStandards.end()) {
                 return usage("unknown standard '" + request.standard + "'");
             }
+        } else if (argument.starts_with(kFromOption)) {
+            request.from = argument.substr(kFromOption.size());
+            request.options |= kFrom;
         } else if (argument == "--matrix") {
             request.options |= kMatrix;
         } else if (argument.starts_with("-")) {

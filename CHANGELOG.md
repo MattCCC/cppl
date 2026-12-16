@@ -713,6 +713,7 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   `doctor` checks that the compiler installed accepts and refuses what it should.
   `reproduce` writes a source and its diagnostics into a directory for a bug report,
   and `minimize` first removes the lines a refusal does not need.
+  `skills` installs, updates and removes the agent skills in a project.
 - Agent skills for writing applications in C++L (`skills/`), and a toolkit with checked
   examples, a documentation bundle and a starter project (`ai/`, `llms.txt`).
 - Erased headers for native consumers (RFC 0032 CLI-032; `SPEC.md` 44.1,

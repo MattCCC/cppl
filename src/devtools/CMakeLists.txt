@@ -9,6 +9,7 @@ add_library(cppl_devtools STATIC
     src/process.cpp
     src/report.cpp
     src/reproduce.cpp
+    src/skills.cpp
     src/snapshot.cpp)
 
 target_include_directories(cppl_devtools PUBLIC
