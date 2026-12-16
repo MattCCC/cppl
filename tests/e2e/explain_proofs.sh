@@ -82,13 +82,13 @@ EOF
 short="$FIXTURES/negative/proof_states.cpp"
 explained "$short" stable_means_three
 same stable_means_three << 'EOF'
-  proof:          'stable_means_three_holds' at 15, not accepted
+  proof:          'stable_means_three_holds' at 14, not accepted
     assuming add_one(x) == x
     to prove x == 3
-    18: assume premise
+    17: assume premise
       given premise : add_one(x) == x
       to prove x == 3
-    19: exact premise
+    18: exact premise
       refused: the error reported here says why
 EOF
 
