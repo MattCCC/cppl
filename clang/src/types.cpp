@@ -1,5 +1,6 @@
 #include "types.hpp"
 
+#include "access.hpp"
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
 #include "collect.hpp"
@@ -672,13 +673,15 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
                         break;
                     }
                 }
-                if (model.kind == K::Variant || model.kind == K::Optional || model.kind == K::Expected) {
+                if (model.kind == K::Variant) {
                     Type tag;
-                    tag.kind = model.kind == K::Variant ? TypeKind::Int : TypeKind::Bool;
+                    tag.kind = TypeKind::Int;
                     tag.width = 64;
                     tag.is_signed = false;
-                    tag.spelling = model.kind == K::Variant ? "unsigned long long" : "bool";
+                    tag.spelling = "unsigned long long";
                     converted.projections.push_back(tag);
+                } else if (model.kind == K::Optional || model.kind == K::Expected) {
+                    converted.projections.push_back(boolean_type());
                 }
                 for (int i = 0; i < count; ++i) {
                     CXType argument = clang_Type_getTemplateArgumentAsType(canonical, static_cast<unsigned>(i));

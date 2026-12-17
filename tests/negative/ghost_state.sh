@@ -130,4 +130,6 @@ refuse ghost_false_postcondition \
 refuse ghost_refinement_owed \
     "ghost_refinement_owed.cpp:9:21: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Small'"
 
+refuse ghost_presence "loop invariant 'present loop" "is not preserved"
+
 echo 'no ghost state reaches the program, and none is declared where the language does not allow it'
