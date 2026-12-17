@@ -93,11 +93,3 @@ Proof.
   - unfold below_count. cbn [filter fst]. assert (F1' : fits_wide 1) by (unfold fits_wide; cbn; lia).
     destruct (Nat.ltb q1 q2); unfold insert_at; cbn [List.length firstn skipn app]; cbn [rows_fit every fst snd]; tauto.
 Qed.
-
-(* A term is a literal, or its node is another alternative. *)
-Lemma term_node : forall t, (exists w s v, t = Lit w s v) \/
-  (forall w s v, t <> Lit w s v) /\ exists k p, enc_of_term t = VObj C_Term [(F_node, VAlt k p)] /\ k <> 1.
-Proof.
-  intros [i|w s v|d ts|o w s ts|D i t|D t u|F b|o T ts]; [right| left; eauto | right ..].
-  all: split; [discriminate | do 2 eexists; split; [reflexivity | discriminate]].
-Qed.

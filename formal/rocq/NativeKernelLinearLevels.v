@@ -1,25 +1,32 @@
 (* value(), variable() and the definitions call each other, each call one level
-   of BuilderFuel further down: what each promises holds at every level.
-   UNFINISHED: division_step is still a premise. It is the statement of
-   division_level in NativeKernelLinearDivision.v, whose proof is not complete;
-   it has to be replaced by that lemma before these theorems are used. *)
+   of BuilderFuel further down: what each promises holds at every level. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Normalize Certificate Linear NativeExecution NativeCxxSyntax NativeCxxParser
   NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear NativeKernelLinearMembers
-  NativeKernelLinearVariable NativeKernelLinearValue NativeKernelLinearConversion NativeKernelLinearFactors NativeKernelLinearValues.
+  NativeKernelLinearVariable NativeKernelLinearValue NativeKernelLinearConversion NativeKernelLinearFactors NativeKernelLinearValues
+  NativeKernelLinearDivision NativeKernelLinearSteps NativeKernelRing NativeKernelComparison NativeKernelDescriptions.
 Import ListNotations.
 Local Open Scope nat_scope.
+
+Lemma literal_integer_refines_holds : literal_integer_refines.
+Proof.
+  intros refuse a w s v N n B A Ok Fv. eapply literal_integer_spec; try assumption.
+  exact (int_ty_ok_width w s Ok).
+Qed.
+
+Lemma value_of_refines_holds : value_of_refines.
+Proof.
+  intros refuse a b w s z N n B A Bb Ok R. eapply value_of_spec; try assumption.
+  - exact (int_ty_ok_width w s Ok).
+  - exact (residue_wide w s z Ok R).
+Qed.
 
 Section Every_level.
 Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : NativeCxxPlatform.platform).
 Hypothesis type_ok : type_of_refines.
 Hypothesis normal_ok : normalize_refines.
-Hypothesis compare_ok : compare_refines.
-Hypothesis value_ok : value_of_refines.
-Hypothesis division_step : forall r, beneath (variable_at_level ds L G refuse) r -> beneath (value_at_level ds L G refuse) r ->
-  division_at_level ds L G refuse r.
 
 Theorem every_level : forall r, value_at_level ds L G refuse r /\ variable_at_level ds L G refuse r /\
   conversion_at_level ds L G refuse r /\ division_at_level ds L G refuse r.
@@ -27,10 +34,11 @@ Proof.
   assert (Step : forall r, (forall r', r = S r' -> value_at_level ds L G refuse r' /\ variable_at_level ds L G refuse r' /\
       conversion_at_level ds L G refuse r' /\ division_at_level ds L G refuse r') ->
     value_at_level ds L G refuse r /\ variable_at_level ds L G refuse r /\ conversion_at_level ds L G refuse r /\ division_at_level ds L G refuse r).
-  { intros r H. split; [apply value_level; try assumption; intros r' E; apply (H r' E) |].
+  { intros r H. pose proof (compare_refines_proof describe_type_spec) as compare_ok. pose proof value_of_refines_holds as value_ok.
+    split; [apply value_level; try assumption; intros r' E; apply (H r' E) |].
     split; [apply variable_level; try assumption; try apply render_factors_refines_holds; intros r' E; apply (H r' E) |].
     split; [apply conversion_level; try assumption; intros r' E; apply (H r' E) |].
-    apply division_step; intros r' E; apply (H r' E). }
+    apply division_level; try assumption; try apply literal_integer_refines_holds; intros r' E; apply (H r' E). }
   induction r as [|r IH]; apply Step; intros r' E; [discriminate E | injection E as <-; exact IH].
 Qed.
 
