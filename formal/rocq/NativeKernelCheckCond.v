@@ -11,8 +11,16 @@ Local Open Scope string_scope.
 Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
-(* lia without the continuations of the code, which zify would walk through on every call. *)
-#[local] Ltac lia ::= repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X end; Zify.zify; xlia zchecker.
+(* lia without what it would only walk through: the continuations of the code,
+   and the disequalities, on each of which it splits. Only a disequality can
+   follow from another one. *)
+#[local] Ltac lia ::=
+  lazymatch goal with
+  | |- ~ _ => first [assumption | apply not_eq_sym; assumption | idtac]
+  | |- _ => idtac
+  end;
+  repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker.
+#[local] Unset Lia Cache.
 
 Section Cases.
 Hypothesis type_of_ok : type_of_refines.
@@ -122,19 +130,88 @@ Ltac fold_selected w s c t f :=
   lazymatch goal with |- wp _ _ _ (State ((?a, {| generation := ?g; contents := ?v |}) :: _) _) =>
     change v with (enc_term (NPrim 8 w s [c; t; f])) end.
 
-(* UNFINISHED (see NOTES-Cond.md): under_cond stops at the first recursive check_under call.
+(* Both branches use the same motive. Their bounds on the linear solver
+   need only hold together from the larger of the two bounds onwards. *)
+Lemma conditional_checks : forall ds L G H w s c t f A u a e1 e2 k1 k2,
+  encode_native_type a = RawInt w s ->
+  native_of_term u = NPrim 8 w s [native_of_term c; native_of_term t; native_of_term f] ->
+  type_of (signature_of ds) G u = Some a -> valid (signature_of ds) (a :: G) A = true ->
+  evid_of_native e1 = Some k1 -> evid_of_native e2 = Some k2 ->
+  checks ds L G H (PImp (pred c true) (pinst t 0 A)) k1 ->
+  checks ds L G H (PImp (pred c false) (pinst f 0 A)) k2 ->
+  exists k, evid_of_native (NECond (RawInt w s) (native_of_term c) (native_of_term t)
+    (native_of_term f) (native_of_prop A) e1 e2) = Some k /\ checks ds L G H (pinst u 0 A) k.
+Proof.
+  intros ds L G H w s c t f A u a e1 e2 k1 k2 Ta U Tu V E1 E2 [b1 K1] [b2 K2].
+  destruct a as [w' signed | | |]; try discriminate.
+  cbn [encode_native_type] in Ta. injection Ta as <- <-.
+  change (native_of_term u = native_of_term (Prim OSelect w' signed [c; t; f])) in U.
+  apply (f_equal term_of_native) in U. rewrite !term_of_encoded in U. injection U as ->.
+  exists (Checker.ECond (TInt w' signed) c t f A k1 k2). split.
+  - change (RawInt w' (if signed then 0 else 1)) with (encode_native_type (TInt w' signed)).
+    cbn [evid_of_native]. rewrite type_of_encoded, !term_of_encoded, prop_of_encoded, E1, E2. reflexivity.
+  - exists (Nat.max b1 b2). intros l Hl. cbn [chk]. rewrite Tu, V, prop_eqb_refl, (K1 l), (K2 l) by lia.
+    cbn [teq]. rewrite ty_eqb_refl. reflexivity.
+Qed.
 
 Lemma under_cond : forall refuse j, under_below refuse j ->
   forall T0 c0 t0 f0 M0 e1 e2, native_evid_size (NECond T0 c0 t0 f0 M0 e1 e2) <= j -> under_case refuse (NECond T0 c0 t0 f0 M0 e1 e2).
-Proof.
+Proof using type_of_ok describe_kind_ok describe_in_context_ok.
   intros refuse j IH T0 c0 t0 f0 M0 e1 e2 Z. under_prefix.
-  all: udrive IH validate_ok ds L H pl pa.
+  all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   all: destruct T0 as [w s | | | |]; cbn [form] in *; try discriminate.
-  all: udrive IH validate_ok ds L H pl pa.
-  all: fold_selected w s c0 t0 f0; udrive IH validate_ok ds L H pl pa.
-  all: push_selected_type G; udrive IH validate_ok ds L H pl pa.
-  all: decode_selected; udrive IH validate_ok ds L H pl pa.
-  all: idtac "REMAINING".
-  Set Printing Width 250. Set Printing Depth 8. all: report.
-Qed. *)
+  all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
+  all: fold_selected w s c0 t0 f0; udrive IH validate_ok ds L H pl pa. Optimize Proof.
+  all: push_selected_type G; udrive IH validate_ok ds L H pl pa. Optimize Proof.
+  Optimize Heap.
+  all: decode_selected; use_decodes.
+  Ltac next_branch check :=
+    lazymatch goal with
+    | |- wp (kernel _ check _) _ _ _ => fail
+    | |- wp (chain (ret _) _) _ _ _ => apply wp_chain_ret; head_reduce
+    | |- wp (ret _) _ _ _ => apply wp_ret; head_reduce
+    | HK : forall t a, _ -> ?K t a |- ?K _ _ => apply HK; clear HK K; head_reduce
+    | |- wp (chain _ _) _ _ _ => apply wp_chain_later; let K := fresh "K" in let HK := fresh "HK" in intros K HK
+    | Y : rooted _ _ _ _ |- _ =>
+        let q := fresh "q" in let F := fresh "F" in let R := fresh "R" in destruct Y as (q & -> & F & R)
+    | |- wp (bind_reference _ _ _ _ _) _ _ _ => fstep
+    | _ => first [step | fstep]
+    end.
+  all: let check := constr:(check_function "check_under" 0) in
+    repeat (repeat (next_branch check); try (split_if; try (exfalso; congruence))); try solve [close_disturbed | close_rejected]. Optimize Proof.
+  under_ih IH ds L pl pa. Optimize Proof.
+  2: { fgo. rewrite ?update_cons by lia.
+       rewrite ?update_frames, ?update_frames_locals, ?update_update by congruence.
+       close_disturbed. }
+  (* Only the context, limits and branch node are read again. *)
+  repeat match goal with F : fetch _ ?r = Some _ |- _ =>
+      lazymatch r with p => fail | p2 => fail | q => fail | _ => clear F end
+  end.
+  reframe.
+  fstep.
+  rebase.
+  lazymatch goal with V : checked_under _ _ _ _ _ _ ?r |- _ =>
+    destruct V as [[[wcond Econd] (kcond & Ekcond & Kcond)] | (vcond & Evcond & Rvcond)]; subst r end.
+  Optimize Proof.
+  2: { fgo. rewrite ?update_cons by lia. rewrite ?update_frames, ?update_frames_locals, ?update_update by congruence. close_rejected. }
+  (* These calls do not change either of the buffers. The member places
+     remain in the same store until the recursive check. *)
+  let check := constr:(check_function "check_under" 0) in repeat (next_branch check). Optimize Proof.
+  all: rewrite ?update_cons by lia; rewrite ?update_frames, ?update_frames_locals, ?update_update by congruence;
+    try solve [close_disturbed].
+  rewrite ?update_cons in * by lia.
+  rewrite ?update_frames, ?update_frames_locals, ?update_update in * by congruence.
+  under_ih IH ds L pl pa. Optimize Proof.
+  2: { fgo. rewrite ?update_cons by lia.
+       rewrite ?update_frames, ?update_frames_locals, ?update_update by congruence.
+       close_disturbed. }
+  lazymatch goal with V : checked_under _ _ _ _ _ _ ?r |- _ =>
+    destruct V as [[[wfalse Efalse] (kfalse & Ekfalse & Kfalse)] | (vfalse & Evfalse & Rvfalse)]; subst r end.
+  all: fgo; rewrite ?update_cons by lia; rewrite ?update_frames, ?update_frames_locals, ?update_update by congruence;
+    try solve [close_disturbed | close_rejected].
+  Optimize Proof.
+  use_decisions.
+  close_framed; left; split; [eexists; reflexivity|].
+  eapply (conditional_checks ds L G H w s c1 t f A u a e1 e2 kcond kfalse); assumption.
+Qed.
 End Cases.

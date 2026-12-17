@@ -4713,3 +4713,19 @@ Print Assumptions NativeKernelCheckInduction.integer_type_rooted.
 Print Assumptions NativeKernelCheckInduction.induction_kinds.
 Print Assumptions NativeKernelCheckInduction.induction_checks.
 Print Assumptions NativeKernelCheckInduction.under_induction.
+From CppL Require NativeKernelCheckCond.
+Print Assumptions NativeKernelCheckCond.select_fits.
+Print Assumptions NativeKernelCheckCond.fetch_cons_transfer.
+Print Assumptions NativeKernelCheckCond.select_decodes.
+Print Assumptions NativeKernelCheckCond.conditional_checks.
+Print Assumptions NativeKernelCheckCond.under_cond.
+From CppL Require NativeKernelCheckUnder.
+Print Assumptions NativeKernelCheckUnder.under_next.
+Print Assumptions NativeKernelCheckUnder.under_every.
+Print Assumptions NativeKernelCheckUnder.check_under_spec.
+From CppL Require NativeKernelCheckRefinement.
+Print Assumptions NativeKernelCheckRefinement.describe_kind_holds.
+Print Assumptions NativeKernelCheckRefinement.describe_in_context_holds.
+Print Assumptions NativeKernelCheckRefinement.undecoded_from.
+Print Assumptions NativeKernelCheckRefinement.check_under_holds.
+Print Assumptions NativeKernelCheckRefinement.check_holds.

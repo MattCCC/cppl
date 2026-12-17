@@ -4,7 +4,8 @@ From Stdlib Require Import List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing FloatFacts IntFacts NativeExecution NativeCxxValue NativeCxxMachine NativeCxxLogic NativeKernelProgram NativeKernelLogic CheckedSubstitution NativeTypeAdmission
   NativeKernelObjects NativeKernelEncoding NativeKernelInterface NativeKernelContext NativeKernelDefinitions NativeKernelTypeOf
   NativeKernelEvidence NativeKernelChecker NativeKernelUnder NativeKernelRefutes NativeKernelCheckUnder KernelEntry NativeObligations
-  NativeKernelSoundness NativeKernelAcceptance.
+  NativeKernelSoundness NativeKernelAcceptance NativeKernelFacts NativeKernelUndecodedRows
+  NativeKernelFloatTypes NativeKernelFloatTerms NativeKernelNormalization.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -26,22 +27,25 @@ Proof.
 Qed.
 
 Section Components.
-Hypothesis float_literal_type_ok : float_literal_type_refines.
-Hypothesis float_primitive_type_ok : float_primitive_type_refines.
-Hypothesis normalize_ok : normalize_refines.
+Hypothesis primitive_ok : normalize_primitive_refines.
 Hypothesis arithmetic_system_ok : arithmetic_system_refines.
-Hypothesis float_row_ok : float_row_refines.
-Hypothesis int_row_ok : int_row_refines.
-Hypothesis float_undecoded_ok : float_undecoded_refines.
-Hypothesis int_undecoded_ok : int_undecoded_refines.
 
-Let type_of_ok : type_of_refines := type_of_holds float_literal_type_ok float_primitive_type_ok.
+Let type_of_ok : type_of_refines :=
+  type_of_holds float_literal_type_refines_proof float_primitive_type_refines_proof.
+Let normalizer : normalize_refines :=
+  NativeKernelNormalization.normalize_ok primitive_ok normalize_float_primitive_refines_proof.
+Let float_undecoded_ok : float_undecoded_refines := undecoded_from _ float_rows_undecoded.
+Let int_undecoded_ok : int_undecoded_refines := undecoded_from _ int_rows_undecoded.
 
 Lemma check_under_holds : forall refuse, check_under_at refuse.
-Proof. apply check_under_spec; first [assumption | exact describe_kind_holds | exact describe_in_context_holds | exact refutes_spec]. Qed.
+Proof.
+  exact (check_under_spec type_of_ok normalizer describe_kind_holds describe_in_context_holds
+    float_row_refines_proof float_undecoded_ok int_row_refines_proof int_undecoded_ok
+    arithmetic_system_ok refutes_spec).
+Qed.
 
 (* The run of check ends, has no undefined behaviour, leaves the caller's
-   objects as they were, throws nothing but std::bad_alloc, and returns a
+   objects as they were, raises only storage failures, and returns a
    rejection or an Acceptance the model agrees with. *)
 Theorem check_holds : forall refuse a b c d ds revision P e L M n,
   below n M -> context_fits ds -> fits_prop P -> fits_evid e -> limits_fit L ->
