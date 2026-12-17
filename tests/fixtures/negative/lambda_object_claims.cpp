@@ -90,7 +90,7 @@ verified int copied_before_loop(int x)
     int seen = x;
     for (int i = 0; i < 3; ++i)
         invariant (i >= 0 && i <= 3 && seen == x)
-        decreases (3 - i)
+        decreases (static_cast<unsigned>(3 - i))
     {
         pair.a = i;
         seen = first();

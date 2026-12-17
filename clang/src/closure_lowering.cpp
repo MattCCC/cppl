@@ -72,6 +72,25 @@ bool modeled(const Type& type) {
     return scalar(type) || aggregates::structural(type);
 }
 
+// A closure can have scalar captures. Its record is still not an object
+// whose value can leave the call (CONSTRUCT-078).
+bool returns_closure(CXCursor callee) {
+    CXType result = clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorResultType(callee)));
+    if (result.kind != CXType_Record)
+        return false;
+    return clang_visitChildren(
+               body_of(callee),
+               [](CXCursor child, CXCursor, CXClientData data) {
+                   if (clang_getCursorKind(child) != CXCursor_LambdaExpr)
+                       return CXChildVisit_Recurse;
+                   return clang_equalTypes(clang_getCanonicalType(clang_getCursorType(child)),
+                                           *static_cast<const CXType*>(data)) != 0
+                              ? CXChildVisit_Break
+                              : CXChildVisit_Continue;
+               },
+               &result) != 0;
+}
+
 bool binds_reference(CXType written) {
     const CXTypeKind kind = clang_getCanonicalType(written).kind;
     return kind == CXType_LValueReference || kind == CXType_RValueReference;
@@ -496,7 +515,8 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
         return reject(captures.error());
     }
     Type result = convert_type(clang_getCursorResultType(callee), 0, ReferenceModel::Opaque, refinements);
-    if (binds_reference(clang_getCursorResultType(callee)) || (result.kind != TypeKind::Void && !modeled(result))) {
+    if (binds_reference(clang_getCursorResultType(callee)) || returns_closure(callee) ||
+        (result.kind != TypeKind::Void && !modeled(result))) {
         return reject(called + " returns '" + result.spelling +
                       "'; a lambda is modeled where it returns an integer, 'bool', an enumeration, an object tracked "
                       "member by member or nothing (SPEC.md CONSTRUCT-078)");
