@@ -114,5 +114,7 @@ verified unsigned present(const std::optional<unsigned>& held, unsigned n)
 }
 
 int main() {
-    return 0;
+    // Instantiate the specialization in the executing program as well.
+    const std::optional<unsigned> held{3u};
+    return present(held, 2u) == 2u && present(std::nullopt, 3u) == 3u ? 0 : 1;
 }
