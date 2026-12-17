@@ -5,6 +5,7 @@ From CppL Require Import Syntax Semantics Normalize Certificate Linear NativeExe
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinear NativeKernelLinearState NativeKernelLinearRanges.
 Import ListNotations.
+Unset Lia Cache.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -221,7 +222,7 @@ Definition static_range_wide_refines_at (refuse : nat -> nat -> bool) : Prop := 
     end).
 
 Lemma static_range_wide : forall refuse, static_range_wide_refines_at refuse.
-Proof.
+Proof using ds L G.
   intros refuse N n c0 r St a rows k e B Lc Bu A Ap Es RF K.
   destruct Bu as (g & b & pc & pl & lv & rv & q & first & t & before & after & Lk & Bo & Rc & Fc & Cf & Rl & Fl & Lf & Lv & Rq & Lb & Fq & Sz & Tys).
   destruct Bo as (hints & vt & xt & dt & rt & Lh & -> & Vt & Xt & Dt & Rt & Sf & Tf & Hf & Fb).
@@ -308,21 +309,22 @@ Proof.
       cbn [fst snd] in TR.
     all: pose proof (term_range_size _ _ _ _ TR) as [S1 S2]; pose proof (magnitude_prefix St rows i _ E) as Mp;
       pose proof (sum_ranges_size _ _ _ _ Sr) as [S3 S4]; pose proof (magnitude_nonneg St (firstn i rows)) as Mn.
-    all: overflow_split.
-    all: try (lazymatch goal with H : in_kind (KI 128) _ = false |- _ => idtac | _ => overflow_split end).
-    all: try (lazymatch goal with H : in_kind (KI 128) _ = false |- _ => idtac | _ => overflow_split end).
-    all: try (lazymatch goal with H : in_kind (KI 128) _ = false |- _ => idtac | _ => overflow_split end).
-    all: try (lazymatch goal with H : in_kind (KI 128) ?z = false |- _ =>
+    all: abstract (
+      overflow_split;
+      try (lazymatch goal with H : in_kind (KI 128) _ = false |- _ => idtac | _ => overflow_split end);
+      try (lazymatch goal with H : in_kind (KI 128) _ = false |- _ => idtac | _ => overflow_split end);
+      try (lazymatch goal with H : in_kind (KI 128) _ = false |- _ => idtac | _ => overflow_split end);
+      try (lazymatch goal with H : in_kind (KI 128) ?z = false |- _ =>
       sign_steps; go; leave; exists None; split; [reflexivity|]; right;
       assert (~ fits_wide z) by (rewrite <- wide_in_kind; congruence);
-      unfold fits_wide in *; numerals; lia end).
-    all: sign_steps; go.
-    all: match goal with TR : term_range _ _ = Some (?a, ?b) |- _ => exists (lo + a)%Z, (hi + b)%Z end; eexists.
-    all: rewrite (firstn_snoc _ _ _ _ E), sum_ranges_snoc, Sr, TR; split; [reflexivity|]; rewrite !Z.add_assoc.
-    all: split; [apply (proj1 (wide_in_kind _)); assumption|].
-    all: split; [apply (proj1 (wide_in_kind _)); assumption|].
-    all: split; [|reflexivity].
-    all: lia.
+      unfold fits_wide in *; numerals; lia end);
+      sign_steps; go;
+      match goal with TR : term_range _ _ = Some (?a, ?b) |- _ => exists (lo + a)%Z, (hi + b)%Z end; eexists;
+      rewrite (firstn_snoc _ _ _ _ E), sum_ranges_snoc, Sr, TR; split; [reflexivity|]; rewrite !Z.add_assoc;
+      split; [apply (proj1 (wide_in_kind _)); assumption|];
+      split; [apply (proj1 (wide_in_kind _)); assumption|];
+      split; [|reflexivity];
+      lia).
   - intros s (lo & hi & n' & Sr & Wlo & Whi & Ln & ->). rewrite length_terms, firstn_all in Sr.
     go. leave. exists (Some (k + lo, k + hi)%Z). split; [reflexivity|].
     rewrite (static_range_sum _ _ _ _ Es), Sr. reflexivity.
