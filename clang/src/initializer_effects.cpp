@@ -44,10 +44,8 @@ std::optional<Expr> BodyLowering::lower_initializer_effects(const ConstructionSt
     if (!signature.receiver.has_value()) {
         return reject("a constructor's implicit object is not one this implementation models");
     }
-    if (const std::optional<std::string> named = unconstructed_empty_member(step, *signature.receiver)) {
-        return reject("'" + *named + "' is used" + here +
-                      " before it is constructed: no object lives there yet, so a member function may not be called on "
-                      "it and it may not be copied (C++ [basic.life], SPEC.md CLASS-004, DEFINEDBEHAVIOR-010)");
+    if (const std::optional<std::string> reason = unconstructed_empty_member(step, *signature.receiver)) {
+        return reject(*reason);
     }
     const bool calls = writes_of(unwrapped(aggregates::copied_value(step.written)), unsafe_effects).has_value();
     if (events->empty() && !calls) {
