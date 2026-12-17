@@ -4783,3 +4783,7 @@ From CppL Require NativeKernelParsing.
 Print Assumptions NativeKernelParsing.parsed_completely.
 Print Assumptions NativeKernelParsing.elaborated_source.
 Print Assumptions NativeKernelParsing.kernel_source_elaborates.
+From CppL Require NativeKernelTreeCopies.
+Print Assumptions NativeKernelTreeCopies.intact_vector.
+Print Assumptions NativeKernelTreeCopies.intact_type.
+Print Assumptions NativeKernelTreeCopies.intact_term.
