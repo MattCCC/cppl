@@ -34,4 +34,7 @@ Proof.
              | apply normalize_convert | apply normalize_of_int ].
 Qed.
 
+Theorem normalize_float_primitive_refines_proof : normalize_float_primitive_refines.
+Proof. exact normalize_float_primitive_spec. Qed.
+
 #[export] Hint Resolve float_literal_type_spec float_primitive_type_refines_proof normalize_float_primitive_spec : kernel_specs.
