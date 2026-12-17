@@ -1,6 +1,7 @@
-(* check_under's elimination rules that restate what they eliminate, from check.cpp. *)
+(* Linear arithmetic in check_under. The loop checks each fact before the
+   certificate is run on the system built from exactly that prefix. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
-From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Normalize CheckedSubstitution
+From CppL Require Import Syntax Semantics Typing Checker Certificate Linear LinearCanonical Normalize CheckedSubstitution
   NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics
   NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues
   NativeKernelTrees NativeKernelLogic NativeKernelTypes NativeKernelBoxes NativeKernelInterface NativeKernelSubstitution
@@ -11,9 +12,16 @@ Local Open Scope string_scope.
 Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
-(* lia without the continuations of the code, which zify would walk through on every call. *)
-#[local] Ltac lia ::= repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X end; Zify.zify; xlia zchecker.
-
+(* lia without what it would only walk through: the continuations of the code,
+   and the disequalities, on each of which it splits. Only a disequality can
+   follow from another one. *)
+#[local] Ltac lia ::=
+  lazymatch goal with
+  | |- ~ _ => first [assumption | apply not_eq_sym; assumption | idtac]
+  | |- _ => idtac
+  end;
+  repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker.
+#[local] Unset Lia Cache.
 
 Lemma lin_part_known : forall M p v st (Q : state -> place -> Prop) E s,
   fetch M p = Some v -> extends M (memory s) ->
@@ -175,14 +183,20 @@ Ltac lin_loop ds L G H fs pl pa :=
         [ eapply fetch_member; [exact F | reflexivity] | cbn [memory]; extends_tac | | | ] end
   end.
 
-(* UNFINISHED, see NOTES-lin.md:
+Lemma lin_firstn : forall A (xs : list A) i x, nth_error xs i = Some x -> firstn (S i) xs = firstn i xs ++ [x].
+Proof.
+  intros A xs. induction xs as [|y ys IH]; intros [|i] x N; cbn in N; try discriminate.
+  - injection N as <-. reflexivity.
+  - change (y :: firstn (S i) ys = y :: (firstn i ys ++ [x])). f_equal. apply IH, N.
+Qed.
+
 Lemma under_lin : forall refuse j, under_below refuse j ->
   forall fs k, native_evid_size (NELin fs k) <= j -> under_case refuse (NELin fs k).
-Proof.
+Proof using type_of_ok describe_kind_ok describe_in_context_ok arithmetic_system_ok refutes_ok.
   intros refuse j IH fs k Z. under_prefix.
-  all: udrive IH validate_ok ds L H pl pa.
+  all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   all: try (unfold limits_fit, fits_index, fits_word in *; lia).
-  Time all: lin_loop ds L G H fs pl pa.
+  all: lin_loop ds L G H fs pl pa.
   (* The loop body: one fact. *)
   all: lazymatch goal with |- forall (_ : nat) (_ : value), _ => idtac | _ => shelve end.
   all: intros i x qf sf Nx Fx Rq (Fs & gf & gl' & ga' & Li & MF & PFs & OKs & Ln & Bs & EM);
@@ -195,8 +209,42 @@ Proof.
          lazymatch a1 with enc_prop _ => idtac end;
          pose proof (fetch_member Mq q0 f1 _ a1 Fq eq_refl);
          pose proof (fetch_member Mq q0 f2 _ a2 Fq eq_refl) end.
-  Time all: udrive IH validate_ok ds L H pl pa.
+  all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
+  all: match goal with W : checks _ _ _ _ ?A ?ka |- _ =>
+    exists (Fs ++ [A]), (S gf), gl1, ga1;
+    split; [rewrite length_app, Li; cbn [List.length]; lia|];
+    rewrite (lin_firstn _ _ _ _ Ni); split; [rewrite !map_app, MF; reflexivity|];
+    split; [apply every_app; [exact PFs | apply prop_fits_iff; exact FFn]|];
+    split; [apply Forall_app; split; [exact OKs|]; constructor; [exists A, ka; cbn [fst snd]; repeat split; first [apply prop_of_encoded | assumption] | constructor]|];
+    cbn [memory next]; split; [lia|]; split; [below_tac | rewrite map_app; reflexivity]
+  end.
+  Optimize Proof.
   Unshelve.
-  all: idtac "NG"; try lazymatch goal with |- wp (load (member (member ?Q _) _)) _ _ ?s => idtac s; repeat match goal with X : ?T |- _ => lazymatch T with context [Q] => idtac X ":" T | context [prop_of_native] => idtac X ":" T | context [native_of_prop] => idtac X ":" T end; clear X end end.
-Admitted. *)
+  1,3: exists [], 1; eexists _, _; cbn [memory next map firstn every List.length app];
+    split; [reflexivity|]; split; [reflexivity|]; split; [exact I|]; split; [apply Forall_nil|];
+    split; [lia|]; split; [below_tac|]; rewrite (update_self pa) by lookup_tac; rewrite (update_self pl) by lookup_tac; reflexivity.
+  all: intros [Ms ns] (Fs & gf & gl' & ga' & Li & MF & PFs & OKs & Ln & Bs & EM);
+    cbn [memory next List.app] in *; subst Ms;
+    rewrite length_map in Li, MF, OKs; rewrite firstn_all in MF, OKs.
+  Optimize Heap.
+  all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
+  all: rebase.
+  all: lazymatch goal with |- wp (kernel _ _ [_; _; ?b; _; _]) _ _ _ => let X := value_at b in let X := prop_of_value X in
+    eapply wp_pure;
+    [ eapply (arithmetic_system_ok refuse _ _ _ _ _ ds Fs X L G);
+      [ below_tac | split; [assumption | eexists; gives_tac] | eapply shows_vector; gives_tac | gives_tac
+      | split; [assumption|gives_tac] | eapply locals_here; [lookup_tac | assumption | assumption]
+      | rewrite Li; assumption | exact PFs | first [prop_fits_tac | fits_tac]]
+    | intros mSys rSys LSys [(sys & obj & -> & So & Sf & lSys & ADefs) | (vcore & -> & Ce)]
+    | intros mSys xSys LSys XS ] end.
+  Optimize Proof.
+  all: fgo; try solve [close_disturbed | close_rejected].
+  (* The automatic call rule for refutes leaves the checked certificate. *)
+  all: destruct Y as [(wc & -> & Ck) | (text & ->)].
+  all: fgo; try solve [close_disturbed | close_rejected].
+  Optimize Proof.
+  all: close_framed; left; split; [eexists; reflexivity|];
+    eapply (lin_checks ds L G H _ fs k Fs); [exact OKs | exact MF | reflexivity | ];
+    exists lSys; intros l' Hl; unfold linear_at, lin_ok_at_normal; rewrite (ADefs l' Hl); apply check_certificate_canonical, Ck.
+Qed.
 End Cases.
