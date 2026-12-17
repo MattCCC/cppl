@@ -156,6 +156,17 @@ verified void shared_element(unsigned i, unsigned v)
     shared[i] = v;
 }
 
+// The index expression reads an array element that another access can change.
+verified unsigned changed_order(unsigned* p, std::size_t n, unsigned v)
+    expects (readable(p, n) && writable(p, n) && n > 1u)
+    ensures (result == v)
+{
+    std::size_t order[2] = {1u, 0u};
+    p[order[0]] = v;
+    order[0] = 0u;
+    return p[order[0]];
+}
+
 int main() {
     return 0;
 }

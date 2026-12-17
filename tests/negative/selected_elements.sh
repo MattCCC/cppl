@@ -23,7 +23,7 @@ for standard in c++17 c++20 c++23; do
         cat "$log" >&2
         exit 1
     fi
-    for function in other_term stale_constant stale_term other_member live_copy other_row one_storage; do
+    for function in other_term stale_constant stale_term other_member live_copy other_row one_storage changed_order; do
         if ! grep -qF "return path '$function path 1' does not satisfy its contract" "$log"; then
             echo "the claim of $function was not refused ($standard)" >&2
             cat "$log" >&2

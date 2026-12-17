@@ -26,6 +26,7 @@ for standard in c++17 c++20 c++23; do
     fi
     for refusal in \
         "loop invariant 'other_member_kept loop at line [0-9]+ invariant 1' is not preserved by an iteration" \
+        "return path 'Basket::empty path [0-9]+' does not satisfy its contract" \
         "return path 'element_before path [0-9]+' does not satisfy its contract" \
         "return path 'copy_written path [0-9]+' does not satisfy its contract" \
         "return path 'row_before path [0-9]+' does not satisfy its contract" \

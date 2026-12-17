@@ -329,65 +329,12 @@ void mark_iterated(CXCursor loop, const WriteScan& scan) {
 // precision claimed here: everything address-taken stays permanently at risk,
 // because a pointer formed on one path may be written through on another
 // (RFC 0014 §4, §6).
-std::unordered_set<unsigned> escaped_locals(CXCursor body) {
-    struct Scan {
-        std::unordered_set<unsigned> escaped;
-        // The `&x` a checked arithmetic builtin writes `x` through: no pointer
-        // outlives the call (SPEC.md ARITH-016).
-        std::vector<CXCursor> written;
-    } scan;
-    clang_visitChildren(
-        body,
-        [](CXCursor cursor, CXCursor, CXClientData data) {
-            auto& state = *static_cast<Scan*>(data);
-            auto& found = state.escaped;
-            if (const std::optional<OverflowBuiltin> builtin = overflow_builtin(cursor)) {
-                state.written.push_back(strip_parens(builtin->address));
-            }
-            // A member or element of an object puts the whole object at risk:
-            // the pointer reaches storage inside it.
-            const auto record = [&](CXCursor operand) {
-                record_storage(operand, found);
-            };
-            if (clang_getCursorKind(cursor) == CXCursor_UnaryOperator &&
-                clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_AddrOf &&
-                std::ranges::none_of(state.written,
-                                     [&](CXCursor written) { return clang_equalCursors(written, cursor) != 0; })) {
-                const auto children = children_of(cursor);
-                if (children.size() == 1) {
-                    record(children[0]);
-                }
-            }
-            // An array used as a value decays to a pointer to its first
-            // element, which escapes it just as `&a[0]` would.
-            if (clang_getCursorKind(cursor) == CXCursor_DeclRefExpr &&
-                clang_getCanonicalType(clang_getCursorType(cursor)).kind == CXType_ConstantArray) {
-                record(cursor);
-            }
-            return CXChildVisit_Recurse;
-        },
-        &scan);
-    return scan.escaped;
-}
-
-// The locals some write outside this body's model could reach.
 //
-// This asks a stricter question than `escaped_locals` and the two must not be
-// confused. `escaped_locals` answers "could a pointer in this body point here",
-// and to that end it counts every array-to-pointer decay -- including the one
-// every subscript performs on its own base. That is the right answer for
-// aliasing and a useless one here, because it marks every array that is ever
-// indexed.
-//
-// The decay a subscript performs on its own base is not an escape: the pointer
-// selects one element, does not outlive the expression, and the access it
-// serves goes through the place machinery, which charges the element type's
-// refinement on every write. Nor is the one a range-based `for` performs on its
-// range, whose pointers only the loop variable is initialized from. Every other
-// appearance of an array is an escape -- a decay as a call argument, a decay
-// into pointer arithmetic, binding the array to a reference -- as is taking the
-// address of the object or of anything inside it (RFC 0014 §4, §6).
-std::unordered_set<unsigned> unconfined_locals(CXCursor body) {
+// A subscript consumes the decay of its base. No other expression can
+// use that pointer. Still visit the index and record an enclosing &a[i].
+// For refinements, the hidden iterators of a range-based for stay confined
+// too. For aliasing keep rows that can decay again and all range iterators.
+static std::unordered_set<unsigned> scan_escapes(CXCursor body, bool for_aliasing) {
     std::unordered_set<unsigned> escaped;
     const auto record = [&escaped](CXCursor operand) {
         record_storage(operand, escaped);
@@ -398,9 +345,9 @@ std::unordered_set<unsigned> unconfined_locals(CXCursor body) {
     };
     // Recursive rather than `clang_visitChildren`: whether a decay escapes
     // depends on what consumes it, and only the parent knows that.
-    const auto walk = [&record, &names_array](auto&& self, CXCursor cursor) -> void {
+    const auto walk = [&record, &names_array, for_aliasing](auto&& self, CXCursor cursor) -> void {
         const auto kind = clang_getCursorKind(cursor);
-        if (kind == CXCursor_CXXForRangeStmt) {
+        if (!for_aliasing && kind == CXCursor_CXXForRangeStmt) {
             for (const auto part : children_of(cursor)) {
                 if (!names_array(strip_parens(part))) {
                     self(self, part);
@@ -425,7 +372,10 @@ std::unordered_set<unsigned> unconfined_locals(CXCursor body) {
                 // The base's own decay is consumed here. Anything further
                 // inside it is not, so a base that is not a plain array name
                 // is walked as usual.
-                if (!names_array(strip_parens(children[0]))) {
+                const CXCursor base = strip_parens(children[0]);
+                if (!names_array(base) ||
+                    (for_aliasing && clang_getArrayElementType(clang_getCanonicalType(clang_getCursorType(base))).kind ==
+                                         CXType_ConstantArray)) {
                     self(self, children[0]);
                 }
                 self(self, children[1]);
@@ -447,6 +397,14 @@ std::unordered_set<unsigned> unconfined_locals(CXCursor body) {
     };
     walk(walk, body);
     return escaped;
+}
+
+std::unordered_set<unsigned> escaped_locals(CXCursor body) {
+    return scan_escapes(body, true);
+}
+
+std::unordered_set<unsigned> unconfined_locals(CXCursor body) {
+    return scan_escapes(body, false);
 }
 
 std::optional<std::size_t> written_storage(CXCursor declaration, const Locals& locals, unsigned depth) {
@@ -484,16 +442,23 @@ void mark_writes(CXCursor root, const Locals& locals, std::vector<bool>& written
     WriteScan scan{&locals, &written};
     mark_write(root, scan);
     mark_writes_in(root, scan, 0);
-    // A written external place may be any other external place: storage the
-    // caller supplies is kept apart only where Clang resolves it apart, which
-    // the lowering decides (`BodyLowering::may_alias`). Following one more
-    // place than a write reaches costs nothing but a version.
+    // A write may reach any other caller object. Within one resolved
+    // object distinct member paths stay distinct even at a symbolic index.
+    // An alias reached this way is not itself a second write.
+    const std::vector<bool> direct = written;
     for (std::size_t target = 0; target < locals.size(); ++target) {
-        if (!written[target] || !locals[target].external)
+        const Local& place = locals[target];
+        if (!direct[target] || !place.external)
             continue;
-        for (std::size_t other = 0; other < locals.size(); ++other)
-            if (locals[other].external && !locals[other].referent)
-                written[other] = true;
+        for (std::size_t other = 0; other < locals.size(); ++other) {
+            const Local& candidate = locals[other];
+            if (!candidate.external || candidate.referent)
+                continue;
+            if (!place.is_deref() && !candidate.is_deref() &&
+                clang_equalCursors(place.declaration, candidate.declaration) != 0 && place.diverges_from(candidate))
+                continue;
+            written[other] = true;
+        }
     }
 }
 

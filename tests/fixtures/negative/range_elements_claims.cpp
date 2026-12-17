@@ -10,6 +10,19 @@ struct Line {
     unsigned price;
 };
 
+struct Basket {
+    Line lines[2];
+
+    verified void empty()
+        ensures (lines[1].quantity == old(lines[1].quantity))
+    {
+        auto& held = lines;
+        for (Line& line : held) {
+            line.quantity = 0u;
+        }
+    }
+};
+
 struct Order {
     Line lines[2];
     unsigned number;
