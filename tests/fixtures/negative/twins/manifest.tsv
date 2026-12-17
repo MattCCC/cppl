@@ -251,7 +251,7 @@ covered	cross_tu/guarded.cpp	negative/xtu_guard_differs.cpp	negative/cross_tu.sh
 covered	cross_tu/guarded_client.cpp	negative/xtu_nested_guard_differs.cpp	negative/cross_tu.sh	-	-
 covered	multiple_inheritance.cpp	negative/multiple_inheritance_claims.cpp	negative/multiple_inheritance.sh	-	-
 twin	applied_laws.cpp	negative/twins/applied_laws.cpp	error \[kernel-rejection\]: law 'pair' is not proven	-	-
-twin	class_laws.cpp	negative/twins/class_laws.cpp	error \[kernel-rejection\]: law 'Meter::reads' is not proven	-	-
+twin	class_laws.cpp	negative/twins/class_laws.cpp	error \[kernel-rejection\]: law 'reads' is not proven	-	-
 covered	counterexample_objects.cpp	negative/counterexample_object_premise.cpp	negative/counterexamples.sh	-	-
 twin	applied_proofs.cpp	negative/twins/applied_proofs.cpp	error \[proof-failure\]: the conclusion of 'returns_input' cannot be applied to what proof 'at_41' claims	-	-
 twin	converted_propositions.cpp	negative/twins/converted_propositions.cpp	error \[proof-failure\]: 'kept' does not prove what proof 'kept_through_functions' claims	-	-
