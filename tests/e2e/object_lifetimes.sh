@@ -31,7 +31,9 @@ check_program() {
 
 for standard in c++17 c++20 c++23; do
     check_program private_members 8 0
+    check_program ghost_objects 6 0
     check_program exception_conditions 7 1
+    check_program thrown_objects 5 0
     check_program class_template_storage 2 0
     check_program constructed_temporaries 14 0
 done

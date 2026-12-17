@@ -55,6 +55,10 @@ body() {
     echo "error [unsupported-semantics]: verified function '$1' has a body this implementation cannot state as a value: $2"
 }
 
+# SPEC: EXCEPTCONCUR-007, EXCEPTCONCUR-008
+refuse exception_construction "return path 'handled path" \
+    "by value, which copies it by a constructor this implementation does not run" "verified function 'ordered' does not satisfy its contract"
+
 # SPEC: EXCEPT-001, EXCEPTCONCUR-007, EXCEPTCONCUR-009, CLASS-020
 # The handlers of a function-try-block belong to the function: what one returns,
 # what it leaves in a referent, and the state in which it leaves the function's
