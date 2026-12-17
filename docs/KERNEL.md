@@ -1876,7 +1876,10 @@ reachable native Builder state, not merely for the modeled recursive Builder.
 `NativeMapCertificate.v`, `NativeCertificateLoops.v`,
 `NativeCertificateExecution.v` and `NativeCertificateRunner.v` model the
 multiplier loop, exact map accumulation, split-row construction, active
-constraint push/pop, sibling recursion and common node budget. The checked
+constraint push/pop, sibling recursion and common node budget. The checker
+multiplies each coefficient first. Only a successful product reaches the
+table lookup, which may insert a zero. The lookup finishes before the
+checked addition takes the accumulator by reference. The checked
 sum/refutation contracts target `Certificate.refutes` for FarkasSum,
 IntegerSplit and DisjunctionCases. The source grammar in
 `NativeCertificateSource.v` recognizes the complete reviewed Checker class,

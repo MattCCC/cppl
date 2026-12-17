@@ -50,6 +50,7 @@ implication-result	kernel/src/check.cpp	!(*implication->conclusion == propositio
 transport-result	kernel/src/check.cpp	!(result == proposition)	false && (!(result == proposition))	^kernel_
 conditional-motive	kernel/src/check.cpp	!(instantiate(*branch->motive, selected) == proposition)	false && (!(instantiate(*branch->motive, selected) == proposition))	^kernel_
 arithmetic-certificate	kernel/src/check.cpp	!refuted	false && (!refuted)	^kernel_arithmetic_test$
+certificate-coefficient-add	kernel/src/certificate.cpp	if (!add(value, scaled)) {	if (!add(value, scaled) && false) {	^kernel_arithmetic_test$
 hypothesis-scope	kernel/src/check.cpp	if (assumed->index.value >= assumptions.size()) {	if (assumed->index.value >= assumptions.size()) { return {};	^kernel_
 substitution-capture	kernel/src/substitution.cpp	return shift(argument, depth, 0);	return argument;	^kernel_
 hypothesis-binder-shift	kernel/src/check.cpp	static_cast<std::uint32_t>(locals.size() - assumption.binders)	0u	^kernel_

@@ -112,7 +112,11 @@ class Checker {
             const LinearConstraint& constraint = active_[position];
             for (const auto& [variable, coefficient] : constraint.terms) {
                 Wide scaled = 0;
-                if (!multiply(coefficient, multiplier, scaled) || !add(coefficients[variable], scaled)) {
+                if (!multiply(coefficient, multiplier, scaled)) {
+                    return std::unexpected("the combination overflows the core's integers");
+                }
+                Wide& value = coefficients[variable];
+                if (!add(value, scaled)) {
                     return std::unexpected("the combination overflows the core's integers");
                 }
             }
