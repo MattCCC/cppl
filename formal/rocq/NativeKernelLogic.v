@@ -67,11 +67,16 @@ Ltac enter :=
 (* Arguments that the parameters' types make the same object. *)
 Definition alike (refuse : platform) (i : positive) (args args' : list rv) : Prop :=
   forall call, kernel_body refuse call i args = kernel_body refuse call i args'.
+Lemma wp_alike : forall refuse i args args' Q E s, alike refuse i args args' ->
+  wp (kernel refuse i args') Q E s -> wp (kernel refuse i args) Q E s.
+Proof.
+  intros refuse i args args' Q E s A [o [[k R] H]]. exists o. split; [|exact H]. exists k. intros d L. rewrite <- (R d L). unfold kernel.
+  destruct d as [|d]; [reflexivity|]. cbn [kernel_at]. rewrite A. reflexivity.
+Qed.
 Lemma pure_alike : forall refuse i args args' M n P X, alike refuse i args args' ->
   pure (kernel refuse i args') M n P X -> pure (kernel refuse i args) M n P X.
 Proof.
-  intros refuse i args args' M n P X A [o [[k R] H]]. exists o. split; [|exact H]. exists k. intros d L. rewrite <- (R d L). unfold kernel.
-  destruct d as [|d]; [reflexivity|]. cbn [kernel_at]. rewrite A. reflexivity.
+  intros. eapply wp_alike; eassumption.
 Qed.
 Ltac literal_arguments :=
   intros; intros call;
