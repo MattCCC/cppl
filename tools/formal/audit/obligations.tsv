@@ -32,7 +32,7 @@ acceptance-by-reference	reachability	NativeWitnesses.accepts_by_reference	accept
 rejection-reached	reachability	NativeWitnesses.refuses_somewhere	rejection_reachable	-	the source refuses
 exhaustion-reached	reachability	NativeWitnesses.runs_out_of_memory_somewhere	exhaustion_reachable	-	a refused allocation escapes
 entry-point	integrity	KernelEntry.entry_point_is_check	exists f, kernel_function entry_point = Some f /\ fn_name f = "check"%string /\ fn_file f = "kernel/src/check.cpp"%string /\ List.length (fn_params f) = 4%nat /\ fn_body f <> None	-	the function called is the kernel's public entry
-source-is-parsed	integrity	NativeKernelProgram.kernel_program_is_source	NativeCxxParser.parse_files NativeKernelText.kernel_sources = NativeCxxParser.POk kernel_program nil	-	the program interpreted is the pinned text, all of it
+source-is-parsed	integrity	NativeKernelParsing.kernel_source_elaborates	exists tree, NativeCxxParser.parse_files NativeKernelText.kernel_sources = NativeCxxParser.POk tree nil /\ NativeCxxElaboration.elaborate (NativeCxxElaboration.directives_of NativeKernelText.kernel_sources) tree = NativeCxxElaboration.Fine kernel_program	-	the program interpreted is the pinned text, all of it
 rules-listed	coverage	NativeWitnesses.every_rule_is_listed	every_rule_listed	-	the 19 rules of KERNEL.md 8 are all covered below
 rules-accept	coverage	NativeWitnesses.rules_accept	every_rule_accepts	-	each rule is applied by accepted evidence
 rules-refuse	coverage	NativeWitnesses.rules_refuse	every_rule_refuses	-	and by refused evidence
