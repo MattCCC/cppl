@@ -129,8 +129,8 @@ else
             @@term_dispatch_source@@) fragment captured_term_dispatch kernel/src/term.cpp 12 182 ;;
             @@normalization_source@@) fragment captured_normalization kernel/src/context.cpp 215 342 ;;
             @@normalization_entry@@) fragment captured_normalization_entry kernel/src/context.cpp 460 468 ;;
-            @@captured_certificate_class@@) fragment captured_certificate_class kernel/src/certificate.cpp 25 140 ;;
-            @@captured_certificate_entry@@) fragment captured_certificate_entry kernel/src/certificate.cpp 143 150 ;;
+            @@captured_certificate_class@@) fragment captured_certificate_class kernel/src/certificate.cpp 25 144 ;;
+            @@captured_certificate_entry@@) fragment captured_certificate_entry kernel/src/certificate.cpp 147 154 ;;
             @@captured_certificate_support@@)
                 {
                     slice kernel/src/linear.cpp 26 33

@@ -438,6 +438,23 @@ CPPL_TEST(overflowing_combinations_are_refused_rather_than_wrapped) {
     CPPL_CHECK(!k::refutes(system, farkas({{0, INT64_MAX}, {1, INT64_MAX}}), {}).has_value());
 }
 
+CPPL_TEST(coefficient_accumulation_checks_addition_after_a_successful_product) {
+    k::ArithmeticSystem system;
+    system.variables.resize(1);
+    const k::Wide half = k::Wide{1} << 126;
+    // Both products fit. Adding the first two would wrap to the negative
+    // limit, and the last two would then cancel it and leave a false proof.
+    for (int i = 0; i < 4; ++i) {
+        system.constraints.push_back(k::LinearConstraint{{{0, half}}, 1});
+    }
+    const auto sum = farkas({{0, 1}, {1, 1}, {2, 1}, {3, 1}});
+    const auto result = k::refutes(system, sum, {});
+    CPPL_CHECK(!result.has_value() && result.error() == "the combination overflows the core's integers");
+    system.constraints[1].terms[0].second = -half;
+    system.constraints[3].terms[0].second = -half;
+    CPPL_CHECK(k::refutes(system, sum, {}).has_value());
+}
+
 CPPL_TEST(a_certificate_for_a_true_goal_does_not_prove_a_false_one) {
     // x <= 10 does not give x < 5; the certificate that proved x < 20 fails.
     CPPL_CHECK(!bounded(farkas({{2, 1}, {3, 1}}), false).has_value());
