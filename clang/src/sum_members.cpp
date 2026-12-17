@@ -1,5 +1,6 @@
 #include "sum_members.hpp"
 
+#include "access.hpp"
 #include "aggregate_values.hpp"
 #include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
@@ -54,7 +55,7 @@ bool names_constants(CXCursor cursor, unsigned depth) {
         }
         case CXCursor_CallExpr: {
             const CXCursor callee = clang_getCursorReferenced(cursor);
-            if (clang_getCursorKind(callee) != CXCursor_Constructor || !declared_in_std(callee)) {
+            if (clang_getCursorKind(callee) != CXCursor_Constructor || !declared_in_std(enclosing_record(callee))) {
                 return false;
             }
             break;
