@@ -1152,6 +1152,7 @@ float-row-flt-fle	kernel/src/float_facts.cpp	implies(flt(f, var(1), var(0)), fle
 float-row-fadd-monotone-r	kernel/src/float_facts.cpp	f2(FloatOp::FAdd, f, var(0), var(2)), f2(FloatOp::FAdd, f, var(0), var(1))	f2(FloatOp::FAdd, f, var(0), var(1)), f2(FloatOp::FAdd, f, var(0), var(2))	^kernel_float_test$
 float-row-fsub-monotone-l	kernel/src/float_facts.cpp	f2(FloatOp::FSub, f, var(2), var(0)), f2(FloatOp::FSub, f, var(1), var(0))	f2(FloatOp::FSub, f, var(1), var(0)), f2(FloatOp::FSub, f, var(2), var(0))	^kernel_float_test$
 float-row-fsub-antitone-r	kernel/src/float_facts.cpp	f2(FloatOp::FSub, f, var(0), var(1)), f2(FloatOp::FSub, f, var(0), var(2))	f2(FloatOp::FSub, f, var(0), var(2)), f2(FloatOp::FSub, f, var(0), var(1))	^kernel_float_test$
+float-row-fmul-monotone-l	kernel/src/float_facts.cpp	mono(f, {fle(f, zero(f), var(0))}, f2(FloatOp::FMul, f, var(2), var(0)),	mono(f, {}, f2(FloatOp::FMul, f, var(2), var(0)),	^kernel_float_test$
 float-row-fmul-monotone-r	kernel/src/float_facts.cpp	mono(f, {fle(f, zero(f), var(0))}, f2(FloatOp::FMul, f, var(0), var(2)),	mono(f, {}, f2(FloatOp::FMul, f, var(0), var(2)),	^kernel_float_test$
 float-row-fmul-antitone-l	kernel/src/float_facts.cpp	mono(f, {fle(f, var(0), zero(f))}, f2(FloatOp::FMul, f, var(1), var(0)),	mono(f, {fle(f, zero(f), var(0))}, f2(FloatOp::FMul, f, var(1), var(0)),	^kernel_float_test$
 float-row-fmul-antitone-r	kernel/src/float_facts.cpp	mono(f, {fle(f, var(0), zero(f))}, f2(FloatOp::FMul, f, var(0), var(1)),	mono(f, {}, f2(FloatOp::FMul, f, var(0), var(1)),	^kernel_float_test$
@@ -1188,7 +1189,7 @@ int-row-divisor-minus-one	kernel/src/int_facts.cpp	var(0), Term::literal(t, -1)	
 int-row-toward-nonneg	kernel/src/int_facts.cpp	is1(p2(PrimOp::LessEqual, t, var(2), var(1))));	is1(p2(PrimOp::LessEqual, t, var(1), var(2))));	^kernel_int_facts_test$
 int-row-toward-nonpos	kernel/src/int_facts.cpp	is1(p2(PrimOp::LessEqual, t, var(1), var(2))));	is1(p2(PrimOp::LessEqual, t, var(2), var(1))));	^kernel_int_facts_test$
 int-row-toward-fits	kernel/src/int_facts.cpp	implies(std::move(toward), implies(is1(p2(PrimOp::MulFits, t, var(1), var(0))),	implies(std::move(toward), implies(is1(p2(PrimOp::MulFits, t, var(2), var(0))),	^kernel_int_facts_test$
-int-row-antitone-positive	kernel/src/int_facts.cpp	                           implies(is1(p2(PrimOp::Less, t, zero, var(1))),	                           implies(is1(p2(PrimOp::LessEqual, t, zero, var(1))),	^kernel_int_facts_test$
+int-row-antitone-positive	kernel/src/int_facts.cpp	body = implies(is1(p2(PrimOp::Less, t, zero, var(1))),	body = implies(is1(p2(PrimOp::LessEqual, t, zero, var(1))),	^kernel_int_facts_test$
 int-row-antitone-sign	kernel/src/int_facts.cpp	return antitone(t, is1(p2(PrimOp::LessEqual, t, zero, var(2))),	return antitone(t, is1(p2(PrimOp::LessEqual, t, var(2), zero)),	^kernel_int_facts_test$
 int-row-antitone-order	kernel/src/int_facts.cpp	zero, var(2))), p2(PrimOp::Quotient, t, var(2), var(0)),	zero, var(2))), p2(PrimOp::Quotient, t, var(2), var(1)),	^kernel_int_facts_test$
 quotient-hook	compiler/automation/src/arithmetic.cpp	if (auto quotients = rewriting_ ? std::nullopt : quotient_evidence(refuter_, binders_, *facts(), goal)) {	if (auto quotients = std::optional<k::ProofTerm>{}) {	^e2e_quotient_bounds$

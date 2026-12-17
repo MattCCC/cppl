@@ -278,6 +278,10 @@ k::Proposition expected_row(std::uint32_t row, k::FloatFormat f) {
         return f2(o, f, var(a), var(b));
     };
     switch (row) {
+        case 13:
+            return monotone(f, {}, op(Op::FAdd, 2, 0), op(Op::FAdd, 1, 0));
+        case 14:
+            return monotone(f, {le(f, zero, var(0))}, op(Op::FMul, 2, 0), op(Op::FMul, 1, 0));
         case 23:
             return over(f, 1, imp(finite(f, var(0)), bit(f1(Op::IsNan, f, var(0)), 0)));
         case 24:
@@ -392,10 +396,10 @@ std::size_t premise_count(std::uint32_t row) {
     if ((row >= 27 && row <= 29) || row == 49) {
         return 0;
     }
-    if (row == 26 || (row >= 37 && row <= 39)) {
+    if (row == 13 || row == 26 || (row >= 37 && row <= 39)) {
         return 4;
     }
-    if (row >= 40 && row <= 44) {
+    if (row == 14 || (row >= 40 && row <= 44)) {
         return 5;
     }
     return row >= 45 && row <= 48 ? 6 : 1;
@@ -403,7 +407,7 @@ std::size_t premise_count(std::uint32_t row) {
 
 } // namespace
 
-// Rows 23 to 58: classification, negation, order, monotonicity, fsub as fadd
+// Rows 13, 14 and 23 to 58 cover classification, negation, order, monotonicity, fsub as fadd
 // of a negation, and of_int_finite. Each is the row the model proves, at
 // either format, and nothing else: not the row at the other format, not the
 // row with any premise false.
@@ -411,7 +415,9 @@ CPPL_TEST(each_new_float_row_is_the_models_row_and_nothing_else) {
     for (const k::FloatFormat format : {k32, k64}) {
         const std::vector<k::Type> types{k::Type::floating(format)};
         const std::vector<k::Type> other{k::Type::floating(format == k32 ? k64 : k32)};
-        for (std::uint32_t row = 23; row < k::kFloatRows; ++row) {
+        for (std::uint32_t row = 13; row < k::kFloatRows; ++row) {
+            if (row > 14 && row < 23)
+                continue;
             if (row == 50)
                 continue; // Two types, checked below.
             const k::Proposition expected = expected_row(row, format);

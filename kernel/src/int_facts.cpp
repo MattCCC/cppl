@@ -67,10 +67,10 @@ Proposition toward_zero(const IntType& t, Proposition sign, Proposition toward) 
 // (#0): `lesser` <= `greater`.
 Proposition antitone(const IntType& t, Proposition sign, Term lesser, Term greater) {
     const Term zero = Term::literal(t, 0);
-    return all3(t, implies(std::move(sign),
-                           implies(is1(p2(PrimOp::Less, t, zero, var(1))),
-                                   implies(is1(p2(PrimOp::LessEqual, t, var(1), var(0))),
-                                           is1(p2(PrimOp::LessEqual, t, std::move(lesser), std::move(greater)))))));
+    Proposition body = is1(p2(PrimOp::LessEqual, t, std::move(lesser), std::move(greater)));
+    body = implies(is1(p2(PrimOp::LessEqual, t, var(1), var(0))), std::move(body));
+    body = implies(is1(p2(PrimOp::Less, t, zero, var(1))), std::move(body));
+    return all3(t, implies(std::move(sign), std::move(body)));
 }
 
 } // namespace

@@ -769,6 +769,9 @@ from the outermost (`x` is `#1` under two, `#2` under three); `+0` is
 `w <= P` for row 16, and any machine type for row 50. There are 59 rows. No `k`
 of 59 or more has a row (`float_rows` and `float_row_beyond` in
 `FloatFacts.v`, `kFloatRows` in `kernel/include/cppl/kernel/floating.hpp`).
+The native `mono` helper builds rows 13, 14 and 37 through 48 from the
+conclusion outwards. It adds the comparison, the extra premises in reverse
+order, then the three finiteness conditions before quantifying the variables.
 
 | `k` | theorem | row |
 | --- | --- | --- |

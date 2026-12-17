@@ -91,11 +91,15 @@ std::uint16_t precision(FloatFormat f) {
 // A monotonicity row: for all x (#2), y (#1) and z (#0), finite, under the
 // premises and x <= y, a <= b.
 Proposition mono(FloatFormat f, std::vector<Proposition> premises, Term a, Term b) {
-    Proposition body = implies(fle(f, var(2), var(1)), fle(f, std::move(a), std::move(b)));
+    Proposition body = fle(f, std::move(a), std::move(b));
+    body = implies(fle(f, var(2), var(1)), std::move(body));
     for (Proposition& premise : std::views::reverse(premises)) {
         body = implies(std::move(premise), std::move(body));
     }
-    return all3(f, implies(fin(f, var(2)), implies(fin(f, var(1)), implies(fin(f, var(0)), std::move(body)))));
+    body = implies(fin(f, var(0)), std::move(body));
+    body = implies(fin(f, var(1)), std::move(body));
+    body = implies(fin(f, var(2)), std::move(body));
+    return all3(f, std::move(body));
 }
 
 // fneg_is_nan, fneg_is_inf, fneg_is_finite: negation keeps the class.
@@ -155,21 +159,10 @@ std::optional<Proposition> float_row_at(std::uint32_t row, FloatFormat f) {
                                    implies(is0(f2(FloatOp::FEq, f, var(0), zero(f))),
                                            Proposition::equality(t, f2(FloatOp::FAdd, f, var(0), zero(f)), var(0)))));
         case 13: // fadd_monotone: x <= y gives x + z <= y + z, all finite
-            return all3(f, implies(is1(f1(FloatOp::IsFinite, f, var(2))),
-                                   implies(is1(f1(FloatOp::IsFinite, f, var(1))),
-                                           implies(is1(f1(FloatOp::IsFinite, f, var(0))),
-                                                   implies(is1(f2(FloatOp::FLe, f, var(2), var(1))),
-                                                           is1(f2(FloatOp::FLe, f, f2(FloatOp::FAdd, f, var(2), var(0)),
-                                                                  f2(FloatOp::FAdd, f, var(1), var(0)))))))));
+            return mono(f, {}, f2(FloatOp::FAdd, f, var(2), var(0)), f2(FloatOp::FAdd, f, var(1), var(0)));
         case 14: // fmul_monotone: x <= y gives x * z <= y * z, all finite and 0 <= z
-            return all3(
-                f, implies(is1(f1(FloatOp::IsFinite, f, var(2))),
-                           implies(is1(f1(FloatOp::IsFinite, f, var(1))),
-                                   implies(is1(f1(FloatOp::IsFinite, f, var(0))),
-                                           implies(is1(f2(FloatOp::FLe, f, zero(f), var(0))),
-                                                   implies(is1(f2(FloatOp::FLe, f, var(2), var(1))),
-                                                           is1(f2(FloatOp::FLe, f, f2(FloatOp::FMul, f, var(2), var(0)),
-                                                                  f2(FloatOp::FMul, f, var(1), var(0))))))))));
+            return mono(f, {fle(f, zero(f), var(0))}, f2(FloatOp::FMul, f, var(2), var(0)),
+                        f2(FloatOp::FMul, f, var(1), var(0)));
         case 17: // flt_irrefl
             return all1(f, is0(f2(FloatOp::FLt, f, var(0), var(0))));
         case 18: // flt_trans
