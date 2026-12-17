@@ -306,6 +306,60 @@ Proof.
   apply Forall_app in F as [Fv Fs]. rewrite sum_app in S. pose proof (sum_natural (stored v)). pose proof (sum_natural (flat_map stored vs)).
   constructor; [apply value_settles; [exact Wv | exact Fv | lia] | apply IH; [exact Ws | exact Fs | lia]].
 Qed.
+
+(* A copy may stop at an empty box. Every request it reaches is for
+   storage of a size the source object already has. *)
+Lemma held_sequence : forall a b : list need * bool,
+  Forall (held E) (fst a) -> Forall (held E) (fst b) ->
+  Forall (held E) (fst (and_then a b)).
+Proof.
+  intros [ds []] [ds' done] A B; cbn [and_then fst snd] in *; [apply Forall_app; auto | exact A].
+Qed.
+
+Lemma representable_copy_held : forall v, representable v -> Forall (held E) (copy_needs v).
+Proof.
+  apply (value_parts (fun v => representable v -> Forall (held E) (copy_needs v))).
+  - intros c fs H. induction H as [|[f v] fs Hv _ IH]; intros R; [constructor|].
+    destruct R as [Rv Rs]. unfold copy_needs. cbn [copy_demands]. apply held_sequence; [apply Hv, Rv | apply IH, Rs].
+  - intros t vs H. unfold copy_needs. cbn [copy_demands]. intros [L R]. apply held_sequence.
+    + constructor; [exact L | constructor].
+    + clear L. induction H as [|v vs Hv _ IH]; [constructor|]. destruct R as [Rv Rs].
+      apply held_sequence; [apply Hv, Rv | apply IH, Rs].
+  - intros t v H. exact H.
+  - intros t e g v H. exact H.
+  - intros i v H. exact H.
+  - intros v H R. unfold copy_needs. cbn [copy_demands]. apply held_sequence.
+    + constructor; [exact Logic.I | constructor].
+    + apply H, R.
+  - intros o k w rs H. unfold copy_needs. cbn [copy_demands]. intros [_ R].
+    induction H as [|[a b] rs [Ha Hb] _ IH]; [constructor|]. destruct R as [A [B Rs]].
+    apply held_sequence; [constructor; [exact Logic.I | constructor]|].
+    apply held_sequence; [apply Ha, A|]. apply held_sequence; [apply Hb, B | apply IH, Rs].
+  - intros vs [].
+  - intros v [].
+  - intros [k z|e z|s| | |t [v|]| | | |[v|]|o| |p|p|p f c|p i|c| | | |k]; try exact Logic.I;
+      intros R; constructor; [exact R | constructor].
+Qed.
+
+Theorem native_copy_held : forall vs, native vs ->
+  Forall (held E) (flat_map copy_needs vs).
+Proof.
+  intros vs H. apply native_representable in H. induction H; [constructor|].
+  cbn [flat_map]. apply Forall_app. split; [apply representable_copy_held; assumption | assumption].
+Qed.
+
+(* This concerns the library length test. A valid length still needs a
+   successful allocation at the capacity chosen by the library. *)
+Theorem native_copy_length : forall vs op, native vs ->
+  Forall (fun d => forall a l, demand_of E op d <> Invalid a l) (flat_map copy_needs vs).
+Proof.
+  intros vs op H. apply native_copy_held in H. induction H as [|d ds Hd _ IH]; [constructor|].
+  constructor; [|exact IH]. intros a l D.
+  assert (T : too_long E d) by (apply (demand_invalid E op d); eauto).
+  assert (W : difference_max <= size_max) by (unfold difference_max, size_max, size_bits; lia).
+  destruct d; cbn [held] in Hd; cbn [too_long] in T; try contradiction; try lia;
+    apply (existing_length E) in Hd; lia.
+Qed.
 End Representation.
 
 (* ------------------------------------------------------------------------ *)

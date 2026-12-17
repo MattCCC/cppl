@@ -4646,3 +4646,7 @@ Print Assumptions NativeCxxPlatform.reserve_over_limit.
 Print Assumptions NativeCxxPlatform.reserve_length_failure.
 Print Assumptions NativeCxxPlatform.slots_array_failure.
 Print Assumptions NativeCxxPlatform.object_request_result.
+Print Assumptions NativeCxxRepresentation.held_sequence.
+Print Assumptions NativeCxxRepresentation.representable_copy_held.
+Print Assumptions NativeCxxRepresentation.native_copy_held.
+Print Assumptions NativeCxxRepresentation.native_copy_length.

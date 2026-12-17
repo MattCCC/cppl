@@ -12,7 +12,7 @@
    on the value of its container; NativeCxxSemantics says which source
    expression is which operation. *)
 From Stdlib Require Import ZArith List String Ascii Bool Arith Lia DecimalString DecimalZ.
-From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxPlatform.
 Import ListNotations.
 
 Definition exec (A : Type) : Type := nat -> state -> option (outcome state A).
@@ -104,6 +104,32 @@ Definition object_type (v : value) : rty :=
   | VShared _ => RShared
   | _ => RAny
   end.
+
+(* What a copy of the value asks for, in the order in which it is made: a vector
+   its array and then what its elements ask for, a Box its object and then what
+   that asks for. The copy goes no further than a Box without an object. *)
+Definition and_then {A} (a b : list A * bool) : list A * bool := if snd a then (fst a ++ fst b, snd b)%list else a.
+Fixpoint copy_demands (v : value) : list need * bool :=
+  let all := fix all (vs : list value) := match vs with
+    | [] => ([], true) | v :: vs => and_then (copy_demands v) (all vs) end in
+  let fields := fix fields (fs : list (sym * value)) := match fs with
+    | [] => ([], true) | (_, v) :: fs => and_then (copy_demands v) (fields fs) end in
+  let rows k w := fix rows (rs : list (value * value)) := match rs with
+    | [] => ([], true)
+    | (a, b) :: rs => and_then ([Row k w], true) (and_then (copy_demands a) (and_then (copy_demands b) (rows rs))) end in
+  match v with
+  | VStr s => ([Text (String.length s)], true)
+  | VObj _ fs => fields fs
+  | VVec t vs => and_then ([Elements t (List.length vs)], true) (all vs)
+  | VInit vs => all vs
+  | VOpt _ (Some v) | VExp _ _ _ v | VUnexpected v | VAlt _ v => copy_demands v
+  | VUniq None => ([], false)
+  | VUniq (Some v) => and_then ([Object (object_type v)], true) (copy_demands v)
+  | VMap _ k w rs => rows k w rs
+  | VMoved | VUninit _ => ([], false)
+  | _ => ([], true)
+  end.
+Definition copy_needs (v : value) : list need := fst (copy_demands v).
 
 Section Machine.
 
