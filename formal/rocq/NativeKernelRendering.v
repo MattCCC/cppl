@@ -62,7 +62,7 @@ Ltac negative_result w s c Ok Rc wide :=
     leave; unfold yields; rewrite (negc_decided w s _ Ok Rc);
     match goal with D : unbounded ?ww _ = _ |- _ => rewrite D; reflexivity end
   | intros k r Lr Yr; unfold yields in Yr; subst r; apply HKneg; clear HKneg Kneg; cbv beta iota
-  | intros k x L X; cbn [popping memory next]; repeat split; first [assumption | reflexivity] ].
+  | intros k x L X; cbn [popping memory next]; repeat split; first [assumption | reflexivity | lia] ].
 
 (* Keep the continuation outside the coefficient test in the scaled lambda.
    Both branches return the same abstract term. *)
@@ -74,18 +74,18 @@ Ltac scaled_result w s k c wide :=
   [ unfold pure; repeat (first [progress own_run | machine_width | progress (rewrite ?centered_small in * by exact wide)]);
     first [solve [leave; assumption] | leave; unfold yields, scaled; decide_eqb; reflexivity]
   | intros k1 r Lt Yt; unfold yields in Yt; subst r; apply HKsc; clear HKsc Ksc; cbv beta iota
-  | intros k1 x L X; cbn [popping memory next]; repeat split; first [assumption | reflexivity] ].
+  | intros k1 x L X; cbn [popping memory next]; repeat split; first [assumption | reflexivity | lia] ].
 
 Lemma render_spec : forall refuse pp w s p M n,
   below n M -> fetch M pp = Some (enc_polynomial w s p) -> poly_fits w p -> int_ty_ok w s = true ->
   wp (kernel refuse (here "render" 0) [RLoc pp])
-    (fun u r => memory u = M /\ n <= next u /\ r = RVal (enc_of_term (render w s p))) (fun u e => memory u = M /\ only_allocation e) (State M n).
+    (fun u r => memory u = M /\ n <= next u /\ r = RVal (enc_of_term (render w s p))) (fun u e => memory u = M /\ n <= next u /\ only_allocation e) (State M n).
 Proof.
   intros refuse pp w s p M n B A P Ok. assert (Ra : root pp < n) by (exact (fetch_root _ _ _ _ A B)). pose proof P as (Op & Ep & Lp & Cp).
   assert (Wd : w <= 64) by (destruct (supported_cases w s Ok) as [[-> _] | ?]; lia).
   assert (Fw : fits_width w) by (unfold fits_width; lia).
   numerals. enter. own_run.
-  all: try (split; [reflexivity|]); try reflexivity; try assumption.
+  all: try (split; [reflexivity|]); try reflexivity; try assumption; try solve [split; [cbn [next]; lia | assumption]].
   (* First add the positive monomials, in the order stored in the polynomial. *)
   each_monomial w s p pp M A B Wd Ep (addpos w s) (@None term).
   1: {
@@ -95,7 +95,7 @@ Proof.
     1: { own_run. do 2 eexists. split; cycle 1; [rewrite (addpos_next w s _ _ _ Ei); unfold addpos; rewrite Neg; reflexivity | lia]. }
     scaled_result w s (fst km) (snd km) Wk'.
     destruct (fold_left (addpos w s) (firstn i (fst p)) None) as [a|] eqn:Ea; cbn [option_map] in *; own_run.
-    all: try solve [assumption | reflexivity | (repeat split; first [assumption|reflexivity])].
+    all: try solve [assumption | reflexivity | (repeat split; first [assumption|reflexivity|cbn [next]; lia])].
     all: try (do 2 eexists; split; cycle 1; [rewrite (addpos_next w s _ _ _ Ei), Ea; unfold addpos; rewrite Neg; reflexivity | lia]).
   }
   Optimize Proof.
@@ -113,7 +113,7 @@ Proof.
       by exact (coefficient_range_wide w _ Wd Rmag).
     scaled_result w s (fst km) ((- snd km) mod tmod w)%Z Wmag.
     destruct (fold_left (subneg w s) (firstn i (fst p)) (fold_left (addpos w s) (fst p) None)) as [a|] eqn:Ea; cbn [option_map] in *; own_run.
-    all: try solve [assumption | reflexivity | (repeat split; first [assumption|reflexivity])].
+    all: try solve [assumption | reflexivity | (repeat split; first [assumption|reflexivity|cbn [next]; lia])].
     all: try (do 2 eexists; split; cycle 1; [rewrite (subneg_next w s _ _ _ _ Ei), Ea; unfold subneg; rewrite Neg; reflexivity | lia]).
   }
   Optimize Proof.
@@ -130,9 +130,9 @@ Proof.
   2: {
   negative_result w s (snd p) Ok Cp Wc'.
   destruct (negc w (snd p)) eqn:Neg.
-  all: own_run. all: try assumption.
+  all: own_run. all: try solve [assumption | repeat split; first [assumption | reflexivity | cbn [next]; lia]].
   all: split; [reflexivity|]; split; [cbn [next]; lia|]; unfold render; rewrite Ea; decide_eqb; cbv iota; rewrite Neg; reflexivity.
   }
-  all: try assumption.
+  all: try solve [assumption | repeat split; first [assumption | reflexivity | cbn [next]; lia]].
   all: split; [reflexivity|]; split; [cbn [next]; lia|]; unfold render; rewrite Ea; decide_eqb; reflexivity.
 Qed.

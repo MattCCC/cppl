@@ -4899,3 +4899,19 @@ Print Assumptions NativeKernelLinearTruth.truth_terms.
 Print Assumptions NativeKernelLinearTruth.truth_at.
 From CppL Require NativeKernelLinearSystemMain.
 Print Assumptions NativeKernelLinearSystemMain.arithmetic_system_holds.
+From CppL Require NativeKernelPrimitiveResults.
+Print Assumptions NativeKernelPrimitiveResults.negm_nonzero.
+Print Assumptions NativeKernelPrimitiveResults.pneg_fits.
+Print Assumptions NativeKernelPrimitiveResults.unary_fits.
+Print Assumptions NativeKernelPrimitiveResults.binary_fits.
+Print Assumptions NativeKernelPrimitiveResults.width_bound.
+Print Assumptions NativeKernelPrimitiveResults.width_fits.
+Print Assumptions NativeKernelPrimitiveResults.litw_fits.
+Print Assumptions NativeKernelPrimitiveResults.scaled_fits.
+Print Assumptions NativeKernelPrimitiveResults.render_fold.
+Print Assumptions NativeKernelPrimitiveResults.render_fits.
+Print Assumptions NativeKernelPrimitiveResults.flag_fits.
+Print Assumptions NativeKernelPrimitiveResults.negate_fits.
+Print Assumptions NativeKernelPrimitiveResults.convert_fits.
+Print Assumptions NativeKernelPrimitiveResults.representability_fits.
+Print Assumptions NativeKernelPrimitiveResults.less_fits.

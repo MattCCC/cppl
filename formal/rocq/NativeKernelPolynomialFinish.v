@@ -121,12 +121,12 @@ Qed.
 Lemma negated_spec : forall refuse pp w s p M n,
   below n M -> fetch M pp = Some (enc_polynomial w s p) -> poly_fits w p -> int_ty_ok w s = true ->
   wp (kernel refuse (here "negated" 0) [RLoc pp])
-    (fun u r => memory u = M /\ n <= next u /\ r = RVal (enc_polynomial w s (pneg (tmod w) p))) (fun u e => memory u = M /\ only_allocation e) (State M n).
+    (fun u r => memory u = M /\ n <= next u /\ r = RVal (enc_polynomial w s (pneg (tmod w) p))) (fun u e => memory u = M /\ n <= next u /\ only_allocation e) (State M n).
 Proof.
   intros refuse pp w s p M n B A P Ok. assert (Ra : root pp < n) by (exact (fetch_root _ _ _ _ A B)). pose proof P as (Op & Ep & Lp & Cp).
   assert (Wd : w <= 64) by (destruct (supported_cases w s Ok) as [[-> _] | ?]; lia).
   numerals. enter. reader_run.
-  all: try (split; [reflexivity|]); try reflexivity; try assumption.
+  all: try (split; [reflexivity|]); try reflexivity; try assumption; try solve [split; [cbn [next]; lia | assumption]].
   all: lazymatch goal with |- wp _ _ _ {| memory := (?c, Cell ?g (VObj ?C [(?f1, ?ty); (?f2, VVec ?t ?xs); (?f3, ?k)])) :: ?R; next := ?nx |} =>
     eapply (wp_each_place (fun i st => exists n', nx <= n' /\
       st = State ((c, Cell g (VObj C [(f1, ty); (f2, VVec t (map enc_monomial (map (negm w) (firstn i (fst p)) ++ skipn i (fst p)))); (f3, k)])) :: R) n')
@@ -163,9 +163,9 @@ Proof.
         eexists; split; [|cbn [root]; rewrite centered_small by exact Wn; rewrite (negm_step w _ _ _ Ei); reflexivity]; lia)
     | let st := fresh "st" in intros st (n' & Ln & ->); rewrite length_map, firstn_all, skipn_all, app_nil_r ]
   end.
-  all: try assumption.
+  all: try assumption; try solve [split; [cbn [next]; lia | assumption]].
   all: repeat (first [match goal with HK : forall (t : state) c, _ -> ?K t c |- ?K _ _ => apply HK; cbv beta iota end | progress reader_run]).
-  all: try assumption.
+  all: try assumption; try solve [split; [cbn [next]; lia | assumption]].
   all: assert (Wn : (-170141183460469231731687303715884105728 <= (- snd p) mod tmod w < 170141183460469231731687303715884105728)%Z)
          by (exact (coefficient_range_wide w _ Wd (negate_range w _ Wd Cp))).
   all: split; [reflexivity|]; split; [cbn [next]; lia|]. all: rewrite centered_small by exact Wn; reflexivity.
