@@ -5,7 +5,8 @@ From CppL Require Import Syntax Semantics Typing FloatFacts IntFacts NativeExecu
   NativeKernelObjects NativeKernelEncoding NativeKernelInterface NativeKernelContext NativeKernelDefinitions NativeKernelTypeOf
   NativeKernelEvidence NativeKernelChecker NativeKernelUnder NativeKernelRefutes NativeKernelCheckUnder KernelEntry NativeObligations
   NativeKernelSoundness NativeKernelAcceptance NativeKernelFacts NativeKernelUndecodedRows
-  NativeKernelFloatTypes NativeKernelFloatTerms NativeKernelNormalization.
+  NativeKernelFloatTypes NativeKernelFloatTerms NativeKernelNormalization
+  NativeKernelLinearLevels NativeKernelLinearTruth NativeKernelLinearSystemMain.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -28,12 +29,15 @@ Qed.
 
 Section Components.
 Hypothesis primitive_ok : normalize_primitive_refines.
-Hypothesis arithmetic_system_ok : arithmetic_system_refines.
 
 Let type_of_ok : type_of_refines :=
   type_of_holds float_literal_type_refines_proof float_primitive_type_refines_proof.
 Let normalizer : normalize_refines :=
   NativeKernelNormalization.normalize_ok primitive_ok normalize_float_primitive_refines_proof.
+Let arithmetic_system_ok : arithmetic_system_refines :=
+  arithmetic_system_holds type_of_ok normalizer
+    (fun ds L G refuse => value_at ds L G refuse type_of_ok normalizer)
+    (fun ds L G refuse => truth_at ds L G refuse (value_at ds L G refuse type_of_ok normalizer)).
 Let float_undecoded_ok : float_undecoded_refines := undecoded_from _ float_rows_undecoded.
 Let int_undecoded_ok : int_undecoded_refines := undecoded_from _ int_rows_undecoded.
 
