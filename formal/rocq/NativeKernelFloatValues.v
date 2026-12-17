@@ -165,12 +165,12 @@ Lemma canonicalb_spec : forall refuse a b F x M n,
   below n M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> (0 <= x < 2 ^ 64)%Z ->
   pure (kernel refuse (floating "floating::canonicalb") [a; b]) M n
     (bool_result (FloatEncode.canonicalb (fformat F) x)) nothing.
-Proof. intros. eapply pure_weaken; [eapply NativeKernelFloating.canonicalb_spec; eassumption | | auto]. intros r Y; unfold yields in Y; subst r; eexists; split; reflexivity. Qed.
+Proof. intros. eapply pure_weaken; [eapply NativeKernelFloatingFields.canonicalb_spec; eassumption | | auto]. intros r Y; unfold yields in Y; subst r; eexists; split; reflexivity. Qed.
 Lemma classify_spec : forall refuse a b F x M n,
   below n M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> (0 <= x < 2 ^ 64)%Z ->
   pure (kernel refuse (floating "floating::classify") [a; b]) M n
     (class_result (FloatKernel.classify (fformat F) x)) nothing.
-Proof. intros. eapply pure_weaken; [eapply NativeKernelFloating.classify_spec; eassumption | | auto]. intros r Y; unfold yields in Y; subst r; eexists; split; reflexivity. Qed.
+Proof. intros. eapply pure_weaken; [eapply NativeKernelFloatingFields.classify_spec; eassumption | | auto]. intros r Y; unfold yields in Y; subst r; eexists; split; reflexivity. Qed.
 (* The values FloatKernel.v computes, named; their operands are canonical. *)
 Ltac named_word ok word :=
   intros; eapply pure_weaken; [eapply ok; eauto using canonical_word, canonical_operand | | auto];
