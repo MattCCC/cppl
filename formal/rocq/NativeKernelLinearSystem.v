@@ -4,7 +4,7 @@ From CppL Require Import Syntax Semantics Normalize Certificate Linear NativeExe
   NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear NativeKernelLinearConstraints
-  NativeKernelLinearTranslation NativeKernelLinearMembers.
+  NativeKernelLinearTranslation NativeKernelLinearMembers NativeKernelLiteral.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -22,14 +22,6 @@ Ltac fold_ints := match goal with |- context [VObj ?c [(?f1, VInt (KU 16) ?w); (
   let s' := lazymatch s with Z.of_nat ?v => v | _ => eval compute in (Z.to_nat s) end in
   progress change (VObj c [(f1, VInt (KU 16) w); (f2, VEnum e s)]) with (enc_int w' s') end.
 
-(* std::get_if<Literal> on a term: a literal, or an alternative that is not one. *)
-Lemma term_literal_cases : forall u, (exists w s v, u = Lit w s v) \/
-  ((exists i x, enc_of_term u = VObj C_Term [(F_node, VAlt i x)] /\ has_type (RClass C_Literal) x = false) /\
-   forall w s v, u <> Lit w s v).
-Proof.
-  intros u. destruct u; [right | left; do 3 eexists; reflexivity | right .. ];
-    (split; [unfold enc_of_term, enc_term; cbn [native_of_term enc_term_node]; do 2 eexists; split; reflexivity | discriminate]).
-Qed.
 Lemma match_not_lit : forall A u (f : nat -> bool -> Z -> A) g, (forall w s v, u <> Lit w s v) ->
   match u with Lit w s v => f w s v | _ => g end = g.
 Proof. intros A u f g H. destruct u; try reflexivity. exfalso. eapply H. reflexivity. Qed.
