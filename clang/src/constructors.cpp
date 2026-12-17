@@ -14,6 +14,7 @@
 #include "product_types.hpp"
 #include "signature.hpp"
 #include "types.hpp"
+#include "unconstructed_members.hpp"
 
 #include <algorithm>
 #include <clang-c/CXSourceLocation.h>
@@ -596,6 +597,18 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
         agrees = paths[leaf] == receiver.leaves[leaf].path;
     }
     if (!agrees) {
+        // An empty member has no scalar leaf. Diagnose its use before
+        // construction even when the object cannot be assembled as a value.
+        const auto fields = record_fields(record);
+        for (const MemberInitializer& member : parts->members) {
+            for (std::size_t index = 0; index < fields.size(); ++index) {
+                if (clang_equalCursors(fields[index], member.field) != 0) {
+                    if (auto reason = premature_member_use(member.value, index, receiver)) {
+                        return reason;
+                    }
+                }
+            }
+        }
         return std::string("its class has members this implementation does not track as places of the object");
     }
     if (!defined)

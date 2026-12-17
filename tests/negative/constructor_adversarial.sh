@@ -190,10 +190,10 @@ struct S {
 };
 CPP
 
-# A loop that may not run writes `b`.
+# A loop that may not run writes `b`. The disjoint `a` retains its value.
 refuse loop_write \
     "an operation in verified function 'S::S' is not shown to have defined behavior: member 'this->b', which this constructor initializes, is not shown to have been assigned on every path by which it returns" \
-    "return path 'S::S path 1' does not satisfy its contract" <<'CPP'
+    "to prove: whether 'this->b' has been assigned" <<'CPP'
 struct S {
     unsigned a;
     unsigned b;
@@ -207,6 +207,26 @@ struct S {
             decreases (v - i)
         {
             b = i;
+        }
+    }
+};
+CPP
+
+# A write to the very member named by the contract cannot be ignored.
+refuse loop_overwrites \
+    "return path 'S::S path 1' does not satisfy its contract" <<'CPP'
+struct S {
+    unsigned a;
+
+    verified S(unsigned v)
+        expects (v < 100u)
+        ensures (a == v) : a(v)
+    {
+        for (unsigned i = 0u; i < v; ++i)
+            invariant (i <= v)
+            decreases (v - i)
+        {
+            a = i;
         }
     }
 };

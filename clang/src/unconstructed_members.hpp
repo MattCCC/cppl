@@ -6,6 +6,7 @@
 #include "signature.hpp"
 
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <optional>
 #include <string>
 
@@ -15,9 +16,11 @@
 // that it was assigned; these are the routes on which no such read is made.
 namespace cppl::clangbridge::detail {
 
-// The member without a place, an object of an empty class, that `step` of a
-// constructor whose object is `receiver` names in what it evaluates although
-// the member is constructed only after it, as it is spelled.
+// Check the initializer before there is a construction plan for its leaves.
+[[nodiscard]] std::optional<std::string> premature_member_use(CXCursor initializer, std::size_t member,
+                                                              const Receiver& receiver);
+
+// Diagnose the same use of a member without a place during a planned step.
 [[nodiscard]] std::optional<std::string> unconstructed_empty_member(const ConstructionStep& step,
                                                                     const Receiver& receiver);
 

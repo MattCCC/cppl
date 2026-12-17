@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <clang-c/Index.h>
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -72,7 +71,7 @@ std::optional<std::string> unassigned_for_override(CXType base, CXCursor callee,
 
 struct EmptyMemberSearch {
     const Receiver* receiver = nullptr;
-    std::uint32_t member = 0; // the member whose initialization runs
+    std::size_t member = 0; // the member whose initialization runs
     std::optional<std::string> found;
 };
 
@@ -113,11 +112,22 @@ std::optional<std::string> unconstructed_empty_member(const ConstructionStep& st
         receiver.leaves[leaf].path.empty()) {
         return std::nullopt;
     }
-    EmptyMemberSearch search{&receiver, receiver.leaves[leaf].path.front().index, std::nullopt};
-    if (find_empty_member(step.written, clang_getNullCursor(), &search) == CXChildVisit_Recurse) {
-        clang_visitChildren(step.written, find_empty_member, &search);
+    return premature_member_use(step.written, receiver.leaves[leaf].path.front().index, receiver);
+}
+
+std::optional<std::string> premature_member_use(CXCursor initializer, std::size_t member, const Receiver& receiver) {
+    if (clang_Cursor_isNull(initializer) != 0)
+        return std::nullopt;
+    EmptyMemberSearch search{&receiver, member, std::nullopt};
+    if (find_empty_member(initializer, clang_getNullCursor(), &search) == CXChildVisit_Recurse) {
+        clang_visitChildren(initializer, find_empty_member, &search);
     }
-    return search.found;
+    if (!search.found)
+        return std::nullopt;
+    const auto here = bridge::presumed_location(clang_getCursorLocation(initializer));
+    return "'" + *search.found + "' is used in the initializer at line " + std::to_string(here.line) +
+           " before it is constructed: no object lives there yet, so a member function may not be called on "
+           "it and it may not be copied (C++ [basic.life], SPEC.md CLASS-004, DEFINEDBEHAVIOR-010)";
 }
 
 std::optional<std::string> unconstructed_for_override(const CallObject& object, CXCursor callee,
