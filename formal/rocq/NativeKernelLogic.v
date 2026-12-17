@@ -23,7 +23,7 @@ Proof. intros refuse i args M n P X H. apply wp_enter, H. Qed.
 
 (* The machine operations stay; everything the compiler decides is computed. *)
 Declare Reduction residual := lazy -[
-  kernel ret undefined diverge raise chain catching quiet with_cell destroying allocate grow load peek store part read located
+  kernel ret undefined diverge raise chain catching quiet with_cell spanned destroying allocate grow load peek store part read located
   copy obtain moved_from initialize into bind_reference store_converted assign_from truthy equality binary compound prefix_unary cast pointee
   subscript holds get_if get_alternative visit_instances map_emplace map_find map_erase map_subscript call_method observe to_string
   make_unique make_shared ordering bit_width limit_max extremum overflowing swap merge repeat for_each elements members_of
@@ -540,6 +540,7 @@ Ltac step :=
         eapply wp_differ_decides; [reflexivity | solve [eauto with comparisons] |
           let b := fresh "b" in let D := fresh "D" in intros b D; cbv beta iota]
     | into _ _ (RInt KBool) (RVal (VBool _)) => apply wp_into_bool; cbv beta iota
+    | spanned ?r _ => tryif is_var r then fail else open m Q E s
     | into _ _ RSpan _ => open m Q E s
     | into ?r ?L ?t ?a => change (wp (chain (obtain r a) (fun x => initialize r L t x)) Q E s)
     | store_converted _ _ (VBool _) => eapply wp_store_bool; [cbn [memory]; fetch_tac |]
