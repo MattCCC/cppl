@@ -636,11 +636,16 @@ Definition role_of (e : expr) : role :=
   | ECall (EId f _) [a] => if gives_up f && names_object a then Name else Action
   | _ => if names_object e then Name else Action
   end.
-(* The objects that e moves from by their name. *)
+(* Dereferencing a named optional, expected or pointer can also designate
+   the source of a move. Keep the dereference an Action for the interference
+   check, and mask only its payload, leaving the owner and its tag visible. *)
+Definition move_source (e : expr) : bool :=
+  match e with EUn UDeref a => names_object a | _ => names_object e end.
+
 Fixpoint moved_names (e : expr) : list expr :=
   let all := fix all (es : list expr) : list expr := match es with [] => [] | e :: es => moved_names e ++ all es end%list in
   match e with
-  | ECall (EId f _) [a] => if gives_up f && names_object a then [a] else moved_names a
+  | ECall (EId f _) [a] => if gives_up f && move_source a then [a] else moved_names a
   | ECall f es => moved_names f ++ all es
   | EMember a _ | EArrow a _ | EUn _ a | ECast _ a | EExpand a => moved_names a
   | EIndex a b | EBin _ a b | EAssign a b | EOpAssign _ a b => moved_names a ++ moved_names b
@@ -651,6 +656,7 @@ Fixpoint moved_names (e : expr) : list expr :=
 Fixpoint object_named (sc : scope) (env : environment) (e : expr) : exec rv :=
   match e with
   | EId x _ => variable_named sc env x
+  | EUn UDeref a => r <- object_named sc env a ; p <- pointee r ; ret (RLoc p)
   | EMember a f =>
       r <- object_named sc env a ;
       match intern f with Some s => field_access (member_of f (reference_fields T)) s r | None => undefined end

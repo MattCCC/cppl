@@ -506,7 +506,8 @@ Ltac readable_tac :=
         | whole_value_tac ].
 (* A store without the objects an operand spends. *)
 Ltac without_tac :=
-  cbn [memory]; repeat (eapply without_one; [assign_tac |]); cbn [without]; rewrite ?update_update; reflexivity.
+  cbn [memory]; try unfold extend, at_cell; cbn [is_dynamic root version path List.app];
+  repeat (eapply without_one; [assign_tac |]); cbn [without]; rewrite ?update_update; reflexivity.
 (* Operands in any order: each that may be the first, alone; then one after the
    other. *)
 Ltac beside :=

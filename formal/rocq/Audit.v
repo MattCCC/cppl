@@ -4787,3 +4787,9 @@ From CppL Require NativeKernelTreeCopies.
 Print Assumptions NativeKernelTreeCopies.intact_vector.
 Print Assumptions NativeKernelTreeCopies.intact_type.
 Print Assumptions NativeKernelTreeCopies.intact_term.
+From CppL Require NativeCxxOperandMoves.
+Print Assumptions NativeCxxOperandMoves.names_payload_and_term.
+Print Assumptions NativeCxxOperandMoves.accepts_payload_move.
+Print Assumptions NativeCxxOperandMoves.rejects_disengagement.
+Print Assumptions NativeCxxOperandMoves.rejects_unlisted_move.
+Print Assumptions NativeCxxOperandMoves.rejects_missing_payload.

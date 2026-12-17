@@ -408,8 +408,10 @@ Qed.
 Lemma follows_object_named : forall e sc env env', same_names env env' ->
   follows allowed near far (object_named N global T sc env e) (object_named N global T sc env' e).
 Proof.
-  induction e; intros sc env env' SE; cbn [object_named]; try apply follows_undefined; [apply follows_variable, SE|].
-  apply follows_chain; [apply IHe, SE|]. intros r. destruct (intern N _); follow.
+  induction e; intros sc env env' SE; cbn [object_named]; try apply follows_undefined.
+  - apply follows_variable, SE.
+  - apply follows_chain; [apply IHe, SE|]. intros r. destruct (intern N _); follow.
+  - destruct u; try apply follows_undefined. apply follows_chain; [apply IHe, SE|]. follow.
 Qed.
 Lemma operand_follows : forall e sc env env' m m', same_names env env' -> follows allowed near far m m' ->
   same_operand (operand_of N global T sc env e m) (operand_of N global T sc env' e m').
