@@ -77,11 +77,15 @@ Ltac close_induction :=
     match goal with K : forall l, _ -> chk _ _ _ _ _ _ _ ?e = true |- chk _ _ _ _ _ _ _ ?e = true => apply K; lia end ].
 Lemma under_induction : forall refuse j, under_below refuse j ->
   forall T0 e1 e2, native_evid_size (NEInd T0 e1 e2) <= j -> under_case refuse (NEInd T0 e1 e2).
-Proof.
+Proof using type_of_ok describe_kind_ok describe_in_context_ok.
   intros refuse j IH T0 e1 e2 Z. under_prefix.
   destruct P as [T x y | T Q | T Q | Q1 Q2 | Q1 Q2 | Q1 Q2 |]; known_members.
   2: destruct T.
-  all: udrive IH validate_ok ds L H pl pa.
+  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+  Optimize Heap.
+  all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   all: close_induction.
 Qed.
 End Cases.

@@ -4696,3 +4696,20 @@ Print Assumptions NativeKernelPropositions.greatest_unsigned.
 Print Assumptions NativeKernelPropositions.greatest_unsigned_spec.
 Print Assumptions NativeKernelPropositions.induction_step_spec.
 Print Assumptions NativeKernelPropositions.existential_premise_spec.
+From CppL Require NativeKernelCheckLin.
+Print Assumptions NativeKernelCheckLin.lin_part_known.
+Print Assumptions NativeKernelCheckLin.lin_path_get_app.
+Print Assumptions NativeKernelCheckLin.lin_fetch_elem.
+Print Assumptions NativeKernelCheckLin.wp_vec_each.
+Print Assumptions NativeKernelCheckLin.evid_of_lin.
+Print Assumptions NativeKernelCheckLin.chk_lin.
+Print Assumptions NativeKernelCheckLin.facts_ok.
+Print Assumptions NativeKernelCheckLin.lin_checks.
+Print Assumptions NativeKernelCheckLin.lin_fact_size.
+Print Assumptions NativeKernelCheckLin.lin_firstn.
+Print Assumptions NativeKernelCheckLin.under_lin.
+From CppL Require NativeKernelCheckInduction.
+Print Assumptions NativeKernelCheckInduction.integer_type_rooted.
+Print Assumptions NativeKernelCheckInduction.induction_kinds.
+Print Assumptions NativeKernelCheckInduction.induction_checks.
+Print Assumptions NativeKernelCheckInduction.under_induction.
