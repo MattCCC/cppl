@@ -382,6 +382,7 @@ const-access-reader-calls-writer	clang/src/effect_calls.cpp	(has_implicit_object
 unsafe-reaches-viewed-container	clang/src/unsafe.cpp	reach(*held->views);	(void)held;	^negative_sequence_attacks$
 unsafe-reaches-whole-object	clang/src/unsafe.cpp	reach(other);	(void)other;	^negative_sequence_attacks$
 unsafe-refined-container-refused	clang/src/unsafe.cpp	held.has_value() && !held->element.refinements.empty()) {	held.has_value() && false && !held->element.refinements.empty()) {	^negative_sequence_attacks$|^negative_sequence_boundaries$
+array-reference-element-refinement	clang/src/types.cpp	type = reference_value_type(type);	type = canonical;	^negative_refined_references$
 hidden-refinement-spelling-refused	clang/src/refinements.cpp	if (written.kind == CXType_Unexposed && unnamed &&	if (false && written.kind == CXType_Unexposed && unnamed &&	^negative_refinement_types$
 template-argument-default-refinement	clang/src/collect.cpp	if (auto by_default = defaulted(named)) {	if (auto by_default = std::optional<RefinedTemplateArgument>{}) {	^negative_refinement_types$
 template-argument-decltype-refinement	clang/src/collect.cpp	if (kind == CXCursor_DeclRefExpr && user_template.has_value()) {	if (false && kind == CXCursor_DeclRefExpr && user_template.has_value()) {	^negative_refinement_types$

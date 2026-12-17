@@ -81,6 +81,68 @@ verified void led(Led& r, unsigned i)
     r.cells[i].lo = 1u;
 }
 
+// SPEC: REFINE-055, REFINE-060, REFINEOBL-002
+// The element's predicate belongs to the array even through a base reference.
+verified void by_alias(Ordered (&rows)[2], unsigned i)
+    expects (i < 2u)
+{
+    Pair& row = rows[i];
+    row.hi = 0u;
+}
+
+using Rows = Ordered[2];
+verified void by_array_alias(Rows& rows)
+    ensures (true)
+{
+    rows[0].hi = 0u;
+}
+
+using RowsRef = Ordered (&)[2];
+verified void by_reference_alias(RowsRef rows)
+    ensures (true)
+{
+    rows[1].hi = 0u;
+}
+
+verified void nested(Ordered (&rows)[2][3], unsigned i)
+    expects (i < 2u)
+{
+    rows[i][1].hi = 0u;
+}
+
+verified void clear_high(Pair& row)
+    ensures (row.hi == 0u && row.lo == old(row.lo))
+{
+    row.hi = 0u;
+}
+
+verified void after_call(Ordered (&rows)[2], unsigned i)
+    expects (i < 2u)
+{
+    Pair& row = rows[i];
+    clear_high(row);
+}
+
+type Positive = unsigned where (self != 0u);
+
+verified void zero(Positive (&cells)[2], unsigned i)
+    expects (i < 2u)
+{
+    cells[i] = 0u;
+}
+
+verified void read_rows(Ordered (&rows)[2])
+    ensures (true)
+{
+}
+
+verified void bad_argument()
+    ensures (true)
+{
+    Pair rows[2] = {{1u, 3u}, {4u, 2u}};
+    read_rows(rows);
+}
+
 int main() {
     return 0;
 }

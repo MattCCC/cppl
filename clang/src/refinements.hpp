@@ -26,6 +26,7 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
     CXCursor declared, CXType written, const std::vector<Selection::Refinement>& known);
 
 CXType written_element_type(CXType written);
+CXType written_array_element(CXType written);
 
 std::expected<Type, std::string> sequence_element(CXCursor declared, CXType written,
                                                   const std::vector<Selection::Refinement>* known);

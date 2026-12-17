@@ -173,6 +173,23 @@ verified Result changed_table()
     return Result{table.rows[0].lo, table.rows[1].lo, table.tag};
 }
 
+// SPEC: REFINE-055, REFINE-060, REFINEOBL-002
+verified void lower_one(Ordered (&rows)[2], unsigned i)
+    expects (i < 2u)
+    ensures (true)
+{
+    Pair& row = rows[i];
+    row.lo = 0u;
+}
+
+verified unsigned lower_second()
+    ensures (true)
+{
+    Ordered rows[2] = {{1u, 3u}, {2u, 5u}};
+    lower_one(rows, 1u);
+    return rows[1].lo;
+}
+
 int main() {
     const Result changed = changed_pair();
     Pair pair{changed.first, changed.second};
@@ -182,5 +199,5 @@ int main() {
     std::printf("%u %d %d\n", lowered_at(2u, 5u), ordered_at(1u, 6u) ? 1 : 0, each_ordered(3u) ? 1 : 0);
     const Result table = changed_table();
     std::printf("%u %u %u\n", table.first, table.second, table.third);
-    return 0;
+    return lower_second() == 0u ? 0 : 1;
 }
