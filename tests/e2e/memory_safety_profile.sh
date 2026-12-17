@@ -117,6 +117,18 @@ for standard in c++17 c++20 c++23; do
         fail "an ordinary report has a memory_safety member"
     refuse_line "$out/ordinary.report" 'Memory safety'
 
+    # MEM-036. Clang folds signed overflow even when it cannot guarantee
+    # constant initialization. Check the boundary under both policies.
+    for profile in memory-safe memory-safe-strict; do
+        "$CPPL" "-std=$standard" "--cppl-profile=$profile" -c "$FIXTURES/integer_initializer.cpp" -o "$out/limit.o"
+        if "$CPPL" "-std=$standard" "--cppl-profile=$profile" -c \
+            "$FIXTURES/../negative/twins/integer_initializer.cpp" -o "$out/overflow.o" 2> "$out/overflow.err"; then
+            fail "signed overflow passed as a constant initializer under $profile ($standard)"
+        fi
+        test ! -e "$out/overflow.o"
+        expect_line "$out/overflow.err" "variable of static storage duration 'largest' is not covered: its initializer contains integer arithmetic"
+    done
+
     # Each runtime-bearing definition is refused by name, under either policy;
     # outside the profile the unit is ordinary C++.
     for profile in memory-safe memory-safe-strict; do

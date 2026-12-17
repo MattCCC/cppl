@@ -250,6 +250,9 @@ twin	verified_pure_explicit_object.cpp	negative/twins/verified_pure_explicit_obj
 covered	cross_tu/guarded.cpp	negative/xtu_guard_differs.cpp	negative/cross_tu.sh	-	-
 covered	cross_tu/guarded_client.cpp	negative/xtu_nested_guard_differs.cpp	negative/cross_tu.sh	-	-
 covered	multiple_inheritance.cpp	negative/multiple_inheritance_claims.cpp	negative/multiple_inheritance.sh	-	-
+twin	applied_laws.cpp	negative/twins/applied_laws.cpp	error \[kernel-rejection\]: law 'pair' is not proven	-	-
+twin	class_laws.cpp	negative/twins/class_laws.cpp	error \[kernel-rejection\]: law 'Meter::reads' is not proven	-	-
+covered	counterexample_objects.cpp	negative/counterexample_object_premise.cpp	negative/counterexamples.sh	-	-
 twin	applied_proofs.cpp	negative/twins/applied_proofs.cpp	error \[proof-failure\]: the conclusion of 'returns_input' cannot be applied to what proof 'at_41' claims	-	-
 twin	converted_propositions.cpp	negative/twins/converted_propositions.cpp	error \[proof-failure\]: 'kept' does not prove what proof 'kept_through_functions' claims	-	-
 covered	base_objects.cpp	negative/base_objects_claims.cpp	negative/base_objects.sh	-	-
@@ -289,6 +292,7 @@ covered	optional_struct_payloads.cpp	negative/optional_payload_unguarded.cpp	neg
 covered	quotient_bounds.cpp	negative/quotient_off_by_one_guard.cpp	negative/quotient_bounds.sh	-	-
 twin	settled_refutation.cpp	negative/twins/settled_refutation.cpp	error \[proof-failure\]: verified function 'weight' does not satisfy its contract	-	-
 twin	decided_selections.cpp	negative/twins/decided_selections.cpp	error \[kernel-rejection\]: return path 'fits path 6' does not satisfy its contract	-	-
+twin	memory_safety/integer_initializer.cpp	negative/twins/integer_initializer.cpp	error \[unsupported-semantics\]: memory-safe profile: variable of static storage duration 'largest' is not covered: its initializer contains integer arithmetic	-	--cppl-profile=memory-safe
 twin	memory_safety/no_runtime.cpp	negative/twins/memory_safety_no_runtime.cpp	error \[unsupported-semantics\]: memory-safe-strict profile: variable of static storage duration 'zeroed' is not covered: its initializer calls 'scale' when the program starts	-	--cppl-profile=memory-safe-strict
 twin	memory_safety/unsafe_boundary.cpp	negative/twins/memory_safety_unsafe_boundary.cpp	error \[unsupported-semantics\]: memory-safe profile: function 'read_cell' is not covered: its runtime operations are not modeled by the profile yet	-	--cppl-profile=memory-safe
 twin	memory_safety/unsafe_main.cpp	negative/twins/memory_safety_unsafe_main.cpp	error \[unsupported-semantics\]: memory-safe profile: function 'main' is not covered: its runtime operations are not modeled by the profile yet	-	--cppl-profile=memory-safe
