@@ -685,7 +685,11 @@ Abbreviation rule L := ltac:(let T := type of L in let t := eval red in T in exa
 (* The number of a function: its file, its qualified name and its position
    among the overloads there. *)
 Ltac function_number file name nth :=
-  let r := eval vm_compute in (kernel_named file name nth) in exact r.
+  let r := eval vm_compute in (kernel_lookup file name nth) in
+  lazymatch r with
+  | Some ?i => exact i
+  | None => fail "No defined kernel function" file name nth
+  end.
 
 Create Rewrite HintDb truths.
 (* Equalities of decisions, through what each side decides. *)

@@ -54,12 +54,26 @@ Fixpoint kernel_at (refuse : nat -> nat -> bool) (depth : nat) (i : positive) (a
 Definition kernel (refuse : nat -> nat -> bool) (i : positive) (args : list rv) : exec rv := fun d => kernel_at refuse d i args d.
 
 (* A name for a function: by its qualified name, file and position among its overloads. *)
-Definition kernel_named (file name : string) (nth : nat) : positive :=
+Definition kernel_lookup (file name : string) (nth : nat) : option positive :=
   match nth_error (filter (fun f => String.eqb (fn_name (snd f)) name && defined (snd f)
                                     && (String.eqb file "" || String.eqb (fn_file (snd f)) file))
                      kernel_functions) nth with
-  | Some (i, _) => i
-  | None => 1%positive
+  | Some (i, _) => Some i
+  | None => None
   end.
+
+(* A failed lookup cannot dispatch to an unrelated function. *)
+Definition missing_function : positive := Eval vm_compute in
+  Pos.succ (fold_right (fun entry n => Pos.max (fst entry) n) 1%positive kernel_functions).
+Lemma missing_function_undefined : kernel_function missing_function = None.
+Proof. vm_compute. reflexivity. Qed.
+
+Definition kernel_named (file name : string) (nth : nat) : positive :=
+  match kernel_lookup file name nth with Some i => i | None => missing_function end.
+Lemma primitive_header_resolves :
+  kernel_lookup "kernel/include/cppl/kernel/term.hpp" "Term::primitive" 0 <> None /\
+  kernel_lookup "kernel/src/term.cpp" "Term::primitive" 0 = None.
+Proof. vm_compute. split; [discriminate | reflexivity]. Qed.
+
 Definition kernel_sym (s : string) : sym :=
   match intern kernel_names s with Some i => i | None => 1%positive end.
