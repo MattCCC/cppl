@@ -124,6 +124,8 @@ CPPL_TEST(disjunction_is_below_a_power_of_two_both_operands_are_below) {
         };
         CPPL_CHECK(proven(bounded(at_most(type, either, bound))));
         CPPL_CHECK(proven(bounded(at_most(type, exclusive, bound))));
+        CPPL_CHECK(!proven(bounded(at_most(type, exclusive, literal(type, greatest - 1)))));
+        CPPL_CHECK(!proven(over_two(type, given(at_most(type, var(1), bound), at_most(type, exclusive, bound)))));
         CPPL_CHECK(!proven(bounded(at_most(type, either, literal(type, greatest - 1)))));
         CPPL_CHECK(!proven(over_two(type, given(at_most(type, var(1), bound), at_most(type, either, bound)))));
     }

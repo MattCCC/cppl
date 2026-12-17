@@ -167,8 +167,10 @@ void collect(const k::Term& term, std::vector<Pair>& pairs) {
     }
 }
 
-// The pairs of operands `terms` hold `&`, `|` or `^` of, once normal: only a
-// pair multiplied at every position is one.
+// In x ^ y = x + y - 2 * (x & y), doubling the top bit's weight
+// gives zero modulo 2^width. Look for products at every lower position.
+// This only selects candidates. The kernel checks the resulting bound
+// against the full term, including all its coefficients.
 std::vector<Pair> pairs_of(Refuter& refuter, std::span<const k::Term* const> terms) {
     std::vector<Pair> pairs;
     for (const k::Term* term : terms) {
@@ -176,7 +178,9 @@ std::vector<Pair> pairs_of(Refuter& refuter, std::span<const k::Term* const> ter
             collect(*normal, pairs);
         }
     }
-    std::erase_if(pairs, [](const Pair& pair) { return !std::ranges::all_of(pair.positions, std::identity{}); });
+    std::erase_if(pairs, [](const Pair& pair) {
+        return !std::ranges::all_of(pair.positions | std::views::take(pair.type.width - 1), std::identity{});
+    });
     return pairs;
 }
 
