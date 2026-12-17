@@ -529,11 +529,23 @@ Qed.
 
 Definition tb_move_assign := Eval vm_compute in kernel_named table_file "detail::OrderedTable::operator=" 1.
 
+(* Comparing two non-null pointers checks each address in the calling
+   store. The table object supplies its own cell at assignment sites. *)
+Definition cell_present (s : state) (a : nat) : Prop := exists c, lookup a (memory s) = Some c.
+Lemma compare_cells : forall s a b d, cell_present s a -> cell_present s b ->
+  same_pointer (Some (at_cell a)) (Some (at_cell b)) d s = Some (Returned s (Nat.eqb a b)).
+Proof.
+  intros s a b d [[ga va] A] [[gb vb] B].
+  unfold same_pointer, chain, peek. rewrite (fetch_cell _ _ _ _ A), (fetch_cell _ _ _ _ B).
+  unfold ret, same_place, at_cell. cbn. rewrite andb_true_r. reflexivity.
+Qed.
 Lemma wp_compare_cells : forall refuse a b (Q : state -> value -> Prop) E s,
+  cell_present s a -> cell_present s b ->
   Q s (VBool (negb (Nat.eqb a b))) -> wp (binary refuse BNe (VPtr (Some (at_cell a))) (VPtr (Some (at_cell b)))) Q E s.
 Proof.
-  intros. apply (wp_now _ _ s (VBool (negb (Nat.eqb a b)))); [|exact H]. intros d.
-  unfold binary, chain, equality, ret, same_place, at_cell. cbn. rewrite andb_true_r. reflexivity.
+  intros refuse a b Q E s A B H. apply (wp_now _ _ s (VBool (negb (Nat.eqb a b)))); [|exact H]. intros d.
+  change (chain (same_pointer (Some (at_cell a)) (Some (at_cell b))) (fun x => ret (VBool (negb x))) d s = Some (Returned s (VBool (negb (Nat.eqb a b))))).
+  unfold chain. rewrite (compare_cells _ _ _ d A B). reflexivity.
 Qed.
 Lemma wp_this : forall a (Q : state -> rv -> Prop) E s,
   Q s (RLoc (at_cell a)) -> wp (dereference_heap (RVal (VPtr (Some (at_cell a))))) Q E s.
@@ -570,7 +582,7 @@ Proof.
   intros refuse tk tv less St M n a b t u dom ltb Ha Hb D Bt B.
   destruct (table_object _ _ _ _ _ Ha) as [ga La]. destruct (table_object _ _ _ _ _ Hb) as [gb Lb].
   table_enter tb_move_assign. cbn. tgo.
-  apply wp_compare_cells. rewrite (proj2 (Nat.eqb_neq a b) D). cbn. tgo.
+  apply wp_compare_cells; [eexists; exact La | eexists; exact Lb |]. rewrite (proj2 (Nat.eqb_neq a b) D). cbn. tgo.
   pose proof (table_owned _ _ _ _ _ Ha) as Ua. inversion Ua as [|? ? Na Ut]; subst.
   rewrite owner_owned in La, Lb.
   eapply wp_hassign_owner_move.

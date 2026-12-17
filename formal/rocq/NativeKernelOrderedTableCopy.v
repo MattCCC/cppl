@@ -389,7 +389,7 @@ Proof.
   assert (Du : (depth u < 2 ^ 31)%Z) by (pose proof (depth_word _ Bu); lia).
   assert (An : a < n) by exact (lookup_below _ _ _ _ B0 La). assert (Bn : b < n) by exact (lookup_below _ _ _ _ B0 Lb).
   table_enter_as tb_copy_assign copy_assign_fn. cbn. cstep.
-  apply wp_compare_cells. rewrite (proj2 (Nat.eqb_neq a b) D). cbn. cstep.
+  apply wp_compare_cells; [eexists; exact La | eexists; exact Lb |]. rewrite (proj2 (Nat.eqb_neq a b) D). cbn. cstep.
   eapply wp_mono; [eapply (clone_spec _ _ _ _ St u M n (member (at_cell b) s_root) None None);
     [ rewrite (fetch_field _ _ _ _ _ _ Lb); reflexivity | exact Nu | exact B0 | exact HSu | exact Du | exact Cp ]
     | intros [M3 n3] r3 Post | intros [M3 n3] e3 Exc ].
@@ -417,7 +417,8 @@ Theorem table_copy_assign_self : forall refuse tk tv less, steady less -> forall
 Proof.
   intros refuse tk tv less St M n a t dom ltb Ha.
   table_enter_as tb_copy_assign copy_assign_fn. cbn. cstep.
-  apply wp_compare_cells. rewrite Nat.eqb_refl. cbn. cstep. apply wp_this. cstep.
+  destruct (table_object _ _ _ _ _ Ha) as [ga La].
+  apply wp_compare_cells; [eexists; exact La | eexists; exact La |]. rewrite Nat.eqb_refl. cbn. cstep. apply wp_this. cstep.
   split; reflexivity.
 Qed.
 
