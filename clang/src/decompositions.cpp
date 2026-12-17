@@ -9,6 +9,7 @@
 #include "lowering.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
+#include "sequences.hpp"
 #include "signature.hpp"
 #include "types.hpp"
 
@@ -197,6 +198,13 @@ bool call_may_write(CXCursor call) {
     // `std::get` designates a component, and the construction of a pair or a
     // tuple reads the values it is given.
     if (std::vector<CXCursor> given; component_access(call).has_value() || product_elements(call, given)) {
+        return false;
+    }
+    // Even the non-const std::array subscript only designates an
+    // element. The walk still checks both operands and any enclosing write.
+    if (const auto access = sequence_call(call); access && !access->constructor &&
+        access->family == source::RepresentationKind::StdArray && access->name == "operator[]" &&
+        access->arguments.size() == 1) {
         return false;
     }
     const CXCursor callee = clang_getCursorReferenced(call);
