@@ -489,11 +489,11 @@ Local Lemma literal_integer_spec : forall refuse fuel a w s v M n,
   below n M -> gives M a (VObj C_Literal [(F_type, enc_int w (sign_number s)); (F_value, V_wide v)]) ->
   int_ty_ok w s = true -> fits_width w -> fits_wide v ->
   pure (kernel refuse fuel (arithmetic "literal_integer" 0) [a]) M n (yields (V_wide (twrap w s v))) only_allocation.
-Proof. exact NativeKernelArithmetic.literal_integer_spec. Qed.
+Proof. exact NativeKernelRing.literal_integer_spec. Qed.
 Local Lemma compare_spec : forall refuse fuel a b t u M n,
   below n M -> gives M a (enc_of_term t) -> gives M b (enc_of_term u) -> term_fits t -> term_fits u ->
   pure (kernel refuse fuel (arithmetic "compare" 0) [a; b]) M n (yields (VOrder (tcmp t u))) only_allocation.
-Proof. exact (NativeKernelArithmetic.compare_refines_proof describe_type_ok). Qed.
+Proof. exact (NativeKernelComparison.compare_refines_proof describe_type_ok). Qed.
 #[local] Hint Resolve canonicalb_spec classify_spec kadd_spec ksub_spec kmul_spec kdiv_spec kneg_spec kof_int_spec
   kconvert_spec kcompare_spec ksignbit_spec ktrunc_wrap_spec describe_operation_spec describe_term_spec describe_bits_spec
   describe_format_spec describe_type_spec literal_integer_spec compare_spec : kernel_specs.

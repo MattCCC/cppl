@@ -4218,3 +4218,104 @@ Print Assumptions NativeCxxOperands.heap_same_iff.
 From CppL Require NativeCxxOrder.
 Print Assumptions NativeCxxOrder.wp_tried.
 Print Assumptions NativeCxxOrder.wp_among.
+
+From CppL Require NativeKernelRing.
+Print Assumptions NativeKernelRing.inlined_term_literal.
+Print Assumptions NativeKernelRing.inlined_term_primitive.
+Print Assumptions NativeKernelRing.inlined_is_arithmetic.
+Print Assumptions NativeKernelRing.inlined_arity.
+Print Assumptions NativeKernelRing.inlined_fail.
+Print Assumptions NativeKernelRing.inlined_overflow.
+Print Assumptions NativeKernelRing.supported_sign.
+Print Assumptions NativeKernelRing.unbounded_sign.
+Print Assumptions NativeKernelRing.machine_sign.
+Print Assumptions NativeKernelRing.supported_cases.
+Print Assumptions NativeKernelRing.machine_ok.
+Print Assumptions NativeKernelRing.power_bounds.
+Print Assumptions NativeKernelRing.half_bounds.
+Print Assumptions NativeKernelRing.wp_order_ints.
+Print Assumptions NativeKernelRing.wp_cast_enum.
+Print Assumptions NativeKernelRing.wp_initialize_braced.
+Print Assumptions NativeKernelRing.wp_subscript_at.
+Print Assumptions NativeKernelRing.word_divides.
+Print Assumptions NativeKernelRing.land_ones_mod.
+Print Assumptions NativeKernelRing.mod_word_sum.
+Print Assumptions NativeKernelRing.mod_word_product.
+Print Assumptions NativeKernelRing.mod_word_negate.
+Print Assumptions NativeKernelRing.residue_mask.
+Print Assumptions NativeKernelRing.tmod_machine.
+Print Assumptions NativeKernelRing.wrap_value.
+Print Assumptions NativeKernelRing.twrap_unbounded.
+Print Assumptions NativeKernelRing.wrapped_twrap.
+Print Assumptions NativeKernelRing.representable_machine.
+Print Assumptions NativeKernelRing.tin_range_wide.
+Print Assumptions NativeKernelRing.in_kind_outside.
+Print Assumptions NativeKernelRing.representable_unbounded.
+Print Assumptions NativeKernelRing.wrapped_wide.
+Print Assumptions NativeKernelRing.initialize_terms2.
+Print Assumptions NativeKernelRing.initialize_nodes2.
+Print Assumptions NativeKernelRing.mask_spec.
+Print Assumptions NativeKernelRing.half_spec.
+Print Assumptions NativeKernelRing.residue_spec.
+Print Assumptions NativeKernelRing.centered_small.
+Print Assumptions NativeKernelRing.rval_wide.
+Print Assumptions NativeKernelRing.ring_add_spec.
+Print Assumptions NativeKernelRing.ring_multiply_spec.
+Print Assumptions NativeKernelRing.ring_negate_spec.
+Print Assumptions NativeKernelRing.minus_one_spec.
+Print Assumptions NativeKernelRing.coefficient_of_spec.
+Print Assumptions NativeKernelRing.value_of_spec.
+Print Assumptions NativeKernelRing.integer_at_spec.
+Print Assumptions NativeKernelRing.literal_integer_spec.
+Print Assumptions NativeKernelRing.literal_of_spec.
+Print Assumptions NativeKernelRing.lowest_spec.
+Print Assumptions NativeKernelRing.highest_spec.
+
+From CppL Require NativeKernelComparison.
+Print Assumptions NativeKernelComparison.op_rank_number.
+Print Assumptions NativeKernelComparison.fop_rank_number.
+Print Assumptions NativeKernelComparison.fmt_rank_number.
+Print Assumptions NativeKernelComparison.sign_compare.
+Print Assumptions NativeKernelComparison.sign_compare_nat.
+Print Assumptions NativeKernelComparison.lex_eq_r.
+Print Assumptions NativeKernelComparison.tcmp_call.
+Print Assumptions NativeKernelComparison.tcmp_prim.
+Print Assumptions NativeKernelComparison.tcmp_lit.
+Print Assumptions NativeKernelComparison.tcmp_proj.
+Print Assumptions NativeKernelComparison.tcmp_elem.
+Print Assumptions NativeKernelComparison.tcmp_fprim.
+Print Assumptions NativeKernelComparison.tcmp_flit.
+Print Assumptions NativeKernelComparison.lcmp_skip.
+Print Assumptions NativeKernelComparison.lcmp_end.
+Print Assumptions NativeKernelComparison.skipn_nth.
+Print Assumptions NativeKernelComparison.lcmp_found.
+Print Assumptions NativeKernelComparison.lcmp_sizes.
+Print Assumptions NativeKernelComparison.prefix_next.
+Print Assumptions NativeKernelComparison.describe_spec.
+Print Assumptions NativeKernelComparison.compare_types_spec.
+Print Assumptions NativeKernelComparison.comparisons_spec.
+Print Assumptions NativeKernelComparison.compare_spec.
+Print Assumptions NativeKernelComparison.compare_lists_spec.
+Print Assumptions NativeKernelComparison.compare_refines_proof.
+Print Assumptions NativeKernelComparison.factor_order_spec.
+
+From CppL Require NativeKernelPredicates.
+Print Assumptions NativeKernelPredicates.negate_spec.
+Print Assumptions NativeKernelPredicates.sign_number_injective.
+Print Assumptions NativeKernelPredicates.same_int_decided.
+Print Assumptions NativeKernelPredicates.term_eqb_decided.
+Print Assumptions NativeKernelPredicates.twrap_machine.
+Print Assumptions NativeKernelPredicates.literal_value_spec.
+Print Assumptions NativeKernelPredicates.term_node.
+Print Assumptions NativeKernelPredicates.int_bounds.
+Print Assumptions NativeKernelPredicates.no_literal_bits.
+Print Assumptions NativeKernelPredicates.less_by_literals.
+Print Assumptions NativeKernelPredicates.less_spec.
+
+From CppL Require NativeKernelArithmetic.
+Print Assumptions NativeKernelArithmetic.fits_exact.
+Print Assumptions NativeKernelArithmetic.representability_spec.
+Print Assumptions NativeKernelArithmetic.conversion_spec.
+Print Assumptions NativeKernelArithmetic.rmul_snoc.
+Print Assumptions NativeKernelArithmetic.firstn_snoc.
+Print Assumptions NativeKernelArithmetic.render_factors_spec.
