@@ -21,6 +21,24 @@ reject() {
     grep -q 'error' "$run/$name.log"
 }
 
+# SPEC: FORALL-001
+# Inspecting just the first field still requires a model for the entire domain.
+reject incomplete_record <<'CPP'
+struct Outer {
+    unsigned known;
+    unsigned* address;
+};
+law incomplete() proves (forall (Outer r) { Eq<unsigned>(r.known, r.known) });
+CPP
+grep -Fq "quantifier binder type 'Outer' is not modeled" "$run/incomplete_record.log"
+
+reject nested_record_false <<'CPP'
+struct Inner { bool ready; unsigned count; };
+struct Outer { unsigned expected; Inner value; };
+law different() proves (forall (Outer r) { Eq<unsigned>(r.value.count, r.expected) });
+CPP
+grep -Fq "law 'different' is not proven" "$run/nested_record_false.log"
+
 # False propositions, stated with a quantifier or an implication.
 reject false_universal <<'CPP'
 proof wrong(unsigned x) proves (forall (unsigned y) { Eq<unsigned>(y, x) }) { refl; }
