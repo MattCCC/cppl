@@ -15,7 +15,7 @@
 namespace cppl::automation {
 
 // Evidence for `goal`, an equality of integers or `False` standing under
-// `binders` with `facts` in scope, that needs what a signed truncated quotient
+// `binders` with `facts` in scope, that needs what a truncated quotient
 // by an unknown divisor is: the kernel's arithmetic leaves such a quotient
 // unrelated to its operands, and decides the representability of a product of
 // two unknowns only from their types (KERNEL.md 12).
@@ -26,7 +26,8 @@ namespace cppl::automation {
 // its divisor fits, so that a factor between zero and that quotient times the
 // divisor fits too (the guard `a <= max / b` before `a * b`), as does that
 // quotient times a factor between zero and the divisor, and that of two
-// quotients of one dividend the one by the greater divisor is the nearer zero.
+// quotients of one dividend the one by the greater positive divisor is the
+// nearer zero. A separate attempt relates the product to the remainder.
 //
 // Everything returned is a proposal: the kernel checks each row's instance and
 // the whole evidence when it is used, and nothing here is believed.

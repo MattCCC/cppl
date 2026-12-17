@@ -7,6 +7,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "evidence_size.hpp"
+#include "lemma_rows.hpp"
 #include "nonlinear_detail.hpp"
 #include "refuter.hpp"
 
@@ -44,8 +45,7 @@ constexpr std::size_t kMaxQuotients = 6;
 // Literal divisors one quotient is compared with.
 constexpr std::size_t kMaxDivisors = 12;
 
-// A truncated quotient by a divisor that is not a literal, at a signed machine
-// type, as a normal term mentions it.
+// A truncated quotient by an unknown divisor in a normal term.
 struct Quotient {
     k::IntType type;
     k::Term dividend;
@@ -57,27 +57,49 @@ bool signed_machine(const k::IntType& type) {
     return k::is_machine(type) && type.signedness == k::Signedness::Signed;
 }
 
-void collect(const k::Term& term, std::vector<Quotient>& found) {
+// Record where the reconstruction identity may help while traversing the
+// normal terms. A product can have the quotient on either side.
+struct Uses {
+    std::vector<k::Term> remainders;
+    std::vector<k::Term> factors;
+
+    [[nodiscard]] bool mentions(const Quotient& quotient) const {
+        return std::ranges::contains(factors, quotient.term) ||
+               std::ranges::contains(remainders, k::Term::primitive(k::PrimOp::Remainder, quotient.type,
+                                                                    {quotient.dividend, quotient.divisor}));
+    }
+};
+
+void collect(const k::Term& term, std::vector<Quotient>& found, Uses& uses) {
     if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
         if (primitive->op == k::PrimOp::Quotient && primitive->arguments.size() == 2 &&
-            signed_machine(primitive->type) && !std::holds_alternative<k::Literal>(primitive->arguments[1].node) &&
+            k::is_supported(primitive->type) && !std::holds_alternative<k::Literal>(primitive->arguments[1].node) &&
             std::ranges::none_of(found, [&](const Quotient& known) { return known.term == term; })) {
             found.push_back(Quotient{primitive->type, primitive->arguments[0], primitive->arguments[1], term});
         }
+        if (primitive->op == k::PrimOp::Remainder) {
+            uses.remainders.push_back(term);
+        }
         for (const k::Term& argument : primitive->arguments) {
-            collect(argument, found);
+            if (primitive->op == k::PrimOp::MulWrap) {
+                const auto* factor = std::get_if<k::Prim>(&argument.node);
+                if (factor && factor->op == k::PrimOp::Quotient) {
+                    uses.factors.push_back(argument);
+                }
+            }
+            collect(argument, found, uses);
         }
     } else if (const auto* call = std::get_if<k::Call>(&term.node)) {
         for (const k::Term& argument : call->arguments) {
-            collect(argument, found);
+            collect(argument, found, uses);
         }
     } else if (const auto* projection = std::get_if<k::Projection>(&term.node)) {
         for (const k::Term& argument : projection->arguments) {
-            collect(argument, found);
+            collect(argument, found, uses);
         }
     } else if (const auto* element = std::get_if<k::Element>(&term.node)) {
         for (const k::Term& argument : element->arguments) {
-            collect(argument, found);
+            collect(argument, found, uses);
         }
     }
 }
@@ -90,19 +112,19 @@ std::optional<k::Term> normal(const k::Context& context, const k::Term& term) {
     return std::move(*normalized);
 }
 
-void collect(const k::Context& context, const k::Proposition& proposition, std::vector<Quotient>& found) {
+void collect(const k::Context& context, const k::Proposition& proposition, std::vector<Quotient>& found, Uses& uses) {
     const auto* equality = std::get_if<k::Eq>(&proposition.node);
     if (equality == nullptr || !equality->type.is_integer()) {
         return;
     }
     for (const k::Term* side : {&equality->lhs, &equality->rhs}) {
         if (const auto normalized = normal(context, *side)) {
-            collect(*normalized, found);
+            collect(*normalized, found, uses);
         }
     }
 }
 
-// The operands of a goal `mul_fits(p, q) == 1` at a signed machine type,
+// The operands of a goal `mul_fits(p, q) == 1` at a machine type,
 // neither a literal, in normal form.
 std::optional<std::pair<k::IntType, std::pair<k::Term, k::Term>>> product_goal(const k::Context& context,
                                                                                const k::Proposition& goal) {
@@ -117,10 +139,18 @@ std::optional<std::pair<k::IntType, std::pair<k::Term, k::Term>>> product_goal(c
     }
     const auto* primitive = std::get_if<k::Prim>(&lhs->node);
     const auto* one = std::get_if<k::Literal>(&rhs->node);
-    if (primitive == nullptr || one == nullptr || one->value != 1 || primitive->op != k::PrimOp::MulFits ||
-        primitive->arguments.size() != 2 || !signed_machine(primitive->type) ||
-        std::ranges::any_of(primitive->arguments,
-                            [](const k::Term& operand) { return std::holds_alternative<k::Literal>(operand.node); })) {
+    if (!one || (one->value != 0 && one->value != 1)) {
+        return std::nullopt;
+    }
+    bool holds = one->value == 1;
+    while (primitive && primitive->op == k::PrimOp::Not && primitive->arguments.size() == 1) {
+        holds = !holds;
+        primitive = std::get_if<k::Prim>(&primitive->arguments.front().node);
+    }
+    if (!holds || !primitive || primitive->op != k::PrimOp::MulFits || primitive->arguments.size() != 2 ||
+        !k::is_machine(primitive->type) || std::ranges::any_of(primitive->arguments, [](const k::Term& operand) {
+            return std::holds_alternative<k::Literal>(operand.node);
+        })) {
         return std::nullopt;
     }
     return std::pair{primitive->type, std::pair{primitive->arguments[0], primitive->arguments[1]}};
@@ -161,35 +191,30 @@ class Search {
         return true;
     }
 
-    // Independently of the goal's syntactic shape, quotient-times-divisor
-    // fits under either native integer lemma's checked premise. Supplying this
-    // fact to subsequent arithmetic never trusts the search: `suppose` uses
-    // kernel-checked integer rows and proves each instance's premises before
-    // admitting the result. A false or unavailable premise adds nothing.
-    void quotient_product(const Quotient& quotient) {
-        if (!suppose(kProductUnlessLeast, quotient.type, {quotient.dividend, quotient.divisor})) {
-            suppose(kProductUnlessMinusOne, quotient.type, {quotient.dividend, quotient.divisor});
+    // The unsigned instance needs no premise. Each signed instance excludes
+    // one of the two operands of the exceptional division.
+    bool quotient_product(const Quotient& quotient) {
+        const auto args = {quotient.dividend, quotient.divisor};
+        return suppose(kProductUnlessLeast, quotient.type, args) ||
+               suppose(kProductUnlessMinusOne, quotient.type, args) ||
+               suppose(rows::quot_mul_fits_unsigned, quotient.type, args);
+    }
+
+    // Once the full product fits, replacing one factor with a value between
+    // it and zero preserves representability.
+    void smaller(const k::IntType& type, const k::Term& factor, const k::Term& limit, const k::Term& other) {
+        const auto args = {factor, limit, other};
+        if (!suppose(kTowardZeroNonnegative, type, args) && !suppose(kTowardZeroNonpositive, type, args)) {
+            suppose(rows::mul_fits_smaller, type, args);
         }
     }
 
-    // `factor * divisor` fits because `factor` lies between zero and
-    // `quotient`, whose product with `divisor` fits.
     void toward_zero(const Quotient& quotient, const k::Term& factor) {
-        if (!suppose(kProductUnlessLeast, quotient.type, {quotient.dividend, quotient.divisor}) &&
-            !suppose(kProductUnlessMinusOne, quotient.type, {quotient.dividend, quotient.divisor})) {
-            return;
-        }
-        if (!suppose(kTowardZeroNonnegative, quotient.type, {factor, quotient.term, quotient.divisor})) {
-            suppose(kTowardZeroNonpositive, quotient.type, {factor, quotient.term, quotient.divisor});
-        }
+        smaller(quotient.type, factor, quotient.term, quotient.divisor);
     }
 
-    // `quotient * factor` fits because `factor` lies between zero and the
-    // divisor, whose product with `quotient` fits (`quotient_product`).
     void toward_divisor(const Quotient& quotient, const k::Term& factor) {
-        if (!suppose(kTowardZeroNonnegative, quotient.type, {factor, quotient.divisor, quotient.term})) {
-            suppose(kTowardZeroNonpositive, quotient.type, {factor, quotient.divisor, quotient.term});
-        }
+        smaller(quotient.type, factor, quotient.divisor, quotient.term);
     }
 
     // Compares `quotient` with the quotients of its dividend by other divisors,
@@ -237,6 +262,9 @@ class Search {
     // Keeps `quotient` on its dividend's side of zero, where the quotient by
     // the greatest value of its type lies.
     bool keep_sign(const Quotient& quotient) {
+        if (!signed_machine(quotient.type)) {
+            return false;
+        }
         const std::optional<std::uint32_t> row = antitone(quotient);
         return row && facts_.size() < k::CoreLimits{}.max_arithmetic_facts &&
                suppose(*row, quotient.type,
@@ -260,7 +288,10 @@ class Search {
     // The row ordering the quotients of `quotient`'s dividend, by the sign
     // shown for it.
     [[nodiscard]] std::optional<std::uint32_t> antitone(const Quotient& quotient) const {
-        if (k::maximum_value(quotient.type) < 1) {
+        if (quotient.type.signedness == k::Signedness::Unsigned) {
+            return rows::quot_antitone_unsigned;
+        }
+        if (k::is_machine(quotient.type) && k::maximum_value(quotient.type) < 1) {
             return std::nullopt;
         }
         const k::Term zero = k::Term::literal(quotient.type, 0);
@@ -329,9 +360,11 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
         return std::nullopt;
     }
     std::vector<Quotient> quotients;
-    collect(refuter.context(), goal, quotients);
+    Uses goal_uses;
+    Uses fact_uses;
+    collect(refuter.context(), goal, quotients, goal_uses);
     for (const k::ArithmeticFact& fact : facts) {
-        collect(refuter.context(), fact.proposition, quotients);
+        collect(refuter.context(), fact.proposition, quotients, fact_uses);
     }
     if (quotients.empty()) {
         return std::nullopt;
@@ -369,20 +402,44 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
     if (auto closed = search.grew() ? search.close(goal) : std::nullopt) {
         return closed;
     }
+    // Keep wrapping identities out of the signed search unless they are
+    // relevant. Starting afresh also leaves room for their linear evidence.
+    const bool in_goal = std::ranges::any_of(quotients, [&](const Quotient& q) { return goal_uses.mentions(q); });
+    const auto reconstruct = [&]() -> std::optional<k::ProofTerm> {
+        Search identities(refuter, binders, facts);
+        for (const Quotient& q : quotients) {
+            if (goal_uses.mentions(q) || fact_uses.mentions(q)) {
+                identities.suppose(rows::quot_rem, q.type, {q.dividend, q.divisor});
+            }
+        }
+        return identities.grew() ? identities.close(goal) : std::nullopt;
+    };
+    if (in_goal) {
+        if (auto closed = reconstruct()) {
+            return closed;
+        }
+    }
     bool signs = false;
     for (const Quotient& quotient : quotients) {
         signs = search.keep_sign(quotient) || signs;
     }
-    return signs ? search.close(goal) : std::nullopt;
+    if (auto closed = signs ? search.close(goal) : std::nullopt) {
+        return closed;
+    }
+    return in_goal || !std::ranges::any_of(quotients, [&](const Quotient& q) { return fact_uses.mentions(q); })
+               ? std::nullopt
+               : reconstruct();
 }
 
 std::vector<std::pair<kernel::IntType, kernel::Term>> quotient_dividends(const kernel::Context& context,
                                                                          const kernel::Proposition& goal) {
     std::vector<Quotient> quotients;
-    collect(context, goal, quotients);
+    Uses uses;
+    collect(context, goal, quotients, uses);
     std::vector<std::pair<k::IntType, k::Term>> found;
     for (Quotient& quotient : quotients) {
-        if (!std::holds_alternative<k::Literal>(quotient.dividend.node) &&
+        if (quotient.type.signedness == k::Signedness::Signed &&
+            !std::holds_alternative<k::Literal>(quotient.dividend.node) &&
             std::ranges::none_of(found, [&](const auto& known) { return known.second == quotient.dividend; })) {
             found.emplace_back(quotient.type, std::move(quotient.dividend));
         }
