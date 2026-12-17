@@ -322,7 +322,7 @@ verified unsigned f(const Config& a, unsigned x) ensures (result == a.limit) {
 }
 CPP
 
-refuse conditional_copy_runs_code "the copy constructor of 'Counted' is user-provided" <<'CPP'
+refuse conditional_copy_runs_code "the copy constructor of 'const Counted' is user-provided" <<'CPP'
 struct Counted {
     unsigned value;
     explicit Counted(unsigned v) : value(v) {}
