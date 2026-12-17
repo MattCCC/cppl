@@ -4,6 +4,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/math_domain.hpp"
+#include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/place.hpp"
@@ -11,6 +12,7 @@
 #include "elaborate_detail.hpp"
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -197,6 +199,26 @@ vir::BinaryOp convert_operator(clangbridge::BinaryOp op) {
 
 } // namespace detail::elaborator
 
+namespace {
+
+// FORALL-001. A record with a complete product model ranges over its
+// components. A refused representation or a missing component cannot
+// stand for a record, even when the body reads just one field.
+bool universal_record(const vir::Type& type) {
+    if (!type.is_value() || type.representation.kind != source::RepresentationKind::Record ||
+        !type.representation.rejection.empty() || !type.refinements.empty()) {
+        return false;
+    }
+    const auto& fields = std::get<vir::ValueType>(type.node).projections;
+    return !fields.empty() && fields.size() == type.representation.components.size() &&
+           std::ranges::all_of(fields, [](const vir::Type& field) {
+               return field.refinements.empty() && field.representation.rejection.empty() &&
+                      (field.is_integer() || field.is_boolean() || universal_record(field));
+           });
+}
+
+} // namespace
+
 std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& expr) {
     const std::optional<vir::Type> type = convert_type(expr.type);
     if (!type.has_value()) {
@@ -279,10 +301,10 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         Converted converted;
         for (const auto& binder : quantified.binders) {
             auto binder_type = convert_type(binder);
-            // The mathematical collections are first-class proof domains.
-            // Other structural values retain their existing restrictions.
+            // Existential witnesses still require a modeled introduction.
             if (!binder_type || binder_type->is_proposition() ||
-                (binder_type->is_value() && !source::is_math_collection(binder_type->representation.identity))) {
+                (binder_type->is_value() && !source::is_math_collection(binder_type->representation.identity) &&
+                 !(std::same_as<Converted, vir::Universal> && universal_record(*binder_type)))) {
                 failure_ = Failure{"quantifier binder type '" + binder.spelling + "' is not modeled", expr.location};
                 return false;
             }
