@@ -4564,22 +4564,22 @@ Print Assumptions NativeKernelFloatingCells.exact_cell_spec.
 Print Assumptions NativeKernelFloatingCells.sticky_cell_spec.
 Print Assumptions NativeKernelFloatingCells.finish_spec.
 Print Assumptions NativeKernelFloatingCells.finish_members_spec.
-From CppL Require NativeKernelFloatingFinite.
-Print Assumptions NativeKernelFloatingFinite.kadd_ord_spec.
-Print Assumptions NativeKernelFloatingFinite.kadd_fin_spec.
+From CppL Require NativeKernelFloatingAddition NativeKernelFloatingFinite.
+Print Assumptions NativeKernelFloatingAddition.kadd_ord_spec.
+Print Assumptions NativeKernelFloatingAddition.kadd_fin_spec.
 Print Assumptions NativeKernelFloatingFinite.kmul_fin_spec.
 Print Assumptions NativeKernelFloatingFinite.kdiv_fin_spec.
 Print Assumptions NativeKernelFloatingFinite.evaluator_kof_int_spec.
 Print Assumptions NativeKernelFloatingFinite.kconvert_fin_spec.
 Print Assumptions NativeKernelFloatingFinite.checked_spec.
 Print Assumptions NativeKernelFloatingFinite.key_spec.
-From CppL Require NativeKernelFloating.
-Print Assumptions NativeKernelFloating.kadd_spec.
-Print Assumptions NativeKernelFloating.kneg_spec.
-Print Assumptions NativeKernelFloating.kneg_range.
-Print Assumptions NativeKernelFloating.ksub_spec.
-Print Assumptions NativeKernelFloating.kmul_spec.
-Print Assumptions NativeKernelFloating.kdiv_spec.
+From CppL Require NativeKernelFloatingArithmetic NativeKernelFloating.
+Print Assumptions NativeKernelFloatingArithmetic.kadd_spec.
+Print Assumptions NativeKernelFloatingArithmetic.kneg_spec.
+Print Assumptions NativeKernelFloatingArithmetic.kneg_range.
+Print Assumptions NativeKernelFloatingArithmetic.ksub_spec.
+Print Assumptions NativeKernelFloatingArithmetic.kmul_spec.
+Print Assumptions NativeKernelFloatingArithmetic.kdiv_spec.
 Print Assumptions NativeKernelFloating.kof_int_spec.
 Print Assumptions NativeKernelFloating.kconvert_spec.
 Print Assumptions NativeKernelFloating.kcompare_spec.

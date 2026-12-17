@@ -179,26 +179,26 @@ Lemma kadd_spec : forall refuse a b c F x y M n,
   below n M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> gives M c (VInt (KU 64) y) ->
   canonical F x -> canonical F y ->
   pure (kernel refuse (floating "floating::kadd") [a; b; c]) M n (word_result (FloatKernel.kadd (fformat F) x y)) nothing.
-Proof. named_word NativeKernelFloating.kadd_spec kadd_word. Qed.
+Proof. named_word NativeKernelFloatingArithmetic.kadd_spec kadd_word. Qed.
 Lemma ksub_spec : forall refuse a b c F x y M n,
   below n M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> gives M c (VInt (KU 64) y) ->
   canonical F x -> canonical F y ->
   pure (kernel refuse (floating "floating::ksub") [a; b; c]) M n (word_result (FloatKernel.ksub (fformat F) x y)) nothing.
-Proof. named_word NativeKernelFloating.ksub_spec ksub_word. Qed.
+Proof. named_word NativeKernelFloatingArithmetic.ksub_spec ksub_word. Qed.
 Lemma kmul_spec : forall refuse a b c F x y M n,
   below n M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> gives M c (VInt (KU 64) y) ->
   canonical F x -> canonical F y ->
   pure (kernel refuse (floating "floating::kmul") [a; b; c]) M n (word_result (FloatKernel.kmul (fformat F) x y)) nothing.
-Proof. named_word NativeKernelFloating.kmul_spec kmul_word. Qed.
+Proof. named_word NativeKernelFloatingArithmetic.kmul_spec kmul_word. Qed.
 Lemma kdiv_spec : forall refuse a b c F x y M n,
   below n M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> gives M c (VInt (KU 64) y) ->
   canonical F x -> canonical F y ->
   pure (kernel refuse (floating "floating::kdiv") [a; b; c]) M n (word_result (FloatKernel.kdiv (fformat F) x y)) only_allocation.
-Proof. named_word NativeKernelFloating.kdiv_spec kdiv_word. Qed.
+Proof. named_word NativeKernelFloatingArithmetic.kdiv_spec kdiv_word. Qed.
 Lemma kneg_spec : forall refuse a b F x M n,
   below n M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> canonical F x ->
   pure (kernel refuse (floating "floating::kneg") [a; b]) M n (word_result (FloatKernel.kneg (fformat F) x)) nothing.
-Proof. named_word NativeKernelFloating.kneg_spec kneg_word. Qed.
+Proof. named_word NativeKernelFloatingArithmetic.kneg_spec kneg_word. Qed.
 Lemma kof_int_spec : forall refuse a b F z M n,
   below n M -> gives M a (V_fmt F) -> gives M b (V_wide z) -> fits_wide z ->
   pure (kernel refuse (floating "floating::kof_int") [a; b]) M n (word_result (FloatKernel.kof_int (fformat F) z)) nothing.
