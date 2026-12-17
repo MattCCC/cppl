@@ -211,6 +211,14 @@ Print Assumptions FloatOrder.fdiv_monotone_r_neg.
 Print Assumptions FloatOrder.fsub_fadd.
 Print Assumptions FloatOrder.of_int_finite.
 Print Assumptions FloatFacts.float_row_beyond.
+Print Assumptions FloatFacts.feq_refl.
+Print Assumptions FloatFacts.feq_sym.
+Print Assumptions FloatFacts.feq_fle.
+Print Assumptions FloatFacts.fle_antisym.
+Print Assumptions FloatFacts.not_flt_fle.
+Print Assumptions FloatFacts.not_fle_flt.
+Print Assumptions FloatFacts.fle_not_nan_l.
+Print Assumptions FloatFacts.fle_not_nan_r.
 
 (* The integer lemma table (RFC 0033): every row of the int_fact table holds
    in every interpretation, and no row lies beyond int_rows, the count the
@@ -224,6 +232,12 @@ Print Assumptions IntFacts.quot_in_range.
 Print Assumptions IntFacts.mul_quot_in_range.
 Print Assumptions IntFacts.quot_antitone_nonneg.
 Print Assumptions IntFacts.quot_antitone_nonpos.
+Print Assumptions IntFacts.urange.
+Print Assumptions IntFacts.quot_pos_between.
+Print Assumptions IntFacts.quot_pos_value.
+Print Assumptions IntFacts.wrap_mod.
+Print Assumptions IntFacts.wrap_congr.
+Print Assumptions IntFacts.quot_rem_wrap.
 
 (* M7 candidate lemmas: model-level obligations, not a native execution theorem. *)
 Print Assumptions Linear.lin_sound_model_at.
@@ -346,6 +360,7 @@ Print Assumptions NativeFactRows.int_key_in.
 Print Assumptions NativeFactRows.float_unary_key_in.
 Print Assumptions NativeFactRows.float_binary_key_in.
 Print Assumptions NativeFactRows.int_width_bounds.
+Print Assumptions NativeFactRows.int_type_width_bound.
 Print Assumptions NativeFactRows.int_type_width_bound.
 Print Assumptions NativeFactRows.int_model_domain.
 Print Assumptions NativeFactRows.float_model_domain.
@@ -4357,6 +4372,7 @@ Print Assumptions NativeKernelIntFactTerms.antitone_spec.
 
 From CppL Require NativeKernelIntFacts.
 Print Assumptions NativeKernelIntFacts.int_row_unsupported.
+Print Assumptions NativeKernelIntFacts.int_unsigned.
 Print Assumptions NativeKernelIntFacts.int_row_spec.
 
 From CppL Require NativeKernelFloatFactTerms.
@@ -4384,7 +4400,9 @@ Print Assumptions NativeKernelFloatFactTerms.nan_operand_spec.
 Print Assumptions NativeKernelFloatFactTerms.finite_not_nan_spec.
 
 From CppL Require NativeKernelFloatFactRows.
-Print Assumptions NativeKernelFloatFactRows.float_row_at_low.
+From CppL Require NativeKernelFloatFactCases NativeKernelFloatOrderRows.
+Print Assumptions NativeKernelFloatFactCases.float_row_at_low.
+Print Assumptions NativeKernelFloatOrderRows.float_row_at_comparisons.
 Print Assumptions NativeKernelFloatFactRows.float_row_at_high.
 Print Assumptions NativeKernelFloatFactRows.float_row_at_spec.
 
@@ -4472,3 +4490,11 @@ Print Assumptions NativeKernelFloatTypes.primitive_typed_one.
 Print Assumptions NativeKernelFloatTypes.primitive_typed_more.
 Print Assumptions NativeKernelFloatTypes.float_literal_type_refines_proof.
 Print Assumptions NativeKernelFloatTypes.float_primitive_type_refines_proof.
+
+From CppL Require NativeCxxHeapLogic NativeCxxHeapDepth NativeKernelOrderedTableInsert.
+Print Assumptions NativeCxxHeapDepth.follows_unwinding.
+Print Assumptions NativeCxxHeapLogic.wp_deleting_plain.
+Print Assumptions NativeCxxHeapLogic.wp_unwinding.
+Print Assumptions NativeKernelOrderedTableInsert.copyable_key_ready.
+Print Assumptions NativeKernelProgram.missing_function_undefined.
+Print Assumptions NativeKernelProgram.primitive_header_resolves.

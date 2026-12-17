@@ -1,6 +1,6 @@
 // The integer lemma table (RFC 0033, KERNEL.md 11): a transcription, row by
 // row, of formal/rocq/IntFacts.v's `int_row`. Each row is a closed proposition
-// about a signed machine type's truncated quotient and the representability of
+// about an integer type's truncated quotient and the representability of
 // a product, proven true in every interpretation (`int_row_sound`), so the rule
 // adds no assumption. A row is added only with its proof (TRUST.md
 // TCB-CORE-008).
@@ -80,10 +80,39 @@ std::optional<Proposition> int_row(std::uint32_t row, std::span<const Type> type
         return std::nullopt;
     }
     const IntType t = types[0].integer_type();
-    if (!is_machine(t) || t.signedness != Signedness::Signed) {
+    if (!is_supported(t)) {
         return std::nullopt;
     }
     const Term zero = Term::literal(t, 0);
+    // The core quotient and remainder are total. A source division still
+    // owes its own definedness obligations, including a nonzero divisor.
+    if (row == 9) {
+        return all2(t, Proposition::equality(Type{t},
+                                             p2(PrimOp::AddWrap, t,
+                                                p2(PrimOp::MulWrap, t, p2(PrimOp::Quotient, t, var(1), var(0)), var(0)),
+                                                p2(PrimOp::Remainder, t, var(1), var(0))),
+                                             var(1)));
+    }
+    if (t.signedness == Signedness::Unsigned) {
+        switch (row) {
+            case 6: // quot_mul_fits_unsigned
+                return all2(t, is1(p2(PrimOp::MulFits, t, p2(PrimOp::Quotient, t, var(1), var(0)), var(0))));
+            case 7: // mul_fits_smaller
+                return all3(t, implies(is1(p2(PrimOp::LessEqual, t, var(2), var(1))),
+                                       implies(is1(p2(PrimOp::MulFits, t, var(1), var(0))),
+                                               is1(p2(PrimOp::MulFits, t, var(2), var(0))))));
+            case 8: // quot_antitone_unsigned
+                return all3(t, implies(is1(p2(PrimOp::Less, t, zero, var(1))),
+                                       implies(is1(p2(PrimOp::LessEqual, t, var(1), var(0))),
+                                               is1(p2(PrimOp::LessEqual, t, p2(PrimOp::Quotient, t, var(2), var(0)),
+                                                      p2(PrimOp::Quotient, t, var(2), var(1)))))));
+            default:
+                return std::nullopt;
+        }
+    }
+    if (row < 4 && !is_machine(t)) {
+        return std::nullopt;
+    }
     switch (row) {
         case 0: // quot_mul_fits_dividend: unless x is the least value
             return quotient_product_fits(t, is0(p2(PrimOp::Equal, t, var(1), Term::literal(t, minimum_value(t)))));

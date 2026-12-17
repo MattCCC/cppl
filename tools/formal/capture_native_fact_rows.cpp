@@ -189,9 +189,13 @@ int main() try {
         require_refused(k::int_row, n, {good_int, good_int});
         require_refused(k::int_row, n, {invalid_sign});
         require_refused(k::int_row, n, {invalid_width});
-        for (std::uint16_t w = 0; w <= 64; ++w)
-            require_refused(k::int_row, n, {k::Type::integer(w, k::Signedness::Unsigned)});
-        require_refused(k::int_row, n, {k::Type{k::kMathInteger}});
+        require_refused(k::int_row, n, {k::Type::integer(0, k::Signedness::Unsigned)});
+        require_refused(k::int_row, n, {k::Type::integer(65, k::Signedness::Unsigned)});
+        if (n < 6)
+            for (std::uint16_t w = 1; w <= 64; ++w)
+                require_refused(k::int_row, n, {k::Type::integer(w, k::Signedness::Unsigned)});
+        if (n != 4 && n != 5 && n != 9)
+            require_refused(k::int_row, n, {k::Type{k::kMathInteger}});
     }
     require_refused(k::int_row, k::kIntRows, {good_int});
     require_refused(k::int_row, std::numeric_limits<std::uint32_t>::max(), {good_int});
@@ -219,8 +223,9 @@ int main() try {
                  "Definition captured_int : fact_snapshot := [\n";
     bool first = true;
     for (std::uint32_t n = 0; n < k::kIntRows; ++n)
-        for (std::uint16_t w = 1; w <= 64; ++w)
-            row(first, k::int_row, n, {k::Type::integer(w, k::Signedness::Signed)});
+        for (std::uint16_t w = 0; w <= 64; ++w)
+            for (auto sign : {k::Signedness::Signed, k::Signedness::Unsigned})
+                row(first, k::int_row, n, {k::Type::integer(w, sign)});
     std::cout << "\n].\nDefinition captured_float : fact_snapshot := [\n";
     first = true;
     for (std::uint32_t n = 0; n < k::kFloatRows; ++n)

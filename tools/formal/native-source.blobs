@@ -3,9 +3,9 @@
 d6f2149fb8412797a14f6dcb61d47820bc508d13  kernel/include/cppl/kernel/builder_fuel.hpp  be1a27db9681f37c30bbaec8967b7d54c2251c44af112abf63f117c70f0bbb26
 80660c8ae867638add245d657a0b70fd3277cc0f  kernel/include/cppl/kernel/check.hpp
 4c303326703e2f443341fa58391fe79454665779  kernel/include/cppl/kernel/context.hpp
-27b318963de3c4ad0b0530ce9e048de5c5b36eff  kernel/include/cppl/kernel/floating.hpp
+751402a21bf29477459b08f80e82607e0ed51433  kernel/include/cppl/kernel/floating.hpp
 44b7f3096cc1bb99a01f7d03e6306423c423507a  kernel/include/cppl/kernel/frame_buffer.hpp  5181ca0e109f84d54542d87ac53bd819de3b099b16d3f32d8d657b40148b3719
-696d3e48adb206397d71537f6390b2d00f27047c  kernel/include/cppl/kernel/integer_facts.hpp
+68da6992d9a3247584b32676c1217d8633a2f593  kernel/include/cppl/kernel/integer_facts.hpp
 abd0952f2f803a0dc0d4cf069489c653f5d831d8  kernel/include/cppl/kernel/linear.hpp
 491b1a7ea8f8ec04ef0a639d90ea43a7cbcf178a  kernel/include/cppl/kernel/ordered_table.hpp  15c90fab36f15e2abae5da61bc8c4e6d3fe9fff154e9c1fa9d02060a693a9fd0
 f3bd0d8ca30ead60f40acb2388b6bd9cf929d3e3  kernel/include/cppl/kernel/proof.hpp  4ed2c6d1bee752b160f9256ad165195473cfde73fa34da014226970e37910dc6
@@ -17,12 +17,12 @@ b64a854c0ebb800a626fed22b74063939a8d12e9  kernel/include/cppl/kernel/term_rebuil
 462edbb61fa5934dc655d17dcd1f9c372629fa56  kernel/include/cppl/kernel/version.hpp
 eff196637ef424d5951038b65ed0c824a8b75733  kernel/src/arithmetic.cpp
 3e3ad1f009d93f4edb5ee291f5701862bb2aeca8  kernel/src/certificate.cpp
-3c2ab2f0b52172fbb10e1b689ebfddfe78ac6e2e  kernel/src/check.cpp
+851b975317252a862cf8e6b2f82fdba11bd2f61e  kernel/src/check.cpp
 52730d3b2c90c3677faa012218d85e7e55edece9  kernel/src/context.cpp
-773c87393971abe57f19124f65f27f98746d4e3d  kernel/src/float_facts.cpp
-52568a6859b83471477307d8f203ae50f909050f  kernel/src/float_terms.cpp
+2e188675c15c8c73e159619fbf053141c0699046  kernel/src/float_facts.cpp
+a3cfed802236ab42af559e74bcb0c02939f9986c  kernel/src/float_terms.cpp
 f48bc54c1e1db0429d607d637e233dcd2ab384a2  kernel/src/floating.cpp
-546129d4bd4c54f99f79fe66278c665c5bf2d1df  kernel/src/int_facts.cpp
+538321b49ddb877b14cf39072d98cda25ffe5c92  kernel/src/int_facts.cpp
 dbbea1cf238b5656c75cc5c49acffec74296b815  kernel/src/linear.cpp
 7736ed3137771b8b69f361332800f250629fb804  kernel/src/linear_arithmetic.hpp
 017bc21f7709df2f0b96fe25ee6f0ff89127a8a4  kernel/src/proof.cpp  0e73aad095bf1d503e21563d8a6eea6089ed30cec34086f34a01bc8f6854cc8c

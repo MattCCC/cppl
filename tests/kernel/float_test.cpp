@@ -2,6 +2,7 @@
 // well typed, what normalization does to them, and the float lemma table's
 // rule, which concludes a row exactly and nothing else.
 
+#include "cppl/kernel/arithmetic.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/floating.hpp"
@@ -12,6 +13,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -116,6 +118,22 @@ CPPL_TEST(normalization_folds_literals_and_orders_only_commutative_operands) {
 }
 
 // FloatExamples.v's kof_int_cases at -2^127, which no literal of @Z holds.
+// The annotation may be a subobject of an operand. Capture it before
+// normalization moves or reorders the terms, even on untyped input.
+CPPL_TEST(float_normalization_snapshots_an_aliased_annotation) {
+    for (const auto op : {k::FloatOp::FAdd, k::FloatOp::FMul}) {
+        std::vector<k::Term> terms{prim(k::FloatOp::FNeg, f64(), {var(1)}),
+                                   prim(k::FloatOp::FNeg, k::Type::floating(k32), {var(0)})};
+        if (std::is_lt(k::compare(terms[0], terms[1])))
+            std::swap(terms[0], terms[1]);
+        CPPL_CHECK(std::is_gt(k::compare(terms[0], terms[1])));
+        const auto& annotation = std::get<k::FloatPrim>(terms[0].node).type;
+        const auto expected = prim(op, annotation, {terms[1], terms[0]});
+        const auto result = k::normalize_float_primitive(op, annotation, std::move(terms));
+        CPPL_CHECK(result && *result == expected);
+    }
+}
+
 CPPL_TEST(the_least_128_bit_integer_converts_to_its_power_of_two) {
     CPPL_CHECK(k::floating::kof_int(k64, std::numeric_limits<k::Wide>::min()) == 0xC7E0'0000'0000'0000U);
     CPPL_CHECK(k::floating::kof_int(k32, std::numeric_limits<k::Wide>::min()) == 0xFF00'0000U);
@@ -206,7 +224,7 @@ CPPL_TEST(a_float_row_is_instantiated_inside_its_primitives) {
 
 namespace {
 
-// Rows 23 to 50 written again from formal/rocq/FloatFacts.v, apart from the
+// Rows 23 to 58 written again from formal/rocq/FloatFacts.v, apart from the
 // kernel's transcription, so that a row the kernel states otherwise fails here.
 k::Term f1(k::FloatOp op, k::FloatFormat f, k::Term a) {
     return prim(op, k::Type::floating(f), {std::move(a)});
@@ -318,6 +336,24 @@ k::Proposition expected_row(std::uint32_t row, k::FloatFormat f) {
             return monotone(f, {le(f, zero, var(0)), lt(f, var(1), zero)}, op(Op::FDiv, 0, 1), op(Op::FDiv, 0, 2));
         case 48:
             return monotone(f, {le(f, var(0), zero), lt(f, var(1), zero)}, op(Op::FDiv, 0, 2), op(Op::FDiv, 0, 1));
+        case 51:
+            return over(f, 1, imp(bit(f1(Op::IsNan, f, var(0)), 0), bit(op(Op::FEq, 0, 0), 1)));
+        case 52:
+            return over(f, 2, imp(bit(op(Op::FEq, 1, 0), 1), bit(op(Op::FEq, 0, 1), 1)));
+        case 53:
+            return over(f, 2, imp(bit(op(Op::FEq, 1, 0), 1), le(f, var(1), var(0))));
+        case 54:
+            return over(f, 2, imp(le(f, var(1), var(0)), imp(le(f, var(0), var(1)), bit(op(Op::FEq, 1, 0), 1))));
+        case 55:
+        case 56:
+            return over(
+                f, 2,
+                imp(bit(f1(Op::IsNan, f, var(1)), 0),
+                    imp(bit(f1(Op::IsNan, f, var(0)), 0), imp(bit(op(row == 55 ? Op::FLt : Op::FLe, 1, 0), 0),
+                                                              bit(op(row == 55 ? Op::FLe : Op::FLt, 0, 1), 1)))));
+        case 57:
+        case 58:
+            return over(f, 2, imp(le(f, var(1), var(0)), bit(f1(Op::IsNan, f, var(row == 57 ? 1 : 0)), 0)));
         default:
             return over(f, 2,
                         k::Proposition::equality(k::Type::floating(f), op(Op::FSub, 1, 0),
@@ -348,7 +384,9 @@ std::optional<k::Proposition> flip_premise(const k::Proposition& p, std::size_t 
 
 // How many premises each row's chain has under its quantifiers.
 std::size_t premise_count(std::uint32_t row) {
-    if (row == 25 || (row >= 33 && row <= 35)) {
+    if (row == 55 || row == 56)
+        return 3;
+    if (row == 25 || row == 54 || (row >= 33 && row <= 35)) {
         return 2;
     }
     if ((row >= 27 && row <= 29) || row == 49) {
@@ -360,12 +398,12 @@ std::size_t premise_count(std::uint32_t row) {
     if (row >= 40 && row <= 44) {
         return 5;
     }
-    return row >= 45 ? 6 : 1;
+    return row >= 45 && row <= 48 ? 6 : 1;
 }
 
 } // namespace
 
-// Rows 23 to 50: classification, negation, order, monotonicity, fsub as fadd
+// Rows 23 to 58: classification, negation, order, monotonicity, fsub as fadd
 // of a negation, and of_int_finite. Each is the row the model proves, at
 // either format, and nothing else: not the row at the other format, not the
 // row with any premise false.
@@ -373,7 +411,9 @@ CPPL_TEST(each_new_float_row_is_the_models_row_and_nothing_else) {
     for (const k::FloatFormat format : {k32, k64}) {
         const std::vector<k::Type> types{k::Type::floating(format)};
         const std::vector<k::Type> other{k::Type::floating(format == k32 ? k64 : k32)};
-        for (std::uint32_t row = 23; row < 50; ++row) {
+        for (std::uint32_t row = 23; row < k::kFloatRows; ++row) {
+            if (row == 50)
+                continue; // Two types, checked below.
             const k::Proposition expected = expected_row(row, format);
             CPPL_CHECK(k::float_row(row, types) == std::optional{expected});
             CPPL_CHECK(accepted(expected, k::ProofTerm::float_fact(row, types)));

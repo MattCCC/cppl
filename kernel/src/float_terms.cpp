@@ -190,8 +190,7 @@ std::expected<Type, CoreError> float_primitive_type(FloatOp op, const Type& anno
     return yields_boolean(op) ? Type{kBoolean} : annotation;
 }
 
-std::expected<Term, CoreError> normalize_float_primitive(FloatOp op, const Type& annotation,
-                                                         std::vector<Term> operands) {
+std::expected<Term, CoreError> normalize_float_primitive(FloatOp op, Type annotation, std::vector<Term> operands) {
     if (!is_supported(annotation) || arity(op) == 0 || operands.size() != arity(op)) {
         return fail(CoreErrorKind::MalformedPrimitive, "malformed float primitive " + describe(op));
     }

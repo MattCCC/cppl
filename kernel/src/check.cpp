@@ -698,6 +698,7 @@ namespace {
 template <class T>
 constexpr bool frame_relocation_contract = std::is_nothrow_move_constructible_v<T> && std::is_nothrow_destructible_v<T>;
 
+static_assert(std::numeric_limits<std::size_t>::digits == 64);
 static_assert(frame_relocation_contract<Type>);
 static_assert(frame_relocation_contract<Assumption>);
 static_assert(frame_relocation_contract<Proposition>);
