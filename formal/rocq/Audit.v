@@ -4675,3 +4675,5 @@ Print Assumptions NativeKernelOrderedTable.compare_cells.
 Print Assumptions NativeKernelOrderedTable.wp_compare_cells.
 From CppL Require NativeKernelOrderedTableRemoveSuccessor.
 Print Assumptions NativeKernelOrderedTableRemoveSuccessor.wp_equal_cells.
+From CppL Require NativeKernelOrderedTableRemoveSuccessor.
+Print Assumptions NativeKernelOrderedTableRemoveSuccessor.table_successor_spec.
