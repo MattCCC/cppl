@@ -87,6 +87,17 @@ CPP
 
 # --- Bounds at 0, size(), SIZE_MAX and every length a modeled operation leaves (STDMODEL-011, STDMODEL-012, STDMODEL-013, STDMODEL-021, ARITH-003)
 begin bounds
+accepted b_array_param_guarded <<'CPP'
+verified unsigned b_array_param_guarded(std::array<unsigned, 4> a, std::size_t i)
+    ensures (result == result)
+{
+    if (i < 4ul) {
+        return a[i];
+    }
+    return 0u;
+}
+
+CPP
 accepted b_sized_last <<'CPP'
 verified unsigned b_sized_last()
     ensures (result == result)
