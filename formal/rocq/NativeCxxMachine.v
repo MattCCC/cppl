@@ -437,12 +437,17 @@ Definition order_int (k : ikind) (x : Z) (l : ikind) (y : Z) : exec value :=
   | Some c => ret (VOrder (Z.compare (convert c x) (convert c y)))
   | None => undefined
   end.
+Definition same_pointer (a b : option place) : exec bool :=
+  match a, b with
+  | Some p, Some q => _ <- peek p ; _ <- peek q ; ret (same_place p q)
+  | None, None => ret true
+  | _, _ => ret false
+  end.
 Definition equality (x y : value) : exec bool :=
   match x, y with
   | VInt k a, VInt l b =>
       match arith BEq k a l b with Some (_, z) => ret (Z.eqb z 1) | None => undefined end
-  | VPtr a, VPtr b =>
-      ret match a, b with Some p, Some q => same_place p q | None, None => true | _, _ => false end
+  | VPtr a, VPtr b => same_pointer a b
   | VIter p i, VIter q j => _ <- peek p ; _ <- peek q ; if same_place p q then ret (Nat.eqb i j) else undefined
   | VOpt _ (Some a), VOpt _ (Some b) => of_option (same_value a b)
   | VOpt _ a, VOpt _ b => ret match a, b with None, None => true | _, _ => false end

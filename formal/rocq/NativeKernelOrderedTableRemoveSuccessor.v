@@ -53,10 +53,13 @@ Definition tb_successor := Eval vm_compute in table_function "detail::OrderedTab
 Definition successor_fn := Eval vm_compute in function_of tb_successor.
 
 Lemma wp_equal_cells : forall refuse a b (Q : state -> value -> Prop) E s,
+  cell_present s a -> cell_present s b ->
   Q s (VBool (Nat.eqb a b)) -> wp (binary refuse BEq (VPtr (Some (at_cell a))) (VPtr (Some (at_cell b)))) Q E s.
 Proof.
-  intros. apply (wp_now _ _ s (VBool (Nat.eqb a b))); [|exact H]. intros d.
-  unfold binary, chain, equality, ret, same_place, at_cell. cbn. rewrite andb_true_r. reflexivity.
+  intros refuse a b Q E s A B H. apply (wp_now _ _ s (VBool (Nat.eqb a b))); [|exact H]. intros d.
+  change (chain (same_pointer (Some (at_cell a)) (Some (at_cell b))) (fun x => ret (VBool x)) d s =
+    Some (Returned s (VBool (Nat.eqb a b)))).
+  unfold chain. rewrite (compare_cells _ _ _ d A B). reflexivity.
 Qed.
 Lemma wp_equal_null : forall refuse a (Q : state -> value -> Prop) E s,
   Q s (VBool false) -> wp (binary refuse BEq (VPtr (Some (at_cell a))) (VPtr None)) Q E s.

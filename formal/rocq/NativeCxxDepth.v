@@ -164,6 +164,9 @@ Proof. intros o. unfold integer. follow. Qed.
 Hint Resolve follows_assign_from follows_truthy follows_integer : runs.
 Lemma follows_order_int : forall k x l y, follows (order_int k x l y) (order_int k x l y).
 Proof. intros. unfold order_int. follow. Qed.
+Lemma follows_same_pointer : forall a b, follows (same_pointer a b) (same_pointer a b).
+Proof. intros. unfold same_pointer. follow. Qed.
+Hint Resolve follows_same_pointer : runs.
 Lemma follows_equality : forall x y, follows (equality x y) (equality x y).
 Proof. intros x y. unfold equality. follow. Qed.
 Hint Resolve follows_order_int follows_equality : runs.

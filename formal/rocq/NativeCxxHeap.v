@@ -241,9 +241,24 @@ Definition hassign (p : place) (r : rv) : exec rv :=
   | VUniq _ => store false p v ;; deleting old ;; ret (RLoc p)
   | _ => store_converted layout p v ;; ret (RLoc p)
   end.
+(* A defaulted comparison of two single-pointer records (the table
+   iterators) must check the store just as comparing their members does.
+   Other records use the memberwise comparison, which refuses a pointer it
+   cannot compare without the store. *)
+Definition pointer_members (x y : value) : option (value * value) :=
+  match x, y with
+  | VObj c [(f, VPtr p)], VObj c' [(f', VPtr q)] =>
+      if Pos.eqb c c' && Pos.eqb f f' then Some (VPtr p, VPtr q) else None
+  | _, _ => None
+  end.
 Definition combine (op : binop) (x y : value) : exec value :=
   match op, x, y with
   | BAdd, VPtr _, VInt _ z => offset x z
+  | (BEq | BNe), _, _ =>
+      match pointer_members x y with
+      | Some (p, q) => binary refuse op p q
+      | None => binary refuse op x y
+      end
   | _, _, _ => binary refuse op x y
   end.
 Definition select (f : string) (r : rv) : exec rv :=

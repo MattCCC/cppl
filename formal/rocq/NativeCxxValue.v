@@ -249,8 +249,8 @@ Definition same_place (p q : place) : bool :=
      end) (path p) (path q).
 
 (* Defaulted operator==: memberwise, alternatives by index then value, owned
-   pointees by value, pointers by the object they point to. None: the
-   comparison throws or is not defined. *)
+   pointees by value. Pointers to objects are compared with a look at the store
+   (NativeCxxMachine.same_pointer). None: the comparison throws or is not defined. *)
 Fixpoint same_value (a b : value) : option bool :=
   let all := fix all (xs ys : list value) := match xs, ys with
     | [], [] => Some true
@@ -275,7 +275,7 @@ Fixpoint same_value (a b : value) : option bool :=
   | VShared x, VShared y =>
       Some match x, y with Some i, Some j => Nat.eqb i j | None, None => true | _, _ => false end
   | VPtr x, VPtr y =>
-      Some match x, y with Some p, Some q => same_place p q | None, None => true | _, _ => false end
+      match x, y with None, None => Some true | _, _ => None end
   | VOrder x, VOrder y =>
       Some match x, y with Eq, Eq | Lt, Lt | Gt, Gt => true | _, _ => false end
   | VUnit, VUnit => Some true

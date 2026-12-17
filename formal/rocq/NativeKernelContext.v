@@ -51,14 +51,15 @@ Lemma wp_initialize_expected_term : forall refuse t e (Q : state -> value -> Pro
   wp (initialize refuse kernel_layout (RExp (RClass C_Term) e) (enc_of_term t)) Q E s.
 Proof. intros. apply wp_initialize_expected. exact H. Qed.
 
+(* Equality of non-null pointers checks that both targets are still live. *)
 Lemma wp_pointers_equal : forall refuse a b (Q : state -> value -> Prop) E s,
-  Q s (VBool match a, b with Some p, Some q => same_place p q | None, None => true | _, _ => false end) ->
+  wp (same_pointer a b) (fun u c => Q u (VBool c)) E s ->
   wp (binary refuse BEq (VPtr a) (VPtr b)) Q E s.
-Proof. intros. apply wp_ret, H. Qed.
+Proof. intros. apply wp_chain. eapply wp_mono; [exact H | intros; apply wp_ret; assumption | auto]. Qed.
 Lemma wp_pointers_differ : forall refuse a b (Q : state -> value -> Prop) E s,
-  Q s (VBool (negb match a, b with Some p, Some q => same_place p q | None, None => true | _, _ => false end)) ->
+  wp (same_pointer a b) (fun u c => Q u (VBool (negb c))) E s ->
   wp (binary refuse BNe (VPtr a) (VPtr b)) Q E s.
-Proof. intros. apply wp_ret, H. Qed.
+Proof. intros. apply wp_chain. eapply wp_mono; [exact H | intros; apply wp_ret; assumption | auto]. Qed.
 
 (* The element of a vector the caller holds. *)
 Lemma step_get_middle : forall t before vs after i v,
@@ -104,8 +105,8 @@ Ltac cstep :=
   | |- wp (initialize _ _ (RExp (RClass _) _) (enc_ty _)) _ _ _ => apply wp_initialize_expected_ty; cbv beta iota
   | |- wp (initialize _ _ (RExp (RClass _) _) (enc_of_term _)) _ _ _ => apply wp_initialize_expected_term; cbv beta iota
   | |- wp (initialize _ _ (RExp (RClass _) _) (VObj _ _)) _ _ _ => apply wp_initialize_expected; cbv beta iota
-  | |- wp (binary _ BEq (VPtr _) (VPtr _)) _ _ _ => apply wp_pointers_equal; cbv beta iota
-  | |- wp (binary _ BNe (VPtr _) (VPtr _)) _ _ _ => apply wp_pointers_differ; cbv beta iota
+  | |- wp (binary _ BEq (VPtr _) (VPtr _)) _ _ _ => apply wp_pointers_equal; unfold same_pointer; cbv beta iota
+  | |- wp (binary _ BNe (VPtr _) (VPtr _)) _ _ _ => apply wp_pointers_differ; unfold same_pointer; cbv beta iota
   | |- wp (copy _ ?v) _ _ _ =>
       lazymatch eval lazy in (owns_storage v) with
       | false => apply wp_copy_plain; [copying_tac | reflexivity | cbv beta iota]

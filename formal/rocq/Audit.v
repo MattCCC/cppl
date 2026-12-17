@@ -4654,3 +4654,24 @@ Print Assumptions NativeCxxRepresentation.native_copy_length.
 Print Assumptions NativeCxxLogic.swap_vector_objects.
 Print Assumptions NativeCxxLogic.swap_distinct_objects.
 Print Assumptions NativeCxxLogic.swap_vector_scalars.
+From CppL Require NativeKernelOrderedTableEqual.
+Print Assumptions NativeKernelOrderedTableEqual.iterator_equal_defaulted.
+Print Assumptions NativeKernelOrderedTableEqual.same_position_decides.
+Print Assumptions NativeKernelOrderedTableEqual.table_position_present.
+Print Assumptions NativeKernelOrderedTableEqual.compare_positions.
+Print Assumptions NativeKernelOrderedTableEqual.iterator_equal_spec.
+Print Assumptions NativeKernelOrderedTableEqual.iterator_unequal_spec.
+Print Assumptions NativeKernelOrderedTableEqual.position_equal_spec.
+Print Assumptions NativeKernelOrderedTableEqual.table_position_equality.
+Print Assumptions NativeKernelOrderedTableEqual.erased_position_undefined.
+Print Assumptions NativeKernelOrderedTableEqual.generation_mismatch_undefined.
+From CppL Require NativeCxxDepth.
+Print Assumptions NativeCxxDepth.follows_same_pointer.
+From CppL Require NativeKernelContext.
+Print Assumptions NativeKernelContext.wp_pointers_equal.
+Print Assumptions NativeKernelContext.wp_pointers_differ.
+From CppL Require NativeKernelOrderedTable.
+Print Assumptions NativeKernelOrderedTable.compare_cells.
+Print Assumptions NativeKernelOrderedTable.wp_compare_cells.
+From CppL Require NativeKernelOrderedTableRemoveSuccessor.
+Print Assumptions NativeKernelOrderedTableRemoveSuccessor.wp_equal_cells.
