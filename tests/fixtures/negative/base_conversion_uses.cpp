@@ -5,9 +5,9 @@
 //
 // A pointer to the base, a base initialized without braces of its own, a call
 // of a base's member function on an object a pointer designates, a base handed
-// to unsafe code, which may write the rest of the object, and a base of an
-// object followed whole, because one of its members is refined as an object,
-// are refused.
+// to unsafe code, which may write the rest of the object, and an aliased
+// write that may break a derived member's refinement are refused.
+// Writing the base alone cannot set the derived member (CLASS-021).
 struct Plain {
     unsigned tag;
 
@@ -136,7 +136,7 @@ verified void beside(const Marked& marked, unsigned& out)
 }
 
 verified void marked_whole(Marked& marked)
-    ensures (marked.tag == 5u)
+    ensures (marked.tag == 5u && marked.range.low == 5u)
 {
     set_tag(marked, 5u);
 }
