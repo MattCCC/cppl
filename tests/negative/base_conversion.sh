@@ -73,7 +73,7 @@ refuse base_conversion_bases \
 # SPEC: CLASS-015, CLASS-021, CONSTRUCT-148
 # A pointer to the base, a base initialized without braces of its own, a base's
 # member function called through a pointer, a base handed to unsafe code and a
-# base of an object followed whole are refused. A copy of the base, a base a
+# write that may invalidate a refined member are refused. A copy of the base, a base a
 # callee writes, and one a write of the same call reaches hold the values the
 # object's own members do, so a false claim about one is refused.
 refuse base_conversion_uses \
@@ -86,5 +86,6 @@ refuse base_conversion_uses \
     "base_conversion_uses.cpp:89:12: error [kernel-rejection]: return path 'aliased path 1' does not satisfy its contract" \
     "base_conversion_uses.cpp:101:19: error [unsupported-semantics]: verified function 'unsafe_read' $body: 'overwritten' has unsafe code that may write the derived object handed to it as its base 'Plain' beyond that base, which is not modeled (SPEC.md CLASS-015)" \
     "base_conversion_uses.cpp:108:19: error [unsupported-semantics]: verified function 'pointer_call' $body: this call converts its object to a base class, whose place in the object is not modeled: the object is reached through a pointer, whose capability is stated for its own type only (SPEC.md CLASS-015)" \
-    "base_conversion_uses.cpp:132:15: error [unsupported-semantics]: verified function 'beside' $body: 'copy_tag' reads 'marked' as its base 'Plain', and a write the call makes may reach it; the post-state of a base subobject is not modeled (SPEC.md CLASS-015)" \
-    "base_conversion_uses.cpp:138:15: error [unsupported-semantics]: verified function 'marked_whole' $body: 'set_tag' may write the derived object handed to it as its base 'Plain', which this body does not track member by member (SPEC.md CLASS-015)"
+    "base_conversion_uses.cpp:135:5: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Ordered'" \
+    "out after copy_tag(..., out) == const Plain{...}.tag" \
+    "base_conversion_uses.cpp:142:2: error [kernel-rejection]: return path 'marked_whole path 1' does not satisfy its contract"

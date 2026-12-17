@@ -21,6 +21,28 @@ struct Pair {
 
 type Ordered = Pair where (self.lo <= self.hi);
 
+// CLASS-021. A base write leaves the derived object's refined member intact.
+struct Plain {
+    unsigned tag;
+};
+
+struct Marked : Plain {
+    Ordered range;
+};
+
+verified void set_tag(Plain& plain, unsigned value)
+    ensures (plain.tag == value)
+{
+    plain.tag = value;
+}
+
+verified void marked_whole(Marked& marked)
+    ensures (marked.tag == 5u && marked.range.lo == old(marked.range.lo) &&
+             marked.range.hi == old(marked.range.hi))
+{
+    set_tag(marked, 5u);
+}
+
 struct Table {
     Ordered rows[2];
     unsigned tag;
