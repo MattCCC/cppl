@@ -219,7 +219,7 @@ Definition static_range_wide_refines_at (refuse : platform) : Prop := forall N n
   reads_at refuse (here "Builder::static_range" 0) [a] N n c0 (fun res => exists o,
     res = RVal (VOpt (RPair (RInt (KI 128)) (RInt (KI 128))) (option_map (fun p => VPair (V_wide (fst p)) (V_wide (snd p))) o)) /\
     match o with
-    | Some p => Linear.static_range St e = Some p
+    | Some p => Linear.static_range St e = Some p /\ fits_wide (fst p) /\ fits_wide (snd p)
     | None => Linear.static_range St e = None \/ (2 ^ 127 <= Z.abs k + magnitude St rows)%Z
     end).
 
@@ -329,7 +329,7 @@ Proof using ds L G.
       lia).
   - intros s (lo & hi & n' & Sr & Wlo & Whi & Ln & ->). rewrite length_terms, firstn_all in Sr.
     go. leave. exists (Some (k + lo, k + hi)%Z). split; [reflexivity|].
-    rewrite (static_range_sum _ _ _ _ Es), Sr. reflexivity.
+    rewrite (static_range_sum _ _ _ _ Es), Sr. split; [reflexivity | split; assumption].
 Qed.
 
 End Ranges.
