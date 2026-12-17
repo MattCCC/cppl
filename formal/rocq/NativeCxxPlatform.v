@@ -374,15 +374,47 @@ Proof. intros t n H. pose proof (object_positive E t). unfold difference_max, si
 End Validity.
 
 (* ------------------------------------------------------------------------ *)
-(* A witness that the platform conditions are jointly satisfiable. *)
+(* Witnesses for both outcomes of a valid request, with the same layout. *)
 
-Definition plain_platform : platform.
+Definition example_platform (refuse : bool) : platform.
 Proof.
   refine {| object_size := fun _ => 16; object_alignment := fun _ => 16;
      row_size := fun _ _ => 64; row_alignment := fun _ _ => 16; shared_size := 32; shared_alignment := 16;
      max_size := fun _ => difference_max / 16; text_limit := difference_max - 1; inline_text := 15;
-     spare := fun _ => 0; grown := fun _ wanted => 2 * wanted; buffer := fun _ => false; refuses := fun _ _ _ => false;
+     spare := fun _ => 0; grown := fun _ wanted => 2 * wanted; buffer := fun _ => false; refuses := fun _ _ _ => refuse;
      turn := fun n => n |}; intros;
     first [exists 4; split; [lia | reflexivity] | exists 1; reflexivity
       | vm_compute; intuition discriminate].
 Defined.
+
+Definition plain_platform := example_platform false.
+
+(* A request beyond max_size is rejected before the allocator is consulted.
+   Its element count still fits in size_t. *)
+Theorem reserve_over_limit : forall E op i t,
+  let limit := max_size E t in
+  0 <= limit + 1 <= size_max /\
+  serve E op i [Reserve t 0 (limit + 1)] =
+    Some (invalid_length E op (Reserve t 0 (limit + 1)) (limit + 1) limit).
+Proof.
+  intros E op i t limit. unfold limit. split.
+  - pose proof (max_size_distance E t). pose proof (proj1 (max_size_bytes E t)).
+    unfold difference_max, size_max, size_bits in *. lia.
+  - cbn [serve demand_of]. rewrite (proj2 (Z.ltb_lt (max_size E t) (max_size E t + 1))) by lia. reflexivity.
+Qed.
+
+Lemma reserve_length_failure : forall refuse t,
+  let E := example_platform refuse in
+  serve E 0 0 [Reserve t 0 (max_size E t + 1)] =
+    Some (LengthFailure (Some (max_size E t + 1, max_size E t))).
+Proof. intros. exact (proj2 (reserve_over_limit E 0 0 t)). Qed.
+
+Lemma slots_array_failure : forall refuse t,
+  serve (example_platform refuse) 0 0 [Slots t 16 (size_max / 16 + 1)] =
+    Some (ArrayLengthFailure (Some (((size_max / 16 + 1) * 16), size_max))).
+Proof. reflexivity. Qed.
+
+Lemma object_request_result : forall refuse t,
+  serve (example_platform refuse) 0 0 [Object t] =
+    if refuse then Some AllocationFailure else None.
+Proof. intros [] t; reflexivity. Qed.
