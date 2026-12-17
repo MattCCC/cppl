@@ -1,18 +1,18 @@
 (* The heap evaluator at different depths: an outcome reached at one depth is
    the outcome at every larger one, so a heap function ends when its body does. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
-From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine
   NativeCxxSemantics NativeCxxLogic NativeCxxInduction NativeCxxDepth NativeCxxProgramDepth NativeCxxHeap.
 Import ListNotations.
 Local Open Scope exec_scope.
 
 Section HeapRuns.
 
-Variable refuse : nat -> nat -> bool.
+Variable refuse : platform.
 Variable allowed : exception_kind -> Prop.
-Hypothesis refusal : forall n k, refuse n k = true \/ (max_elements <= Z.of_nat k)%Z -> allowed AllocationFailure.
-Hypothesis others : forall e, e <> AllocationFailure -> allowed e.
-Hypothesis throwing : allowed AllocationFailure.
+Hypothesis refusal : forall op i ds e, serve refuse op i ds = Some e -> allowed e.
+Hypothesis others : forall e, storage_failure e = false -> allowed e.
+Hypothesis throwing : forall e, allowed e.
 Variables near far : nat.
 Hypothesis nearer : near <= far.
 Variable N : names.
@@ -87,6 +87,9 @@ Proof.
 Qed.
 Lemma follows_hassign : forall p r, follows allowed near far (hassign layout refuse p r) (hassign layout refuse p r).
 Proof. intros p r. unfold hassign. follow. Qed.
+Lemma follows_same_pointer_heap : forall a b, follows allowed near far (same_pointer a b) (same_pointer a b).
+Proof. intros a b. unfold same_pointer. follow. Qed.
+Local Hint Resolve follows_same_pointer_heap : runs.
 Lemma follows_combine : forall o x y, follows allowed near far (combine refuse o x y) (combine refuse o x y).
 Proof. intros o x y. unfold combine. follow. Qed.
 Lemma follows_select : forall f r, follows allowed near far (select N f r) (select N f r).
@@ -97,8 +100,9 @@ Local Hint Resolve follows_hinto follows_htruth follows_hassign follows_combine 
 Lemma follows_dereference_heap : forall r,
   follows allowed near far (dereference_heap r) (dereference_heap r).
 Proof. intros r. unfold dereference_heap. follow. Qed.
-Lemma follows_make_node : forall i rs, follows allowed near far (make_node refuse call i rs) (make_node refuse call' i rs).
-Proof. intros i rs. unfold make_node. follow. Qed.
+Lemma follows_make_node : forall sc targs i rs,
+  follows allowed near far (make_node N refuse inst call sc targs i rs) (make_node N refuse inst call' sc targs i rs).
+Proof. intros sc targs i rs. unfold make_node. follow. Qed.
 Lemma follows_hallocator : forall sc u m rs,
   follows allowed near far (hallocator N refuse inst width sc u m rs) (hallocator N refuse inst width sc u m rs).
 Proof. intros sc u m rs. unfold hallocator. follow. Qed.
@@ -261,7 +265,7 @@ Proof. intros sc env es. induction es as [|e es IH]; heap_pieces. Qed.
 Local Hint Resolve heap_values : runs.
 
 Lemma allowed_any : forall e, allowed e.
-Proof. intros []; first [exact throwing | apply others; discriminate]. Qed.
+Proof. exact throwing. Qed.
 
 Lemma follows_helement : forall sc env t xs k k', heap_continues k k' -> forall p,
   follows allowed near far (helement N layout refuse inst sc env t xs k p)
@@ -376,11 +380,15 @@ Proof.
   destruct (piecewise i) as [[xs ys]|]; [destruct t|]; heap_pieces.
 Qed.
 Local Hint Resolve follows_hinit_member : runs.
-Lemma follows_hinit_members : forall sc env this inits fields,
-  follows allowed near far (hinit_members N layout refuse inst width less call sc env this inits fields)
-    (hinit_members N layout refuse inst width less call' sc env this inits fields).
-Proof. intros sc env this inits fields. induction fields as [|f fields IH]; cbn [hinit_members]; heap_pieces. Qed.
-Local Hint Resolve follows_hinit_members : runs.
+Lemma follows_hinit_members : forall A sc env this inits fields (k k' : exec A), follows allowed near far k k' ->
+  follows allowed near far (hinit_members N layout refuse inst width less call sc env this inits fields k)
+    (hinit_members N layout refuse inst width less call' sc env this inits fields k').
+Proof.
+  intros A sc env this inits fields k k' K. induction fields as [|f fields IH]; cbn [hinit_members]; [exact K|].
+  destruct (intern N (fld_name f)); [|apply follows_undefined]. destruct (htyped _ _ _ _); [|apply follows_undefined].
+  apply follows_chain; [heap_pieces|]. intros v. apply follows_chain; [heap_pieces|]. intros _.
+  apply follows_unwinding; [heap_pieces | exact IH].
+Qed.
 
 Lemma follows_hbind : forall A sc f ps args env (k k' : henv -> exec A), heap_continues k k' ->
   follows allowed near far (hbind N layout refuse inst sc f ps args env k) (hbind N layout refuse inst sc f ps args env k').
@@ -404,7 +412,7 @@ Proof.
   destruct (fn_noexcept f); try apply follows_quiet.
   all: destruct (String.eqb (fn_name f) _).
   all: try (destruct (intern N (fn_class f)); [|apply follows_undefined]; apply follows_cell; intros this; apply follows_hbind; intros env;
-      apply follows_chain; [apply follows_hinit_members|]; intros _;
+      apply follows_hinit_members;
       apply follows_chain; [apply follows_hstmt; [intros ?; apply follows_ret | intros x E; discriminate]|]; intros c; heap_pieces; fail).
   all: destruct (String.eqb (fn_class f) "" || fn_static f); [|destruct args as [|this args]; [apply follows_undefined | apply follows_located; intros p]].
   all: apply follows_hbind; intros env.
@@ -418,7 +426,7 @@ Section HeapDepths.
 
 Variable N : names.
 Variable layout : sym -> option (list (sym * rty * option value)).
-Variable refuse : nat -> nat -> bool.
+Variable refuse : platform.
 Variable inst : list (string * rty).
 Variable width : Z.
 Variable less : precedes.
@@ -431,7 +439,7 @@ Lemma heap_at_follows : forall near far, near <= far -> forall m m' i args, m <=
 Proof.
   intros near far L m. induction m as [|m IH]; intros [|m'] i args M; cbn [heap_at]; try apply follows_diverge; [lia|].
   destruct (table_lookup i functions) as [f|]; [|apply follows_undefined].
-  apply (follows_hrun refuse (fun _ => True) (fun _ _ _ => I) (fun _ _ => I) I near far L N layout inst width less (steady_less near far L)).
+  apply (follows_hrun refuse (fun _ => True) (fun _ _ _ _ _ => I) (fun _ _ => I) (fun _ => I) near far L N layout inst width less (steady_less near far L)).
   intros j bs. apply IH. lia.
 Qed.
 Theorem heap_deeper : forall i args s d d' o, d <= d' ->
@@ -448,7 +456,7 @@ Theorem heap_ends : forall i f args s o, table_lookup i functions = Some f ->
 Proof.
   intros i f args s o T [n R]. exists (S n). intros [|d] L; [lia|]. unfold heap_run. cbn [heap_at]. rewrite T.
   assert (Nd : d <= S d) by lia.
-  pose proof (follows_hrun refuse (fun _ => True) (fun _ _ _ => I) (fun _ _ => I) I d (S d) Nd N layout inst width less
+  pose proof (follows_hrun refuse (fun _ => True) (fun _ _ _ _ _ => I) (fun _ _ => I) (fun _ => I) d (S d) Nd N layout inst width less
     (steady_less d (S d) Nd) (heap_run N layout refuse inst width less functions)
     (heap_at N layout refuse inst width less functions d)
     (fun j bs u => heap_at_follows d (S d) Nd d d j bs (le_n d) u) f args s) as F.

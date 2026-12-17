@@ -31,6 +31,7 @@ acceptance-reached	reachability	NativeWitnesses.accepts_somewhere	acceptance_rea
 acceptance-by-reference	reachability	NativeWitnesses.accepts_by_reference	acceptance_reachable_by_reference	-	and called with places, as C++ callers do
 rejection-reached	reachability	NativeWitnesses.refuses_somewhere	rejection_reachable	-	the source refuses
 exhaustion-reached	reachability	NativeWitnesses.runs_out_of_memory_somewhere	exhaustion_reachable	-	a refused allocation escapes
+length-failure-reached	reachability	NativeWitnesses.text_length_exceeded	length_failure_reachable	-	formatting a rejection exceeds the text limit before any allocator refusal
 entry-point	integrity	KernelEntry.entry_point_is_check	exists f, kernel_function entry_point = Some f /\ fn_name f = "check"%string /\ fn_file f = "kernel/src/check.cpp"%string /\ List.length (fn_params f) = 4%nat /\ fn_body f <> None	-	the function called is the kernel's public entry
 source-is-parsed	integrity	NativeKernelParsing.kernel_source_elaborates	exists tree, NativeCxxParser.parse_files NativeKernelText.kernel_sources = NativeCxxParser.POk tree nil /\ NativeCxxElaboration.elaborate (NativeCxxElaboration.directives_of NativeKernelText.kernel_sources) tree = NativeCxxElaboration.Fine kernel_program	-	the program interpreted is the pinned text, all of it
 rules-listed	coverage	NativeWitnesses.every_rule_is_listed	every_rule_listed	-	the 19 rules of KERNEL.md 8 are all covered below

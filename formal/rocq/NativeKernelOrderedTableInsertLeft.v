@@ -22,7 +22,7 @@ Local Open Scope exec_scope.
 #[local] Arguments catching : simpl never.
 #[local] Arguments with_cell : simpl never.
 #[local] Arguments NativeCxxMachine.repeat : simpl never.
-#[local] Arguments allocate : simpl never.
+#[local] Arguments acquire : simpl never.
 #[local] Arguments new_cell : simpl never.
 #[local] Arguments free_cell : simpl never.
 #[local] Arguments heap_run : simpl never.

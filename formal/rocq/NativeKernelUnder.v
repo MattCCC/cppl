@@ -1,6 +1,6 @@
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Normalize CheckedSubstitution
-  NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics
+  NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics
   NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues
   NativeKernelTrees NativeKernelLogic NativeKernelTypes NativeKernelBoxes NativeKernelInterface NativeKernelSubstitution
   NativeKernelTerms NativeKernelDescriptions NativeKernelPropositions
@@ -113,7 +113,7 @@ Ltac fstep ::=
         | rebase; step
         | fold_members; step ]
   end.
-Definition under_case (refuse : nat -> nat -> bool) (e : native_evid) : Prop :=
+Definition under_case (refuse : platform) (e : native_evid) : Prop :=
   forall ds L G H pc pl pa b c pd depth P N n,
   proof_state ds L G H pc pd pl pa N n -> gives N b (enc_of_prop P) -> prop_fits P -> away b pl pa ->
   gives N c (enc_evid e) -> fits_evid e -> away c pl pa -> (Z.of_nat depth < 4294967296)%Z ->
@@ -125,7 +125,7 @@ Definition under_case (refuse : nat -> nat -> bool) (e : native_evid) : Prop :=
 (* enter for a function of seven parameters. *)
 Ltac enter_seven := enter.
 (* The recursion of check_under descends on the size of the evidence. *)
-Definition under_below (refuse : nat -> nat -> bool) (j : nat) : Prop :=
+Definition under_below (refuse : platform) (j : nat) : Prop :=
   forall ds L G H pc pl pa b c pd depth P e N n, native_evid_size e < j ->
   proof_state ds L G H pc pd pl pa N n -> gives N b (enc_of_prop P) -> prop_fits P -> away b pl pa ->
   gives N c (enc_evid e) -> fits_evid e -> away c pl pa -> (Z.of_nat depth < 4294967296)%Z ->
@@ -370,7 +370,7 @@ Ltac close_disturbed ::=
           | eapply disturbed_locals; lookup_tac | eapply disturbed_premises; [congruence | lookup_tac] ]
   | cbv beta; unfold only_allocation, substitution_fails in *;
     first [reflexivity | assumption | left; assumption | right; assumption | left; reflexivity | right; reflexivity
-          | match goal with O : overflows _ ?x |- ?x = _ \/ _ => destruct O as [O | [O _]]; [left | right]; exact O end ] ].
+          | match goal with O : overflows _ ?x |- _ \/ ?x = _ => destruct O as [O | [O _]]; [left | right]; exact O end ] ].
 (* A table row that the model cannot read is never the goal, which it can. *)
 Ltac close_undecoded :=
   exfalso; match goal with X : prop_of_native (native_of_prop _) = None |- _ => rewrite prop_of_encoded in X; discriminate end.

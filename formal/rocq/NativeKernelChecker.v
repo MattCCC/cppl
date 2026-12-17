@@ -5,7 +5,7 @@
    proposition it was given, after both. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Normalize CheckedSubstitution
-  NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics
+  NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics
   NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues
   NativeKernelTrees NativeKernelLogic NativeKernelTypes NativeKernelBoxes NativeKernelInterface NativeKernelSubstitution
   NativeKernelTerms NativeKernelDescriptions NativeKernelPropositions NativeKernelEvidence NativeTypeAdmission
@@ -76,27 +76,27 @@ Definition proof_state (ds : list definition) (L : core_limits) (G : list ty) (H
   every ty_fits G /\ fits_size (List.length G) /\ every premise_fits H /\ fits_size (List.length H) /\
   away pc pl pa /\ away pd pl pa.
 
-Definition validate_at (refuse : nat -> nat -> bool) : Prop :=
+Definition validate_at (refuse : platform) : Prop :=
   forall ds L G H pc pl pa b pd depth P N n,
   proof_state ds L G H pc pd pl pa N n -> gives N b (enc_prop P) -> fits_prop P -> away b pl pa ->
   (Z.of_nat depth < 4294967296)%Z ->
   wp (kernel refuse (check_function "validate_proposition" 0)
         [pc; RLoc (at_cell pl); b; pd; RVal (VInt (KU 32) (Z.of_nat depth))])
     (fun t r => n <= next t /\ framed N pl pa (locals_value G) (premises_value H) t /\ validated ds G P r)
-    (fun t x => n <= next t /\ disturbed N pl pa t /\ x = AllocationFailure)
+    (fun t x => n <= next t /\ disturbed N pl pa t /\ only_allocation x)
     (State N n).
 (* The same for propositions below a size, the measure of its recursion. *)
-Definition validate_below (refuse : nat -> nat -> bool) (j : nat) : Prop :=
+Definition validate_below (refuse : platform) (j : nat) : Prop :=
   forall ds L G H pc pl pa b pd depth P N n, native_prop_size P < j ->
   proof_state ds L G H pc pd pl pa N n -> gives N b (enc_prop P) -> fits_prop P -> away b pl pa ->
   (Z.of_nat depth < 4294967296)%Z ->
   wp (kernel refuse (check_function "validate_proposition" 0)
         [pc; RLoc (at_cell pl); b; pd; RVal (VInt (KU 32) (Z.of_nat depth))])
     (fun t r => n <= next t /\ framed N pl pa (locals_value G) (premises_value H) t /\ validated ds G P r)
-    (fun t x => n <= next t /\ disturbed N pl pa t /\ x = AllocationFailure)
+    (fun t x => n <= next t /\ disturbed N pl pa t /\ only_allocation x)
     (State N n).
 
-Definition check_under_at (refuse : nat -> nat -> bool) : Prop :=
+Definition check_under_at (refuse : platform) : Prop :=
   forall ds L G H pc pl pa b c pd depth P e N n,
   proof_state ds L G H pc pd pl pa N n -> gives N b (enc_of_prop P) -> prop_fits P -> away b pl pa ->
   gives N c (enc_evid e) -> fits_evid e -> away c pl pa -> (Z.of_nat depth < 4294967296)%Z ->
@@ -226,7 +226,7 @@ Lemma call_validate : forall refuse j, validate_below refuse j ->
   (Z.of_nat depth < 4294967296)%Z ->
   (forall gl ga m r, n <= m -> validated ds G P r ->
      Q (State (update pl (Cell gl (locals_value G)) (update pa (Cell ga (premises_value H)) N)) m) r) ->
-  (forall gl vl ga va m x, n <= m -> x = AllocationFailure ->
+  (forall gl vl ga va m x, n <= m -> only_allocation x ->
      E (State (update pl (Cell gl vl) (update pa (Cell ga va) N)) m) x) ->
   wp (kernel refuse (check_function "validate_proposition" 0)
         [pc; RLoc (at_cell pl); b; pd; RVal (VInt (KU 32) (Z.of_nat depth))]) Q E (State N n).
@@ -505,14 +505,14 @@ Ltac vdrive IH ds L H pl pa :=
   try (lazymatch goal with |- wp (kernel _ 320%positive _) _ _ _ =>
          validate_call IH ds L H pl pa; vdrive IH ds L H pl pa end).
 
-Definition validate_case (refuse : nat -> nat -> bool) (P : native_prop) : Prop :=
+Definition validate_case (refuse : platform) (P : native_prop) : Prop :=
   forall ds L G H pc pl pa b pd depth N n,
   proof_state ds L G H pc pd pl pa N n -> gives N b (enc_prop P) -> fits_prop P -> away b pl pa ->
   (Z.of_nat depth < 4294967296)%Z ->
   wp (kernel refuse (check_function "validate_proposition" 0)
         [pc; RLoc (at_cell pl); b; pd; RVal (VInt (KU 32) (Z.of_nat depth))])
     (framed_post N n pl pa (locals_value G) (premises_value H) (validated ds G P))
-    (disturbed_post N n pl pa (fun x => x = AllocationFailure)) (State N n).
+    (disturbed_post N n pl pa only_allocation) (State N n).
 
 Ltac validate_prefix :=
   intros ds L G H pc pl pa b pd depth N n St Gb FP Ab Dp;

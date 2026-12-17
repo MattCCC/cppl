@@ -3,7 +3,7 @@
    definitions refine Typing.type_of, Typing.tsubst and Normalize.norm. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
+  NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelDescriptions NativeKernelSizes.
 Import ListNotations.
@@ -21,10 +21,8 @@ Lemma error_of_core : forall k s, (0 <= k < 10)%Z -> core_error (error_of k s).
 Proof. intros k s H. exists k, s. split; [exact H | reflexivity]. Qed.
 Abbreviation failed t k s := (VExp t (RClass C_CoreError) false (error_of k s)) (only parsing).
 
-(* A span over the objects vs, or the vector of them; a temporary vector, which
-   the machine has no conversion to a span for, is not one. *)
-Definition span_shows (M : heap) (b : rv) (vs : list value) : Prop :=
-  shows M b vs /\ forall t ws, b <> RVal (VVec t ws).
+(* A span over the objects vs, or the vector of them, named or temporary. *)
+Definition span_shows (M : heap) (b : rv) (vs : list value) : Prop := shows M b vs.
 
 (* Pointers into the caller's objects. *)
 Definition points (M : heap) (o : option value) (r : rv) : Prop :=
@@ -246,12 +244,12 @@ Qed.
 (* Spans.                                                                    *)
 
 Lemma wp_into_span : forall M refuse b vs (Q : state -> value -> Prop) E s,
-  span_shows M b vs -> extends M (memory s) ->
+  span_shows M b vs -> (forall t ws, b <> RVal (VVec t ws)) -> extends M (memory s) ->
   (forall sp f t before after, fetch M sp = Some (VVec t (before ++ vs ++ after)) -> List.length before = f ->
      Q s (VSpan sp f (List.length vs))) ->
   wp (into refuse kernel_layout RSpan b) Q E s.
 Proof.
-  intros M refuse b vs Q E s [[[t G] | (p & f & t & before & after & G & Lb & F)] N] X K.
+  intros M refuse b vs Q E s [[t G] | (p & f & t & before & after & G & Lb & F)] N X K.
   - destruct b as [w|p|p]; cbn [gives] in G; [exfalso; subst; exact (N t vs eq_refl) | | contradiction].
     unfold into. apply wp_chain. eapply wp_load; [eapply fetch_extends; eauto | reflexivity |]. cbv beta iota.
     unfold fetch in G. destruct (lookup (root p) M) as [c|] eqn:Lc; [|discriminate].
@@ -266,41 +264,45 @@ Proof.
     + unfold into. apply wp_chain. eapply wp_load; [eapply fetch_extends; eauto | reflexivity |]. cbv beta iota.
       apply wp_ret. apply (K p f t before after F Lb).
 Qed.
-Lemma pure_span : forall A refuse b vs (k : place -> exec A) M n P X,
-  below n M -> span_shows M b vs ->
-  (forall sp f t before after M' p n', fetch M sp = Some (VVec t (before ++ vs ++ after)) -> List.length before = f ->
-     below n' M' -> n <= n' -> extends M M' -> fetch M' p = Some (VSpan sp f (List.length vs)) -> pure (k p) M' n' P X) ->
-  pure (v <- into refuse kernel_layout RSpan b; with_cell v k) M n P X.
-Proof.
-  intros A refuse b vs k M n P X B S K. unfold pure. apply wp_chain. eapply wp_into_span; [exact S | apply extends_refl |].
-  intros sp f t before after F L. cbv beta. apply pure_cell; [exact B|]. intros M' p n' B' L' X' F'. eapply K; eauto.
-Qed.
-(* A span parameter bound to an argument that is not a temporary vector. *)
-Lemma span_shows_cases : forall M b vs, span_shows M b vs ->
-  (exists q, b = RLoc q) \/ (exists p f k, b = RVal (VSpan p f k)).
-Proof.
-  intros M [w|q|q] vs [[(t & G)|(p & f & t & before & after & G & _)] N]; cbn [gives] in G;
-    try contradiction; eauto; subst w; [exfalso; eapply N; reflexivity | right; eauto].
-Qed.
-Lemma pure_span_arg : forall A refuse b vs (k : place -> exec A) (h : value -> exec A) M n P X,
-  below n M -> span_shows M b vs ->
-  (forall sp f t before after M' p n', fetch M sp = Some (VVec t (before ++ vs ++ after)) -> List.length before = f ->
-     below n' M' -> n <= n' -> extends M M' -> fetch M' p = Some (VSpan sp f (List.length vs)) -> pure (k p) M' n' P X) ->
-  pure (match b with RVal (VVec _ _ as w) => h w | _ => v <- into refuse kernel_layout RSpan b; with_cell v k end) M n P X.
-Proof.
-  intros A refuse b vs k h M n P X B S K.
-  destruct (span_shows_cases _ _ _ S) as [(q & ->)|(p & f & m & ->)]; apply (pure_span _ _ _ vs); assumption.
-Qed.
 Lemma span_shows_extends : forall M M' b vs, span_shows M b vs -> extends M M' -> span_shows M' b vs.
 Proof.
-  intros M M' b vs [[[t G] | (p & f & t & before & after & G & Lb & F)] N] X; split; auto.
+  intros M M' b vs [[t G] | (p & f & t & before & after & G & Lb & F)] X.
   - left. exists t. eapply gives_extends; eauto.
   - right. exists p, f, t, before, after. repeat split; [eapply gives_extends; eauto | exact Lb | eapply fetch_extends; eauto].
 Qed.
 Lemma span_shows_cell : forall M p sp f t before after vs,
   fetch M p = Some (VSpan sp f (List.length vs)) -> fetch M sp = Some (VVec t (before ++ vs ++ after)) -> List.length before = f ->
   span_shows M (RLoc p) vs.
-Proof. intros. split; [right; exists sp, f, t, before, after; auto | discriminate]. Qed.
+Proof. intros. right. exists sp, f, t, before, after. auto. Qed.
+Lemma pure_span_named : forall A refuse b vs (k : place -> exec A) M n P X,
+  below n M -> span_shows M b vs -> (forall t ws, b <> RVal (VVec t ws)) ->
+  (forall sp f t before after M' p n', fetch M sp = Some (VVec t (before ++ vs ++ after)) -> List.length before = f ->
+     below n' M' -> n <= n' -> extends M M' -> fetch M' p = Some (VSpan sp f (List.length vs)) -> pure (k p) M' n' P X) ->
+  pure (v <- into refuse kernel_layout RSpan b; with_cell v k) M n P X.
+Proof.
+  intros A refuse b vs k M n P X B S N K. unfold pure. apply wp_chain. eapply wp_into_span; [exact S | exact N | apply extends_refl |].
+  intros sp f t before after F L. cbv beta. apply pure_cell; [exact B|]. intros M' p n' B' L' X' F'. eapply K; eauto.
+Qed.
+(* A parameter of a span type: a temporary vector lives as long as the span. *)
+Lemma pure_span : forall A refuse b vs (k : place -> exec A) M n P X,
+  below n M -> span_shows M b vs ->
+  (forall sp f t before after M0 M' p n', extends M M0 -> fetch M0 sp = Some (VVec t (before ++ vs ++ after)) -> List.length before = f ->
+     below n' M' -> n <= n' -> extends M0 M' -> fetch M' p = Some (VSpan sp f (List.length vs)) -> pure (k p) M' n' P X) ->
+  pure (spanned b (fun r => v <- into refuse kernel_layout RSpan r; with_cell v k)) M n P X.
+Proof.
+  intros A refuse b vs k M n P X B S K.
+  assert (C : (exists t ws, b = RVal (VVec t ws)) \/ forall t ws, b <> RVal (VVec t ws)) by
+    (destruct b as [[]| |]; first [left; repeat eexists; fail | right; discriminate]).
+  destruct C as [(t & ws & ->) | N].
+  - destruct S as [[t' G] | (p & f & t' & before & after & G & _)]; cbn [gives] in G; [injection G as <- <- | discriminate].
+    apply pure_cell; [exact B|]. intros M1 q n1 B1 L1 X1 F1.
+    eapply pure_span_named; [exact B1 | | discriminate |].
+    + left. exists t. exact F1.
+    + intros sp f t0 before after M' p n' F L B' L' X' F'. eapply (K sp f t0 before after M1); eauto. lia.
+  - assert (R : pure (v <- into refuse kernel_layout RSpan b; with_cell v k) M n P X).
+    { eapply pure_span_named; [exact B | exact S | exact N |]. intros. eapply (K sp f t before after M); eauto. apply extends_refl. }
+    destruct b as [[]| |]; try exact R. exfalso. eapply N. reflexivity.
+Qed.
 Lemma wp_part_span : forall M sp t before vs after i v (Q : state -> place -> Prop) E s,
   fetch M sp = Some (VVec t (before ++ vs ++ after)) -> extends M (memory s) -> nth_error vs i = Some v ->
   (forall q, fetch M q = Some v -> root q = root sp -> Q s q) -> wp (part sp (PIdx (List.length before + i))) Q E s.
@@ -401,7 +403,7 @@ Qed.
   split; [first [left; reflexivity | right; split; [reflexivity | lia]] | first [apply Z.mod_pos_bound; lia | lia]] : kernel_specs.
 
 (* type_of_impl for one form of term, given its recursive calls. *)
-Definition impl_case (refuse : nat -> nat -> bool) (t : native_term) : Prop :=
+Definition impl_case (refuse : platform) (t : native_term) : Prop :=
   forall a b c d l z ds r G L M n,
   below n M -> gives M a (enc_context ds r) -> context_fits ds ->
   span_shows M b (map enc_ty (rev G)) -> fits_size (List.length G) -> every ty_fits G ->
@@ -409,7 +411,7 @@ Definition impl_case (refuse : nat -> nat -> bool) (t : native_term) : Prop :=
   pure (kernel refuse (context_function "type_of_impl" 0) [a; b; c; d; RVal (VInt l z)]) M n
     (expects (RClass C_Type) enc_ty (typed (signature_of ds) G t)) only_allocation.
 (* The recursive calls on the terms below a bound. *)
-Definition impl_promise (refuse : nat -> nat -> bool) (j : nat) : Prop :=
+Definition impl_promise (refuse : platform) (j : nat) : Prop :=
   forall t a b c d l z ds r G L M n,
   below n M -> gives M a (enc_context ds r) -> context_fits ds ->
   span_shows M b (map enc_ty (rev G)) -> fits_size (List.length G) -> every ty_fits G ->
@@ -418,34 +420,13 @@ Definition impl_promise (refuse : nat -> nat -> bool) (j : nat) : Prop :=
   pure (kernel refuse (context_function "type_of_impl" 0) [a; b; c; d; RVal (VInt l z)]) M n
     (expects (RClass C_Type) enc_ty (typed (signature_of ds) G t)) only_allocation.
 
-(* The body of type_of_impl after its span of locals is bound, taken once from
-   the source: entering the function with an unknown span argument copies the
-   body into every case of the argument. *)
-Definition impl_rest (refuse : nat -> nat -> bool) : rv -> rv -> rv -> place -> place -> exec rv :=
-  ltac:(let b := constr:(fun (x : rv) (y : place) (z w v : rv) =>
-          kernel_body refuse (kernel refuse) (context_function "type_of_impl" 0) [x; RLoc y; z; w; v]) in
-        let r := eval residual in b in
-        let r := eval cbv beta iota delta [spanned] in r in
-        lazymatch r with
-        | fun x y z w v => bind_reference _ _ _ x (fun p => chain (into _ _ RSpan (RLoc y)) (fun v0 => with_cell v0 (fun p0 => @?K z w v p p0))) =>
-            exact K
-        end).
-Lemma impl_entry : forall refuse a b c d e M n P X vs, span_shows M b vs ->
-  pure (bind_reference refuse kernel_layout (RClass C_Context) a (fun p =>
-    v0 <- into refuse kernel_layout RSpan b; with_cell v0 (fun p0 => impl_rest refuse c d e p p0))) M n P X ->
-  pure (kernel refuse (context_function "type_of_impl" 0) [a; b; c; d; e]) M n P X.
-Proof.
-  intros refuse a b c d e M n P X vs S H. apply pure_enter.
-  destruct (span_shows_cases _ _ _ S) as [(q & ->)|(p & f & m & ->)]; exact H.
-Qed.
-
 Ltac start_impl :=
   intros a b c d l z ds r G L M n B Ga Hds Gb HGl HG Gc Ht Gd HL Hdk; pose proof (proj2 Hdk) as Hz;
   pose proof HL as HL'; destruct HL' as (HL1 & HL2 & HL3 & HL4 & HL5 & HL6);
-  assert (Hlen : (Z.of_nat (List.length (map enc_ty (rev G))) < 2 ^ 62)%Z) by (rewrite length_map, length_rev; exact HGl);
-  assert (Hlen2 : (Z.of_nat (List.length (rev G)) < 2 ^ 62)%Z) by (rewrite length_rev; exact HGl);
-  apply (impl_entry _ _ _ _ _ _ _ _ _ _ _ Gb); bind; apply (pure_span _ _ _ (map enc_ty (rev G))); [below_tac | eapply span_shows_extends; eauto |];
-  intros sp f t0 before after M2 p2 n2 Fsp Lb B2 L2 X2 F2; unfold impl_rest; do 2 bind;
+  assert (Hlen : (Z.of_nat (List.length (map enc_ty (rev G))) < 2 ^ 63)%Z) by (rewrite length_map, length_rev; exact HGl);
+  assert (Hlen2 : (Z.of_nat (List.length (rev G)) < 2 ^ 63)%Z) by (rewrite length_rev; exact HGl);
+  enter; bind; apply (pure_span _ _ _ (map enc_ty (rev G))); [below_tac | eapply span_shows_extends; eauto |];
+  intros sp f t0 before after MS M2 p2 n2 XS Fsp Lb B2 L2 X2 F2; do 2 bind;
   apply pure_depth; [below_tac | exact Hdk |];
   let M' := fresh "M" in let p := fresh "p" in let n' := fresh "n" in
   let B := fresh "B" in let L := fresh "L" in let X := fresh "X" in let F := fresh "F" in intros M' p n' B L X F;
@@ -474,7 +455,7 @@ Proof.
   pose proof (nth_error_rev_index _ G i Hi) as Er. rewrite Ei in Er.
   match goal with |- wp (part sp (PIdx ?k)) _ _ _ =>
     replace k with (List.length before + (List.length G - S i)) by (rewrite ?length_map, ?length_rev in *; lia) end.
-  eapply (wp_part_span M0); [exact Fsp | cbn [memory]; extends_tac | rewrite nth_error_map, Er; reflexivity |].
+  eapply (wp_part_span MS); [exact Fsp | cbn [memory]; extends_tac | rewrite nth_error_map, Er; reflexivity |].
   intros q1 Fq1 Rq1. cbv beta. pose proof (every_nth _ _ _ _ _ HG Ei) as HT.
   destruct (admit_native_type (encode_native_type T)) as [U|] eqn:A.
   - destruct (admitted_encoded _ _ A) as [-> Ok]. crun. all: leave; left; exists T; split; [reflexivity|]; split; [exact HT|].
@@ -562,10 +543,14 @@ Proof.
     intros q1 Fq1 Rq1. cbv beta.
     match goal with H : every fits_term ts |- _ => pose proof (every_nth _ _ _ _ _ H Ei) as Fti end.
     crun. all: try (leave; errors). all: try (exfalso; rewrite ?length_map in *; lia).
-    destruct (nth_error dps i) as [pi|] eqn:Epi; [|apply nth_error_None in Epi; lia].
-    rewrite Nat2Z.id. eapply (wp_part_element M0); [fetch_tac | cbn [memory]; extends_tac | rewrite nth_error_map, Epi; reflexivity |].
-    intros q2 Fq2 Rq2. cbv beta. pose proof (every_nth _ _ _ _ _ Fps Epi) as Fpi. pose proof (proj1 HT) as HTf.
-    crun. all: try (leave; errors).
+    (* The trial and the ordinary evaluation read the same parameter
+       from the definition. Only the ordinary return compares its type. *)
+    all: destruct (nth_error dps i) as [pi|] eqn:Epi; [|apply nth_error_None in Epi; lia].
+    all: pose proof (every_nth _ _ _ _ _ Fps Epi) as Fpi; pose proof (proj1 HT) as HTf.
+    all: rewrite Nat2Z.id; eapply (wp_part_element M0);
+      [fetch_tac | cbn [memory]; extends_tac | rewrite nth_error_map, Epi; reflexivity |
+       intros q2 Fq2 Rq2; cbv beta; crun].
+    all: try (leave; errors).
     all: try (exfalso; rewrite ?length_map in *; lia).
     1: match goal with |- exists _, _ /\ exists _ _, _ /\ _ /\ _ /\ _ /\ State _ ?n2 = _ => exists (List.length ts - S i); split; [lia|]; exists (S i), n2 end;
       split; [lia|]; split; [lia|]; split; [|split; [lia | repeat f_equal; lia]].
@@ -574,7 +559,12 @@ Proof.
       match goal with D : ?b = true <-> T = pi, E : ?b = true |- _ => rewrite <- (proj1 D E); exact HT end.
     all: try (exfalso; rewrite ?length_map in *; lia).
     rewrite Nat2Z.id. eapply (wp_part_element M0); [fetch_tac | cbn [memory]; extends_tac | rewrite nth_error_map, Epi; reflexivity |].
-    intros q3 Fq3 Rq3. cbv beta. crun. all: leave; errors.
+    intros q3 Fq3 Rq3. cbv beta. crun.
+    all: try solve [leave; errors].
+    all: rewrite Nat2Z.id; eapply (wp_part_element M0);
+      [fetch_tac | cbn [memory]; extends_tac | rewrite nth_error_map, Epi; reflexivity |
+       intros q4 Fq4 Rq4; cbv beta; crun].
+    all: leave; errors.
 Qed.
 
 Lemma enc_value_type : forall id Us, enc_type (RawValue id (map encode_native_type Us)) =

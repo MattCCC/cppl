@@ -1,7 +1,7 @@
 (* FrameBuffer::append from its source: the growth step of push_back. *)
 From Stdlib Require Import ZArith List String Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
-  NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxHeap NativeCxxHeapLogic
+  NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxHeap NativeCxxHeapLogic
   NativeKernelFrameBuffer.
 Import ListNotations.
 Local Open Scope exec_scope.
@@ -18,7 +18,7 @@ Local Open Scope exec_scope.
 #[local] Arguments catching : simpl never.
 #[local] Arguments with_cell : simpl never.
 #[local] Arguments NativeCxxMachine.repeat : simpl never.
-#[local] Arguments allocate : simpl never.
+#[local] Arguments acquire : simpl never.
 #[local] Arguments new_cell : simpl never.
 #[local] Arguments free_cell : simpl never.
 #[local] Arguments heap_run : simpl never.
@@ -93,7 +93,7 @@ Proof.
   all: intros [M2 n2] v [Hm2 [Hn2 ->]]; cbn in Hm2, Hn2; subst M2; go.
   all: eapply wp_compare_ints; [reflexivity | apply in_kind_size; exact W3 | apply in_range; cbn; lia | reflexivity |]; cbn; go.
   all: destruct (Z.eqb_spec (Z.of_nat (List.length xs)) (max_frame width)) as [Eq|Ne]; cbn; go.
-  1, 3: (cbn; split; [lia|]; split; [reflexivity|]; cbn; auto).
+  1, 3: (cbn; split; [lia|]; split; [reflexivity|]; cbn; first [reflexivity | left; reflexivity]).
   all: eapply wp_arith_ints; [eapply arith_exact; [reflexivity | apply in_kind_size; exact W3 | apply in_range; cbn; lia
     | reflexivity | replace (Z.of_nat (List.length xs) + 1)%Z with (Z.of_nat (S (List.length xs))) by lia;
       apply in_kind_size; exact W4 | discriminate] | exact I |].
@@ -103,7 +103,7 @@ Proof.
   all: (eapply wp_mono; [exact (frame_allocate_spec refuse t width ((n2, Cell 0 (VSize (S (List.length xs)))) :: M) (S n2) a
           (RLoc (at_cell n2)) (S (List.length xs)) W ltac:(apply below_cons; [eapply below_later; [exact B | lia] | lia])
           ltac:(lia) ltac:(cbn; apply fetch_top) W4) | |
-        intros [M3 n3] e [Hm3 [Hn3 ->]]; cbn in Hm3, Hn3; subst M3; cbn;
+        intros [M3 n3] e [Hm3 [Hn3 Ae]]; cbn in Hm3, Hn3; subst M3; cbn;
         split; [reflexivity|]; split; [lia|]; split; [reflexivity|]; cbn; auto]).
   all: intros [M3 n3] v [Mk [Hn3 [b' [Hb1 [Hb2 [Hm3 ->]]]]]]; cbn in Hn3, Hb1, Hb2, Hm3; subst M3; go.
   all: eapply wp_offset; [look; reflexivity | len |].

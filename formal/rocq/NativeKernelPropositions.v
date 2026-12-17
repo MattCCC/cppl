@@ -14,7 +14,7 @@ Local Open Scope nat_scope.
 Abbreviation goal_function name nth := ltac:(function_number "kernel/src/proof.cpp" name nth) (only parsing).
 Abbreviation of_type name nth := ltac:(function_number "kernel/src/types.cpp" name nth) (only parsing).
 
-Definition substitution_fails (e : exception_kind) : Prop := e = AllocationFailure \/ e = SubstitutionFailure.
+Definition substitution_fails (e : exception_kind) : Prop := only_allocation e \/ e = SubstitutionFailure.
 Definition induction_body (w : nat) (s : bool) (Q : prop) : option prop :=
   if int_ok w && negb s then Some Q else if Nat.eqb w 0 && s then strip_nat_guard 0 Q else None.
 (* Nothing is claimed of an empty answer, which only refuses the rule. *)
@@ -133,14 +133,14 @@ Ltac placed := cbn [gives]; etransitivity; [fetch_tac | f_equal; symmetry; built
 Ltac instantiating u :=
   eapply wp_pure; [eapply (instantiate_outermost_spec _ _ _ _ u); [below_tac | gives_tac | first [built | placed] | assumption | fits_tac] | |];
   [let O := fresh in let R := fresh in intros ? ? ? (? & O & -> & R); run_once | intros; run_once].
-Ltac substitution_failed := leave; match goal with H : overflows _ _ |- _ => destruct H as [-> | [-> _]]; [left | right]; reflexivity end.
+Ltac substitution_failed := leave; match goal with H : overflows _ _ |- _ => destruct H as [? | [-> _]]; [left; assumption | right; reflexivity] end.
 Ltac failed := solve [leave; first [left; reflexivity | left; assumption | assumption] | substitution_failed].
 Lemma induction_base_spec : induction_base_refines.
 Proof.
   intros refuse a b w s B M n B0 A1 A2 W HB. enter. repeat bind. run.
-  all: try solve [leave; left; reflexivity].
+  all: try solve [leave; left; first [reflexivity | assumption]].
   all: instantiating (Lit w s 0).
-  all: try solve [leave; left; reflexivity | substitution_failed].
+  all: try solve [leave; left; first [reflexivity | assumption] | substitution_failed].
   all: substituted; leave; split; [reflexivity | assumption].
 Qed.
 Definition induction_base_rule := rule induction_base_spec.

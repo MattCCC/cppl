@@ -97,7 +97,7 @@ End NativeTermInd.
 Definition fits_byte (n : nat) : Prop := (Z.of_nat n < 2 ^ 8)%Z.
 Definition fits_width (n : nat) : Prop := (Z.of_nat n < 2 ^ 16)%Z.
 Definition fits_index (n : nat) : Prop := (Z.of_nat n < 2 ^ 32)%Z.
-Definition fits_size (n : nat) : Prop := (Z.of_nat n < 2 ^ 62)%Z.
+Definition fits_size (n : nat) : Prop := (Z.of_nat n < 2 ^ 63)%Z.
 Definition fits_wide (z : Z) : Prop := (- 2 ^ 127 <= z < 2 ^ 127)%Z.
 Definition fits_long (z : Z) : Prop := (- 2 ^ 63 <= z < 2 ^ 63)%Z.
 Definition fits_word (z : Z) : Prop := (0 <= z < 2 ^ 64)%Z.

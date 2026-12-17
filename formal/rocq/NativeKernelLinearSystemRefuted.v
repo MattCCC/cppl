@@ -13,7 +13,7 @@ Local Open Scope exec_scope.
 Abbreviation here name nth := ltac:(function_number "kernel/src/linear.cpp" name nth) (only parsing).
 
 Section Entry.
-Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : nat -> nat -> bool).
+Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : NativeCxxPlatform.platform).
 Hypothesis normal_ok : normalize_refines.
 Hypothesis value_ok : forall r, value_at_level ds L G refuse r.
 Hypothesis truth_ok : truth_refines_at ds L G refuse.

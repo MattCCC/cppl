@@ -23,7 +23,7 @@ Local Open Scope exec_scope.
 #[local] Arguments catching : simpl never.
 #[local] Arguments with_cell : simpl never.
 #[local] Arguments NativeCxxMachine.repeat : simpl never.
-#[local] Arguments allocate : simpl never.
+#[local] Arguments acquire : simpl never.
 #[local] Arguments new_cell : simpl never.
 #[local] Arguments free_cell : simpl never.
 #[local] Arguments heap_run : simpl never.
@@ -66,9 +66,9 @@ Fixpoint preorder (t : tree) : list nat :=
 Definition copyable (tk tv : rty) (t : tree) : Prop :=
   Forall (fun row => settled kernel_layout tk (fst row) /\ settled kernel_layout tv (snd row) /\
                      copying (fst row) <> CopyMoved /\ copying (snd row) <> CopyMoved) (rows t).
-(* Why copying the rows of t can fail: an allocation refused, or a row holding an empty box. *)
+(* Why copying the rows of t can fail: the storage is not there, or a row holding an empty box. *)
 Definition copy_fails (t : tree) (e : exception_kind) : Prop :=
-  e = AllocationFailure \/
+  only_allocation e \/
   e = InvalidBoxFailure /\ Exists (fun row => copying (fst row) = CopyEmptyBox \/ copying (snd row) = CopyEmptyBox) (rows t).
 (* What clone leaves: the copy t' in new cells appended to the heap in preorder, nothing else changed. *)
 Definition cloned (M : heap) (p : option nat) (t : tree) (n : nat) (s : state) (r : rv) : Prop :=
@@ -194,8 +194,8 @@ Proof.
   unfold copyable. intros tk tv l a k v h r C. cbn [rows] in C. apply Forall_app in C. destruct C as [Cl Ckr].
   apply Forall_cons_iff in Ckr. destruct Ckr as [[Sk [Sv [Ck Cv]]] Cr]. cbn [fst snd] in *. tauto.
 Qed.
-Lemma copy_fails_alloc : forall t, copy_fails t AllocationFailure.
-Proof. intros t. left. reflexivity. Qed.
+Lemma copy_fails_alloc : forall t e, only_allocation e -> copy_fails t e.
+Proof. intros t e H. left. exact H. Qed.
 Lemma copy_fails_key : forall l a k v h r kq e, throws (RLoc kq) k e -> copy_fails (Branch l a k v h r) e.
 Proof.
   intros l a k v h r kq e [E | [C E]]; [left; exact E | right; split; [exact E|]].
@@ -226,7 +226,7 @@ Ltac cstep1 :=
   | _ => istep1
   end.
 Ltac cstep := repeat (first [cstep1 | progress rewrite ?Nat.eqb_refl | settle_forwarding]; cbn).
-Definition clone_ok (refuse : nat -> nat -> bool) (tk tv : rty) (less : precedes) (t : tree) : Prop :=
+Definition clone_ok (refuse : NativeCxxPlatform.platform) (tk tv : rty) (less : precedes) (t : tree) : Prop :=
   forall M n q sp p,
   fetch M q = Some (owner_of t) -> nodes_in M sp t -> below n M -> heights_ok t -> (depth t < 2 ^ 31)%Z -> copyable tk tv t ->
   wp (table_run refuse tk tv less tb_clone [RLoc q; RVal (VPtr (option_map at_cell p))])
@@ -249,7 +249,7 @@ Proof.
   destruct Nt as [[ga La] [Nl Nr]]. assert (An : a < n) by exact (lookup_below _ _ _ _ B0 La).
   table_enter_as tb_clone clone_fn. cbn. cstep.
   destruct (copyable_branch _ _ _ _ _ _ _ _ Cp) as [Cpl [Cpr [Sk [Sv [Ck Cv]]]]].
-  all: try (cbn [popping memory next]; split; [reflexivity|]; split; [reflexivity|]; split; [lia | apply copy_fails_alloc]).
+  all: try (cbn [popping memory next]; split; [reflexivity|]; split; [reflexivity|]; split; [lia | apply copy_fails_alloc; first [reflexivity | assumption]]).
   assert (Fk : fetch ((n, Cell 0 (VPtr (option_map at_cell p))) :: M) (member (member (at_cell a) s_row) s_first) = Some k)
     by (rewrite fetch_cons_other by (cbn; lia); eapply fetch_member; [rewrite (fetch_field _ _ _ _ _ _ La); reflexivity | reflexivity]).
   assert (Fv : fetch ((n, Cell 0 (VPtr (option_map at_cell p))) :: M) (member (member (at_cell a) s_row) s_second) = Some v)
@@ -280,7 +280,6 @@ Proof.
          2: { intros c [<-|[]]. lia. }
          cbn [popping memory next]. split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|]. split; [lia|].
          apply copy_fails_left. exact Fl. }
-  2: { split; [lia|]. apply copy_fails_alloc. }
   destruct Post as [Hn3 [Bs3 [l' [Ll [-> [Cl' [EM3 [SpL [NDl' [Fl' Nl']]]]]]]]]]. cbn [memory next] in *. subst M3.
   cbn [app] in Bs3, Nl' |- *. rewrite <- app_assoc in Bs3, Nl' |- *. cbn [app] in Bs3, Nl' |- *.
   assert (Il' : forall c, In c (cells l') -> S (S m) <= c).

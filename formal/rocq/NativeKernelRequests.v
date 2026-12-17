@@ -1,73 +1,42 @@
-(* Storage requests of the kernel stay below what an allocator can hold.
-
-   An object of the caller lives in memory, so none of its containers has more
-   elements than an x86-64 user address space has bytes (2^47): an element takes
-   at least one. The machine asks for a size only when a vector grows by one
-   element, to one more than its length; reserve and copies ask the allocator
-   for storage without a size. A vector built from the caller's objects is no
-   longer than they are, so a growth request stays far below 2^61 elements,
-   and the run fails only when the allocator refuses such a request. *)
-From Stdlib Require Import String List ZArith Bool Arith Lia.
-From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeCxxLogic.
+(* Storage for a copy of a native argument. The library's element and text
+   limits already held for the source, including its nested objects. The
+   chosen capacity can still be too large in bytes, or the allocator can
+   refuse an actual request. Keep the operation, part and size together. *)
+From Stdlib Require Import List ZArith Lia.
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeCxxRepresentation.
 Import ListNotations.
+Local Open Scope Z_scope.
 
-Definition address_space : Z := 2 ^ 47.
+Definition copy_failure (E : platform) (op : nat) (ds : list need) (e : exception_kind) : Prop :=
+  exists d r, In d ds /\ demand_of E op d = Ask r /\
+    ((e = AllocationFailure /\ valid_request r /\ exists part, refuses E op part r = true) \/
+     (e = ArrayLengthFailure (Some (bytes r, difference_max)) /\ difference_max < bytes r)).
 
-(* Every container reachable in v has fewer elements than the address space has bytes. *)
-Fixpoint realizable (v : value) : Prop :=
-  let all := fix all (xs : list value) : Prop := match xs with [] => True | x :: xs => realizable x /\ all xs end in
-  match v with
-  | VStr s => (Z.of_nat (String.length s) < address_space)%Z
-  | VObj _ fs => (fix fields (fs : list (sym * value)) : Prop :=
-                   match fs with [] => True | (_, x) :: fs => realizable x /\ fields fs end) fs
-  | VVec _ xs => (Z.of_nat (List.length xs) < address_space)%Z /\ all xs
-  | VInit xs => all xs
-  | VMap _ _ _ rows => (Z.of_nat (List.length rows) < address_space)%Z /\
-      (fix pairs (rs : list (value * value)) : Prop :=
-         match rs with [] => True | (a, b) :: rs => realizable a /\ realizable b /\ pairs rs end) rows
-  | VOpt _ (Some x) | VExp _ _ _ x | VUnexpected x | VAlt _ x | VUniq (Some x) => realizable x
-  | _ => True
-  end.
-
-(* The only exception: an allocation of a size storage can hold, which the
-   allocator refused. *)
-Definition refused_request (refuse : nat -> nat -> bool) (x : exception_kind) : Prop :=
-  x = AllocationFailure /\ exists n k, (Z.of_nat k < max_elements)%Z /\ refuse n k = true.
-
-Lemma refused_request_allocation : forall refuse x, refused_request refuse x -> only_allocation x.
-Proof. intros refuse x [H _]. exact H. Qed.
-
-(* A vector of the caller's size, grown by one, asks for less than the bound. *)
-Lemma growth_holdable : forall k, (Z.of_nat k < address_space)%Z -> (Z.of_nat (S k) < max_elements)%Z.
-Proof. intros k H. unfold address_space, max_elements in *. lia. Qed.
-
-(* The allocation steps, failing only by a refusal of a holdable request. *)
-Lemma wp_allocate_refused : forall refuse (Q : state -> unit -> Prop) (E : state -> exception_kind -> Prop) M n,
-  Q (State M (S n)) tt -> (refused_request refuse AllocationFailure -> E (State M (S n)) AllocationFailure) ->
-  wp (allocate refuse) Q E (State M n).
+Lemma serve_copy_failure : forall E op ds part e,
+  Forall (fun d => forall a l, demand_of E op d <> Invalid a l) ds ->
+  serve E op part ds = Some e -> copy_failure E op ds e.
 Proof.
-  intros refuse Q E M n HQ HE. destruct (refuse n 0) eqn:R.
-  - apply (wp_now_raises _ _ (State M (S n)) AllocationFailure); [|apply HE; split; [reflexivity|]].
-    + intros d. unfold allocate. cbn [memory next]. rewrite R. reflexivity.
-    + exists n, 0. split; [unfold max_elements; lia | exact R].
-  - apply (wp_now _ _ (State M (S n)) tt); [|exact HQ]. intros d. unfold allocate. cbn [memory next]. rewrite R. reflexivity.
-Qed.
-Lemma wp_grow_refused : forall refuse m (Q : state -> unit -> Prop) (E : state -> exception_kind -> Prop) M n,
-  (Z.of_nat m < max_elements)%Z -> Q (State M (S n)) tt ->
-  (refused_request refuse AllocationFailure -> E (State M (S n)) AllocationFailure) ->
-  wp (grow refuse m) Q E (State M n).
-Proof.
-  intros refuse m Q E M n L HQ HE. destruct (refuse n m) eqn:R.
-  - apply (wp_now_raises _ _ (State M (S n)) AllocationFailure); [|apply HE; split; [reflexivity|]].
-    + intros d. unfold grow. cbn [memory next]. rewrite R. reflexivity.
-    + exists n, m. split; [exact L | exact R].
-  - apply (wp_now _ _ (State M (S n)) tt); [|exact HQ]. intros d. unfold grow. cbn [memory next]. rewrite R.
-    apply Z.ltb_lt in L. rewrite L. reflexivity.
+  intros E op ds part e H. revert part.
+  induction H as [|d ds Hd _ IH]; intros part S; cbn [serve] in S; [discriminate|].
+  assert (next_need : forall i, serve E op i ds = Some e -> copy_failure E op (d :: ds) e).
+  { intros i D. destruct (IH i D) as (x & r & I & A & X).
+    exists x, r. split; [right; exact I | split; assumption]. }
+  destruct (demand_of E op d) as [a l| |r] eqn:D.
+  - contradiction (Hd a l eq_refl).
+  - exact (next_need _ S).
+  - destruct (Z.ltb_spec difference_max (bytes r)) as [B|B].
+    + injection S as <-. exists d, r. split; [left; reflexivity|]. split; [exact D|]. right. auto.
+    + destruct (refuses E op part r) eqn:R; [|exact (next_need _ S)].
+      injection S as <-. exists d, r. split; [left; reflexivity|]. split; [exact D|].
+      left. split; [reflexivity|]. split; [|exists part; exact R].
+      destruct (demand_sized E op d r D) as [[L _] A]. split; [split; assumption | exact A].
 Qed.
 
-(* A push onto a vector no longer than the caller's objects. *)
-Lemma wp_grow_bounded : forall refuse (xs : list value) (Q : state -> unit -> Prop) (E : state -> exception_kind -> Prop) M n,
-  (Z.of_nat (List.length xs) < address_space)%Z -> Q (State M (S n)) tt ->
-  (refused_request refuse AllocationFailure -> E (State M (S n)) AllocationFailure) ->
-  wp (grow refuse (S (List.length xs))) Q E (State M n).
-Proof. intros. apply wp_grow_refused; [apply growth_holdable|..]; assumption. Qed.
+Theorem argument_copy_failure : forall E low underlying v op part e,
+  native E low underlying [v] -> serve E op part (copy_needs v) = Some e ->
+  copy_failure E op (copy_needs v) e.
+Proof.
+  intros E low underlying v op part e H S.
+  pose proof (native_copy_length E low underlying [v] op H) as L.
+  cbn [flat_map] in L. rewrite app_nil_r in L. exact (serve_copy_failure _ _ _ _ _ L S).
+Qed.

@@ -10,11 +10,13 @@
    on the values, which carry their types. A form with no rule is undefined
    behavior here, never skipped.
 
-   Operands and arguments are evaluated left to right and an assignment's
-   right side first. FrameBuffer and OrderedTable are a vector and an ordered
-   map at this level; their own sources are the subject of NativeCxxHeap. *)
+   NativeCxxOperands checks potentially interfering arguments separately
+   before evaluating the expression left to right. The trial is selected by
+   the platform. This interpreter does not enumerate C++ permutations.
+   Assignment evaluates its right side first. FrameBuffer and OrderedTable
+   use vector and map operations here. NativeCxxHeap runs their sources. *)
 From Stdlib Require Import ZArith List String Ascii Bool Arith FMapPositive.
-From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxOperands.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -96,7 +98,8 @@ Definition container_classes : list string :=
 
 Definition exception_named (c : string) : exception_kind :=
   match assoc c [("SubstitutionOverflow", SubstitutionFailure); ("InvalidBoxAccess", InvalidBoxFailure);
-                 ("std::bad_variant_access", BadVariantAccess); ("std::bad_alloc", AllocationFailure)] with
+                 ("std::bad_variant_access", BadVariantAccess); ("std::bad_alloc", AllocationFailure);
+                 ("std::bad_array_new_length", ArrayLengthFailure None); ("std::length_error", LengthFailure None)] with
   | Some e => e
   | None => OtherException
   end.
@@ -109,7 +112,9 @@ Definition catches (t : option cty) (e : exception_kind) : bool :=
        | TyName c _ =>
            match exception_named c, e with
            | SubstitutionFailure, SubstitutionFailure | InvalidBoxFailure, InvalidBoxFailure
-           | BadVariantAccess, BadVariantAccess | AllocationFailure, AllocationFailure => true
+           | BadVariantAccess, BadVariantAccess | LengthFailure _, LengthFailure _
+           (* std::bad_array_new_length is a std::bad_alloc. *)
+           | AllocationFailure, (AllocationFailure | ArrayLengthFailure _) | ArrayLengthFailure _, ArrayLengthFailure _ => true
            | _, _ => false
            end
        | _ => false end) t
@@ -151,7 +156,7 @@ Variable P : program.
 Variable N : names.
 Variable global : string -> option value.
 Variable layout : sym -> option (list (sym * rty * option value)).
-Variable refuse : nat -> nat -> bool.
+Variable refuse : platform.
 
 Definition intern (s : string) : option sym := look (nm_syms N) s.
 Definition scoped_lookup {A} (f : string -> option A) (sc : scope) (n : string) : option A :=
@@ -619,6 +624,41 @@ Fixpoint bind_params {A} (sc : scope) (ps : list param) (args : list rv) (env : 
 Definition drops_self (env : environment) (e : expr) : bool :=
   match e with EId x _ => match assoc x env with Some (BFun _) => true | _ => false end | _ => false end.
 
+(* What an operand is to the others it is evaluated with (NativeCxxOperands).
+   A string literal is an array that is there already; what takes storage is the
+   std::string made of it, which the operation it is for would do. *)
+Fixpoint names_object (e : expr) : bool :=
+  match e with EId _ _ => true | EMember a _ => names_object a | _ => false end.
+Definition gives_up (f : string) : bool := String.eqb f "std::move" || String.eqb f "std::forward".
+Definition role_of (e : expr) : role :=
+  match e with
+  | EInt _ _ | EBool _ | EChr _ | EStr _ | ENull | EThis => Constant
+  | ECall (EId f _) [a] => if gives_up f && names_object a then Name else Action
+  | _ => if names_object e then Name else Action
+  end.
+(* The objects that e moves from by their name. *)
+Fixpoint moved_names (e : expr) : list expr :=
+  let all := fix all (es : list expr) : list expr := match es with [] => [] | e :: es => moved_names e ++ all es end%list in
+  match e with
+  | ECall (EId f _) [a] => if gives_up f && names_object a then [a] else moved_names a
+  | ECall f es => moved_names f ++ all es
+  | EMember a _ | EArrow a _ | EUn _ a | ECast _ a | EExpand a => moved_names a
+  | EIndex a b | EBin _ a b | EAssign a b | EOpAssign _ a b => moved_names a ++ moved_names b
+  | ECond a b c => moved_names a ++ moved_names b ++ moved_names c
+  | EList es | EBraced _ es => all es
+  | _ => []
+  end%list.
+Fixpoint object_named (sc : scope) (env : environment) (e : expr) : exec rv :=
+  match e with
+  | EId x _ => variable_named sc env x
+  | EMember a f =>
+      r <- object_named sc env a ;
+      match intern f with Some s => field_access (member_of f (reference_fields T)) s r | None => undefined end
+  | _ => undefined
+  end.
+Definition operand_of (sc : scope) (env : environment) (e : expr) (m : exec rv) : operand :=
+  Operand (role_of e) m (List.map (object_named sc env) (moved_names e)).
+
 Definition local_type (sc : scope) (env : environment) (t : cty) : option rty :=
   match match t with TyName n [] => assoc n env | _ => None end with
   | Some (BTypeOf _) => Some RAny     (* initialized by a value of that class *)
@@ -942,17 +982,19 @@ Definition declared_like (t : cty) : option string :=
   match t with TyName f [TyDecl y] => if String.eqb f "std::decay_t" then Some y else None | _ => None end.
 
 Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :=
-  let evals := fix evals (es : list expr) (k : list rv -> exec rv) : exec rv := match es with
-    | [] => k []
-    | e :: es => if drops_self env e then evals es k
-                 else r <- eval sc env e ; evals es (fun rs => k (r :: rs)) end%list in
+  let roles := fix roles (es : list expr) : list operand := match es with
+    | [] => []
+    | e :: es => if drops_self env e then roles es else operand_of sc env e (eval sc env e) :: roles es end%list in
+  (* Trial and evaluation of the arguments of a call. *)
+  let evals es k := operands refuse false (roles es) k in
   let values := fix values (es : list expr) : exec (list value) := match es with
     | [] => ret []
     | e :: es => r <- eval sc env e ; v <- obtain refuse r ; vs <- values es ; ret (v :: vs) end%list in
   match e with
   | EInt z s => v <- of_option (literal_value z s) ; ret (RVal v)
   | EBool b => ret (RVal (VBool b))
-  | EStr s => ret (RVal (VStr s))
+  (* A literal is used as a std::string everywhere, which it is converted to. *)
+  | EStr s => acquire refuse [Text (String.length s)] ;; ret (RVal (VStr s))
   | EChr c => ret (RVal (VInt KChar c))
   | ENull => ret (RVal (VPtr None))
   | EThis => match this_place env with Some p => ret (RVal (VPtr (Some p))) | None => undefined end
@@ -977,7 +1019,7 @@ Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :
   | EList es => vs <- values es ; ret (RVal (VInit vs))
   | EBraced t es =>
       match resolved sc t with
-      | Some u => evals es (fun rs => v <- constructed u true rs ; ret (RVal v))
+      | Some u => operands refuse true (roles es) (fun rs => v <- constructed u true rs ; ret (RVal v))
       | None => undefined
       end
   | EUn UDeref a => r <- eval sc env a ; dereference (stars T) r
@@ -995,8 +1037,14 @@ Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :
   | EBin BLogOr a b =>
       r <- eval sc env a ; x <- truth (casts T) r ;
       if x then ret (RVal (VBool true)) else r <- eval sc env b ; y <- truth (casts T) r ; ret (RVal (VBool y))
+  (* The operands of a shift are ordered ([expr.shift]/4). *)
   | EBin op a b =>
-      r <- eval sc env a ; x <- read r ; r <- eval sc env b ; y <- read r ; v <- binary refuse op x y ; ret (RVal v)
+      let us := [operand_of sc env a (eval sc env a); operand_of sc env b (eval sc env b)]%list in
+      if match op with BShl | BShr => false | _ => interfere us end
+      then operands refuse false us (fun rs => match rs with
+             | [r; q] => x <- read r ; y <- read q ; v <- binary refuse op x y ; ret (RVal v)
+             | _ => undefined end%list)
+      else r <- eval sc env a ; x <- read r ; r <- eval sc env b ; y <- read r ; v <- binary refuse op x y ; ret (RVal v)
   | EAssign a b =>
       r <- eval sc env b ; q <- eval sc env a ;
       match q with RLoc p => assign_from refuse layout p r | _ => undefined end
@@ -1181,14 +1229,14 @@ with exec_stmt (sc : scope) (kind : result_kind) (current : option exception_kin
   end
 
 with init_value (sc : scope) (env : environment) (t : rty) (i : init) {struct i} : exec value :=
-  let evals := fix evals (es : list expr) (k : list rv -> exec value) : exec value := match es with
-    | [] => k []
-    | e :: es => r <- eval sc env e ; evals es (fun rs => k (r :: rs)) end%list in
+  let roles := fix roles (es : list expr) : list operand := match es with
+    | [] => []
+    | e :: es => operand_of sc env e (eval sc env e) :: roles es end%list in
   match i with
   | INone => if aggregate t 0 then of_option (fresh layout 8 t) else undefined
   | IEq e => r <- eval sc env e ; into refuse layout t r
-  | IParen es => evals es (fun rs => constructed t false rs)
-  | IBrace es => evals es (fun rs => constructed t true rs)
+  | IParen es => operands refuse false (roles es) (fun rs => constructed t false rs)
+  | IBrace es => operands refuse true (roles es) (fun rs => constructed t true rs)
   end
 
 with test (sc : scope) (env : environment) (c : condition)
@@ -1288,7 +1336,7 @@ Definition program_tables (P : program) (N : names) : tables :=
 
 (* Constants and member defaults are initializers evaluated on their own. *)
 Definition no_call : positive -> list rv -> exec rv := fun _ _ => undefined.
-Definition never : nat -> nat -> bool := fun _ _ => false.
+Definition never : platform := plain_platform.
 Definition closed_value (m : exec value) : option value :=
   match m 0 (State [] 0) with Some (Returned _ v) => Some v | _ => None end.
 Definition file_scope (file name class : string) (templates : list string) : scope :=

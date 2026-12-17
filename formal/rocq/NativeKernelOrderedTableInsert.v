@@ -3,7 +3,7 @@
 From Stdlib Require Import ZArith List String Bool Arith Lia Sorting Permutation.
 From CppL Require Import NativeOrderedTable NativeOrderedBalance.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
-  NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxDepth NativeCxxHeap NativeCxxHeapLogic NativeCxxHeapDepth
+  NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxDepth NativeCxxHeap NativeCxxHeapLogic NativeCxxHeapDepth
   NativeKernelFrameBuffer NativeKernelOrderedTable NativeKernelOrderedTableRotate NativeKernelOrderedTableRotateRight NativeKernelOrderedTableBalance NativeKernelOrderedTableRebalance
   NativeKernelOrderedTableHeights.
 Import ListNotations.
@@ -23,7 +23,7 @@ Local Open Scope exec_scope.
 #[local] Arguments catching : simpl never.
 #[local] Arguments with_cell : simpl never.
 #[local] Arguments NativeCxxMachine.repeat : simpl never.
-#[local] Arguments allocate : simpl never.
+#[local] Arguments acquire : simpl never.
 #[local] Arguments new_cell : simpl never.
 #[local] Arguments free_cell : simpl never.
 #[local] Arguments heap_run : simpl never.
@@ -237,7 +237,7 @@ Qed.
 Ltac istep1 :=
   lazymatch goal with
   | |- wp (with_cell _ _) _ _ _ => apply wp_cell
-  | |- wp (allocate _) _ _ _ => apply wp_allocate
+  | |- wp (acquire _ _) _ _ _ => apply wp_acquire
   | |- wp (hinto _ _ RPtr (RLoc _)) _ _ _ => eapply wp_hinto_pointer; [ifetch |]
   | |- wp (into _ _ _ _) _ _ _ =>
       eapply wp_into_taken; [repeat (apply taken_cons; [| cbn [source root]; lia]); eassumption | eassumption | |]
@@ -254,8 +254,8 @@ Ltac istep1 :=
   | |- wp (local (VObj _ _) _) _ _ _ => apply wp_local_plain; [intros o; discriminate |]
   | |- wp (new_cell _) _ _ _ => apply wp_new_cell
   | |- wp (unwinding _ _) _ _ _ => apply wp_unwinding
-  | |- wp (deleting _) _ _ _ => apply wp_deleting_plain; [first [reflexivity | assumption] |]
-  | |- wp (make_node _ _ _ _) _ _ _ => unfold make_node
+  | |- wp (deleting _) _ _ _ => apply wp_deleting_plain;
+      [first [reflexivity | match goal with S : settled _ _ ?x |- node_of ?x = None => exact (settled_plain _ _ _ S) end] |]
   | |- wp (of_option ?o) _ _ _ =>
       first [eapply wp_of_option; [eassumption |]
             | let v := eval vm_compute in o in change o with v; eapply wp_of_option; [reflexivity |]]
@@ -322,7 +322,7 @@ Lemma insert_leaf : forall refuse tk tv less dom ltb, steady less -> forall M n 
   wp (table_run refuse tk tv less tb_insert
         (RLoc (member (at_cell cq) f) :: RVal (VPtr (option_map at_cell p)) :: rk :: rs))
      (inserted ltb x xv M M2 cq gq cc pre post f p Leaf n)
-     (fun s e => memory s = M /\ (e = AllocationFailure \/ throws rk x e) \/ memory s = M1 /\ fails rs xv e)
+     (fun s e => memory s = M /\ (only_allocation e \/ throws rk x e) \/ memory s = M1 /\ fails rs xv e)
      (State M n).
 Proof.
   intros refuse tk tv less dom ltb St M n cq gq cc pre post f p kq rk x rs xv M1 M2 SW Lq Ap Nt ND B0 Dx Rk Fk Tk Sk Mv Away.
@@ -336,7 +336,7 @@ Proof.
     - intro E. apply (Away cq); [left; symmetry; exact E | left; reflexivity].
     - intro I. apply (Away cq); [right; exact I | left; reflexivity]. }
   destruct Rk as [-> | ->]; istep; try rewrite app_nil_r.
-  all: try (left; split; [reflexivity | left; reflexivity]).
+  all: try (intros ? A; repeat (split; [reflexivity|]); left; split; [reflexivity | left; exact A]).
   all: eapply (wp_node _ _ _ _ St); [ifetch | apply below_cons; [eapply below_le; [exact B0 | lia] | lia] | apply taken_cons; [exact Tk | cbn; lia] | exact Sk
        | apply made_cons; [exact Mv | intros Ic; specialize (Vn _ Ic); lia] | intros m Hm | intros m e Hm He | intros m e Hm He].
   all: istep.
@@ -354,7 +354,7 @@ Proof.
 Qed.
 
 (* The specification of insert(root, parent, key, args...) on the subtree t. *)
-Definition insert_ok (refuse : nat -> nat -> bool) (tk tv : rty) (less : precedes) (dom : value -> Prop)
+Definition insert_ok (refuse : platform) (tk tv : rty) (less : precedes) (dom : value -> Prop)
     (ltb : value -> value -> bool) (t : tree) : Prop := forall M n cq gq cc pre post f p kq rk x rs xv M1 M2,
   strict_weak dom less ltb ->
   lookup cq M = Some (Cell gq (holder cc pre post f (owner_of t))) -> apart f pre ->
@@ -365,11 +365,11 @@ Definition insert_ok (refuse : nat -> nat -> bool) (tk tv : rty) (less : precede
   wp (table_run refuse tk tv less tb_insert
         (RLoc (member (at_cell cq) f) :: RVal (VPtr (option_map at_cell p)) :: rk :: rs))
      (inserted ltb x xv M M2 cq gq cc pre post f p t n)
-     (fun s e => memory s = M /\ (e = AllocationFailure \/ throws rk x e) \/ memory s = M1 /\ fails rs xv e)
+     (fun s e => memory s = M /\ (only_allocation e \/ throws rk x e) \/ memory s = M1 /\ fails rs xv e)
      (State M n).
 
 (* The same for the keys x with C x. *)
-Definition insert_case (refuse : nat -> nat -> bool) (tk tv : rty) (less : precedes) (dom : value -> Prop)
+Definition insert_case (refuse : platform) (tk tv : rty) (less : precedes) (dom : value -> Prop)
     (ltb : value -> value -> bool) (t : tree) (C : value -> Prop) : Prop := forall M n cq gq cc pre post f p kq rk x rs xv M1 M2,
   C x ->
   strict_weak dom less ltb ->
@@ -381,7 +381,7 @@ Definition insert_case (refuse : nat -> nat -> bool) (tk tv : rty) (less : prece
   wp (table_run refuse tk tv less tb_insert
         (RLoc (member (at_cell cq) f) :: RVal (VPtr (option_map at_cell p)) :: rk :: rs))
      (inserted ltb x xv M M2 cq gq cc pre post f p t n)
-     (fun s e => memory s = M /\ (e = AllocationFailure \/ throws rk x e) \/ memory s = M1 /\ fails rs xv e)
+     (fun s e => memory s = M /\ (only_allocation e \/ throws rk x e) \/ memory s = M1 /\ fails rs xv e)
      (State M n).
 
 (* The key in the node: nothing is inserted. *)

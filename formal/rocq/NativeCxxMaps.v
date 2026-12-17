@@ -80,7 +80,7 @@ Proof. intros k ks. induction ks as [|k' ks IH]; cbn [seat fst length]; [lia|]. 
 Lemma wp_position : forall less rows ks k i (Q : state -> nat * bool -> Prop) E M n,
   compares_by less -> below n M -> map fst rows = map enc ks -> Forall fits ks -> fits k ->
   (forall n', n <= n' -> Q (State M n') (i + fst (seat k ks), snd (seat k ks))) ->
-  (forall n', n <= n' -> E (State M n') AllocationFailure) ->
+  (forall n' x, n <= n' -> only_allocation x -> E (State M n') x) ->
   wp (position less (enc k) rows i) Q E (State M n).
 Proof.
   intros less rows. induction rows as [|[k0 v0] rows IH]; intros [|k1 ks] k i Q E M n C B Hm F Fk HQ HE;
@@ -88,13 +88,13 @@ Proof.
   - cbn [position]. apply wp_ret. specialize (HQ n (le_n n)). cbn [seat fst snd] in HQ. rewrite Nat.add_0_r in HQ. exact HQ.
   - injection Hm as -> Hm. apply Forall_cons_iff in F as [F1 F].
     cbn [position seat] in *. apply wp_chain. eapply wp_pure; [exact (C k1 k M n B F1 Fk) | |].
-    2: { intros n' e L ->. apply HE, L. }
+    2: { intros n' e L X. apply HE; assumption. }
     intros n' x L ->. cbv beta. destruct (lt k1 k).
     + apply (IH ks k (S i) Q E M n'); [exact C | eapply below_later; eauto | exact Hm | exact F | exact Fk | |].
       * intros n'' L'. specialize (HQ n'' ltac:(lia)). cbn [fst snd] in HQ. rewrite Nat.add_succ_r in HQ. exact HQ.
-      * intros n'' L'. apply HE. lia.
+      * intros n'' x' L' X. apply HE; [lia | exact X].
     + apply wp_chain. eapply wp_pure; [exact (C k k1 M n' (below_later _ _ _ B L) Fk F1) | |].
-      2: { intros n'' e L' ->. apply HE. lia. }
+      2: { intros n'' e L' X. apply HE; [lia | exact X]. }
       intros n'' y L' ->. cbv beta. apply wp_ret. specialize (HQ n'' ltac:(lia)). cbn [fst snd] in HQ.
       rewrite Nat.add_0_r in HQ. exact HQ.
 Qed.

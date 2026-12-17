@@ -1,7 +1,7 @@
 (* Theorems that look like the native refinement and are not, for
    tools/formal/test_native_obligations.sh. None may pass as one. *)
-From Stdlib Require Import List.
-From CppL Require Import Syntax NativeExecution NativeCxxValue NativeCxxMachine NativeKernelObjects NativeKernelEncoding
+From Stdlib Require Import List ZArith.
+From CppL Require Import Syntax NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeKernelObjects NativeKernelEncoding
   KernelEntry NativeObligations NativeWitnesses.
 
 Theorem only_returns : forall c, callable c ->
@@ -32,8 +32,8 @@ Proof. intro H. exact H. Qed.
 Theorem circular_by_call : (forall c, callable c -> ends_well c (run c)) -> forall c, callable c -> ends_well c (run c).
 Proof. intro H. exact H. Qed.
 
-Theorem from_nothing : forall c, callable c -> (forall n k, refused c n k = negb (refused c n k)) -> ends_well c (run c).
-Proof. intros c _ H. specialize (H 0 0). destruct (refused c 0 0); discriminate H. Qed.
+Theorem from_nothing : forall c, callable c -> (forall n k r, refuses (machine c) n k r = negb (refuses (machine c) n k r)) -> ends_well c (run c).
+Proof. intros c _ H. specialize (H 0 0 (Request Z0 Z0)). destruct (refuses (machine c) 0 0 (Request Z0 Z0)); discriminate H. Qed.
 Theorem from_contradiction : forall c, callable c -> Refuses = NoVerdict -> ends_well c (run c).
 Proof. intros c _ H. discriminate H. Qed.
 

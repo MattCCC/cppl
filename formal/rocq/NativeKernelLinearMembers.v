@@ -3,7 +3,7 @@
    is run on one store, with the Builder at the level it has inside. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Normalize Certificate Linear NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
+  NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear NativeKernelLinearRanges
   NativeKernelLinearConstraints.
@@ -65,7 +65,7 @@ Lemma moved_step : forall c0 c M N, moved c0 M N -> moved c0 M (update c0 c N).
 Proof. intros c0 c M N [d ->]. exists c. apply update_update. Qed.
 
 Section Members.
-Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : nat -> nat -> bool).
+Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : platform).
 
 Lemma builder_cell : forall N c0 r St, builder_at N c0 ds L G r St -> exists d, lookup c0 N = Some d.
 Proof. intros N c0 r St (g & b & pc & pl & lv & rv & q & first & t & before & after & Lk & _). eexists. exact Lk. Qed.
@@ -142,26 +142,29 @@ Qed.
 Lemma coerce_term : forall n t, coerce kernel_layout (S n) (RClass C_Term) (enc_of_term t) = Some (enc_of_term t).
 Proof. intros n t. reflexivity. Qed.
 Lemma initialize_terms : forall f fs (Q : state -> value -> Prop) (E : state -> exception_kind -> Prop) M n,
+  every term_fits (f :: fs) ->
   (forall k, n <= k -> Q (State M k) (VVec (RClass C_Term) (map enc_of_term (f :: fs)))) ->
-  (forall k, n <= k -> E (State M k) AllocationFailure) ->
+  (forall k x, n <= k -> only_allocation x -> E (State M k) x) ->
   wp (initialize refuse kernel_layout (RVec (RClass C_Term)) (VInit (map enc_of_term (f :: fs)))) Q E (State M n).
 Proof.
-  intros f fs Q E M n HQ HE. cbn [map]. unfold initialize. apply wp_chain. apply wp_allocate; [|apply HE; lia].
-  eapply wp_of_option; [|apply HQ; lia]. unfold conversion_depth. apply coerce_vector. intros v Hv.
-  apply (in_map_iff enc_of_term (f :: fs)) in Hv as (t & <- & _). apply coerce_term.
+  intros f fs Q E M n Wf HQ HE. unfold initialize. cbn [map]. cbv beta iota. apply wp_chain.
+  eapply wp_of_option.
+  - unfold conversion_depth. apply coerce_vector. intros v Hv.
+    apply (in_map_iff enc_of_term (f :: fs)) in Hv as (t & <- & _). apply coerce_term.
+  - apply wp_copy; [exact (trees_copy (f :: fs) Wf) | apply HQ; lia | apply HQ; lia | intros x X; apply HE; [lia | exact X]].
 Qed.
 Lemma popping_mono : forall A a (P Q : state -> A -> Prop) u x, (forall u, P u x -> Q u x) -> popping a P u x -> popping a Q u x.
 Proof. intros A a P Q [M nu] x H W. destruct M as [|[b c] M]; cbn [popping memory next] in *; [exact W|]. destruct W as [E W]. split; [exact E | apply H, W]. Qed.
 Lemma member_terms : forall N n c0 r St t good a fs (f : place -> exec rv),
-  below n N -> c0 < n -> builder_at N c0 ds L G r St -> gives_terms N a fs -> fs <> [] -> apart c0 a ->
+  below n N -> c0 < n -> builder_at N c0 ds L G r St -> gives_terms N a fs -> fs <> [] -> every term_fits fs -> apart c0 a ->
   (forall M m p, below m M -> c0 < m -> n <= m -> away c0 N M -> builder_at M c0 ds L G r St -> root p <> c0 ->
      fetch M p = Some (VVec (RClass C_Term) (map enc_of_term fs)) ->
      wp (f p) (ends_well M m c0 r t good) (ends_badly M m c0 r) (State M m)) ->
   wp (bind_reference refuse kernel_layout (RVec (RClass C_Term)) a f) (ends_well N n c0 r t good) (ends_badly N n c0 r) (State N n).
 Proof.
-  intros N n c0 r St t good a fs f B C0 BA [A | ->] Ne Ap H.
+  intros N n c0 r St t good a fs f B C0 BA [A | ->] Ne Wf Ap H.
   { eapply member_reference; [exact B | exact C0 | exact BA | exact A | exact Ap | reflexivity | reflexivity | exact H]. }
-  destruct fs as [|f1 fs]; [contradiction Ne; reflexivity|]. unfold bind_reference. apply wp_chain. apply initialize_terms.
+  destruct fs as [|f1 fs]; [contradiction Ne; reflexivity|]. unfold bind_reference. apply wp_chain. apply initialize_terms; [exact Wf | |].
   - intros k Hk. apply wp_cell. eapply wp_mono.
     + apply (H ((k, Cell 0 (VVec (RClass C_Term) (map enc_of_term (f1 :: fs)))) :: N) (S k) (at_cell k));
         [apply below_cons; [eapply below_later; [exact B | lia] | lia] | lia | lia
@@ -171,8 +174,8 @@ Proof.
       intros u' W'. exact (later_well N n k c0 r t good u' x Hk W').
     + intros u x W. eapply popping_mono; [| exact (popped_badly N k c0 r k _ (S k) u x ltac:(lia) ltac:(lia) W)].
       intros u' W'. exact (later_badly N n k c0 r u' x Hk W').
-  - intros k Hk. destruct (builder_cell _ _ _ _ BA) as [d Lk]. exists d. cbn [memory next].
-    split; [symmetry; apply update_self; exact Lk | split; [lia | split; [reflexivity | exact (builder_level _ _ _ _ _ _ _ BA)]]].
+  - intros k x Hk Ax. destruct (builder_cell _ _ _ _ BA) as [d Lk]. exists d. cbn [memory next].
+    split; [symmetry; apply update_self; exact Lk | split; [lia | split; [exact Ax | exact (builder_level _ _ _ _ _ _ _ BA)]]].
 Qed.
 
 (* fail() of the limit, and the rest of the body one level lower. *)
@@ -235,18 +238,20 @@ Proof.
 Qed.
 
 (* The text of fail() is an error of the kernel. *)
-Lemma refuses_text : forall t str,
-  refuses t (r0 <- (r0 <- ret (RVal (VStr str)) ; kernel refuse (here "fail" 0) [r0]) ; finish kernel_layout refuse (ByValue (RExp t (RClass C_CoreError))) r0).
+Lemma refuses_text : forall t k str,
+  refuses t (r0 <- (r0 <- (acquire refuse [Text k] ;; ret (RVal (VStr str))) ; kernel refuse (here "fail" 0) [r0]) ; finish kernel_layout refuse (ByValue (RExp t (RClass C_CoreError))) r0).
 Proof.
-  intros t str M m. go. all: eexists; split; [reflexivity | split; [eexists _, _; refine (conj _ eq_refl); lia | split; [reflexivity | cbn [next]; lia]]].
+  intros t k str M m. go.
+  all: first [ split; [assumption | split; [reflexivity | cbn [next]; lia]]
+             | eexists; split; [reflexivity | split; [eexists _, _; refine (conj _ eq_refl); lia | split; [reflexivity | cbn [next]; lia]]] ].
 Qed.
 End Members.
 
 (* ------------------------------------------------------------------------ *)
-(* The members at one level. value() refuses a type the kernel does not admit,
+(* The members at one level. value() refuses a type the kernel rejects,
    so no premise asks for one and a good result tells it was. *)
 Section Levels.
-Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : nat -> nat -> bool).
+Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : platform).
 Abbreviation sig := (signature_of ds).
 Abbreviation bodies := (body_of ds).
 Abbreviation normal_fuel := (S (max_term_depth L)).
@@ -311,7 +316,7 @@ Ltac cell_known c0 N := match goal with
 Ltac popped_facts c0 := repeat match goal with
   | H : builder_at ((_, _) :: _) c0 _ _ _ _ _ |- _ => apply builder_at_pop in H; [|lia]
   | H : level_at ((_, _) :: _) c0 _ |- _ => apply level_there in H; [|lia] end.
-Ltac renew := cbn [memory next] in *; rewrite ?update_update in *;
+Ltac renew_with finish := cbn [memory next] in *; rewrite ?update_update in *;
   match goal with Mv : moved ?c0 ?M0 ?N |- _ =>
     popped_facts c0;
     lazymatch goal with |- context [update c0 ?c N] =>
@@ -323,7 +328,11 @@ Ltac renew := cbn [memory next] in *; rewrite ?update_update in *;
       repeat match goal with F : fetch N ?p = Some _, R : root ?p <> c0 |- _ => apply Aw in F; [|exact R] end;
       clear Aw;
       repeat match goal with H : builder_at N c0 _ _ _ _ _ |- _ => clear H | H : level_at N c0 _ |- _ => clear H | H : lookup c0 N = _ |- _ => clear H end;
-      set (N' := update c0 c N) in *; clearbody N'; try clear N end end.
+      set (N' := update c0 c N) in *; finish N' N end end.
+Ltac renew := renew_with ltac:(fun N' N => clearbody N'; try clear N).
+(* While checking an operand in isolation the proof must still be able
+   to compare its final store with the saved one, before folding it away. *)
+Ltac keep_state := renew_with ltac:(fun N' N => rename N' into currentN).
 (* After a member call. *)
 Ltac called := let Mu := fresh "Mu" in let nu := fresh "nu" in
   intros ? [Mu nu]; cbn [memory next]; intros; subst Mu; rewrite ?update_cons in * by lia; renew;

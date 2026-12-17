@@ -1,10 +1,10 @@
 (* Two facts about every run of NativeCxxSemantics, whatever the program does:
    a run that ended at some depth ends the same way at every larger one, and
-   every exception it lets out is `allowed`: for any predicate that allows
-   bad_alloc where the allocator refuses and everything other than bad_alloc,
-   as long as the program does not throw bad_alloc itself. *)
+   every exception it lets out is `allowed`: for any predicate that allows what
+   the platform answers to the needs of an operation and everything that is no
+   failure to get storage, as long as the program throws no such failure. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
-From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic
   NativeCxxInduction.
 Import ListNotations.
 Local Open Scope exec_scope.
@@ -13,10 +13,10 @@ Create HintDb runs discriminated.
 #[export] Hint Constants Opaque : runs.
 
 Section Runs.
-Variable refuse : nat -> nat -> bool.
+Variable refuse : platform.
 Variable allowed : exception_kind -> Prop.
-Hypothesis refusal : forall n k, refuse n k = true \/ (max_elements <= Z.of_nat k)%Z -> allowed AllocationFailure.
-Hypothesis others : forall e, e <> AllocationFailure -> allowed e.
+Hypothesis refusal : forall op i ds e, serve refuse op i ds = Some e -> allowed e.
+Hypothesis others : forall e, storage_failure e = false -> allowed e.
 Variables near far : nat.
 Hypothesis nearer : near <= far.
 
@@ -95,22 +95,16 @@ Lemma follows_part : forall p i, follows (part p i) (part p i).
 Proof. intros p i. apply follows_plain; [|reflexivity]. intros n s. unfold part. destruct (lookup (root p) (memory s)) as [c|]; [destruct (current p c)|]; exact I. Qed.
 Lemma follows_anchor : forall p, follows (anchor p) (anchor p).
 Proof. intros p. apply follows_plain; [|reflexivity]. intros n s. unfold anchor. destruct (lookup (root p) (memory s)) as [c|]; [destruct (current p c)|]; exact I. Qed.
-Lemma follows_allocate : follows (allocate refuse) (allocate refuse).
+Lemma follows_acquire : forall ds, follows (acquire refuse ds) (acquire refuse ds).
 Proof.
-  intros s. unfold allocate. destruct (refuse (next s) 0) eqn:R; [|reflexivity].
-  split; [reflexivity | apply (refusal (next s) 0); left; exact R].
-Qed.
-Lemma follows_grow : forall k, follows (grow refuse k) (grow refuse k).
-Proof.
-  intros k s. unfold grow. destruct (refuse (next s) k || negb (Z.ltb (Z.of_nat k) max_elements)) eqn:R; [|reflexivity].
-  split; [reflexivity|]. apply (refusal (next s) k). apply orb_prop in R as [R|R]; [left; exact R | right].
-  apply negb_true_iff, Z.ltb_ge in R. exact R.
+  intros ds s. unfold acquire. destruct (serve refuse (next s) 0 ds) as [e|] eqn:R; [|reflexivity].
+  split; [reflexivity | exact (refusal _ _ _ _ R)].
 Qed.
 Lemma follows_make_shared : follows (make_shared refuse) (make_shared refuse).
-Proof. apply follows_chain; [apply follows_allocate|]. intros _. apply follows_plain; [|reflexivity]. intros n s. exact I. Qed.
+Proof. apply follows_chain; [apply follows_acquire|]. intros _. apply follows_plain; [|reflexivity]. intros n s. exact I. Qed.
 
 Hint Resolve follows_ret follows_undefined follows_diverge follows_load follows_peek follows_store follows_part follows_anchor
-  follows_allocate follows_grow follows_make_shared : runs.
+  follows_acquire follows_make_shared : runs.
 
 (* One step towards the parts of two runs of the same shape. *)
 Ltac follow_step :=
@@ -118,7 +112,7 @@ Ltac follow_step :=
   | |- forall _, _ => intro
   | |- follows (chain _ _) (chain _ _) => apply follows_chain
   | |- follows (with_cell _ _) (with_cell _ _) => apply follows_cell
-  | |- follows (raise _) (raise _) => apply follows_raise; first [assumption | apply others; discriminate]
+  | |- follows (raise _) (raise _) => apply follows_raise; first [assumption | apply others; reflexivity]
   | |- follows (let _ := ?x in _) _ => cbv zeta
   | |- follows (match ?x with _ => _ end) (match ?x with _ => _ end) => destruct x
   | |- follows (?f ?x) (?f' ?x) => first [solve [eauto 3 with runs] | fail]
@@ -132,7 +126,7 @@ Lemma follows_read : forall r, follows (read r) (read r).
 Proof. intros r. unfold read. follow. Qed.
 Lemma follows_located : forall A r (k k' : place -> exec A), (forall p, follows (k p) (k' p)) -> follows (located r k) (located r k').
 Proof. intros A r k k' K. unfold located. destruct r; [apply follows_cell; exact K | apply K | apply K]. Qed.
-Hint Resolve follows_of_option follows_grow follows_read : runs.
+Hint Resolve follows_of_option follows_read : runs.
 Lemma follows_copy : forall v, follows (copy refuse v) (copy refuse v).
 Proof. intros v. unfold copy. follow. Qed.
 Hint Resolve follows_copy : runs.
@@ -258,6 +252,11 @@ Proof.
   do 2 (apply follows_chain; [apply follows_part | intros]). apply follows_chain; [apply L|].
   intros []; (apply follows_chain; [apply IH | follow]).
 Qed.
+Lemma follows_push_all : forall p xs, follows (push_all refuse p xs) (push_all refuse p xs).
+Proof.
+  intros p xs. induction xs as [|x xs IH]; cbn [push_all]; [follow|]. apply follows_chain; [apply follows_append; intros; follow | intros _; exact IH].
+Qed.
+Hint Resolve follows_push_all : runs.
 Lemma follows_merge : forall less less' a b out, (forall a b, follows (less a b) (less' a b)) ->
   follows (merge refuse less a b out) (merge refuse less' a b out).
 Proof. intros less less' a b out L. unfold merge. follow. apply follows_merged, L. Qed.
@@ -321,7 +320,7 @@ Ltac follow_step :=
   | |- forall _, _ => intro
   | |- follows _ _ _ (chain _ _) (chain _ _) => apply follows_chain
   | |- follows _ _ _ (with_cell _ _) (with_cell _ _) => apply follows_cell
-  | |- follows _ _ _ (raise _) (raise _) => apply follows_raise; first [assumption | match goal with O : forall e, e <> AllocationFailure -> _ |- _ => apply O; discriminate end]
+  | |- follows _ _ _ (raise _) (raise _) => apply follows_raise; first [assumption | match goal with O : forall e, storage_failure e = false -> _ |- _ => apply O; reflexivity end]
   | |- follows _ _ _ (let _ := ?x in _) _ => cbv zeta
   | |- follows _ _ _ (match ?x with _ => _ end) (match ?x with _ => _ end) => destruct x
   | |- follows _ _ _ (?f ?x) (?f' ?x) => first [solve [eauto 3 with runs] | fail]
@@ -329,7 +328,7 @@ Ltac follow_step :=
   end.
 Ltac follow := repeat (cbv beta iota zeta; first [assumption | solve [eauto 2 with runs] | follow_step]).
 #[export] Hint Resolve follows_ret follows_undefined follows_diverge follows_load follows_peek follows_store follows_part
-  follows_anchor follows_allocate follows_make_shared follows_of_option follows_grow follows_read follows_copy follows_obtain
+  follows_anchor follows_acquire follows_make_shared follows_of_option follows_read follows_copy follows_obtain
   follows_initialize follows_into follows_store_converted follows_assign_from follows_truthy follows_integer follows_order_int
   follows_equality follows_binary follows_compound follows_prefix_unary follows_cast follows_pointee follows_subscript
   follows_holds follows_get_if follows_get_alternative follows_position follows_as_map follows_iterator orders_natural

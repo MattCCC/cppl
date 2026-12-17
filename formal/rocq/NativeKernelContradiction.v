@@ -102,7 +102,7 @@ Proof.
   { exists 0, [], [], 0%Z, 0, (S (S (S n))). split; [reflexivity|]. split; [reflexivity|]. split; [lia|]. split; [lia|].
     split; [reflexivity|]. split; [exact tabulates_nil | reflexivity]. }
   intros turns s (i & rs & acc & c & g & m & -> & -> & Hm & Hi & Hc & Ht & Hinc).
-  assert (Z.of_nat i < 4611686018427387904)%Z by (cbn [Datatypes.length] in *; lia).
+  assert (Z.of_nat i < 9223372036854775808)%Z by (cbn [Datatypes.length] in *; lia).
   go. split_if.
   2: { assert (i = S (List.length ms0)) as -> by (cbn [Datatypes.length] in *; lia).
        rewrite firstn_all2 in Hc, Hinc by (cbn [Datatypes.length]; lia).

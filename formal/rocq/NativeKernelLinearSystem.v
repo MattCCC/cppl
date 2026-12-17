@@ -1,7 +1,7 @@
 (* The translation of kernel/src/linear.cpp: fact, refuted, take and arithmetic_system. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia Sorting.Permutation Sorting.Sorted.
 From CppL Require Import Syntax Semantics Normalize Certificate Linear NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
+  NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear NativeKernelLinearConstraints
   NativeKernelLinearTranslation NativeKernelLinearMembers NativeKernelLiteral.
@@ -104,7 +104,7 @@ Definition admitted (P : prop) : Prop :=
   match P with PEq (TInt w s) _ _ => int_ty_ok w s = true | PFalse => True | _ => False end.
 
 Section Entry.
-Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : nat -> nat -> bool).
+Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : platform).
 Hypothesis normal_ok : normalize_refines.
 Hypothesis value_ok : forall r, value_at_level ds L G refuse r.
 Hypothesis truth_ok : truth_refines_at ds L G refuse.
@@ -203,7 +203,7 @@ Ltac type_call type_of_ok ds G L := lazymatch goal with |- wp (kernel _ _ (_ :: 
     | cbv beta; intros ] end.
 
 Section Admission.
-Variables (refuse : nat -> nat -> bool).
+Variables (refuse : platform).
 Hypothesis type_of_ok : type_of_refines.
 
 Lemma admit_at : forall pa pb pc pd ds G P L M n,

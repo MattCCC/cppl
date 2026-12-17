@@ -5,7 +5,7 @@
    far as the goal determines what happens. What it leaves are the decisions
    the code makes on unknown data, and the facts the specification asks for. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
-From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxOperands NativeCxxOrder
   NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelDepth NativeKernelObjects NativeKernelEncoding NativeKernelValues
   Syntax CheckedSubstitution NativeKernelTrees.
 Import ListNotations.
@@ -23,11 +23,11 @@ Proof. intros refuse i args M n P X H. apply wp_enter, H. Qed.
 
 (* The machine operations stay; everything the compiler decides is computed. *)
 Declare Reduction residual := lazy -[
-  kernel ret undefined diverge raise chain catching quiet with_cell spanned destroying allocate grow load peek store part read located
+  kernel ret undefined diverge raise chain catching quiet with_cell spanned destroying acquire load peek store part read located
   copy obtain moved_from initialize into bind_reference store_converted assign_from truthy equality binary compound prefix_unary cast pointee
   subscript holds get_if get_alternative visit_instances map_emplace map_find map_erase map_subscript call_method observe to_string
   make_unique make_shared ordering bit_width limit_max extremum overflowing swap merge repeat for_each elements members_of
-  then_ anchor run_groups select_default switch recursive kernel_layout coerce blank fresh has_type
+  then_ anchor among run_groups select_default switch recursive kernel_layout coerce blank fresh has_type
   field_access member truth dereference arrow index_any call_member finish with_order construct
   VBool VSize enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number].
 
@@ -65,7 +65,7 @@ Ltac enter :=
       let r := residual_body refuse call i args in change (wp r Q E s)
   end.
 (* Arguments that the parameters' types make the same object. *)
-Definition alike (refuse : nat -> nat -> bool) (i : positive) (args args' : list rv) : Prop :=
+Definition alike (refuse : platform) (i : positive) (args args' : list rv) : Prop :=
   forall call, kernel_body refuse call i args = kernel_body refuse call i args'.
 Lemma pure_alike : forall refuse i args args' M n P X, alike refuse i args args' ->
   pure (kernel refuse i args') M n P X -> pure (kernel refuse i args) M n P X.
@@ -244,7 +244,7 @@ Definition refers (M : heap) (v : value) (r : rv) : Prop := exists q, r = RLoc q
 Definition computes {A} (o : option A) (enc : A -> value) (R : A -> Prop) (r : rv) : Prop :=
   exists a, o = Some a /\ r = RVal (enc a) /\ R a.
 Definition overflows {A} (o : option A) (e : exception_kind) : Prop :=
-  e = AllocationFailure \/ e = SubstitutionFailure /\ o = None.
+  only_allocation e \/ e = SubstitutionFailure /\ o = None.
 
 (* Specifications of kernel functions, found by the number of the function. *)
 Create HintDb kernel_specs discriminated.
@@ -275,7 +275,7 @@ Ltac known_tac :=
 (* Conversions and constructions of objects computed on their shape, with the
    parts that are unknown trees or numbers left alone. *)
 Declare Reduction objects := lazy -[
-  ret undefined enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number diverge raise chain allocate grow load peek store part copy obtain moved_from located with_cell of_option
+  ret undefined enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number diverge raise chain acquire load peek store part copy obtain moved_from located with_cell of_option
   enc_type_node enc_term_node enc_prop_node enc_certificate_node enc_evid_node enc_row
   Z.of_nat Z.to_nat Z.pow Z.leb Z.ltb Z.eqb Nat.leb Nat.ltb Nat.eqb negb andb orb Z.add Z.mul Z.sub Z.opp Z.quot Z.rem Z.modulo Z.div Z.land Z.lor Z.lxor Z.shiftl Z.shiftr
   convert in_kind map List.length List.app firstn skipn String.append String.length VBool VSize kernel].
@@ -361,7 +361,25 @@ Create HintDb copies.
 #[export] Hint Extern 2 (term_fits _) => fits_tac : copies.
 #[export] Hint Extern 2 (prop_fits _) => fits_tac : copies.
 #[export] Hint Extern 2 (every _ _) => fits_tac : copies.
-Ltac copying_tac := first [reflexivity | solve [eauto with copies]].
+(* A copy of a tree whose constructor is in sight. *)
+Ltac copying_tree :=
+  lazymatch goal with
+  | |- copying (VObj _ [(_, enc_type_node (NativeTypeAdmission.encode_native_type ?T))]) = _ => change (copying (enc_ty T) = CopyOk)
+  | |- copying (VObj _ [(_, enc_term_node (native_of_term ?t))]) = _ => change (copying (enc_of_term t) = CopyOk)
+  | |- copying (VObj _ [(_, enc_prop_node (native_of_prop ?P))]) = _ => change (copying (enc_of_prop P) = CopyOk)
+  | E : enc_of_term ?t = ?v |- copying ?v = _ => rewrite <- E
+  end; solve [eauto with copies].
+(* A braced list of objects, and an object built in place. *)
+Ltac copying_deep :=
+  lazymatch goal with
+  | |- copying (VVec _ []) = _ => reflexivity
+  | |- copying (VVec _ (_ :: _)) = _ => apply copies_cons; copying_one
+  | |- copying (VAlt _ _) = _ => apply copies_alternative; copying_one
+  | |- copying (VObj _ [(_, VUniq (Some ?v))]) = _ => change (copying (box v) = CopyOk); apply copies_box; [reflexivity | copying_one]
+  | |- copying (VObj _ _) = _ => apply copies_object; repeat (apply copies_field; [copying_one | ]); apply copies_nil
+  end
+with copying_one := first [reflexivity | solve [eauto with copies] | copying_tree | copying_deep].
+Ltac copying_tac := copying_one.
 Ltac leave :=
   match goal with |- returns _ _ _ _ _ => unfold returns; cbn [memory next]; split; [reflexivity | split; [lia | ]] end.
 
@@ -466,6 +484,37 @@ Ltac switch_tac m v Q E s :=
             repeat match goal with |- context [Z.eqb c ?k] => let b := eval vm_compute in (Z.eqb c k) in change (Z.eqb c k) with b end; cbv iota
           | repeat match goal with |- context [Z.eqb z ?k] => destruct (Z.eqb_spec z k); cbv iota end ]
   end.
+(* The exception of an operation without storage, whichever it is. *)
+(* The catch clauses for kernel errors do not intercept a storage failure. *)
+Ltac uncaught_storage :=
+  match goal with H : only_allocation ?x |- match (if match ?x with _ => _ end then _ else _) with _ => _ end =>
+    destruct x; try discriminate H; cbv iota
+  end.
+Ltac failing := let x := fresh "x" in let X := fresh "X" in intros x X.
+Ltac whole_value_tac :=
+  unfold whole_value;
+  first [reflexivity | lazymatch goal with |- context [copying ?v] =>
+    let C := fresh "C" in assert (C : copying v = CopyOk) by copying_tac; rewrite C; reflexivity end].
+(* What an operand tried alone gave does not name a moved object. *)
+Ltac readable_tac :=
+  cbn [readable whole_at memory];
+  first [ reflexivity
+        | unfold whole_at; match goal with |- context [fetch ?M ?p] =>
+            let v := fresh "v" in let F := fresh "F" in
+            evar (v : value); assert (F : fetch M p = Some v) by (subst v; fetch_tac); rewrite F; subst v; clear F end;
+          whole_value_tac
+        | whole_value_tac ].
+(* A store without the objects an operand spends. *)
+Ltac without_tac :=
+  cbn [memory]; repeat (eapply without_one; [assign_tac |]); cbn [without]; rewrite ?update_update; reflexivity.
+(* Operands in any order: each that may be the first, alone; then one after the
+   other. *)
+Ltac beside :=
+  apply wp_among;
+  [ cbv beta iota zeta delta [trials trials_after all_spent joined kind spent all_alone];
+    repeat lazymatch goal with |- _ /\ _ => split | |- True => exact I end;
+    cbv beta iota zeta delta [alone watched act spent places_named]
+  | cbv beta iota zeta delta [in_turn spread watched act kind spent places_named] ].
 Ltac gives_here := match goal with H : gives _ ?r _ |- gives _ ?r _ => exact H end.
 (* A swap within one vector keeps both element places usable until the
    second write. This follows from the equal roots of the two places. *)
@@ -490,6 +539,12 @@ Ltac step :=
         let q := eval cbn [root version path List.app] in q in change (wp (f q v) Q E s)
     | chain (ret _) _ => apply wp_chain_ret; cbv beta iota
     | chain (elements _) _ => fail
+    | among _ _ _ _ => beside
+    | store_now => apply wp_store_now; cbn [memory]; cbv beta iota
+    | steady [] _ => apply wp_steady_here; [reflexivity | cbv beta iota]
+    | steady _ _ => eapply wp_steady; [without_tac | without_tac | cbv beta iota]
+    | take_away _ => eapply wp_take_away; [without_tac | cbn [next]; cbv beta iota]
+    | read_whole _ => apply wp_read_whole; [solve [readable_tac] | cbv beta iota]
     | chain _ _ => apply wp_chain_later; let K := fresh "K" in let HK := fresh "HK" in intros K HK
     | ret _ => apply wp_ret; cbv beta iota
     | raise _ => apply wp_raise; cbv beta iota
@@ -498,15 +553,15 @@ Ltac step :=
     | catching _ _ => apply wp_catching
     | quiet _ => apply wp_quiet
     | with_cell _ _ => apply wp_cell; cbv beta
-    | allocate _ => apply wp_allocate; cbv beta
-    | grow _ _ => apply wp_grow; [let G := fresh "G" in intros G; lazymatch type of G with (Z.of_nat ?m < _)%Z => change (fits_size m) in G end; rewrite ?length_map in G | ]; cbv beta
+    | acquire _ [Append _ _] => apply wp_append_room; [let G := fresh "G" in intros G; lazymatch type of G with (Z.of_nat ?m < _)%Z => change (fits_size m) in G end; rewrite ?length_map in G | failing ]; cbv beta
+    | acquire _ _ => apply wp_acquire; [| failing]; cbv beta
     | load _ => eapply wp_load; [cbn [memory]; fetch_tac | first [reflexivity | assumption] | cbv beta iota]
     | peek _ => eapply wp_peek; [cbn [memory]; fetch_tac | cbv beta iota]
     | store _ _ _ => try term_store; repeat match goal with |- context [moved_from ?v] => let x := eval cbn [moved_from Pos.eqb is_scalar] in (moved_from v) in lazymatch x with moved_from _ => fail | _ => change (moved_from v) with x end end; eapply wp_store; [assign_tac | rewrite ?update_update; cbv beta iota]
     | copy _ ?v =>
         lazymatch eval lazy in (is_scalar v) with
         | true => change (wp (ret v) Q E s); apply wp_ret; cbv beta iota
-        | _ => apply wp_copy; [copying_tac | | |]; cbv beta iota
+        | _ => apply wp_copy; [copying_tac | | | failing]; cbv beta iota
         end
     | read (RVal _) => open m Q E s
     | read (RLoc _) => open m Q E s
@@ -517,7 +572,7 @@ Ltac step :=
     | read ?r => is_var r; eapply wp_read; [gives_here | cbn [memory]; extends_tac | reflexivity | cbv beta iota]
     | obtain _ ?r => is_var r;
         first [ eapply wp_obtain_scalar; [gives_here | cbn [memory]; extends_tac | reflexivity | reflexivity | cbv beta iota]
-              | eapply wp_obtain; [gives_here | extends_tac | reflexivity | copying_tac | | |]; cbv beta iota ]
+              | eapply wp_obtain; [gives_here | extends_tac | reflexivity | copying_tac | | | failing]; cbv beta iota ]
     | truth _ _ (RVal (VBool _)) => apply wp_truth_bool; cbv beta iota
     | truthy (VBool _) => apply wp_truthy_bool; cbv beta iota
     | binary ?r ?op (VSize ?x) ?y => change (wp (binary r op (VInt (KU 64) (Z.of_nat x)) y) Q E s); rewrite ?length_map
@@ -601,6 +656,7 @@ Ltac step :=
   | |- pure _ _ _ _ _ => unfold pure
   | |- popping _ _ _ _ => cbn [popping memory next]; split; [reflexivity|]
   | |- ?a = ?a /\ _ => split; [reflexivity|]
+  | |- True => exact I
   | |- returns _ _ only_allocation _ _ => solve [leave; first [reflexivity | assumption]]
   | H : ?r = RVal _ |- context [?r] => is_var r; subst r
   | |- _ => progress cbv beta iota
@@ -619,7 +675,7 @@ Ltac bind :=
   | |- pure (chain (into _ _ _ ?r) _) ?M ?n _ _ =>
       unfold pure; apply wp_chain; apply wp_chain;
       first [ eapply wp_obtain_scalar; [gives_here | cbn [memory]; extends_tac | reflexivity | reflexivity |]
-            | eapply wp_obtain; [gives_here | extends_tac | reflexivity | copying_tac | | |] ];
+            | eapply wp_obtain; [gives_here | extends_tac | reflexivity | copying_tac | | | failing] ];
       cbv beta; repeat lazymatch goal with |- wp (with_cell _ _) _ _ _ => fail | |- _ => step end;
       lazymatch goal with
       | |- wp (with_cell _ _) (returns ?M ?n _) (returns ?M ?n _) (State ?M ?n') =>
@@ -670,15 +726,15 @@ Ltac run := repeat (go; try (split_if; try (exfalso; congruence))).
 (* A copy that may have taken storage or not, followed as one path: `run`
    follows two, which is twice as many for every copy. *)
 Lemma wp_copy_once : forall refuse v (Q : state -> value -> Prop) (E : state -> exception_kind -> Prop) M n,
-  copying v = CopyOk -> (forall m, n <= m -> Q (State M m) v) -> (forall m, n <= m -> E (State M m) AllocationFailure) ->
+  copying v = CopyOk -> (forall m, n <= m -> Q (State M m) v) -> (forall m x, n <= m -> only_allocation x -> E (State M m) x) ->
   wp (copy refuse v) Q E (State M n).
-Proof. intros refuse v Q E M n C HQ HE. apply wp_copy; [exact C | apply HQ | apply HQ | apply HE]; lia. Qed.
+Proof. intros refuse v Q E M n C HQ HE. apply wp_copy; [exact C | apply HQ | apply HQ | intros x X; apply HE]; first [exact X | lia]. Qed.
 Ltac copy_once :=
   lazymatch goal with |- wp (copy _ ?v) _ _ _ =>
     lazymatch eval lazy in (is_scalar v) with
     | true => fail
     | _ => let m := fresh "m" in let L := fresh "L" in
-           apply wp_copy_once; [copying_tac | |]; intros m L; cbv beta iota
+           apply wp_copy_once; [copying_tac | intros m L | let x := fresh "x" in let X := fresh "X" in intros m x L X]; cbv beta iota
     end end.
 Ltac run_once := repeat (repeat first [copy_once | step]; try (split_if; try (exfalso; congruence))).
 Ltac booleans :=
@@ -760,7 +816,7 @@ Ltac known_bounds :=
   | H : every _ [_; _] |- _ => open_fact H
   | H : every _ [_] |- _ => open_fact H
   | H : fits_index ?x |- _ => bounded x 4294967296%Z H
-  | H : fits_size ?x |- _ => bounded x 4611686018427387904%Z H
+  | H : fits_size ?x |- _ => bounded x 9223372036854775808%Z H
   | H : fits_width ?x |- _ => bounded x 65536%Z H
   | H : fits_byte ?x |- _ => bounded x 256%Z H
   end.

@@ -1,7 +1,7 @@
 (* FrameBuffer::reserve and push_back from their source, and the representation they keep. *)
 From Stdlib Require Import ZArith List String Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
-  NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxHeap NativeCxxHeapLogic
+  NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxHeap NativeCxxHeapLogic
   NativeKernelFrameBuffer NativeKernelFrameBufferAppend.
 Import ListNotations.
 Local Open Scope exec_scope.
@@ -18,7 +18,7 @@ Local Open Scope exec_scope.
 #[local] Arguments catching : simpl never.
 #[local] Arguments with_cell : simpl never.
 #[local] Arguments NativeCxxMachine.repeat : simpl never.
-#[local] Arguments allocate : simpl never.
+#[local] Arguments acquire : simpl never.
 #[local] Arguments new_cell : simpl never.
 #[local] Arguments free_cell : simpl never.
 #[local] Arguments heap_run : simpl never.
@@ -95,7 +95,7 @@ Theorem frame_reserve_spec : forall refuse t width M n a data xs cap r k,
      (fun s v => v = RVal VUnit /\ n <= next s /\
         (k <= cap /\ memory s = M \/
          cap < k /\ (Z.of_nat k <= max_frame width)%Z /\ exists b', n <= b' < next s /\ memory s = moved_to t M a data b' xs k))
-     (fun s e => n <= next s /\ memory s = M /\ e = AllocationFailure) (State M n).
+     (fun s e => n <= next s /\ memory s = M /\ only_allocation e) (State M n).
 Proof.
   intros refuse t width M n a data xs cap r k W H B G Wk.
   destruct (holds_word _ _ _ _ _ _ _ W H) as [W1 [W2 [W3 W4]]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
@@ -109,8 +109,8 @@ Proof.
   - member_call. cbn.
     eapply wp_mono; [exact (frame_allocate_spec refuse t width ((n, Cell 0 (VSize k)) :: M) (S n) a (RLoc (at_cell n)) k W
         ltac:(apply below_cons; [eapply below_later; [exact B | lia] | lia]) ltac:(lia) ltac:(cbn; apply fetch_top) Wk) | |
-      intros [M3 n3] e [Hm3 [Hn3 ->]]; cbn in Hm3, Hn3; subst M3; cbn;
-      split; [reflexivity|]; split; [lia|]; split; reflexivity].
+      intros [M3 n3] e [Hm3 [Hn3 Ae]]; cbn in Hm3, Hn3; subst M3; cbn;
+      split; [reflexivity|]; split; [lia|]; split; [reflexivity | exact Ae]].
     intros [M3 n3] v [Mk [Hn3 [b' [Hb1 [Hb2 [Hm3 ->]]]]]]. cbn in Hn3, Hb1, Hb2, Hm3. subst M3. go.
     member_call. cbn.
     eapply wp_mono; [eapply (frame_relocate_spec refuse t width _ _ a data xs cap (at_cell n3) (at_cell n) b' 0
@@ -232,7 +232,7 @@ Corollary frame_reserve_keeps : forall refuse t width M n a data xs cap r k,
   sizeof_ok width -> holds t width M a data xs cap -> below n M -> gives M r (VSize k) -> word k ->
   wp (frame_run refuse t width fb_reserve [RLoc (at_cell a); r])
      (fun s v => v = RVal VUnit /\ exists data' cap', holds t width (memory s) a data' xs cap' /\ k <= cap')
-     (fun s e => memory s = M /\ e = AllocationFailure) (State M n).
+     (fun s e => memory s = M /\ only_allocation e) (State M n).
 Proof.
   intros refuse t width M n a data xs cap r k W H B G Wk.
   eapply wp_mono; [exact (frame_reserve_spec refuse t width M n a data xs cap r k W H B G Wk) | |].

@@ -110,11 +110,11 @@ Qed.
 
 #[local] Opaque min_int max_int.
 Section Conversion_of.
-Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : nat -> nat -> bool).
+Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : NativeCxxPlatform.platform).
 Hypothesis type_ok : type_of_refines.
 
 Lemma conversion_level : forall r, beneath (value_at_level ds L G refuse) r -> conversion_at_level ds L G refuse r.
-Proof.
+Proof using type_ok.
   intros r Vok N n c0 St a i b w s x B C0 BA A Ap Fi Li Bb Abb Ok Fx.
   change (wp (kernel refuse (here "Builder::define_conversion" 0) (RLoc (at_cell c0) :: [a; b]))
     (ends_well ds L G N n c0 r RUnit (fun v St' =>
@@ -171,6 +171,7 @@ Proof.
   assert (V1 : forall l, l0 <= l -> Linear.define_conversion (signature_of ds) (body_of ds) G (S (max_term_depth L)) (S l) St i w s x =
       Some (converted S1 i w s x fw fs ex)) by (intros l Hl'; apply conversion_model; [exact ET | apply Vx; exact Hl']).
   pose proof (proj1 Hx) as Ir.
+  Optimize Proof.
   destruct (type_kind _ _ Okf) as [(Wf & Sf & Uf & Kf)|(Wf & Zf & Uf & Kf)], (type_kind _ _ Ok) as [(Ww & Sw & Uw & Kw)|(Ww & Zw & Uw & Kw)].
   all: try (pose proof (machine_value_bounds fw fs Wf) as (Bf1 & Bf2)); try (pose proof (machine_value_bounds w s Ww) as (Bw1 & Bw2)).
   all: do 2 (define_run; rewrite ?(convert_index i Fi), ?(index_mod i Fi)).
@@ -220,8 +221,10 @@ Proof.
     eapply wp_pure; [eapply (floor_divide_spec _ _ _ x (2 ^ Z.of_nat w));
       [below_tac | gives_tac | gives_tac | unfold fits_wide; lia | unfold fits_wide; lia | lia | unfold fits_wide; lia | unfold fits_wide; lia]
       | result_tac; shapes | intros; raised].
-  2, 3: floored w (max_int w s - min_int fw fs)%Z; define_run; try solve [raised]; try solve [numerals; lia];
-    floored w (max_int fw fs - min_int w s)%Z; define_run; try solve [raised]; try solve [errs]; try solve [numerals; lia].
+  Optimize Proof. Optimize Heap.
+  2, 3: floored w (max_int w s - min_int fw fs)%Z; define_run; try solve [raised]; try solve [numerals; lia].
+  Optimize Proof.
+  2, 3: floored w (max_int fw fs - min_int w s)%Z; define_run; try solve [raised]; try solve [errs]; try solve [numerals; lia].
   all: try solve [raised]. all: try solve [errs].
   all: assert (Fk : fits_index (List.length (svars S1))) by (unfold fits_index; numerals; lia).
   all: remember (mkV RWrap w s (Prim OConvert w s [x]) ex) as v0 eqn:Ev0.
@@ -234,7 +237,8 @@ Proof.
       set (CONT := cont);
       assert (Kn : builder_at (update c0 (Cell g2 CONT) N) c0 ds L G r (with_var S1 v0)) by
         (assert (P3 := Kb1 g2 _ _ _ _ _ _ _ P1); rewrite (enc_vars_snoc S1 hints1 v0 _ Hl1), <- Ev1 in P3; subst v0; exact P3);
-      clearbody CONT; clear P1 BA1 Kb1 Ps1; renew end end.
+      clear P1 BA1 Kb1 Ps1; keep_state end end.
+  Optimize Proof.
   all: pushed v0.
   all: assert (Cv : convert (KU 32) (Z.of_nat (List.length vars1)) = Z.of_nat (List.length (svars S1))) by (rewrite Nv; apply convert_index; exact Fk).
   all: rewrite ?Cv; remember (List.length (svars S1)) as k eqn:Ek.
@@ -245,6 +249,16 @@ Proof.
   all: define_run; try solve [raised]; try solve [numerals; lia]; fold_rows.
   all: do 2 (loop_run; rewrite ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; cbv iota); loop_run; try solve [raised].
   all: change (- 2 ^ Z.of_nat w)%Z with (- modulus w)%Z; rewrite ?(convert_wide _ Fm2), ?(wide_wrap (- modulus w)) by exact Fm2; rewrite ?insert_terms, ?insert_last.
+  Optimize Proof.
+  all: repeat (apply NativeCxxOrder.wp_steady_here;
+    [cbn [memory]; rewrite ?(convert_index _ Fi), ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; reflexivity |
+     cbv beta iota; loop_run; rewrite ?(convert_index _ Fi), ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; cbv iota]).
+  all: value_run. all: try solve [raised].
+  all: do 2 (rewrite ?Cv; loop_run; rewrite ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; cbv iota).
+  all: loop_run. all: try solve [raised].
+  all: change (- 2 ^ Z.of_nat w)%Z with (- modulus w)%Z; rewrite ?(convert_wide _ Fm2), ?(wide_wrap (- modulus w)) by exact Fm2; rewrite ?insert_terms, ?insert_last.
+  all: clearbody currentN; clear CONT.
+  Optimize Proof.
   all: lazymatch goal with Kn : builder_at _ _ _ _ _ _ ?S2 |- _ => equated i Fi S2 (eplus ex k (- modulus w)) (rx ++ [(k, (- modulus w)%Z)])%list kx X1 Rf2 Kfx end.
   all: called. all: try solve [raised]. all: try solve [value_run; errs].
   all: concluded; subst v0 k; apply converted_wrapped; [assumption | first [left; assumption | right; lia]].

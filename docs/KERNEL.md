@@ -1658,9 +1658,13 @@ links; each is listed with what checks it.
    for every admitted call (`callable`), that the run ends well
    (`native_kernel_refinement`): an acceptance publishes exactly the goal given
    and the mathematical checker accepts it; the caller's goal and evidence are
-   unchanged; the only exception that may escape is a refused allocation, and
-   only when the allocator refused one; no run reaches undefined behaviour or
-   terminates abnormally. `native_kernel_terminates` states that every call
+   unchanged. A storage exception must preserve the caller's memory. A
+   `bad_alloc` requires a valid request refused by the allocator. A
+   `length_error` or `bad_array_new_length` requires a request beyond the
+   corresponding limit, with the count and limit recorded. The witness
+   `length-failure-reached` formats a rejection on a model platform whose
+   string limit is 15. No run may reach undefined behaviour or terminate
+   abnormally. `native_kernel_terminates` states that every call
    ends at some depth and keeps its outcome at every larger one.
 5. **Composition with the model.** `refinement_suffices` is proved: the
    refinement implies `native_kernel_soundness`, that what the native kernel

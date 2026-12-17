@@ -2,7 +2,7 @@
    the second deeper and calling functions that follow those the first calls,
    follow one another. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
-From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxOperands NativeCxxSemantics
   NativeCxxInduction NativeCxxDepth NativeCxxEquations.
 Import ListNotations.
 Local Open Scope exec_scope.
@@ -32,7 +32,7 @@ with clean_stmt (s : stmt) : bool :=
   | SFor f c e a => clean_stmt f && clean_expr c && clean_expr e && clean_stmt a
   | SForRange _ _ e a => clean_expr e && clean_stmt a
   | SSwitch e gs => clean_expr e && forallb (fun g => clean_stmt (snd g)) gs
-  | SThrow (Some (EBraced (TyName c _) [])) => match exception_named c with AllocationFailure => false | _ => true end
+  | SThrow (Some (EBraced (TyName c _) [])) => negb (storage_failure (exception_named c))
   | STry a hs => clean_stmt a && forallb (fun h => clean_stmt (snd h)) hs
   | _ => true
   end
@@ -48,10 +48,10 @@ Definition clean_function (N : names) (f : func) : bool :=
 
 Section Program.
 
-Variable refuse : nat -> nat -> bool.
+Variable refuse : platform.
 Variable allowed : exception_kind -> Prop.
-Hypothesis refusal : forall n k, refuse n k = true \/ (max_elements <= Z.of_nat k)%Z -> allowed AllocationFailure.
-Hypothesis others : forall e, e <> AllocationFailure -> allowed e.
+Hypothesis refusal : forall op i ds e, serve refuse op i ds = Some e -> allowed e.
+Hypothesis others : forall e, storage_failure e = false -> allowed e.
 Variables near far : nat.
 Hypothesis nearer : near <= far.
 Variable N : names.
@@ -264,21 +264,109 @@ Lemma same_declared_type : forall sc env env' t i, same_names env env' ->
   declared_type N global T sc env t i = declared_type N global T sc env' t i.
 Proof. intros sc env env' t i H. unfold declared_type. destruct t, i; try reflexivity. rewrite (same_static_type e sc env env' H). reflexivity. Qed.
 
+(* Operands, each evaluated as before. *)
+Definition same_operand (u u' : operand) : Prop :=
+  kind u = kind u' /\ follows allowed near far (act u) (act u') /\ Forall2 (follows allowed near far) (spent u) (spent u').
+Definition same_operands : list operand -> list operand -> Prop := Forall2 same_operand.
+Definition same_trials : list (list (exec rv) * operand) -> list (list (exec rv) * operand) -> Prop :=
+  Forall2 (fun u u' => Forall2 (follows allowed near far) (fst u) (fst u') /\ same_operand (snd u) (snd u')).
+Lemma same_joined : forall X (P : X -> X -> Prop) xs xs' ys ys', Forall2 P xs xs' -> Forall2 P ys ys' -> Forall2 P (joined xs ys) (joined xs' ys').
+Proof. intros X P xs xs' ys ys' F G. induction F; [exact G | constructor; assumption]. Qed.
+Lemma same_spent : forall us us', same_operands us us' -> Forall2 (follows allowed near far) (all_spent us) (all_spent us').
+Proof.
+  intros us us' S. induction S as [|u u' us us' (_ & _ & X) S IH]; [constructor|]. cbn [all_spent]. apply same_joined; assumption.
+Qed.
+Lemma same_trials_after : forall o us us', same_operands us us' -> forall b b' a, Forall2 (follows allowed near far) b b' ->
+  same_trials (trials_after o b a us) (trials_after o b' a us').
+Proof.
+  intros o us us' S. induction S as [|u u' us us' U S IH]; intros b b' a B; [constructor|]. cbn [trials_after]. cbv zeta.
+  pose proof U as (E & _ & X). rewrite <- E. apply same_joined; [|apply IH, same_joined; assumption].
+  assert (V : Forall2 (follows allowed near far) (joined b (if o then [] else all_spent us)) (joined b' (if o then [] else all_spent us'))).
+  { apply same_joined; [exact B | destruct o; [constructor | apply same_spent, S]]. }
+  assert (O1 : forall l l', Forall2 (follows allowed near far) l l' -> same_trials [(l, u)] [(l', u')])
+    by (intros l l' L; constructor; [split; [exact L | exact U] | constructor]).
+  destruct V as [|x x' l l' X' V]; destruct (kind u); try (constructor; fail);
+    try (destruct a; [destruct o|]; try (constructor; fail)); apply O1; constructor; assumption.
+Qed.
+Lemma same_concerned : forall us us', same_operands us us' -> concerned us = concerned us' /\ changing us = changing us'.
+Proof.
+  intros us us' S. induction S as [|u u' us us' (E & _ & X) S [IH IH']]; [split; reflexivity|]. cbn [concerned changing].
+  rewrite <- E, IH, IH'. split; [reflexivity|]. destruct X; reflexivity.
+Qed.
+Lemma same_interfere : forall us us', same_operands us us' -> interfere us = interfere us'.
+Proof. intros us us' S. unfold interfere. destruct (same_concerned _ _ S) as [-> ->]. reflexivity. Qed.
+Lemma follows_places_named : forall ms ms', Forall2 (follows allowed near far) ms ms' ->
+  follows allowed near far (places_named ms) (places_named ms').
+Proof.
+  intros ms ms' F. induction F as [|m m' ms ms' M F IH]; [apply follows_ret|]. cbn [places_named]. apply follows_chain; [exact M|].
+  intros r. destruct r; [apply follows_undefined | |]; (apply follows_chain; [exact IH | intros; apply follows_ret]).
+Qed.
+Lemma follows_store_now : follows allowed near far store_now store_now.
+Proof. intros s. reflexivity. Qed.
+Lemma follows_steady : forall ps M, follows allowed near far (steady ps M) (steady ps M).
+Proof.
+  intros ps M s. unfold steady. destruct (without ps M); [|reflexivity]. destruct (without ps (memory s)); [|reflexivity].
+  destruct (heap_same _ _); reflexivity.
+Qed.
+Lemma follows_take_away : forall ps, follows allowed near far (take_away ps) (take_away ps).
+Proof. intros ps s. unfold take_away. destruct (without ps (memory s)); reflexivity. Qed.
+Lemma follows_read_whole : forall r, follows allowed near far (read_whole r) (read_whole r).
+Proof. intros r s. unfold read_whole. destruct (readable _ r); reflexivity. Qed.
+Lemma follows_watched : forall u u', same_operand u u' -> follows allowed near far (watched u) (watched u').
+Proof.
+  intros u u' (_ & M & X). unfold watched. apply follows_chain; [apply follows_store_now|]. intros M0.
+  apply follows_chain; [exact M|]. intros r. apply follows_chain; [apply follows_places_named, X|]. intros ps.
+  apply follows_chain; [apply follows_steady | intros _; apply follows_ret].
+Qed.
+Lemma follows_alone : forall ms ms' u u', Forall2 (follows allowed near far) ms ms' -> same_operand u u' ->
+  follows allowed near far (alone ms u) (alone ms' u').
+Proof.
+  intros ms ms' u u' F M. unfold alone. pose proof (follows_places_named _ _ F) as P.
+  destruct F; [apply follows_chain; [apply follows_watched, M | intros _; apply follows_ret]|].
+  apply follows_chain; [exact P|]. intros ps. apply follows_chain; [apply follows_take_away|]. intros _.
+  apply follows_chain; [apply follows_watched, M | intros r; apply follows_read_whole].
+Qed.
+Lemma same_trials_nth : forall us us' n, same_trials us us' -> match nth_error us n, nth_error us' n with
+  | Some u, Some u' => Forall2 (follows allowed near far) (fst u) (fst u') /\ same_operand (snd u) (snd u')
+  | None, None => True | _, _ => False end.
+Proof. intros us us' n S. revert n. induction S as [|u u' us us' U S IH]; intros [|n]; cbn [nth_error]; [exact I | exact I | exact U | apply IH]. Qed.
+Lemma follows_tried : forall A us us' (k k' : exec A), same_trials us us' -> follows allowed near far k k' ->
+  follows allowed near far (tried refuse us k) (tried refuse us' k').
+Proof.
+  intros A us us' k k' S K s. unfold tried. pose proof (same_trials_nth _ _ (turn refuse (next s)) S) as X.
+  destruct (nth_error us _) as [[ms m]|], (nth_error us' _) as [[ms' m']|]; try contradiction; [|exact (K s)].
+  destruct X as [F M]. cbn [fst snd] in F, M. pose proof (follows_alone _ _ _ _ F M s) as L.
+  destruct (alone ms m near s) as [[t r|t e| |]|]; [rewrite L; exact (K s) | destruct L as [L Y]; rewrite L; split; [reflexivity | exact Y]
+    | rewrite L; reflexivity | rewrite L; reflexivity | exact I].
+Qed.
+Lemma follows_in_turn : forall A c us us' (k k' : list rv -> exec A), same_operands us us' -> (forall rs, follows allowed near far (k rs) (k' rs)) ->
+  follows allowed near far (in_turn c us k) (in_turn c us' k').
+Proof.
+  intros A c us us' k k' S. revert k k'. induction S as [|u u' us us' U S IH]; intros k k' K; cbn [in_turn]; [apply K|].
+  pose proof U as (E & X & _). rewrite <- E.
+  apply follows_chain; [destruct c; [destruct (kind u)|]; try exact X; apply follows_watched, U | intros r; apply IH; intros rs; apply K].
+Qed.
+Lemma follows_spread : forall A (us us' : list operand) (k k' : list rv -> exec A) rs, same_operands us us' ->
+  (forall rs, follows allowed near far (k rs) (k' rs)) -> follows allowed near far (spread us k rs) (spread us' k' rs).
+Proof.
+  intros A us us' k k' rs S. revert k k' rs. induction S as [|u u' us us' U S IH]; intros k k' [|r rs] K; cbn [spread];
+    [apply K | apply follows_undefined | apply follows_undefined | apply IH; intros qs; apply K].
+Qed.
+Lemma follows_among : forall A o us us' (k k' : list rv -> exec A), same_operands us us' ->
+  (forall rs, follows allowed near far (k rs) (k' rs)) -> follows allowed near far (among refuse o us k) (among refuse o us' k').
+Proof.
+  intros A o us us' k k' S K. unfold among. apply follows_tried;
+    [apply same_trials_after; [exact S | constructor] | apply follows_in_turn; assumption].
+Qed.
+Lemma follows_operands : forall A o us us' (k k' : list rv -> exec A), same_operands us us' ->
+  (forall rs, follows allowed near far (k rs) (k' rs)) -> follows allowed near far (operands refuse o us k) (operands refuse o us' k').
+Proof.
+  intros A o us us' k k' S K. unfold operands. rewrite <- (same_interfere _ _ S). destruct (interfere us); [|apply follows_in_turn; assumption].
+  apply follows_among; [exact S|].
+  intros rs. apply follows_spread; assumption.
+Qed.
+
 (* Argument lists. *)
-Lemma follows_arguments : forall A (ev ev' : expr -> exec rv) (skip skip' : expr -> bool) es (k k' : list rv -> exec A),
-  Forall (fun e => follows allowed near far (ev e) (ev' e)) es -> (forall e : expr, skip e = skip' e) -> (forall rs, follows allowed near far (k rs) (k' rs)) ->
-  follows allowed near far (arguments ev skip es k) (arguments ev' skip' es k').
-Proof.
-  intros A ev ev' skip skip' es k k' F D. revert k k'. induction F as [|e es He F IH]; intros k k' K; cbn [arguments]; [apply K|].
-  rewrite <- D. destruct (skip e); [apply IH, K|]. apply follows_chain; [exact He|]. intros r. apply IH. intros rs. apply K.
-Qed.
-Lemma follows_plain_arguments : forall A (ev ev' : expr -> exec rv) es (k k' : list rv -> exec A),
-  Forall (fun e => follows allowed near far (ev e) (ev' e)) es -> (forall rs, follows allowed near far (k rs) (k' rs)) ->
-  follows allowed near far (plain_arguments ev es k) (plain_arguments ev' es k').
-Proof.
-  intros A ev ev' es k k' F. revert k k'. induction F as [|e es He F IH]; intros k k' K; cbn [plain_arguments]; [apply K|].
-  apply follows_chain; [exact He|]. intros r. apply IH. intros rs. apply K.
-Qed.
 Lemma follows_argument_list : forall (ev ev' : expr -> exec rv) es, Forall (fun e => follows allowed near far (ev e) (ev' e)) es ->
   follows allowed near far (argument_list refuse ev es) (argument_list refuse ev' es).
 Proof.
@@ -316,6 +404,33 @@ Lemma all_evaluate : forall es sc env env', Forall evaluates es -> forallb clean
 Proof.
   intros es sc env env' F. induction F as [|e es He F IH]; intros C SE; [constructor|]. cbn [forallb] in C. apply andb_prop in C as [C1 C2].
   constructor; [apply He; assumption | apply IH; assumption].
+Qed.
+Lemma follows_object_named : forall e sc env env', same_names env env' ->
+  follows allowed near far (object_named N global T sc env e) (object_named N global T sc env' e).
+Proof.
+  induction e; intros sc env env' SE; cbn [object_named]; try apply follows_undefined; [apply follows_variable, SE|].
+  apply follows_chain; [apply IHe, SE|]. intros r. destruct (intern N _); follow.
+Qed.
+Lemma operand_follows : forall e sc env env' m m', same_names env env' -> follows allowed near far m m' ->
+  same_operand (operand_of N global T sc env e m) (operand_of N global T sc env' e m').
+Proof.
+  intros e sc env env' m m' SE M. split; [reflexivity|]. split; [exact M|]. cbn [operand_of spent].
+  induction (moved_names e) as [|x xs IH]; constructor; [apply follows_object_named, SE | exact IH].
+Qed.
+Lemma roles_follow : forall es sc env env', Forall evaluates es -> forallb clean_expr es = true -> same_names env env' ->
+  same_operands (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval call sc env e)) es)
+    (roles_in (drops_self env') (fun e => operand_of N global T sc env' e (eval call' sc env' e)) es).
+Proof.
+  intros es sc env env' F. induction F as [|e es He F IH]; intros C SE; [constructor|]. cbn [forallb] in C. apply andb_prop in C as [C1 C2].
+  cbn [roles_in]. rewrite <- (same_drops env env' e SE). destruct (drops_self env e); [apply IH; assumption|].
+  constructor; [apply operand_follows; [exact SE | apply He; assumption] | apply IH; assumption].
+Qed.
+Lemma initial_roles_follow : forall es sc env env', Forall evaluates es -> forallb clean_expr es = true -> same_names env env' ->
+  same_operands (initial_roles (fun e => operand_of N global T sc env e (eval call sc env e)) es)
+    (initial_roles (fun e => operand_of N global T sc env' e (eval call' sc env' e)) es).
+Proof.
+  intros es sc env env' F. induction F as [|e es He F IH]; intros C SE; [constructor|]. cbn [forallb] in C. apply andb_prop in C as [C1 C2].
+  cbn [initial_roles]. constructor; [apply operand_follows; [exact SE | apply He; assumption] | apply IH; assumption].
 Qed.
 Lemma all_expressions : forall es, Forall expression es -> Forall evaluates es.
 Proof. intros es F. eapply Forall_impl; [|exact F]. intros e H. apply H. Qed.
@@ -374,8 +489,9 @@ Lemma call_follows : forall f es, expression f -> Forall expression es -> evalua
 Proof.
   intros f es [Hf [_ Ff]] He. begin_expression.
   assert (Args : forall k k' : list rv -> exec rv, (forall rs, follows allowed near far (k rs) (k' rs)) ->
-    follows allowed near far (arguments (eval call sc env) (drops_self env) es k) (arguments (eval call' sc env') (drops_self env') es k')).
-  { intros k k' K. apply follows_arguments; [exact (all_evaluate _ sc env env' (all_expressions _ He) C1 SE) | intros e; apply same_drops, SE | exact K]. }
+    follows allowed near far (operands refuse false (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval call sc env e)) es) k)
+      (operands refuse false (roles_in (drops_self env') (fun e => operand_of N global T sc env' e (eval call' sc env' e)) es) k')).
+  { intros k k' K. apply follows_operands; [exact (roles_follow es sc env env' (all_expressions _ He) C1 SE) | exact K]. }
   destruct f as [| | | | | |x targs|o m|o m| | | | | | | | | | | | |i|o through c i]; try exact (follows_undefined _ _ _ _).
   - rewrite !eval_call. look_up SE; no_rule; [apply Args, A|].
     destruct (String.eqb x "std::visit"); [apply visit_follows; assumption|].
@@ -458,7 +574,7 @@ Proof.
   intros [e|]; begin_statement.
   - destruct e as [| | | | | | | | | | |c es| | | | | | | | | | |]; try exact (follows_undefined _ _ _ _).
     destruct c; try exact (follows_undefined _ _ _ _). destruct es; [|exact (follows_undefined _ _ _ _)].
-    apply follows_raise, others. intros E. cbn [clean_stmt] in C. rewrite E in C. discriminate C.
+    apply follows_raise, others. cbn [clean_stmt] in C. apply negb_true_iff in C. exact C.
   - change (follows allowed near far (match current with Some e => raise e | None => undefined end : exec control) (match current with Some e => raise e | None => undefined end : exec control)).
     destruct current; [apply follows_raise, HO; reflexivity | apply follows_undefined].
 Qed.
@@ -486,7 +602,7 @@ Proof.
   apply syntax_induction.
   - intros z s. simple_form. apply follows_chain; [auto with runs | follow].
   - intros b. simple_form. apply follows_ret.
-  - intros s. simple_form. apply follows_ret.
+  - intros s. simple_form. apply follows_chain; [apply (follows_acquire refuse allowed refusal) | intros _; apply follows_ret].
   - intros z. simple_form. apply follows_ret.
   - simple_form. apply follows_ret.
   - simple_form. change (follows allowed near far
@@ -500,11 +616,17 @@ Proof.
   - intros a b Ha Hb. simple_form. rewrite !eval_index. pieces.
   - intros f es Hf He. split; [exact (call_follows f es Hf He) | split; [exact I | exact (all_expressions es He)]].
   - intros t es He. simple_form. rewrite !eval_braced. destruct (resolved N sc t); [|apply follows_undefined].
-    apply follows_arguments; [exact (all_evaluate _ sc env env' (all_expressions _ He) C SE) | intros e; apply same_drops, SE | intros rs; pieces].
+    apply follows_operands; [exact (roles_follow es sc env env' (all_expressions _ He) C SE) | intros rs; pieces].
   - intros es He. simple_form. rewrite !eval_list. apply follows_chain; [|follow].
     apply follows_argument_list. exact (all_evaluate _ sc env env' (all_expressions _ He) C SE).
   - intros o a Ha. simple_form. rewrite !eval_unary. pieces.
-  - intros o a b Ha Hb. simple_form. rewrite !eval_binary. pieces.
+  - intros o a b Ha Hb. simple_form. rewrite !eval_binary. cbv zeta.
+    assert (S : same_operands [operand_of N global T sc env a (eval call sc env a); operand_of N global T sc env b (eval call sc env b)]
+                  [operand_of N global T sc env' a (eval call' sc env' a); operand_of N global T sc env' b (eval call' sc env' b)]).
+    { constructor; [apply operand_follows; [exact SE | apply (proj1 Ha); assumption]|].
+      constructor; [apply operand_follows; [exact SE | apply (proj1 Hb); assumption] | constructor]. }
+    rewrite <- (same_interfere _ _ S).
+    destruct o; cbv iota; try (destruct (interfere _); [apply follows_operands; [exact S | intros [|r [|q [|r' rs]]]]|]); pieces.
   - intros a b Ha Hb. simple_form. rewrite !eval_assign. pieces.
   - intros o a b Ha Hb. simple_form. rewrite !eval_compound. pieces.
   - intros c a b Hc Ha Hb. split; [exact (conditional_follows c a b Hc Ha Hb) | split; exact I].
@@ -549,9 +671,9 @@ Proof.
     destruct (aggregate T t 0); follow.
   - intros e He. split; [|exact He]. intros C sc env env' t SE. apply follows_chain; [apply He; assumption | auto with runs].
   - intros es He. split; [|exact (all_expressions es He)]. intros C sc env env' t SE.
-    apply (follows_plain_arguments value (eval call sc env) (eval call' sc env')); [exact (all_evaluate _ sc env env' (all_expressions _ He) C SE) | auto with runs].
+    apply (follows_operands value); [exact (initial_roles_follow es sc env env' (all_expressions _ He) C SE) | auto with runs].
   - intros es He. split; [|exact I]. intros C sc env env' t SE.
-    apply (follows_plain_arguments value (eval call sc env) (eval call' sc env')); [exact (all_evaluate _ sc env env' (all_expressions _ He) C SE) | auto with runs].
+    apply (follows_operands value); [exact (initial_roles_follow es sc env env' (all_expressions _ He) C SE) | auto with runs].
   - intros e [He _]. split; [|exact He]. intros C sc env env' k k' SE K.
     apply follows_chain; [apply He; assumption|]. intros r. apply follows_chain; [auto with runs | intros b; apply K, SE].
   - intros t x e [He _]. split; [|exact I]. intros C sc env env' k k' SE K.
@@ -634,6 +756,10 @@ End Program.
   follows_library_function follows_finish follows_returned : runs.
 Ltac code_step :=
   lazymatch goal with
+  | |- follows _ _ _ (among _ _ _ _) _ =>
+    apply follows_among; [unfold same_operands | intros ?]
+  | |- Forall2 _ _ _ => constructor
+  | |- same_operand _ _ _ _ _ => unfold same_operand; cbn [kind act spent]; split; [reflexivity|split]
   | |- follows _ _ _ (bind_reference _ _ _ _ _) _ => apply follows_reference; [assumption | assumption | intros ?]
   | |- follows _ _ _ (then_ _ _) _ => apply follows_then
   | |- follows _ _ _ (for_each _ _) _ => apply follows_for_each; intros ?

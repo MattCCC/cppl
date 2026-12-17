@@ -11,7 +11,7 @@
    what a place reads there, as facts `fetch M p = Some v` about the store M
    the code started in, which hold in every store that extends M. *)
 From Stdlib Require Import ZArith List String Bool Arith Lia.
-From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxMachine.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine.
 Import ListNotations.
 Local Open Scope exec_scope.
 
@@ -47,7 +47,6 @@ Proof.
     rewrite R by lia. apply R'. lia.
   - exists (Raised t e). split; [|exact H]. exists n. intros d L. unfold chain. rewrite R by exact L. reflexivity.
 Qed.
-
 (* Swapping two objects in one vector must not invalidate the second operand
    before its write. A saved place into the old storage is stale afterwards. *)
 Lemma swap_vector_objects : forall c x y d,
@@ -264,29 +263,35 @@ Proof.
 Qed.
 
 (* Allocation and copies. *)
-Lemma wp_allocate : forall refuse (Q : state -> unit -> Prop) (E : state -> exception_kind -> Prop) M n,
-  Q (State M (S n)) tt -> E (State M (S n)) AllocationFailure -> wp (allocate refuse) Q E (State M n).
+(* The exceptions of a library operation that gets no storage. *)
+Definition only_allocation (e : exception_kind) : Prop := storage_failure e = true.
+Lemma wp_acquire_held : forall refuse ds (Q : state -> unit -> Prop) (E : state -> exception_kind -> Prop) M n,
+  (Forall (held refuse) ds -> Q (State M (S n)) tt) -> (forall x, only_allocation x -> E (State M (S n)) x) ->
+  wp (acquire refuse ds) Q E (State M n).
 Proof.
-  intros refuse Q E M n HQ HE. destruct (refuse n 0) eqn:R.
-  - apply (wp_now_raises _ _ (State M (S n)) AllocationFailure); [|exact HE]. intros d. unfold allocate. cbn [memory next]. rewrite R. reflexivity.
-  - apply (wp_now _ _ (State M (S n)) tt); [|exact HQ]. intros d. unfold allocate. cbn [memory next]. rewrite R. reflexivity.
+  intros refuse ds Q E M n HQ HE. destruct (serve refuse n 0 ds) as [e|] eqn:R.
+  - apply (wp_now_raises _ _ (State M (S n)) e); [|exact (HE e (serve_kind _ _ _ _ _ R))].
+    intros d. unfold acquire. cbn [memory next]. rewrite R. reflexivity.
+  - apply (wp_now _ _ (State M (S n)) tt); [|exact (HQ (serve_held _ _ _ _ R))].
+    intros d. unfold acquire. cbn [memory next]. rewrite R. reflexivity.
 Qed.
-Lemma wp_grow : forall refuse m (Q : state -> unit -> Prop) (E : state -> exception_kind -> Prop) M n,
-  ((Z.of_nat m < 2 ^ 62)%Z -> Q (State M (S n)) tt) -> E (State M (S n)) AllocationFailure ->
-  wp (grow refuse m) Q E (State M n).
+Lemma wp_acquire : forall refuse ds (Q : state -> unit -> Prop) (E : state -> exception_kind -> Prop) M n,
+  Q (State M (S n)) tt -> (forall x, only_allocation x -> E (State M (S n)) x) -> wp (acquire refuse ds) Q E (State M n).
+Proof. intros refuse ds Q E M n HQ. apply wp_acquire_held. intros _. exact HQ. Qed.
+(* A vector that got one more element is no longer than a distance. *)
+Lemma wp_append_room : forall refuse t m (Q : state -> unit -> Prop) (E : state -> exception_kind -> Prop) M n,
+  ((Z.of_nat m < 2 ^ 63)%Z -> Q (State M (S n)) tt) -> (forall x, only_allocation x -> E (State M (S n)) x) ->
+  wp (acquire refuse [Append t m]) Q E (State M n).
 Proof.
-  intros refuse m Q E M n HQ HE. destruct (refuse n m || negb (Z.ltb (Z.of_nat m) max_elements)) eqn:R.
-  - apply (wp_now_raises _ _ (State M (S n)) AllocationFailure); [|exact HE]. intros d. unfold grow. cbn [memory next]. rewrite R. reflexivity.
-  - apply (wp_now _ _ (State M (S n)) tt); [intros d; unfold grow; cbn [memory next]; rewrite R; reflexivity|].
-    apply HQ. apply orb_false_elim in R as [_ R]. apply negb_false_iff, Z.ltb_lt in R. unfold max_elements in R.
-    change (2 ^ 62)%Z with 4611686018427387904%Z. lia.
+  intros refuse t m Q E M n HQ. apply wp_acquire_held. intros H. apply HQ. apply Forall_inv in H. cbn [held] in H.
+  apply existing_distance in H. unfold difference_max, size_bits in H. change (2 ^ 63)%Z with (2 ^ (64 - 1))%Z. lia.
 Qed.
 Lemma wp_copy : forall refuse v (Q : state -> value -> Prop) (E : state -> exception_kind -> Prop) M n,
-  copying v = CopyOk -> Q (State M n) v -> Q (State M (S n)) v -> E (State M (S n)) AllocationFailure ->
+  copying v = CopyOk -> Q (State M n) v -> Q (State M (S n)) v -> (forall x, only_allocation x -> E (State M (S n)) x) ->
   wp (copy refuse v) Q E (State M n).
 Proof.
   intros refuse v Q E M n C H0 H1 HE. unfold copy. rewrite C. destruct (owns_storage v); [|returns_by H0].
-  apply wp_chain, wp_allocate; [returns_by H1 | exact HE].
+  apply wp_chain, wp_acquire; [returns_by H1 | exact HE].
 Qed.
 
 (* Loops. I k holds at every test of the condition that at most k more turns
@@ -357,7 +362,6 @@ Definition returns {A} (M : heap) (n : nat) (P : A -> Prop) : state -> A -> Prop
   fun t a => memory t = M /\ n <= next t /\ P a.
 Definition pure {A} (m : exec A) (M : heap) (n : nat) (P : A -> Prop) (X : exception_kind -> Prop) : Prop :=
   wp m (returns M n P) (returns M n X) (State M n).
-Definition only_allocation (e : exception_kind) : Prop := e = AllocationFailure.
 Definition nothing (_ : exception_kind) : Prop := False.
 
 Lemma wp_pure : forall A (m : exec A) M n P X (Q : state -> A -> Prop) (E : state -> exception_kind -> Prop),
@@ -628,7 +632,7 @@ Proof.
 Qed.
 Lemma wp_obtain : forall M refuse r v (Q : state -> value -> Prop) (E : state -> exception_kind -> Prop) N n,
   gives M r v -> extends M N -> proper v = true -> copying v = CopyOk ->
-  Q (State N n) v -> Q (State N (S n)) v -> E (State N (S n)) AllocationFailure ->
+  Q (State N n) v -> Q (State N (S n)) v -> (forall x, only_allocation x -> E (State N (S n)) x) ->
   wp (obtain refuse r) Q E (State N n).
 Proof.
   intros M refuse [w|p|p] v Q E N n G X P C H0 H1 HE; cbn in G; [subst; returns_by H0 | | contradiction].

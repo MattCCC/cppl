@@ -1,7 +1,7 @@
 (* Builder::variable: the variable of a product of factors, made where there is none. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia Sorting.Permutation Sorting.Sorted.
 From CppL Require Import Syntax Semantics Normalize Certificate Linear LinearFuel NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
+  NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelCells NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear NativeKernelLinearValues
   NativeKernelLinearRanges NativeKernelLinearConstraints NativeKernelLinearTranslation NativeKernelLinearMembers.
@@ -39,7 +39,7 @@ Lemma sign_number_same : forall s s', sign_number s = sign_number s' -> s = s'.
 Proof. intros [|] [|] H; try reflexivity; discriminate H. Qed.
 
 Section Variables_of.
-Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : nat -> nat -> bool).
+Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : platform).
 Hypothesis compare_ok : compare_refines.
 Hypothesis render_ok : render_factors_refines.
 
@@ -53,10 +53,10 @@ Proof.
   enter. unfold located. cbv beta iota.
   eapply (member_reference ds L G refuse); [exact B | exact C0 | exact BA | exact A | exact Ap | reflexivity | reflexivity |].
   intros M1 m1 p1 B1 C1 L1 W1 BA1 R1 F1.
-  eapply (member_terms ds L G refuse); [exact B1 | exact C1 | exact BA1 | exact (gives_terms_away _ _ _ _ _ W1 Abb Bb) | exact Nf | exact Abb |].
+  eapply (member_terms ds L G refuse); [exact B1 | exact C1 | exact BA1 | exact (gives_terms_away _ _ _ _ _ W1 Abb Bb) | exact Nf | exact Ff | exact Abb |].
   intros M2 m2 p2 B2 C2 L2 W2 BA2 R2 F2. apply W2 in F1; [|exact R1]. clear M1 m1 B1 C1 L1 W1 W2 BA1 L2 a b A Ap Bb Abb BA N n B C0.
   eapply (member_scope ds L G refuse); [reflexivity | exact B2 | exact C2 | exact BA2 | apply refuses_text |].
-  assert (Lfn : (Z.of_nat (List.length fs) < 4611686018427387904)%Z) by exact Lf.
+  assert (Lfn : (Z.of_nat (List.length fs) < 9223372036854775808)%Z) by exact Lf.
   intros r' M0 M m p Er Mv B0 C0 Lm W BA. specialize (Cok r' Er). specialize (Dok r' Er). subst r. apply W in F1; [|exact R1]. apply W in F2; [|exact R2].
   clear M2 m2 B2 C2 BA2 Lm W.
   destruct (builder_at_parts ds L G _ _ _ _ BA) as (g & pc & pl & lv & hints & vt & xt & dt & rt & Lk & Ps & Kb).
@@ -101,7 +101,7 @@ Proof.
     2: solve [builder_run; first [errs | raised]].
     builder_run.
     destruct k as [vi | lw ls lv0 | cd cts | po pw ps pts | pD pi pu | eD eu ex | fF fb | fo fT fts].
-    all: try (cbn [term_fits] in F; destruct F as (Fpw & Fpl & Fpt); assert (Lpl : (Z.of_nat (List.length pts) < 4611686018427387904)%Z) by exact Fpl).
+    all: try (cbn [term_fits] in F; destruct F as (Fpw & Fpl & Fpt); assert (Lpl : (Z.of_nat (List.length pts) < 9223372036854775808)%Z) by exact Fpl).
     all: builder_run.
     Ltac model_new := intros [|l'] Hl'; [lia|]; erewrite variable_new_model by eassumption; cbv zeta.
     (* No definition. *)

@@ -23,7 +23,7 @@ Local Open Scope exec_scope.
 #[local] Arguments catching : simpl never.
 #[local] Arguments with_cell : simpl never.
 #[local] Arguments NativeCxxMachine.repeat : simpl never.
-#[local] Arguments allocate : simpl never.
+#[local] Arguments acquire : simpl never.
 #[local] Arguments new_cell : simpl never.
 #[local] Arguments free_cell : simpl never.
 #[local] Arguments heap_run : simpl never.
@@ -51,7 +51,7 @@ Local Open Scope exec_scope.
 #[local] Arguments rebalanced : simpl never.
 #[local] Arguments erased : simpl never.
 
-Definition remove_ok (refuse : nat -> nat -> bool) (tk tv : rty) (less : precedes) (dom : value -> Prop)
+Definition remove_ok (refuse : NativeCxxPlatform.platform) (tk tv : rty) (less : precedes) (dom : value -> Prop)
     (ltb : value -> value -> bool) (t : tree) : Prop := forall M n cq gq cc pre post f p kq x,
   strict_weak dom less ltb ->
   lookup cq M = Some (Cell gq (holder cc pre post f (owner_of t))) -> apart f pre ->
@@ -62,7 +62,7 @@ Definition remove_ok (refuse : nat -> nat -> bool) (tk tv : rty) (less : precede
      (erased ltb x M cq gq cc pre post f p t n) (fun _ _ => False) (State M n).
 
 (* The same for the keys x with C x. *)
-Definition remove_case (refuse : nat -> nat -> bool) (tk tv : rty) (less : precedes) (dom : value -> Prop)
+Definition remove_case (refuse : NativeCxxPlatform.platform) (tk tv : rty) (less : precedes) (dom : value -> Prop)
     (ltb : value -> value -> bool) (t : tree) (C : value -> Prop) : Prop := forall M n cq gq cc pre post f p kq x,
   C x ->
   strict_weak dom less ltb ->

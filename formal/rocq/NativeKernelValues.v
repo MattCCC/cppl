@@ -177,6 +177,8 @@ Proof. intros i v H. exact H. Qed.
 Definition is_pointer (v : value) : bool := match v with VPtr _ => true | _ => false end.
 Lemma copies_box : forall v, is_pointer v = false -> copying v = CopyOk -> copying (box v) = CopyOk.
 Proof. intros v N H. unfold box. apply copies_object, copies_field; [destruct v; try exact H; discriminate | reflexivity]. Qed.
+Lemma copies_cons : forall t v vs, copying v = CopyOk -> copying (VVec t vs) = CopyOk -> copying (VVec t (v :: vs)) = CopyOk.
+Proof. intros t v vs H K. rewrite copying_vector in *. cbn [copying_all]. rewrite H. exact K. Qed.
 Lemma copies_vector : forall A (enc : A -> value) (P : A -> Prop) t l,
   Forall (fun a => P a -> copying (enc a) = CopyOk) l -> every P l -> copying (VVec t (map enc l)) = CopyOk.
 Proof.

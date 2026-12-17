@@ -2,7 +2,7 @@
    read as a polynomial of its type, under the caller's step budget. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
+  NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelPolynomials NativeKernelSizes NativeKernelDescriptions NativeKernelArithmetic
   NativeKernelCells.
@@ -142,7 +142,7 @@ Proof.
   destruct (Z.eqb_spec x 0); [contradiction|]. destruct k as [|t k]; [contradiction|]. rewrite ins_at_slot. reflexivity.
 Qed.
 Section Accumulate.
-Variables (refuse : nat -> nat -> bool) (w : nat) (s : bool) (L : core_limits).
+Variables (refuse : platform) (w : nat) (s : bool) (L : core_limits).
 Hypotheses (S : int_ty_ok w s = true) (W : fits_width w) (Lf : limits_fit L).
 
 (* What a member leaves of the store when it changes the Work in the cell c. *)
@@ -181,6 +181,8 @@ Proof.
       destruct (I m Hm) as [[-> Ny]|Hm']; [repeat split; assumption | exact (Ep m Hm')]. }
   numerals. enter. repeat bind. unfold enc_reader, enc_work, enc_terms, enc_factors in *. reader_run.
   all: try (match goal with |- only_changes _ _ _ _ /\ _ => split; [first [apply Keep | apply New]; lia | first [assumption | reflexivity]] end).
+  (* A refused copy leaves the store as it was. *)
+  all: try (match goal with |- forall _ _, _ <= _ -> only_allocation _ -> _ => intros ? ? ? ?; split; [reflexivity | split; [apply Keep; cbn [next]; lia | assumption]] end).
   all: try (match goal with |- _ \/ (only_changes _ _ _ _ /\ (exists e, RVal (VExp _ _ false _) = _ /\ _)) =>
          right; split; [first [apply Keep | apply New]; cbn [next]; lia | eexists; split; [reflexivity | do 2 eexists; split; [|reflexivity]; lia]] end).
   all: try (exfalso; rewrite ?length_map, ?length_replace_at, ?length_insert_at in * by lia; first [lia | congruence]).
@@ -213,7 +215,7 @@ Proof.
     + intros m' Hm. destruct (Mj _ _ Hm) as [->|Hm']; [left; split; [reflexivity | exact D] | right; exact Hm'].
     + rewrite length_replace_at by exact Lj. unfold fits_size. numerals.
       match goal with Z : (Z.of_nat (List.length (replace_at _ _ _)) <= _)%Z |- _ => rewrite length_replace_at in Z by exact Lj end. lia.
-  Unshelve. exact 0.
+  Unshelve. all: exact 0.
 Qed.
 
 (* What a member leaves of the store when it only counts steps in the cell q. *)
@@ -235,6 +237,7 @@ Proof.
   assert (Same : M = update q (Cell 0 (VInt (KU 64) z)) M) by (symmetry; apply update_self; exact Lq).
   unfold fits_word in *. numerals. enter. repeat bind. unfold enc_reader in *. reader_run.
   all: split; [eexists; split; [|split; [first [exact Same | reflexivity] | cbn [next]; lia]]; unfold fits_word; numerals; lia |].
+  all: try (match goal with |- only_allocation _ => first [assumption | reflexivity] end).
   - right. eexists. split; [reflexivity | do 2 eexists; split; [|reflexivity]; lia].
   - right. eexists. split; [reflexivity | do 2 eexists; split; [|reflexivity]; lia].
   - left. reflexivity.
