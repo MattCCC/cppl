@@ -77,7 +77,8 @@ verified unsigned handled(unsigned value)
             throw std::out_of_range("large");
         }
     } catch (const NotFound&) {
-        return 2u;
+        // Building the message can throw before the intended exception exists.
+        return 1u;
     } catch (const std::logic_error&) {
         return 1u;
     } catch (const std::bad_alloc&) {
