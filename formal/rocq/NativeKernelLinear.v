@@ -896,15 +896,18 @@ Definition operands (l : nat) (St : Linear.state) (x y : term) (w : nat) (s : bo
   end.
 Definition enc_optional_expression (o : option (list (nat * Z) * Z)) : value :=
   VOpt (RClass C_Expression) (option_map (fun e => enc_expression (fst e) (snd e)) o).
+Definition unbounded_result (St : Linear.state) (o : op) (w : nat) (s : bool) (x y : term)
+    (v : value) (St' : Linear.state) : Prop :=
+  exists ex ey o', v = enc_optional_expression o' /\ eventually (fun l => operands l St x y w s) (St', (ex, ey)) /\
+    match o' with
+    | Some (rows, k) => exists e, Linear.exact o ex ey = Some e /\ expr_equiv rows k e /\ rows_fit rows /\ fits_wide k
+    | None => Linear.exact o ex ey = None
+    end.
 Definition unbounded_refines_at (refuse : platform) : Prop := forall N n c0 r St b o w s x y,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> is_fits o = true ->
   gives N b (enc_prim o w s [x; y]) -> apart c0 b -> int_ty_ok w s = true -> term_fits x -> term_fits y ->
-  member_call_at refuse (here "Builder::unbounded" 0) [b] N n c0 r (ROpt (RClass C_Expression)) (fun v St' =>
-    exists ex ey o', v = enc_optional_expression o' /\ eventually (fun l => operands l St x y w s) (St', (ex, ey)) /\
-      match o' with
-      | Some (rows, k) => exists e, Linear.exact o ex ey = Some e /\ expr_equiv rows k e /\ rows_fit rows /\ fits_wide k
-      | None => Linear.exact o ex ey = None
-      end).
+  member_call_at refuse (here "Builder::unbounded" 0) [b] N n c0 r (ROpt (RClass C_Expression))
+    (unbounded_result St o w s x y).
 Definition unbounded_refines : Prop := forall refuse, unbounded_refines_at refuse.
 Definition product_always_fits_refines_at (refuse : platform) : Prop := forall N n c0 r St b o w s x y,
   below n N -> c0 < n -> builder_at N c0 ds L G r St ->
