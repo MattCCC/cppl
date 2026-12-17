@@ -4,6 +4,6 @@ inline pure unsigned scaled_oblong(unsigned k, unsigned m) {
     return k * m * (m + 1u) + 1u;
 }
 
-law constant_from_steps(unsigned k, unsigned n)
+law constant_from_steps(unsigned k, unsigned n, unsigned other)
     expects (forall (unsigned m) { scaled_oblong(k, m + 1u) == scaled_oblong(k, m) })
-    proves (scaled_oblong(k, n) == scaled_oblong(k, 0u));
+    proves (scaled_oblong(k, n) == scaled_oblong(k, other * other));
