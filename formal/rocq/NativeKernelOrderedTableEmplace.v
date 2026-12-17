@@ -126,7 +126,7 @@ Definition unplaced (dom : value -> Prop) (ltb : value -> value -> bool) (M M1 :
 (* try_emplace(key, args...): map_emplace on the rows. *)
 Theorem table_try_emplace_spec : forall refuse tk tv less, steady less -> forall M n a t dom ltb kq rk x rs xv M1 M2,
   strict_weak dom less ltb -> table_holds dom ltb M a t -> below n M -> (Z.of_nat (List.length (rows t)) < 2 ^ 62)%Z ->
-  dom x -> (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 -> settled kernel_layout tk x ->
+  dom x -> (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 -> key_ready tk x ->
   made tv rs xv M1 M2 -> (forall c, In c (source rk :: sources rs) -> ~ In c (a :: cells t)) ->
   wp (table_run refuse tk tv less tb_try_emplace (RLoc (at_cell a) :: rk :: rs))
      (emplaced dom ltb less M M2 a t x xv n) (unplaced dom ltb M M1 a t rk x rs xv) (State M n).
@@ -175,7 +175,7 @@ Qed.
 (* emplace(key, value): try_emplace with the one element argument. *)
 Theorem table_emplace_spec : forall refuse tk tv less, steady less -> forall M n a t dom ltb kq rk x vq rv xv M1 M2,
   strict_weak dom less ltb -> table_holds dom ltb M a t -> below n M -> (Z.of_nat (List.length (rows t)) < 2 ^ 62)%Z ->
-  dom x -> (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 -> settled kernel_layout tk x ->
+  dom x -> (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 -> key_ready tk x ->
   (rv = RLoc vq \/ rv = RMove vq) -> made tv [rv] xv M1 M2 -> (forall c, In c (source rk :: sources [rv]) -> ~ In c (a :: cells t)) ->
   wp (table_run refuse tk tv less tb_emplace [RLoc (at_cell a); rk; rv])
      (emplaced dom ltb less M M2 a t x xv n) (unplaced dom ltb M M1 a t rk x [rv] xv) (State M n).
@@ -223,7 +223,7 @@ Proof.
   eapply wp_mono;
     [ eapply (insert_spec refuse tk tv less dom ltb St t M n a g s_table [] [] s_root None kq (RLoc kq) x [] xv M M);
       [ exact SW | exact L | constructor | exact Nt | exact ND | exact B0 | exact Hs | exact Av | lia | exact Dr | exact Dx
-      | left; reflexivity | exact Fk | split; [exact Fk | split; [exact Ck | reflexivity]] | exact Sk | split; [exact Bv | reflexivity]
+      | left; reflexivity | exact Fk | split; [exact Fk | split; [exact Ck | reflexivity]] | exact (copyable_key_ready _ _ Ck Sk) | split; [exact Bv | reflexivity]
       | intros c [<-|[]]; exact Away ]
     | intros [M3 n3] r3 Post | intros [M3 n3] e3 Exc ].
   2: cbn [memory] in Exc |- *; split; [| destruct Exc as [Exc | [_ []]]; left; exact Exc];
