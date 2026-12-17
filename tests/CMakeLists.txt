@@ -951,6 +951,8 @@ cppl_add_script_test(e2e_floating_selections e2e/floating_selections.sh)
 cppl_add_script_test(negative_floating_selections negative/floating_selections.sh)
 cppl_add_script_test(e2e_floating_equalities e2e/floating_equalities.sh)
 cppl_add_script_test(negative_floating_equalities negative/floating_equalities.sh)
+cppl_add_script_test(e2e_floating_comparisons e2e/floating_comparisons.sh)
+cppl_add_script_test(negative_floating_comparisons negative/floating_comparisons.sh)
 cppl_add_script_test(e2e_floating_orders e2e/floating_orders.sh)
 cppl_add_script_test(negative_floating_orders negative/floating_orders.sh)
 cppl_add_script_test(e2e_numeric_functions e2e/numeric_functions.sh)
@@ -1085,6 +1087,8 @@ cppl_add_script_test(e2e_nonlinear_arithmetic e2e/nonlinear_arithmetic.sh)
 cppl_add_script_test(negative_nonlinear_arithmetic negative/nonlinear_arithmetic.sh)
 # Bounds through a quotient by an unknown divisor, by the kernel's integer
 # lemma table, and values a loop invariant states as a table (RFC 0033).
+cppl_add_script_test(e2e_unsigned_quotients e2e/unsigned_quotients.sh)
+cppl_add_script_test(negative_unsigned_quotients negative/unsigned_quotients.sh)
 cppl_add_script_test(e2e_quotient_bounds e2e/quotient_bounds.sh)
 cppl_add_script_test(negative_quotient_bounds negative/quotient_bounds.sh)
 # Folds and pack expansions, read as C++ expands them in each specialization

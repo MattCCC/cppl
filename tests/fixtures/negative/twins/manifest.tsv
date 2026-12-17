@@ -59,6 +59,7 @@ twin	equivalence/refinements.cpp	negative/twins/equivalence_refinements.cpp	erro
 twin	equivalence/rewritten_proof.cpp	negative/twins/equivalence_rewritten_proof.cpp	error \[kernel-rejection\]: proof 'identity_at_zero_holds' does not establish law 'identity_at_zero'	-	-
 twin	floating_equalities.cpp	negative/twins/floating_equalities.cpp	verified function 'replaced' does not satisfy its contract	-	-ffp-contract=off
 covered	floating_forms.cpp	negative/floating_forms.cpp	negative/floating_forms.sh	-	-
+covered	floating_comparisons.cpp	negative/floating_comparisons.cpp	negative/floating_comparisons.sh	-	-
 covered	floating_orders.cpp	negative/floating_orders.cpp	negative/floating_orders.sh	-	-
 covered	floating_selections.cpp	negative/floating_selections.cpp	negative/floating_selections.sh	-	-
 covered	floating_values.cpp	negative/floating_claims.cpp	negative/floating_values.sh	-	-
@@ -289,6 +290,7 @@ twin	thrown_objects.cpp	negative/twins/thrown_objects.cpp	error \[(kernel-reject
 covered	exception_handlers.cpp	negative/exception_handlers.cpp	negative/exception_handlers.sh	-	-
 covered	function_try_blocks.cpp	negative/function_try_blocks_claims.cpp	negative/exception_handlers.sh	-	-
 covered	optional_struct_payloads.cpp	negative/optional_payload_unguarded.cpp	negative/sum_type_operations.sh	-	-
+covered	unsigned_quotients.cpp	negative/unsigned_quotients.cpp	negative/unsigned_quotients.sh	-	-
 covered	quotient_bounds.cpp	negative/quotient_off_by_one_guard.cpp	negative/quotient_bounds.sh	-	-
 twin	settled_refutation.cpp	negative/twins/settled_refutation.cpp	error \[proof-failure\]: verified function 'weight' does not satisfy its contract	-	-
 twin	decided_selections.cpp	negative/twins/decided_selections.cpp	error \[kernel-rejection\]: return path 'fits path 6' does not satisfy its contract	-	-
