@@ -193,6 +193,10 @@ Definition obtain (r : rv) : exec value :=
   | RMove p => v <- load p ; if is_scalar v then ret v else store false p (moved_from v) ;; ret v
   end.
 
+(* A span parameter may view a temporary vector until the call returns. *)
+Definition spanned {A} (r : rv) (k : rv -> exec A) : exec A :=
+  match r with RVal (VVec _ _ as w) => with_cell w (fun q => k (RLoc q)) | _ => k r end.
+
 (* Types of values, by the outermost constructor. *)
 Definition has_type (t : rty) (v : value) : bool :=
   match t, v with

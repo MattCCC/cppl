@@ -565,10 +565,7 @@ Definition declare {A} (sc : scope) (t : cty) (x : string) (r : rv) (env : envir
       else
         let bind r := v <- into refuse layout u r ; with_cell v (fun p => k ((x, BObj u p) :: env)%list) in
         (* A span over a temporary vector: the vector lives as long as the span. *)
-        match u, r with
-        | RSpan, RVal (VVec _ _ as w) => with_cell w (fun q => bind (RLoc q))
-        | _, _ => bind r
-        end
+        match u with RSpan => spanned r bind | _ => bind r end
   end.
 Fixpoint bind_names {A} (xs : list string) (ps : list place) (env : environment)
     (k : environment -> exec A) : exec A :=

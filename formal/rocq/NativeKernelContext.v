@@ -424,6 +424,7 @@ Definition impl_rest (refuse : nat -> nat -> bool) : rv -> rv -> rv -> place -> 
   ltac:(let b := constr:(fun (x : rv) (y : place) (z w v : rv) =>
           kernel_body refuse (kernel refuse) (context_function "type_of_impl" 0) [x; RLoc y; z; w; v]) in
         let r := eval residual in b in
+        let r := eval cbv beta iota delta [spanned] in r in
         lazymatch r with
         | fun x y z w v => bind_reference _ _ _ x (fun p => chain (into _ _ RSpan (RLoc y)) (fun v0 => with_cell v0 (fun p0 => @?K z w v p p0))) =>
             exact K
