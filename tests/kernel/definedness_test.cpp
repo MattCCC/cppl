@@ -800,6 +800,26 @@ CPPL_TEST(every_machine_assignment_satisfies_what_the_kernel_states_of_conversio
     }
 }
 
+// SPEC: EQ-010
+CPPL_TEST(quotient_and_remainder_share_one_set_of_division_constraints) {
+    const auto check = [](const k::IntType& type, const k::Term& divisor, std::size_t branches) {
+        const std::vector<k::Type> locals{k::Type{type}, k::Type{type}};
+        const auto quotient = prim(k::PrimOp::Quotient, type, {var(1), divisor});
+        const auto remainder = prim(k::PrimOp::Remainder, type, {var(1), divisor});
+        const auto q = equals(type, quotient, lit(type, 2));
+        const auto r = equals(type, remainder, lit(type, 1));
+        for (const auto& pair : {std::vector{q, r}, std::vector{r, q}}) {
+            const auto system = k::arithmetic_system({}, pair, k::Proposition::falsity(), {}, locals);
+            CPPL_CHECK(system.has_value());
+            CPPL_CHECK_EQ(system->disjunctions.size(), branches);
+        }
+    };
+    check(kI8, lit(kI8, -3), 2);
+    check(kI8, var(0), 4);
+    check(kU8, lit(kU8, 3), 0);
+    check(kU8, var(0), 1);
+}
+
 // The check above is not vacuous: a fact false of the assignment it extends is
 // reported, whether it states a wrong remainder or a representability that
 // fails.

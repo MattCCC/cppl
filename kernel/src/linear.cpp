@@ -640,36 +640,6 @@ class Builder {
         const bool is_signed = type.signedness == Signedness::Signed;
         Expression remainder;
         remainder.terms.emplace(*rest, Wide{1});
-        // Either member of a disjunction: `first + a <= 0` or `second + b <= 0`.
-        const auto either = [this](const Expression& first, Wide a, const Expression& second,
-                                   Wide b) -> std::expected<void, CoreError> {
-            auto one = finish(first, a);
-            if (!one) {
-                return std::unexpected(one.error());
-            }
-            auto other = finish(second, b);
-            if (!other) {
-                return std::unexpected(other.error());
-            }
-            system_.disjunctions.push_back({std::move(*one), std::move(*other)});
-            return {};
-        };
-        const auto same_sign = [&]() -> std::expected<void, CoreError> {
-            // dividend >= 0 -> remainder >= 0, and dividend <= -1 -> remainder <= 0.
-            auto opposite_remainder = negated(remainder);
-            if (!opposite_remainder) {
-                return std::unexpected(opposite_remainder.error());
-            }
-            auto opposite_dividend = negated(*dividend);
-            if (!opposite_dividend) {
-                return std::unexpected(opposite_dividend.error());
-            }
-            if (auto nonnegative = either(*dividend, 1, *opposite_remainder, 0); !nonnegative) {
-                return nonnegative;
-            }
-            return either(*opposite_dividend, 0, remainder, 0);
-        };
-
         const auto* literal = std::get_if<Literal>(&primitive.arguments[1].node);
         if (literal != nullptr && literal->type == type) {
             const Wide divisor = literal_integer(*literal);
@@ -682,43 +652,83 @@ class Builder {
             if (auto divided = equal(*dividend, identity); !divided) {
                 return divided;
             }
-            // A well-typed literal is already bounded, but keep the
-            // arithmetic builder fail-closed if called on malformed input.
-            if (!is_representable(kMathInteger, divisor)) {
-                return fail("a division constant leaves the core's integers");
-            }
-            const Wide largest = (divisor < 0 ? -divisor : divisor) - 1;
-            if (auto below = constrain(remainder, -largest); !below) {
-                return below;
-            }
-            if (!is_signed) {
-                return {};
-            }
-            auto opposite = negated(remainder);
-            if (!opposite) {
-                return std::unexpected(opposite.error());
-            }
-            if (auto above = constrain(*opposite, -largest); !above) {
-                return above;
-            }
-            return same_sign();
+            return known_remainder(*dividend, remainder, divisor, is_signed);
         }
 
         auto divisor = value(primitive.arguments[1], type);
         if (!divisor) {
             return std::unexpected(divisor.error());
         }
+        return unknown_remainder(*dividend, remainder, *divisor, is_signed);
+    }
+
+    // Either member of a disjunction: `first + a <= 0` or `second + b <= 0`.
+    std::expected<void, CoreError> either(const Expression& first, Wide a, const Expression& second, Wide b) {
+        auto one = finish(first, a);
+        if (!one) {
+            return std::unexpected(one.error());
+        }
+        auto other = finish(second, b);
+        if (!other) {
+            return std::unexpected(other.error());
+        }
+        system_.disjunctions.push_back({std::move(*one), std::move(*other)});
+        return {};
+    }
+
+    std::expected<void, CoreError> same_sign(const Expression& dividend, const Expression& remainder) {
+        // dividend >= 0 -> remainder >= 0, and dividend <= -1 -> remainder <= 0.
+        auto opposite_remainder = negated(remainder);
+        if (!opposite_remainder) {
+            return std::unexpected(opposite_remainder.error());
+        }
+        auto opposite_dividend = negated(dividend);
+        if (!opposite_dividend) {
+            return std::unexpected(opposite_dividend.error());
+        }
+        if (auto nonnegative = either(dividend, 1, *opposite_remainder, 0); !nonnegative) {
+            return nonnegative;
+        }
+        return either(*opposite_dividend, 0, remainder, 0);
+    }
+
+    std::expected<void, CoreError> known_remainder(const Expression& dividend, const Expression& remainder,
+                                                   Wide divisor, bool is_signed) {
+        // A well-typed literal is already bounded, but keep the
+        // arithmetic builder fail-closed if called on malformed input.
+        if (!is_representable(kMathInteger, divisor)) {
+            return fail("a division constant leaves the core's integers");
+        }
+        const Wide largest = (divisor < 0 ? -divisor : divisor) - 1;
+        if (auto below = constrain(remainder, -largest); !below) {
+            return below;
+        }
+        if (!is_signed) {
+            return {};
+        }
+        auto opposite = negated(remainder);
+        if (!opposite) {
+            return std::unexpected(opposite.error());
+        }
+        if (auto above = constrain(*opposite, -largest); !above) {
+            return above;
+        }
+        return same_sign(dividend, remainder);
+    }
+
+    std::expected<void, CoreError> unknown_remainder(const Expression& dividend, const Expression& remainder,
+                                                     const Expression& divisor, bool is_signed) {
         // divisor >= 1 -> remainder <= divisor - 1.
-        auto excess = subtract(remainder, *divisor);
+        auto excess = subtract(remainder, divisor);
         if (!excess) {
             return std::unexpected(excess.error());
         }
-        if (auto below = either(*divisor, 0, *excess, 1); !below) {
+        if (auto below = either(divisor, 0, *excess, 1); !below) {
             return below;
         }
         if (!is_signed) {
             // An unsigned remainder never exceeds its dividend.
-            auto within = subtract(remainder, *dividend);
+            auto within = subtract(remainder, dividend);
             if (!within) {
                 return std::unexpected(within.error());
             }
@@ -729,14 +739,14 @@ class Builder {
         if (!opposite) {
             return std::unexpected(opposite.error());
         }
-        auto shortfall = subtract(*opposite, *divisor);
+        auto shortfall = subtract(*opposite, divisor);
         if (!shortfall) {
             return std::unexpected(shortfall.error());
         }
-        if (auto above = either(*divisor, 0, *shortfall, 1); !above) {
+        if (auto above = either(divisor, 0, *shortfall, 1); !above) {
             return above;
         }
-        return same_sign();
+        return same_sign(dividend, remainder);
     }
 
     // Every coefficient and the constant multiplied by `factor`, refused where
