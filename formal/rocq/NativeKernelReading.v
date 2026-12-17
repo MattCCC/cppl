@@ -5,7 +5,7 @@ From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission N
   NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelPolynomials NativeKernelSizes NativeKernelDescriptions NativeKernelArithmetic
-  NativeKernelCells NativeKernelReader NativeKernelWork.
+  NativeKernelCells NativeKernelReader NativeKernelWork NativeKernelProduct.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -72,15 +72,6 @@ Section Reading.
 Variables (refuse : platform) (w : nat) (s : bool) (L : core_limits).
 Hypotheses (S : int_ty_ok w s = true) (W : fits_width w) (Lf : limits_fit L).
 
-Hypothesis product_ok : forall pl q pr pa pb l r z M n,
-  below n M -> fetch M pr = Some (enc_reader w s pl q) -> fetch M pl = Some (enc_limits L) ->
-  fetch M pa = Some (enc_work w s l) -> fetch M pb = Some (enc_work w s r) ->
-  lookup q M = Some (Cell 0 (VInt (KU 64) z)) -> fits_word z -> root pr <> q -> root pl <> q -> root pa <> q -> root pb <> q ->
-  poly_fits w l -> poly_fits w r ->
-  wp (kernel refuse (here "Reader::product" 0) [RLoc pr; RLoc pa; RLoc pb])
-    (fun u x => stepped q M n u /\ expects (RClass C_Work) (enc_work w s) (fun p => poly_fits w p /\ p = pprod (tmod w) l r) x)
-    (fun u e => stepped q M n u /\ only_allocation e) (State M n).
-
 Ltac sums :=
   lazymatch goal with |- wp (kernel _ _ [RLoc _; RMove ?p; RLoc ?pa; RVal (V_wide ?sc)]) _ _ (State ?N ?m) =>
     eapply wp_mono;
@@ -96,7 +87,7 @@ Ltac sums :=
 Ltac products :=
   lazymatch goal with |- wp (kernel _ _ [RLoc _; RLoc ?pa; RLoc ?pb]) _ _ (State ?N ?m) =>
     eapply wp_mono;
-      [eapply product_ok; [below_tac | cbn [memory]; own_fetch | cbn [memory]; own_fetch | cbn [memory]; own_fetch | cbn [memory]; own_fetch
+      [eapply (product_spec refuse w s L S W Lf); [below_tac | cbn [memory]; own_fetch | cbn [memory]; own_fetch | cbn [memory]; own_fetch | cbn [memory]; own_fetch
                           | lookup_tac | eassumption | lia | lia | cbn [root extend at_cell] in *; lia | cbn [root extend at_cell] in *; lia | eassumption | eassumption]
       | let N2 := fresh "N" in let n2 := fresh "n" in let z3 := fresh "z" in let Z3 := fresh "Z" in let E3 := fresh "E" in let L3 := fresh "L" in
         let p1 := fresh "p" in let P1 := fresh "P" in let E1 := fresh "E" in let ke := fresh "ke" in let se := fresh "se" in let Ke := fresh "Ke" in
