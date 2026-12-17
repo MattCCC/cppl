@@ -19,10 +19,10 @@ eff196637ef424d5951038b65ed0c824a8b75733  kernel/src/arithmetic.cpp
 bf47e571908d44e1b0d9375c69a33652809b8195  kernel/src/certificate.cpp
 851b975317252a862cf8e6b2f82fdba11bd2f61e  kernel/src/check.cpp
 52730d3b2c90c3677faa012218d85e7e55edece9  kernel/src/context.cpp
-2e188675c15c8c73e159619fbf053141c0699046  kernel/src/float_facts.cpp
+83799c2495441366545a8ccc11f589876410c7b3  kernel/src/float_facts.cpp
 a3cfed802236ab42af559e74bcb0c02939f9986c  kernel/src/float_terms.cpp
 f48bc54c1e1db0429d607d637e233dcd2ab384a2  kernel/src/floating.cpp
-538321b49ddb877b14cf39072d98cda25ffe5c92  kernel/src/int_facts.cpp
+7e766c3fe967a95856686731da9d558f14a1ab7d  kernel/src/int_facts.cpp
 dbbea1cf238b5656c75cc5c49acffec74296b815  kernel/src/linear.cpp
 7736ed3137771b8b69f361332800f250629fb804  kernel/src/linear_arithmetic.hpp
 017bc21f7709df2f0b96fe25ee6f0ff89127a8a4  kernel/src/proof.cpp  0e73aad095bf1d503e21563d8a6eea6089ed30cec34086f34a01bc8f6854cc8c

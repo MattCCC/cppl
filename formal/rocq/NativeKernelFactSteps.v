@@ -310,7 +310,15 @@ Definition fitting_row (o : option prop) (r : rv) : Prop :=
 (* A row that a callee built, as the value it returns. *)
 Ltac fitting_result :=
   match goal with Y : fitting_row _ ?r |- _ => is_var r; let Fr := fresh "Fr" in destruct Y as [Y Fr]; subst r end.
-Ltac fact_step := first [fact_extra | fitting_result | copy_once | obtain_once | step].
+(* Reduce a class store's generation bump before another assignment uses
+   the same cell. A suspended conditional duplicates the old generation
+   in both branches, doubling the proof term on every assignment. *)
+Ltac advance_generation :=
+  lazymatch goal with
+  | |- wp (store (negb (is_scalar (VObj _ _))) _ _) _ _ _ =>
+      cbn [is_scalar negb]
+  end.
+Ltac fact_step := first [advance_generation | fact_extra | fitting_result | copy_once | obtain_once | step].
 (* A branch the facts already exclude. *)
 Ltac excluded :=
   exfalso;
