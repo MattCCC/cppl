@@ -3469,9 +3469,13 @@ it, and a sum or a difference of unbounded unknowns stays
 unproven even where it is defined. `-x` is defined of every `x`. A comparison of
 unknowns is decided by following the orders in scope from one value to the other,
 however many lie between. One that holds excludes the one that reverses it, so a path
-whose conditions contradict each other returns nothing that must be proven. A comparison
-that fails gives no order, since a NaN fails every one (`e2e_floating_orders`,
-`negative_floating_orders`). The default floating-point
+whose conditions contradict each other returns nothing that must be proven.
+A successful equality gives both weak orders. An order that holds excludes
+NaN for both operands. A failed order gives the reverse comparison only
+with independent evidence that neither operand is NaN. The search applies
+this to clamps, chains of equalities and disjunctions that handle NaN
+(`e2e_floating_orders`, `negative_floating_orders`, `e2e_floating_comparisons`,
+`negative_floating_comparisons`). The default floating-point
 environment is reported beside each claim that rests on it, never as a kernel
 fact, and travels through calls and verification interfaces
 (`e2e_floating_values`, `negative_floating_values`, `e2e_safety_subset`, the
@@ -4077,11 +4081,15 @@ the corners of its ranges (`e2e_nonlinear_arithmetic`,
 `cppl-verification-12`.
 
 Bounds through a quotient by an unknown divisor are `PROTOTYPE`, on the
-kernel's rule 19 (RFC 0033, `KERNEL.md` 11). Its six rows, each proven by
-`formal/rocq/IntFacts.v`, state at a signed machine type that a quotient times
-its divisor fits unless the dividend is the least value or the divisor -1, that
-a factor between zero and another keeps a product within the type, and that a
-quotient moves toward zero as a positive divisor grows.
+kernel's rule 19 (RFC 0033, `KERNEL.md` 11). The ten rows proved in
+`formal/rocq/IntFacts.v` include product bounds for signed and unsigned
+machine integers. The product of a quotient and its divisor fits unless
+the signed dividend is the least value and the divisor is -1. A factor
+between zero and another keeps a product within the type. The quotient
+moves toward zero as a positive divisor grows, including at `@Z` and `@N`.
+A separate attempt reconstructs the dividend from the quotient and
+remainder using wrapping operations. Source operations still owe their
+own definedness checks (`e2e_unsigned_quotients`, `negative_unsigned_quotients`).
 `compiler/automation/src/quotients.cpp` instantiates them at the quotients a
 goal and its facts mention, each premise a linear step: a product guarded by
 `a <= INT64_MAX / b`, `b < INT64_MIN / a` or their mirror images in each sign
@@ -4098,10 +4106,8 @@ supposes each side of every conjunction in scope on its own, and arithmetic
 cites a fact by such a hypothesis rather than through the conjunctions above
 it, which keeps the evidence of a 19-row table at about 6 MB rather than past
 what `cppl-recheck` reads. A use of an implication whose premise is not proven
-gives back the case and selection splits it spent. Bounded: signed machine
-types, at most six quotients a goal, the rows being stated at signed machine
-types only: a quotient of an unsigned type, `@Z` or `@N` by an unknown divisor
-stays unrelated to its operands. Where no table of values is in scope, one whose
+gives back the case and selection splits it spent. The search considers
+at most six quotients per goal. Where no table of values is in scope, one whose
 premises compare a term with literals in any way, `(x < 10 -> r == 1) && (x >=
 10 && x < 20 -> r == 2) && (x >= 20 -> r == 3)`, is taken cases on at the
 values where they change. Implications whose premises `&&` and `||` connect, as
@@ -5313,7 +5319,9 @@ the finiteness of a converted machine integer. 0.14.0 adds the rule
 `int_fact` (RFC 0033): six proven rows about a signed machine type's truncated
 quotient and the representability of a product, which bound a product guarded
 through a quotient by one factor and a quotient by a divisor of at least 2.
-Verified code uses floats where
+The current tables also cover IEEE equality, order and NaN exclusion,
+unsigned products, quotient bounds at mathematical integer types, and the
+quotient and remainder identity. Verified code uses floats where
 the target is established (Machine arithmetic status); a claim proven from them
 rests on the default floating-point environment, reported beside it.
 
@@ -5612,7 +5620,7 @@ point rests on (RFC 0030; `SPEC.md` 30, COVERAGE-012). It uses
   `float(F)`, the literal `flit`, sixteen float primitives and the rule
   `float_fact`. `Normalize.v` folds a float primitive on literals with
   `FloatKernel.v`'s evaluation and orders the operands of `fadd` and `fmul`
-  (`nfprim_sound`). `FloatFacts.v` states the rule's 51 rows and proves each
+  (`nfprim_sound`). `FloatFacts.v` states the rule's 59 rows and proves each
   in every interpretation (`float_row_sound`), and that no other row exists
   (`float_row_beyond`). `check_sound` and `nf_sound`
   are proven of the extended core.
@@ -5624,11 +5632,11 @@ checks that its formers, primitives, float primitives, float and integer lemma
 rows and evidence formers are the model's. The bridge lowers `float` and `double` onto the float sort where the
 target is established, so claims of programs rest on it.
 
-The integer lemma table of rule 19 (RFC 0033) is `IntFacts.v`: its six rows,
-proven at every machine width from `Z.quot`'s properties in the standard
-library (`quot_in_range`, `mul_quot_in_range`, `quot_antitone_nonneg`,
-`quot_antitone_nonpos`), each true in every interpretation (`int_row_sound`),
-and no other row (`int_row_beyond`); `check_sound` covers rule 19 with them,
+The integer lemma table of rule 19 (RFC 0033) is `IntFacts.v`. Its ten rows
+use the properties of `Z.quot` and `Z.rem` (`quot_in_range`, `mul_quot_in_range`,
+`quot_antitone_nonneg`, `quot_antitone_nonpos`, `quot_rem_wrap`). Each holds
+in every interpretation (`int_row_sound`). The table has no other row
+(`int_row_beyond`). The theorem `check_sound` covers rule 19 with them,
 and `Audit.v` requires each closed.
 
 M5 and M6 extend this gate with optional replay, whole-suite observation and
