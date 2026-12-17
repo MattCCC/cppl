@@ -589,6 +589,9 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
                     // the specialization, and no storage here would state it.
                     if (clang_getCursorKind(origin) == CXCursor_FieldDecl) {
                         if (const auto refined = refined_library_argument(origin, LibraryTemplates::Contents, *known)) {
+                            // An erased predicate is a refusal of the type itself. Leaving
+                            // a partial list of projections would change the field indices.
+                            converted.kind = TypeKind::Unsupported;
                             model.rejection =
                                 "component '" + name + "': " + refined_template_argument_refusal(*refined);
                             return;
