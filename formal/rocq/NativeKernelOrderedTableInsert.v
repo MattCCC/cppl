@@ -223,6 +223,17 @@ Proof.
   constructor; [intro E; apply N; right; exact E | exact HL].
 Qed.
 Ltac ifetch := cbn [memory]; first [ofetch | repeat rewrite fetch_cons_other by (cbn [root at_cell member]; lia); eassumption].
+(* A native table key can own its ordinary storage, but cannot own a node
+   of this heap. The latter would require a subtree in its representation.
+   Copying already excludes such ownership. *)
+Definition key_ready (tk : rty) (x : value) := settled kernel_layout tk x /\ node_of x = None.
+Lemma copyable_key_ready : forall tk x, copying x <> CopyMoved -> settled kernel_layout tk x -> key_ready tk x.
+Proof.
+  intros tk x C S. split; [exact S|]. destruct x; try reflexivity.
+  match goal with |- node_of (VUniq ?o) = None =>
+    destruct o as [v|]; [destruct v; try reflexivity; exfalso; apply C; reflexivity | reflexivity] end.
+Qed.
+
 Ltac istep1 :=
   lazymatch goal with
   | |- wp (with_cell _ _) _ _ _ => apply wp_cell
@@ -242,6 +253,8 @@ Ltac istep1 :=
   | |- wp (load _) _ _ _ => eapply wp_load; [ifetch | first [reflexivity | eapply order_proper; eassumption] |]
   | |- wp (local (VObj _ _) _) _ _ _ => apply wp_local_plain; [intros o; discriminate |]
   | |- wp (new_cell _) _ _ _ => apply wp_new_cell
+  | |- wp (unwinding _ _) _ _ _ => apply wp_unwinding
+  | |- wp (deleting _) _ _ _ => apply wp_deleting_plain; [first [reflexivity | assumption] |]
   | |- wp (make_node _ _ _ _) _ _ _ => unfold make_node
   | |- wp (of_option ?o) _ _ _ =>
       first [eapply wp_of_option; [eassumption |]
@@ -253,12 +266,12 @@ Ltac istep := repeat (first [istep1 | progress rewrite ?Nat.eqb_refl | settle_fo
 (* Node(p, key, args...): the row built from the key and the element arguments, no children, height 1. *)
 Lemma node_ctor_spec : forall refuse tk tv less, steady less -> forall M n pq p rk xk rs xv M1 M2,
   fetch M pq = Some (VPtr (option_map at_cell p)) -> below n M ->
-  taken rk xk M M1 -> settled kernel_layout tk xk -> made tv rs xv M1 M2 ->
+  taken rk xk M M1 -> key_ready tk xk -> made tv rs xv M1 M2 ->
   wp (table_run refuse tk tv less tb_node (RLoc pq :: rk :: rs))
      (fun s r => memory s = M2 /\ n <= next s /\ r = RVal (node xk xv Leaf Leaf p 1))
      (fun s e => (memory s = M /\ throws rk xk e \/ memory s = M1 /\ fails rs xv e) /\ n <= next s) (State M n).
 Proof.
-  intros refuse tk tv less St M n pq p rk xk rs xv M1 M2 Fp B0 Tk Sk Mv.
+  intros refuse tk tv less St M n pq p rk xk rs xv M1 M2 Fp B0 Tk [Sk Nk] Mv.
   pose proof (fetch_below _ _ _ _ B0 Fp) as Pn.
   pose proof (taken_root _ _ _ _ _ Tk B0) as Kn. assert (B1 : below n M1) by exact (taken_below _ _ _ _ _ Tk B0).
   destruct rs as [|r [|r' rs]]; [| | contradiction].
@@ -272,13 +285,13 @@ Proof.
     destruct rk as [v0|kq|kq]; [contradiction| |]; destruct r as [v1|vq|vq]; try contradiction; cbn [source] in Kn, Vn.
     all: table_enter_as tb_node node_fn; cbn; istep.
     all: try (split; [lia | reflexivity]).
-    all: intros ? ? ? He; split; [reflexivity|]; split; [reflexivity|]; cbn [memory next].
+    all: intros ? ? ? He; istep; repeat (split; [reflexivity|]); cbn [memory next].
     all: split; [first [left; split; [reflexivity | exact He] | right; split; [reflexivity | exact He]] | lia].
 Qed.
 (* Node(p, key, args...) as a call: its result and its failures. *)
 Lemma wp_node : forall refuse tk tv less, steady less -> forall M n pq p rk xk rs xv M1 M2 (Q : state -> rv -> Prop) (E : state -> exception_kind -> Prop),
   fetch M pq = Some (VPtr (option_map at_cell p)) -> below n M ->
-  taken rk xk M M1 -> settled kernel_layout tk xk -> made tv rs xv M1 M2 ->
+  taken rk xk M M1 -> key_ready tk xk -> made tv rs xv M1 M2 ->
   (forall m, n <= m -> Q (State M2 m) (RVal (node xk xv Leaf Leaf p 1))) ->
   (forall m e, n <= m -> throws rk xk e -> E (State M m) e) ->
   (forall m e, n <= m -> fails rs xv e -> E (State M1 m) e) ->
@@ -304,7 +317,7 @@ Lemma insert_leaf : forall refuse tk tv less dom ltb, steady less -> forall M n 
   strict_weak dom less ltb ->
   lookup cq M = Some (Cell gq (holder cc pre post f (owner_of Leaf))) -> apart f pre ->
   nodes_in M p Leaf -> NoDup (cq :: cells Leaf) -> below n M -> dom x ->
-  (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 -> settled kernel_layout tk x ->
+  (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 -> key_ready tk x ->
   made tv rs xv M1 M2 -> (forall c, In c (source rk :: sources rs) -> ~ In c (cq :: cells Leaf)) ->
   wp (table_run refuse tk tv less tb_insert
         (RLoc (member (at_cell cq) f) :: RVal (VPtr (option_map at_cell p)) :: rk :: rs))
@@ -347,7 +360,7 @@ Definition insert_ok (refuse : nat -> nat -> bool) (tk tv : rty) (less : precede
   lookup cq M = Some (Cell gq (holder cc pre post f (owner_of t))) -> apart f pre ->
   nodes_in M p t -> NoDup (cq :: cells t) -> below n M ->
   heights_ok t -> avl_balanced (shape t) -> (depth t < 2 ^ 28)%Z -> Forall (fun row => dom (fst row)) (rows t) -> dom x ->
-  (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 -> settled kernel_layout tk x ->
+  (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 -> key_ready tk x ->
   made tv rs xv M1 M2 -> (forall c, In c (source rk :: sources rs) -> ~ In c (cq :: cells t)) ->
   wp (table_run refuse tk tv less tb_insert
         (RLoc (member (at_cell cq) f) :: RVal (VPtr (option_map at_cell p)) :: rk :: rs))
@@ -363,7 +376,7 @@ Definition insert_case (refuse : nat -> nat -> bool) (tk tv : rty) (less : prece
   lookup cq M = Some (Cell gq (holder cc pre post f (owner_of t))) -> apart f pre ->
   nodes_in M p t -> NoDup (cq :: cells t) -> below n M ->
   heights_ok t -> avl_balanced (shape t) -> (depth t < 2 ^ 28)%Z -> Forall (fun row => dom (fst row)) (rows t) -> dom x ->
-  (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 -> settled kernel_layout tk x ->
+  (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 -> key_ready tk x ->
   made tv rs xv M1 M2 -> (forall c, In c (source rk :: sources rs) -> ~ In c (cq :: cells t)) ->
   wp (table_run refuse tk tv less tb_insert
         (RLoc (member (at_cell cq) f) :: RVal (VPtr (option_map at_cell p)) :: rk :: rs))

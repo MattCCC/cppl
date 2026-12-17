@@ -255,7 +255,7 @@ Proof.
   assert (Fv : fetch ((n, Cell 0 (VPtr (option_map at_cell p))) :: M) (member (member (at_cell a) s_row) s_second) = Some v)
     by (rewrite fetch_cons_other by (cbn; lia); eapply fetch_member; [rewrite (fetch_field _ _ _ _ _ _ La); reflexivity | reflexivity]).
   eapply (wp_node _ _ _ _ St _ _ (at_cell n) p _ k [_] v _ _); [ifetch | apply below_cons; [eapply below_le; [exact B0 | lia] | lia]
-    | split; [exact Fk | split; [exact Ck | reflexivity]] | exact Sk | split; [split; [exact Fv | split; [exact Cv | reflexivity]] | exact Sv]
+    | split; [exact Fk | split; [exact Ck | reflexivity]] | exact (copyable_key_ready _ _ Ck Sk) | split; [split; [exact Fv | split; [exact Cv | reflexivity]] | exact Sv]
     | intros m Hm | intros m e Hm He | intros m e Hm He].
   2,3: cbn [popping memory next]; split; [reflexivity|]; split; [reflexivity|]; split; [lia|]; first [eapply copy_fails_key; exact He | eapply copy_fails_value; exact He].
   cstep.

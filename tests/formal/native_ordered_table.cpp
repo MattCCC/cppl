@@ -379,6 +379,24 @@ struct InPlaceOnly {
         ++destroyed;
     }
 };
+// The key already owns storage when construction of the mapped value fails.
+// A partially formed pair must destroy the key and release the node.
+void throwing_value_releases_key() {
+    OrderedTable<std::string, InPlaceOnly> table;
+    const auto baseline = live;
+    try {
+        std::string key(4096, 'k');
+        assert(live > baseline);
+        (void)table.try_emplace(std::move(key), -1);
+        assert(false);
+    } catch (int error) {
+        assert(error == 19);
+    }
+    assert(table.empty() && table.invariant());
+    assert(live == baseline);
+    ++cases;
+}
+
 void in_place_and_iterator() {
     {
         OrderedTable<Key, InPlaceOnly> t;
@@ -508,6 +526,7 @@ int main() {
     stress();
     exceptions();
     complexity_and_payloads();
+    throwing_value_releases_key();
     in_place_and_iterator();
     exact_comparator_failures();
     assert(live == baseline);

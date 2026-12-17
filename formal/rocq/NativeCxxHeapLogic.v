@@ -6,6 +6,18 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
 Import ListNotations.
 Local Open Scope exec_scope.
 
+Lemma wp_deleting_plain : forall v (Q : state -> unit -> Prop) E s, node_of v = None -> Q s tt -> wp (deleting v) Q E s.
+Proof. intros v Q E s H K. apply (wp_now _ _ s tt); [intros [|d]; unfold deleting; cbn; rewrite H; reflexivity | exact K]. Qed.
+(* Where m throws, what was built before is destroyed first. *)
+Lemma wp_unwinding : forall A last (m : exec A) Q E s,
+  wp m Q (fun t e => wp last (fun u _ => E u e) (fun _ _ => False) t) s -> wp (unwinding last m) Q E s.
+Proof.
+  intros A last m Q E s [o [[n R] H]]. destruct o as [t x|t e| |]; try contradiction.
+  - exists (Returned t x). split; [|exact H]. exists n. intros d L. unfold unwinding. rewrite R by lia. reflexivity.
+  - destruct H as [[u [] | u e' | | ] [[n' R'] H]]; try contradiction.
+    exists (Raised u e). split; [|exact H]. exists (Nat.max n n'). intros d L. unfold unwinding. rewrite R, R' by lia. reflexivity.
+Qed.
+
 (* Every address once. *)
 Definition unique (M : heap) : Prop := NoDup (map fst M).
 

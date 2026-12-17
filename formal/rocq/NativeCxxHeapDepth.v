@@ -46,6 +46,18 @@ Qed.
 Lemma follows_deleting : forall v, follows allowed near far (deleting v) (deleting v).
 Proof. intros v s. exact (follows_delete_at near far v nearer s). Qed.
 Local Hint Resolve follows_deleting : runs.
+Lemma follows_unwinding : forall A d d' (m m' : exec A), follows allowed near far d d' -> follows allowed near far m m' ->
+  follows allowed near far (unwinding d m) (unwinding d' m').
+Proof.
+  intros A d d' m m' D H s. unfold unwinding. specialize (H s). destruct (m near s) as [[t a|t e| |]|]; [|destruct H as [-> H]| | |exact I].
+  - rewrite H. reflexivity.
+  - specialize (D t). destruct (d near t) as [[u b|u f| |]|]; [|destruct D as [-> D]| | |exact I]; try rewrite D;
+      first [split; [reflexivity | exact H] | reflexivity].
+  - rewrite H. reflexivity.
+  - rewrite H. reflexivity.
+Qed.
+
+
 
 Lemma follows_storage : forall t n, follows allowed near far (storage refuse width t n) (storage refuse width t n).
 Proof. intros t n. unfold storage. follow. Qed.
@@ -215,7 +227,8 @@ Proof.
   all: heap_cheap.
 Qed.
 Local Hint Resolve heap_evaluation_follows : runs.
-Ltac heap_pieces ::= repeat (cbv beta iota zeta; first [assumption | apply follows_ret | apply follows_undefined | exact (heap_evaluation_follows _ _ _) | apply follows_hobtain | apply follows_take_arm | follow_step]).
+Ltac heap_pieces ::= repeat (cbv beta iota zeta; first [assumption | apply follows_ret | apply follows_undefined | exact (heap_evaluation_follows _ _ _) | apply follows_hobtain | apply follows_take_arm
+  | apply follows_deleting | apply follows_unwinding | follow_step]).
 
 Lemma follows_hinit : forall sc env t i,
   follows allowed near far (hinit N layout refuse inst width less call sc env t i)

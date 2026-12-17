@@ -70,6 +70,19 @@ Fixpoint delete (depth : nat) (v : value) : exec unit :=
   end.
 
 Definition deleting (v : value) : exec unit := fun d => delete d v d.
+(* The part of an object that m follows is constructed: it is destroyed where m
+   throws ([except.ctor]). Values that own no node have nothing to run there. *)
+Definition unwinding {A} (last : exec unit) (m : exec A) : exec A := fun d s =>
+  match m d s with
+  | Some (Raised t e) =>
+      match last d t with
+      | Some (Returned u _) => Some (Raised u e)
+      | Some (Raised _ _) | Some Terminated => Some Terminated
+      | Some Undefined => Some Undefined
+      | None => None
+      end
+  | o => o
+  end.
 
 Inductive hbinding : Type :=
 | HObj (t : rty) (p : place)       (* an object of this scope, of type t *)
@@ -583,7 +596,7 @@ Definition hinit_member (sc : scope) (env : henv) (t : rty) (i : init) : exec va
   match piecewise i, t with
   | Some (xs, ys), RPair a b =>
       rs <- hargs sc env xs ; qs <- hargs sc env ys ;
-      x <- hconstruct a rs ; y <- hconstruct b qs ; ret (VPair x y)
+      x <- hconstruct a rs ; y <- unwinding (deleting x) (hconstruct b qs) ; ret (VPair x y)
   | _, _ => hinit sc env t i
   end.
 Fixpoint hinit_members (sc : scope) (env : henv) (this : place) (inits : list (string * init))
