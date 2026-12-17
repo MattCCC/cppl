@@ -407,7 +407,7 @@ verified unsigned b_array_zero_empty()
 }
 
 CPP
-refused b_array_param_symbolic "this expression form has no formal meaning in this implementation" <<'CPP'
+refused b_array_param_symbolic "law 'b_array_param_symbolic element index' is not proven" <<'CPP'
 verified unsigned b_array_param_symbolic(std::array<unsigned, 4> a, std::size_t i)
     ensures (result == result)
 {
@@ -415,11 +415,11 @@ verified unsigned b_array_param_symbolic(std::array<unsigned, 4> a, std::size_t 
 }
 
 CPP
-refused b_array_param_guarded "this expression form has no formal meaning in this implementation" <<'CPP'
-verified unsigned b_array_param_guarded(std::array<unsigned, 4> a, std::size_t i)
+refused b_array_param_one_past "law 'b_array_param_one_past element index' is not proven" <<'CPP'
+verified unsigned b_array_param_one_past(std::array<unsigned, 4> a, std::size_t i)
     ensures (result == result)
 {
-    if (i < 4ul) {
+    if (i <= 4ul) {
         return a[i];
     }
     return 0u;
