@@ -208,4 +208,10 @@ std::optional<source::RefinementIndex> constant_value(CXCursor expression) {
     return value && value == refinement_indices::constant(expression) ? value : std::nullopt;
 }
 
+bool constant_at_startup(CXCursor expression) {
+    Budget budget;
+    const auto value = value_of(expression, true, budget, 0);
+    return value && value == refinement_indices::constant(expression);
+}
+
 } // namespace cppl::clangbridge::detail

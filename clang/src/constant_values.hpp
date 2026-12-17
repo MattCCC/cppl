@@ -15,4 +15,7 @@ namespace cppl::clangbridge::detail {
 // operator does first and reads a constant whose initializer is none.
 std::optional<source::RefinementIndex> constant_value(CXCursor expression);
 
+// During static initialization every variable read must already be initialized.
+bool constant_at_startup(CXCursor expression);
+
 } // namespace cppl::clangbridge::detail

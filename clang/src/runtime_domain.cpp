@@ -1,5 +1,6 @@
 #include "cppl/clang/runtime_domain.hpp"
 
+#include "constant_values.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "places.hpp"
@@ -630,6 +631,14 @@ class Scan {
         for (const CXCursor child : children_of(cursor)) {
             if (std::optional<std::string> found = expression(child, constant, passes_callee, depth + 1, chain, seen)) {
                 return found;
+            }
+        }
+        // MEM-036. Clang can fold undefined arithmetic, even when a later
+        // conversion hides the integer result. Check the operator itself.
+        if (!constant && (kind == CXCursor_BinaryOperator || kind == CXCursor_UnaryOperator)) {
+            const auto result = clang_getCanonicalType(clang_getCursorType(cursor)).kind;
+            if (result >= CXType_Bool && result <= CXType_Int128 && !detail::constant_at_startup(cursor)) {
+                return "its initializer contains integer arithmetic not established as a defined constant";
             }
         }
         return std::nullopt;
