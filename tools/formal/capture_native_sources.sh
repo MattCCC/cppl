@@ -140,12 +140,12 @@ else
                     slice kernel/include/cppl/kernel/linear.hpp 20 54
                 } > "$work/support"
                 native_coq_list captured_certificate_support "$work/support" ;;
-            @@builder_entry_source@@) fragment captured_builder_entry_source kernel/src/linear.cpp 876 937 ;;
+            @@builder_entry_source@@) fragment captured_builder_entry_source kernel/src/linear.cpp 886 947 ;;
             @@ordered_table_source@@) whole captured_ordered_table_source kernel/include/cppl/kernel/ordered_table.hpp ;;
-            @@captured_builder_scaled@@) fragment captured_builder_scaled kernel/src/linear.cpp 743 759 ;;
-            @@captured_builder_subtract@@) fragment captured_builder_subtract kernel/src/linear.cpp 832 848 ;;
-            @@captured_builder_finish@@) fragment captured_builder_finish kernel/src/linear.cpp 849 862 ;;
-            @@captured_builder_linear@@) fragment captured_builder_linear kernel/src/linear.cpp 820 827 ;;
+            @@captured_builder_scaled@@) fragment captured_builder_scaled kernel/src/linear.cpp 753 769 ;;
+            @@captured_builder_subtract@@) fragment captured_builder_subtract kernel/src/linear.cpp 842 858 ;;
+            @@captured_builder_finish@@) fragment captured_builder_finish kernel/src/linear.cpp 859 872 ;;
+            @@captured_builder_linear@@) fragment captured_builder_linear kernel/src/linear.cpp 830 837 ;;
             @@captured_builder_static_range@@) fragment captured_builder_static_range kernel/src/linear.cpp 483 516 ;;
             @@captured_allocation_0@@) fragment captured_allocation_0 kernel/src/linear.cpp 314 318 ;;
             @@captured_allocation_1@@) fragment captured_allocation_1 kernel/src/linear.cpp 376 380 ;;
@@ -161,7 +161,7 @@ else
                 native_coq_list captured_builder_fuel_prologues "$work/fuel-prologues" ;;
             @@captured_builder_support@@)
                 {
-                    for bounds in '41 44' '26 29' '30 33' '47 50' '56 59' '60 63' '64 67' '79 95' '97 101' '864 875'; do
+                    for bounds in '41 44' '26 29' '30 33' '47 50' '56 59' '60 63' '64 67' '79 95' '97 101' '874 885'; do
                         read -r a b <<< "$bounds"; slice kernel/src/linear.cpp "$a" "$b"
                     done
                     slice kernel/include/cppl/kernel/types.hpp 21 23
