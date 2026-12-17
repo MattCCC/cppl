@@ -27,8 +27,9 @@ static verified unsigned clamped(auto at)
     return at < Limit ? at : Limit - 1u;
 }
 
+template <typename T>
 struct Tally {
-    unsigned count;
+    T count;
 
     verified bool holds(auto expected) const
         ensures (result == (count == expected))
@@ -70,7 +71,7 @@ verified unsigned through_clamped(unsigned x)
 verified unsigned through_tally(unsigned x)
     ensures (result == x)
 {
-    Tally tally{0u};
+    Tally<unsigned> tally{0u};
     tally.put(x);
     return tally.read();
 }
@@ -78,7 +79,7 @@ verified unsigned through_tally(unsigned x)
 verified bool through_holds(unsigned x)
     ensures (result)
 {
-    const Tally tally{x};
+    const Tally<unsigned> tally{x};
     return tally.holds(x);
 }
 

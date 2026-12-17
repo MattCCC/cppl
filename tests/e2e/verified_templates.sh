@@ -16,9 +16,9 @@ run=$(mktemp -d "$WORK/verified-templates.XXXXXX")
 # must report proven. The count is asserted because a specialization that was
 # silently not checked would otherwise look exactly like one that passed.
 accept() {
-    local name="$1" proven="$2"
+    local name="$1" proven="$2" standard="${3:-c++17}"
     cat > "$run/$name.cpp"
-    if ! "$CPPL" -std=c++17 "$run/$name.cpp" -o "$run/$name" --cppl-trust-report \
+    if ! "$CPPL" "-std=$standard" "$run/$name.cpp" -o "$run/$name" --cppl-trust-report \
         > "$run/$name.log" 2>&1; then
         echo "a valid verified template was refused: $name" >&2
         cat "$run/$name.log" >&2
@@ -388,5 +388,9 @@ verified unsigned clamp_to(unsigned x) expects (x < N) ensures (result < N) {
 extern template unsigned clamp_to<4u>(unsigned);
 int main() { return 0; }
 CPP
+
+# SPEC: TEMPLATE-001, ERASE-019
+accept abbreviated_templates 11 c++23 < "$2/abbreviated_templates.cpp"
+"$run/abbreviated_templates"
 
 echo 'verified templates are checked per specialization'
