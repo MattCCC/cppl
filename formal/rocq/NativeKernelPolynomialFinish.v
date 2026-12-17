@@ -43,14 +43,14 @@ Ltac decide_eqb := first [rewrite (proj2 (Z.eqb_eq _ _)) by lia | rewrite (proj2
 Lemma finish_spec : forall refuse pa w s p M n,
   below n M -> fetch M pa = Some (enc_work w s p) -> poly_fits w p -> int_ty_ok w s = true ->
   wp (kernel refuse (here "finish" 0) [RLoc pa])
-    (fun u r => memory u = M /\ n <= next u /\ r = RVal (enc_polynomial w s p)) (fun u e => memory u = M /\ only_allocation e) (State M n).
+    (fun u r => memory u = M /\ n <= next u /\ r = RVal (enc_polynomial w s p)) (fun u e => memory u = M /\ n <= next u /\ only_allocation e) (State M n).
 Proof.
   intros refuse pa w s p M n B A P Ok. assert (Ra : root pa < n) by (exact (fetch_root _ _ _ _ A B)). pose proof P as (Op & Ep & Lp & Cp).
   assert (Wc : fits_wide (snd p)) by (apply (coefficient_range_wide w); [destruct (supported_cases w s Ok) as [[-> _] | ?]; lia | exact Cp]).
   assert (Wc' : (-170141183460469231731687303715884105728 <= snd p < 170141183460469231731687303715884105728)%Z) by exact Wc.
   numerals. enter. unfold enc_work, enc_terms in *. reader_run.
   all: try (rewrite centered_small by exact Wc').
-  all: try (split; [reflexivity|]); try reflexivity; try assumption.
+  all: try (split; [reflexivity|]); try reflexivity; try assumption; try solve [split; [cbn [next];lia | assumption]].
   all: lazymatch goal with |- wp _ _ _ {| memory := (?c, Cell _ (VObj ?C [(?f1, ?ty); (?f2, VVec ?t []); (?f3, V_wide ?k)])) :: ?R; next := ?nx |} =>
     eapply (wp_each_row (fun i st => exists g' n', nx <= n' /\
       st = State ((c, Cell g' (VObj C [(f1, ty); (f2, VVec t (map enc_monomial (firstn i (fst p)))); (f3, V_wide k)])) :: R) n') M (member pa 131%positive));
@@ -70,12 +70,13 @@ Proof.
         assert (Wk : (-170141183460469231731687303715884105728 <= snd km < 170141183460469231731687303715884105728)%Z)
           by (exact (coefficient_range_wide w _ ltac:(destruct (supported_cases w s Ok) as [[-> _] | ?]; lia) Rc));
         [rewrite centered_small by exact Wk; rewrite (NativeCxxMaps.firstn_snoc _ _ _ _ Ei), map_app; reflexivity | lia]);
-      try reflexivity; try (split; [reflexivity | assumption])
+      try reflexivity; try (split; [reflexivity | split; [cbn [next];lia | assumption]])
     | let st := fresh "st" in intros st (g' & n' & Ln & ->); rewrite length_map, firstn_all ]
   end.
   all: try assumption.
   all: repeat (first [match goal with HK : forall (t : state) c, _ -> ?K t c |- ?K _ _ => apply HK; cbv beta iota end | progress reader_run]).
-  all: split; [reflexivity|]; first [assumption | split; [cbn [next]; lia | reflexivity]].
+  all: try solve [split; [cbn [next]; lia | assumption]].
+  all: split; [reflexivity|]; split; [cbn [next]; lia | first [assumption | reflexivity]].
 Qed.
 
 Definition negm (w : nat) (m : mono) : mono := (fst m, ((- snd m) mod tmod w)%Z).

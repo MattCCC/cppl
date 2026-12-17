@@ -17,7 +17,6 @@ Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : Nativ
 Hypothesis type_ok : type_of_refines.
 Hypothesis normal_ok : normalize_refines.
 Hypothesis compare_ok : compare_refines.
-Hypothesis polynomial_ok : polynomial_refines.
 Hypothesis value_ok : value_of_refines.
 Hypothesis division_step : forall r, beneath (variable_at_level ds L G refuse) r -> beneath (value_at_level ds L G refuse) r ->
   division_at_level ds L G refuse r.

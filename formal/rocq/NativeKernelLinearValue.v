@@ -7,6 +7,7 @@ From CppL Require Import Syntax Semantics Normalize Certificate Linear LinearFue
   NativeKernelLinearRanges NativeKernelLinearConstraints NativeKernelLinearTranslation NativeKernelLinearMembers
   NativeKernelLinearVariable NativeKernelLinearStatic NativeKernelLinearWrap NativeKernelLinearSteps
   NativeKernelLinearValueModel.
+From CppL Require NativeKernelPolynomial.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -69,7 +70,6 @@ Section Value_of.
 Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : platform).
 Hypothesis normal_ok : normalize_refines.
 Hypothesis compare_ok : compare_refines.
-Hypothesis polynomial_ok : polynomial_refines.
 Hypothesis value_ok : value_of_refines.
 
 Lemma value_level : forall r, beneath (variable_at_level ds L G refuse) r -> value_at_level ds L G refuse r.
@@ -106,7 +106,7 @@ Proof.
     returned. split; [apply SF in Hf; exact Hf|]. exists rx, kx, ex. split; [reflexivity | split; [exact Hx|]].
     pose proof (value_row_fits _ _ _ _ _ _ _ _ _ TF Hn) as (Rf & Kf). split; [exact Rf | split; [exact Kf|]].
     exists 1. intros [|l'] Hl'; [lia|]. apply value_recorded. subst u. exact Hf. }
-  eapply wp_pure; [eapply (polynomial_at polynomial_ok refuse _ _ _ u w s L); [below_tac | cbn [gives]; own_fetch | exact Fu | gives_tac | exact Fw | exact Lf | fetch_past]
+  eapply wp_pure; [eapply (polynomial_at NativeKernelPolynomial.polynomial_refines_proof refuse _ _ _ u w s L); [below_tac | cbn [gives]; own_fetch | exact Fu | gives_tac | exact Fw | exact Lf | fetch_past]
     | result_tac; shapes | intros].
   all: try solve [raised].
 
