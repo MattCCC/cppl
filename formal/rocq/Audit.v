@@ -4677,3 +4677,22 @@ From CppL Require NativeKernelOrderedTableRemoveSuccessor.
 Print Assumptions NativeKernelOrderedTableRemoveSuccessor.wp_equal_cells.
 From CppL Require NativeKernelOrderedTableRemoveSuccessor.
 Print Assumptions NativeKernelOrderedTableRemoveSuccessor.table_successor_spec.
+From CppL Require NativeKernelCondition.
+Print Assumptions NativeKernelCondition.inlined_literal.
+Print Assumptions NativeKernelCondition.strip_negated.
+Print Assumptions NativeKernelCondition.strip_plain.
+Print Assumptions NativeKernelCondition.statement_plain.
+Print Assumptions NativeKernelCondition.pred_statement.
+Print Assumptions NativeKernelCondition.predicate_spec.
+From CppL Require NativeKernelPropositions.
+Print Assumptions NativeKernelPropositions.natural_fact_fits.
+Print Assumptions NativeKernelPropositions.natural_guard_spec.
+Print Assumptions NativeKernelPropositions.strip_natural_guard_spec.
+Print Assumptions NativeKernelPropositions.strip_literal_index.
+Print Assumptions NativeKernelPropositions.strip_from_zero.
+Print Assumptions NativeKernelPropositions.induction_motive_spec.
+Print Assumptions NativeKernelPropositions.induction_base_spec.
+Print Assumptions NativeKernelPropositions.greatest_unsigned.
+Print Assumptions NativeKernelPropositions.greatest_unsigned_spec.
+Print Assumptions NativeKernelPropositions.induction_step_spec.
+Print Assumptions NativeKernelPropositions.existential_premise_spec.
