@@ -26,7 +26,7 @@ Declare Reduction residual := lazy -[
   kernel ret undefined diverge raise chain catching quiet with_cell spanned destroying acquire load peek store part read located
   copy obtain moved_from initialize into bind_reference store_converted assign_from truthy equality binary compound prefix_unary cast pointee
   subscript holds get_if get_alternative visit_instances map_emplace map_find map_erase map_subscript call_method observe to_string
-  make_unique make_shared ordering bit_width limit_max extremum overflowing swap merge repeat for_each elements members_of
+  make_unique make_shared ordering bit_width limit_max extremum overflowing swap merge repeat range_over for_each elements members_of
   then_ anchor among run_groups select_default switch recursive kernel_layout coerce blank fresh has_type
   field_access member truth dereference arrow index_any call_member finish with_order construct
   VBool VSize enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number].

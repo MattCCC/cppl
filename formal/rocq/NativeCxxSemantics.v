@@ -987,6 +987,17 @@ Definition take_arm (rule : arm_rule) (copy : arm_copy) (m : exec rv) : exec rv 
 Definition declared_like (t : cty) : option string :=
   match t with TyName f [TyDecl y] => if String.eqb f "std::decay_t" then Some y else None | _ => None end.
 
+(* Keep the loop body shared until the range has been evaluated. In
+   particular, symbolic execution of a nested loop need not instantiate
+   its body once for each possible kind of temporary at each level. *)
+Definition range_over (r : rv) (body : place -> exec control) : exec control :=
+  let over x := ps <- elements x ; for_each ps body in
+  match r with
+  | RVal (VSpan _ _ _) | RLoc _ | RMove _ => over r
+  | RVal (VInit vs) => with_cell (VVec RAny vs) (fun p => over (RLoc p))
+  | RVal v => with_cell v (fun p => over (RLoc p))
+  end.
+
 Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :=
   let roles := fix roles (es : list expr) : list operand := match es with
     | [] => []
@@ -1200,14 +1211,7 @@ with exec_stmt (sc : scope) (kind : result_kind) (current : option exception_kin
         | [x] => declare sc t x (RLoc p) env (fun env => exec_stmt sc kind current env a (fun _ => ret CNext))
         | _ => declare_names sc t xs (RLoc p) env (fun env => exec_stmt sc kind current env a (fun _ => ret CNext))
         end in
-      let over r := ps <- elements r ; for_each ps body in
-      let forwards :=
-        r <- eval sc env e ;
-        match r with
-        | RVal (VSpan _ _ _) | RLoc _ | RMove _ => over r
-        | RVal (VInit vs) => with_cell (VVec RAny vs) (fun p => over (RLoc p))
-        | RVal v => with_cell v (fun p => over (RLoc p))
-        end in
+      let forwards := r <- eval sc env e ; range_over r body in
       then_ (on_reversed e (fun a => r <- eval sc env a ; ps <- elements r ; for_each (rev ps) body) forwards) (k env)
   | SSwitch e groups =>
       r <- eval sc env e ; v <- read r ;
