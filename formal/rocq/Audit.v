@@ -4884,3 +4884,18 @@ Print Assumptions NativeKernelLinearProductModel.product_fits_unbounded.
 Print Assumptions NativeKernelLinearProductModel.product_unfit.
 From CppL Require NativeKernelLinearStatic.
 Print Assumptions NativeKernelLinearStatic.static_range_wide.
+From CppL Require NativeKernelLinearTruth.
+Print Assumptions NativeKernelLinearTruth.wrapped_range.
+Print Assumptions NativeKernelLinearTruth.described_range.
+Print Assumptions NativeKernelLinearTruth.operands_repeated.
+Print Assumptions NativeKernelLinearTruth.truth_fits_step.
+Print Assumptions NativeKernelLinearTruth.truth_literal.
+Print Assumptions NativeKernelLinearTruth.truth_not.
+Print Assumptions NativeKernelLinearTruth.truth_comparison.
+Print Assumptions NativeKernelLinearTruth.truth_representable.
+Print Assumptions NativeKernelLinearTruth.truth_other.
+Print Assumptions NativeKernelLinearTruth.truth_ordinary_primitive.
+Print Assumptions NativeKernelLinearTruth.truth_terms.
+Print Assumptions NativeKernelLinearTruth.truth_at.
+From CppL Require NativeKernelLinearSystemMain.
+Print Assumptions NativeKernelLinearSystemMain.arithmetic_system_holds.
