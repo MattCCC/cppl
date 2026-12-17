@@ -467,6 +467,17 @@ Ltac switch_tac m v Q E s :=
           | repeat match goal with |- context [Z.eqb z ?k] => destruct (Z.eqb_spec z k); cbv iota end ]
   end.
 Ltac gives_here := match goal with H : gives _ ?r _ |- gives _ ?r _ => exact H end.
+(* A swap within one vector keeps both element places usable until the
+   second write. This follows from the equal roots of the two places. *)
+Lemma enc_term_compound : forall t, is_scalar (enc_of_term t) = false.
+Proof. intros []; reflexivity. Qed.
+Ltac term_store :=
+  lazymatch goal with
+  | |- wp (store (_ && negb (Nat.eqb (root _) (root _))) _ _) _ _ _ =>
+      cbn [root]; rewrite Nat.eqb_refl; cbn [negb]; rewrite andb_false_r
+  | |- wp (store (negb (is_scalar (enc_of_term ?t))) _ _) _ _ _ =>
+      rewrite (enc_term_compound t); cbn [negb]
+  end.
 Ltac step :=
   lazymatch goal with
   | |- wp ?m ?Q ?E ?s =>
@@ -491,7 +502,7 @@ Ltac step :=
     | grow _ _ => apply wp_grow; [let G := fresh "G" in intros G; lazymatch type of G with (Z.of_nat ?m < _)%Z => change (fits_size m) in G end; rewrite ?length_map in G | ]; cbv beta
     | load _ => eapply wp_load; [cbn [memory]; fetch_tac | first [reflexivity | assumption] | cbv beta iota]
     | peek _ => eapply wp_peek; [cbn [memory]; fetch_tac | cbv beta iota]
-    | store _ _ _ => repeat match goal with |- context [moved_from ?v] => let x := eval cbn [moved_from Pos.eqb is_scalar] in (moved_from v) in lazymatch x with moved_from _ => fail | _ => change (moved_from v) with x end end; eapply wp_store; [assign_tac | rewrite ?update_update; cbv beta iota]
+    | store _ _ _ => try term_store; repeat match goal with |- context [moved_from ?v] => let x := eval cbn [moved_from Pos.eqb is_scalar] in (moved_from v) in lazymatch x with moved_from _ => fail | _ => change (moved_from v) with x end end; eapply wp_store; [assign_tac | rewrite ?update_update; cbv beta iota]
     | copy _ ?v =>
         lazymatch eval lazy in (is_scalar v) with
         | true => change (wp (ret v) Q E s); apply wp_ret; cbv beta iota

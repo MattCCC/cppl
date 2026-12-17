@@ -4615,7 +4615,8 @@ From CppL Require NativeKernelFloatNormalFromInt.
 Print Assumptions NativeKernelFloatNormalFromInt.of_int_open.
 Print Assumptions NativeKernelFloatNormalFromInt.normalize_of_int.
 From CppL Require NativeKernelFloatNormalCommutative.
-Print Assumptions NativeKernelFloatNormalCommutative.enc_term_compound.
+From CppL Require NativeKernelLogic.
+Print Assumptions NativeKernelLogic.enc_term_compound.
 Print Assumptions NativeKernelFloatNormalCommutative.normalize_add.
 Print Assumptions NativeKernelFloatNormalCommutative.normalize_mul.
 From CppL Require NativeKernelFloatTerms.
@@ -4650,3 +4651,6 @@ Print Assumptions NativeCxxRepresentation.held_sequence.
 Print Assumptions NativeCxxRepresentation.representable_copy_held.
 Print Assumptions NativeCxxRepresentation.native_copy_held.
 Print Assumptions NativeCxxRepresentation.native_copy_length.
+Print Assumptions NativeCxxLogic.swap_vector_objects.
+Print Assumptions NativeCxxLogic.swap_distinct_objects.
+Print Assumptions NativeCxxLogic.swap_vector_scalars.
