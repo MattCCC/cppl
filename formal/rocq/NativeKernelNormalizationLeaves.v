@@ -248,7 +248,9 @@ Ltac after_float_prim H :=
       intros t r [(g & Lt & Et) Y]; destruct t as [mt nt]; cbn [memory next] in Et, Lt; subst mt; rewrite ?update_head
     | let t := fresh "t" in let r := fresh "e" in let g := fresh "g" in
       let Lt := fresh "Lt" in let Et := fresh "Et" in let Y := fresh "Y" in let mt := fresh "mt" in let nt := fresh "nt" in
-      intros t r [(g & Lt & Et) Y]; destruct t as [mt nt]; cbn [memory next] in Et, Lt; subst mt; rewrite ?update_head ] end
+      let exit := fresh "exit" in
+      intros t r [exit Y]; destruct (annotation_refused _ _ _ _) in exit;
+      [ subst t | destruct exit as (g & Lt & Et); destruct t as [mt nt]; cbn [memory next] in Et, Lt; subst mt; rewrite ?update_head ] ] end
   end.
 
 Section Normalization.

@@ -115,7 +115,7 @@ Ltac term_extra :=
       let e := fresh "e" in let k := fresh "k" in let s := fresh "text" in let K := fresh "K" in let Ee := fresh "Ee" in
       destruct Y as [[Y Nt] | [(x & Et & Cx & Y) | (e & Y & (k & s & K & Ee))]]; subst r;
       [ try (cbn [flit_bits] in Nt; discriminate Nt)
-      | first [subst t | injection Et; intros ? ?; subst x]; pose proof (canonical_operand _ _ Cx); pose proof (canonical_word _ _ Cx)
+      | first [subst t | injection Et; intros; subst x]; pose proof (canonical_operand _ _ Cx); pose proof (canonical_word _ _ Cx)
       | subst e ]
   | Y : word_result _ ?r |- _ =>
       is_var r; let z := fresh "z" in let Wz := fresh "Wz" in let Nz := fresh "Nz" in
