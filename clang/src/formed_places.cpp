@@ -555,6 +555,9 @@ std::optional<std::size_t> BodyLowering::symbolic_element_at(Locals& state, CXCu
     if (element && std::ranges::none_of(element->leaves, [&](const std::vector<PlaceStep>& leaf) {
             return find_symbolic(state, declaration, leaf, terms).has_value();
         })) {
+        // A projection may only refer back to an earlier version. Reserve
+        // the element's version before those of the leaves that read it.
+        Local whole = placed(element->prefix);
         for (const std::vector<PlaceStep>& leaf : element->leaves) {
             formed.push_back(placed(leaf));
         }
@@ -562,7 +565,7 @@ std::optional<std::size_t> BodyLowering::symbolic_element_at(Locals& state, CXCu
         for (std::size_t leaf = 1; leaf < formed.size(); ++leaf) {
             formed[leaf].extent.clear();
         }
-        hold_refinement(*element, placed(element->prefix), state, formed);
+        hold_refinement(*element, std::move(whole), state, formed);
     } else {
         formed.push_back(placed(path));
     }

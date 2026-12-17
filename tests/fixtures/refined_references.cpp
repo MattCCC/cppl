@@ -126,15 +126,39 @@ verified bool each_ordered(unsigned x)
     return all;
 }
 
-int main() {
+// A refined object is constructed and written only in a verified body.
+// The driver receives ordinary values to print.
+struct Result {
+    unsigned first;
+    unsigned second;
+    unsigned third;
+};
+
+verified Result changed_pair()
+    ensures (result.first == 7u && result.second == 9u && result.third == 5u)
+{
     Ordered pair{1u, 2u};
     replaced(pair, 7u);
-    std::printf("%u %u %u\n", pair.lo, pair.hi, updated(4u));
+    const unsigned change = updated(4u);
+    return Result{pair.lo, pair.hi, change};
+}
+
+verified Result changed_table()
+    ensures (result.third == 9u)
+{
+    Table table{{{1u, 2u}, {3u, 4u}}, 9u};
+    row_lowered(table, 1u);
+    return Result{table.rows[0].lo, table.rows[1].lo, table.tag};
+}
+
+int main() {
+    const Result changed = changed_pair();
+    Pair pair{changed.first, changed.second};
+    std::printf("%u %u %u\n", pair.lo, pair.hi, changed.third);
     const unsigned stretch = stretched(&pair, 12u);
     std::printf("%u %u %u\n", stretch, pair.lo, pair.hi);
     std::printf("%u %d %d\n", lowered_at(2u, 5u), ordered_at(1u, 6u) ? 1 : 0, each_ordered(3u) ? 1 : 0);
-    Table table{{{1u, 2u}, {3u, 4u}}, 9u};
-    row_lowered(table, 1u);
-    std::printf("%u %u %u\n", table.rows[0].lo, table.rows[1].lo, table.tag);
+    const Result table = changed_table();
+    std::printf("%u %u %u\n", table.first, table.second, table.third);
     return 0;
 }
