@@ -4928,3 +4928,19 @@ Print Assumptions NativeKernelPrimitiveStart.separate_limits.
 Print Assumptions NativeKernelPrimitiveStart.op_arity.
 Print Assumptions NativeKernelPrimitiveStart.wrong_arity.
 Print Assumptions NativeKernelPrimitiveStart.unsupported.
+From CppL Require NativeKernelPrimitiveMoves.
+Print Assumptions NativeKernelPrimitiveMoves.wp_prepared.
+Print Assumptions NativeKernelPrimitiveMoves.moved_term.
+Print Assumptions NativeKernelPrimitiveMoves.prepared_term.
+Print Assumptions NativeKernelPrimitiveMoves.move_negate.
+Print Assumptions NativeKernelPrimitiveMoves.bound_int.
+Print Assumptions NativeKernelPrimitiveMoves.bound_op.
+Print Assumptions NativeKernelPrimitiveMoves.under_cell.
+Print Assumptions NativeKernelPrimitiveMoves.chain_pair.
+Print Assumptions NativeKernelPrimitiveMoves.move_conversion.
+Print Assumptions NativeKernelPrimitiveMoves.move_less.
+Print Assumptions NativeKernelPrimitiveMoves.move_repr.
+Print Assumptions NativeKernelPrimitiveMoves.primitive_not.
+Print Assumptions NativeKernelPrimitiveMoves.primitive_convert.
+Print Assumptions NativeKernelPrimitiveMoves.primitive_fits.
+Print Assumptions NativeKernelPrimitiveMoves.primitive_comparisons.
