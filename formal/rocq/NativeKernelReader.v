@@ -141,6 +141,20 @@ Proof.
   intros w p k x Nk N R. unfold Normalize.accumulate. rewrite (coefficient_range_exact w x R).
   destruct (Z.eqb_spec x 0); [contradiction|]. destruct k as [|t k]; [contradiction|]. rewrite ins_at_slot. reflexivity.
 Qed.
+Ltac settle_updates := repeat first [rewrite update_cons by lia | rewrite update_update | progress (cbn [update]; rewrite ?Nat.eqb_refl)].
+Ltac accumulates spec :=
+  match goal with |- wp (kernel _ _ [RLoc _; RLoc (at_cell ?c); RLoc ?pk; RLoc ?px]) _ _ (State ?N ?m) =>
+    eapply wp_mono;
+      [eapply spec;
+        [below_tac | cbn [memory]; own_fetch | cbn [memory]; own_fetch | lookup_tac | eassumption | lia | lia
+        | cbn [memory]; own_fetch | cbn [memory]; own_fetch | eassumption | eassumption]
+      | let N2 := fresh "N" in let n2 := fresh "n" in let g2 := fresh "g" in let E2 := fresh "E" in let L2 := fresh "L" in
+        let P2 := fresh "P" in let X := fresh "X" in let Ce := fresh "Ce" in let ke := fresh "ke" in let se := fresh "se" in let Ke := fresh "Ke" in
+        intros [N2 n2] ? [(g2 & E2 & L2 & -> & P2) | ((X & E2 & L2) & (? & -> & (ke & se & Ke & ->)))]
+      | let N2 := fresh "N" in let n2 := fresh "n" in let E2 := fresh "E" in let L2 := fresh "L" in let X := fresh "X" in let Xe := fresh "Xe" in
+        intros [N2 n2] ? ((X & E2 & L2) & Xe)];
+    cbn [memory next] in *; subst; settle_updates end.
+
 Section Accumulate.
 Variables (refuse : platform) (w : nat) (s : bool) (L : core_limits).
 Hypotheses (S : int_ty_ok w s = true) (W : fits_width w) (Lf : limits_fit L).
@@ -248,20 +262,6 @@ Proof.
   intros a b m. destruct (Z.eq_dec m 0) as [->|N]; [rewrite !Z.mod_0_r; reflexivity | apply Z.add_mod_idemp_r; exact N].
 Qed.
 (* A store changed in one cell, with the function's own cells before it. *)
-Ltac settle_updates := repeat first [rewrite update_cons by lia | rewrite update_update | progress (cbn [update]; rewrite ?Nat.eqb_refl)].
-Ltac accumulates :=
-  match goal with |- wp (kernel _ _ [RLoc _; RLoc (at_cell ?c); RLoc ?pk; RLoc ?px]) _ _ (State ?N ?m) =>
-    eapply wp_mono;
-      [eapply accumulate_spec;
-        [below_tac | cbn [memory]; own_fetch | cbn [memory]; own_fetch | lookup_tac | eassumption | lia | lia
-        | cbn [memory]; own_fetch | cbn [memory]; own_fetch | eassumption | eassumption]
-      | let N2 := fresh "N" in let n2 := fresh "n" in let g2 := fresh "g" in let E2 := fresh "E" in let L2 := fresh "L" in
-        let P2 := fresh "P" in let X := fresh "X" in let Ce := fresh "Ce" in let ke := fresh "ke" in let se := fresh "se" in let Ke := fresh "Ke" in
-        intros [N2 n2] ? [(g2 & E2 & L2 & -> & P2) | ((X & E2 & L2) & (? & -> & (ke & se & Ke & ->)))]
-      | let N2 := fresh "N" in let n2 := fresh "n" in let E2 := fresh "E" in let L2 := fresh "L" in let X := fresh "X" in let Xe := fresh "Xe" in
-        intros [N2 n2] ? ((X & E2 & L2) & Xe)];
-    cbn [memory next] in *; subst; settle_updates end.
-
 Lemma sum_spec : forall pl q pr p pa into added scale M M' n,
   below n M -> fetch M p = Some (enc_work w s into) -> assign false M p VMoved = Some M' -> below n M' ->
   fetch M' pr = Some (enc_reader w s pl q) -> fetch M' pl = Some (enc_limits L) -> fetch M' pa = Some (enc_work w s added) ->
@@ -291,7 +291,7 @@ Proof.
     assert (Wc : fits_wide c) by (apply (coefficient_range_wide w); assumption).
     assert (Next : fold_left (fun a kc => Normalize.accumulate (tmod w) a (fst kc) (snd kc * scale)) (firstn (Datatypes.S i) (fst added)) into =
                    Normalize.accumulate (tmod w) acc k (c * scale)) by (rewrite (NativeCxxMaps.firstn_snoc _ _ _ _ Ei), fold_left_app, Ea; reflexivity).
-    rewrite Next. clear Next Ea. numerals. reader_run. accumulates. all: reader_run.
+    rewrite Next. clear Next Ea. numerals. reader_run. accumulates accumulate_spec. all: reader_run.
     all: try (split; [lia | first [assumption | reflexivity]]).
     all: try (split; [lia | right; eexists; split; [reflexivity | do 2 eexists; split; [|reflexivity]; lia]]).
     rewrite accumulate_mod in *. do 3 eexists. split; [|split; [eassumption | split; reflexivity]]. lia.

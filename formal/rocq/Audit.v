@@ -4820,3 +4820,15 @@ Print Assumptions NativeKernelReading.scale_one.
 Print Assumptions NativeKernelReading.scale_minus_one.
 Print Assumptions NativeKernelReading.atom_fits.
 Print Assumptions NativeKernelReading.read_spec.
+From CppL Require NativeKernelProduct.
+Print Assumptions NativeKernelProduct.place_current.
+Print Assumptions NativeKernelProduct.wp_merged.
+Print Assumptions NativeKernelProduct.wp_push_terms.
+Print Assumptions NativeKernelProduct.each_rows_zero.
+Print Assumptions NativeKernelProduct.each_rows_constant.
+Print Assumptions NativeKernelProduct.poly_fits_zero.
+Print Assumptions NativeKernelProduct.pprod_outer.
+Print Assumptions NativeKernelProduct.pair_rows_copy.
+Print Assumptions NativeKernelProduct.merged_fits.
+Print Assumptions NativeKernelProduct.member_fits.
+Print Assumptions NativeKernelProduct.product_spec.

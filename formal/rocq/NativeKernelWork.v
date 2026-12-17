@@ -35,7 +35,6 @@ Qed.
 Lemma readable_work : forall w s p, poly_fits w p -> copying (enc_work w s p) = CopyOk.
 Proof. intros w s p [_ [E _]]. exact (work_copies w s p E). Qed.
 
-Ltac settle_updates := repeat first [rewrite update_cons by lia | rewrite update_update | progress (cbn [update]; rewrite ?Nat.eqb_refl)].
 Ltac spends Lf :=
   lazymatch goal with |- wp (kernel _ _ [RLoc _; RVal (VInt (KI 32) 1)]) _ _ (State ?N ?m) =>
     eapply wp_mono;

@@ -1,11 +1,11 @@
 (* The product of two polynomials in kernel/src/arithmetic.cpp, run from its
    source: every pair of monomials, the factors merged in term order. *)
-From Stdlib Require Import String List ZArith Bool Arith Lia.
+From Stdlib Require Import String List Permutation ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
+  NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelPolynomials NativeKernelSizes NativeKernelDescriptions NativeKernelArithmetic
-  NativeKernelCells NativeKernelReader.
+  NativeKernelCells NativeKernelReader NativeKernelWork NativeKernelTreeCopies.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -15,34 +15,8 @@ Local Open Scope nat_scope.
 Abbreviation here name nth := ltac:(function_number "kernel/src/arithmetic.cpp" name nth) (only parsing).
 
 (* ------------------------------------------------------------------------ *)
-(* Copies of a polynomial being built.                                      *)
-
-Lemma factors_copy : forall k, every term_fits k -> copying (enc_factors k) = CopyOk.
-Proof. intros k H. apply trees_copy, H. Qed.
-Definition copying_rows := fix rows (rs : list (value * value)) : copy_result :=
-  match rs with
-  | [] => CopyOk
-  | (a, b) :: rs => match copying a with
-      | CopyOk => match copying b with CopyOk => rows rs | r => r end | r => r end end.
-Lemma rows_copy : forall w o u v l, every (mono_fits w) l -> copying (VMap o u v (map factor_row l)) = CopyOk.
-Proof.
-  intros w o u v l H. change (copying_rows (map factor_row l) = CopyOk). induction l as [|[k c] l IH]; [reflexivity|].
-  destruct H as [(_ & _ & Tk & _) H]. pose proof (factors_copy k Tk) as C. specialize (IH H).
-  change (map factor_row ((k, c) :: l)) with ((enc_factors k, V_wide c) :: map factor_row l).
-  cbn [copying_rows]. rewrite C. exact IH.
-Qed.
-Lemma work_copies : forall w s p, every (mono_fits w) (fst p) -> copying (enc_work w s p) = CopyOk.
-Proof.
-  intros w s p H. apply copies_object. apply copies_field; [apply int_copies|].
-  apply copies_field; [eapply rows_copy; exact H | reflexivity].
-Qed.
-#[export] Hint Resolve factors_copy rows_copy work_copies : copies.
-
-(* ------------------------------------------------------------------------ *)
-(* std::ranges::merge of two lists of terms in term order.                   *)
-
 Section Merge.
-Variables (refuse : nat -> nat -> bool) (M : heap) (less : place -> place -> exec bool) (p q : place) (t u : rty) (a b : list term).
+Variables (refuse : platform) (M : heap) (less : place -> place -> exec bool) (p q : place) (t u : rty) (a b : list term).
 Hypotheses (Fp : fetch M p = Some (VVec t (map enc_of_term a))) (Fq : fetch M q = Some (VVec u (map enc_of_term b))).
 Hypothesis Less : forall x y pa pb n, below n M -> In x b -> In y a -> fetch M pa = Some (enc_of_term x) -> fetch M pb = Some (enc_of_term y) ->
   pure (less pa pb) M n (fun c => c = tlt x y) only_allocation.
@@ -55,7 +29,7 @@ Qed.
 Lemma wp_merged : forall fuel i j xs ys n (Q : state -> list value -> Prop) E,
   below n M -> a = (firstn i a ++ xs)%list -> b = (firstn j b ++ ys)%list -> i <= List.length a -> j <= List.length b ->
   List.length xs + List.length ys < fuel ->
-  (forall n', n <= n' -> Q (State M n') (map enc_of_term (fmerge xs ys))) -> (forall n', n <= n' -> E (State M n') AllocationFailure) ->
+  (forall n', n <= n' -> Q (State M n') (map enc_of_term (fmerge xs ys))) -> (forall n' x, n <= n' -> only_allocation x -> E (State M n') x) ->
   wp (merged fuel less p q i j (map enc_of_term xs) (map enc_of_term ys)) Q E (State M n).
 Proof.
   induction fuel as [|fuel IH]; intros i j xs ys n Q E B Ea Eb Li Lj Lf HQ HE; [lia|].
@@ -81,31 +55,41 @@ Proof.
     + apply wp_chain. change (enc_of_term x :: map enc_of_term xs) with (map enc_of_term (x :: xs)).
       apply IH; [eapply below_later; eauto | exact Ea | exact Eb' | exact Li | exact Bj | cbn [List.length] in *; lia | |].
       * intros n'' L'. apply wp_ret. specialize (HQ n'' ltac:(lia)). exact HQ.
-      * intros n'' L'. apply HE. lia.
+      * intros n'' x' L' X. apply HE; [lia | exact X].
     + apply wp_chain. change (enc_of_term y :: map enc_of_term ys) with (map enc_of_term (y :: ys)).
       apply IH; [eapply below_later; eauto | exact Ea' | exact Eb | exact Bi | exact Lj | cbn [List.length] in *; lia | |].
       * intros n'' L'. apply wp_ret. specialize (HQ n'' ltac:(lia)). exact HQ.
-      * intros n'' L'. apply HE. lia.
-  - intros n' e L ->. apply HE, L.
+      * intros n'' x' L' X. apply HE; [lia | exact X].
+  - intros n' e L X. apply HE; [exact L | exact X].
 Qed.
 End Merge.
 
+Lemma wp_push_terms : forall refuse c t rest ts xs g n (Q : state -> unit -> Prop) E,
+  (forall g' n', n <= n' ->
+    Q (State ((c, Cell g' (VVec t (xs ++ map enc_of_term ts))) :: rest) n') tt) ->
+  (forall v n' e, n <= n' -> only_allocation e -> E (State ((c, v) :: rest) n') e) ->
+  wp (push_all refuse (at_cell c) (map enc_of_term ts)) Q E (State ((c, Cell g (VVec t xs)) :: rest) n).
+Proof.
+  intros refuse c t rest ts. induction ts as [|a ts IH]; intros xs g n Q E H F.
+  - cbn [map push_all]. apply wp_ret. rewrite app_nil_r in H. apply H. lia.
+  - cbn [map push_all]. apply wp_chain. unfold NativeCxxMachine.append. apply wp_chain.
+    eapply wp_load; [cbn [memory]; unfold at_cell; rewrite fetch_here; reflexivity | reflexivity |]. cbv beta iota.
+    apply wp_chain. apply wp_acquire.
+    2: { intros. apply F; [lia | assumption]. }
+    apply wp_chain. apply wp_copy_once; [apply intact_term | | ].
+    2: { intros. apply F; [lia | assumption]. }
+    intros m L. apply wp_chain. eapply wp_store; [apply assign_here; reflexivity|].
+    apply wp_ret. apply IH.
+    + intros. rewrite <- app_assoc. apply H. lia.
+    + intros. apply F; [lia | assumption].
+Qed.
+
 Section Product.
-Variables (refuse : nat -> nat -> bool) (w : nat) (s : bool) (L : core_limits).
+Variables (refuse : platform) (w : nat) (s : bool) (L : core_limits).
 Hypotheses (S : int_ty_ok w s = true) (W : fits_width w) (Lf : limits_fit L).
 
-Ltac settle_updates := repeat first [rewrite update_cons by lia | rewrite update_update | progress (cbn [update]; rewrite ?Nat.eqb_refl)].
-Ltac spends :=
-  lazymatch goal with |- wp (kernel _ _ [RLoc _; RVal (VInt (KI 32) 1)]) _ _ (State ?N ?m) =>
-    eapply wp_mono;
-      [eapply (spend_spec _ w s L Lf); [below_tac | cbn [memory]; own_fetch | cbn [memory]; own_fetch | lookup_tac | eassumption | lia | lia]
-      | let N2 := fresh "N" in let n2 := fresh "n" in let z3 := fresh "z" in let Z3 := fresh "Z" in let E3 := fresh "E" in let L3 := fresh "L" in
-        let ke := fresh "ke" in let se := fresh "se" in let Ke := fresh "Ke" in
-        intros [N2 n2] ? [(z3 & Z3 & E3 & L3) [-> | (? & -> & (ke & se & Ke & ->))]]
-      | let N2 := fresh "N" in let n2 := fresh "n" in let z3 := fresh "z" in let Z3 := fresh "Z" in let E3 := fresh "E" in let L3 := fresh "L" in
-        intros [N2 n2] ? ((z3 & Z3 & E3 & L3) & ?)];
-    cbn [memory next] in *; subst; settle_updates end.
-Ltac product_run := repeat (first [spends | progress reader_run]).
+Ltac product_run :=
+  repeat (first [spends Lf | (tryif lazymatch goal with |- wp (merged _ _ _ _ _ _ _ _) _ _ _ => idtac end then fail else reader_step) | split_if]).
 
 (* The monomials a product runs through, the constant as the one of no factor. *)
 Definition enc_pair (m : mono) : value := VObj 1%positive [(2%positive, enc_factors (fst m)); (3%positive, V_wide (snd m))].
@@ -135,11 +119,61 @@ Definition outer_step (m : Z) (r : poly) (acc : poly) (lm : mono) : poly :=
   fold_left (fun acc2 rm => Normalize.accumulate m acc2 (fmerge (fst lm) (fst rm)) (snd lm * snd rm)) (each r) acc.
 Lemma pprod_outer : forall m l r, pprod m l r = fold_left (outer_step m r) (each l) ([], 0%Z).
 Proof. reflexivity. Qed.
-Lemma fetch_front : forall a b x y R R' p, root p = b ->
-  fetch ((a, x) :: (b, y) :: R) p = fetch ((a, x) :: (b, y) :: R') p.
-Proof. intros a b x y R R' p E. unfold fetch. rewrite E. cbn [lookup]. destruct (Nat.eqb b a); [reflexivity|]. rewrite Nat.eqb_refl. reflexivity. Qed.
-Lemma fetch_second : forall a x R R' p, root p = a -> fetch ((a, x) :: R) p = fetch ((a, x) :: R') p.
-Proof. intros a x R R' p E. unfold fetch. rewrite E. cbn [lookup]. rewrite Nat.eqb_refl. reflexivity. Qed.
+Lemma pair_rows_copy : forall t l,
+  copying (VVec t (map (fun r : value * value => VObj 1%positive
+    [(2%positive, let (x, _) := r in x); (3%positive, let (_, y) := r in y)]) (map factor_row l))) = CopyOk.
+Proof.
+  intros t l. rewrite map_map. apply intact_vector, Forall_forall. intros [k c] _.
+  apply copies_object. apply copies_field; [|reflexivity].
+  change (copying (enc_factors k) = CopyOk).
+  apply intact_vector, Forall_forall. intros. apply intact_term.
+Qed.
+#[local] Hint Resolve pair_rows_copy : copies.
+
+Lemma merged_fits : forall (a b : list term) degree,
+  fits_index degree -> every term_fits a -> every term_fits b ->
+  fits_size (List.length a) -> fits_size (List.length b) ->
+  ((Z.of_nat (List.length a) + Z.of_nat (List.length b)) mod 18446744073709551616 <= Z.of_nat degree)%Z ->
+  factors_fit (fmerge a b).
+Proof.
+  intros a b degree D Ta Tb La Lb Bound. split.
+  - apply every_forall. eapply Permutation_Forall; [apply Permutation_sym, fmerge_perm | ].
+    apply Forall_app. split; apply every_forall; assumption.
+  - rewrite (Permutation_length (fmerge_perm a b)), length_app.
+    unfold fits_size, fits_index in *. rewrite Z.mod_small in Bound by lia. lia.
+Qed.
+
+Lemma member_fits : forall p i m, poly_fits w p -> nth_error (each p) i = Some m ->
+  factors_fit (fst m) /\ coefficient_range w (snd m).
+Proof.
+  intros p i m (_ & F & _ & C) H. apply nth_error_In in H. unfold each in H.
+  apply in_app_or in H. destruct H as [H|H].
+  - apply every_forall in F. rewrite Forall_forall in F. destruct (F _ H) as (_ & Lk & Tk & _ & R).
+    split; [split | ]; assumption.
+  - destruct (Z.eqb (snd p) 0) in H; [contradiction|]. destruct H as [<-|[]].
+    split; [split; [exact I|unfold fits_size; cbn; lia]|exact C].
+Qed.
+
+Definition compare_factor := NativeKernelComparison.compare_spec NativeKernelDescriptions.describe_type_spec.
+#[local] Hint Resolve compare_factor : kernel_specs.
+#[local] Hint Extern 0 (gives _ (RLoc _) _) => cbn [gives memory]; own_fetch : kernel_specs.
+(* The lambda turns the optional constant into the final row. Keep its
+   two cases local so the nested loops need only one pair of invariants. *)
+Ltac prepare_rows p Same Z :=
+  let k := fresh "k" in
+  apply wp_chain_later;
+  let K := fresh "K" in let HK := fresh "HK" in intros K HK;
+  eapply wp_pure with (P:=yields (VVec (RPair (RVec (RClass C_Term)) (RInt (KI 128))) (map enc_pair (each p)))) (X:=only_allocation);
+  [ unfold pure; own_run;
+    let Cw := fresh "Cw" in assert (Cw : fits_wide (snd p)) by (apply (coefficient_range_wide w); assumption);
+    first [solve [assert (H : (-170141183460469231731687303715884105728 <= snd p < 170141183460469231731687303715884105728)%Z) by exact Cw; lia]
+          | leave; unfold yields; f_equal; f_equal; first [apply each_rows_zero; assumption | apply each_rows_constant; assumption]]
+  | let Lk := fresh "Lk" in intros k r1 Lk Y; unfold yields in Y; subst r1; apply HK; clear HK K; cbv beta iota
+  | intros next_cell x Lx X; own_run; split; [eexists; split; [|split; [exact Same | cbn [next];lia]]; exact Z | exact X] ].
+
+Ltac product_failure :=
+  split; [eexists; split; [|split; [reflexivity | cbn [next];lia]]; eassumption |
+    first [assumption | right; eexists; split; [reflexivity | do 2 eexists; split; [|reflexivity]; lia]]].
 
 Lemma product_spec : forall pl q pr pa pb l r z M n,
   below n M -> fetch M pr = Some (enc_reader w s pl q) -> fetch M pl = Some (enc_limits L) ->
@@ -157,48 +191,93 @@ Proof.
   assert (Cq : q < n) by (exact (B _ _ Lq)).
   pose proof Pl as (Ol & El & Ll & Cl). pose proof Pr as (Or & Er & Lr & Cr).
   assert (Same : M = update q (Cell 0 (VInt (KU 64) z)) M) by (symmetry; apply update_self; exact Lq).
-  numerals. enter. unfold enc_reader, enc_work, enc_terms in *. reader_run.
-  all: try (split; [eexists; split; [|split; [first [exact Same | reflexivity] | cbn [next]; lia]]; unfold fits_word; numerals; lia | first [assumption | reflexivity]]).
-  all: try (let H := fresh in match goal with |- (_ <= snd ?p <= _)%Z => assert (H : fits_wide (snd p)) by (apply (coefficient_range_wide w); assumption);
-    assert (H' : (-170141183460469231731687303715884105728 <= snd p < 170141183460469231731687303715884105728)%Z) by exact H; lia end).
-  all: try lazymatch goal with |- wp _ _ _ {| memory := ?Mem; next := ?nx |} => lazymatch Mem with (?cR, Cell 0 (VVec ?ty ?vr)) :: (?cL, Cell 0 (VVec _ ?vl)) :: (?cw, Cell 0 _) :: ?Rest =>
-    let El' := fresh "El" in let Er' := fresh "Er" in
-    assert (El' : vl = map enc_pair (each l)) by (first [apply each_rows_zero | apply each_rows_constant]; first [assumption | apply (coefficient_range_wide w); [lia | assumption]]);
-    assert (Er' : vr = map enc_pair (each r)) by (first [apply each_rows_zero | apply each_rows_constant]; first [assumption | apply (coefficient_range_wide w); [lia | assumption]]);
-    eapply (wp_each_place (fun i st => exists z' acc g' n', fits_word z' /\ nx <= n' /\ poly_fits w acc /\
-        acc = fold_left (outer_step (tmod w) r) (firstn i (each l)) ([], 0%Z) /\
-        st = State ((cR, Cell 0 (VVec ty (map enc_pair (each r)))) :: (cL, Cell 0 (VVec ty (map enc_pair (each l)))) :: (cw, Cell g' (enc_work w s acc)) :: update q (Cell 0 (VInt (KU 64) z')) Rest) n')
-      Mem (at_cell cL) (Cell 0 (VVec ty vl)));
-    [ cbn [root at_cell lookup]; rewrite (proj2 (Nat.eqb_neq cL cR)) by lia; rewrite Nat.eqb_refl; reflexivity
-    | eapply fetch_cell; cbn [lookup]; rewrite (proj2 (Nat.eqb_neq cL cR)) by lia; rewrite Nat.eqb_refl; reflexivity
-    | cbn [memory]; intros ? ? Hx; exact Hx
-    | exists z, ([], 0%Z), 0, nx; split; [exact Z|]; split; [lia|]; split; [apply poly_fits_zero|]; split; [reflexivity|];
-      rewrite <- Same, <- El', <- Er'; reflexivity
-    | let i := fresh "i" in let st := fresh "st" in let Hi := fresh "Hi" in
-      intros i st Hi (z' & acc & g' & n' & Z' & Ln & Pacc & Eacc & ->);
-      rewrite El', length_map in Hi; let lm := fresh "lm" in let Ei := fresh "Ei" in
-      destruct (nth_error (each l) i) as [lm|] eqn:Ei; [|apply nth_error_None in Ei; lia];
-      unfold element_at; cbn [root at_cell version path generation List.app]; reader_run
-    | let st := fresh "st" in intros st (z' & acc & g' & n' & Z' & Ln & Pacc & Eacc & ->); rewrite El', length_map, firstn_all, <- pprod_outer in Eacc ]
-  end end.
-  all: try lazymatch goal with |- wp _ _ _ {| memory := ?Mem; next := ?nx |} =>
-    lazymatch Mem with (?cR, Cell 0 (VVec ?ty (map enc_pair (each _)))) :: (?cL, Cell 0 (VVec _ (map enc_pair (each _)))) :: (?cw, Cell ?g0 (enc_work _ _ ?acc0)) :: update ?qq (Cell 0 (VInt (KU 64) ?z0)) ?Rest =>
-    lazymatch goal with Ei : nth_error (each _) _ = Some ?lm |- _ =>
-    eapply (wp_each_place (fun j st => exists z2 acc2 g2 n2, fits_word z2 /\ nx <= n2 /\ poly_fits w acc2 /\
-        acc2 = fold_left (fun a rm => Normalize.accumulate (tmod w) a (fmerge (fst lm) (fst rm)) (snd lm * snd rm)) (firstn j (each r)) acc0 /\
-        st = State ((cR, Cell 0 (VVec ty (map enc_pair (each r)))) :: (cL, Cell 0 (VVec ty (map enc_pair (each l)))) :: (cw, Cell g2 (enc_work w s acc2)) :: update q (Cell 0 (VInt (KU 64) z2)) Rest) n2)
-      Mem (at_cell cR) (Cell 0 (VVec ty (map enc_pair (each r)))));
-    [ cbn [root at_cell lookup]; rewrite Nat.eqb_refl; reflexivity
-    | eapply fetch_cell; cbn [lookup]; rewrite Nat.eqb_refl; reflexivity
-    | cbn [memory]; intros ? ? Hx; exact Hx
-    | exists z0, acc0, g0, nx; split; [assumption|]; split; [lia|]; split; [assumption|]; split; [reflexivity|reflexivity]
-    | let j := fresh "j" in let st := fresh "st" in let Hj := fresh "Hj" in
-      intros j st Hj (z2 & acc2 & g2 & n2 & Z2 & Ln2 & Pacc2 & Eacc2 & ->);
-      rewrite length_map in Hj; let rm := fresh "rm" in let Ej := fresh "Ej" in
-      destruct (nth_error (each r) j) as [rm|] eqn:Ej; [|apply nth_error_None in Ej; lia];
-      unfold element_at; cbn [root at_cell version path generation List.app]; product_run
-    | let st := fresh "st" in intros st (z2 & acc2 & g2 & n2 & Z2 & Ln2 & Pacc2 & Eacc2 & ->); rewrite length_map, firstn_all in Eacc2 ]
-  end end end.
-  all: report.
-Abort.
+  numerals. enter. unfold enc_reader, enc_work, enc_terms in *.
+
+  repeat (tryif lazymatch goal with |- wp (chain _ (fun r => into _ _ RAny r)) _ _ _ => idtac end then fail else own_step).
+  1: {
+    prepare_rows l Same Z.
+    repeat (tryif lazymatch goal with |- wp (chain _ (fun r => into _ _ RAny r)) _ _ _ => idtac end then fail else own_step).
+    prepare_rows r Same Z.
+    own_run.
+    (* Row i starts with the polynomial computed by the first i left rows. *)
+    lazymatch goal with |- wp _ _ _ {| memory := ?Mem; next := ?nx |} => lazymatch Mem with (?cR, Cell 0 (VVec ?ty ?vr)) :: (?cL, Cell 0 (VVec _ ?vl)) :: (?cw, Cell 0 _) :: ?Rest =>
+      eapply (wp_each_place (fun i st => exists z' acc g' n', fits_word z' /\ nx <= n' /\ poly_fits w acc /\
+          acc = fold_left (outer_step (tmod w) r) (firstn i (each l)) ([], 0%Z) /\
+          st = State ((cR, Cell 0 (VVec ty (map enc_pair (each r)))) :: (cL, Cell 0 (VVec ty (map enc_pair (each l)))) :: (cw, Cell g' (enc_work w s acc)) :: update q (Cell 0 (VInt (KU 64) z')) Rest) n')
+        Mem (at_cell cL) (Cell 0 (VVec ty vl)));
+      [ cbn [root at_cell lookup]; rewrite (proj2 (Nat.eqb_neq cL cR)) by lia; rewrite Nat.eqb_refl; reflexivity
+      | eapply fetch_cell; cbn [lookup]; rewrite (proj2 (Nat.eqb_neq cL cR)) by lia; rewrite Nat.eqb_refl; reflexivity
+      | cbn [memory]; intros ? ? Hx; exact Hx
+      | exists z, ([], 0%Z), 0, nx; split; [exact Z|]; split; [lia|]; split; [apply poly_fits_zero|]; split; [reflexivity|];
+        rewrite <- Same; reflexivity
+      | let i := fresh "i" in let st := fresh "st" in let Hi := fresh "Hi" in
+        intros i st Hi (z' & acc & g' & n' & Z' & Ln & Pacc & Eacc & ->);
+        rewrite length_map in Hi; let lm := fresh "lm" in let Ei := fresh "Ei" in
+        destruct (nth_error (each l) i) as [lm|] eqn:Ei; [|apply nth_error_None in Ei; lia];
+        unfold element_at; cbn [root at_cell version path generation List.app]; reader_run
+      | let st := fresh "st" in intros st (z' & acc & g' & n' & Z' & Ln & Pacc & Eacc & ->); rewrite length_map, firstn_all, <- pprod_outer in Eacc ]
+    end end.
+    (* Row j adds only the first j products for this left row. *)
+    1: lazymatch goal with |- wp _ _ _ {| memory := ?Mem; next := ?nx |} =>
+      lazymatch Mem with (?cR, Cell 0 (VVec ?ty (map enc_pair (each _)))) :: (?cL, Cell 0 (VVec _ (map enc_pair (each _)))) :: (?cw, Cell ?g0 (enc_work _ _ ?acc0)) :: update ?qq (Cell 0 (VInt (KU 64) ?z0)) ?Rest =>
+      lazymatch goal with Ei : nth_error (each _) _ = Some ?lm |- _ =>
+      eapply (wp_each_place (fun j st => exists z2 acc2 g2 n2, fits_word z2 /\ nx <= n2 /\ poly_fits w acc2 /\
+          acc2 = fold_left (fun a rm => Normalize.accumulate (tmod w) a (fmerge (fst lm) (fst rm)) (snd lm * snd rm)) (firstn j (each r)) acc0 /\
+          st = State ((cR, Cell 0 (VVec ty (map enc_pair (each r)))) :: (cL, Cell 0 (VVec ty (map enc_pair (each l)))) :: (cw, Cell g2 (enc_work w s acc2)) :: update q (Cell 0 (VInt (KU 64) z2)) Rest) n2)
+        Mem (at_cell cR) (Cell 0 (VVec ty (map enc_pair (each r)))));
+      [ cbn [root at_cell lookup]; rewrite Nat.eqb_refl; reflexivity
+      | eapply fetch_cell; cbn [lookup]; rewrite Nat.eqb_refl; reflexivity
+      | cbn [memory]; intros ? ? Hx; exact Hx
+      | exists z0, acc0, g0, nx; split; [assumption|]; split; [lia|]; split; [assumption|]; split; [reflexivity|reflexivity]
+      | let j := fresh "j" in let st := fresh "st" in let Hj := fresh "Hj" in
+        intros j st Hj (z2 & acc2 & g2 & n2 & Z2 & Ln2 & Pacc2 & Eacc2 & ->);
+        rewrite length_map in Hj; let rm := fresh "rm" in let Ej := fresh "Ej" in
+        destruct (nth_error (each r) j) as [rm|] eqn:Ej; [|apply nth_error_None in Ej; lia];
+        destruct (member_fits _ _ _ Pl Ei) as [[Tl Ll'] Rl'];
+        destruct (member_fits _ _ _ Pr Ej) as [[Tr Lr'] Rr'];
+        pose proof Lf as (_ & _ & _ & Ldegree & _);
+        unfold element_at; cbn [root at_cell version path generation List.app]; product_run
+      | let st := fresh "st" in intros st (z2 & acc2 & g2 & n2 & Z2 & Ln2 & Pacc2 & Eacc2 & ->); rewrite length_map, firstn_all in Eacc2 ]
+    end end end.
+      all: try solve [product_failure | unfold fits_size, fits_index in *; lia].
+    (* The comparison passed to ranges::merge uses the source implementation. *)
+      1: { eapply wp_merged with (a:=fst lm) (b:=fst rm).
+      1: { cbn [memory]; own_fetch. }
+      1: { cbn [memory]; own_fetch. }
+      1: { intros x y pa' pb' nx Bx Ix Iy Fx Fy.
+           apply every_forall in Tr, Tl. rewrite Forall_forall in Tr, Tl.
+           specialize (Tr _ Ix). specialize (Tl _ Iy). unfold pure. own_run.
+           all: try solve [leave; reflexivity | leave; assumption | leave; unfold tlt; destruct (tcmp x y); reflexivity].
+      }
+      1: below_tac.
+      1-4: try reflexivity; try lia.
+      1: rewrite !length_map; lia.
+      2: { intros. own_run.  all: try solve [product_failure | unfold fits_size, fits_index in *; lia].
+      }
+      intros nx Lx. step. apply wp_chain. apply wp_push_terms.
+      2: { intros. own_run.
+      all: try solve [product_failure | unfold fits_size, fits_index in *; lia].
+      }
+      intros g3 n3 L3x.
+      pose proof (merged_fits _ _ _ Ldegree Tl Tr Ll' Lr' D) as Fm.
+      assert (Wcl : fits_wide (snd lm)) by (apply (coefficient_range_wide w);assumption).
+      assert (Wcr : fits_wide (snd rm)) by (apply (coefficient_range_wide w);assumption).
+      reader_run.
+      all: try solve [product_failure | unfold fits_size, fits_index in *; lia].
+
+      1: { accumulates (accumulate_spec refuse w s L S W Lf). all: reader_run.
+      all: try solve [product_failure | unfold fits_size, fits_index in *; lia].
+      rewrite accumulate_mod in *.
+      exists z0. do 3 eexists. split; [exact Z0 | ].
+      split; cycle 1; [split; [exact P | split; [rewrite (NativeCxxMaps.firstn_snoc _ _ _ _ Ej), fold_left_app; reflexivity | reflexivity]] | lia].
+    }
+    }
+    all: reader_run.
+    - exists z2, acc2, g2, n2. split; [exact Z2|]. split; [lia|]. split; [exact Pacc2|].
+      split; [rewrite (NativeCxxMaps.firstn_snoc _ _ _ _ Ei), fold_left_app, <- Eacc; exact Eacc2 | reflexivity].
+    - split; [exists z'; split; [exact Z'|split; [reflexivity|cbn [next];lia]] | ].
+      left. exists acc. split; [reflexivity|]. split; [exact Pacc|exact Eacc].
+  }
+  split; [exists z; split; [exact Z|split; [exact Same|cbn [next];lia]] | assumption].
+Qed.
 End Product.
