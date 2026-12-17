@@ -16,12 +16,12 @@ struct Cells {
 
 type Led = Cells where (self.cells[0].lo == 0u);
 
-verified void inverted(Ordered& o)
+verified void inverted(Ordered& o) ensures (o.hi == 0u)
 {
     o.hi = 0u;
 }
 
-verified void restored(Ordered& o)
+verified void restored(Ordered& o) ensures (o.lo == 5u && o.hi == 5u)
 {
     o.lo = 5u;
     o.hi = 5u;
