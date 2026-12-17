@@ -4793,3 +4793,20 @@ Print Assumptions NativeCxxOperandMoves.accepts_payload_move.
 Print Assumptions NativeCxxOperandMoves.rejects_disengagement.
 Print Assumptions NativeCxxOperandMoves.rejects_unlisted_move.
 Print Assumptions NativeCxxOperandMoves.rejects_missing_payload.
+From CppL Require NativeKernelPolynomialFinish.
+Print Assumptions NativeKernelPolynomialFinish.machine_width.
+Print Assumptions NativeKernelPolynomialFinish.negc_decided.
+Print Assumptions NativeKernelPolynomialFinish.addpos_next.
+Print Assumptions NativeKernelPolynomialFinish.subneg_next.
+Print Assumptions NativeKernelPolynomialFinish.finish_spec.
+Print Assumptions NativeKernelPolynomialFinish.pneg_negm.
+Print Assumptions NativeKernelPolynomialFinish.list_set_middle.
+Print Assumptions NativeKernelPolynomialFinish.set_coefficient.
+Print Assumptions NativeKernelPolynomialFinish.negate_range.
+Print Assumptions NativeKernelPolynomialFinish.negm_step.
+Print Assumptions NativeKernelPolynomialFinish.monomial_copies.
+Print Assumptions NativeKernelPolynomialFinish.polynomial_copies.
+Print Assumptions NativeKernelPolynomialFinish.negated_spec.
+From CppL Require NativeKernelRendering.
+Print Assumptions NativeKernelRendering.literal_zero_spec.
+Print Assumptions NativeKernelRendering.render_spec.
