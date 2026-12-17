@@ -273,7 +273,8 @@ CPP
 # An entry value of an element at an index the body moves, and an entry value
 # of a quantified proposition, are not stated.
 refuse moved_index \
-    "the postcondition of verified function 'shift' is not modeled by this implementation: 'a[0]' is not tracked where 'a' is read, so 'a' is not one value this body can state" <<'CPP'
+    "verified function 'shift' cannot be stated to the formal core: 'bounded(old(i) < 4)" \
+    "is not a specification expression, so the entry values of the postcondition it stands in cannot be stated" <<'CPP'
 verified void shift(unsigned (&a)[4], unsigned& i)
     expects (i < 3u && a[i] < 100u)
     ensures (a[old(i)] == old(a[i]) + 1u && i == old(i) + 1u)
