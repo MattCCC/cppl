@@ -139,6 +139,16 @@ in_standard() {
     refuse relative_user reads_seven --cppl-import-interface=relative.cppli
     grep -Fq "the proof recorded in 'relative.cppli' rests on trusted law 'assumed_seven'" relative_user.err ||
         { cat relative_user.err >&2; fail "relative_user is not told the assumption it lacks ($standard)"; }
+    # An unproved local law with the right name and statement cannot supply
+    # the very assumption the imported proof would need to prove it.
+    cat > circular.cpp <<'CPP'
+#include "relative.hpp"
+law assumed_seven(unsigned x) proves (reading(x) == 7u);
+proof again(unsigned x) proves (assumed_seven(x)) { exact reads_seven(x); }
+CPP
+    refuse circular reads_seven --cppl-import-interface=relative.cppli
+    grep -Fq "law 'reads_seven' is not proven, so proof 'again' has no evidence" circular.err ||
+        fail "circular proof through the imported law was not refused ($standard)"
     refuse relative_altered reads_seven --cppl-import-interface=relative.cppli
     if grep -Fq "law 'steps_to_nine' is not proven" relative_altered.err; then
         fail "relative_altered was refused a law all of whose assumptions it states ($standard)"
