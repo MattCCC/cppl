@@ -774,7 +774,8 @@ Definition literal_integer_refines : Prop := forall refuse a w s v M n,
 Definition primitive_term_refines : Prop := forall refuse a b c o w s ts M n,
   below n M -> gives M a (VEnum E_PrimOp (Z.of_nat (op_number o))) -> gives M b (enc_int w (sign_number s)) ->
   gives M c (VVec (RClass C_Term) (map enc_of_term ts)) -> fits_width w -> fits_size (List.length ts) -> every term_fits ts ->
-  pure (kernel refuse (term_function "Term::primitive" 0) [a; b; c]) M n (yields (enc_of_term (Prim o w s ts))) only_allocation.
+  pure (kernel refuse ltac:(function_number "kernel/include/cppl/kernel/term.hpp" "Term::primitive" 0)
+    [a; b; c]) M n (yields (enc_of_term (Prim o w s ts))) only_allocation.
 
 (* Every promise of another source that the Builder relies on. *)
 Definition linear_premises : Prop :=
