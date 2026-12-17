@@ -169,6 +169,30 @@ LC_ALL=C comm -23 <(entries "$run/keys-pair") <(entries "$run/keys-unrelated") |
 [ "$(count "$run/edited-unrelated.stats" reused)" -ge "$(entries "$run/keys-pair" | wc -l)" ] ||
     fail "an unrelated edit did not reuse every entry of the callee and its caller"
 
+# TEMPLATE-003. Both translation units use the same template and contract.
+# The machine addition in the second specialization can cross the bound.
+cat > "$run/small.cpp" <<'EOF'
+template <unsigned Extra>
+verified unsigned raised(unsigned x)
+    expects (x < 10u)
+    ensures (result < 12u)
+{
+    return x + Extra;
+}
+unsigned use(unsigned x) { return raised<2u>(x); }
+EOF
+sed 's/raised<2u>/raised<3u>/' "$run/small.cpp" > "$run/large.cpp"
+with_cache "$run/small.cpp" "$run/small" "$run/specializations"
+[ "$(cat "$run/small.status")" -eq 0 ] || fail "the bounded specialization did not verify"
+[ "$(count "$run/small.stats" recorded)" -gt 0 ] || fail "the bounded specialization recorded no evidence"
+compile "$run/large.cpp" "$run/large-plain"
+with_cache "$run/large.cpp" "$run/large" "$run/specializations"
+same "$run/large-plain" "$run/large" "a changed template argument"
+[ "$(cat "$run/large.status")" -eq 1 ] && [ ! -e "$run/large.o" ] || fail "a false specialization verified"
+grep -Eq "raised.*does not satisfy its contract" "$run/large.stderr" ||
+    fail "the changed specialization was not refused at its contract"
+[ "$(count "$run/large.stats" absent)" -gt 0 ] || fail "the changed specialization did not miss the cache"
+
 # ---- refused entries -------------------------------------------------------
 
 # Damages every entry of a copy of the filled cache with $2, compiles from it,
