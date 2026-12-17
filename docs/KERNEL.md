@@ -1673,6 +1673,13 @@ links; each is listed with what checks it.
    The operating system and hardware remain trusted as for every C++L binary;
    see [TRUST.md](TRUST.md#55-native-kernel-correspondence-m7).
 
+The heap interpreter runs range loops over element places. A loop reference
+denotes that element, while a value binding owns its local copy. When a table
+node constructs a key and the mapped constructor throws, unwinding destroys
+the key. The insertion proofs require `key_ready` for a moved key. It rules
+out a key that itself owns a node and must be established for each native
+instance when composing the proofs.
+
 `tools/formal/audit/obligations.tsv` records each link as an obligation.
 Mechanically closed today: the captured text and pinned identity checks, the
 parse and entry-point theorems, `refinement_suffices`, the model's soundness

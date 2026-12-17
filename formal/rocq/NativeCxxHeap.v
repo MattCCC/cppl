@@ -404,6 +404,11 @@ Fixpoint heval (sc : scope) (env : henv) (e : expr) {struct e} : exec rv :=
   | EInt z s => v <- of_option (literal_value z s) ; ret (RVal v)
   | EBool b => ret (RVal (VBool b))
   | ENull => ret (RVal (VPtr None))
+  | EList es =>
+      vs <- (fix values (es : list expr) : exec (list value) := match es with
+        | [] => ret []
+        | e :: es => r <- heval sc env e ; v <- hobtain r ; vs <- values es ; ret (v :: vs) end) es ;
+      ret (RVal (VInit vs))
   | EThis => match this_of env with Some p => ret (RVal (VPtr (Some p))) | None => undefined end
   | EId x _ => if String.eqb x "sizeof" then ret (RVal (VInt (KU 64) width)) else name sc env x
   | EMember a f => r <- heval sc env a ; select f r
@@ -490,6 +495,35 @@ Definition hinit (sc : scope) (env : henv) (t : rty) (i : init) : exec value :=
   | _ => undefined
   end.
 
+(* The loop variable has its own scope on each iteration. A reference
+   denotes the original element, including each member of a structured binding. *)
+Definition helement (sc : scope) (env : henv) (t : cty) (xs : list string)
+    (k : henv -> exec control) (p : place) : exec control :=
+  match xs with
+  | [x] =>
+      match htyped sc t with
+      | None => undefined
+      | Some u =>
+          if is_reference t then k ((x, HLvalue u p) :: env)
+          else v <- hinto u (RLoc p) ; local v (fun q => k ((x, HObj (declared u v) q) :: env))
+      end
+  | _ =>
+      let parts q := ps <- members_of q ;
+        match bind_all xs ps env with Some env => k env | None => undefined end in
+      if is_reference t then parts p else v <- hobtain (RLoc p) ; local v parts
+  end.
+
+Definition hrange (sc : scope) (env : henv) (e : expr) (body : place -> exec control) : exec control :=
+  let over r := ps <- elements r ; for_each ps body in
+  let forwards :=
+    r <- heval sc env e ;
+    match r with
+    | RVal (VSpan _ _ _) | RLoc _ | RMove _ => over r
+    | RVal (VInit vs) => local (VVec RAny vs) (fun p => over (RLoc p))
+    | RVal v => local v (fun p => over (RLoc p))
+    end in
+  on_reversed e (fun a => r <- heval sc env a ; ps <- elements r ; for_each (rev ps) body) forwards.
+
 Fixpoint hstmt (sc : scope) (kind : result_kind) (current : option exception_kind) (env : henv)
     (s : stmt) (k : henv -> exec control) {struct s} : exec control :=
   match s with
@@ -556,6 +590,9 @@ Fixpoint hstmt (sc : scope) (kind : result_kind) (current : option exception_kin
         NativeCxxMachine.repeat (r <- heval sc env c ; htruth r)
           (hstmt sc kind current env a (fun _ => ret CNext))
           (_ <- heval sc env e ; ret CNext))) (k env)
+  | SForRange t xs e a =>
+      then_ (hrange sc env e (helement sc env t xs (fun env =>
+        hstmt sc kind current env a (fun _ => ret CNext)))) (k env)
   | SBreak => ret CBreak
   | SContinue => ret CContinue
   | SThrow None => match current with Some ex => raise ex | None => undefined end
@@ -713,6 +750,17 @@ Definition move_members (p : place) : exec value :=
   end.
 
 End Heap.
+
+(* Returning from the loop exposes which element the reference denotes. *)
+Example heap_range_reverse_reference :
+  let s := State [(0, Cell 0 (VVec (RInt (KI 32)) [VInt (KI 32) 2; VInt (KI 32) 3]))] 1 in
+  hstmt (names_of empty_program) (fun _ => None) (fun _ _ => false) [] 1
+    (fun _ _ => undefined) (fun _ _ => undefined) (Scope [] "" "" [])
+    (ByValue (RInt (KI 32))) None [("xs", HObj (RVec (RInt (KI 32))) (at_cell 0))]
+    (SForRange (TyRef TyAuto) ["x"] (ECall (EId "std::views::reverse" []) [EId "xs" []])
+      (SReturn (Some (EId "x" [])))) (fun _ => ret CNext) 8 s =
+    Some (Returned s (CReturn (RVal (VInt (KI 32) 3)))).
+Proof. reflexivity. Qed.
 
 (* The functions of a program, each call one deeper. *)
 Fixpoint heap_at (N : names) (layout : sym -> option (list (sym * rty * option value)))

@@ -4491,7 +4491,11 @@ Print Assumptions NativeKernelFloatTypes.primitive_typed_more.
 Print Assumptions NativeKernelFloatTypes.float_literal_type_refines_proof.
 Print Assumptions NativeKernelFloatTypes.float_primitive_type_refines_proof.
 
-From CppL Require NativeCxxHeapLogic NativeCxxHeapDepth NativeKernelOrderedTableInsert.
+From CppL Require NativeCxxHeap NativeCxxHeapLogic NativeCxxHeapDepth NativeKernelOrderedTableInsert.
+Print Assumptions NativeCxxHeap.heap_range_reverse_reference.
+Print Assumptions NativeCxxHeapDepth.follows_helement.
+Print Assumptions NativeCxxHeapDepth.follows_hrange.
+Print Assumptions NativeCxxHeapDepth.heap_execution_follows.
 Print Assumptions NativeCxxHeapDepth.follows_unwinding.
 Print Assumptions NativeCxxHeapLogic.wp_deleting_plain.
 Print Assumptions NativeCxxHeapLogic.wp_unwinding.
