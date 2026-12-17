@@ -1,3 +1,4 @@
+#include "aggregate_values.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "effect_events.hpp"
@@ -279,6 +280,15 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
         const std::vector<CXCursor> inner = children_of(statement);
         if (inner.size() == 1) {
             return lower_statement_form(inner.front(), next, locals, depth + 1);
+        }
+    }
+    // Clang wraps assignment from a temporary in an expression with
+    // cleanups. Look for an object selection before lowering either arm.
+    if (kind == CXCursor_UnexposedExpr) {
+        const CXCursor inner = strip_parens(statement);
+        if (clang_getCursorKind(inner) == CXCursor_CallExpr && aggregates::assigns_whole(inner) &&
+            temporaries_destroy_silently(statement)) {
+            return lower_statement_form(inner, next, locals, depth + 1);
         }
     }
     if (const auto selected = selection_to_split(statement))
