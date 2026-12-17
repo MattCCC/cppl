@@ -324,12 +324,6 @@ Proof.
   intros cs. rewrite copying_vector. apply copying_all_ok, Forall_forall. intros [ts c] _. apply constraint_copies.
 Qed.
 #[export] Hint Resolve constraints_copy : copies.
-Lemma wp_alike : forall refuse i args args' Q E s, alike refuse i args args' ->
-  wp (kernel refuse i args') Q E s -> wp (kernel refuse i args) Q E s.
-Proof.
-  intros refuse i args args' Q E s A [o [[k R] H]]. exists o. split; [|exact H]. exists k. intros d L. rewrite <- (R d L). unfold kernel.
-  destruct d as [|d]; [reflexivity|]. cbn [kernel_at]. rewrite A. reflexivity.
-Qed.
 (* The depth of the root is a literal, which the parameter converts. *)
 Lemma check_from_zero : forall refuse p q, alike refuse (here "Checker::check" 0)
   [RLoc p; RLoc q; RVal (VInt (KI 32) 0)] [RLoc p; RLoc q; RVal (VInt (KU 32) (Z.of_nat 0))].

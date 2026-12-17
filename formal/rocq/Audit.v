@@ -4832,3 +4832,5 @@ Print Assumptions NativeKernelProduct.pair_rows_copy.
 Print Assumptions NativeKernelProduct.merged_fits.
 Print Assumptions NativeKernelProduct.member_fits.
 Print Assumptions NativeKernelProduct.product_spec.
+From CppL Require NativeKernelLogic.
+Print Assumptions NativeKernelLogic.wp_alike.
