@@ -4915,3 +4915,16 @@ Print Assumptions NativeKernelPrimitiveResults.negate_fits.
 Print Assumptions NativeKernelPrimitiveResults.convert_fits.
 Print Assumptions NativeKernelPrimitiveResults.representability_fits.
 Print Assumptions NativeKernelPrimitiveResults.less_fits.
+From CppL Require NativeKernelPrimitiveStart.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_fields.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_object.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_vector.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_alt.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_box.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_list.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_type.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_term.
+Print Assumptions NativeKernelPrimitiveStart.separate_limits.
+Print Assumptions NativeKernelPrimitiveStart.op_arity.
+Print Assumptions NativeKernelPrimitiveStart.wrong_arity.
+Print Assumptions NativeKernelPrimitiveStart.unsupported.
