@@ -140,6 +140,15 @@ Definition float_primitive_type_refines : Prop := forall refuse a b c o A Us M n
     (expects (RClass C_Type) enc_ty (fun T => ty_fits T /\
        exists o' A', fop_of o = Some o' /\ type_of_native A = Some A' /\
          forall sig G us, map (type_of sig G) us = map Some Us -> type_of sig G (FPrim o' A' us) = Some T)) only_allocation.
+(* A by-value parameter can fail to copy before the move of the operand
+   vector. The operation already occupies cell n. A temporary annotation or
+   a type with no owned storage makes no allocation request here. *)
+Definition annotation_refused (refuse : nat -> nat -> bool) (n : nat) (b : rv) (T : ty) : bool :=
+  match b with
+  | RLoc _ => owns_storage (enc_ty T) && refuse (S n) 0
+  | _ => false
+  end.
+
 Definition normalize_float_primitive_refines : Prop := forall refuse a b o T ts g p N n,
   below n N -> gives N a (VEnum E_FloatOp (Z.of_nat (fop_number o))) -> gives N b (enc_ty T) ->
   ty_fits T -> fits_size (List.length ts) -> every term_fits ts ->
@@ -147,7 +156,8 @@ Definition normalize_float_primitive_refines : Prop := forall refuse a b o T ts 
   let after t := exists g', (n <= next t)%nat /\ memory t = update p (Cell g' (VVec (RClass C_Term) [])) N in
   wp (kernel refuse (float_term_function "normalize_float_primitive" 0) [a; b; RMove (at_cell p)])
     (fun t r => after t /\ expects (RClass C_Term) enc_of_term (fun u => term_fits u /\ u = nfprim o T ts) r)
-    (fun t e => after t /\ only_allocation e) (State N n).
+    (fun t e => (if annotation_refused refuse n b T then t = State N (S (S n)) else after t) /\
+                only_allocation e) (State N n).
 
 (* float_facts.cpp and int_facts.cpp. *)
 Definition enc_optional_prop (o : option prop) : value := VOpt (RClass C_Proposition) (option_map enc_of_prop o).
