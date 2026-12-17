@@ -52,13 +52,16 @@ templates::Header Projector::introduce_placeholders(const std::vector<Placeholde
                     (header.length != 0 ? ", " + templates::parameter_list(added) : read.declared) +
                         resume_at(stream, at)};
     introduced.opens_declaration = true;
+    introduced.runtime_constraint = true;
     edits.push_back(std::move(introduced));
     if (!required.empty() && suffix.requires_end != 0) {
         edits.push_back(Edit{source::ByteSpan{suffix.requires_end, 0},
                              " " + required + " && (" + resume_at(stream, suffix.requires_end)});
+        edits.back().runtime_constraint = true;
         edits.push_back(Edit{source::ByteSpan{suffix.end, 0}, ")" + resume_at(stream, suffix.end)});
     } else if (!required.empty()) {
         edits.push_back(Edit{source::ByteSpan{suffix.end, 0}, " requires " + required + resume_at(stream, suffix.end)});
+        edits.back().runtime_constraint = true;
     }
     return read;
 }

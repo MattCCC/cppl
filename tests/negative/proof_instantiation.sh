@@ -33,9 +33,9 @@ cases_begin "$run/cases"
 # refuse <name> <diagnostic>: refused with that diagnostic and no other error,
 # with no executable and no runtime projection written.
 refuse() {
-    local name="$1" message="$2"
+    local name="$1" message="$2" standard="${3:-c++20}"
     local status=0
-    "$CPPL" -std=c++20 "$FIXTURES/negative/$name.cpp" -o "$run/$name" \
+    "$CPPL" "-std=$standard" "$FIXTURES/negative/$name.cpp" -o "$run/$name" \
         "--cppl-emit-projection=$run/$name.runtime.ii" > "$run/$name.log" 2>&1 || status=$?
     if [ "$status" -eq 0 ]; then
         echo "$name was accepted" >&2
@@ -59,6 +59,9 @@ refuse() {
 }
 
 because="where the program run does not, so the program verified would not be the program run (SPEC.md ERASE-019)"
+
+case_run refuse proof_instantiation_explicit_receiver \
+    "proof-only text may instantiate 'Tally::holds', a member template of 'Tally', $because" c++23
 set_zero="error [unsupported-semantics]: proof-only text may instantiate 'Set<0>', a specialization of 'Set', a template \
 declared outside the standard library"
 

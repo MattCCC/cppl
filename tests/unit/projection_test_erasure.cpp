@@ -60,6 +60,35 @@ struct ErasedUnit {
     cppl::frontend::Projection projection;
 };
 
+// SPEC: TEMPLATE-002, ERASE-019
+CPPL_TEST(an_abbreviated_parameter_keeps_its_runtime_constraint_separate_from_the_clause) {
+    const std::string source = "template<class T> concept Word = sizeof(T) == 4;\n"
+                               "verified bool check(Word auto x) ensures (result == Word<decltype(x)>) "
+                               "{ return true; }\n";
+    cppl::diagnostics::Engine engine;
+    const auto stream = cppl::frontend::lex(source, "constraint.cpp");
+    const auto syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+    const auto projection = cppl::frontend::project(stream, syntax, {});
+    CPPL_CHECK(projection.runtime.find("check(Word auto x)") != std::string::npos);
+    CPPL_CHECK(projection.runtime.find("Word<decltype(x)>") == std::string::npos);
+    bool runtime_parameter = false;
+    bool proof_use = false;
+    const auto& text = projection.analysis;
+    for (auto at = text.find("Word", text.find(';')); at != std::string::npos; at = text.find("Word", at + 4)) {
+        const bool erased = std::ranges::any_of(projection.proof_only, [at](const cppl::source::ByteSpan& span) {
+            return span.offset <= at && at < span.end();
+        });
+        if (text.compare(at, 5, "Word<") == 0) {
+            CPPL_CHECK(erased);
+            proof_use = true;
+        } else if (!erased) {
+            runtime_parameter = true;
+        }
+    }
+    CPPL_CHECK(runtime_parameter && proof_use);
+}
+
 ErasedUnit erased_unit() {
     cppl::diagnostics::Engine engine;
     cppl::frontend::TokenStream stream = cppl::frontend::lex(kErasedKinds, "erased.cpp");

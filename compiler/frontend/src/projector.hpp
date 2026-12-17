@@ -91,6 +91,9 @@ struct Edit {
     // Whether it opens the declaration that stands at its offset, so that any
     // other text inserted there comes before it.
     bool opens_declaration = false;
+    // The constraint of an abbreviated parameter is present in ordinary
+    // C++ as well, even when analysis moves it to the template header.
+    bool runtime_constraint = false;
 };
 
 inline Edit generated_edit(const source::ByteSpan& span, Generated replacement,

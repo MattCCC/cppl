@@ -580,6 +580,7 @@ void Projector::assemble() {
         }
         projection.analysis.append(text.substr(cursor, end - cursor));
     };
+    std::vector<source::ByteSpan> proof_only;
     for (const Edit& edit : edits) {
         if (edit.span.offset < cursor || edit.span.end() > text.size()) {
             continue; // overlapping or out-of-range spans are never emitted
@@ -596,24 +597,17 @@ void Projector::assemble() {
         for (const Projection::Copy& copy : edit.copies) {
             projection.copies.push_back(Projection::Copy{projection.analysis.size() + copy.analysis, copy.original});
         }
+        // ERASE-019. A constraint moved out of a placeholder is already
+        // checked by the runtime declaration. The probes remain proof-only.
+        if (!edit.runtime_constraint && !edit.replacement.empty()) {
+            proof_only.push_back(source::ByteSpan{projection.analysis.size(), edit.replacement.size()});
+        }
         projection.analysis.append(edit.replacement);
         cursor = edit.span.end();
     }
     append_original(text.size());
 
-    // What the program run lacks: every run between the copied segments, and
-    // each ghost declaration where a segment copied it (SPEC.md ERASE-019).
-    std::vector<source::ByteSpan> proof_only;
-    std::size_t copied_up_to = 0;
-    for (const Projection::Segment& segment : projection.segments) {
-        if (segment.analysis > copied_up_to) {
-            proof_only.push_back(source::ByteSpan{copied_up_to, segment.analysis - copied_up_to});
-        }
-        copied_up_to = segment.analysis + segment.length;
-    }
-    if (projection.analysis.size() > copied_up_to) {
-        proof_only.push_back(source::ByteSpan{copied_up_to, projection.analysis.size() - copied_up_to});
-    }
+    // A copied segment may also carry a ghost declaration.
     for (const GhostDeclaration& ghost : syntax.ghost_declarations) {
         for (const Projection::Segment& segment : projection.segments) {
             const std::size_t begin = std::max(ghost.erased.offset, segment.original);
