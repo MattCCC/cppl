@@ -374,13 +374,18 @@ Ltac close_disturbed ::=
 (* A table row that the model cannot read is never the goal, which it can. *)
 Ltac close_undecoded :=
   exfalso; match goal with X : prop_of_native (native_of_prop _) = None |- _ => rewrite prop_of_encoded in X; discriminate end.
-Ltac udrive IH VIH ds L H pl pa :=
+Ltac advance_under IH VIH ds L H pl pa next_case :=
   use_decodes; fgo; try solve [close_disturbed | close_rejected | use_decisions; close_passed | use_decisions; close_undecoded];
-  try (first [ progress use_decodes; udrive IH VIH ds L H pl pa | lazymatch goal with
-       | |- wp (kernel _ 321%positive _) _ _ _ => under_call IH ds L pl pa; udrive IH VIH ds L H pl pa
-       | |- wp (kernel ?r 320%positive _) _ _ _ => validate_call (VIH r) ds L H pl pa; udrive IH VIH ds L H pl pa
-       | |- wp (load (member _ _)) _ _ _ => open_restated; udrive IH VIH ds L H pl pa
+  try (first [ progress use_decodes; next_case IH VIH ds L H pl pa | lazymatch goal with
+       | |- wp (kernel _ 321%positive _) _ _ _ => under_call IH ds L pl pa; next_case IH VIH ds L H pl pa
+       | |- wp (kernel ?r 320%positive _) _ _ _ => validate_call (VIH r) ds L H pl pa; next_case IH VIH ds L H pl pa
+       | |- wp (load (member _ _)) _ _ _ => open_restated; next_case IH VIH ds L H pl pa
        end]).
+Ltac stop_under IH VIH ds L H pl pa := idtac.
+Ltac under_step IH VIH ds L H pl pa :=
+  advance_under IH VIH ds L H pl pa stop_under.
+Ltac udrive IH VIH ds L H pl pa :=
+  advance_under IH VIH ds L H pl pa udrive.
 Lemma native_prop_compares : forall A Q, fits_prop A -> prop_fits Q ->
   decides (same_value (enc_prop A) (enc_of_prop Q)) (A = native_of_prop Q).
 Proof. intros. apply prop_compares; [assumption | apply prop_fits_iff; assumption]. Qed.

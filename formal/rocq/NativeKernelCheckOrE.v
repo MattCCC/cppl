@@ -38,5 +38,17 @@ Let validate_ok := validate_spec type_of_ok describe_kind_ok.
 
 Lemma under_or_elim : forall refuse j, under_below refuse j ->
   forall D e e1 e2, native_evid_size (NEOrE D e e1 e2) <= j -> under_case refuse (NEOrE D e e1 e2).
-Proof. intros refuse j IH D e e1 e2 Z. under_prefix. all: udrive IH validate_ok ds L H pl pa. Qed.
+Proof using type_of_ok describe_kind_ok describe_in_context_ok.
+  intros refuse j IH D e e1 e2 Z. under_prefix.
+  (* Release each completed branch before entering the next recursive check. *)
+  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+  Optimize Heap.
+  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+Qed.
 End Cases.
