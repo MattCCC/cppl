@@ -6,6 +6,7 @@ From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission N
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelDescriptions NativeKernelContext NativeKernelSizes.
 Import ListNotations.
+Unset Lia Cache.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
@@ -118,21 +119,31 @@ Ltac closed_contradiction :=
   | X : (Z.of_nat _ <> _)%Z |- _ => apply X; reflexivity
   | X : (Z.of_nat ?m = _)%Z |- _ => lazymatch m with S _ => idtac | O => idtac end; vm_compute in X; discriminate X
   end.
-(* Two classes of primitives that exclude each other. *)
-Ltac class_contradiction :=
-  unfold arithmetic_number, comparison_number, representability_number, between in *;
-  repeat match goal with
-  | H : (_ || _)%bool = true |- _ => apply orb_true_iff in H
-  | H : (_ || _)%bool = false |- _ => apply orb_false_iff in H
-  | H : (_ && _)%bool = true |- _ => apply andb_true_iff in H
-  | H : (_ && _)%bool = false |- _ => apply andb_false_iff in H
-  | H : Nat.leb _ _ = true |- _ => apply Nat.leb_le in H
-  | H : Nat.leb _ _ = false |- _ => apply Nat.leb_gt in H
-  | H : Nat.eqb _ _ = true |- _ => apply Nat.eqb_eq in H
-  | H : Nat.eqb _ _ = false |- _ => apply Nat.eqb_neq in H
-  end; lia.
+(* The primitive classes are disjoint. Prune impossible paths before entering
+   the argument loop, where every path would check the same operand again. *)
+Lemma arithmetic_excludes_predicates : forall o,
+  arithmetic_number o = true -> comparison_number o = false /\ representability_number o = false.
+Proof.
+  intros o A. pose proof (classified_small o (or_introl A)).
+  do 16 (destruct o as [|o]; [try discriminate; split; reflexivity |]). lia.
+Qed.
+Lemma comparison_excludes_tests : forall o,
+  comparison_number o = true -> representability_number o = false.
+Proof.
+  intros o C. pose proof (classified_small o (or_intror (or_introl C))).
+  do 16 (destruct o as [|o]; [first [discriminate | reflexivity] |]). lia.
+Qed.
+Ltac incompatible_class :=
+  match goal with
+  | A : arithmetic_number ?o = true, C : comparison_number ?o = true |- _ =>
+      rewrite (proj1 (arithmetic_excludes_predicates o A)) in C; discriminate
+  | A : arithmetic_number ?o = true, R : representability_number ?o = true |- _ =>
+      rewrite (proj2 (arithmetic_excludes_predicates o A)) in R; discriminate
+  | C : comparison_number ?o = true, R : representability_number ?o = true |- _ =>
+      rewrite (comparison_excludes_tests o C) in R; discriminate
+  end.
 Ltac prun := repeat (cgo; open_results; fix_numbers;
-  try (split_if; try (exfalso; congruence); try (exfalso; shape_contradiction); try (exfalso; closed_contradiction))).
+  try (split_if; try (exfalso; congruence); try (exfalso; shape_contradiction); try (exfalso; closed_contradiction); try incompatible_class)).
 
 (* An argument of a primitive, read from its vector. *)
 Ltac prim_element :=
@@ -237,8 +248,10 @@ Proof.
   all: try (prim_element; prun; try (leave; errors); try (exfalso; rewrite ?length_map in *; lia); convert_close).
   all: try prim_loop.
   all: prun. all: try too_deep. all: try (leave; errors). all: try (exfalso; rewrite ?length_map in *; lia).
-  all: repeat (prim_element; prun; try (leave; errors); try (exfalso; rewrite ?length_map in *; lia)).
-  all: try prim_invariant. all: try prim_close.
+  all: try solve [prim_close].
+  Optimize Proof. Optimize Heap.
+  all: abstract (prim_element; prun; try (leave; errors);
+                 try (exfalso; rewrite ?length_map in *; lia); prim_invariant).
 Qed.
 
 (* ------------------------------------------------------------------------ *)
