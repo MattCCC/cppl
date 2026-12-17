@@ -40,7 +40,7 @@ Arguments StScope {Op Test Expr} _ _.
 Arguments StNoexcept {Op Test Expr} _.
 
 Definition exception_kind_eq_dec : forall x y : exception_kind, {x=y}+{x<>y}.
-Proof. decide equality. Defined.
+Proof. repeat decide equality. Defined.
 
 (* Generalize NativeExecution.scoped to the partial evaluator, where a
    missing result is not an exception or an undefined C++ execution. *)
