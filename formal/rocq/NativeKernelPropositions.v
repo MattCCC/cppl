@@ -7,6 +7,7 @@ From CppL Require Import Syntax Semantics Typing Checker CheckedSubstitution Nat
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelSizes NativeKernelTypes
   NativeKernelBoxes NativeTermIdentity NativeKernelInterface NativeKernelSubstitution.
 Import ListNotations.
+Unset Lia Cache.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
@@ -72,7 +73,7 @@ Proof. intros c pos t p S N. unfold pred. rewrite S, (strip_plain t p N). reflex
 
 Lemma predicate_spec : predicate_refines.
 Proof.
-  intros refuse a b c pos M n B A1 A2 C. enter. bind. unfold pure. run.
+  intros refuse a b c pos M n B A1 A2 C. enter. bind. unfold pure. run_once.
   lazymatch goal with |- wp (repeat _ _ _) _ _ (State ((?t, _) :: (?p, _) :: ?N) _) =>
     eapply (wp_repeat (fun k s => exists d pos' q g g' m, k = term_size d /\
       s = State ((t, Cell g (VPtr (Some q))) :: (p, Cell g' (VBool pos')) :: N) m /\
@@ -82,16 +83,17 @@ Proof.
   destruct (negated d) as [x|] eqn:Nd.
   - (* One more negation. *)
     destruct d as [| | |o w s ts| | | |]; try discriminate. destruct o; try discriminate. destruct ts as [|y [|? ?]]; try discriminate.
-    injection Nd as ->. known_bounds. run; try (exfalso; cbn [List.length map op_number] in *; lia).
+    injection Nd as ->. known_bounds. run_once; try (exfalso; cbn [List.length map op_number] in *; lia).
     all: exists (term_size x); split; [size_tac|]; eexists x, (negb pos'), _, _, _, _; split; [reflexivity|]; split; [reflexivity|]; split; [exact S0|]; repeat split; first [assumption | eassumption | lia].
   - destruct d as [i | w s v | k ts | o w s ts | D i u | D u x | Fl b0 | o U ts].
     4: destruct (Nat.eq_dec (List.length ts) 2) as [T2|T2]; [destruct ts as [|x [|y [|? ?]]]; try discriminate|].
-    all: known_bounds; run.
-    all: try (exfalso; cbn [List.length map] in *; lia).
-    all: try (destruct o; try discriminate; cbn [op_number] in *; try (exfalso; lia)).
-    all: try (exfalso; destruct ts as [|? [|? ?]]; cbn [List.length] in *; first [discriminate | lia]).
-    all: destruct pos'; cbn [negb] in *; try discriminate; run.
-    all: leave; unfold states; rewrite (pred_statement _ _ _ _ S0 Nd), ?statement_plain by assumption; cbn [statement_of negb]; split; [unfold enc_optional_prop; tree_tac | fits_tac].
+    all: abstract (known_bounds; run_once;
+      try (exfalso; cbn [List.length map] in *; lia);
+      try (destruct o; try discriminate; cbn [op_number] in *; try (exfalso; lia));
+      try (exfalso; destruct ts as [|? [|? ?]]; cbn [List.length] in *; first [discriminate | lia]);
+      destruct pos'; cbn [negb] in *; try discriminate; run_once;
+      leave; unfold states; rewrite (pred_statement _ _ _ _ S0 Nd), ?statement_plain by assumption;
+      cbn [statement_of negb]; (split; [unfold enc_optional_prop; tree_tac | fits_tac])).
 Qed.
 Definition predicate_rule := rule predicate_spec.
 #[export] Hint Resolve predicate_rule | 1 : kernel_specs.
