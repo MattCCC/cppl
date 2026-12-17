@@ -59,8 +59,7 @@ Expr count_of(std::uint64_t extent, const Expr& index) {
 CXType element_type(CXType array) {
     const CXType canonical = clang_getCanonicalType(array);
     if (canonical.kind == CXType_ConstantArray) {
-        const CXType element = clang_getArrayElementType(array);
-        return element.kind == CXType_Invalid ? clang_getArrayElementType(canonical) : element;
+        return written_array_element(array);
     }
     if (canonical.kind == CXType_Record &&
         library_kind(clang_getTypeDeclaration(canonical)) == source::RepresentationKind::StdArray) {

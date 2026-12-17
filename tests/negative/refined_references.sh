@@ -37,6 +37,13 @@ for standard in c++17 c++20 c++23; do
         "$(owed 55:5)" \
         "$(owed 73:9)" \
         "$(owed 81:5 Led)" \
+        "$(owed 90:5)" \
+        "$(owed 97:5)" \
+        "$(owed 104:5)" \
+        "$(owed 110:5)" \
+        "$(owed 123:5)" \
+        "$(owed 131:16 Positive)" \
+        "refined_references_claims.cpp:143:5: error \\[kernel-rejection\\]: call-site precondition for 'bad_argument -> read_rows' is not proven" \
         "return path 'pointee_supposed path [0-9]+' does not satisfy its contract" \
         "return path 'element_kept path [0-9]+' does not satisfy its contract"; do
         if ! grep -qE -- "$refusal" "$log"; then

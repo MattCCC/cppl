@@ -449,6 +449,24 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
     return fail(Category::UnsupportedSemantics, "refinement alias chain exceeds the analysis limit");
 }
 
+// Stop at the array, before resolving aliases of its element. Those aliases
+// carry the predicates a write or an argument crossing owes (REFINE-055).
+CXType written_array_element(CXType written) {
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        if (written.kind == CXType_ConstantArray)
+            return clang_getArrayElementType(written);
+        if (written.kind == CXType_Elaborated) {
+            written = clang_Type_getNamedType(written);
+            continue;
+        }
+        const auto underlying = clang_getTypedefDeclUnderlyingType(clang_getTypeDeclaration(written));
+        if (underlying.kind == CXType_Invalid)
+            return clang_getArrayElementType(written);
+        written = underlying;
+    }
+    return CXType{CXType_Invalid, {nullptr, nullptr}};
+}
+
 // The element type of a modeled sequence as `written` spells it, with the
 // refinements that spelling names (SPEC.md 17.6, RFC 0020 §6).
 //

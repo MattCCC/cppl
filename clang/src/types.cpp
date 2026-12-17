@@ -501,6 +501,11 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
             return reference;
         }
         canonical = clang_getCanonicalType(clang_getPointeeType(canonical));
+        if (canonical.kind == CXType_ConstantArray) {
+            // REFINE-055. The element belongs to the written referent. Asking
+            // for the element of a reference itself gives CXType_Invalid.
+            type = reference_value_type(type);
+        }
     }
 
     Type converted;
@@ -625,7 +630,12 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
                 // is named by, and the element's predicate would be lost with
                 // it (SPEC.md 17.3).
                 CXType element =
-                    array ? clang_getArrayElementType(type) : clang_Type_getTemplateArgumentAsType(canonical, 0);
+                    array ? written_array_element(type) : clang_Type_getTemplateArgumentAsType(canonical, 0);
+                if (array && element.kind == CXType_Invalid && known != nullptr && !known->empty()) {
+                    converted.kind = TypeKind::Unsupported;
+                    model.rejection = "the written array element type could not be resolved";
+                    break;
+                }
                 if (array && element.kind == CXType_Invalid)
                     element = clang_getArrayElementType(canonical);
                 if (!array && clang_Cursor_getTemplateArgumentKind(declaration, 1) == CXTemplateArgumentKind_Integral)

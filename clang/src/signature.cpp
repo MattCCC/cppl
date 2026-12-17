@@ -193,8 +193,11 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
         }
         // The element type is taken from the written array type, so a
         // refinement the element type names is kept (SPEC.md 17.3).
-        CXType element = clang_getArrayElementType(written);
+        CXType element = written_array_element(written);
         if (element.kind == CXType_Invalid) {
+            if (known != nullptr && !known->empty()) {
+                return "the written array element type of '" + spelling + "' could not be resolved";
+            }
             element = clang_getArrayElementType(canonical);
         }
         for (long long position = 0; position < count; ++position) {
