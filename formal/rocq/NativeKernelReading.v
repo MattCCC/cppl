@@ -2,28 +2,16 @@
    polynomial of a term, by the size of the term. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
+  NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelPolynomials NativeKernelSizes NativeKernelDescriptions NativeKernelArithmetic
-  NativeKernelCells NativeKernelReader.
+  NativeKernelCells NativeKernelReader NativeKernelWork.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
 
 Abbreviation here name nth := ltac:(function_number "kernel/src/arithmetic.cpp" name nth) (only parsing).
-
-Ltac settle_updates := repeat first [rewrite update_cons by lia | rewrite update_update | progress (cbn [update]; rewrite ?Nat.eqb_refl)].
-Ltac spends Lf :=
-  lazymatch goal with |- wp (kernel _ _ [RLoc _; RVal (VInt (KI 32) 1)]) _ _ (State ?N ?m) =>
-    eapply wp_mono;
-      [eapply (spend_spec _ _ _ _ Lf); [below_tac | cbn [memory]; own_fetch | cbn [memory]; own_fetch | lookup_tac | eassumption | lia | lia]
-      | let N2 := fresh "N" in let n2 := fresh "n" in let z3 := fresh "z" in let Z3 := fresh "Z" in let E3 := fresh "E" in let L3 := fresh "L" in
-        let ke := fresh "ke" in let se := fresh "se" in let Ke := fresh "Ke" in
-        intros [N2 n2] ? [(z3 & Z3 & E3 & L3) [-> | (? & -> & (ke & se & Ke & ->))]]
-      | let N2 := fresh "N" in let n2 := fresh "n" in let z3 := fresh "z" in let Z3 := fresh "Z" in let E3 := fresh "E" in let L3 := fresh "L" in
-        intros [N2 n2] ? ((z3 & Z3 & E3 & L3) & ?)];
-    cbn [memory next] in *; subst; settle_updates end.
 
 Ltac parts :=
   lazymatch goal with |- wp (part ?p ?st) _ _ ?s0 =>
@@ -59,7 +47,7 @@ Ltac coefficient :=
   end.
 
 Ltac moves :=
-  unfold extend, at_cell; cbn [is_dynamic root version path List.app];
+  try unfold extend, at_cell; cbn [is_dynamic root version path List.app];
   repeat (apply assign_there; [cbn [root]; lia | ]); first [apply assign_here_at | apply assign_here]; reflexivity.
 Lemma scale_one : forall w, w <= 64 -> coefficient_range w 1.
 Proof. intros [|w] H; cbn [coefficient_range]; [lia | split; [lia|]]. apply Z.pow_gt_1; lia. Qed.
@@ -69,8 +57,19 @@ Proof.
   pose proof (Z.pow_pos_nonneg 2 (Z.of_nat (Datatypes.S w)) ltac:(lia) ltac:(lia)). lia.
 Qed.
 
+Lemma atom_fits : forall w t, w <= 64 -> term_fits t -> poly_fits w (atom t).
+Proof.
+  intros w t W Ft. split; [split; [intros m F; contradiction|exact I]|].
+  split.
+  - split; [|exact I]. unfold mono_fits. cbn [fst snd every List.length].
+    split; [discriminate|]. split; [reflexivity|]. split; [tauto|]. split; [discriminate|apply scale_one; exact W].
+  - split; [reflexivity|]. destruct w; cbn [coefficient_range atom snd]; [lia | split; [lia | apply Z.pow_pos_nonneg; lia]].
+Qed.
+
+#[local] Hint Resolve readable_work : copies.
+
 Section Reading.
-Variables (refuse : nat -> nat -> bool) (w : nat) (s : bool) (L : core_limits).
+Variables (refuse : platform) (w : nat) (s : bool) (L : core_limits).
 Hypotheses (S : int_ty_ok w s = true) (W : fits_width w) (Lf : limits_fit L).
 
 Hypothesis product_ok : forall pl q pr pa pb l r z M n,
@@ -111,6 +110,38 @@ Ltac minus_one :=
       | let n2 := fresh "n" in let r2 := fresh "r" in let L2 := fresh "L" in let Y := fresh "Y" in intros n2 r2 L2 Y; cbv beta; unfold yields in Y; subst r2
       | let n2 := fresh "n" in let e2 := fresh "e" in let L2 := fresh "L" in let Y := fresh "Y" in intros n2 e2 L2 Y] end.
 
+Ltac step_count Same :=
+  split; [eexists; split; [|split; [first [exact Same | reflexivity] | cbn [next]; lia]];
+          unfold fits_word; numerals; lia | ].
+Ltac read_failure Same :=
+  step_count Same; first [assumption | right; eexists; split; [reflexivity | do 2 eexists; split; [|reflexivity]; lia]].
+Ltac out_of_bounds := exfalso; cbn [List.length map] in *; rewrite ?length_map in *; lia.
+
+Ltac opaque_term Wd Original :=
+  match goal with |- expects _ _ (fun p => _ /\ p = Normalize.read _ _ ?t) _ =>
+    left; exists (atom t); split;
+    [ first [reflexivity | unfold enc_work, enc_terms, factor_row, enc_factors, atom; cbn [map fst snd];
+             rewrite ?enc_term_prim, ?enc_term_call, ?enc_term_fprim; reflexivity]
+    | split; [apply atom_fits; [exact Wd|exact Original] | ] ]
+  end.
+
+Ltac read_opaque Same Ld Wd Original :=
+  numerals; enter; unfold enc_reader in *;
+  repeat (first [spends Lf | parts | same_type | progress own_run | solve [out_of_bounds]]);
+  try solve [unfold fits_index in Ld; lia | reflexivity | assumption | read_failure Same];
+  step_count Same; opaque_term Wd Original; reflexivity.
+
+(* Preserve the result of the recursive calls as a polynomial while returning
+   the expected value. Unfolding it here would expand both recursive reads. *)
+Ltac return_operation :=
+  repeat (first [lazymatch goal with
+    | |- wp (initialize _ _ (RExp _ _) (VExp _ _ _ _)) _ _ _ =>
+         apply wp_initialize_same; [reflexivity | cbv beta iota] end | reader_step]);
+  split; [eexists; split; [|split; [reflexivity|cbn [next]; lia]]; eassumption | ];
+  first [assumption | right; eexists; split; [reflexivity | do 2 eexists; split; [|reflexivity]; lia]
+        | left; eexists; split; [reflexivity|]; split; [eassumption|]; cbn [Normalize.read is_arith];
+          unfold same_int; rewrite Nat.eqb_refl, Bool.eqb_reflx; reflexivity].
+
 Lemma read_spec : forall t d pl q pr pt z M n,
   below n M -> fetch M pr = Some (enc_reader w s pl q) -> fetch M pl = Some (enc_limits L) ->
   fetch M pt = Some (enc_of_term t) -> term_fits t ->
@@ -132,13 +163,90 @@ Proof.
   destruct t as [i | w' s' v | d' ts | o w' s' ts | D i u | D u x | Fl' b0 | o U ts];
   rewrite ?enc_term_lit, ?enc_term_prim, ?enc_term_var, ?enc_term_proj, ?enc_term_elem, ?enc_term_call, ?enc_term_fprim, ?enc_term_flit in Ft, Ct.
   4: destruct ts as [|a [|b [|c ts]]].
+  all: pose proof Tt as Original.
   all: cbn [term_fits every] in Tt; repeat match goal with H : _ /\ _ |- _ => destruct H end.
-  all: numerals; enter; unfold enc_reader in *; repeat (first [spends Lf | parts | same_type | reads IH | progress reader_run | solve [exfalso; cbn [List.length map] in *; rewrite ?length_map in *; lia]]).
+  6: { numerals; enter; unfold enc_reader in *.
+  reader_run.
+  all: try (spends Lf).
+  all: reader_run.
+  all: try parts.
+  all: reader_run.
+  all: try same_type.
+  all: try parts.
+  all: reader_run.
+
+  all: try solve [read_failure Same].
+  9: { assert (o = MulWrap) by (destruct o; discriminate || reflexivity). subst o. reads IH. all: reader_run. all: try parts. all: reader_run.
+  Optimize Proof. 1: { reads IH. all: reader_run. all: try (unfold extend, at_cell; cbn [is_dynamic root version path List.app]; reader_run).
+  1: { products. Optimize Proof. all: return_operation. }
+
+  all: try solve [read_failure Same].
+  all: try solve [out_of_bounds].
+  }
+
+  all: try solve [read_failure Same].
+  all: try solve [out_of_bounds].
+  }
+  5: { assert (o = SubWrap) by (destruct o; discriminate || reflexivity). subst o. reads IH. all: reader_run. all: try parts. all: reader_run.
+  Optimize Proof. 1: { reads IH. all: reader_run. all: try (unfold extend, at_cell; cbn [is_dynamic root version path List.app]; reader_run).
+  all: try minus_one. all: reader_run. all: try (unfold extend, at_cell; cbn [is_dynamic root version path List.app]; reader_run).
+  all: try solve [read_failure Same].
+  all: try minus_one. all: reader_run.
+  all: try solve [read_failure Same].
+  1: { sums. Optimize Proof. all: return_operation. }
+
+  all: try solve [read_failure Same].
+  all: try solve [out_of_bounds].
+  }
+
+  all: try solve [read_failure Same].
+  all: try solve [out_of_bounds].
+  }
+  1: { assert (o = AddWrap) by (destruct o; discriminate || reflexivity). subst o. reads IH. all: reader_run. all: try parts. all: reader_run.
+  Optimize Proof. 1: { reads IH. all: reader_run. all: try (unfold extend, at_cell; cbn [is_dynamic root version path List.app]; reader_run).
+  1: { sums. Optimize Proof. all: return_operation. }
+
+  all: try solve [read_failure Same].
+  all: try solve [out_of_bounds].
+  }
+
+  all: try solve [read_failure Same].
+  all: try solve [out_of_bounds].
+  }
+  Optimize Proof.
+  all: try solve [out_of_bounds].
+  all: try (step_count Same).
+  all: opaque_term Wd Original.
+  all: cbn [Normalize.read].
+  all: try solve [match goal with H : ?b0 = true <-> ?w1 = ?w0 /\ sign_number ?s1 = sign_number ?s0, D : ?b0 = false |- _ => assert (E : same_int w0 s0 w1 s1 = false) by (unfold same_int; destruct (Nat.eqb_spec w1 w0); [|reflexivity]; destruct (Bool.eqb_spec s1 s0); [exfalso; assert (b0 = true) by (apply H; split; congruence); congruence|reflexivity]); rewrite E, andb_false_r; reflexivity end].
+  all: assert (is_arith o = false) as No by (destruct o; first [reflexivity | exfalso; apply D0; reflexivity | exfalso; apply D1; reflexivity | exfalso; apply D2; reflexivity]); rewrite No; reflexivity.
+  }
+  Optimize Proof.
+  2: { numerals; enter; unfold enc_reader in *; repeat (first [spends Lf | parts | same_type | reads IH | progress reader_run | solve [exfalso; cbn [List.length map] in *; rewrite ?length_map in *; lia]]).
   all: repeat (first [reads IH | coefficient | sums | products | minus_one | spends Lf | parts | same_type | progress reader_run | solve [exfalso; cbn [List.length map] in *; rewrite ?length_map in *; lia]]).
   all: try (unfold fits_index in Ld; lia).
   all: try reflexivity; try assumption.
-  all: try (split; [eexists; split; [|split; [first [exact Same | reflexivity] | cbn [next]; lia]]; unfold fits_word; numerals; lia |]).
+  all: try (step_count Same).
+  all: try assumption.
   all: try (right; eexists; split; [reflexivity | do 2 eexists; split; [|reflexivity]; lia]).
-  all: report.
-Abort.
+  all: try solve [opaque_term Wd Original; reflexivity].
+  all: left.
+
+  - lazymatch goal with Y : ?y = (_ mod tmod _)%Z |- _ =>
+      exists ([], y); split; [try rewrite centered_small by assumption; reflexivity|];
+      split; [split; [exact I|]; split; [exact I|]; split; [reflexivity|assumption]
+            |cbn [Normalize.read]; unfold same_int; rewrite Nat.eqb_refl, Bool.eqb_reflx; now rewrite Y] end.
+  - exists (atom (Lit w' s' v)). split; [reflexivity|].
+    split; [apply atom_fits; [exact Wd|exact Original]|].
+    cbn [Normalize.read]. unfold same_int. destruct (Nat.eqb_spec w' w); [|reflexivity].
+    destruct (Bool.eqb_spec s' s); [exfalso; assert (b = true) by (apply D0; split; congruence); congruence|reflexivity].
+  }
+  Optimize Proof.
+  (* Check the nonbinary primitives separately to bound proof memory. *)
+  1-2: read_opaque Same Ld Wd Original. Optimize Proof.
+  1: read_opaque Same Ld Wd Original. Optimize Proof.
+  1: read_opaque Same Ld Wd Original. Optimize Proof.
+  1: read_opaque Same Ld Wd Original. Optimize Proof.
+  all: read_opaque Same Ld Wd Original.
+Qed.
 End Reading.

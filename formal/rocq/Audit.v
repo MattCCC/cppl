@@ -4810,3 +4810,13 @@ Print Assumptions NativeKernelPolynomialFinish.negated_spec.
 From CppL Require NativeKernelRendering.
 Print Assumptions NativeKernelRendering.literal_zero_spec.
 Print Assumptions NativeKernelRendering.render_spec.
+From CppL Require NativeKernelWork.
+Print Assumptions NativeKernelWork.factors_copy.
+Print Assumptions NativeKernelWork.rows_copy.
+Print Assumptions NativeKernelWork.work_copies.
+Print Assumptions NativeKernelWork.readable_work.
+From CppL Require NativeKernelReading.
+Print Assumptions NativeKernelReading.scale_one.
+Print Assumptions NativeKernelReading.scale_minus_one.
+Print Assumptions NativeKernelReading.atom_fits.
+Print Assumptions NativeKernelReading.read_spec.
