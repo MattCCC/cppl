@@ -4834,3 +4834,9 @@ Print Assumptions NativeKernelProduct.member_fits.
 Print Assumptions NativeKernelProduct.product_spec.
 From CppL Require NativeKernelLogic.
 Print Assumptions NativeKernelLogic.wp_alike.
+From CppL Require NativeKernelPolynomial.
+Print Assumptions NativeKernelPolynomial.coefficient_residue.
+Print Assumptions NativeKernelPolynomial.distinct_keys.
+Print Assumptions NativeKernelPolynomial.read_polynomial_fits.
+Print Assumptions NativeKernelPolynomial.read_from_zero.
+Print Assumptions NativeKernelPolynomial.polynomial_refines_proof.
