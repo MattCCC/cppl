@@ -4405,3 +4405,70 @@ Print Assumptions NativeKernelUndecodedRows.unsigned_machine.
 Print Assumptions NativeKernelUndecodedRows.float_row_from_undecoded.
 Print Assumptions NativeKernelUndecodedRows.float_rows_undecoded.
 Print Assumptions NativeKernelUndecodedRows.int_rows_undecoded.
+
+From CppL Require NativeKernelFloatValues.
+Print Assumptions NativeKernelFloatValues.span_word.
+Print Assumptions NativeKernelFloatValues.canonical_operand.
+Print Assumptions NativeKernelFloatValues.canonical_word.
+Print Assumptions NativeKernelFloatValues.encoded_word.
+Print Assumptions NativeKernelFloatValues.kadd_word.
+Print Assumptions NativeKernelFloatValues.ksub_word.
+Print Assumptions NativeKernelFloatValues.kmul_word.
+Print Assumptions NativeKernelFloatValues.kdiv_word.
+Print Assumptions NativeKernelFloatValues.kneg_word.
+Print Assumptions NativeKernelFloatValues.kconvert_word.
+Print Assumptions NativeKernelFloatValues.kof_int_word.
+Print Assumptions NativeKernelFloatValues.wrapped_twrap.
+Print Assumptions NativeKernelFloatValues.twrap_wide.
+Print Assumptions NativeKernelFloatValues.representable_twrap.
+Print Assumptions NativeKernelFloatValues.supported_twrap.
+Print Assumptions NativeKernelFloatValues.tlt_reverse.
+Print Assumptions NativeKernelFloatValues.words_map.
+Print Assumptions NativeKernelFloatValues.float_arity_positive.
+Print Assumptions NativeKernelFloatValues.float_arity_bound.
+Print Assumptions NativeKernelFloatValues.canonicalb_spec.
+Print Assumptions NativeKernelFloatValues.classify_spec.
+Print Assumptions NativeKernelFloatValues.kadd_spec.
+Print Assumptions NativeKernelFloatValues.ksub_spec.
+Print Assumptions NativeKernelFloatValues.kmul_spec.
+Print Assumptions NativeKernelFloatValues.kdiv_spec.
+Print Assumptions NativeKernelFloatValues.kneg_spec.
+Print Assumptions NativeKernelFloatValues.kof_int_spec.
+Print Assumptions NativeKernelFloatValues.kconvert_spec.
+Print Assumptions NativeKernelFloatValues.kcompare_spec.
+Print Assumptions NativeKernelFloatValues.ksignbit_spec.
+Print Assumptions NativeKernelFloatValues.int_ok_width.
+Print Assumptions NativeKernelFloatValues.ktrunc_wrap_spec.
+Print Assumptions NativeKernelFloatValues.describe_operation_spec.
+Print Assumptions NativeKernelFloatValues.describe_term_spec.
+Print Assumptions NativeKernelFloatValues.describe_bits_spec.
+Print Assumptions NativeKernelFloatValues.describe_format_spec.
+Print Assumptions NativeKernelFloatValues.describe_type_spec.
+Print Assumptions NativeKernelFloatValues.literal_integer_spec.
+Print Assumptions NativeKernelFloatValues.compare_spec.
+
+From CppL Require NativeKernelFloatTermSteps.
+Print Assumptions NativeKernelFloatTermSteps.label_enum_miss.
+Print Assumptions NativeKernelFloatTermSteps.wp_window_generation.
+Print Assumptions NativeKernelFloatTermSteps.fail_spec.
+Print Assumptions NativeKernelFloatTermSteps.is_format_spec.
+Print Assumptions NativeKernelFloatTermSteps.beyond_bound_spec.
+Print Assumptions NativeKernelFloatTermSteps.boolean_spec.
+Print Assumptions NativeKernelFloatTermSteps.literal_operand_spec.
+
+From CppL Require NativeKernelFloatFold.
+Print Assumptions NativeKernelFloatFold.fold_spec.
+
+From CppL Require NativeKernelFloatOperands.
+
+
+From CppL Require NativeKernelFloatBinaryType.
+Print Assumptions NativeKernelFloatBinaryType.primitive_typed_two.
+
+From CppL Require NativeKernelFloatTypes.
+Print Assumptions NativeKernelFloatTypes.float_literal_type_spec.
+Print Assumptions NativeKernelFloatTypes.primitive_typed_none.
+Print Assumptions NativeKernelFloatTypes.primitive_typed_one.
+Print Assumptions NativeKernelFloatTypes.primitive_typed_more.
+Print Assumptions NativeKernelFloatTypes.float_literal_type_refines_proof.
+Print Assumptions NativeKernelFloatTypes.float_primitive_type_refines_proof.
