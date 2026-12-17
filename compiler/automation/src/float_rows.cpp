@@ -8,6 +8,7 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "lemma_rows.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -246,6 +247,11 @@ class RowSearch {
                   available_);
         }
         for (std::uint32_t number = 0; number < kMaxRow; ++number) {
+            // FloatOrders searches these paths once. Backward search through
+            // symmetry would alternate the same two goals until the budget runs out.
+            if (number >= rows::feq_refl && number <= rows::fle_not_nan_r) {
+                continue;
+            }
             for (const k::Type& format : floats) {
                 std::vector<std::vector<k::Type>> asked{{format}};
                 for (const k::Type& integer : integers) {

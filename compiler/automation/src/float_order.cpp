@@ -6,6 +6,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "float_lemmas.hpp"
+#include "lemma_rows.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -42,6 +43,7 @@ constexpr std::uint32_t kLtToLe = 36;      // x < y gives x <= y
 
 // The terms one search reaches. A cost threshold of the search.
 constexpr std::size_t kMaxReached = 48;
+constexpr std::size_t kMaxLearned = 32;
 
 k::Term compared(k::FloatOp op, const k::Type& type, const k::Term& lhs, const k::Term& rhs) {
     return float_operation(op, type, lhs, rhs);
@@ -200,8 +202,8 @@ std::optional<FloatOrders::Order> FloatOrders::path(const k::Term& from, const k
 }
 
 // Evidence that `term` is no NaN: from its bounds, or from a premise that says
-// so, that it is finite, or that it equals something.
-std::optional<k::ProofTerm> FloatOrders::not_nan(const k::Term& term, const k::Type& type) {
+// so, that it is finite, or that an equality or order holds.
+std::optional<k::ProofTerm> FloatOrders::not_nan(const k::Term& term, const k::Type& type, bool computed) {
     const k::Term nan = float_operation(k::FloatOp::IsNan, type, term);
     if (closed_float(term)) {
         return lemmas_.holds(is_false(nan)) ? std::optional{k::ProofTerm::reflexivity()} : std::nullopt;
@@ -212,7 +214,21 @@ std::optional<k::ProofTerm> FloatOrders::not_nan(const k::Term& term, const k::T
             return evidence;
         }
         if (proposition == finite) {
-            return lemmas_.apply(kNotNan, type, {term}, {evidence});
+            if (auto number = lemmas_.apply(kNotNan, type, {term}, {evidence})) {
+                return number;
+            }
+        }
+        if (const auto* order = stated_float_order(proposition);
+            order && order->type == type && (order->arguments[0] == term || order->arguments[1] == term)) {
+            const auto weak = order->op == k::FloatOp::FLt ? lemmas_.apply(kLtToLe, type, order->arguments, {evidence})
+                                                           : std::optional{evidence};
+            if (weak) {
+                const auto row = order->arguments[0] == term ? rows::fle_not_nan_l : rows::fle_not_nan_r;
+                if (auto number = lemmas_.apply(row, type, order->arguments, {*weak})) {
+                    return number;
+                }
+            }
+            continue;
         }
         const auto* equality = std::get_if<k::Eq>(&proposition.node);
         const auto* equal = equality != nullptr && equality->rhs == truth(true)
@@ -228,10 +244,73 @@ std::optional<k::ProofTerm> FloatOrders::not_nan(const k::Term& term, const k::T
             return refuted_by(proposition, evidence, nan, equality->lhs, supposed(1), std::move(*differs));
         }
     }
+    if (!computed) {
+        return std::nullopt;
+    }
     if (const std::optional<FloatRange> bounded = ranged_(term, type)) {
         return lemmas_.apply(kNotNan, type, {term}, {bounded->finite});
     }
     return std::nullopt;
+}
+
+FloatPremises FloatOrders::learned(bool computed) {
+    FloatPremises extra;
+    const auto missing = [&](const k::Proposition& claim) {
+        return extra.size() < kMaxLearned &&
+               !std::ranges::contains(premises_, claim, &FloatPremises::value_type::first) &&
+               !std::ranges::contains(extra, claim, &FloatPremises::value_type::first);
+    };
+    for (const auto& [proposition, evidence] : premises_) {
+        if (extra.size() >= kMaxLearned || lemmas_.spent()) {
+            break;
+        }
+        const auto* equality = std::get_if<k::Eq>(&proposition.node);
+        if (!equality || !is_float_test(equality->lhs)) {
+            continue;
+        }
+        const auto& operation = std::get<k::FloatPrim>(equality->lhs.node);
+        if (operation.arguments.size() != 2) {
+            continue;
+        }
+        const auto& type = operation.type;
+        const auto& lhs = operation.arguments[0];
+        const auto& rhs = operation.arguments[1];
+        if (operation.op == k::FloatOp::FEq && equality->rhs == truth(true) && !computed) {
+            const auto weak = [&](const k::Term& a, const k::Term& b, bool reverse) {
+                auto claim = is_true(compared(k::FloatOp::FLe, type, a, b));
+                if (!missing(claim)) {
+                    return;
+                }
+                const auto equal =
+                    reverse ? lemmas_.apply(rows::feq_sym, type, {lhs, rhs}, {evidence}) : std::optional{evidence};
+                if (equal) {
+                    if (auto proof = lemmas_.apply(rows::feq_fle, type, {a, b}, {*equal})) {
+                        extra.emplace_back(std::move(claim), std::move(*proof));
+                    }
+                }
+            };
+            weak(lhs, rhs, false);
+            weak(rhs, lhs, true);
+            continue;
+        }
+        const bool less = operation.op == k::FloatOp::FLt;
+        if ((!less && operation.op != k::FloatOp::FLe) || equality->rhs != truth(false)) {
+            continue;
+        }
+        auto claim = is_true(compared(less ? k::FloatOp::FLe : k::FloatOp::FLt, type, rhs, lhs));
+        if (!missing(claim)) {
+            continue;
+        }
+        const auto left = not_nan(lhs, type, computed);
+        const auto right = not_nan(rhs, type, computed);
+        if (left && right) {
+            const auto row = less ? rows::not_flt_fle : rows::not_fle_flt;
+            if (auto proof = lemmas_.apply(row, type, {lhs, rhs}, {*left, *right, evidence})) {
+                extra.emplace_back(std::move(claim), std::move(*proof));
+            }
+        }
+    }
+    return extra;
 }
 
 // `term <= term`, which holds of every term but a NaN.
@@ -310,7 +389,12 @@ std::optional<FloatDecision> FloatOrders::decide(const k::Term& atom) {
                                    : std::optional{std::move(ordered->evidence)});
             }
             return refute(atom);
-        case k::FloatOp::FEq:
+        case k::FloatOp::FEq: {
+            if (lhs == rhs) {
+                if (auto number = not_nan(lhs, type)) {
+                    return decided(atom, true, lemmas_.apply(rows::feq_refl, type, {lhs}, {std::move(*number)}));
+                }
+            }
             if (std::optional<Order> ordered = path(lhs, rhs, true, type)) {
                 return decided(atom, false,
                                lemmas_.apply(kLessDiffers, type, {lhs, rhs}, {std::move(ordered->evidence)}));
@@ -319,7 +403,32 @@ std::optional<FloatDecision> FloatOrders::decide(const k::Term& atom) {
                 return decided(atom, false,
                                lemmas_.apply(kGreaterDiff, type, {rhs, lhs}, {std::move(ordered->evidence)}));
             }
+            const auto weak = [&](const k::Term& a, const k::Term& b) -> std::optional<k::ProofTerm> {
+                auto ordered = path(a, b, false, type);
+                if (!ordered) {
+                    return std::nullopt;
+                }
+                return ordered->strict ? lemmas_.apply(kLtToLe, type, {a, b}, {std::move(ordered->evidence)})
+                                       : std::optional{std::move(ordered->evidence)};
+            };
+            if (auto forward = weak(lhs, rhs)) {
+                if (auto backward = weak(rhs, lhs)) {
+                    return decided(atom, true,
+                                   lemmas_.apply(rows::fle_antisym, type, {lhs, rhs},
+                                                 {std::move(*forward), std::move(*backward)}));
+                }
+            }
+            const auto reverse = compared(k::FloatOp::FEq, type, rhs, lhs);
+            const auto found = std::ranges::find(premises_, is_false(reverse), &FloatPremises::value_type::first);
+            if (found != premises_.end()) {
+                if (auto holds = lemmas_.apply(rows::feq_sym, type, {lhs, rhs}, {supposed(0)})) {
+                    return decided(
+                        atom, false,
+                        refuted_by(found->first, found->second, atom, reverse, std::move(*holds), supposed(1)));
+                }
+            }
             return std::nullopt;
+        }
         default:
             return std::nullopt;
     }

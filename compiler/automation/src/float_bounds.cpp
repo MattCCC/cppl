@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -84,7 +85,15 @@ class Bounds {
         : search_(search),
           lemmas_(*search.context),
           available_(float_premises(search.premises())),
+          given_(available_.size()),
           orders_(lemmas_, available_, [this](const k::Term& term, const k::Type& type) { return range(term, type); }) {
+        for (const bool computed : {false, true}) {
+            for (auto& fact : orders_.learned(computed)) {
+                available_.push_back(std::move(fact));
+            }
+        }
+        ranges_.clear();
+        cases_.reset();
     }
 
     Bounds(const Bounds&) = delete;
@@ -105,8 +114,10 @@ class Bounds {
         return orders_.refute(atom);
     }
 
-    const FloatPremises& premises() const {
-        return available_;
+    // A derived order may contradict a premise. Keep it visible to the
+    // decision pass even though the path search can already use it.
+    std::span<const FloatPremises::value_type> premises() const {
+        return std::span{available_}.first(given_);
     }
 
     std::optional<FloatCases> cases() const {
@@ -302,8 +313,8 @@ class Bounds {
             }
         };
         // Follow only positive order facts, in one direction at a time.
-        // A failed floating comparison may have seen NaN and cannot be
-        // reversed. A visited term already has a path to the same endpoint.
+        // A reverse order learned from a failed comparison already carries
+        // evidence excluding NaN. A visited term has a path to the same endpoint.
         for (const bool below : {true, false}) {
             struct Path {
                 k::Term end;
@@ -658,6 +669,7 @@ class Bounds {
     const FloatSearch& search_;
     FloatLemmas lemmas_;
     FloatPremises available_;
+    std::size_t given_;
     FloatOrders orders_;
     std::vector<std::pair<k::Term, std::optional<FloatRange>>> ranges_;
     std::optional<FloatCases> cases_;

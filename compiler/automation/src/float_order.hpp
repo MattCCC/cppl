@@ -26,8 +26,8 @@ struct FloatDecision {
 // one operand to the other, through terms no literal bounds (KERNEL.md 11).
 //
 // An order holds of two numbers only, so `b <= a` excludes `a < b` and `b < a`
-// excludes `a <= b`, and each is decided to be false. The reverse is not so: a
-// comparison that fails may have seen a NaN, so nothing is read from it here.
+// excludes `a <= b`. A failed comparison gives the reverse order only after
+// both operands are proved to be numbers.
 // Every step is a row instance the kernel checks with the rest.
 class FloatOrders {
   public:
@@ -37,6 +37,10 @@ class FloatOrders {
         : lemmas_(lemmas),
           premises_(premises),
           ranged_(std::move(ranged)) {}
+
+    // The orders derived from comparisons. Only the second pass asks for
+    // ranges that may themselves depend on the first pass.
+    [[nodiscard]] FloatPremises learned(bool computed);
 
     // What `atom`, a comparison, equals where the orders in scope decide it.
     [[nodiscard]] std::optional<FloatDecision> decide(const kernel::Term& atom);
@@ -73,7 +77,7 @@ class FloatOrders {
     std::optional<Order> path(const kernel::Term& from, const kernel::Term& to, bool strict, const kernel::Type& type);
     std::vector<Step> steps_from(const kernel::Term& from, const kernel::Term& to, const kernel::Type& type);
     std::optional<Order> joined(const std::vector<Reached>& reached, std::size_t last, const kernel::Type& type);
-    std::optional<kernel::ProofTerm> not_nan(const kernel::Term& term, const kernel::Type& type);
+    std::optional<kernel::ProofTerm> not_nan(const kernel::Term& term, const kernel::Type& type, bool computed = true);
     std::optional<kernel::ProofTerm> equals_itself_at_most(const kernel::Term& term, const kernel::Type& type);
 
     FloatLemmas& lemmas_;

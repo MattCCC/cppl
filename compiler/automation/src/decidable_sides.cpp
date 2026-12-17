@@ -3,6 +3,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "float_lemmas.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -160,7 +161,9 @@ bool decided_by_values(const std::vector<const k::Proposition*>& sides) {
 // proven where `b0 <= 0` gives the second side. Its sides need compare
 // nothing in common.
 //
-// Only an order stated to hold is split on this way. An equality, and a
+// A floating test stated to hold can also be split by its Boolean result.
+// Its false case preserves that result, including when a NaN is possible.
+// For machine integers only an order is split this way. An equality, and a
 // side stating that a comparison fails, are cases only where the
 // principles above cover every side, so `x == 0 || x != 0` is still not
 // built from a split the goal itself spells (`tests/e2e/disjunction.sh`).
@@ -171,6 +174,9 @@ bool decided_by_first_order(const std::vector<const k::Proposition*>& sides) {
     }
     const auto* literal = std::get_if<k::Literal>(&equality->rhs.node);
     const auto* primitive = std::get_if<k::Prim>(&equality->lhs.node);
+    if (literal != nullptr && literal->value == 1 && is_float_test(equality->lhs)) {
+        return true;
+    }
     if (literal == nullptr || literal->value != 1 || primitive == nullptr || primitive->arguments.size() != 2) {
         return false;
     }
@@ -190,8 +196,7 @@ bool decided_by_first_order(const std::vector<const k::Proposition*>& sides) {
 // Whether this search will construct a case analysis for `goal`, by some
 // decidability principle it knows (`SPEC.md` 7.8).
 //
-// Every principle recognized here is one about machine integers, and each
-// is checked against the goal's sides. New decidable relations should be
+// Each principle is checked against the goal's sides. New decidable relations should be
 // added as further principles feeding this one decision, so that what the
 // search will derive stays stated in a single place.
 //
@@ -225,6 +230,9 @@ std::optional<k::Term> decide(const k::Proposition& proposition) {
             const auto* literal = std::get_if<k::Literal>(&other->node);
             if (literal == nullptr || literal->value != 1) {
                 continue;
+            }
+            if (is_float_test(*side)) {
+                return *side;
             }
             if (const auto* primitive = std::get_if<k::Prim>(&side->node);
                 primitive != nullptr && is_comparison(primitive->op)) {
