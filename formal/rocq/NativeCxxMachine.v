@@ -762,11 +762,14 @@ Definition overflowing (op : binop) (a b out : value) : exec value :=
       end
   | _, _, _ => undefined
   end.
+(* Storage the objects own is exchanged with them, so a place in it would come
+   to mean another object: it ends. The two objects may lie in one cell. *)
 Definition swap (a b : rv) : exec rv :=
   match a, b with
   | RLoc p, RLoc q =>
       x <- load p ; y <- load q ;
-      store false p y ;; store false q x ;; ret (RVal VUnit)
+      store (negb (is_scalar y) && negb (Nat.eqb (root p) (root q))) p y ;;
+      store (negb (is_scalar x)) q x ;; ret (RVal VUnit)
   | _, _ => undefined
   end.
 (* std::ranges::merge into a back_inserter: the first range wins ties. *)

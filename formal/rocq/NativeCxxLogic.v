@@ -47,6 +47,34 @@ Proof.
     rewrite R by lia. apply R'. lia.
   - exists (Raised t e). split; [|exact H]. exists n. intros d L. unfold chain. rewrite R by exact L. reflexivity.
 Qed.
+
+(* Swapping two objects in one vector must not invalidate the second operand
+   before its write. A saved place into the old storage is stale afterwards. *)
+Lemma swap_vector_objects : forall c x y d,
+  let p := Place 0 (Some 0) [PIdx 0] in
+  let q := Place 0 (Some 0) [PIdx 1] in
+  let pair a b := VVec (RClass c) [VObj c a; VObj c b] in
+  let before := State [(0, Cell 0 (pair x y))] 1 in
+  let after := State [(0, Cell 1 (pair y x))] 1 in
+  swap (RLoc p) (RLoc q) d before = Some (Returned after (RVal VUnit)) /\
+  load p d after = Some Undefined /\ load q d after = Some Undefined.
+Proof. intros. repeat split. Qed.
+
+Lemma swap_distinct_objects : forall c x y d,
+  let before := State [(0, Cell 0 (VObj c x)); (1, Cell 0 (VObj c y))] 2 in
+  let after := State [(0, Cell 1 (VObj c y)); (1, Cell 1 (VObj c x))] 2 in
+  swap (RLoc (at_cell 0)) (RLoc (at_cell 1)) d before = Some (Returned after (RVal VUnit)).
+Proof. reflexivity. Qed.
+
+Lemma swap_vector_scalars : forall k x y d,
+  let p := Place 0 (Some 0) [PIdx 0] in
+  let q := Place 0 (Some 0) [PIdx 1] in
+  let pair a b := VVec (RInt k) [VInt k a; VInt k b] in
+  let before := State [(0, Cell 0 (pair x y))] 1 in
+  let after := State [(0, Cell 0 (pair y x))] 1 in
+  swap (RLoc p) (RLoc q) d before = Some (Returned after (RVal VUnit)) /\
+  fetch (memory after) p = Some (VInt k y) /\ fetch (memory after) q = Some (VInt k x).
+Proof. intros. repeat split. Qed.
 Lemma wp_chain_ret : forall A B (a : A) (f : A -> exec B) Q E s, wp (f a) Q E s -> wp (chain (ret a) f) Q E s.
 Proof. intros. apply wp_chain, wp_ret. assumption. Qed.
 Lemma wp_raise : forall A e (Q : state -> A -> Prop) (E : state -> exception_kind -> Prop) s, E s e -> wp (raise e) Q E s.
