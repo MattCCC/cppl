@@ -220,6 +220,11 @@ Proof.
     + apply follows_chain; [apply heap_arguments; exact He | intros rs; apply calls].
     + apply follows_chain; [apply (proj2 H)|]. intros r. apply follows_chain; [destruct through; heap_cheap|]. intros o.
       apply follows_chain; [apply heap_arguments; exact He | intros rs; apply follows_call_member_heap]. }
+  (* Braced initializer lists preserve element evaluation order. *)
+  2: { apply follows_chain; [|intros ?; apply follows_ret].
+       induction H as [|e es He Hs IH]; [apply follows_ret|].
+       apply follows_chain; [apply (proj1 He)|]. intros r. apply follows_chain; [apply follows_hobtain|].
+       intros v. apply follows_chain; [exact IH|]. intros vs. apply follows_ret. }
   (* The rest. *)
   all: try apply follows_undefined.
   all: try (apply follows_chain; [apply (proj1 H)|]; intros r; apply follows_chain; [apply follows_htruth|];
@@ -258,6 +263,41 @@ Local Hint Resolve heap_values : runs.
 Lemma allowed_any : forall e, allowed e.
 Proof. intros []; first [exact throwing | apply others; discriminate]. Qed.
 
+Lemma follows_helement : forall sc env t xs k k', heap_continues k k' -> forall p,
+  follows allowed near far (helement N layout refuse inst sc env t xs k p)
+    (helement N layout refuse inst sc env t xs k' p).
+Proof.
+  intros sc env t xs k k' K p. unfold helement.
+  destruct xs as [|x [|y ys]].
+  2: { destruct (htyped _ _ _ _); [|apply follows_undefined]. destruct (is_reference t); [apply K|].
+       apply follows_chain; [apply follows_hinto|]. intros v. apply follows_local. intros q. apply K. }
+  all: destruct (is_reference t);
+    try (apply follows_chain; [apply follows_hobtain|]; intros v; apply follows_local; intros q);
+    (apply follows_chain; [apply follows_members_of|]; intros ps;
+     destruct (bind_all _ _ _); [apply K|apply follows_undefined]).
+Qed.
+
+Lemma follows_hrange : forall sc env e b b',
+  (forall p, follows allowed near far (b p) (b' p)) ->
+  follows allowed near far (hrange N layout refuse inst width less call sc env e b)
+    (hrange N layout refuse inst width less call' sc env e b').
+Proof.
+  intros sc env e b b' B. unfold hrange.
+  assert (O : forall r, follows allowed near far (ps <- elements r ; for_each ps b) (ps <- elements r ; for_each ps b'))
+    by (intros r; apply follows_chain; [apply follows_elements | intros ps; apply follows_for_each, B]).
+  match goal with
+  | |- follows _ _ _ (on_reversed _ _ ?f) (on_reversed _ _ ?g) =>
+      assert (F : follows allowed near far f g)
+  end.
+  { apply follows_chain; [exact (heap_evaluation_follows e sc env)|]. intros [v|p|p]; [destruct v|..]; cbv beta iota;
+      first [apply O | apply follows_local; intros ?; apply O]. }
+  destruct e as [| | | | | | | | | |f es| | | | | | | | | | | |]; try exact F. destruct f; try exact F.
+  destruct es as [|a [|a' rest]]; try exact F. cbn [on_reversed].
+  destruct (String.eqb _ "std::views::reverse"%string); [|exact F].
+  apply follows_chain; [exact (heap_evaluation_follows a sc env)|]. intros r.
+  apply follows_chain; [apply follows_elements|]. intros ps. apply follows_for_each, B.
+Qed.
+
 Theorem heap_execution_follows : forall s, heap_executes s.
 Proof.
   enough (H : (forall e : expr, True) /\ (forall s, heap_executes s) /\ (forall i : init, True) /\ (forall c : condition, True))
@@ -266,7 +306,9 @@ Proof.
   all: try match goal with |- follows _ _ _ (if is_reference ?t then _ else _) _ => destruct (is_reference t); [apply follows_undefined|] end.
   all: try solve [heap_pieces].
   all: first
-  [ solve [apply H; [|exact Cur]; intros env'; apply H0; assumption]
+  [ solve [apply follows_then; [|apply K]; apply follows_hrange, follows_helement; intros env';
+      apply H0; [intros ?; apply follows_ret | exact Cur]]
+  | solve [apply H; [|exact Cur]; intros env'; apply H0; assumption]
   | solve [apply follows_then; [apply H; [intros e; apply follows_ret | exact Cur] | apply K]]
   | solve [destruct (htyped _ _ _ _); [|apply follows_undefined]; apply follows_chain; [apply follows_hinit|];
       intros ?; apply follows_local; intros ?; apply K]
