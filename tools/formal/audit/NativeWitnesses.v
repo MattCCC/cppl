@@ -4,73 +4,21 @@
    the kernel's rule table as data. *)
 From Stdlib Require Import List ZArith Bool Lia.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear KernelFuel Consistency EvidenceReplay
-  NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxMachine NativeKernelProgram
-  NativeKernelEncoding NativeCxxLogic NativeKernelInterface NativeRecursiveLifetime KernelEntry NativeObligations CheckRows FactRows.
+  NativeExecution NativeTypeAdmission NativeKernelObjects NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeKernelProgram
+  NativeKernelEncoding NativeCxxRepresentation NativeKernelRepresentation NativeCxxLogic NativeKernelInterface NativeRecursiveLifetime KernelEntry NativeObligations CheckRows FactRows.
 From CppL Require NativeBudget NativePolynomialBuilder NativeRecursiveBuilder.
 Import ListNotations.
 
-Definition rule_number (r : rule) : nat :=
-  match r with
-  | Refl => 0 | AllI => 1 | AllE => 2 | Hyp => 3 | ImpI => 4 | ImpE => 5 | EqE => 6 | Cond => 7 | Lin => 8 | AndI => 9
-  | AndE => 10 | OrI => 11 | OrE => 12 | FalseE => 13 | Ind => 14 | ExI => 15 | ExE => 16 | FloatRow => 17 | IntRow => 18
-  end.
-Lemma rule_number_injective : forall a b, rule_number a = rule_number b -> a = b.
-Proof. destruct a, b; intro H; try reflexivity; discriminate. Qed.
-Definition applies (r : rule) (e : evid certificate) : bool :=
-  existsb (fun x => Nat.eqb (rule_number r) (rule_number x)) (applied e).
-Lemma applies_sound : forall r e, applies r e = true -> In r (applied e).
-Proof.
-  intros r e H. apply existsb_exists in H. destruct H as [x [Hx E]].
-  apply Nat.eqb_eq in E. apply rule_number_injective in E. now subst.
-Qed.
+From CppL Require NativeRuleWitnesses.
 
 Theorem every_rule_is_listed : every_rule_listed.
-Proof. intro r. destruct r; cbn; tauto. Qed.
-
-Definition evidence_rows := check_rows ++ fact_rows.
-
-(* existsb that stops at the first row: the ones after it cost a run each. *)
-Fixpoint some {A} (f : A -> bool) (l : list A) : bool :=
-  match l with [] => false | a :: l => if f a then true else some f l end.
-Lemma some_existsb : forall A (f : A -> bool) l, some f l = existsb f l.
-Proof. induction l as [|a l IH]; [reflexivity|]. cbn. now destruct (f a). Qed.
-
-Section Rows.
-  Variable good : prop * evid certificate * bool -> bool.
-  Definition has_row (r : rule) : bool :=
-    some (fun row => if applies r (snd (fst row)) then good row else false) evidence_rows.
-  Lemma row_for_some : forall rules, forallb has_row rules = true -> forall r, In r rules -> exists P e b,
-    In r (applied e) /\ good (P, e, b) = true.
-  Proof.
-    intros rules H r Listed. rewrite forallb_forall in H. specialize (H r Listed).
-    unfold has_row in H. rewrite some_existsb in H. apply existsb_exists in H. destruct H as [[[P e] b] [_ H]]. cbn [fst snd] in H.
-    destruct (applies r e) eqn:E; [|discriminate]. exists P, e, b. split; [now apply applies_sound|exact H].
-  Qed.
-  Lemma row_for : forallb has_row all_rules = true -> forall r, exists P e b,
-    In r (applied e) /\ good (P, e, b) = true.
-  Proof. intros H r. exact (row_for_some all_rules H r (every_rule_is_listed r)). Qed.
-End Rows.
-
+Proof. exact NativeRuleWitnesses.every_rule_is_listed. Qed.
 Theorem rules_accept : every_rule_accepts.
-Proof.
-  intro r. destruct (row_for (fun row => if snd row then kernel_check empty_context (fst (fst row)) (snd (fst row)) else false)
-    ltac:(vm_cast_no_check (eq_refl true)) r) as [P [e [b [Hr H]]]].
-  cbn [fst snd] in H. destruct b; [|discriminate]. exists P, e. now split.
-Qed.
+Proof. exact NativeRuleWitnesses.rules_accept. Qed.
 Theorem rules_refuse : every_rule_refuses.
-Proof.
-  intro r. destruct (row_for (fun row => if snd row then false else negb (kernel_check empty_context (fst (fst row)) (snd (fst row))))
-    ltac:(vm_cast_no_check (eq_refl true)) r) as [P [e [b [Hr H]]]].
-  cbn [fst snd] in H. destruct b; [discriminate|]. exists P, e. split; [exact Hr|now apply negb_true_iff in H].
-Qed.
+Proof. exact NativeRuleWitnesses.rules_refuse. Qed.
 Theorem rules_publish : every_rule_publishes.
-Proof.
-  intro r. destruct (row_for (fun row => if snd row then
-      match source_says (plain_call (fst (fst row)) (snd (fst row))) with Publishes _ => true | _ => false end else false)
-    ltac:(vm_cast_no_check (eq_refl true)) r) as [P [e [b [Hr H]]]].
-  cbn [fst snd] in H. destruct b; [|discriminate].
-  destruct (source_says (plain_call P e)) as [v| |] eqn:E; try discriminate. now exists P, e, v.
-Qed.
+Proof. exact NativeRuleWitnesses.rules_publish. Qed.
 
 (* The goal 0 = 0 on reflexivity, and 0 = 1. *)
 Definition byte : ty := TInt 8 false.
@@ -78,66 +26,67 @@ Definition same : prop := PEq byte (Lit 8 false 0) (Lit 8 false 0).
 Definition different : prop := PEq byte (Lit 8 false 0) (Lit 8 false 1).
 Lemma empty_is_empty : context_of [] empty_context.
 Proof. split; reflexivity. Qed.
-Lemma empty_fits : context_fits [].
-Proof. split; [reflexivity|exact I]. Qed.
 Lemma nothing_below : forall n, below n [].
 Proof. intros n a c H. discriminate H. Qed.
-Lemma declared_fit : fits_limits declared_limits.
-Proof. vm_compute. repeat split; discriminate. Qed.
-Lemma same_fits : fits_prop (native_of_prop same) /\ fits_prop (native_of_prop different) /\ fits_evid (native_of_evid ERefl).
-Proof. vm_compute. repeat split; discriminate. Qed.
+(* Build the bytes and storage blocks of each concrete argument. No
+   representation bound on the caller's objects is supplied by the witness. *)
+Ltac concrete_arguments :=
+  split; [apply empty_is_empty|];
+  do 4 (split; [intro d; reflexivity|]);
+  do 3 (split; [apply laid_out_native; vm_compute; reflexivity|]);
+  apply laid_out_native; vm_compute; reflexivity.
 Lemma plain_same_callable : callable (plain_call same ERefl).
-Proof.
-  destruct same_fits as [A [_ E]]. split; [apply nothing_below|]. split; [exact empty_fits|].
-  split; [apply empty_is_empty|]. split; [exact A|]. split; [exact E|].
-  split; [apply declared_fit|]. repeat split.
-Qed.
+Proof. split; [apply nothing_below|]. concrete_arguments. Qed.
 Theorem accepts_somewhere : acceptance_reachable.
 Proof. exists (plain_call same ERefl). eexists. split; [apply plain_same_callable|]. vm_compute. reflexivity. Qed.
 Theorem refuses_somewhere : rejection_reachable.
 Proof.
   exists (plain_call different ERefl). split; [|vm_compute; reflexivity].
-  destruct same_fits as [_ [A E]]. split; [apply nothing_below|]. split; [exact empty_fits|].
-  split; [apply empty_is_empty|]. split; [exact A|]. split; [exact E|].
-  split; [apply declared_fit|]. repeat split.
+  split; [apply nothing_below|]. concrete_arguments.
 Qed.
 
 Definition object (a : nat) : place := Place a None [].
 Definition held (P : prop) (e : evid certificate) : state :=
   State ([(0, Cell 0 (enc_context [] None)); (1, Cell 0 (enc_of_prop P)); (2, Cell 0 (enc_evid (native_of_evid e)));
          (3, Cell 0 (enc_limits declared_limits))]%nat) 4.
-Definition call_by_reference (refused : nat -> nat -> bool) (P : prop) (e : evid certificate) : call :=
-  Call refused (Z.to_nat 20000) (held P e) [] None empty_context (native_of_prop P) (native_of_evid e) declared_limits
+Definition call_by_reference (E : platform) (P : prop) (e : evid certificate) : call :=
+  Call E true (Z.to_nat 20000) (held P e) [] None empty_context (native_of_prop P) (native_of_evid e) declared_limits
     (RLoc (object 0)) (RLoc (object 1)) (RLoc (object 2)) (RLoc (object 3)).
-Lemma by_reference_callable : forall refused P e, fits_prop (native_of_prop P) -> fits_evid (native_of_evid e) ->
-  NativeKernelRequests.realizable (enc_prop (native_of_prop P)) -> NativeKernelRequests.realizable (enc_evid (native_of_evid e)) ->
-  callable (call_by_reference refused P e).
-Proof.
-  intros refused P e A E RP RE. split.
-  { intros a c H. cbn in *. destruct a as [|[|[|[|a]]]]; [lia..|discriminate H]. }
-  split; [exact empty_fits|]. split; [apply empty_is_empty|]. split; [exact A|]. split; [exact E|].
-  split; [apply declared_fit|]. do 5 (split; [repeat split|]). split; [exact RP|]. split; [exact RE|]. repeat split.
-Qed.
-Lemma same_realizable : NativeKernelRequests.realizable (enc_prop (native_of_prop same)) /\
-  NativeKernelRequests.realizable (enc_evid (native_of_evid ERefl)).
-Proof. vm_compute. repeat split. Qed.
-(* A goal the published copy of which needs storage. *)
+Lemma held_below : forall P e, below (next (held P e)) (memory (held P e)).
+Proof. intros P e a c H. cbn in *. destruct a as [|[|[|[|a]]]]; [lia..|discriminate H]. Qed.
+(* Publishing the quantified goal requires a copy of the boxed proposition. *)
 Definition every_byte : prop := PAll byte (PEq byte (Var 0) (Var 0)).
-Lemma every_byte_fits : fits_prop (native_of_prop every_byte) /\ fits_evid (native_of_evid (EAllI byte ERefl)).
-Proof. vm_compute. repeat split; discriminate. Qed.
-Lemma every_byte_realizable : NativeKernelRequests.realizable (enc_prop (native_of_prop every_byte)) /\
-  NativeKernelRequests.realizable (enc_evid (native_of_evid (EAllI byte ERefl))).
-Proof. vm_compute. repeat split. Qed.
 Theorem accepts_by_reference : acceptance_reachable_by_reference.
 Proof.
-  destruct same_fits as [A [_ E]]. exists (call_by_reference (fun _ _ => false) same ERefl). eexists.
-  split; [exact (by_reference_callable _ _ _ A E (proj1 same_realizable) (proj2 same_realizable))|].
+  exists (call_by_reference plain_platform same ERefl). eexists.
+  split; [split; [apply held_below|]; concrete_arguments|].
   split; [vm_compute; reflexivity|]. repeat constructor; eexists; reflexivity.
 Qed.
 Theorem runs_out_of_memory_somewhere : exhaustion_reachable.
 Proof.
-  destruct every_byte_fits as [A E]. exists (call_by_reference (fun _ _ => true) every_byte (EAllI byte ERefl)). eexists.
-  split; [exact (by_reference_callable _ _ _ A E (proj1 every_byte_realizable) (proj2 every_byte_realizable))|]. vm_compute. reflexivity.
+  exists (call_by_reference (example_platform true) every_byte (EAllI byte ERefl)). eexists.
+  split; [split; [apply held_below|]; concrete_arguments|]. vm_compute. reflexivity.
+Qed.
+
+(* The platform contracts allow short strings. On this instance, formatting
+   a rejection of 0 = 1 exceeds the text limit. The allocator never refuses.
+   This witnesses a path in the interpreter, not a limit of a host library. *)
+Definition short_strings : platform.
+Proof.
+  refine {| object_size := fun _ => 16; object_alignment := fun _ => 16;
+     row_size := fun _ _ => 64; row_alignment := fun _ _ => 16; shared_size := 32; shared_alignment := 16;
+     max_size := fun _ => difference_max / 16; text_limit := 15; inline_text := 15;
+     spare := fun _ => 0; grown := fun _ wanted => 2 * wanted; buffer := fun _ => false;
+     refuses := fun _ _ _ => false; turn := fun n => n |}%Z; intros;
+    first [exists 4%Z; split; [lia | reflexivity] | exists 1%Z; reflexivity
+      | vm_compute; intuition discriminate].
+Defined.
+
+Theorem text_length_exceeded : length_failure_reachable.
+Proof.
+  exists (call_by_reference short_strings different ERefl). do 3 eexists.
+  split; [split; [apply held_below|]; concrete_arguments|].
+  split; cycle 1; vm_compute; reflexivity.
 Qed.
 
 Theorem falsity_holds_nowhere : falsity_is_false.

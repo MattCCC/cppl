@@ -3,7 +3,7 @@
    loops over a local vector, and calls whose arguments were built in place. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing FloatFacts IntFacts NativeTypeAdmission NativeExecution NativeCxxSyntax
-  NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames
+  NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxOperands NativeCxxOrder NativeCxxSemantics NativeCxxLogic NativeCxxFrames
   NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic
   NativeKernelTypes NativeKernelInterface.
 Import ListNotations.
@@ -92,23 +92,23 @@ Qed.
    takes storage and one that does not. *)
 Lemma wp_obtain_once : forall M refuse r v (Q : state -> value -> Prop) (E : state -> exception_kind -> Prop) N n,
   gives M r v -> extends M N -> proper v = true -> copying v = CopyOk ->
-  (forall m, n <= m -> Q (State N m) v) -> (forall m, n <= m -> E (State N m) AllocationFailure) ->
+  (forall m, n <= m -> Q (State N m) v) -> (forall m e, n <= m -> only_allocation e -> E (State N m) e) ->
   wp (obtain refuse r) Q E (State N n).
 Proof. intros M refuse r v Q E N n G X P C HQ HE. eapply wp_obtain; eauto. Qed.
 Ltac obtain_once :=
   lazymatch goal with |- wp (obtain _ ?r) _ _ _ =>
     is_var r;
     first [ eapply wp_obtain_scalar; [gives_here | cbn [memory]; extends_tac | reflexivity | reflexivity | cbv beta iota]
-          | let m := fresh "m" in let L := fresh "L" in
-            eapply wp_obtain_once; [gives_here | extends_tac | reflexivity | copying_tac | | ]; intros m L; cbv beta iota ] end.
+          | let m := fresh "m" in let L := fresh "L" in let e := fresh "e" in let Ae := fresh "Ae" in
+            eapply wp_obtain_once; [gives_here | extends_tac | reflexivity | copying_tac | intros m L | intros m e L Ae]; cbv beta iota ] end.
 
 Lemma wp_initialize_known : forall refuse layout t v w (Q : state -> value -> Prop) E s,
   initialize refuse layout t v = ret w -> Q s w -> wp (initialize refuse layout t v) Q E s.
 Proof. intros refuse layout t v w Q E s H K. rewrite H. apply wp_ret, K. Qed.
-Lemma wp_initialize_vector : forall refuse layout u vs (Q : state -> value -> Prop) E s,
-  initialize refuse layout (RVec u) (VInit vs) = (allocate refuse ;; ret (VVec u vs)) ->
-  wp (allocate refuse ;; ret (VVec u vs)) Q E s -> wp (initialize refuse layout (RVec u) (VInit vs)) Q E s.
-Proof. intros refuse layout u vs Q E s H K. rewrite H. exact K. Qed.
+Lemma wp_initialize_vector : forall refuse layout u vs ds (Q : state -> value -> Prop) E s,
+  initialize refuse layout (RVec u) (VInit vs) = (acquire refuse ds ;; ret (VVec u vs)) ->
+  wp (acquire refuse ds ;; ret (VVec u vs)) Q E s -> wp (initialize refuse layout (RVec u) (VInit vs)) Q E s.
+Proof. intros refuse layout u vs ds Q E s H K. rewrite H. exact K. Qed.
 
 (* A switch on an integer: a case for each label. *)
 Ltac switch_int m v Q E s :=

@@ -103,31 +103,90 @@ Lemma float_precision_spec : forall refuse a F M n,
 Proof. intros refuse a F M n B A. enter. unfold pure. fact_run. all: format_close F. Qed.
 #[export] Hint Resolve float_zero_spec float_negative_zero_spec float_one_spec float_precision_spec : kernel_specs.
 
-(* mono, for its zero, one and two premises: the list is braced at each call. *)
+(* The conclusion is moved out of the local body on each iteration. A
+   vector premise is also moved, in its own cell. Record both changes
+   before continuing, even when the call throws. *)
+Lemma implies_moved : forall refuse A B g i M n (Q : state -> rv -> Prop) (E : state -> exception_kind -> Prop),
+  below n M -> i < n ->
+  copying (VObj C_Proposition A) = CopyOk -> copying (VObj C_Proposition B) = CopyOk ->
+  (forall m, n <= m -> Q (State ((i, Cell g VMoved) :: M) m)
+    (RVal (VObj C_Proposition [(F_node, VAlt 2 (VObj C_Implies
+      [(F_premise, box (VObj C_Proposition A)); (F_conclusion, box (VObj C_Proposition B))]))]))) ->
+  (forall m e, n <= m -> only_allocation e -> E (State ((i, Cell g VMoved) :: M) m) e) ->
+  wp (kernel refuse (floats "implies" 0) [RVal (VObj C_Proposition A); RMove (at_cell i)]) Q E
+    (State ((i, Cell g (VObj C_Proposition B)) :: M) n).
+Proof.
+  intros refuse A B g i M n Q E H L C1 C2 K X.
+  enter. inline_props. fact_run.
+  all: first [apply K; lia | apply X; [lia | assumption]].
+Qed.
+
+Ltac move_body :=
+  lazymatch goal with
+  | |- wp (kernel _ _ [RVal _; RMove (at_cell _)]) _ _ _ =>
+      eapply implies_moved;
+        [below_tac | lia | copying_tac | copying_tac
+        | let m := fresh "m" in let Lm := fresh "Lm" in intros m Lm; cbv beta iota delta [box]
+        | let m := fresh "m" in let Lm := fresh "Lm" in let x := fresh "x" in let X := fresh "X" in intros m x Lm X; cbv beta iota]
+  end.
+Definition quantify (T v : value) : value :=
+  VObj C_Proposition [(F_node, VAlt 1 (VObj C_Forall [(F_binder, T); (F_body, box v)]))].
+Definition quantify_three (T v : value) : value := quantify T (quantify T (quantify T v)).
+Lemma all3_moved : forall refuse a F A i g M n (Q : state -> rv -> Prop) (E : state -> exception_kind -> Prop),
+  below n M -> i < n -> gives ((i, Cell g (VObj C_Proposition A)) :: M) a (V_fmt F) ->
+  copying (VObj C_Proposition A) = CopyOk ->
+  (forall m, n <= m -> Q (State ((i, Cell g VMoved) :: M) m)
+    (RVal (quantify_three (enc_ty (TFloat F)) (VObj C_Proposition A)))) ->
+  (forall m e, n <= m -> only_allocation e -> E (State ((i, Cell g VMoved) :: M) m) e) ->
+  wp (kernel refuse (floats "all3" 0) [a; RMove (at_cell i)]) Q E
+    (State ((i, Cell g (VObj C_Proposition A)) :: M) n).
+Proof.
+  intros refuse a F A i g M n Q E H L G C K X.
+  enter. inline_terms. inline_props. inline (floats "all1" 0). inline (floats "all2" 0).
+  fact_run. all: first [apply K; lia | apply X; [lia | assumption]].
+Qed.
+Ltac quantify_step :=
+  lazymatch goal with
+  | |- wp (kernel _ _ [RLoc _; RMove (at_cell _)]) _ _ _ =>
+      eapply all3_moved;
+        [below_tac | lia | gives_tac | copying_tac
+        | let m := fresh "m" in let Lm := fresh "Lm" in intros m Lm; cbv beta iota delta [quantify_three quantify box]
+        | let m := fresh "m" in let Lm := fresh "Lm" in let x := fresh "x" in let X := fresh "X" in intros m x Lm X; cbv beta iota]
+  end.
+Lemma implies_both : forall refuse A B g i M N p n (Q : state -> rv -> Prop) (E : state -> exception_kind -> Prop),
+  below n M -> i < n -> root p <> i ->
+  fetch M p = Some (VObj C_Proposition A) -> assign false M p VMoved = Some N -> below n N ->
+  copying (VObj C_Proposition A) = CopyOk -> copying (VObj C_Proposition B) = CopyOk ->
+  (forall m, n <= m -> Q (State ((i, Cell g VMoved) :: N) m)
+    (RVal (VObj C_Proposition [(F_node, VAlt 2 (VObj C_Implies
+      [(F_premise, box (VObj C_Proposition A)); (F_conclusion, box (VObj C_Proposition B))]))]))) ->
+  (forall m e, n <= m -> only_allocation e -> E (State ((i, Cell g VMoved) :: N) m) e) ->
+  wp (kernel refuse (floats "implies" 0) [RMove p; RMove (at_cell i)]) Q E
+    (State ((i, Cell g (VObj C_Proposition B)) :: M) n).
+Proof.
+  intros refuse A B g i M N p n Q E H L D F T H' C1 C2 K X.
+  assert (F1 : fetch ((i, Cell g (VObj C_Proposition B)) :: M) p = Some (VObj C_Proposition A))
+    by (rewrite fetch_there by exact D; exact F).
+  enter. inline_props. repeat fact_step.
+  eapply wp_store; [apply assign_there; [exact D | exact T] | cbv beta iota].
+  fact_run.
+  all: first [apply K; lia | apply X; [lia | assumption]].
+Qed.
+Ltac move_premise :=
+  lazymatch goal with
+  | |- wp (kernel _ _ [RMove _; RMove (at_cell _)]) _ _ _ =>
+      eapply implies_both;
+        [below_tac | lia | cbn [root at_cell]; lia | fetch_tac | assign_tac | below_tac | copying_tac | copying_tac
+        | let m := fresh "m" in let Lm := fresh "Lm" in intros m Lm; cbv beta iota delta [box]
+        | let m := fresh "m" in let Lm := fresh "Lm" in let x := fresh "x" in let X := fresh "X" in intros m x Lm X; cbv beta iota]
+  end.
+Ltac move_run := repeat (repeat first [move_body | move_premise | quantify_step | fact_step]; try (split_if; try excluded)).
+
+(* The braced list has zero, one or two premises at each call site. *)
 Ltac mono_proof :=
   enter; inline_terms; inline_props; inline (floats "implies" 0); inline (floats "fle" 0); inline (floats "f2" 0);
   inline (floats "is1" 0); inline (floats "all1" 0); inline (floats "all2" 0); inline (floats "all3" 0);
-  named_consts; unfold pure; fact_run; close.
-Lemma float_mono0_spec : forall refuse a c d F x y M n,
-  below n M -> gives M a (V_fmt F) -> gives M c (enc_of_term x) -> gives M d (enc_of_term y) -> term_fits x -> term_fits y ->
-  pure (kernel refuse (floats "mono" 0) [a; RVal (VInit []); c; d]) M n
-    (yields (enc_of_prop (FloatFacts.mono F [] x y))) only_allocation.
-Proof. intros refuse a c d F x y M n B A1 A3 A4 X Y. mono_proof. Qed.
-Lemma float_mono1_spec : forall refuse a c d F P x y M n,
-  below n M -> gives M a (V_fmt F) -> gives M c (enc_of_term x) ->
-  gives M d (enc_of_term y) -> prop_fits P -> term_fits x -> term_fits y ->
-  pure (kernel refuse (floats "mono" 0) [a; RVal (VInit [enc_of_prop P]); c; d]) M n
-    (yields (enc_of_prop (FloatFacts.mono F [P] x y))) only_allocation.
-Proof. intros refuse a c d F P x y M n B A1 A3 A4 H X Y. mono_proof. Qed.
-Lemma float_mono2_spec : forall refuse a c d F P Q x y M n,
-  below n M -> gives M a (V_fmt F) -> gives M c (enc_of_term x) ->
-  gives M d (enc_of_term y) -> prop_fits P -> prop_fits Q -> term_fits x -> term_fits y ->
-  pure (kernel refuse (floats "mono" 0) [a; RVal (VInit [enc_of_prop P; enc_of_prop Q]); c; d]) M n
-    (yields (enc_of_prop (FloatFacts.mono F [P; Q] x y))) only_allocation.
-Proof. intros refuse a c d F P Q x y M n B A1 A3 A4 H1 H2 X Y. mono_proof. Qed.
-#[export] Hint Resolve float_mono0_spec float_mono1_spec float_mono2_spec : kernel_specs.
-
-
+  named_consts; unfold pure; move_run; close.
 Lemma negation_keeps_spec : forall refuse a b o F M n,
   below n M -> gives M a (VEnum E_FloatOp (Z.of_nat (fop_number o))) -> gives M b (V_fmt F) ->
   pure (kernel refuse (floats "negation_keeps" 0) [a; b]) M n

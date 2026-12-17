@@ -2,13 +2,14 @@
 
    The run of check from its C++ source, at any depth, ends; it has no
    undefined behaviour, leaves the caller's objects as they were, throws
-   nothing but std::bad_alloc, and returns a rejection or an Acceptance whose
+   nothing but a failure to get storage, and returns a rejection or an Acceptance whose
    proposition the model accepts on the same evidence. Each obligation of
    tools/formal/audit/NativeObligations.v follows from that one guarantee. *)
 From Stdlib Require Import List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Checker Certificate KernelFuel EvidenceReplay NativeExecution
-  NativeKernelObjects NativeCxxValue NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeKernelProgram
-  NativeKernelEncoding NativeKernelInterface NativeKernelDepth NativeKernelRequests KernelEntry NativeObligations.
+  NativeKernelObjects NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic
+  NativeCxxRepresentation NativeKernelProgram NativeKernelEncoding NativeKernelInterface NativeKernelRepresentation
+  NativeKernelDepth KernelEntry NativeObligations.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -31,8 +32,7 @@ Definition check_refines : Prop := forall refuse a b c d ds revision P e L M n,
   below n M -> context_fits ds -> fits_prop P -> fits_evid e -> limits_fit L ->
   argument_is (State M n) (enc_context ds revision) a -> argument_is (State M n) (enc_prop P) b ->
   argument_is (State M n) (enc_evid e) c -> argument_is (State M n) (enc_limits L) d ->
-  realizable (enc_context ds revision) -> realizable (enc_prop P) -> realizable (enc_evid e) -> realizable (enc_limits L) ->
-  pure (kernel refuse entry_point [a; b; c; d]) M n (decided ds revision L P e) (refused_request refuse).
+  pure (kernel refuse entry_point [a; b; c; d]) M n (decided ds revision L P e) only_allocation.
 
 Lemma argument_kept : forall s t v r, memory s = memory t -> argument_is s v r -> argument_is t v r.
 Proof.
@@ -45,23 +45,53 @@ Lemma verdict_accepted : forall Q revision v T U, accepted Q revision v ->
   verdict_of (RVal (VExp T U true v)) = Publishes (enc_of_prop Q).
 Proof. intros Q revision v T U ->. reflexivity. Qed.
 
+(* What the caller's objects are in the memory they lie in: every number in
+   range and every container no longer than the library allows. *)
+Lemma lies_representable : forall c v, lies c v -> representable (machine c) kernel_underlying v.
+Proof. intros c v H. pose proof (native_representable _ _ _ _ H) as R. exact (Forall_inv R). Qed.
+
+(* Recover a single request, with its operation and part number, from the
+   first failure of the actual sequence of demands. *)
+Lemma serve_failure : forall E op ds part e, serve E op part ds = Some e -> failure_of E e.
+Proof.
+  intros E op ds. induction ds as [|d ds IH]; intros part e S; cbn [serve] in S; [discriminate|].
+  destruct (demand_of E op d) as [a l| |r] eqn:D.
+  - injection S as <-. exists op, part, d. rewrite D. split; [reflexivity|]. exact (invalid_exceeds _ _ _ _ _ D).
+  - exact (IH _ _ S).
+  - destruct (Z.ltb_spec difference_max (bytes r)) as [B|B].
+    + injection S as <-. exists op, part, d. rewrite D. right. auto.
+    + destruct (refuses E op part r) eqn:R; [|exact (IH _ _ S)].
+      injection S as <-. exists op, part, d. rewrite D. left. split; [reflexivity|]. split; [|exact R].
+      destruct (demand_sized E op d r D) as [[L _] A]. split; [split; assumption|exact A].
+Qed.
+
+Lemma failure_caused : forall E f args d s t x,
+  kernel E f args d s = Some (Raised t x) -> only_allocation x -> failure_of E x.
+Proof.
+  intros E f args d s t x R A. destruct (kernel_refused _ _ _ _ _ _ _ R A) as (op & i & ds & S).
+  exact (serve_failure E op ds i x S).
+Qed.
+
 Section Composition.
 
 Hypothesis check_ok : check_refines.
 
 Lemma run_ends : forall c, callable c -> exists o,
-  ends (kernel (refused c) entry_point [context_argument c; goal_argument c; evidence_argument c; limits_argument c])
+  ends (kernel (machine c) entry_point [context_argument c; goal_argument c; evidence_argument c; limits_argument c])
     (before c) o /\
   match o with
   | Returned t r => memory t = memory (before c) /\ decided (definitions c) (revision c) (limits c) (goal c) (evidence c) r
-  | Raised t x => memory t = memory (before c) /\ refused_request (refused c) x
+  | Raised t x => memory t = memory (before c) /\ only_allocation x
   | Undefined | Terminated => False
   end.
 Proof.
-  intros c (B & Fds & Ctx & FP & Fe & FL & A1 & A2 & A3 & A4 & R1 & R2 & R3 & R4). destruct c as [refuse dep [M n] ds rev C P e L a b cv dv].
-  cbn [refused depth before definitions revision model_context goal evidence limits context_argument goal_argument
+  intros c (B & Ctx & A1 & A2 & A3 & A4 & R1 & R2 & R3 & R4).
+  apply lies_representable, context_member_fits in R1. apply lies_representable, prop_fits' in R2.
+  apply lies_representable, evidence_fits in R3. apply lies_representable, limits_member_fit in R4.
+  destruct c as [refuse low dep [M n] ds rev C P e L a b cv dv].
+  cbn [machine low_byte_first depth before definitions revision model_context goal evidence limits context_argument goal_argument
     evidence_argument limits_argument memory next] in *.
-  destruct (check_ok refuse a b cv dv ds rev P e L M n B Fds FP Fe FL A1 A2 A3 A4 R1 R2 R3 R4) as [o [R H]].
+  destruct (check_ok refuse a b cv dv ds rev P e L M n B R1 R2 R3 R4 A1 A2 A3 A4) as [o [R H]].
   exists o. split; [exact R|]. destruct o as [t r|t x| |]; try exact H; destruct H as (HM & _ & H); auto.
 Qed.
 
@@ -69,11 +99,11 @@ Theorem kernel_refines : native_kernel_refinement.
 Proof.
   intros c Hc. destruct (run_ends c Hc) as [o [[N R] H]]. unfold run.
   set (args := [context_argument c; goal_argument c; evidence_argument c; limits_argument c]) in *.
-  destruct (kernel (refused c) entry_point args (depth c) (before c)) as [o'|] eqn:E; [|exact I].
+  destruct (kernel (machine c) entry_point args (depth c) (before c)) as [o'|] eqn:E; [|exact I].
   assert (o' = o) as ->.
   { pose proof (kernel_deeper _ _ _ _ _ (Nat.max (depth c) N) _ (Nat.le_max_l _ _) E) as E'.
     rewrite (R (Nat.max (depth c) N) (Nat.le_max_r _ _)) in E'. injection E' as ->. reflexivity. }
-  pose proof Hc as (_ & _ & Ctx & _ & _ & _ & _ & A2 & A3 & _).
+  pose proof Hc as (_ & Ctx & _ & A2 & A3 & _).
   destruct o as [t r|t x| |]; try contradiction; cbn [ends_well].
   - destruct H as [HM [(v & Q & k & -> & HA & HP & He & K) | (v & ->)]].
     + rewrite (verdict_accepted _ _ _ _ _ HA). split; [split|].
@@ -83,7 +113,7 @@ Proof.
       * split; eapply argument_kept; [symmetry; exact HM | exact A2 | symmetry; exact HM | exact A3].
     + cbn [verdict_of]. split; [exact I|].
       split; eapply argument_kept; [symmetry; exact HM | exact A2 | symmetry; exact HM | exact A3].
-  - destruct H as [_ [-> R']]. exact R'.
+  - destruct H as [HM A]. split; [exact HM|]. exact (failure_caused _ _ _ _ _ _ _ E A).
 Qed.
 
 Theorem kernel_terminates : native_kernel_terminates.

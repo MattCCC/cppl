@@ -3,7 +3,8 @@
 # that the audit a mutant is held against is the audit itself. Sourced with
 # $root and $audit set.
 export LC_ALL=C
-obligation_modules=(AuditTools KernelEntry CheckRows RowsCheck FactRows NativeObligations NativeWitnesses)
+# KernelEntry and NativeObligations are already in the model's dependency graph.
+obligation_modules=(AuditTools CheckRows RowsCheck FactRows NativeRuleWitnesses NativeWitnesses)
 
 # obligation_sources MODEL: the audit's own files beside the model's.
 obligation_sources() {

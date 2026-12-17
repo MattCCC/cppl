@@ -1,7 +1,7 @@
 (* The measure the kernel's recursions over trees descend on: the number of
    nodes, smaller in every part of a tree. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
-From CppL Require Import Syntax NativeTypeAdmission NativeExecution NativeKernelObjects NativeCxxMachine NativeCxxSemantics NativeCxxDepth NativeCxxProgramDepth NativeKernelProgram NativeKernelDepth NativeKernelLogic.
+From CppL Require Import Syntax NativeTypeAdmission NativeExecution NativeKernelObjects NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxDepth NativeCxxProgramDepth NativeKernelProgram NativeKernelDepth NativeKernelLogic.
 Import ListNotations.
 
 Definition total {A} (size : A -> nat) (l : list A) : nat := fold_right (fun a n => size a + n) 0 l.
@@ -64,6 +64,6 @@ Ltac uniform_body refuse :=
   let near := fresh "near" in let far := fresh "far" in let L := fresh "L" in
   intros near far L ? ? ? ?;
   let R := fresh "R" in let O := fresh "O" in
-  assert (R : forall n k, refuse n k = true \/ (max_elements <= Z.of_nat k)%Z -> (fun _ : exception_kind => True) AllocationFailure) by (intros; exact Logic.I);
-  assert (O : forall e, e <> AllocationFailure -> (fun _ : exception_kind => True) e) by (intros; exact Logic.I);
+  assert (R : forall op i ds e, serve refuse op i ds = Some e -> (fun _ : exception_kind => True) e) by (intros; exact Logic.I);
+  assert (O : forall e, storage_failure e = false -> (fun _ : exception_kind => True) e) by (intros; exact Logic.I);
   pose proof (fun i args => kernel_follows refuse (fun _ => True) R O near far i args L); follow_code.

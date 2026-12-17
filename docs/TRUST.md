@@ -349,6 +349,22 @@ reachable undefined behavior; exceptions, termination, normal rejection and
 model fuel exhaustion are distinct outcomes. It must not assume the very
 native-to-model correspondence it is meant to establish.
 
+The execution model quantifies over `NativeCxxPlatform.platform`. Its
+contracts include the ABI sizes and alignments, library length limits and
+capacity policy, allocator refusals and operand selection. The model uses
+64-bit `size_t` and `ptrdiff_t`. Representability of the caller's arguments
+is derived from their storage blocks and integer bytes. A successful copy
+still depends on the allocator. The library can reject an excessive length
+before calling it. The small platform instances used for reachability
+witnesses do not establish the ABI of the host.
+
+`NativeCxxOperands` checks interference by trying an operand with objects
+consumed by other operands marked as moved, then evaluates the expression
+in source order. The correspondence of these checks to all permitted C++
+orders remains open. The interpreter and the container implementation
+proofs also require a connection between abstract container operations and
+the corresponding heap executions.
+
 An accepted proposition must remain exactly a checked proposition after
 publication. Copy assignment of an Acceptance is transactional, including
 when a recursive payload allocation throws; move transfers the whole

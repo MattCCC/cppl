@@ -153,7 +153,7 @@ Proof.
     [ eapply (type_of_impl_rule float_literal_type_ok float_primitive_type_ok _ (native_of_term dbody) _ _ _ _ l z ds r (rev dps)
                (Limits 1048576%Z 512 256 64 256 (2 ^ 14)) N k);
       [ below_tac | gives_tac | assumption
-      | split; [left; eexists; cbn [gives]; rewrite rev_involutive; fetch_tac | intros; discriminate]
+      | left; eexists; cbn [gives]; rewrite rev_involutive; fetch_tac
       | unfold fits_size; rewrite length_rev; lia | apply every_rev; assumption | gives_tac | apply term_fits_iff; assumption
       | gives_tac | unfold limits_fit, fits_word, fits_index; repeat split; cbn; lia | eauto with kernel_specs ]
     | result_tac; shapes | cbv beta; intros ] end.

@@ -2,7 +2,7 @@
    functions: a proof about a form rewrites with its equation and never unfolds
    the mutual recursion. *)
 From Stdlib Require Import String List ZArith Bool Arith.
-From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxOperands NativeCxxSemantics.
 Import ListNotations.
 Local Open Scope exec_scope.
 Local Open Scope string_scope.
@@ -12,7 +12,7 @@ Section Equations.
 Variable N : names.
 Variable global : string -> option value.
 Variable layout : sym -> option (list (sym * rty * option value)).
-Variable refuse : nat -> nat -> bool.
+Variable refuse : platform.
 Variable T : tables.
 Variable call : positive -> list rv -> exec rv.
 Local Abbreviation eval := (eval N global layout refuse T call).
@@ -22,19 +22,19 @@ Local Abbreviation test := (test N global layout refuse T call).
 Implicit Types (sc : scope) (env : environment) (kind : result_kind) (current : option exception_kind).
 
 (* Argument lists. *)
-Definition arguments {A} (ev : expr -> exec rv) (skip : expr -> bool) : list expr -> (list rv -> exec A) -> exec A :=
-  fix evals (es : list expr) (k : list rv -> exec A) : exec A := match es with
-    | [] => k []
-    | e :: es => if skip e then evals es k else r <- ev e ; evals es (fun rs => k (r :: rs)%list) end.
-Definition plain_arguments {A} (ev : expr -> exec rv) : list expr -> (list rv -> exec A) -> exec A :=
-  fix evals (es : list expr) (k : list rv -> exec A) : exec A := match es with
-    | [] => k []
-    | e :: es => r <- ev e ; evals es (fun rs => k (r :: rs)%list) end.
 Definition argument_list (ev : expr -> exec rv) : list expr -> exec (list value) :=
   fix values (es : list expr) : exec (list value) := match es with
     | [] => ret []
     | e :: es => r <- ev e ; v <- obtain refuse r ; vs <- values es ; ret (v :: vs)%list end.
-Local Abbreviation evals sc env := (arguments (A := rv) (eval sc env) (drops_self env)).
+(* The operands of a list, without the arguments that stay behind. *)
+Definition roles_in (skip : expr -> bool) (one : expr -> operand) : list expr -> list operand :=
+  fix roles (es : list expr) : list operand := match es with
+    | [] => []
+    | e :: es => if skip e then roles es else one e :: roles es end%list.
+Definition initial_roles (one : expr -> operand) : list expr -> list operand :=
+  fix roles (es : list expr) : list operand := match es with [] => [] | e :: es => one e :: roles es end%list.
+Local Abbreviation one_of sc env := (fun e => operand_of N global T sc env e (eval sc env e)).
+Local Abbreviation evals sc env := (fun es k => operands refuse false (roles_in (drops_self env) (one_of sc env) es) k).
 (* A lambda's body on its arguments. *)
 Definition closure sc kind (ps : list param) (body : stmt) env (args : list rv) : exec rv :=
   bind_params N layout refuse sc ps args env (fun env => c <- exec_stmt sc kind None env body (fun _ => ret CNext) ; returned kind c).
@@ -63,7 +63,8 @@ Proof. reflexivity. Qed.
 Lemma eval_list : forall es, eval sc env (EList es) = (vs <- argument_list (eval sc env) es ; ret (RVal (VInit vs))).
 Proof. reflexivity. Qed.
 Lemma eval_braced : forall t es, eval sc env (EBraced t es) = match resolved N sc t with
-  | Some u => evals sc env es (fun rs => v <- constructed layout refuse T u true rs ; ret (RVal v))
+  | Some u => operands refuse true (roles_in (drops_self env) (one_of sc env) es)
+      (fun rs => v <- constructed layout refuse T u true rs ; ret (RVal v))
   | None => undefined end.
 Proof. reflexivity. Qed.
 Lemma eval_unary : forall o a, eval sc env (EUn o a) = (r <- eval sc env a ; match o with
@@ -79,7 +80,12 @@ Lemma eval_binary : forall o a b, eval sc env (EBin o a b) = match o with
       if x then r <- eval sc env b ; y <- truth call (casts T) r ; ret (RVal (VBool y)) else ret (RVal (VBool false))
   | BLogOr => r <- eval sc env a ; x <- truth call (casts T) r ;
       if x then ret (RVal (VBool true)) else r <- eval sc env b ; y <- truth call (casts T) r ; ret (RVal (VBool y))
-  | _ => r <- eval sc env a ; x <- read r ; r <- eval sc env b ; y <- read r ; v <- binary refuse o x y ; ret (RVal v) end.
+  | _ => let us := [operand_of N global T sc env a (eval sc env a); operand_of N global T sc env b (eval sc env b)]%list in
+      if match o with BShl | BShr => false | _ => interfere us end
+      then operands refuse false us (fun rs => match rs with
+             | [r; q] => x <- read r ; y <- read q ; v <- binary refuse o x y ; ret (RVal v)
+             | _ => undefined end%list)
+      else r <- eval sc env a ; x <- read r ; r <- eval sc env b ; y <- read r ; v <- binary refuse o x y ; ret (RVal v) end.
 Proof. intros []; reflexivity. Qed.
 Lemma eval_assign : forall a b, eval sc env (EAssign a b) = (r <- eval sc env b ; q <- eval sc env a ;
   match q with RLoc p => assign_from refuse layout p r | _ => undefined end).

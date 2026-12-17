@@ -3,7 +3,7 @@
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require FloatRound FloatEncode FloatOps FloatKernel.
 From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission NativeExecution NativeCxxSyntax
-  NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames
+  NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames
   NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic
   NativeKernelTypes NativeKernelInterface NativeKernelBoxes NativeKernelTerms NativeKernelFactSteps NativeTermOrder NativeKernelFloatValues NativeKernelFloatTermSteps NativeKernelFloatFold.
 Import ListNotations.
@@ -86,7 +86,7 @@ Lemma wp_annotation : forall M refuse b T (Q : state -> value -> Prop)
     (E : state -> exception_kind -> Prop) N n,
   gives M b (enc_ty T) -> extends M N -> ty_fits T ->
   (forall m, S n <= m -> annotation_refused refuse n b T = false -> Q (State N m) (enc_ty T)) ->
-  (annotation_refused refuse n b T = true -> E (State N (S (S n))) AllocationFailure) ->
+  (forall e, annotation_refused refuse n b T = true -> only_allocation e -> E (State N (S (S n))) e) ->
   wp (obtain refuse b) Q E (State N (S n)).
 Proof.
   intros M refuse [v|q|q] T Q E N n G X F H R; cbn [gives] in G; [subst v | | contradiction].
@@ -94,12 +94,12 @@ Proof.
   - apply wp_chain. eapply wp_load; [eapply fetch_extends; eauto | reflexivity |].
     unfold copy. unfold annotation_refused in H, R. rewrite (ty_copies T F).
     destruct (owns_storage (enc_ty T)); [|apply wp_ret; apply H; [lia|reflexivity]].
-    destruct (refuse (S n) 0) eqn:D.
-    + apply (wp_now_raises _ _ (State N (S (S n))) AllocationFailure).
-      * intros d. unfold chain, allocate. cbn [next memory]. rewrite D. reflexivity.
-      * apply R. reflexivity.
+    destruct (serve refuse (S n) 0 (copy_needs (enc_ty T))) as [e|] eqn:D.
+    + apply (wp_now_raises _ _ (State N (S (S n))) e).
+      * intros d. unfold chain, acquire. cbn [next memory]. rewrite D. reflexivity.
+      * apply R; [reflexivity | exact (serve_kind _ _ _ _ _ D)].
     + apply (wp_now _ _ (State N (S (S n))) (enc_ty T)).
-      * intros d. unfold chain, allocate. cbn [next memory]. rewrite D. reflexivity.
+      * intros d. unfold chain, acquire. cbn [next memory]. rewrite D. reflexivity.
       * apply H; [lia|reflexivity].
 Qed.
 
@@ -108,7 +108,7 @@ Ltac take_annotation :=
   | G : gives ?M ?b (enc_ty ?T) |- wp (obtain ?refuse ?b) _ _ _ =>
       let m := fresh "m" in let L := fresh "L" in let D := fresh "D" in
       eapply (wp_annotation M refuse b T); [exact G|extends_tac|assumption|
-        intros m L D; cbv beta iota | intros D; rewrite D; repeat split; reflexivity]
+        intros m L D; cbv beta iota | let e := fresh "e" in let Ae := fresh "Ae" in intros e D Ae; rewrite D; repeat split; first [reflexivity | exact Ae]]
   end.
 
 Ltac normalize_start :=

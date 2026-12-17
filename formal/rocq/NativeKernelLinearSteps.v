@@ -37,8 +37,7 @@ Ltac element_step := lazymatch goal with
       [unfold extend, at_cell; cbn [root memory is_dynamic member path version]; lookup_tac | reflexivity
       | unfold extend, at_cell; cbn [extend is_dynamic root version path member generation List.app]; cbv beta iota] end.
 (* A conjunction of tests, taken as one. *)
-Ltac at_test := lazymatch goal with |- wp (chain _ (fun r => chain (truth _ _ _ r) (fun x => if x then _ else ret (RVal (VBool false))))) _ _ _ => idtac end.
-Ltac until_test := repeat (tryif at_test then fail else first [element_step | builder_step]).
+Ltac at_test := lazymatch goal with |- wp (chain _ (fun r => chain (truth _ _ r) (fun x => if x then _ else ret (RVal (VBool false))))) _ _ _ => idtac end.
 Lemma wp_tested : forall (m : exec rv) b (Q : state -> rv -> Prop) E s,
   wp m (fun t a => t = s /\ a = RVal (VBool b)) E s -> Q s (RVal (VBool b)) -> wp m Q E s.
 Proof. intros m b Q E s H HQ. eapply wp_mono; [exact H | | auto]. intros t a [-> ->]. exact HQ. Qed.
@@ -49,6 +48,7 @@ Ltac decide_test := lazymatch goal with |- wp (if ?b then _ else _) _ _ _ =>
 Ltac length_side := lazymatch goal with
   | |- (_ <= Z.of_nat (List.length _) <= _)%Z => cbn [List.length]; numerals; lia
   | |- (_ <= snd _ <= _)%Z => cbn [snd]; numerals; lia end.
+Ltac until_test := repeat (tryif at_test then fail else first [length_side | element_step | builder_step]).
 Ltac impossible := exfalso; lazymatch goal with D : _ |- _ => clear - D; congruence end.
 Ltac value_run := repeat (first [length_side | element_step | builder_step | decide_test | split_if; try impossible]).
 (* An element of the polynomial, in any store that still has the polynomial's cell. *)

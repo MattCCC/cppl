@@ -70,7 +70,7 @@ Lemma stepped_update : forall M n q st k, fits_word st -> n <= k ->
   stepped M n q (State (update q (Cell 0 (VInt (KU 64) st)) M) k).
 Proof. intros. exists st. split; [assumption|]. split; [cbn; assumption | reflexivity]. Qed.
 
-Definition norm_case (refuse : nat -> nat -> bool) (t : term) : Prop :=
+Definition norm_case (refuse : NativeCxxPlatform.platform) (t : term) : Prop :=
   forall pa pb pc q l z ds r L st M n,
   below n M -> fetch M pa = Some (enc_context ds r) -> context_fits ds ->
   fetch M pb = Some (enc_of_term t) -> term_fits t -> fetch M pc = Some (enc_limits L) -> limits_fit L ->
@@ -82,7 +82,7 @@ Definition norm_case (refuse : nat -> nat -> bool) (t : term) : Prop :=
        (fun u => term_fits u /\ u = norm (signature_of ds) (body_of ds) (S (max_term_depth L) - Z.to_nat z) t) r)
     (fun s e => stepped M n q s /\ only_allocation e) (State M n).
 (* The same below a bound on the depth left; an induction on the bound follows. *)
-Definition norm_below (refuse : nat -> nat -> bool) (j : nat) (t : term) : Prop :=
+Definition norm_below (refuse : NativeCxxPlatform.platform) (j : nat) (t : term) : Prop :=
   forall pa pb pc q l z ds r L st M n,
   below n M -> fetch M pa = Some (enc_context ds r) -> context_fits ds ->
   fetch M pb = Some (enc_of_term t) -> term_fits t -> fetch M pc = Some (enc_limits L) -> limits_fit L ->
@@ -95,7 +95,7 @@ Definition norm_below (refuse : nat -> nat -> bool) (j : nat) (t : term) : Prop 
        (fun u => term_fits u /\ u = norm (signature_of ds) (body_of ds) (S (max_term_depth L) - Z.to_nat z) t) r)
     (fun s e => stepped M n q s /\ only_allocation e) (State M n).
 (* The recursive calls of normalize_impl, at a smaller depth left. *)
-Definition norm_promise (refuse : nat -> nat -> bool) (j : nat) : Prop := forall t, norm_below refuse j t.
+Definition norm_promise (refuse : NativeCxxPlatform.platform) (j : nat) : Prop := forall t, norm_below refuse j t.
 
 (* The objects of the caller are known in the heap without the count. *)
 Ltac start_norm :=

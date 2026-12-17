@@ -5,7 +5,7 @@
    of allocation failure. *)
 From Stdlib Require Import ZArith List String Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
-  NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxDepth NativeCxxHeap NativeCxxHeapLogic NativeCxxHeapDepth.
+  NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxDepth NativeCxxHeap NativeCxxHeapLogic NativeCxxHeapDepth.
 Import ListNotations.
 Local Open Scope exec_scope.
 
@@ -36,7 +36,7 @@ Definition s_size := Eval vm_compute in kernel_sym "size_".
 Definition s_capacity := Eval vm_compute in kernel_sym "capacity_".
 
 (* FrameBuffer<T> for an element type t with sizeof(T) = width. *)
-Definition frame_run (refuse : nat -> nat -> bool) (t : rty) (width : Z) : positive -> list rv -> exec rv :=
+Definition frame_run (refuse : platform) (t : rty) (width : Z) : positive -> list rv -> exec rv :=
   heap_run kernel_names kernel_layout refuse [("T"%string, t)] width natural_order kernel_functions.
 
 Lemma natural_steady : forall near far, near <= far -> forall a b,
@@ -48,7 +48,7 @@ Ltac frame_enter i :=
   [vm_compute; reflexivity|].
 
 Definition function_of (i : positive) : func :=
-  match kernel_function i with Some f => f | None => Func "" "" false "" false false false [] [] [] TyAuto [] None end.
+  match table_lookup i kernel_functions with Some f => f | None => Func "" "" false "" false false false [] [] [] TyAuto [] None end.
 Ltac function_body i :=
   let f := eval vm_compute in (function_of i) in
   replace (table_lookup i kernel_functions) with (Some f) by (vm_compute; reflexivity).
@@ -65,7 +65,7 @@ Ltac function_body i :=
 #[local] Arguments catching : simpl never.
 #[local] Arguments with_cell : simpl never.
 #[local] Arguments NativeCxxMachine.repeat : simpl never.
-#[local] Arguments allocate : simpl never.
+#[local] Arguments acquire : simpl never.
 #[local] Arguments new_cell : simpl never.
 #[local] Arguments free_cell : simpl never.
 #[local] Arguments heap_run : simpl never.
@@ -542,7 +542,7 @@ Theorem frame_allocate_spec : forall refuse t width M n a r k,
   wp (frame_run refuse t width fb_allocate [RLoc (at_cell a); r])
      (fun s v => (Z.of_nat k <= max_frame width)%Z /\ n <= next s /\ exists b, n <= b /\ b < next s /\
         memory s = M ++ [(b, Cell 0 (VVec t (List.repeat vacant k)))] /\ v = RVal (VPtr (Some (slot b 0))))
-     (fun s e => memory s = M /\ n <= next s /\ e = AllocationFailure) (State M n).
+     (fun s e => memory s = M /\ n <= next s /\ only_allocation e) (State M n).
 Proof.
   intros refuse t width M n a r k W B An G Wk.
   frame_enter fb_allocate. cbn. apply wp_chain.
@@ -554,9 +554,9 @@ Proof.
   eapply wp_compare_ints; [reflexivity | apply in_kind_size; exact Wk | apply in_range; cbn; lia | reflexivity |]. cbn. go.
   destruct (Z.ltb_spec (max_frame width) (Z.of_nat k)) as [Gt|Le]; cbn; go.
   - cbn. split; [reflexivity|]. split; [reflexivity|]. split; [lia | reflexivity].
-  - apply wp_storage; [apply frame_bytes; auto | |].
+  - apply wp_storage; [intros _ | intros e A].
     + go. cbn. split; [reflexivity|]. split; [exact Le|]. split; [lia|]. exists (S n1). repeat split; try lia.
-    + cbn. split; [reflexivity|]. split; [reflexivity|]. split; [lia | reflexivity].
+    + cbn. split; [reflexivity|]. split; [reflexivity|]. split; [lia | exact A].
 Qed.
 
 Lemma relocated_memory : forall M1 a data b' f v w c,
@@ -679,22 +679,25 @@ Lemma vector_reserve_spec : forall refuse layout V m c g t xs r k,
   lookup c V = Some (Cell g (VVec t xs)) -> gives V r (VSize k) ->
   wp (call_method refuse layout MReserve (RLoc (at_cell c)) [r])
      (fun s v => v = RVal VUnit /\ s = State (update c (Cell (S g) (VVec t xs)) V) (S m))
-     (fun s e => s = State V (S m) /\ e = AllocationFailure) (State V m).
+     (fun s e => s = State V (S m) /\ only_allocation e) (State V m).
 Proof.
   intros refuse layout V m c g t xs r k L G. unfold call_method. cbn. apply wp_chain.
   eapply wp_read; [exact G | intros ? ? Hx; exact Hx | reflexivity |]. cbn. go.
-  apply wp_allocate; [| split; reflexivity]. go.
+  apply wp_acquire; [|intros e A; split; [reflexivity | exact A]]. go.
   eapply wp_store; [eapply assign_cell_bump; exact L |]. go. split; reflexivity.
 Qed.
+Lemma storage_throws : forall r x e, only_allocation e -> throws r x e.
+Proof. intros [v|q|q] x e A; cbn; auto. Qed.
+(* The strong guarantee: an exception leaves the store as it was. *)
 Lemma vector_push_back_spec : forall refuse layout V m c g t xs r x V1,
   lookup c V = Some (Cell g (VVec t xs)) -> taken r x V V1 -> settled layout t x -> c <> source r ->
   wp (call_method refuse layout MPushBack (RLoc (at_cell c)) [r])
      (fun s v => v = RVal VUnit /\ memory s = update c (Cell (S g) (VVec t (xs ++ [x]))) V1)
-     (fun s e => memory s = V /\ throws r x e \/ memory s = V1 /\ e = AllocationFailure) (State V m).
+     (fun s e => memory s = V /\ throws r x e) (State V m).
 Proof.
   intros refuse layout V m c g t xs r x V1 L T Sx Sc. unfold call_method. cbn. unfold append. go.
-  eapply wp_into_taken; [exact T | exact Sx | intros m' Hm | intros m' e Hm Ht; left; split; [reflexivity | exact Ht]].
-  go. apply wp_grow; [intros _ | right; split; reflexivity]. go.
+  apply wp_acquire; [|intros e A; split; [reflexivity | exact (storage_throws r x e A)]]. go.
+  eapply wp_into_taken; [exact T | exact Sx | intros m' Hm | intros m' e Hm Ht; split; [reflexivity | exact Ht]]. go.
   eapply wp_store; [eapply assign_cell_bump; rewrite (taken_other _ _ _ _ _ T Sc); exact L |]. go. split; reflexivity.
 Qed.
 

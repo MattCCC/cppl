@@ -4,7 +4,7 @@
    against it. *)
 From Stdlib Require Import ZArith List String Bool Arith Lia Sorting.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
-  NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxDepth NativeCxxHeap NativeCxxHeapLogic NativeCxxHeapDepth
+  NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxDepth NativeCxxHeap NativeCxxHeapLogic NativeCxxHeapDepth
   NativeKernelFrameBuffer.
 Import ListNotations.
 Local Open Scope exec_scope.
@@ -30,7 +30,7 @@ Definition s_height := Eval vm_compute in kernel_sym "height".
 Definition s_position := Eval vm_compute in kernel_sym "node_".
 
 (* OrderedTable<Key, Value, Less> for key type tk, value type tv and Less{} = less. *)
-Definition table_run (refuse : nat -> nat -> bool) (tk tv : rty) (less : precedes) : positive -> list rv -> exec rv :=
+Definition table_run (refuse : platform) (tk tv : rty) (less : precedes) : positive -> list rv -> exec rv :=
   heap_run kernel_names kernel_layout refuse [("Key"%string, tk); ("Value"%string, tv)] 1 less
     kernel_functions.
 (* Less{} reaches at a larger depth what it reaches at a smaller one. *)
@@ -60,7 +60,7 @@ Ltac table_enter_as i c :=
 #[local] Arguments catching : simpl never.
 #[local] Arguments with_cell : simpl never.
 #[local] Arguments NativeCxxMachine.repeat : simpl never.
-#[local] Arguments allocate : simpl never.
+#[local] Arguments acquire : simpl never.
 #[local] Arguments new_cell : simpl never.
 #[local] Arguments free_cell : simpl never.
 #[local] Arguments heap_run : simpl never.
@@ -188,7 +188,7 @@ Proof.
   apply wp_cell. cbn. go.
   eapply wp_hinto_pointer; [fetch_tac|]. cbn. go.
   eapply wp_store; [eapply assign_field; [look; reflexivity | reflexivity]|].
-  rewrite update_cons_ne by lia. rewrite update_cons_eq. cbn. go.
+  rewrite update_cons_ne by lia. rewrite update_cons_eq. cbn. go. apply wp_unwinding. go. cbn. go.
   eapply wp_peek; [fetch_tac|]. go. cbn. repeat split.
 Qed.
 
@@ -221,7 +221,7 @@ Proof.
   eapply wp_hinto_pointer; [rewrite fetch_cons_other by lia; exact F|]. cbn. go.
   eapply wp_hinto_pointer; [fetch_tac|]. cbn. go.
   eapply wp_store; [eapply assign_field; [look; reflexivity | reflexivity]|].
-  rewrite update_cons_ne by lia. rewrite update_cons_eq. cbn. go.
+  rewrite update_cons_ne by lia. rewrite update_cons_eq. cbn. go. apply wp_unwinding. go. cbn. go.
   eapply wp_peek; [fetch_tac|]. go. cbn. repeat split.
 Qed.
 

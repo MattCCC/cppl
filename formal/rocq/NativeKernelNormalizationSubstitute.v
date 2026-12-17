@@ -53,7 +53,7 @@ Proof.
 Qed.
 
 (* substitute for one form of term, given its recursive calls. *)
-Definition subst_case (refuse : nat -> nat -> bool) (t : term) : Prop :=
+Definition subst_case (refuse : NativeCxxPlatform.platform) (t : term) : Prop :=
   forall a b c z L us M n,
   below n M -> gives M a (enc_of_term t) -> term_fits t ->
   gives M b (VVec (RClass C_Term) (map enc_of_term us)) -> fits_size (List.length us) -> every term_fits us ->
@@ -61,7 +61,7 @@ Definition subst_case (refuse : nat -> nat -> bool) (t : term) : Prop :=
   pure (kernel refuse (context_function "substitute" 0) [a; b; c; RVal (VInt (KU 32) z)]) M n
     (expects (RClass C_Term) enc_of_term (fun u => term_fits u /\ u = tsubst (argsub us) t)) only_allocation.
 (* The recursive calls on the terms below a bound. *)
-Definition subst_promise (refuse : nat -> nat -> bool) (j : nat) : Prop :=
+Definition subst_promise (refuse : NativeCxxPlatform.platform) (j : nat) : Prop :=
   forall t a b c z L us M n,
   below n M -> gives M a (enc_of_term t) -> term_fits t ->
   gives M b (VVec (RClass C_Term) (map enc_of_term us)) -> fits_size (List.length us) -> every term_fits us ->

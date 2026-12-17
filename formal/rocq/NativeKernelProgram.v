@@ -4,7 +4,7 @@
    NativeKernelText; no host tool proposes one. *)
 From Stdlib Require Import String List ZArith Bool.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxLexer NativeCxxParser NativeCxxValue
-  NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxElaboration NativeKernelText.
+  NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxElaboration NativeKernelText.
 Import ListNotations.
 Local Open Scope string_scope.
 
@@ -37,21 +37,28 @@ Definition kernel_constants : dictionary value := Eval vm_compute in dictionary_
 Definition kernel_global (n : string) : option value := look kernel_constants n.
 
 Definition kernel_functions : list (positive * func) := Eval vm_compute in function_table kernel_program.
-Definition kernel_function (i : positive) : option func := table_lookup i kernel_functions.
+(* The functions of FrameBuffer and OrderedTable have no run at this level: the
+   machine runs their operations, and NativeCxxHeap their sources. *)
+Definition at_heap_level (f : func) : bool := member_of (fn_class f) container_classes.
+Definition kernel_function (i : positive) : option func :=
+  match table_lookup i kernel_functions with
+  | Some f => if at_heap_level f then None else Some f
+  | None => None
+  end.
 
 (* One function, given what the functions it calls do. *)
-Definition kernel_body (refuse : nat -> nat -> bool) (call : positive -> list rv -> exec rv) (i : positive) (args : list rv) : exec rv :=
+Definition kernel_body (refuse : platform) (call : positive -> list rv -> exec rv) (i : positive) (args : list rv) : exec rv :=
   match kernel_function i with
   | Some f => run_function kernel_names kernel_global kernel_layout refuse kernel_tables call f args
   | None => undefined
   end.
 (* Every call is one deeper. *)
-Fixpoint kernel_at (refuse : nat -> nat -> bool) (depth : nat) (i : positive) (args : list rv) : exec rv :=
+Fixpoint kernel_at (refuse : platform) (depth : nat) (i : positive) (args : list rv) : exec rv :=
   match depth with
   | O => diverge
   | S depth => kernel_body refuse (kernel_at refuse depth) i args
   end.
-Definition kernel (refuse : nat -> nat -> bool) (i : positive) (args : list rv) : exec rv := fun d => kernel_at refuse d i args d.
+Definition kernel (refuse : platform) (i : positive) (args : list rv) : exec rv := fun d => kernel_at refuse d i args d.
 
 (* A name for a function: by its qualified name, file and position among its overloads. *)
 Definition kernel_lookup (file name : string) (nth : nat) : option positive :=

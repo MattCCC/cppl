@@ -14,7 +14,7 @@ Local Open Scope exec_scope.
 Lemma modulus_unbounded_spec : forall refuse a M n, below n M -> gives M a (enc_int 0 (sign_number true)) ->
   pure (kernel refuse (here "modulus" 0) [a]) M n (yields (V_wide 1%Z)) only_allocation.
 Proof. intros refuse a M n B A. enter. repeat bind. shapes. go. leave. reflexivity. Qed.
-Section Admitted.
+Section SupportedTypes.
 #[local] Hint Resolve modulus_unbounded_spec : kernel_specs.
 Lemma lowest_unbounded_spec : forall refuse a M n, below n M -> gives M a (enc_int 0 (sign_number true)) ->
   pure (kernel refuse (here "lowest" 0) [a]) M n (yields (V_wide 0%Z)) only_allocation.
@@ -22,7 +22,7 @@ Proof. intros refuse a M n B A. enter. repeat bind. shapes. run. all: try (vm_co
 Lemma highest_unbounded_spec : forall refuse a M n, below n M -> gives M a (enc_int 0 (sign_number true)) ->
   pure (kernel refuse (here "highest" 0) [a]) M n (yields (V_wide (-1)%Z)) only_allocation.
 Proof. intros refuse a M n B A. enter. repeat bind. shapes. run. all: try (vm_compute; split; discriminate). all: try (exfalso; cbn in *; congruence). all: leave; reflexivity. Qed.
-End Admitted.
+End SupportedTypes.
 
 Lemma admitted_cases : forall w s, int_ty_ok w s = true -> (w = 0 /\ s = true) \/ machine_width w.
 Proof.

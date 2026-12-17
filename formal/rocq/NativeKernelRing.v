@@ -1,7 +1,7 @@
 (* Ring operations and integer bounds in kernel/src/arithmetic.cpp. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
+  NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelPolynomials.
 From CppL Require Import NativeCxxDepth NativeCxxProgramDepth NativeKernelSizes.
@@ -240,15 +240,15 @@ Ltac known_values :=
   | L : lit_value ?w ?s ?t = _ |- context [lit_value ?w ?s ?t] => rewrite L; cbn [option_map]
   | L : has_type ?r ?u = _ |- context [has_type ?r ?u] => rewrite L
   end.
-(* {a, b} for a std::vector<Term> of two terms: the allocation and the two
+(* {a, b} for a std::vector<Term> of two terms: the copy of the two
    terms as they are, without the coercion of each written out. *)
 Lemma initialize_terms2 : forall refuse x y,
   initialize refuse kernel_layout (RVec (RClass C_Term)) (VInit [enc_of_term x; enc_of_term y]) =
-  (allocate refuse;; ret (VVec (RClass C_Term) [enc_of_term x; enc_of_term y])).
+  copy refuse (VVec (RClass C_Term) [enc_of_term x; enc_of_term y]).
 Proof. intros refuse x y. destruct x, y; reflexivity. Qed.
 Lemma initialize_nodes2 : forall refuse xs ys,
   initialize refuse kernel_layout (RVec (RClass C_Term)) (VInit [VObj C_Term xs; VObj C_Term ys]) =
-  (allocate refuse;; ret (VVec (RClass C_Term) [VObj C_Term xs; VObj C_Term ys])).
+  copy refuse (VVec (RClass C_Term) [VObj C_Term xs; VObj C_Term ys]).
 Proof. reflexivity. Qed.
 Ltac go' :=
   repeat lazymatch goal with

@@ -2,7 +2,7 @@
    certificate the kernel accepts refutes the system. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import CheckedSubstitution Certificate NativeArithmeticCertificate.
-From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine
   NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelObjects NativeKernelEncoding
   NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelBoxes NativeKernelInterface NativeKernelCertificate NativeKernelContradiction.
 Import ListNotations.
@@ -16,7 +16,7 @@ Definition answers (s : system) (act : list constraint) (k : certificate) (r : r
   (exists text, r = RVal (VExp RUnit RStr false (VStr text))).
 (* Checker::check on a certificate node. The checker is in cell a; everything
    else of the caller is stated in M0, which lacks that cell. *)
-Definition check_at (refuse : nat -> nat -> bool) (k : certificate) : Prop :=
+Definition check_at (refuse : platform) (k : certificate) : Prop :=
   forall s v L ps pl a q act nodes depth g M0 N n,
   below n N -> extends M0 N -> below a M0 ->
   lookup a N = Some (Cell g (checker_object ps pl act nodes)) ->
@@ -47,6 +47,7 @@ Proof.
   assert (R : initialize refuse layout (RInt k) (VInit [VInt l z]) = of_option (if in_kind k z then Some (VInt k z) else None)) by reflexivity.
   rewrite R, H. apply wp_ret, HQ.
 Qed.
+#[local] Hint Resolve certificate_copies : copies.
 Ltac kstep :=
   first [ lazymatch goal with |- wp (initialize _ _ (RInt _) (VInit [VInt _ _])) _ _ _ => eapply wp_initialize_braced; [solve [range] | cbv beta iota] end
         | lazymatch goal with |- wp (bind_reference _ _ _ (RLoc _) _) _ _ _ => eapply bound_place; [fetch_tac | first [right; reflexivity | left; reflexivity] | cbv beta] end
@@ -87,11 +88,11 @@ Proof.
 Qed.
 (* A by-value argument which shows a constraint: the object stays, or is moved
    from. *)
-Definition shows_constraint (refuse : nat -> nat -> bool) (arg : rv) (m : constraint) (N N1 : heap) : Prop :=
+Definition shows_constraint (refuse : platform) (arg : rv) (m : constraint) (N N1 : heap) : Prop :=
   forall n (Q : state -> value -> Prop) (E : state -> exception_kind -> Prop),
-  (forall n', n <= n' -> Q (State N1 n') (enc_constraint m)) -> (forall n', n <= n' -> E (State N n') AllocationFailure) ->
+  (forall n', n <= n' -> Q (State N1 n') (enc_constraint m)) -> (forall n' x, n <= n' -> only_allocation x -> E (State N n') x) ->
   wp (obtain refuse arg) Q E (State N n).
-Definition descend_at (refuse : nat -> nat -> bool) (k : certificate) : Prop :=
+Definition descend_at (refuse : platform) (k : certificate) : Prop :=
   forall s v L ps pl a q act nodes depth dp g M0 N N1 n arg m,
   below n N -> below n N1 -> extends M0 N1 -> below a M0 ->
   lookup a N1 = Some (Cell g (checker_object ps pl act nodes)) ->
@@ -107,7 +108,10 @@ Lemma descend_spec : forall refuse k, check_at refuse k -> descend_at refuse k.
 Proof.
   intros refuse k IH s v L ps pl a q act nodes depth dp g M0 N N1 n arg m B B1 X Ba La Fs So Sf Fl Lf Gk Fk Fa Sa D Hn Ha Fm Fd.
   assert (a < n) by (eapply B1; eassumption). unfold checker_object in La. destruct m as [ts c]. numerals.
-  enter. kgo. apply Ha; intros n' Ln; unfold enc_constraint; kgo.
+  enter. kgo. apply Ha; [intros n' Ln | intros n' x Ln Ax]; unfold enc_constraint; kgo.
+  all: try (match goal with |- _ /\ _ /\ only_allocation _ =>
+    cbv beta; cbn [next memory]; split; [lia|];
+    split; [first [left; reflexivity | right; eexists; symmetry; apply update_self; exact La] | first [reflexivity | assumption]] end).
   - cbv beta; cbn [next memory]. split; [lia|]. split; [|right; eexists; reflexivity].
     eexists _, nodes. split; [exact Hn|]. symmetry. apply update_self. exact La.
   - assert (Em : map enc_constraint act ++ [enc_constraint {| terms := ts; constant := c |}] = map enc_constraint (act ++ [{| terms := ts; constant := c |}]))
@@ -136,8 +140,6 @@ Proof.
     + cbv beta. intros [t nt] e (Lt & (c0 & Mt) & A). cbn [memory next] in Mt, Lt. subst t.
       rewrite ?update_cons by lia. rewrite ?update_update. kgo.
       cbv beta; cbn [next memory]. split; [lia|]. split; [right; eexists; reflexivity | exact A].
-  - cbv beta; cbn [next memory]. split; [lia|]. split; [right; eexists; symmetry; apply update_self; exact La | reflexivity].
-  - cbv beta; cbn [next memory]. split; [lia|]. split; [left; reflexivity | reflexivity].
 Qed.
 Lemma constraint_copies : forall ts c, copying (VObj C_LinearConstraint
   [(F_terms, VVec (RPair (RInt (KU 32)) (RInt (KI 128))) (map (enc_row (KI 128)) ts)); (F_constant, V_wide c)]) = CopyOk.
@@ -147,7 +149,7 @@ Qed.
 #[export] Hint Resolve constraint_copies : copies.
 Lemma shows_object : forall refuse p m N, fetch N p = Some (enc_constraint m) -> shows_constraint refuse (RLoc p) m N N.
 Proof.
-  intros refuse p [ts c] N F n Q E HQ HE. unfold enc_constraint in *. cbn [terms constant] in *. kgo; first [apply HQ | apply HE]; lia.
+  intros refuse p [ts c] N F n Q E HQ HE. unfold enc_constraint in *. cbn [terms constant] in *. kgo; first [apply HQ; lia | apply HE; [lia | first [reflexivity | assumption]]].
 Qed.
 Lemma shows_moved : forall refuse p m N N1, fetch N p = Some (enc_constraint m) ->
   assign false N p (moved_from (enc_constraint m)) = Some N1 -> shows_constraint refuse (RMove p) m N N1.
@@ -196,7 +198,7 @@ Proof.
     + fetch_tac.
     + cbv beta. intros [t nt] r (Lt & (g1 & nodes1 & Hn1 & Mt) & A). cbn [memory next] in Mt, Lt. subst t.
       rewrite ?update_cons by lia. rewrite ?update_update.
-      destruct A as [(w & -> & A) | (text & ->)]; kgo.
+      destruct A as [(w & -> & A) | (text & ->)]; kgo; try solve [kclose].
       { 
         eapply wp_mono; [eapply (descend_here refuse k2 IH2 s _ L ps pl a q5 act nodes1 depth (at_cell n) g1 M0 _ n1 q4 m1); eauto | |].
         + below_tac.
@@ -206,14 +208,13 @@ Proof.
         + fetch_tac.
         + cbv beta. intros [t nt'] r (Lt' & (g2 & nodes2 & Hn2 & Mt) & A'). cbn [memory next] in Mt, Lt'. subst t.
           rewrite ?update_cons by lia. rewrite ?update_update.
-          destruct A' as [(w' & -> & A') | (text & ->)]; kgo; cbv beta; cbn [next memory]; (split; [lia|]);
+          destruct A' as [(w' & -> & A') | (text & ->)]; kgo; try solve [kclose]; cbv beta; cbn [next memory]; (split; [lia|]);
             (split; [eexists _, nodes2; split; [exact Hn2 | reflexivity] |]).
           * left. eexists. split; [reflexivity|]. eapply refutes_cases; eassumption.
           * right. eexists. reflexivity.
         + cbv beta. intros [t nt'] e (Lt' & (c0 & Mt) & A'). cbn [memory next] in Mt, Lt'. subst t.
           rewrite ?update_cons by lia. rewrite ?update_update. kgo.
           cbv beta; cbn [next memory]. split; [lia|]. split; [eexists; reflexivity | exact A']. }
-      { cbv beta; cbn [next memory]. split; [lia|]. split; [eexists; reflexivity | assumption]. }
       { cbv beta; cbn [next memory]. split; [lia|]. split; [eexists _, nodes1; split; [exact Hn1 | reflexivity] | right; eexists; reflexivity]. }
     + cbv beta. intros [t nt'] e (Lt' & (c0 & Mt) & A'). cbn [memory next] in Mt, Lt'. subst t.
       rewrite ?update_cons by lia. rewrite ?update_update. kgo.
@@ -256,12 +257,12 @@ Proof.
            (fun v => VObj C_LinearConstraint [(F_terms, v); (F_constant, V_wide 0)]) N1 m); [exact Fform | exact Ik | apply extends_refl | exact Bb | lia | | ].
        - intros j [y w] done q1 g1 n1 K' Ej Fq [Fy Fw] Rq Ln Rd X1 HK'. cbn [fst snd] in *. kgo.
          + apply (HK' (y, - w)%Z); [reflexivity | cbn [fst snd]; lia | lia].
-         + split; [lia|]. split; [eexists; reflexivity | reflexivity].
+         + split; [lia|]. split; [eexists; reflexivity | first [reflexivity | assumption]].
        - intros ys g1 n1 Cy Ry Ly Ln. subst N1.
          rewrite (collect_total _ _ (fun vc => (fst vc, - snd vc)%Z)) in Cy. injection Cy as <-. clear Ry Ly Fform Bb.
-         kgo.
-         3: { cbv beta; cbn [next memory]. split; [lia|]. split; [eexists _, (S nodes); split; [lia|reflexivity] | right; eexists; reflexivity]. }
-         2: { cbv beta; cbn [next memory]. split; [lia|]. split; [eexists; reflexivity | assumption]. }
+         kgo; try solve [kclose].
+         all: try solve [cbv beta; cbn [next memory]; split; [lia|]; split;
+           [eexists _, (S nodes); split; [lia | reflexivity] | right; eexists; reflexivity]].
          rewrite (convert_in_kind (KI 128) (- c + 1)) by range.
          match goal with |- wp _ _ _ {| memory := ?M; next := _ |} =>
            eassert (Sh : shows_constraint refuse (RMove (at_cell (S (S (S n))))) {| terms := ts; constant := c |} M _)
@@ -277,8 +278,8 @@ Proof.
          + cbv beta. intros [t nt] r (Lt & (g2 & nodes2 & Hn2 & Mt) & A). cbn [memory next] in Mt, Lt. subst t.
            rewrite ?update_cons by lia. rewrite ?update_update.
            destruct A as [(w & -> & A) | (text & ->)]; kgo.
-           3: { cbv beta; cbn [next memory]. split; [lia|]. split; [eexists _, nodes2; split; [exact Hn2|reflexivity] | right; eexists; reflexivity]. }
-           2: { cbv beta; cbn [next memory]. split; [lia|]. split; [eexists; reflexivity | assumption]. }
+           all: try solve [kclose | cbv beta; cbn [next memory]; split; [lia|]; split;
+             [eexists _, nodes2; split; [exact Hn2|reflexivity] | right; eexists; reflexivity]].
            clear Sh.
            match goal with |- wp _ _ _ {| memory := ?M; next := _ |} =>
              eassert (Sh : shows_constraint refuse (RMove (at_cell m)) (negate_plus_one {| terms := ts; constant := c |}) M _)
@@ -287,7 +288,7 @@ Proof.
            eapply wp_mono; [eapply (descend_spec refuse k2 IH2 s _ L ps pl a _ act nodes2 depth (at_cell n) g2 M0 _ _ _ _ _); [ | | | | | | | | | | | | | | | | exact Sh | exact Fg | ]; descend_sides | |].
            * cbv beta. intros [t nt'] r (Lt' & (g3 & nodes3 & Hn3 & Mt) & A'). cbn [memory next] in Mt, Lt'. subst t.
              rewrite ?update_cons by lia. rewrite ?update_update.
-             destruct A' as [(w' & -> & A') | (text & ->)]; kgo; cbv beta; cbn [next memory]; (split; [lia|]);
+             destruct A' as [(w' & -> & A') | (text & ->)]; kgo; try solve [kclose]; cbv beta; cbn [next memory]; (split; [lia|]);
                (split; [eexists _, nodes3; split; [exact Hn3 | reflexivity] |]).
              -- left. eexists. split; [reflexivity|]. apply refutes_split; [|exact A | exact A'].
                 unfold increasing_vars. rewrite Hinc. exact Hrow.
@@ -338,6 +339,9 @@ Proof.
   unfold refutes_refines, limits_at.
   intros refuse a b c s v k L M n B Ga So Sf Gb Fk Gc.
   destruct Gc as [Lf Gc]. pose proof So as (vs & Lv & ->). enter. bind. bind. bind. kgo.
+  (* A refused copy is not what the handler catches. *)
+  all: try (match goal with Ax : only_allocation ?x |- match (if match ?x with _ => _ end then _ else _) with _ => _ end =>
+    destruct x; try discriminate Ax; cbv iota; solve [leave; reflexivity] end).
   all: match goal with |- context [Cell 0 ?o] => change o with (checker_object p p1 (constraints s) 0) end.
   all: apply (wp_alike _ _ _ _ _ _ _ (check_from_zero refuse _ _)).
   all: pose proof Sf as (_ & Sc & Fc & _).
@@ -347,7 +351,7 @@ Proof.
     | |- forall t a, _ -> ?K t a => cbv beta; intros [t nt] r (Lt & (g2 & nodes2 & Hn2 & Mt) & A); cbn [memory next] in Mt, Lt; subst t;
         cbn [update]; rewrite ?Nat.eqb_refl; destruct A as [(w & -> & A) | (text & ->)]; kgo
     | |- forall t e, _ -> popping _ _ t e => cbv beta; intros [t nt] e (Lt & (c0 & Mt) & A); cbn [memory next] in Mt, Lt; subst t;
-        cbn [update]; rewrite ?Nat.eqb_refl; hnf in A; subst e; kgo
+        cbn [update]; rewrite ?Nat.eqb_refl; destruct e; try discriminate A; kgo
     | _ => first [eassumption | solve [below_tac] | solve [extends_tac] | solve [lookup_tac] | solve [fetch_tac] | lia | idtac] end.
   all: leave.
   1, 3: left; exists w; split; [reflexivity | exact A].

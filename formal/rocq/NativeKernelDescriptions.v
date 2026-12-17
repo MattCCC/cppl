@@ -4,7 +4,7 @@
    changes nothing and fails in no way but for memory. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Normalize NativeTypeKey NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
-  NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxDecimal NativeKernelProgram
+  NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxDecimal NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelSizes NativeKernelTypes
   NativeKernelBoxes NativeKernelInterface.
 Import ListNotations.
@@ -71,8 +71,8 @@ Proof.
     exists (left / 10). split; [apply Nat.div_lt; lia|]. eexists _, _, _, _, (S m). split; [exact (digits_step k left text u ltac:(lia) Dg)|].
     assert (left / 10 <= left) by (apply Nat.Div0.div_le_upper_bound; lia).
     repeat split; try lia. rewrite Nat2Z.inj_div. pose proof (Nat.mod_upper_bound left 10 ltac:(lia)).
-    replace (Z.to_N (48 + Z.of_nat left mod 10)) with (48 + N.of_nat (left mod 10))%N; [reflexivity|].
-    replace (Z.of_nat left mod 10)%Z with (Z.of_nat (left mod 10)) by (rewrite Nat2Z.inj_mod; reflexivity). lia.
+    replace (Z.to_N ((48 + Z.of_nat left mod 10) mod 256)) with (48 + N.of_nat (left mod 10))%N; [reflexivity|].
+    replace (Z.of_nat left mod 10)%Z with (Z.of_nat (left mod 10)) by (rewrite Nat2Z.inj_mod; reflexivity). rewrite Z.mod_small by lia. lia.
 Qed.
 Lemma describe_any_wide_spec : forall refuse a z M n,
   below n M -> gives M a (V_wide z) -> fits_wide z ->
@@ -200,10 +200,10 @@ Definition describe_float_bits_rule := rule describe_float_bits_spec.
 #[export] Hint Resolve describe_float_bits_rule | 1 : kernel_specs.
 
 (* Terms and their argument lists describe each other. *)
-Definition terms_described (refuse : nat -> nat -> bool) (j : nat) : Prop := forall a t M n,
+Definition terms_described (refuse : platform) (j : nat) : Prop := forall a t M n,
   below n M -> gives M a (enc_term t) -> fits_term t -> native_term_size t < j ->
   pure (kernel refuse (of_term "describe" 2) [a]) M n some_text only_allocation.
-Definition arguments_described (refuse : nat -> nat -> bool) (j : nat) : Prop := forall a ts M n,
+Definition arguments_described (refuse : platform) (j : nat) : Prop := forall a ts M n,
   below n M -> gives M a (VVec (RClass C_Term) (map enc_term ts)) -> fits_size (List.length ts) -> every fits_term ts ->
   total native_term_size ts < j -> pure (kernel refuse (of_term "describe_arguments" 0) [a]) M n some_text only_allocation.
 Lemma describe_arguments_step : forall refuse j, terms_described refuse j -> arguments_described refuse j.

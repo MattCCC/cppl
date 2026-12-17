@@ -1,7 +1,7 @@
 (* Builder::value: the machine value of a term as a linear expression. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia Sorting.Permutation Sorting.Sorted.
 From CppL Require Import Syntax Semantics Normalize Certificate Linear LinearFuel LinearConsistency NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
+  NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxOrder NativeCxxFrames NativeCxxMaps NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelCells NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear NativeKernelLinearValues
   NativeKernelLinearRanges NativeKernelLinearConstraints NativeKernelLinearTranslation NativeKernelLinearMembers
@@ -17,7 +17,7 @@ Abbreviation here name nth := ltac:(function_number "kernel/src/linear.cpp" name
 Lemma inlined_arithmetic_fail : inlined (arithmetic_function "fail" 0). Proof. constructor. Qed.
 #[local] Hint Resolve inlined_arithmetic_fail : inlined_functions.
 
-(* A type the kernel does not admit is refused before anything is read. *)
+(* A type the kernel rejects is refused before anything is read. *)
 Lemma polynomial_refuses : forall refuse a b p t w s L M n,
   below n M -> gives M a (enc_of_term t) -> term_fits t -> gives M b (enc_int w (sign_number s)) -> fits_width w ->
   int_ty_ok w s = false -> fetch M p = Some (enc_limits L) ->
@@ -66,7 +66,7 @@ Proof.
 Qed.
 
 Section Value_of.
-Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : nat -> nat -> bool).
+Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : platform).
 Hypothesis normal_ok : normalize_refines.
 Hypothesis compare_ok : compare_refines.
 Hypothesis polynomial_ok : polynomial_refines.
@@ -290,7 +290,9 @@ Proof.
       by (subst v0; apply parts_var; [exact Ps | split; [exact Fw | exact Fu] | exact Ok | split; [exact Fwl | exact Fwh] | numerals; lia]).
     pose proof (Kb (S g2) _ _ _ _ _ _ _ P1) as P3. rewrite (enc_vars_snoc S1 hints2 v0 _ Hl), <- Ev in P3.
     subst v0. exact P3. }
-  clearbody CONT. clear Kb Ps Vt Xt Dt Rt TF HF BA Hl. renew.
+  clear Kb Ps Vt Xt Dt Rt TF HF BA Hl.
+  keep_state.
+
   assert (Cv : convert (KU 32) (Z.of_nat (List.length vars2)) = Z.of_nat (List.length (svars S1))) by (rewrite Nv; apply convert_index; exact Fk).
   rewrite ?Cv.
   remember (eplus e0 (List.length (svars S1)) (- modulus w)) as e1 eqn:Ee1.
@@ -306,6 +308,14 @@ Proof.
   all: try solve [raised].
   change (- 2 ^ Z.of_nat w)%Z with (- modulus w)%Z. rewrite ?(convert_wide _ Fm2). rewrite ?(wide_wrap (- modulus w)) by exact Fm2.
   rewrite ?insert_terms, ?insert_last.
+  repeat (apply NativeCxxOrder.wp_steady_here;
+    [cbn [memory]; unfold currentN, CONT; rewrite ?(wide_wrap wl) by exact Fwl; rewrite ?(wide_wrap wh) by exact Fwh; rewrite ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; reflexivity |
+     cbv beta iota; rewrite ?Cv; loop_run; rewrite ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; cbv iota]).
+  value_run. all: try solve [raised].
+  all: do 2 (rewrite ?Cv; loop_run; rewrite ?Cv, ?(convert_index _ Fk), ?(index_mod _ Fk), ?Bk, ?Hk; cbn [fst snd]; cbv iota).
+  all: loop_run. all: try solve [raised].
+  all: change (- 2 ^ Z.of_nat w)%Z with (- modulus w)%Z; rewrite ?(convert_wide _ Fm2), ?(wide_wrap (- modulus w)) by exact Fm2; rewrite ?insert_terms, ?insert_last.
+  clearbody currentN. clear CONT.
   eapply (wp_member ds L G); [eapply (bound_at ds L G _ _ c0 r' (with_var S1 v0) _ e1 _ w s);
     [below_tac | lia | builder_here | | gives_tac | part_apart | exact Ok] | | |].
   { do 2 eexists. split; [cbn [gives]; own_fetch|]. split; [part_apart|]. split; [apply same_equiv; exact X1 | split; [exact Rf2 | exact Fkz]]. }

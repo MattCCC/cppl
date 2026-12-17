@@ -13,7 +13,7 @@ Import ListNotations.
 Local Open Scope nat_scope.
 
 Section Every_level.
-Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : nat -> nat -> bool).
+Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : NativeCxxPlatform.platform).
 Hypothesis type_ok : type_of_refines.
 Hypothesis normal_ok : normalize_refines.
 Hypothesis compare_ok : compare_refines.

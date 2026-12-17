@@ -32,10 +32,10 @@ Qed.
 Lemma wp_initialize_known : forall refuse layout t v w (Q : state -> value -> Prop) E s,
   initialize refuse layout t v = ret w -> Q s w -> wp (initialize refuse layout t v) Q E s.
 Proof. intros refuse layout t v w Q E s H K. rewrite H. apply wp_ret, K. Qed.
-Lemma wp_initialize_vector : forall refuse layout u vs (Q : state -> value -> Prop) E s,
-  initialize refuse layout (RVec u) (VInit vs) = (allocate refuse ;; ret (VVec u vs)) ->
-  wp (allocate refuse ;; ret (VVec u vs)) Q E s -> wp (initialize refuse layout (RVec u) (VInit vs)) Q E s.
-Proof. intros refuse layout u vs Q E s H K. rewrite H. exact K. Qed.
+Lemma wp_initialize_vector : forall refuse layout u vs ds (Q : state -> value -> Prop) E s,
+  initialize refuse layout (RVec u) (VInit vs) = (acquire refuse ds ;; ret (VVec u vs)) ->
+  wp (acquire refuse ds ;; ret (VVec u vs)) Q E s -> wp (initialize refuse layout (RVec u) (VInit vs)) Q E s.
+Proof. intros refuse layout u vs ds Q E s H K. rewrite H. exact K. Qed.
 
 Lemma wp_into_span : forall refuse layout M a vs (Q : state -> value -> Prop) E s,
   shown M a vs -> extends M (memory s) -> (forall v, span_value M v vs -> Q s v) ->
@@ -182,7 +182,7 @@ Qed.
 
 (* Entering a function: its parameters stay to be bound, its statements to be run. *)
 Declare Reduction residual_params := lazy -[
-  kernel ret undefined diverge raise chain catching quiet with_cell destroying allocate grow load peek store part read located
+  kernel ret undefined diverge raise chain catching quiet with_cell destroying acquire load peek store part read located
   copy obtain moved_from initialize into bind_reference store_converted assign_from truthy equality binary compound prefix_unary cast pointee
   subscript holds get_if get_alternative visit_instances map_emplace map_find map_erase map_subscript call_method observe to_string
   make_unique make_shared ordering bit_width limit_max extremum overflowing swap merge repeat for_each elements members_of
@@ -356,7 +356,8 @@ Proof.
   goes.
   Ltac split_ltb := match goal with |- wp (if (?x <? ?y)%Z then _ else _) _ _ _ => destruct (Z.ltb_spec x y) end.
   Ltac ends := first
-    [ leave; cbv beta; right; eexists; split; [reflexivity | unfold core_error; do 2 eexists; refine (conj _ eq_refl); first [lia | eassumption]]
+    [ uncaught_storage; leave; cbv beta; left; reflexivity
+    | leave; cbv beta; right; eexists; split; [reflexivity | unfold core_error; do 2 eexists; refine (conj _ eq_refl); first [lia | eassumption]]
     | leave; cbv beta; left; reflexivity ].
   Ltac split_eqb := match goal with |- wp (if (?x =? ?y)%Z then _ else _) _ _ _ => destruct (Z.eqb_spec x y) end.
   split_ltb.
@@ -390,7 +391,7 @@ Proof.
   all: goes.
   all: try ends.
   all: try (cbn [memory next]; split; [reflexivity | split; [lia | eapply every_firstn_S; eassumption]]).
-  all: try match goal with H : only_allocation ?e |- _ => unfold only_allocation in H; subst e end.
+  all: try match goal with H : only_allocation ?e |- _ => destruct e; try discriminate H; cbv iota end.
   all: cbv beta iota.
   all: goes.
   all: try ends.
@@ -402,7 +403,7 @@ Proof.
   all: goes.
   all: try admit_call ds G L.
   all: try match goal with Y : (_ = RVal _ /\ admitted _) \/ _ |- _ => destruct Y as [(-> & AdP) | (ev & -> & (ke & se & Hke & ->))] end.
-  all: try match goal with H : only_allocation ?e |- _ => unfold only_allocation in H; subst e end.
+  all: try match goal with H : only_allocation ?e |- _ => destruct e; try discriminate H; cbv iota end.
   all: cbv beta iota.
   all: goes.
   all: try ends.
@@ -450,7 +451,7 @@ Proof.
     | let u := fresh "u" in let Mu := fresh "Mu" in intros ?cell u ?v Mu ?nu ?Ce ?Lv; destruct u as [?Mm ?nn]; cbn [memory next update] in *;
       rewrite Nat.eqb_refl in Mu; subst
     | let u := fresh "u" in let Mu := fresh "Mu" in intros ?cell u ?e Mu ?nu ?Oa ?Lv; destruct u as [?Mm ?nn]; cbn [memory next update] in *;
-      rewrite Nat.eqb_refl in Mu; subst; unfold only_allocation in *; subst ].
+      rewrite Nat.eqb_refl in Mu; subst ].
   all: try (lazymatch goal with |- forall _ : cell, _ => after_entry end).
   all: try match goal with Hc : core_error _ |- _ => destruct Hc as (?kc & ?sc & ?Hkc & ->) end.
   all: goes.
@@ -458,15 +459,13 @@ Proof.
   all: try (match goal with Gd : _ = VUnit /\ eventually _ _ |- exists _ _, _ => destruct Gd as [_ Gd];
          do 2 eexists; cbn [memory next]; split; [reflexivity|]; split; [lia|]; split; [eassumption|];
          eapply eventually_facts_step; eassumption end).
-  all: try match goal with H : only_allocation ?e |- _ => unfold only_allocation in H; subst e end.
-  all: try match goal with H : ?e = AllocationFailure |- _ => subst e end.
+  all: try match goal with H : only_allocation ?e |- _ => destruct e; try discriminate H; cbv iota end.
   all: cbv beta iota.
   all: goes.
   all: try ends.
   all: try entry_call (refuted_at ds L G refuse normal_ok (value_ok ds L G refuse) (truth_ok ds L G refuse)).
   all: try (lazymatch goal with |- forall _ : cell, _ => after_entry end).
   all: try match goal with Hc : core_error _ |- _ => destruct Hc as (?kc & ?sc & ?Hkc & ->) end.
-  all: try match goal with H : ?e = AllocationFailure |- _ => subst e end.
   all: cbv beta iota.
   all: goes.
   all: try ends.
@@ -483,7 +482,7 @@ Proof.
   all: try (leave; cbv beta; left; eexists (system_of _), _; split; [reflexivity|];
          split; [apply take_object; eassumption|]; split; [apply take_fits; eassumption|];
          eapply eventually_system; [eassumption | match goal with Gd : _ = VUnit /\ ?E |- _ => exact (proj2 Gd) end]).
-  all: try match goal with H : only_allocation ?e |- _ => unfold only_allocation in H; subst e end.
+  all: try match goal with H : only_allocation ?e |- _ => destruct e; try discriminate H; cbv iota end.
   all: cbv beta iota.
   all: goes.
   all: try ends.

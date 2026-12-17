@@ -160,7 +160,7 @@ Lemma wp_position_keys : forall less rows ks k i (Q : state -> nat * bool -> Pro
   typed_comparator less -> below n M -> map fst rows = map enc_key ks -> StronglySorted key_lt ks ->
   every key_fits ks -> key_fits k ->
   (forall n', n <= n' -> Q (State M n') (i + keys_below k ks, key_in k ks)) ->
-  (forall n', n <= n' -> E (State M n') AllocationFailure) ->
+  (forall n' x, n <= n' -> only_allocation x -> E (State M n') x) ->
   wp (position less (enc_key k) rows i) Q E (State M n).
 Proof.
   intros less rows. induction rows as [|[k0 v0] rows IH]; intros [|k1 ks] k i Q E M n C B Hm Hs F K HQ HE;
@@ -169,16 +169,16 @@ Proof.
     cbn [filter existsb List.length] in HQ. rewrite Nat.add_0_r in HQ. exact HQ.
   - injection Hm as -> Hm. cbn [every] in F. destruct F as [F1 F]. apply StronglySorted_inv in Hs as [Hs Hk].
     cbn [position]. apply wp_chain. eapply wp_pure; [exact (C k1 k M n B F1 K) | | ].
-    2: { intros n' e L X. unfold only_allocation in X. subst e. apply HE. exact L. }
+    2: { intros n' e L X. apply HE; [exact L | exact X]. }
     intros n' x L X. cbv beta in X. subst x. destruct (key_ltb k1 k) eqn:Lt.
     + apply (IH ks k (S i) Q E M n'); [exact C | eapply below_later; [exact B | exact L] | exact Hm | exact Hs | exact F | exact K | | ].
       * intros n'' L'. replace (S i + keys_below k ks, key_in k ks) with (i + keys_below k (k1 :: ks), key_in k (k1 :: ks)).
         { apply HQ. lia. }
         apply key_ltb_lt in Lt. unfold keys_below, key_in. cbn [filter existsb]. rewrite (same_key_gt _ _ Lt).
         rewrite (proj2 (key_ltb_lt _ _) Lt). cbn [List.length orb]. f_equal. lia.
-      * intros n'' L'. apply HE. lia.
+      * intros n'' x L' X. apply HE; [lia | exact X].
     + apply wp_chain. eapply wp_pure; [exact (C k k1 M n' (below_later _ _ _ B L) K F1) | |].
-      2: { intros n'' e L' X. unfold only_allocation in X. subst e. apply HE. lia. }
+      2: { intros n'' e L' X. apply HE; [lia | exact X]. }
       intros n'' y L' Y. cbv beta in Y. subst y. apply wp_ret.
       pose proof (key_not_below k k1 Lt) as Hle. pose proof (keys_above_le k k1 ks Hk Hle) as Fk.
       destruct (keys_above_none k ks Fk) as [B1 B2].
@@ -787,7 +787,8 @@ Ltac builder_step := first [ match goal with
       lazymatch eval lazy in (is_scalar v) with
       | true => fail
       | _ => let m := fresh "m" in let L := fresh "L" in
-             apply wp_copy_once; [first [copying_tac | solve [copy_with ltac:(apply tree_copies; assumption)]] | |]; intros m L; cbv beta iota
+             apply wp_copy_once; [first [copying_tac | solve [copy_with ltac:(apply tree_copies; assumption)]] | intros m L
+               | let x := fresh "x" in let X := fresh "X" in intros m x L X]; cbv beta iota
       end
   | |- wp (initialize _ kernel_layout (RClass 22%positive) (VInit [VEnum _ _; _; enc_of_term _; VInt _ _; VInt _ _])) _ _ _ =>
       eapply wp_initialize_class; [first [apply coerce_avar | apply coerce_avar_object] | cbv beta iota];
@@ -805,6 +806,8 @@ Ltac builder_step := first [ match goal with
       | unfold current; cbn [version generation at_cell member]; rewrite ?Nat.eqb_refl; reflexivity
       | cbn [root version path at_cell generation member]; cbv beta iota]
   | |- forall n' : nat, _ <= n' -> _ => let n1 := fresh "n" in let L := fresh "L" in intros n1 L
+  | |- forall (n' : nat) (x : exception_kind), _ <= n' -> _ =>
+      let n1 := fresh "n" in let x := fresh "x" in let L := fresh "L" in let X := fresh "X" in intros n1 x L X
   | |- wp (?f _ _ ?rows _) _ _ _ => lazymatch type of rows with list (value * value) => find_key end
   | |- wp (destroying _ _) _ _ _ => apply wp_destroying
   | |- wp (if negb true then _ else _) _ _ _ => apply wp_branch_not

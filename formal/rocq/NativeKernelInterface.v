@@ -142,10 +142,11 @@ Definition float_primitive_type_refines : Prop := forall refuse a b c o A Us M n
          forall sig G us, map (type_of sig G) us = map Some Us -> type_of sig G (FPrim o' A' us) = Some T)) only_allocation.
 (* A by-value parameter can fail to copy before the move of the operand
    vector. The operation already occupies cell n. A temporary annotation or
-   a type with no owned storage makes no allocation request here. *)
-Definition annotation_refused (refuse : nat -> nat -> bool) (n : nat) (b : rv) (T : ty) : bool :=
+   a type with no owned storage needs no storage here. *)
+Definition annotation_refused (refuse : NativeCxxPlatform.platform) (n : nat) (b : rv) (T : ty) : bool :=
   match b with
-  | RLoc _ => owns_storage (enc_ty T) && refuse (S n) 0
+  | RLoc _ => owns_storage (enc_ty T) &&
+      match NativeCxxPlatform.serve refuse (S n) 0 (copy_needs (enc_ty T)) with Some _ => true | None => false end
   | _ => false
   end.
 
@@ -198,7 +199,7 @@ Definition arithmetic_system_refines : Prop := forall refuse a b c d e ds Fs P L
                  exists l, forall l', (l <= l')%nat ->
                    arithmetic_system_at (signature_of ds) (body_of ds) G (S (max_term_depth L)) l' Fs P = Some s) \/
               (exists v, r = RVal (VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) false v) /\ core_error v))
-    (fun e => e = AllocationFailure \/ e = SubstitutionFailure).
+    (fun e => only_allocation e \/ e = SubstitutionFailure).
 Definition refutes_refines : Prop := forall refuse a b c s v k L M n,
   below n M -> gives M a v -> system_object s v -> system_fits s -> gives M b (enc_certificate k) -> fits_certificate k ->
   limits_at M c L ->

@@ -16,7 +16,7 @@
    converted by it. *)
 From Stdlib Require Import ZArith List String Bool Arith.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
-  NativeCxxMachine NativeCxxSemantics.
+  NativeCxxPlatform NativeCxxMachine NativeCxxSemantics.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -43,9 +43,7 @@ Definition free_cell (a : nat) : exec unit := fun _ s =>
   end.
 Definition terminate {A} : exec A := fun _ _ => Some Terminated.
 
-(* std::bad_array_new_length is a std::bad_alloc. *)
-Definition heap_exception (c : string) : exception_kind :=
-  if String.eqb c "std::bad_array_new_length" then AllocationFailure else exception_named c.
+Definition heap_exception (c : string) : exception_kind := exception_named c.
 
 (* Deleting what a unique_ptr owns: the node's members in reverse order, then
    its cell. The depth bounds the nodes below nodes. *)
@@ -106,7 +104,7 @@ Section Heap.
 Variable P : program.
 Variable N : names.
 Variable layout : sym -> option (list (sym * rty * option value)).
-Variable refuse : nat -> nat -> bool.
+Variable refuse : platform.
 Variable inst : list (string * rty).    (* the template arguments of the instance *)
 Variable width : Z.                     (* sizeof(T) *)
 Variable less : precedes.               (* Less{}(a, b) *)
@@ -163,9 +161,8 @@ Definition block_length (a : nat) : exec nat :=
 Definition storage (t : rty) (n : value) : exec value :=
   match n with
   | VInt (KU 64) z =>
-      if (0 <=? z)%Z && (z * width <=? 2 ^ 64 - 1)%Z then
-        allocate refuse ;; a <- new_cell (VVec t (List.repeat vacant (Z.to_nat z))) ; ret (VPtr (Some (slot a 0)))
-      else raise AllocationFailure
+      acquire refuse [Slots t width z] ;;
+      a <- new_cell (VVec t (List.repeat vacant (Z.to_nat z))) ; ret (VPtr (Some (slot a 0)))
   | _ => undefined
   end.
 (* allocator<T>::deallocate(p, n): p from allocate(n), no object left in it. *)
@@ -287,9 +284,16 @@ Definition dereference_heap (r : rv) : exec rv :=
   | VObj _ _ => undefined      (* a class's operator* is called by its number *)
   | _ => q <- pointed v ; ret (RLoc q)
   end.
-(* new Node(args...): the allocation, then constructor i. *)
-Definition make_node (i : positive) (rs : list rv) : exec value :=
-  allocate refuse ;; r <- call i rs ; v <- read r ; a <- new_cell v ; ret (owner a).
+(* new Node(args...): the allocation for the class named, then constructor i. *)
+Definition make_node (sc : scope) (targs : list cty) (i : positive) (rs : list rv) : exec value :=
+  match targs with
+  | [t] =>
+      match htyped sc t with
+      | Some (RClass c) => acquire refuse [Object (RClass c)] ;; r <- call i rs ; v <- read r ; a <- new_cell v ; ret (owner a)
+      | _ => undefined
+      end
+  | _ => undefined
+  end.
 (* The element type of a std::allocator member. *)
 Definition allocator_of (t : option cty) : option cty :=
   match t with Some (TyName n [u]) => if String.eqb n "std::allocator" then Some u else None | _ => None end.
@@ -479,7 +483,7 @@ Fixpoint heval (sc : scope) (env : henv) (e : expr) {struct e} : exec rv :=
         end
       else if String.eqb f "std::make_unique" then
         match es with
-        | [ECall (EFunction i) es] => rs <- args es ; v <- make_node i rs ; ret (RVal v)
+        | [ECall (EFunction i) es] => rs <- args es ; v <- make_node sc targs i rs ; ret (RVal v)
         | _ => undefined
         end
       else rs <- args es ; hcall_named sc f targs rs
@@ -651,10 +655,11 @@ Definition hinit_member (sc : scope) (env : henv) (t : rty) (i : init) : exec va
       x <- hconstruct a rs ; y <- unwinding (deleting x) (hconstruct b qs) ; ret (VPair x y)
   | _, _ => hinit sc env t i
   end.
-Fixpoint hinit_members (sc : scope) (env : henv) (this : place) (inits : list (string * init))
-    (fields : list field) : exec unit :=
+(* The members in order, then k, which is the body of the constructor. *)
+Fixpoint hinit_members {A} (sc : scope) (env : henv) (this : place) (inits : list (string * init))
+    (fields : list field) (k : exec A) : exec A :=
   match fields with
-  | [] => ret tt
+  | [] => k
   | f :: fields =>
       match intern N (fld_name f), htyped sc (fld_type f) with
       | Some s, Some t =>
@@ -662,7 +667,8 @@ Fixpoint hinit_members (sc : scope) (env : henv) (this : place) (inits : list (s
                | Some i => hinit_member sc env t i
                | None => hinit sc [] t (fld_init f)
                end ;
-          store false (member this s) v ;; hinit_members sc env this inits fields
+          store false (member this s) v ;;
+          unwinding (w <- peek (member this s) ; deleting w) (hinit_members sc env this inits fields k)
       | _, _ => undefined
       end
   end.
@@ -714,10 +720,10 @@ Definition hrun (f : func) (args : list rv) : exec rv :=
                with_cell (VObj c (map (fun x => (match intern N (fld_name x) with Some s => s | None => 1%positive end,
                                                  VMoved)) fields))
                  (fun this => hbind sc f (fn_params f) args [("this", HLvalue RAny this)] (fun env =>
-                    hinit_members sc env this (fn_inits f) fields ;;
-                    c <- hstmt sc (ByValue RUnit) None env body (fun _ => ret CNext) ;
-                    _ <- returned (ByValue RUnit) c ;
-                    v <- peek this ; ret (RVal v)))
+                    hinit_members sc env this (fn_inits f) fields
+                      (c <- hstmt sc (ByValue RUnit) None env body (fun _ => ret CNext) ;
+                       _ <- returned (ByValue RUnit) c ;
+                       v <- peek this ; ret (RVal v))))
            | None => undefined
            end
          else if String.eqb (fn_class f) "" || fn_static f then run [] args
@@ -769,7 +775,7 @@ End Heap.
 (* Returning from the loop exposes which element the reference denotes. *)
 Example heap_range_reverse_reference :
   let s := State [(0, Cell 0 (VVec (RInt (KI 32)) [VInt (KI 32) 2; VInt (KI 32) 3]))] 1 in
-  hstmt (names_of empty_program) (fun _ => None) (fun _ _ => false) [] 1
+  hstmt (names_of empty_program) (fun _ => None) plain_platform [] 1
     (fun _ _ => undefined) (fun _ _ => undefined) (Scope [] "" "" [])
     (ByValue (RInt (KI 32))) None [("xs", HObj (RVec (RInt (KI 32))) (at_cell 0))]
     (SForRange (TyRef TyAuto) ["x"] (ECall (EId "std::views::reverse" []) [EId "xs" []])
@@ -779,7 +785,7 @@ Proof. reflexivity. Qed.
 
 (* The functions of a program, each call one deeper. *)
 Fixpoint heap_at (N : names) (layout : sym -> option (list (sym * rty * option value)))
-    (refuse : nat -> nat -> bool) (inst : list (string * rty)) (width : Z) (less : precedes)
+    (refuse : platform) (inst : list (string * rty)) (width : Z) (less : precedes)
     (functions : list (positive * func)) (depth : nat) (i : positive) (args : list rv) : exec rv :=
   match depth with
   | O => diverge
@@ -790,6 +796,6 @@ Fixpoint heap_at (N : names) (layout : sym -> option (list (sym * rty * option v
       end
   end.
 Definition heap_run (N : names) (layout : sym -> option (list (sym * rty * option value)))
-    (refuse : nat -> nat -> bool) (inst : list (string * rty)) (width : Z) (less : precedes)
+    (refuse : platform) (inst : list (string * rty)) (width : Z) (less : precedes)
     (functions : list (positive * func)) (i : positive) (args : list rv) : exec rv := fun d =>
   heap_at N layout refuse inst width less functions d i args d.

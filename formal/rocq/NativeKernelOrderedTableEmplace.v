@@ -23,7 +23,7 @@ Local Open Scope exec_scope.
 #[local] Arguments catching : simpl never.
 #[local] Arguments with_cell : simpl never.
 #[local] Arguments NativeCxxMachine.repeat : simpl never.
-#[local] Arguments allocate : simpl never.
+#[local] Arguments acquire : simpl never.
 #[local] Arguments new_cell : simpl never.
 #[local] Arguments free_cell : simpl never.
 #[local] Arguments heap_run : simpl never.
@@ -103,7 +103,7 @@ Proof.
   eapply wp_hinto_pointer; [rewrite fetch_cons_other by lia; exact F|]. cbn. go.
   eapply wp_hinto_pointer; [fetch_tac|]. cbn. go.
   eapply wp_store; [eapply assign_field; [look; reflexivity | reflexivity]|].
-  rewrite update_cons_ne by lia. rewrite update_cons_eq. cbn. go.
+  rewrite update_cons_ne by lia. rewrite update_cons_eq. cbn. go. apply wp_unwinding. go. cbn. go.
   eapply wp_peek; [fetch_tac|]. go. cbn. repeat split; lia.
 Qed.
 (* What try_emplace leaves: the table holds the rows with (x, xv) at the place position finds when x is absent, in the
@@ -121,7 +121,7 @@ Definition emplaced (dom : value -> Prop) (ltb : value -> value -> bool) (less :
 Definition unplaced (dom : value -> Prop) (ltb : value -> value -> bool) (M M1 : heap) (a : nat) (t : tree) (rk : rv)
     (x : value) (rs : list rv) (xv : value) (s : state) (e : exception_kind) : Prop :=
   table_holds dom ltb (memory s) a t /\
-  (memory s = M /\ (e = AllocationFailure \/ throws rk x e) \/ memory s = M1 /\ fails rs xv e).
+  (memory s = M /\ (only_allocation e \/ throws rk x e) \/ memory s = M1 /\ fails rs xv e).
 
 (* try_emplace(key, args...): map_emplace on the rows. *)
 Theorem table_try_emplace_spec : forall refuse tk tv less, steady less -> forall M n a t dom ltb kq rk x rs xv M1 M2,

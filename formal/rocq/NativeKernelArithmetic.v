@@ -1,7 +1,7 @@
 (* The canonical forms of integer primitives in kernel/src/arithmetic.cpp. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
+  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxOrder NativeCxxFrames NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelPolynomials.
 From CppL Require Import NativeCxxDepth NativeCxxProgramDepth NativeKernelSizes.
@@ -30,6 +30,15 @@ Qed.
 
 Section Terms.
 Hypothesis describe_ok : describe_type_refines.
+(* The overflow flag is part of the store observed during operand
+   evaluation. Recompute the same flag from the bounds already proved. *)
+Ltac stable_flag :=
+  apply wp_steady_here;
+    [cbn [memory]; match goal with |- context [in_kind (KI 128) ?z] =>
+       destruct (in_kind (KI 128) z) eqn:Dflag;
+       first [reflexivity | apply in_kind_range in Dflag; cbn [lowest highest] in Dflag; numerals; exfalso; lia
+             | apply in_kind_outside in Dflag; cbn [lowest highest] in Dflag; numerals; exfalso; lia] end
+    | cbv beta iota].
 Lemma representability_spec : forall refuse a b o w s x y M n,
   below n M -> gives M a (VEnum E_PrimOp (Z.of_nat (op_number o))) -> gives M b (V_int w s) ->
   int_ty_ok w s = true -> fits_width w -> term_fits x -> term_fits y -> In o [AddFits; SubFits; MulFits] ->
@@ -44,7 +53,7 @@ Proof using describe_ok.
     numerals; enter; repeat bind.
   all: go'.
   all: cbn [In] in O; destruct O as [<- | [<- | [<- | []]]]; cbn [op_number] in *.
-  all: abstract (run'; leave; unfold yields; unfold Normalize.fits;
+  all: abstract (run'; repeat (stable_flag; run'); leave; unfold yields; unfold Normalize.fits;
     repeat match goal with L : lit_value _ _ _ = _ |- _ => rewrite L; clear L end;
     cbn [op_eqb negb andb]; unfold tlt; rewrite ?representable_machine in * by lia;
     repeat match goal with D : ?c = true |- context [?c] => rewrite D | D : ?c = false |- context [?c] => rewrite D end;
@@ -82,13 +91,21 @@ Proof.
   induction l as [|u l IH]; intros j t H; [destruct j; discriminate|].
   destruct j as [|j]; cbn in H |- *; [congruence|]. f_equal. apply IH, H.
 Qed.
-
+Lemma every_prefix : forall A (P : A -> Prop) j l, every P l -> every P (firstn j l).
+Proof. intros A P j. induction j as [|j IH]; intros [|x l] H; cbn [firstn every] in *; try exact Logic.I. destruct H as [H1 H2]. split; [exact H1 | apply IH, H2]. Qed.
+Lemma rmul_fits : forall w s fs a, fits_width w -> term_fits a -> every term_fits fs -> term_fits (rmul w s a fs).
+Proof.
+  intros w s fs. induction fs as [|f fs IH]; intros a W A F; [exact A|]. cbn [rmul every] in *. destruct F as [F1 F2].
+  apply IH; [exact W | | exact F2]. cbn [term_fits every List.length]. split; [exact W|]. split; [unfold fits_size; cbn; lia|]. tauto.
+Qed.
 
 Lemma render_factors_spec : forall refuse a b w s k M n,
-  below n M -> gives M a (V_int w s) -> gives M b (enc_factors k) -> k <> [] -> every term_fits k -> fits_size (List.length k) ->
+  below n M -> fits_width w -> gives M a (V_int w s) -> gives M b (enc_factors k) -> k <> [] -> every term_fits k -> fits_size (List.length k) ->
   pure (kernel refuse (here "render_factors" 0) [a; b]) M n (yields (enc_of_term (rfactors w s k))) only_allocation.
 Proof.
-  intros refuse a b w s k M n B A1 A2 K Hk Lk. destruct k as [|f k']; [contradiction|]. unfold enc_factors in *.
+  intros refuse a b w s k M n B W A1 A2 K Hk Lk. destruct k as [|f k']; [contradiction|]. unfold enc_factors in *.
+  assert (Hr : forall j, term_fits (rmul w s f (firstn j k')))
+    by (intros j; cbn [every] in Hk; apply rmul_fits; [exact W | apply Hk | apply every_prefix, Hk]).
   pose proof (every_nth _ _ _ _ _ Hk (eq_refl : nth_error (f :: k') 0 = Some f)) as Hf.
   cbn [map] in *. known_bounds. cbn [List.length] in *. numerals. enter. repeat bind. run'.
   all: lazymatch goal with |- wp (repeat _ _ _) _ _ {| memory := (?x, Cell 0 (VInt (KU 64) 1)) :: (?p, Cell 0 _) :: ?R; next := ?m |} =>
@@ -103,14 +120,14 @@ Proof.
           assert (Nt : nth_error (enc_of_term f :: map enc_of_term k') (S j) = Some (enc_of_term t))
             by (cbn [nth_error]; rewrite nth_error_map, Et; reflexivity);
           pose proof (every_nth _ _ _ _ _ Hk (Et : nth_error (f :: k') (S j) = Some t)) as Ht;
-          remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run'
-       | remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run'
+          pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run'
+       | pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run'
        | destruct (nth_error k' j) as [t|] eqn:Et; [|apply nth_error_None in Et; lia];
           assert (Nt : nth_error (enc_of_term f :: map enc_of_term k') (S j) = Some (enc_of_term t))
             by (cbn [nth_error]; rewrite nth_error_map, Et; reflexivity);
           pose proof (every_nth _ _ _ _ _ Hk (Et : nth_error (f :: k') (S j) = Some t)) as Ht;
-          remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run'
-       | remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run' ].
+          pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run'
+       | pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run' ].
   all: subst acc; first
     [ exists (List.length k' - S j)%nat; split; [lia|]; exists (S j); do 2 eexists; split; [reflexivity|]; split; [lia|]; split;
       [| rewrite (firstn_snoc k' j t Et), rmul_snoc, enc_term_prim; cbn [map];

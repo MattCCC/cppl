@@ -52,7 +52,7 @@ Ltac restated_exists :=
 #[local] Hint Resolve ty_compares_any : comparisons.
 Lemma under_exists_intro : forall refuse j, under_below refuse j ->
   forall T t A e1, native_evid_size (NEExI T t A e1) <= j -> under_case refuse (NEExI T t A e1).
-Proof.
+Proof using type_of_ok describe_kind_ok describe_in_context_ok.
   intros refuse j IH T t A e1 Z. under_prefix.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
   all: fold_built T A; udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.

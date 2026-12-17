@@ -1,9 +1,10 @@
 (* Builder::static_range: the range of an expression over its variables. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia Sorting.Permutation Sorting.Sorted.
 From CppL Require Import Syntax Semantics Normalize Certificate Linear NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
+  NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinear NativeKernelLinearState NativeKernelLinearRanges.
+From CppL Require Import NativeCxxOrder NativeCxxOperands.
 Import ListNotations.
 Unset Lia Cache.
 Local Open Scope nat_scope.
@@ -27,7 +28,8 @@ Ltac unwrap :=
     rewrite (wide_wrap z) by (first [match goal with H : in_kind (KI 128) z = true |- _ => exact (proj1 (wide_in_kind z) H) end
                                      | unfold fits_wide in *; lia]) end.
 Ltac sign_steps :=
-  repeat (first [progress (repeat (lazymatch goal with |- wp (overflowing _ _ _ _) _ _ _ => fail | _ => step end))
+  repeat (first [apply wp_steady_here; [cbn [memory]; unwrap; reflexivity | cbv beta iota]
+                | progress (repeat (lazymatch goal with |- wp (overflowing _ _ _ _) _ _ _ => fail | _ => step end))
                 | match goal with H : (0 <= ?c)%Z |- context [(0 <=? ?c)%Z] => rewrite (proj2 (Z.leb_le _ _) H)
                                 | H : (?c < 0)%Z |- context [(0 <=? ?c)%Z] => rewrite (proj2 (Z.leb_gt _ _) H) end]).
 Ltac overflow_split :=
@@ -211,7 +213,7 @@ Ltac load_builder H := eapply wp_load;
   [eapply fetch_member; [cbn [memory]; repeat (rewrite fetch_there by (cbn [root at_cell]; lia)); exact H | reflexivity] | reflexivity | ];
   cbv beta iota.
 
-Definition static_range_wide_refines_at (refuse : nat -> nat -> bool) : Prop := forall N n c0 r St a rows k e,
+Definition static_range_wide_refines_at (refuse : platform) : Prop := forall N n c0 r St a rows k e,
   below n N -> c0 < n -> builder_at N c0 ds L G r St ->
   gives N a (enc_expression rows k) -> apart c0 a -> expr_same rows k e -> rows_fit rows -> fits_wide k ->
   reads_at refuse (here "Builder::static_range" 0) [a] N n c0 (fun res => exists o,

@@ -19,14 +19,14 @@ Definition alone_state (ds : list definition) (L : core_limits) (G : list ty) (p
   below n N /\ context_at N pc ds /\ limits_at N pd L /\ (Z.of_nat (max_term_depth L) < 4294967295)%Z /\
   (exists g, lookup pl N = Some (Cell g (locals_value G))) /\ every ty_fits G /\ fits_size (List.length G) /\
   away pc pl pl /\ away pd pl pl.
-Definition alone_case (refuse : nat -> nat -> bool) (P : native_prop) : Prop :=
+Definition alone_case (refuse : NativeCxxPlatform.platform) (P : native_prop) : Prop :=
   forall ds L G pc pl b pd depth N n,
   alone_state ds L G pc pd pl N n -> gives N b (enc_prop P) -> fits_prop P -> away b pl pl -> (Z.of_nat depth < 4294967296)%Z ->
   wp (kernel refuse (check_function "validate_proposition" 0)
         [pc; RLoc (at_cell pl); b; pd; RVal (VInt (KU 32) (Z.of_nat depth))])
     (framed_post N n pl pl (locals_value G) (locals_value G) (validated ds G P))
-    (disturbed_post N n pl pl (fun x => x = AllocationFailure)) (State N n).
-Definition alone_below (refuse : nat -> nat -> bool) (j : nat) : Prop :=
+    (disturbed_post N n pl pl only_allocation) (State N n).
+Definition alone_below (refuse : NativeCxxPlatform.platform) (j : nat) : Prop :=
   forall P, native_prop_size P < j -> alone_case refuse P.
 
 Lemma call_alone : forall refuse j, alone_below refuse j ->
@@ -35,7 +35,7 @@ Lemma call_alone : forall refuse j, alone_below refuse j ->
   alone_state ds L G pc pd pl N n -> gives N b (enc_prop P) -> fits_prop P -> away b pl pl ->
   (Z.of_nat depth < 4294967296)%Z ->
   (forall gl m r, n <= m -> validated ds G P r -> Q (State (update pl (Cell gl (locals_value G)) N) m) r) ->
-  (forall gl vl m x, n <= m -> x = AllocationFailure -> E (State (update pl (Cell gl vl) N) m) x) ->
+  (forall gl vl m x, n <= m -> only_allocation x -> E (State (update pl (Cell gl vl) N) m) x) ->
   wp (kernel refuse (check_function "validate_proposition" 0)
         [pc; RLoc (at_cell pl); b; pd; RVal (VInt (KU 32) (Z.of_nat depth))]) Q E (State N n).
 Proof.

@@ -71,6 +71,7 @@ Ltac overflowed :=
   leave; first [ left; first [reflexivity | assumption]
         | eapply overflows_mono; [eassumption | let O := fresh in intros O; autorewrite with substitutions; cbn [checked_pwalk];
             first [ rewrite O; known_parts; reflexivity | known_parts; rewrite O; reflexivity
+                  | known_parts; rewrite O; match goal with |- (match ?q with _ => _ end) = None => destruct q; reflexivity end
                   | erewrite collect_fails by eassumption; reflexivity | one_argument_fails O ] ] ].
 Ltac tree_tac :=
   lazymatch goal with |- RVal _ = RVal ?t => first [reflexivity | open_tree t; first [reflexivity | do 9 f_equal; assumption]] end.

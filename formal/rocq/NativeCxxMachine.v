@@ -5,12 +5,13 @@
    loop; an outcome reached at one depth is the same at every larger one
    (NativeCxxDepth).
 
-   An allocation asks `refuse` whether the allocator throws, with the store's
-   counter and the number of elements the storage is for, 0 where it is not
-   for a vector, so one function quantifies over every pattern of allocation
-   failure. The library operations are the ones the kernel uses, each stated
-   on the value of its container; NativeCxxSemantics says which source
-   expression is which operation. *)
+   An operation that needs storage states its needs, and the platform `refuse`
+   answers: with the request it makes of the allocator, whether the allocator
+   refuses that, and whether a length is more than the library allows
+   (NativeCxxPlatform). One function so quantifies over every platform and over
+   every pattern of allocation failure. The library operations are the ones the
+   kernel uses, each stated on the value of its container; NativeCxxSemantics
+   says which source expression is which operation. *)
 From Stdlib Require Import ZArith List String Ascii Bool Arith Lia DecimalString DecimalZ.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxPlatform.
 Import ListNotations.
@@ -133,19 +134,12 @@ Definition copy_needs (v : value) : list need := fst (copy_demands v).
 
 Section Machine.
 
-Variable refuse : nat -> nat -> bool.
+Variable refuse : platform.
 
-Definition allocate : exec unit := fun _ s =>
+(* One operation of the library that needs storage. *)
+Definition acquire (ds : list need) : exec unit := fun _ s =>
   let t := State (memory s) (S (next s)) in
-  if refuse (next s) 0 then Some (Raised t AllocationFailure) else Some (Returned t tt).
-(* Storage for a vector of n elements. An element takes at least two bytes, so
-   2^61 of them are 2^62 bytes, which is below max_size() and above what any
-   address space holds: a request for so many is always refused. *)
-Definition max_elements : Z := 2305843009213693952.
-Definition grow (n : nat) : exec unit := fun _ s =>
-  let t := State (memory s) (S (next s)) in
-  if refuse (next s) n || negb (Z.ltb (Z.of_nat n) max_elements)
-  then Some (Raised t AllocationFailure) else Some (Returned t tt).
+  match serve refuse (next s) 0 ds with Some e => Some (Raised t e) | None => Some (Returned t tt) end.
 
 (* Reading an object that is gone, uninitialized or moved from is undefined. *)
 Definition load (p : place) : exec value := fun _ s =>
@@ -205,8 +199,8 @@ Fixpoint moved_from (v : value) : value :=
   end.
 Definition copy (v : value) : exec value :=
   match copying v with
-  | CopyOk => if owns_storage v then allocate ;; ret v else ret v
-  | CopyEmptyBox => raise InvalidBoxFailure
+  | CopyOk => if owns_storage v then acquire (copy_needs v) ;; ret v else ret v
+  | CopyEmptyBox => acquire (copy_needs v) ;; raise InvalidBoxFailure
   | CopyMoved => undefined
   end.
 (* Initialization from an expression: a prvalue becomes the object, an lvalue
@@ -362,15 +356,17 @@ Fixpoint reversed (s acc : string) : string :=
 Definition initialize (t : rty) (v : value) : exec value :=
   match t, v with
   | RStr, VInit [VIter p O; VIter _ _] =>
-      w <- load p ; match w with VStr s => allocate ;; ret (VStr (reversed s "")) | _ => undefined end
+      w <- load p ;
+      match w with VStr s => acquire [Text (String.length s)] ;; ret (VStr (reversed s "")) | _ => undefined end
   | RVec u, VInit [VIter p O; VIter _ _] =>
       w <- load p ;
       match w with
-      | VMap _ _ _ rows => w <- copy w ; ret (VVec u (map (fun r => VPair (fst r) (snd r)) rows))
-      | VVec _ xs => _ <- copy w ; ret (VVec u xs)
+      | VMap _ _ _ rows => copy (VVec u (map (fun r => VPair (fst r) (snd r)) rows))
+      | VVec _ xs => copy (VVec u xs)
       | _ => undefined
       end
-  | RVec u, VInit (_ :: _) => allocate ;; of_option (coerce conversion_depth t v)
+  (* The elements of a braced list are copied out of it. *)
+  | RVec u, VInit (_ :: _) => w <- of_option (coerce conversion_depth t v) ; copy w
   | _, _ => of_option (coerce conversion_depth t v)
   end.
 (* Copy or move the argument into an object of the type. *)
@@ -437,6 +433,8 @@ Definition order_int (k : ikind) (x : Z) (l : ikind) (y : Z) : exec value :=
   | Some c => ret (VOrder (Z.compare (convert c x) (convert c y)))
   | None => undefined
   end.
+(* Two pointers, each to an object that is there. One to an object that is gone
+   has no value to compare: its storage may be another object's by now. *)
 Definition same_pointer (a b : option place) : exec bool :=
   match a, b with
   | Some p, Some q => _ <- peek p ; _ <- peek q ; ret (same_place p q)
@@ -469,7 +467,9 @@ Definition binary (op : binop) (x y : value) : exec value :=
   | _ =>
       match x, y with
       | VInt k a, VInt l b => integer (arith op k a l b)
-      | VStr a, VStr b => match op with BAdd => allocate ;; ret (VStr (a ++ b)) | _ => undefined end
+      | VStr a, VStr b => match op with
+        | BAdd => acquire [MoreText (String.length a) (String.length (a ++ b))] ;; ret (VStr (a ++ b))
+        | _ => undefined end
       (* [expr.rel]/6: enumerators of one enumeration compare by value. *)
       | VEnum e a, VEnum f b =>
           if Pos.eqb e f then match op with
@@ -510,7 +510,7 @@ Definition pointee (r : rv) : exec place :=
   | VIter p i, _ =>
       w <- load p ;
       match w with
-      | VVec _ _ => part p (PIdx i)
+      | VVec _ xs => if Nat.ltb i (List.length xs) then part p (PIdx i) else undefined
       | VMap _ _ _ _ => part p (PRow i)
       | _ => undefined
       end
@@ -601,7 +601,7 @@ Definition map_emplace (less : precedes) (p : place) (key : value) (row : exec v
   if snd at_ then it <- iterator p (fst at_) ; ret (RVal (VPair it (VBool false)))
   else
     v <- row ; v <- of_option (coerce conversion_depth w v) ;
-    allocate ;; store true p (VMap o k w (insert_at (fst at_) (key, v) rows)) ;;
+    acquire [Row k w] ;; store true p (VMap o k w (insert_at (fst at_) (key, v) rows)) ;;
     it <- iterator p (fst at_) ; ret (RVal (VPair it (VBool true))).
 Definition map_subscript (less : precedes) (p : place) (key : value) : exec rv :=
   m <- as_map p ;
@@ -610,7 +610,7 @@ Definition map_subscript (less : precedes) (p : place) (key : value) : exec rv :
   at_ <- position less key rows 0 ;
   (if snd at_ then ret tt
    else v <- of_option (blank 8 w) ;
-        allocate ;; store true p (VMap o k w (insert_at (fst at_) (key, v) rows))) ;;
+        acquire [Row k w] ;; store true p (VMap o k w (insert_at (fst at_) (key, v) rows))) ;;
   q <- part p (PRow (fst at_)) ; ret (RLoc (member q s_second)).
 Definition map_find (less : precedes) (p : place) (key : value) : exec rv :=
   m <- as_map p ;
@@ -657,13 +657,20 @@ Definition observe (m : method) (v : value) : exec value :=
   | _, _ => undefined
   end.
 
+(* A new element at the end. The storage for it comes first and the old elements
+   are moved last, so that a failure of either the allocation or the element
+   leaves the vector as it was ([vector.modifiers]/2). *)
 Definition append (p : place) (row : rty -> exec value) : exec rv :=
   v <- load p ;
   match v with
-  | VVec t xs => x <- row t ; grow (S (List.length xs)) ;; store true p (VVec t (xs ++ [x])) ;; ret (RVal VUnit)
+  | VVec t xs =>
+      acquire [Append t (S (List.length xs))] ;; x <- row t ;
+      store true p (VVec t (xs ++ [x])) ;; ret (RVal VUnit)
   | VStr s => x <- row (RInt KChar) ;
       match x with
-      | VInt KChar z => allocate ;; store true p (VStr (s ++ String (ascii_of_N (Z.to_N z)) "")) ;; ret (RVal VUnit)
+      | VInt KChar z =>
+          acquire [MoreText (String.length s) (S (String.length s))] ;;
+          store true p (VStr (s ++ String (ascii_of_N (Z.to_N (z mod 256))) "")) ;; ret (RVal VUnit)
       | _ => undefined
       end
   | _ => undefined
@@ -684,8 +691,12 @@ Definition call_method (m : method) (obj : rv) (args : list rv) : exec rv :=
         | _ => undefined
         end)
   | MReserve, [a] =>
-      _ <- read a ; located obj (fun p => v <- load p ;
-        match v with VVec _ _ => allocate ;; store true p v ;; ret (RVal VUnit) | _ => undefined end)
+      k <- read a ; located obj (fun p => v <- load p ;
+        match k, v with
+        | VInt l z, VVec t xs =>
+            acquire [Reserve t (List.length xs) (convert (KU 64) z)] ;; store true p v ;; ret (RVal VUnit)
+        | _, _ => undefined
+        end)
   | MPopBack, [] =>
       located obj (fun p => v <- load p ;
         match v with
@@ -728,13 +739,15 @@ Definition call_method (m : method) (obj : rv) (args : list rv) : exec rv :=
 (* Free functions. *)
 Definition to_string (v : value) : exec value :=
   match v with
-  | VInt (KI _ | KU _) z => allocate ;; ret (VStr (NilZero.string_of_int (Z.to_int z)))
+  | VInt (KI _ | KU _) z =>
+      let s := NilZero.string_of_int (Z.to_int z) in acquire [Text (String.length s)] ;; ret (VStr s)
   | _ => undefined
   end.
-Definition make_unique (t : rty) (r : rv) : exec value := v <- into t r ; allocate ;; ret (VUniq (Some v)).
+Definition make_unique (t : rty) (r : rv) : exec value :=
+  acquire [Object t] ;; v <- into t r ; ret (VUniq (Some v)).
 (* A shared_ptr is only an identity here; the counter makes it new. *)
 Definition make_shared : exec value :=
-  allocate ;; fun _ s => Some (Returned (State (memory s) (S (next s))) (VShared (Some (next s)))).
+  acquire [Shared] ;; fun _ s => Some (Returned (State (memory s) (S (next s))) (VShared (Some (next s)))).
 Definition ordering (f : comparison -> bool) (v : value) : exec value :=
   match v with VOrder c => ret (VBool (f c)) | _ => undefined end.
 Definition bit_width (v : value) : exec value :=
@@ -793,6 +806,12 @@ Fixpoint merged (fuel : nat) (less : place -> place -> exec bool) (p q : place) 
           else r <- merged fuel less p q (S i) j xs' ys ; ret (x :: r)
       end
   end.
+(* One push_back for every element. *)
+Fixpoint push_all (p : place) (xs : list value) : exec unit :=
+  match xs with
+  | [] => ret tt
+  | x :: xs => append p (fun _ => copy x) ;; push_all p xs
+  end.
 Definition merge (less : place -> place -> exec bool) (a b out : rv) : exec rv :=
   match a, b, out with
   | RLoc p, RLoc q, RVal (VPtr (Some o)) =>
@@ -800,8 +819,7 @@ Definition merge (less : place -> place -> exec bool) (a b out : rv) : exec rv :
       match x, y, z with
       | VVec _ xs, VVec _ ys, VVec t zs =>
           r <- merged (S (List.length xs + List.length ys)) less p q 0 0 xs ys ;
-          _ <- copy x ; _ <- copy y ; allocate ;;
-          store true o (VVec t (zs ++ r)) ;; ret (RVal VUnit)
+          push_all o r ;; ret (RVal VUnit)
       | _, _, _ => undefined
       end
   | _, _, _ => undefined

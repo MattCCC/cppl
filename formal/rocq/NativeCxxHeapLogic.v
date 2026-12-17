@@ -2,21 +2,9 @@
    storage in weakest preconditions. *)
 From Stdlib Require Import ZArith List String Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
-  NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxHeap.
+  NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxHeap.
 Import ListNotations.
 Local Open Scope exec_scope.
-
-Lemma wp_deleting_plain : forall v (Q : state -> unit -> Prop) E s, node_of v = None -> Q s tt -> wp (deleting v) Q E s.
-Proof. intros v Q E s H K. apply (wp_now _ _ s tt); [intros [|d]; unfold deleting; cbn; rewrite H; reflexivity | exact K]. Qed.
-(* Where m throws, what was built before is destroyed first. *)
-Lemma wp_unwinding : forall A last (m : exec A) Q E s,
-  wp m Q (fun t e => wp last (fun u _ => E u e) (fun _ _ => False) t) s -> wp (unwinding last m) Q E s.
-Proof.
-  intros A last m Q E s [o [[n R] H]]. destruct o as [t x|t e| |]; try contradiction.
-  - exists (Returned t x). split; [|exact H]. exists n. intros d L. unfold unwinding. rewrite R by lia. reflexivity.
-  - destruct H as [[u [] | u e' | | ] [[n' R'] H]]; try contradiction.
-    exists (Raised u e). split; [|exact H]. exists (Nat.max n n'). intros d L. unfold unwinding. rewrite R, R' by lia. reflexivity.
-Qed.
 
 (* Every address once. *)
 Definition unique (M : heap) : Prop := NoDup (map fst M).
@@ -192,19 +180,35 @@ Qed.
 Definition copied (x : value) (Q : state -> value -> Prop) (E : state -> exception_kind -> Prop)
     (M : heap) (n : nat) : Prop :=
   match copying x with
-  | CopyOk => if owns_storage x then Q (State M (S n)) x /\ E (State M (S n)) AllocationFailure
+  | CopyOk => if owns_storage x then Q (State M (S n)) x /\ (forall e, only_allocation e -> E (State M (S n)) e)
               else Q (State M n) x
-  | CopyEmptyBox => E (State M n) InvalidBoxFailure
+  | CopyEmptyBox => E (State M (S n)) InvalidBoxFailure /\ (forall e, only_allocation e -> E (State M (S n)) e)
   | CopyMoved => False
   end.
 Lemma wp_copy_any : forall refuse x Q E M n, copied x Q E M n -> wp (copy refuse x) Q E (State M n).
 Proof.
-  intros refuse x Q E M n H. unfold copy, copied in *. destruct (copying x); try contradiction; [|(first [exact H | apply wp_ret; exact H | apply wp_raise; exact H])].
-  destruct (owns_storage x); [|(first [exact H | apply wp_ret; exact H | apply wp_raise; exact H])]. destruct H. apply wp_chain, wp_allocate; [apply wp_ret|]; assumption.
+  intros refuse x Q E M n H. unfold copy, copied in *. destruct (copying x); try contradiction.
+  - destruct (owns_storage x); [|apply wp_ret; exact H]. destruct H. apply wp_chain, wp_acquire; [apply wp_ret|]; assumption.
+  - destruct H. apply wp_chain, wp_acquire; [apply wp_raise|]; assumption.
 Qed.
 (* An element value of type t: converting it changes nothing. *)
 Definition settled (layout : sym -> option (list (sym * rty * option value))) (t : rty) (x : value) : Prop :=
-  t <> RSpan /\ proper x = true /\ match x with VInit _ => False | _ => coerce layout conversion_depth t x = Some x end.
+  t <> RSpan /\ (proper x = true /\ node_of x = None) /\ match x with VInit _ => False | _ => coerce layout conversion_depth t x = Some x end.
+(* Elements and keys own no node of a tree themselves, so nothing runs where
+   one of them is destroyed. *)
+Lemma settled_plain : forall layout t x, settled layout t x -> node_of x = None.
+Proof. intros layout t x H. apply H. Qed.
+Lemma wp_deleting_plain : forall v (Q : state -> unit -> Prop) E s, node_of v = None -> Q s tt -> wp (deleting v) Q E s.
+Proof. intros v Q E s H K. apply (wp_now _ _ s tt); [intros [|d]; unfold deleting; cbn; rewrite H; reflexivity | exact K]. Qed.
+(* Where m throws, what was built before is destroyed first. *)
+Lemma wp_unwinding : forall A last (m : exec A) Q E s,
+  wp m Q (fun t e => wp last (fun u _ => E u e) (fun _ _ => False) t) s -> wp (unwinding last m) Q E s.
+Proof.
+  intros A last m Q E s [o [[n R] H]]. destruct o as [t x|t e| |]; try contradiction.
+  - exists (Returned t x). split; [|exact H]. exists n. intros d L. unfold unwinding. rewrite R by lia. reflexivity.
+  - destruct H as [[u [] | u e' | | ] [[n' R'] H]]; try contradiction.
+    exists (Raised u e). split; [|exact H]. exists (Nat.max n n'). intros d L. unfold unwinding. rewrite R, R' by lia. reflexivity.
+Qed.
 Lemma initialize_settled : forall refuse layout t x, settled layout t x -> initialize refuse layout t x = ret x.
 Proof.
   intros refuse layout t x [_ [_ H]]. destruct x; try contradiction;
@@ -223,7 +227,7 @@ Lemma wp_into_copy : forall refuse layout t q x Q E M n,
   fetch M q = Some x -> settled layout t x -> copied x Q E M n ->
   wp (into refuse layout t (RLoc q)) Q E (State M n).
 Proof.
-  intros refuse layout t q x Q E M n F [Ts [Px Cx]] C. rewrite into_plain by exact Ts. apply wp_chain.
+  intros refuse layout t q x Q E M n F [Ts [[Px Nx] Cx]] C. rewrite into_plain by exact Ts. apply wp_chain.
   unfold obtain. apply wp_chain. eapply wp_load; [exact F | exact Px |].
   apply wp_copy_any. eapply copied_mono; [|exact C]. intros s H.
   rewrite initialize_settled by (repeat split; assumption). (first [exact H | apply wp_ret; exact H | apply wp_raise; exact H]).
@@ -231,7 +235,7 @@ Qed.
 Lemma wp_into_value : forall refuse layout t x (Q : state -> value -> Prop) E s,
   settled layout t x -> Q s x -> wp (into refuse layout t (RVal x)) Q E s.
 Proof.
-  intros refuse layout t x Q E s S H. destruct S as [Ts [Px Cx]]. rewrite into_plain by exact Ts.
+  intros refuse layout t x Q E s S H. destruct S as [Ts [[Px Nx] Cx]]. rewrite into_plain by exact Ts.
   apply wp_chain_ret. rewrite initialize_settled by (repeat split; assumption). (first [exact H | apply wp_ret; exact H | apply wp_raise; exact H]).
 Qed.
 Lemma wp_into_move : forall refuse layout t q x (Q : state -> value -> Prop) E M n,
@@ -239,7 +243,7 @@ Lemma wp_into_move : forall refuse layout t q x (Q : state -> value -> Prop) E M
   (if is_scalar x then Q (State M n) x else exists M', assign false M q (moved_from x) = Some M' /\ Q (State M' n) x) ->
   wp (into refuse layout t (RMove q)) Q E (State M n).
 Proof.
-  intros refuse layout t q x Q E M n F [Ts [Px Cx]] H. rewrite into_plain by exact Ts. apply wp_chain.
+  intros refuse layout t q x Q E M n F [Ts [[Px Nx] Cx]] H. rewrite into_plain by exact Ts. apply wp_chain.
   unfold obtain. apply wp_chain. eapply wp_load; [exact F | exact Px |].
   destruct (is_scalar x).
   - apply wp_ret. rewrite initialize_settled by (repeat split; assumption). (first [exact H | apply wp_ret; exact H | apply wp_raise; exact H]).
@@ -416,16 +420,16 @@ Proof.
   intros A v k Q E M n U H. unfold local.
   destruct v; try (exfalso; eapply U; reflexivity); apply wp_cell; exact H.
 Qed.
-Lemma wp_storage : forall refuse width t k (Q : state -> value -> Prop) E M n,
-  (Z.of_nat k * width <= 2 ^ 64 - 1)%Z ->
-  Q (State (M ++ [(S n, Cell 0 (VVec t (List.repeat vacant k)))]) (S (S n))) (VPtr (Some (slot (S n) 0))) ->
-  E (State M (S n)) AllocationFailure ->
+(* What the allocator granted is held: k slots are within the library's limit. *)
+Lemma wp_storage : forall refuse width t k (Q : state -> value -> Prop) (E : state -> exception_kind -> Prop) M n,
+  (held refuse (Slots t width (Z.of_nat k)) ->
+   Q (State (M ++ [(S n, Cell 0 (VVec t (List.repeat vacant k)))]) (S (S n))) (VPtr (Some (slot (S n) 0)))) ->
+  (forall e, only_allocation e -> E (State M (S n)) e) ->
   wp (storage refuse width t (VSize k)) Q E (State M n).
 Proof.
-  intros refuse width t k Q E M n Hw HQ HE. unfold storage, VSize.
-  rewrite (proj2 (Z.leb_le 0 (Z.of_nat k))) by lia. rewrite (proj2 (Z.leb_le _ _)) by exact Hw. cbn [andb].
-  apply wp_chain. apply wp_allocate; [|exact HE]. cbv beta. apply wp_chain. apply wp_new_cell. cbn [memory next].
-  rewrite Nat2Z.id. apply wp_ret. exact HQ.
+  intros refuse width t k Q E M n HQ HE. unfold storage, VSize.
+  apply wp_chain. apply wp_acquire_held; [|exact HE]. intros H. cbv beta. apply wp_chain. apply wp_new_cell. cbn [memory next].
+  rewrite Nat2Z.id. apply wp_ret. exact (HQ (Forall_inv H)).
 Qed.
 Lemma forallb_vacant : forall k, forallb is_vacant (List.repeat vacant k) = true.
 Proof. induction k as [|k IH]; cbn; auto. Qed.
@@ -601,7 +605,7 @@ Lemma wp_pointer_test : forall refuse o (Q : state -> value -> Prop) E s,
   Q s (VBool match o with Some _ => true | None => false end) -> wp (binary refuse BNe (VPtr o) (VPtr None)) Q E s.
 Proof. intros refuse [p|] Q E s H; (first [exact H | apply wp_ret; exact H | apply wp_raise; exact H | (cbv [read]; apply wp_ret; exact H)]). Qed.
 Lemma settled_occupied : forall layout t x, settled layout t x -> is_vacant x = false.
-Proof. intros layout t x [_ [P _]]. destruct x; try reflexivity. cbn in P. discriminate. Qed.
+Proof. intros layout t x [_ [[P _] _]]. destruct x; try reflexivity. cbn in P. discriminate. Qed.
 Lemma drop_put_same : forall a v M, drop a (put a v M) = drop a M.
 Proof.
   intros a v M. induction M as [|[b c] M IH]; cbn; [reflexivity|].
@@ -654,8 +658,8 @@ Definition taken (r : rv) (x : value) (M M1 : heap) : Prop :=
   end.
 Definition throws (r : rv) (x : value) (e : exception_kind) : Prop :=
   match r with
-  | RLoc _ => e = AllocationFailure \/ copying x = CopyEmptyBox /\ e = InvalidBoxFailure
-  | _ => e = AllocationFailure
+  | RLoc _ => only_allocation e \/ copying x = CopyEmptyBox /\ e = InvalidBoxFailure
+  | _ => only_allocation e
   end.
 Definition source (r : rv) : nat := match r with RLoc q | RMove q => root q | RVal _ => O end.
 
@@ -684,8 +688,8 @@ Lemma wp_into_taken : forall refuse layout t r x M M1 (Q : state -> value -> Pro
 Proof.
   intros refuse layout t [v|q|q] x M M1 Q E n T S HQ HE; cbn in T; [contradiction | |].
   - destruct T as [F [C ->]]. eapply wp_into_copy; [exact F | exact S |]. unfold copied.
-    destruct (copying x) eqn:Cx; [| apply HE; [lia | right; auto] | contradiction].
-    destruct (owns_storage x); [split; [apply HQ; lia | apply HE; [lia | left; reflexivity]] | apply HQ; lia].
+    destruct (copying x) eqn:Cx; [| split; [apply HE; [lia | right; auto] | intros e A; apply HE; [lia | left; exact A]] | contradiction].
+    destruct (owns_storage x); [split; [apply HQ; lia | intros e A; apply HE; [lia | left; exact A]] | apply HQ; lia].
   - destruct T as [F A]. eapply wp_into_move; [exact F | exact S |]. destruct (is_scalar x).
     + subst. apply HQ. lia.
     + exists M1. split; [exact A | apply HQ; lia].
