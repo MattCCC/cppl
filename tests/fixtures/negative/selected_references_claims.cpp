@@ -33,6 +33,18 @@ verified unsigned stale_element(unsigned i, unsigned v)
     return cells[0];
 }
 
+// Different index expressions can select the same storage (STORAGE-010).
+verified unsigned possible_alias(unsigned i, unsigned j, unsigned v)
+    expects (i < 2u && j < 2u)
+    ensures (result == 1u)
+{
+    Item items[2] = {{1u, 2u}, {1u, 3u}};
+    Item& one = items[i];
+    Item& other = items[j];
+    other.count = v;
+    return one.count;
+}
+
 verified unsigned stale_pointee(Item* p, unsigned v)
     expects (readable(p) && writable(p))
     ensures (result == 1u)
