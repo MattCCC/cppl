@@ -114,7 +114,7 @@ awk '
 [[ ! -s $out/unaudited ]] || unresolved "unaudited	theorems Audit.v does not name	$(wc -l < "$out/unaudited")	$out/unaudited"
 
 # Nothing turns a check of Rocq's kernel off.
-obligation_safe "$root"/formal/rocq/*.v "$audit"/*.v "$model/CheckRows.v" "$model/AuditObligations.v" ||
+obligation_safe "$root"/formal/rocq/*.v "$audit"/*.v "$model/CheckRows.v" "$model/RowsCheck.v" "$model/AuditObligations.v" ||
     fail 'the development turns off a check or leaves a proof open'
 
 # What the semantics gate knows to be wrong keeps the refinement open too.

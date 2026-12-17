@@ -54,7 +54,7 @@ done
 if [ -n "$capture" ]; then cp "$work/NativeTypingRowsInput.v" "$(dirname "$capture")/NativeTypingRowsInput.v"; fi
 "$cxx" "${flags[@]}" "$root/tools/formal/capture_native_fact_rows.cpp" "${objects[@]}" -o "$work/capture"
 "$work/capture" > "$work/NativeFactRowsInput.v"
-[ "$(grep -c '^  ((' "$work/NativeFactRowsInput.v")" = 1266 ]
+[ "$(grep -c '^  ((' "$work/NativeFactRowsInput.v")" = 2198 ]
 if [ -n "$capture" ]; then cp "$work/NativeFactRowsInput.v" "$capture"; fi
-printf '%s\n' 'Captured 1266 native fact configurations for Coq comparison (384 integer, 882 float).'
+printf '%s\n' 'Captured 2198 native fact configurations for Coq comparison (1300 integer, 898 float).'
 printf '%s\n' 'Full native kernel host regression passed (14 translation units, ASan/UBSan); not a refinement proof.'

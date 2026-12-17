@@ -119,7 +119,9 @@ int main(int argc, char** argv) {
             const auto before = ints;
             for (const auto width : widths) {
                 int_cases(doc, row, k::Type{k::IntType{width, k::Signedness::Signed}}, ints);
+                int_cases(doc, row, k::Type{k::IntType{width, k::Signedness::Unsigned}}, ints);
             }
+            int_cases(doc, row, k::Type{k::kMathInteger}, ints);
             if (before == ints)
                 throw std::runtime_error("integer lemma row not covered: " + std::to_string(row));
         }

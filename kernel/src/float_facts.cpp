@@ -255,6 +255,27 @@ std::optional<Proposition> float_row_at(std::uint32_t row, FloatFormat f) {
         case 49: // fsub_fadd: x - y = x + -y
             return all2(f, Proposition::equality(t, f2(FloatOp::FSub, f, var(1), var(0)),
                                                  f2(FloatOp::FAdd, f, var(1), f1(FloatOp::FNeg, f, var(0)))));
+        case 51: // feq_refl
+            return all1(f, implies(is0(f1(FloatOp::IsNan, f, var(0))), is1(f2(FloatOp::FEq, f, var(0), var(0)))));
+        case 52: // feq_sym
+            return all2(f, implies(is1(f2(FloatOp::FEq, f, var(1), var(0))), is1(f2(FloatOp::FEq, f, var(0), var(1)))));
+        case 53: // feq_fle
+            return all2(f, implies(is1(f2(FloatOp::FEq, f, var(1), var(0))), fle(f, var(1), var(0))));
+        case 54: // fle_antisym
+            return all2(f, implies(fle(f, var(1), var(0)),
+                                   implies(fle(f, var(0), var(1)), is1(f2(FloatOp::FEq, f, var(1), var(0))))));
+        case 55: // not_flt_fle
+            return all2(f, implies(is0(f1(FloatOp::IsNan, f, var(1))),
+                                   implies(is0(f1(FloatOp::IsNan, f, var(0))),
+                                           implies(is0(f2(FloatOp::FLt, f, var(1), var(0))), fle(f, var(0), var(1))))));
+        case 56: // not_fle_flt
+            return all2(f, implies(is0(f1(FloatOp::IsNan, f, var(1))),
+                                   implies(is0(f1(FloatOp::IsNan, f, var(0))),
+                                           implies(is0(f2(FloatOp::FLe, f, var(1), var(0))), flt(f, var(0), var(1))))));
+        case 57: // fle_not_nan_l
+            return all2(f, implies(fle(f, var(1), var(0)), is0(f1(FloatOp::IsNan, f, var(1)))));
+        case 58: // fle_not_nan_r
+            return all2(f, implies(fle(f, var(1), var(0)), is0(f1(FloatOp::IsNan, f, var(0)))));
         default:
             return std::nullopt;
     }

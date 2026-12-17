@@ -372,7 +372,7 @@ Qed.
 Ltac row_fits :=
   unfold FloatFacts.f1, FloatFacts.f2, FloatFacts.is1, FloatFacts.is0, FloatFacts.all1, FloatFacts.all2, FloatFacts.all3,
     FloatFacts.fin, FloatFacts.fle, FloatFacts.flt, FloatFacts.mono, IntFacts.is1, IntFacts.is0, IntFacts.sall2,
-    IntFacts.sall3, IntFacts.slit, IntFacts.sp, u1 in *;
+    IntFacts.sall3, IntFacts.slit, IntFacts.sp, IntFacts.iall2, IntFacts.iall3, IntFacts.ip, u1 in *;
   cbn [fold_right ty_fits term_fits prop_fits every fst snd] in *;
   repeat match goal with H : _ /\ _ |- _ => destruct H end;
   repeat split;

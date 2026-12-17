@@ -97,12 +97,12 @@ namespace cppl::kernel {
 // operands of `fadd` and `fmul` otherwise in term order (`fadd_comm`,
 // `fmul_comm`). Nothing else folds or rewrites: no identity of the reals
 // holds of the model.
-[[nodiscard]] std::expected<Term, CoreError> normalize_float_primitive(FloatOp op, const Type& annotation,
+[[nodiscard]] std::expected<Term, CoreError> normalize_float_primitive(FloatOp op, Type annotation,
                                                                        std::vector<Term> operands);
 
 // The number of rows of the float lemma table: every row is below it
 // (formal/rocq/FloatFacts.v's `float_rows` and `float_row_beyond`).
-inline constexpr std::uint32_t kFloatRows = 51;
+inline constexpr std::uint32_t kFloatRows = 59;
 
 // Row `row` of the float lemma table at `types` (formal/rocq/FloatFacts.v's
 // `float_row`), or nothing when no row has that number and those types.

@@ -766,8 +766,8 @@ from the outermost (`x` is `#1` under two, `#2` under three); `+0` is
 (`0x3F800000`, `0x3FF0000000000000`); `->` nests to the right. `ts` is
 `[float(F)]` for every row but 15, 16 and 50, which take
 `[float(F), int(w, s)]`: any integer type for row 15, a machine type with
-`w <= P` for row 16, and any machine type for row 50. There are 51 rows: no `k`
-of 51 or more has a row (`float_rows` and `float_row_beyond` in
+`w <= P` for row 16, and any machine type for row 50. There are 59 rows. No `k`
+of 59 or more has a row (`float_rows` and `float_row_beyond` in
 `FloatFacts.v`, `kFloatRows` in `kernel/include/cppl/kernel/floating.hpp`).
 
 | `k` | theorem | row |
@@ -820,6 +820,14 @@ of 51 or more has a row (`float_rows` and `float_row_beyond` in
 | 48 | `fdiv_monotone_r_neg` | `MONO(T1(fle(z, +0)), T1(flt(y, +0)); fdiv(z, x), fdiv(z, y))` |
 | 49 | `fsub_fadd` | `∀2 Eq(float(F), fsub(x, y), fadd(x, fneg(y)))` |
 | 50 | `of_int_finite` | `Forall(int(w, s), T1(is_finite(fof_int(#0))))` |
+| 51 | `feq_refl` | `∀1 T0(is_nan(x)) -> T1(feq(x, x))` |
+| 52 | `feq_sym` | `∀2 T1(feq(x, y)) -> T1(feq(y, x))` |
+| 53 | `feq_fle` | `∀2 T1(feq(x, y)) -> T1(fle(x, y))` |
+| 54 | `fle_antisym` | `∀2 T1(fle(x, y)) -> T1(fle(y, x)) -> T1(feq(x, y))` |
+| 55 | `not_flt_fle` | `∀2 T0(is_nan(x)) -> T0(is_nan(y)) -> T0(flt(x, y)) -> T1(fle(y, x))` |
+| 56 | `not_fle_flt` | `∀2 T0(is_nan(x)) -> T0(is_nan(y)) -> T0(fle(x, y)) -> T1(flt(y, x))` |
+| 57 | `fle_not_nan_l` | `∀2 T1(fle(x, y)) -> T0(is_nan(x))` |
+| 58 | `fle_not_nan_r` | `∀2 T1(fle(x, y)) -> T0(is_nan(y))` |
 
 Here `fof_int(t)` is `fprim(fof_int, float(F), [t])` and `le(T, a, b)` is
 `prim(le, T, a, b)`. `MONO(P1, ..., Pn; a, b)` is
@@ -829,10 +837,15 @@ to 48 has one strict sign, since `z / +0` and `z / -0` are infinities of
 opposite signs. Row 50 holds because the largest machine integer, below
 `2^64`, is far below the largest finite binary32 value; it is not stated at
 `@Z`, whose integers can be large enough to round to an infinity.
+Rows 51 through 58 use IEEE comparison. In particular, row 54 concludes
+`feq`, which relates the two signed zeros. Rows 55 and 56 require the
+exclusion of NaN for both operands.
 
 **The integer lemma table** (`int_row` in `formal/rocq/IntFacts.v`, RFC 0033).
-Every row is stated at `ts = [int(w, signed)]` for a machine width `w`, 1 to
-64, and at no other types; no `k` of 6 or more has a row (`int_rows` and
+Each row takes a single integer type. Rows 0 through 5 apply to signed
+machine types, rows 6 through 8 to unsigned machine types, and row 9 to both.
+Machine widths range from 1 through 64. Rows 4, 5 and 9 also apply to `@Z`.
+No `k` of 10 or more has a row (`int_rows` and
 `int_row_beyond` in `IntFacts.v`, `kIntRows` in
 `kernel/include/cppl/kernel/integer_facts.hpp`). With `T` that type, `T1` and
 `T0` as above, `op(a, b)` is `prim(op, T, [a, b])` and `lit(v)` is
@@ -847,12 +860,22 @@ Every row is stated at `ts = [int(w, signed)]` for a machine width `w`, 1 to
 | 3 | `mul_fits_toward_zero_nonpos` | `∀3 (a, c, b) T1(le(a, lit(0))) -> T1(le(c, a)) -> T1(mul_fits(c, b)) -> T1(mul_fits(a, b))` |
 | 4 | `quot_antitone_divisor_nonneg` | `∀3 (x, d, e) T1(le(lit(0), x)) -> T1(lt(lit(0), d)) -> T1(le(d, e)) -> T1(le(quot(x, e), quot(x, d)))` |
 | 5 | `quot_antitone_divisor_nonpos` | `∀3 (x, d, e) T1(le(x, lit(0))) -> T1(lt(lit(0), d)) -> T1(le(d, e)) -> T1(le(quot(x, d), quot(x, e)))` |
+| 6 | `quot_mul_fits_unsigned` | `∀2 T1(mul_fits(quot(x, d), d))` |
+| 7 | `mul_fits_smaller` | `∀3 (a, c, b) T1(le(a, c)) -> T1(mul_fits(c, b)) -> T1(mul_fits(a, b))` |
+| 8 | `quot_antitone_unsigned` | `∀3 (x, d, e) T1(lt(lit(0), d)) -> T1(le(d, e)) -> T1(le(quot(x, e), quot(x, d)))` |
+| 9 | `quot_rem` | `∀2 Eq(T, add_wrap(mul_wrap(quot(x, d), d), rem(x, d)), x)` |
 
 Rows 0 and 1 hold because the quotient by `d` other than zero stays in range
 unless it is `min(T) / -1`, and its product with `d` lies between zero and
 `x`; at `d = 0` the quotient is 0. Rows 4 and 5 compare floor quotients of
 `|x|`. Linear arithmetic reads a quotient by an unknown as an unknown
 (section 12), so these rows are what relates it to its operands.
+
+Rows 6 and 9 hold even at zero in the total core operations, where the
+quotient is zero and the remainder is the dividend. Row 9 uses wrapping
+operations, including for the least signed integer divided by −1.
+Executable C++ division and remainder still require a nonzero divisor and
+a representable quotient.
 
 ---
 
@@ -1176,15 +1199,15 @@ so computed is proven equal to the model's (`kadd_correct`, `ksub_correct`,
 `kneg_correct`, `kcompare_correct`, `classify_correct`, `ktrunc_correct`);
 `nfprim_sound` rests on them. `float_row_sound` proves each row of rule 18
 from the theorem of `FloatOps.v` or `FloatOrder.v` it transcribes, and
-`float_row_beyond` that no `k` of 51 or more has a row. Every theorem below covers
+`float_row_beyond` that no `k` of 59 or more has a row. Every theorem below covers
 floats with no new premise.
 
 The integer lemma table (RFC 0033) is `EInt` in `Checker.v`, rule 19's
 evidence. `IntFacts.v` proves each row from `Z.quot`'s properties in Coq's
 standard library: `quot_in_range` (the quotient stays in range unless it is
 the least value over -1), `mul_quot_in_range` (its product with the divisor
-does), `quot_antitone_nonneg` and `quot_antitone_nonpos`; `int_row_sound`
-proves every row and `int_row_beyond` that no `k` of 6 or more has one.
+does), `quot_antitone_nonneg`, `quot_antitone_nonpos` and `quot_rem_wrap`. `int_row_sound`
+proves every row and `int_row_beyond` that no `k` of 10 or more has one.
 
 `Domains.v` states `@N` and the conversions between the machine integers and
 `@Z` as the obligations generator lowers them, and proves what each statement
@@ -1736,9 +1759,9 @@ by themselves establish all machine-level computations, including native
 production float typer and normalizer explicitly reject unknown FloatOp
 tags, whose arity would otherwise be zero.
 
-`NativeFactRows.v` describes the finite accepting key space: 384 integer
-configurations (six rows at 64 signed widths) and 882 float configurations
-(51 rows in both formats and the conversion combinations at rows 15/16/50,
+`NativeFactRows.v` enumerates 1,300 integer configurations (ten rows at
+both signednesses and widths 0 through 64) and 898 float configurations
+(59 rows in both formats and the conversion combinations at rows 15/16/50,
 both signednesses and widths 0 through 64). The captured list includes
 expected refusals. `capture_native_fact_rows.cpp` obtains full proposition
 trees from the actual row functions; the generated Gallina equality checks

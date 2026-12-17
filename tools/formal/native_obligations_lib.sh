@@ -3,11 +3,12 @@
 # that the audit a mutant is held against is the audit itself. Sourced with
 # $root and $audit set.
 export LC_ALL=C
-obligation_modules=(AuditTools KernelEntry CheckRows FactRows NativeObligations NativeWitnesses)
+obligation_modules=(AuditTools KernelEntry CheckRows RowsCheck FactRows NativeObligations NativeWitnesses)
 
 # obligation_sources MODEL: the audit's own files beside the model's.
 obligation_sources() {
     cp "$audit"/*.v "$1"
+    cp "$root/tests/formal/obligations/RowsCheck.v" "$1"
     awk -f "$audit/check_rows.awk" "$1/CheckEdges.v" > "$1/CheckRows.v"
 }
 

@@ -17,25 +17,25 @@ Abbreviation floats name nth := ltac:(function_number "kernel/src/float_facts.cp
 (* The rows that name an integer type are 15, 16 and 50. *)
 Lemma float_row_pair_other : forall k F w s, k <> 15 -> k <> 16 -> k <> 50 -> float_row k [TFloat F; TInt w s] = None.
 Proof.
-  intros k F w s H15 H16 H50. destruct (Nat.lt_ge_cases k 51) as [L|L]; [|apply float_row_beyond; exact L].
-  enumerate k 51 ltac:(first [reflexivity | exfalso; lia]) ltac:(exfalso; lia).
+  intros k F w s H15 H16 H50. destruct (Nat.lt_ge_cases k 59) as [L|L]; [|apply float_row_beyond; exact L].
+  enumerate k 59 ltac:(first [reflexivity | exfalso; lia]) ltac:(exfalso; lia).
 Qed.
 (* No row for a first type that is not a float type, for a float type and a
    second one that is not an integer type, or for more than two types. *)
 Lemma float_row_not_float : forall k ts, match ts with TFloat _ :: _ => False | _ => True end -> float_row k ts = None.
 Proof.
-  intros k ts H. destruct (Nat.lt_ge_cases k 51) as [L|L]; [|apply float_row_beyond; exact L].
-  destruct ts as [|[] rest]; try contradiction; enumerate k 51 reflexivity ltac:(exfalso; lia).
+  intros k ts H. destruct (Nat.lt_ge_cases k 59) as [L|L]; [|apply float_row_beyond; exact L].
+  destruct ts as [|[] rest]; try contradiction; enumerate k 59 reflexivity ltac:(exfalso; lia).
 Qed.
 Lemma float_row_pair : forall k F T, match T with TInt _ _ => False | _ => True end -> float_row k [TFloat F; T] = None.
 Proof.
-  intros k F T H. destruct (Nat.lt_ge_cases k 51) as [L|L]; [|apply float_row_beyond; exact L].
-  destruct T; try contradiction; enumerate k 51 reflexivity ltac:(exfalso; lia).
+  intros k F T H. destruct (Nat.lt_ge_cases k 59) as [L|L]; [|apply float_row_beyond; exact L].
+  destruct T; try contradiction; enumerate k 59 reflexivity ltac:(exfalso; lia).
 Qed.
 Lemma float_row_long : forall k F T U rest, float_row k (TFloat F :: T :: U :: rest) = None.
 Proof.
-  intros k F T U rest. destruct (Nat.lt_ge_cases k 51) as [L|L]; [|apply float_row_beyond; exact L].
-  enumerate k 51 ltac:(destruct T; reflexivity) ltac:(exfalso; lia).
+  intros k F T U rest. destruct (Nat.lt_ge_cases k 59) as [L|L]; [|apply float_row_beyond; exact L].
+  enumerate k 59 ltac:(destruct T; reflexivity) ltac:(exfalso; lia).
 Qed.
 
 Lemma prec_range : forall F, 24 <= prec_nat F <= 53.

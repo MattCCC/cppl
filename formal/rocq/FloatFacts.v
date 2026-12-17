@@ -180,14 +180,87 @@ Definition float_row (k : nat) (ts : list ty) : option prop :=
   (* of_int_finite: an integer of a machine type converts to a finite value *)
   | 50%nat, [TFloat F; TInt w s] =>
       if int_ok w then Some (PAll (TInt w s) (fin F (f1 FOfInt F (Var 0)))) else None
+  (* feq_refl: a value that is no NaN equals itself, -0 and the infinities
+     included *)
+  | 51%nat, [TFloat F] => Some (all1 F (PImp (is0 (f1 IsNan F (Var 0))) (is1 (f2 FEq F (Var 0) (Var 0)))))
+  (* feq_sym, feq_fle: x == y gives y == x and x <= y *)
+  | 52%nat, [TFloat F] => Some (all2 F (PImp (is1 (f2 FEq F (Var 1) (Var 0))) (is1 (f2 FEq F (Var 0) (Var 1)))))
+  | 53%nat, [TFloat F] => Some (all2 F (PImp (is1 (f2 FEq F (Var 1) (Var 0))) (fle F (Var 1) (Var 0))))
+  (* fle_antisym: x <= y and y <= x give x == y (not identity: +0, -0) *)
+  | 54%nat, [TFloat F] =>
+      Some (all2 F (PImp (fle F (Var 1) (Var 0)) (PImp (fle F (Var 0) (Var 1)) (is1 (f2 FEq F (Var 1) (Var 0))))))
+  (* not_flt_fle, not_fle_flt: of two values that are no NaN, not x < y
+     gives y <= x and not x <= y gives y < x *)
+  | 55%nat, [TFloat F] =>
+      Some (all2 F (PImp (is0 (f1 IsNan F (Var 1))) (PImp (is0 (f1 IsNan F (Var 0)))
+              (PImp (is0 (f2 FLt F (Var 1) (Var 0))) (fle F (Var 0) (Var 1))))))
+  | 56%nat, [TFloat F] =>
+      Some (all2 F (PImp (is0 (f1 IsNan F (Var 1))) (PImp (is0 (f1 IsNan F (Var 0)))
+              (PImp (is0 (f2 FLe F (Var 1) (Var 0))) (flt F (Var 0) (Var 1))))))
+  (* fle_not_nan_l, fle_not_nan_r: x <= y holds of no NaN *)
+  | 57%nat, [TFloat F] => Some (all2 F (PImp (fle F (Var 1) (Var 0)) (is0 (f1 IsNan F (Var 1)))))
+  | 58%nat, [TFloat F] => Some (all2 F (PImp (fle F (Var 1) (Var 0)) (is0 (f1 IsNan F (Var 0)))))
   | _, _ => None
   end.
 
 (* The number of rows: every row is below it. *)
-Definition float_rows : nat := 51.
+Definition float_rows : nat := 59.
 
 Lemma float_row_beyond k ts : (float_rows <= k)%nat -> float_row k ts = None.
-Proof. unfold float_rows. intros H. do 51 (destruct k as [|k]; [lia|]). reflexivity. Qed.
+Proof. unfold float_rows. intros H. do 59 (destruct k as [|k]; [lia|]). reflexivity. Qed.
+
+(* ------------------------------------------------------------------------ *)
+(* The comparisons of FloatOps.v, rows 51 to 58.                             *)
+
+Lemma fcompare_not_nan x y :
+  FloatOps.is_nan x = false -> FloatOps.is_nan y = false -> exists c, FloatOps.fcompare x y = Some c.
+Proof. destruct x, y; cbn; intros Hx Hy; try discriminate; eauto. Qed.
+
+Theorem feq_refl x : FloatOps.is_nan x = false -> FloatOps.feq x x = true.
+Proof.
+  destruct x as [s|s| |w]; intros Hx; try discriminate;
+    unfold FloatOps.feq; cbn [FloatOps.fcompare FloatOps.units].
+  - reflexivity.
+  - rewrite Bool.eqb_reflx. reflexivity.
+  - rewrite Z.compare_refl. reflexivity.
+Qed.
+
+Theorem feq_sym x y : FloatOps.feq x y = true -> FloatOps.feq y x = true.
+Proof.
+  unfold FloatOps.feq. rewrite (FloatOrder.fcompare_antisym x y).
+  destruct (FloatOps.fcompare x y) as [[| |]|]; cbn; congruence.
+Qed.
+
+Theorem feq_fle x y : FloatOps.feq x y = true -> FloatOps.fle x y = true.
+Proof. unfold FloatOps.feq, FloatOps.fle. destruct (FloatOps.fcompare x y) as [[| |]|]; congruence. Qed.
+
+Theorem fle_antisym x y : FloatOps.fle x y = true -> FloatOps.fle y x = true -> FloatOps.feq x y = true.
+Proof.
+  unfold FloatOps.fle, FloatOps.feq. rewrite (FloatOrder.fcompare_antisym x y).
+  destruct (FloatOps.fcompare x y) as [[| |]|]; cbn; congruence.
+Qed.
+
+Theorem not_flt_fle x y :
+  FloatOps.is_nan x = false -> FloatOps.is_nan y = false -> FloatOps.flt x y = false -> FloatOps.fle y x = true.
+Proof.
+  intros Hx Hy. destruct (fcompare_not_nan x y Hx Hy) as [c Hc].
+  unfold FloatOps.flt, FloatOps.fle. rewrite (FloatOrder.fcompare_antisym x y), Hc.
+  destruct c; cbn; congruence.
+Qed.
+
+Theorem not_fle_flt x y :
+  FloatOps.is_nan x = false -> FloatOps.is_nan y = false -> FloatOps.fle x y = false -> FloatOps.flt y x = true.
+Proof.
+  intros Hx Hy. destruct (fcompare_not_nan x y Hx Hy) as [c Hc].
+  unfold FloatOps.flt, FloatOps.fle. rewrite (FloatOrder.fcompare_antisym x y), Hc.
+  destruct c; cbn; congruence.
+Qed.
+
+Theorem fle_not_nan_l x y : FloatOps.fle x y = true -> FloatOps.is_nan x = false.
+Proof. destruct x; [reflexivity|reflexivity|discriminate|reflexivity]. Qed.
+
+Theorem fle_not_nan_r x y : FloatOps.fle x y = true -> FloatOps.is_nan y = false.
+Proof. destruct y; try reflexivity. destruct x; discriminate. Qed.
 
 (* ------------------------------------------------------------------------ *)
 (* Soundness.                                                                *)
@@ -318,7 +391,7 @@ Theorem float_row_sound : forall k ts P rho,
   float_row k ts = Some P -> holds Abs I rho P.
 Proof.
   intros k ts P rho E.
-  destruct k as [|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|k]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]];
+  destruct k as [|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|k]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]];
     destruct ts as [|[w0 s0| | |F] [|[w s| | |F2] [|? ?]]]; cbn in E; try discriminate;
     try (match type of E with (if ?c then _ else _) = _ => destruct c eqn:Hc; [|discriminate] end);
     injection E as <-; unfold mono, fin, fle, flt, all1, all2, all3, f1, f2, is1, is0; cbn [fold_right]; fstep.
@@ -390,6 +463,14 @@ Proof.
       apply tin_range_machine in Hr; [|exact Hw1];
       apply of_int_finite_64; apply (range_64 w s); assumption
     end.
+  - (* 51 *) apply b2v_1. apply feq_refl. assumption.
+  - (* 52 *) apply b2v_1. apply feq_sym. assumption.
+  - (* 53 *) apply b2v_1. apply feq_fle. assumption.
+  - (* 54 *) apply b2v_1. apply fle_antisym; assumption.
+  - (* 55 *) apply b2v_1. apply not_flt_fle; assumption.
+  - (* 56 *) apply b2v_1. apply not_fle_flt; assumption.
+  - (* 57 *) apply b2v_0. eapply fle_not_nan_l. eassumption.
+  - (* 58 *) apply b2v_0. eapply fle_not_nan_r. eassumption.
 Qed.
 
 End Sound.

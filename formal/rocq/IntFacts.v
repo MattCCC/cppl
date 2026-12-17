@@ -1,6 +1,6 @@
 (* The integer lemma table (RFC 0033, KERNEL.md 11). int_fact(k, ts) concludes
    row k of the table at the types ts. Each row is a closed proposition of the
-   core about a signed machine integer type's truncated quotient and the
+   core about an integer type's truncated quotient and remainder and the
    representability of a product, and each is proven true in every
    interpretation here (int_row_sound), so the rule adds no assumption. A row
    is added only with its proof. *)
@@ -20,6 +20,11 @@ Definition sall2 (w : nat) (P : prop) : prop := PAll (TInt w true) (PAll (TInt w
 Definition sall3 (w : nat) (P : prop) : prop := PAll (TInt w true) (sall2 w P).
 Definition slit (w : nat) (v : Z) : term := Lit w true v.
 Definition sp (o : op) (w : nat) (a b : term) : term := Prim o w true [a; b].
+
+(* The same at the integer type of width w and signedness s. *)
+Definition iall2 (w : nat) (s : bool) (P : prop) : prop := PAll (TInt w s) (PAll (TInt w s) P).
+Definition iall3 (w : nat) (s : bool) (P : prop) : prop := PAll (TInt w s) (iall2 w s P).
+Definition ip (o : op) (w : nat) (s : bool) (a b : term) : term := Prim o w s [a; b].
 
 (* Under two binders x is #1 and d #0; under three the outermost is #2 and the
    innermost #0. *)
@@ -51,32 +56,66 @@ Definition int_row (k : nat) (ts : list ty) : option prop :=
         Some (sall3 w (PImp (is1 (sp OLe w (Var 2) (slit w 0))) (PImp (is1 (sp OLe w (Var 1) (Var 2)))
                 (PImp (is1 (sp MulFits w (Var 1) (Var 0))) (is1 (sp MulFits w (Var 2) (Var 0)))))))
       else None
-  (* quot_antitone_divisor_nonneg: x (#2) not negative over a positive
+  (* Rows 4 and 5 hold at z too, where the quotient never wraps; at z with
+     0 <= x, row 4 is the row of the natural numbers.
+     quot_antitone_divisor_nonneg: x (#2) not negative over a positive
      divisor d (#1) and a larger one e (#0): x / e <= x / d *)
   | 4%nat, [TInt w true] =>
-      if int_ok w then
+      if int_ty_ok w true then
         Some (sall3 w (PImp (is1 (sp OLe w (slit w 0) (Var 2))) (PImp (is1 (sp OLt w (slit w 0) (Var 1)))
                 (PImp (is1 (sp OLe w (Var 1) (Var 0)))
                   (is1 (sp OLe w (sp OQuot w (Var 2) (Var 0)) (sp OQuot w (Var 2) (Var 1))))))))
       else None
   (* quot_antitone_divisor_nonpos: x not positive: x / d <= x / e *)
   | 5%nat, [TInt w true] =>
-      if int_ok w then
+      if int_ty_ok w true then
         Some (sall3 w (PImp (is1 (sp OLe w (Var 2) (slit w 0))) (PImp (is1 (sp OLt w (slit w 0) (Var 1)))
                 (PImp (is1 (sp OLe w (Var 1) (Var 0)))
                   (is1 (sp OLe w (sp OQuot w (Var 2) (Var 1)) (sp OQuot w (Var 2) (Var 0))))))))
+      else None
+  (* Rows 6 to 8 at the unsigned machine type of width w.
+     quot_mul_fits_unsigned: the quotient times the divisor fits; at d = 0
+     the quotient is 0 *)
+  | 6%nat, [TInt w false] =>
+      if int_ok w then
+        Some (iall2 w false (is1 (ip MulFits w false (ip OQuot w false (Var 1) (Var 0)) (Var 0))))
+      else None
+  (* mul_fits_smaller: a (#2) at most c (#1) times b (#0) fits where c times
+     b does *)
+  | 7%nat, [TInt w false] =>
+      if int_ok w then
+        Some (iall3 w false (PImp (is1 (ip OLe w false (Var 2) (Var 1)))
+                (PImp (is1 (ip MulFits w false (Var 1) (Var 0))) (is1 (ip MulFits w false (Var 2) (Var 0))))))
+      else None
+  (* quot_antitone_unsigned: over a positive divisor d (#1) and a larger one
+     e (#0), x (#2) / e <= x / d *)
+  | 8%nat, [TInt w false] =>
+      if int_ok w then
+        Some (iall3 w false (PImp (is1 (ip OLt w false (Lit w false 0) (Var 1)))
+                (PImp (is1 (ip OLe w false (Var 1) (Var 0)))
+                  (is1 (ip OLe w false (ip OQuot w false (Var 2) (Var 0)) (ip OQuot w false (Var 2) (Var 1)))))))
+      else None
+  (* quot_rem: x / d * d + x % d = x with the wrapping product and sum, at
+     every integer type and every divisor: at d = 0 the quotient is 0 and the
+     remainder x, and min(T) / -1 wraps to min(T), whose product with -1
+     wraps back *)
+  | 9%nat, [TInt w s] =>
+      if int_ty_ok w s then
+        Some (iall2 w s (PEq (TInt w s)
+                (ip AddWrap w s (ip MulWrap w s (ip OQuot w s (Var 1) (Var 0)) (Var 0)) (ip ORem w s (Var 1) (Var 0)))
+                (Var 1)))
       else None
   | _, _ => None
   end.
 
 (* The number of rows, which kernel/include/cppl/kernel/integer_facts.hpp's
    kIntRows is compared with (tests/architecture/formal_model.sh). *)
-Definition int_rows : nat := 6.
+Definition int_rows : nat := 10.
 
 Theorem int_row_beyond : forall k ts, (int_rows <= k)%nat -> int_row k ts = None.
 Proof.
   intros k ts Hk. unfold int_rows in Hk.
-  do 6 (destruct k as [|k]; [lia|]). reflexivity.
+  do 10 (destruct k as [|k]; [lia|]). reflexivity.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -143,6 +182,65 @@ Proof.
   destruct (Z.le_ge_cases 0 x) as [Hx0|Hx0]; [specialize (Hp Hx0)|specialize (Hn ltac:(lia))]; lia.
 Qed.
 
+(* The unsigned range is [0, 2^w - 1]. *)
+Lemma urange : forall w z, (1 <= w)%nat -> tin_range w false z <-> 0 <= z <= 2 ^ Z.of_nat w - 1.
+Proof. intros w z Hw. rewrite tin_range_machine by exact Hw. unfold in_range, min_int, max_int. tauto. Qed.
+
+(* A quotient by a positive divisor lies between 0 and the dividend. *)
+Lemma quot_pos_between : forall x d, 0 < d ->
+  (0 <= x -> 0 <= Z.quot x d <= x) /\ (x <= 0 -> x <= Z.quot x d <= 0).
+Proof.
+  intros x d Hd. pose proof (quot_abs_bound x d ltac:(lia)) as Hb.
+  assert (Ha : Z.abs (Z.quot x d) <= Z.abs x) by nia.
+  split; intros Hx.
+  - pose proof (Z.quot_pos x d Hx Hd). lia.
+  - rewrite <- (Z.opp_involutive x), (Z.quot_opp_l (- x) d) by lia.
+    pose proof (Z.quot_pos (- x) d ltac:(lia) Hd).
+    rewrite <- (Z.opp_involutive x), (Z.quot_opp_l (- x) d) in Ha by lia. lia.
+Qed.
+
+(* So it is a value of the dividend's type, which does not wrap it. *)
+Lemma quot_pos_value : forall w s x d, tin_range w s x -> 0 < d ->
+  twrap w s (Z.quot x d) = Z.quot x d.
+Proof.
+  intros w s x d Hx Hd. apply twrap_small. destruct w as [|w']; [exact I|].
+  pose proof (range_has_zero (S w') s ltac:(lia)) as H0.
+  destruct (quot_pos_between x d Hd) as [Hp Hn].
+  unfold tin_range, in_range in *. destruct (Z.le_ge_cases 0 x) as [Hx0|Hx0];
+    [specialize (Hp Hx0)|specialize (Hn ltac:(lia))]; lia.
+Qed.
+
+(* A machine wrap keeps the residue modulo 2^w, and depends only on it. *)
+Lemma wrap_mod : forall w s z, wrap w s z mod modulus w = z mod modulus w.
+Proof.
+  intros w s z. assert (Hm : 0 < modulus w) by (apply Z.pow_pos_nonneg; lia).
+  unfold wrap. cbv zeta. destruct (s && (max_int w s <? z mod modulus w)).
+  - replace (z mod modulus w - modulus w) with (z mod modulus w + (-1) * modulus w) by lia.
+    rewrite Z.mod_add by lia. apply Z.mod_mod. lia.
+  - apply Z.mod_mod. lia.
+Qed.
+
+Lemma wrap_congr : forall w s a b, a mod modulus w = b mod modulus w -> wrap w s a = wrap w s b.
+Proof. intros w s a b H. unfold wrap. cbv zeta. rewrite H. reflexivity. Qed.
+
+(* x / d * d + x % d = x through the type's wraps, at every divisor. *)
+Lemma quot_rem_wrap : forall w s x d, tin_range w s x ->
+  twrap w s (twrap w s ((if d =? 0 then 0 else twrap w s (Z.quot x d)) * d)
+    + (if d =? 0 then x else Z.rem x d)) = x.
+Proof.
+  intros w s x d Hx. destruct (Z.eqb_spec d 0) as [->|Hd].
+  - rewrite Z.mul_0_r, (twrap_small w s 0 (trange_has_zero w s)), Z.add_0_l.
+    apply twrap_small. exact Hx.
+  - pose proof (Z.quot_rem' x d) as Hqr. destruct w as [|w'].
+    + cbn [twrap]. lia.
+    + cbn [twrap].
+      assert (Hm : modulus (S w') <> 0) by (unfold modulus; apply Z.pow_nonzero; lia).
+      transitivity (wrap (S w') s x); [apply wrap_congr|apply wrap_small; [lia|exact Hx]].
+      rewrite <- Z.add_mod_idemp_l, wrap_mod, <- Z.mul_mod_idemp_l, wrap_mod, Z.mul_mod_idemp_l,
+        Z.add_mod_idemp_l by exact Hm.
+      f_equal. lia.
+Qed.
+
 Section Sound.
 
 Variable Abs : Type.
@@ -189,14 +287,14 @@ Theorem int_row_sound : forall k ts P rho,
   int_row k ts = Some P -> holds Abs I rho P.
 Proof.
   intros k ts P rho E.
-  destruct k as [|[|[|[|[|[|k]]]]]];
-    destruct ts as [|[w s| | |F] [|? ?]]; cbn in E; try discriminate;
-    destruct s; try discriminate;
-    destruct (int_ok w) eqn:Hw; try discriminate;
-    injection E as <-; apply int_ok_width in Hw;
-    unfold sall3, sall2, slit, sp, is1, is0; istep;
-    repeat match goal with H : tin_range w true _ |- _ => apply (tin_range_machine _ _ _ Hw) in H end;
-    pose proof (half_pos w Hw) as Hh.
+  destruct k as [|[|[|[|[|[|[|[|[|[|k]]]]]]]]]];
+    destruct ts as [|[w s| | |F] [|? ?]]; try destruct s; cbn in E; try discriminate;
+    match type of E with (if ?c then _ else _) = _ => destruct c eqn:Hw; [|discriminate] end;
+    injection E as <-;
+    unfold iall3, iall2, ip, sall3, sall2, slit, sp, is1, is0; istep;
+    try (apply int_ok_width in Hw;
+      repeat match goal with H : tin_range w true _ |- _ => apply (tin_range_machine _ _ _ Hw) in H end;
+      pose proof (half_pos w Hw) as Hh).
   - (* 0 *) apply ib2v_1, fits_machine; [exact Hw|]. apply Z.eqb_neq in H.
     destruct (Z.eqb_spec n0 0) as [->|Hd]; [apply (proj2 (srange _ _ Hw)); lia|].
     rewrite quot_value by (try left; assumption). apply mul_quot_in_range; assumption.
@@ -214,13 +312,27 @@ Proof.
   - (* 4 *) apply ib2v_1, Z.leb_le.
     apply Z.leb_le in H. apply Z.ltb_lt in H0. apply Z.leb_le in H1.
     destruct (Z.eqb_spec n1 0) as [|_]; [lia|]. destruct (Z.eqb_spec n0 0) as [|_]; [lia|].
-    rewrite !quot_value by (try right; first [assumption | lia]).
+    rewrite !(quot_pos_value w true n) by (first [assumption | lia]).
     apply quot_antitone_nonneg; assumption.
   - (* 5 *) apply ib2v_1, Z.leb_le.
     apply Z.leb_le in H. apply Z.ltb_lt in H0. apply Z.leb_le in H1.
     destruct (Z.eqb_spec n1 0) as [|_]; [lia|]. destruct (Z.eqb_spec n0 0) as [|_]; [lia|].
-    rewrite !quot_value by (try right; first [assumption | lia]).
+    rewrite !(quot_pos_value w true n) by (first [assumption | lia]).
     apply quot_antitone_nonpos; assumption.
+  - (* 6 *) apply ib2v_1, tin_rangeb_iff.
+    destruct (Z.eqb_spec n0 0) as [->|Hd]; [rewrite Z.mul_0_r; apply trange_has_zero|].
+    pose proof (proj1 (urange w n0 Hw) Hn0) as R0.
+    rewrite (quot_pos_value w false n n0 Hn) by lia.
+    apply (proj1 (urange w n Hw)) in Hn. apply (urange w _ Hw).
+    pose proof (Z.mul_quot_le n n0 ltac:(lia) Hd). lia.
+  - (* 7 *) apply ib2v_1, tin_rangeb_iff. apply Z.leb_le in H. apply tin_rangeb_iff in H0.
+    apply (urange w _ Hw) in Hn, Hn0, Hn1, H0. apply (urange w _ Hw). nia.
+  - (* 8 *) apply ib2v_1, Z.leb_le. apply Z.ltb_lt in H. apply Z.leb_le in H0.
+    destruct (Z.eqb_spec n1 0) as [|_]; [lia|]. destruct (Z.eqb_spec n0 0) as [|_]; [lia|].
+    rewrite !(quot_pos_value w false n) by (first [assumption | lia]).
+    apply quot_antitone_nonneg; [apply (urange w _ Hw) in Hn; lia | assumption | assumption].
+  - (* 9 *) f_equal. apply quot_rem_wrap. assumption.
+  - (* 9 *) f_equal. apply quot_rem_wrap. assumption.
 Qed.
 
 End Sound.

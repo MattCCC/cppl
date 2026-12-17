@@ -1,5 +1,5 @@
 // The integer lemma table of the core (RFC 0033): its rule concludes a row
-// exactly, at a signed machine type, and nothing else; and each row is what
+// exactly at its stated types, and each row is what
 // formal/rocq/IntFacts.v states, written again here apart from the kernel's
 // transcription.
 
@@ -12,6 +12,7 @@
 #include "cppl/testing/test.hpp"
 
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -91,6 +92,22 @@ k::Proposition expected_row(std::uint32_t row, const k::IntType& t) {
                             imp(positive, imp(larger, truth(sp(Op::LessEqual, t, sp(Op::Quotient, t, var(2), var(0)),
                                                                sp(Op::Quotient, t, var(2), var(1))),
                                                             1)))));
+        case 6:
+            return over(t, 2, product);
+        case 7:
+            return over(t, 3, imp(truth(sp(Op::LessEqual, t, var(2), var(1)), 1), imp(fits_c, fits_a)));
+        case 8:
+            return over(t, 3,
+                        imp(positive, imp(larger, truth(sp(Op::LessEqual, t, sp(Op::Quotient, t, var(2), var(0)),
+                                                           sp(Op::Quotient, t, var(2), var(1))),
+                                                        1))));
+        case 9: {
+            const auto quotient = sp(Op::Quotient, t, var(1), var(0));
+            const auto remainder = sp(Op::Remainder, t, var(1), var(0));
+            return over(t, 2,
+                        k::Proposition::equality(
+                            k::Type{t}, sp(Op::AddWrap, t, sp(Op::MulWrap, t, quotient, var(0)), remainder), var(1)));
+        }
         default:
             return over(t, 3,
                         imp(truth(sp(Op::LessEqual, t, var(2), zero), 1),
@@ -100,6 +117,14 @@ k::Proposition expected_row(std::uint32_t row, const k::IntType& t) {
     }
 }
 
+bool stated_at(std::uint32_t row, const k::IntType& t) {
+    if (t == k::kMathInteger)
+        return row == 4 || row == 5 || row == 9;
+    if (t.width < 1 || t.width > 64)
+        return false;
+    return t.signedness == k::Signedness::Signed ? row < 6 || row == 9 : row >= 6 && row <= 9;
+}
+
 } // namespace
 
 CPPL_TEST(every_int_row_concludes_itself_at_every_signed_machine_width) {
@@ -107,10 +132,14 @@ CPPL_TEST(every_int_row_concludes_itself_at_every_signed_machine_width) {
         const std::vector<k::Type> types{signed_type(static_cast<std::uint16_t>(width))};
         for (std::uint32_t row = 0; row < k::kIntRows; ++row) {
             const std::optional<k::Proposition> stated = k::int_row(row, types);
+            if (!stated_at(row, types[0].integer_type())) {
+                CPPL_CHECK(!stated.has_value());
+                continue;
+            }
             CPPL_CHECK(stated.has_value());
             CPPL_CHECK(accepted(*stated, k::ProofTerm::int_fact(row, types)));
             // Another row's statement, or the row at another width, is not it.
-            CPPL_CHECK(rejection(*stated, k::ProofTerm::int_fact((row + 1) % k::kIntRows, types)) ==
+            CPPL_CHECK(rejection(*stated, k::ProofTerm::int_fact(row == 5 ? 9 : (row + 1) % k::kIntRows, types)) ==
                        k::RejectionKind::ProofShapeMismatch);
             const std::vector<k::Type> other{signed_type(width == 64 ? 32 : 64)};
             CPPL_CHECK(rejection(*stated, k::ProofTerm::int_fact(row, other)) == k::RejectionKind::ProofShapeMismatch);
@@ -118,11 +147,12 @@ CPPL_TEST(every_int_row_concludes_itself_at_every_signed_machine_width) {
     }
 }
 
-CPPL_TEST(an_int_row_is_stated_only_at_one_signed_machine_type) {
+CPPL_TEST(an_int_row_is_stated_only_at_one_supported_integer_type) {
     const k::Type i64 = signed_type(64);
     for (std::uint32_t row = 0; row < k::kIntRows; ++row) {
-        CPPL_CHECK(!k::int_row(row, {{k::Type{k::IntType{64, k::Signedness::Unsigned}}}}).has_value());
-        CPPL_CHECK(!k::int_row(row, {{k::Type{k::kMathInteger}}}).has_value());
+        CPPL_CHECK(!k::int_row(row, {{k::Type::integer(0, k::Signedness::Unsigned)}}).has_value());
+        CPPL_CHECK(!k::int_row(row, {{k::Type::integer(65, k::Signedness::Unsigned)}}).has_value());
+        CPPL_CHECK(!k::int_row(row, {{k::Type::integer(32, static_cast<k::Signedness>(2))}}).has_value());
         CPPL_CHECK(!k::int_row(row, {{signed_type(65)}}).has_value());
         CPPL_CHECK(!k::int_row(row, {{i64, i64}}).has_value());
         CPPL_CHECK(!k::int_row(row, {}).has_value());
@@ -138,13 +168,21 @@ CPPL_TEST(an_int_row_is_stated_only_at_one_signed_machine_type) {
 }
 
 CPPL_TEST(every_int_row_is_the_one_the_model_proves) {
-    for (const int width : {1, 8, 64}) {
-        const k::IntType t{static_cast<std::uint16_t>(width), k::Signedness::Signed};
-        const std::vector<k::Type> types{k::Type{t}};
-        for (std::uint32_t row = 0; row < k::kIntRows; ++row) {
-            const std::optional<k::Proposition> stated = k::int_row(row, types);
-            CPPL_CHECK(stated.has_value());
-            CPPL_CHECK(*stated == expected_row(row, t));
+    for (std::uint16_t w = 0; w <= 64; ++w) {
+        for (auto sign : {k::Signedness::Signed, k::Signedness::Unsigned}) {
+            const k::IntType t{w, sign};
+            const std::vector<k::Type> types{k::Type{t}};
+            for (std::uint32_t row = 0; row < k::kIntRows; ++row) {
+                const auto stated = k::int_row(row, types);
+                CPPL_CHECK(stated.has_value() == stated_at(row, t));
+                if (!stated)
+                    continue;
+                CPPL_CHECK(*stated == expected_row(row, t));
+                CPPL_CHECK(accepted(*stated, k::ProofTerm::int_fact(row, types)));
+                CPPL_CHECK(!accepted(k::Proposition::falsity(), k::ProofTerm::int_fact(row, types)));
+                const auto other = sign == k::Signedness::Signed ? k::Signedness::Unsigned : k::Signedness::Signed;
+                CPPL_CHECK(!accepted(*stated, k::ProofTerm::int_fact(row, {k::Type::integer(w, other)})));
+            }
         }
     }
 }
