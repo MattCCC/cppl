@@ -12,6 +12,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "evidence_size.hpp"
+#include "float_lemmas.hpp"
 #include "float_rows.hpp"
 #include "nonlinear.hpp"
 #include "quotients.hpp"
@@ -60,8 +61,8 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
         // A conjunction may contain independent universal claims. Their
         // induction hypotheses have disjoint scopes. Never select the
         // synthetic predecessor introduced inside a step as another root.
-        const bool root_induction = induction_at_ && induction_active_ == 0 && induction_roots_ < 8 &&
-                                    binders_.size() >= *induction_at_;
+        const bool root_induction =
+            induction_at_ && induction_active_ == 0 && induction_roots_ < 8 && binders_.size() >= *induction_at_;
         const bool nested_induction = induction_active_ > 0 && induction_active_ < 4 &&
                                       induction_nested_attempts_ < 12 && binders_.size() >= induction_floor_;
         const auto motive = (root_induction || nested_induction) && searching_ == 0 && quantified->binder.is_integer()
@@ -118,9 +119,9 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
         // A side proven gives back what it spent, so each claim of a
         // conjunction is searched within the same bounds as on its own,
         // and a failing one still ends the search at its first side.
-        const auto budget =
-            std::tuple{splits_, selection_splits_, implied_premises_, witness_attempts_, quantified_attempts_,
-                       instance_searches_, instanced_goals_};
+        const auto budget = std::tuple{splits_,           selection_splits_,    implied_premises_,
+                                       witness_attempts_, quantified_attempts_, instance_searches_,
+                                       instanced_goals_};
         const auto cases = std::tuple{boolean_budget_.splits, boolean_budget_.restated};
         auto left = prove(*conjunction->left);
         if (!left)
@@ -315,6 +316,9 @@ std::optional<k::ProofTerm> Prover::by_boolean_values(const k::Proposition& goal
     const auto valued = [&](bool holds) -> std::optional<k::ProofTerm> {
         const auto value = k::Term::literal(k::kBoolean, holds ? 1 : 0);
         auto settled = by_boolean_values(k::instantiate(*motive, value));
+        if (!settled && rewriting_ && is_float_test(unknown)) {
+            return by_decided_premises(goal);
+        }
         if (!settled) {
             return std::nullopt;
         }

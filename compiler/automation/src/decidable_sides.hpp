@@ -10,7 +10,7 @@ namespace cppl::automation {
 // Whether the proof search will construct a case analysis for the disjunctive
 // `goal` no side of which holds alone, by a decidability principle it knows
 // (`SPEC.md` 7.8): the order of one pair of terms, every value of a narrow
-// machine type, or a first side that orders two machine terms. With `values`,
+// machine type, or a first side stating an order or a floating test. With `values`,
 // also distinct literals of one machine term (`decided_by_values`).
 [[nodiscard]] bool can_decide(const kernel::Proposition& goal, bool values = false);
 

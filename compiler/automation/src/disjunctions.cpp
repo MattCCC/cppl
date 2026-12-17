@@ -75,7 +75,9 @@ class Disjunctions {
     // (`SPEC.md` 7.8, `FOUNDATIONS.md` 2.6).
     std::optional<k::ProofTerm> derive_decidable_cases(const k::Proposition& goal) {
         const auto& disjunction = std::get<k::Or>(goal.node);
-        if (const auto* inner = std::get_if<k::Or>(&disjunction.left->node); inner != nullptr && directed_) {
+        // can_decide checks the flattened sides. Expose that same first
+        // Boolean even when the goal associates to the left.
+        if (const auto* inner = std::get_if<k::Or>(&disjunction.left->node)) {
             return by_reassociation(*inner, *disjunction.right);
         }
         if (!opening_()) {
