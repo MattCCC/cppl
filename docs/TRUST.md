@@ -259,13 +259,16 @@ forwarded to Clang and refuses domain definitions hidden in a configuration
 file. Before shielding the tokens it asks Clang whether trigraphs are
 active when they could affect a domain spelling. The lexer applies that
 translation before splicing and maps the offsets back to the original
-bytes. Verification refuses caller overlays, file remappings and explicit
+bytes. A literal header name is one preprocessing token. The lexer skips
+its contents in directives and header queries while still protecting
+macro arguments outside the name. Verification refuses caller overlays, file remappings and explicit
 precompiled inputs whose contents bypass this inspection. The kernel
 cannot check preprocessing decisions. No kernel rule or assumption changes.
 The integer domain suites cover these decisions with the mutations
 `domain-protect-name`, `domain-protect-includes`, `domain-discarded-argument`,
 `domain-conditional-argument`, `domain-no-preprocessing`, `domain-marker-required`,
-`domain-config`, `domain-define-option` and `domain-splice`.
+`domain-config`, `domain-define-option`, `domain-splice`, `domain-header-name`
+and `domain-embed-arguments`.
 
 TCB-CORE-001 and TCB-CORE-004 now include keyed observations on the nominal
 `cppl:math:lookup` domain. The checker requires the exact two-type signature

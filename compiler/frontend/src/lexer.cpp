@@ -168,11 +168,14 @@ class Lexer {
         while (cursor < text_.size() && is_horizontal_space(text_[cursor])) {
             ++cursor;
         }
-        if (cursor >= text_.size() || text_[cursor] != '#') {
+        // %: is the alternative spelling of #. The longer %:%: is ##.
+        if (text_.substr(cursor).starts_with("%:") && !text_.substr(cursor).starts_with("%:%:")) {
+            cursor += 2;
+        } else if (cursor < text_.size() && text_[cursor] == '#') {
+            ++cursor;
+        } else {
             return false;
         }
-
-        ++cursor;
         while (cursor < text_.size() && is_horizontal_space(text_[cursor])) {
             ++cursor;
         }
@@ -517,11 +520,31 @@ std::vector<std::size_t> domain_offsets(std::string_view text, bool trigraphs) {
         }
         text = joined;
     }
-    const auto scan = [&](const TokenStream& stream, std::size_t start) {
+    const auto scan = [&](const TokenStream& stream, std::size_t start, std::string_view directive) {
         const auto& tokens = stream.tokens();
+        // A literal header name is one preprocessing token. Only its bytes
+        // are exempt: arguments after it (e.g. an embed limit), or a macro
+        // that produces a header name, can still consume a domain token.
+        std::size_t header_end = 0;
         for (std::size_t i = 1; i < tokens.size(); ++i) {
             const auto& sigil = tokens[i - 1];
             const auto& name = tokens[i];
+            if (sigil.span.offset < header_end)
+                continue;
+            if (!directive.empty() && sigil.is_punctuator("<")) {
+                const bool direct =
+                    i == 2 && (tokens[0].is_identifier("include") || tokens[0].is_identifier("include_next") ||
+                               tokens[0].is_identifier("import") || tokens[0].is_identifier("embed"));
+                const bool query =
+                    i >= 4 && tokens[i - 2].is_punctuator("(") &&
+                    (tokens[i - 3].is_identifier("__has_include") ||
+                     tokens[i - 3].is_identifier("__has_include_next") || tokens[i - 3].is_identifier("__has_embed"));
+                if (direct || query) {
+                    const auto end = directive.find('>', sigil.span.offset);
+                    if (end != std::string_view::npos)
+                        header_end = end + 1;
+                }
+            }
             if (sigil.is_punctuator("@") && sigil.span.end() == name.span.offset && name.is(TokenKind::Identifier) &&
                 domain_name(name.text)) {
                 const auto offset = start + sigil.span.offset;
@@ -530,23 +553,22 @@ std::vector<std::size_t> domain_offsets(std::string_view text, bool trigraphs) {
         }
     };
     const auto source = lex(text, {});
-    scan(source, 0);
+    scan(source, 0, {});
     for (const auto& directive : source.directives()) {
         const auto line = text.substr(directive.span.offset, directive.span.length);
-        const auto hash = line.find('#');
+        const auto hash = line.find_first_of("#%");
         if (hash == std::string_view::npos || !line.contains('@'))
             continue;
-        const auto body = lex(line.substr(hash + 1), {});
+        const auto start = hash + (line[hash] == '%' ? 2 : 1);
+        const auto body = lex(line.substr(start), {});
         if (body.tokens().empty())
             continue;
         const auto& kind = body.tokens().front();
-        // Conditional directives expand arguments too. A literal header
-        // name such as <@Z> is a header-name token, not a domain.
+        // Conditional directives expand arguments too.
         if (kind.is_identifier("define") || kind.is_identifier("if") || kind.is_identifier("elif") ||
-            kind.is_identifier("line") ||
-            ((kind.is_identifier("include") || kind.is_identifier("include_next") || kind.is_identifier("import")) &&
-             body.tokens().size() > 1 && !body.tokens()[1].is_punctuator("<")))
-            scan(body, directive.span.offset + hash + 1);
+            kind.is_identifier("line") || kind.is_identifier("include") || kind.is_identifier("include_next") ||
+            kind.is_identifier("import") || kind.is_identifier("embed") || kind.is_identifier("pragma"))
+            scan(body, directive.span.offset + start, line.substr(start));
     }
     std::ranges::sort(offsets);
     return offsets;

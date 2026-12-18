@@ -68,6 +68,22 @@ result=0
     --cppl-trust-report > "$run/forced.report"
 grep -Eq '^Laws proven: +1$' "$run/forced.report"
 "$run/forced"
+# Literal header names keep their spelling even next to domain arguments.
+echo '#define FOUND_HEADER 1' > "$run/@Z"
+cat > "$run/header-name.cpp" <<'CPP'
+#include "pick.hpp"
+%:if __has_include(<@Z>) && !PICK(@Z)
+%:include <@Z>
+#else
+#error missing literal header or expanded domain
+#endif
+law selected() proves (FOUND_HEADER == 1);
+int main() { return FOUND_HEADER - 1; }
+CPP
+"$CPPL" -std=c++20 "-I$run" '-DZ=0,1' "$run/header-name.cpp" -o "$run/selected" \
+    --cppl-trust-report > "$run/selected.report"
+grep -Eq '^Laws proven: +1$' "$run/selected.report"
+"$run/selected"
 # SPEC: CXXTYPE-008. A trigraph can splice a domain before macro expansion.
 cat > "$run/trigraph.hpp" <<'CPP'
 #define SECOND(first, second, ...) second

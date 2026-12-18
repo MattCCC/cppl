@@ -2834,7 +2834,7 @@ RFC 0005).
 | `@Seq` `@Set` `@Map` domains                | `IMPLEMENTED` |
 | Machine-to-domain conversions               | `IMPLEMENTED` |
 | Domain-to-machine conversions               | `NOT PLANNED` |
-| Domain spellings protected from macros      | `PARTIAL`     |
+| Domain spellings protected from macros      | `IMPLEMENTED` |
 | Wildcard arms                               | `NOT PLANNED` |
 | General-purpose algebraic data types        | `NOT PLANNED` |
 | Runtime pattern matching (`match`)          | `NOT PLANNED` |
@@ -2891,7 +2891,11 @@ including a macro that consumes the entire token. They cover line splicing
 with trigraphs enabled and disabled, a pipe, command-line definitions and
 a configuration file that tries to define a domain outside the source
 overlay. Verified units refuse caller-provided file remappings and explicit
-precompiled inputs.
+precompiled inputs. `unit_lexer_test` distinguishes literal header names
+from macro arguments in directives, including digraphs, header queries
+and embed parameters. `e2e_integer_domains` and `negative_integer_domains`
+check opposite verdicts with a header named `@Z` and a consumed `@Z`
+argument on the same conditional line.
 
 The mathematical collections `@Seq<T>`, `@Set<T>` and `@Map<K, V>` are `IMPLEMENTED`
 for the observations and equality in RFC 0036 and `SPEC.md` CXXTYPE-005, CXXTYPE-006,

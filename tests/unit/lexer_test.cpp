@@ -70,6 +70,19 @@ CPPL_TEST(domain_tokens_in_directive_arguments) {
     CPPL_CHECK(cppl::frontend::domain_offsets(text) == offsets);
 }
 
+// SPEC: CXXTYPE-008, WORD-009
+CPPL_TEST(header_names_are_not_domain_tokens_but_directive_arguments_are) {
+    const std::string text = "%:include <dir/@Z>\n"
+                             "%:if __has_include ( <@N> ) && SELECT(@Map)\n"
+                             "#elif __has_include_next(<@Seq>) || __has_include(HEADER(@Set))\n"
+                             "#if __has_embed(<@Z> limit(PICK(@N)))\n"
+                             "#embed <path/@Set> prefix(@Seq)\n"
+                             "%:define ARG @Z\n#pragma message(PRINT(@Map))\n";
+    const std::vector<std::size_t> offsets{text.find("@Map"),  text.find("@Set"), text.find("@N)"),
+                                           text.find("@Seq)"), text.find("@Z\n"), text.rfind("@Map")};
+    CPPL_CHECK(cppl::frontend::domain_offsets(text) == offsets);
+}
+
 CPPL_TEST(line_markers_give_tokens_their_user_visible_position) {
     const std::string text = "# 1 \"main.cpp\"\n"
                              "int first;\n"
