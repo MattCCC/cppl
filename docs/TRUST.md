@@ -416,7 +416,13 @@ For induction and existential elimination, `ordered_publication` proves
 that a public call remains sound when each unsequenced seven-argument
 call in the outer evidence frame uses a selected permutation. It also
 covers refusal and unwinding. It requires no successful run in the
-default order. Recursive callees retain the interpreter's order.
+default order. That theorem keeps the interpreter's order in callees.
+`recursive_publication` extends the result to all 19 evidence forms
+and to all 23 recursive calls from `check_under`. The selection may
+depend on the incoming store and counter in each frame. It reorders
+argument evaluation at the seven-argument groups. The other functions
+called from a frame still execute in the interpreter. In particular,
+the result does not compare the allocation traces of two permutations.
 Additional expressions, parameter initialization, the remaining exception
 orders and the correspondence of abstract containers with heap executions
 remain open.

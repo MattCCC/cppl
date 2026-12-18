@@ -1779,6 +1779,23 @@ the caller's objects and either refuses the evidence or publishes the
 original goal with its revision and a proof of `sound_goal`. A propagated
 exception is a storage failure and also preserves the caller's objects.
 
+`NativeKernelRecursiveFrame.v` also abstracts the direct calls back to
+`check_under`. Substituting the interpreter at those sites recovers the
+selected body by conversion (`original_children`). The resolved program
+has one such call from `check` and 23 from `check_under` itself. Each
+recursive frame can select an argument order from the incoming state.
+The selection leaves the positions of the results unchanged.
+
+`every_frame` proves the checker postcondition for all 19 evidence forms
+by induction on the available height. Running out of frames cannot
+establish a postcondition (`no_frame`). The evidence size supplies a
+sufficient height in `recursive_publication`, independently of the
+configured depth limit. The theorem starts at the public entry for any
+callable input. It covers rejection, sound publication and storage
+exceptions, preserves the caller and rules out publication of falsity
+when the context has a model. It does not assert that every order makes
+the same allocation requests or returns the same rejection.
+
 The buffer relation in `NativeKernelFrameBufferSteps.v` pairs a concrete
 allocation and its live elements with a checker vector and a capacity bound.
 The empty, size, reserve, push by copy or move, pop and clear proofs relate
