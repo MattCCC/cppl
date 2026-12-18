@@ -1,0 +1,3 @@
+From CppL Require NativeKernelBinderPublication.
+Optimize Heap.
+Print Assumptions NativeKernelBinderPublication.published_buffers.

@@ -1,0 +1,29 @@
+From CppL Require NativeKernelBinderTraversal.
+Print Assumptions NativeKernelBinderTraversal.visits_app.
+Print Assumptions NativeKernelBinderTraversal.entering_capacity.
+Print Assumptions NativeKernelBinderTraversal.sibling_capacity.
+Print Assumptions NativeKernelBinderTraversal.traversal_visits.
+Print Assumptions NativeKernelBinderTraversal.whole_traversal.
+
+From CppL Require NativeKernelBinderWindows.
+Print Assumptions NativeKernelBinderWindows.window_time.
+Print Assumptions NativeKernelBinderWindows.intact_root.
+Print Assumptions NativeKernelBinderWindows.prepend_edit.
+
+From CppL Require NativeKernelBinderHistory.
+Print Assumptions NativeKernelBinderHistory.visit_history.
+
+From CppL Require NativeKernelBinderBuffers.
+Print Assumptions NativeKernelBinderBuffers.pair_empty.
+Print Assumptions NativeKernelBinderBuffers.reset_empty.
+Print Assumptions NativeKernelBinderBuffers.binder_buffers.
+
+From CppL Require NativeKernelBinderCases.
+Print Assumptions NativeKernelBinderCases.exact_bounds.
+Print Assumptions NativeKernelBinderCases.closed_bounds.
+Print Assumptions NativeKernelBinderCases.siblings_reuse.
+Print Assumptions NativeKernelBinderCases.nested_grows.
+Print Assumptions NativeKernelBinderCases.nested_cannot_reuse.
+Print Assumptions NativeKernelBinderCases.empty_cannot_pop.
+Print Assumptions NativeKernelBinderCases.missing_close.
+Print Assumptions NativeKernelBinderCases.wrong_variant.
