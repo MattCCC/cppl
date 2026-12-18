@@ -84,6 +84,15 @@ The wrapper keeps the complete log and reports the first located error.
 The nearby declaration is a hint from the current source. Check the log for
 generated files or concurrent errors. Run native gates separately.
 
+### Scheduler reports
+
+Use `bash scripts/cppl-context rocq slowest --limit 10`, `rocq timing Audit`
+or `rocq cache` to read coq-timing.tsv under CPPL_COQ_BUILD_DIR. The cache
+summary covers only modules visited in that run. Use `make rocq-profile`
+and append `--commands` to slowest or timing for command-level rows from
+coq-command-timing.tsv in CPPL_COQ_PROFILE_DIR (default build/formal-profile).
+Reports describe recorded runs and may predate working-tree changes.
+
 ## Measuring context size
 
 Run `bash scripts/measure-agent-context.sh [baseline-commit]` with the spec

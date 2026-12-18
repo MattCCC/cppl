@@ -13,6 +13,31 @@ module_file() {
     }
 }
 case $mode in
+    slowest|timing|cache)
+        name=''
+        limit=10
+        report=$build/coq-timing.tsv
+        if [[ $mode == timing ]]; then
+            name=${1:-}
+            [[ $name =~ ^[A-Za-z][A-Za-z0-9_]*$ ]] || exit 2
+            shift
+        fi
+        while (($#)); do
+            case $1 in
+                --limit)
+                    [[ $mode != cache && ${2:-} =~ ^[1-9][0-9]{0,4}$ ]] || exit 2
+                    limit=$2
+                    shift ;;
+                --commands)
+                    [[ $mode != cache ]] || exit 2
+                    report=${CPPL_COQ_PROFILE_DIR:-build/formal-profile}/coq-command-timing.tsv ;;
+                *) exit 2 ;;
+            esac
+            shift
+        done
+        [[ -r $report ]] || { echo "Missing scheduler report: $report" >&2; exit 1; }
+        echo "Recorded run: $report"
+        awk -v mode="$mode" -v name="$name" -v limit="$limit" -f scripts/rocq-timing.awk "$report" ;;
     deps|users|impact)
         [[ $# == 1 ]] || exit 2
         module_file "$1"
@@ -39,5 +64,5 @@ case $mode in
         { git diff --name-only --no-renames HEAD -- "$src/*.v"
           git ls-files --others --exclude-standard -- "$src/*.v"
         } | sort -u ;;
-    *) echo 'Expected module, theorem, proof, deps, users, impact or changed' >&2; exit 2 ;;
+    *) echo 'Expected module, theorem, proof, deps, users, impact, changed, slowest, timing or cache' >&2; exit 2 ;;
 esac
