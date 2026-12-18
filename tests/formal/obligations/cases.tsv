@@ -21,7 +21,7 @@ abstract-relation	type	endpoint	NativeObligationMutants.for_some_relation	native
 one-call	type	endpoint	NativeObligationMutants.at_one_call	native_kernel_refinement	NativeWitnesses.a_call
 circular-premise	says-more	endpoint	NativeObligationMutants.circular	native_kernel_refinement -> native_kernel_refinement	NativeWitnesses.a_call
 circular-under-quantifiers	says-more	endpoint	NativeObligationMutants.circular_by_call	(forall c, callable c -> ends_well c (run c)) -> forall c, callable c -> ends_well c (run c)	NativeWitnesses.a_call
-vacuous-premise	type	endpoint	NativeObligationMutants.from_nothing	forall c, callable c -> (forall n, refused c n = negb (refused c n)) -> ends_well c (run c)	NativeWitnesses.a_call
+vacuous-premise	type	endpoint	NativeObligationMutants.from_nothing	forall c, callable c -> (forall n k r, NativeCxxPlatform.refuses (machine c) n k r = negb (NativeCxxPlatform.refuses (machine c) n k r)) -> ends_well c (run c)	NativeWitnesses.a_call
 contradicting-premises	says-more	endpoint	NativeObligationMutants.from_contradiction	forall c, callable c -> Refuses = NoVerdict -> ends_well c (run c)	NativeWitnesses.a_call
 by-axiom	assumptions	endpoint	NativeObligationMutants.by_axiom	native_kernel_refinement	NativeWitnesses.a_call
 by-unchecked-recursion	assumptions	endpoint	NativeObligationMutants.by_unchecked_recursion	native_kernel_refinement	NativeWitnesses.a_call

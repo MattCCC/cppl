@@ -116,6 +116,9 @@ if [ "${preset}" = ci-formal ]; then
     set -- "$@" --env "CPPL_FORMAL_ACTION=$profile" --env "CPPL_COQ_JOBS=$jobs" \
         --env "CPPL_COQ_BOUNDED=${CPPL_COQ_BOUNDED:-0}" \
         --env "CPPL_COQ_KEEP_GOING=${CPPL_COQ_KEEP_GOING:-0}"
+    if [ -n "${OCAMLRUNPARAM:-}" ]; then
+        set -- "$@" --env "OCAMLRUNPARAM=$OCAMLRUNPARAM"
+    fi
 else
     set --
 fi
