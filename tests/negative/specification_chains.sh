@@ -16,8 +16,8 @@
 #
 # An equivalence restates both of its operands, so nested equivalences still
 # double at every level. A specification whose connective would state more
-# than 16384 expanded nodes is refused before it is built
-# (`kMaxSpecificationNodes`, compiler/obligations/src/definedness.hpp), never
+# than 16384 expanded nodes is refused before it is built by the path check
+# in compiler/obligations/src/generate_propositions.cpp, never
 # by a crash. The programs are written here, so that the sweeps over every
 # refused fixture (negative/erasure.sh) stay as they were.
 set -euo pipefail

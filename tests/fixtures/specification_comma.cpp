@@ -10,4 +10,6 @@ verified unsigned identity(unsigned x)
     return x;
 }
 
-int main() { return identity(3u) == 3u ? 0 : 1; }
+int main() {
+    return identity(3u) == 3u ? 0 : 1;
+}
