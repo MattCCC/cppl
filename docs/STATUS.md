@@ -1427,7 +1427,7 @@ producers are not established by differential tests or a manifest.
 | ---------------------------------------- | ------------- |
 | Clang-based C++ semantic integration     | `PROTOTYPE`   |
 | Clang AST bridge                         | `PROTOTYPE`   |
-| Source mapping                           | `PROTOTYPE`   |
+| Source mapping                           | `IMPLEMENTED` |
 | C++ name lookup reuse                    | `IMPLEMENTED` |
 | C++ overload-resolution reuse            | `IMPLEMENTED` |
 | C++ template interoperability            | `IMPLEMENTED` |
@@ -1442,6 +1442,17 @@ producers are not established by differential tests or a manifest.
 | JNI interoperability                     | `SPECIFIED`   |
 | N-API interoperability                   | `SPECIFIED`   |
 | WASM target compatibility                | `SPECIFIED`   |
+
+Source mapping follows Clang's presumed file and line. The lexer decodes
+the preprocessor's byte escapes once and the analysis projection restores
+the same path in a single directive. Written columns are recovered where
+the source still spells the tokens. Macro expansions and the runtime
+program use preprocessed columns. Physical offsets identify declarations
+even when their displayed positions coincide. `unit_lexer_test`,
+`unit_projection_test`, `e2e_erasure_source_mapping` and
+`e2e_erasure_positions` check include flags, repeated locations, UTF-8,
+escaped names, diagnostics, debug information and executable observations
+(ERASE-017, ERASE-018).
 
 For the supported declarations Clang resolves names, dependent calls,
 overloads and specializations. A concept named `verified` or `pure`

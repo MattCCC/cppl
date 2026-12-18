@@ -4,6 +4,7 @@
 #include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/source/line_directive.hpp"
 #include "cppl/source/location.hpp"
 #include "formal_projection.hpp"
 #include "projector.hpp"
@@ -35,7 +36,7 @@ using detail::projector::spelled_tokens;
 
 namespace {
 
-using detail::line_directive;
+using source::line_directive;
 
 // The type `result` has: the verified function's return type as written, or
 // the trailing return type where one is, without the ordinary decl-specifiers

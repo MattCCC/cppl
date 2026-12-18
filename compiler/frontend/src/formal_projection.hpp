@@ -5,7 +5,6 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/projection.hpp"
 
-#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -31,7 +30,6 @@ struct FormulaContext {
     std::string_view unit_key = {};
 };
 
-std::string line_directive(std::uint32_t line, std::string_view file);
 // Whether an indexed family's carrier has an index-independent type-id that
 // the analysis projection can bind at the family declaration site.
 bool symbolic_carrier(const TokenStream& stream, const RefinementType& family);

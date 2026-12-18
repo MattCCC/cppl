@@ -3,6 +3,7 @@
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/source/line_directive.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/profile.hpp"
 #include "cppl/source/projection.hpp"
@@ -38,7 +39,7 @@ using detail::projector::spelled_tokens;
 
 namespace {
 
-using detail::line_directive;
+using source::line_directive;
 
 } // namespace
 

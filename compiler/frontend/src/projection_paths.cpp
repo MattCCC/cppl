@@ -5,6 +5,7 @@
 #include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/source/line_directive.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/projection.hpp"
 #include "formal_projection.hpp"
@@ -34,7 +35,7 @@ using detail::projector::spelled_tokens;
 
 namespace {
 
-using detail::line_directive;
+using source::line_directive;
 
 // Every value proposition may be a loop invariant. Capabilities are
 // deliberately not value propositions: their lifetime belongs to the resource

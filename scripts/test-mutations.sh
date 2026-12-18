@@ -266,6 +266,15 @@ header-type-word	compiler/erasure/src/header.cpp	"trusted", "type", "verified"	"
 header-directive-digraph	compiler/frontend/src/lexer.cpp	directive.substr(hash).starts_with("%:") ? 2 : 1	false ? 2 : 1	^unit_lexer_test$
 header-directive-join	compiler/frontend/src/lexer.cpp	return joined_lines(directive.substr(start), false, nullptr);	return std::string(directive.substr(start));	^unit_lexer_test$
 header-directive-space	compiler/frontend/src/lexer.cpp	while (end > offset_ && is_horizontal_space(text_[end - 1]))	while (false && end > offset_ && is_horizontal_space(text_[end - 1]))	^unit_lexer_test$
+marker-octal-bytes	compiler/frontend/src/lexer.cpp	value = value * 8 +	value = value * 10 +	^unit_lexer_test$
+marker-octal-width	compiler/frontend/src/lexer.cpp	next - cursor < 3	next - cursor < 4	^unit_lexer_test$
+marker-byte-range	compiler/frontend/src/lexer.cpp	if (value > 255)	if (false && value > 255)	^unit_lexer_test$
+marker-control-character	compiler/frontend/src/lexer.cpp	return bytes[position];	return position == 0 ? bytes[position] : escaped;	^unit_lexer_test$
+marker-restore-path	compiler/source/src/location.cpp	if (byte < 32 || byte >= 127 || character == '?')	if (byte >= 127 || character == '?')	^unit_lexer_test$
+marker-quote-delimiter	compiler/source/src/location.cpp	if (character == '\\' || character == '"')	if (character == '\\')	^unit_lexer_test$
+marker-path-digit	compiler/source/src/location.cpp	{6, 3, 0}	{3, 0}	^unit_lexer_test$
+marker-no-trigraph	compiler/source/src/location.cpp	byte >= 127 || character == '?'	byte >= 127	^unit_lexer_test$
+marker-location	compiler/source/src/location.cpp	std::to_string(line) +	std::to_string(line + 1) +	^e2e_erasure_source_mapping$
 header-erasure-unread-enclosed	compiler/erasure/src/header.cpp	if (written.tokens_on(line) != nullptr && !reading.lines.contains(line)) {	if (false && written.tokens_on(line) != nullptr && !reading.lines.contains(line)) {	^(unit_header_erasure_test|negative_erased_headers)$
 header-erasure-directive-kept	compiler/erasure/src/header.cpp	        if (written.directive(line)) {	        if (false && written.directive(line)) {	^(unit_header_erasure_test|e2e_erased_headers|negative_erased_headers)$
 header-erasure-unread-word	compiler/erasure/src/header.cpp	if (begins_construct(words[index]) || writes_domain(words, index)) {	if (false && (begins_construct(words[index]) || writes_domain(words, index))) {	^(unit_header_erasure_test|negative_erased_headers)$

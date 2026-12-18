@@ -64,6 +64,45 @@ for standard in c++17 c++20 c++23; do
     fi
 done
 
+# SPEC: ERASE-017, ERASE-018. Compare the actual preprocessor,
+# the re-entered analysis after proof text, and the erased executable.
+source_path="$run/zażółć7.cpp"
+cat > "$source_path" <<'CPP'
+law      path_name(unsigned a) proves (a == a);
+#line 42 "m\303\263j\t7\\path\".cpp"
+law first(unsigned a) proves (a == a);
+static_assert(__builtin_LINE() == 43);
+static_assert(__builtin_FILE()[4] == '\t');
+verified unsigned here(unsigned a)
+    ensures(result == a) { return a; }
+extern "C" int puts(const char*);
+int main() { return puts(__builtin_FILE()) < 0 || here(7u) != 7u; }
+CPP
+virtual=$'mój\t7\\path".cpp'
+for standard in c++17 c++20 c++23; do
+    base="$run/paths-$standard"
+    "$CPPL" "-std=$standard" "$source_path" -o "$base" --cppl-trust-report \
+        "--cppl-emit-projection=$base.ii" > "$base.report"
+    grep -Fq "law proposition path_name $source_path:1:10" "$base.report"
+    grep -Fq "law proposition first $virtual:42:" "$base.report"
+    grep -Fq "function contract here $virtual:46:" "$base.report"
+    test "$("$base")" = "$virtual"
+    "$CLANG" "-std=$standard" "$base.ii" -o "$base.native"
+    test "$("$base.native")" = "$virtual"
+done
+
+# The path restored after a formal declaration must be the one
+# Clang uses in a diagnostic on ordinary C++ as well.
+cat >> "$source_path" <<'CPP'
+int broken = missing_name;
+CPP
+if "$CPPL" -std=c++20 -fsyntax-only "$source_path" > "$run/bad.out" 2> "$run/bad.err"; then
+    echo 'a missing ordinary C++ name passed analysis' >&2
+    exit 1
+fi
+grep -Fq "$virtual:49:14:" "$run/bad.err"
+grep -Fq "missing_name" "$run/bad.err"
+
 # Debug information refers to the user's file, and never to the scratch copy
 # the runtime program was compiled from.
 "$CPPL" -std=c++17 -g -S "$fixture" -o "$run/debug.s"
