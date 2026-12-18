@@ -5323,9 +5323,9 @@ is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal ima
 ### Native kernel verification results
 
 The source check, including the native kernel regressions under ASan and
-UBSan, passed on `c35815af`. The semantics checks and
+UBSan, passed on `eaa00567`. The semantics checks and
 `verify_native_obligations.sh --complete` passed on the native tree of
-`c74fcc7a` with 6042 audited theorems, 24 of
+`aa62247e` with 6163 audited theorems, 24 of
 24 registered obligations and 771 specification definitions.
 `Print Assumptions` reported `Closed under the global context` for
 refinement, termination, soundness and consistency of the captured checker
@@ -5333,9 +5333,10 @@ in the interpreter. The [M7 record](#native-kernel-refinement-m7) lists
 the remaining connections to native execution.
 
 The host comparison covered 2,157,408 states. The Rocq comparison covered
-79,976 states and 192 rule verdicts. On `fb494ac3`, all 40 obligation audit
-cases gave their expected results. The semantics checks detected the four
-selected mutations `assignment-left-first`, `braced-effects-refused`,
+79,976 states and 192 rule verdicts. On `eaa00567`, all 40 obligation audit
+cases gave their expected results and the semantics checks detected both
+selected mutations, `box-shares` and `assignment-left-first`. On `fb494ac3`
+the checks detected `assignment-left-first`, `braced-effects-refused`,
 `no-destruction-on-unwind` and `no-destruction-on-return`. The earlier run
 on `9fa3886b` detected `frame-read-past-end`, `frame-keeps-removed`,
 `allocation-never-fails` and `copy-without-allocation`. The 13 external
@@ -5935,6 +5936,8 @@ M6 have separate release checks. See
 | Interleaved buffers | `PROVEN` for the operations and disjoint storage described by `shared_history` |
 | Scope changes before checking evidence | `PROVEN` for the two pops in `pop_then_check` and the matching introduction in `enter_universal`, under their representation and input conditions |
 | Matching universal prefixes | `PROVEN` in `published_stacks` for the two buffer passes constructed from a published goal and its evidence |
+| Binder storage | `PROVEN` in `published_history` for both sequences of pushes using one extended allocator schedule |
+| Builder lookup | `PROVEN` in `compared_builder` for the three typed maps and represented trees when both searches return normally |
 | Argument expressions in the two calls guarding publication | `PROVEN` for all permutations in `entry_argument_order` |
 
 | Area | Results and remaining work |
@@ -5942,9 +5945,9 @@ M6 have separate release checks. See
 | Checker and publication | The proof follows the captured `check_under` cases, including conditional elimination, linear arithmetic and induction. A published Acceptance contains the proposition checked in the caller's context. Invalidated handles and mismatched context revisions are refused. |
 | Arithmetic | Integer and floating normalization, polynomial reading, multiplication and rendering, the linear Builder and certificate checks feed the checker proof. The two fact tables cover 10 integer and 59 floating rules. |
 | Storage and unwinding | Copying, moves, lifetimes and storage requests use the platform's limits. Allocator refusal, excessive length and excessive array size have separate outcomes. Witnesses reach acceptance, rejection, exhaustion and a length failure. |
-| Frame buffers | The captured methods and the checker agree on individual operations, including the result, updated elements, capacity bound and failures of reserve and push. A push that grows the array before copying an element uses ordered allocation counters within that call, including on failure. Successive reservations on one buffer share one allocator schedule through success or the first exception. Copying an indexed element into the same buffer and then popping it restores the contents and keeps the resulting capacity. One allocator schedule covers reservations, nonempty pops, clears and indexed copies across disjoint buffers, including failure of an element copy after array growth. The binder and premise stacks can feed `check_under` after both scopes close. A removed hypothesis cannot prove falsity in the empty context. For a matching sequence of universal introductions, validation starts with empty buffers, pops the binders and retains capacity through `clear`. Checking reuses this space and restores the caller's context after a normal return. Capacity changes in deeper calls, live spans, other external arguments and shared allocation across the whole run remain open. |
-| Ordered tables | The heap proofs cover successor traversal, key cleanup on a throwing mapped constructor, insertion, removal and copy. Disjoint node storage gives the row bound and excludes sharing between owning tables. Rocq relates lookup, iterator endpoints, comparison, dereference and repeated erasure to checker operations on a represented map. Mixed histories with allocation and the connection to all checker call sites remain open. |
-| Evaluation order | `order_inventory` counts 950 direct call sites with at least two explicit arguments in the resolved function bodies outside the heap interpreter. All argument permutations preserve the full interpreter outcome at 227 sites and normal returns at a further 303. For 96 further sites, `fact_argument_order` covers the list of arguments, including both arithmetic `var` helpers and storage failures. The other 324 sites need proofs. This count excludes member dispatch, default arguments and constructor initializer lists. Parameter initialization and the remaining exception orders are also open. |
+| Frame buffers | The captured methods and the checker agree on individual operations, including the result, updated elements, capacity bound and failures of reserve and push. A push that grows the array before copying an element uses ordered allocation counters within that call, including on failure. Successive reservations on one buffer share one allocator schedule through success or the first exception. Copying an indexed element into the same buffer and then popping it restores the contents and keeps the resulting capacity. One allocator schedule covers reservations, nonempty pops, clears and indexed copies across disjoint buffers, including failure of an element copy after array growth. The binder and premise stacks can feed `check_under` after both scopes close. A removed hypothesis cannot prove falsity in the empty context. For a matching sequence of universal introductions, validation starts with empty buffers, pops the binders and retains capacity through `clear`. Checking reuses this space without growing the array and restores the caller's context on normal return. Extending the schedule for the second pass preserves the earlier pushes. The intervening validator ran on the earlier schedule. Capacity changes in deeper calls, live spans, other external arguments and shared allocation across the whole run remain open. |
+| Ordered tables | The heap proofs cover successor traversal, key cleanup on a throwing mapped constructor, insertion, removal and copy. Disjoint node storage gives the row bound and excludes sharing between owning tables. Rocq relates lookup, iterator endpoints, comparison, dereference and repeated erasure to checker operations on a represented map. Erasing keys borrowed from a second table preserves its nodes and references. The three typed Builder maps and their trees use the captured comparator and agree on the row if both lookups return. Each search unwinds on a storage failure. Connecting their allocation histories, deriving the enclosing layout and composing mutations at all checker call sites remain open. |
+| Evaluation order | `completed_partition` and `completed_count` cover 950 direct call sites with at least two explicit arguments in resolved function bodies outside the heap interpreter. At 692 sites, `completed_returns` reproduces a normal interpreter return in every argument order when all live cells lie below the counter. This includes 227 sites with full outcome equality, 333 with at most one effectful argument and a failure classification, 36 involving moves and 96 using arithmetic `var` helpers. The remaining 258 sites need proofs. The count excludes member dispatch, default arguments and constructor initializer lists. Parameter initialization and the remaining exception orders are open. |
 | External trust | The compiler, host ABI, standard library and adequacy of the source interpreter remain explicit in [the trust inventory](../tools/formal/audit/residual_trust.tsv). The release commit and its gate results remain to be recorded. |
 
 Earlier evidence collected on `dev` at
