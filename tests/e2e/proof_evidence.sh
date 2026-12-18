@@ -126,6 +126,13 @@ grep -q "^RELATIVE obligation [0-9a-f]*: law proposition 'bound_after_identity' 
     "$closure.out" || fail "the trusted premises are not named: $(cat "$closure.out")"
 grep -q "^TRUSTED obligation [0-9a-f]*: law proposition 'device_bound'" "$closure.out" ||
     fail "an explicit assumption is not reported TRUSTED: $(cat "$closure.out")"
+# SPEC: TRUSTED-005. A declaration used by no proof still has a closed,
+# typed statement. Corrupt only its binder reference.
+sed '/ 10:never_used (at /s/(var 0)/(var 1)/' "$closure" > "$run/open-assumption.evidence"
+! cmp -s "$closure" "$run/open-assumption.evidence" || fail "the unused assumption was not found"
+rejects "$run/open-assumption.evidence" "^REJECTED obligation [0-9a-f]+: law proposition 'never_used'.*ill-formed explicit assumption"
+grep -q " 1 rejected of " "$run/open-assumption.evidence.out" || fail "a different entry changed"
+
 sed '/ 20:bound_after_identity /{s/(hyp 2)/(hyp swapped)/;s/(hyp 1)/(hyp 2)/;s/(hyp swapped)/(hyp 1)/}' "$closure" \
     > "$run/swapped.evidence"
 ! cmp -s "$closure" "$run/swapped.evidence" || fail "the hypotheses to swap were not found"

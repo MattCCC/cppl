@@ -525,6 +525,78 @@ CPPL_TEST(a_proof_is_never_read_as_trusted_and_an_assumption_never_as_proven) {
     CPPL_CHECK(!result.passed());
 }
 
+// SPEC: TRUSTED-001, TRUSTED-004, TRUSTED-005. A false assumption can
+// stand under its own name. An open or ill-typed proposition cannot.
+CPPL_TEST(explicit_assumptions_are_named_closed_and_well_typed) {
+    auto document = accepted();
+    auto& assumption = document.obligations.back();
+    const auto checked = [&] {
+        return recheck_text(artifact::write_evidence(document));
+    };
+    assumption.goal = Proposition::falsity();
+    CPPL_CHECK(checked().obligations.back().status == artifact::RecheckStatus::Trusted);
+    const auto x = Term::variable(kernel::VarIndex{0});
+    const auto equation = Proposition::equality(u32(), x, number(3));
+    assumption.goal = Proposition::for_all(u32(), equation);
+    CPPL_CHECK(checked().obligations.back().status == artifact::RecheckStatus::Trusted);
+    const auto rejected = [&] {
+        const auto replay = checked();
+        CPPL_CHECK(!replay.passed());
+        CPPL_CHECK(!replay.obligations.back().detail.empty());
+        CPPL_CHECK(replay.obligations.back().status == artifact::RecheckStatus::Rejected);
+    };
+    assumption.goal = equation;
+    rejected();
+    assumption.goal = Proposition::for_all(Type{kernel::kBoolean}, equation);
+    rejected();
+    assumption.goal = Proposition::equality(u32(), Term::call(kernel::DefId{99}, {}), number(0));
+    rejected();
+    assumption.goal = sum_is(1, 1, 2);
+    CPPL_CHECK(checked().obligations.back().status == artifact::RecheckStatus::Trusted);
+    assumption.subject.clear();
+    rejected();
+}
+
+// SPEC: TRUSTED-002, PROOF-002. Premises are siblings on the wire and
+// nested implications during replay. Both the goal and each premise
+// must fit under exactly the implications that enclose it.
+CPPL_TEST(replay_depth_includes_the_implications_of_flat_premises) {
+    auto document = accepted();
+    auto& relative = document.obligations[1];
+    const auto empty = Proposition::falsity();
+    relative.goal = empty;
+    relative.premises.assign(128, {"premise", empty});
+    auto proof = ProofTerm::hypothesis(kernel::HypothesisIndex{127});
+    for (std::size_t i = 0; i < relative.premises.size(); ++i)
+        proof = ProofTerm::implication_introduction(empty, std::move(proof));
+    relative.proof = std::move(proof);
+    const auto replay = recheck_text(artifact::write_evidence(document));
+    CPPL_CHECK(replay.passed());
+    CPPL_CHECK(replay.obligations[1].status == artifact::RecheckStatus::ProvenRelative);
+
+    const auto text = [&] {
+        return artifact::write_evidence(document);
+    };
+    relative.proof = ProofTerm::reflexivity();
+    relative.premises.assign(artifact::kMaxEvidenceDepth - 1, {"premise", empty});
+    CPPL_CHECK(artifact::read_evidence(text()).has_value());
+    relative.goal = Proposition::implication(empty, empty);
+    CPPL_CHECK(refused_saying(text(), "goal under its premises"));
+    relative.goal = empty;
+    relative.premises.front().proposition = Proposition::implication(empty, empty);
+    CPPL_CHECK(artifact::read_evidence(text()).has_value());
+    relative.premises.back().proposition = Proposition::implication(empty, empty);
+    CPPL_CHECK(refused_saying(text(), "premise under its implications"));
+    // The deepest branch need not be the last one read.
+    relative.premises.pop_back();
+    relative.goal = Proposition::implication(Proposition::implication(empty, empty), empty);
+    CPPL_CHECK(refused_saying(text(), "goal under its premises"));
+    relative.goal = empty;
+    relative.premises.assign(artifact::kMaxEvidenceDepth, {"premise", empty});
+    CPPL_CHECK(refused_saying(text(), "goal under its premises"));
+    CPPL_CHECK(artifact::recheck(document).obligations[1].detail.find("too many premises") != std::string::npos);
+}
+
 CPPL_TEST(evidence_for_another_kernel_or_core_is_refused_whole) {
     artifact::EvidenceDocument kernel_mismatch = accepted();
     kernel_mismatch.kernel = "cppl-kernel-0.0.0";

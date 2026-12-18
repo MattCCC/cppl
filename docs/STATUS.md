@@ -1216,8 +1216,11 @@ unless it is canonical and of this format, kernel and core version, and checks
 every proof again with the kernel alone (`TRUST.md` 32.3). An entry proven
 relative to the trusted premises it lists is reported `RELATIVE` with their
 names and counted apart from those proven assumption-free; a premise with no
-name refuses the document (TCB-RECHECK-003). A compile writes the
-same bytes every time. Tests: `tests/unit/evidence_test.cpp`,
+name refuses the document (TCB-RECHECK-003). The same depth limit covers the nested implications the reader reconstructs
+from separately stored premises. An explicit assumption must have a name
+and a closed, well-typed statement (TRUSTED-005). Checking the identity
+implication for that statement leaves the entry `TRUSTED`. A compile writes
+the same bytes every time. Tests: `tests/unit/evidence_test.cpp`,
 `tests/e2e/proof_evidence.sh` (the evidence of every verified fixture rechecks,
 written twice and compared; tampered, truncated, foreign and oversized evidence
 is rejected), the `evidence` fuzz target and its corpus,
@@ -4262,11 +4265,19 @@ status).
 | Induction tactic                 | `SPECIFIED`   |
 | cvc5 integration                 | `NOT STARTED` |
 | Z3 integration                   | `NOT STARTED` |
-| Proof certificates               | `PROTOTYPE`   |
-| Independent certificate checking | `PROTOTYPE`   |
+| Proof certificates               | `IMPLEMENTED` |
+| Independent certificate checking | `IMPLEMENTED` |
 | Counterexample extraction        | `PARTIAL`     |
 
 Automation must not weaken the meaning of `PROVEN`.
+
+Proof certificates and independent checking cover the current kernel
+proof terms, including arithmetic certificates. Every successful strategy
+submits its candidate to the kernel. A separate process can replay the
+canonical document without automation or a compiler frontend. The checks
+include the bounds, statement and assumption handling described under
+[Proof system status](#proof-system-status). Source completeness and
+authenticity are outside this verdict (TCB-RECHECK-004).
 
 The definitional strategy proposes reflexivity after kernel normalization.
 Simplification uses the same normal forms and rewrites with proven
