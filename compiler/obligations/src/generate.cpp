@@ -20,6 +20,7 @@
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
+#include "cppl/vir/structure.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
 #include "exact_counts.hpp"
@@ -140,6 +141,10 @@ ObligationId identify_impossibility(Origin origin, const kernel::Context& contex
 Program generate(const vir::Module& module, const elaboration::Result& elaborated, diagnostics::Engine& engine,
                  const Imports& imports, const CaseAutomation& automation, std::vector<ProofTrace>* traces) {
     Program program;
+    if (const auto error = vir::check_structure(module)) {
+        report(engine, diagnostics::Category::Internal, error->location, "malformed VIR: " + error->reason);
+        return program;
+    }
     program.observations = detail::names::observations_of(module);
     DefinitionMap definitions;
     std::map<std::string, Failure> deferred;

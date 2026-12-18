@@ -208,6 +208,16 @@ Manifest: `features/case-analysis.yaml`
 | Formatting around macros | unit, negative, mutation | covered — a `#define` continued by backslashes is one directive over all its lines, a carriage return before a newline included, and code after it keeps its line; a directive spelling `->`, a quantifier or a word opening a C++L declaration or clause keeps every byte, spacing inside it included, while the code after it is laid out; a verified declaration whose clause invokes such a macro is laid out as C++L, each clause on its own line, `expects (` spaced, the implication kept and the brace on its own line; a false clause spelled by a continued macro and a verified function with a false contract defined by one are refused where they expand, with their counterexamples, in three standards (`unit/lexer_test.cpp`, `unit/formatter_test_clauses.cpp`, `negative/continued_macro_claims.sh` citing `VERIFIED-008`, `CASE-015`; `directive-spliced-lines`, `format-directive-withheld`, `format-directive-clause-words`) |
 | Formatting in linkage blocks | unit, mutation | covered — a verified function inside an `extern "C"` block, alone or one of two, takes the layout of namespace scope: its clauses one level in and its brace and body at the block's own column, and a layout indented a level too far is put back (`unit/formatter_test_clauses.cpp`; `format-linkage-block-unindented`) |
 
+### verification-ir
+
+See `features/verification-ir.yaml`.
+
+| Required case | Category | Coverage |
+| --- | --- | --- |
+| Declaration and expression structure | unit, negative, adversarial, mutation | covered — duplicate Law and proof IDs, an invalid arm in a nested proof, omitted control-flow operands, a wrong shift flag, invalid widths and misplaced trust in a redeclared contract (`unit/vir_test.cpp`, VERIFIED-003, TRUSTED-003, LOOP-002). |
+| Entire module before lowering | interaction, unit, mutation | covered — malformed unused continuation after a valid function, check file, line and column and require empty contracts and obligations (`unit/contracts_test.cpp`, VERIFIED-001). |
+| Equal sources, different claims and erasure | positive, negative, interaction, erasure | covered — binder order and claim identity, cache invalidation, verified calls, native behavior and layout (`unit/quantified_propositions_test.cpp`, `unit/proof_cache_invalidation_test.cpp`, `e2e/verified_calls.sh`, `negative/verified_calls.sh`, `e2e/abi_equivalence.sh`, FORALL-001, ABI-001). |
+
 ### counterexamples
 
 See `features/counterexamples.yaml`.

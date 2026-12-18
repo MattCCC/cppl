@@ -109,6 +109,32 @@ v::Function first() {
     return function;
 }
 
+// SPEC: VERIFIED-001, VERIFIED-003. Validate the entire VIR before
+// recording even the first, well-formed obligation.
+CPPL_TEST(a_malformed_continuation_rejects_the_module_before_obligation_generation) {
+    cppl::elaboration::Result elaborated;
+    elaborated.module.functions.push_back(first());
+    v::Function unused;
+    unused.symbol = v::SymbolId{"unused"};
+    unused.qualified_name = "unused";
+    unused.result = vUnsigned;
+    auto bad = parameter(0);
+    bad.provenance.range.begin = {"paths.cpp", 19, 7};
+    bad.node = v::UnsafeRegion{};
+    unused.returned_value = std::move(bad);
+    elaborated.module.functions.push_back(std::move(unused));
+    cppl::diagnostics::Engine engine;
+    auto program = o::generate(elaborated.module, elaborated, engine);
+    CPPL_CHECK(engine.has_errors());
+    CPPL_CHECK(program.obligations.empty());
+    CPPL_CHECK(program.contracts.empty());
+    const auto& diagnostic = engine.diagnostics().front();
+    CPPL_CHECK_EQ(diagnostic.location.file, std::string("paths.cpp"));
+    CPPL_CHECK_EQ(diagnostic.location.line, 19u);
+    CPPL_CHECK_EQ(diagnostic.location.column, 7u);
+    CPPL_CHECK(diagnostic.message.find("malformed VIR") != std::string::npos);
+}
+
 o::Program generate(v::Function function) {
     cppl::elaboration::Result elaborated;
     elaborated.module.functions.push_back(std::move(function));

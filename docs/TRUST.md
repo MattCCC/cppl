@@ -916,6 +916,15 @@ Verification IR is a semantic boundary between resolved C++ and formal obligatio
 
 **[TCB-VIR-005]** If VIR is serialized or imported, semantic identities and trust dependencies MUST survive serialization without collision or ambiguity.
 
+The native generator checks module structure before collecting definitions
+or obligations (`vir/src/structure.cpp`). The check rejects a malformed
+continuation even on an unused path and a contract capability carrying a
+trusted Law name. It can only refuse a module. It cannot grant permissions,
+authorize a call, supply a premise or certify correspondence to Clang.
+Those checks remain with the producer and the scoped consumer. This adds
+a rejection pass to the correspondence code. Kernel rules, axioms and
+accepted sources of assumptions are unchanged.
+
 ---
 
 # 11. Obligation construction

@@ -1,0 +1,55 @@
+feature: verification-ir
+
+summary: >
+  Validate structural invariants before any consumer of proof-relevant
+  declarations. Keep type, source position, trust and both exits of a
+  control-flow node with their originating expressions. The obligation
+  generator checks use in scope and the kernel checks evidence.
+
+normative_sources:
+  spec:
+    - "Verification scope"
+    - "Contracts"
+    - "Laws and proof declarations"
+  architecture:
+    - "ARCH-VIR-001"
+    - "ARCH-VIR-002"
+
+rule_families:
+  - VERIFIED
+  - TRUSTED
+  - UNSAFE
+
+rules:
+  - VERIFIED-001
+  - VERIFIED-003
+  - VERIFIED-037
+  - VERIFIED-044
+  - VERIFIED-046
+  - TRUSTED-002
+  - TRUSTED-003
+  - TRUSTED-004
+  - UNSAFE-003
+  - CONTRACT-001
+  - CONTRACT-002
+  - LOOP-002
+  - PROOF-002
+  - FORALL-001
+
+implementation:
+  ir:
+    - vir/include/cppl/vir/module.hpp
+    - vir/include/cppl/vir/expr.hpp
+    - vir/src/structure.cpp
+  obligations:
+    - compiler/obligations/src/generate.cpp
+    - compiler/obligations/src/contracts_conditions.cpp
+
+tests:
+  unit:
+    - tests/unit/vir_test.cpp
+    - tests/unit/contracts_test.cpp
+  positive:
+    - tests/e2e/verified_calls.sh
+  negative:
+    - tests/negative/verified_calls.sh

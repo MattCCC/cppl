@@ -5,6 +5,7 @@
 # kernel (the kernel is the authority above it), on Clang, or on any editor or
 # diagnostic presentation layer (ARCHITECTURE.md 16, 95).
 add_library(cppl_vir STATIC
+    src/structure.cpp
     src/vir.cpp)
 
 target_include_directories(cppl_vir PUBLIC

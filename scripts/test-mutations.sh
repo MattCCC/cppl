@@ -520,6 +520,31 @@ container-refined-result	clang/src/body_entry.cpp	if (const bool refined_result 
 container-refined-std-array	clang/src/types.cpp	if (!stated || !stated->empty()) {	if (false) {	^negative_containers$
 container-refined-span-local	clang/src/sequence_statements.cpp	!written || !written->refinements.empty()) {	false) {	^negative_containers$
 trusted-memory-kind	compiler/obligations/src/generate.cpp	(cap.kind != vir::CapabilityKind::Readable && cap.kind != vir::CapabilityKind::Writable) ||	false ||	^unit_contracts_test$
+vir-check-width	vir/src/structure.cpp	integer->width <= 64	integer->width <= 128	^unit_vir_test$
+vir-check-float-width	vir/src/structure.cpp	real->width == 64	real->width >= 64	^unit_vir_test$
+vir-check-unary	vir/src/structure.cpp	return node.operands.size() == 1;	return node.operands.size() <= 1;	^unit_vir_test$
+vir-check-effects	vir/src/structure.cpp	effect.argument < node.arguments.size()	effect.argument <= node.arguments.size()	^unit_vir_test$
+vir-check-shift	vir/src/structure.cpp	(!node.every_operand || shift)	(!node.every_operand || shift || node.op == BinaryOp::Add)	^unit_vir_test$
+vir-check-op	vir/src/structure.cpp	node.op <= BinaryOp::MulOverflows	true	^unit_vir_test$
+vir-check-projection	vir/src/structure.cpp	node.index < subject->projections.size()	node.index <= subject->projections.size()	^unit_vir_test$
+vir-check-aggregate	vir/src/structure.cpp	node.operands.size() == record->projections.size()	node.operands.size() <= record->projections.size()	^unit_vir_test$
+vir-check-binders	vir/src/structure.cpp	!node.binders.empty() &&	true &&	^unit_vir_test$
+vir-check-initialized	vir/src/structure.cpp	node.operands.front().type.is_boolean() &&	true &&	^unit_vir_test$
+vir-check-continuation	vir/src/structure.cpp	node.operands.size() == 3 &&	node.operands.size() >= 2 &&	^unit_vir_test$
+vir-check-loop	vir/src/structure.cpp	node.measures == clauses - node.invariants	node.measures >= clauses - node.invariants	^unit_vir_test$
+vir-check-returns	vir/src/structure.cpp	node.operands.size() - 1 == *parameters	node.operands.size() - 1 <= *parameters	^unit_vir_test$
+vir-check-split	vir/src/structure.cpp	- 1 == node.discriminators;	- 1 <= node.discriminators;	^unit_vir_test$
+vir-check-extent	vir/src/structure.cpp	append(node.extent);	(void)node.extent;	^unit_vir_test$
+vir-check-post	vir/src/structure.cpp	claim(stated.postcondition) &&	expression(stated.postcondition) &&	^unit_vir_test$
+vir-check-declarations	vir/src/structure.cpp	return contract(stated);	return true || contract(stated);	^unit_vir_test$
+vir-check-origin	vir/src/structure.cpp	capability.origin != CapabilityOrigin::Contract	false	^unit_vir_test$
+vir-check-relative	vir/src/structure.cpp	!capability.trusted_law.empty()	false	^unit_vir_test$
+vir-check-permissions	vir/src/structure.cpp	capability.kind != CapabilityKind::Writable	false	^unit_vir_test$
+vir-check-law	vir/src/structure.cpp	!laws.insert(law.id).second	(!laws.insert(law.id).second && false)	^unit_vir_test$
+vir-check-proof	vir/src/structure.cpp	!proofs.insert(proof.id).second	(!proofs.insert(proof.id).second && false)	^unit_vir_test$
+vir-check-steps	vir/src/structure.cpp	append(arm.steps);	(void)arm.steps;	^unit_vir_test$
+vir-check-before-generation	compiler/obligations/src/generate.cpp	if (const auto error = vir::check_structure(module))	if (const auto error = vir::check_structure(module); error && false)	^unit_contracts_test$
+vir-check-provenance	vir/src/structure.cpp	location_ = current.provenance.range.begin;	(void)current.provenance.range.begin;	^unit_contracts_test$
 capability-const-writable	clang/src/formal.cpp	if (capability.kind == Capability::Kind::Writable && clang_isConstQualifiedType(element) != 0)	if (false && capability.kind == Capability::Kind::Writable && clang_isConstQualifiedType(element) != 0)	^negative_containers$
 container-pop-precondition	compiler/obligations/src/library.cpp	summary.preconditions.push_back(SummaryTerms::compare(kernel::PrimOp::NotEqual, *length, pre.length(1),	(void)(SummaryTerms::compare(kernel::PrimOp::NotEqual, *length, pre.length(1),	^negative_containers$
 validation-fact-conditional	compiler/obligations/src/contracts_evaluation.cpp	kernel::Proposition::implication(kernel::predicate(result, true), std::move(holds)),	std::move(holds),	^negative_runtime_validation$
