@@ -10,6 +10,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/testing/test.hpp"
+#include "selections.hpp"
 
 #include <utility>
 #include <vector>
@@ -60,6 +61,20 @@ CPPL_TEST(promoted_boolean_result_decides_a_selection_on_its_comparison) {
                                   equal(kU32, lit(kU32, 1), select(kU32, positive, lit(kU32, 1), lit(kU32, 0))))));
     CPPL_CHECK(proven(over_result({result_is(kResult, positive), is(kResult, false)},
                                   equal(kU32, lit(kU32, 0), select(kU32, positive, lit(kU32, 1), lit(kU32, 0))))));
+}
+
+CPPL_TEST(a_disjunction_can_select_on_its_right_operand_alone) {
+    const auto zero = lit(kU32, 0);
+    const auto one = lit(kU32, 1);
+    const auto is_zero = equal(kU32, var(0), zero);
+    const auto positive = compare(k::PrimOp::Greater, kU32, var(0), zero);
+    const auto value = select(kU32, positive, one, zero);
+    const auto goal = k::Proposition::disjunction(is_zero, equal(kU32, value, one));
+    const auto selected = cppl::automation::selection_in(goal, {});
+    CPPL_CHECK(selected.has_value() && selected->term == value && !selected->count.has_value());
+    CPPL_CHECK(proven(closed(kU32, 1, {}, goal)));
+    const auto wrong = k::Proposition::disjunction(is_zero, equal(kU32, value, zero));
+    CPPL_CHECK(not_accepted_from_automation(closed(kU32, 1, {}, wrong)));
 }
 
 CPPL_TEST(promoted_boolean_result_of_an_equality_gives_it) {

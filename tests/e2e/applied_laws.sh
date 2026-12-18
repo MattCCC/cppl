@@ -51,6 +51,11 @@ CPP
 reject negated_truth "law 'wrong' is not proven" <<'CPP'
 law wrong(unsigned x) proves (!kept(x));
 CPP
+# SPEC: SPECEXPR-002. The right disjunct holds unconditionally. Evaluating
+# the negated application on the left still owes a nonzero divisor.
+reject negated_undefined_argument "law 'wrong' is not proven" <<'CPP'
+law wrong(unsigned x) proves (!kept(1u / x) || x == x);
+CPP
 # A division by zero states nothing, so supposing it proves nothing.
 reject undefined_premise "law 'wrong' is not proven" <<'CPP'
 trusted law quotient(unsigned x, unsigned d) proves (x / d <= x);

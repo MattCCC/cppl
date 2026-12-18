@@ -9,6 +9,7 @@
 // for that goal: a cache can save the search and never the check.
 
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/artifact/portable.hpp"
 #include "cppl/artifact/proof_cache.hpp"
 #include "cppl/automation/evidence.hpp"
 #include "cppl/automation/search_cache.hpp"
@@ -158,6 +159,25 @@ std::string entry(const k::Context& made, const automation::Evidence& evidence, 
                                                    artifact::SearchAnswer{evidence.proof, evidence.strategy});
     CPPL_CHECK(text.has_value());
     return text.value_or(std::string{});
+}
+
+// TCB-CACHE-003, TU-004. Bypass the outer cache key and ask the reader
+// directly. Even another provable bound needs its own statement, and the
+// spelling of bound() hides a change to the definition it calls.
+CPPL_TEST(portable_evidence_binds_the_goal_and_its_transitive_definitions) {
+    const auto made = context();
+    const auto answer = searched(made);
+    const auto text = artifact::write_portable(
+        made, goal(), artifact::PortableEvidence{"id", "law", "below", {}, answer.strategy, answer.proof});
+    CPPL_CHECK(text.has_value());
+    if (!text.has_value()) {
+        return;
+    }
+    const auto unrelated = context(10, 8);
+    const auto read = artifact::read_portable(*text, unrelated, goal());
+    CPPL_CHECK(read.has_value() && accepted(unrelated, goal(), read->proof));
+    CPPL_CHECK(!artifact::read_portable(*text, made, goal(12)).has_value());
+    CPPL_CHECK(!artifact::read_portable(*text, context(9), goal()).has_value());
 }
 
 // ---- keys -----------------------------------------------------------------

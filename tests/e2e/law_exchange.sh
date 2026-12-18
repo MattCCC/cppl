@@ -124,6 +124,13 @@ in_standard() {
     refuse user_stronger constant_from_steps --cppl-import-interface=prover.cppli
     resealed prover.cppli edited.cppli 's/(refl)/(hyp%200)/'
     refuse user constant_from_steps --cppl-import-interface=edited.cppli
+    # Both candidates have the same identity and no premises. Reject the
+    # first at admission and continue to the second, even when a later
+    # check would also catch the invalid proof on its own.
+    compile user --cppl-import-interface=edited.cppli --cppl-import-interface=prover.cppli \
+        --cppl-emit-evidence=second.evidence
+    grep -Fq "evidence recorded in 'prover.cppli'" second.evidence ||
+        fail "the valid proof after a rejected candidate was not used ($standard)"
 
     # SPEC: LAW-003 -- the law is named as evidence, and is some only with it.
     refuse user_names constant_from_steps
