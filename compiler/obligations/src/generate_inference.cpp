@@ -20,6 +20,7 @@ namespace cppl::obligations {
 
 namespace {
 
+using detail::generation::ApplicationStep;
 using detail::generation::Body;
 using detail::generation::InferredArguments;
 
@@ -156,23 +157,24 @@ class Reading {
     std::size_t remaining_ = kMaxRead;
 };
 
-// What `available` concludes behind `premises` premises, at `terms` for the
-// quantifiers met on the way.
-kernel::Proposition concluded(kernel::Proposition available, const std::vector<kernel::Term>& terms,
-                              std::size_t premises) {
+// Restate the selected conclusion with every inferred argument substituted
+// before committing any of the user's following statements to a premise.
+kernel::Proposition concluded(kernel::Proposition available, const InferredArguments& inferred) {
+    const auto& terms = inferred.terms;
     std::size_t next = 0;
-    while (next < terms.size() || premises > 0) {
+    std::size_t step = 0;
+    while (next < terms.size() || step < inferred.steps.size()) {
         std::optional<kernel::Proposition> stated;
         if (const auto* quantified = std::get_if<kernel::Forall>(&available.node);
             quantified != nullptr && next < terms.size()) {
             stated = kernel::instantiate(*quantified->body, terms[next++]);
         } else if (const auto* implication = std::get_if<kernel::Implies>(&available.node);
-                   implication != nullptr && premises > 0) {
+                   implication != nullptr && step < inferred.steps.size()) {
             stated = *implication->conclusion;
-            --premises;
-        } else if (const auto* owed = std::get_if<kernel::And>(&available.node); owed != nullptr && premises > 0) {
-            stated = *owed->right;
-            --premises;
+            ++step;
+        } else if (const auto* pair = std::get_if<kernel::And>(&available.node);
+                   pair != nullptr && step < inferred.steps.size()) {
+            stated = inferred.steps[step++] == ApplicationStep::Left ? *pair->left : *pair->right;
         } else {
             break;
         }
@@ -187,13 +189,25 @@ std::optional<InferredArguments> detail::generation::inferred_arguments(const Bo
                                                                         const kernel::Proposition& available,
                                                                         const kernel::Proposition& goal,
                                                                         std::string& reason) {
-    const kernel::Proposition* stated = &available;
     std::vector<kernel::Type> variables;
     InferredArguments inferred;
-    while (true) {
-        if (!variables.empty()) {
+    // SPEC: PROOFSRC-003, PROOFSRC-004. A conjunction offers either
+    // component, including either implication of an equivalence. There
+    // is deliberately no such projection for a disjunction. Bound the
+    // whole traversal, so alternatives share the same search budget.
+    std::size_t remaining = 256;
+    const auto visit = [&](auto&& self, const kernel::Proposition& current, unsigned depth) -> bool {
+        if (depth > kMaxReadDepth || remaining == 0)
+            return false;
+        --remaining;
+        if (variables.empty()) {
+            if (convertible(body.context, current, goal)) {
+                inferred.terms.clear();
+                return true;
+            }
+        } else if (current.node.index() == goal.node.index()) {
             Reading reading(body.context, variables.size());
-            reading.propositions(*stated, goal);
+            reading.propositions(current, goal);
             const bool decided = reading.decided();
             const auto found = std::move(reading).outermost_first();
             inferred.terms.clear();
@@ -207,9 +221,9 @@ std::optional<InferredArguments> detail::generation::inferred_arguments(const Bo
                 inferred.terms.push_back(*argument);
             }
             if (inferred.terms.size() == variables.size()) {
-                const kernel::Proposition conclusion = concluded(available, inferred.terms, inferred.premises);
+                const kernel::Proposition conclusion = concluded(available, inferred);
                 if (convertible(body.context, conclusion, goal))
-                    return inferred;
+                    return true;
                 reason = "at the arguments the goal decides it concludes " + kernel::describe(conclusion);
             } else {
                 const auto undecided =
@@ -220,21 +234,30 @@ std::optional<InferredArguments> detail::generation::inferred_arguments(const Bo
                 }
             }
         }
-        if (const auto* quantified = std::get_if<kernel::Forall>(&stated->node)) {
+        if (const auto* quantified = std::get_if<kernel::Forall>(&current.node)) {
             if (variables.size() == kMaxLeftOut)
-                return std::nullopt;
+                return false;
             variables.push_back(quantified->binder);
-            stated = &*quantified->body;
-        } else if (const auto* implication = std::get_if<kernel::Implies>(&stated->node)) {
-            ++inferred.premises;
-            stated = &*implication->conclusion;
-        } else if (const auto* owed = std::get_if<kernel::And>(&stated->node); body.partial && owed != nullptr) {
-            ++inferred.premises;
-            stated = &*owed->right;
-        } else {
-            return std::nullopt;
+            const bool found = self(self, *quantified->body, depth + 1);
+            variables.pop_back();
+            return found;
         }
-    }
+        const auto descend = [&](ApplicationStep step, const kernel::Proposition& subgoal) {
+            inferred.steps.push_back(step);
+            if (self(self, subgoal, depth + 1))
+                return true;
+            inferred.steps.pop_back();
+            return false;
+        };
+        if (const auto* implication = std::get_if<kernel::Implies>(&current.node))
+            return descend(ApplicationStep::Premise, *implication->conclusion);
+        if (const auto* pair = std::get_if<kernel::And>(&current.node))
+            return descend(ApplicationStep::Left, *pair->left) || descend(ApplicationStep::Right, *pair->right);
+        return false;
+    };
+    if (visit(visit, available, 0))
+        return inferred;
+    return std::nullopt;
 }
 
 } // namespace cppl::obligations

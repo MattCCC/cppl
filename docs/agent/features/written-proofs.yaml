@@ -53,6 +53,7 @@ tests:
   positive:
     - tests/fixtures/guarded_instantiation.cpp
     - tests/fixtures/statement_binders.cpp
+    - tests/fixtures/proposition_projections.cpp
     - tests/fixtures/quantified_propositions.cpp
   negative:
     - tests/negative/quantified_propositions.sh
@@ -62,6 +63,7 @@ tests:
   end_to_end:
     - tests/e2e/applied_proofs.sh
     - tests/e2e/converted_propositions.sh
+    - tests/e2e/disjunction.sh
     - tests/e2e/named_laws.sh
     - tests/e2e/applied_laws.sh
   unit:
@@ -71,6 +73,7 @@ tests:
 completion_requires:
   - Each specialization preserves all prior premises and checks argument type and definedness.
   - Statement binders are distinct from the anonymous binders in the goal.
+  - Application may use either conjunct and retains all premises leading to it. A disjunction requires both cases.
   - Every statement contributes checked evidence including unused local bindings.
   - Every omitted or refused premise leaves its claim unproven.
   - Proof declarations and their bodies erase without runtime symbols.

@@ -35,6 +35,7 @@
 
 namespace cppl::obligations {
 
+using detail::generation::ApplicationStep;
 using detail::generation::at_members;
 using detail::generation::Body;
 using detail::generation::Candidate;
@@ -44,6 +45,7 @@ using detail::generation::converted;
 using detail::generation::convertible;
 using detail::generation::established_here;
 using detail::generation::inferred_arguments;
+using detail::generation::InferredArguments;
 using detail::generation::instantiate_evidence;
 using detail::generation::Instantiation;
 using detail::generation::kConverted;
@@ -326,24 +328,24 @@ std::optional<kernel::ProofTerm> with_ranges(Body& body, const kernel::Propositi
 std::optional<kernel::ProofTerm> consume(Body& body, const vir::ProofStep& step, const std::string& name,
                                          const std::vector<vir::Expr>& arguments, Instantiation state,
                                          std::size_t premises, const kernel::Proposition& target,
-                                         const std::vector<kernel::Term>& inferred, diagnostics::Engine& engine) {
+                                         const InferredArguments& inferred, diagnostics::Engine& engine) {
     if (!certify_instantiation(body, state, step.location, name, engine)) {
         return std::nullopt;
     }
     std::vector<Candidate> candidates = premises > 0 ? candidates_of(body, arguments) : std::vector<Candidate>{};
-    for (const kernel::Term& term : inferred) {
+    for (const kernel::Term& term : inferred.terms) {
         if (const auto type = kernel::type_of(body.context, body.binders, term)) {
             candidates.push_back(Candidate{*type, term});
         }
     }
     std::size_t eliminated = 0;
     const auto instantiated = [&] {
-        while (eliminated < inferred.size()) {
+        while (eliminated < inferred.terms.size()) {
             const auto* quantified = std::get_if<kernel::Forall>(&state.proposition.node);
             if (quantified == nullptr) {
                 return;
             }
-            const kernel::Term& argument = inferred[eliminated++];
+            const kernel::Term& argument = inferred.terms[eliminated++];
             kernel::Proposition stated = kernel::instantiate(*quantified->body, argument);
             state.term =
                 kernel::ProofTerm::forall_elimination(std::move(state.proposition), std::move(state.term), argument);
@@ -351,19 +353,29 @@ std::optional<kernel::ProofTerm> consume(Body& body, const vir::ProofStep& step,
         }
     };
     instantiated();
-    const std::size_t count = premises;
-    for (; premises > 0; --premises) {
-        if (const auto* owed = std::get_if<kernel::And>(&state.proposition.node)) {
-            kernel::Proposition stated = *owed->right;
+    const std::size_t count =
+        inferred.steps.empty() ? premises
+                               : static_cast<std::size_t>(std::ranges::count(inferred.steps, ApplicationStep::Premise));
+    std::size_t ordinal = 0;
+    const std::size_t steps = inferred.steps.empty() ? premises : inferred.steps.size();
+    for (std::size_t index = 0; index < steps; ++index) {
+        if (const auto* pair = std::get_if<kernel::And>(&state.proposition.node)) {
+            // A direct reading takes the right side after the definedness
+            // condition. An inferred application records each projection.
+            const bool right = inferred.steps.empty() || inferred.steps[index] == ApplicationStep::Right;
+            kernel::Proposition stated = right ? *pair->right : *pair->left;
             state.term =
-                kernel::ProofTerm::conjunction_elimination(std::move(state.proposition), std::move(state.term), true);
+                kernel::ProofTerm::conjunction_elimination(std::move(state.proposition), std::move(state.term), right);
             state.proposition = std::move(stated);
             instantiated();
             continue;
         }
-        const auto& implication = std::get<kernel::Implies>(state.proposition.node);
-        const kernel::Proposition premise = *implication.premise;
-        kernel::Proposition conclusion = *implication.conclusion;
+        const auto* implication = std::get_if<kernel::Implies>(&state.proposition.node);
+        if (!implication)
+            return std::nullopt;
+        ++ordinal;
+        const kernel::Proposition premise = *implication->premise;
+        kernel::Proposition conclusion = *implication->conclusion;
 
         const auto states_premise = [&premise](const auto& assumption) {
             return assumption.second == premise;
@@ -385,7 +397,7 @@ std::optional<kernel::ProofTerm> consume(Body& body, const vir::ProofStep& step,
             }
         } else {
             if (body.watched.trace != nullptr && count > 1) {
-                body.watched.branch = "premise " + std::to_string(count - premises + 1) + " of '" + name + "'";
+                body.watched.branch = "premise " + std::to_string(ordinal) + " of '" + name + "'";
             }
             discharged = prove(body, premise, engine);
         }
@@ -433,7 +445,7 @@ std::optional<std::optional<kernel::ProofTerm>> use_in_range(Body& body, const v
         }
         const std::vector<Candidate> candidates = candidates_of(body, arguments);
         std::optional<std::size_t> premises;
-        std::vector<kernel::Term> inferred;
+        InferredArguments inferred;
         const auto reading = [&](const kernel::Proposition& target) -> std::optional<Instantiation> {
             auto found = at_members(body, candidates, *state, [&](const kernel::Proposition& stated) {
                 std::string unstated;
@@ -447,8 +459,8 @@ std::optional<std::optional<kernel::ProofTerm>> use_in_range(Body& body, const v
             if (!read.has_value()) {
                 return std::nullopt;
             }
-            premises = read->premises;
-            inferred = std::move(read->terms);
+            premises = read->steps.size();
+            inferred = std::move(*read);
             return state;
         };
         const kernel::Proposition* target = opened.conclusion;
