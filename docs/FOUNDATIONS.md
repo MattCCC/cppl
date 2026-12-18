@@ -3442,6 +3442,30 @@ This is an end-to-end correspondence property.
 
 The logical calculus alone does not prove the implementation's erasure correct.
 
+For ERASE-005 the input to the mathematical erasure function is a
+preprocessed unit with contextual syntax resolved. Its ordinary C++ parts
+retain their bytes. Proof terms have no operational rule that can read or
+write runtime state. Their textual positions still advance the column and
+line, and a directive at such a position retains its effect. A path claim
+retains its semicolon. A runtime declaration contributes its specified C++
+representation in its original scope, including a predicate test when the
+source calls for one.
+
+Let `C` relate a complete ordered list of named C++ units to possible
+observations under a fixed target and environment. The source interpretation
+reads the units with the rules above. The target interpretation reads only
+the output of erasure. In [ErasureSemantics.v](../formal/rocq/ErasureSemantics.v),
+`language_erasure` proves that both readings reach the same state for any
+byte consumer. Buffering every byte gives `runtime_erasure` for every
+relation `C`. This includes observations involving multiple units,
+nondeterministic choices, lifetimes, unwinding and infinite traces. There
+is no bound on execution or restriction to successful returns.
+
+The theorem is parametric in ordinary C++ semantics. Applying it to a build
+also requires that the contextual syntax describes the source and that the
+toolchain uses the checked inputs. [KERNEL.md](KERNEL.md) gives the link to
+the replay check and [TRUST.md](TRUST.md) identifies the external premises.
+
 ---
 
 # 116. Erasure of proof evidence

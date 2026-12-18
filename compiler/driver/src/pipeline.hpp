@@ -169,6 +169,8 @@ struct PipelineOutcome {
     // The runtime program's scratch path, when one was produced (has_cppl
     // and not failed before erasure). Empty otherwise.
     std::string runtime_path;
+    // Frozen at recognition, before either projection exists.
+    std::string erasure_source;
     // Independent runtime parse for paired formal captures only.
     std::unique_ptr<clangbridge::TranslationUnit> erased_ast;
     // Content identity of the checked erased bytes, not of the source path.

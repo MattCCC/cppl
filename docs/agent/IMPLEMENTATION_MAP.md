@@ -1777,6 +1777,20 @@ not evidence                  no verdict rests on a program until a checked
                               certificate does (MSP-055)
 ```
 
+## erasure
+
+For `ERASE-*`, `ERASEMATRIX-*` and `IRRELEVANCE-*`, use the contextual
+syntax and the ordinary C++ semantics fixed by the frontend and Clang.
+
+| Component | Responsibility |
+| --- | --- |
+| `compiler/frontend/src/projection.cpp` | Select proof spans and lower runtime declarations while retaining layout and directives. |
+| `compiler/erasure/src/erase.cpp` | Check the selected text and the canonical replacements before emission. |
+| `compiler/driver/src/erasure_source.cpp` and `erasure_record.cpp` | Record source syntax before projection and the selected runtime text after checking. |
+| `formal/rocq/ErasureSource.v` | Check coverage of annotations, declaration recipes and validator ownership against that syntax. |
+| `formal/rocq/ErasureLayout.v` and `ErasureSemantics.v` | Prove equality of the source reading and erasure for an ordered program and connect it to accepted replay records. |
+| `tools/formal/replay-build.sh` | Require both records and the exact checker result for every planned unit. |
+
 ## kernel-mechanization
 
 The mechanized model of the kernel, its reference checker and the native
@@ -1801,10 +1815,12 @@ replay adapter          tools/cppl-coq-replay/            canonical evidence to 
 observation             compiler/automation/src/          opt-in record of each candidate's
                         replay_capture.cpp                final judgment (CPPL_BUILD_COQ_REPLAY)
 evidence inventory      compiler/driver/src/evidence_io.cpp,  claim inventory against the
-(M6)                    compiler/artifact/include/cppl/   canonical document; manifest v4
+(M6)                    compiler/artifact/include/cppl/   canonical document; manifest v5
                         artifact/replay_inventory.hpp
-erasure replay (M6)     compiler/driver/src/erasure_record.cpp,  capture source token intervals,
-                        formal/rocq/ErasureUnit.v         reconstruct replacements and compare bytes
+erasure replay (M6)     compiler/driver/src/erasure_source.cpp,  freeze contextual syntax before projection
+                        compiler/driver/src/erasure_record.cpp,  read back the selected file
+                        formal/rocq/ErasureSource.v,      match syntax and reconstructed replacements
+                        formal/rocq/ErasureSemantics.v    prove whole-program observational equivalence
 build-plan replay       tools/formal/replay-build.sh      capture and verify of a trusted plan
 coverage accounting     compiler/obligations/src/         structural accounting over VIR and
                         coverage*.hpp                     the contract graph; checks no proof

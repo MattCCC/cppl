@@ -202,15 +202,21 @@ let run mode data =
 
 let () =
   let erasure = Array.length Sys.argv = 4 && Sys.argv.(1) = "--erasure" in
+  let program = Array.length Sys.argv = 5 && Sys.argv.(1) = "--erasure-program" in
   let paired = Array.length Sys.argv = 4 && Sys.argv.(1) = "--certify-erasure" in
-  if not (erasure || paired) && Array.length Sys.argv <> 3 then (
-    prerr_endline "usage: cppl-refinement-checker (--observe|--certify-scalar|--goals|--emit-rocq|--rocq-scalar) <wire-file> | --erasure <wire-file> <source-path> | --certify-erasure <certificate> <erased-execution>"; exit 2);
+  if not (erasure || program || paired) && Array.length Sys.argv <> 3 then (
+    prerr_endline "usage: cppl-refinement-checker (--observe|--certify-scalar|--goals|--emit-rocq|--rocq-scalar) <wire-file> | --erasure <wire-file> <source-path> | --erasure-program <wire-file> <source-path> <source-syntax> | --certify-erasure <certificate> <erased-execution>"; exit 2);
   try
     let data = parse (read_file Sys.argv.(2)) in
     let result =
       if erasure then (
         if not (ErasureUnit.check_unit (characters Sys.argv.(3)) data) then refuse "erasure refused";
         "ERASURE-MATCH\n")
+      else if program then (
+        let source = parse (read_file Sys.argv.(4)) in
+        if not (ErasureSource.check_program (characters Sys.argv.(3)) source data) then
+          refuse "source erasure refused";
+        "ERASURE-CERTIFIED\n")
       else if paired then (
         let runtime = parse (read_file Sys.argv.(3)) in
         let n,f = require_some "erased execution refused"

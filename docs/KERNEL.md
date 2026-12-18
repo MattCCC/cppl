@@ -1637,6 +1637,36 @@ while leaving C++ expressions inside balanced groups opaque. Build replay
 also reconstructs replacements and accounts for the bytes between field
 tokens, including the delimiters of refinement declarations.
 
+**Whole-program erasure (ERASE-005).** `ErasureSource.v` reads a separate
+observation of contextual syntax, frozen before projection. It distinguishes
+proof annotations from runtime declarations. A claim includes its semicolon.
+A validation names its resolved alias. The declaration records whether that
+alias has runtime users. `matching_source` checks the same preprocessed
+bytes, ordered directives, coverage of nonempty proof regions in both
+directions and a one-to-one ordered correspondence of runtime declarations
+to recipes. Zero-length contract spans cover no byte.
+
+`ErasureLayout.v` reads ordinary regions and syntax nodes in order without
+consulting the eraser's mask. `syntax_layout` proves by induction that this
+reading agrees with masking the full input when nodes are ordered and
+disjoint (`ordered_syntax`). Successful source decoding establishes that
+condition. In `ErasureSemantics.v`, `source_input` consumes the resulting
+regions and interprets each runtime declaration at its site.
+`interpret_splice` proves agreement with splicing in the replacements,
+including after changes in length. `language_erasure` combines these results
+for every byte consumer. `runtime_erasure` lifts the equality to every
+ordinary C++ observation of an ordered program with ordered syntax,
+independently of capture or transport limits.
+
+The extracted `ErasureSource.check_program` also checks the actual unit
+record. `declaration_input` relates each reconstructed lowering to the
+source meaning, including the condition for emitting a validator.
+`erasure_correct` derives equality of the mathematical erasure and the
+observed runtime file. `observable_erasure` transfers both directions of
+the observation relation to the named units that passed replay. Ordinary
+C++ semantics can examine the entire list before producing any result.
+[TRUST.md](TRUST.md) describes the source and native toolchain boundaries.
+
 **Execution after erasure (ERASE-005).** `ErasedExecution.v` takes the scalar
 certificate and a second observation of the emitted program. Success of
 `certify_erasure` implies the same scalar certificate counts and acceptance

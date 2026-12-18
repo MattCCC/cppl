@@ -3443,23 +3443,38 @@ attacker controlling both the receipt and bundle can replace both. No signature
 or attestation is implied. Explicit `TRUSTED` and `RELATIVE` statuses retain
 their meaning, including in a successful build report.
 
-Manifest v4 adds the per-unit `evidence.erasure` observation. The extracted
-`ErasureUnit.check_unit` checks the path, reconstructs the canonical alias,
-validator, indexed carrier and empty statement replacements from source
-token intervals, and compares the complete projection. Plain units supply
+Manifest v5 binds the pre-projection `evidence.source` and the per-unit
+`evidence.erasure` observation. The first records contextual syntax before
+the projector can choose a mask or generate a replacement. The extracted
+`ErasureSource.check_program` requires agreement of the two observations
+on the input, directive locations, every annotated region and every
+runtime-bearing construct. Its unit check establishes the path, reconstructs
+the canonical alias, validator, indexed carrier and empty statement
+replacements from source token intervals and compares the complete
+projection. Plain units supply
 the preprocessed text for both sides. For C++L units the recorder reads the
 selected runtime file back and compares its digest with the compiler's.
 Rocq checks the outer syntax and boundaries of proposed proof spans,
 including the pairing of an inline proof with a Law. It checks the source
-spelling of a split and the gaps between recorded lowering tokens. The
-recorder, preprocessing, directive and token provenance, completeness of
-span selection, contextual C++ name resolution, the binding to the file
-Clang consumes and object generation remain trusted. In particular, a
-spelling such as `ghost` can be an ordinary C++ name.
-The additional replay boundary includes the recording code, the extracted
-checker transport and the wrapper's exact result check. This adds no kernel
-rule, axiom or trusted Law. `ERASURE-MATCH` cannot discharge a claim or
-promote a runtime validation to a proof.
+spelling of a split and the gaps between recorded lowering tokens.
+
+The source of contextual roles is still the frontend (TCB-SOURCE-002).
+Both observations use its lexer and recognizer. An incorrect classification
+shared by both, such as treating an ordinary name as a ghost, remains a
+source correspondence error. The completeness check is relative to the
+recorded source syntax. It catches an omission or addition by the eraser.
+Trusted boundaries include faithful recording, preprocessing, ghost
+admissibility, template instantiation and lookup, directive and token
+provenance, the binding to Clang's actual input and native compilation.
+The proof uses the same ordinary C++ semantics on both sides. It does
+not verify Clang, prove absence of undefined behavior or validate the
+analysis AST for arbitrary C++.
+
+The replay boundary includes the new source recorder, the extracted
+checker transport and the wrapper's exact result check. There is no new
+kernel rule, axiom or trusted Law. Neither `ERASURE-CERTIFIED` nor the
+standalone byte check's `ERASURE-MATCH` can discharge a claim or promote
+a runtime validation to a proof.
 
 The optional `--certify-erasure` result additionally relies on the driver's
 selection of declarations by physical offset, the separate Clang parse of
@@ -3468,14 +3483,16 @@ The checker compares the target, exported ABI, scalar bodies and calls
 against the certified unit. Its theorem concerns the two recorded scalar
 executions. It cannot establish that the captures came from those bytes,
 or that native code implements Clang's semantics. The ordinary build
-protocol continues to require `ERASURE-MATCH`. The additional parse grants
-no authority to accept evidence or change a verification status.
+protocol requires `ERASURE-CERTIFIED` independently of scalar capture.
+The additional parse grants no authority to accept evidence or change a
+verification status.
 
 TCB-RECHECK-004 still applies. Plan completeness and generation of every
-required source obligation are assumptions. The byte theorem in
-[KERNEL.md](KERNEL.md) covers the classified input. Source correspondence,
-runtime behavior of arbitrary C++, ABI implementation and resource safety
-remain separate obligations.
+required source obligation are assumptions. The erasure theorem in
+[KERNEL.md](KERNEL.md) covers the classified input for any fixed C++
+observation relation. Source correspondence, the native implementation
+of that relation, ABI implementation and resource safety remain separate
+obligations.
 
 - **Model and version (TCB-META-001).** `formal/rocq` states the core `cppl-core-0.17.0`. `tests/architecture/formal_model.sh` fails if the kernel's core version, or its number of term formers, integer primitives, float primitives, float lemma rows, integer lemma rows or evidence formers, differs from the model's.
 - **Proof assistant (TCB-META-003).** Rocq 9.3.0 with Stdlib 9.2.0 is the configured toolchain (see `CI.md`). Every audited theorem must be reported by `Print Assumptions` as closed under the global context: it rests on the prover's kernel and on no axiom, and no proof in the model is admitted (`tools/formal/check.sh` fails otherwise). Historical Coq 8.18.0 results are not evidence of a successful Rocq audit.

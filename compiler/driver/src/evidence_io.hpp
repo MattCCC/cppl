@@ -4,6 +4,7 @@
 #include "cppl/clang/bridge.hpp"
 #include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/syntax.hpp"
+#include "cppl/frontend/token.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
@@ -36,6 +37,8 @@ struct PipelineOutcome;
 // An internal opt-in build capture, separate from the proof serializer.
 [[nodiscard]] bool replay_inventory_requested();
 [[nodiscard]] bool replay_erasure_requested();
+[[nodiscard]] std::string capture_erasure_source(const std::string& path, const frontend::TokenStream& stream,
+                                                 const frontend::Syntax& syntax);
 [[nodiscard]] bool capture_erased_ast(clangbridge::ParseRequest parse, const frontend::Projection& projection,
                                       const frontend::Syntax& syntax, PipelineOutcome& outcome);
 [[nodiscard]] bool record_erasure(const PipelineRequest& request, const PipelineOutcome& outcome);

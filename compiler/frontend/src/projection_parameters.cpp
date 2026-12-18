@@ -176,3 +176,19 @@ std::string bound_value_name(const FormulaContext& context) {
 }
 
 } // namespace cppl::frontend::detail
+
+namespace cppl::frontend {
+
+std::vector<source::ByteSpan> dependent_type_spans(const TokenStream& stream, const Syntax& syntax) {
+    std::vector<source::ByteSpan> spans;
+    const detail::FormulaContext context{false, &syntax, "__cppl_", {}};
+    for (const auto& function : syntax.verified_functions) {
+        for (const auto& parameter : detail::dependent_parameters(stream, function.parameters, context, true))
+            spans.push_back(parameter.type_span);
+        if (const auto result = detail::dependent_result(stream, function, context))
+            spans.push_back(result->type_span);
+    }
+    return spans;
+}
+
+} // namespace cppl::frontend

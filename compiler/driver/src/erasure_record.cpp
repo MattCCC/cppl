@@ -152,7 +152,7 @@ bool capture_erased_ast(clangbridge::ParseRequest parse, const frontend::Project
 }
 
 bool record_erasure(const PipelineRequest& request, const PipelineOutcome& outcome) {
-    if (!outcome.tokens || !outcome.syntax)
+    if (!outcome.tokens || !outcome.syntax || outcome.erasure_source.empty())
         return false;
     // A plain unit has an identity projection. For a projected unit read
     // back the file selected for Clang and bind it to the checked bytes.
@@ -176,7 +176,8 @@ bool record_erasure(const PipelineRequest& request, const PipelineOutcome& outco
                                          outcome.erased_ast.get()))
         return false;
     wire << '\n';
-    return wire && write_scratch_file(request.emit.evidence + ".erasure", std::move(wire).str());
+    return wire && write_scratch_file(request.emit.evidence + ".source", outcome.erasure_source) &&
+           write_scratch_file(request.emit.evidence + ".erasure", std::move(wire).str());
 }
 
 } // namespace cppl::driver::detail

@@ -312,8 +312,10 @@ void withdraw_evidence(const std::string& path) {
     std::filesystem::remove(path, ignored);
     if (replay_inventory_requested())
         std::filesystem::remove(path + ".inventory", ignored);
-    if (replay_erasure_requested())
+    if (replay_erasure_requested()) {
         std::filesystem::remove(path + ".erasure", ignored);
+        std::filesystem::remove(path + ".source", ignored);
+    }
 }
 
 } // namespace cppl::driver::detail
