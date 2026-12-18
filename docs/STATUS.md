@@ -916,7 +916,7 @@ The project should not claim broad language implementation before the proof sema
 | definitional equality         | `PROTOTYPE`   |
 | propositional equality        | `PROTOTYPE`   |
 | normalization                 | `PROTOTYPE`   |
-| `induction`                   | `PARTIAL`     |
+| `induction`                   | `IMPLEMENTED` |
 | well-founded recursion        | `IMPLEMENTED` |
 | termination checking          | `IMPLEMENTED` |
 | `expects` on functions        | `PROTOTYPE`   |
@@ -985,7 +985,7 @@ refusal, edge-table, generated-derivation and mutation tests.
 | Disjunction introduction/elimination | `PROTOTYPE`   |
 | Falsity elimination                  | `PROTOTYPE`   |
 | Existential introduction/elimination | `IMPLEMENTED` |
-| Induction checking                   | `PARTIAL`     |
+| Induction checking                   | `IMPLEMENTED` |
 | Dedicated refinement kernel rules    | `NOT PLANNED` |
 | Normalization engine                 | `PROTOTYPE`   |
 | Kernel termination checker (recursive kernel definitions) | `NOT STARTED` |
@@ -2793,10 +2793,10 @@ RFC 0005).
 | Case splits on a runtime path               | `IMPLEMENTED` |
 | Case facts invalidated with their version   | `IMPLEMENTED` |
 | Impossible cases (`omit ... by ...`)        | `PROTOTYPE`   |
-| `induction` with explicit arms / short form | `PARTIAL`     |
-| Machine-integer induction principles        | `PARTIAL`     |
+| `induction` with explicit arms / short form | `IMPLEMENTED` |
+| Machine-integer induction principles        | `IMPLEMENTED` |
 | Pointer-structure induction (premised)      | `SPECIFIED`   |
-| Mathematical-natural induction              | `PROTOTYPE`   |
+| Mathematical-natural induction              | `IMPLEMENTED` |
 | Mathematical integers `@Z` and `@N`         | `IMPLEMENTED` |
 | `@Seq` `@Set` `@Map` domains                | `PARTIAL`     |
 | Machine-to-domain conversions               | `IMPLEMENTED` |
@@ -2825,13 +2825,18 @@ enumeration, a refinement, a pointer and a class have no principle and are refus
 (INDUCT-004), and the specification defines none over pointer structures and
 collections.
 
-Induction over a parameter or binder of `@N` (INDUCT-001, RFC 0036) is `PROTOTYPE`
-(implemented, awaiting exhaustive validation; core/kernel 0.15.0 and 0.17.0). Both
-forms are accepted. The kernel finds the nonnegative guard of the selected binder,
+Both forms also work over a parameter or binder of `@N` (INDUCT-001, RFC 0036,
+core/kernel 0.17.0). The kernel finds the nonnegative guard of the selected binder,
 under later binders and premises too, recovers the claim from it and states `P(0)`
 and the step at a nonnegative `n`, with no upper bound since the addition is exact.
 Automation tries induction over unsigned and natural quantifiers where nothing else
-proves a goal; the kernel checks both cases as it checks written ones.
+proves a goal. The kernel checks both cases as it checks written ones.
+`kernel_induction_test` rejects a misplaced guard and one for the wrong binder.
+`e2e_induction` uses the predecessor to instantiate a quantified premise and
+checks erasure in C++17, C++20 and C++23. `negative_induction` rejects the same
+proof without its step, a supposed machine upper bound on the predecessor and
+induction on `@Z`. The short form with another parameter in scope is covered
+by `e2e_integer_domains`.
 
 The mathematical integers `@Z` and `@N` (RFC 0026, `SPEC.md` 19.1, CXXTYPE-004
 to CXXTYPE-008 and CXXTYPE-011 to CXXTYPE-014) are written in Law and proof
