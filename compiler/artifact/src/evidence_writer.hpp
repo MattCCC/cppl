@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
@@ -28,7 +29,7 @@ using Numbers = std::map<std::uint32_t, std::uint32_t>;
 class Writer {
   public:
     std::string text;
-    // When set, receives the callee of every call written, each once in the
+    // When set, suppress text generation and collect the callee of every call written, each once in the
     // order first called, so the definitions a form depends on are found by the
     // same walk that writes every former.
     std::vector<std::uint32_t>* callees = nullptr;
@@ -51,26 +52,41 @@ class Writer {
     }
 
     void open(std::string_view tag) {
+        if (callees != nullptr) {
+            return;
+        }
         separate();
         text += '(';
         text += tag;
     }
 
     void close() {
+        if (callees != nullptr) {
+            return;
+        }
         text += ')';
     }
 
     void line() {
+        if (callees != nullptr) {
+            return;
+        }
         text += '\n';
         line_start_ = true;
     }
 
     void symbol(std::string_view name) {
+        if (callees != nullptr) {
+            return;
+        }
         separate();
         text += name;
     }
 
     void number(kernel::Wide value) {
+        if (callees != nullptr) {
+            return;
+        }
         separate();
         auto magnitude = static_cast<kernel::WideUnsigned>(value);
         if (value < 0) {
@@ -86,6 +102,9 @@ class Writer {
     }
 
     void string(std::string_view value) {
+        if (callees != nullptr) {
+            return;
+        }
         number(static_cast<kernel::Wide>(value.size()));
         text += ':';
         text += value;
@@ -439,8 +458,20 @@ class Writer {
     }
 };
 
-// The text of `document`, each definition and call of it numbered by `numbers`,
-// or by its own number where there are none.
-[[nodiscard]] std::string document_text(const EvidenceDocument& document, const Numbers* numbers);
+struct ObligationView {
+    std::string_view id;
+    std::string_view origin;
+    std::string_view subject;
+    const EvidenceLocation& location;
+    std::string_view strategy;
+    const kernel::Proposition& goal;
+    const std::vector<EvidencePremise>& premises;
+    const kernel::ProofTerm* proof;
+};
+
+// The same canonical writer can borrow an ordered closure and its goal.
+// No proof tree or definition body is copied just to serialize a question.
+[[nodiscard]] std::string portable_document(const std::vector<const kernel::Definition*>& definitions,
+                                            const Numbers& numbers, const ObligationView& obligation);
 
 } // namespace cppl::artifact::detail

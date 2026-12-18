@@ -35,9 +35,8 @@ std::optional<std::vector<kernel::Definition>> search_dependencies(const kernel:
 
 std::optional<source::Digest> search_key(const SearchIdentity& identity, const kernel::Context& context,
                                          const kernel::Proposition& goal) {
-    const std::optional<std::string> question = portable_question(context, goal);
-    const std::optional<std::vector<kernel::Definition>> called = portable_dependencies(context, goal, nullptr);
-    if (!question.has_value() || !called.has_value()) {
+    const auto question = search_question(context, goal);
+    if (!question.has_value()) {
         return std::nullopt;
     }
     // The definitions by their own numbers. The kernel orders terms by the
@@ -45,8 +44,8 @@ std::optional<source::Digest> search_key(const SearchIdentity& identity, const k
     // units that admit the same definitions in another order each may find
     // another proof. Only the order reaches the search, never the numbers.
     std::map<std::uint32_t, std::uint64_t> admitted;
-    for (std::size_t index = 0; index < called->size(); ++index) {
-        admitted.emplace((*called)[index].id.value, index);
+    for (std::size_t index = 0; index < question->definitions.size(); ++index) {
+        admitted.emplace(question->definitions[index], index);
     }
     // Every field is length-prefixed or of fixed width, so no two questions
     // are hashed as the same bytes.
@@ -58,7 +57,7 @@ std::optional<source::Digest> search_key(const SearchIdentity& identity, const k
     hasher.update(identity.verifier.bytes.data(), identity.verifier.bytes.size());
     hasher.update_field(kernel::kKernelVersion);
     hasher.update_field(kernel::kFormalCoreVersion);
-    hasher.update_field(*question);
+    hasher.update_field(question->text);
     hasher.update_u64(admitted.size());
     for (const auto& [number, index] : admitted) {
         hasher.update_u64(index);
@@ -66,15 +65,27 @@ std::optional<source::Digest> search_key(const SearchIdentity& identity, const k
     return hasher.finish();
 }
 
-std::optional<std::string> write_search_entry(const SearchIdentity& identity, const kernel::Context& context,
-                                              const kernel::Proposition& goal, const SearchAnswer& answer) {
+std::optional<SearchEntry> make_search_entry(const SearchIdentity& identity, const kernel::Context& context,
+                                             const kernel::Proposition& goal, const kernel::ProofTerm& proof,
+                                             std::string_view strategy) {
     const std::optional<source::Digest> key = search_key(identity, context, goal);
     if (!key.has_value()) {
         return std::nullopt;
     }
-    return write_portable(
-        context, goal,
-        PortableEvidence{key->to_hex(), std::string(kSearchOrigin), {}, {}, answer.strategy, answer.proof});
+    auto text = write_portable_answer(context, goal, key->to_hex(), kSearchOrigin, strategy, proof);
+    if (!text) {
+        return std::nullopt;
+    }
+    return SearchEntry{*key, std::move(*text)};
+}
+
+std::optional<std::string> write_search_entry(const SearchIdentity& identity, const kernel::Context& context,
+                                              const kernel::Proposition& goal, const SearchAnswer& answer) {
+    auto entry = make_search_entry(identity, context, goal, answer.proof, answer.strategy);
+    if (!entry) {
+        return std::nullopt;
+    }
+    return std::move(entry->text);
 }
 
 std::expected<SearchAnswer, std::string> read_search_entry(std::string_view text, const SearchIdentity& identity,
@@ -85,18 +96,16 @@ std::expected<SearchAnswer, std::string> read_search_entry(std::string_view text
     if (!evidence.has_value()) {
         return std::unexpected("the entry is refused: " + evidence.error());
     }
-    SearchAnswer answer{std::move(evidence->proof), std::move(evidence->strategy)};
-    // And it is an entry only if writing it again for this compiler's search
-    // gives the same text: its key, what it says it is, and no premise.
-    const std::optional<std::string> expected = write_search_entry(identity, context, goal, answer);
-    if (!expected.has_value()) {
-        return std::unexpected(std::string("the entry's proof depends on a definition this compile does not have"));
-    }
-    if (*expected != text) {
+    // read_portable already rewrote and compared the entire document.
+    // Match every field fixed by make_search_entry against this search.
+    // Only the strategy and proof are supplied by the answer.
+    const auto key = search_key(identity, context, goal);
+    if (!key || evidence->id != key->to_hex() || evidence->origin != kSearchOrigin || !evidence->subject.empty() ||
+        !evidence->premises.empty()) {
         return std::unexpected(std::string("the entry was not written for this search: its goal, a definition it "
                                            "depends on, or the compiler, kernel or core that wrote it differs"));
     }
-    return answer;
+    return SearchAnswer{std::move(evidence->proof), std::move(evidence->strategy)};
 }
 
 } // namespace cppl::artifact

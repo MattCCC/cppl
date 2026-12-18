@@ -5,7 +5,6 @@
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
-#include "cppl/kernel/version.hpp"
 #include "evidence_reader.hpp"
 #include "evidence_writer.hpp"
 
@@ -98,7 +97,9 @@ class Reached {
 std::optional<Reached> reach(const kernel::Context& context, const kernel::Proposition& goal,
                              const std::vector<EvidencePremise>& premises, const kernel::ProofTerm* proof) {
     Reached reached(context);
-    if (!reached.add(called_definitions(goal, nullptr))) {
+    // With no premises, the evidence writer visits the goal before its
+    // proof. Their joint walk already has the required order.
+    if (!reached.add(called_definitions(goal, premises.empty() ? proof : nullptr))) {
         return std::nullopt;
     }
     for (const EvidencePremise& premise : premises) {
@@ -106,32 +107,31 @@ std::optional<Reached> reach(const kernel::Context& context, const kernel::Propo
             return std::nullopt;
         }
     }
-    if (proof != nullptr && !reached.add(called_definitions(goal, proof))) {
+    if (proof != nullptr && !premises.empty() && !reached.add(called_definitions(goal, proof))) {
         return std::nullopt;
     }
     return reached;
 }
 
-std::string document_of(const Reached& reached, const kernel::Proposition& goal, const PortableEvidence* evidence) {
-    EvidenceDocument document;
-    document.kernel = std::string(kernel::kKernelVersion);
-    document.core = std::string(kernel::kFormalCoreVersion);
-    document.definitions.reserve(reached.order().size());
-    for (const kernel::Definition* definition : reached.order()) {
-        document.definitions.push_back(*definition);
+std::string question_of(const Reached& reached, const kernel::Proposition& goal) {
+    return detail::portable_document(reached.order(), reached.numbers(), {{}, {}, {}, {}, {}, goal, {}, nullptr});
+}
+
+std::optional<std::string> portable_text(const kernel::Context& context, const detail::ObligationView& entry) {
+    const auto reached = reach(context, entry.goal, entry.premises, entry.proof);
+    if (!reached) {
+        return std::nullopt;
     }
-    EvidenceObligation recorded;
-    recorded.goal = goal;
-    if (evidence != nullptr) {
-        recorded.id = evidence->id;
-        recorded.origin = evidence->origin;
-        recorded.subject = evidence->subject;
-        recorded.strategy = evidence->strategy;
-        recorded.premises = evidence->premises;
-        recorded.proof = evidence->proof;
+    return detail::portable_document(reached->order(), reached->numbers(), entry);
+}
+
+std::optional<std::string> checked_text(const kernel::Context& context, const detail::ObligationView& entry) {
+    auto text = portable_text(context, entry);
+    // A text past a bound of the format could only ever be refused.
+    if (!text || !read_evidence(*text).has_value()) {
+        return std::nullopt;
     }
-    document.obligations.push_back(std::move(recorded));
-    return detail::document_text(document, &reached.numbers());
+    return text;
 }
 
 // A form alone, read back from the text the writer gives it.
@@ -222,34 +222,53 @@ std::optional<std::vector<kernel::Definition>> portable_dependencies(const kerne
 
 std::optional<std::string> portable_question(const kernel::Context& context, const kernel::Proposition& goal) {
     const std::optional<Reached> reached = reach(context, goal, {}, nullptr);
-    return reached.has_value() ? std::optional(document_of(*reached, goal, nullptr)) : std::nullopt;
+    return reached.has_value() ? std::optional(question_of(*reached, goal)) : std::nullopt;
+}
+
+std::optional<SearchQuestion> search_question(const kernel::Context& context, const kernel::Proposition& goal) {
+    const auto reached = reach(context, goal, {}, nullptr);
+    if (!reached) {
+        return std::nullopt;
+    }
+    SearchQuestion question{question_of(*reached, goal), {}};
+    question.definitions.reserve(reached->order().size());
+    for (const auto* definition : reached->order()) {
+        question.definitions.push_back(definition->id.value);
+    }
+    return question;
 }
 
 std::optional<std::string> write_portable(const kernel::Context& context, const kernel::Proposition& goal,
                                           const PortableEvidence& evidence) {
-    const std::optional<Reached> reached = reach(context, goal, evidence.premises, &evidence.proof);
-    if (!reached.has_value()) {
-        return std::nullopt;
-    }
-    std::string text = document_of(*reached, goal, &evidence);
-    // A text no reader accepts, past a bound of the format, is not written: it
-    // could only ever be refused.
-    if (!read_evidence(text).has_value()) {
-        return std::nullopt;
-    }
-    return text;
+    return checked_text(context, {evidence.id,
+                                  evidence.origin,
+                                  evidence.subject,
+                                  {},
+                                  evidence.strategy,
+                                  goal,
+                                  evidence.premises,
+                                  &evidence.proof});
+}
+
+std::optional<std::string> write_portable_answer(const kernel::Context& context, const kernel::Proposition& goal,
+                                                 std::string_view id, std::string_view origin,
+                                                 std::string_view strategy, const kernel::ProofTerm& proof) {
+    return checked_text(context, {id, origin, {}, {}, strategy, goal, {}, &proof});
 }
 
 std::expected<PortableEvidence, std::string> read_portable(std::string_view text, const kernel::Context& context,
                                                            const kernel::Proposition& goal) {
-    const std::expected<EvidenceDocument, std::string> document = read_evidence(text);
+    std::expected<EvidenceDocument, std::string> document = read_evidence(text);
     if (!document.has_value()) {
         return std::unexpected("it is not proof evidence this compiler reads: " + document.error());
     }
-    if (document->obligations.size() != 1 || !document->obligations.front().proof.has_value()) {
+    if (document->obligations.size() != 1) {
         return std::unexpected(std::string("it does not record exactly one proof"));
     }
-    const EvidenceObligation& recorded = document->obligations.front();
+    EvidenceObligation& recorded = document->obligations.front();
+    if (!recorded.proof.has_value()) {
+        return std::unexpected(std::string("it does not record exactly one proof"));
+    }
 
     // The definitions the goal depends on are numbered alike in the text and
     // here when it is this goal's; that they are the same definitions is
@@ -265,6 +284,7 @@ std::expected<PortableEvidence, std::string> read_portable(std::string_view text
         return std::unexpected(std::string(differs));
     }
     Numbers here;
+    bool unchanged = true;
     for (std::size_t index = 0; index < document->definitions.size(); ++index) {
         const kernel::Definition& definition = document->definitions[index];
         if (definition.id.value != index) {
@@ -276,10 +296,14 @@ std::expected<PortableEvidence, std::string> read_portable(std::string_view text
             return std::unexpected("its proof depends on definition '" + definition.name +
                                    "', which this compile does not have as it was");
         }
+        unchanged = unchanged && definition.id == own->id;
         here.emplace(definition.id.value, own->id.value);
     }
 
-    std::optional<kernel::ProofTerm> proof = renumbered(*recorded.proof, here);
+    // With identical numbers the bounded reader already produced the local
+    // proof. An unrecorded callee still fails the full comparison below:
+    // it either has no definition here or adds one to the rewritten text.
+    std::optional<kernel::ProofTerm> proof = unchanged ? std::move(recorded.proof) : renumbered(*recorded.proof, here);
     if (!proof.has_value()) {
         return std::unexpected(std::string("its proof depends on a definition it does not record"));
     }
@@ -294,7 +318,16 @@ std::expected<PortableEvidence, std::string> read_portable(std::string_view text
 
     // Written again from what is asked now, the text is the same only if it was
     // written for this goal, under these definitions, for this kernel and core.
-    const std::optional<std::string> expected = write_portable(context, goal, evidence);
+    // The bounded reader already accepted text. Equality below also
+    // establishes that the reconstructed bytes pass those same bounds.
+    const std::optional<std::string> expected = portable_text(context, {evidence.id,
+                                                                        evidence.origin,
+                                                                        evidence.subject,
+                                                                        {},
+                                                                        evidence.strategy,
+                                                                        goal,
+                                                                        evidence.premises,
+                                                                        &evidence.proof});
     if (!expected.has_value() || *expected != text) {
         return std::unexpected(std::string(differs));
     }

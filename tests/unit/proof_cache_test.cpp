@@ -19,6 +19,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/kernel/version.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/testing/test.hpp"
 
@@ -230,6 +231,22 @@ CPPL_TEST(a_goal_calling_a_definition_the_context_lacks_has_no_key) {
     CPPL_CHECK(!artifact::search_dependencies(context(), dangling, nullptr).has_value());
 }
 
+CPPL_TEST(the_portable_question_matches_the_canonical_dependency_document) {
+    const auto made = context();
+    artifact::EvidenceDocument expected;
+    expected.kernel = k::kKernelVersion;
+    expected.core = k::kFormalCoreVersion;
+    expected.definitions = {constant(0, "base", number(10)), constant(1, "bound", call(0))};
+    expected.obligations.emplace_back().goal = goal();
+    const auto question = artifact::search_question(made, goal());
+    CPPL_CHECK(question.has_value());
+    if (question) {
+        CPPL_CHECK(question->text == artifact::write_evidence(expected));
+        CPPL_CHECK(question->text == artifact::portable_question(made, goal()));
+        CPPL_CHECK(question->definitions == (std::vector<std::uint32_t>{0, 1}));
+    }
+}
+
 CPPL_TEST(the_dependencies_of_a_goal_are_its_callees_closed_in_admission_order) {
     const auto dependencies = artifact::search_dependencies(context(), goal(), nullptr);
     CPPL_CHECK(dependencies.has_value());
@@ -306,11 +323,32 @@ CPPL_TEST(an_entry_is_refused_by_a_unit_whose_definition_of_the_same_name_differ
 
 // ---- entries --------------------------------------------------------------
 
+// TCB-CACHE-004. The argument to forall elimination is used only by the
+// proof. Its local number happens to match the portable number, even
+// after its definition is removed from the document.
+CPPL_TEST(an_unchanged_number_cannot_hide_a_missing_proof_dependency) {
+    const auto made = context();
+    const auto closed = k::Proposition::equality(u32(), number(1), number(1));
+    const auto proof = k::ProofTerm::forall_elimination(
+        k::Proposition::for_all(u32(), closed), k::ProofTerm::forall_introduction(u32(), k::ProofTerm::reflexivity()),
+        call(0));
+    CPPL_CHECK(accepted(made, closed, proof));
+    const auto text = entry(made, automation::Evidence{proof, "linear-arithmetic"}, closed);
+    CPPL_CHECK(artifact::read_search_entry(text, identity(), made, closed).has_value());
+    CPPL_CHECK(!artifact::read_search_entry(text, identity(), context(9), closed).has_value());
+    auto missing = *artifact::read_evidence(text);
+    CPPL_CHECK_EQ(missing.definitions.size(), std::size_t{1});
+    missing.definitions.clear();
+    CPPL_CHECK(!artifact::read_search_entry(artifact::write_evidence(missing), identity(), made, closed).has_value());
+}
+
 CPPL_TEST(an_entry_reads_back_as_the_answer_written) {
     const k::Context made = context();
     const automation::Evidence evidence = searched(made);
     CPPL_CHECK(automation::recallable(evidence.strategy));
     const std::string text = entry(made, evidence);
+    const auto keyed = artifact::make_search_entry(identity(), made, goal(), evidence.proof, evidence.strategy);
+    CPPL_CHECK(keyed && keyed->text == text && keyed->key.to_hex() == key(made));
     const auto read = artifact::read_search_entry(text, identity(), made, goal());
     CPPL_CHECK(read.has_value());
     CPPL_CHECK(read.has_value() && read->proof == evidence.proof);
@@ -362,6 +400,18 @@ CPPL_TEST(an_entry_that_is_not_exactly_one_is_refused) {
     artifact::EvidenceDocument premised = *artifact::read_evidence(text);
     premised.obligations.front().premises.push_back(artifact::EvidencePremise{"assumed", goal()});
     CPPL_CHECK(refused(artifact::write_evidence(premised)));
+    // A canonical portable proof is reusable here only with the exact
+    // cache metadata, even if its proof and goal would still check.
+    const auto original = *artifact::read_evidence(text);
+    auto altered = original;
+    altered.obligations.front().origin = "recorded law";
+    CPPL_CHECK(refused(artifact::write_evidence(altered)));
+    altered = original;
+    altered.obligations.front().subject = "foreign";
+    CPPL_CHECK(refused(artifact::write_evidence(altered)));
+    altered = original;
+    altered.obligations.front().id = "foreign";
+    CPPL_CHECK(refused(artifact::write_evidence(altered)));
     // Nor one carrying a definition the goal does not depend on.
     artifact::EvidenceDocument padded = *artifact::read_evidence(text);
     padded.definitions.push_back(constant(2, "other", number(7)));
@@ -377,6 +427,8 @@ CPPL_TEST(a_found_answer_is_remembered_and_then_reused_after_the_kernel_accepts_
     CPPL_CHECK_EQ(cache.remembered, std::size_t{1});
     CPPL_CHECK_EQ(cache.reused, std::size_t{0});
     const auto second = automation::propose(made, goal(), &cache);
+    CPPL_CHECK(second && second->acceptance && second->acceptance->matches_context(made) &&
+               second->acceptance->proposition() == goal());
     CPPL_CHECK_EQ(cache.reused, std::size_t{1});
     CPPL_CHECK_EQ(cache.remembered, std::size_t{1});
     CPPL_CHECK(first.has_value() && second.has_value());
