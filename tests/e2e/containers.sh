@@ -215,9 +215,22 @@ empty_arrays() {
     "$out.erased"
 }
 
+member_arrays() {
+    local standard="$1" out="$run/member-$1"
+    "$CPPL" "-std=$standard" "$FIXTURES/container_array_member.cpp" --cppl-trust-report \
+        "--cppl-emit-projection=$out.cpp" -o "$out" > "$out.report"
+    grep -Eq '^Function contracts proven: +6$' "$out.report"
+    grep -Eq '^Library-model-dependent claims: +6$' "$out.report"
+    grep -Eq '^Unresolved obligations: +0$' "$out.report"
+    "$out"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$out.cpp" -o "$out.erased"
+    "$out.erased"
+}
+
 cases_begin "$run/cases"
 for mode in c++17 c++20 c++23; do
     case_run empty_arrays "$mode"
+    case_run member_arrays "$mode"
 done
 case_run main_program
 case_run crossings

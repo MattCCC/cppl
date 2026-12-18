@@ -173,7 +173,10 @@ namespace cppl::obligations {
 // Version 15 forms the assignment target after the right operand's call
 // effects. Version 14 could check a subscript against the pre-call index
 // (STORAGE-010, VERIFIED-040).
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-15";
+// Version 16 checks bounds embedded in clauses and pure expressions,
+// including singleton array selections whose projection erases the index
+// (STDMODEL-011, STORAGE-005). Version 15 could omit this obligation.
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-16";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).

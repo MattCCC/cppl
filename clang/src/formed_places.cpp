@@ -854,6 +854,10 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
             return resolve_storage(cursor, state, Capability::Kind::Readable).has_value();
         }
         if (at_term) {
+            // A clause reads a receiver array through its leaf parameters.
+            // There are no runtime places to materialize in this state.
+            if (signature.clause && access->receiver && access->library_array && kind == CXCursor_CallExpr)
+                return true;
             // A parameter's array no place of which this body tracks is one
             // nothing in it writes, held by the value the parameter is. The
             // element a range-based `for` is at is selected by no index a

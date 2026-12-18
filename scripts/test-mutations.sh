@@ -559,6 +559,9 @@ unsafe-block-new-generation	clang/src/unsafe.cpp	new_generation(state[index], "t
 container-span-capability	clang/src/formed_places.cpp	if (!region.parameter.has_value() || granted(*region.parameter, required)) {	if (true) {	^negative_containers$
 container-call-disjointness	clang/src/calls.cpp	if (other == root || may_alias(state[other], state[root])) {	if (false && (other == root || may_alias(state[other], state[root]))) {	^negative_containers$
 span-copy-hands-storage	clang/src/calls.cpp	return handed_storage(call->arguments.front(), state);	return std::nullopt;	^negative_sequence_boundaries$
+container-clause-index	compiler/obligations/src/definedness.cpp	site(Definedness::ElementIndex);	(void)site;	^negative_containers$
+container-receiver-position	clang/src/sequences.cpp	fixed.path.back() = PlaceStep{PlaceStep::Kind::Element, static_cast<std::uint32_t>(i)};	fixed.path.back() = PlaceStep{PlaceStep::Kind::Element, 0};	^negative_containers$
+container-receiver-projection	compiler/elaboration/src/elaborate_elements.cpp	return members->operands[path.front()];	return members->operands.front();	^negative_containers$
 container-empty-element	clang/src/types.cpp	if (!array && count == 0 && !modeled_element(element)) {	if (false) {	^negative_containers$
 container-empty-subscript	clang/src/sequences.cpp	            if (extent == 0)	            if (false)	^negative_containers$
 container-empty-comparison	clang/src/product_comparison.cpp	return boolean_literal(comparison.equality, cursor);	return boolean_literal(!comparison.equality, cursor);	^e2e_containers$

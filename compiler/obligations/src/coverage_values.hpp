@@ -181,8 +181,9 @@ template <class Owe, class Applied> void definedness(const vir::Expr& root, cons
             continue;
         }
         if (const auto* bounded = std::get_if<vir::ElementBound>(&expression->node)) {
-            if (bounded->operands.size() == 2)
-                pending.push_back(&bounded->operands[1]);
+            visit(bounded->operands);
+            visit(bounded->extent);
+            owe(Origin::DefinedBehavior, expression->provenance.range);
             continue;
         }
         std::visit(

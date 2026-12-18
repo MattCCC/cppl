@@ -12,6 +12,7 @@
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness_limits.hpp"
+#include "exact_counts.hpp"
 #include "library.hpp"
 #include "lowering.hpp"
 #include "math_collections.hpp"
@@ -84,6 +85,10 @@ void own_sites(const vir::Expr& expression, const Guards& guards, std::vector<De
         if (applied != guarded->end()) {
             sites.push_back(DefinednessSite{&expression, Definedness::Precondition, guards, &*applied});
         }
+        return;
+    }
+    if (std::holds_alternative<vir::ElementBound>(expression.node)) {
+        site(Definedness::ElementIndex);
         return;
     }
     if (std::holds_alternative<vir::InitializedRead>(expression.node)) {
@@ -226,13 +231,17 @@ void collect(const vir::Expr& expression, Guards& guards, std::vector<Definednes
         guards.pop_back();
         return;
     }
-    // A subscript's bound wraps the observation it bounds, which already
-    // holds the index; the walk evaluates a statement-level bound's own
-    // operands where it stands.
+    // The path walk emits a statement bound directly. A bound embedded
+    // in a specification or another value has no statement of its own.
+    // Even a singleton selection can erase the index from the selected
+    // term, so visit the original index and extent as well.
     if (const auto* bounded = std::get_if<vir::ElementBound>(&expression.node)) {
-        if (bounded->operands.size() == 2) {
-            collect(bounded->operands[1], guards, sites, guarded);
+        if (bounded->operands.size() == 2 && bounded->extent.size() == 1) {
+            collect(bounded->operands.front(), guards, sites, guarded);
+            collect(bounded->extent.front(), guards, sites, guarded);
+            collect(bounded->operands.back(), guards, sites, guarded);
         }
+        own_sites(expression, guards, sites, guarded);
         return;
     }
     const bool value = std::visit(
@@ -568,6 +577,26 @@ std::expected<kernel::Proposition, Failure> definedness_condition(const Definedn
         }
         return guarded(site, std::move(*condition), lower);
     }
+    if (site.kind == Definedness::ElementIndex) {
+        const auto* bound = std::get_if<vir::ElementBound>(&operation.node);
+        if (!bound || bound->operands.size() != 2 || bound->extent.size() != 1)
+            return malformed(operation);
+        const auto& index = bound->operands.front();
+        const auto& extent = bound->extent.front();
+        const auto i = core_type(index.type);
+        const auto n = core_type(extent.type);
+        if (!i || !i->is_integer() || !n || !n->is_integer())
+            return malformed(operation);
+        auto position = lower(index);
+        if (!position)
+            return std::unexpected(position.error());
+        auto limit = lower(extent);
+        if (!limit)
+            return std::unexpected(limit.error());
+        auto inside = exact_counts::inside(exact_counts::value(i->integer_type(), std::move(*position)),
+                                           exact_counts::value(n->integer_type(), std::move(*limit)));
+        return guarded(site, std::move(inside), lower);
+    }
     if (site.kind == Definedness::FormalMembership) {
         auto condition = formal_membership(operation, lower, program);
         if (!condition)
@@ -782,6 +811,7 @@ std::expected<kernel::Proposition, Failure> definedness_condition(const Definedn
         case Definedness::Precondition:
         case Definedness::PayloadState:
         case Definedness::CollectionAccess:
+        case Definedness::ElementIndex:
         case Definedness::FormalMembership:
         case Definedness::FloatDivisor:
         case Definedness::FloatRange:
