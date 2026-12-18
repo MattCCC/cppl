@@ -4252,8 +4252,8 @@ proof.
 | Capability                   | Status        |
 | ---------------------------- | ------------- |
 | AI-oriented proof workflow   | `SPECIFIED`   |
-| Structured proof goals       | `PARTIAL`     |
-| Machine-readable diagnostics | `PARTIAL`     |
+| Structured proof goals       | `IMPLEMENTED` |
+| Machine-readable diagnostics | `IMPLEMENTED` |
 | Counterexample feedback      | `PARTIAL`     |
 | AI patch loop                | `NOT STARTED` |
 | AI-generated proof checking  | `SPECIFIED`   |
@@ -4272,13 +4272,20 @@ write it: one note `assuming: ...` for each fact that may be used, and one note
 `unit_readable_goal_test`). The exact form the kernel checks stays beside it as
 `goal: ...`. A diagnostic lists the last twelve facts and says how many it left
 out; `cppl explain` lists them all. The JSON document holds both forms, the source one
-as `assumptions` and `to_prove`. Both rows stay `PARTIAL`.
+as `assumptions` and `to_prove`. CLI JSON and LSP diagnostics also carry
+the full obligation digest, subject, origin, typed binders and offered
+trusted laws. This includes a written proof the kernel rejects during
+lowering. A failure before a goal exists has only the applicable
+diagnostic fields. `negative_counterexamples`, `negative_diagnostic_categories`,
+`unit_counterexample_test` and `lsp_background_test` check these records.
 
 Counterexample feedback is `PARTIAL`: a counterexample the
 search finds (Automation status) is the note `counterexample: ...` on the
 failed obligation's diagnostic, a line of `cppl explain` and of editor hover,
-and in JSON a list that gives each variable's name, type and value. But
-some goals that are not proven get none (Counterexample extraction).
+and in JSON a list that gives each variable's name, type and value. The
+model records when no set or map can hold additional keys. Search can
+return a witness, find none, or never run. Some goals that are not
+proven get no witness (Counterexample extraction).
 
 ---
 
@@ -4314,7 +4321,7 @@ some goals that are not proven get none (Counterexample extraction).
 | IDE proof goals                      | `PROTOTYPE`   |
 | Proof navigation                     | `PROTOTYPE`   |
 | Counterexample UI                    | `PROTOTYPE`   |
-| Structured diagnostics               | `PROTOTYPE`   |
+| Structured diagnostics               | `IMPLEMENTED` |
 | Installed package and archive        | `PARTIAL`     |
 
 `cmake --install` installs `cppl`, `cppl-lsp` and `cppl-format`, relocatable

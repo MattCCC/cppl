@@ -67,10 +67,7 @@ struct ImportedRecord {
     std::string origin;
 };
 
-struct GoalBinder {
-    std::string name;
-    std::string type;
-};
+using GoalBinder = diagnostics::GoalBinder;
 
 // A report-only capability. Its parameter is the resolved declaration,
 // and an absent extent denotes the one-object spelling.
@@ -145,9 +142,8 @@ struct ObligationRecord {
     // claims under them.
     std::vector<std::string> assumptions = {};
     std::string claim = {};
-    // The counterexample as values, each variable's apart. Absent when none was
-    // found; empty when the goal is false and has no variable.
-    std::optional<std::vector<diagnostics::Assignment>> witness = std::nullopt;
+    std::string obligation_digest = {};
+    std::optional<diagnostics::CounterexampleSearch> search = std::nullopt;
     // For a law's or a proof's obligation, where it was asked for: what each
     // written proof that names it has left to prove at every statement. One is
     // `accepted` only where the verdict says so, or the kernel checked it as a

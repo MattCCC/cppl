@@ -484,17 +484,6 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         }
         record.goal = kernel::describe(result.obligation.goal);
         describe_goal(program, result, record);
-        // The values the search found, which the diagnostic of the refusal
-        // carries apart from its wording.
-        if (!record.counterexample.empty()) {
-            for (const diagnostics::Diagnostic& diagnostic : engine.diagnostics()) {
-                if (diagnostic.proof.has_value() && diagnostic.proof->obligation == record.id &&
-                    diagnostic.proof->counterexample.has_value()) {
-                    record.witness = diagnostic.proof->counterexample;
-                    break;
-                }
-            }
-        }
         outcome.obligations.push_back(std::move(record));
     }
     // A trusted law admitting a memory proposition has no obligation, but an

@@ -8,6 +8,7 @@
 #include "cppl/obligations/readable.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/obligations/trust.hpp"
+#include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "explain_states.hpp"
 
@@ -145,7 +146,10 @@ void explain(const ObligationRecord& record, const ClaimRecord* whole, const std
         // A diagnostic aid only: the status above is what the kernel decided,
         // and finding no counterexample would establish nothing (SPEC.md
         // CEX-002).
-        field(out, "counterexample", record.counterexample.empty() ? "none found" : record.counterexample);
+        field(out, "counterexample",
+              !record.search                  ? "not searched"
+              : record.counterexample.empty() ? "none found"
+                                              : record.counterexample);
     }
     for (const obligations::ProofTrace& proof : record.proofs) {
         field(out, "proof",
@@ -233,6 +237,8 @@ void describe_goal(const obligations::Program& program, const obligations::Oblig
                    ObligationRecord& record) {
     const obligations::Obligation& obligation = result.obligation;
     record.id = obligation.id.text();
+    record.obligation_digest = obligation.id.digest.to_hex();
+    record.search = result.search;
     record.explanation = obligation.explanation;
     record.counterexample = result.counterexample;
 
@@ -246,7 +252,6 @@ void describe_goal(const obligations::Program& program, const obligations::Oblig
     // them refer to it by, since that is how the goal is described.
     for (std::size_t index = 0; index < binders.size(); ++index) {
         const std::string name = obligations::binder_name(obligation.binder_names, index);
-        record.variables.push_back({name, kernel::describe(*binders[index])});
         record.binders.push_back(name + ": " + kernel::describe(*binders[index]) + " (#" +
                                  std::to_string(binders.size() - 1 - index) + ")");
     }
@@ -259,6 +264,7 @@ void describe_goal(const obligations::Program& program, const obligations::Oblig
     obligations::ReadableGoal stated =
         obligations::readable(program.context, obligation.goal, obligation.binder_names, program.observations);
     record.assumptions = std::move(stated.assumptions);
+    record.variables = std::move(stated.binders);
     record.claim = std::move(stated.claim);
 }
 

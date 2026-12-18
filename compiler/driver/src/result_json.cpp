@@ -32,14 +32,41 @@ void strings(Writer& json, std::string_view key, const std::vector<std::string>&
     json.end_array();
 }
 
-void counterexample(Writer& json, const std::optional<std::vector<diagnostics::Assignment>>& found) {
+void binders(Writer& json, const std::vector<GoalBinder>& variables) {
+    json.key("binders");
+    json.begin_array();
+    for (const GoalBinder& binder : variables) {
+        json.begin_object();
+        json.key("name");
+        json.string(binder.name);
+        json.key("type");
+        json.string(binder.type);
+        json.end_object();
+    }
+    json.end_array();
+}
+
+void counterexample(Writer& json, const diagnostics::CounterexampleSearch* search) {
+    json.key("counterexample_search");
+    json.string(!search ? "not_run" : search->assignments ? "found" : "none_found");
+    json.key("counterexample_model");
+    if (search && search->assignments) {
+        json.begin_object();
+        json.key("evaluation");
+        json.string("kernel_normalization");
+        json.key("closed_collections");
+        json.boolean(search->closed_collections);
+        json.end_object();
+    } else {
+        json.null();
+    }
     json.key("counterexample");
-    if (!found.has_value()) {
+    if (!search || !search->assignments) {
         json.null();
         return;
     }
     json.begin_array();
-    for (const diagnostics::Assignment& assignment : *found) {
+    for (const diagnostics::Assignment& assignment : *search->assignments) {
         json.begin_object();
         json.key("name");
         json.string(assignment.name);
@@ -77,13 +104,24 @@ void diagnostic_entry(Writer& json, const diagnostics::Diagnostic& diagnostic) {
         const diagnostics::ProofFailure& proof = *diagnostic.proof;
         json.key("obligation");
         json.string(proof.obligation);
+        json.key("obligation_digest");
+        json.string(proof.obligation_digest);
+        json.key("origin");
+        json.string(proof.origin);
+        json.key("subject");
+        json.string(proof.subject);
         json.key("status");
         json.string(proof.status);
         json.key("reason");
         json.string(proof.reason);
         json.key("goal");
         json.string(proof.goal);
-        counterexample(json, proof.counterexample);
+        binders(json, proof.binders);
+        strings(json, "assumptions", proof.assumptions);
+        json.key("to_prove");
+        json.string(proof.to_prove);
+        strings(json, "offered_trusted_laws", proof.offered_trusted_laws);
+        counterexample(json, proof.search ? &*proof.search : nullptr);
     }
     json.end_object();
 }
@@ -161,6 +199,8 @@ void obligation_entry(Writer& json, const ObligationRecord& record, std::optiona
     json.begin_object();
     json.key("id");
     optional_string(json, record.id);
+    json.key("obligation_digest");
+    optional_string(json, record.obligation_digest);
     json.key("memory_assumption_id");
     optional_string(json, record.memory_assumption_id);
     if (!record.memory_assumption_id.empty()) {
@@ -184,21 +224,11 @@ void obligation_entry(Writer& json, const ObligationRecord& record, std::optiona
     optional_string(json, record.strategy);
     json.key("reason");
     optional_string(json, record.reason);
-    json.key("binders");
-    json.begin_array();
-    for (const GoalBinder& binder : record.variables) {
-        json.begin_object();
-        json.key("name");
-        json.string(binder.name);
-        json.key("type");
-        json.string(binder.type);
-        json.end_object();
-    }
-    json.end_array();
+    binders(json, record.variables);
     strings(json, "assumptions", record.assumptions);
     json.key("to_prove");
     optional_string(json, record.claim);
-    counterexample(json, record.witness);
+    counterexample(json, record.search ? &*record.search : nullptr);
     strings(json, "hypotheses", record.hypotheses);
     json.key("goal");
     json.string(record.goal);

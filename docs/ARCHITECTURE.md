@@ -3464,6 +3464,13 @@ automation/checker result
 The system should carry this trace rather than reconstructing it from strings or
 source locations after failure.
 
+The early checker for written proofs and the ordinary verifier construct
+the same `diagnostics::ProofFailure` through `obligations::rejected_goal`.
+It carries the full obligation digest, origin, subject, goal, readable
+binders, assumptions, conclusion and offered trusted laws. The CLI and
+language server render that record directly. A proof of one instance gets
+its own identity and parameter names.
+
 This provenance is also used by LSP navigation and trust reporting.
 
 ---
@@ -3492,8 +3499,13 @@ normalizer (`compiler/automation/src/model.cpp`), and records the first values
 that make every premise true and the conclusion definitely false. The record is the obligation's diagnostic note and
 `ObligationResult::counterexample`, which the driver copies into
 `driver::ObligationRecord` for `cppl explain` and the editor; nothing that
-decides a verdict reads it. It has no solver provenance because no external
-solver is involved; its limitation is the bounds of the search.
+decides a verdict reads it. The structured search result travels with
+the obligation from the same verification step. No lookup by a shortened
+display ID is needed. It distinguishes a search that did not run, one
+that found nothing and one that found a witness, including an empty
+assignment. It records kernel normalization as the evaluation method
+and whether the model assumes no other keys in sets and maps. The
+search is bounded and uses no external solver.
 
 ---
 

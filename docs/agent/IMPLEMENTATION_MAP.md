@@ -22,7 +22,8 @@ automation      compiler/automation/        proof search, evidence
 refutation      compiler/refutation/        arithmetic refutation search, untrusted
 decomposition   compiler/decomposition/     case and product decomposition
 erasure         compiler/erasure/           lowering to ordinary C++
-diagnostics     compiler/diagnostics/       failure explanation
+diagnostics     compiler/diagnostics/       failure explanation, structured proof goals
+                                            and counterexample search results for CLI and LSP
 kernel          kernel/                     trusted proof checking
 vir             vir/                        verification IR
 ```

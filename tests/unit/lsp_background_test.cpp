@@ -208,6 +208,22 @@ CPPL_TEST(an_opened_document_is_compiled_in_the_background_and_its_diagnostics_p
     CPPL_CHECK_EQ(session.finish(), 0);
 }
 
+// SPEC: CEX-001, CEX-002. The wire record stands on its own even if the
+// editor discards the diagnostic's human-readable notes.
+CPPL_TEST(the_editor_receives_the_source_goal_and_counterexample_model) {
+    Session session(std::chrono::milliseconds(200));
+    session.open("file:///work/refused.cpp", R"("law refused(unsigned x) expects (x <= 2u) proves (x > 2u);\n")");
+    CPPL_CHECK(session.output().wait_for("publishDiagnostics") != std::string::npos);
+    CPPL_CHECK_EQ(session.finish(), 0);
+    const std::string written = session.output().text();
+    for (const auto* field : {R"("subject":"refused")", R"("origin":"law proposition")", R"("obligation_digest":")",
+                              R"("binders":[{"name":"x","type":"u32"}])", R"("assumptions":["x <= 2"])",
+                              R"("to_prove":"x > 2")", R"("status":"UNRESOLVED")", R"("counterexample_search":"found")",
+                              R"("evaluation":"kernel_normalization")", R"("closed_collections":false)"}) {
+        CPPL_CHECK(written.find(field) != std::string::npos);
+    }
+}
+
 CPPL_TEST(a_request_is_answered_while_a_change_waits_to_be_compiled) {
     // The change's compile waits for typing to pause for a minute; the hover
     // sent after it is answered long before.

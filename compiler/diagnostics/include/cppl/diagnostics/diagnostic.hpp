@@ -57,12 +57,32 @@ struct Assignment {
     std::string value;
 };
 
+struct GoalBinder {
+    std::string name;
+    std::string type;
+};
+
+// SPEC: CEX-001, CEX-002. A bounded search can have no result. A
+// counterexample of a closed goal can have no assignments. Keep both
+// distinct from the absence of a search.
+struct CounterexampleSearch {
+    std::optional<std::vector<Assignment>> assignments = std::nullopt;
+    bool closed_collections = false;
+};
+
 struct ProofFailure {
     std::string obligation;
     std::string status;
     std::string goal;
     std::string reason;
-    std::optional<std::vector<Assignment>> counterexample;
+    std::string obligation_digest;
+    std::string origin;
+    std::string subject;
+    std::vector<GoalBinder> binders;
+    std::vector<std::string> assumptions;
+    std::string to_prove;
+    std::vector<std::string> offered_trusted_laws;
+    std::optional<CounterexampleSearch> search = std::nullopt;
 };
 
 struct Diagnostic {

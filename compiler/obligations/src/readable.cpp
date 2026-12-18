@@ -471,6 +471,7 @@ ReadableGoal readable(const kernel::Context& context, const kernel::Proposition&
     while (true) {
         if (const auto* quantified = std::get_if<k::Forall>(&body->node)) {
             bound.push_back(binder_name(names, bound.size()));
+            result.binders.push_back({bound.back(), k::describe(quantified->binder)});
             body = &*quantified->body;
             continue;
         }

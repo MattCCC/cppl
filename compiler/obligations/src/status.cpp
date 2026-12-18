@@ -1,6 +1,7 @@
 #include "cppl/obligations/status.hpp"
 
 #include "available.hpp"
+#include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
@@ -9,6 +10,8 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/readable.hpp"
+#include "cppl/source/digest.hpp"
 #include "cppl/vir/ids.hpp"
 
 #include <algorithm>
@@ -23,6 +26,27 @@
 #include <vector>
 
 namespace cppl::obligations {
+
+diagnostics::ProofFailure rejected_goal(const Program& program, const ObligationId& id, std::string origin,
+                                        const std::string& subject, const kernel::Proposition& goal,
+                                        const std::vector<std::string>& names,
+                                        const std::vector<TrustedPremise>& premises, const std::string& reason) {
+    diagnostics::ProofFailure failure;
+    failure.obligation = id.text();
+    failure.obligation_digest = id.digest.to_hex();
+    failure.origin = std::move(origin);
+    failure.subject = subject;
+    failure.status = describe(Status::Unresolved);
+    failure.goal = kernel::describe(goal);
+    failure.reason = reason;
+    for (const auto& premise : premises)
+        failure.offered_trusted_laws.push_back(premise.name);
+    auto stated = readable(program.context, goal, names, program.observations);
+    failure.binders = std::move(stated.binders);
+    failure.assumptions = std::move(stated.assumptions);
+    failure.to_prove = std::move(stated.claim);
+    return failure;
+}
 
 std::string describe(Status status) {
     switch (status) {
