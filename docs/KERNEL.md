@@ -1870,6 +1870,17 @@ placement of surviving nodes. It relates each Boolean to its count and
 counts the rows removed. The subtraction loop in `linear.cpp` also uses
 subscript, insertion and arithmetic. Their composition remains open.
 
+`NativeKernelOrderedTableBuilder.v` derives lookup for `variables_`,
+`values_` and `divisions_` from the Builder state. The tree comparison
+uses the finite set of row keys and the query, with equality checked on
+the encoded width, signedness and term. `typed_position` runs the captured
+`TypedTermOrder::operator()` in the checker's map search. It preserves
+the caller's store and allows the allocation counter to advance, including
+on an allocation exception. On success the iterator addresses the same
+row as the tree search, or the end on a miss. `builder_lookups_at` uses
+the actual member paths in the checker. The tree side requires a live
+balanced receiver with the same rows.
+
 `tools/formal/audit/obligations.tsv` records each link as an obligation.
 `NativeKernelCheckRefinement.v` supplies the proof of `check_holds` to
 the four results of `NativeKernelSoundness.v`. The registry checks the
