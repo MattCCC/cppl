@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBranchEntry.
+
+Print Assumptions NativeKernelBranchEntry.branch_source.
+Print Assumptions NativeKernelBranchEntry.branch_at_zero.
