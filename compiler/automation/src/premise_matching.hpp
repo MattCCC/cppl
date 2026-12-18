@@ -4,10 +4,13 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/conversion.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <ranges>
 #include <span>
 #include <type_traits>
 #include <utility>
@@ -257,14 +260,6 @@ inline bool names_quantified(const k::Term& term, std::size_t arity, Budget& bud
         term.node);
 }
 
-// Whether `proposition` is a quantifier under any number of guards.
-inline bool leads_to_quantifier(const k::Proposition& proposition) {
-    const k::Proposition* body = &proposition;
-    while (const auto* guard = std::get_if<k::Implies>(&body->node))
-        body = &*guard->conclusion;
-    return std::holds_alternative<k::Forall>(body->node);
-}
-
 inline void applications(const k::Term& term, std::vector<const k::Term*>& found, std::size_t limit, Budget& budget) {
     if (found.size() >= limit || !budget.visit())
         return;
@@ -302,27 +297,61 @@ inline void ground_terms(const k::Proposition& proposition, std::vector<const k:
         proposition.node);
 }
 
-// The argument tuples, the outermost binder's first, at which the applications
-// `premise` is about under its quantifiers and guards are terms of `terms`. Each
-// names every quantified variable, so each gives one ground instance.
+// SPEC: FORALL-001, CONTRACT-001, LOOP-002. In a premise such as
+// forall k. k == x + 1 -> (lo <= k && k <= mid && mid <= hi), no
+// application in the goal need mention the middle value. The equality
+// suggests a specialization. The guard still has to be proved in full.
+// Record terms in introduction order so later binders cannot capture them.
+inline void guard_arguments(const k::Proposition& guard, std::vector<std::optional<k::Term>>& arguments,
+                            Budget& budget) {
+    if (!budget.visit())
+        return;
+    if (const auto* both = std::get_if<k::And>(&guard.node)) {
+        guard_arguments(*both->left, arguments, budget);
+        guard_arguments(*both->right, arguments, budget);
+        return;
+    }
+    const auto* equality = std::get_if<k::Eq>(&guard.node);
+    if (!equality)
+        return;
+    const auto suggest = [&](const k::Term& variable, const k::Term& value) {
+        const auto* binder = std::get_if<k::Var>(&variable.node);
+        if (!binder || binder->index.value >= arguments.size())
+            return;
+        auto& candidate = arguments[arguments.size() - 1 - binder->index.value];
+        if (!candidate)
+            candidate = obligations::outside_binders(value, static_cast<std::uint32_t>(arguments.size()));
+    };
+    suggest(equality->lhs, equality->rhs);
+    suggest(equality->rhs, equality->lhs);
+}
+
+// Propose complete tuples in introduction order. First match applications
+// against the terms in scope, then try filling any holes from guard equalities.
 inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& context, std::span<const k::Type> scope,
                                                          const k::Proposition& premise,
                                                          std::span<const k::Term* const> terms) {
     const k::Proposition* body = &premise;
     std::vector<k::Type> quantified;
-    while (true) {
-        if (const auto* universal = std::get_if<k::Forall>(&body->node)) {
+    std::vector<std::optional<k::Term>> pins;
+    Budget budget;
+    // Keep the body immediately under the last quantifier. Applications
+    // under earlier guards live in a different scope.
+    for (const auto* cursor = body; budget.visit();) {
+        if (const auto* universal = std::get_if<k::Forall>(&cursor->node)) {
             if (quantified.size() >= kMaxQuantifiers)
                 return {};
             quantified.push_back(universal->binder);
-            body = &*universal->body;
-        } else if (leads_to_quantifier(*body)) {
-            body = &*std::get<k::Implies>(body->node).conclusion;
+            pins.emplace_back();
+            cursor = &*universal->body;
+            body = cursor;
+        } else if (const auto* guard = std::get_if<k::Implies>(&cursor->node)) {
+            guard_arguments(*guard->premise, pins, budget);
+            cursor = &*guard->conclusion;
         } else {
             break;
         }
     }
-    Budget budget;
     // The conclusion's applications first, then those of the guards.
     std::vector<const k::Term*> triggers;
     ground_terms(*body, triggers, budget);
@@ -359,6 +388,12 @@ inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& conte
         }
     };
     combine(combine, 0, Bindings(quantified.size(), nullptr));
+    if (found.size() < kMaxTuples && std::ranges::any_of(pins, [](const auto& pin) { return pin.has_value(); })) {
+        Bindings pinned;
+        for (const auto& argument : std::views::reverse(pins))
+            pinned.push_back(argument ? &*argument : nullptr);
+        combine(combine, 0, pinned);
+    }
     return found;
 }
 

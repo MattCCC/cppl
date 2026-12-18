@@ -146,4 +146,30 @@ reject summary_not_preserved 'loop invariant .* is not preserved by an iteration
 reject summary_partial 'not total|termination|no .decreases.' \
     "$summarized verified unsigned spin(unsigned x) ensures (result == cap(x)) { while (x == 0u) {} return limit(x); }
     verified unsigned f(unsigned x) ensures (result <= 10u) decreases (x) { return spin(x); }"
+# SPEC: FORALL-001, CONTRACT-001, CONTRACT-009, VERIFIED-014, VERIFIED-028.
+# An equality suggests an argument. All remaining conditions must still hold.
+reject quantified_guard 'does not satisfy its contract' \
+    'verified unsigned f(unsigned a, unsigned b, unsigned c, unsigned x, bool enabled)
+    expects (forall (unsigned k) { (k == x && enabled) -> (a <= k && k <= b && b <= c) })
+    ensures (result <= c) { return a; }'
+reject quantified_self 'does not satisfy its contract' \
+    'verified unsigned f(unsigned a, unsigned b, unsigned c)
+    expects (forall (unsigned k) { k == k + 1u -> (a <= k && k <= b && b <= c) })
+    ensures (result <= c) { return a; }'
+reject quantified_nested 'does not satisfy its contract' \
+    'verified unsigned f(unsigned a, unsigned b, unsigned c, unsigned x, unsigned y)
+    expects (forall (unsigned k) { k == x -> (forall (unsigned j) { (y == j && k == j) -> (a <= k && k <= b && b <= j && j <= c) }) })
+    ensures (result <= c) { return a; }'
+reject quantified_receiver 'does not satisfy its contract' \
+    'struct S { unsigned a; unsigned b; unsigned c;
+    verified void reset(unsigned x)
+    ensures (forall (unsigned k) { k == x -> (a <= k && k <= b && b <= c) })
+    { a = x; b = x; c = x; }
+    verified unsigned stale(unsigned x) ensures (result <= c)
+    { reset(x); c = 0u; return a; } };'
+reject quantified_call 'call-site precondition' \
+    'verified unsigned smaller(unsigned a, unsigned c) expects (a < c) ensures (result <= c) { return a; }
+    verified unsigned f(unsigned a, unsigned b, unsigned c, unsigned x)
+    expects (forall (unsigned k) { k == x -> (a <= k && k <= b && b <= c) })
+    ensures (result <= c) { return smaller(a, c); }'
 echo 'unproved preconditions, weak summaries, and cyclic dependencies fail closed'

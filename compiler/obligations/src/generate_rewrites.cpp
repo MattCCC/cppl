@@ -7,6 +7,7 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/conversion.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/math_domain.hpp"
 #include "cppl/vir/module.hpp"

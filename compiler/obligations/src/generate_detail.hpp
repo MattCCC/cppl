@@ -430,9 +430,6 @@ std::optional<Instantiation> at_members(const Body& body, const std::vector<Cand
 std::optional<Instantiation> named_evidence(const Body& body, const vir::ProofStep& step,
                                             const vir::Reference& reference, diagnostics::Engine& engine);
 
-// A candidate term may leave a binder only if it is independent of it.
-std::optional<kernel::Term> outside_binders(kernel::Term term, std::uint32_t binders);
-
 // Defined in generate_inference.cpp. The arguments `apply` leaves out (SPEC.md
 // 15.6.3): a term for each quantifier evidence for `available` states on the way
 // to the conclusion that is `goal` at them, the outermost first. Preserve
