@@ -30,28 +30,30 @@ namespace {
 // `rewrite e;` transforms the goal with an equality and leaves what it
 // transformed it into to prove.
 //
-// Gather only terms stated at the actual depth of the rewrite. Under a
-// nested quantifier, a subterm's free-variable indices would be different.
-// A goal's leading quantifiers have already been opened by transport.
+// SPEC: PROOF-011. An argument found under a quantifier must be
+// expressible at the depth of the rewrite. A larger term can mention a
+// local binder while one of its subterms is independent of it.
 // Limit the walk before accumulating copies of large terms.
 void rewrite_arguments(const kernel::Term& term, std::vector<kernel::Term>& terms, std::size_t& remaining,
-                       unsigned depth) {
+                       unsigned depth, std::uint32_t binders) {
     if (depth > 64 || remaining == 0)
         return;
     --remaining;
-    if (terms.size() < 128 && !std::ranges::contains(terms, term))
-        terms.push_back(term);
+    if (terms.size() >= 128)
+        return;
+    if (auto outer = outside_binders(term, binders); outer && !std::ranges::contains(terms, *outer))
+        terms.push_back(std::move(*outer));
     std::visit(
         [&](const auto& node) {
             if constexpr (requires { node.arguments; }) {
                 for (const auto& argument : node.arguments)
-                    rewrite_arguments(argument, terms, remaining, depth + 1);
+                    rewrite_arguments(argument, terms, remaining, depth + 1, binders);
             }
         },
         term.node);
 }
 void rewrite_arguments(const kernel::Proposition& proposition, std::vector<kernel::Term>& terms, std::size_t& remaining,
-                       unsigned depth = 0) {
+                       unsigned depth = 0, std::uint32_t binders = 0) {
     if (depth > 64 || remaining == 0)
         return;
     --remaining;
@@ -61,20 +63,25 @@ void rewrite_arguments(const kernel::Proposition& proposition, std::vector<kerne
                               node.lhs;
                               node.rhs;
                           }) {
-                rewrite_arguments(node.lhs, terms, remaining, depth + 1);
-                rewrite_arguments(node.rhs, terms, remaining, depth + 1);
+                rewrite_arguments(node.lhs, terms, remaining, depth + 1, binders);
+                rewrite_arguments(node.rhs, terms, remaining, depth + 1, binders);
+            } else if constexpr (requires {
+                                     node.binder;
+                                     node.body;
+                                 }) {
+                rewrite_arguments(*node.body, terms, remaining, depth + 1, binders + 1);
             } else if constexpr (requires {
                                      node.premise;
                                      node.conclusion;
                                  }) {
-                rewrite_arguments(*node.premise, terms, remaining, depth + 1);
-                rewrite_arguments(*node.conclusion, terms, remaining, depth + 1);
+                rewrite_arguments(*node.premise, terms, remaining, depth + 1, binders);
+                rewrite_arguments(*node.conclusion, terms, remaining, depth + 1, binders);
             } else if constexpr (requires {
                                      node.left;
                                      node.right;
                                  }) {
-                rewrite_arguments(*node.left, terms, remaining, depth + 1);
-                rewrite_arguments(*node.right, terms, remaining, depth + 1);
+                rewrite_arguments(*node.left, terms, remaining, depth + 1, binders);
+                rewrite_arguments(*node.right, terms, remaining, depth + 1, binders);
             }
         },
         proposition.node);

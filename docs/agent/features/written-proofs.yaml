@@ -1,0 +1,76 @@
+feature: written-proofs
+
+summary: >
+  A Law states a proposition. A proof supplies reusable evidence. Check each
+  statement against the goal and its own scope, retain the dependencies of
+  each application and erase the declarations after verification.
+
+normative_sources:
+  spec:
+    - "Laws"
+    - "Proof declarations"
+    - "Annex H"
+  grammar:
+    - "Law declaration"
+    - "Proof declarations and proof statements"
+  foundations:
+    - "Laws as universally quantified propositions"
+    - "Proof declarations"
+    - "Implication"
+    - "Universal quantification"
+  trust:
+    - "TCB-PRODUCER-001"
+
+rule_families:
+  - LAW
+  - PROOF
+  - PROOFSRC
+  - REFL
+  - FORALL
+  - PROP
+  - BOOL
+
+implementation:
+  frontend:
+    - compiler/frontend/src/recognizer_laws.cpp
+    - compiler/frontend/src/recognizer_proofs.cpp
+  elaboration:
+    - compiler/elaboration/src/elaborate_statements.cpp
+  obligations:
+    - compiler/obligations/src/generate_written_proofs.cpp
+    - compiler/obligations/src/generate_proofs.cpp
+    - compiler/obligations/src/generate_cases.cpp
+    - compiler/obligations/src/generate_evidence.cpp
+    - compiler/obligations/src/generate_inference.cpp
+    - compiler/obligations/src/generate_rewrites.cpp
+    - compiler/obligations/src/generate_propositions.cpp
+  kernel:
+    - kernel/src/check.cpp
+  erasure:
+    - compiler/erasure/src/erase.cpp
+
+tests:
+  positive:
+    - tests/fixtures/guarded_instantiation.cpp
+    - tests/fixtures/statement_binders.cpp
+    - tests/fixtures/quantified_propositions.cpp
+  negative:
+    - tests/negative/quantified_propositions.sh
+    - tests/negative/written_proofs.sh
+    - tests/negative/named_laws.sh
+    - tests/negative/proof_let.sh
+  end_to_end:
+    - tests/e2e/applied_proofs.sh
+    - tests/e2e/converted_propositions.sh
+    - tests/e2e/named_laws.sh
+    - tests/e2e/applied_laws.sh
+  unit:
+    - tests/unit/quantified_propositions_test.cpp
+    - tests/unit/recognizer_test_proofs.cpp
+
+completion_requires:
+  - Each specialization preserves all prior premises and checks argument type and definedness.
+  - Statement binders are distinct from the anonymous binders in the goal.
+  - Every statement contributes checked evidence including unused local bindings.
+  - Every omitted or refused premise leaves its claim unproven.
+  - Proof declarations and their bodies erase without runtime symbols.

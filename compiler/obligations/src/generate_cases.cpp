@@ -630,6 +630,9 @@ std::optional<kernel::ProofTerm> prove_induction(Body& body, const vir::ProofSte
             return evidence;
         };
         Body at_zero = scoped;
+        if (at_zero.source_parameters == 0)
+            return std::nullopt;
+        --at_zero.source_parameters;
         if (scoped.watched.trace != nullptr) {
             at_zero.watched.branch = "case 'zero'";
             subject_becomes(at_zero, induction.level, std::nullopt);

@@ -192,6 +192,17 @@ cases x erasure                          ERASE-*
 
 ---
 
+## written-proofs
+
+See `features/written-proofs.yaml` for the rules and tests.
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| Recognition | Keep the words contextual, check clause order and require a body for a proof. | `compiler/frontend/src/recognizer_laws.cpp`, `compiler/frontend/src/recognizer_proofs.cpp` |
+| Elaboration | Resolve source types including quantified arguments after implications. Keep local evidence in its lexical scope. | `compiler/elaboration/src/elaborate_statements.cpp` |
+| Applications | Instantiate a universal while preserving every preceding implication. Check argument definedness and any premises needed for a binding. | `compiler/obligations/src/generate_evidence.cpp`, `compiler/obligations/src/generate_cases.cpp` |
+| Proof statements | Lift free references past goal binders. Consume premises once in order. A rewrite argument from a nested goal must be independent of its local binders. | `compiler/obligations/src/generate_proofs.cpp`, `compiler/obligations/src/generate_inference.cpp`, `compiler/obligations/src/generate_rewrites.cpp` |
+
 ## checked-contradiction
 
 Manifest: `features/checked-contradiction.yaml`

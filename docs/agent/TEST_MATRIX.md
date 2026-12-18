@@ -207,6 +207,16 @@ Manifest: `features/case-analysis.yaml`
 | Formatting around macros | unit, negative, mutation | covered — a `#define` continued by backslashes is one directive over all its lines, a carriage return before a newline included, and code after it keeps its line; a directive spelling `->`, a quantifier or a word opening a C++L declaration or clause keeps every byte, spacing inside it included, while the code after it is laid out; a verified declaration whose clause invokes such a macro is laid out as C++L, each clause on its own line, `expects (` spaced, the implication kept and the brace on its own line; a false clause spelled by a continued macro and a verified function with a false contract defined by one are refused where they expand, with their counterexamples, in three standards (`unit/lexer_test.cpp`, `unit/formatter_test_clauses.cpp`, `negative/continued_macro_claims.sh` citing `VERIFIED-008`, `CASE-015`; `directive-spliced-lines`, `format-directive-withheld`, `format-directive-clause-words`) |
 | Formatting in linkage blocks | unit, mutation | covered — a verified function inside an `extern "C"` block, alone or one of two, takes the layout of namespace scope: its clauses one level in and its brace and body at the block's own column, and a layout indented a level too far is put back (`unit/formatter_test_clauses.cpp`; `format-linkage-block-unindented`) |
 
+### written-proofs
+
+See `features/written-proofs.yaml`.
+
+| Required case | Category | Coverage |
+| --- | --- | --- |
+| Specialize under several premises | positive, negative, interaction, erasure, mutation | `e2e_applied_proofs` checks ordered subgoals, compound bindings, distinct enum types, unused undefined arguments and a runtime contradiction (PROOF-016, FORALL-001). |
+| Bind and rewrite under quantifiers | positive, negative, adversarial, erasure, mutation | `e2e_converted_propositions` checks fresh variables, converted case facts, nested induction scopes and refusal to capture a local argument (PROOF-008, PROOF-010, PROOF-011). |
+| Evidence provenance | interaction, adversarial | `e2e_named_laws`, `negative_named_laws` and `negative_written_proofs` check cycles, failed proofs, hypothesis scope and transitive assumptions (LAW-002, PROOFSRC-005). |
+
 ### checked-contradiction
 
 Manifest: `features/checked-contradiction.yaml`
