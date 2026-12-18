@@ -2,6 +2,7 @@
 // literals must never be mistaken for code.
 
 #include "cppl/frontend/token.hpp"
+#include "cppl/source/line_directive.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/testing/test.hpp"
 
@@ -81,6 +82,50 @@ CPPL_TEST(header_names_are_not_domain_tokens_but_directive_arguments_are) {
     const std::vector<std::size_t> offsets{text.find("@Map"),  text.find("@Set"), text.find("@N)"),
                                            text.find("@Seq)"), text.find("@Z\n"), text.rfind("@Map")};
     CPPL_CHECK(cppl::frontend::domain_offsets(text) == offsets);
+}
+
+// SPEC: ERASE-017, ERASE-018. The preprocessor's spelling and
+// the restored directive agree on every byte in a filename.
+CPPL_TEST(marker_paths_round_trip_through_one_directive) {
+    for (unsigned byte = 1; byte <= 255; ++byte) {
+        const auto path = std::string("part/") + static_cast<char>(byte) + "77.cpp";
+        const auto marker = cppl::source::line_directive(81, path);
+        CPPL_CHECK_EQ(marker.find_first_of("\r\n"), marker.size() - 1);
+        CPPL_CHECK_EQ(marker.back(), '\n');
+        const auto text = marker + "int name;\n";
+        const auto stream = cppl::frontend::lex(text, "unit.cpp");
+        CPPL_CHECK_EQ(stream.directives().size(), std::size_t{1});
+        const auto* name = find(stream, "name");
+        CPPL_CHECK(name != nullptr);
+        CPPL_CHECK_EQ(stream.location_of(*name).line, 81u);
+        CPPL_CHECK_EQ(stream.location_of(*name).file, path);
+    }
+    CPPL_CHECK(cppl::source::line_directive(1, {}).empty());
+    CPPL_CHECK(cppl::source::line_directive(0, "test.cpp").empty());
+    CPPL_CHECK_EQ(cppl::source::line_directive(2, "?\t?"), std::string("#line 2 \"\\077\\011\\077\"\n"));
+}
+
+// SPEC: ERASE-017, ERASE-018. Distinct filenames can look alike
+// when escapes are stripped or interpreted more than once.
+CPPL_TEST(marker_paths_are_decoded_exactly_once) {
+    const std::string text = R"cpp(# 1 "main.cpp"
+# 18 "\305\274\t\n\\301\".hpp" 1 3
+int first;
+# 20 "305274tn\\301\".hpp" 2
+int second;
+# 21 "raw\400\unknown.hpp"
+int third;
+)cpp";
+    const auto stream = cppl::frontend::lex(text, "main.cpp");
+    const auto* first = find(stream, "first");
+    const auto* second = find(stream, "second");
+    const auto* third = find(stream, "third");
+    CPPL_CHECK(first && second && third);
+    CPPL_CHECK_EQ(stream.location_of(*first).file, std::string("\305\274\t\n\\301\".hpp"));
+    CPPL_CHECK_EQ(stream.location_of(*second).file, std::string("305274tn\\301\".hpp"));
+    CPPL_CHECK_EQ(stream.location_of(*third).file, std::string("raw\\400\\unknown.hpp"));
+    CPPL_CHECK(stream.is_system(first->file));
+    CPPL_CHECK(!stream.is_system(second->file));
 }
 
 CPPL_TEST(line_markers_give_tokens_their_user_visible_position) {

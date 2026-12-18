@@ -2,13 +2,13 @@
 
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/source/line_directive.hpp"
 #include "cppl/source/location.hpp"
 #include "formal_projection.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -17,27 +17,7 @@
 
 namespace cppl::frontend::detail {
 
-std::string quote_path(std::string_view path) {
-    std::string quoted = "\"";
-    for (char character : path) {
-        if (character == '\\' || character == '"') {
-            quoted.push_back('\\');
-        }
-        quoted.push_back(character);
-    }
-    quoted.push_back('"');
-    return quoted;
-}
-
-// Inserted text changes physical line numbering, so each insertion states the
-// line it stands for and restores the numbering after itself. Diagnostics from
-// inside a specification function then point at the law that produced it.
-std::string line_directive(std::uint32_t line, std::string_view file) {
-    if (file.empty() || line == 0) {
-        return {};
-    }
-    return "#line " + std::to_string(line) + " " + quote_path(file) + "\n";
-}
+using source::line_directive;
 
 // Delimit only the formal wrapper. In particular the arguments are copied as
 // one C++ argument list: templates, commas, lookup and conversions belong to

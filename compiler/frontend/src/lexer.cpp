@@ -35,6 +35,39 @@ bool is_horizontal_space(char character) {
     return character == ' ' || character == '\t' || character == '\r' || character == '\f' || character == '\v';
 }
 
+// SPEC: ERASE-017, ERASE-018. Clang emits a byte string in each
+// marker. An octal escape encodes one byte of the original path,
+// including each byte of a multibyte character. Do not treat a
+// literal backslash followed by digits as another escape.
+char marker_byte(std::string_view text, std::size_t& cursor) {
+    const char first = text[cursor++];
+    if (first != '\\' || cursor == text.size())
+        return first;
+    const char escaped = text[cursor];
+    if (escaped >= '0' && escaped <= '7') {
+        unsigned value = 0;
+        std::size_t next = cursor;
+        while (next < text.size() && next - cursor < 3 && text[next] >= '0' && text[next] <= '7') {
+            value = value * 8 + static_cast<unsigned>(text[next] - '0');
+            ++next;
+        }
+        if (value > 255)
+            return first;
+        cursor = next;
+        return static_cast<char>(value);
+    }
+    // Clang uses named escapes for tabs and newlines. Accept the
+    // other simple escapes in a written #line as well. Leave unknown
+    // spellings intact, especially an unfinished escape at end of line.
+    constexpr std::string_view names = "abfnrtv\\\"'?";
+    constexpr std::string_view bytes = "\a\b\f\n\r\t\v\\\"'?";
+    const auto position = names.find(escaped);
+    if (position == std::string_view::npos)
+        return first;
+    ++cursor;
+    return bytes[position];
+}
+
 struct LiteralPrefix {
     std::size_t length = 0;
     bool raw = false;
@@ -203,11 +236,7 @@ class Lexer {
             ++cursor;
             has_file = true;
             while (cursor < text_.size() && text_[cursor] != '"' && text_[cursor] != '\n') {
-                if (text_[cursor] == '\\' && cursor + 1 < text_.size()) {
-                    ++cursor;
-                }
-                stated_file.push_back(text_[cursor]);
-                ++cursor;
+                stated_file.push_back(marker_byte(text_, cursor));
             }
             if (cursor < text_.size() && text_[cursor] == '"') {
                 ++cursor;
