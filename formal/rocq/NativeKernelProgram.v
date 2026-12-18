@@ -77,10 +77,6 @@ Proof. vm_compute. reflexivity. Qed.
 
 Definition kernel_named (file name : string) (nth : nat) : positive :=
   match kernel_lookup file name nth with Some i => i | None => missing_function end.
-Lemma primitive_header_resolves :
-  kernel_lookup "kernel/include/cppl/kernel/term.hpp" "Term::primitive" 0 <> None /\
-  kernel_lookup "kernel/src/term.cpp" "Term::primitive" 0 = None.
-Proof. vm_compute. split; [discriminate | reflexivity]. Qed.
 
 Definition kernel_sym (s : string) : sym :=
   match intern kernel_names s with Some i => i | None => 1%positive end.

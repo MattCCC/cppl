@@ -83,7 +83,6 @@ Print Assumptions NativeKernelPredicates.less_spec.
 
 From CppL Require NativeKernelProgram.
 Print Assumptions NativeKernelProgram.missing_function_undefined.
-Print Assumptions NativeKernelProgram.primitive_header_resolves.
 
 From CppL Require NativeKernelProof.
 Print Assumptions NativeKernelProof.describe_evid_below.

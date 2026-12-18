@@ -171,6 +171,7 @@ From CppL Require NativeKernelParsing.
 Print Assumptions NativeKernelParsing.parsed_completely.
 Print Assumptions NativeKernelParsing.elaborated_source.
 Print Assumptions NativeKernelParsing.kernel_source_elaborates.
+Print Assumptions NativeKernelParsing.primitive_header_resolves.
 
 From CppL Require NativeKernelPlatforms.
 Print Assumptions NativeKernelPlatforms.maximum_range.
