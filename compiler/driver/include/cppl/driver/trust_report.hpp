@@ -11,6 +11,7 @@
 #include "cppl/driver/memory_safety.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/trust.hpp"
+#include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 
 #include <cstddef>
@@ -49,6 +50,21 @@ struct LinkValidation {
     std::size_t loaded = 0;  // those bound to a shared library, whose loaded file is assumed (BIND-007)
 };
 
+// One position in the independently checked inventory, including assumptions
+// (which have no proof). VIR indices are local to the translation unit.
+struct ProofNode {
+    std::string unit;
+    std::string origin;
+    std::string subject;
+    source::SourceLocation location;
+    std::optional<std::uint32_t> law;
+    std::optional<std::uint32_t> proof;
+    std::string written;
+    std::string imported;
+    std::optional<source::Digest> evidence;
+    std::vector<std::string> definitions;
+};
+
 // Everything a compile of one or more units proved, assumed and left to
 // runtime, unit by unit in the order the units were given.
 struct TrustSummary {
@@ -70,6 +86,7 @@ struct TrustSummary {
     // Every explicit assumption, and every proven claim with what it rests on.
     std::vector<ReportedAssumption> trusted;
     std::vector<obligations::ClaimClosure> claims;
+    std::vector<ProofNode> proof_graph;
     // Trusted laws admitting a memory proposition, which nothing can rest on.
     std::vector<obligations::TrustedMemoryAssumption> memory_trusted;
     // Every unsafe boundary written, whether or not a proven claim rests on it.

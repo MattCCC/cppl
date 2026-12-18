@@ -5,15 +5,23 @@
 //
 // This header is a private implementation detail of cppl_driver.
 
+#include "cppl/artifact/evidence.hpp"
 #include "cppl/driver/buffer_compile.hpp"
+#include "cppl/driver/trust_report.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/vir/module.hpp"
 
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace cppl::driver::detail {
+
+[[nodiscard]] std::optional<std::vector<ProofNode>> proof_graph(const std::string& unit,
+                                                                const obligations::Program& program,
+                                                                const artifact::EvidenceDocument& checked);
 
 // The claims of `program`, in the order of their first obligations, each with
 // its obligations as indices into `results`. A contract is PROVEN only where

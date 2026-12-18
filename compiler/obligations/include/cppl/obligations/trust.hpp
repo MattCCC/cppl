@@ -6,7 +6,9 @@
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
+#include "cppl/vir/ids.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -107,6 +109,7 @@ struct ClaimUse {
     ClaimKind kind = ClaimKind::Proof; // Law, Proof or Contract
     std::string name;
     source::SourceLocation location;
+    std::string symbol = {}; // resolved contract identity, including overloads
 };
 
 // A proven claim and the trusted laws it rests on: its trust closure (TRUST.md
@@ -178,6 +181,11 @@ struct ClaimClosure {
     // claim that a path or a case of a verified body cannot occur rests on its
     // body's.
     std::optional<bool> floating_environment = std::nullopt;
+    // Positions in the unit's evidence inventory. A contract owns every
+    // condition, including calls and returns. Positions are local links,
+    // never semantic identities or proof authority.
+    std::vector<std::size_t> evidence_indices = {};
+    std::optional<vir::FunctionId> function = std::nullopt;
 };
 
 // Whether a claim rests on the default floating-point environment, by itself

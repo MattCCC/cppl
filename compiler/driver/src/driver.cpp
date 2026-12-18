@@ -170,6 +170,8 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     request.emit = {options.emit_projection, options.emit_evidence, !options.emit_interface.empty()};
     request.imports = &imports;
     request.record_proof_states = options.command == Command::Explain;
+    request.record_dependencies =
+        options.trust_report || !options.emit_trust_report.empty() || options.command == Command::TrustReport;
     request.search_cache = cache.search();
     // A header, or a unit compiled in a language C++L does not verify, cannot
     // be told apart from one containing no C++L until recognition has run,
@@ -200,7 +202,7 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
         return std::nullopt;
     };
 
-    const detail::PipelineOutcome result = detail::run_pipeline(request, engine);
+    detail::PipelineOutcome result = detail::run_pipeline(request, engine);
     outcome.has_cppl = result.has_cppl || restored;
     outcome.runtime_path = result.runtime_path;
     if (restored && !result.has_cppl) {
@@ -246,7 +248,21 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
         });
         summary.trusted.push_back(ReportedAssumption{assumption, used});
     }
-    summary.claims.insert(summary.claims.end(), closure.claims.begin(), closure.claims.end());
+    for (auto& claim : result.counters.closure.claims) {
+        if (request.record_dependencies && !result.failed) {
+            for (auto& index : claim.evidence_indices) {
+                if (index >= result.proof_graph.size() || !result.proof_graph[index].evidence) {
+                    report(engine, diagnostics::Category::Internal, "a claim has no corresponding checked proof");
+                    outcome.failed = true;
+                    return outcome;
+                }
+                index += summary.proof_graph.size();
+            }
+        }
+        summary.claims.push_back(std::move(claim));
+    }
+    for (auto& node : result.proof_graph)
+        summary.proof_graph.push_back(std::move(node));
     summary.runtime_sites.insert(summary.runtime_sites.end(), closure.runtime_sites.begin(),
                                  closure.runtime_sites.end());
     summary.memory_trusted.insert(summary.memory_trusted.end(), closure.memory_assumptions.begin(),

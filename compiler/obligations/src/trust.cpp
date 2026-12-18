@@ -230,6 +230,7 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
         return obligation.uses;
     };
     std::vector<std::vector<ClaimUse>> contract_uses(program.contracts.size());
+    std::vector<std::vector<std::size_t>> contract_evidence(program.contracts.size());
     for (std::size_t index = 0; index < results.size(); ++index) {
         const ObligationResult& result = results[index];
         const Obligation& obligation = program.obligations[index];
@@ -253,9 +254,11 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
             closure.claims.push_back(
                 ClaimClosure{*kind, obligation.subject, obligation.range.begin, obligation.id, premises});
             proofs_used(written_uses(obligation), closure.claims.back().uses);
+            closure.claims.back().evidence_indices.push_back(index);
         }
         if (const auto contract = owner.find(index); contract != owner.end()) {
             proofs_used(obligation.uses, contract_uses[contract->second]);
+            contract_evidence[contract->second].push_back(index);
             if (kind.has_value()) {
                 path_claims.emplace_back(closure.claims.size() - 1, contract->second);
             }
@@ -269,6 +272,7 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
 
     // A proof of one law instance was checked where it was lowered, relative
     // to the premises it carries; it has no obligation of its own.
+    std::size_t instance = program.obligations.size();
     for (const WrittenProof& written : program.proofs) {
         if (!written.law.has_value() || written.closes_law) {
             continue;
@@ -279,6 +283,7 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
                                                                     relative_to(written.assumptions, written.goal)),
                                               written.assumptions});
         proofs_used(written.uses, closure.claims.back().uses);
+        closure.claims.back().evidence_indices.push_back(instance++);
     }
 
     // Each contract rests on what the contracts it calls rest on (TRUST.md
@@ -624,14 +629,16 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
             contract.symbol, listed_models(models[index]), listed_sites(sites[index]),
             std::move(contract_uses[index])});
         closure.claims.back().vacuous = !contract.returns;
+        closure.claims.back().evidence_indices = std::move(contract_evidence[index]);
+        closure.claims.back().function = contract.function;
         closure.claims.back().floating_environment = floating[index];
         // The contracts of this unit it was proven through, by name; another
         // unit's are listed with what they rest on (`imported`).
         std::vector<ClaimUse> called;
         for (const std::size_t callee : callees[index]) {
             if (callee != index && !program.contracts[callee].imported.has_value()) {
-                called.push_back(
-                    ClaimUse{ClaimKind::Contract, program.contracts[callee].name, contract_location(callee)});
+                called.push_back(ClaimUse{ClaimKind::Contract, program.contracts[callee].name,
+                                          contract_location(callee), program.contracts[callee].symbol});
             }
         }
         std::ranges::sort(called, {}, &ClaimUse::name);

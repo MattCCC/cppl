@@ -126,6 +126,7 @@ struct PipelineRequest {
     // Describe what every written proof has left to prove at each statement
     // (ObligationRecord::proofs). What is verified is the same either way.
     bool record_proof_states = false;
+    bool record_dependencies = false;
 
     // Answers earlier proof searches found, offered to this unit's searches as
     // candidates the kernel checks again (TRUST.md 32.4). Null for none; it
@@ -158,6 +159,7 @@ struct PipelineOutcome {
     std::vector<ObligationRecord> obligations;
     // The claims those obligations belong to.
     std::vector<ClaimRecord> claims;
+    std::vector<ProofNode> proof_graph;
 
     // The runtime program's scratch path, when one was produced (has_cppl
     // and not failed before erasure). Empty otherwise.

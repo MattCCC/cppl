@@ -1,6 +1,9 @@
 #include "claims.hpp"
 
+#include "cppl/artifact/evidence.hpp"
+#include "cppl/artifact/portable.hpp"
 #include "cppl/driver/buffer_compile.hpp"
+#include "cppl/driver/trust_report.hpp"
 #include "cppl/obligations/contracts.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
@@ -12,7 +15,9 @@
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <optional>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -46,6 +51,57 @@ std::size_t first_obligation(const ClaimRecord& claim) {
 }
 
 } // namespace
+
+// The inventory already binds the checked document to the generated VIR
+// obligations in order. Never join on a display ID, subject or source line.
+std::optional<std::vector<ProofNode>> proof_graph(const std::string& unit, const obligations::Program& program,
+                                                  const artifact::EvidenceDocument& checked) {
+    std::vector<ProofNode> nodes;
+    nodes.reserve(checked.obligations.size());
+    for (const auto& entry : checked.obligations) {
+        auto& node = nodes.emplace_back();
+        node.unit = unit;
+        node.origin = entry.origin;
+        node.subject = entry.subject;
+        node.location = {entry.location.file, entry.location.line, entry.location.column};
+        if (entry.proof) {
+            auto identity = artifact::evidence_identity(program.context, entry);
+            if (!identity)
+                return std::nullopt;
+            node.evidence = identity->digest;
+            node.definitions = std::move(identity->definitions);
+        }
+    }
+    if (nodes.size() < program.obligations.size())
+        return std::nullopt;
+    std::size_t index = 0;
+    for (const auto& goal : program.obligations) {
+        auto& node = nodes[index++];
+        if (goal.law)
+            node.law = goal.law->value;
+        if (goal.written_in)
+            node.proof = goal.written_in->value;
+        if (const auto* written = program.proof_for(goal)) {
+            node.proof = written->id.value;
+            node.written = written->name;
+        } else if (const auto* imported = program.recorded_law(goal)) {
+            node.imported = imported->source;
+        }
+    }
+    for (const auto& written : program.proofs) {
+        if (!written.law || written.closes_law)
+            continue;
+        if (index >= nodes.size())
+            return std::nullopt;
+        auto& node = nodes[index++];
+        node.law = written.law->value;
+        node.proof = written.id.value;
+        node.written = written.name;
+    }
+    if (index != nodes.size())
+        return std::nullopt;
+    return nodes;
+}
 
 std::vector<ClaimRecord> claims_of(const obligations::Program& program, const vir::Module& module,
                                    const std::vector<obligations::ObligationResult>& results,
