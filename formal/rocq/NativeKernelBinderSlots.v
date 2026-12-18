@@ -10,7 +10,7 @@ From CppL Require Import Syntax Semantics Typing Certificate Checker Linear Kern
   NativeKernelFrameBufferShared NativeKernelFrameBufferCopy NativeKernelFrameBufferContext
   NativeKernelFrameBufferExternal NativeKernelFrameBufferBinder NativeKernelFrameBufferLayers NativeKernelFrameBufferDescent
   NativeKernelFrameBufferReturn NativeKernelFrameBufferStart NativeKernelValidationSpace NativeKernelBinderTraversal NativeKernelBinderWindows
-  NativeKernelValidationClock NativeKernelBinderTimed NativeKernelBinderIntervals.
+  NativeKernelValidationClock NativeKernelBinderTimed NativeKernelBinderIntervals NativeKernelFrameBufferReuse.
 Import ListNotations.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
@@ -50,21 +50,11 @@ Proof.
   apply IH. lia.
 Qed.
 
-Lemma covers_agree : forall es i f g,
-  (forall k, i <= k < i + length es -> g k = f k) ->
-  covers f i es -> covers g i es.
-Proof.
-  induction es as [|e es IH]; intros i f g Eq Run; [exact I|].
-  cbn [length] in Eq. destruct Run as [First Rest]. split.
-  - rewrite Eq by lia. exact First.
-  - eapply IH; [|exact Rest]. intros k Bound. apply Eq. lia.
-Qed.
-
 Lemma placed : forall es i base, covers (place_events i es base) i es.
 Proof.
   induction es as [|e es IH]; intros i base; [exact I|]. split.
   - cbn [place_events]. now rewrite Nat.eqb_refl.
-  - eapply covers_agree; [|exact (IH (S i) base)]. intros k Bound.
+  - eapply covers_agree; [exact (IH (S i) base)|]. intros k Bound.
     cbn [place_events]. now rewrite (proj2 (Nat.eqb_neq k i)) by lia.
 Qed.
 
@@ -73,7 +63,7 @@ Lemma assigned_later : forall E n m a b xs, sparse E n m a b xs ->
 Proof.
   intros E n m a b xs Plan. induction Plan; intros f g Eq Done; [exact I|].
   destruct Done as [Line Rest]. split.
-  - eapply covers_agree; [|exact Line]. intros. apply Eq. lia.
+  - eapply covers_agree; [exact Line|]. intros. apply Eq. lia.
   - eapply IHPlan; [|exact Rest]. intros. apply Eq. lia.
 Qed.
 
