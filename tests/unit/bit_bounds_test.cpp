@@ -87,6 +87,29 @@ constexpr k::IntType kI32{32, k::Signedness::Signed};
 
 } // namespace
 
+// SPEC: ARITH-005. The count used to specialize a second selection must
+// follow from the leaf. Reusing the evidence at a different sum fails.
+CPPL_TEST(complementary_shift_counts_need_the_exact_sum) {
+    const k::Context context;
+    const auto shifted = [](const k::Term& value, const k::Term& count) {
+        return bits::shifted(true, true, kU64, value, kU64, count);
+    };
+    const auto result = shifted(shifted(var(2), var(1)), var(0));
+    const auto sum = apply(k::PrimOp::AddWrap, kU64, var(1), var(0));
+    const auto last = literal(kU64, 63);
+    const auto goal = [&](int total) {
+        const auto conclusion = k::Proposition::equality(k::Type{kU64}, result, shifted(var(2), last));
+        const auto exact = k::Proposition::equality(k::Type{kU64}, sum, literal(kU64, total));
+        return over_three(
+            kU64, given(at_most(kU64, var(1), last), given(at_most(kU64, var(0), last), given(exact, conclusion))));
+    };
+    const auto evidence = cppl::automation::propose(context, goal(63));
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(k::check(context, goal(63), evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(!k::check(context, goal(62), evidence->proof, k::CoreLimits{}).has_value());
+    CPPL_CHECK(!proven(goal(62)));
+}
+
 CPPL_TEST(conjunction_is_at_most_each_operand) {
     for (const k::IntType& type : {kU8, kU32, kU64}) {
         const k::Term both = operation(bits::BitOperation::And, type);

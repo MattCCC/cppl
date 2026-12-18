@@ -1363,6 +1363,8 @@ bit-bounds-hook	compiler/automation/src/nonlinear.cpp	if (auto bits = bitwise_ev
 bit-bounds-sum-fits	compiler/automation/src/bit_bounds.cpp	known.push_back(std::move(*fitted));	static_cast<void>(fitted);	^(e2e_bit_bounds|unit_bit_bounds_test)$
 bit-bounds-merge-weight	compiler/automation/src/bit_lemmas.cpp	return plus(type_, lower, detail::times(type_, literal(power(length)), upper));	return plus(type_, lower, detail::times(type_, literal(power(length) / 2), upper));	^(e2e_bit_bounds|unit_bit_bounds_test)$
 bit-bounds-capacity	compiler/automation/src/bit_lemmas.cpp	return literal(power(length) - 1);	return literal(power(length) - 2);	^(e2e_bit_bounds|unit_bit_bounds_test)$
+shift-count-related	compiler/automation/src/operand_cases.cpp	counts.push_back(*next->count);	static_cast<void>(next);	^unit_bit_bounds_test$
+shift-count-premise	compiler/automation/src/operand_cases.cpp	proof = by_arithmetic(concrete, specialized);	proof = by_arithmetic(concrete);	^e2e_bit_bounds$
 shift-count-split-bound	compiler/automation/src/arithmetic_prover.hpp	constexpr std::size_t kMaxCountSplits = 128;	constexpr std::size_t kMaxCountSplits = 16;	^e2e_bit_bounds$
 shift-count-root	compiler/automation/src/selections.cpp	if (counting && counts_root(term, *counting)) {	if (counting && false && counts_root(term, *counting)) {	^e2e_bit_bounds$
 shift-count-excluded-case	compiler/automation/src/arithmetic_premises.cpp	auto excluded = by_arithmetic(k::Proposition::falsity());	std::optional<k::ProofTerm> excluded;	^unit_arithmetic_test$

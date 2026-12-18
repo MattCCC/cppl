@@ -1,4 +1,5 @@
 #include "arithmetic_prover.hpp"
+#include "cppl/kernel/box.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -8,6 +9,7 @@
 #include "evidence_size.hpp"
 #include "nonlinear.hpp"
 #include "quotients.hpp"
+#include "selections.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -76,6 +78,73 @@ struct Candidates {
 };
 
 } // namespace
+
+// At a leaf of a shift's selection the path may determine the count of
+// another shift, including one in a premise. Prove the singleton suggested
+// by propagation before substituting it. One linear step must then close
+// the leaf, without opening a second tree of count cases.
+std::optional<k::ProofTerm> Prover::by_fixed_count(const k::Proposition& goal, const k::Term& count) {
+    const auto known = facts();
+    const auto next = selection_in(goal, counting_);
+    const bool in_premise =
+        std::ranges::any_of(*known, [](const auto& fact) { return concludes_with_selection(fact.proposition); });
+    if (!next && !in_premise) {
+        return std::nullopt;
+    }
+    std::vector<k::Term> counts{count};
+    if (next && next->count && *next->count != count) {
+        counts.push_back(*next->count);
+    }
+    for (const auto& range : operand_ranges(refuter_, binders_, *known, counts)) {
+        if (range.low != range.high) {
+            continue;
+        }
+        const k::Type type{range.type};
+        const auto value = k::Term::literal(range.type, range.low);
+        const auto motive = obligations::rewrite_context(goal, range.term);
+        if (!motive && !in_premise) {
+            continue;
+        }
+        auto equal = by_arithmetic(k::Proposition::equality(type, range.term, value));
+        if (!equal || (motive && !can_instantiate(*motive, value))) {
+            continue;
+        }
+        auto concrete = motive ? k::instantiate(*motive, value) : goal;
+        auto proof = motive ? by_arithmetic(concrete) : std::nullopt;
+        if (!proof && in_premise) {
+            auto reversed = by_arithmetic(k::Proposition::equality(type, value, range.term));
+            if (!reversed) {
+                continue;
+            }
+            auto specialized = *known;
+            EvidenceBudget kept{kMaxKeptEvidence};
+            const auto cost = evidence_size(*reversed, kMaxKeptEvidence);
+            for (auto& fact : specialized) {
+                if (!concludes_with_selection(fact.proposition)) {
+                    continue;
+                }
+                auto body = obligations::rewrite_context(fact.proposition, range.term);
+                if (body && can_instantiate(*body, value)) {
+                    if (!kept.take(cost)) {
+                        return std::nullopt;
+                    }
+                    fact.proposition = k::instantiate(*body, value);
+                    fact.evidence = k::Box<k::ProofTerm>{k::ProofTerm::equality_elimination(
+                        type, value, range.term, std::move(*body), *reversed, *fact.evidence)};
+                }
+            }
+            proof = by_arithmetic(concrete, specialized);
+        }
+        if (proof) {
+            if (!motive) {
+                return proof;
+            }
+            return k::ProofTerm::equality_elimination(type, range.term, value, *motive, std::move(*equal),
+                                                      std::move(*proof));
+        }
+    }
+    return std::nullopt;
+}
 
 // SPEC: ARITH-006, ARITH-007, CXXTYPE-011. A small range is a search
 // hint, not an exhaustive list supplied to the checker. Split on <= at

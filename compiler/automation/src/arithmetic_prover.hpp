@@ -144,6 +144,8 @@ class Prover {
 
     std::optional<k::ProofTerm> by_operand_cases(const k::Proposition& goal);
 
+    std::optional<k::ProofTerm> by_fixed_count(const k::Proposition& goal, const k::Term& count);
+
     std::shared_ptr<const std::vector<k::ArithmeticFact>> facts() const;
 
     const ScopeFound& scope() const;

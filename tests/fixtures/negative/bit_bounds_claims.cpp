@@ -48,6 +48,28 @@ verified unsigned wrapped(unsigned x, unsigned k)
     return x << k;
 }
 
+// SPEC: ARITH-005, ARITH-013, DEFINEDBEHAVIOR-004
+verified unsigned long long successive_past(unsigned long long x, unsigned k)
+    expects (k < 64u)
+    ensures (result <= x >> k)
+{
+    return x >> (k + 1u);
+}
+
+verified unsigned long long wrong_total(unsigned long long x, unsigned i, unsigned j)
+    expects (i < 64u && j < 64u && i + j <= 63u)
+    ensures (result == x << 63u)
+{
+    return (x << i) << j;
+}
+
+verified bool wrong_mask(bool a, bool b)
+    ensures (result == (a || b))
+{
+    a ^= b;
+    return a;
+}
+
 int main() {
     return 0;
 }

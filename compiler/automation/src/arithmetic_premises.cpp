@@ -493,8 +493,17 @@ std::optional<k::ProofTerm> Prover::by_conditional(const k::Proposition& goal) {
         // A case the premises already exclude closes by their refutation.
         auto proof = under_premise(k::predicate(branch.arguments[0], taken), [&] {
             auto excluded = by_arithmetic(k::Proposition::falsity());
-            return excluded ? std::optional{k::ProofTerm::falsity_elimination(std::move(*excluded))}
-                            : prove(k::instantiate(*motive, branch.arguments[taken ? 1 : 2]));
+            if (excluded) {
+                return std::optional{k::ProofTerm::falsity_elimination(std::move(*excluded))};
+            }
+            const auto& value = branch.arguments[taken ? 1 : 2];
+            const auto child = k::instantiate(*motive, value);
+            if (selection->count && std::holds_alternative<k::Literal>(value.node)) {
+                if (auto closed = by_fixed_count(child, *selection->count)) {
+                    return closed;
+                }
+            }
+            return prove(child);
         });
         if (selection->count) {
             counting_.pop_back();
