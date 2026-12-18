@@ -411,6 +411,7 @@ Proof.
   induction e; intros sc env env' SE; cbn [object_named]; try apply follows_undefined.
   - apply follows_variable, SE.
   - apply follows_chain; [apply IHe, SE|]. intros r. destruct (intern N _); follow.
+  - destruct e2; try apply follows_undefined. apply follows_chain; [apply IHe1, SE|]. follow.
   - destruct u; try apply follows_undefined. apply follows_chain; [apply IHe, SE|]. follow.
 Qed.
 Lemma operand_follows : forall e sc env env' m m', same_names env env' -> follows allowed near far m m' ->
