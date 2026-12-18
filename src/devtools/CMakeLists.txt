@@ -7,6 +7,11 @@ add_library(cppl_devtools STATIC
     src/compiler.cpp
     src/doctor.cpp
     src/files.cpp
+    src/lint.cpp
+    src/lint_check.cpp
+    src/lint_findings.cpp
+    src/lint_render.cpp
+    src/lint_rules.cpp
     src/mcp.cpp
     src/process.cpp
     src/report.cpp
