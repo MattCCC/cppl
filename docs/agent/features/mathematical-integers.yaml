@@ -138,6 +138,7 @@ tests:
     - tests/kernel/integer_domain_test.cpp
     - tests/kernel/induction_test.cpp
     - tests/kernel/model_oracle_test.cpp
+    - tests/unit/collection_membership_test.cpp
     - tests/unit/evidence_test.cpp
     - tests/unit/projection_test_erasure.cpp
   end_to_end:

@@ -34,6 +34,14 @@ law value_follows(@Map<@Z, int> a, @Map<@Z, int> b, @Z k)
 law equal_keys_answer_equally(@Set<@Set<@Z>> s, @Set<@Z> x, @Set<@Z> y)
     proves ((Eq<@Set<@Z>>(x, y) && contains(s, x)) -> contains(s, y));
 
+// A lookup must respect source equality even when its key has no
+// machine representation. Presence at x suffices for the read at y.
+law equal_keys_select_equal_values(@Map<@Set<@Z>, int> m, @Set<@Z> x, @Set<@Z> y)
+    proves ((Eq<@Set<@Z>>(x, y) && contains(m, x)) -> at(m, x) == at(m, y));
+
+law equal_sequences_select_equal_values(@Map<@Seq<int>, int> m, @Seq<int> x, @Seq<int> y)
+    proves ((Eq<@Seq<int>>(x, y) && contains(m, x)) -> at(m, x) == at(m, y));
+
 int main() {
     return 0;
 }

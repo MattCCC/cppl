@@ -2831,7 +2831,7 @@ RFC 0005).
 | Pointer-structure induction (premised)      | `SPECIFIED`   |
 | Mathematical-natural induction              | `IMPLEMENTED` |
 | Mathematical integers `@Z` and `@N`         | `IMPLEMENTED` |
-| `@Seq` `@Set` `@Map` domains                | `PARTIAL`     |
+| `@Seq` `@Set` `@Map` domains                | `IMPLEMENTED` |
 | Machine-to-domain conversions               | `IMPLEMENTED` |
 | Domain-to-machine conversions               | `NOT PLANNED` |
 | Domain spellings protected from macros      | `PARTIAL`     |
@@ -2888,26 +2888,29 @@ kernel represents integers of magnitude at most `2^127 - 1` and rejects a proof
 that needs more (CXXTYPE-014). A macro named `Z`, `N`, `Seq`, `Set` or `Map` does not change a
 domain spelling written in the program or a header it includes (CXXTYPE-008).
 
-The collections `@Seq<T>`, `@Set<T>` and `@Map<K, V>` (RFC 0036, `SPEC.md`
-CXXTYPE-005, CXXTYPE-006, CXXTYPE-015, CXXTYPE-016) are `PARTIAL`. In place: their
-use wherever the integer domains are used; `size`, `at` and `contains`, recognized by
-the declaration Clang resolves; the bound owed by `at` on a sequence, the key
-membership owed by `at` on a map and the validity owed of every key; element, key and
-value types that are refinements, mathematical domains or collections themselves;
-finiteness and the membership of every element, key and value as part of what a binder
-supposes; and extensional equality, through records, arrays, pairs, tuples and the
-active alternative of a sum. The propositions are expanded to a depth of 32 and a size of 4096 at
-most, and a type beyond either bound, or with no defined equality, is refused
-(`fixtures/mathematical_collections.cpp`,
-`fixtures/collection_laws.cpp`,
-`fixtures/refinement_collection_membership.cpp`, the negative fixtures `domain_*`).
-Not in place: a proof that the generated propositions describe a concrete finite
-collection, and any operation that builds or changes a collection, for which `SPEC.md` defines no
-syntax. Evidence of equality of two collections is evidence about their observations: `rewrite`
-with it replaces every reading the goal makes of the left one, and no other use of it. A written
-proof names the premises its declaration writes behind the memberships its parameters supply, and
-establishes the membership its arguments owe (`fixtures/collection_proofs.cpp`). A collection has no
-cases, components or induction principle, and each is refused by name.
+The mathematical collections `@Seq<T>`, `@Set<T>` and `@Map<K, V>` are `IMPLEMENTED`
+for the observations and equality in RFC 0036 and `SPEC.md` CXXTYPE-005, CXXTYPE-006,
+CXXTYPE-015 and CXXTYPE-016. Clang identifies the declarations of `size`, `at` and
+`contains`. A sequence read needs an index within bounds. A map read needs evidence
+that the key is present. Every argument must satisfy its declared type, including
+refinements and nested domains.
+
+A sequence binder supplies a nonnegative length and the membership of each element
+in bounds. A set or map binder supplies a finite enumeration that covers every present
+key and lists only valid, present keys. A map also supplies the membership of values at
+those keys. `unit/collection_membership_test.cpp` checks the generated propositions
+in both directions, including their quantifier scopes. These checks do not prove a
+correspondence with a concrete container. The specification provides no operations
+for constructing or modifying a collection.
+
+Equality compares observations, including those inside records, arrays, pairs, tuples
+and the active alternative of a sum. Equal keys give equal results. Equal sequence
+lengths alone do not suffice. The compiler refuses a type with no defined equality or
+an expansion exceeding depth 32 or size 4096. A written proof can use `rewrite` on
+observations and must establish the membership of its arguments. Collections have
+no cases, components or induction principle. See `fixtures/mathematical_collections.cpp`,
+`fixtures/collection_laws.cpp`, `fixtures/refinement_collection_membership.cpp`,
+`fixtures/collection_proofs.cpp` and the refusals in `negative/integer_domains.sh`.
 
 ---
 

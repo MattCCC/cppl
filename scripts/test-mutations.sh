@@ -80,6 +80,12 @@ domains-runtime-refused	compiler/frontend/src/domains.cpp	if (proof_only != proj
 natural-induction-binder	kernel/src/proof.cpp	strip_natural_guard(*all->body, index + 1)	strip_natural_guard(*all->body, index)	^kernel_induction_test$
 natural-induction-guard	kernel/src/proof.cpp	return strip_natural_guard(body, 0);	return strip_natural_guard(body, 0).value_or(body);	^kernel_induction_test$
 lookup-exact-key	kernel/src/context.cpp	if (*index != lookup->projections[0])	if (false && *index != lookup->projections[0])	^kernel_value_model_test$
+collection-support-owed	compiler/obligations/src/contracts_membership.cpp	if (!math_collections::finite_key_domain((*signature)[0])) {	if (false) {	^unit_collection_membership_test$
+collection-support-present	compiler/obligations/src/math_collections.hpp	k::Proposition::conjunction(std::move(covers), std::move(exact))	k::Proposition::conjunction(covers, covers)	^unit_collection_membership_test$
+collection-support-covers	compiler/obligations/src/math_collections.hpp	k::Proposition::conjunction(std::move(covers), std::move(exact))	k::Proposition::conjunction(exact, exact)	^unit_collection_membership_test$
+collection-key-agreement	compiler/obligations/src/math_collections.hpp	!same_verification_type((*mask)[0], (*selected)[0])	false	^unit_collection_membership_test$
+collection-sequence-key	compiler/obligations/src/math_collections.hpp	!natural(channels[0]) || !natural((*selected)[0]) ||	!natural(channels[0]) ||	^unit_collection_membership_test$
+collection-member-validity	compiler/obligations/src/contracts_membership.cpp	members = conjoined(std::move(members), std::move(*value_member));	members = std::move(*value_member);	^unit_collection_membership_test$
 domains-natural-membership	compiler/obligations/src/contracts_membership.cpp	if (type.is_domain() && !type.integer_type().is_signed) {	if (false) {	^(e2e|negative)_integer_domains$
 domains-natural-subtraction	compiler/obligations/src/definedness.cpp	if (binary->op == vir::BinaryOp::Sub && is_natural(expression.type)) {	if (false) {	^(e2e|negative)_integer_domains$
 domains-natural-conversion	compiler/obligations/src/definedness.cpp	if (conversion->operands.size() == 1 && is_natural(expression.type) &&	if (false &&	^(e2e|negative)_integer_domains$
