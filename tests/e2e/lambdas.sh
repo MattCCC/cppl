@@ -25,6 +25,18 @@ expect() {
     fi
 }
 
+# SPEC: CLASS-012, CLASS-015, EXPR-029. A static operator has no implicit
+# object parameter. Its first written argument still binds parameter zero.
+"$CPPL" -std=c++23 "$FIXTURES/lambda_static.cpp" -o "$run/static" \
+    --cppl-trust-report "--cppl-emit-projection=$run/static.cpp" > "$run/report"
+expect '^Function contracts proven: +4$'
+expect '^  assumption-free: +4$'
+expect '^Unresolved obligations: +0$'
+"$run/static"
+grep -Fq '[](auto& value, auto step) static' "$run/static.cpp"
+"$CLANG" -std=c++23 -O2 "$run/static.cpp" -o "$run/static-erased"
+"$run/static-erased"
+
 for standard in c++17 c++20 c++23; do
     # SPEC: EXPR-029, LOOP-005, COVERAGE-071, COVERAGE-072
     "$CPPL" "-std=$standard" "$FIXTURES/lambda_state.cpp" -o "$run/state" \

@@ -1099,6 +1099,10 @@ the same counter twice in unspecified order cannot establish which result
 came first. The two `lambda_state.cpp` fixtures check these obligations,
 the caller's original place and independent closures (EXPR-002, EXPR-029,
 LOOP-005).
+For C++23 static lambdas the bridge also checks the operator form and
+closure class. Clang supplies the closure as operand zero. It has no
+captures or implicit object parameter. Argument binding starts with the
+next operand (`lambda_static.cpp`, CLASS-012, CLASS-015).
 This extends the trusted Clang correspondence. The kernel, axioms and
 trusted assumptions are unchanged.
 
