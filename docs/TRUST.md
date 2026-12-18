@@ -373,12 +373,14 @@ alignments and container limits against the host library on matching
 configurations. These observations cannot establish the host ABI for other
 releases or certify a particular allocation trace.
 
-`NativeCxxOperands` checks interference by trying an operand with objects
-consumed by other operands marked as moved, then evaluates the expression
-in source order. The correspondence of these checks to all permitted C++
-orders remains open. The interpreter and the container implementation
-proofs also require a connection between abstract container operations and
-the corresponding heap executions.
+`NativeCxxOperands` tries an operand in isolation with objects consumed
+by its peers marked as moved, then evaluates the expression in source order.
+When no moves occur, ordinary C++ arguments may have observable effects.
+The checker proofs still establish the stronger store check. The lemmas
+`checked_sequence` and `wp_attempt` relate successful checks to execution.
+Coverage of every permitted C++ operand order remains open, as does the
+connection between the checker's abstract container operations and the
+corresponding heap executions.
 
 An accepted proposition must remain exactly a checked proposition after
 publication. Copy assignment of an Acceptance is transactional, including
