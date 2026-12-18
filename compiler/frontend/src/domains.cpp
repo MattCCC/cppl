@@ -47,8 +47,7 @@ bool adjacent(const Token& first, const Token& second) {
 
 // The domain `@` and the identifier after it write, when they write one.
 bool is_domain(const Token& at, const Token& name) {
-    return at.is_punctuator("@") && adjacent(at, name) && name.is(TokenKind::Identifier) &&
-           domain_name(name.text);
+    return at.is_punctuator("@") && adjacent(at, name) && name.is(TokenKind::Identifier) && domain_name(name.text);
 }
 
 void refuse(std::vector<diagnostics::Diagnostic>& diagnostics, diagnostics::Category category,

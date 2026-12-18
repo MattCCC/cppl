@@ -1,5 +1,4 @@
 #include "arithmetic_prover.hpp"
-
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -91,11 +90,13 @@ std::optional<k::ProofTerm> Prover::by_operand_cases(const k::Proposition& goal)
     ++operand_depth_;
     struct Leave {
         std::size_t& depth;
-        ~Leave() { --depth; }
+        ~Leave() {
+            --depth;
+        }
     } leave{operand_depth_};
 
-    const auto branches = [&](const k::Term& condition, const auto& yes, const auto& no)
-        -> std::optional<k::ProofTerm> {
+    const auto branches = [&](const k::Term& condition, const auto& yes,
+                              const auto& no) -> std::optional<k::ProofTerm> {
         auto left = under_premise(k::predicate(condition, true), yes);
         if (!left) {
             return std::nullopt;
@@ -104,9 +105,9 @@ std::optional<k::ProofTerm> Prover::by_operand_cases(const k::Proposition& goal)
         if (!right) {
             return std::nullopt;
         }
-        return k::ProofTerm::conditional_elimination(
-            k::Type{k::kBoolean}, condition, k::Term::literal(k::kBoolean, 1), k::Term::literal(k::kBoolean, 0),
-            k::shift(goal, 1), std::move(*left), std::move(*right));
+        return k::ProofTerm::conditional_elimination(k::Type{k::kBoolean}, condition, k::Term::literal(k::kBoolean, 1),
+                                                     k::Term::literal(k::kBoolean, 0), k::shift(goal, 1),
+                                                     std::move(*left), std::move(*right));
     };
 
     EvidenceBudget kept{kMaxKeptEvidence};
@@ -127,8 +128,8 @@ std::optional<k::ProofTerm> Prover::by_operand_cases(const k::Proposition& goal)
                 const Wide mid = low + k::divide(high - low, 2);
                 const auto condition = k::Term::primitive(k::PrimOp::LessEqual, range.type,
                                                           {range.term, k::Term::literal(range.type, mid)});
-                return branches(condition, [&] { return self(self, low, mid); },
-                                [&] { return self(self, mid + 1, high); });
+                return branches(
+                    condition, [&] { return self(self, low, mid); }, [&] { return self(self, mid + 1, high); });
             }
             const auto value = k::Term::literal(range.type, low);
             const k::Type type{range.type};
@@ -167,8 +168,8 @@ std::optional<k::ProofTerm> Prover::by_operand_cases(const k::Proposition& goal)
         if (++operand_branches_ > max_branches) {
             return std::nullopt;
         }
-        const auto sign = k::Term::primitive(k::PrimOp::LessEqual, k::kMathInteger,
-                                             {k::Term::literal(k::kMathInteger, 0), factor});
+        const auto sign =
+            k::Term::primitive(k::PrimOp::LessEqual, k::kMathInteger, {k::Term::literal(k::kMathInteger, 0), factor});
         if (by_arithmetic(k::predicate(sign, true)) || by_arithmetic(k::predicate(sign, false))) {
             continue;
         }

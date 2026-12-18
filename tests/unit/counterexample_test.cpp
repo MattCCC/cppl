@@ -360,9 +360,8 @@ CPPL_TEST(a_nested_quantifier_over_an_object_is_decided_through_its_parts) {
     // forall n. (forall p. p.0 < 10 -> p.0 < n) -> claimed < n
     const auto bounded = [&](k::Wide claimed) {
         return over(kI32, k::Proposition::implication(
-                              k::Proposition::for_all(
-                                  point, k::Proposition::implication(below(at(0, 0), lit(kI32, 10)),
-                                                                     below(at(0, 0), var(1)))),
+                              k::Proposition::for_all(point, k::Proposition::implication(below(at(0, 0), lit(kI32, 10)),
+                                                                                         below(at(0, 0), var(1)))),
                               below(lit(kI32, claimed), var(0))));
     };
     const auto found = search(bounded(20), {"n"});
@@ -377,20 +376,20 @@ CPPL_TEST(a_nested_quantifier_over_an_object_is_decided_through_its_parts) {
                        .has_value());
     }
     // forall n. exists p. p.0 < n && n < p.0: no object is on both sides of n.
-    CPPL_CHECK(search(over(kI32, k::Proposition::exists(point, k::Proposition::conjunction(
-                                                                   below(at(0, 0), var(1)), below(var(1), at(0, 0))))))
+    CPPL_CHECK(search(over(kI32, k::Proposition::exists(point, k::Proposition::conjunction(below(at(0, 0), var(1)),
+                                                                                           below(var(1), at(0, 0))))))
                    .has_value());
     // forall q. (forall p. p.0 == q.0 -> p.1 == q.1 -> p == q) -> false: an object
     // with the members of another need not be it, so the premise is not known.
     {
         const auto agreeing = k::Proposition::for_all(
-            point, k::Proposition::implication(
-                       equal(kI32, at(0, 0), at(0, 1)),
-                       k::Proposition::implication(equal(kI32, at(1, 0), at(1, 1)),
-                                                   k::Proposition::equality(point, var(0), var(1)))));
-        CPPL_CHECK(!search(k::Proposition::for_all(
-                               point, k::Proposition::implication(agreeing, k::Proposition::falsity())))
-                        .has_value());
+            point,
+            k::Proposition::implication(equal(kI32, at(0, 0), at(0, 1)),
+                                        k::Proposition::implication(equal(kI32, at(1, 0), at(1, 1)),
+                                                                    k::Proposition::equality(point, var(0), var(1)))));
+        CPPL_CHECK(
+            !search(k::Proposition::for_all(point, k::Proposition::implication(agreeing, k::Proposition::falsity())))
+                 .has_value());
     }
 }
 
@@ -414,12 +413,11 @@ CPPL_TEST(a_key_that_is_an_object_or_a_float_is_told_apart_by_what_it_holds) {
     // forall s. (forall k. contains(s, k) -> k.0 >= 1) -> forall p. contains(s, p) -> p.0 >= least
     const auto claimed = [&](k::Wide least) {
         return k::Proposition::for_all(
-            points,
-            k::Proposition::implication(
-                k::Proposition::for_all(point,
-                                        k::Proposition::implication(contains(points, 1, var(0), 1), row_at_least(1))),
-                k::Proposition::for_all(
-                    point, k::Proposition::implication(contains(points, 1, var(0), 1), row_at_least(least)))));
+            points, k::Proposition::implication(
+                        k::Proposition::for_all(
+                            point, k::Proposition::implication(contains(points, 1, var(0), 1), row_at_least(1))),
+                        k::Proposition::for_all(
+                            point, k::Proposition::implication(contains(points, 1, var(0), 1), row_at_least(least)))));
     };
     const auto found = search(claimed(2), {"s", "p"});
     CPPL_CHECK(found.has_value());
@@ -434,9 +432,9 @@ CPPL_TEST(a_key_that_is_an_object_or_a_float_is_told_apart_by_what_it_holds) {
     const k::Term two = k::Term::float_literal(k::FloatFormat::Binary64, 0x4000000000000000ULL);
     // forall s. (forall x. contains(s, x) -> x == 1.0) -> !contains(s, key)
     const auto excludes = [&](const k::Term& key) {
-        const auto only_one = k::Proposition::for_all(
-            f64,
-            k::Proposition::implication(contains(floats, 1, var(0), 1), k::Proposition::equality(f64, var(0), one)));
+        const auto only_one =
+            k::Proposition::for_all(f64, k::Proposition::implication(contains(floats, 1, var(0), 1),
+                                                                     k::Proposition::equality(f64, var(0), one)));
         return k::Proposition::for_all(floats, k::Proposition::implication(only_one, contains(floats, 0, key, 0)));
     };
     CPPL_CHECK(search(excludes(one), {"s"}).has_value());

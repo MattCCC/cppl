@@ -24,7 +24,6 @@
 #include <system_error>
 #include <utility>
 
-
 namespace cppl::driver {
 
 namespace {
@@ -50,8 +49,6 @@ std::string_view claim_kind(obligations::ClaimKind kind) {
     }
     return "unknown";
 }
-
-
 
 void build_record(Writer& json, const BuildRecord& build) {
     json.begin_object();

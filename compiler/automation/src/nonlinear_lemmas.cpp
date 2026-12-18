@@ -615,8 +615,8 @@ const Lemma* Lemmas::natural_product() {
     const auto nonnegative = at_most(z, zero, variable(0));
     const auto motive = at_most(z, zero, times(z, variable(1), variable(0)));
     auto statement = k::Proposition::for_all(
-        type, k::Proposition::implication(nonnegative, k::Proposition::for_all(
-                                                           type, k::Proposition::implication(nonnegative, motive))));
+        type, k::Proposition::implication(
+                  nonnegative, k::Proposition::for_all(type, k::Proposition::implication(nonnegative, motive))));
     Frame frame(refuter_);
     frame.bind(z);
     frame.suppose(nonnegative);

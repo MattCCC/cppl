@@ -7,8 +7,8 @@
 //
 // This header is a private implementation detail of cppl_driver.
 
-#include "cppl/driver/buffer_compile.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/driver/buffer_compile.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"

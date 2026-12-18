@@ -115,7 +115,6 @@ bool runs_along(const Local& candidate, CXCursor declaration, const std::vector<
 
 } // namespace
 
-
 // What the subscripts of `access`, an access through a pointer under the
 // capability `stated`, select at and owe.
 //

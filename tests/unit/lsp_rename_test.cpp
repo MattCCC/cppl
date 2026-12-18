@@ -539,9 +539,9 @@ CPPL_TEST(a_proof_name_the_proof_already_uses_refuses_the_rename) {
     CPPL_CHECK_EQ(mixes_proof_names("/work/p.cpp", text, second, "first").value_or(""),
                   std::string("'first' is already a name the proof 'holds_by_premise' uses in /work/p.cpp"));
     CPPL_CHECK(!mixes_proof_names("/work/p.cpp", text, second, "third").has_value());
-    CPPL_CHECK_EQ(mixes_proof_names("/work/p.cpp", text, {edit_at(text, "holds_by_premise", 16, "holds")}, "holds")
-                      .value_or(""),
-                  std::string("'holds' is already a Law or a proof in /work/p.cpp"));
+    CPPL_CHECK_EQ(
+        mixes_proof_names("/work/p.cpp", text, {edit_at(text, "holds_by_premise", 16, "holds")}, "holds").value_or(""),
+        std::string("'holds' is already a Law or a proof in /work/p.cpp"));
     // A C++ name is Clang's to answer for, whatever a proof binds.
     const std::vector<TextEdit> parameter = {edit_at(text, "x)\n    expects", 1, "first")};
     CPPL_CHECK(!mixes_proof_names("/work/p.cpp", text, parameter, "first").has_value());

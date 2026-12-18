@@ -1,5 +1,6 @@
 #include "pipeline.hpp"
 
+#include "claims.hpp"
 #include "cppl/analysis/analyze.hpp"
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/artifact/interface.hpp"
@@ -36,7 +37,6 @@
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
-#include "claims.hpp"
 #include "evidence_io.hpp"
 #include "explain.hpp"
 #include "floating_target.hpp"
@@ -388,10 +388,9 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         return std::move(evidence->proof);
     };
     std::vector<obligations::ProofTrace> traces;
-    const obligations::Program program =
-        obligations::generate(elaborated.module, elaborated, engine,
-                              request.imports != nullptr ? *request.imports : none, cases,
-                              request.record_proof_states ? &traces : nullptr);
+    const obligations::Program program = obligations::generate(elaborated.module, elaborated, engine,
+                                                               request.imports != nullptr ? *request.imports : none,
+                                                               cases, request.record_proof_states ? &traces : nullptr);
     if (!engine.has_errors() && program.proofs.size() != syntax.proofs.size()) {
         report(engine, diagnostics::Category::Internal, "not every written proof produced explicit evidence");
     }
@@ -498,9 +497,8 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         // Match only the corresponding resolved declaration, never parse
         // a rendered capability back into a permission or a type.
         const auto& declarations = elaborated.module.memory_assumptions;
-        while (next_memory < declarations.size() &&
-               (declarations[next_memory].name != assumption.name ||
-                declarations[next_memory].range.begin != assumption.location))
+        while (next_memory < declarations.size() && (declarations[next_memory].name != assumption.name ||
+                                                     declarations[next_memory].range.begin != assumption.location))
             ++next_memory;
         if (next_memory == declarations.size()) {
             report(engine, diagnostics::Category::Internal, "trusted memory declaration is missing from its unit");

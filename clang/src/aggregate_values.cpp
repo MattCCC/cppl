@@ -75,7 +75,6 @@ std::optional<BoundStorage> bound_storage(const Locals& locals, CXCursor declara
     return storage;
 }
 
-
 std::string component_spelling(const std::string& whole, const Type& type, std::size_t member) {
     const std::string& name = type.representation.components[member].name;
     if (type.representation.kind == source::RepresentationKind::Tuple) {

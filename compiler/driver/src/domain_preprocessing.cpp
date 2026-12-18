@@ -165,7 +165,7 @@ struct Domains {
     // real dependencies with entered files. A line marker alone grants no
     // access to a path, and a binary resource of #embed is not source.
     std::optional<std::string> protect_headers(const std::string& clang, const std::vector<std::string>& command,
-                                                const std::string& input) {
+                                               const std::string& input) {
         const auto options = split(command);
         if (!options)
             return "could not identify the preprocessor options";
@@ -183,8 +183,8 @@ struct Domains {
         }
         const auto rule = scratch / "headers.d";
         const auto listing = scratch / "headers.i";
-        probe.insert(probe.end(), {"-fdirectives-only", "-MD", "-MF", rule.string(), "-MT", "cppl-domains",
-                                   "-o", listing.string()});
+        probe.insert(probe.end(),
+                     {"-fdirectives-only", "-MD", "-MF", rule.string(), "-MT", "cppl-domains", "-o", listing.string()});
         const auto listed = expand(clang, std::move(probe), scratch / "headers.err");
         if (!listed.started || listed.signaled || listed.exit_code != 0)
             return "Clang could not list the included files of '" + input + "'";
@@ -230,8 +230,7 @@ ProcessResult preprocess_domains(const std::string& clang, const std::vector<std
                                  const std::string& input, const std::filesystem::path& output, bool& restored) {
     restored = false;
     std::error_code error;
-    const auto written =
-        std::filesystem::is_regular_file(input, error) ? bytes(input) : std::optional<std::string>{};
+    const auto written = std::filesystem::is_regular_file(input, error) ? bytes(input) : std::optional<std::string>{};
     if (!written) {
         // Never consume a pipe ahead of Clang. Nothing protects what it holds,
         // so the text it expands to may name no domain.

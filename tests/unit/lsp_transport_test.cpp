@@ -147,12 +147,11 @@ CPPL_TEST(initialize_advertises_whole_document_tokens_for_every_kind_of_name) {
     std::ostringstream log;
 
     [[maybe_unused]] const int exit_code = run_transport(server, input, output, log);
-    CPPL_CHECK(
-        output.str().find(R"("semanticTokensProvider":{"legend":{"tokenTypes":["namespace","type","class","enum",)"
-                          R"("struct","typeParameter","parameter","variable","property","enumMember","function",)"
-                          R"("method","macro","keyword"],"tokenModifiers":["declaration","readonly","static",)"
-                          R"("deprecated","defaultLibrary"]},"range":true,"full":{"delta":true}})") !=
-        std::string::npos);
+    CPPL_CHECK(output.str().find(
+                   R"("semanticTokensProvider":{"legend":{"tokenTypes":["namespace","type","class","enum",)"
+                   R"("struct","typeParameter","parameter","variable","property","enumMember","function",)"
+                   R"("method","macro","keyword"],"tokenModifiers":["declaration","readonly","static",)"
+                   R"("deprecated","defaultLibrary"]},"range":true,"full":{"delta":true}})") != std::string::npos);
 }
 
 CPPL_TEST(initialize_advertises_every_navigation_request) {
@@ -399,8 +398,7 @@ CPPL_TEST(semantic_tokens_answer_with_the_encoded_tokens) {
 
     [[maybe_unused]] const int exit_code = run_transport(server, input, output, log);
     CPPL_CHECK(
-        output.str().find(
-            R"("id":2,"result":{"data":[0,0,5,13,0,0,6,1,10,1,1,4,6,13,0,2,4,4,13,0],"resultId":"1"})") !=
+        output.str().find(R"("id":2,"result":{"data":[0,0,5,13,0,0,6,1,10,1,1,4,6,13,0,2,4,4,13,0],"resultId":"1"})") !=
         std::string::npos);
 }
 

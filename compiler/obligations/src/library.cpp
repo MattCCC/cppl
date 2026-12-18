@@ -252,8 +252,7 @@ kernel::Proposition compared(const std::vector<std::pair<std::uint32_t, SumState
     kernel::Proposition cases = both(kernel::predicate(alike, false), answers(false));
     kernel::Proposition neither = kernel::predicate(alike, true);
     for (const auto& [projection, held] : payloads) {
-        const kernel::Proposition holding =
-            both(held_state(held, type, lhs), held_state(held, type, rhs));
+        const kernel::Proposition holding = both(held_state(held, type, lhs), held_state(held, type, rhs));
         neither = both(std::move(neither), kernel::predicate(holds(held, type, lhs), false));
         if (!held.payload.is_integer()) {
             cases = kernel::Proposition::disjunction(both(holding, answers(true)), std::move(cases));
@@ -355,11 +354,11 @@ std::optional<kernel::Term> specified_value(const source::LibraryCall& library,
         kernel::Term answer = kernel::Term::literal(kernel::kBoolean, 1);
         for (const auto& [projection, held] : *payloads) {
             if (held.payload.is_integer()) {
-                answer = choose(kernel::kBoolean, holds(held, type, arguments[0]),
-                                equal(held.payload.integer_type(),
-                                      kernel::Term::project(type, projection, arguments[0]),
-                                      kernel::Term::project(type, projection, arguments[1])),
-                                std::move(answer));
+                answer =
+                    choose(kernel::kBoolean, holds(held, type, arguments[0]),
+                           equal(held.payload.integer_type(), kernel::Term::project(type, projection, arguments[0]),
+                                 kernel::Term::project(type, projection, arguments[1])),
+                           std::move(answer));
             }
         }
         return choose(kernel::kBoolean,
@@ -602,8 +601,9 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
                                     kernel::Term::project(summary.parameters[0], projection, post.variable(0)));
             }
             if (!held.has_value() || !read.has_value()) {
-                return refuse("a payload is read of one value, and only a payload of scalars, or of values made of them, is "
-                              "modeled");
+                return refuse(
+                    "a payload is read of one value, and only a payload of scalars, or of values made of them, is "
+                    "modeled");
             }
             summary.preconditions.push_back(held_state(*held, summary.parameters[0], pre.variable(0)));
             summary.postcondition = std::move(*read);
@@ -725,7 +725,9 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
                 !(summary.result == kernel::Type{kernel::kBoolean})) {
                 return refuse("a value is compared with an integer payload of its own type");
             }
-            const auto answers = [&](bool answer) { return kernel::predicate(post.variable(count), answer); };
+            const auto answers = [&](bool answer) {
+                return kernel::predicate(post.variable(count), answer);
+            };
             const kernel::Term equal = kernel::Term::primitive(
                 kernel::PrimOp::Equal, held->payload.integer_type(),
                 {kernel::Term::project(summary.parameters[0], projection, post.variable(0)), post.variable(1)});

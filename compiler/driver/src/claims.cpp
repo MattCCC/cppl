@@ -65,20 +65,19 @@ std::vector<ClaimRecord> claims_of(const obligations::Program& program, const vi
             continue;
         }
         const auto function = std::ranges::find(module.functions, contract.function, &vir::Function::id);
-        claim.location = function != module.functions.end()
-                             ? function->range.begin
-                             : results[claim.obligations.front()].obligation.range.begin;
+        claim.location = function != module.functions.end() ? function->range.begin
+                                                            : results[claim.obligations.front()].obligation.range.begin;
         claim.partial = !contract.total;
         // An abstract function's contract is what its overrides are checked
         // against, never a claim, so it has no status (SPEC.md CLASS-016).
         if (!contract.abstract) {
             const auto proven =
                 std::ranges::find_if(closure.claims, [&contract](const obligations::ClaimClosure& candidate) {
-                    return candidate.kind == obligations::ClaimKind::Contract &&
-                           candidate.symbol == contract.symbol && candidate.subject == contract.name;
+                    return candidate.kind == obligations::ClaimKind::Contract && candidate.symbol == contract.symbol &&
+                           candidate.subject == contract.name;
                 });
-            claim.status = proven != closure.claims.end() ? obligations::Status::Proven
-                                                          : obligations::Status::Unresolved;
+            claim.status =
+                proven != closure.claims.end() ? obligations::Status::Proven : obligations::Status::Unresolved;
             if (proven != closure.claims.end()) {
                 claim.identity = proven->identity.digest.to_hex();
                 claim.partial = !proven->total;

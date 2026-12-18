@@ -502,8 +502,8 @@ std::vector<std::size_t> domain_offsets(std::string_view text) {
         for (std::size_t i = 1; i < tokens.size(); ++i) {
             const auto& sigil = tokens[i - 1];
             const auto& name = tokens[i];
-            if (sigil.is_punctuator("@") && sigil.span.end() == name.span.offset &&
-                name.is(TokenKind::Identifier) && domain_name(name.text)) {
+            if (sigil.is_punctuator("@") && sigil.span.end() == name.span.offset && name.is(TokenKind::Identifier) &&
+                domain_name(name.text)) {
                 const auto offset = start + sigil.span.offset;
                 offsets.push_back(positions.empty() ? offset : positions[offset]);
             }

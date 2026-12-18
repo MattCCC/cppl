@@ -267,8 +267,7 @@ inline bool leads_to_quantifier(const k::Proposition& proposition) {
 inline void applications(const k::Term& term, std::vector<const k::Term*>& found, std::size_t limit, Budget& budget) {
     if (found.size() >= limit || !budget.visit())
         return;
-    if (is_application(term) &&
-        std::ranges::none_of(found, [&](const k::Term* known) { return *known == term; })) {
+    if (is_application(term) && std::ranges::none_of(found, [&](const k::Term* known) { return *known == term; })) {
         found.push_back(&term);
     }
     std::visit(

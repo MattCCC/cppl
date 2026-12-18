@@ -161,9 +161,9 @@ void Projector::project_laws(const FormalScopes& formal) {
         const auto dependent = detail::dependent_parameters(
             stream, law.parameters, {false, &syntax, options.generated_prefix, options.unit_key});
         const auto parameters = formal_parameters(law.parameters, dependent);
-        Generated replacement = emit(implicit_object ? class_law_name(law.name) : law.name, parameters,
-                                     proposition->expression, law.keyword_location, law.end_line,
-                                     &projected.analysis_offset, &projected.proposition_probe);
+        Generated replacement =
+            emit(implicit_object ? class_law_name(law.name) : law.name, parameters, proposition->expression,
+                 law.keyword_location, law.end_line, &projected.analysis_offset, &projected.proposition_probe);
         const auto suffix = "law_" + std::to_string(index) + (options.unit_key.empty() ? "" : "_" + options.unit_key);
         replacement += dependent_parameter_probes(law.parameters, dependent, {}, suffix, law.end_line,
                                                   projected.dependent_parameters);
@@ -181,8 +181,7 @@ void Projector::project_laws(const FormalScopes& formal) {
         if (implicit_object) {
             // The name of the Law's own function stands before everything the
             // Law writes, so naming other laws there moves it nowhere.
-            replacement =
-                in_class_scope(naming_class_laws(replacement, applied, law.keyword_location), law.range.span);
+            replacement = in_class_scope(naming_class_laws(replacement, applied, law.keyword_location), law.range.span);
         } else {
             replacement = in_formal_scope(formal.laws[index], replacement, law.range.span);
             projected.analysis_offset += formal.laws[index].size();
@@ -377,10 +376,9 @@ void Projector::project_proofs(const FormalScopes& formal) {
         };
         emit_steps(emit_steps, proof.statements, proof_parameters);
 
-        edits.push_back(generated_edit(proof.range.span,
-                                       implicit_object
-                                           ? in_class_scope(replacement, proof.range.span)
-                                           : in_formal_scope(formal.proofs[index], replacement, proof.range.span)));
+        edits.push_back(generated_edit(
+            proof.range.span, implicit_object ? in_class_scope(replacement, proof.range.span)
+                                              : in_formal_scope(formal.proofs[index], replacement, proof.range.span)));
         projection.proof_functions.push_back(std::move(projected));
     }
     implicit_object = false;

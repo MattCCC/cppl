@@ -151,7 +151,8 @@ std::optional<IndexedBinder> indexed_binder(const TokenStream& stream, std::size
     const bool suffix = tokens[last - 2].text == "const";
     if (suffix && tokens[first].text == "const")
         return std::nullopt;
-    auto binder = indexed_type(stream, first, suffix ? last - 3 : last - 2, std::string(tokens[last - 1].text), context);
+    auto binder =
+        indexed_type(stream, first, suffix ? last - 3 : last - 2, std::string(tokens[last - 1].text), context);
     if (binder && suffix) {
         binder->carrier += " const";
         binder->runtime_carrier += " const";
