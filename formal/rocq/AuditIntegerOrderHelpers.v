@@ -1,0 +1,11 @@
+From CppL Require NativeKernelIntegerBindings.
+Print Assumptions NativeKernelIntegerBindings.selected_int_implies.
+Print Assumptions NativeKernelIntegerBindings.selected_int_is1.
+Print Assumptions NativeKernelIntegerBindings.selected_int_is0.
+Print Assumptions NativeKernelIntegerBindings.selected_int_all2.
+Print Assumptions NativeKernelIntegerBindings.selected_int_all3.
+
+From CppL Require NativeKernelQuotientOrder.
+Print Assumptions NativeKernelQuotientOrder.selected_quotient_product_fits.
+Print Assumptions NativeKernelQuotientOrder.selected_toward_zero.
+Print Assumptions NativeKernelQuotientOrder.selected_antitone.

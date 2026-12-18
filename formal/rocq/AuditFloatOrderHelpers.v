@@ -1,0 +1,18 @@
+From CppL Require NativeKernelFloatTermsOrder.
+Print Assumptions NativeKernelFloatTermsOrder.selected_float_f1.
+Print Assumptions NativeKernelFloatTermsOrder.selected_float_f2.
+
+From CppL Require NativeKernelFloatTestsOrder.
+Print Assumptions NativeKernelFloatTestsOrder.selected_float_is1.
+Print Assumptions NativeKernelFloatTestsOrder.selected_float_is0.
+
+From CppL Require NativeKernelFloatBindings.
+Print Assumptions NativeKernelFloatBindings.selected_float_implies.
+Print Assumptions NativeKernelFloatBindings.selected_float_all1.
+Print Assumptions NativeKernelFloatBindings.selected_float_fle.
+Print Assumptions NativeKernelFloatBindings.selected_float_flt.
+
+From CppL Require NativeKernelPredicateHelpers.
+Print Assumptions NativeKernelPredicateHelpers.selected_negation_keeps.
+Print Assumptions NativeKernelPredicateHelpers.selected_nan_operand.
+Print Assumptions NativeKernelPredicateHelpers.selected_finite_not_nan.

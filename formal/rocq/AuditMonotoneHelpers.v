@@ -1,0 +1,9 @@
+From CppL Require NativeKernelMonotoneHelpers.
+Print Assumptions NativeKernelMonotoneHelpers.selected_float_mono0.
+Print Assumptions NativeKernelMonotoneHelpers.selected_float_mono1.
+Print Assumptions NativeKernelMonotoneHelpers.selected_float_mono2.
+
+From CppL Require NativeKernelHelperCoverage.
+Print Assumptions NativeKernelHelperCoverage.arities_and_counts.
+Print Assumptions NativeKernelHelperCoverage.table_caller_covered.
+Print Assumptions NativeKernelHelperCoverage.short_call.
