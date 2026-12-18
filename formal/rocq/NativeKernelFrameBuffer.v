@@ -385,6 +385,27 @@ Proof.
   intros s r [-> [_ R]]. auto.
 Qed.
 
+Theorem frame_destructor_counted : forall refuse t width M n a data xs cap,
+  sizeof_ok width -> holds t width M a data xs cap ->
+  wp (frame_run refuse t width fb_destructor [RLoc (at_cell a)])
+     (fun s r => r = RVal VUnit /\ next s = n /\
+        memory s = match data with Some b => drop b (put a (frame data 0 cap) M) | None => M end)
+     (fun _ _ => False) (State M n).
+Proof.
+  intros refuse t width M n a data xs cap W H.
+  destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
+  pose proof (holds_size _ _ _ _ _ _ _ H) as Hs. pose proof (holds_storage _ _ _ _ _ _ _ H) as Hb.
+  frame_enter fb_destructor. cbn. go. member_call. cbn.
+  eapply wp_mono; [exact (frame_clear_counted refuse t width M n a data xs cap W H) | | intros ? ? []].
+  intros [M0 n0] r [-> [Same Hm]]. cbn in Same, Hm. subst M0 n0. unfold stored.
+  destruct data as [b|].
+  - destruct Hb as [Ab [gb Lb]]. cbn. go. apply wp_pointer_test. go. cbn. go.
+    rewrite slots_empty. eapply wp_deallocate_drop; [look; reflexivity |]. go. cbn. split; [reflexivity|]. split; [reflexivity|].
+    rewrite drop_put_same. reflexivity.
+  - cbn. go. apply wp_pointer_test. go. cbn. go. cbn. split; [reflexivity|]. split; [reflexivity|].
+    subst cap. destruct xs; [|cbn in Hs; lia]. exact (put_same _ _ _ _ L).
+Qed.
+
 Theorem frame_destructor_spec : forall refuse t width M n a data xs cap,
   sizeof_ok width -> holds t width M a data xs cap ->
   wp (frame_run refuse t width fb_destructor [RLoc (at_cell a)])
@@ -393,17 +414,8 @@ Theorem frame_destructor_spec : forall refuse t width M n a data xs cap,
      (fun _ _ => False) (State M n).
 Proof.
   intros refuse t width M n a data xs cap W H.
-  destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
-  pose proof (holds_size _ _ _ _ _ _ _ H) as Hs. pose proof (holds_storage _ _ _ _ _ _ _ H) as Hb.
-  frame_enter fb_destructor. cbn. go. member_call. cbn.
-  eapply wp_mono; [exact (frame_clear_spec refuse t width M n a data xs cap W H) | | intros ? ? []].
-  intros [M0 n0] r [-> Hm]. cbn in Hm. subst M0. unfold stored.
-  destruct data as [b|].
-  - destruct Hb as [Ab [gb Lb]]. cbn. go. apply wp_pointer_test. go. cbn. go.
-    rewrite slots_empty. eapply wp_deallocate_drop; [look; reflexivity |]. go. cbn. split; [reflexivity|].
-    rewrite drop_put_same. reflexivity.
-  - cbn. go. apply wp_pointer_test. go. cbn. go. cbn. split; [reflexivity|].
-    subst cap. destruct xs; [|cbn in Hs; lia]. exact (put_same _ _ _ _ L).
+  eapply wp_mono; [exact (frame_destructor_counted refuse t width M n a data xs cap W H)| |auto].
+  intros s r [-> [_ R]]. auto.
 Qed.
 Lemma quot_bytes : forall width, sizeof_ok width -> (0 <= (2 ^ 64 - 1) ÷ width <= 2 ^ 64 - 1)%Z.
 Proof.
