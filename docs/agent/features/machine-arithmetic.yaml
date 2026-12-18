@@ -173,6 +173,7 @@ tests:
   positive:
     - tests/fixtures/signed_arithmetic.cpp
     - tests/fixtures/compound_integer_types.cpp
+    - tests/fixtures/sequenced_calls.cpp
     - tests/fixtures/overflow_builtins.cpp
     - tests/fixtures/unsigned_quotients.cpp
     - tests/fixtures/specification_comma.cpp
@@ -189,6 +190,7 @@ tests:
   negative:
     - tests/negative/signed_arithmetic.sh
     - tests/negative/compound_integer_types.sh
+    - tests/fixtures/negative/sequenced_calls.cpp
     - tests/fixtures/negative/compound_integer_claims.cpp
     - tests/negative/overflow_builtins.sh
     - tests/negative/unsigned_quotients.sh

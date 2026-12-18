@@ -102,6 +102,7 @@ tests:
   positive:
     - tests/fixtures/induction.cpp
     - tests/fixtures/induction_alternatives.cpp
+    - tests/fixtures/sequenced_calls.cpp
     - tests/fixtures/induction_restated.cpp
     - tests/fixtures/integer_domains.cpp
     - tests/fixtures/domain_argument.cpp
@@ -115,6 +116,7 @@ tests:
   negative:
     - tests/negative/induction.sh
     - tests/fixtures/negative/induction_alternatives.cpp
+    - tests/fixtures/negative/sequenced_calls.cpp
     - tests/negative/integer_domains.sh
     - tests/fixtures/negative/collection_laws_claims.cpp
     - tests/fixtures/negative/twins/integer_domains.cpp

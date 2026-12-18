@@ -46,6 +46,7 @@ Normative sources: `REFINE-*` (SPEC §17), `REFINEOBL-*` (Annex I), `DEP-*`
 | capabilities | Carry `readable`/`writable` as context hypotheses, never as kernel propositions. Gate every dereference. | `vir/include/cppl/vir/capability.hpp`, `compiler/frontend/src/formal_projection.cpp` (`capability_form`), `clang/src/formed_places.cpp` (`resolve_storage`) |
 | objects | Owe a refinement stated of a whole record or array of every version of an object tracked member by member: at its initialization, at each assignment, compound assignment, increment and decrement, at a call that writes it, at an unsafe block and at the next statement boundary at the latest; refuse one left default-initialized. | `clang/src/refined_objects.cpp` (`owing_objects`, `owing_in_turn`), `clang/src/places.hpp` (`Local::refinement_owed`), `clang/src/control.cpp` (`lower_statements`), `clang/src/declarations.cpp` (`lower_object`), `clang/src/writes.cpp`, `clang/src/nested_effects.cpp`, `clang/src/selections.cpp`, `clang/src/aggregate_effects.cpp` |
 | argument and index steps | Form a braced list a call takes for a record parameter by value or `const&` as a local's initializer is, each member owing its refinement where the element enters it; lower a writing call computing a subscript's index as a step after the object, the element selected at the value it returned owing its bound; record what a call inside an expression writes for the sequencing check (TRUST.md TCB-EFFECT-006). | `clang/src/effect_calls.cpp` (`writes_of`, `braced_arguments`), `clang/src/nested_effects.cpp` (`Walk::call`, `Walk::indexed`), `clang/src/effect_steps.cpp` (`lower_effects`) |
+| Ordered writing calls | Bind the return value once, invalidate possible aliases and check object refinements before continuing a comma or braced list. From C++17 form the assignment target, its bounds and a compound read after the right operand (EXPR-019, VERIFIED-040, STORAGE-010). | `clang/src/nested_effects.cpp` (`ordered_operands`), `clang/src/effect_steps.cpp` (`sequence_evaluated`), `clang/src/writes.cpp` (`assignment_operand`), `clang/src/payload_writes.cpp` |
 | assigned parameters | Read from a function's definition which reference parameters it assigns for its caller; enter each holding no value in the callee, owed assigned at every return; let a caller hand such a parameter an unassigned local and suppose it assigned after the call (TRUST.md TCB-EFFECT-007). | `clang/src/out_parameters.cpp` (`assigned_parameters`, `assigns_handed`), `clang/src/lowering.cpp` (`extract_body`, `completed`), `clang/src/calls.cpp` (`evaluate`) |
 | elaboration | Elaborate the predicate into a formal proposition over the base type. | `compiler/elaboration/src/elaborate_contracts.cpp` |
 | obligations | Emit a membership obligation at every semantic crossing. | `compiler/obligations/src/generate_propositions.cpp`, `compiler/obligations/src/contracts_build.cpp`, `compiler/obligations/src/contracts_evaluation.cpp` |
@@ -121,6 +122,7 @@ tests/negative/verified_storage.sh       storage crossings
 tests/fixtures/verified_storage.cpp
 tests/e2e/braced_arguments.sh            a braced list a call takes, refined members owed
 tests/e2e/indexed_calls.sh               an element at the index a writing call returns
+tests/e2e/sequenced_calls.sh             bounds, aliases and refinements after a writing call
 tests/e2e/out_parameters.sh              a local a call assigns for its caller
 ```
 
@@ -591,6 +593,8 @@ a measure                  erases, and no counter is added
 tests/fixtures/termination.cpp                every accepted form
 tests/fixtures/termination_templates.cpp      measures of function templates, one check per specialization
 tests/e2e/termination.sh                      counts, the named partial contract, erasure, determinism
+tests/e2e/sequenced_calls.sh                 mixed measures on a dispatched call and a loop with a writing call
+tests/negative/sequenced_calls.sh            membership at entry and on the next loop head
 tests/negative/termination.sh                 every rejection, written out in tests/fixtures/negative/
 tests/fixtures/equivalence/termination.cpp    erasure against a hand-erased twin
 ```
