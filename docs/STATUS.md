@@ -5266,19 +5266,22 @@ is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal ima
 
 ### Native kernel verification results
 
-The source and semantics checks and `verify_native_obligations.sh --complete`
-passed on the native tree of `9fa3886b` with 5945 audited theorems, 24 of
+The source check, including the native kernel regressions under ASan and
+UBSan, passed on `c35815af`. The semantics checks and
+`verify_native_obligations.sh --complete` passed on the native tree of
+`c74fcc7a` with 6042 audited theorems, 24 of
 24 registered obligations and 771 specification definitions.
 `Print Assumptions` reported `Closed under the global context` for
 refinement, termination, soundness and consistency of the captured checker
 in the interpreter. The [M7 record](#native-kernel-refinement-m7) lists
 the remaining connections to native execution.
 
-The native kernel regressions ran under ASan and UBSan. The host
-comparison covered 2,157,408 states. The Rocq comparison covered 79,976
-states and 192 rule verdicts. All 35 obligation audit
+The host comparison covered 2,157,408 states. The Rocq comparison covered
+79,976 states and 192 rule verdicts. On `fb494ac3`, all 40 obligation audit
 cases gave their expected results. The semantics checks detected the four
-selected mutations `frame-read-past-end`, `frame-keeps-removed`,
+selected mutations `assignment-left-first`, `braced-effects-refused`,
+`no-destruction-on-unwind` and `no-destruction-on-return`. The earlier run
+on `9fa3886b` detected `frame-read-past-end`, `frame-keeps-removed`,
 `allocation-never-fails` and `copy-without-allocation`. The 13 external
 dependencies remain in the [trust inventory](../tools/formal/audit/residual_trust.tsv).
 
@@ -5885,7 +5888,7 @@ M6 have separate release checks. See
 | Storage and unwinding | Copying, moves, lifetimes and storage requests use the platform's limits. Allocator refusal, excessive length and excessive array size have separate outcomes. Witnesses reach acceptance, rejection, exhaustion and a length failure. |
 | Frame buffers | The captured methods and the checker agree on individual operations, including the result, updated elements, capacity bound and failures of reserve and push. A push that grows the array before copying an element uses ordered allocation counters within that call, including on failure. Successive reservations on one buffer share one allocator schedule through success or the first exception. Copying an indexed element into the same buffer and then popping it restores the contents and keeps the resulting capacity. One allocator schedule covers reservations, nonempty pops, clears and indexed copies across disjoint buffers, including failure of an element copy after array growth. The binder and premise stacks can feed `check_under` after both scopes close. A removed hypothesis cannot prove falsity in the empty context. For a matching sequence of universal introductions, validation starts with empty buffers, pops the binders and retains capacity through `clear`. Checking reuses this space and restores the caller's context after a normal return. Capacity changes in deeper calls, live spans, other external arguments and shared allocation across the whole run remain open. |
 | Ordered tables | The heap proofs cover successor traversal, key cleanup on a throwing mapped constructor, insertion, removal and copy. Disjoint node storage gives the row bound and excludes sharing between owning tables. Rocq relates lookup, iterator endpoints, comparison, dereference and repeated erasure to checker operations on a represented map. Mixed histories with allocation and the connection to all checker call sites remain open. |
-| Evaluation order | `order_inventory` counts 950 direct call sites with at least two explicit arguments in the resolved function bodies outside the heap interpreter. All argument permutations preserve the full interpreter outcome at 227 sites and normal returns at a further 303. The other 420 sites need proofs. This count excludes member dispatch, default arguments and constructor initializer lists. Parameter initialization and the remaining exception orders are also open. |
+| Evaluation order | `order_inventory` counts 950 direct call sites with at least two explicit arguments in the resolved function bodies outside the heap interpreter. All argument permutations preserve the full interpreter outcome at 227 sites and normal returns at a further 303. For 96 further sites, `fact_argument_order` covers the list of arguments, including both arithmetic `var` helpers and storage failures. The other 324 sites need proofs. This count excludes member dispatch, default arguments and constructor initializer lists. Parameter initialization and the remaining exception orders are also open. |
 | External trust | The compiler, host ABI, standard library and adequacy of the source interpreter remain explicit in [the trust inventory](../tools/formal/audit/residual_trust.tsv). The release commit and its gate results remain to be recorded. |
 
 Earlier evidence collected on `dev` at
