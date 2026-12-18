@@ -162,7 +162,9 @@ refuse collection_laws_claims \
     "law 'subset_is_equal' is not proven" \
     "law 'prefix_is_equal' is not proven" \
     "law 'same_keys_are_equal' is not proven" \
-    "law 'another_index' is not proven"
+    "law 'another_index' is not proven" \
+    "law 'any_present_keys_agree' is not proven" \
+    "law 'length_identifies_sequence' is not proven"
 refuse domain_refined_value "law 'bad' is not proven"
 
 echo 'every use of a mathematical domain past its boundary is refused'

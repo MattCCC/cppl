@@ -482,6 +482,12 @@ target_link_libraries(unit_formal_equality_test PRIVATE cppl_automation)
 
 cppl_add_unit_test(unit_quantified_propositions_test unit/quantified_propositions_test.cpp)
 target_link_libraries(unit_quantified_propositions_test PRIVATE cppl_automation)
+
+cppl_add_unit_test(unit_collection_membership_test unit/collection_membership_test.cpp)
+target_link_libraries(unit_collection_membership_test PRIVATE cppl_obligations)
+target_include_directories(unit_collection_membership_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/obligations/src)
+
 # The generic case engine, then one suite per provider for its state model.
 cppl_add_unit_test(unit_decomposition_test unit/decomposition_test.cpp)
 target_link_libraries(unit_decomposition_test PRIVATE cppl_obligations)

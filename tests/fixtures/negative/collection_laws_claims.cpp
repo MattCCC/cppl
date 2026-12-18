@@ -14,6 +14,12 @@ law same_keys_are_equal(@Map<@Z, int> a, @Map<@Z, int> b)
 law another_index(@Seq<int> a, @Seq<int> b, @N i, @N j)
     proves ((Eq<@Seq<int>>(a, b) && i < size(a) && j < size(a)) -> at(a, i) == at(b, j));
 
+law any_present_keys_agree(@Map<@Set<@Z>, int> m, @Set<@Z> x, @Set<@Z> y)
+    proves ((contains(m, y) && contains(m, x)) -> at(m, x) == at(m, y));
+
+law length_identifies_sequence(@Map<@Seq<int>, int> m, @Seq<int> x, @Seq<int> y)
+    proves ((size(x) == size(y) && contains(m, x) && contains(m, y)) -> at(m, x) == at(m, y));
+
 int main() {
     return 0;
 }
