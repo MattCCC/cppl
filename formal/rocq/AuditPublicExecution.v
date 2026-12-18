@@ -1,0 +1,3 @@
+From CppL Require NativeKernelPublicExecution.
+Optimize Heap.
+Print Assumptions NativeKernelPublicExecution.published_execution.
