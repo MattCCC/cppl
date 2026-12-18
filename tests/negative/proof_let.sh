@@ -54,6 +54,12 @@ refuse let_wrong_evidence \
     "let_wrong_evidence.cpp:28:5: error [proof-failure]: 'identity_at_zero_holds' does not prove what 'z' states" \
     "every application premise must be proven here"
 
+# SPEC: PROOF-012, PROOF-014
+# Establishing every premise still leaves the claimed equality to check.
+refuse let_wrong_conclusion \
+    "let_wrong_conclusion.cpp:28:5: error [proof-failure]: 'identity_at_zero_holds' does not prove what 'z' states" \
+    "it establishes " "and 'z' states "
+
 # A body closes its proposition, and ends with the statement that does.
 refuse let_open_body \
     "let_open_body.cpp:27:5: error [proof-failure]: proof 'twice_at_zero_holds' leaves a goal open" \
