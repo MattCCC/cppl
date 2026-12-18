@@ -490,10 +490,12 @@ far the loop has come: a claim about a prefix needs an index loop. An iteration
 that may have replaced the range's storage, by a mutator, a call handed it by
 mutable reference or an unsafe block reaching it, and goes on to another
 iteration is refused naming the operation, since C++ leaves that undefined; one
-that leaves by `break` or `return` is verified. A range that is not a name, a
-range of any other type (an iterator pair, a user class with `begin`/`end`, a
-temporary), a structured binding, and an element that is not a scalar are refused
-by name.
+that leaves by `break` or `return` is verified. For an array of records or
+arrays the loop can copy each element or bind it by reference. A range may
+be a reference to a row, a member array or an array inside a pointee
+(`e2e_range_elements`, `negative_range_elements`). Iterator pairs,
+user-defined ranges, temporaries and structured bindings in the loop
+head remain outside this model.
 
 A `switch` is verified with C++'s semantics (C++ [stmt.switch]). Its condition,
 a call in it with its effects included, is evaluated once and bound to one
@@ -1343,8 +1345,10 @@ A `throw` statement on a verified path ends that path (`SPEC.md` 33,
 EXCEPT-001, Annex K.1): it owes no postcondition, because `ensures` describes
 normal return only, while every returning path still owes it, a loop path that
 continues still owes the invariant, and evaluating a modeled thrown value owes
-its definedness obligations. A thrown object of a standard exception class
-built from a string literal needs no model of its constructor (`TRUST.md` §23).
+its definedness obligations. A standard exception can be thrown without
+modeling its payload. Building its message can itself throw, for example
+`std::bad_alloc`. Handlers must cover the possible routes even when the
+intended exception is more specific (`thrown_objects.cpp` and its twin).
 A caller continues on its callee's normal return and, inside a `try` block, on
 each route into a handler. Handlers are modeled (Annex K.3, EXCEPTCONCUR-007 to
 EXCEPTCONCUR-009, `TRUST.md` TCB-EXCEPT-005): an exception thrown where a `try`
@@ -1380,10 +1384,12 @@ destructors of its locals is modeled (K.2, `e2e_exceptional_flow`). A function d
 may throw and call what may inside a `try` block with a `catch (...)`. Outside one it
 may call a function declared not to throw, or a verified function of the unit whose own body
 shows that no exception leaves it; a verified function that may throw, and any other function
-not declared not to throw, are refused there (`negative_noexcept_bodies`). The body of a function that is no constructor and
-no destructor may be a function-try-block (`PROTOTYPE`, `fixtures/function_try_blocks.cpp`).
-`PARTIAL` because the function-try-block of a constructor or destructor and
-exception-freedom claims (EXCEPTCONCUR-002) are not modeled.
+not declared not to throw, are refused there (`negative_noexcept_bodies`).
+Function-try-blocks include constructors and destructors. Their handlers
+run after cleanup and rethrow on reaching the end. A destructor handler
+can return explicitly. A constructor handler cannot complete construction
+(`function_try_blocks.cpp`, `special_member_try_blocks.cpp` and twins).
+Exception-freedom claims remain outside the model (EXCEPTCONCUR-002).
 
 ---
 
@@ -2218,8 +2224,9 @@ class states, and `verified` on the out-of-line definition is refused as on any
 member function's (CONTRACT-005). Its members are initialized in the order C++ runs
 them, whatever order the mem-initializers are written in: each data member in
 declaration order from its mem-initializer, else from its default member
-initializer, which is a constant of its type or, for a scalar member of the class
-itself, an expression over the members before it, else not at all; then the body. A
+initializer, else by the default initialization C++ selects. A default
+constructor for a base, member or element owes its precondition even if no
+initializer names it. A scalar without a value stays uninitialized. A
 member of class or array type a braced list initializes, `m{a, b}`, takes each
 of its members from the list as a local of its type does, one the list leaves
 out from its default member initializer, else the zero of its type.
@@ -2260,25 +2267,23 @@ of another object or of a call, and a reference parameter keeps its value throug
 writes of the members, since it designates no part of the object under construction
 (`fixtures/constructor_parameters.cpp`). This is `PROTOTYPE`.
 
-Refused by name: inherited constructors; a base that is virtual,
-and one whose provided constructor no mem-initializer names; a delegation to a
-constructor that is not verified or not defined in the unit, and one beside other
-mem-initializers; a member whose class provides a
-constructor, a member of pointer or other untracked type, and a mem-initializer of an
-array member that is no braced list; a parameter that is neither a scalar, a record, an
-array nor a library sum, taken by value or by reference to const; copy
-and move constructors; a function-try-block; an exception that may leave an
-initializer after a base or member whose destruction runs a destructor of the
-program's, or leave any initializer of a constructor declared not to throw; a member
+Each mem-initializer runs as a full-expression. Its effects and supported
+temporaries occur before the next initializer. Access to an unconstructed
+member is checked even through a call. On exceptional exit only completed
+subobjects are destroyed, in reverse order (`implicit_construction.cpp`,
+`initializer_effects.cpp`, `initializer_exceptions.cpp` and their twins).
+Inherited, copy and move constructors, virtual bases, unverified delegation,
+delegation alongside other initializers, untracked members and unsupported
+array initializers are refused. The model also refuses a member
 call on the object under construction, or a use of `this` as a value, in an abstract
-class, where it may reach a pure virtual function (CLASS-015); and a construction of a class whose constructor
-is not verified. A temporary a verified constructor makes, `T(a)` or `T{a}`, may be passed
+class, where it may reach a pure virtual function (CLASS-015).
+A temporary a verified constructor makes, `T(a)` or `T{a}`, may be passed
 by value or by reference to const, returned, assigned, thrown, tested in a condition, read
 member by member and called on, and an argument may be converted to one. It holds what the
 constructor's contract states, and a member the constructor left without a value may not be
 read (`fixtures/constructed_temporaries.cpp` and its refused twin, `negative_constructor_adversarial`).
-Any other temporary, one whose destruction runs a destructor of the program's, an array
-element and a member constructed in place stay refused. `fixtures/constructors.cpp` (`e2e_constructors`, in every
+Temporaries requiring a program-defined destructor remain unsupported.
+`fixtures/constructors.cpp` (`e2e_constructors`, in every
 supported standard) and `negative_constructors` pin each accepted form and each
 refusal, and `fixtures/equivalence/constructors.cpp` pins that every
 constructor keeps its mem-initializers, its signature and its symbol.
@@ -2469,9 +2474,10 @@ states the same contract, qualifiers and `mutable` members included
 An object a parameter designates by reference is caller storage whose places
 any write that may alias them gives a new version, so a member read after such a
 write is of a value nothing states, and the object's post-state is what it holds
-at return (`SPEC.md` VERIFIED-030, VERIFIED-031). A record or an array whose
-every member is modeled and whose type states no refinement of the whole is
-followed member by member, as the implicit object is: a member of it is written
+at return (VERIFIED-030, VERIFIED-031). A modeled record or array can
+be followed member by member even when it carries a refinement. A write
+through a reference must establish that refinement on the updated object
+(REFINE-055, REFINE-060). As for the implicit object, a member is written
 in place, a member call on it and a call handed it take each member's effect,
 and a normal return hands back the value its members assemble (`TRUST.md`
 TCB-AGGREGATE-003, `e2e_member_storage`). Any other is tracked as one place,
@@ -2633,10 +2639,14 @@ An element selected at a term is followed further than a scalar. `items[i].count
 assigned, handed to a call and has member functions called on it; and the same holds of
 `p[i]` under a capability with a count, and of an array inside the object a pointer
 designates, as in `row->values[i]`. Each subscript owes its own bound. An index may itself
-be an element selected at a term. Refused: a write of part of an object a pointer
-designates whose type states a refinement of the whole, an element of a `std::array` a
-pointer designates selected at a term, a subscript on a pointer to arrays, and an element
-of an array of static storage (`e2e_selected_elements`, `negative_selected_elements`).
+be an element selected at a term. A part of a refined pointee can be
+written if the body has the capability and proves the predicate of the
+resulting whole. A pointer alone gives no entry fact about its target.
+The same update check applies through a reference to an array of refined
+elements and a range variable. A term selecting a `std::array` element
+through a pointer, a subscript on a pointer to arrays and an element of
+static storage remain restricted (`e2e_selected_elements`,
+`negative_selected_elements`, `refined_references.cpp` and its twin).
 
 Identity is the separate question, with the opposite conservative answer, and it
 is decided on the index term (`SPEC.md` STORAGE-010, `TRUST.md` TCB-ALIAS-006).
@@ -3379,13 +3389,11 @@ and `x ^ y` at most `x | y`, for signed operands the path shows not negative
 too and for the compound assignments; a claim one step past these is refused
 with its counterexample (`e2e_bit_bounds`, `negative_bit_bounds`,
 `unit_bit_bounds_test`). This changes what verifies, also under
-`cppl-verification-12`. The row stays `PROTOTYPE`, because these remain
-outstanding: a fact about the bits of a bounded operand, such as
-`(x | y) <= 255` for two `unsigned char` values, stays `UNRESOLVED`, since the
-lemma relates each operation to its operands and not to the bits above a bound;
-an operand that is itself `&`, `|` or `^` of unknowns is not related
-(`kMaxOperandNodes`), so `x & y & z <= x` stays `UNRESOLVED`; two shifts by
-different unknown counts in one claim need the product of their splits, past
+`cppl-verification-12`. The search can now use a power-of-two bound
+for both operands of OR and XOR. It can prove `(x | y) <= 255` for two
+unsigned bytes and `(x & y & z) <= x` for unsigned operands
+(`bit_ranges.cpp` and its refused twin). The row stays `PROTOTYPE`.
+Two shifts by different unknown counts in one claim may still exceed
 the budget; an operation past `kMaxBitTermNodes` is refused; and every goal that
 uses the lemma carries its evidence, about 3 MB as `--cppl-emit-evidence`
 writes it for 32-bit operands and 6.5 MB for 64-bit ones, which the compiler
@@ -3422,12 +3430,12 @@ value 0 alone. Such an enumeration's value is read as its whole underlying
 type, which asks more and never less (`e2e_unscoped_enumerations`,
 `negative_unscoped_enumerations`). This changes what verifies, also under
 `cppl-verification-12`.
-A namespace-scope or static constant, `constexpr` or `const` and not
-`volatile`, is read as the value Clang computes from its initializer where C++
-checks that initializer to be a constant expression: declared `constexpr`, or
-a literal, a negated literal or an enumerator. Writing one is undefined
-behavior, and any other, one whose initializer overflows or Clang cannot
-compute included, is refused by name (`negative_global_constants`). `Wrapping arithmetic`
+A non-volatile integer constant of static storage can use arithmetic
+in its initializer. Each read owes that evaluation is defined unless
+the language has already required a constant expression. A floating
+constant needs `constexpr`. A fold alone cannot justify an overflowing
+initializer or an undefined index (`negative_global_constants`,
+`e2e_constant_indices`, `e2e_memory_safety_profile`). `Wrapping arithmetic`
 above means the explicit `Wrapping<T>` facility of the roadmap, which is not the
 same as C++ unsigned arithmetic. Checked arithmetic is `PARTIAL`: only the
 builtins below are implemented.
@@ -3498,6 +3506,9 @@ unproven even where it is defined. `-x` is defined of every `x`. A comparison of
 unknowns is decided by following the orders in scope from one value to the other,
 however many lie between. One that holds excludes the one that reverses it, so a path
 whose conditions contradict each other returns nothing that must be proven.
+Formal `Eq<T>` for a floating type states identity of modeled values.
+It distinguishes signed zeros and is reflexive even on the modeled NaN.
+The C++ test `x == y` instead compares zeros equal and is false for NaN.
 A successful equality gives both weak orders. An order that holds excludes
 NaN for both operands. A failed order gives the reverse comparison only
 with independent evidence that neither operand is NaN. The search applies
@@ -4738,9 +4749,14 @@ stand in the contract and the loop clauses of a verified function; `std::midpoin
 may not. A Law, a proof, a refinement type and a trusted memory assumption may
 not call any of the four, because their reports do not name a library model
 (`e2e_library_values`, with refused twins in `negative_refused_twins`). Still
-refused for all four: a reference bound to the result, the overload that takes a
-comparison, a type other than those integers, and, for `std::midpoint`, pointers.
-So is every other algorithm.
+refused for all four are a reference bound to the result and the overload
+taking a comparison. The midpoint model excludes pointers.
+Floating min, max and clamp require ordered values, and clamp requires
+ordered bounds. The numeric models include `std::isnan`, `std::isinf`,
+`std::isfinite` and `std::abs`. Integer magnitude must fit its result
+type. Clang supplies the values of supported `std::numeric_limits`
+constants, `INFINITY` and `NAN` (`e2e_numeric_functions`,
+`negative_numeric_functions`, TCB-LIB-015).
 
 ---
 

@@ -1928,7 +1928,13 @@ condition of an `if`, a loop or a `switch` and an unsafe block have such an edge
 too. A site no edge covers is refused by name. A function declared not to throw may
 throw inside a `try` block with a `catch (...)`, and may call a verified function of the
 unit that the same fixpoint shows not to end by an exception, and an exception leaving a
-constructor is modeled within the limits `STATUS.md` names. The function-try-block of a constructor or a destructor, and exception-freedom claims, are not yet modeled.
+constructor is modeled within the limits `STATUS.md` names. Each
+initializer is a full-expression and contributes its own effects and
+exceptional exits. The construction sequence records completed subobjects
+so that unwinding destroys just those objects, most recent first.
+A constructor or destructor function-try-block dispatches after this
+cleanup. Reaching the end of its handler rethrows. A destructor handler
+can instead return. Claims of exception freedom remain unsupported.
 
 ---
 

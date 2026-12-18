@@ -863,6 +863,12 @@ Normative sources: `CONTRACT-011` (SPEC §11.10), `CLASS-004` (Annex F.6),
 `STORAGE-004`, `COVERAGE-006`, `COVERAGE-055`, `EXCEPT-001`; `TRUST.md` §21
 (TCB-OBJ-001–TCB-OBJ-003, TCB-OBJ-011); RFC 0027.
 
+The construction plan includes implicit calls and effects in a
+mem-initializer. `unconstructed_members.cpp` checks which not-yet-built
+subobjects an initializer might reach. `construction_steps.cpp` and the
+handler lowering distinguish completed subobjects, partial construction,
+cleanup and rethrow in a function-try-block.
+
 ### Components
 
 | Component | Responsibility | Paths |
@@ -1047,6 +1053,11 @@ class with a virtual base, a repeated base, and pointer upcasts and downcasts.
 ## machine-arithmetic
 
 Manifest: `features/machine-arithmetic.yaml`
+
+`bit_bounds.cpp` and `bit_lemmas.cpp` build evidence for nested operands
+and common bounds. The Clang bridge checks constant evaluation and
+identifies numeric library calls. `numeric_library.cpp` states the
+orderedness and representability obligations for the selected overload.
 
 Normative sources: `ARITH-001`–`ARITH-014` (SPEC §29), `EQ-002`, `EQ-009`
 (SPEC §7.1.1, §7.5), `UB-001`, `UB-002` (SPEC §31), `DEFINEDBEHAVIOR-001`–

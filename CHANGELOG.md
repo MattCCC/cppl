@@ -17,12 +17,18 @@ semantics `cppl-verification-13`: an interface an earlier build wrote is refused
 read, and a proof-cache entry it wrote is not reused.
 
 Full memory safety (RFC 0031) is 1.3.0. The concurrency model, a `dynamic_cast` that
-tests a dynamic type, `typeid`, `long double`, `<cmath>` and `<cfenv>` stay refused by
+tests a dynamic type, `typeid`, `long double`, unsupported math functions and `<cfenv>` stay refused by
 name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not yet as
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
-- Member templates and members of class templates are checked at
+- Member templates and members of class templates are checked at- Construction now accounts for implicit calls, effects in member
+  initializers and unwinding before function-try-block handlers.
+- Range loops can bind or copy records and arrays. Member writes through
+  references and pointers must reestablish the enclosing refinement.
+- Proof search can use nested bit bounds. The library models include
+  floating classification, magnitude and ordered selection.
+
   instantiation. Verified functions support abbreviated parameters, and
   non-template definitions can use deduced return types.
 - Called lambdas can use loops and switches, pass and return objects,
@@ -670,6 +676,12 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   `negative_clamped_values`; `docs/TRUST.md` TCB-LIB-015).
 
 ### Fixes
+- Calls that may write through pointers or views invalidate aliased
+  observations. Entry values remain separate even for const references.
+  Writes through array references retain the element refinement.
+- Undefined arithmetic cannot justify a folded index or a static
+  initializer. A failure constructing an exception message keeps the
+  other possible handlers reachable.
 
 Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses them.
 
