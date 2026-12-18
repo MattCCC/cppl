@@ -46,14 +46,13 @@ Proof. reflexivity. Qed.
 
 Definition ordered_motive E pick h := motive_body E (strip_order E pick h).
 
-Theorem selected_motive : forall pick refuse a b w s Q M n,
-  below n M -> gives M a (enc_int w (sign_number s)) -> gives M b (enc_of_prop Q) -> fits_width w -> prop_fits Q ->
-  pure (ordered_motive refuse pick (S (prop_size Q)) a b) M n
+Lemma motive_with_height : forall pick refuse h a b w s Q M n,
+  below n M -> gives M a (enc_int w (sign_number s)) -> gives M b (enc_of_prop Q) -> fits_width w -> prop_fits Q -> prop_size Q < h ->
+  pure (ordered_motive refuse pick h a b) M n
     (fun r => exists o, r = RVal (enc_optional_prop o) /\
        match o with Some B => prop_fits B /\ induction_body w s Q = Some B | None => True end) only_allocation.
 Proof.
-  intros pick refuse a b w s Q M n B A1 A2 W HQ.
-  remember (S (prop_size Q)) as h eqn:Height.
+  intros pick refuse h a b w s Q M n B A1 A2 W HQ Height.
   unfold ordered_motive, motive_body. cbv beta.
   lazymatch goal with |- context [strip_order refuse pick h] => idtac end.
   repeat bind. unfold induction_body. destruct s; cbn [sign_number negb] in *.
@@ -75,6 +74,13 @@ Proof.
                  repeat match goal with H : Nat.eqb _ 0 = true |- _ => rewrite H end; exact SR
              | exists None; split; [reflexivity | exact Logic.I] ].
 Qed.
+
+Theorem selected_motive : forall pick refuse a b w s Q M n,
+  below n M -> gives M a (enc_int w (sign_number s)) -> gives M b (enc_of_prop Q) -> fits_width w -> prop_fits Q ->
+  pure (ordered_motive refuse pick (S (prop_size Q)) a b) M n
+    (fun r => exists o, r = RVal (enc_optional_prop o) /\
+       match o with Some B => prop_fits B /\ induction_body w s Q = Some B | None => True end) only_allocation.
+Proof. intros. eapply motive_with_height; first [eassumption | lia]. Qed.
 
 Example guard_bad_arity : forall E pick h b, strip_order E pick (S h) [b] = undefined.
 Proof. reflexivity. Qed.

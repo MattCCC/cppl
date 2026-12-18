@@ -3,6 +3,7 @@ From CppL Require NativeKernelOrderedMotive.
 Print Assumptions NativeKernelOrderedMotive.selected_index_zero.
 Print Assumptions NativeKernelOrderedMotive.strip_order_from_zero.
 Print Assumptions NativeKernelOrderedMotive.captured_motive.
+Print Assumptions NativeKernelOrderedMotive.motive_with_height.
 Print Assumptions NativeKernelOrderedMotive.selected_motive.
 Print Assumptions NativeKernelOrderedMotive.guard_bad_arity.
 Print Assumptions NativeKernelOrderedMotive.guard_cannot_wrap.
