@@ -3138,7 +3138,15 @@ The comparison tests run both paths on the same input and fail on a
 disagreement. The opt-in `ReplayCapture` observer in automation records final
 candidate judgments and counts obligations without a candidate without
 changing the native decision. `replay-suite.sh` and `check-capture.sh` drive
-and reconcile those observations. No additional proof calculus is introduced.
+and reconcile those observations. Contract composition uses the same fixed
+context throughout one verification. Its checks share the observer's snapshot
+of that context and are written in batches after the checks from generation.
+Judgments made during generation keep their individual contexts because
+later definitions may still be admitted. For large contexts or claims the
+observer reuses the typed M5 encoding in bounded groups. Each group still
+carries its full context. The independent checker compares inputs, order,
+premises and results. The M6 publication path always requires canonical
+evidence. No additional proof calculus is introduced.
 
 For an explicit build plan, `replay-build.sh` uses the ordinary compiler to
 produce one evidence document, verification interface and object per planned

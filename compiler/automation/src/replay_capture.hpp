@@ -4,12 +4,15 @@
 // a second authority. Nothing is enabled in a normal compiler build.
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/source/location.hpp"
 
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cppl::automation::detail {
@@ -20,18 +23,40 @@ class ReplayCapture {
                    const kernel::ProofTerm& proof, bool accepted);
     void trusted(const obligations::Obligation& obligation);
     void no_candidate(const obligations::Obligation& obligation);
+    void composed(std::string_view origin, const kernel::Proposition& goal, const kernel::ProofTerm& proof,
+                  const source::SourceLocation& location, bool accepted);
     void finish();
 
   private:
+    struct Batch {
+        std::vector<artifact::EvidenceObligation> entries;
+        std::vector<std::string> statuses;
+        std::string wire;
+        std::string expected;
+        std::size_t rows = 0;
+        std::size_t bytes = 0;
+        std::size_t count = 0;
+    };
     void mark(const obligations::Obligation& obligation);
     void add(artifact::EvidenceObligation entry, std::string status);
-    void flush();
+    void enqueue(Batch& batch, artifact::EvidenceObligation entry, std::string status, const std::string& wire);
+    void record_composition_input(const std::string& wire);
+    void append_composition_inputs();
+    void flush(Batch& batch);
+    void write_batch(Batch& batch);
+    void finish_composition();
     const obligations::Program& program_;
     std::filesystem::path directory_;
     artifact::EvidenceDocument document_;
-    std::vector<std::string> statuses_;
+    Batch native_;
+    Batch composed_;
     std::string observations_;
+    std::string composed_observations_;
     std::ofstream inputs_;
+    std::ofstream composed_inputs_;
+    std::string pending_inputs_;
+    std::string verification_context_;
+    std::size_t composed_checks_ = 0;
     std::string input_context_;
     bool input_context_dirty_ = true;
     std::string phase_ = "NATIVE";
@@ -42,6 +67,5 @@ class ReplayCapture {
     std::size_t trusted_ = 0;
     std::size_t written_checks_ = 0;
     std::size_t auxiliary_checks_ = 0;
-    std::size_t batches_ = 0;
 };
 } // namespace cppl::automation::detail

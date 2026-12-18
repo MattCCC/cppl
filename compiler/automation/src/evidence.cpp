@@ -168,9 +168,11 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
     if (accepted != nullptr) {
         accepted->assign(program.obligations.size(), std::nullopt);
     }
-    Composition composition(program, cache);
 #ifdef CPPL_CAPTURE_REPLAY
     detail::ReplayCapture replay_capture(program);
+    Composition composition(program, cache, &replay_capture);
+#else
+    Composition composition(program, cache);
 #endif
 
     for (std::size_t index = 0; index < program.obligations.size(); ++index) {

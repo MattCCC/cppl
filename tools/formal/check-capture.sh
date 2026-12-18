@@ -18,6 +18,13 @@ trap 'exit 1' HUP INT TERM
 bounded_output() (
     current=$(ulimit -f)
     if [[ $current == unlimited || $current -gt 131072 ]]; then ulimit -f 131072; fi
+    # As in replay.sh, the extracted checker recurses through the lists
+    # of a bounded document. Leave the hard stack limit intact.
+    if [[ $1 == "$checker" ]]; then
+        stack=$(ulimit -H -s)
+        if [[ $stack == unlimited || $stack -gt 1048576 ]]; then stack=1048576; fi
+        ulimit -S -s "$stack" || exit 2
+    fi
     exec "$@"
 )
 calls=0 total=0 checked=0 assumed=0 no_candidate=0 instances=0 auxiliary_total=0
@@ -67,7 +74,7 @@ for record in "${records[@]}"; do
         cp "$work/wire" "$work/before-wire"
         bounded_output "$checker" "${mode[@]}" "$work/wire" > "$work/actual" || status=$?
         cmp -s "$work/wire" "$work/before-wire" || fail 'batch wire changed during replay'
-        [[ $status == 0 || $status == 1 ]] || fail 'checker execution failed'
+        [[ $status == 0 || $status == 1 ]] || fail "checker execution failed: $base (status $status)"
         [[ $(wc -c < "$work/actual") -le 134217728 && $(tail -c 1 "$work/actual" | wc -l) -eq 1 ]] || fail 'invalid batch report'
         awk -v status="$status" -v bound=0 -f "$root/tools/formal/replay-report-check.awk" \
             "$work/wire" "$work/actual" || fail 'invalid batch report protocol'
