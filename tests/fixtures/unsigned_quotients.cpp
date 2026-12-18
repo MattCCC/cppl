@@ -100,9 +100,9 @@ law natural_divisors(@N x, @N d)
 
 int main() {
     constexpr unsigned top = std::numeric_limits<unsigned>::max();
-    if (group_size(9, 9) != 9 || group_size(top, 1) != 1 || full_groups(17, 8) != 2 ||
-        negative_groups(-17, 8) != -2 || negative_groups(-8, 8) != -1 || signed_rest(-17, 8) != 1 ||
-        whole_remainder(-7, 8) != -7 || whole_remainder(7, 8) != 7) {
+    if (group_size(9, 9) != 9 || group_size(top, 1) != 1 || full_groups(17, 8) != 2 || negative_groups(-17, 8) != -2 ||
+        negative_groups(-8, 8) != -1 || signed_rest(-17, 8) != 1 || whole_remainder(-7, 8) != -7 ||
+        whole_remainder(7, 8) != 7) {
         return 2;
     }
     return bounded(top, 1) == top && halved(top, 2) == top / 2 && !product_overflows(top, 7) &&
