@@ -50,4 +50,3 @@ Do not make a GitHub Actions emulator the source of truth. It may help debug
 workflow syntax; it does not establish compiler or environment parity.
 
 ---
-

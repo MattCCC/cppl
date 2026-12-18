@@ -42,7 +42,8 @@ section() {
 }
 
 detail() {
-    local file=$docs/features/$1.yaml ids families
+    local file=$docs/features/$1.yaml ids families id
+    local -a extra=()
     echo "FEATURE $1"
     case $view in
         summary)
@@ -59,10 +60,15 @@ detail() {
             # Include cross-family rules without repeating the family text.
             printf '%s\n' "$families"
             while read -r id; do
-                if [[ -n $id ]] && ! grep -Fxq "## $id" <<<"$families"; then
-                    "$spec" extract "$id"
+                if [[ $id == TCB-* ]]; then
+                    awk -v tag="**[$id]**" 'index($0,tag)==1 {count++; active=1}
+                        /^$/ {active=0} active {print}
+                        END {if(count!=1) exit 1}' docs/TRUST.md
+                elif [[ -n $id && $'\n'$families$'\n' != *$'\n'"## $id"$'\n'* ]]; then
+                    extra+=("$id")
                 fi
             done <<<"$ids"
+            if ((${#extra[@]})); then "$spec" extract "${extra[@]}"; fi
             ;;
     esac
 }
@@ -84,10 +90,20 @@ generate() {
                 echo 'Outside manifest path lists. Review separately.'
                 sort "$work/unmapped"
             fi
-            while read -r feature; do detail "$feature"; done <"$work/features"
+            if [[ $view == summary ]]; then
+                sed 's/^/FEATURE /' "$work/features"
+            else
+                while read -r feature; do detail "$feature"; done <"$work/features"
+            fi
             ;;
         symbol)
-            code-review-graph query callers_of "$name"
+            code-review-graph query callers_of "$name" >"$work/callers"
+            if command -v jq >/dev/null && jq -e '.status == "ambiguous"' "$work/callers" >/dev/null; then
+                jq -r '.summary, (.candidates[] | .qualified_name),
+                    (if .candidates_truncated then "Additional candidates omitted by graph" else empty end)' "$work/callers"
+                return
+            fi
+            cat "$work/callers"
             code-review-graph query callees_of "$name"
             code-review-graph query tests_for "$name" ;;
         status|trust)

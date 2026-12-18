@@ -83,4 +83,3 @@ generic on purpose: refinement types consume it and must never define it.
   adversarial cases showing that a failing arm still rejects.
 
 ---
-

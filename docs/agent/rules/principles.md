@@ -251,4 +251,3 @@ No component may silently introduce logical truth.
 Any axiom or trusted assumption must be explicit and machine-visible.
 
 ---
-

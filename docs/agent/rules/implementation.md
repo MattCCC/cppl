@@ -130,4 +130,3 @@ AI output cannot bypass the kernel
 These invariants matter more than superficial feature count.
 
 ---
-

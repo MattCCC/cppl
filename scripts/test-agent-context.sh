@@ -5,6 +5,7 @@ context() { bash scripts/cppl-context "$@"; }
 rules=$(context feature termination --rules)
 grep -Fxq '## TERMINATION-001' <<<"$rules"
 grep -Fxq '## CONTRACT-003' <<<"$rules"
+context feature case-analysis --rules | grep -F '**[TCB-DECOMP-001]**'
 context feature termination --tests | grep -Fx 'tests/negative/termination.sh'
 context implementation termination | grep -Fx '## termination'
 context tests termination | grep -Fx '### termination'

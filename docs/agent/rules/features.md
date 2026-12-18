@@ -248,4 +248,3 @@ when useful structured information exists.
 Diagnostics must preserve proof/trust provenance.
 
 ---
-

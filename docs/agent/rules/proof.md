@@ -127,4 +127,3 @@ Changes to equality semantics require:
 - soundness review
 
 ---
-
