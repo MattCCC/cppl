@@ -1680,6 +1680,14 @@ links; each is listed with what checks it.
    The operating system and hardware remain trusted as for every C++L binary;
    see [TRUST.md](TRUST.md#55-native-kernel-correspondence-m7).
 
+The buffer relation in `NativeKernelFrameBufferSteps.v` pairs a concrete
+allocation and its live elements with a checker vector and a capacity bound.
+The empty, size, reserve, push by copy or move, pop and clear proofs relate
+the captured methods to the corresponding checker operations. For allocating
+steps the checker uses the decisions observed by that step. The relation
+preserves the exception kind and both stores on failure. An excessive array
+length can carry different diagnostic details in the two interpreters.
+
 The heap interpreter runs range loops over element places. A loop reference
 denotes that element, while a value binding owns its local copy. When a table
 node constructs a key and the mapped constructor throws, unwinding destroys
