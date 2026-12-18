@@ -300,10 +300,10 @@ Lemma stored_step : forall t M a b xs cap v w, a <> b ->
   put b v (put a w (stored t M a (Some b) xs cap)) = put b v (put a w M).
 Proof. intros. unfold stored. rewrite (put_swap a b) by auto. rewrite !put_put. reflexivity. Qed.
 
-Theorem frame_pop_back_spec : forall refuse t width M n a data xs cap,
+Theorem frame_pop_back_counted : forall refuse t width M n a data xs cap,
   sizeof_ok width -> holds t width M a data xs cap ->
   wp (frame_run refuse t width fb_pop_back [RLoc (at_cell a)])
-     (fun s r => r = RVal VUnit /\ xs <> [] /\ memory s = stored t M a data (removelast xs) cap)
+     (fun s r => r = RVal VUnit /\ xs <> [] /\ next s = n /\ memory s = stored t M a data (removelast xs) cap)
      (fun s e => memory s = M /\ e = OtherException /\ xs = []) (State M n).
 Proof.
   intros refuse t width M n a data xs cap W H.
@@ -323,14 +323,25 @@ Proof.
     eapply wp_destroy_slot; [look; reflexivity | apply nth_error_app_at | | apply list_set_app |].
     + apply Forall_app in F. destruct F as [_ F]. inversion F. eapply settled_occupied; eauto.
     + go. cbn. split; [reflexivity|]. split; [intros E; destruct ys; discriminate|].
-      rewrite removelast_last. unfold stored. rewrite (slots_vacant t ys cap) by lia.
+      split; [reflexivity|]. rewrite removelast_last. unfold stored. rewrite (slots_vacant t ys cap) by lia.
       reflexivity.
 Qed.
 
-Theorem frame_clear_spec : forall refuse t width M n a data xs cap,
+Theorem frame_pop_back_spec : forall refuse t width M n a data xs cap,
+  sizeof_ok width -> holds t width M a data xs cap ->
+  wp (frame_run refuse t width fb_pop_back [RLoc (at_cell a)])
+     (fun s r => r = RVal VUnit /\ xs <> [] /\ memory s = stored t M a data (removelast xs) cap)
+     (fun s e => memory s = M /\ e = OtherException /\ xs = []) (State M n).
+Proof.
+  intros E t width M n a data xs cap W H.
+  eapply wp_mono; [exact (frame_pop_back_counted E t width M n a data xs cap W H)| |auto].
+  intros s r [-> [N [_ R]]]. auto.
+Qed.
+
+Theorem frame_clear_counted : forall refuse t width M n a data xs cap,
   sizeof_ok width -> holds t width M a data xs cap ->
   wp (frame_run refuse t width fb_clear [RLoc (at_cell a)])
-     (fun s r => r = RVal VUnit /\ memory s = stored t M a data [] cap) (fun _ _ => False) (State M n).
+     (fun s r => r = RVal VUnit /\ next s = n /\ memory s = stored t M a data [] cap) (fun _ _ => False) (State M n).
 Proof.
   intros refuse t width M n a data xs cap W H.
   destruct (holds_word _ _ _ _ _ _ _ W H) as [W1 [W2 [W3 W4]]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
@@ -346,7 +357,7 @@ Proof.
       assert (Wy : word (List.length ys)) by (eapply word_le; [exact W1 | lia]).
       unfold stored. cbn. go. eapply wp_compare_size_int; [exact Wy | lia | reflexivity |]. cbn. go.
       destruct (snoc_cases _ ys) as [->|[ys' [y ->]]].
-      * cbn. go. cbn. split; reflexivity.
+      * cbn. go. cbn. repeat split; reflexivity.
       * rewrite slots_snoc. rewrite length_app, Nat.add_1_r in *. cbn [List.length] in *.
         rewrite (proj2 (Z.eqb_neq _ _)) by lia. cbn. go.
         eapply wp_decrement_put; [look; reflexivity | reflexivity | exact Wy | reflexivity |]. cbn. go.
@@ -361,7 +372,17 @@ Proof.
   - subst cap. destruct xs; [|cbn in Hs; lia].
     eapply (wp_repeat (fun _ s => s = State M n) _ _ _ _ _ 0); [reflexivity|]. intros k s ->. go.
     eapply wp_compare_size_int; [exact W3 | lia | reflexivity |]. cbn. go. cbn. split; [reflexivity|].
-    unfold stored. cbn. symmetry. exact (put_same _ _ _ _ L).
+    split; [reflexivity|]. unfold stored. cbn. symmetry. exact (put_same _ _ _ _ L).
+Qed.
+
+Theorem frame_clear_spec : forall refuse t width M n a data xs cap,
+  sizeof_ok width -> holds t width M a data xs cap ->
+  wp (frame_run refuse t width fb_clear [RLoc (at_cell a)])
+     (fun s r => r = RVal VUnit /\ memory s = stored t M a data [] cap) (fun _ _ => False) (State M n).
+Proof.
+  intros E t width M n a data xs cap W H.
+  eapply wp_mono; [exact (frame_clear_counted E t width M n a data xs cap W H)| |auto].
+  intros s r [-> [_ R]]. auto.
 Qed.
 
 Theorem frame_destructor_spec : forall refuse t width M n a data xs cap,

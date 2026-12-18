@@ -9,6 +9,7 @@ Print Assumptions NativeKernelFrameBuffer.frame_allocate_spec.
 Print Assumptions NativeKernelFrameBuffer.frame_blank.
 Print Assumptions NativeKernelFrameBuffer.frame_bytes.
 Print Assumptions NativeKernelFrameBuffer.frame_capacity_spec.
+Print Assumptions NativeKernelFrameBuffer.frame_clear_counted.
 Print Assumptions NativeKernelFrameBuffer.frame_clear_spec.
 Print Assumptions NativeKernelFrameBuffer.frame_data_spec.
 Print Assumptions NativeKernelFrameBuffer.frame_destructor_spec.
@@ -17,6 +18,7 @@ Print Assumptions NativeKernelFrameBuffer.frame_fresh.
 Print Assumptions NativeKernelFrameBuffer.frame_index_counted.
 Print Assumptions NativeKernelFrameBuffer.frame_index_spec.
 Print Assumptions NativeKernelFrameBuffer.frame_max_size_spec.
+Print Assumptions NativeKernelFrameBuffer.frame_pop_back_counted.
 Print Assumptions NativeKernelFrameBuffer.frame_pop_back_spec.
 Print Assumptions NativeKernelFrameBuffer.frame_relocate_spec.
 Print Assumptions NativeKernelFrameBuffer.frame_size_spec.
@@ -134,3 +136,19 @@ Print Assumptions NativeKernelFrameBufferAlias.pushed_slots.
 Print Assumptions NativeKernelFrameBufferAlias.indexed_copy_step.
 Print Assumptions NativeKernelFrameBufferAlias.singleton_copy.
 Print Assumptions NativeKernelFrameBufferAlias.indexed_copy_pop.
+
+From CppL Require NativeKernelFrameBufferEdits.
+Print Assumptions NativeKernelFrameBufferEdits.stored_below.
+Print Assumptions NativeKernelFrameBufferEdits.trim_edits.
+Print Assumptions NativeKernelFrameBufferEdits.ensure_edit.
+Print Assumptions NativeKernelFrameBufferEdits.copy_window.
+Print Assumptions NativeKernelFrameBufferEdits.one_copy.
+Print Assumptions NativeKernelFrameBufferEdits.duplicate_edit.
+Print Assumptions NativeKernelFrameBufferEdits.edit_step.
+
+From CppL Require NativeKernelFrameBufferSequence.
+Print Assumptions NativeKernelFrameBufferSequence.chronological_app.
+Print Assumptions NativeKernelFrameBufferSequence.covers_app.
+Print Assumptions NativeKernelFrameBufferSequence.edit_history.
+Print Assumptions NativeKernelFrameBufferSequence.from_singleton.
+Print Assumptions NativeKernelFrameBufferSequence.mixed_path.

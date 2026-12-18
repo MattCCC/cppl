@@ -1712,6 +1712,17 @@ and the maximum capacity requested or already held. On a throw the failing
 request contributes no capacity change and no later request runs.
 `reserve_from_empty` constructs the initial stores and the replay schedule.
 
+`NativeKernelFrameBufferEdits.v` and `NativeKernelFrameBufferSequence.v`
+extend this to mixed histories on one represented buffer. `edit_history`
+allows reservation, pop from a nonempty buffer, clear and
+`push_back(buffer[i])` for an in-range element whose own copy needs no
+storage. The array can still grow or fail to grow. Each push evaluates the
+subscript again. Pop and clear keep both capacity and allocator counters.
+The proof joins the per-call schedules in source order. On failure it
+relates both stores to the completed prefix and preserves the exception
+class. `from_singleton` supplies the two stores and the schedule for a
+one-element buffer with or without a free slot.
+
 The heap interpreter runs range loops over element places. A loop reference
 denotes that element, while a value binding owns its local copy. When a table
 node constructs a key and the mapped constructor throws, unwinding destroys
