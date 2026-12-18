@@ -24,6 +24,11 @@ Document::Document(std::string uri, std::string text, std::int32_t version)
 }
 
 void Document::update(std::string text, std::int32_t version) {
+    // A client can repeat a version, and malformed versions fall back to
+    // zero. Never let a previous verdict describe this edit while it waits.
+    verified_ = false;
+    verified_version_.reset();
+    obligations_.clear();
     text_ = std::move(text);
     version_ = version;
     reparse();

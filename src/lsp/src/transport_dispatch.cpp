@@ -432,6 +432,8 @@ ClientCapabilities Dispatcher::client_capabilities(const json::Value* params) {
     capabilities.semantic_tokens_refresh =
         flag(workspace != nullptr ? workspace->find("semanticTokens") : nullptr, "refreshSupport");
     capabilities.prepare_rename = flag(document != nullptr ? document->find("rename") : nullptr, "prepareSupport");
+    capabilities.diagnostic_versions =
+        flag(document != nullptr ? document->find("publishDiagnostics") : nullptr, "versionSupport");
     return capabilities;
 }
 
@@ -644,7 +646,8 @@ void Dispatcher::handle_did_change(const json::Value* params) {
     for (const json::Value& change : changes->as_array()) {
         const auto text = change.find_string("text");
         if (!text) {
-            continue; // a malformed change entry: skip rather than abort the batch
+            log_ << "cppl-lsp: textDocument/didChange missing change text, skipping the batch\n";
+            return;
         }
         TextDocumentContentChangeEvent event;
         event.text = *text;
@@ -654,7 +657,9 @@ void Dispatcher::handle_did_change(const json::Value* params) {
                 // Taken as a whole-document change, the fragment would
                 // silently become the entire buffer.
                 log_ << "cppl-lsp: textDocument/didChange skipping a change with a malformed 'range'\n";
-                continue;
+                // Later ranges refer to the text after this change.
+                // Applying any part would publish an intermediate document.
+                return;
             }
         }
         events.push_back(std::move(event));
@@ -684,6 +689,10 @@ void Dispatcher::handle_did_close(const json::Value* params) {
 void Dispatcher::publish_diagnostics(const std::string& uri, const std::vector<Diagnostic>& diagnostics) {
     json::Value params = json::Value::object();
     params.set("uri", json::Value(uri));
+    if (server_.client_capabilities().diagnostic_versions) {
+        if (const auto version = server_.document_version(uri))
+            params.set("version", json::Value(*version));
+    }
     json::Value items = json::Value::array();
     for (const Diagnostic& diagnostic : diagnostics) {
         items.push_back(diagnostic_to_json(diagnostic));

@@ -298,6 +298,37 @@ CPPL_TEST(server_document_change_republishes) {
     CPPL_CHECK(publish_count > count_after_open);
 }
 
+CPPL_TEST(only_the_current_compile_can_publish_even_after_reopening_identical_text) {
+    Server server;
+    std::vector<CompileJob> jobs;
+    server.set_compile_scheduler([&](CompileJob job, bool) { jobs.push_back(std::move(job)); });
+    std::vector<std::string> published;
+    server.set_diagnostic_publisher(
+        [&](const std::string& uri, const std::vector<Diagnostic>&) { published.push_back(uri); });
+    const TextDocumentItem item{"file:///same.cpp", "cpp", 1, "int first;"};
+    const TextDocumentItem other{"file:///other.cpp", "cpp", 1, "int other;"};
+    server.text_document_did_open(item);
+    server.text_document_did_close({item.uri});
+    server.text_document_did_open(item);
+    server.text_document_did_change({item.uri, 2}, {{std::nullopt, "int changed;"}});
+    server.text_document_did_change({item.uri, 3}, {{std::nullopt, item.text}});
+    server.text_document_did_open(other);
+    CPPL_CHECK_EQ(jobs.size(), std::size_t{5});
+    CPPL_CHECK_EQ(published.size(), std::size_t{1}); // clear on close
+    // Complete out of order. Neither a matching URI and text nor an
+    // unrelated document's more recent edit decides whether to publish.
+    CPPL_CHECK(!server.apply_compile(compile(jobs.at(0))));
+    CPPL_CHECK(!server.apply_compile(compile(jobs.at(1))));
+    CPPL_CHECK(!server.apply_compile(compile(jobs.at(2))));
+    CPPL_CHECK_EQ(published.size(), std::size_t{1});
+    CPPL_CHECK(server.apply_compile(compile(jobs.at(3))));
+    CPPL_CHECK(!server.apply_compile(compile(jobs.at(3))));
+    CPPL_CHECK(server.apply_compile(compile(jobs.at(4))));
+    CPPL_CHECK_EQ(published.size(), std::size_t{3});
+    CPPL_CHECK_EQ(published.at(1), item.uri);
+    CPPL_CHECK_EQ(published.at(2), other.uri);
+}
+
 CPPL_TEST(server_document_close_clears_diagnostics) {
     Server server;
 

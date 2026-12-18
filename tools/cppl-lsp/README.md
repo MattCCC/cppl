@@ -69,6 +69,14 @@ violations (severity `Warning`, category `Style`) from the same formatter
 engine used to fix them, so an editor sees a clause-placement problem before
 the user ever asks to format.
 
+Clients advertising `textDocument.publishDiagnostics.versionSupport`
+receive the version of the compiled document with each diagnostic list.
+An edit invalidates the displayed verdict even when the version number
+is reused. Closing a document clears its diagnostics and retires any
+pending compile. If an incremental change batch has a malformed range
+or lacks replacement text, the server logs the problem and ignores the
+whole batch. Send a full replacement to resynchronize.
+
 Each diagnostic's code is the compiler's category for it, the one the CLI
 prints in brackets: `cppl.cpp.semantic` only for Clang's own errors, and
 `cppl.unsupported` for C++ Clang accepted that the compiler refuses as outside

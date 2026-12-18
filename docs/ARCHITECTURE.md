@@ -3639,9 +3639,13 @@ compile of that exact buffer version produced. It never infers, carries over or
 upgrades one: text edited since shows no status until it is compiled again.
 
 Compiles run in the background, off the loop that answers requests, and a
-change is compiled once typing pauses. What a compile produced is applied where
-the server lives, and only while the document still holds exactly the text the
-compile read. A compile of text since edited is dropped, never shown.
+change is compiled once typing pauses. On the server thread each request
+records the current edit generation for its URI. Applying a result consumes
+that request only if the generation and text both match. Editing another
+document leaves the pending request intact. Closing the document retires
+it, even if a new opening reuses the URI, text and client version. The
+generation never enters a proof key. An edit clears the previous verdict
+immediately, and only an applied result triggers an editor refresh.
 
 The workspace index (`lsp::WorkspaceIndex`) reads every other file of the
 workspace the same way, on threads of its own. Each file gets an editor unit

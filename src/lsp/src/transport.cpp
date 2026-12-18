@@ -454,8 +454,8 @@ void run_in_background(Server& server, std::istream& input, std::ostream& output
         } else if (auto* logged = std::get_if<Logged>(&event)) {
             log << logged->line << "\n";
         } else if (auto* compiled = std::get_if<Compiled>(&event)) {
-            server.apply_compile(std::move(compiled->result));
-            dispatcher.refresh_after_compile();
+            if (server.apply_compile(std::move(compiled->result)))
+                dispatcher.refresh_after_compile();
         } else if (std::holds_alternative<TokenTaken>(event)) {
             dispatcher.request_progress_token();
         } else {

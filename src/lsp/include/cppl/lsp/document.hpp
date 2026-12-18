@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -96,7 +97,7 @@ class Document {
     [[nodiscard]] bool verified() const noexcept {
         return verified_;
     }
-    [[nodiscard]] std::int32_t verified_version() const noexcept {
+    [[nodiscard]] std::optional<std::int32_t> verified_version() const noexcept {
         return verified_version_;
     }
     void set_verification(bool verified, std::vector<driver::ObligationRecord> obligations, std::int32_t version) {
@@ -129,7 +130,7 @@ class Document {
     std::vector<elaboration::ResolvedName> resolved_names_;
     std::vector<driver::ObligationRecord> obligations_;
     bool verified_ = false;
-    std::int32_t verified_version_ = -1;
+    std::optional<std::int32_t> verified_version_;
     UnitRecognition recognized_;
 };
 

@@ -220,6 +220,8 @@ struct ClientCapabilities {
     // `textDocument.rename.prepareSupport`: the client asks what a rename
     // would rewrite before asking for the new name.
     bool prepare_rename = false;
+    // `textDocument.publishDiagnostics.versionSupport`.
+    bool diagnostic_versions = false;
 };
 
 enum class InlayHintKind : std::uint8_t {
