@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -97,11 +98,11 @@ const elaboration::SubjectStates* record_for(const std::vector<elaboration::Subj
     return match == recorded.end() ? nullptr : &*match;
 }
 
-// An arm skeleton for `state`, ready to insert.
+// A state's label with the provider's binder names, as an arm writes it.
 //
 // The binder list is the provider's own, so the inserted arm already has the
 // right number of binders for the payload the state carries.
-std::string arm_skeleton(const elaboration::SubjectStates::State& state) {
+std::string arm_header(const elaboration::SubjectStates::State& state) {
     std::string text = state.label;
     if (!state.binders.empty()) {
         text += "(";
@@ -113,7 +114,25 @@ std::string arm_skeleton(const elaboration::SubjectStates::State& state) {
         }
         text += ")";
     }
-    return text + " => {\n    \n}";
+    return text;
+}
+
+// An arm skeleton for `state`, ready to insert.
+std::string arm_skeleton(const elaboration::SubjectStates::State& state) {
+    return arm_header(state) + " => {\n    \n}";
+}
+
+// Where the line holding byte `at` of `text` starts.
+std::size_t line_start(std::string_view text, std::size_t at) {
+    const std::size_t newline = at == 0 ? std::string_view::npos : text.rfind('\n', at - 1);
+    return newline == std::string_view::npos ? 0 : newline + 1;
+}
+
+// The spaces and tabs that begin the line holding byte `at` of `text`.
+std::string indentation(std::string_view text, std::size_t at) {
+    const std::size_t start = line_start(text, at);
+    const std::size_t end = std::min(text.find_first_not_of(" \t", start), text.size());
+    return std::string(text.substr(start, end - start));
 }
 
 } // namespace
@@ -138,6 +157,60 @@ std::optional<CaseSite> case_site_overlapping(const frontend::Syntax& syntax,
         return std::nullopt;
     }
     return CaseSite{statement, record_for(recorded, statement->location)};
+}
+
+std::optional<MissingCasesFix> missing_cases_fix(const CaseSite& site, std::string_view text) {
+    if (site.statement == nullptr || site.states == nullptr || !site.states->coverage_known) {
+        return std::nullopt;
+    }
+    std::vector<const elaboration::SubjectStates::State*> missing;
+    for (const elaboration::SubjectStates::State& state : site.states->states) {
+        if (!state.covered) {
+            missing.push_back(&state);
+        }
+    }
+    // The arm block must still be where the recognizer put it, `{` through
+    // `}`, with an arm in it: a split with none is refused before the engine
+    // records any coverage.
+    const source::ByteSpan& arms = site.statement->arms_span;
+    if (missing.empty() || site.statement->arms.empty() || arms.length < 2 || arms.end() > text.size() ||
+        text[arms.offset] != '{' || text[arms.end() - 1] != '}') {
+        return std::nullopt;
+    }
+
+    const std::size_t close = arms.end() - 1;
+    const std::size_t brace_line = line_start(text, close);
+    const std::size_t first_arm = site.statement->arms.front().label.offset;
+    const std::string outer = indentation(text, site.statement->span.offset);
+    // New arms line up with the written ones, or sit one level in from the
+    // statement when the first arm is on the statement's own line.
+    const std::string inner = line_start(text, first_arm) == line_start(text, site.statement->span.offset)
+                                  ? outer + "    "
+                                  : indentation(text, first_arm);
+    std::string arms_text;
+    for (const elaboration::SubjectStates::State* state : missing) {
+        // Each arm starts a line of its own, a blank line after the arm before
+        // it, as written arms are separated.
+        arms_text += '\n';
+        arms_text.append(inner).append(arm_header(*state)).append(" => {\n").append(inner).append("}\n");
+    }
+
+    MissingCasesFix fix;
+    if (text.substr(brace_line, close - brace_line).find_first_not_of(" \t") == std::string_view::npos) {
+        // The closing brace begins its line: the arms go on the lines above it.
+        fix.replaced = {brace_line, 0};
+        fix.text = std::move(arms_text);
+    } else {
+        // Something precedes the brace on its line, as in a split written on
+        // one line: the arms go on lines of their own after it, and the brace,
+        // in place of the spaces before it, onto the next.
+        const std::size_t content_end = text.find_last_not_of(" \t", close - 1) + 1;
+        fix.replaced = {content_end, close - content_end};
+        fix.text = arms_text + outer;
+    }
+    fix.title = missing.size() == 1 ? "Add the missing case '" + missing.front()->label + "'"
+                                    : "Add the " + std::to_string(missing.size()) + " missing cases";
+    return fix;
 }
 
 std::vector<CompletionItem> missing_case_completions(const CaseSite& site) {
