@@ -5190,6 +5190,18 @@ and consistency of the captured checker in the interpreter.
 The gate still lists 13 trusted dependencies. The [M7 record](#native-kernel-refinement-m7)
 distinguishes these results from the remaining correspondence work.
 
+On the native tree of `9fa3886b`, the same three checks passed with
+5945 audited theorems, 24 of 24 registered obligations and the same 771
+specification definitions. All four endpoint assumption reports remained
+closed. The native kernel regressions ran under ASan and UBSan. The host
+comparison covered 2,157,408 states. The Rocq comparison covered 79,976
+states and 192 rule verdicts. The 50 additional theorems cover buffer
+histories, rollback and entry into the checker. All 35 obligation audit
+cases gave their expected results. The semantics checks detected the four
+selected mutations `frame-read-past-end`, `frame-keeps-removed`,
+`allocation-never-fails` and `copy-without-allocation`. The 13 external
+dependencies remain in the [trust inventory](../tools/formal/audit/residual_trust.tsv).
+
 ### Test runs
 
 On the commit `098c4af9`, except where a row says otherwise.
@@ -5781,6 +5793,8 @@ M6 have separate release checks. See
 | `refinement`, `termination` | `PROVEN` for every admitted call in the interpreter (`source_refinement`, `source_termination`) |
 | `native-sound`, `native-consistent` | `PROVEN` in the same semantics (`source_soundness`, `source_consistency`) |
 | Storage on return and unwinding | `PROVEN` for the four caller arguments (`source_preserves_storage`) |
+| Interleaved buffers | `PROVEN` for the operations and disjoint storage described by `shared_history` |
+| Scope changes before checking evidence | `PROVEN` for the two pops in `pop_then_check` and the matching introduction in `enter_universal`, under their representation and input conditions |
 
 | Area | Checkpoint evidence / remaining obligation |
 | --- | --- |
