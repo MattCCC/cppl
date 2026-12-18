@@ -1,0 +1,17 @@
+From CppL Require NativeKernelFrameBufferReuse.
+Print Assumptions NativeKernelFrameBufferReuse.covers_agree.
+Print Assumptions NativeKernelFrameBufferReuse.extend_before.
+Print Assumptions NativeKernelFrameBufferReuse.extend_covers.
+Print Assumptions NativeKernelFrameBufferReuse.extend_later.
+Print Assumptions NativeKernelFrameBufferReuse.free_append.
+Print Assumptions NativeKernelFrameBufferReuse.retained_slots.
+Print Assumptions NativeKernelFrameBufferReuse.preserve_window.
+Print Assumptions NativeKernelFrameBufferReuse.retain_prior_entry.
+
+From CppL Require NativeKernelFrameBufferSecond.
+Print Assumptions NativeKernelFrameBufferSecond.join_passes.
+Print Assumptions NativeKernelFrameBufferSecond.repeat_after_clear.
+
+From CppL Require NativeKernelFrameBufferJoined.
+Print Assumptions NativeKernelFrameBufferJoined.follow_validation.
+Print Assumptions NativeKernelFrameBufferJoined.replay_joined.
