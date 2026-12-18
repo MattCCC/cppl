@@ -1,0 +1,20 @@
+From CppL Require NativeKernelCallerTrace.
+Print Assumptions NativeKernelCallerTrace.same_binding.
+Print Assumptions NativeKernelCallerTrace.replay_bindings.
+Print Assumptions NativeKernelCallerTrace.after_validation.
+From CppL Require NativeKernelCallerAligned.
+Print Assumptions NativeKernelCallerAligned.replay_linear_guard.
+From CppL Require NativeKernelCallerPolicy.
+Print Assumptions NativeKernelCallerPolicy.same_parameters.
+Print Assumptions NativeKernelCallerPolicy.same_guard.
+From CppL Require NativeKernelCallerCases.
+Print Assumptions NativeKernelCallerCases.scattered_success.
+Print Assumptions NativeKernelCallerCases.scattered_empty.
+Print Assumptions NativeKernelCallerCases.scattered_second_refused.
+Print Assumptions NativeKernelCallerCases.scattered_bad_sum.
+Print Assumptions NativeKernelCallerCases.scattered_excess.
+Print Assumptions NativeKernelCallerCases.shared_goal.
+Print Assumptions NativeKernelCallerCases.stale_proof_reference.
+Print Assumptions NativeKernelCallerCases.shared_goal_unsplit.
+Print Assumptions NativeKernelCallerCases.shared_goal_success.
+Print Assumptions NativeKernelCallerCases.refused_reserve.
