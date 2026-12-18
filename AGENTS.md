@@ -37,6 +37,9 @@ soundness checks.
 
 ## Tool routing
 
+For Rocq read .agents/skills/cppl-rocq/SKILL.md and start with
+`bash scripts/cppl-context rocq changed`. Use the Rocq scheduler for .v files.
+
 Start feature work with `bash scripts/cppl-context feature NAME`. See
 [local tools](docs/agent/LOCAL_TOOLS.md) for rule, diff and test queries.
 

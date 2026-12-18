@@ -47,6 +47,30 @@ reports from the existing targets. Each invocation prints a unique full log
 under tmp/agent. The wrapper preserves the child status. Make itself returns
 its usual failure status. These targets do not replace check or full CI.
 
+## Rocq navigation
+
+Run `bash scripts/cppl-context rocq` followed by a query below. Append
+`--budget BYTES` to refuse large output. No Rocq installation is needed for
+navigation. Use the pinned toolchain for verification (tools/formal/README.md).
+
+| Query | Result |
+|---|---|
+| `changed` | Tracked edits against HEAD and untracked source paths |
+| `module ErasureCore` | Declaration lines, kinds and names |
+| `theorem ErasureCore.execute_erasure` | Source statement, also works for definitions |
+| `proof execute_erasure` | Statement through Qed or Defined |
+| `deps ErasureCore` | Direct imports |
+| `users ErasureCore` | Direct importers |
+| `impact ErasureCore` | Transitive importers |
+
+Qualify ambiguous names with the file stem. The text scanner targets ordinary
+ASCII declarations. Check the source for unusual syntax, sections, generated
+obligations and notation. A source excerpt carries no verification status.
+The scheduler snapshot comes from `CPPL_COQ_BUILD_DIR` (default build/formal).
+If a current source is missing or differs in the snapshot, navigation falls
+back to approximate From CppL imports. Deleted or generated modules can make
+a snapshot stale. Never use navigation results to omit verification steps.
+
 ## Measuring context size
 
 Run `bash scripts/measure-agent-context.sh [baseline-commit]` with the spec
