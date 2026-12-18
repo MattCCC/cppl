@@ -22,6 +22,13 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- Member templates and members of class templates are checked at
+  instantiation. Verified functions support abbreviated parameters, and
+  non-template definitions can use deduced return types.
+- Called lambdas can use loops and switches, pass and return objects,
+  capture packs, copy the receiver and bind references at creation.
+- Ghost state now includes modeled objects, arrays and enumerations.
+  Verification checks implicit initialization and cleanup before erasure.
 
 - Laws and proofs can refer to their object at class scope. An application
   states the Law under connectives and quantifiers. Proof commands can
