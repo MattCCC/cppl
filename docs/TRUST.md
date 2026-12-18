@@ -656,8 +656,17 @@ representation consults a live root in cell 0 and yields no elements.
 The two consumers use the same list of facts and certificate. Their
 translation and refutation calls can fail independently. The proof
 establishes the model judgment for each successful refutation.
-It does not replay the validation and recursive checks between copies
-or identify their allocator counters with those of the projection.
+That replay leaves out the recursive checks between copies.
+
+For a linear root, `linear_root_sound` proves a separate result on
+one fresh heap. It checks the raw goal and each fact, including the
+recursive call before each copy. Its success implies model acceptance
+and semantic truth without a prior publication. Its context stacks
+and nested checker calls still use checker primitives. The projection
+retains a boolean decision, omits diagnostic construction and starts
+with its own allocator counter. Equality of its decisions, exception
+order and allocation requests with the public run remains open.
+
 Open work includes the first exception across the whole run, other
 evidence paths, external arguments and moves, spans across mutations
 and the joint history of buffers, tables and other objects.
