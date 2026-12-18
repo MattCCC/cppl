@@ -2290,6 +2290,11 @@ have distinct state. A loop carries the places a call can change.
 `lambda_state.cpp` and its negative twin check these cases, orders of
 evaluation, overflow and the distinction between the source and its copy.
 
+C++23 static lambda calls in operator notation are `IMPLEMENTED` for
+local and immediately invoked lambdas (CLASS-012, CLASS-015). The two
+`lambda_static.cpp` fixtures exercise zero arguments, generic operators,
+reference writes and a signed overflow.
+
 Other refusals include a capture with unmodeled
 effects, a body with `goto`, `throw`, `try`, inline assembly, ghost or
 unsafe code, a C variadic call operator, a call
@@ -2297,8 +2302,8 @@ in an operand C++ evaluates on some paths only, or whose body calls a function
 or reaches storage through a pointer or `this` beside anything else of its
 expression that may reach storage; a call while a local whose destructor the
 body runs is alive, or of a body that declares one; a lambda in a clause or in
-a `pure` function's definition, a closure a parameter holds and a static
-lambda's call operator; a copy of a variable not yet assigned; and the
+a `pure` function's definition, a closure a parameter holds,
+a copy of a variable not yet assigned, and the
 standard library's algorithms and `std::function`. `e2e_lambdas` proves the
 accepted forms at C++17, C++20 and C++23 and runs the program and its erased
 text, and `negative_lambdas` refuses each false claim at its line and each

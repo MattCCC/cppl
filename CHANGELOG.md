@@ -22,6 +22,8 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- C++23 static lambdas can be called directly or through a local, including
+  generic operators that write through a reference (EXPR-029, CLASS-012).
 - An immediately invoked lambda can initialize its captures. A `mutable`
   lambda keeps its own copies between calls, including calls of different
   specializations. Writes through references reach the caller. Calls that

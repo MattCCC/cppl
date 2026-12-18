@@ -438,11 +438,13 @@ std::optional<ClosureCall> closure_call(CXCursor call) {
     }
     const CXCursor callee = clang_getCursorReferenced(call);
     const int count = clang_Cursor_getNumArguments(call);
-    // A call of an operator passes the object first; a static call operator,
-    // or one taking its object as an explicit parameter, does not take it as
-    // its implicit object, and is not followed here. A C variadic one is
-    // found, to be refused by name where it is called.
-    if (clang_getCursorKind(callee) != CXCursor_CXXMethod || clang_CXXMethod_isStatic(callee) != 0 || count < 1) {
+    // In operator notation Clang passes the object first even for a
+    // static operator() (C++23). The object must still resolve to the
+    // captureless lambda below. A named static call has no such operand.
+    if (clang_getCursorKind(callee) != CXCursor_CXXMethod || count < 1) {
+        return std::nullopt;
+    }
+    if (clang_CXXMethod_isStatic(callee) != 0 && !static_operator_form(call, callee)) {
         return std::nullopt;
     }
     const int parameters = clang_Cursor_getNumArguments(callee);

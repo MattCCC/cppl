@@ -61,6 +61,13 @@ refuse() {
     fi
 }
 
+# SPEC: CLASS-012, CLASS-015, EXPR-029
+STANDARD=c++23 refuse lambda_static \
+    "error [proof-failure]: verified function 'wrong' does not satisfy its contract" \
+    "error [kernel-rejection]: an operation in verified function 'overflow' is not shown to have defined behavior: signed overflow" \
+    "error [kernel-rejection]: return path 'stale path 1' does not satisfy its contract" \
+    "error [proof-failure]: verified function 'wrong_constant' does not satisfy its contract"
+
 # SPEC: EXPR-029, EXPR-002, TEMPLATE-003, REFINE-010, LOOP-001
 for standard in c++17 c++20 c++23; do
     STANDARD="$standard" refuse lambda_state \
