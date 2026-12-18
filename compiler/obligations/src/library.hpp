@@ -50,8 +50,8 @@ namespace cppl::obligations::detail {
 
 // The same total function of argument values in a clause and a call summary.
 [[nodiscard]] std::optional<kernel::Term> computed_value(const source::LibraryCall& library,
-                                                         const std::vector<kernel::Type>& parameters,
-                                                         const std::vector<kernel::Term>& arguments,
+                                                         const std::vector<kernel::Type>& types,
+                                                         const std::vector<kernel::Term>& args,
                                                          const kernel::Type& result);
 
 } // namespace cppl::obligations::detail

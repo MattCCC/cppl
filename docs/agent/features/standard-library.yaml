@@ -1,0 +1,87 @@
+# Extract the library rule families with cppl-spec-rules extract --feature=standard-library.
+feature: standard-library
+
+summary: >
+  Public library operations in verified functions. The compiler models
+  scalar predicates, unsigned bit queries, sums, whole-array algorithms
+  and local smart pointers. Claims retain the library assumptions they
+  depend on, including the release and ABI selected for libc++.
+
+normative_sources:
+  spec:
+    - "Annex J Standard-library models"
+    - "Annex Y Standard-library obligations"
+  trust:
+    - "TCB-LIB-012, TCB-LIB-013, TCB-LIB-015, TCB-LIB-021, TCB-LIB-022"
+  architecture:
+    - "§66 Standard-library model architecture"
+
+rule_families:
+  - STDMODEL
+  - STDOBL
+
+rules:
+  - STDMODEL-001
+  - STDMODEL-003
+  - STDMODEL-004
+  - STDMODEL-005
+  - STDMODEL-011
+  - STDMODEL-018
+  - STDOBL-019
+  - STDOBL-020
+  - STDOBL-021
+  - STDOBL-022
+  - STDOBL-023
+  - STDOBL-024
+  - STDOBL-025
+  - STDOBL-026
+  - STDOBL-043
+  - ARITH-008
+  - FLOAT-003
+  - STORAGE-010
+  - TUBOUND-014
+  - ERASE-003
+
+depends_on:
+  - verified-sequences
+  - machine-arithmetic
+  - case-analysis
+  - cross-tu-contracts
+
+implementation:
+  clang:
+    - clang/src/library_predicates.cpp
+    - clang/src/numeric_functions.cpp
+    - clang/src/smart_pointers.cpp
+    - clang/src/sum_recognition.cpp
+    - clang/src/sum_types.cpp
+  elaboration:
+    - compiler/elaboration/src/body_walks.cpp
+  obligations:
+    - compiler/obligations/src/computed_library.cpp
+    - compiler/obligations/src/float_terms.cpp
+    - compiler/obligations/src/library.cpp
+  driver:
+    - compiler/driver/src/library_specification.cpp
+    - resource/models/src/configuration.cpp
+
+interactions:
+  - Eager evaluation of fallback arguments and guarded payload reads
+  - Current storage versions for shared pointees and array elements
+  - Model dependencies in trust reports and verification interfaces
+
+tests:
+  positive:
+    - tests/e2e/standard_library.sh
+    - tests/e2e/library_values.sh
+    - tests/e2e/sum_type_operations.sh
+    - tests/unit/arithmetic_test_reasoning.cpp
+  negative:
+    - tests/negative/standard_library.sh
+    - tests/negative/fail_closed_adversarial.sh
+    - tests/negative/sum_type_operations.sh
+    - tests/unit/arithmetic_test_reasoning.cpp
+  erasure:
+    - tests/e2e/standard_library.sh
+  mutation:
+    - scripts/test-mutations.sh

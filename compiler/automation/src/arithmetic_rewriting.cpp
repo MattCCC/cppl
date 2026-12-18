@@ -227,9 +227,14 @@ std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goa
     const auto facts_in_scope = facts();
     std::vector<Equality> known = converted_values(*facts_in_scope);
     // A truth value known only as an integer is one no other pass replaces, so
-    // what is computed from it is followed here.
+    // what is computed from it is followed here. A tag or a Boolean result
+    // can also hide a comparison of known floating data. Expose both before
+    // reducing the comparison, using only propositional equalities.
     const bool truths =
-        std::ranges::contains(known, k::Type{k::kBoolean}, [](const Equality& value) { return value.type; });
+        std::ranges::contains(known, k::Type{k::kBoolean}, [](const Equality& value) { return value.type; }) ||
+        std::ranges::any_of(*facts_in_scope, [](const k::ArithmeticFact& fact) {
+            return std::get<k::Eq>(fact.proposition.node).type.is_float();
+        });
     for (const auto& fact : *facts_in_scope) {
         const auto& equality = std::get<k::Eq>(fact.proposition.node);
         if (equality.type == k::Type{k::kBoolean} && !truths)

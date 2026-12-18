@@ -1791,6 +1791,19 @@ float-bridge-bounds-negative-divisor	compiler/automation/src/float_bounds.cpp	va
 float-bridge-bounds-premise-side	compiler/automation/src/float_bounds.cpp	stated->arguments[below ? 1 : 0] != path.end) {	stated->arguments[below ? 0 : 1] != path.end) {	^e2e_floating_values$
 float-bridge-bounds-refine	compiler/automation/src/float_bounds.cpp	return premised(term, type, through_operands(term, type));	return through_operands(term, type).or_else([&] { return premised(term, type, std::nullopt); });	^e2e_floating_values$
 float-bridge-bounds-sign	compiler/automation/src/float_bounds.cpp	if (holds_le(origin, bounded.lower, type)) {	if (holds_le(bounded.lower, origin, type)) {	^e2e_floating_values$
+stdlib-native-width	compiler/obligations/src/computed_library.cpp	Term answer = Term::literal(out, run ? bits.width : 0);	Term answer = Term::literal(out, run ? bits.width : 1);	^e2e_standard_library$
+stdlib-signed-order	compiler/obligations/src/computed_library.cpp	return compare(PrimOp::Less);	return compare(PrimOp::Greater);	^e2e_standard_library$
+stdlib-unordered	compiler/obligations/src/computed_library.cpp	return compare(FloatOp::FUnord);	return compare(FloatOp::FEq);	^e2e_standard_library$
+stdlib-range-identity	clang/src/library_predicates.cpp	if (!last || clang_equalCursors(clang_getCursorReferenced(*first), clang_getCursorReferenced(*last)) == 0)	if (!last)	^negative_standard_library$
+stdlib-range-length	clang/src/library_predicates.cpp	node.arguments[0].type.projections.size() > node.arguments[1].type.projections.size())	node.arguments[0].type.projections.size() < node.arguments[1].type.projections.size())	^negative_standard_library$
+stdlib-lex-prefix	compiler/obligations/src/computed_library.cpp	Term before = boolean(left < right);	Term before = boolean(left > right);	^e2e_standard_library$
+stdlib-owner-move	clang/src/smart_pointers.cpp	if (consumes)	if (false && consumes)	^negative_standard_library$
+stdlib-owner-reset	clang/src/smart_pointers.cpp	owner.allocation.reset();	(void)owner;	^negative_standard_library$
+stdlib-owner-lock	clang/src/smart_pointers.cpp	if (strong_count(state, *weak) > 0)	if (strong_count(state, *weak) == 0)	^e2e_standard_library$
+stdlib-float-equality	compiler/obligations/src/library.cpp	kernel::FloatOp::FEq, type,	kernel::FloatOp::FLt, type,	^e2e_standard_library$
+stdlib-libcxx-release	compiler/driver/src/library_specification.cpp	contract.library_models.push_back(binding);	(void)binding;	^e2e_standard_library$
+stdlib-libcxx-abi	resource/models/src/configuration.cpp	if (macros.libcpp_abi_version != std::optional<std::string>("1")) {	if (macros.libcpp_abi_version == std::optional<std::string>("1")) {	^negative_standard_library$
+stdlib-libcxx-family	resource/models/src/configuration.cpp	if (!macros.libcpp_version || macros.glibcxx_release || macros.msvc_stl_version)	if (!macros.libcpp_version || macros.msvc_stl_version)	^negative_standard_library$
 sum-payload-leaf	compiler/obligations/src/library.cpp	agreed = agreed ? both(std::move(*agreed), std::move(equal)) : std::move(equal);	agreed = agreed ? std::move(*agreed) : std::move(equal);	^e2e_sum_type_operations$
 sum-clause-payload-state	compiler/obligations/src/definedness.cpp	site(Definedness::PayloadState);	(void)0;	^negative_sum_type_operations$
 sum-clause-payload-projection	compiler/obligations/src/generate_terms.cpp	return kernel::Term::project(*domain, read, std::move(*subject));	return kernel::Term::project(*domain, 0, std::move(*subject));	^e2e_sum_type_operations$

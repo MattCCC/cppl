@@ -119,7 +119,7 @@ std::optional<ValueCall> numeric_call(CXCursor cursor) {
         return std::nullopt;
     }
     const std::string name = take(clang_getCursorSpelling(callee));
-    const bool standard = in_std(clang_getCanonicalCursor(callee));
+    const bool standard = standard_math_function(callee);
     const CXType taken =
         clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(clang_Cursor_getArgument(callee, 0))));
     const CXType returned = clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorResultType(callee)));

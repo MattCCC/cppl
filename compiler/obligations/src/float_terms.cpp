@@ -41,19 +41,25 @@ const vir::Call* magnitude_of(const vir::Expr& expr) {
                : nullptr;
 }
 
-const vir::Call* fallback_of(const vir::Expr& expr) {
+struct FloatingFallback {
+    const source::LibraryCall& library;
+    const vir::Expr& subject;
+    const vir::Expr& other;
+};
+
+std::optional<FloatingFallback> fallback_of(const vir::Expr& expr) {
     const auto* call = std::get_if<vir::Call>(&expr.node);
-    return call && call->library && call->library->operation == source::LibraryOperation::ValueOr &&
-                   call->arguments.size() == 2 && std::holds_alternative<vir::FloatType>(expr.type.node)
-               ? call
-               : nullptr;
+    if (!call || !call->library || call->library->operation != source::LibraryOperation::ValueOr ||
+        call->arguments.size() != 2 || !std::holds_alternative<vir::FloatType>(expr.type.node))
+        return std::nullopt;
+    return FloatingFallback{*call->library, call->arguments.front(), call->arguments.back()};
 }
 
 // Each choice expands the continuation two or three times. Bound all
 // choices together, including a fallback that itself computes a magnitude.
 std::size_t choices_in(const vir::Expr& expr) {
-    if (const auto* fallback = fallback_of(expr))
-        return 1 + choices_in(fallback->arguments.back());
+    if (const auto fallback = fallback_of(expr))
+        return 1 + choices_in(fallback->other);
     if (const vir::Call* magnitude = magnitude_of(expr)) {
         return 1 + choices_in(magnitude->arguments.front());
     }
@@ -105,9 +111,8 @@ std::optional<std::expected<kernel::Term, Failure>> TermLowering::lower_classifi
 // may take: of `-x` where `x < 0`, of +0 where `x` is a zero, and of `x` itself
 // otherwise, a NaN included (TRUST.md TCB-LIB-015).
 std::expected<kernel::Term, Failure> TermLowering::with_floating(const vir::Expr& expr, const FloatReader& next) {
-    if (const auto* fallback = fallback_of(expr)) {
-        const auto& subject = fallback->arguments.front();
-        const auto& other = fallback->arguments.back();
+    if (const auto fallback = fallback_of(expr)) {
+        const auto& [library, subject, other] = *fallback;
         const auto domain = lower_type(subject.type);
         const auto result = lower_type(expr.type);
         if (!domain || !result || result != lower_type(other.type))
@@ -115,10 +120,10 @@ std::expected<kernel::Term, Failure> TermLowering::with_floating(const vir::Expr
         const auto object = lower(subject);
         if (!object)
             return object;
-        const auto guard = detail::fallback_guard(*fallback->library, *domain, *result, *object);
+        const auto guard = detail::fallback_guard(library, *domain, *result, *object);
         if (!guard)
             return fail("a floating fallback has no matching payload", expr.provenance.range.begin);
-        auto held = next(kernel::Term::project(*domain, fallback->library->projection, *object));
+        auto held = next(kernel::Term::project(*domain, library.projection, *object));
         if (!held)
             return held;
         // The fallback argument is evaluated even in the engaged state.

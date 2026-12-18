@@ -20,6 +20,7 @@
 #include <expected>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -112,7 +113,7 @@ struct NullTest {
 // Only a comparison to nullptr observes get(). No pointer value, borrow,
 // control block identity or permission to dereference it leaves the call.
 std::optional<NullTest> null_test(CXCursor cursor) {
-    std::array<CXCursor, 2> operands{};
+    std::array operands{clang_getNullCursor(), clang_getNullCursor()};
     bool equality = false;
     const bool raw = clang_getCursorKind(cursor) == CXCursor_BinaryOperator;
     if (raw) {
@@ -241,13 +242,15 @@ bool changes_owner(const Member& call) {
            (call.name == "operator=" && (null_pointer(argument) || source_handle(argument)));
 }
 
-std::optional<std::size_t> find_owner(const Locals& locals, CXCursor declaration) {
-    for (std::size_t index = 0; index < locals.size(); ++index) {
-        const auto& owner = locals[index].owner;
+template <class State>
+std::conditional_t<std::is_const_v<State>, const Local::Owner*, Local::Owner*> find_owner(State& locals,
+                                                                                          CXCursor declaration) {
+    for (auto& local : locals) {
+        auto& owner = local.owner;
         if (owner && clang_equalCursors(owner->handle, declaration) != 0)
-            return index;
+            return &*owner;
     }
-    return std::nullopt;
+    return nullptr;
 }
 
 std::int64_t strong_count(const Locals& locals, const Local::Owner& owner) {
@@ -263,10 +266,10 @@ std::int64_t strong_count(const Locals& locals, const Local::Owner& owner) {
 bool transfer(Local::Owner& target, CXCursor method, CXCursor argument, Locals& locals) {
     const auto moved = moved_operand_of(argument);
     const auto declaration = handle(moved.value_or(argument));
-    const auto index = declaration ? find_owner(locals, *declaration) : std::nullopt;
-    if (!index || clang_Cursor_getNumArguments(method) != 1)
+    auto* source_owner = declaration ? find_owner(locals, *declaration) : nullptr;
+    if (!source_owner || clang_Cursor_getNumArguments(method) != 1)
         return false;
-    auto& from = *locals[*index].owner;
+    auto& from = *source_owner;
     if (clang_equalTypes(element_type(clang_getCursorType(from.handle)),
                          element_type(clang_getCursorType(target.handle))) == 0)
         return false;
@@ -380,11 +383,11 @@ std::optional<Expr> BodyLowering::lower_owner(CXCursor declaration, const Locals
             owner.allocation = state.size();
         }
     } else if (const auto call = member(init)) {
-        const auto weak = find_owner(state, call->receiver);
-        if (!weak || state[*weak].owner->family != K::WeakPtr)
+        const auto* weak = find_owner(state, call->receiver);
+        if (!weak || weak->family != K::WeakPtr)
             return reject("lock() requires a tracked weak observer");
-        if (strong_count(state, *state[*weak].owner) > 0)
-            owner.allocation = state[*weak].owner->allocation;
+        if (strong_count(state, *weak) > 0)
+            owner.allocation = weak->allocation;
     } else if (count == 1) {
         const auto argument = clang_Cursor_getArgument(init, 0);
         if (!null_pointer(argument) && !transfer(owner, clang_getCursorReferenced(init), argument, state))
@@ -409,12 +412,10 @@ std::optional<std::expected<std::size_t, std::string>> owner_place(CXCursor curs
     const auto call = member(cursor);
     if (!call || call->name != "operator*" || !call->arguments.empty())
         return std::nullopt;
-    const auto index = find_owner(locals, call->receiver);
-    if (index) {
-        const auto& owner = *locals[*index].owner;
-        if (owner.allocation && *owner.allocation < locals.size() &&
-            (owner.family == K::UniquePtr || (owner.family == K::SharedPtr && strong_count(locals, owner) > 0)))
-            return *owner.allocation;
+    if (const auto* owner = find_owner(locals, call->receiver)) {
+        if (owner->allocation && *owner->allocation < locals.size() &&
+            (owner->family == K::UniquePtr || (owner->family == K::SharedPtr && strong_count(locals, *owner) > 0)))
+            return *owner->allocation;
     }
     return std::unexpected("dereferencing '" + take(clang_getCursorSpelling(call->receiver)) +
                            "' requires a live owned object (SPEC.md STDOBL-024, STDOBL-025)");
@@ -429,10 +430,10 @@ std::optional<Expr> owner_null_test(CXCursor cursor, const Locals& locals) {
     const auto test = null_test(cursor);
     if (!test)
         return std::nullopt;
-    const auto index = find_owner(locals, test->declaration);
-    if (!index || locals[*index].owner->family == K::WeakPtr)
+    const auto* owner = find_owner(locals, test->declaration);
+    if (!owner || owner->family == K::WeakPtr)
         return unsupported_expression(cursor, "the smart pointer has no tracked nullness");
-    const bool empty = !locals[*index].owner->allocation;
+    const bool empty = !owner->allocation;
     return scalar_constant(convert_type(clang_getCursorType(cursor)), empty == test->equality ? 1 : 0, cursor);
 }
 
@@ -442,10 +443,10 @@ std::optional<Expr> owner_observation(CXCursor cursor, const Locals& locals) {
     const auto call = member(cursor);
     if (!call || !observes(*call))
         return std::nullopt;
-    const auto index = find_owner(locals, call->receiver);
-    if (!index)
+    const auto* found = find_owner(locals, call->receiver);
+    if (!found)
         return unsupported_expression(cursor, "the smart pointer does not belong to a closed local group");
-    const auto& owner = *locals[*index].owner;
+    const auto& owner = *found;
     const Type result = convert_type(clang_getCursorType(cursor));
     if (call->name == "use_count" && result.kind == TypeKind::Int)
         return scalar_constant(result, strong_count(locals, owner), cursor);
@@ -467,22 +468,23 @@ bool owner_statement(CXCursor cursor, Locals& locals, std::string& refusal) {
     const auto call = member(cursor);
     if (!call || !changes_owner(*call))
         return false;
-    const auto index = find_owner(locals, call->receiver);
-    if (!index) {
+    auto* found = find_owner(locals, call->receiver);
+    if (!found) {
         refusal = "the smart pointer being changed is not a tracked local";
         return true;
     }
-    auto& owner = *locals[*index].owner;
+    auto& owner = *found;
     if (call->name == "reset" || call->name == "release" || null_pointer(call->arguments.front())) {
         // A discarded release relinquishes all modeled access. It does not
         // assert deallocation or establish a capability on a raw pointer.
         owner.allocation.reset();
     } else if (call->name == "swap") {
-        const auto other = find_owner(locals, *handle(call->arguments.front()));
-        if (!other || locals[*other].owner->family != owner.family)
+        const auto declaration = handle(call->arguments.front());
+        auto* other = declaration ? find_owner(locals, *declaration) : nullptr;
+        if (!other || other->family != owner.family)
             refusal = "swap requires two tracked handles of the same kind";
         else
-            std::swap(owner.allocation, locals[*other].owner->allocation);
+            std::swap(owner.allocation, other->allocation);
     } else if (!transfer(owner, call->method, call->arguments.front(), locals)) {
         refusal = "the selected assignment does not establish a modeled ownership transfer";
     }

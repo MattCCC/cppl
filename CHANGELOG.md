@@ -26,8 +26,9 @@ the only assurance for production code (`README.md`, "Status").
 - Extended the public library models for scalar comparisons, unsigned bit
   queries, complete array ranges, nested sum equality, floating fallbacks
   and local smart pointers. Claims using libc++ models also carry the
-  selected library release and ABI. These extensions await regression and
-  erasure testing.
+  selected library release and ABI. Regression tests exercise refusal of
+  invalid calls, model dependencies across translation units and execution
+  of the erased programs.
 
 - Verified calls can initialize local vectors and strings. The string
   fill constructor evaluates both arguments even at length zero.

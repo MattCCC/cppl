@@ -175,6 +175,30 @@ CPPL_TEST(symbolic_divisor_is_specialized_only_under_checked_bounds) {
     }
 }
 
+// SPEC: FLOAT-003, STDMODEL-003. A tag selects a floating comparison.
+// The two zero encodings compare equal but remain distinct data.
+CPPL_TEST(tagged_floating_comparison_uses_the_exact_payload) {
+    const auto format = k::FloatFormat::Binary64;
+    const k::Type floating{k::FloatType{format}};
+    const auto boolean = type(k::kBoolean);
+    const auto slot = k::Type::value("slot", {boolean, floating});
+    const auto tag = k::Term::project(slot, 0, var(1));
+    const auto payload = k::Term::project(slot, 1, var(1));
+    const auto positive = k::Term::float_literal(format, 0);
+    const auto negative = k::Term::float_literal(format, 0x8000000000000000ULL);
+    const auto same = k::Term::float_primitive(k::FloatOp::FEq, floating, {payload, positive});
+    const auto answer = select(k::kBoolean, tag, same, lit(k::kBoolean, 0));
+    const auto claim = [&](const k::Proposition& conclusion) {
+        return quantify({slot, boolean},
+                        imply_all({k::predicate(tag, true), k::Proposition::equality(floating, payload, negative),
+                                   k::Proposition::equality(boolean, var(0), answer)},
+                                  conclusion));
+    };
+    CPPL_CHECK(proven(claim(k::predicate(var(0), true))));
+    CPPL_CHECK(not_accepted_from_automation(claim(k::predicate(var(0), false))));
+    CPPL_CHECK(not_accepted_from_automation(claim(k::Proposition::equality(floating, payload, positive))));
+}
+
 // SPEC: FLOAT-002, FLOAT-003. Adjacent integer inputs can round to
 // the same binary32 value. The next one must not inherit that bound.
 CPPL_TEST(rounded_integer_upper_bound_has_the_rounded_endpoint) {

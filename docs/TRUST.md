@@ -2260,6 +2260,10 @@ TCB-LIB-015 also covers the calls recognized in
 `clang/src/library_predicates.cpp`. The trusted correspondence is to
 the public operation Clang resolved. The clause and the body summary use
 the same expression in `compiler/obligations/src/computed_library.cpp`.
+For the numeric functions and predicates exported by libc++'s `<cmath>`,
+the bridge also recognizes declarations in its system namespace
+`std::__math`. It checks the canonical declaration, the enclosing
+translation-unit `std` and the system origin of any visible definition.
 
 - `cmp_equal`, `cmp_not_equal`, `cmp_less`, `cmp_less_equal`, `cmp_greater`,
   `cmp_greater_equal` and `in_range` compare the exact integer values.
@@ -2342,6 +2346,11 @@ The TCB grows by the source correspondence, ownership analysis, release
 binding and public operation assumptions above. The kernel calculus,
 axioms, native ABI and erasure rules are unchanged. Verification semantics
 `cppl-verification-19` invalidates the earlier interfaces and proof caches.
+The `e2e_standard_library` and `negative_standard_library` regressions
+exercise the public summaries, the ownership transitions and the
+libc++ binding. The arithmetic tests check that substituting a known
+floating payload preserves the distinction between its representation
+and its C++ comparison result.
 
 ---
 

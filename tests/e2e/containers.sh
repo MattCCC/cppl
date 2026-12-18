@@ -21,6 +21,8 @@ CLANG="$4"
 source "$(dirname "$0")/../support/equivalence.sh"
 # shellcheck source=../support/parallel.sh
 source "$(dirname "$0")/../support/parallel.sh"
+# shellcheck source=../support/libcxx.sh
+source "$(dirname "$0")/../support/libcxx.sh"
 
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/containers.XXXXXX")
@@ -155,11 +157,18 @@ three_units() {
     recorded_models() {
         awk -v symbol="$2" '$1 == "entry" { inside = ($2 == symbol) } inside && $1 == "model" { print $3 } $1 == "end" { inside = 0 }' "$1"
     }
-    [ "$(recorded_models "$units/sequences.cppli" 'c:@F@three_listed#')" = 'std::vector%20model' ] ||
+    # The interface orders models by identity, which varies by release.
+    local binding expected
+    binding=$(libcxx_binding "$CLANG" -std=c++20)
+    expected='std::vector%20model'
+    if [ -n "$binding" ]; then
+        expected=$(printf '%s\n' "$expected" "${binding// /%20}" | LC_ALL=C sort)
+    fi
+    [ "$(recorded_models "$units/sequences.cppli" 'c:@F@three_listed#' | LC_ALL=C sort)" = "$expected" ] ||
         { echo "the record of three_listed does not name the std::vector model" >&2; exit 1; }
     [ -z "$(recorded_models "$units/sequences.cppli" 'c:@F@three_counted#')" ] ||
         { echo "the record of three_counted names a model its proof did not use" >&2; exit 1; }
-    [ "$(recorded_models "$units/middle.cppli" 'c:@F@listed_in_the_middle#')" = 'std::vector%20model' ] ||
+    [ "$(recorded_models "$units/middle.cppli" 'c:@F@listed_in_the_middle#' | LC_ALL=C sort)" = "$expected" ] ||
         { echo "the middle unit did not carry on the model its import rested on" >&2; exit 1; }
     for line in 'Function contracts proven: +4' 'Function contracts imported: +4' 'Assumption-free claims: +0' \
         'Library-model-dependent claims: 3' '      whose proof rests on the std::vector model' \
