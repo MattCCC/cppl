@@ -287,10 +287,10 @@ std::optional<k::ProofTerm> Prover::by_implied_or_selection(const k::Proposition
     // above; its own are bounded apart (`BooleanBudget`).
     const auto spent = std::tuple{splits_, selection_splits_, implied_premises_, witness_attempts_};
     auto split = boolean_case_split(goal, search, boolean_budget_);
-    if (!split) {
-        std::tie(splits_, selection_splits_, implied_premises_, witness_attempts_) = spent;
-    }
-    return split;
+    if (split)
+        return split;
+    std::tie(splits_, selection_splits_, implied_premises_, witness_attempts_) = spent;
+    return by_derived_selection(goal);
 }
 
 // Evidence for an equality whose only unknowns are a few booleans, variables or
@@ -519,7 +519,14 @@ std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& g
             k::Proposition::implication(premise, goal), std::move(cases),
             k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - index)}));
     }
-    if (latest_only || selection_splits_ >= kMaxSelectionSplits)
+    return std::nullopt;
+}
+
+// A conditional inside a derived fact can lead back to the comparisons
+// used to establish it. Give the comparisons in scope their own cases
+// before spending the remaining selection budget on derived facts.
+std::optional<k::ProofTerm> Prover::by_derived_selection(const k::Proposition& goal) {
+    if (selection_splits_ >= kMaxSelectionSplits)
         return std::nullopt;
 
     // SPEC: DEP-006, DEP-007, REFINE-007. A membership may be a conjunct
