@@ -223,6 +223,10 @@ contradiction            is established from the premises alone, before the
                          establishes nothing
 an omitted case          is checked under its own discriminator, residual
                          cases included
+standing alternatives    require checked evidence for each branch. If the
+                         linear certificate search fails, scoped_evidence
+                         proves that the named equality implies False. The
+                         refutation still applies it to the written evidence.
 a missing arm            is non-exhaustive, never an intentional omission
 a failed search          is an unproven claim, never an impossibility
 an omission              is an obligation of its own: origin OmittedCase, its
@@ -258,6 +262,7 @@ claim x loops and verified calls           VERIFIED-014, LOOP-*
 ```text
 tests/fixtures/omitted_case.cpp           accepted omissions, and the accepted half of the matched pair
 tests/fixtures/contradiction.cpp          the statement under flat and structured goals
+tests/fixtures/contradiction_alternatives.cpp  alternatives in proofs, omissions and runtime paths
 tests/negative/contradictions.sh          every rejection, written out in tests/fixtures/negative/
 tests/unit/contradiction_test.cpp         evidence shape, corruption, and the two origins
 tests/kernel/adversarial_kernel_test_falsity.cpp  falsity elimination and how False may be established

@@ -550,7 +550,7 @@ inline std::optional<kernel::ProofTerm> prove_contradiction(Body& body, const vi
     std::expected<kernel::ProofTerm, Unestablished> absurd = detail::refute(
         body.context,
         kernel::ArithmeticFact{established, kernel::Box<kernel::ProofTerm>{std::move(instantiated->term)}}, standing,
-        body.binders);
+        body.binders, body.automation);
     if (!absurd.has_value()) {
         if (absurd.error().kind == Unestablished::Kind::Unreadable) {
             report(engine, diagnostics::Category::ProofFailure, step.location,

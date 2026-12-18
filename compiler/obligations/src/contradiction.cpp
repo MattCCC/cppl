@@ -6,7 +6,9 @@
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/generate.hpp"
 #include "cppl/refutation/refute.hpp"
+#include "generate_detail.hpp"
 
 #include <expected>
 #include <span>
@@ -27,8 +29,9 @@ bool arithmetic_fact(const kernel::Context& context, const kernel::Proposition& 
 }
 
 std::expected<kernel::ProofTerm, Unestablished> refute(const kernel::Context& context, kernel::ArithmeticFact named,
-                                                       std::span<const Standing> standing,
-                                                       std::span<const kernel::Type> locals) {
+                                                       const std::vector<Standing>& standing,
+                                                       const std::vector<kernel::Type>& locals,
+                                                       const CaseAutomation* automation) {
     const kernel::CoreLimits limits{};
     std::vector<kernel::ArithmeticFact> facts;
     facts.push_back(std::move(named));
@@ -62,6 +65,18 @@ std::expected<kernel::ProofTerm, Unestablished> refute(const kernel::Context& co
     }
     auto certificate = refutation::refute(*system);
     if (!certificate) {
+        // SPEC: CASE-013, CASE-014, VERIFIED-045. A disjunction can
+        // exclude this state only after both alternatives are checked.
+        // Search for a refutation under the original scope. The caller's
+        // conclusion never enters this query. Even if the scope alone
+        // is inconsistent, implication elimination checks the named proof.
+        if (!facts.empty() && automation && *automation) {
+            auto denied = kernel::Proposition::implication(facts.front().proposition, kernel::Proposition::falsity());
+            if (auto proof = generation::scoped_evidence(context, denied, locals, standing, automation)) {
+                return kernel::ProofTerm::implication_elimination(std::move(denied), std::move(*proof),
+                                                                  *facts.front().evidence);
+            }
+        }
         return std::unexpected(Unestablished{Unestablished::Kind::NotFound, {}});
     }
     return kernel::ProofTerm::linear_arithmetic(std::move(facts), std::move(*certificate));
