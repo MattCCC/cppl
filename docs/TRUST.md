@@ -454,10 +454,16 @@ exceptions. Two orders can fail at different points.
 `dispatch_order_sound` includes the dispatcher. `table_publication`
 allows these selections in the outer checker frame at the public
 entry for either integer or floating evidence, even when the type
-list has no decoding. The twenty helper proofs separately follow
-the current store through operand moves and the prefix of a group
-that throws. The public theorem retains the interpreter order
-inside these helpers.
+list has no decoding.
+
+`nested_publication` combines both selections throughout the
+evidence tree. It follows the current store through moves in the
+table helpers and through the prefix of a group that throws. The
+checker selection applies to the seven-argument groups. The table
+selection reaches the dispatcher, builders, twenty helpers and
+three forwarding functions. Both can depend on the incoming state.
+Other callees keep the interpreter order. No equality of allocation
+traces across orders is assumed.
 
 For both public guards, `published_parameters` replays every order of
 reference bindings and depth initialization in the actual publication
