@@ -4299,7 +4299,7 @@ proven get no witness (Counterexample extraction).
 | `cppl prove`                         | `PROTOTYPE`   |
 | `cppl explain`                       | `PROTOTYPE`   |
 | `cppl trust-report`                  | `IMPLEMENTED` |
-| LSP: sync and diagnostics            | `PARTIAL`     |
+| LSP: sync and diagnostics            | `IMPLEMENTED` |
 | LSP/CLI: canonical clause formatting | `PROTOTYPE`   |
 | LSP: case completion and hover       | `PROTOTYPE`   |
 | LSP: C++ and C++L completion         | `PROTOTYPE`   |
@@ -4387,8 +4387,13 @@ path, so a diagnostic is shown where it was written, at the column its author
 wrote it at, and one located in an included header is shown on the document's
 `#include` that brought the header in, with the header's location as related
 information. Compiles run in the background, a change's once typing pauses for
-300 ms, so requests are answered while one runs. A compile of text since edited
-is dropped. A request withdrawn while it waits its turn is answered as
+300 ms, so requests are answered while one runs. Each edit clears the
+previous verification result. Only the latest request for the open document
+can publish diagnostics, even after reopening identical text. A client
+advertising version support receives the matching document version.
+Malformed change batches are discarded as a whole. These cases are
+covered by `lsp_document_test`, `lsp_server_test`, `lsp_transport_test`
+and `lsp_background_test`. A request withdrawn while it waits its turn is answered as
 cancelled, each compile is reported as work in progress to a client that shows
 it, and after a compile the client is asked to fetch its code lenses and
 semantic tokens again. Each document is compiled, and read by its editor unit,

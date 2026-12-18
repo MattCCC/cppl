@@ -29,6 +29,7 @@ namespace cppl::lsp {
 struct CompileJob {
     std::string uri;
     driver::BufferCompileRequest request;
+    std::uint64_t revision = 0;
 };
 
 struct CompileResult {
@@ -37,6 +38,7 @@ struct CompileResult {
     std::string text;
     driver::BufferCompileOutcome outcome;
     std::vector<diagnostics::Diagnostic> diagnostics;
+    std::uint64_t revision = 0;
 };
 
 // Runs `job`'s compile. It reads no server state, so it may run on any thread.
@@ -100,10 +102,10 @@ class Server {
         compile_scheduler_ = std::move(scheduler);
     }
 
-    // Records what a compile found and publishes its diagnostics, when the
-    // document still holds the text it compiled. A compile of text since
-    // edited is dropped: a compile of the edit is on its way.
-    void apply_compile(CompileResult result);
+    // A result is published once, only for the latest request for this
+    // opening of the document. An edit may even restore the same bytes.
+    bool apply_compile(CompileResult result);
+    [[nodiscard]] std::optional<std::int32_t> document_version(const std::string& uri) const;
 
     // Document synchronization
     void text_document_did_open(const TextDocumentItem& item);
@@ -309,6 +311,7 @@ class Server {
     };
     std::unordered_map<std::string, View> views_;
     std::uint64_t generation_ = 1;
+    std::unordered_map<std::string, std::uint64_t> pending_compiles_;
     Linter linter_;
     DiagnosticPublisher diagnostic_publisher_;
     CompileScheduler compile_scheduler_;

@@ -34,6 +34,17 @@ CPPL_TEST(document_update) {
     CPPL_CHECK_EQ(doc.version(), 2);
 }
 
+CPPL_TEST(a_reused_client_version_does_not_restore_an_old_verdict) {
+    Document doc("file:///again.cpp", "law first() proves (1 == 1);", -1);
+    CPPL_CHECK(!doc.verified_version());
+    doc.set_verification(true, {{}}, -1);
+    CPPL_CHECK(doc.verified());
+    doc.update("law first() proves (1 == 2);", -1);
+    CPPL_CHECK(!doc.verified());
+    CPPL_CHECK(!doc.verified_version());
+    CPPL_CHECK(doc.obligations().empty());
+}
+
 CPPL_TEST(document_manager_open_and_get) {
     DocumentManager manager;
 

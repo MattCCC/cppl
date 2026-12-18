@@ -346,6 +346,8 @@ xtu-provenance-stated	compiler/driver/src/trust_report_text.cpp	if (summary.impo
 xtu-provenance-unused-interfaces	compiler/driver/src/trust_report.cpp	summary.imports.empty() && summary.interfaces_imported == 0 ? "none_imported"	summary.imports.empty() ? "none_imported"	^unit_trust_report_test$|^e2e_trust_report_json$
 xtu-provenance-interfaces-counted	compiler/driver/src/driver.cpp	summary.interfaces_imported = imported_interfaces.size();	(void)imported_interfaces;	^e2e_trust_report_json$
 trust-json-closure-flag	compiler/driver/src/trust_report.cpp	json.boolean(!obligations::rests_on_trusted_laws(claim));	json.boolean(true);	^unit_trust_report_test$|^e2e_trust_report_json$
+lsp-current-compile	src/lsp/src/server.cpp	pending == pending_compiles_.end() || pending->second != result.revision	pending == pending_compiles_.end()	^lsp_server_test$
+lsp-clear-verdict-on-edit	src/lsp/src/document.cpp	verified_version_.reset();	verified_version_ = version;	^lsp_document_test$
 diagnostic-trusted-premises	compiler/obligations/src/status.cpp	failure.offered_trusted_laws.push_back(premise.name);	failure.offered_trusted_laws.push_back(premise.name.substr(0, 0));	^negative_counterexamples$
 diagnostic-closed-collections	compiler/automation/src/evidence.cpp	search->closed_collections = refuted->closed;	search->closed_collections = false;	^negative_counterexamples$
 diagnostic-goal-status	compiler/obligations/src/status.cpp	failure.status = describe(Status::Unresolved);	failure.status = describe(Status::Proven);	^(unit_counterexample_test|lsp_background_test)$

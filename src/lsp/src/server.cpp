@@ -203,14 +203,20 @@ void Server::text_document_did_change(const VersionedTextDocumentIdentifier& id,
 }
 
 void Server::text_document_did_close(const TextDocumentIdentifier& id) {
+    pending_compiles_.erase(id.uri);
+    documents_.close(id);
+    views_.erase(id.uri);
+    ++generation_;
     // Publish empty diagnostics to clear them
     if (diagnostic_publisher_) {
         diagnostic_publisher_(id.uri, {});
     }
+}
 
-    documents_.close(id);
-    views_.erase(id.uri);
-    ++generation_;
+std::optional<std::int32_t> Server::document_version(const std::string& uri) const {
+    if (const auto* doc = documents_.get(uri))
+        return doc->version();
+    return std::nullopt;
 }
 
 EditorView* Server::view_for(const std::string& uri) {
@@ -825,6 +831,7 @@ CompileResult compile(const CompileJob& job) {
     // double-reported) by this server.
     CompileResult result;
     result.uri = job.uri;
+    result.revision = job.revision;
     result.text = job.request.text;
     diagnostics::Engine engine;
     result.outcome = driver::compile_buffer(job.request, engine);
@@ -840,6 +847,8 @@ void Server::publish_diagnostics(const Document& doc, bool opened) {
     // only the delivery at the end is conditional.
     CompileJob job;
     job.uri = doc.uri();
+    job.revision = generation_;
+    pending_compiles_[job.uri] = job.revision;
     job.request.virtual_path = doc.path();
     job.request.text = doc.text();
     job.request.clang = clang_;
@@ -857,11 +866,15 @@ void Server::publish_diagnostics(const Document& doc, bool opened) {
     apply_compile(compile(job));
 }
 
-void Server::apply_compile(CompileResult result) {
+bool Server::apply_compile(CompileResult result) {
+    const auto pending = pending_compiles_.find(result.uri);
+    if (pending == pending_compiles_.end() || pending->second != result.revision)
+        return false;
     Document* found = documents_.get(result.uri);
     if (found == nullptr || found->text() != result.text) {
-        return;
+        return false;
     }
+    pending_compiles_.erase(pending);
     Document& doc = *found;
     driver::BufferCompileOutcome& outcome = result.outcome;
     doc.set_subject_states(std::move(outcome.subject_states));
@@ -931,6 +944,7 @@ void Server::apply_compile(CompileResult result) {
     if (diagnostic_publisher_) {
         diagnostic_publisher_(doc.uri(), std::move(lsp_diagnostics));
     }
+    return true;
 }
 
 } // namespace cppl::lsp

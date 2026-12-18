@@ -616,6 +616,29 @@ CPPL_TEST(a_change_with_a_malformed_range_is_skipped_not_taken_as_the_document) 
     CPPL_CHECK_EQ(count_messages(output.str()), 1u);
 }
 
+CPPL_TEST(diagnostic_notifications_are_versioned_and_change_batches_are_atomic) {
+    Server server;
+    std::istringstream input(
+        framed(R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{"textDocument":)"
+               R"({"publishDiagnostics":{"versionSupport":true}}}}})") +
+        framed(R"({"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":)"
+               R"({"uri":"file:///test.cpp","version":41,"text":"int x;"}}})") +
+        framed(R"({"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":)"
+               R"({"uri":"file:///test.cpp","version":42},"contentChanges":[{"text":"int partial;"},)"
+               R"({"range":{"start":{"line":-1,"character":0},"end":{"line":0,"character":0}},"text":"x"}]}})") +
+        framed(R"({"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":)"
+               R"({"uri":"file:///test.cpp","version":43},"contentChanges":[{"text":"int y;"}]}})") +
+        framed(R"({"jsonrpc":"2.0","method":"exit"})"));
+    std::ostringstream output;
+    std::ostringstream log;
+    [[maybe_unused]] const int exit_code = run_transport(server, input, output, log);
+    const auto written = output.str();
+    CPPL_CHECK(written.find(R"("version":41)") != std::string::npos);
+    CPPL_CHECK(written.find(R"("version":42)") == std::string::npos);
+    CPPL_CHECK(written.find(R"("version":43)") != std::string::npos);
+    CPPL_CHECK_EQ(count_messages(written), 3u);
+}
+
 CPPL_TEST(completion_without_a_position_is_an_invalid_params_error) {
     // A malformed request is rejected rather than answered with an empty
     // list, which would be indistinguishable from "nothing to suggest".
