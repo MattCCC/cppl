@@ -312,6 +312,12 @@ contract-loop-clause-order	compiler/frontend/src/recognizer_statements.cpp	order
 contract-loop-invalid	compiler/frontend/src/recognizer_statements.cpp	if (!check_clause_sequence(ordered, engine)) {	if (!check_clause_sequence(ordered, engine) && false) {	^unit_recognizer_test$
 contract-measure-admissible	compiler/frontend/src/recognizer.cpp	accepted = {ClauseKind::Expects, ClauseKind::Ensures, ClauseKind::Decreases};	accepted = {ClauseKind::Expects, ClauseKind::Ensures};	^unit_draft_recognition_test$
 contract-rewrite-conditional	compiler/automation/src/arithmetic_rewriting.cpp	proof = by_conditional(current);	proof = std::nullopt;	^e2e_verified_calls$
+symmetry-binder	compiler/automation/src/arithmetic_rewriting.cpp	k::shift(equality.rhs, 1), variable(0)	equality.rhs, variable(0)	^(unit_arithmetic_test|e2e_rewritten_proof)$
+symmetry-sides	compiler/automation/src/arithmetic_rewriting.cpp	std::swap(equality.lhs, equality.rhs);	(void)equality;	^(unit_arithmetic_test|e2e_rewritten_proof)$
+symmetry-replay	compiler/automation/src/arithmetic_rewriting.cpp	steps.clear();	(void)steps;	^(unit_arithmetic_test|e2e_rewritten_proof)$
+symmetry-expand	compiler/automation/src/arithmetic_rewriting.cpp	if (rewrite(current, known, steps)) {	if (false) {	^(unit_arithmetic_test|e2e_rewritten_proof)$
+symmetry-normalize	compiler/automation/src/arithmetic_rewriting.cpp	if (definitional(current))	if (false)	^(unit_arithmetic_test|e2e_rewritten_proof)$
+symmetry-order	compiler/automation/src/arithmetic_rewriting.cpp	proof = by_arithmetic(current);	proof = std::nullopt;	^(unit_arithmetic_test|e2e_rewritten_proof)$
 ghost-warning-only-in-verified-body	compiler/frontend/src/recognizer_settle.cpp	if (!in_verified_body(written.keyword)) {	if (false && !in_verified_body(written.keyword)) {	^unit_recognizer_test$|^conformance_words_as_cpp$|^e2e_ghost_state$
 unsafe-warning-only-where-meant	compiler/frontend/src/recognizer_settle.cpp	if (in_verified_body(written.keyword) ||	if (true || in_verified_body(written.keyword) ||	^unit_recognizer_test$|^conformance_words_as_cpp$
 unsafe-warning-for-a-statement-block	compiler/frontend/src/recognizer_settle.cpp	holds_a_statement(tokens, written.keyword + 1, written.terminator)) {	(false && holds_a_statement(tokens, written.keyword + 1, written.terminator))) {	^unit_recognizer_test$

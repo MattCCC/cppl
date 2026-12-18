@@ -4230,10 +4230,10 @@ status).
 
 | Capability                       | Status        |
 | -------------------------------- | ------------- |
-| Definitional-equality strategy   | `PROTOTYPE`   |
+| Definitional-equality strategy   | `IMPLEMENTED` |
 | `proof auto`                     | `SPECIFIED`   |
-| Simplification                   | `SPECIFIED`   |
-| Rewriting                        | `PROTOTYPE`   |
+| Simplification                   | `IMPLEMENTED` |
+| Rewriting                        | `IMPLEMENTED` |
 | Arithmetic automation            | `IMPLEMENTED` |
 | Contradiction solving            | `IMPLEMENTED` |
 | Induction tactic                 | `SPECIFIED`   |
@@ -4244,6 +4244,18 @@ status).
 | Counterexample extraction        | `PARTIAL`     |
 
 Automation must not weaken the meaning of `PROVEN`.
+
+The definitional strategy proposes reflexivity after kernel normalization.
+Simplification uses the same normal forms and rewrites with proven
+equalities. If rewriting in the supplied order fails, a second pass can
+expand a variable introduced on either side of an equation. Each reversal
+has its own symmetry proof, followed by equality elimination for the
+substitution. Both passes share the expansion budget. No new equality
+or trust rule is needed (EQ-002 to EQ-007, PROOF-002, TCB-PRODUCER-001).
+`unit_arithmetic_test` varies the orientation of all three equations and
+the order of projections onto structured values. `e2e_rewritten_proof`
+covers wraparound, scoped variables, rejected cycles and native execution.
+These strategies run during proof search and add no surface syntax.
 
 Arithmetic automation proposes evidence for contracts and Laws. Linear
 steps use Fourier-Motzkin certificates checked against constraints the

@@ -317,6 +317,34 @@ std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goa
     if (!proof && !induction_at_ && current != goal) {
         proof = by_conditional(current);
     }
+    // SPEC: EQ-007, PROOF-002. A chain may introduce a value on either
+    // side of an equation. If the original orientation failed, try replacing
+    // variables by their definitions. Each reversal is itself equality
+    // elimination at reflexivity. Replay only the successful chain.
+    if (!proof && !induction_at_ && std::holds_alternative<k::Eq>(goal.node)) {
+        bool reversed = false;
+        for (auto& equality : known) {
+            if (!std::holds_alternative<k::Var>(equality.rhs.node) ||
+                std::holds_alternative<k::Var>(equality.lhs.node) || occurs(equality.lhs, equality.rhs))
+                continue;
+            auto motive = k::Proposition::equality(equality.type, k::shift(equality.rhs, 1), variable(0));
+            equality.evidence =
+                k::ProofTerm::equality_elimination(equality.type, equality.lhs, equality.rhs, std::move(motive),
+                                                   std::move(equality.evidence), k::ProofTerm::reflexivity());
+            std::swap(equality.lhs, equality.rhs);
+            reversed = true;
+        }
+        if (reversed) {
+            current = goal;
+            steps.clear();
+            if (rewrite(current, known, steps)) {
+                if (definitional(current))
+                    proof = k::ProofTerm::reflexivity();
+                else
+                    proof = by_arithmetic(current);
+            }
+        }
+    }
     if (!proof)
         return float_cases(goal, floats.cases, float_search(), float_budget_);
     for (auto& step : std::views::reverse(steps)) {
