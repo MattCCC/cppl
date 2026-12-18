@@ -553,13 +553,20 @@ and relates a reconstructed array of that capacity to the original
 `check_under` frame. In `published_buffers`, the captured methods
 execute the goal's full sequence of binder pushes and pops on a
 separate source heap. On success the same array survives `clear`
-and supplies the evidence prefix at that frame. The
-[kernel proof description](KERNEL.md#source-bound-native-kernel-verification)
+and supplies the evidence prefix at that frame.
+
+`published_intervals` places the stack operations in the allocator
+intervals of the two interpreted guards. Both projections use one
+policy that leaves all other requests unchanged. A projection can
+throw, and the proof covers the completed prefix and the failing
+push. The full public call and its guards can be replayed separately
+under that policy. Their normal results agree with the originals.
+The [kernel proof description](KERNEL.md#source-bound-native-kernel-verification)
 describes the scope of this replay. The recursive calls still use
-vector primitives. Open work includes other external arguments and
-moves, all live spans and a common allocation history interleaving
-the stack operations with the rest of the two passes, including
-tables and other objects.
+vector primitives. Open work includes the first exception across
+the whole run, evidence operations below the introduction prefix,
+other external arguments and moves, live spans and the joint history
+of buffers, tables and other objects.
 The linked allocator and the adequacy of the lifetime model remain trusted.
 
 The OrderedTable step proofs relate a live tree to a map in a checker cell.

@@ -1881,8 +1881,30 @@ with exactly `binder_peak` slots. The captured methods run on one
 heap, through the first exception or through the final pop and
 `clear` into the matching evidence prefix. The replay records the
 allocation decisions for both array growth and element copies.
-It isolates the stack operations. Relating their schedule to the
-other allocations inside the recursive calls remains open.
+
+`published_schedule` in `NativeKernelPublicSchedule.v` derives the
+stack generation and allocator intervals from the successful
+`validate_proposition` call. Each completed scope advances the
+generation twice. The number of edits therefore determines the
+generation seen by `clear`, even when sibling scopes reuse space.
+The interpreted push consumes a counter for its capacity check and
+may consume a second counter for a copy that owns storage.
+
+`published_intervals` in `NativeKernelPublicIntervals.v` also follows
+the matching universal introductions in `check_under`. A parameter
+cell consumes a counter before each push. The proof places the source
+allocation decisions in disjoint intervals within the two calls. It
+preserves the original allocator's answer to every request outside
+the selected slots. A failed reservation can leave a copy slot unused.
+The same policy applies to the two stack projections, the public
+entry and separate reruns of each guard on the original arguments.
+When an edit fails, the projection stops at that edit and retains
+the completed prefix.
+
+The projections allow time to advance between edits. They do not
+reconstruct the intervening control flow of the whole heap interpreter.
+The first exception in a projection still needs to be related to the
+first exception in the complete run, which can occur in another call.
 
 The heap interpreter runs range loops over element places. A loop reference
 denotes that element, while a value binding owns its local copy. When a table
