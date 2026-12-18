@@ -45,6 +45,7 @@ tests:
     - tests/fixtures/contract_boundaries.cpp
   negative:
     - tests/fixtures/negative/contract_boundaries.cpp
+    - tests/fixtures/negative/function_invariant_bindings.cpp
     - tests/fixtures/negative/function_invariant_lifetime.cpp
     - tests/fixtures/negative/function_invariant_order.cpp
     - tests/negative/contract_boundaries.sh
