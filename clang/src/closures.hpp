@@ -28,6 +28,10 @@ struct ClosureCall {
 
 [[nodiscard]] std::optional<ClosureCall> closure_call(CXCursor call);
 
+// A scalar selection with a direct lambda call in at least one arm and
+// no other effects in its arms. A missing arm is a short-circuit constant.
+[[nodiscard]] bool selects_closure(std::optional<CXCursor> when_true, std::optional<CXCursor> when_false);
+
 // Whether `inner` is written inside the text of `outer`.
 [[nodiscard]] bool written_inside(CXCursor inner, CXCursor outer);
 

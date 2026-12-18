@@ -1103,6 +1103,13 @@ For C++23 static lambdas the bridge also checks the operator form and
 closure class. Clang supplies the closure as operand zero. It has no
 captures or implicit object parameter. Argument binding starts with the
 next operand (`lambda_static.cpp`, CLASS-012, CLASS-015).
+For a whole scalar selection with a direct lambda arm, `selected_reading`
+splits before evaluating the arm. `lower_condition` evaluates the guard
+with its effects. The chosen arm alone contributes its effects and value.
+This correspondence relies on the guard being sequenced before the arm
+and on the value being the whole initializer, assignment right operand
+or return expression. A nested call cannot establish this order for a
+sibling operand (`lambda_choices.cpp`, EXPR-002, EXPR-015, EXPR-029).
 This extends the trusted Clang correspondence. The kernel, axioms and
 trusted assumptions are unchanged.
 

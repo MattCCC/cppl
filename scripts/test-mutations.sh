@@ -1539,6 +1539,10 @@ lambda-reach-reference-writes	clang/src/closures.cpp	state.reach.named.push_back
 lambda-reach-unbounded	clang/src/closures.cpp	state.reach.unnamed = true;	state.reach.unnamed = false;	^negative_lambdas$
 lambda-unbounded-sequenced	clang/src/nested_effects.cpp	if (calls_ || pointers_ || reached) {	if (false && (calls_ || pointers_ || reached)) {	^negative_lambdas$
 lambda-conditional-operand-refused	clang/src/nested_calls.cpp	const bool evaluated = evaluation == Evaluation::Always;	const bool evaluated = ((void)evaluation, true);	^negative_lambdas$
+lambda-choice-split	clang/src/statements.cpp	selects_closure(selected->when_true, selected->when_false)) {	false) {	^e2e_lambdas$
+lambda-choice-short-circuit	clang/src/nested_effects.cpp	if (!chosen->sequenced) {	if (true) {	^e2e_lambdas$
+lambda-choice-condition-effects	clang/src/selections.cpp	false, selected.sequenced);	false, false);	^e2e_lambdas$
+lambda-choice-return	clang/src/selections.cpp	taken && taken->sequenced) {	taken && false) {	^e2e_lambdas$
 lambda-invoked-argument-effect-refused	clang/src/nested_calls.cpp	if (written_here && events.size() != before) {	if (false && written_here && events.size() != before) {	^negative_lambdas$
 lambda-copy-hidden-at-creation	clang/src/closure_lowering.cpp	Local copy{.declaration = captured.copy,	Local copy{.declaration = captured.name,	^e2e_lambdas$
 lambda-copy-visible-in-body	clang/src/closure_lowering.cpp	exchange_copies(frame.copies, inner);	(void)frame.copies;	^e2e_lambdas$

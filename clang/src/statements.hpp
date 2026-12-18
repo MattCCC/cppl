@@ -104,6 +104,9 @@ struct SelectedValue {
     std::optional<CXCursor> when_false;
     Expr constant;
     CXCursor selection = clang_getNullCursor(); // the `?:`, `&&` or `||` itself
+    // The full scalar expression is split before lowering either arm.
+    // Its condition runs once, with its own effects (SPEC: EXPR-015).
+    bool sequenced = false;
 };
 
 [[nodiscard]] std::optional<SelectedValue> selected_value(CXCursor value);
@@ -118,6 +121,7 @@ struct ChosenArm {
     Expr constant;
     bool lowered = false;
     mutable bool read = false;
+    bool sequenced = false;
 };
 
 // The next selected value a statement computes that is a floating value, or whose

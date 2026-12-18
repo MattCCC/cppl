@@ -2295,10 +2295,17 @@ local and immediately invoked lambdas (CLASS-012, CLASS-015). The two
 `lambda_static.cpp` fixtures exercise zero arguments, generic operators,
 reference writes and a signed overflow.
 
-Other refusals include a capture with unmodeled
-effects, a body with `goto`, `throw`, `try`, inline assembly, ghost or
-unsafe code, a C variadic call operator, a call
-in an operand C++ evaluates on some paths only, or whose body calls a function
+Short-circuit calls and conditional arms are `IMPLEMENTED` for direct
+lambda calls when `&&`, `||` or `?:` supplies the whole scalar initializer,
+assignment value or returned value (EXPR-015, EXPR-029). The condition
+runs once. Only the selected operand incurs its calls and their obligations.
+`lambda_choices.cpp` and its negative twin check the two paths, a
+remainder whose divisor needs a guard, private state and a writing condition.
+
+Other refusals include a capture with unmodeled effects, a body with
+`goto`, `throw`, `try`, inline assembly, ghost or unsafe code, a C variadic
+call operator, a conditional call nested beside other operands, a selection
+with further effects in an arm or its arguments, or a call whose body calls a function
 or reaches storage through a pointer or `this` beside anything else of its
 expression that may reach storage; a call while a local whose destructor the
 body runs is alive, or of a body that declares one; a lambda in a clause or in

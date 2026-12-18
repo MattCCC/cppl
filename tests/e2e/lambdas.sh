@@ -38,6 +38,17 @@ grep -Fq '[](auto& value, auto step) static' "$run/static.cpp"
 "$run/static-erased"
 
 for standard in c++17 c++20 c++23; do
+    # SPEC: EXPR-015, EXPR-029. Only the chosen arm can run the call.
+    "$CPPL" "-std=$standard" "$FIXTURES/lambda_choices.cpp" -o "$run/choices" \
+        --cppl-trust-report "--cppl-emit-projection=$run/choices.cpp" > "$run/report"
+    expect '^Function contracts proven: +6$'
+    expect '^  assumption-free: +6$'
+    expect '^Unresolved obligations: +0$'
+    "$run/choices"
+    grep -Fq 'skip || set()' "$run/choices.cpp"
+    "$CLANG" "-std=$standard" -O2 "$run/choices.cpp" -o "$run/choices-erased"
+    "$run/choices-erased"
+
     # SPEC: EXPR-029, LOOP-005, COVERAGE-071, COVERAGE-072
     "$CPPL" "-std=$standard" "$FIXTURES/lambda_state.cpp" -o "$run/state" \
         --cppl-trust-report "--cppl-emit-projection=$run/state.cpp" > "$run/report"
