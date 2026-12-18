@@ -1,3 +1,5 @@
+#include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
 #include "cppl/driver/scratch.hpp"
 #include "cppl/erasure/erase.hpp"
 #include "cppl/frontend/projection.hpp"
@@ -14,6 +16,7 @@
 #include <fstream>
 #include <ios>
 #include <locale>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -70,7 +73,7 @@ static Spans tokens_in(const frontend::TokenStream& stream, source::ByteSpan par
 }
 
 static bool write_unit(Writer& writer, const frontend::TokenStream& stream, const frontend::Syntax& syntax,
-                       std::string_view path, std::string_view runtime) {
+                       std::string_view path, std::string_view runtime, const clangbridge::TranslationUnit* ast) {
     Spans directives;
     directives.reserve(stream.directives().size());
     for (const auto& line : stream.directives())
@@ -102,14 +105,51 @@ static bool write_unit(Writer& writer, const frontend::TokenStream& stream, cons
                 return false;
     }
     std::ranges::sort(recipes, {}, [](const ErasureRecipe& x) { return x.span.offset; });
-    writer.record("ErasureUnit", 1U, path, stream.text(), runtime, erasure::proof_only_spans(syntax), directives,
-                  recipes);
+    const auto proofs = erasure::proof_only_spans(syntax);
+    if (ast)
+        writer.record("ErasedExecution", 1U, path, stream.text(), runtime, proofs, directives, recipes, *ast);
+    else
+        writer.record("ErasureUnit", 1U, path, stream.text(), runtime, proofs, directives, recipes);
     return true;
 }
 
 } // namespace cppl::driver::detail::refinement_snapshot
 
 namespace cppl::driver::detail {
+
+bool capture_erased_ast(clangbridge::ParseRequest parse, const frontend::Projection& projection,
+                        const frontend::Syntax& syntax, PipelineOutcome& outcome) {
+    // Use the physical name offset in the erased buffer. A #line location
+    // can name more than one declaration. Never select a proof probe here.
+    parse.path = outcome.runtime_path;
+    parse.content = projection.runtime;
+    if (source::hash_bytes(*parse.content).to_hex() != outcome.runtime_digest)
+        return false;
+    parse.selection = {};
+    parse.recover_bindings = false;
+    parse.recover_contract_types = false;
+    for (const auto& decl : projection.declaration_offsets) {
+        std::size_t offset = decl.original;
+        for (const auto& edit : projection.runtime_lowerings) {
+            if (edit.span.offset > decl.original)
+                break;
+            if (edit.span.end() > decl.original || offset < edit.span.length)
+                return false;
+            offset = offset - edit.span.length + edit.text.size();
+        }
+        if (offset >= parse.content->size())
+            return false;
+        parse.selection.offsets.push_back(offset);
+        if (std::ranges::contains(syntax.verified_functions, decl.original,
+                                  &frontend::VerifiedFunction::function_offset))
+            parse.selection.verified_offsets.push_back(offset);
+    }
+    auto runtime = clangbridge::parse(parse);
+    if (!runtime || runtime->has_errors)
+        return false;
+    outcome.erased_ast = std::make_unique<clangbridge::TranslationUnit>(std::move(*runtime));
+    return true;
+}
 
 bool record_erasure(const PipelineRequest& request, const PipelineOutcome& outcome) {
     if (!outcome.tokens || !outcome.syntax)
@@ -132,7 +172,8 @@ bool record_erasure(const PipelineRequest& request, const PipelineOutcome& outco
     std::ostringstream wire;
     wire.imbue(std::locale::classic());
     refinement_snapshot::Writer writer(wire);
-    if (!refinement_snapshot::write_unit(writer, *outcome.tokens, *outcome.syntax, request.original_path, runtime))
+    if (!refinement_snapshot::write_unit(writer, *outcome.tokens, *outcome.syntax, request.original_path, runtime,
+                                         outcome.erased_ast.get()))
         return false;
     wire << '\n';
     return wire && write_scratch_file(request.emit.evidence + ".erasure", std::move(wire).str());

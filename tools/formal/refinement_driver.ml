@@ -202,14 +202,21 @@ let run mode data =
 
 let () =
   let erasure = Array.length Sys.argv = 4 && Sys.argv.(1) = "--erasure" in
-  if not erasure && Array.length Sys.argv <> 3 then (
-    prerr_endline "usage: cppl-refinement-checker (--observe|--certify-scalar|--goals|--emit-rocq|--rocq-scalar) <wire-file> | --erasure <wire-file> <source-path>"; exit 2);
+  let paired = Array.length Sys.argv = 4 && Sys.argv.(1) = "--certify-erasure" in
+  if not (erasure || paired) && Array.length Sys.argv <> 3 then (
+    prerr_endline "usage: cppl-refinement-checker (--observe|--certify-scalar|--goals|--emit-rocq|--rocq-scalar) <wire-file> | --erasure <wire-file> <source-path> | --certify-erasure <certificate> <erased-execution>"; exit 2);
   try
     let data = parse (read_file Sys.argv.(2)) in
     let result =
       if erasure then (
         if not (ErasureUnit.check_unit (characters Sys.argv.(3)) data) then refuse "erasure refused";
         "ERASURE-MATCH\n")
+      else if paired then (
+        let runtime = parse (read_file Sys.argv.(3)) in
+        let n,f = require_some "erased execution refused"
+          (ErasedExecution.certify_erasure semantic_fuel data runtime) in
+        Printf.sprintf "SCALAR-ERASURE-CERTIFIED claims=%s functions=%s\n"
+          (Big_int_Z.string_of_big_int n) (Big_int_Z.string_of_big_int f))
       else run Sys.argv.(1) data in
     (* Publish only the complete report; a refused check never emits a prefix. *)
     print_string result; flush stdout

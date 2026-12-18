@@ -892,6 +892,11 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     }
     outcome.runtime_path = runtime_path.string();
     outcome.runtime_digest = source::hash_bytes(erased.runtime).to_hex();
+    if (capture_refinement && replay_erasure_requested() &&
+        !capture_erased_ast(std::move(parse_request), projection, syntax, outcome)) {
+        report(engine, diagnostics::Category::Internal, "could not capture the erased program for semantic replay");
+        outcome.failed = true;
+    }
     return outcome;
 }
 

@@ -233,6 +233,7 @@ Theorem unit_projection : forall path d, check_unit path d = true ->
 Proof.
   intros path d E. unfold check_unit in E.
   destruct (decode_unit path d) as [[[[xs ys] p] rs]|] eqn:U; [|discriminate].
+  apply andb_true_iff in E as [E _].
   pose proof (checked_projection _ _ _ E) as P.
   apply check_exact in E as [_ [L V]]. exists xs,ys,p,rs.
   split; [reflexivity|]. split; [|auto].

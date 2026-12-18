@@ -94,6 +94,16 @@ Print Assumptions CompilationErasure.CompilationErasure.no_lowering_keeps_runtim
 Print Assumptions CompilationErasure.CompilationErasure.checked_snapshot_bytes.
 From CppL Require ErasureCorrespondence ErasureReplay.
 From CppL Require ErasurePreservation.
+From CppL Require ErasedExecution.
+Print Assumptions CompilationErasure.CompilationErasure.classified_at.
+Print Assumptions CompilationErasure.CompilationErasure.inline_body_bound.
+Print Assumptions ErasedExecution.ErasedExecution.bound_projection_exact.
+Print Assumptions ErasedExecution.ErasedExecution.body_agrees_execution.
+Print Assumptions ErasedExecution.ErasedExecution.module_execution.
+Print Assumptions ErasedExecution.ErasedExecution.checked_program.
+Print Assumptions ErasedExecution.ErasedExecution.certify_erasure_exact.
+Print Assumptions ErasedExecution.ErasedExecution.executed_erasure.
+Print Assumptions ErasedExecution.ErasedExecution.erased_contract.
 Print Assumptions ErasurePreservation.ErasurePreservation.proof_noninterference.
 Print Assumptions ErasurePreservation.ErasurePreservation.recipe_emitted.
 Print Assumptions ErasurePreservation.ErasurePreservation.validation_preserved.

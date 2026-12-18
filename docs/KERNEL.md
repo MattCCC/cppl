@@ -1630,10 +1630,31 @@ the unique unindexed alias's predicate in that same output.
 
 `ErasureReplay.v` relates successful compiler observations and scalar
 certifications to the byte projection, the recomputed report and the paired
-ABI checks. Those modes take an observed replacement plan. Build replay
-additionally reconstructs the replacements. Classification of source spans,
-the source-to-core correspondence and the native backend remain trusted
-as described in [TRUST.md](TRUST.md).
+ABI checks. In both paths, `CompilationErasure.classified_at` assigns each
+masked byte a nonempty role recognized by `ErasureGrammar.v`. An inline body
+requires an adjacent Law header. The scanner checks boundaries and nesting
+while leaving C++ expressions inside balanced groups opaque. Build replay
+also reconstructs replacements and accounts for the bytes between field
+tokens, including the delimiters of refinement declarations.
+
+**Execution after erasure (ERASE-005).** `ErasedExecution.v` takes the scalar
+certificate and a second observation of the emitted program. Success of
+`certify_erasure` implies the same scalar certificate counts and acceptance
+of the pair (`certify_erasure_exact`). The path, input and output bytes,
+proof and directive spans and reconstructed lowerings agree exactly
+(`bound_projection_exact`). Both observations must agree on the target
+and the recorded exported ABI. The runtime function inventory must match
+the VIR by resolved symbol, including pure helpers without contracts.
+
+`module_execution` and `executed_erasure` prove equality of the scalar
+evaluators on the analysis AST, VIR and erased AST for every argument list,
+including refusal. Each AST supplies its own table of validated callees.
+`erased_contract` transfers the certified postcondition to an actual result
+of the erased evaluator under the same model, argument validity and
+precondition as the original contract theorem. These results concern the
+recorded scalar programs. Contextual recognition, correspondence of the
+two ASTs to C++ and native execution retain the boundaries described in
+[TRUST.md](TRUST.md).
 
 ### 17.1. Native execution refinement (M7)
 

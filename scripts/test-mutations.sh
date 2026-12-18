@@ -2139,6 +2139,12 @@ replay-erasure-unit	tools/formal/refinement_driver.ml	if not (ErasureUnit.check_
 replay-erasure-arity	formal/rocq/ErasureUnit.v	if Nat.eqb n arity then Some [] else None	if Nat.eqb arity arity then Some [] else None	^formal_coq_erasure$
 replay-erasure-validation	compiler/driver/src/erasure_record.cpp	ValidationInput{tokens_in(stream, call.callee)}	ValidationInput{}	^formal_coq_erasure$
 replay-erasure-runtime	compiler/driver/src/erasure_record.cpp	runtime = bytes;	runtime = request.preprocessed_text;	^formal_coq_erasure$
+replay-erasure-mask	formal/rocq/ErasureGrammar.v	else if matches w "ghost" then if statement rest	else if matches w "ghost" || matches w "const" then if statement rest	^formal_coq_erasure$
+replay-erasure-declaration	formal/rocq/ErasureGrammar.v	ghost_head xs &&	true &&	^formal_coq_erasure$
+replay-erasure-evidence	formal/rocq/ErasureGrammar.v	| [Word n] | [Word n;Parens] => if named n then Some Contradiction else None	| _ :: _ => Some Contradiction	^formal_coq_erasure$
+replay-erasure-split	formal/rocq/ErasureGrammar.v	(matches w "cases" || matches w "decompose") && match rev rest with	true && match rev rest with	^formal_coq_erasure$
+replay-erasure-alias	formal/rocq/ErasureUnit.v	&& alias_syntax xs ds s n is_ bs ps	&& true	^formal_coq_erasure$
+replay-erasure-execution	tools/formal/refinement_driver.ml	(ErasedExecution.certify_erasure semantic_fuel data runtime)	(certify semantic_fuel data)	^formal_coq_refinement$
 replay-capture-accounting	tools/formal/check-capture.sh	(( observed == candidates+trusted+standalone+auxiliary && observed_trusted == trusted ))	(( 1 ))	^formal_coq_closure_protocol$
 replay-split-word	formal/rocq/ReplayLimits.v	Definition split_word (z : Z) := (- (2 ^ 63) <=? z) && (z <? 2 ^ 63).	Definition split_word (z : Z) := wide z.	^formal_coq_resource_limits$
 replay-certificate-depth	formal/rocq/ReplayLimits.v	Nat.leb (certificate_depth k) 512	Nat.leb (certificate_depth k) 513	^formal_coq_resource_limits$

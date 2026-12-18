@@ -3192,6 +3192,15 @@ carries its full context. The independent checker compares inputs, order,
 premises and results. The M6 publication path always requires canonical
 evidence. No additional proof calculus is introduced.
 
+A scalar erasure capture asks the driver to parse the checked runtime
+buffer through the Clang bridge a second time. The driver translates
+physical declaration offsets across the ordered replacements and omits
+analysis probes. The `ErasedExecution` record carries this AST alongside
+the projection observation. The extracted checker pairs it with the
+certified analysis, checks the projection and compares the two scalar
+programs ([refinement workflow](../tools/formal/REFINEMENT.md)).
+The second parse runs only when both capture flags are enabled.
+
 For an explicit build plan, `replay-build.sh` uses the ordinary compiler to
 produce one evidence document, claim inventory, erasure observation,
 verification interface and object per planned unit, with optional linking
