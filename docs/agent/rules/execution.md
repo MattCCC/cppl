@@ -166,4 +166,3 @@ Avoid duplicated semantic implementations.
 There should be one authoritative logical representation.
 
 ---
-

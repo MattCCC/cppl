@@ -60,3 +60,10 @@ The initial run measured 42,537 bytes on disk, 32,768 in the injected prefix
 and 4,016 after routing. The termination implementation section used 3,584
 bytes and the matrix section 5,829. The ambiguous main query returned 31,266
 bytes through both paths before optimizing graph output.
+
+With jq available an ambiguous symbol now lists qualified candidates once.
+The same main query fell to 1,071 bytes on that index. Without jq the raw
+queries remain available. Start with `bash scripts/cppl-context changed` to
+see just matching names and unmapped paths. Request details per feature
+before considering a broad `changed --rules` query. Rule extraction includes
+explicit cross-family IDs and the referenced TCB paragraphs from TRUST.md.

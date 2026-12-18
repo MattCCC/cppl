@@ -237,4 +237,3 @@ Do not manually patch generated proof artifacts.
 Fix the generator or source of truth.
 
 ---
-

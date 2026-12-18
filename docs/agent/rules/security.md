@@ -65,4 +65,3 @@ because the compiler needed it to be true
 ```
 
 **C++L is C++ with Laws. The Laws are the specification; the implementation must satisfy them.**
-
