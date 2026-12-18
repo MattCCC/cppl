@@ -243,6 +243,8 @@ Print Assumptions IntFacts.quot_rem_wrap.
    and the answers separately for every part of this audit. *)
 From CppL Require AuditArithmeticSystem.
 From CppL Require AuditBuilders.
+From CppL Require AuditAcceptance.
+From CppL Require AuditUnderSpec.
 From CppL Require AuditCheck.
 From CppL Require AuditCheckCases.
 From CppL Require AuditCheckHolds.

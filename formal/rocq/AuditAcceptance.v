@@ -1,0 +1,12 @@
+From CppL Require NativeKernelAcceptance.
+Print Assumptions NativeKernelAcceptance.acceptance_made.
+Print Assumptions NativeKernelAcceptance.argument_later.
+Print Assumptions NativeKernelAcceptance.body_replayed.
+Print Assumptions NativeKernelAcceptance.check_decides.
+Print Assumptions NativeKernelAcceptance.checked_in_context.
+Print Assumptions NativeKernelAcceptance.evidence_entry.
+Print Assumptions NativeKernelAcceptance.pure_argument.
+Print Assumptions NativeKernelAcceptance.replayed.
+Print Assumptions NativeKernelAcceptance.signature_replayed.
+Print Assumptions NativeKernelAcceptance.under_from_zero.
+Print Assumptions NativeKernelAcceptance.validate_from_zero.

@@ -1,0 +1,4 @@
+From CppL Require NativeKernelCheckUnder.
+Print Assumptions NativeKernelCheckUnder.under_next.
+Print Assumptions NativeKernelCheckUnder.under_every.
+Print Assumptions NativeKernelCheckUnder.check_under_spec.
