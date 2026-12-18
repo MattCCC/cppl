@@ -402,6 +402,10 @@ not permit skipping those checks. For the covered calls using the fact
 tables' `var` helpers, `completed_returns` uses the exact cost of each
 helper. It preserves the normal return of the entire call for every
 permutation when all live cells lie below the caller's counter.
+`covered_returns` adds calls that read through places, including
+`Box::operator*` and `Box::operator->`. The proof uses the captured
+overload tables and requires a normal return of the interpreter.
+An empty box can throw and a stale place can give undefined behavior.
 The [call inventory](KERNEL.md#source-bound-native-kernel-verification)
 counts syntactic occurrences. It establishes no reachability result.
 Additional expressions, parameter initialization, the remaining exception

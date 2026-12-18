@@ -1739,8 +1739,17 @@ the same store, counter and parameters in every order.
 calls with the groups in `stable_returns`. For a caller with live cells
 below its counter, each argument permutation reproduces a normal return
 of the entire call in the total execution semantics. The interpreter
-keeps its parameter initialization order. `completed_partition` accounts
-for every occurrence in the inventory.
+keeps its parameter initialization order.
+
+`NativeKernelObserverBox.v` follows the overloaded dereference and arrow
+operators through `Box::get` by induction on call depth. Successful reads
+of these places leave both the store and the counter unchanged.
+`path_place` rules out a global or enumerator fallback when resolving
+the base, so the proof can use the location of the object throughout
+the argument. `observed_returns` uses each successful read at the same
+initial state in every permutation. `covered_returns` combines this
+result with `completed_returns`. `coverage_partition` accounts for every
+occurrence in the inventory.
 
 The buffer relation in `NativeKernelFrameBufferSteps.v` pairs a concrete
 allocation and its live elements with a checker vector and a capacity bound.
