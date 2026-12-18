@@ -1,0 +1,16 @@
+From CppL Require NativeKernelFactLayout.
+Print Assumptions NativeKernelFactLayout.reserve_layout.
+Print Assumptions NativeKernelFactLayout.stored_facts.
+Print Assumptions NativeKernelFactLayout.reads_copyable.
+Print Assumptions NativeKernelFactLayout.copy_layout.
+Print Assumptions NativeKernelFactLayout.layout_step.
+From CppL Require NativeKernelFactTeardown.
+Print Assumptions NativeKernelFactTeardown.layout_path.
+Print Assumptions NativeKernelFactTeardown.layout_gather.
+Print Assumptions NativeKernelFactTeardown.pop_local.
+From CppL Require NativeKernelFactScope.
+Print Assumptions NativeKernelFactScope.release_later.
+Print Assumptions NativeKernelFactScope.leave_scope.
+From CppL Require NativeKernelFactScopeCases.
+Print Assumptions NativeKernelFactScopeCases.pair_scope_return.
+Print Assumptions NativeKernelFactScopeCases.pair_scope_unwind.
