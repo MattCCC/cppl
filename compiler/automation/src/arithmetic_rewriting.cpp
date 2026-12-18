@@ -9,6 +9,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "disjunctions.hpp"
+#include "evidence_size.hpp"
 #include "float_bounds.hpp"
 #include "float_order.hpp"
 #include "float_rows.hpp"
@@ -34,6 +35,65 @@ namespace {
 
 // The goals of one search whose floating premises are decided. A cost threshold.
 constexpr std::size_t kMaxDecidedPremises = 64;
+
+// An odd coefficient under an optional common offset. This only chooses
+// a multiplier to try, never an equality to accept (SPEC: ARITH-003).
+std::optional<k::Wide> odd_factor(const k::Term& side, const k::IntType& type, unsigned depth) {
+    const auto* op = std::get_if<k::Prim>(&side.node);
+    if (!op || op->type != type || op->arguments.size() != 2) {
+        return std::nullopt;
+    }
+    for (const auto& operand : op->arguments) {
+        if (op->op == k::PrimOp::MulWrap) {
+            const auto* literal = std::get_if<k::Literal>(&operand.node);
+            if (literal && literal->type == type && literal->value > 1 && literal->value % 2 == 1 &&
+                k::is_representable(type, literal->value)) {
+                return literal->value;
+            }
+        } else if (depth && (op->op == k::PrimOp::AddWrap || op->op == k::PrimOp::SubWrap)) {
+            if (auto factor = odd_factor(operand, type, depth - 1)) {
+                return factor;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+// Multiplying both sides by the same literal is congruence, even when
+// multiplication wraps. The kernel normalizes the products in the ring.
+// In particular no step assumes multiplication is injective.
+std::optional<k::ArithmeticFact> scaled_equality(const k::ArithmeticFact& fact) {
+    const auto* eq = std::get_if<k::Eq>(&fact.proposition.node);
+    if (!eq || !eq->type.is_integer()) {
+        return std::nullopt;
+    }
+    const auto type = eq->type.integer_type();
+    if (!k::is_machine(type) || type.signedness != k::Signedness::Unsigned) {
+        return std::nullopt;
+    }
+    const auto factor = odd_factor(eq->lhs, type, 2).or_else([&] { return odd_factor(eq->rhs, type, 2); });
+    if (!factor) {
+        return std::nullopt;
+    }
+    // The product is 1 modulo 2^i. Adding bit i to the multiplier
+    // toggles that bit of the product and leaves all lower bits alone.
+    // Both factors fit 64 bits, so the product fits WideUnsigned.
+    k::WideUnsigned inverse = 1;
+    for (unsigned i = 1; i < type.width; ++i) {
+        const auto bit = k::WideUnsigned{1} << i;
+        if ((static_cast<k::WideUnsigned>(*factor) * inverse & bit) != 0) {
+            inverse |= bit;
+        }
+    }
+    const auto multiplier = literal(type, static_cast<k::Wide>(inverse));
+    const auto scaled = [&](const k::Term& lhs, const k::Term& rhs) {
+        return k::Proposition::equality(eq->type, times(type, multiplier, lhs), times(type, multiplier, rhs));
+    };
+    auto motive = scaled(variable(0), k::shift(eq->rhs, 1));
+    auto proof = k::ProofTerm::equality_elimination(eq->type, eq->lhs, eq->rhs, std::move(motive), *fact.evidence,
+                                                    k::ProofTerm::reflexivity());
+    return k::ArithmeticFact{scaled(eq->lhs, eq->rhs), k::Box<k::ProofTerm>{std::move(proof)}};
+}
 
 std::vector<Equality> decided_values(std::vector<FloatDecision> decisions) {
     std::vector<Equality> values;
@@ -206,6 +266,31 @@ std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goa
         proof = nonlinear_evidence(refuter_, binders_, *rewritten_facts, current);
         if (!proof) {
             proof = quotient_evidence(refuter_, binders_, *rewritten_facts, current);
+        }
+    }
+    if (!proof) {
+        // A wide coefficient can leave more possible wraps than the
+        // linear search can enumerate. Try a small set of scaled premises.
+        constexpr std::size_t max_scaled = 6;
+        constexpr std::size_t max_nodes = 256;
+        std::vector<k::ArithmeticFact> scaled;
+        for (const auto& fact : *facts_in_scope) {
+            if (proposition_size(fact.proposition, max_nodes) >= max_nodes) {
+                continue;
+            }
+            if (auto derived = scaled_equality(fact)) {
+                scaled.push_back(std::move(*derived));
+                if (scaled.size() == max_scaled) {
+                    break;
+                }
+            }
+        }
+        if (!scaled.empty()) {
+            proof = by_arithmetic(current, scaled);
+            if (!proof && scaled.size() + facts_in_scope->size() <= k::CoreLimits{}.max_arithmetic_facts) {
+                scaled.append_range(*facts_in_scope);
+                proof = by_arithmetic(current, scaled);
+            }
         }
     }
     if (!proof) {

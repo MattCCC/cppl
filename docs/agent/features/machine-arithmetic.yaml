@@ -136,6 +136,7 @@ implementation:
   automation:
     - compiler/automation/src/arithmetic.cpp
     - compiler/automation/src/arithmetic_premises.cpp
+    - compiler/automation/src/arithmetic_rewriting.cpp
     - compiler/automation/src/selections.cpp
     - compiler/automation/src/boolean_cases.hpp
     - compiler/automation/src/boolean_cases.cpp
@@ -299,6 +300,7 @@ required_test_categories:
   - checked arithmetic stores the residue and reports overflow even when the flag is discarded or used as a value
   - checked arithmetic excludes ordinary functions and writes only on the routes that evaluate it
   - large products, rejected, and products of promoted narrow values accepted
+  - carry and borrow through unsigned wrap, cancellation of an odd factor and refusal for an even one
   - products of factors bounded by constants, bounded, squared and ordered, with each bound one past refused
   - unsigned narrow operands promoted to a signed int, owing and computing as int
   - types whose promotion is not modeled (char16_t, char32_t, wchar_t), refused, and a bit-field promoting by its width (feature bit-fields)

@@ -56,6 +56,28 @@ CPPL_TEST(exact_products_are_ordered_by_the_sign_of_the_multiplier) {
     CPPL_CHECK(not_accepted_from_automation(closed(z, 1, {}, holds(k::PrimOp::Less, z, zero, mul(z, x, x)))));
 }
 
+// SPEC: ARITH-003, EQ-002. Scale both sides in the original ring.
+CPPL_TEST(odd_multiplication_cancels_only_at_the_proved_width_and_coefficient) {
+    const k::Context context;
+    for (std::uint16_t width = 3; width <= 64; ++width) {
+        const k::IntType integer{width, k::Signedness::Unsigned};
+        const auto coefficient = k::wrap_into(integer, 0x9E3779B97F4A7C15ULL);
+        const auto claim = [&](k::Wide factor) {
+            const auto c = k::Term::literal(integer, factor);
+            return closed(integer, 2, {equal(integer, mul(integer, c, var(0)), mul(integer, var(1), c))},
+                          equal(integer, var(0), var(1)));
+        };
+        const auto odd = claim(coefficient);
+        const auto evidence = proposal(context, odd);
+        CPPL_CHECK(evidence.has_value());
+        CPPL_CHECK(accepted(context, odd, evidence->proof));
+        CPPL_CHECK(!accepted(context, claim(coefficient - 1), evidence->proof));
+    }
+    const auto even = lit(kU32, 1000002);
+    const auto collide = equal(kU32, mul(kU32, even, var(1)), mul(kU32, even, var(0)));
+    CPPL_CHECK(not_accepted_from_automation(closed(kU32, 2, {collide}, equal(kU32, var(1), var(0)))));
+}
+
 // SPEC: ARITH-007, DEFINEDBEHAVIOR-002
 CPPL_TEST(a_nonzero_quotient_requires_an_entire_divisor) {
     const k::Context context;

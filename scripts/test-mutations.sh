@@ -1363,6 +1363,8 @@ bit-bounds-hook	compiler/automation/src/nonlinear.cpp	if (auto bits = bitwise_ev
 bit-bounds-sum-fits	compiler/automation/src/bit_bounds.cpp	known.push_back(std::move(*fitted));	static_cast<void>(fitted);	^(e2e_bit_bounds|unit_bit_bounds_test)$
 bit-bounds-merge-weight	compiler/automation/src/bit_lemmas.cpp	return plus(type_, lower, detail::times(type_, literal(power(length)), upper));	return plus(type_, lower, detail::times(type_, literal(power(length) / 2), upper));	^(e2e_bit_bounds|unit_bit_bounds_test)$
 bit-bounds-capacity	compiler/automation/src/bit_lemmas.cpp	return literal(power(length) - 1);	return literal(power(length) - 2);	^(e2e_bit_bounds|unit_bit_bounds_test)$
+unsigned-ring-scale	compiler/automation/src/arithmetic_rewriting.cpp	inverse |= bit;	static_cast<void>(bit);	^(unit_arithmetic_test|e2e_linear_equalities)$
+unsigned-ring-connected	compiler/automation/src/arithmetic_rewriting.cpp	scaled.append_range(*facts_in_scope);	static_cast<void>(scaled);	^e2e_linear_equalities$
 shift-count-related	compiler/automation/src/operand_cases.cpp	counts.push_back(*next->count);	static_cast<void>(next);	^unit_bit_bounds_test$
 shift-count-premise	compiler/automation/src/operand_cases.cpp	proof = by_arithmetic(concrete, specialized);	proof = by_arithmetic(concrete);	^e2e_bit_bounds$
 shift-count-split-bound	compiler/automation/src/arithmetic_prover.hpp	constexpr std::size_t kMaxCountSplits = 128;	constexpr std::size_t kMaxCountSplits = 16;	^e2e_bit_bounds$

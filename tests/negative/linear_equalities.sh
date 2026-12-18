@@ -53,6 +53,13 @@ for standard in c++17 c++20 c++23; do
         "linear_equalities_claims.cpp:20:12: error [proof-failure]: verified function 'signed_scaled_past' does not satisfy its contract" \
         "linear_equalities_claims.cpp:20:12: note: counterexample: the goal is false when a = 0, b = 0, c = 0, d = 0" \
         "linear_equalities_claims.cpp:28:16: error [proof-failure]: return path 'checked_two path 1' does not satisfy its contract" \
-        "linear_equalities_claims.cpp:28:16: note: counterexample: the goal is false when a = 1, b = 2, c = 3, d = 0"
+        "linear_equalities_claims.cpp:28:16: note: counterexample: the goal is false when a = 1, b = 2, c = 3, d = 0" \
+        "linear_equalities_claims.cpp:38:12: error [proof-failure]: verified function 'even_multiplier' does not satisfy its contract" \
+        "linear_equalities_claims.cpp:38:12: note: counterexample: the goal is false when x =" \
+        "linear_equalities_claims.cpp:45:12: error [proof-failure]: verified function 'wrong_offset' does not satisfy its contract" \
+        "linear_equalities_claims.cpp:51:12: error [proof-failure]: verified function 'no_carry_guard' does not satisfy its contract" \
+        "linear_equalities_claims.cpp:51:12: note: counterexample: the goal is false when x = 1, y = 4294967295" \
+        "linear_equalities_claims.cpp:57:12: error [proof-failure]: verified function 'no_borrow_guard' does not satisfy its contract" \
+        "linear_equalities_claims.cpp:57:12: note: counterexample: the goal is false when x = 0, y = 1"
 done
 echo 'claims one step past what several equalities establish refused, each with its counterexample'
