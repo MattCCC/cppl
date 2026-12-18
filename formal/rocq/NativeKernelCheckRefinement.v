@@ -72,3 +72,11 @@ Proof. exact (NativeKernelSoundness.kernel_sound check_holds). Qed.
 
 Theorem source_consistency : native_kernel_consistent.
 Proof. exact (NativeKernelSoundness.kernel_consistent check_holds). Qed.
+
+Theorem source_preserves_storage : forall c, callable c ->
+  match run c with
+  | None => True
+  | Some (Returned t _) | Some (Raised t _) => caller_intact c t
+  | Some Undefined | Some Terminated => False
+  end.
+Proof. exact (storage_kept check_holds). Qed.

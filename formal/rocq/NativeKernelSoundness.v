@@ -95,14 +95,61 @@ Proof.
   exists o. split; [exact R|]. destruct o as [t r|t x| |]; try exact H; destruct H as (HM & _ & H); auto.
 Qed.
 
+Lemma completed_run : forall c o, callable c -> run c = Some o ->
+  match o with
+  | Returned t r => memory t = memory (before c) /\ decided (definitions c) (revision c) (limits c) (goal c) (evidence c) r
+  | Raised t x => memory t = memory (before c) /\ only_allocation x
+  | Undefined | Terminated => False
+  end.
+Proof.
+  intros c o' Hc E. destruct (run_ends c Hc) as [o [[N R] H]]. unfold run in E.
+  set (args := [context_argument c; goal_argument c; evidence_argument c; limits_argument c]) in *.
+  pose proof (kernel_deeper _ _ _ _ _ (Nat.max (depth c) N) _ (Nat.le_max_l _ _) E) as E'.
+  rewrite (R (Nat.max (depth c) N) (Nat.le_max_r _ _)) in E'. injection E' as ->. exact H.
+Qed.
+
+(* A call may borrow any of its four arguments. The full caller store, and
+   the storage of all four objects, survive both return and unwinding. *)
+Definition retained (c : call) (t : state) (r : rv) (v : value) : Prop :=
+  argument_is t v r /\ Forall (held (machine c)) (stored v).
+
+Lemma argument_retained : forall c t r v, memory (before c) = memory t ->
+  argument_is (before c) v r -> lies c v -> retained c t r v.
+Proof.
+  intros c t r v H A R. split; [eapply argument_kept; eassumption|].
+  apply native_stored_held in R. cbn [flat_map] in R. rewrite app_nil_r in R. exact R.
+Qed.
+
+Definition caller_intact (c : call) (t : state) : Prop :=
+  memory t = memory (before c) /\
+  retained c t (context_argument c) (enc_context (definitions c) (revision c)) /\
+  retained c t (goal_argument c) (enc_prop (goal c)) /\
+  retained c t (evidence_argument c) (enc_evid (evidence c)) /\
+  retained c t (limits_argument c) (enc_limits (limits c)).
+
+Lemma retained_all : forall c t, callable c -> memory t = memory (before c) -> caller_intact c t.
+Proof.
+  intros c t (_ & _ & A1 & A2 & A3 & A4 & R1 & R2 & R3 & R4) M.
+  split; [exact M|]. symmetry in M. split; [exact (argument_retained c t _ _ M A1 R1)|].
+  split; [exact (argument_retained c t _ _ M A2 R2)|].
+  split; [exact (argument_retained c t _ _ M A3 R3) | exact (argument_retained c t _ _ M A4 R4)].
+Qed.
+
+Lemma storage_kept : forall c, callable c ->
+  match run c with
+  | None => True
+  | Some (Returned t _) | Some (Raised t _) => caller_intact c t
+  | Some Undefined | Some Terminated => False
+  end.
+Proof.
+  intros c H. destruct (run c) as [o|] eqn:Run; [|exact Logic.I].
+  pose proof (completed_run c o H Run) as K. destruct o; try contradiction; apply retained_all; first [exact H | exact (proj1 K)].
+Qed.
+
 Theorem kernel_refines : native_kernel_refinement.
 Proof.
-  intros c Hc. destruct (run_ends c Hc) as [o [[N R] H]]. unfold run.
-  set (args := [context_argument c; goal_argument c; evidence_argument c; limits_argument c]) in *.
-  destruct (kernel (machine c) entry_point args (depth c) (before c)) as [o'|] eqn:E; [|exact I].
-  assert (o' = o) as ->.
-  { pose proof (kernel_deeper _ _ _ _ _ (Nat.max (depth c) N) _ (Nat.le_max_l _ _) E) as E'.
-    rewrite (R (Nat.max (depth c) N) (Nat.le_max_r _ _)) in E'. injection E' as ->. reflexivity. }
+  intros c Hc. destruct (run c) as [o|] eqn:E; [|exact I].
+  pose proof (completed_run c o Hc E) as H. unfold run in E.
   pose proof Hc as (_ & Ctx & _ & A2 & A3 & _).
   destruct o as [t r|t x| |]; try contradiction; cbn [ends_well].
   - destruct H as [HM [(v & Q & k & -> & HA & HP & He & K) | (v & ->)]].
