@@ -1,0 +1,39 @@
+From CppL Require NativeKernelPublicBindings.
+Print Assumptions NativeKernelPublicBindings.public_binding.
+Print Assumptions NativeKernelPublicBindings.record_return.
+
+From CppL Require NativeKernelPublicTrace.
+Print Assumptions NativeKernelPublicTrace.check_trace.
+
+From CppL Require NativeKernelPublicExecution.
+Print Assumptions NativeKernelPublicExecution.extract_execution.
+
+From CppL Require NativeKernelValidationSpace.
+Print Assumptions NativeKernelValidationSpace.room_here.
+Print Assumptions NativeKernelValidationSpace.room_inside.
+Print Assumptions NativeKernelValidationSpace.room_both.
+Print Assumptions NativeKernelValidationSpace.leaf_space.
+Print Assumptions NativeKernelValidationSpace.call_measured.
+Print Assumptions NativeKernelValidationSpace.wp_append_space.
+
+From CppL Require NativeKernelValidationPeak.
+Print Assumptions NativeKernelValidationPeak.measure_next.
+Print Assumptions NativeKernelValidationPeak.validate_space.
+
+From CppL Require NativeKernelPublicSpace.
+Print Assumptions NativeKernelPublicSpace.validation_peak.
+Print Assumptions NativeKernelPublicSpace.public_peak.
+Print Assumptions NativeKernelPublicSpace.prefix_peak.
+Print Assumptions NativeKernelPublicSpace.sibling_peak.
+
+From CppL Require NativeKernelPublicFrames.
+Print Assumptions NativeKernelPublicFrames.spare_below.
+Print Assumptions NativeKernelPublicFrames.spare_object.
+Print Assumptions NativeKernelPublicFrames.spare_buffers.
+Print Assumptions NativeKernelPublicFrames.evidence_extends.
+Print Assumptions NativeKernelPublicFrames.live_arguments.
+
+From CppL Require NativeKernelPublicReuse.
+Print Assumptions NativeKernelPublicReuse.allocator_interruption.
+Print Assumptions NativeKernelPublicReuse.repeat_under.
+Print Assumptions NativeKernelPublicReuse.prefix_room.

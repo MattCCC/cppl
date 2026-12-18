@@ -1,0 +1,3 @@
+From CppL Require NativeKernelPublicCapacity.
+Optimize Heap.
+Print Assumptions NativeKernelPublicCapacity.oversized_validation_refused.
