@@ -62,6 +62,10 @@ Print Assumptions NativeKernelFrameBuffer.wp_storage_recorded.
 Print Assumptions NativeKernelFrameBuffer.wp_this.
 
 From CppL Require NativeKernelFrameBufferAppend.
+Print Assumptions NativeKernelFrameBufferAppend.frame_append_indexed.
+Print Assumptions NativeKernelFrameBufferAppend.append_window_result.
+Print Assumptions NativeKernelFrameBufferAppend.slots_enclosed.
+Print Assumptions NativeKernelFrameBufferAppend.wp_into_indexed.
 Print Assumptions NativeKernelFrameBufferAppend.frame_append_recorded.
 Print Assumptions NativeKernelFrameBufferAppend.frame_append_spec.
 Print Assumptions NativeKernelFrameBufferAppend.wp_into_recorded.
@@ -73,9 +77,11 @@ Print Assumptions NativeKernelFrameBufferGrowth.frame_clear_keeps.
 Print Assumptions NativeKernelFrameBufferGrowth.frame_pop_back_keeps.
 Print Assumptions NativeKernelFrameBufferGrowth.frame_push_copy_keeps.
 Print Assumptions NativeKernelFrameBufferGrowth.frame_push_copy_recorded.
+Print Assumptions NativeKernelFrameBufferGrowth.frame_push_copy_indexed.
 Print Assumptions NativeKernelFrameBufferGrowth.frame_push_copy_spec.
 Print Assumptions NativeKernelFrameBufferGrowth.frame_push_move_keeps.
 Print Assumptions NativeKernelFrameBufferGrowth.frame_push_move_recorded.
+Print Assumptions NativeKernelFrameBufferGrowth.frame_push_move_indexed.
 Print Assumptions NativeKernelFrameBufferGrowth.frame_push_move_spec.
 Print Assumptions NativeKernelFrameBufferGrowth.frame_reserve_keeps.
 Print Assumptions NativeKernelFrameBufferGrowth.frame_reserve_recorded.
@@ -88,6 +94,10 @@ Print Assumptions NativeKernelFrameBufferGrowth.grown_moved_to.
 Print Assumptions NativeKernelFrameBufferGrowth.moved_to_holds.
 
 From CppL Require NativeKernelFrameBufferSteps.
+Print Assumptions NativeKernelFrameBufferSteps.reserve_position.
+Print Assumptions NativeKernelFrameBufferSteps.append_matches_indexed.
+Print Assumptions NativeKernelFrameBufferSteps.pushed_indexed.
+Print Assumptions NativeKernelFrameBufferSteps.push_step_indexed.
 Print Assumptions NativeKernelFrameBufferSteps.append_matches.
 Print Assumptions NativeKernelFrameBufferSteps.clear_step.
 Print Assumptions NativeKernelFrameBufferSteps.element_width.
