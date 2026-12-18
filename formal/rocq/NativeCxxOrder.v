@@ -36,11 +36,55 @@ Proof.
   - injection E as <- <-. exact H0.
   - exact (IH i ms m H E).
 Qed.
+(* A successful store check is an observation. It changes neither
+   the value of an operand nor the state delivered to the next one.
+   The kernel proofs establish the checks even where execution itself
+   allows effects. In particular a failed check proves nothing. *)
+Lemma checked_sequence : forall A us (k : list rv -> exec A) d s o,
+  all_spent us = [] ->
+  in_turn true us k d s = Some o ->
+  match o with
+  | Returned _ _ | Raised _ _ => in_turn false us k d s = Some o
+  | _ => True
+  end.
+Proof.
+  intros A us. induction us as [|[role run names] us IH]; intros k d s o H R.
+  - destruct o; exact R || exact I.
+  - cbn [all_spent spent] in H. destruct names; [cbn [joined] in H|discriminate].
+    cbn [in_turn act kind] in R |- *.
+    destruct role; cbv beta iota zeta delta [watched store_now chain places_named ret steady without act spent] in R;
+      unfold chain; destruct (run d s) as [[t r|t e| |]|] eqn:U;
+      try (injection R as <-; exact I || reflexivity); try discriminate.
+    all: try (destruct (heap_same _ _) eqn:B in R; [|injection R as <-; exact I]).
+    all: eapply IH; [exact H|exact R].
+Qed.
+
+Lemma wp_sequence : forall A us (k : list rv -> exec A) Q E s,
+  wp (in_turn true us k) Q E s ->
+  wp (in_turn (match all_spent us with [] => false | _ => true end) us k) Q E s.
+Proof.
+  intros A us k Q E s H. destruct (all_spent us) eqn:S; [|exact H].
+  destruct H as (o & [n R] & P). exists o. split; [|exact P].
+  exists n. intros d L. pose proof (checked_sequence _ us k d s o S (R d L)) as K.
+  destruct o; contradiction || exact K.
+Qed.
+
+Lemma wp_attempt : forall ms u E s, wp (alone ms u) (fun _ _ => True) E s ->
+  wp (attempt ms u) (fun _ _ => True) E s.
+Proof.
+  intros ms [r m names] E s H. destruct ms; [destruct names|]; try exact H.
+  destruct H as (o & [n R] & P). exists o. split; [|exact P].
+  exists n. intros d L. specialize (R d L).
+  cbv beta iota zeta delta [attempt alone watched store_now chain places_named ret steady without act spent] in R |- *.
+  destruct (m d s) as [[t a|t e| |]|]; try exact R.
+  destruct (heap_same _ _) in R; [exact R|injection R as <-; contradiction].
+Qed.
+
 Theorem wp_tried : forall E A us (k : exec A) (Q : state -> A -> Prop) (X : state -> exception_kind -> Prop) s,
   all_alone X s us -> wp k Q X s -> wp (tried E us k) Q X s.
 Proof.
   intros E A us k Q X s H K. unfold wp, ends, tried. destruct (nth_error us (turn E (next s))) as [[ms m]|] eqn:N; [|exact K].
-  destruct (all_alone_nth X s us _ ms m H N) as (o & [d R] & P).
+  destruct (wp_attempt _ _ _ _ (all_alone_nth X s us _ ms m H N)) as (o & [d R] & P).
   destruct o as [t []|t e| |]; try contradiction.
   - destruct K as (o & [d' R'] & K). exists o. split; [|exact K]. exists (Nat.max d d'). intros n L.
     rewrite (R n) by lia. apply R'. lia.
@@ -48,4 +92,4 @@ Proof.
 Qed.
 Theorem wp_among : forall E A fixed us (k : list rv -> exec A) (Q : state -> A -> Prop) (X : state -> exception_kind -> Prop) s,
   all_alone X s (trials fixed us) -> wp (in_turn true us k) Q X s -> wp (among E fixed us k) Q X s.
-Proof. intros E A fixed us k Q X s H K. exact (wp_tried E A _ _ Q X _ H K). Qed.
+Proof. intros E A fixed us k Q X s H K. exact (wp_tried E A _ _ Q X _ H (wp_sequence _ _ _ _ _ _ K)). Qed.

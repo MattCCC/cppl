@@ -326,6 +326,13 @@ Proof.
   apply follows_chain; [exact P|]. intros ps. apply follows_chain; [apply follows_take_away|]. intros _.
   apply follows_chain; [apply follows_watched, M | intros r; apply follows_read_whole].
 Qed.
+Lemma follows_attempt : forall ms ms' u u', Forall2 (follows allowed near far) ms ms' -> same_operand u u' ->
+  follows allowed near far (attempt ms u) (attempt ms' u').
+Proof.
+  intros ms ms' u u' F M. pose proof (follows_alone _ _ _ _ F M) as L.
+  unfold attempt. destruct F; [|exact L]. destruct M as (_ & X & S).
+  destruct S; [apply follows_chain; [exact X|intros; apply follows_ret]|exact L].
+Qed.
 Lemma same_trials_nth : forall us us' n, same_trials us us' -> match nth_error us n, nth_error us' n with
   | Some u, Some u' => Forall2 (follows allowed near far) (fst u) (fst u') /\ same_operand (snd u) (snd u')
   | None, None => True | _, _ => False end.
@@ -335,8 +342,8 @@ Lemma follows_tried : forall A us us' (k k' : exec A), same_trials us us' -> fol
 Proof.
   intros A us us' k k' S K s. unfold tried. pose proof (same_trials_nth _ _ (turn refuse (next s)) S) as X.
   destruct (nth_error us _) as [[ms m]|], (nth_error us' _) as [[ms' m']|]; try contradiction; [|exact (K s)].
-  destruct X as [F M]. cbn [fst snd] in F, M. pose proof (follows_alone _ _ _ _ F M s) as L.
-  destruct (alone ms m near s) as [[t r|t e| |]|]; [rewrite L; exact (K s) | destruct L as [L Y]; rewrite L; split; [reflexivity | exact Y]
+  destruct X as [F M]. cbn [fst snd] in F, M. pose proof (follows_attempt _ _ _ _ F M s) as L.
+  destruct (attempt ms m near s) as [[t r|t e| |]|]; [rewrite L; exact (K s) | destruct L as [L Y]; rewrite L; split; [reflexivity | exact Y]
     | rewrite L; reflexivity | rewrite L; reflexivity | exact I].
 Qed.
 Lemma follows_in_turn : forall A c us us' (k k' : list rv -> exec A), same_operands us us' -> (forall rs, follows allowed near far (k rs) (k' rs)) ->
@@ -356,7 +363,8 @@ Lemma follows_among : forall A o us us' (k k' : list rv -> exec A), same_operand
   (forall rs, follows allowed near far (k rs) (k' rs)) -> follows allowed near far (among refuse o us k) (among refuse o us' k').
 Proof.
   intros A o us us' k k' S K. unfold among. apply follows_tried;
-    [apply same_trials_after; [exact S | constructor] | apply follows_in_turn; assumption].
+    [apply same_trials_after; [exact S | constructor] |].
+  destruct (same_spent _ _ S); apply follows_in_turn; assumption.
 Qed.
 Lemma follows_operands : forall A o us us' (k k' : list rv -> exec A), same_operands us us' ->
   (forall rs, follows allowed near far (k rs) (k' rs)) -> follows allowed near far (operands refuse o us k) (operands refuse o us' k').

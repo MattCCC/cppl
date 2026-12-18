@@ -202,6 +202,14 @@ Definition alone (ms : list (exec rv)) (u : operand) : exec unit :=
   | [] => _ <- watched u ; ret tt
   | _ => ps <- places_named ms ; take_away ps ;; r <- watched u ; read_whole r
   end%list.
+(* An observable effect, such as a log append in an argument, is not
+   undefined behaviour. A trial without moves runs the action in isolation.
+   The proof rule still establishes [alone] with its store check. *)
+Definition attempt (ms : list (exec rv)) (u : operand) : exec unit :=
+  match ms, spent u with
+  | [], [] => _ <- act u ; ret tt
+  | _, _ => alone ms u
+  end.
 (* The operands from left to right; what acts is checked where they have to do
    with one another. *)
 Fixpoint in_turn {A} (checked : bool) (us : list operand) (k : list rv -> exec A) : exec A :=
@@ -214,7 +222,7 @@ Fixpoint in_turn {A} (checked : bool) (us : list operand) (k : list rv -> exec A
 Definition tried {A} (E : platform) (us : list (list (exec rv) * operand)) (k : exec A) : exec A := fun d s =>
   match nth_error us (turn E (next s)) with
   | Some (ms, m) =>
-      match alone ms m d s with
+      match attempt ms m d s with
       | Some (Returned _ _) => k d s
       | Some (Raised t e) => Some (Raised t e)
       | Some Undefined => Some Undefined
@@ -264,6 +272,7 @@ Fixpoint spread {A X} (us : list X) (k : list rv -> exec A) (rs : list rv) : exe
   | _, _ => undefined
   end.
 Definition among {A} (E : platform) (fixed : bool) (us : list operand) (k : list rv -> exec A) : exec A :=
-  tried E (trials fixed us) (in_turn true us k).
+  let moves := match all_spent us with [] => false | _ => true end in
+  tried E (trials fixed us) (in_turn moves us k).
 Definition operands {A} (E : platform) (fixed : bool) (us : list operand) (k : list rv -> exec A) : exec A :=
   if interfere us then among E fixed us (spread us k) else in_turn false us k.
