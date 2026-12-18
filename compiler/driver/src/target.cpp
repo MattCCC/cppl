@@ -413,22 +413,45 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
     target.triple = *triple;
     target.effective = *effective;
     target.configuration_files = configuration_files(*version);
-    // A configuration file can inject -D options outside the command
-    // line that preprocess_domains protected. Check the effective options
-    // of those files alone, so a direct -D from the caller remains valid.
-    if (!target.configuration_files.empty()) {
-        const auto probe = scratch.path() / "config.cpp";
-        const auto listed = scratch.path() / "config.jobs";
+
+    // CXXTYPE-008 requires access to the bytes Clang tokenizes. A caller
+    // can replace a file or load precompiled definitions before a macro
+    // consumes a domain spelling. Its output may no longer contain '@'.
+    // Check the caller's job before adding the compiler's own overlays.
+    const auto preprocessing_job = [&](std::vector<std::string> asked) -> std::optional<std::vector<std::string>> {
+        const auto probe = scratch.path() / "source.cpp";
+        const auto listed = scratch.path() / "source.jobs";
         if (!write_scratch_file(probe, ""))
-            return std::unexpected("could not check macro definitions from the Clang configuration");
-        std::vector<std::string> asked{"--no-default-config"};
-        for (const auto& file : target.configuration_files)
-            asked.push_back("--config=" + file);
+            return std::nullopt;
         asked.insert(asked.end(), {"-E", "-###", "-x", source_type(language), probe.string()});
         const auto result = run_capturing_stderr(clang, asked, listed);
         const auto listing =
             result.started && !result.signaled && result.exit_code == 0 ? read_bounded(listed) : std::nullopt;
-        const auto job = listing ? compile_job(*listing) : std::nullopt;
+        return listing ? compile_job(*listing) : std::nullopt;
+    };
+    if (!target.configuration_files.empty() || std::ranges::any_of(arguments, [](std::string_view arg) {
+            return arg.contains("vfsoverlay") || arg.contains("remap-file") || arg.contains("include-pch") ||
+                   arg.contains("fmodule-file");
+        })) {
+        const auto job = preprocessing_job(asking_only(arguments));
+        if (!job)
+            return std::unexpected("could not check Clang's preprocessing inputs");
+        for (const auto& option : *job) {
+            if (option == "--vfsoverlay" || option == "-ivfsoverlay" || option == "-vfsoverlay" ||
+                option == "-remap-file" || option == "-include-pch" || option.starts_with("-fmodule-file="))
+                return std::unexpected("cannot check mathematical domain tokens with Clang option '" + option +
+                                       "' (SPEC.md CXXTYPE-008)");
+        }
+    }
+
+    // A configuration file can inject -D options outside the command
+    // line that preprocess_domains protected. Check the effective options
+    // of those files alone, so a direct -D from the caller remains valid.
+    if (!target.configuration_files.empty()) {
+        std::vector<std::string> asked{"--no-default-config"};
+        for (const auto& file : target.configuration_files)
+            asked.push_back("--config=" + file);
+        const auto job = preprocessing_job(std::move(asked));
         if (!job)
             return std::unexpected("could not check macro definitions from the Clang configuration");
         for (std::size_t i = 0; i < job->size(); ++i) {
@@ -436,6 +459,9 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
             if (!option.starts_with("-D"))
                 continue;
             const auto& definition = option == "-D" && i + 1 < job->size() ? (*job)[i + 1] : option;
+            if (definition.contains("??") && !frontend::domain_offsets(definition, true).empty())
+                return std::unexpected("a Clang configuration defines a macro containing a mathematical domain "
+                                       "under trigraph translation (SPEC.md CXXTYPE-008)");
             if (!frontend::domain_offsets(definition).empty())
                 return std::unexpected("a Clang configuration defines a macro containing a mathematical domain "
                                        "outside the protected command line (SPEC.md CXXTYPE-008)");

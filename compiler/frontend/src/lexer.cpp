@@ -476,19 +476,30 @@ source::SourceLocation TokenStream::location_of(const Token& token) const {
     return location;
 }
 
-std::vector<std::size_t> domain_offsets(std::string_view text) {
+std::vector<std::size_t> domain_offsets(std::string_view text, bool trigraphs) {
     std::vector<std::size_t> offsets;
     if (!text.contains('@'))
         return offsets;
-    // Translation phase 2 precedes tokenization. Retain the original byte
+    // Translation phases 1 and 2 precede tokenization. Retain the original byte
     // positions so inserting a marker never changes a physical line break.
     std::string joined;
     std::vector<std::size_t> positions;
-    if (text.contains('\\') || text.contains('\r')) {
+    if (text.contains('\\') || text.contains('\r') || (trigraphs && text.contains("??"))) {
         for (std::size_t i = 0; i < text.size(); ++i) {
+            const auto physical = i;
+            char current = text[i];
+            if (trigraphs && current == '?' && i + 2 < text.size() && text[i + 1] == '?') {
+                constexpr std::string_view kEnd = "=/'()!<>-";
+                constexpr std::string_view kDecoded = "#\\^[]|{}~";
+                const auto index = kEnd.find(text[i + 2]);
+                if (index != std::string_view::npos) {
+                    current = kDecoded[index];
+                    i += 2;
+                }
+            }
             // C++23 permits horizontal whitespace before the newline.
             // Clang also splices these lines in earlier language modes.
-            if (text[i] == '\\') {
+            if (current == '\\') {
                 auto end = i + 1;
                 while (end < text.size() && text[end] != '\r' && is_horizontal_space(text[end]))
                     ++end;
@@ -499,9 +510,9 @@ std::vector<std::size_t> domain_offsets(std::string_view text) {
                     continue;
                 }
             }
-            positions.push_back(i);
-            joined.push_back(text[i] == '\r' ? '\n' : text[i]);
-            if (text[i] == '\r' && text.substr(i + 1).starts_with('\n'))
+            positions.push_back(physical);
+            joined.push_back(current == '\r' ? '\n' : current);
+            if (current == '\r' && text.substr(i + 1).starts_with('\n'))
                 ++i;
         }
         text = joined;

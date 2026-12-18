@@ -49,6 +49,20 @@ CPPL_TEST(domain_offsets_preserve_physical_positions_across_splices) {
 }
 
 // SPEC: CXXTYPE-008
+CPPL_TEST(trigraphs_precede_line_splices_only_when_enabled) {
+    const std::string text = "?"
+                             "?=define TYPE @?"
+                             "?/\r\nZ\n"
+                             "// continued ?"
+                             "?/\n@Set\n@Ma?"
+                             "?/ \np<int,int> x;\n@Seq<int> y;";
+    const std::vector<std::size_t> enabled{text.find("@?"), text.find("@Ma"), text.find("@Seq")};
+    const std::vector<std::size_t> disabled{text.find("@Set"), text.find("@Seq")};
+    CPPL_CHECK(cppl::frontend::domain_offsets(text, true) == enabled);
+    CPPL_CHECK(cppl::frontend::domain_offsets(text) == disabled);
+}
+
+// SPEC: CXXTYPE-008
 CPPL_TEST(domain_tokens_in_directive_arguments) {
     const std::string text = "#if SELECT(@Z)\n#elif SELECT(@Map)\n#endif\n"
                              "#include HEADER(@Seq)\n#include <@N>\n#include \"@Set\"\n";

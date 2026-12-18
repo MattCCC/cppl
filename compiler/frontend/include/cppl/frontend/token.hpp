@@ -154,8 +154,9 @@ class TokenStream {
 // SPEC: CXXTYPE-008. The same recognizer is used on either side of preprocessing.
 [[nodiscard]] bool domain_name(std::string_view name);
 
-// Offsets of domain sigils in source, including macro replacement lists.
-[[nodiscard]] std::vector<std::size_t> domain_offsets(std::string_view text);
+// Physical offsets in source, including macro replacement lists. Clang
+// decides whether trigraphs take effect before backslash-newline splicing.
+[[nodiscard]] std::vector<std::size_t> domain_offsets(std::string_view text, bool trigraphs = false);
 
 // Lexes preprocessed C++ text.
 //
