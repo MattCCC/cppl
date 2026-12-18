@@ -4,6 +4,10 @@ module;
 #include <cstdio>
 export module words;
 
+// The importing declaration must retain both constraints (TEMPLATE-002).
+export template <class T> concept verified = sizeof(T) == sizeof(int);
+export template <class T> concept pure = requires(T n) { n + n; };
+
 export struct contradiction {
     contradiction() {
         std::puts("contradiction constructed");
