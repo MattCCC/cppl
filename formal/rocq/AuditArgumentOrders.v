@@ -1,0 +1,65 @@
+From CppL Require NativeCxxPermutations.
+Print Assumptions NativeCxxPermutations.arrangement_permutation.
+Print Assumptions NativeCxxPermutations.every_order.
+Print Assumptions NativeCxxPermutations.source_order.
+Print Assumptions NativeCxxPermutations.split_contracts.
+Print Assumptions NativeCxxPermutations.insert_result.
+Print Assumptions NativeCxxPermutations.ordered_arguments.
+
+From CppL Require NativeCxxArgumentOrder.
+Print Assumptions NativeCxxArgumentOrder.trial_contracts.
+Print Assumptions NativeCxxArgumentOrder.spread_applies.
+Print Assumptions NativeCxxArgumentOrder.contract_length.
+Print Assumptions NativeCxxArgumentOrder.argument_orders.
+
+From CppL Require NativeCxxReadOrder.
+Print Assumptions NativeCxxReadOrder.inspect_first.
+Print Assumptions NativeCxxReadOrder.inspect_order.
+Print Assumptions NativeCxxReadOrder.inspected_arguments.
+
+From CppL Require NativeCxxSimpleCalls.
+Print Assumptions NativeCxxSimpleCalls.inspect_field.
+Print Assumptions NativeCxxSimpleCalls.simple_role.
+Print Assumptions NativeCxxSimpleCalls.simple_read.
+Print Assumptions NativeCxxSimpleCalls.simple_arguments.
+Print Assumptions NativeCxxSimpleCalls.simple_call_order.
+
+From CppL Require NativeCxxOrderExamples.
+Print Assumptions NativeCxxOrderExamples.literal_contract.
+Print Assumptions NativeCxxOrderExamples.text_arguments.
+Print Assumptions NativeCxxOrderExamples.reordered_write.
+Print Assumptions NativeCxxOrderExamples.write_excluded.
+
+From CppL Require NativeKernelEntryOrder.
+Print Assumptions NativeKernelEntryOrder.check_guards.
+Print Assumptions NativeKernelEntryOrder.entry_argument_order.
+
+From CppL Require NativeKernelCallSites.
+Print Assumptions NativeKernelCallSites.site_partition.
+Print Assumptions NativeKernelCallSites.read_call_order.
+Print Assumptions NativeKernelCallSites.lookup_member.
+Print Assumptions NativeKernelCallSites.public_calls_included.
+
+From CppL Require NativeCxxSingleAction.
+Print Assumptions NativeCxxSingleAction.fixed_list.
+Print Assumptions NativeCxxSingleAction.select_action.
+Print Assumptions NativeCxxSingleAction.one_first.
+Print Assumptions NativeCxxSingleAction.single_action_order.
+Print Assumptions NativeCxxSingleAction.turn_agrees.
+Print Assumptions NativeCxxSingleAction.no_trials_order.
+
+From CppL Require NativeCxxSparseOrder.
+Print Assumptions NativeCxxSparseOrder.constant_sparse.
+Print Assumptions NativeCxxSparseOrder.constant_control.
+Print Assumptions NativeCxxSparseOrder.sparse_control.
+Print Assumptions NativeCxxSparseOrder.no_invalid.
+Print Assumptions NativeCxxSparseOrder.sparse_action.
+Print Assumptions NativeCxxSparseOrder.sparse_returns.
+
+From CppL Require NativeKernelSparseCalls.
+Print Assumptions NativeKernelSparseCalls.bare_argument.
+Print Assumptions NativeKernelSparseCalls.bare_list.
+Print Assumptions NativeKernelSparseCalls.sparse_list.
+Print Assumptions NativeKernelSparseCalls.single_call_returns.
+Print Assumptions NativeKernelSparseCalls.split_body.
+Print Assumptions NativeKernelSparseCalls.order_inventory.
