@@ -569,12 +569,25 @@ Proof.
 Qed.
 
 (* allocate(count) returns storage for count elements, none of them alive. *)
-Theorem frame_allocate_recorded : forall refuse t width M n a r k,
+(* Only a request made during this call can explain its result. An
+   explicit array length exception never consults the allocator. *)
+Definition slots_window (E : platform) t width k start stop out : Prop :=
+  if (max_frame width <? Z.of_nat k)%Z then out = Some (ArrayLengthFailure None)
+  else exists i, start <= i < stop /\ serve E i 0 [Slots t width (Z.of_nat k)] = out.
+
+Lemma slots_window_result : forall E t width k start stop out,
+  slots_window E t width k start stop out -> slots_result E t width k out.
+Proof.
+  intros E t width k start stop out. unfold slots_window, slots_result.
+  destruct (max_frame width <? Z.of_nat k)%Z; [auto|]. intros [i [_ R]]. now exists i.
+Qed.
+
+Theorem frame_allocate_indexed : forall refuse t width M n a r k,
   sizeof_ok width -> below n M -> a < n -> gives M r (VSize k) -> word k ->
   wp (frame_run refuse t width fb_allocate [RLoc (at_cell a); r])
-     (fun s v => slots_result refuse t width k None /\ (Z.of_nat k <= max_frame width)%Z /\ n <= next s /\ exists b, n <= b /\ b < next s /\
+     (fun s v => slots_window refuse t width k n (next s) None /\ (Z.of_nat k <= max_frame width)%Z /\ n <= next s /\ exists b, n <= b /\ b < next s /\
         memory s = M ++ [(b, Cell 0 (VVec t (List.repeat vacant k)))] /\ v = RVal (VPtr (Some (slot b 0))))
-     (fun s e => slots_result refuse t width k (Some e) /\ memory s = M /\ n <= next s /\ only_allocation e) (State M n).
+     (fun s e => slots_window refuse t width k n (next s) (Some e) /\ memory s = M /\ n <= next s /\ only_allocation e) (State M n).
 Proof.
   intros refuse t width M n a r k W B An G Wk.
   frame_enter fb_allocate. cbn. apply wp_chain.
@@ -584,11 +597,23 @@ Proof.
   intros [M1 n1] v [Hm [Hn ->]]. cbn in Hm, Hn. subst M1. go.
   pose proof (max_frame_word _ W) as Mw. assert (Mp : (0 <= max_frame width)%Z) by (unfold max_frame, sizeof_ok in *; apply Z.min_glb; [lia | apply Z.div_pos; lia]).
   eapply wp_compare_ints; [reflexivity | apply in_kind_size; exact Wk | apply in_range; cbn; lia | reflexivity |]. cbn. go.
-  unfold slots_result. destruct (Z.ltb_spec (max_frame width) (Z.of_nat k)) as [Gt|Le]; cbn; go.
+  unfold slots_window. destruct (Z.ltb_spec (max_frame width) (Z.of_nat k)) as [Gt|Le]; cbn; go.
   - cbn. repeat split; lia.
   - apply wp_storage_recorded; [intros R | intros e R].
-    + go. cbn. split; [reflexivity|]. split; [exists n1; exact R|]. split; [exact Le|]. split; [lia|]. exists (S n1). repeat split; try lia.
-    + cbn. split; [reflexivity|]. split; [exists n1; exact R|]. split; [reflexivity|]. split; [lia | exact (serve_kind _ _ _ _ _ R)].
+    + go. cbn. split; [reflexivity|]. split; [exists n1; split; [cbn; lia | exact R]|]. split; [exact Le|]. split; [lia|]. exists (S n1). repeat split; try lia.
+    + cbn. split; [reflexivity|]. split; [exists n1; split; [cbn; lia | exact R]|]. split; [reflexivity|]. split; [lia | exact (serve_kind _ _ _ _ _ R)].
+Qed.
+
+Theorem frame_allocate_recorded : forall refuse t width M n a r k,
+  sizeof_ok width -> below n M -> a < n -> gives M r (VSize k) -> word k ->
+  wp (frame_run refuse t width fb_allocate [RLoc (at_cell a); r])
+     (fun s v => slots_result refuse t width k None /\ (Z.of_nat k <= max_frame width)%Z /\ n <= next s /\ exists b, n <= b /\ b < next s /\
+        memory s = M ++ [(b, Cell 0 (VVec t (List.repeat vacant k)))] /\ v = RVal (VPtr (Some (slot b 0))))
+     (fun s e => slots_result refuse t width k (Some e) /\ memory s = M /\ n <= next s /\ only_allocation e) (State M n).
+Proof.
+  intros E t width M n a r k W B L G K.
+  eapply wp_mono; [exact (frame_allocate_indexed E t width M n a r k W B L G K)| |].
+  all: intros s v [R P]; split; [eapply slots_window_result; exact R | exact P].
 Qed.
 
 Theorem frame_allocate_spec : forall refuse t width M n a r k,

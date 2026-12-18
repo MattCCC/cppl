@@ -3,6 +3,8 @@ Print Assumptions NativeKernelFrameBuffer.assign_cell_bump.
 Print Assumptions NativeKernelFrameBuffer.fetch_cons_other.
 Print Assumptions NativeKernelFrameBuffer.fetch_top.
 Print Assumptions NativeKernelFrameBuffer.frame_allocate_recorded.
+Print Assumptions NativeKernelFrameBuffer.frame_allocate_indexed.
+Print Assumptions NativeKernelFrameBuffer.slots_window_result.
 Print Assumptions NativeKernelFrameBuffer.frame_allocate_spec.
 Print Assumptions NativeKernelFrameBuffer.frame_blank.
 Print Assumptions NativeKernelFrameBuffer.frame_bytes.
@@ -77,6 +79,9 @@ Print Assumptions NativeKernelFrameBufferGrowth.frame_push_move_recorded.
 Print Assumptions NativeKernelFrameBufferGrowth.frame_push_move_spec.
 Print Assumptions NativeKernelFrameBufferGrowth.frame_reserve_keeps.
 Print Assumptions NativeKernelFrameBufferGrowth.frame_reserve_recorded.
+Print Assumptions NativeKernelFrameBufferGrowth.frame_reserve_indexed.
+Print Assumptions NativeKernelFrameBufferGrowth.reserve_window_result.
+Print Assumptions NativeKernelFrameBufferGrowth.wider_window.
 Print Assumptions NativeKernelFrameBufferGrowth.frame_reserve_spec.
 Print Assumptions NativeKernelFrameBufferGrowth.grown_holds.
 Print Assumptions NativeKernelFrameBufferGrowth.grown_moved_to.
@@ -95,8 +100,17 @@ Print Assumptions NativeKernelFrameBufferSteps.push_step.
 Print Assumptions NativeKernelFrameBufferSteps.pushed.
 Print Assumptions NativeKernelFrameBufferSteps.reserve_append.
 Print Assumptions NativeKernelFrameBufferSteps.reserve_matches.
+Print Assumptions NativeKernelFrameBufferSteps.reserve_matches_indexed.
 Print Assumptions NativeKernelFrameBufferSteps.reserve_method.
 Print Assumptions NativeKernelFrameBufferSteps.reserve_step.
 Print Assumptions NativeKernelFrameBufferSteps.size_step.
 Print Assumptions NativeKernelFrameBufferSteps.slots_served.
 Print Assumptions NativeKernelFrameBufferSteps.view_copy.
+
+From CppL Require NativeKernelFrameBufferHistory.
+Print Assumptions NativeKernelFrameBufferHistory.earlier.
+Print Assumptions NativeKernelFrameBufferHistory.relocated_below.
+Print Assumptions NativeKernelFrameBufferHistory.replay_covers.
+Print Assumptions NativeKernelFrameBufferHistory.reserve_from_empty.
+Print Assumptions NativeKernelFrameBufferHistory.reserve_history.
+Print Assumptions NativeKernelFrameBufferHistory.scheduled_request.

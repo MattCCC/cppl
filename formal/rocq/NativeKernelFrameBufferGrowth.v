@@ -89,13 +89,32 @@ Proof.
 Qed.
 
 (* reserve(requested): nothing when it fits, else storage for exactly requested elements. *)
-Theorem frame_reserve_recorded : forall refuse t width M n a data xs cap r k,
+Definition reserve_window E t width cap k start stop out : Prop :=
+  if (Z.of_nat k <=? Z.of_nat cap)%Z then out = None else slots_window E t width k start stop out.
+
+Lemma wider_window : forall E t width k start stop out lo hi,
+  slots_window E t width k start stop out -> lo <= start -> stop <= hi ->
+  slots_window E t width k lo hi out.
+Proof.
+  intros E t width k start stop out lo hi. unfold slots_window.
+  destruct (max_frame width <? Z.of_nat k)%Z; [auto|].
+  intros [i [I R]] L H. exists i. split; [lia|exact R].
+Qed.
+
+Lemma reserve_window_result : forall E t width cap k start stop out,
+  reserve_window E t width cap k start stop out -> reserve_result E t width cap k out.
+Proof.
+  intros E t width cap k start stop out. unfold reserve_window, reserve_result.
+  destruct (Z.of_nat k <=? Z.of_nat cap)%Z; [auto|]. apply slots_window_result.
+Qed.
+
+Theorem frame_reserve_indexed : forall refuse t width M n a data xs cap r k,
   sizeof_ok width -> holds t width M a data xs cap -> below n M -> gives M r (VSize k) -> word k ->
   wp (frame_run refuse t width fb_reserve [RLoc (at_cell a); r])
-     (fun s v => reserve_result refuse t width cap k None /\ v = RVal VUnit /\ n <= next s /\
+     (fun s v => reserve_window refuse t width cap k n (next s) None /\ v = RVal VUnit /\ n < next s /\
         (k <= cap /\ memory s = M \/
          cap < k /\ (Z.of_nat k <= max_frame width)%Z /\ exists b', n <= b' < next s /\ memory s = moved_to t M a data b' xs k))
-     (fun s e => reserve_result refuse t width cap k (Some e) /\ n <= next s /\ memory s = M /\ only_allocation e) (State M n).
+     (fun s e => reserve_window refuse t width cap k n (next s) (Some e) /\ n < next s /\ memory s = M /\ only_allocation e) (State M n).
 Proof.
   intros refuse t width M n a data xs cap r k W H B G Wk.
   destruct (holds_word _ _ _ _ _ _ _ W H) as [W1 [W2 [W3 W4]]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
@@ -104,13 +123,13 @@ Proof.
   frame_enter fb_reserve. cbn. apply wp_chain.
   eapply wp_hinto_size_gives; [exact G | exact Wk |]. cbn. apply wp_local_plain; [discriminate|]. cbn. go.
   eapply wp_compare_sizes; [exact Wk | exact W1 | reflexivity |]. cbn. go.
-  unfold reserve_result. destruct (Z.leb_spec (Z.of_nat k) (Z.of_nat cap)) as [Le|Gt]; cbn; go.
+  unfold reserve_window. destruct (Z.leb_spec (Z.of_nat k) (Z.of_nat cap)) as [Le|Gt]; cbn; go.
   - split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|]. split; [lia|]. left. split; [lia | reflexivity].
   - member_call. cbn.
-    eapply wp_mono; [exact (frame_allocate_recorded refuse t width ((n, Cell 0 (VSize k)) :: M) (S n) a (RLoc (at_cell n)) k W
+    eapply wp_mono; [exact (frame_allocate_indexed refuse t width ((n, Cell 0 (VSize k)) :: M) (S n) a (RLoc (at_cell n)) k W
         ltac:(apply below_cons; [eapply below_later; [exact B | lia] | lia]) ltac:(lia) ltac:(cbn; apply fetch_top) Wk) | |
       intros [M3 n3] e [R [Hm3 [Hn3 Ae]]]; cbn in Hm3, Hn3; subst M3; cbn;
-      split; [reflexivity|]; split; [exact R|]; split; [lia|]; split; [reflexivity | exact Ae]].
+      split; [reflexivity|]; split; [eapply wider_window; [exact R | cbn; lia | cbn; lia]|]; split; [lia|]; split; [reflexivity | exact Ae]].
     intros [M3 n3] v [R [Mk [Hn3 [b' [Hb1 [Hb2 [Hm3 ->]]]]]]]. cbn in Hn3, Hb1, Hb2, Hm3. subst M3. go.
     member_call. cbn.
     eapply wp_mono; [eapply (frame_relocate_spec refuse t width _ _ a data xs cap (at_cell n3) (at_cell n) b' 0
@@ -130,14 +149,28 @@ Proof.
     destruct data as [b|].
     + destruct Hb as [Ab [gb Lb]]. assert (Bb : b < n) by exact (lookup_below _ _ _ _ B Lb).
       go. norm. cbn. split; [reflexivity|]. go.
-      split; [reflexivity|]. split; [exact R|]. split; [reflexivity|]. split; [lia|]. right. split; [lia|].
+      split; [reflexivity|]. split; [eapply wider_window; [exact R | cbn; lia | cbn; lia]|]. split; [reflexivity|]. split; [lia|]. right. split; [lia|].
       split; [exact Mk|]. exists b'. split; [lia|]. unfold moved_to.
       assert (D : b <> a /\ b <> b' /\ exists d, lookup b M = Some d) by (split; [exact Ab|]; split; [lia | eexists; exact Lb]).
       exact (relocated_memory M a (Some b) b' _ _ _ _ L (lookup_none_below n M b' B ltac:(lia)) ltac:(lia) D).
     + go. norm. cbn. split; [reflexivity|]. go.
-      split; [reflexivity|]. split; [exact R|]. split; [reflexivity|]. split; [lia|]. right. split; [lia|].
+      split; [reflexivity|]. split; [eapply wider_window; [exact R | cbn; lia | cbn; lia]|]. split; [reflexivity|]. split; [lia|]. right. split; [lia|].
       split; [exact Mk|]. exists b'. split; [lia|]. unfold moved_to.
       exact (relocated_memory M a None b' _ _ _ _ L (lookup_none_below n M b' B ltac:(lia)) ltac:(lia) I).
+Qed.
+
+Theorem frame_reserve_recorded : forall refuse t width M n a data xs cap r k,
+  sizeof_ok width -> holds t width M a data xs cap -> below n M -> gives M r (VSize k) -> word k ->
+  wp (frame_run refuse t width fb_reserve [RLoc (at_cell a); r])
+     (fun s v => reserve_result refuse t width cap k None /\ v = RVal VUnit /\ n <= next s /\
+        (k <= cap /\ memory s = M \/
+         cap < k /\ (Z.of_nat k <= max_frame width)%Z /\ exists b', n <= b' < next s /\ memory s = moved_to t M a data b' xs k))
+     (fun s e => reserve_result refuse t width cap k (Some e) /\ n <= next s /\ memory s = M /\ only_allocation e) (State M n).
+Proof.
+  intros E t width M n a data xs cap r k W H B G K.
+  eapply wp_mono; [exact (frame_reserve_indexed E t width M n a data xs cap r k W H B G K)| |].
+  - intros s v [R [U [N P]]]. split; [eapply reserve_window_result; exact R|]. auto with arith.
+  - intros s e [R [N P]]. split; [eapply reserve_window_result; exact R|]. auto with arith.
 Qed.
 
 Theorem frame_reserve_spec : forall refuse t width M n a data xs cap r k,

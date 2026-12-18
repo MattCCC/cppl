@@ -487,8 +487,11 @@ operations on a represented buffer. Reservation and push use the actual
 capacity and allocation decisions at the relevant requests, including a
 copy after a successful reservation. A failed operation preserves both
 stores. The step proofs require arguments that leave the buffer intact.
-They do not yet establish those alias conditions for every call, a single
-allocation history across the check, or the validity of all live spans.
+`reserve_history` derives a single checker schedule for successive
+reservations of one buffer from the source run, including the first
+failure. The checker still needs these alias conditions at each call,
+one allocation history across interleaved operations and containers, and
+the validity of all live spans.
 The linked allocator and the adequacy of the lifetime model remain trusted.
 
 The OrderedTable step proofs relate a live tree to a map in a checker cell.
