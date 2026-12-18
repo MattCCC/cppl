@@ -347,7 +347,7 @@ Definition span_of (p n : value) : exec value :=
   | VPtr (Some (Place a None [PIdx i])), VInt _ z =>
       m <- block_length a ;
       if (0 <=? z)%Z && (Z.of_nat i + z <=? Z.of_nat m)%Z then ret (VSpan (at_cell a) i (Z.to_nat z)) else undefined
-  | VPtr None, VInt _ Z0 => ret (VSpan (at_cell 0) 0 0)
+  | VPtr None, VInt _ Z0 => ret null_span
   | _, _ => undefined
   end.
 

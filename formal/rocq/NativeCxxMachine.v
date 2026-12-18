@@ -855,19 +855,30 @@ Fixpoint for_each (ps : list place) (body : place -> exec control) : exec contro
       | CNext | CContinue => for_each ps body
       end
   end.
+(* A null span has no backing object to consult. A span over storage
+   still needs its live generation, even for an empty window. *)
+Definition span_places (p : place) (f n : nat) : exec (list place) :=
+  match path p with
+  | PNull :: _ =>
+      match p, f, n with
+      | Place 0 None [PNull], 0, 0 => ret []
+      | _, _, _ => undefined
+      end
+  | _ => q <- part p (PIdx 0) ;
+      ret (map (fun i => Place (root p) (version q) (path p ++ [PIdx i])) (seq f n))
+  end.
+
 (* The elements of a range, as places, in order. *)
 Definition elements (r : rv) : exec (list place) :=
   match r with
-  | RVal (VSpan p f n) => q <- part p (PIdx 0) ;
-      ret (map (fun i => Place (root p) (version q) (path p ++ [PIdx i])) (seq f n))
+  | RVal (VSpan p f n) => span_places p f n
   | RVal _ => undefined
   | RLoc p | RMove p =>
       v <- load p ; q <- part p (PIdx 0) ;
       match v with
       | VVec _ xs => ret (map (fun i => Place (root p) (version q) (path p ++ [PIdx i])) (seq 0 (List.length xs)))
       | VMap _ _ _ rows => ret (map (fun i => Place (root p) (version q) (path p ++ [PRow i])) (seq 0 (List.length rows)))
-      | VSpan o f n => q <- part o (PIdx 0) ;
-          ret (map (fun i => Place (root o) (version q) (path o ++ [PIdx i])) (seq f n))
+      | VSpan o f n => span_places o f n
       | _ => undefined
       end
   end.

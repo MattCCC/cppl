@@ -1,0 +1,12 @@
+From CppL Require NativeKernelFrameBufferViews NativeKernelLinearSystemMain NativeKernelFactLifetime NativeKernelViewCases.
+
+Print Assumptions NativeKernelFrameBufferViews.null_range.
+Print Assumptions NativeKernelLinearSystemMain.backed_span_places.
+Print Assumptions NativeKernelLinearSystemMain.origin_below.
+Print Assumptions NativeKernelFactLifetime.span_argument_at.
+Print Assumptions NativeKernelViewCases.empty_without_root.
+Print Assumptions NativeKernelViewCases.empty_in_parameter.
+Print Assumptions NativeKernelViewCases.null_has_no_object.
+Print Assumptions NativeKernelViewCases.null_indices.
+Print Assumptions NativeKernelViewCases.malformed_null_range.
+Print Assumptions NativeKernelViewCases.null_constructor.

@@ -729,7 +729,7 @@ Theorem frame_span_spec : forall refuse t width M n a data xs cap,
   holds t width M a data xs cap ->
   wp (frame_run refuse t width fb_span [RLoc (at_cell a)])
      (fun s r => s = State M n /\
-        r = RVal (match data with Some b => VSpan (at_cell b) 0 (List.length xs) | None => VSpan (at_cell 0) 0 0 end))
+        r = RVal (match data with Some b => VSpan (at_cell b) 0 (List.length xs) | None => null_span end))
      (fun _ _ => False) (State M n).
 Proof.
   intros refuse t width M n a data xs cap H.

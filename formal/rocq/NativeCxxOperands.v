@@ -49,7 +49,7 @@ Definition step_same (a b : step) : bool :=
   match a, b with
   | PField f, PField g => Pos.eqb f g
   | PAlt i, PAlt j | PIdx i, PIdx j | PRow i, PRow j => Nat.eqb i j
-  | PSome, PSome | PError, PError | POwn, POwn => true
+  | PSome, PSome | PError, PError | POwn, POwn | PNull, PNull => true
   | _, _ => false
   end.
 Lemma step_same_iff : forall a b, step_same a b = true <-> a = b.
