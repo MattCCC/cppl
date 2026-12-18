@@ -1,0 +1,38 @@
+From CppL Require NativeCxxBindingOrders.
+Print Assumptions NativeCxxBindingOrders.split_steps.
+Print Assumptions NativeCxxBindingOrders.run_bindings.
+
+From CppL Require NativeCxxParameterCell.
+Print Assumptions NativeCxxParameterCell.opened_value.
+Print Assumptions NativeCxxParameterCell.slot_step.
+Print Assumptions NativeCxxParameterCell.extend_slot.
+Print Assumptions NativeCxxParameterCell.binds_later.
+Print Assumptions NativeCxxParameterCell.bind_success.
+Print Assumptions NativeCxxParameterCell.bind_required.
+Print Assumptions NativeCxxParameterCell.reference_step.
+
+From CppL Require NativeCxxParameterOrder.
+Print Assumptions NativeCxxParameterOrder.reference_pack.
+Print Assumptions NativeCxxParameterOrder.slot_count.
+Print Assumptions NativeCxxParameterOrder.slot_positions.
+Print Assumptions NativeCxxParameterOrder.slots_ready.
+Print Assumptions NativeCxxParameterOrder.parameter_order.
+
+From CppL Require NativeKernelGuardParameters.
+Print Assumptions NativeKernelGuardParameters.validation_source.
+Print Assumptions NativeKernelGuardParameters.evidence_source.
+
+From CppL Require NativeKernelGuardBindingOrder.
+Print Assumptions NativeKernelGuardBindingOrder.bindings_end.
+Print Assumptions NativeKernelGuardBindingOrder.validation_bindings.
+Print Assumptions NativeKernelGuardBindingOrder.evidence_bindings.
+
+From CppL Require NativeKernelBindingCases.
+Print Assumptions NativeKernelBindingCases.aliases_restore_positions.
+Print Assumptions NativeKernelBindingCases.unwind_aliases.
+Print Assumptions NativeKernelBindingCases.dangling_binding.
+Print Assumptions NativeKernelBindingCases.wrong_type.
+
+From CppL Require NativeKernelOrderScope.
+Print Assumptions NativeKernelOrderScope.declaration_scope.
+Print Assumptions NativeKernelOrderScope.remaining_by_source.
