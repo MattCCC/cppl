@@ -5,6 +5,7 @@
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
+#include "cppl/source/digest.hpp"
 #include "evidence_reader.hpp"
 #include "evidence_writer.hpp"
 
@@ -246,6 +247,26 @@ std::optional<SearchQuestion> search_question(const kernel::Context& context, co
         question.definitions.push_back(definition->id.value);
     }
     return question;
+}
+
+std::optional<EvidenceIdentity> evidence_identity(const kernel::Context& context, const EvidenceObligation& entry) {
+    if (!entry.proof)
+        return std::nullopt;
+    const auto reached = reach(context, entry.goal, entry.premises, &*entry.proof);
+    if (!reached)
+        return std::nullopt;
+    source::Hasher digest;
+    detail::Writer writer;
+    writer.digest = &digest;
+    digest.update(detail::portable_document(
+        writer, reached->order(), reached->numbers(),
+        {{}, entry.origin, entry.subject, {}, {}, entry.goal, entry.premises, &*entry.proof}));
+    if (writer.overflow || writer.unnumbered)
+        return std::nullopt;
+    EvidenceIdentity identity{digest.finish(), {}};
+    for (const auto* definition : reached->order())
+        identity.definitions.push_back(definition->name);
+    return identity;
 }
 
 std::optional<std::string> write_portable(const kernel::Context& context, const kernel::Proposition& goal,

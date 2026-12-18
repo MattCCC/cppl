@@ -4,6 +4,7 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/source/digest.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -68,6 +69,16 @@ struct SearchQuestion {
     std::string text;
     std::vector<std::uint32_t> definitions;
 };
+
+// For reporting only. Hash a single canonical portable judgment, without
+// source coordinates, display IDs or strategy names. Include definitions
+// reached only by premises or the proof, in the same order as in the hash.
+struct EvidenceIdentity {
+    source::Digest digest;
+    std::vector<std::string> definitions;
+};
+[[nodiscard]] std::optional<EvidenceIdentity> evidence_identity(const kernel::Context& context,
+                                                                const EvidenceObligation& entry);
 [[nodiscard]] std::optional<SearchQuestion> search_question(const kernel::Context& context,
                                                             const kernel::Proposition& goal);
 
