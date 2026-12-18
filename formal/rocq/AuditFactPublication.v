@@ -1,0 +1,4 @@
+From CppL Require NativeKernelFactPublication.
+Print Assumptions NativeKernelFactPublication.under_prefix_inputs.
+Optimize Heap.
+Print Assumptions NativeKernelFactPublication.published_facts.
