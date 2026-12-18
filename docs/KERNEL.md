@@ -1613,9 +1613,24 @@ these theorems separately. Rechecking all obligations of a build also
 requires evidence from every translation unit and a way to establish its
 completeness and origin (TCB-RECHECK-004).
 
-The correspondence from source to core (`TRUST.md` 7–19) and erasure (`TRUST.md`
-29) are outside this plan; each needs its own formal account before any part of
-it can leave the correspondence or runtime TCB.
+**Erasure in a build replay.** For ERASE-005, ERASE-010 and ERASE-017,
+`ErasureUnit.v` reconstructs each replacement from the recorded source
+intervals. `ErasureCorrespondence.v` relates both byte streams by consecutive
+regions and replacements. `checked_locations` covers every byte outside a
+replacement even when earlier replacements changed length. It preserves
+physical lines and the columns of non-whitespace bytes. `directives_exact`
+requires each intersected directive on its own relative line, through its LF.
+`ErasurePreservation.v` proves that changing non-LF proof bytes at fixed
+layout and plan leaves accepted outputs identical. For every recorded
+validation it proves the presence of the callee and the helper containing
+the unique unindexed alias's predicate in that same output.
+
+`ErasureReplay.v` relates successful compiler observations and scalar
+certifications to the byte projection, the recomputed report and the paired
+ABI checks. Those modes take an observed replacement plan. Build replay
+additionally reconstructs the replacements. Classification of source spans,
+the source-to-core correspondence and the native backend remain trusted
+as described in [TRUST.md](TRUST.md).
 
 ### 17.1. Native execution refinement (M7)
 

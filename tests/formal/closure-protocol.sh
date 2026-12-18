@@ -31,6 +31,8 @@ case "$src" in
 esac
 [[ ${CPPL_REPLAY_BUILD_INVENTORY:-} == 1 ]]
 cp "$evidence" "$evidence.inventory"
+[[ ${CPPL_REPLAY_BUILD_ERASURE:-} == 1 ]]
+printf '%s\n' "$src" > "$evidence.erasure"
 case "${CPPL_PROTOCOL_INVENTORY:-}" in
     omit) printf "COMPLETE 0\n" > "$evidence" ;;
     replace) printf "PROVEN 0\nCOMPLETE 1\n" > "$evidence" ;;
@@ -103,11 +105,28 @@ case "${CPPL_PROTOCOL_CORRUPT:-}" in
 esac
 if grep -q '^REJECTED ' "$1"; then exit 1; fi
 MOCK
+cat > "$work/mock/cppl-refinement-checker" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# == 3 && $1 == --erasure && $(cat "$2") == "$3" ]]
+case ${CPPL_PROTOCOL_ERASURE:-} in
+    fail) echo ERASURE-MATCH; exit 1 ;;
+    empty) exit 0 ;;
+    extra) echo ERASURE-MATCH ;;
+esac
+echo ERASURE-MATCH
+MOCK
 chmod +x "$work/mock/"*
 compiler="$work/mock/compiler"; emitter="$work/mock/emitter"; checker="$work/mock/checker"
 # Run the real orchestrator's positive and adversarial plan cases, not a
 # separate reimplementation of the shell logic.
 bash "$root/tests/formal/build-replay.sh" "$root" "$compiler" "$emitter" "$checker" "$work/build"
+for corruption in fail empty extra; do
+    if CPPL_PROTOCOL_ERASURE="$corruption" "$root/tools/formal/replay-build.sh" capture \
+        "$work/build/plan" "$work/erasure-$corruption" "$compiler" "$emitter" "$checker" \
+        > "$work/bad-erasure.out" 2> "$work/bad-erasure.err"; then exit 1; fi
+    [[ ! -s $work/bad-erasure.out && ! -e $work/erasure-$corruption/manifest ]]
+done
 for corruption in omit replace missing; do
     if CPPL_PROTOCOL_INVENTORY="$corruption" "$root/tools/formal/replay-build.sh" capture \
         "$work/build/plan" "$work/initial-$corruption" "$compiler" "$emitter" "$checker" \
@@ -118,6 +137,12 @@ for corruption in omit replace missing; do
 done
 # An altered tool must be refused before its first instruction executes.
 receipt=$(if command -v sha256sum >/dev/null; then sha256sum < "$work/build/bundle/manifest"; else shasum -a 256 < "$work/build/bundle/manifest"; fi | cut -d' ' -f1)
+for corruption in fail empty extra; do
+    if CPPL_PROTOCOL_ERASURE="$corruption" "$root/tools/formal/replay-build.sh" verify \
+        "$work/build/plan" "$work/build/bundle" "$compiler" "$emitter" "$checker" "$receipt" \
+        > "$work/bad-erasure.out" 2> "$work/bad-erasure.err"; then exit 1; fi
+    [[ ! -s $work/bad-erasure.out ]]
+done
 # With the same tool bytes and the same aggregate counts, a faulty checker
 # must not be able to exchange trust identities or reorder verdict classes.
 for mode in relative trusted order; do

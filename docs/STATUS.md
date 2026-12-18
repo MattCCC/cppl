@@ -1402,20 +1402,33 @@ not claimed to be a rejected proof or an independently proven proposition.
 build-plan replay implemented. The evidence recorder checks result count,
 identity, goal and trust classification against the generated obligations.
 Every requested evidence publication compares a separate generated claim
-inventory to the round-tripped canonical document. Manifest v2 additionally
-binds the inventory sidecar. Unrepresentable evidence still fails publication;
+inventory to the round-tripped canonical document. Manifest v4 binds the
+inventory and the per-unit erasure record. Unrepresentable evidence still fails publication;
 private M5 transport does not change the public parser's stack and size limits.
 `tools/formal/replay-build.sh` captures the units named by a trusted ordered
 plan, emits evidence and existing verification interfaces alongside their
 objects, optionally links, and checks every listed proof with the extracted
 checker. Its manifest binds the plan, argument files, evidence, interfaces,
-objects, optional linked output and the three executable identities. Verify
+objects, optional linked output, protocol and four executable identities. Verify
 mode requires the manifest SHA-256 retained independently from the bundle,
 checks source and dependency digests through the interfaces, and replays all
 listed claims with exact verdict counts. A missing or substituted artifact
 must fail, even if its replacement contains valid proofs or no proofs at all.
 The manifest is not a signature and does not discover units missing from the
 trusted plan or obligations never generated from the source.
+
+**Erasure in M6 (ERASE-005, ERASE-010, ERASE-017).** The extracted
+checker reconstructs replacements for refinement aliases, validation
+helpers and calls, dependent signatures and runtime-path proof splits.
+`ErasureCorrespondence.v` covers the complete byte streams, including
+variable-length replacements and directives. `ErasurePreservation.v`
+proves proof-byte noninterference at fixed layout and plan, and presence
+of each recorded validator and call in the output. `ErasureReplay.v`
+connects the observed projection, report and ABI checks to observation and
+scalar certification. These results depend on the recorded source
+classification. They leave the source and backend boundaries in
+[TRUST.md](TRUST.md) in place. `formal_coq_erasure` and
+`formal_coq_build_replay` exercise the two extracted checkers.
 
 **M5/M6 closure gates:** see [the reference checker tests](CI.md#reference-checker-tests).
 Record the exact revision and toolchain, a successful complete build, closed

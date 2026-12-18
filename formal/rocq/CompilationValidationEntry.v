@@ -26,7 +26,8 @@ Definition observe fuel d :=
   | Some typed =>
     if N.eqb (CompilationTypedData.Compilation_version typed) CompilationSnapshotSchema.wire_version &&
        CompilationSnapshotSchema.valid_snapshot fuel d && CompilationCoverage.complete fuel d &&
-       CompilationErasure.check_snapshot d && CompilationAbiTrust.check_abi fuel d && CompilationAbiTrust.check_analysis fuel d
+       CompilationErasure.check_snapshot d && CompilationDescriptions.check_report fuel d &&
+       CompilationAbiTrust.check_abi fuel d && CompilationAbiTrust.check_analysis fuel d
     then CompilationReplay.check fuel d else None
   | None => None end.
 Definition certification_input d := match d with

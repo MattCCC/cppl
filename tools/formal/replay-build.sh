@@ -12,7 +12,8 @@ mode=$1 plan=$2 bundle=$3 compiler=$4 emitter=$5 checker=$6
 case "$mode:$#" in capture:6|verify:7) ;; *) usage ;; esac
 [[ -d $plan && ! -L $plan ]] || fail 'missing plan directory'
 plan=$(cd "$plan" && pwd -P)
-for tool in "$compiler" "$emitter" "$checker"; do
+erasure_checker="${checker%/*}/cppl-refinement-checker"
+for tool in "$compiler" "$emitter" "$checker" "$erasure_checker"; do
     [[ $tool = /* && -f $tool && -x $tool ]] || fail 'tools must be absolute executable paths'
 done
 # Never interpret a filename as an option or an input digest as a command.
@@ -78,7 +79,7 @@ unit_args() {
 # which changes and restores bytes between observations.
 snapshot_inputs() {
     local id tool digest args_digest source_digest
-    for tool in "$compiler" "$emitter" "$checker" "$root/tools/formal/replay-build.sh" \
+    for tool in "$compiler" "$emitter" "$checker" "$erasure_checker" "$root/tools/formal/replay-build.sh" \
         "$root/tools/formal/replay.sh" "$root/tools/formal/replay-report-check.awk"; do
         digest=$(hash "$tool")
         printf 'tool %s\n' "$digest"
@@ -115,15 +116,15 @@ check_inputs() {
 
 # Seal each translation unit immediately after its own compile. Later
 # compilers and the linker must not replace an earlier unit before the
-# first full-bundle snapshot. All five artifacts are part of the seal.
+# first full-bundle snapshot. All six artifacts are part of the seal.
 unit_snapshot() (
     local id=$1 target="$bundle/units/$1" file digest prefix="unit $1"
     local entries=()
     shopt -s nullglob dotglob
     [[ -d $bundle/units && ! -L $bundle/units ]] || fail 'missing unit directory'
     [[ -d $target && ! -L $target ]] || fail "missing unit: $id"
-    entries=("$target"/*); (( ${#entries[@]} == 5 )) || fail "unexpected files in unit $id"
-    for file in args evidence interface object.o evidence.inventory; do
+    entries=("$target"/*); (( ${#entries[@]} == 6 )) || fail "unexpected files in unit $id"
+    for file in args evidence interface object.o evidence.inventory evidence.erasure; do
         regular "$target/$file"
         digest=$(hash "$target/$file") || fail "cannot hash unit artifact: $id/$file"
         prefix+=" $digest"
@@ -224,10 +225,10 @@ compile_unit() {
     mkdir "$target"
     cp "$plan/$id.args" "$target/args"
     before=$(hash "$source_path")
-    CPPL_REPLAY_BUILD_INVENTORY=1 "$compiler" "${command_flags[@]+${command_flags[@]}}" -c "$source_path" -o "$target/object.o" \
+    CPPL_REPLAY_BUILD_INVENTORY=1 CPPL_REPLAY_BUILD_ERASURE=1 "$compiler" "${command_flags[@]+${command_flags[@]}}" -c "$source_path" -o "$target/object.o" \
         "--cppl-emit-evidence=$target/evidence" "--cppl-emit-interface=$target/interface" >&2
     [[ $(hash "$source_path") == "$before" ]] || fail 'primary source changed during compilation'
-    for file in args object.o evidence evidence.inventory interface; do regular "$target/$file"; done
+    for file in args object.o evidence evidence.inventory evidence.erasure interface; do regular "$target/$file"; done
     compiled+=("$id")
 }
 
@@ -250,6 +251,19 @@ link_build() {
     "$compiler" "${objects[@]}" "${interfaces[@]}" "${argv[@]+${argv[@]}}" -o "$bundle/program" >&2
     regular "$bundle/program"
 }
+
+# Extracted byte lists can exceed the default process stack even for
+# ordinary standard headers. Keep the hard cap, as in replay.sh, and
+# allow only a small staged result from this single-verdict endpoint.
+check_erasure() (
+    local stack output
+    stack=$(ulimit -H -s) || exit 2
+    if [[ $stack == unlimited || $stack -gt 1048576 ]]; then stack=1048576; fi
+    ulimit -S -s "$stack" || exit 2
+    output=$(ulimit -S -f) || exit 2
+    if [[ $output == unlimited || $output -gt 4 ]]; then ulimit -S -f 4 || exit 2; fi
+    exec "$erasure_checker" --erasure "$1" "$2"
+)
 
 # Validate exact status sequence, count and successful completion. The
 # metadata counts are not proofs; the independent checker must supply every
@@ -274,9 +288,9 @@ check_result() {
 # current bytes. The separately retained hash is the trust anchor: a digest
 # stored next to an untrusted manifest would not authenticate anything.
 manifest() {
-    local id target meta counts sources tail compiler_hash emitter_hash checker_hash plan_hash args_hash evidence_hash interface_hash object_hash inventory_hash
+    local id target meta counts sources tail compiler_hash emitter_hash checker_hash plan_hash args_hash object_hash prefix
     compiler_hash=$(hash "$compiler"); emitter_hash=$(hash "$emitter"); checker_hash=$(hash "$checker"); plan_hash=$(hash "$plan/units.list")
-    printf 'CPPL-BUILD-REPLAY 3\ncompiler %s\nemitter %s\nchecker %s\nplan %s\nunits %s\n' \
+    printf 'CPPL-BUILD-REPLAY 4\ncompiler %s\nemitter %s\nchecker %s\nplan %s\nunits %s\n' \
         "$compiler_hash" "$emitter_hash" "$checker_hash" "$plan_hash" "${#units[@]}"
     printf '%s\0' "$plan" > "$work/plan-path"
     local cwd_hash
@@ -285,6 +299,7 @@ manifest() {
     local protocol
     protocol=$(protocol_hash) || fail 'cannot identify replay protocol'
     printf 'protocol %s\n' "$protocol"
+    printf 'erasure-checker %s\n' "$(hash "$erasure_checker")"
     [[ -d $bundle/units && ! -L $bundle/units ]] || fail 'missing unit directory'
     local actual=0 entry
     # Include hidden entries: no unplanned unit may be smuggled in.
@@ -297,18 +312,14 @@ manifest() {
     for id in "${units[@]}"; do
         unit_args "$id"
         target="$bundle/units/$id"
-        [[ -d $target && ! -L $target ]] || fail "missing unit: $id"
-        for file in args object.o evidence evidence.inventory interface; do regular "$target/$file"; done
-        entries=("$target"/*); (( ${#entries[@]} == 5 )) || fail "unexpected files in unit $id"
-        cmp -s "$plan/$id.args" "$target/args" || fail "arguments differ: $id"
-        args_hash=$(hash "$target/args"); evidence_hash=$(hash "$target/evidence")
-        interface_hash=$(hash "$target/interface"); object_hash=$(hash "$target/object.o")
-        inventory_hash=$(hash "$target/evidence.inventory")
+        prefix=$(unit_snapshot "$id") || fail "cannot snapshot unit: $id"
         if [[ $mode == verify ]]; then
             local anchored_row
             anchored_row=$(awk -v id="$id" '$1=="unit" && $2==id {n++; print} END {if(n!=1) exit 1}' "$work/anchor") || fail "unit missing or duplicated in trusted manifest: $id"
-            [[ $anchored_row == "unit $id $args_hash $evidence_hash $interface_hash $object_hash $inventory_hash "* ]] || fail "artifact bytes differ: $id"
+            [[ $anchored_row == "$prefix "* ]] || fail "artifact bytes differ: $id"
         fi
+        check_erasure "$target/evidence.erasure" "$source_path" > "$work/erasure" || fail "erasure refused: $id"
+        printf 'ERASURE-MATCH\n' | cmp -s - "$work/erasure" || fail "invalid erasure result: $id"
         meta=$("$emitter" --describe-build-unit "$target/evidence" "$target/interface" "$target/object.o" "$source_path" "$compiler" "$target/evidence.inventory") || fail "invalid binding: $id"
         printf '%s\n' "$meta" > "$work/binding.$id"
         if [[ $mode == capture ]]; then
@@ -319,13 +330,13 @@ manifest() {
         [[ $tail == *$'\n'* ]] || fail 'missing expected judgment stream'
         printf '%s\n' "${tail#*$'\n'}" > "$work/expected"
         [[ $counts =~ ^COUNTS\ [0-9]+\ [0-9]+\ [0-9]+\ [0-9]+$ && $sources =~ ^SOURCES\ [0-9]+$ ]] || fail "malformed binding metadata: $id"
-        printf 'unit %s %s %s %s %s %s %s %s\n' "$id" "$args_hash" "$evidence_hash" \
-            "$interface_hash" "$object_hash" "$inventory_hash" "$counts" "$sources"
+        printf '%s %s %s\n' "$prefix" "$counts" "$sources"
         "$root/tools/formal/replay.sh" "$target/evidence" "$emitter" "$checker" "$target/evidence.inventory" > "$work/result" || fail "reference replay failed: $id"
         check_result "${counts#COUNTS }" "$work/result"
         cmp -s "$work/expected" "$work/result" || fail "reference judgment sequence or premise identity differs: $id"
         # Preserve evidence trust classification in the human-readable report.
         printf 'UNIT %s\n' "$id" >> "$work/report"
+        cat "$work/erasure" >> "$work/report"
         cat "$work/result" >> "$work/report"
     done
     if [[ -e $plan/link.args || -L $plan/link.args ]]; then
@@ -383,7 +394,7 @@ else
     [[ $7 =~ ^[0-9a-f]{64}$ && $(hash "$work/anchor") == "$7" ]] || fail 'manifest does not match trusted digest'
     # Authenticate tools against the trusted receipt before running them.
     compiler_hash=$(hash "$compiler"); emitter_hash=$(hash "$emitter"); checker_hash=$(hash "$checker")
-    [[ $(sed -n '1p' "$work/anchor") == 'CPPL-BUILD-REPLAY 3' &&
+    [[ $(sed -n '1p' "$work/anchor") == 'CPPL-BUILD-REPLAY 4' &&
        $(sed -n '2p' "$work/anchor") == "compiler $compiler_hash" &&
        $(sed -n '3p' "$work/anchor") == "emitter $emitter_hash" &&
        $(sed -n '4p' "$work/anchor") == "checker $checker_hash" ]] || fail 'tool identity differs'
@@ -393,6 +404,7 @@ else
     [[ $(sed -n '7p' "$work/anchor") == "plan-directory $(hash "$work/plan-path")" ]] || fail 'plan directory differs'
     protocol=$(protocol_hash) || fail 'cannot identify replay protocol'
     [[ $(sed -n '8p' "$work/anchor") == "protocol $protocol" ]] || fail 'replay protocol identity differs'
+    [[ $(sed -n '9p' "$work/anchor") == "erasure-checker $(hash "$erasure_checker")" ]] || fail 'erasure checker identity differs'
     cd "$plan"
     snapshot_bundle > "$work/bundle.initial"
     manifest > "$work/manifest"

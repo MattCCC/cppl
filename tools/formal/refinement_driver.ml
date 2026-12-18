@@ -201,10 +201,16 @@ let run mode data =
   | _ -> refuse "unknown mode"
 
 let () =
-  if Array.length Sys.argv <> 3 then (
-    prerr_endline "usage: cppl-refinement-checker (--observe|--certify-scalar|--goals|--emit-rocq|--rocq-scalar) <wire-file>"; exit 2);
+  let erasure = Array.length Sys.argv = 4 && Sys.argv.(1) = "--erasure" in
+  if not erasure && Array.length Sys.argv <> 3 then (
+    prerr_endline "usage: cppl-refinement-checker (--observe|--certify-scalar|--goals|--emit-rocq|--rocq-scalar) <wire-file> | --erasure <wire-file> <source-path>"; exit 2);
   try
-    let result = run Sys.argv.(1) (parse (read_file Sys.argv.(2))) in
+    let data = parse (read_file Sys.argv.(2)) in
+    let result =
+      if erasure then (
+        if not (ErasureUnit.check_unit (characters Sys.argv.(3)) data) then refuse "erasure refused";
+        "ERASURE-MATCH\n")
+      else run Sys.argv.(1) data in
     (* Publish only the complete report; a refused check never emits a prefix. *)
     print_string result; flush stdout
   with

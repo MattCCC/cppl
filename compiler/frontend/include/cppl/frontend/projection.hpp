@@ -202,6 +202,9 @@ struct RuntimeLowering {
     std::string text;      // the canonical C++ that replaces it
 };
 
+// Source arguments of a recognized dependent type, before its indices erase.
+[[nodiscard]] std::optional<std::size_t> dependent_arity(const TokenStream& stream, source::ByteSpan type);
+
 // One projector, two texts.
 //
 // `runtime` is the program: the scanned text with every proof-only span blanked

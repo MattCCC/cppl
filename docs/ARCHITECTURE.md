@@ -3167,8 +3167,13 @@ premises and results. The M6 publication path always requires canonical
 evidence. No additional proof calculus is introduced.
 
 For an explicit build plan, `replay-build.sh` uses the ordinary compiler to
-produce one evidence document, verification interface and object per planned
-unit, with optional linking through the existing interface binding path.
+produce one evidence document, claim inventory, erasure observation,
+verification interface and object per planned unit, with optional linking
+through the existing interface binding path. The driver records the source
+and selected projection together with span and token data. The extracted
+`cppl-refinement-checker --erasure` independently reconstructs replacements
+before the wrapper releases a result. Manifest v4 binds both checkers,
+the emitter, the compiler, the protocol, the plan and all unit artifacts.
 `cppl-coq-replay --describe-build-unit` reads the existing artifact formats
 and checks source, object and compiler bindings; its counts are metadata, not
 proof verdicts. The wrapper anchors the resulting manifest with an externally

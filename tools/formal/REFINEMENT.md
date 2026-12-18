@@ -86,9 +86,22 @@ function owes that its body is defined wherever its precondition holds, and
 that the value it returns satisfies its postcondition. Conditions equal to one
 already given are dropped from a goal, which the model proves changes nothing.
 
+## Checking the projection in a build bundle
+
+The build wrapper runs `cppl-refinement-checker --erasure <evidence.erasure>
+<absolute-source-path>` for each unit. Version 1 of the `ErasureUnit` record
+contains the path, preprocessed source, selected runtime bytes, proof spans,
+directive spans and a list of replacements described by source spans.
+The checker reconstructs the replacement bytes from the original text.
+It accepts only an exact projection and returns `ERASURE-MATCH`. For the
+bundle and executable bindings use `replay-build.sh verify` and the
+independently retained receipt.
+
 ## What a passing mode judges
 
-A passing mode judges only what it names. `--observe` claims no agreement
+Both observation and scalar certification check the complete projection
+against the recorded plan and recompute the erasure report. Neither mode
+reconstructs the plan's replacements from token intervals. `--observe` claims no agreement
 between the resolved AST, the VIR and the obligations. `--certify-scalar` and
 `--rocq-scalar` refuse unless each of these holds:
 

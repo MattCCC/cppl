@@ -943,6 +943,12 @@ PipelineOutcome run_pipeline(const PipelineRequest& request, diagnostics::Engine
             return outcome;
         }
     }
+    if (replay_erasure_requested() && !record_erasure(request, outcome)) {
+        withdraw_evidence(request.emit.evidence);
+        report(engine, diagnostics::Category::Internal, "could not record the runtime projection for replay");
+        outcome.failed = true;
+        return outcome;
+    }
     if (!write_scratch_file(request.emit.evidence, text)) {
         withdraw_evidence(request.emit.evidence);
         report(engine, diagnostics::Category::Internal,

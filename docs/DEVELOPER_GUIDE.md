@@ -5391,6 +5391,13 @@ bash tools/formal/replay-build.sh verify "$plan" "$bundle" \
   "$tools/cppl" "$tools/cppl-coq-replay" "$tools/cppl-coq-checker" "$receipt"
 ```
 
+Keep `cppl-refinement-checker` beside `cppl-coq-checker`. Both executables
+are bound by manifest v4. Recapture older bundles with the new tools.
+Each unit's `evidence.erasure` includes the preprocessed source and runtime
+text, which can include private headers. Protect the bundle like the sources.
+`ERASURE-MATCH` means that the projection matches the recorded source and
+classifications. It carries no proof status.
+
 The last line on success is `BUILD-REPLAY COMPLETE <unit-count>`. Review the
 per-unit proof and trust statuses before relying on the result. A zero-claim
 unit is allowed if the trusted plan and captured artifacts actually name it.

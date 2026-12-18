@@ -107,6 +107,11 @@ if(CPPL_BUILD_COQ_REPLAY)
                 "${CPPL_REFINEMENT_CHECKER}" "${CPPL_REPLAY_MODEL_DIR}" $<TARGET_FILE:cppl-formal-refinement-prover>
                 "${CPPL_TEST_WORK}/formal_coq_refinement")
     set_tests_properties(formal_coq_refinement PROPERTIES LABELS "formal;differential" TIMEOUT ${CPPL_TEST_TIMEOUT})
+    add_test(NAME formal_coq_erasure
+        COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_erasure"
+                bash "${CMAKE_CURRENT_SOURCE_DIR}/erasure.sh" "${CMAKE_SOURCE_DIR}" $<TARGET_FILE:cppl>
+                "${CPPL_REFINEMENT_CHECKER}" "${CPPL_TEST_WORK}/formal_coq_erasure")
+    set_tests_properties(formal_coq_erasure PROPERTIES LABELS "formal;differential;erasure" TIMEOUT ${CPPL_TEST_TIMEOUT})
 endif()
 
 # Adapter process-boundary tests do not require a proof assistant.
