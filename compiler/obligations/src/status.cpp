@@ -381,6 +381,12 @@ kernel::ProofTerm automatic_evidence(const kernel::Context& context, const kerne
 
 Verdict Verdict::proven(const kernel::Context& context, const kernel::Acceptance& acceptance,
                         const Obligation& obligation, std::vector<TrustedPremise> premises) {
+    // Even a tautology declared trusted remains an assumption. Its
+    // independent proof can discharge a different, ordinary obligation.
+    if (obligation.trusted)
+        return unresolved("an explicit assumption cannot receive a proof verdict");
+    if (obligation.refusal)
+        return unresolved("the evidence written for this obligation was refused");
     if (!acceptance.has_proposition()) {
         return {Status::Unresolved, "the kernel acceptance has no live proposition"};
     }
@@ -397,8 +403,19 @@ Verdict Verdict::proven(const kernel::Context& context, const kernel::Acceptance
     return {Status::Proven, {}, std::move(premises)};
 }
 
-Verdict Verdict::trusted(std::string declaration) {
-    return {Status::Trusted, std::move(declaration)};
+std::optional<vir::LawId> explicit_assumption(const Obligation& declaration) noexcept {
+    if (!declaration.trusted || declaration.origin != Origin::LawProposition || declaration.subject.empty() ||
+        declaration.proof || declaration.written_in || declaration.evidence || declaration.refusal ||
+        !declaration.assumptions.empty() || !declaration.uses.empty())
+        return std::nullopt;
+    return declaration.law;
+}
+
+Verdict Verdict::trusted(const Obligation& declaration) {
+    if (!explicit_assumption(declaration))
+        return unresolved("only an explicit trusted law with no proof or proof dependencies can be assumed");
+    const auto& location = declaration.range.begin;
+    return {Status::Trusted, location.file + ":" + std::to_string(location.line)};
 }
 
 Verdict Verdict::unresolved(std::string reason) {

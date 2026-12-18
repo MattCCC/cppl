@@ -4,6 +4,7 @@
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/vir/ids.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -25,6 +26,10 @@ enum class Status : std::uint8_t {
 };
 
 std::string describe(Status status);
+
+// SPEC: TRUSTED-001, TRUSTED-004, TRUSTED-005. A declaration has one
+// authority. A proof, a path claim or a failed attempt cannot supply it.
+[[nodiscard]] std::optional<vir::LawId> explicit_assumption(const Obligation& declaration) noexcept;
 
 // Both early checks of written proofs and ordinary obligation checks
 // report the goal they actually checked, including the offered premises.
@@ -81,7 +86,7 @@ class Verdict {
     // weaker kind of proof: nothing was proved, and the trust report names every
     // one of these. It exists so that a gap C++L cannot close is recorded where
     // it can be audited, instead of being closed silently.
-    [[nodiscard]] static Verdict trusted(std::string declaration);
+    [[nodiscard]] static Verdict trusted(const Obligation& declaration);
 
     [[nodiscard]] static Verdict unresolved(std::string reason);
 

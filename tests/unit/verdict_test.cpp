@@ -155,6 +155,55 @@ CPPL_TEST(an_acceptance_under_trusted_premises_proves_the_goal_relative_to_them)
     CPPL_CHECK(verdict.premises().front().law == assumed.law);
 }
 
+// SPEC: TRUSTED-001, TRUSTED-004, TRUSTED-005, STATUS-002.
+CPPL_TEST(only_a_named_explicit_assumption_can_receive_a_trusted_verdict) {
+    namespace o = cppl::obligations;
+    auto law = obligation_for(reflexive_goal());
+    law.law = cppl::vir::LawId{0};
+    law.range.begin = {"unit.cpp", 42, 3};
+    law.trusted = true;
+    const auto trusted = o::Verdict::trusted(law);
+    CPPL_CHECK(trusted.is_trusted());
+    CPPL_CHECK(!trusted.is_proven());
+    CPPL_CHECK_EQ(trusted.reason(), std::string("unit.cpp:42"));
+
+    const auto refused = [&](auto change) {
+        auto candidate = law;
+        change(candidate);
+        const auto verdict = o::Verdict::trusted(candidate);
+        CPPL_CHECK(verdict.status() == o::Status::Unresolved);
+        CPPL_CHECK(!verdict.reason().empty());
+    };
+    refused([](auto& c) { c.trusted = false; });
+    refused([](auto& c) { c.origin = o::Origin::FunctionContract; });
+    refused([](auto& c) { c.law.reset(); });
+    refused([](auto& c) { c.subject.clear(); });
+    refused([](auto& c) { c.proof = cppl::vir::ProofId{1}; });
+    refused([](auto& c) { c.written_in = cppl::vir::ProofId{1}; });
+    refused([](auto& c) { c.evidence = ProofTerm::reflexivity(); });
+    refused([](auto& c) { c.refusal = "failed proof"; });
+    refused([](auto& c) { c.assumptions.push_back(premise(1, 1)); });
+    refused([](auto& c) { c.uses.push_back({"another", {}, false}); });
+}
+
+// SPEC: TRUSTED-001, PROOFSRC-005. A valid independent proof of
+// the same statement does not change the author's chosen authority.
+CPPL_TEST(an_acceptance_cannot_replace_trust_or_a_refused_proof) {
+    namespace o = cppl::obligations;
+    const cppl::kernel::Context context;
+    auto claim = obligation_for(reflexive_goal());
+    claim.law = cppl::vir::LawId{7};
+    const auto proof = ProofTerm::forall_introduction(signed32(), ProofTerm::reflexivity());
+    const auto checked = cppl::kernel::check(context, claim.goal, proof, CoreLimits{});
+    CPPL_CHECK(checked.has_value());
+    CPPL_CHECK(o::Verdict::proven(context, *checked, claim).is_proven());
+    claim.trusted = true;
+    CPPL_CHECK(o::Verdict::proven(context, *checked, claim).status() == o::Status::Unresolved);
+    claim.trusted = false;
+    claim.refusal = "the written evidence failed";
+    CPPL_CHECK(o::Verdict::proven(context, *checked, claim).status() == o::Status::Unresolved);
+}
+
 // A verdict naming fewer premises than the evidence was checked under would
 // report a claim as resting on less than it does (TRUST.md TCB-REPORT-002).
 CPPL_TEST(an_acceptance_under_premises_is_not_proof_of_the_goal_outright) {

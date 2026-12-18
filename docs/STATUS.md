@@ -5251,7 +5251,7 @@ the cache saves proof search only. There is no remote cache. The wider goals rem
 | --------------------------- | ------------- |
 | Explicit TCB model          | `PROTOTYPE`   |
 | Small-kernel architecture   | `PROTOTYPE`   |
-| Hidden axioms forbidden     | `PROTOTYPE`   |
+| Hidden axioms forbidden     | `IMPLEMENTED` |
 | Trust transitivity          | `IMPLEMENTED` |
 | Solver trust reporting      | `IMPLEMENTED` |
 | FFI trust reporting         | `IMPLEMENTED` |
@@ -5266,7 +5266,16 @@ It records incomplete scans and makes no whole-program absence claim.
 `e2e_trust_report_json` checks solver authority and distinguishes a local
 definition from external and indirect calls and assembly.
 
-The TCB is stated in `TRUST.md` 4 and 5. There are no axioms. A
+Only a named, explicitly trusted Law can receive a logical assumption
+verdict (TRUSTED-001, TRUSTED-004, TRUSTED-005). The verdict, trust closure
+and publication checks reject a record combining that authority with
+proof dependencies. A kernel acceptance for the same proposition cannot
+change a trusted declaration into a proven claim or replace refused
+written evidence (STATUSPROMO-002). `unit_verdict_test`,
+`unit_trust_closure_test`, `unit_evidence_authority_test` and
+`negative_trusted_dependencies` cover these boundaries.
+
+The TCB is stated in `TRUST.md` 4 and 5. There are no primitive axioms. A
 `trusted law` (`SPEC.md` 27) is the one implemented way to admit a proposition
 without proof: it is stated to the formal core, given status `TRUSTED` rather
 than `PROVEN`, never counted among proven laws, and named individually in the
