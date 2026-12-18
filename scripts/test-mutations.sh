@@ -130,7 +130,13 @@ contradiction-scope	compiler/obligations/src/contradiction.cpp	if (!facts.empty(
 contradiction-runtime-scope	compiler/obligations/src/generate_cases.cpp	local_types, &automation);	local_types, nullptr);	^e2e_contradiction$
 contradiction-proof-scope	compiler/obligations/src/generate_detail.hpp	body.binders, body.automation);	body.binders, nullptr);	^e2e_contradiction$
 apply-discharges-each-premise	compiler/obligations/src/generate_proofs.cpp	discharged = prove(body, premise, engine);	discharged = prove(body, premise, engine); if (discharged) { discharged = kernel::ProofTerm::reflexivity(); }	^(e2e_conditional_proof|e2e_instantiated_proof)$
-instantiation-substitutes-the-argument	compiler/obligations/src/generate_evidence.cpp	kernel::Proposition eliminated = kernel::instantiate(*quantified->body, *term);	kernel::Proposition eliminated = *quantified->body;	^(e2e_instantiated_proof|e2e_conditional_proof)$
+instantiation-substitutes-the-argument	compiler/obligations/src/generate_evidence.cpp	auto eliminated = kernel::instantiate(*quantified.body, argument);	auto eliminated = *quantified.body;	^(e2e_instantiated_proof|e2e_conditional_proof)$
+specialize-guard	compiler/obligations/src/generate_evidence.cpp	if (++premises > 32)	if (++premises > 0)	^e2e_applied_proofs$
+specialize-order	compiler/obligations/src/generate_evidence.cpp	auto premise = kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{--index});	auto premise = kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{index--});	^e2e_applied_proofs$
+specialize-path	compiler/obligations/src/generate_cases.cpp	const auto* quantified = next_quantifier(named);	const auto* quantified = std::get_if<kernel::Forall>(&named.node);	^e2e_applied_proofs$
+specialize-parameter	compiler/elaboration/src/elaborate_statements.cpp	implication && implication->operands.size() == 2) {	false && implication && implication->operands.size() == 2) {	^e2e_applied_proofs$
+specialize-tail	compiler/obligations/src/generate_cases.cpp	if (target && matches(*tail))	if (false && target && matches(*tail))	^e2e_applied_proofs$
+specialize-compound	compiler/obligations/src/generate_cases.cpp	return target ? convertible(context, stated, *target)	return target ? false	^e2e_applied_proofs$
 convert-shifts-the-goal-side	compiler/obligations/src/generate_evidence.cpp	kernel::Proposition::equality(to->type, hole, kernel::shift(to->rhs, 1)),	kernel::Proposition::equality(to->type, hole, to->rhs),	^(e2e_written_proof|e2e_conditional_proof)$
 convert-keeps-the-premise-side	compiler/obligations/src/generate_evidence.cpp	kernel::Proposition::equality(to->type, kernel::shift(from->lhs, 1), hole),	kernel::Proposition::equality(to->type, from->lhs, hole),	^e2e_written_proof$
 symmetry-shifts-the-kept-side	compiler/obligations/src/status.cpp	kernel::Proposition::equality(equality->type, kernel::shift(equality->rhs, 1),	kernel::Proposition::equality(equality->type, equality->rhs,	^unit_automation_compositions_test$

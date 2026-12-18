@@ -102,7 +102,17 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
     const auto quantified_types = [](const vir::Expr& proposition) {
         std::vector<vir::Type> types;
         const vir::Expr* inner = &proposition;
-        while (const auto* quantified = std::get_if<vir::Universal>(&inner->node)) {
+        // Keep the source type of each argument even when the universal
+        // follows a premise. A shared integer layout does not identify an enum.
+        while (true) {
+            if (const auto* implication = std::get_if<vir::Implication>(&inner->node);
+                implication && implication->operands.size() == 2) {
+                inner = &implication->operands[1];
+                continue;
+            }
+            const auto* quantified = std::get_if<vir::Universal>(&inner->node);
+            if (!quantified)
+                break;
             types.insert(types.end(), quantified->binders.begin(), quantified->binders.end());
             if (quantified->body.size() != 1)
                 break;
@@ -305,10 +315,8 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             }
             for (const auto& parameter : law.parameters)
                 expected_arguments.push_back(parameter.type);
-            if (!law.premise.has_value()) {
-                auto quantified = quantified_types(law.proposition);
-                expected_arguments.insert(expected_arguments.end(), quantified.begin(), quantified.end());
-            }
+            auto quantified = quantified_types(law.proposition);
+            expected_arguments.insert(expected_arguments.end(), quantified.begin(), quantified.end());
         };
 
         // A trusted law is named like a proof but has no evidence: naming it

@@ -196,6 +196,12 @@ struct Instantiation {
 };
 
 // Defined in generate_evidence.cpp.
+// One argument eliminates a universal even behind implications. All
+// preceding premises remain on the result in their original order.
+const kernel::Forall* next_quantifier(const kernel::Proposition& proposition);
+void specialize_evidence(kernel::Proposition& proposition, kernel::ProofTerm& evidence,
+                         const kernel::Forall& quantified, const kernel::Term& argument);
+
 std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const std::string& evidence,
                                                   Instantiation state, const std::vector<vir::Expr>& arguments,
                                                   std::size_t depth, const DefinitionMap& definitions,
@@ -444,7 +450,8 @@ std::optional<kernel::ProofTerm> scoped_evidence(const kernel::Context& context,
 
 bool discharge_named_premises(const kernel::Context& context, kernel::Proposition& proposition,
                               kernel::ProofTerm& evidence, const std::vector<kernel::Type>& binders,
-                              const std::vector<Standing>& standing, const CaseAutomation* automation);
+                              const std::vector<Standing>& standing, const CaseAutomation* automation,
+                              const kernel::Proposition* target = nullptr);
 
 inline std::vector<Standing> standing_assumptions(const Body& body) {
     std::vector<Standing> standing;

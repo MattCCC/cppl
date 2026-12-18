@@ -284,6 +284,55 @@ bool mentions_variable(const kernel::Proposition& proposition, std::size_t cutof
 
 namespace detail::generation {
 
+// SPEC: LAW-003, FORALL-001, PROOF-007, PROOF-016. Only implications
+// whose premises stay on the result may precede the next universal.
+const kernel::Forall* next_quantifier(const kernel::Proposition& proposition) {
+    const auto* current = &proposition;
+    unsigned premises = 0;
+    while (const auto* implication = std::get_if<kernel::Implies>(&current->node)) {
+        if (++premises > 32)
+            return nullptr;
+        current = &*implication->conclusion;
+    }
+    return std::get_if<kernel::Forall>(&current->node);
+}
+
+void specialize_evidence(kernel::Proposition& proposition, kernel::ProofTerm& evidence,
+                         const kernel::Forall& quantified, const kernel::Term& argument) {
+    auto eliminated = kernel::instantiate(*quantified.body, argument);
+    if (std::holds_alternative<kernel::Forall>(proposition.node)) {
+        evidence = kernel::ProofTerm::forall_elimination(std::move(proposition), std::move(evidence), argument);
+        proposition = std::move(eliminated);
+        return;
+    }
+
+    // From H : P -> Q -> forall x. R(x), derive P -> Q -> R(t).
+    // Bind H once outside the new premises so that its own open
+    // hypotheses keep their indices. No premise has been discharged.
+    std::vector<const kernel::Proposition*> prefix;
+    const auto* current = &proposition;
+    while (const auto* implication = std::get_if<kernel::Implies>(&current->node)) {
+        prefix.push_back(current);
+        current = &*implication->conclusion;
+    }
+    auto index = static_cast<std::uint32_t>(prefix.size());
+    auto use = kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{index});
+    for (const auto* stated : prefix) {
+        auto premise = kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{--index});
+        use = kernel::ProofTerm::implication_elimination(*stated, std::move(use), std::move(premise));
+    }
+    use = kernel::ProofTerm::forall_elimination(*current, std::move(use), argument);
+    for (const auto* stated : std::views::reverse(prefix)) {
+        const auto& premise = *std::get<kernel::Implies>(stated->node).premise;
+        use = kernel::ProofTerm::implication_introduction(premise, std::move(use));
+        eliminated = kernel::Proposition::implication(premise, std::move(eliminated));
+    }
+    auto derived = kernel::ProofTerm::implication_introduction(proposition, std::move(use));
+    evidence = kernel::ProofTerm::implication_elimination(
+        kernel::Proposition::implication(std::move(proposition), eliminated), std::move(derived), std::move(evidence));
+    proposition = std::move(eliminated);
+}
+
 // `depth` is how many binders enclose the goal this evidence is being offered
 // for. The proof's parameters are the outermost of them, so an argument naming
 // one is lowered against that depth rather than against the parameter list.
@@ -303,7 +352,7 @@ std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const
     for (const vir::Expr& argument : arguments) {
         const source::SourceLocation& location = argument.provenance.range.begin;
 
-        const auto* quantified = std::get_if<kernel::Forall>(&state.proposition.node);
+        const auto* quantified = next_quantifier(state.proposition);
         if (quantified == nullptr) {
             report(engine, diagnostics::Category::ProofFailure, location,
                    "proof '" + evidence +
@@ -340,10 +389,8 @@ std::optional<Instantiation> instantiate_evidence(const vir::Proof& proof, const
             state.required = detail::conjoined(std::move(state.required), std::move(*required));
         }
 
-        kernel::Proposition eliminated = kernel::instantiate(*quantified->body, *term);
         state.open = state.open || mentions_variable(*term);
-        state.term = kernel::ProofTerm::forall_elimination(std::move(state.proposition), std::move(state.term), *term);
-        state.proposition = std::move(eliminated);
+        specialize_evidence(state.proposition, state.term, *quantified, *term);
     }
 
     return state;

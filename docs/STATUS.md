@@ -165,8 +165,20 @@ claim in a verified body, `contradiction p(x);`, may name evidence over a
 refined parameter: each premise before the conclusion, the membership included,
 is proven in the scope of the use, and the arguments are proven defined
 (`SPEC.md` PROOF-016). Where a premise is not proven the statement is refused.
-Both are `PROTOTYPE` (`fixtures/refined_evidence_consumers.cpp`,
-`negative_quantified_propositions`).
+These checks are covered by `fixtures/refined_evidence_consumers.cpp`
+and `negative_quantified_propositions`.
+
+Explicit application preserves the premises before a quantifier. Given
+`h` proving `P -> forall (unsigned i) { Q(i) }`, `exact h(3u);` can establish
+`P -> Q(3u)`. To establish `Q(3u)`, `apply h(3u);` leaves `P` as a subgoal.
+The same rule applies through successive implications and quantifiers.
+A `let` binding may discharge a prefix with evidence in scope and retain
+the remaining implication or a compound conclusion. The kernel checks the
+introductions, eliminations and argument definedness. The compiler looks
+through up to 32 premises per explicit argument. Tests cover a missing
+premise, a wrong enum type with the same representation, an undefined
+argument, a runtime claim and erasure in all three modes
+(`e2e_applied_proofs`, `negative_proof_let`, PROOF-016, PROOFSRC-005).
 A parameter of a Law or proof, and a `const` by-value parameter or the trailing result
 type of a verified function, template specializations and member functions included, may
 be refined by an index over the parameters before it: the body supposes the membership
@@ -905,9 +917,9 @@ The project should not claim broad language implementation before the proof sema
 | `law` declarations            | `PROTOTYPE`   |
 | `ensures` clauses on laws     | `PROTOTYPE`   |
 | `proves` clauses              | `PROTOTYPE`   |
-| proof declarations            | `PROTOTYPE`   |
+| proof declarations            | `IMPLEMENTED` |
 | `refl` / `exact` / `apply`    | `PROTOTYPE`   |
-| proof instantiation `q(t)`    | `PROTOTYPE`   |
+| proof instantiation `q(t)`    | `IMPLEMENTED` |
 | `expects` clauses on laws     | `PROTOTYPE`   |
 | `assume`                      | `PROTOTYPE`   |
 | `rewrite`                     | `PROTOTYPE`   |
@@ -918,9 +930,9 @@ The project should not claim broad language implementation before the proof sema
 | case splits in verified code  | `IMPLEMENTED` |
 | proposition types             | `PROTOTYPE`   |
 | explicit `Eq<T>` propositions | `PROTOTYPE`   |
-| direct proposition proofs     | `PROTOTYPE`   |
+| direct proposition proofs     | `IMPLEMENTED` |
 | universal quantification      | `PROTOTYPE`   |
-| implication                   | `PROTOTYPE`   |
+| implication                   | `IMPLEMENTED` |
 | conjunction                   | `PROTOTYPE`   |
 | logical equivalence           | `PROTOTYPE`   |
 | disjunction                   | `PROTOTYPE`   |
