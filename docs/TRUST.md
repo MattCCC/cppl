@@ -393,7 +393,10 @@ expressions in the two calls guarding publication gives the same
 interpreter outcome. `read_call_order` covers direct calls with the
 supported reads. `single_call_returns` covers normal returns at a further
 set of calls with one potentially effectful argument. It does not equate
-exceptions with failed lookups. The [call inventory](KERNEL.md#source-bound-native-kernel-verification)
+exceptions with failed lookups. For calls using the fact tables' `var`
+helpers, `fact_argument_order` identifies the results of argument
+evaluation in every successful order. The proof allows storage failure
+at different requests. The [call inventory](KERNEL.md#source-bound-native-kernel-verification)
 counts syntactic occurrences. It establishes no reachability result.
 Additional expressions, parameter initialization, the remaining exception
 orders and the correspondence of abstract containers with heap executions
