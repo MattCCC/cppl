@@ -1856,6 +1856,24 @@ exceptions, preserves the caller and rules out publication of falsity
 when the context has a model. It does not assert that every order makes
 the same allocation requests or returns the same rejection.
 
+`nested_publication` proves the same postcondition with a second
+selection for arithmetic. `frame_calls` abstracts both table calls
+alongside the recursive invocation. `recover_frame` restores the
+original table functions by conversion. Seventeen evidence forms
+establish their frame postcondition for arbitrary table targets.
+The integer and floating cases use `nested_int_call` and
+`nested_float_call`, including the branches for undecodable inputs.
+`every_nested_frame` composes all nineteen cases by induction.
+
+The selection reaches the three builders, the floating dispatcher
+and twenty helpers through calls that can include three further
+functions, `all2`, `all3` and `fin` in `float_facts.cpp`.
+`all_routes` checks the twenty-three distinct helper identifiers.
+`local_dispatch` proves that a nested call selects the same body as
+the builders. Omitting a selected target from a caller's list gives
+`undefined`. For the ten terminal helpers, substituting that failing
+dispatch leaves the captured computation unchanged by conversion.
+
 The buffer relation in `NativeKernelFrameBufferSteps.v` pairs a concrete
 allocation and its live elements with a checker vector and a capacity bound.
 The empty, size, reserve, push by copy or move, pop and clear proofs relate

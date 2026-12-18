@@ -5668,7 +5668,7 @@ is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal ima
 The source check, including the native kernel regressions under ASan and
 UBSan, passed on `b22d9f25`. The semantics checks and
 `verify_native_obligations.sh --complete` passed on the native tree of
-`bd9c7e8e` with 6645 audited theorems, 24 of
+`4aa2e084` with 6724 audited theorems, 24 of
 24 registered obligations and 771 specification definitions.
 `Print Assumptions` reported `Closed under the global context` for
 refinement, termination, soundness and consistency of the captured checker
@@ -6286,8 +6286,9 @@ M6 have separate release checks. See
 | Argument expressions in the two calls guarding publication | `PROVEN` for all permutations in `entry_argument_order` |
 | Parameter initialization at the two guards | `PROVEN` in `validation_bindings` and `evidence_bindings` for every defined outcome after argument evaluation, and in `published_parameters` on both original guard stores |
 | Arithmetic table construction | `PROVEN` in `float_order_sound` and `int_order_sound` for selected argument orders within the three builders, including the exact optional result on return, truth of each supplied row and storage-only exceptions |
-| Arithmetic evidence at the public entry | `PROVEN` in `table_publication` for `NEFloat` and `NEInt` with selected orders in the outer checker frame, the dispatcher and the three builders. Type lists outside the decoding domain cannot supply a row. The twenty helper proofs have separate selections. |
+| Arithmetic evidence at the public entry | `PROVEN` in `table_publication` for `NEFloat` and `NEInt` with selected orders in the outer checker frame, the dispatcher and the three builders. Type lists outside the decoding domain cannot supply a row. This theorem keeps the interpreter order inside the helpers. |
 | Recursive argument evaluation | `PROVEN` in `recursive_publication` for the checker postcondition with any selected permutation at the 23 recursive calls, for all 19 evidence forms |
+| Recursive arithmetic evidence | `PROVEN` in `nested_publication` from the public entry through the 23 recursive sites and all 19 evidence forms with a second order selection for the dispatcher, all three builders, twenty helpers and the three forwarding functions |
 
 | Area | Results and remaining work |
 | --- | --- |
