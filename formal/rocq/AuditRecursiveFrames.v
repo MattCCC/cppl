@@ -1,0 +1,16 @@
+From CppL Require NativeKernelRecursiveFrame.
+Print Assumptions NativeKernelRecursiveFrame.original_children.
+Print Assumptions NativeKernelRecursiveFrame.no_frame.
+From CppL Require NativeKernelChildCases.
+Print Assumptions NativeKernelChildCases.invoke_child.
+From CppL Require NativeKernelOrderedEntry.
+Print Assumptions NativeKernelOrderedEntry.validator_depth_literal.
+Print Assumptions NativeKernelOrderedEntry.ordered_constructor.
+Print Assumptions NativeKernelOrderedEntry.entry_replayable.
+From CppL Require NativeKernelRecursiveEntry.
+Print Assumptions NativeKernelRecursiveEntry.guard_zero.
+Print Assumptions NativeKernelRecursiveEntry.root_frame.
+Print Assumptions NativeKernelRecursiveEntry.frames_replayable.
+From CppL Require NativeKernelRecursiveSites.
+Print Assumptions NativeKernelRecursiveSites.recursive_inventory.
+Print Assumptions NativeKernelRecursiveSites.group_interferes.

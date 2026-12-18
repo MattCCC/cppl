@@ -1,0 +1,14 @@
+From CppL Require NativeKernelRecursiveGeneralization.
+Print Assumptions NativeKernelRecursiveGeneralization.frame_all_intro.
+From CppL Require NativeKernelRecursiveUniversal.
+Print Assumptions NativeKernelRecursiveUniversal.frame_all_elim.
+From CppL Require NativeKernelRecursiveDischarge.
+Print Assumptions NativeKernelRecursiveDischarge.frame_imp_intro.
+From CppL Require NativeKernelRecursiveImplication.
+Print Assumptions NativeKernelRecursiveImplication.frame_imp_elim.
+From CppL Require NativeKernelRecursiveInduction.
+Print Assumptions NativeKernelRecursiveInduction.frame_induction.
+From CppL Require NativeKernelRecursiveWitness.
+Print Assumptions NativeKernelRecursiveWitness.frame_exists_intro.
+From CppL Require NativeKernelRecursiveExistential.
+Print Assumptions NativeKernelRecursiveExistential.frame_exists_elim.

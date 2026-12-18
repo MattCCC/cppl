@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRecursivePublication.
+Optimize Heap.
+Print Assumptions NativeKernelRecursivePublication.excludes_falsity.
+Optimize Heap.
+Print Assumptions NativeKernelRecursivePublication.recursive_publication.
