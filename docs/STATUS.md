@@ -354,9 +354,10 @@ normal-return contract is known, equal arguments give one value, and its
 preconditions are owed where it is evaluated; any other application, and one
 under a quantifier, is refused with the reason
 (`e2e_characterized_applications`, `negative_characterized_applications`).
-Quotient and
-remainder by a constant are exact in linear arithmetic; by an unknown divisor
-the remainder is bounded and the quotient is not. A product of unknowns is
+Quotient and remainder by a constant are exact in linear arithmetic.
+For unknown divisors the linear constraints bound the remainder. The
+automation uses checked integer lemmas to bound the quotient and reconstruct
+the dividend. A product of unknowns is
 related to its factors by lemmas the automation proves and the kernel checks
 (`compiler/automation/src/nonlinear.cpp`): where what the path established --
 a precondition, a guard, a refinement, an invariant -- bounds each factor by
@@ -2976,7 +2977,7 @@ A theorem about C++ execution is not meaningful if undefined behavior or incorre
 | Capability                            | Status        |
 | ------------------------------------- | ------------- |
 | Signed-overflow reasoning             | `PARTIAL`     |
-| Division-by-zero reasoning            | `PARTIAL`     |
+| Division-by-zero reasoning            | `IMPLEMENTED` |
 | Shift validity                        | `PROTOTYPE`   |
 | Bounds checking                       | `PROTOTYPE`   |
 | Nullability reasoning                 | `PARTIAL`     |
@@ -3317,7 +3318,7 @@ The exact formal memory calculus is not yet frozen.
 | Unsigned `+` `-` `*` (modular)   | `PROTOTYPE`   |
 | Order reasoning (linear)         | `PROTOTYPE`   |
 | Signed `+` `-` `*` and unary `-` | `PARTIAL`     |
-| Division, remainder              | `PARTIAL`     |
+| Division, remainder              | `IMPLEMENTED` |
 | Integral conversions             | `PARTIAL`     |
 | Shifts, bitwise operators        | `PROTOTYPE`   |
 | Checked arithmetic               | `PARTIAL`     |
@@ -3334,10 +3335,18 @@ unsigned or a signed common type (the one the integral promotions and the usual
 arithmetic conversions select), `/` and `%`, integral conversions and all six
 comparisons are modeled exactly at every width from 1 to 64 bits, each operation C++
 defines only under a condition owing it where it is evaluated (RFC 0019).
-Signed arithmetic and division are `PARTIAL` because a product of unknowns is
-decided only where their types bound it or the path bounds each factor by
-constants, and a quotient by an unknown divisor is left unknown; conversions
-are `PARTIAL` because a claim past the bounds automation finds stays unproven. A
+Division and remainder implement truncation toward zero at the promoted
+type. Both owe a nonzero divisor and both exclude the signed minimum over
+`-1` on every evaluating path (ARITH-007, ARITH-009). When a quotient is
+itself a divisor the search can split on its being zero. In that case the
+checked identity `x = (x / d) * d + x % d` gives `x = x % d`. For positive
+`d` this contradicts `x >= d` or `x <= -d`. An input one short still fails
+the divisor check. The kernel checks both branches and the original division
+still owes its own conditions (`unit_arithmetic_test`, `e2e_unsigned_quotients`,
+`negative_unsigned_quotients`, `e2e_arithmetic_properties`). The search is
+bounded and does not decide arbitrary inequalities over symbolic divisors.
+Signed products and conversions remain `PARTIAL` where the available bounds
+do not establish representability. A
 compound assignment, `++` and `--` of any modeled integer type, `bool`, every character
 type, an enumeration whose promotion Clang gives and a narrow bit-field included,
 computes where C++ does (ARITH-013): at the type the operands convert to, a right

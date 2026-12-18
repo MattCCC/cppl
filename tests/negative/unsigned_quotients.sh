@@ -16,14 +16,15 @@ for standard in c++17 c++20 c++23; do
     fi
     [ ! -e "$run/program" ] || fail "a program was produced in $standard"
     ! grep -qE 'PROVEN|C\+\+L Trust Report' "$log" || fail "success reported in $standard"
-    for name in missing_remainder one_past; do
+    for name in missing_remainder one_past wrong_remainder; do
         grep -Eq "error \[(kernel-rejection|proof-failure)\]: (verified function|return path) '$name( path [0-9]+)?' does not satisfy its contract" \
             "$log" || fail "missing contract failure for $name in $standard"
     done
-    for name in zero_unsigned zero_signed; do
+    for name in zero_unsigned zero_signed short_group short_negative; do
         grep -Eq "error .*'$name'.*division by zero" "$log" || fail "missing divisor check for $name"
     done
     grep -Eq "error .*'least_over_minus_one'.*overflow" "$log" || fail "missing division overflow check"
+    grep -Eq "error .*'minus_one_group'.*overflow" "$log" || fail "missing nested division overflow check"
     for name in zero_integer zero_natural; do
         grep -Eq "error .*law '$name' is not proven" "$log" || fail "missing refusal for $name"
     done

@@ -7,6 +7,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "evidence_size.hpp"
 #include "nonlinear.hpp"
+#include "quotients.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -24,6 +25,7 @@ namespace {
 struct Candidates {
     std::vector<k::Term> values;
     std::vector<k::Term> signs;
+    std::vector<k::Term> quotients;
     std::size_t remaining = 2048;
 
     static void offer(std::vector<k::Term>& into, const k::Term& term) {
@@ -41,6 +43,9 @@ struct Candidates {
             const auto& args = op->arguments;
             if (args.size() == 2 && (op->op == k::PrimOp::Quotient || op->op == k::PrimOp::Remainder)) {
                 offer(values, args[1]);
+                if (op->op == k::PrimOp::Quotient && !std::holds_alternative<k::Literal>(args[1].node)) {
+                    offer(quotients, term);
+                }
             } else if (args.size() == 2 && (op->op == k::PrimOp::MulWrap || op->op == k::PrimOp::MulFits)) {
                 for (const auto& factor : args) {
                     offer(values, factor);
@@ -161,6 +166,26 @@ std::optional<k::ProofTerm> Prover::by_operand_cases(const k::Proposition& goal)
     // but must not build another induction proof for a product lemma.
     if (induction_at_)
         return std::nullopt;
+
+    // A quotient used as a divisor must itself be nonzero. Its zero case
+    // can contradict the remainder bounds even when neither operand has
+    // a small range. Both leaves use existing evidence without recursing.
+    for (const auto& quotient : candidates.quotients) {
+        if (++operand_branches_ > max_branches) {
+            return std::nullopt;
+        }
+        const auto& type = std::get<k::Prim>(quotient.node).type;
+        const auto is_zero = k::Term::primitive(k::PrimOp::Equal, type, {quotient, k::Term::literal(type, 0)});
+        const auto arm = [&] {
+            if (auto closed = by_arithmetic(goal)) {
+                return closed;
+            }
+            return quotient_evidence(refuter_, binders_, *facts(), goal);
+        };
+        if (auto proof = branches(is_zero, arm, arm)) {
+            return proof;
+        }
+    }
 
     // @Z squares and products of either sign. No machine-interval lemma
     // applies here. Each branch uses ordinary natural induction evidence.

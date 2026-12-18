@@ -4,6 +4,7 @@
 #include "cppl/kernel/integer_facts.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "evidence_size.hpp"
@@ -60,6 +61,7 @@ bool signed_machine(const k::IntType& type) {
 // Record where the reconstruction identity may help while traversing the
 // normal terms. A product can have the quotient on either side.
 struct Uses {
+    bool has_quotient = false;
     std::vector<k::Term> remainders;
     std::vector<k::Term> factors;
 
@@ -72,6 +74,7 @@ struct Uses {
 
 void collect(const k::Term& term, std::vector<Quotient>& found, Uses& uses) {
     if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
+        uses.has_quotient |= primitive->op == k::PrimOp::Quotient;
         if (primitive->op == k::PrimOp::Quotient && primitive->arguments.size() == 2 &&
             k::is_supported(primitive->type) && !std::holds_alternative<k::Literal>(primitive->arguments[1].node) &&
             std::ranges::none_of(found, [&](const Quotient& known) { return known.term == term; })) {
@@ -198,6 +201,29 @@ class Search {
         return suppose(kProductUnlessLeast, quotient.type, args) ||
                suppose(kProductUnlessMinusOne, quotient.type, args) ||
                suppose(rows::quot_mul_fits_unsigned, quotient.type, args);
+    }
+
+    // At q = x / d = 0, the product in the reconstruction identity is
+    // zero even for an unknown d. Prove q = 0 in this branch, substitute
+    // it in q * d = 0, then let the usual remainder bounds constrain x.
+    bool zero_product(const Quotient& q) {
+        const k::Type type{q.type};
+        const auto zero = k::Term::literal(q.type, 0);
+        auto equal = close(k::Proposition::equality(type, q.term, zero));
+        if (!equal || !suppose(rows::quot_rem, q.type, {q.dividend, q.divisor})) {
+            return false;
+        }
+        const auto product = [&](const k::Term& factor, const k::Term& divisor) {
+            return k::Proposition::equality(type, detail::times(q.type, factor, divisor), zero);
+        };
+        auto motive = product(detail::variable(0), k::shift(q.divisor, 1));
+        auto proof = k::ProofTerm::equality_elimination(type, q.term, zero, std::move(motive), std::move(*equal),
+                                                        k::ProofTerm::reflexivity());
+        if (!kept_.take(evidence_size(proof, kMaxKeptEvidence))) {
+            return false;
+        }
+        facts_.push_back(Known{product(q.term, q.divisor), std::move(proof)});
+        return true;
     }
 
     // Once the full product fits, replacing one factor with a value between
@@ -426,9 +452,25 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
     if (auto closed = signs ? search.close(goal) : std::nullopt) {
         return closed;
     }
-    return in_goal || !std::ranges::any_of(quotients, [&](const Quotient& q) { return fact_uses.mentions(q); })
-               ? std::nullopt
-               : reconstruct();
+    if (!in_goal && std::ranges::any_of(quotients, [&](const Quotient& q) { return fact_uses.mentions(q); })) {
+        if (auto closed = reconstruct()) {
+            return closed;
+        }
+    }
+    // Linear arithmetic can establish q = 0 for an unknown divisor only
+    // from a fact mentioning the quotient (or inconsistent premises).
+    if (!fact_uses.has_quotient) {
+        return std::nullopt;
+    }
+    Search zeros(refuter, binders, facts);
+    for (const Quotient& q : quotients) {
+        if (zeros.zero_product(q)) {
+            if (auto closed = zeros.close(goal)) {
+                return closed;
+            }
+        }
+    }
+    return std::nullopt;
 }
 
 std::vector<std::pair<kernel::IntType, kernel::Term>> quotient_dividends(const kernel::Context& context,

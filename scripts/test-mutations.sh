@@ -716,6 +716,8 @@ rvalue-receiver-is-the-object	clang/src/call_objects.cpp	return strip_parens(cla
 volatile-member-function-refused	clang/src/signature.cpp	if (volatile_member_function(cursor)) {	if (false && volatile_member_function(cursor)) {	^negative_verified_methods$
 signed-overflow-owed	compiler/obligations/src/definedness.cpp	return type.is_integer() && type.integer_type().is_signed && !type.is_domain();	return false && type.is_integer();	^negative_signed_arithmetic$|^negative_integration_ledger$|^negative_cross_feature$
 zero-divisor-owed	compiler/obligations/src/definedness.cpp	site(Definedness::ZeroDivisor);	(void)0;	^negative_signed_arithmetic$
+quotient-zero-case	compiler/automation/src/operand_cases.cpp	offer(quotients, term);	static_cast<void>(term);	^(unit_arithmetic_test|e2e_unsigned_quotients)$
+quotient-zero-product	compiler/automation/src/quotients.cpp	if (zeros.zero_product(q)) {	if (false && zeros.zero_product(q)) {	^(unit_arithmetic_test|e2e_unsigned_quotients)$
 quotient-overflow-owed	compiler/obligations/src/definedness.cpp	site(Definedness::QuotientOverflow);	(void)0;	^negative_signed_arithmetic$
 shift-count-owed	compiler/obligations/src/definedness.cpp	site(Definedness::ShiftCount);	(void)0;	^(negative_bit_operations|negative_bit_operations_adversarial)$
 negative-shift-owed	compiler/obligations/src/definedness.cpp	site(Definedness::NegativeShift);	(void)0;	^(negative_bit_operations|negative_bit_operations_adversarial)$

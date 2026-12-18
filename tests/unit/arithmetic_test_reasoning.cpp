@@ -4,6 +4,7 @@
 // trust invariant under test.
 
 #include "arithmetic_test_support.hpp"
+#include "cppl/automation/evidence.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -53,6 +54,33 @@ CPPL_TEST(exact_products_are_ordered_by_the_sign_of_the_multiplier) {
     CPPL_CHECK(not_accepted_from_automation(closed(z, 3, {ordered}, conclusion)));
     CPPL_CHECK(proven(closed(z, 1, {}, holds(k::PrimOp::LessEqual, z, zero, mul(z, x, x)))));
     CPPL_CHECK(not_accepted_from_automation(closed(z, 1, {}, holds(k::PrimOp::Less, z, zero, mul(z, x, x)))));
+}
+
+// SPEC: ARITH-007, DEFINEDBEHAVIOR-002
+CPPL_TEST(a_nonzero_quotient_requires_an_entire_divisor) {
+    const k::Context context;
+    for (const auto integer : {kU8, kI8, kU64, kI64, k::kMathInteger}) {
+        const auto x = var(0);
+        const auto d = var(1);
+        const auto zero = lit(integer, 0);
+        const auto q = binary(k::PrimOp::Quotient, integer, x, d);
+        const auto r = binary(k::PrimOp::Remainder, integer, x, d);
+        const auto positive = holds(k::PrimOp::Less, integer, zero, d);
+        const auto full = holds(k::PrimOp::LessEqual, integer, d, x);
+        const auto nonzero = holds(k::PrimOp::Equal, integer, q, zero, false);
+        const auto claim = closed(integer, 2, {positive, full}, nonzero);
+        const auto evidence = proposal(context, claim);
+        CPPL_CHECK(evidence.has_value());
+        CPPL_CHECK(accepted(context, claim, evidence->proof));
+        const auto shortfall = holds(k::PrimOp::Less, integer, x, d);
+        const auto wrong = closed(integer, 2, {positive, shortfall}, nonzero);
+        CPPL_CHECK(!accepted(context, wrong, evidence->proof));
+        CPPL_CHECK(not_accepted_from_automation(wrong));
+        CPPL_CHECK(not_accepted_from_automation(closed(integer, 2, {full}, nonzero)));
+        const auto same = equal(integer, r, x);
+        CPPL_CHECK(proven(closed(integer, 2, {positive, equal(integer, q, zero)}, same)));
+        CPPL_CHECK(not_accepted_from_automation(closed(integer, 2, {positive}, same)));
+    }
 }
 
 CPPL_TEST(symbolic_divisor_is_specialized_only_under_checked_bounds) {
