@@ -4,7 +4,7 @@ From CppL Require Import Syntax CheckedSubstitution NativeExecution NativeCxxSyn
   NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelSizes NativeKernelBoxes NativeKernelInterface
   NativeCxxPlatform NativeCxxOperands NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeCxxSingleAction NativeCxxOperandPositions NativeCxxOperandSplits NativeCxxOperandPair
-  NativeKernelRowOrder NativeKernelHelperSelection NativeKernelSubstitution NativeKernelWalkOrder NativeKernelTermShiftOrder.
+  NativeKernelRowOrder NativeKernelHelperSelection NativeKernelSubstitution NativeKernelWalkOrder NativeKernelTermShiftOrder NativeKernelShiftEquality.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -19,11 +19,15 @@ Lemma ordered_shift_proposition : forall refuse pick j a b c P n k M m,
     (computes (checked_pshift index_bound n k P) enc_of_prop prop_fits) (overflows (checked_pshift index_bound n k P)).
 Proof.
   intros refuse pick j. induction j as [|j IH]; intros a b b' P n c M m B A1 A2 A3 HP N C Z; [lia|].
-  enter_walk. known_bounds. repeat bind.
   destruct (Nat.eq_dec n 0) as [-> | N0].
-  { walk_steps. all: first [exfalso; lia | solve [overflowed] | leave; eexists; split; [reflexivity | split; [reflexivity | assumption]]]. }
+  { enter_walk. known_bounds. repeat bind. walk_steps.
+    all: first [exfalso; lia | solve [overflowed] | leave; eexists; split; [reflexivity | split; [reflexivity | assumption]]]. }
   destruct P as [U x y | U P | U P | P Q | P Q | P Q |].
+  1: eapply ordered_shift_equality; eassumption.
+  all: enter_walk; known_bounds; repeat bind.
+  Optimize Proof. Optimize Heap.
   all: known_bounds; walk_steps.
+  Optimize Proof. Optimize Heap.
   all: try (exfalso; lia).
   all: rewrite ?checked_pshift_walk in * by assumption.
   all: try solve [overflowed].
