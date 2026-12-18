@@ -4967,3 +4967,11 @@ Print Assumptions NativeKernelPrimitiveSelect.primitive_select.
 From CppL Require NativeKernelPrimitiveEquality.
 Print Assumptions NativeKernelPrimitiveEquality.literal_flag.
 Print Assumptions NativeKernelPrimitiveEquality.primitive_equality.
+From CppL Require NativeKernelPrimitiveArithmetic.
+Print Assumptions NativeKernelPrimitiveArithmetic.negate_subtraction.
+From CppL Require NativeKernelPrimitiveDivision.
+Print Assumptions NativeKernelPrimitiveDivision.literal_is_wide.
+Print Assumptions NativeKernelPrimitiveDivision.division_wide.
+Print Assumptions NativeKernelPrimitiveDivision.primitive_division.
+From CppL Require NativeKernelPrimitive.
+Print Assumptions NativeKernelPrimitive.normalize_primitive_refines_proof.
