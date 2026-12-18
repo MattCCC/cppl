@@ -67,6 +67,20 @@ verified bool typed_variant(long a, long b) {
     return __builtin_saddl_overflow(a, b, &sum);
 }
 
+// SPEC: ARITH-016. Only the Clang builtin has this write and flag.
+namespace other {
+bool __builtin_add_overflow(int, int, int*);
+bool __builtin_mul_overflow(...) noexcept;
+} // namespace other
+
+verified bool ordinary_call(int a, int b, int& out) {
+    return other::__builtin_add_overflow(a, b, &out);
+}
+
+verified bool variadic_call(int a, int b, int& out) {
+    return other::__builtin_mul_overflow(a, b, &out);
+}
+
 int main() {
     return 0;
 }

@@ -51,6 +51,17 @@ constexpr Admitted kBuiltins[] = {
     {"__builtin_mul_overflow", BinaryOp::MulWrapping, BinaryOp::MulOverflows},
 };
 
+// Clang declares these builtins with C linkage at translation-unit scope,
+// variadic and without fixed parameters. An ordinary declaration in a
+// namespace can share their spelling and have no visible definition.
+bool builtin_declaration(CXCursor function) {
+    const CXCursor scope = clang_getCursorSemanticParent(function);
+    return clang_getCursorKind(scope) == CXCursor_LinkageSpec &&
+           clang_getCursorKind(clang_getCursorSemanticParent(scope)) == CXCursor_TranslationUnit &&
+           clang_Cursor_isVariadic(function) != 0 && clang_Cursor_getNumArguments(function) == 0 &&
+           clang_getCanonicalType(clang_getCursorResultType(function)).kind == CXType_Bool;
+}
+
 // An integer type the builtin is modeled at: a standard signed or unsigned
 // integer type or plain `char`. `bool`, an enumeration, a character type of
 // its own and a 128-bit integer are not.
@@ -132,7 +143,8 @@ std::optional<OverflowBuiltin> overflow_builtin(CXCursor cursor) {
             admitted = &candidate;
         }
     }
-    if (admitted == nullptr || clang_Cursor_isNull(clang_getCursorDefinition(callee)) == 0) {
+    if (admitted == nullptr || !builtin_declaration(callee) ||
+        clang_Cursor_isNull(clang_getCursorDefinition(callee)) == 0) {
         return std::nullopt;
     }
     OverflowBuiltin builtin;

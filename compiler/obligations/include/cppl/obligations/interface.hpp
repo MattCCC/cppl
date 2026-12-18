@@ -167,7 +167,10 @@ namespace cppl::obligations {
 // proven where version 12 left it unresolved (SPEC.md VERIFIED-008, LOOP-002).
 // A contract clause may apply a verified pure function its contract
 // characterizes, which version 12 refused (SPEC.md SPECEXPR-006).
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-13";
+// Version 14 restricts checked arithmetic to Clang's builtin declarations.
+// A namespaced function sharing the name no longer gets the builtin's
+// write, flag or exemption from address escape (ARITH-015 to ARITH-017).
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-14";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).
