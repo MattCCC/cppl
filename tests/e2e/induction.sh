@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # SPEC: INDUCT-001, INDUCT-002, INDUCT-003, INDUCT-005, ERASE-002, CORPUS-021, CORPUS-022
 #
-# Induction over unsigned machine integers, end to end: every proof in
+# Induction over unsigned machine integers and @N. Every proof in
 # `fixtures/induction.cpp` is established by evidence the kernel checks with its
-# unsigned induction rule, nothing rests on an assumption, and the program runs.
+# induction rule, nothing rests on an assumption, and the program runs.
 # Then the erasure: `fixtures/equivalence/induction.cpp` and its erasure by hand,
 # `induction.reference.cpp`, behave the same and are the same code, in every
 # supported standard, at -O0 and -O2. The refusals are `negative/induction.sh`.
@@ -33,11 +33,11 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/induction.cpp" -o "$base" --cppl-trust-report \
         "--cppl-emit-projection=$base.runtime.ii" > "$base.report"
 
-    # Six laws, each by its written proof, and one proposition proved directly;
+    # Seven laws, each by its written proof, and one proposition proved directly.
     # the two short forms among them were closed by automation's evidence for
     # each case, checked by the kernel like the written arms.
-    expect '^Laws proven: +6$' "$base.report"
-    expect '^  by a written proof: +6$' "$base.report"
+    expect '^Laws proven: +7$' "$base.report"
+    expect '^  by a written proof: +7$' "$base.report"
     expect '^Proof declarations proven: +1$' "$base.report"
     expect '^Unresolved obligations: +0$' "$base.report"
     expect '^Laws trusted: +0$' "$base.report"
@@ -55,7 +55,7 @@ for standard in c++17 c++20 c++23; do
     # No induction statement, arm or premise name reaches the runtime program.
     # Line markers name source files, whose paths may contain any word.
     if program=$(grep -v '^# [0-9]' "$base.runtime.ii") &&
-        grep -Eq '(^|[^_[:alnum:]])induction +[A-Za-z_]|(zero|successor)(\([A-Za-z_]+\))? *=>|proves \(|__cppl_' \
+        grep -Eq '(^|[^_[:alnum:]])induction +[A-Za-z_]|(zero|successor)(\([A-Za-z_]+\))? *=>|proves \(|__cppl_|@N|constant_on_naturals' \
             <<< "$program"; then
         echo "a proof construct survived into the erased translation unit ($standard)" >&2
         exit 1

@@ -1,4 +1,4 @@
-// Induction over unsigned machine integers (GRAMMAR.md 5.8, SPEC.md 21,
+// Induction over unsigned machine integers and @N (GRAMMAR.md 5.8, SPEC.md 21,
 // INDUCT-001 to INDUCT-005).
 //
 // `induction x { zero => ... successor(pred) => ... }` proves a claim about
@@ -147,6 +147,29 @@ proof sixty_four_bit(unsigned long long v)
     proves (add(0u, 1u) + v - v == 1u)
 {
     induction v;
+}
+
+// The natural step has no last predecessor. Use its membership to apply
+// the quantified premise, then the hypothesis at that predecessor.
+law constant_on_naturals(@N k, @N n)
+    expects (forall (@N m) { k * (m + 1) == k * m })
+    proves (k * n == 0);
+
+proof by_steps(@N k, @N n)
+    proves (constant_on_naturals(k, n))
+{
+    assume steps : forall (@N m) { k * (m + 1) == k * m };
+    induction n {
+        zero => {
+            refl;
+        }
+
+        successor(pred) => {
+            assume hypothesis : k * pred == 0;
+            rewrite steps(pred);
+            exact hypothesis;
+        }
+    }
 }
 
 int main() {

@@ -49,6 +49,8 @@ rules:
   - CXXTYPE-015
   - CXXTYPE-016
   - INDUCT-001
+  - INDUCT-004
+  - INDUCT-005
   - WORD-004
 
 depends_on:
@@ -95,6 +97,8 @@ interactions:
 
 tests:
   positive:
+    - tests/fixtures/induction.cpp
+    - tests/fixtures/induction_restated.cpp
     - tests/fixtures/integer_domains.cpp
     - tests/fixtures/equivalence/integer_domains.cpp
     - tests/fixtures/collection_proofs.cpp
@@ -102,6 +106,7 @@ tests:
     - tests/fixtures/refinement_collection_membership.cpp
     - tests/fixtures/collection_laws.cpp
   negative:
+    - tests/negative/induction.sh
     - tests/negative/integer_domains.sh
     - tests/fixtures/negative/collection_laws_claims.cpp
     - tests/fixtures/negative/twins/integer_domains.cpp
@@ -136,6 +141,7 @@ tests:
     - tests/unit/evidence_test.cpp
     - tests/unit/projection_test_erasure.cpp
   end_to_end:
+    - tests/e2e/induction.sh
     - tests/e2e/integer_domains.sh
     - tests/e2e/erasure_equivalence.sh
 

@@ -107,6 +107,46 @@ refuse induction_hypothesis_outside_step \
 # Machine induction requires an unsigned integer. The separate natural
 # principle requires an explicit @N binder.
 refuse induction_signed_subject "error [proof-failure]: induction over 'x' has no principle"
+reject integer_subject "induction over 'x' has no principle: its type '@Z'" <<'CPP'
+proof q(@Z x) proves (x == x) {
+    induction x;
+}
+CPP
+
+# SPEC: INDUCT-001, INDUCT-005. Neither an upper bound nor the claim
+# at the successor is a premise of natural induction.
+reject natural_upper_bound "'range' has no matching premise to stand for" <<'CPP'
+proof q(@N n) proves (n == n) {
+    induction n {
+        zero => { refl; }
+        successor(pred) => {
+            assume range : pred < 4294967295;
+            refl;
+        }
+    }
+}
+CPP
+reject natural_missing_step "'hypothesis' does not prove what proof 'by_steps' claims" <<'CPP'
+law constant_on_naturals(@N k, @N n)
+    expects (forall (@N m) { k * (m + 1) == k * m })
+    proves (k * n == 0);
+
+proof by_steps(@N k, @N n)
+    proves (constant_on_naturals(k, n))
+{
+    assume steps : forall (@N m) { k * (m + 1) == k * m };
+    induction n {
+        zero => {
+            refl;
+        }
+
+        successor(pred) => {
+            assume hypothesis : k * pred == 0;
+            exact hypothesis;
+        }
+    }
+}
+CPP
 reject enumeration_subject "induction over 'm' has no principle: its type 'Mode' is not @N or an unsigned machine integer type" <<'CPP'
 enum class Mode : unsigned { idle = 0u, busy = 1u };
 proof p(Mode m) proves (add(0u, 1u) == 1u) {
