@@ -1,5 +1,6 @@
 #include "cppl/artifact/proof_cache.hpp"
 
+#include "cppl/artifact/evidence.hpp"
 #include "cppl/artifact/portable.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
@@ -68,11 +69,17 @@ std::optional<source::Digest> search_key(const SearchIdentity& identity, const k
 std::optional<SearchEntry> make_search_entry(const SearchIdentity& identity, const kernel::Context& context,
                                              const kernel::Proposition& goal, const kernel::ProofTerm& proof,
                                              std::string_view strategy) {
+    return make_search_entry(identity, context, goal, proof, strategy, kMaxEvidenceBytes);
+}
+
+std::optional<SearchEntry> make_search_entry(const SearchIdentity& identity, const kernel::Context& context,
+                                             const kernel::Proposition& goal, const kernel::ProofTerm& proof,
+                                             std::string_view strategy, std::size_t limit) {
     const std::optional<source::Digest> key = search_key(identity, context, goal);
     if (!key.has_value()) {
         return std::nullopt;
     }
-    auto text = write_portable_answer(context, goal, key->to_hex(), kSearchOrigin, strategy, proof);
+    auto text = write_portable_answer(context, goal, key->to_hex(), kSearchOrigin, strategy, proof, limit);
     if (!text) {
         return std::nullopt;
     }

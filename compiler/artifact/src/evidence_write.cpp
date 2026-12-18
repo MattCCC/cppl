@@ -112,12 +112,14 @@ std::string write_evidence(const EvidenceDocument& document) {
     return finish_document(writer);
 }
 
-std::string detail::portable_document(const std::vector<const kernel::Definition*>& definitions, const Numbers& numbers,
-                                      const ObligationView& obligation) {
-    Writer writer;
+std::string detail::portable_document(Writer& writer, const std::vector<const kernel::Definition*>& definitions,
+                                      const Numbers& numbers, const ObligationView& obligation) {
     writer.numbers = &numbers;
     begin_document(writer, kernel::kKernelVersion, kernel::kFormalCoreVersion);
     for (const auto* definition : definitions) {
+        if (writer.overflow) {
+            return {};
+        }
         write_definition(writer, *definition);
     }
     begin_obligations(writer);
