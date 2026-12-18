@@ -48,7 +48,7 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/sum_type_operations.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: STDMODEL-003, STDMODEL-004
-    expect '^Function contracts proven: +13$'
+    expect '^Function contracts proven: +19$'
     expect '^Call preconditions proven: +[1-9][0-9]*$'
     expect '^Unresolved obligations: +0$'
     expect '^Trusted solvers: +0$'
@@ -68,7 +68,9 @@ for standard in c++17 c++20 c++23; do
 
     # SPEC: ERASE-003
     erased sum_type_operations.cpp "$standard" 'return *o;' 'o = b;' 'return o.value();' 'o.reset();' \
-        'o.emplace(a);' 'p = std::nullopt;' 'v.emplace<unsigned>(3u);' 'return std::get<1>(v);' \
+        'o.emplace(a);' 'p = std::nullopt;' 'v.emplace<unsigned>(3u);' 'v.emplace<1>(a);' \
+        'v.emplace<last_slot - 1>(a);' 'return std::get<1>(v);' 'std::get<1>(v) = a;' \
+        'v.emplace<const int>(a);' 'std::in_place_type<Qualified>' 'std::holds_alternative<Qualified>(v)' \
         'std::holds_alternative<int>(v)' 'return std::get<int>(v);'
 done
 

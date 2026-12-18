@@ -13,7 +13,7 @@ specification and the kernel calculus by the RFCs and slices below, each naming 
 normative text it changes; the freeze statements of the specification, the grammar and
 the kernel calculus move to 1.2.0 (`docs/STATUS.md`, "V1 closure: stability"). The
 kernel is `cppl-kernel-0.17.0`, the formal core `cppl-core-0.17.0` and the verification
-semantics `cppl-verification-16`. The compiler rejects older interfaces and
+semantics `cppl-verification-17`. The compiler rejects older interfaces and
 ignores older proof-cache entries.
 
 Full memory safety (RFC 0031) is 1.3.0. The concurrency model, a `dynamic_cast` that
@@ -23,6 +23,10 @@ the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
 
+- `std::variant` keeps cv-qualifiers when resolving an alternative named
+  by type. An earlier build could accept a read of `const int` when the
+  active alternative was `int`. Indexed emplacement distinguishes repeated
+  types, including through a reference (STDMODEL-004).
 - Contracts can read a `std::array` member by a constant or symbolic index,
   including in `old`. An embedded subscript must satisfy its bound on the
   path that evaluates it, even for an array of one element.

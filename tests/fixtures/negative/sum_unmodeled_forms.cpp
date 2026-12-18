@@ -2,7 +2,7 @@
 // Forms whose value the model does not state, each refused where it is
 // written: a write through the payload of a payload; a payload copied by code of
 // the program's, or holding a member that is neither a scalar nor a value made
-// of them; and a variant whose alternatives repeat a type. A payload converted
+// of them; and a read at a different index of the same type. A payload converted
 // from a floating-point number owes that it can hold the number.
 #include <optional>
 #include <variant>
@@ -60,9 +60,39 @@ verified int paired(std::optional<Pair> o)
     return 1;
 }
 
+// SPEC: STDMODEL-004, STDOBL-020, COVERAGE-084
+verified bool wrong_qualification(std::variant<int, const int> v)
+    expects (v.index() == 0)
+    ensures (result)
+{
+    return std::holds_alternative<const int>(v);
+}
+
+verified int different_qualification(std::variant<int, const int> v, int a)
+    ensures (result == a)
+{
+    v.emplace<0>(a);
+    return std::get<const int>(v);
+}
+
 verified int repeated(std::variant<int, int> v, int a)
-    ensures (result == 1)
+    ensures (result == a)
 {
     v.emplace<1>(a);
-    return 1;
+    return std::get<0>(v);
+}
+
+verified int repeated_stale(std::variant<int, int> v, int a)
+    expects (v.index() == 0)
+    ensures (result == a)
+{
+    v.emplace<1>(a);
+    return std::get<0>(v);
+}
+
+verified int repeated_clause(std::variant<int, int>& v, int a)
+    ensures (std::get<0>(v) == a)
+{
+    v.emplace<1>(a);
+    return a;
 }

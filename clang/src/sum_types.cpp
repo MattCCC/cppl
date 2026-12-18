@@ -832,13 +832,8 @@ Expr sum_value(const SumCall& call, CXCursor cursor, const Signature& signature,
     // `emplace` constructs the payload from its arguments in place; from one
     // argument of the payload's own type, that is the argument's value.
     if (call.name == "emplace") {
-        // A variant's `emplace<I>` and `emplace<T>` return the alternative
-        // they construct. libclang reports no template argument of a member
-        // function, so the alternative is the one of exactly that type, and
-        // a variant repeating it is refused rather than guessed.
         const std::optional<std::uint32_t> projection =
-            family == K::Variant ? alternative_of(call.written, clang_getCursorResultType(call.callee))
-                                 : std::optional<std::uint32_t>{1};
+            family == K::Variant ? sums::emplaced_alternative(call, cursor) : std::optional<std::uint32_t>{1};
         if (!projection.has_value()) {
             return unsupported_expression(cursor, "the alternative '" + qualified +
                                                       "' constructs is not one "

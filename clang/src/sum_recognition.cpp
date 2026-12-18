@@ -59,13 +59,10 @@ bool is_standard_class(CXType type, std::string_view name) {
            in_std(declaration);
 }
 
-// The payload position of the one alternative of `variant` whose type is
-// exactly `wanted`, when exactly one is. A converting construction or
-// assignment selects that alternative: its imaginary function takes the
-// argument by an identity conversion, which every other one beats only by
-// being identical (C++ [variant.ctor], [over.ics.rank]).
-std::optional<std::uint32_t> alternative_of(CXType variant, CXType wanted) {
-    const CXType target = value_type(wanted);
+// Type-named alternatives retain their cv-qualification. Exactly one
+// position must match (STDMODEL-004).
+static std::optional<std::uint32_t> unique_alternative(CXType variant, CXType wanted) {
+    const CXType target = clang_getCanonicalType(wanted);
     const int count = clang_Type_getNumTemplateArguments(variant);
     std::optional<std::uint32_t> found;
     for (int position = 0; position < count; ++position) {
@@ -79,6 +76,42 @@ std::optional<std::uint32_t> alternative_of(CXType variant, CXType wanted) {
         }
     }
     return found;
+}
+
+// A converting construction or assignment requires an identity conversion
+// to exactly one alternative (C++ [variant.ctor], [over.ics.rank]).
+std::optional<std::uint32_t> alternative_of(CXType variant, CXType wanted) {
+    return unique_alternative(variant, value_type(wanted));
+}
+
+// An emplace specialization returns exactly the selected alternative by
+// reference. With repeated types libclang may expose the index only on the
+// resolved member expression. Require its non-type template parameter,
+// the object followed by a single constant argument, and a matching result.
+std::optional<std::uint32_t> emplaced_alternative(const SumCall& call, CXCursor cursor) {
+    const CXType result = clang_getCanonicalType(clang_getCursorResultType(call.callee));
+    if (result.kind != CXType_LValueReference)
+        return std::nullopt;
+    const CXType payload = clang_getCanonicalType(clang_getPointeeType(result));
+    if (const auto unique = unique_alternative(call.written, payload))
+        return unique;
+    const auto parameters = children_of(clang_getSpecializedCursorTemplate(call.callee));
+    const auto children = children_of(cursor);
+    if (parameters.empty() || clang_getCursorKind(parameters.front()) != CXCursor_NonTypeTemplateParameter ||
+        children.empty() || clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||
+        clang_equalCursors(clang_getCursorReferenced(children.front()), call.callee) == 0)
+        return std::nullopt;
+    const auto member = children_of(children.front());
+    if (member.size() != 2 || clang_equalCursors(member.front(), call.object) == 0)
+        return std::nullopt;
+    const auto index = constant_index_of(member.back());
+    const int count = clang_Type_getNumTemplateArguments(call.written);
+    if (!index || count < 0 || *index >= static_cast<unsigned>(count))
+        return std::nullopt;
+    const CXType selected = clang_getCanonicalType(clang_Type_getTemplateArgumentAsType(call.written, *index));
+    if (clang_equalTypes(selected, payload) == 0)
+        return std::nullopt;
+    return *index + 1;
 }
 
 // The payload position the first template argument of `callee` names: the
@@ -99,7 +132,7 @@ std::optional<std::uint32_t> named_alternative(CXCursor callee, CXType variant) 
             return static_cast<std::uint32_t>(index) + 1;
         }
         case CXTemplateArgumentKind_Type:
-            return alternative_of(variant, clang_Cursor_getTemplateArgumentType(callee, 0));
+            return unique_alternative(variant, clang_Cursor_getTemplateArgumentType(callee, 0));
         default:
             return std::nullopt;
     }
@@ -124,9 +157,9 @@ std::optional<std::uint32_t> named_payload(const SumCall& call, bool arrow) {
 
 } // namespace sums
 
-using sums::alternative_of;
 using sums::is_standard_class;
 using sums::named_payload;
+using sums::unique_alternative;
 using sums::value_type;
 
 namespace {
@@ -157,7 +190,7 @@ std::optional<std::uint32_t> named_in_place(CXType given, K family, CXType writt
                        : std::nullopt;
         }
         return is_standard_template(given, "in_place_type_t")
-                   ? alternative_of(written, clang_Type_getTemplateArgumentAsType(given, 0))
+                   ? unique_alternative(written, clang_Type_getTemplateArgumentAsType(given, 0))
                    : std::nullopt;
     }
     if (is_standard_class(given, "in_place_t")) {

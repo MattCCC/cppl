@@ -2112,6 +2112,16 @@ A payload read in a contract clause, a loop invariant or a refinement predicate 
 
 **[TCB-LIB-013]** The **state observations** extend the representation correspondence of §19.1: `has_value()` and the contextual conversion to `bool` of an optional or an expected are its state, `index()` is a variant's, and `std::holds_alternative<T>(v)` is `index(v) == i` for the one alternative `i` of type `T`. Each is recognized by Clang's resolved declaration in namespace `std` and the canonical type it operates on (`clang/src/sum_types.cpp`), never by a spelling. An alternative named by type is found by canonical type identity, and one whose type the alternatives repeat is refused rather than guessed. `valueless_by_exception()` is `index() == std::variant_npos`. A comparison is stated over the state and the payloads: with `std::nullopt` it reads the state alone; with a payload or a `std::unexpected(e)` it is true exactly where that payload is held and equal (`HoldsValue`); with another value of the type, exactly where both hold the same payload and it is equal, or neither holds one (`SameValue`); and `!=` is its negation. This is assumed only for integer, `bool` and enumeration payloads, and refused where the program declares an `operator==` the library could call for one. Like `has_value()` before them, the observations are representation correspondence: a claim resting only on them is not listed as library-model dependent.
 
+Under STDMODEL-004, `sum_recognition.cpp` retains cv-qualification in the
+canonical alternative type for `get<T>`, `holds_alternative<T>`,
+`in_place_type<T>` and the reference returned by `emplace`. For a repeated
+type the bridge requires the resolved indexed member, one constant index
+within the alternative list and agreement with the returned reference's
+pointee. Each index has its own payload projection. This extends trusted
+source correspondence without adding a library assumption or kernel rule.
+`cppl-verification-17` invalidates results that could confuse `T` and
+`const T`. The sum operation suites cover these distinctions.
+
 For destruction of a member, the Clang bridge relies on [variant.dtor].
 A standard `std::variant` whose alternatives all have trivial destructors
 has a trivial destructor. `scalar_variant` in `clang/src/types.cpp` checks

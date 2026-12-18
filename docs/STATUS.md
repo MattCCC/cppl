@@ -5230,9 +5230,12 @@ through a reference, a write in a loop and a write in a callee are all seen. A m
 value keeps its state and its payload. A payload itself is written by `*o = e`, `++*o`,
 `o->m = e` and `std::get<i>(v) = e`, which owe that it is held and keep the state and the
 other members. `std::expected<void, E>` is modeled. A
-variant's alternative is chosen by an index or by exactly one alternative's
-type; a payload of an optional or an expected given another integer type is converted as an
-initialization converts it, owing what that conversion owes. Refused: a repeated type,
+variant's alternative is chosen by index even for repeated types.
+Type-based selection requires exactly one match, including cv-qualifiers.
+The sum operation suites cover `emplace<I>` followed by a write through
+`get<I>`, a postcondition on the new state, and a read at a stale index.
+A payload of an optional or an expected given another integer type is converted as an
+initialization converts it, owing what that conversion owes. Refused: an ambiguous type,
 any other payload conversion, comparing floating or struct payloads, writing a payload inside
 a payload (`**o = 5`), writing one member where the member or the whole states a refinement,
 `swap` where the program declares its own for a payload, monadic operations, a pointer
@@ -6533,7 +6536,7 @@ mechanization record and M7 native refinement extend the kernel documentation
 without redefining the source language or its grammar.
 
 The verification semantics of 1.0.0 is `cppl-verification-9`, that of 1.1.0 is
-`cppl-verification-12` and that of 1.2.0 is `cppl-verification-16`. The compiler
+`cppl-verification-12` and that of 1.2.0 is `cppl-verification-17`. The compiler
 reads format 4 and rejects interfaces from builds with different verification
 semantics (`SPEC.md` TUBOUND-005, TUBOUND-013).
 
