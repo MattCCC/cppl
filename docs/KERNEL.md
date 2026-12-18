@@ -1881,6 +1881,15 @@ row as the tree search, or the end on a miss. `builder_lookups_at` uses
 the actual member paths in the checker. The tree side requires a live
 balanced receiver with the same rows.
 
+`NativeKernelOrderedTableTraversal.v` follows both comparison directions
+in the captured `find` loop and removes its local cursor on unwinding.
+`compared_builder` runs the captured comparator on both sides. The trees
+and maps may compare different keys on the way to the same answer.
+On normal return, the common row number selects the variable, expression
+or division membership given by `find_var`, `find_value` or `mem_div`.
+The expression relation uses coefficients. Each search can independently
+encounter a storage exception and both preserve their caller's memory.
+
 `tools/formal/audit/obligations.tsv` records each link as an obligation.
 `NativeKernelCheckRefinement.v` supplies the proof of `check_holds` to
 the four results of `NativeKernelSoundness.v`. The registry checks the
