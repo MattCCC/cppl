@@ -1680,6 +1680,34 @@ links; each is listed with what checks it.
    The operating system and hardware remain trusted as for every C++L binary;
    see [TRUST.md](TRUST.md#55-native-kernel-correspondence-m7).
 
+`NativeCxxPermutations.v` gives each argument its source position.
+`every_order` constructs an evaluation for any permutation. Selecting
+an argument consumes it once, threads the current state into the next
+evaluation and restores its result at the original position. A throw
+stops evaluation immediately. `argument_orders` in
+`NativeCxxArgumentOrder.v` allows allocation and exceptions when the
+arguments preserve the caller's store and meet their contracts at each
+possible allocation counter. The negative example `reordered_write`
+shows a write that changes the result of a later read.
+
+`NativeKernelEntryOrder.v` finds the two calls in the initializers of
+the public check's guards. They pass five arguments to
+`validate_proposition` and seven to `check_under`. Evaluating these
+arguments in any order gives the same outcome, including the final
+state, for every environment and interpreter depth.
+
+`NativeKernelCallSites.v` enumerates direct calls with at least two
+explicit arguments in the resolved function bodies outside the heap
+interpreter. The enumeration includes lambda bodies and local
+initializers. It excludes member dispatch, default arguments and
+constructor initializer lists. `split_body` in `NativeKernelSparseCalls.v`
+partitions the occurrences without dropping or duplicating one.
+`read_call_order` gives equality of outcomes for the first group.
+`single_call_returns` gives equivalence of normal returns for the
+second group, where at most one argument can have an effect. If a
+name cannot be resolved, an exception can precede that failure in
+one order. Neither order can return normally in that case.
+
 The buffer relation in `NativeKernelFrameBufferSteps.v` pairs a concrete
 allocation and its live elements with a checker vector and a capacity bound.
 The empty, size, reserve, push by copy or move, pop and clear proofs relate
