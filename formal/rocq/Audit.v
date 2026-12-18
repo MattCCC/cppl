@@ -4955,3 +4955,12 @@ Print Assumptions NativeCxxOperandMoves.accepts_element_moves.
 Print Assumptions NativeCxxOperandMoves.rejects_other_element.
 Print Assumptions NativeCxxOperandMoves.rejects_index_past_end.
 Print Assumptions NativeCxxOperandMoves.rejects_reallocated_source.
+From CppL Require NativeKernelPrimitiveSelect.
+Print Assumptions NativeKernelPrimitiveSelect.boolean_decided.
+Print Assumptions NativeKernelPrimitiveSelect.select_lit.
+Print Assumptions NativeKernelPrimitiveSelect.select_general.
+Print Assumptions NativeKernelPrimitiveSelect.select_other.
+Print Assumptions NativeKernelPrimitiveSelect.inverted_op.
+Print Assumptions NativeKernelPrimitiveSelect.select_unchanged.
+Print Assumptions NativeKernelPrimitiveSelect.select_prim.
+Print Assumptions NativeKernelPrimitiveSelect.primitive_select.
