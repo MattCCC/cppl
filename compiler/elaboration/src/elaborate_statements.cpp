@@ -507,7 +507,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     return std::nullopt;
                 }
 
-                record_states(statement, subject->type, decomposed, subject_states);
+                record_states(statement, subject->type, decomposed, value_names, subject_states);
                 if (const auto* product = std::get_if<decomposition::ProductDecomposition>(&decomposed)) {
                     if (!product_arm(statement, *product, engine)) {
                         return std::nullopt;
@@ -700,6 +700,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     record.induction = true;
                     record.states.push_back({"zero", {}, false});
                     record.states.push_back({"successor", {"pred"}, false});
+                    suggest_binders(record, value_names);
                     subject_states->push_back(std::move(record));
                 }
 

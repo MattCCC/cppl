@@ -550,6 +550,83 @@ CPPL_TEST(a_split_missing_arms_is_offered_them_and_taking_the_fix_makes_it_exhau
     }
 }
 
+// SPEC: INDUCT-003, INDUCT-005
+CPPL_TEST(induction_completion_and_fix_skip_taken_predecessor_names) {
+    Server server;
+    std::vector<Diagnostic> published;
+    server.set_diagnostic_publisher(
+        [&published](const std::string&, std::vector<Diagnostic> diagnostics) { published = std::move(diagnostics); });
+    TextDocumentItem item;
+    item.uri = "file:///induction.cpp";
+    item.text = "proof same(unsigned pred, unsigned pred1)\n"
+                "    proves (pred == pred)\n"
+                "{\n"
+                "    induction pred {\n"
+                "        zero => { refl; }\n"
+                "    }\n"
+                "}\n";
+    item.version = 1;
+    server.text_document_did_open(item);
+    CPPL_CHECK(mentions(published, "non-exhaustive induction"));
+    const auto completion = server.text_document_completion({item.uri}, {5, 4});
+    CPPL_CHECK_EQ(completion.items.size(), std::size_t{1});
+    CPPL_CHECK(completion.items.front().insertText.starts_with("successor(pred2) => {"));
+    const auto hover = server.text_document_hover({item.uri}, {5, 4});
+    CPPL_CHECK(hover.has_value());
+    CPPL_CHECK(hover->contents.find("successor(pred2)") != std::string::npos);
+    const auto actions = server.text_document_code_actions(code_actions_at(item.uri, {{3, 4}, {3, 4}}, {"quickfix"}));
+    CPPL_CHECK_EQ(actions.size(), std::size_t{1});
+    CPPL_CHECK_EQ(actions.front().edits.size(), std::size_t{1});
+    const std::string fixed = applied(item.text, actions.front().edits.front());
+    CPPL_CHECK(fixed.find("successor(pred2) => {") != std::string::npos);
+    server.text_document_did_change({item.uri, 2}, {TextDocumentContentChangeEvent{std::nullopt, fixed}});
+    CPPL_CHECK(!mentions(published, "duplicates an enclosing"));
+    CPPL_CHECK(mentions(published, "leaves a goal open"));
+
+    // The suggestion must never relax the check on a name the author writes.
+    std::string duplicate = fixed;
+    duplicate.replace(duplicate.find("pred2"), 5, "pred");
+    server.text_document_did_change({item.uri, 3}, {TextDocumentContentChangeEvent{std::nullopt, duplicate}});
+    CPPL_CHECK(mentions(published, "induction binder 'pred' duplicates an enclosing value name"));
+}
+
+// SPEC: CASE-006, CASE-017, CASE-018
+CPPL_TEST(a_nested_path_fix_avoids_the_parameter_and_the_outer_binder) {
+    Server server;
+    std::vector<Diagnostic> published;
+    server.set_diagnostic_publisher(
+        [&published](const std::string&, std::vector<Diagnostic> diagnostics) { published = std::move(diagnostics); });
+    TextDocumentItem item;
+    item.uri = "file:///nested.cpp";
+    item.text = "enum class Mode : unsigned { idle };\n"
+                "verified Mode nested(Mode value, Mode m)\n"
+                "    ensures (result == m)\n"
+                "{\n"
+                "    cases value {\n"
+                "        Mode::idle => {\n"
+                "        }\n"
+                "\n"
+                "        unnamed(value1) => {\n"
+                "            cases m {\n"
+                "                Mode::idle => {\n"
+                "                }\n"
+                "            }\n"
+                "        }\n"
+                "    }\n"
+                "    return m;\n"
+                "}\n";
+    item.version = 1;
+    server.text_document_did_open(item);
+    CPPL_CHECK(mentions(published, "non-exhaustive cases"));
+    const auto actions = server.text_document_code_actions(code_actions_at(item.uri, {{9, 12}, {9, 17}}, {"quickfix"}));
+    CPPL_CHECK_EQ(actions.size(), std::size_t{1});
+    CPPL_CHECK_EQ(actions.front().edits.size(), std::size_t{1});
+    const std::string fixed = applied(item.text, actions.front().edits.front());
+    CPPL_CHECK(fixed.find("unnamed(value2) => {") != std::string::npos);
+    server.text_document_did_change({item.uri, 2}, {TextDocumentContentChangeEvent{std::nullopt, fixed}});
+    CPPL_CHECK(published.empty());
+}
+
 CPPL_TEST(an_arm_written_with_an_alias_is_not_offered_again) {
     // `One::alias` names the state `One::one`: only the residual is missing,
     // and adding `One::one` would be refused as a duplicate case.

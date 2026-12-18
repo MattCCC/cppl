@@ -674,6 +674,34 @@ CPPL_TEST(a_split_the_compiler_did_not_finish_matching_has_no_coverage) {
     }
 }
 
+// SPEC: CASE-006
+CPPL_TEST(proof_binder_suggestions_respect_the_whole_arm_and_enclosing_values) {
+    diagnostics::Engine engine;
+    const auto outcome = compile_as("/virtual/nested.cpp",
+                                    "enum class Mode : unsigned { idle };\n"
+                                    "struct Pair { Mode value; unsigned value1; };\n"
+                                    "proof nested(Pair p, unsigned value) proves (value == value) {\n"
+                                    "    decompose p {\n"
+                                    "        components(value2, value1) => {\n"
+                                    "            cases value2 {\n"
+                                    "                Mode::idle => { refl; }\n"
+                                    "                unnamed(value3) => { refl; }\n"
+                                    "            }\n"
+                                    "        }\n"
+                                    "    }\n"
+                                    "}\n",
+                                    engine, {"-std=c++20"});
+    CPPL_CHECK(!engine.has_errors());
+    const auto* product = record_on(outcome, 4);
+    const auto* sum = record_on(outcome, 6);
+    CPPL_CHECK(product != nullptr);
+    CPPL_CHECK_EQ(product->states.size(), std::size_t{1});
+    CPPL_CHECK(sum != nullptr);
+    CPPL_CHECK_EQ(sum->states.size(), std::size_t{2});
+    CPPL_CHECK_EQ(product->states.front().binders, (std::vector<std::string>{"value2", "value1"}));
+    CPPL_CHECK_EQ(sum->states.back().binders, std::vector<std::string>{"value3"});
+}
+
 // SPEC: INDUCT-005
 CPPL_TEST(an_induction_with_one_arm_records_the_case_it_lacks) {
     diagnostics::Engine engine;

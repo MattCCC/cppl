@@ -34,10 +34,12 @@ bool is_decomposition(const frontend::ProofStatement& statement) {
 }
 
 // Whether the statement's text, keyword through closing brace, overlaps the
-// bytes [from, to].
+// bytes [from, to). An empty selection asks about the byte at the cursor.
 bool overlaps(const frontend::ProofStatement& statement, std::size_t from, std::size_t to) {
     const source::ByteSpan& span = statement.span;
-    return span.length != 0 && span.offset <= to && from <= span.end();
+    if (from == to)
+        return span.offset <= from && from < span.end();
+    return from < to && span.length != 0 && span.offset < to && from < span.end();
 }
 
 // The innermost decomposition statement `wanted` accepts, searching the
@@ -98,10 +100,7 @@ const elaboration::SubjectStates* record_for(const std::vector<elaboration::Subj
     return match == recorded.end() ? nullptr : &*match;
 }
 
-// A state's label with the provider's binder names, as an arm writes it.
-//
-// The binder list is the provider's own, so the inserted arm already has the
-// right number of binders for the payload the state carries.
+// The compiler suggests binder names in the scope of this particular arm.
 std::string arm_header(const elaboration::SubjectStates::State& state) {
     std::string text = state.label;
     if (!state.binders.empty()) {
@@ -261,7 +260,8 @@ std::optional<Hover> case_site_hover(const CaseSite& site) {
         // The principle's premises, as SPEC.md INDUCT-003 states them; which
         // of them a proof names is the proof's business.
         text += "Induction, by " + states.provider +
-                ": `successor(pred)` supposes `pred` below the type's maximum and the claim at `pred`.\n\n";
+                ": the successor case assumes the claim at the predecessor and, for a bounded type, "
+                "that the predecessor is below the maximum.\n\n";
     } else {
         text += states.product ? "Product decomposition, from " : "Sum decomposition, from ";
         text += states.provider + ".\n\n";
@@ -272,17 +272,7 @@ std::optional<Hover> case_site_hover(const CaseSite& site) {
             site.statement->arms, [&](const frontend::ProofArm& arm) { return arm.spelling == state.label; });
         const bool written = arm != site.statement->arms.end();
         text += written ? "- [x] `" : "- [ ] `";
-        text += state.label;
-        if (!state.binders.empty()) {
-            text += "(";
-            for (std::size_t i = 0; i < state.binders.size(); ++i) {
-                if (i != 0) {
-                    text += ", ";
-                }
-                text += state.binders[i];
-            }
-            text += ")";
-        }
+        text += arm_header(state);
         text += "`";
         if (state.residual) {
             text += " — residual";

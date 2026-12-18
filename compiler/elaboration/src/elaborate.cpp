@@ -516,9 +516,10 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         }
 
         if (rejection.empty() && !abstract) {
-            ExpressionElaborator elaborator(
-                next_expression_id, request.cplusplus, candidate.contract != nullptr ? &claims : nullptr,
-                candidate.contract != nullptr ? &splits : nullptr, &engine, &result.subject_states);
+            ExpressionElaborator elaborator(next_expression_id, request.cplusplus,
+                                            candidate.contract != nullptr ? &claims : nullptr,
+                                            candidate.contract != nullptr ? &splits : nullptr, &engine,
+                                            &result.subject_states, converted.parameters);
             elaborator.prune_exceptional(
                 [&](const std::string& usr) { return shown(usr, request.unit.functions, throwing); });
             std::optional<vir::Expr> body = elaborator.convert(*function->returned_value);
