@@ -47,7 +47,11 @@ done
 
 "$compiler" -std=c++20 -fsyntax-only "$root/tests/fixtures/induction.cpp"
 "$compiler" -std=c++20 -fsyntax-only "$root/tests/fixtures/verified_calls.cpp"
-for origin in "automatic induction" "contract-only reasoning" "callee contract linkage"; do
+laws="$root/tests/fixtures/law_exchange"
+"$compiler" -std=c++23 -c "$laws/relative.cpp" -o "$work/relative.o" "--cppl-emit-interface=$work/laws.cppli"
+"$compiler" -std=c++23 -c "$laws/relative_trusting.cpp" -o "$work/user.o" "--cppl-import-interface=$work/laws.cppli"
+grep -q '^RELATIVE ' "$work"/records/*/*.expected
+for origin in "recorded law admission" "automatic induction" "contract-only reasoning" "callee contract linkage"; do
     grep -Fq "$origin" "$work"/records/*/*.evidence || { echo "missing auxiliary judgment: $origin" >&2; exit 1; }
 done
 unset CPPL_REPLAY_CAPTURE_DIR

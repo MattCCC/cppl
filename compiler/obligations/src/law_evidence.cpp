@@ -1,5 +1,6 @@
 #include "law_evidence.hpp"
 
+#include "cppl/artifact/evidence.hpp"
 #include "cppl/artifact/interface.hpp"
 #include "cppl/artifact/portable.hpp"
 #include "cppl/kernel/check.hpp"
@@ -9,6 +10,7 @@
 #include "cppl/obligations/generate.hpp"
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/replay_observation.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
@@ -43,7 +45,13 @@ struct RecordedCandidate {
 // laws of this unit stating the same.
 std::optional<RecordedLaw> rest_here(const std::vector<const Obligation*>& trusted, const Obligation& law,
                                      artifact::PortableEvidence evidence, std::string& unstated) {
-    std::vector<const Obligation*> own;
+    if (!law.law) {
+        return std::nullopt;
+    }
+    RecordedLaw recorded;
+    recorded.law = *law.law;
+    std::vector<vir::LawId> own;
+    std::map<vir::LawId, TrustedPremise> premises;
     own.reserve(evidence.premises.size());
     for (const artifact::EvidencePremise& premise : evidence.premises) {
         const Obligation* same = nullptr;
@@ -52,29 +60,21 @@ std::optional<RecordedLaw> rest_here(const std::vector<const Obligation*>& trust
                 same = candidate;
             }
         }
-        if (same == nullptr) {
+        if (same == nullptr || !same->law) {
             unstated = premise.name;
             return std::nullopt;
         }
-        own.push_back(same);
+        own.push_back(*same->law);
+        // Keep the original argument order for the proof, with one entry
+        // per local declaration in the reported premise list.
+        premises.emplace(*same->law,
+                         TrustedPremise{*same->law, same->subject, same->id, same->range.begin, same->goal, true});
     }
-
-    // Each once and in declaration order, as every other claim's are.
-    std::map<vir::LawId, TrustedPremise> premises;
-    for (const Obligation* premise : own) {
-        premises.emplace(*premise->law, TrustedPremise{*premise->law, premise->subject, premise->id,
-                                                       premise->range.begin, premise->goal, true});
-    }
-    RecordedLaw recorded;
-    recorded.law = *law.law;
     for (auto& [identity, premise] : premises) {
         recorded.assumptions.push_back(std::move(premise));
     }
     recorded.term = std::move(evidence.proof);
-    const auto identity_of = [](const Obligation* premise) {
-        return *premise->law;
-    };
-    if (std::ranges::equal(own, recorded.assumptions, {}, identity_of, &TrustedPremise::law)) {
+    if (std::ranges::equal(own, recorded.assumptions, {}, {}, &TrustedPremise::law)) {
         return recorded;
     }
 
@@ -84,8 +84,11 @@ std::optional<RecordedLaw> rest_here(const std::vector<const Obligation*>& trust
     for (const artifact::EvidencePremise& premise : std::views::reverse(evidence.premises)) {
         current = kernel::Proposition::implication(premise.proposition, std::move(current));
     }
-    for (const Obligation* premise : own) {
-        const auto found = std::ranges::find(recorded.assumptions, *premise->law, &TrustedPremise::law);
+    for (const vir::LawId id : own) {
+        const auto found = std::ranges::find(recorded.assumptions, id, &TrustedPremise::law);
+        if (found == recorded.assumptions.end()) {
+            return std::nullopt;
+        }
         const auto inner = static_cast<std::uint32_t>(std::distance(found, recorded.assumptions.end()) - 1);
         kernel::Proposition conclusion = *std::get<kernel::Implies>(current.node).conclusion;
         recorded.term =
@@ -205,9 +208,12 @@ void take_recorded_laws(const vir::Module& module, const Imports& imports, const
                                    "', which this unit does not state as it was assumed there (SPEC.md TRUSTED-002)");
                 continue;
             }
-            if (!kernel::check(program.context, relative_to(recorded->assumptions, law.goal), recorded->term,
-                               kernel::CoreLimits{})
-                     .has_value()) {
+            const auto goal = relative_to(recorded->assumptions, law.goal);
+            const bool accepted =
+                kernel::check(program.context, goal, recorded->term, kernel::CoreLimits{}).has_value();
+            observe_auxiliary_check(program, "recorded law admission", program.context, goal, recorded->term,
+                                    law.range.begin, accepted);
+            if (!accepted) {
                 continue;
             }
             recorded->source = "evidence recorded in '" + origin + "'";
@@ -224,6 +230,9 @@ void take_recorded_laws(const vir::Module& module, const Imports& imports, const
 LawStanding establish_law(const Obligation& stated, const vir::Proof& by, const vir::Module& module,
                           const std::vector<const vir::Proof*>& pending, const Program& program,
                           const CaseAutomation& automation, EstablishedLaws& laws) {
+    if (!stated.law) {
+        return LawStanding::Unproven;
+    }
     const vir::LawId law = *stated.law;
     if (laws.contains(law)) {
         return LawStanding::Established;
