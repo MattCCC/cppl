@@ -24,7 +24,8 @@ the only assurance for production code (`README.md`, "Status").
 ### Language and proof system
 - Domain tokens keep their spelling across macros, including a macro
   that consumes a token while choosing another argument (CXXTYPE-008).
-  Protection follows Clang's trigraph mode. Verification refuses file
+  Protection follows Clang's trigraph mode and preserves literal header
+  names in directives and header queries. Verification refuses file
   remappings that could make the proof refer to different source bytes.
 - Both operands of a comma in a specification must be defined. A discarded
   division by zero can no longer make an unconditional claim pass.
@@ -867,6 +868,21 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   slice with the resource checker. Every other definition stays refused as not modeled.
 
 ### Tools
+
+- The installed `CpplVerification.cmake` module schedules local Ninja builds
+  of verified translation units. It tracks headers and transitive interface
+  imports, shares proof search across units and checks the bindings at link time.
+- Trust reports connect claims to checked evidence by SHA-256 digest.
+  JSON also records the unit, VIR IDs and reachable definitions. Possible
+  external calls, dynamic dispatch, Objective-C messages and assembly are
+  listed as `UNVERIFIED` with the scope and completeness of the scan.
+- CLI JSON and editor diagnostics carry typed binders, assumptions, the
+  source goal and the trusted laws offered with rejected evidence. They
+  distinguish a missing search from one that found no witness and record
+  when a counterexample needs sets and maps to contain no other keys.
+- `cppl-lsp` retires pending diagnostics when a document changes or closes,
+  even on reopening identical text. Clients requesting diagnostic versions
+  receive the version of the compiled document.
 
 - `--cppl-proof-cache-memory=<bytes>` reuses search results across translation
   units in one command without a cache directory. For a persistent directory,
