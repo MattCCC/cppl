@@ -1434,14 +1434,26 @@ producers are not established by differential tests or a manifest.
 | C++ `constexpr` interoperability         | `IMPLEMENTED` |
 | C++ exceptions model                     | `PARTIAL`     |
 | C++ RTTI model                           | `SPECIFIED`   |
-| C++ ABI preservation                     | `SPECIFIED`   |
+| C++ ABI preservation                     | `IMPLEMENTED` |
 | libc++ interoperability                  | `SPECIFIED`   |
 | Existing native library interoperability | `SPECIFIED`   |
-| C interoperability                       | `SPECIFIED`   |
+| C interoperability                       | `IMPLEMENTED` |
 | Objective-C++ interoperability           | `PROTOTYPE`   |
 | JNI interoperability                     | `SPECIFIED`   |
 | N-API interoperability                   | `SPECIFIED`   |
 | WASM target compatibility                | `SPECIFIED`   |
+
+For supported declarations, refinement indices, proof arguments and
+contracts leave the native signature and object layout unchanged.
+The driver compares exported verified definitions with a second
+Clang parse of the erased bytes before publishing their contracts.
+`unit_abi_snapshot_test` distinguishes layouts behind direct pointers
+and references even with the same size, alignment and symbol. C clients
+link to C-linkage definitions using ordinary declarations and erased
+headers in `e2e_abi_equivalence` and `e2e_erased_headers`. An external
+declaration alone supplies no verified contract (ABI-001 to ABI-005,
+TCB-ABI-001). The tested targets and execution coverage are recorded
+under [Proof erasure](#proof-erasure-status).
 
 Source mapping follows Clang's presumed file and line. The lexer decodes
 the preprocessor's byte escapes once and the analysis projection restores
@@ -4137,8 +4149,8 @@ for them yet.
 | Ghost erasure model              | `IMPLEMENTED` |
 | Dependent argument erasure       | `IMPLEMENTED` |
 | Erasure implementation           | `IMPLEMENTED` |
-| Runtime-equivalence tests        | `PARTIAL`     |
-| ABI-equivalence tests            | `PARTIAL`     |
+| Runtime-equivalence tests        | `IMPLEMENTED` |
+| ABI-equivalence tests            | `IMPLEMENTED` |
 | Formal erasure correctness proof | `NOT STARTED` |
 | Erased shared headers            | `IMPLEMENTED` |
 
@@ -4231,8 +4243,16 @@ identical assembly at `-O0` and `-O2` in `c++17`, `c++20` and `c++23`
 (`tests/e2e/erasure_equivalence.sh`). ABI equivalence is tested the same way for
 a library whose interface uses refinements and contracts, and by linking an
 ordinary C++ client, compiled by Clang alone, against it
-(`tests/e2e/abi_equivalence.sh`). Both are `PARTIAL`: they cover the constructs
-this implementation accepts, on the host's ABI. Units that use one another's
+(`tests/e2e/abi_equivalence.sh`). The runtime comparisons cover the
+supported constructs on the host. A separate native client exercises 256
+refined inputs, aligned returns, a callback and C linkage at both
+optimization levels, with Microsoft x64 and the platform calling convention
+on Linux x86-64. The assembly comparison for `abi_targets.cpp` also covers
+Linux x86-64 and AArch64, Windows x64, and macOS x86-64 and arm64 in all
+three standards. Cross-compilation supplies code comparisons only.
+Platform runtime coverage remains a separate release criterion.
+
+Units that use one another's
 contracts through verification interfaces compile to exactly the code of their
 erasures written by hand, and each links with the other's plain C++
 (`tests/e2e/cross_tu.sh`): an interface is never compiled and reaches no object.

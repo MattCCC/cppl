@@ -254,6 +254,18 @@ class AbiSnapshot {
             if (target.kind == CXType_Invalid)
                 return false;
             const auto declaration = clang_getTypeDeclaration(target);
+            // SPEC: ABI-001, ERASE-010. A direct reference or pointer to a
+            // complete object exposes the layout used by the caller and
+            // callee. Two records can swap fields without changing size,
+            // alignment or mangling. Follow this one edge only. The layout
+            // walk handles inline subobjects, and recursive links keep
+            // their ordinary pointer description. A forward declaration
+            // remains an opaque handle on both sides.
+            if (depth == 0 && canonical.kind != CXType_MemberPointer &&
+                (target.kind == CXType_Record || target.kind == CXType_Enum) &&
+                !clang_Cursor_isNull(clang_getCursorDefinition(declaration))) {
+                return field("complete-referent") && type(target, depth + 1);
+            }
             return field(std::to_string(static_cast<unsigned>(target.kind))) && field(spelling_of(target)) &&
                    field(std::to_string(clang_isConstQualifiedType(target))) &&
                    field(std::to_string(clang_isVolatileQualifiedType(target))) &&

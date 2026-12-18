@@ -83,4 +83,36 @@ for standard in c++17 c++20 c++23; do
     done
 done
 
+# SPEC: ABI-001, ABI-002, ERASE-010, ERASE-011, ERASEMATRIX-003.
+# No target headers or libraries are needed. Compare the actual code
+# produced for each ABI, including the target width of unsigned long,
+# the aligned return object, C linkage and an indirect call. Execute
+# the independent client only on the current host.
+targets=(x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-pc-windows-msvc
+         arm64-apple-macosx11.0.0 x86_64-apple-macosx11.0.0)
+for standard in c++17 c++20 c++23; do
+    for level in -O0 -O2; do
+        base="$run/native-$standard$level"
+        "$CLANG" "-std=$standard" "$level" -c "$FIXTURES/abi_target_client.cpp" -o "$base.client.o"
+        "$CPPL" "-std=$standard" "$level" -c "$FIXTURES/abi_targets.cpp" -o "$base.checked.o"
+        "$CLANG" "-std=$standard" "$level" -c "$FIXTURES/abi_targets.reference.cpp" -o "$base.reference.o"
+        for variant in checked reference; do
+            "$CLANG" "$base.client.o" "$base.$variant.o" -o "$base.$variant"
+            "$base.$variant"
+        done
+
+        for target in "${targets[@]}"; do
+            cross="$run/$target-$standard$level"
+            flags=("-std=$standard" "$level" "--target=$target" -nostdinc++)
+            assembly "$cross.checked" "$CPPL" "${flags[@]}" "$FIXTURES/abi_targets.cpp" \
+                --cppl-trust-report > "$cross.report"
+            grep -Eq '^Function contracts proven: +4$' "$cross.report"
+            grep -Eq '^Laws proven: +1$' "$cross.report"
+            grep -Eq '^Unresolved obligations: +0$' "$cross.report"
+            assembly "$cross.reference" "$CLANG" "${flags[@]}" "$FIXTURES/abi_targets.reference.cpp"
+            same_code "abi_targets ($target, $standard, $level)" "$cross.checked" "$cross.reference"
+        done
+    done
+done
+
 echo 'C++L verification metadata changes no mangled name, layout or calling convention in c++17, c++20 and c++23'

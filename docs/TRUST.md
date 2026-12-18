@@ -2114,6 +2114,14 @@ The final executable depends on ordinary compiler/toolchain correctness.
 
 **[TCB-ABI-001]** Where `SPEC.md` promises that verification metadata does not alter native ABI, the lowering and native interface emitted by C++L are runtime-TCB responsibilities.
 
+The snapshot follows a direct parameter or result pointer or reference
+to a complete record or enumeration. It compares field order and widths,
+inline subobjects, direct bases, enumerators and virtual declarations even
+when the symbol, size and alignment agree. It stops following object
+pointers inside the layout. An incomplete handle stays opaque. No layout
+observation supplies a lifetime or access capability. The comparison uses
+the existing libclang trust boundary (TCB-ABI-001, ABI-001).
+
 **[TCB-ABI-002]** Cross-language/foreign ABI assumptions MUST be explicit in compatibility/trust metadata where they affect verified behavior.
 
 For each verified function of external linkage this implementation also compares two observations of the ABI. The erased bytes are parsed once more by Clang without any C++L, for the same target, and the observed symbol, calling convention, parameter and result types, sizes, alignments, field and base offsets, virtual overrides and enumeration types (`clang/src/abi_snapshot.hpp`) must equal those of the analysed declaration. A difference or an unresolved layout refuses the compile. This detects a lowering that changed a declaration. Both observations come from the same Clang, so it is no proof that the native backend implements the ABI (TCB-ABI-001).

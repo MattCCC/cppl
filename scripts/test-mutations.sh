@@ -275,6 +275,13 @@ marker-quote-delimiter	compiler/source/src/location.cpp	if (character == '\\' ||
 marker-path-digit	compiler/source/src/location.cpp	{6, 3, 0}	{3, 0}	^unit_lexer_test$
 marker-no-trigraph	compiler/source/src/location.cpp	byte >= 127 || character == '?'	byte >= 127	^unit_lexer_test$
 marker-location	compiler/source/src/location.cpp	std::to_string(line) +	std::to_string(line + 1) +	^e2e_erasure_source_mapping$
+abi-referent-layout	clang/src/abi_snapshot.hpp	return field("complete-referent") && type(target, depth + 1);	return field("complete-referent");	^unit_abi_snapshot_test$
+abi-referent-enum	clang/src/abi_snapshot.hpp	target.kind == CXType_Record || target.kind == CXType_Enum	target.kind == CXType_Record	^unit_abi_snapshot_test$
+abi-referent-links	clang/src/abi_snapshot.hpp	depth == 0 && canonical.kind != CXType_MemberPointer	canonical.kind != CXType_MemberPointer	^unit_abi_snapshot_test$
+abi-referent-definition	clang/src/abi_snapshot.hpp	!clang_Cursor_isNull(clang_getCursorDefinition(declaration))) {	true) {	^unit_abi_snapshot_test$
+abi-referent-pointer	clang/src/abi_snapshot.hpp	depth == 0 && canonical.kind != CXType_MemberPointer	depth == 0 && canonical.kind != CXType_Pointer	^unit_abi_snapshot_test$
+abi-referent-lvalue	clang/src/abi_snapshot.hpp	depth == 0 && canonical.kind != CXType_MemberPointer	depth == 0 && canonical.kind != CXType_LValueReference	^unit_abi_snapshot_test$
+abi-referent-rvalue	clang/src/abi_snapshot.hpp	depth == 0 && canonical.kind != CXType_MemberPointer	depth == 0 && canonical.kind != CXType_RValueReference	^unit_abi_snapshot_test$
 header-erasure-unread-enclosed	compiler/erasure/src/header.cpp	if (written.tokens_on(line) != nullptr && !reading.lines.contains(line)) {	if (false && written.tokens_on(line) != nullptr && !reading.lines.contains(line)) {	^(unit_header_erasure_test|negative_erased_headers)$
 header-erasure-directive-kept	compiler/erasure/src/header.cpp	        if (written.directive(line)) {	        if (false && written.directive(line)) {	^(unit_header_erasure_test|e2e_erased_headers|negative_erased_headers)$
 header-erasure-unread-word	compiler/erasure/src/header.cpp	if (begins_construct(words[index]) || writes_domain(words, index)) {	if (false && (begins_construct(words[index]) || writes_domain(words, index))) {	^(unit_header_erasure_test|negative_erased_headers)$
