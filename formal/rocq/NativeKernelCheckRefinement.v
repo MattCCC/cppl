@@ -57,3 +57,18 @@ Theorem check_holds : forall refuse a b c d ds revision P e L M n,
   pure (kernel refuse entry_point [a; b; c; d]) M n (decided ds revision L P e) only_allocation.
 Proof. exact (check_decides type_of_ok describe_kind_holds check_under_holds). Qed.
 End Components.
+
+(* Supply the closed checker proof to the general result for calls through
+   the source entry point. The statements and non-vacuity witnesses live
+   separately in the obligation audit. *)
+Theorem source_refinement : native_kernel_refinement.
+Proof. exact (NativeKernelSoundness.kernel_refines check_holds). Qed.
+
+Theorem source_termination : native_kernel_terminates.
+Proof. exact (NativeKernelSoundness.kernel_terminates check_holds). Qed.
+
+Theorem source_soundness : native_kernel_soundness.
+Proof. exact (NativeKernelSoundness.kernel_sound check_holds). Qed.
+
+Theorem source_consistency : native_kernel_consistent.
+Proof. exact (NativeKernelSoundness.kernel_consistent check_holds). Qed.
