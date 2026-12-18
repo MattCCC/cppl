@@ -100,7 +100,7 @@ constexpr std::array kRules = {
          "The compiler reported an error that is not about an obligation, so claims may be missing.",
          "Fix the compiler errors first; until then the findings do not cover the whole unit."},
     Rule{"cppl.results.missing", Level::Error, Origin::Record, true,
-         "The compiler wrote no results for a unit.",
+         "The compiler wrote no results for a unit, or results its exit status contradicts.",
          "Run the 'cppl check' command the linter names on the file to see why."},
 
     // About the linter's own input.
