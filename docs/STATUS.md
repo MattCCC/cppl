@@ -5156,7 +5156,10 @@ another is not the library (`e2e_include_orders`, `negative_include_orders`). A
 length; `size()`, `length()` and `empty()` read it in a body and in a contract
 alike. Its elements are places of the storage it owns or views, and every
 subscript owes `i < size()`, proved by the kernel, where the
-element place is formed. `std::array` is its `N` element places, as `T[N]` is.
+element place is formed. A `std::array` has `N` element places. At zero extent
+the local holds an empty product. It can be copied and compared. Its
+initializer is evaluated and every subscript is refused (`e2e_containers`,
+`negative_containers`, `negative_sequence_boundaries`).
 Construction (default, a list, a count, a fill, a string literal, a copy, a
 move), `push_back`, `pop_back`, `clear`, `reserve`, `append`, `+=` and
 assignment are trusted library summaries over the length, supposed at the call

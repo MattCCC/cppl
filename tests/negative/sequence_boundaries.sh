@@ -389,7 +389,7 @@ verified unsigned b_array_past()
 }
 
 CPP
-refused b_array_zero_index "local 'a' has type 'std::array<unsigned int, 0>', which is not modeled" <<'CPP'
+refused b_array_zero_index "a zero-extent std::array has no element" <<'CPP'
 verified unsigned b_array_zero_index()
     ensures (result == result)
 {
@@ -398,9 +398,9 @@ verified unsigned b_array_zero_index()
 }
 
 CPP
-refused b_array_zero_empty "local 'a' has type 'std::array<unsigned int, 0>', which is not modeled" <<'CPP'
+refused b_array_zero_empty "does not satisfy its contract" <<'CPP'
 verified unsigned b_array_zero_empty()
-    ensures (result == 1u)
+    ensures (result == 0u)
 {
     std::array<unsigned, 0> a{};
     return a.empty() ? 1u : 0u;

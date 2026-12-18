@@ -286,7 +286,7 @@ Expr comparison_value(const ProductComparison& comparison, CXCursor cursor, cons
             cursor, named + "the other is of type '" +
                         take(clang_getTypeSpelling(object_type(clang_getCursorType(comparison.right)))) + "'");
     }
-    if (!compared_by_component(type) || !aggregates::structural(type) || type.projections.empty()) {
+    if (!compared_by_component(type) || !aggregates::structural(type)) {
         return unsupported_expression(cursor, named + (type.representation.rejection.empty()
                                                            ? std::string("it has no component this body follows")
                                                            : type.representation.rejection));
@@ -309,6 +309,9 @@ Expr comparison_value(const ProductComparison& comparison, CXCursor cursor, cons
                                                       "something where it is evaluated; name its value in a local, or "
                                                       "compare each component on its own");
     }
+    // No elements compare unequal. Both operands must still be settled.
+    if (type.representation.kind == K::StdArray && type.projections.empty())
+        return boolean_literal(comparison.equality, cursor);
     made.compare(left, right, type, object, 0);
     if (made.refusal.has_value()) {
         return unsupported_expression(cursor, named + *made.refusal);
