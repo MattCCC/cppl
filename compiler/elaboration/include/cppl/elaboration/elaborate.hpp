@@ -65,8 +65,18 @@ struct SubjectStates {
         // The state completing the partition, which the engine derives by
         // negating the others rather than the provider supplying it.
         bool residual = false;
+        // An arm or an omission of this statement denotes this state, as the
+        // engine matched it: by the state its label resolves to, so an arm
+        // spelled with an alias of the label covers it. Meaningful only when
+        // `coverage_known`.
+        bool covered = false;
     };
     std::vector<State> states;
+    // The engine matched every arm of the statement to a state and reached its
+    // exhaustiveness check, so `covered` says which states have no arm. False
+    // when elaboration stopped before that point, and for a product or an
+    // `induction` left to automation, which have no such check.
+    bool coverage_known = false;
 };
 
 // A name a proof statement uses, as elaboration resolved it: `exact p;`,
