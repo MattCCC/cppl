@@ -11,7 +11,9 @@ Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 
-Definition event := (nat * nat)%type.
+(* Some gap is a buffer request with that many spare slots. None
+   selects the source platform's policy for an element's own copy. *)
+Definition event := (nat * option nat)%type.
 Definition schedule := nat -> event.
 
 (* Operations which do not ask for storage leave their allocator entry
@@ -21,8 +23,12 @@ Definition scheduled (E : platform) (f : schedule) : platform :=
      row_size := row_size E; row_alignment := row_alignment E;
      shared_size := shared_size E; shared_alignment := shared_alignment E;
      max_size := max_size E; text_limit := text_limit E; inline_text := inline_text E;
-     spare := fun op => Z.of_nat (snd (f op));
-     NativeCxxPlatform.grown := fun _ z => z; buffer := fun _ => true;
+     spare := fun op => match snd (f op) with
+       | Some gap => Z.of_nat gap | None => spare E (fst (f op)) end;
+     NativeCxxPlatform.grown := fun op z => match snd (f op) with
+       | Some _ => z | None => NativeCxxPlatform.grown E (fst (f op)) z end;
+     buffer := fun op => match snd (f op) with
+       | Some _ => true | None => buffer E (fst (f op)) end;
      refuses := fun op => refuses E (fst (f op)); turn := turn E;
      object_positive := object_positive E; object_aligned := object_aligned E;
      object_multiple := object_multiple E; object_bounded := object_bounded E;
@@ -31,7 +37,7 @@ Definition scheduled (E : platform) (f : schedule) : platform :=
      max_size_bytes := max_size_bytes E; max_size_distance := max_size_distance E;
      max_size_largest := max_size_largest E; text_limit_bytes := text_limit_bytes E;
      inline_text_fits := inline_text_fits E;
-     spare_natural := fun op => Nat2Z.is_nonneg _ |}.
+     spare_natural := fun op => ltac:(cbv beta; destruct (snd (f op)); [apply Nat2Z.is_nonneg|apply spare_natural]) |}.
 
 Fixpoint covers (f : schedule) (m : nat) (events : list event) : Prop :=
   match events with
@@ -40,11 +46,11 @@ Fixpoint covers (f : schedule) (m : nat) (events : list event) : Prop :=
   end.
 
 Definition replay (m : nat) (events : list event) : schedule :=
-  fun op => nth (op - m) events (0, 0).
+  fun op => nth (op - m) events (0, None).
 
 Lemma replay_covers : forall m events, covers (replay m events) m events.
 Proof.
-  intros m events. assert (C : forall offset rest, (forall j, replay m events (offset + j) = nth j rest (0, 0)) ->
+  intros m events. assert (C : forall offset rest, (forall j, replay m events (offset + j) = nth j rest (0, None)) ->
      covers (replay m events) offset rest).
   { intros offset rest. revert offset. induction rest as [|e es IH]; intros offset H; [exact I|].
     split.
@@ -65,7 +71,7 @@ Proof.
 Qed.
 
 Lemma scheduled_request : forall E f m i t n cap k,
-  f m = (i, cap - n) ->
+  f m = (i, Some (cap - n)) ->
   serve (scheduled E f) m 0 [Reserve t n (Z.of_nat k)] =
   serve (frame_view E m i 0 n cap) m 0 [Reserve t n (Z.of_nat k)].
 Proof.
@@ -150,7 +156,7 @@ Proof.
       destruct B' as [B' Rep'].
       eapply wp_mono; [exact (IH _ N p W (S m) Rest B' Rep')| |].
       * intros s u [Bs [es [Size [Time Run]]]]. split; [exact Bs|].
-        exists ((i, cap - length xs) :: es). split; [cbn; congruence|].
+        exists ((i, Some (cap - length xs)) :: es). split; [cbn; congruence|].
         split; [split; [lia|eapply earlier; [exact Time|lia]]|].
         intros f [F Tail]. apply wp_chain. unfold checker_reserve at 1.
         eapply reserve_method; [exact L|reflexivity|exact K|].
@@ -158,7 +164,7 @@ Proof.
         eapply wp_mono; [exact (Run f Tail)| |intros ? ? []].
         intros z w [T R]. split; [cbn [length]; lia|exact R].
       * intros s e [Bs [es [Size [Time Run]]]]. split; [exact Bs|].
-        exists ((i, cap - length xs) :: es). split; [cbn; lia|].
+        exists ((i, Some (cap - length xs)) :: es). split; [cbn; lia|].
         split; [split; [lia|eapply earlier; [exact Time|lia]]|].
         intros f [F Tail]. apply wp_chain. unfold checker_reserve at 1.
         eapply reserve_method; [exact L|reflexivity|exact K|].
@@ -169,7 +175,7 @@ Proof.
     + intros [N p] e [Win [Step [Same _]]]. cbn [next memory] in Win, Step, Same. subst N.
       destruct (reserve_matches_indexed E t m _ _ _ _ n p Len Bound Step Win) as [i [I A]].
       split; [eapply below_later; [exact B|exact (Nat.lt_le_incl _ _ Step)]|].
-      exists [(i, cap - length xs)]. split; [cbn; lia|]. split; [cbn [chronological next]; lia|].
+      exists [(i, Some (cap - length xs))]. split; [cbn; lia|]. split; [cbn [chronological next]; lia|].
       intros f [F _]. apply wp_chain. unfold checker_reserve at 1.
       eapply reserve_method; [exact L|reflexivity|exact K|].
       rewrite (scheduled_request _ _ _ _ _ _ _ _ F). specialize (A 0).
