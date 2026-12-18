@@ -3621,7 +3621,7 @@ The exact formal memory calculus is not yet frozen.
 | Division, remainder              | `IMPLEMENTED` |
 | Integral conversions             | `IMPLEMENTED` |
 | Shifts, bitwise operators        | `IMPLEMENTED` |
-| Checked arithmetic               | `PARTIAL`     |
+| Checked arithmetic               | `IMPLEMENTED` |
 | Checked arithmetic builtins      | `IMPLEMENTED` |
 | Wrapping arithmetic              | `IMPLEMENTED` |
 | Saturating arithmetic            | `SPECIFIED`   |
@@ -3857,6 +3857,13 @@ Only instantiated members contribute definitions (TEMPLATE-001, PURE-005).
 `e2e_wrapping` checks symbolic cancellation, signed wrap and the erased
 program against wider arithmetic. `negative_wrapping` refuses an ordinary
 signed sum without a range proof and rejects unsupported types.
+
+`<cppl/checked.hpp>` supplies `cppl::Checked<T>::add`, `sub` and `mul`.
+Each verified call returns the overflow flag and writes the residue to a
+`T&` even on overflow. Both results have contracts in terms of pure
+overloads. The arithmetic search can unfold the flag in a caller's
+premise and prove both cases with the existing kernel rules
+(`e2e_checked`, `negative_checked`, `unit_arithmetic_test`).
 
 Checked arithmetic builtins are `IMPLEMENTED` (RFC 0034, ARITH-015 to
 ARITH-017, `TRUST.md` TCB-EFFECT-008). The bridge checks Clang's declaration

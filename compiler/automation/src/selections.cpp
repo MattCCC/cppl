@@ -176,7 +176,7 @@ std::optional<Selection> selection_of_equality(const k::Eq& equality, std::span<
 
 } // namespace
 
-std::optional<k::Proposition> normalized_selection(const k::Context& context, const k::Eq& equality) {
+std::optional<k::Proposition> normalized_definition(const k::Context& context, const k::Eq& equality) {
     if (!applies_definition(equality.lhs) && !applies_definition(equality.rhs))
         return std::nullopt;
     auto lhs = k::normalize(context, equality.lhs);
@@ -185,7 +185,14 @@ std::optional<k::Proposition> normalized_selection(const k::Context& context, co
         return std::nullopt;
     auto exposed = k::Proposition::equality(equality.type, std::move(*lhs), std::move(*rhs));
     constexpr std::size_t max_nodes = 16384;
-    if (proposition_size(exposed, max_nodes) >= max_nodes || !concludes_with_selection(exposed))
+    if (proposition_size(exposed, max_nodes) >= max_nodes)
+        return std::nullopt;
+    return exposed;
+}
+
+std::optional<k::Proposition> normalized_selection(const k::Context& context, const k::Eq& equality) {
+    auto exposed = normalized_definition(context, equality);
+    if (!exposed || !concludes_with_selection(*exposed))
         return std::nullopt;
     return exposed;
 }

@@ -3173,6 +3173,30 @@ at the width of `T`. This works for signed types too. On an eight-bit byte
 `cppl::Wrapping<signed char>::mul(127, 2)` returns `-2`. An ordinary signed
 expression in a contract still needs a proof that its result fits.
 
+Use `Checked<T>` to observe overflow. Its `add`, `sub` and `mul` always
+write the residue to the third argument and return `true` exactly when
+the mathematical result is outside the range of `T`.
+
+```cpp
+#include <cppl/checked.hpp>
+
+verified int sum_or_zero(int a, int b)
+    ensures (result == 0 || result == a + b)
+{
+    int sum = 0;
+    if (cppl::Checked<int>::add(a, b, sum)) {
+        return 0;
+    }
+    return sum;
+}
+```
+
+In a clause, use the pure overloads in `<cppl/integer_operations.hpp>`
+with operands of the same type. `cppl::add_overflows(a, b)` is the flag
+and `cppl::wrap_add(a, b)` is the value written. Replace `add` with `sub`
+or `mul` for subtraction and multiplication. Calling the overloads keeps
+the clause free of writes and template instantiations (ERASE-019).
+
 ### 13.4. Standard containers and views
 
 Verified code may use `std::array`, `std::vector`, `std::string` and

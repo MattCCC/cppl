@@ -298,6 +298,9 @@ std::optional<k::ProofTerm> Prover::by_implied_or_selection(const k::Proposition
     if (auto selected = by_premise_selection(goal)) {
         return selected;
     }
+    if (auto exposed = by_overflow_premise(goal)) {
+        return exposed;
+    }
     // Then cases on a comparison a premise states as a value.
     const BooleanSearch search = boolean_search();
     // A failed attempt gives back what its cases spent of the budgets

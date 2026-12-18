@@ -578,6 +578,11 @@ Rules: `ARITH-005`, `ARITH-009`–`ARITH-011`, `ARITH-013`, `DEFINEDBEHAVIOR-004
 
 ### checked arithmetic builtins
 
+`e2e_checked` and `negative_checked` cover checked operations across a
+call, the overflow flag in both directions, a reused destination and
+the low bits on overflow. `unit_arithmetic_test` replays the proof at
+a different increment and with an inverted guard.
+
 `e2e_wrapping` and `negative_wrapping` check typed wrapping, unused and
 instantiated pure members, and refusal of signed overflow in a contract.
 `tests/property/integer_pairs.hpp` compares the program and its erasure

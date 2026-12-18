@@ -1065,6 +1065,8 @@ cppl_add_script_test(e2e_overflow_builtins e2e/overflow_builtins.sh)
 cppl_add_script_test(negative_overflow_builtins negative/overflow_builtins.sh)
 cppl_add_script_test(e2e_wrapping e2e/wrapping.sh)
 cppl_add_script_test(negative_wrapping negative/wrapping.sh)
+cppl_add_script_test(e2e_checked e2e/checked.sh)
+cppl_add_script_test(negative_checked negative/checked.sh)
 # A capability a precondition states only where its pointer is not null,
 # held on the routes a null test selects (SPEC.md VERIFIED-046).
 cppl_add_script_test(e2e_nullable_capabilities e2e/nullable_capabilities.sh)

@@ -306,6 +306,48 @@ const ScopeFound& Prover::scope() const {
     return scope_;
 }
 
+// SPEC: ARITH-015, EQ-007. A checked call may state its flag as an
+// equality with a pure test. Expose that test before taking cases, even
+// when C++ promoted both booleans. Nothing about the flag is assumed.
+std::optional<k::ProofTerm> Prover::by_overflow_premise(const k::Proposition& goal) {
+    constexpr std::size_t max_expansions = 8;
+    if (overflow_expansions_ >= max_expansions)
+        return std::nullopt;
+    const auto test = [](const k::Term& side) {
+        const k::Term* term = &side;
+        while (const auto* op = std::get_if<k::Prim>(&term->node)) {
+            if (k::is_representability(op->op))
+                return true;
+            if ((op->op != k::PrimOp::Not && op->op != k::PrimOp::Convert) || op->arguments.size() != 1)
+                return false;
+            term = &op->arguments.front();
+        }
+        return false;
+    };
+    const auto known = facts();
+    for (const auto& fact : *known) {
+        const auto* eq = std::get_if<k::Eq>(&fact.proposition.node);
+        if (!eq || !eq->type.is_integer())
+            continue;
+        auto exposed = normalized_definition(context_, *eq);
+        if (!exposed || std::ranges::contains(*known, *exposed, &k::ArithmeticFact::proposition))
+            continue;
+        const auto& normalized = std::get<k::Eq>(exposed->node);
+        if (!test(normalized.lhs) && !test(normalized.rhs))
+            continue;
+        ++overflow_expansions_;
+        auto body = under_premise(*exposed, [&] { return prove(goal); });
+        if (body) {
+            auto evidence = obligations::convert_equality(*eq, normalized, *fact.evidence);
+            return k::ProofTerm::implication_elimination(k::Proposition::implication(std::move(*exposed), goal),
+                                                         std::move(*body), std::move(evidence));
+        }
+        if (overflow_expansions_ >= max_expansions || refuter_.given_up())
+            break;
+    }
+    return std::nullopt;
+}
+
 // The premises in scope, restated at the leaf, each with its hypothesis,
 // and the conclusion of every implication among them whose premise is
 // available exactly as stated (scope.hpp): a postcondition relating a
