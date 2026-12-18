@@ -6,7 +6,7 @@ From CppL Require Import Syntax Semantics Typing FloatFacts IntFacts NativeExecu
   NativeKernelEvidence NativeKernelChecker NativeKernelUnder NativeKernelRefutes NativeKernelCheckUnder KernelEntry NativeObligations
   NativeKernelSoundness NativeKernelAcceptance NativeKernelFacts NativeKernelUndecodedRows
   NativeKernelFloatTypes NativeKernelFloatTerms NativeKernelPrimitive NativeKernelNormalization
-  NativeKernelLinearLevels NativeKernelLinearTruth NativeKernelLinearSystemMain.
+  NativeKernelLinear NativeKernelLinearMembers NativeKernelLinearLevels NativeKernelLinearTruth NativeKernelLinearSystemMain.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -27,18 +27,30 @@ Proof.
   intros r ->. exists None. split; [reflexivity | exact Logic.I].
 Qed.
 
-Section Components.
+(* Each of the premises of the generic checker and linear system
+   constructions has a closed instance for the parsed kernel. *)
+Theorem type_of_ok : type_of_refines.
+Proof. exact (type_of_holds float_literal_type_refines_proof float_primitive_type_refines_proof). Qed.
 
-Let type_of_ok : type_of_refines :=
-  type_of_holds float_literal_type_refines_proof float_primitive_type_refines_proof.
-Let normalizer : normalize_refines :=
-  NativeKernelNormalization.normalize_ok normalize_primitive_refines_proof normalize_float_primitive_refines_proof.
-Let arithmetic_system_ok : arithmetic_system_refines :=
-  arithmetic_system_holds type_of_ok normalizer
-    (fun ds L G refuse => value_at ds L G refuse type_of_ok normalizer)
-    (fun ds L G refuse => truth_at ds L G refuse (value_at ds L G refuse type_of_ok normalizer)).
-Let float_undecoded_ok : float_undecoded_refines := undecoded_from _ float_rows_undecoded.
-Let int_undecoded_ok : int_undecoded_refines := undecoded_from _ int_rows_undecoded.
+Theorem normalizer : normalize_refines.
+Proof.
+  exact (NativeKernelNormalization.normalize_ok
+    normalize_primitive_refines_proof normalize_float_primitive_refines_proof).
+Qed.
+
+Theorem values_at_all_levels : forall ds L G refuse r, value_at_level ds L G refuse r.
+Proof. intros ds L G refuse. exact (value_at ds L G refuse type_of_ok normalizer). Qed.
+
+Theorem truth_holds : forall ds L G, truth_refines ds L G.
+Proof. intros ds L G refuse. exact (truth_at ds L G refuse (values_at_all_levels ds L G refuse)). Qed.
+
+Theorem arithmetic_system_ok : arithmetic_system_refines.
+Proof. exact (arithmetic_system_holds type_of_ok normalizer values_at_all_levels truth_holds). Qed.
+
+Theorem float_undecoded_ok : float_undecoded_refines.
+Proof. exact (undecoded_from _ float_rows_undecoded). Qed.
+Theorem int_undecoded_ok : int_undecoded_refines.
+Proof. exact (undecoded_from _ int_rows_undecoded). Qed.
 
 Lemma check_under_holds : forall refuse, check_under_at refuse.
 Proof.
@@ -50,13 +62,8 @@ Qed.
 (* The run of check ends, has no undefined behaviour, leaves the caller's
    objects as they were, raises only storage failures, and returns a
    rejection or an Acceptance the model agrees with. *)
-Theorem check_holds : forall refuse a b c d ds revision P e L M n,
-  below n M -> context_fits ds -> fits_prop P -> fits_evid e -> limits_fit L ->
-  argument_is (State M n) (enc_context ds revision) a -> argument_is (State M n) (enc_prop P) b ->
-  argument_is (State M n) (enc_evid e) c -> argument_is (State M n) (enc_limits L) d ->
-  pure (kernel refuse entry_point [a; b; c; d]) M n (decided ds revision L P e) only_allocation.
+Theorem check_holds : check_refines.
 Proof. exact (check_decides type_of_ok describe_kind_holds check_under_holds). Qed.
-End Components.
 
 (* Supply the closed checker proof to the general result for calls through
    the source entry point. The statements and non-vacuity witnesses live

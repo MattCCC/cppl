@@ -84,7 +84,7 @@ theorem that proves it, or to `-` if there is none.
 | `Print Assumptions` | axioms, admitted proofs, unchecked recursion |
 | `unsafe.awk` | any command that disables a check of Rocq, whether or not a theorem depends on it |
 | `relations.awk` | a refinement premise that is unrecorded, not discharged by the named theorem, or discharged by itself |
-| `statements.lock` | a changed or removed statement among the theorems `Audit.v` names |
+| `statements.lock` | a changed or removed statement among the theorems in `Audit.v` and its `Audit*.v` imports |
 | `specification.lock` | a changed definition that a registered statement depends on |
 
 The default mode reports unresolved obligations. `--complete` also fails if an
