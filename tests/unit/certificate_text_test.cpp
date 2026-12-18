@@ -458,7 +458,19 @@ CPPL_TEST(EvidenceThatIsAnothersRefusedOrAssumedDischargesNothing) {
     Produced owes_nothing = owing_nothing();
     owes_nothing.document.kernel = other_kernel.document.kernel;
     CPPL_CHECK(refused_by(recheck(owes_nothing), "MEM-021"));
+    // Both inventories are empty. Matching lengths cannot restore
+    // a kernel context after rejection of the document itself.
+    const auto refused = artifact::recheck(owes_nothing.document);
+    CPPL_CHECK(refused.refused.has_value());
+    const auto text = artifact::write_evidence(owes_nothing.document);
+    const auto bound = artifact::certificate_evidence(text, owes_nothing.document, refused);
+    CPPL_CHECK(bound.context == nullptr);
+    CPPL_CHECK(bound.obligations.empty());
     owes_nothing.document.kernel = produced.document.kernel;
+    const auto accepted = artifact::recheck(owes_nothing.document);
+    CPPL_CHECK(
+        artifact::certificate_evidence(artifact::write_evidence(owes_nothing.document), owes_nothing.document, accepted)
+            .context == &accepted.context);
     CPPL_CHECK(recheck(owes_nothing).assurance == resource::Assurance::Checked);
 
     // An explicit assumption is checked against nothing and discharges nothing.
