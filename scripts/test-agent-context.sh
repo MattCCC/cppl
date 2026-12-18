@@ -22,6 +22,21 @@ else
 fi
 echo 'ok: context extraction, budget, path rejection and failure status'
 
+# Simulate a minimal checkout even on hosts with local accelerators.
+(
+    bin=$(mktemp -d)
+    trap 'rm -rf -- "$bin"' EXIT
+    for tool in bash dirname git mktemp rm cat awk grep wc paste; do
+        ln -s "$(type -P "$tool")" "$bin/$tool"
+    done
+    export PATH="$bin"
+    bash scripts/agent-tools.sh
+    context symbol TERMINATION-001 | grep '^docs/SPEC.md:' >/dev/null
+    context symbol 'cppl_missing_symbol_'"$$" | grep -Fx 'No literal matches.'
+    bash scripts/measure-agent-context.sh HEAD | grep -Fx 'Skipping optional graph benchmark'
+)
+echo 'ok: navigation, diagnostics and measurements without RTK or graph'
+
 # Advisory prompts. File names alone cannot determine review sufficiency.
 paths=$(git diff --name-only --no-renames HEAD --)
 paths+=$'\n'$(git ls-files --others --exclude-standard)

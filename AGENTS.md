@@ -40,16 +40,18 @@ soundness checks.
 Start feature work with `bash scripts/cppl-context feature NAME`. See
 [local tools](docs/agent/LOCAL_TOOLS.md) for rule, diff and test queries.
 
-Use code-review-graph MCP first for code exploration, callers, tests and impact.
+RTK and code-review-graph are optional local accelerators. Never require
+installation. Without them use git status, git diff, git grep and git ls-files.
+When available use graph MCP first for exploration, callers, tests and impact.
 If unavailable use `code-review-graph query file_summary PATH` or
 `code-review-graph query callers_of SYMBOL`. For semantic search use
 `HF_HUB_OFFLINE=1 code-review-graph search TERM` with cached embeddings.
 Check index freshness and verify working changes directly. For missing coverage
 prefer tracked paths with git grep or git ls-files, including new files explicitly.
-Use rtk for human-readable status, diff and grep. Keep raw machine inputs intact.
+If installed use rtk for human-readable output. Keep raw machine inputs intact.
 
 Diagnose locally with `bash scripts/agent-tools.sh` (jq and timeout).
-Configure Codex MCP server code-review-graph with the absolute CLI path as
+Optional Codex MCP setup for code-review-graph uses the absolute CLI path as
 command and ["serve"] as args. Restart the client after configuration changes.
 
 ## Agent shell commands
