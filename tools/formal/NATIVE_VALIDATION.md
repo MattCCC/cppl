@@ -41,6 +41,13 @@ States are enumerated exhaustively within the bounds given in the reference.
 Outside them they are sampled reproducibly: `CPPL_SEMANTICS_SEED` sets the seed
 and `CPPL_SEMANTICS_SAMPLES` the number of samples.
 
+`CPPL_SEMANTICS_JOBS` bounds concurrent work when compiling the
+reference, building and running probes and checking the Rocq comparison.
+The [CI settings](../../docs/CI.md#native-kernel-refinement-checks-m7)
+also describe how mutation runs share this limit. A failed compilation
+stops submission of new work once the queue observes the failure. The
+gate waits for the remaining compilers and skips linking that program.
+
 ### Coverage accounting
 
 `primitives.tsv` has one row for each probe, with its area, the clauses of the

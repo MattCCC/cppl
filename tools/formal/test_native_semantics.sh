@@ -27,7 +27,7 @@ if [[ $evidence != "$(bash "$root/tools/formal/native_tree.sh")" ]]; then
 fi
 work="$out/mutants"
 mkdir -p "$work"
-jobs=${CPPL_SEMANTICS_MUTANTS:-4}
+semantic_mutation_budget
 if [[ $mode != host ]]; then source "$root/tools/formal/rocq-env.sh"; fi
 
 # The ledger and the reference of one probe, so that nothing else can be what
@@ -77,8 +77,8 @@ native_mutant() {
     compare_probe "$dir" "$suite" || { echo "$id: the control disagrees" >&2; echo broken; return; }
     case $file in probes/* | kernel_probes/*) file="$dir/semantics/$file" ;; *) file="$dir/$file" ;; esac
     mutate "$id" "$file" "$5" "$6" || { echo broken; return; }
-    if ! CPPL_SEMANTICS_JOBS=2 semantic_driver "$dir" "$dir" "$dir/semantics" "$suite" > "$dir/build.log" 2>&1; then echo broken; return; fi
-    semantic_jobs=2 semantic_trace "$dir" "$suite" || { echo broken; return; }
+    if ! semantic_driver "$dir" "$dir" "$dir/semantics" "$suite" > "$dir/build.log" 2>&1; then echo broken; return; fi
+    semantic_trace "$dir" "$suite" || { echo broken; return; }
     if compare_probe "$dir" "$suite"; then echo survived
     elif grep -qE "semantic mismatch: .*$probe" "$dir/mismatch"; then echo found
     else echo broken; fi
@@ -99,8 +99,8 @@ formal_mutant() {
     local modules=(SemanticComparison "${title}Text" "${title}Program" "${rows[0]}")
     # The changed definition still has to build, and the parser and the
     # probes with it.
-    if ! CPPL_COQ_CACHE_DIR='' semantic_jobs=2 semantic_prove "$model" "module_${title}Program" "${modules[@]}" > "$dir/build.log" 2>&1 ||
-        ! CPPL_COQ_CACHE_DIR='' semantic_jobs=2 semantic_prove "$model" module_SemanticComparison "${modules[@]}" >> "$dir/build.log" 2>&1; then
+    if ! CPPL_COQ_CACHE_DIR='' semantic_prove "$model" "module_${title}Program" "${modules[@]}" > "$dir/build.log" 2>&1 ||
+        ! CPPL_COQ_CACHE_DIR='' semantic_prove "$model" module_SemanticComparison "${modules[@]}" >> "$dir/build.log" 2>&1; then
         echo broken
         return
     fi
@@ -122,7 +122,7 @@ run_all() {
         [[ -z ${started[$id]:-} && -n $replacement ]] || { echo "malformed mutation: $id" >&2; return 1; }
         started[$id]=1
         names+=("$id")
-        if ((running >= jobs)); then wait -n || true; running=$((running - 1)); fi
+        if ((running >= semantic_mutants)); then wait -n || true; running=$((running - 1)); fi
         mkdir -p "$work/$id"
         : > "$work/$id/verdict"
         "${side}_mutant" "$id" "$file" "$suite" "$probe" "$anchor" "$replacement" > "$work/$id/verdict" 2> "$work/$id/errors" < /dev/null &

@@ -397,11 +397,20 @@ image. Use the same settings for the source and obligations checks.
 ```sh
 export CPPL_COQ_BOUNDED=1
 export CPPL_COQ_JOBS=1
+export CPPL_SEMANTICS_JOBS=1
 export OCAMLRUNPARAM=o=45
 ```
 
+The semantics gate uses `CPPL_SEMANTICS_JOBS` for the reference build,
+the native probe builds, trace workers and Rocq jobs. The default is the
+online processor count capped at eight. The driver accepts 1 to 256.
+Mutations share this budget. `CPPL_SEMANTICS_MUTANTS` limits concurrent
+mutations to four by default, with at most two workers per mutation.
+Setting the overall budget to one serializes both levels.
+
 The `AuditBufferCheck`, `AuditBufferPop`, `AuditBufferScope`,
-`AuditBufferBinder`, `AuditBufferNested` and `AuditBufferPasses` modules
+`AuditBufferBinder`, `AuditBufferNested`, `AuditBufferPasses` and
+`AuditBufferJoined` modules
 each walk a proof that depends on the full checker. Each process releases
 its proof data when it exits. `check.sh` counts each module's answers
 against its own `Print Assumptions` commands.
