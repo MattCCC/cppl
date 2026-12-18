@@ -184,7 +184,31 @@ Proof. vm_compute. reflexivity. Qed.
 Example captured_checker_every_line_mutation_refused :
   forallb (fun i => negb (compile_checker_dispatch (corrupt_frame_line i checker_dispatch_source)))
     (seq 0 (List.length checker_dispatch_source)) = true.
-Proof. vm_compute. reflexivity. Qed.
+Proof.
+  (* Every replacement survives normalization. An accepted program would
+     contain the marker in the rendered grammar, which we can check once. *)
+  assert (inserted : forall src i, (i < List.length src)%nat ->
+      In "not a C++ statement" (corrupt_frame_line i src)).
+  { induction src as [|line src IH]; intros i Hi.
+    - inversion Hi.
+    - destruct i; cbn [corrupt_frame_line In].
+      + left. reflexivity.
+      + right. apply IH. apply Nat.succ_lt_mono. exact Hi. }
+  assert (absent : existsb (String.eqb "not a C++ statement")
+      (render_checker_grammar checker_grammar) = false) by (vm_compute; reflexivity).
+  apply forallb_forall. intros i Hi. apply in_seq in Hi.
+  apply negb_true_iff. destruct (compile_checker_dispatch _) eqn:C; [|reflexivity].
+  apply compile_checker_dispatch_exact in C.
+  assert (present : In "not a C++ statement" (render_checker_grammar checker_grammar)).
+  { rewrite <- C. unfold normalize_checker_source. apply filter_In. split.
+    - apply in_map_iff. exists "not a C++ statement". split; [reflexivity|].
+      apply inserted. exact (proj2 Hi).
+    - reflexivity. }
+  assert (found : existsb (String.eqb "not a C++ statement")
+      (render_checker_grammar checker_grammar) = true).
+  { apply existsb_exists. exists "not a C++ statement". split; [assumption|reflexivity]. }
+  rewrite absent in found. discriminate.
+Qed.
 Example captured_checker_truncation_and_append_refused :
   compile_checker_dispatch (removelast checker_dispatch_source) = false /\
   compile_checker_dispatch (List.app checker_dispatch_source ["return {};"]) = false.
