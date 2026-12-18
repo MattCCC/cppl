@@ -267,6 +267,12 @@ inline std::size_t capability_counts(const Declarations& declarations, const vir
         if (!required.extent.empty())
             count += count_conditions(required.extent.front(), declarations);
         const auto& actual = call.arguments[required.place.root.id];
+        if (required.nullable && required.extent.empty() &&
+            actual.type.representation.kind == source::RepresentationKind::Pointer &&
+            std::holds_alternative<vir::Aggregate>(actual.node)) {
+            ++count; // VERIFIED-046. The guard must be inactive.
+            continue;
+        }
         const auto* passed = std::get_if<vir::ParameterRef>(&actual.node);
         bool region = actual.type.representation.kind == source::RepresentationKind::Span;
         if (region && required.extent.empty())

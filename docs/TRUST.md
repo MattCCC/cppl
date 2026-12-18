@@ -1076,6 +1076,17 @@ A **place** identifies proof-relevant C++ storage. A **logical version** identif
 
 **[TCB-EFFECT-009]** A capability a precondition states under a null test is correspondence code of the frontend and of the same walk (`compiler/frontend/src/formal_projection.cpp`, `clang/src/formal.cpp`, `clang/src/control.cpp`, `clang/src/lowering.cpp`, `compiler/obligations/src/contracts_evaluation.cpp`; `SPEC.md` VERIFIED-046; RFC 0035). `p == nullptr || writable(p)`, `nullptr == p || readable(p)` and `p != nullptr -> writable(p)` are read as one capability of `p` held only where `p` is not null, when the test and the capability name the same parameter; any other combination of a capability with a proposition stays refused. The body holds it only on a route of an `if` condition that a comparison of that parameter with `nullptr` selects where it is not null, as `lower_condition` lowers each route of `&&`, `||` and `!`; a verified body cannot reassign a pointer parameter, so the test stays true on that route. A caller holding it may hand the pointer to a callee that states it under the same test, and not to one that owes it whatever the pointer is. A trusted law may not admit it. An error here -- a test of another pointer taken for this one, the null route granted, or a nullable capability meeting a strict one -- would let a write through a null pointer be verified. Regressions: `e2e_nullable_capabilities`, `negative_nullable_capabilities`; mutation entries `nullable-capability-route`, `nullable-capability-route-direction`, `nullable-capability-strict-callee`, `nullable-capability-same-pointer` and `nullable-capability-trusted-law`.
 
+For a `nullptr` literal passed to a by-value pointer parameter,
+`clang/src/passed_objects.cpp` uses that parameter's Clang type and
+binds the sole Boolean projection of a fresh pointer to true. This adds
+literal recognition and the observation to the correspondence TCB.
+For each guarded capability the path walk emits a call precondition
+proving nullness on the actual argument at that position (VERIFIED-046).
+The structural count and the independent path reconstruction in
+`coverage_values.hpp` and `coverage_partial.hpp` require that claim.
+The latter also checks that the pointer observation is literally true.
+A strict capability still needs storage. No axiom or kernel rule changes.
+
 ## 14.3 Element observation
 
 An array element read at a symbolic index is modeled by the indexed observation defined in `FOUNDATIONS.md` §45. The formal observation is total, so the correspondence between it and the C++ subscript carries the definedness requirement.

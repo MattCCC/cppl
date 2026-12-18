@@ -54,12 +54,20 @@ for standard in c++17 c++20 c++23; do
     "$run/erased"
 
     # SPEC: VERIFIED-038, VERIFIED-046, VERIFIED-047, ERASE-003.
-    for source in "$FIXTURES/one_object_bounds.cpp" "$run/routes.cpp"; do
+    for source in "$FIXTURES/one_object_bounds.cpp" "$run/routes.cpp" "$FIXTURES/null_arguments.cpp"; do
         "$CPPL" "-std=$standard" "$source" -o "$run/checked" \
             --cppl-trust-report "--cppl-emit-projection=$run/objects.cpp" > "$run/report"
         if [[ $source == "$run/routes.cpp" ]]; then
             expect '^Function contracts proven: +64$'
             count=64
+        elif [[ $source == "$FIXTURES/null_arguments.cpp" ]]; then
+            expect '^Function contracts proven: +6$'
+            expect '^Call preconditions proven: +8$'
+            expect 'call-site precondition empty -> clear '
+            expect 'call-site precondition empty -> sample '
+            grep -Fq 'clear(nullptr)' "$run/objects.cpp"
+            grep -Fq 'adjust(x, nullptr)' "$run/objects.cpp"
+            count=2
         else
             expect '^Function contracts proven: +9$'
             count=8

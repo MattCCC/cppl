@@ -116,6 +116,33 @@ reject truncated_capability 'call-site precondition|capability' \
     'verified void fill(unsigned* p) expects (writable(p, 4294967297ull)) { p[0u] = 0u; }
     verified void f(unsigned* p) expects (writable(p, 2u)) { fill(p); }'
 
+# SPEC: VERIFIED-038, VERIFIED-046, DEFINEDBEHAVIOR-008, CONTRACTCOMP-004.
+# An empty argument deactivates only its own guarded permission.
+reject null_to_strict "calling 'g' requires 'writable'" \
+    'verified void g(unsigned* p) expects (writable(p)) { *p = 1u; }
+    verified void f() ensures (true) { g(nullptr); }'
+reject null_to_sized "calling 'g' requires 'readable'" \
+    'verified unsigned g(const unsigned* p) expects (readable(p, 1u)) ensures (result == result) { return p[0]; }
+    verified unsigned f() ensures (result == result) { return g(nullptr); }'
+reject other_missing "calling 'g' requires 'writable" \
+    'verified void g(bool* p, bool* q) expects ((p == nullptr || writable(p)) && writable(q)) { *q = true; }
+    verified void f(bool* q) ensures (true) { g(nullptr, q); }'
+reject non_literal "calling 'g' requires 'writable" \
+    'verified void g(bool* p) expects (p == nullptr || writable(p)) { if (p != nullptr) *p = true; }
+    verified void f(bool* p) ensures (true) { g(p); }'
+reject null_other_guard 'call-site precondition' \
+    'verified void g(bool* p, unsigned n) expects ((p == nullptr || writable(p)) && n < 4u) {}
+    verified void f() ensures (true) { g(nullptr, 4u); }'
+reject null_postcondition 'does not satisfy its contract' \
+    'verified unsigned g(const unsigned* p) expects (p == nullptr || readable(p)) ensures (p != nullptr || result == 0u) {
+        if (p == nullptr) return 0u;
+        return *p;
+    }
+    verified unsigned f() ensures (result == 1u) { return g(nullptr); }'
+reject null_but_requires_non_null 'call-site precondition' \
+    'verified void g(bool* p) expects (p != nullptr) {}
+    verified void f() ensures (true) { g(nullptr); }'
+
 # SPEC: CONTRACT-003, LOOP-001. A valid measure still belongs last.
 reject late_ensures "'ensures' must precede 'decreases'" \
     'verified unsigned f(unsigned x) decreases (x) ensures (result == x) { return x; }'
