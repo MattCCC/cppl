@@ -28,11 +28,11 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/nonlinear_arithmetic.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: ARITH-003, ARITH-006, ARITH-007
-    expect '^Function contracts proven: +22$'
+    expect '^Function contracts proven: +23$'
     expect '^  partial correctness only: +0$'
-    expect '^  assumption-free: +22$'
+    expect '^  assumption-free: +23$'
     expect '^Call preconditions proven: +1$'
-    expect '^Defined operations proven: +16$'
+    expect '^Defined operations proven: +17$'
     expect '^Loop invariants proven: +8$'
     expect '^Loop measures proven: +1$'
     expect '^Unresolved obligations: +0$'
@@ -43,7 +43,7 @@ for standard in c++17 c++20 c++23; do
 
     # SPEC: RUNTIMECHECK-009, ERASE-003
     # The operations are the program's own, unchanged, and nothing checks them.
-    for written in 'return x * y;' 'return width * height;' 'return area(width, height) * depth;' \
+    for written in 'return x * y;' 'return b * a;' 'return width * height;' 'return area(width, height) * depth;' \
         'return x * x;' 'return x * x * x;' 'return x * y * z;' 'return a * c <= b * c;' \
         'return 100u * x * y;' 'last = i * i;' 'return x / 2u;' 'return x / 4;' 'return x % y;'; do
         if ! grep -Fq -e "$written" "$run/runtime.cpp"; then

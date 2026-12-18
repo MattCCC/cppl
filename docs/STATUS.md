@@ -3317,7 +3317,7 @@ The exact formal memory calculus is not yet frozen.
 | Fixed-width integer semantics    | `PARTIAL`     |
 | Unsigned `+` `-` `*` (modular)   | `IMPLEMENTED` |
 | Order reasoning (linear)         | `PROTOTYPE`   |
-| Signed `+` `-` `*` and unary `-` | `PARTIAL`     |
+| Signed `+` `-` `*` and unary `-` | `IMPLEMENTED` |
 | Division, remainder              | `IMPLEMENTED` |
 | Integral conversions             | `PARTIAL`     |
 | Shifts, bitwise operators        | `IMPLEMENTED` |
@@ -3370,6 +3370,17 @@ the signed minimum, zero, a guard one short and an attempted replay under
 a weaker guard (`unit_nonlinear_arithmetic_test`, `e2e_signed_arithmetic`,
 `negative_signed_arithmetic`, `e2e_quotient_bounds`, `negative_quotient_bounds`).
 If the search cannot prove representability, verification fails.
+
+Signed addition, subtraction and negation use the exact linear result
+under their representability obligations. For products, the sign cases
+also apply when the product occurs in a comparison. The full range
+`[-46340, 46340]` of each of two factors gives the bounds
+`[-2147395600, 2147395600]` on their signed 32-bit product even though
+translating the whole first interval to start at zero would make a
+corner overflow. The tests cover the corresponding 64-bit bounds and
+reject each stronger claim at a reachable corner (ARITH-006,
+`unit_nonlinear_arithmetic_test`, `e2e_nonlinear_arithmetic`,
+`negative_nonlinear_arithmetic`). Proof search remains bounded.
 
 A compound assignment, `++` and `--` of any modeled integer type, `bool`, every character
 type, an enumeration whose promotion Clang gives and a narrow bit-field included,
