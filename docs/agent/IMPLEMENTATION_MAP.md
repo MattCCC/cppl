@@ -569,6 +569,7 @@ Normative sources: `TUBOUND-001`–`TUBOUND-014` (SPEC Annex L.1, L.2.1),
 | Component | Responsibility | Paths |
 | --- | --- | --- |
 | artifact | The interface format: canonical writer, strict bounded reader, entry identity. | `compiler/artifact/` |
+| project build | Rebuild changed verified units and their transitive interface consumers, sharing only checked proof search candidates. Run the normal link checks with the corresponding objects. | `cmake/CpplVerification.cmake` |
 | build | The verifier semantics digest of every source of the semantic components, generated into a header the driver records and compares; the classification of every source as semantic or not. | `cmake/VerifierSemanticsSources.cmake`, `cmake/ComputeVerifierSemantics.cmake`, `cmake/CheckVerifierSemantics.cmake`, `compiler/driver/CMakeLists.txt` |
 | bridge | Whether a function has external linkage. | `clang/src/bridge.cpp` (`Function::external_linkage`) |
 | elaboration | A verified declaration without a definition and with external linkage is `defined_elsewhere` and states its contract; a declaration-only template specialization is refused; each repeated `verified` declaration's contract is read (`redeclared_contracts`). | `compiler/elaboration/src/elaborate.cpp` |

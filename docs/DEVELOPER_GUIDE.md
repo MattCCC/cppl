@@ -4704,6 +4704,30 @@ the cache stays readable. Remove that empty marker only after confirming
 no writer is running. A directory with more than 65536 entries including
 the marker also stays read-only for limited writers.
 
+For a multi-file Ninja project, include the installed CMake module and
+declare the providers before their clients. For example, with `cppl` on
+the search path and `prefix` set to the installation directory, use
+
+```cmake
+cmake_minimum_required(VERSION 3.24)
+project(example LANGUAGES NONE)
+include("${prefix}/share/cppl/cmake/CpplVerification.cmake")
+cppl_add_verified_unit(provider bounded.cpp OPTIONS -std=c++20)
+cppl_add_verified_unit(middle relay.cpp IMPORTS provider OPTIONS -std=c++20)
+cppl_add_verified_unit(client client.cpp IMPORTS middle OPTIONS -std=c++20)
+cppl_add_verified_executable(program UNITS client OPTIONS -std=c++20)
+```
+
+Configure with `cmake -G Ninja -B build -Dprefix=/path/to/install` and
+run `cmake --build build`. Look in `build/cppl` for the executable and
+each unit's object, interface and JSON report. All units share
+`build/cppl/proofs`. Set `CPPL_PROOF_CACHE` to an absolute directory to
+share it with another build. Set `CPPL_COMPILER` and `CPPL_CLANG` to
+absolute executable paths to pin both tools. Use `DEPENDS` for extra
+files such as generated inputs. Headers discovered by Clang and indirect
+imports are tracked automatically. Rebuild cleanly after changing inputs
+outside the build graph, such as the environment selecting a sysroot.
+
 `cppl prove` prints one line per obligation, then a count:
 
 ```text

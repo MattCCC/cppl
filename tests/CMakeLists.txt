@@ -890,6 +890,7 @@ cppl_add_script_test(e2e_trust_closure e2e/trust_closure.sh)
 cppl_add_script_test(e2e_named_laws e2e/named_laws.sh)
 cppl_add_script_test(negative_named_laws negative/named_laws.sh)
 cppl_add_script_test(e2e_trust_report_json e2e/trust_report_json.sh)
+cppl_add_script_test(e2e_incremental_verification e2e/incremental_verification.sh)
 # RFC 0031: the memory safety profile, its policies, domain, closure and claim.
 cppl_add_script_test(e2e_memory_safety_profile e2e/memory_safety_profile.sh)
 # RFC 0031 workstream D: the configuration each unit's library models are bound to.
