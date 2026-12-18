@@ -16,7 +16,7 @@ Inductive edits : list value -> nat -> list edit -> list value -> nat -> Prop :=
     changes xs cap op ys size -> edits ys size ops zs last ->
     edits xs cap (op :: ops) zs last.
 
-Fixpoint run_edits (operation : edit -> exec rv) (ops : list edit) : exec unit :=
+Fixpoint run_edits {A : Type} (operation : A -> exec rv) (ops : list A) : exec unit :=
   match ops with
   | [] => ret tt
   | op :: rest => chain (operation op) (fun _ => run_edits operation rest)
@@ -28,6 +28,13 @@ Proof.
   induction es as [|[i gap] es IH]; intros fs lo mid hi A B.
   - exact (earlier _ _ _ _ B A).
   - destruct A as [L A]. split; [exact L|]. eapply IH; eauto.
+Qed.
+
+Lemma chronological_bounds : forall events lo hi,
+  chronological lo hi events -> lo <= hi.
+Proof.
+  induction events as [|[i tag] es IH]; intros lo hi Time; [exact Time|].
+  destruct Time as [L Tail]. specialize (IH _ _ Tail). lia.
 Qed.
 
 Lemma covers_app : forall es fs f m,
@@ -69,7 +76,7 @@ Proof.
     intros f _. apply wp_ret. rewrite Nat.add_0_r. auto.
   - cbn [run_edits]. apply wp_chain. eapply wp_mono;
       [exact (edit_step E t M n a V m c xs cap op ys size B Rep Change)| |].
-    + intros [N p] v [_ [Below [es [W [Order [Next Check]]]]]].
+    + intros [N p] v [_ [Below [es [W [Order [Next [_ Check]]]]]]].
       eapply wp_mono; [exact (IH N p W _ Below Next)| |].
       * intros s u [Bs [fs [Time Run]]]. split; [exact Bs|].
         exists (es ++ fs). split; [eapply chronological_app; eauto|].
@@ -83,12 +90,13 @@ Proof.
         intros f Cov. destruct (covers_app _ _ _ _ Cov) as [F Tail].
         apply wp_chain. eapply wp_mono; [exact (Check f F)| |intros ? ? []].
         intros z w [-> _]. rewrite length_app, Nat.add_assoc. exact (Run f Tail).
-    + intros [N p] e [Same [i [gap [Window Check]]]]. cbn [memory next] in Same, Window. subst N.
-      split; [eapply below_later; [exact B|cbn; lia]|].
-      exists [], op, ops, xs, cap, [(i, gap)]. split; [reflexivity|]. split; [constructor|].
-      split; [cbn; lia|]. split; [cbn [next chronological]; lia|].
-      intros f [F _]. apply wp_chain. eapply wp_mono; [exact (Check f F)|intros ? ? []|].
-      intros u d [-> D]. split; [cbn; lia|]. split; [exact D|exact Rep].
+    + intros [N p] e [_ [Same [events [Count [Time Check]]]]]. cbn [memory next] in Same, Time. subst N.
+      pose proof (chronological_bounds _ _ _ Time) as Later.
+      split; [eapply below_later; [exact B|exact Later]|].
+      exists [], op, ops, xs, cap, events. split; [reflexivity|]. split; [constructor|].
+      split; [exact Count|]. split; [exact Time|].
+      intros f F. apply wp_chain. eapply wp_mono; [exact (Check f F)|intros ? ? []|].
+      intros u d [-> D]. split; [reflexivity|]. split; [exact D|exact Rep].
 Qed.
 
 (* Supply the initial stores and instantiate the allocator witness. The
@@ -138,10 +146,10 @@ Example mixed_path : forall cap, 1 <= cap <= 2 ->
   edits [VSize 7] cap [Duplicate 0; Pop; Ensure 4; Duplicate 0; Clear; Ensure 2] [] 4.
 Proof.
   intros cap Bounds.
-  eapply step; [eapply duplicate; reflexivity|].
+  eapply step; [eapply duplicate; [reflexivity|discriminate]|].
   eapply step; [apply pop; discriminate|].
   eapply step; [apply ensure; unfold word; lia|].
-  eapply step; [eapply duplicate; reflexivity|].
+  eapply step; [eapply duplicate; [reflexivity|discriminate]|].
   eapply step; [apply clear_all|].
   eapply step; [apply ensure; unfold word; lia|].
   assert (Eq : Nat.max cap 2 = 2) by lia. cbn [length]. rewrite Eq.
