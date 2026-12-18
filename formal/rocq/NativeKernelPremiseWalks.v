@@ -6,7 +6,7 @@ From CppL Require Import Syntax CheckedSubstitution NativeExecution NativeCxxSyn
   NativeCxxOperandSelection NativeCxxSingleAction NativeCxxOperandPositions NativeCxxOperandSplits NativeCxxOperandPair
   NativeKernelRowOrder NativeKernelHelperSelection NativeKernelSubstitution NativeKernelWalkOrder
   NativeKernelTermShiftOrder NativeKernelPropShiftOrder NativeKernelTermInstOrder NativeKernelPropInstOrder NativeKernelWalkInputs NativeKernelWalkEntry
-  Semantics Typing Checker NativeKernelTypes NativeTermIdentity NativeKernelPropositions NativeKernelWalkLiterals.
+  Semantics Typing Checker NativeKernelTypes NativeTermIdentity NativeKernelPropositions NativeKernelWalkLiterals NativeKernelCondition NativeKernelRangePredicate.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -23,11 +23,14 @@ Ltac extract_premise E i :=
   let body := eval residual in src in
   let sh := constr:(kernel E (substitution_function "shift" 1)) in
   let inst := constr:(kernel E (substitution_function "instantiate" 1)) in
-  let grouped := eval pattern (@among rv), sh, inst in body in
+  let predicate := constr:(kernel E (proposition_function "predicate" 0)) in
+  let guard := constr:(kernel E natural_id) in
+  let grouped := eval pattern (@among rv), sh, inst, predicate, guard in body in
   lazymatch grouped with
-  | ?f _ _ _ =>
+  | ?f _ _ _ _ _ =>
       exact (fun group call => f group (call (substitution_function "shift" 1))
-        (call (substitution_function "instantiate" 1)))
+        (call (substitution_function "instantiate" 1))
+        (call (proposition_function "predicate" 0)) (call natural_id))
   end.
 
 Definition induction_base_body (E : platform) : premise_computation :=
@@ -51,9 +54,14 @@ Lemma existential_premise_source : forall E a b,
     kernel_body E (kernel E) (goal_function "existential_premise" 0) [a;b].
 Proof. reflexivity. Qed.
 
+Definition premise_entry E pick i :=
+  if Pos.eqb i natural_id then natural_target E pick else
+  if Pos.eqb i (proposition_function "predicate" 0) then predicate_target E (Some pick) else
+  walk_entry E pick i.
+
 Definition construct_premise (body : platform -> premise_computation) E pick args :=
   match args with
-  | [a;b] => body E (table_group pick) (walk_entry E pick) a b
+  | [a;b] => body E (table_group pick) (premise_entry E pick) a b
   | _ => undefined
   end.
 
@@ -63,12 +71,12 @@ Proof. reflexivity. Qed.
 Ltac enter_premise :=
   lazymatch goal with
   | |- pure (construct_premise ?body ?E ?pick ?args) ?M ?n ?P ?X =>
-      let comp := eval lazy beta iota zeta delta [construct_premise body table_group]
+      let comp := eval lazy beta iota zeta delta [construct_premise body table_group premise_entry Pos.eqb]
         in (construct_premise body E pick args) in
       lazymatch comp with context [walk_entry E pick _ _] => change (pure comp M n P X) end
   end.
 
-#[local] Opaque walk_entry.
+#[local] Opaque walk_entry natural_target predicate_target.
 Ltac premise_step :=
   lazymatch goal with
   | |- wp (walk_entry _ _ _ [_;_;_]) _ _ _ =>
@@ -110,14 +118,14 @@ Proof.
     assert (U : unbounded w 1 = false) by apply andb_false_r.
     run_once.
     all: try failed.
-    all: stating (Prim OLt w false [Var 0; Lit w false h]).
+    all: selected_stating (Prim OLt w false [Var 0; Lit w false h]).
     all: try failed.
     all: cbn [filter fst]; run_once; try failed.
     all: selected_instantiating (Prim AddWrap w false [Var 0; Lit w false 1]); try failed.
     all: subst h; substituted; leave; split; [unfold ind_step; rewrite enc_prop_all, !enc_prop_imp; reflexivity | unfold ind_step; fits_tac].
   - assert (U : unbounded 0 0 = true) by reflexivity.
     run_once; try failed.
-    all: try (eapply wp_pure; [eapply (natural_guard_spec _ _ (Var 0)); [below_tac | first [built | placed] | fits_tac] | intros ? ? ? [-> ?]; run_once | intros; run_once]; try failed).
+    all: try (eapply wp_pure; [eapply (ordered_natural_fact _ _ _ (Var 0)); [below_tac | first [built | placed] | fits_tac] | intros ? ? ? [-> ?]; run_once | intros; run_once]; try failed).
     all: cbn [filter fst]; run_once; try failed.
     all: try (selected_instantiating (Prim AddWrap 0 true [Var 0; Lit 0 true 1]); try failed).
     all: substituted; leave; split; [unfold nat_ind_step; rewrite enc_prop_all, !enc_prop_imp; reflexivity | unfold nat_ind_step; fits_tac].
