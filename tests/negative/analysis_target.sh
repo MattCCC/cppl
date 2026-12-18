@@ -152,6 +152,42 @@ refuse lying_effective "$lying" \
     "its C\+\+ semantics were resolved for target '[^']+', and the Clang driver '[^']+' compiles the program for 'i686-unknown-linux-gnu'" \
     "$TARGET/$host_true.cpp"
 
+# SPEC: ARITH-014, CXXTYPE-001. A matching triple does not make
+# two releases of Clang interchangeable. The wrapper only changes
+# the first line of the version answer. The next line even names the
+# right release, so searching the whole output would miss the error.
+version_driver="$run/version-clang++"
+cat > "$version_driver" <<'DRIVER'
+#!/bin/sh
+for argument in "$@"; do
+    if [ "$argument" = --version ]; then
+        printf '%s\n' "$REPORTED_RELEASE"
+        break
+    fi
+done
+exec "$REAL_CLANG" "$@"
+DRIVER
+chmod +x "$version_driver"
+export REAL_CLANG="$CLANG"
+version=$("$CLANG" --version)
+export REPORTED_RELEASE="${version%%$'\n'*}"
+cache="--cppl-proof-cache=$run/search"
+accept matching "$version_driver" "$TARGET/$host_true.cpp" "$cache"
+accept warm "$version_driver" "$TARGET/$host_true.cpp" "$cache" --cppl-proof-cache-stats="$run/warm.stats"
+grep -Eq '^reused [1-9][0-9]*$' "$run/warm.stats" || fail 'the positive control did not reuse evidence'
+REPORTED_RELEASE="$REPORTED_RELEASE-other"
+refuse mismatched "$version_driver" "differs from the analysis release" "$TARGET/$host_true.cpp" "$cache" \
+    --cppl-emit-evidence="$run/mismatched.evidence" --cppl-proof-cache-stats="$run/mismatched.stats"
+test ! -e "$run/mismatched.evidence"
+grep -q '^consulted 0$' "$run/mismatched.stats"
+REPORTED_RELEASE=""
+refuse absent "$version_driver" "did not report its release" "$TARGET/$host_true.cpp"
+# No verification has been requested for an ordinary translation unit.
+echo 'int plain() { return 7; }' > plain.cpp
+"$CPPL" --cppl-clang="$version_driver" -std=c++17 -c plain.cpp -o plain.o
+test -s plain.o
+unset REAL_CLANG REPORTED_RELEASE
+
 # ---- more than one target ---------------------------------------------------
 #
 # Each `-arch` is a slice the driver compiles the program for, and one analysis

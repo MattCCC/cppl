@@ -972,6 +972,9 @@ entry-values-marker-not-a-candidate	clang/src/proof_instantiation.cpp	!self.gene
 void-postcondition-result-position	compiler/elaboration/src/elaborate_contracts.cpp	++parameter->parameter;	(void)parameter;	^negative_quantified_propositions$
 analysis-target-compared	compiler/driver/src/pipeline.cpp	if (analyzed->unit.target != target->effective) {	if (false) {	^negative_analysis_target$
 analysis-target-named	compiler/driver/src/target.cpp	given.push_back("--target=" + target.triple);	(void)target.triple;	^negative_analysis_target$
+analysis-release-present	compiler/driver/src/target.cpp	if (driver.empty())	if (false && driver.empty())	^negative_analysis_target$
+analysis-release-match	compiler/driver/src/target.cpp	if (driver != analysis)	if (false && driver != analysis)	^negative_analysis_target$
+analysis-release-exact	compiler/driver/src/target.cpp	if (driver != analysis)	if (!driver.starts_with(analysis))	^negative_analysis_target$
 analysis-configuration-read	compiler/driver/src/target.cpp	given.push_back("--config=" + file);	(void)file;	^negative_analysis_target$
 analysis-default-configuration-unread	compiler/driver/src/target.cpp	given.emplace_back("--no-default-config");	(void)given;	^negative_analysis_target$
 xtu-files-read-recorded	compiler/driver/src/driver.cpp	files.insert(files.end(), read->begin(), read->end());	(void)read;	^negative_cross_tu$

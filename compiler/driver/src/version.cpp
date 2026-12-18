@@ -26,15 +26,6 @@ namespace cppl::driver::detail {
 
 namespace {
 
-std::string first_line(std::string_view text) {
-    const std::size_t end = text.find_first_of("\r\n");
-    std::string line(text.substr(0, end));
-    while (!line.empty() && line.back() == ' ') {
-        line.pop_back();
-    }
-    return line;
-}
-
 // The language mode a macro dump shows, as `-std=` names it, or the value of
 // a `__cplusplus` that names none.
 std::string mode_of(std::string_view dump) {
