@@ -1,0 +1,37 @@
+From CppL Require NativeKernelRowOrder.
+Print Assumptions NativeKernelRowOrder.original_float_table.
+Print Assumptions NativeKernelRowOrder.row_values.
+Print Assumptions NativeKernelRowOrder.row_value.
+
+From CppL Require NativeKernelFloatSelections.
+Print Assumptions NativeKernelFloatSelections.selected_arithmetic.
+
+From CppL Require NativeKernelFloatPredicateOrder.
+Print Assumptions NativeKernelFloatPredicateOrder.selected_predicates.
+
+From CppL Require NativeKernelFloatRelationOrder.
+Print Assumptions NativeKernelFloatRelationOrder.selected_relations.
+
+From CppL Require NativeKernelFloatMonotoneOrder.
+Print Assumptions NativeKernelFloatMonotoneOrder.selected_monotonicity.
+
+From CppL Require NativeKernelFloatComparisonOrder.
+Print Assumptions NativeKernelFloatComparisonOrder.selected_comparisons.
+
+From CppL Require NativeKernelTableSelections.
+Print Assumptions NativeKernelTableSelections.chosen_float_at.
+
+From CppL Require NativeKernelIntTableOrder.
+Print Assumptions NativeKernelIntTableOrder.original_integer_table.
+Print Assumptions NativeKernelIntTableOrder.chosen_int_row.
+
+From CppL Require NativeKernelConversionOrder.
+Print Assumptions NativeKernelConversionOrder.original_conversion_table.
+Print Assumptions NativeKernelConversionOrder.chosen_float_from.
+
+From CppL Require NativeKernelTableDispatch.
+Print Assumptions NativeKernelTableDispatch.original_dispatch.
+Print Assumptions NativeKernelTableDispatch.chosen_float_row.
+
+From CppL Require NativeKernelTableSites.
+Print Assumptions NativeKernelTableSites.builder_groups.
