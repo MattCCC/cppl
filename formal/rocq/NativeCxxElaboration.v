@@ -1178,8 +1178,21 @@ Fixpoint elaborate_expr (env : static_names) (e : expr) {struct e} : checked (ex
               if String.eqb f "std::make_unique" && existsb own_members us then
                 (* new T(args..): the constructor is in the call *)
                 match us with
-                | [u] => o <- constructor_for u false (snd rs) ; i <- known "the constructor of a node" o ;
-                         Fine (as_object (ECall (EId f ts) [ECall (EFunction i) (fst rs)]) (TyName "std::unique_ptr" [u], Prvalue))
+                | [u] =>
+                    o <- constructor_for u false (snd rs) ;
+                    match o with
+                    | Some i =>
+                        Fine (as_object (ECall (EId f ts) [ECall (EFunction i) (fst rs)]) (TyName "std::unique_ptr" [u], Prvalue))
+                    | None =>
+                        (* With no declared constructor, make_unique<T>(T{...})
+                           forwards the already initialized object. *)
+                        match constructor_entities (class_name u), snd rs with
+                        | [], [Typed t _ _] =>
+                            _ <- require (same_object t u) "the type of a forwarded object" ;
+                            r <- library_call f us (snd rs) ; Fine (as_object (ECall (EId f ts) (fst rs)) r)
+                        | _, _ => Refused "the constructor of a node"
+                        end
+                    end
                 | _ => Refused "std::make_unique" end
               else u <- library_call f us (snd rs) ; Fine (as_object (ECall (EId f ts) (fst rs)) u)
             else match typed_name sc env (TyName f ts) with

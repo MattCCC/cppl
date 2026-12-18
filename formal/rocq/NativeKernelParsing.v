@@ -25,3 +25,9 @@ Theorem kernel_source_elaborates :
   exists tree, parse_files kernel_sources = POk tree [] /\
     elaborate (directives_of kernel_sources) tree = Fine kernel_program.
 Proof. exact (elaborated_source _ _ kernel_program_is_source). Qed.
+
+Local Open Scope string_scope.
+Lemma primitive_header_resolves :
+  kernel_lookup "kernel/include/cppl/kernel/term.hpp" "Term::primitive" 0 <> None /\
+  kernel_lookup "kernel/src/term.cpp" "Term::primitive" 0 = None.
+Proof. vm_compute. split; [discriminate | reflexivity]. Qed.
