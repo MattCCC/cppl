@@ -1683,17 +1683,22 @@ links; each is listed with what checks it.
 The heap interpreter runs range loops over element places. A loop reference
 denotes that element, while a value binding owns its local copy. When a table
 node constructs a key and the mapped constructor throws, unwinding destroys
-the key. The insertion proofs require `key_ready` for a moved key. It rules
-out a key that itself owns a node and must be established for each native
-instance when composing the proofs.
+the key. `NativeKernelOrderedTableStorage.v` establishes `key_ready` for the
+two kernel key types, a 32-bit unsigned index and a typed term. Each node
+owns storage for the row, the two child owners, a parent pointer and a
+height. Placing these members in disjoint allocation blocks bounds the row
+count below 2^62 and excludes sharing a node between two owning tables.
+The source-level specifications for insertion, erasure and copy assignment
+use those results. Relating the abstract map operations to an evolving heap
+throughout a checker execution remains separate.
 
 `tools/formal/audit/obligations.tsv` records each link as an obligation.
-Mechanically closed today: the captured text and pinned identity checks, the
-parse and entry-point theorems, `refinement_suffices`, the model's soundness
-and consistency, the certificate, reachability, rule-coverage and integrity
-rows. Open: `refinement`, `termination`, `native-sound` and
-`native-consistent`; the last two follow once the first is proved. Agreement
-of the semantics with ISO C++ is tested, not proved
+`NativeKernelCheckRefinement.v` supplies the proof of `check_holds` to
+the four results of `NativeKernelSoundness.v`. The registry checks the
+resulting refinement, termination, soundness and consistency theorems
+against the independent statements in `NativeObligations.v`. The full audit
+also checks their assumptions. Agreement of the semantics with ISO C++
+is tested empirically
 ([NATIVE_VALIDATION.md](../tools/formal/NATIVE_VALIDATION.md)), and stays in the
 trusted computing base.
 
