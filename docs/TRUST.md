@@ -605,6 +605,17 @@ from the quantified binder to entry into the recursive checker. The two
 source stacks start with capacity equal to length and the caller provides
 live cells for the proposition and proof.
 
+`container_replay` covers an arbitrary sequence of these buffer
+edits and borrowed-key erasures on two represented tables. It
+requires distinct table owners, joint placement of the nodes,
+valid buffer operations and a steady strict weak comparator on
+the native key domain. The proof derives separation between buffers
+and tables and supplies a common allocator schedule through the
+first failing operation. The initial representations, the allowed
+sequence and the comparator conditions still have to be established
+at the checker call sites. Insertion, allocating comparisons and
+external spans are outside this mixed history.
+
 `published_stacks` derives the matching universal prefix and its inner
 proof context from a publication of the captured checker. It constructs
 fresh stores for a replay of the two passes, including capacity retained
