@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "call_objects.hpp"
 #include "constructors.hpp"
+#include "cppl/clang/ast.hpp"
 #include "cppl/source/storage.hpp"
 #include "places.hpp"
 #include "signature.hpp"

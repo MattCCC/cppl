@@ -60,12 +60,16 @@ std::optional<BoundStorage> bound_storage(const Locals& locals, CXCursor declara
         return candidate.referent.has_value() && !candidate.path.empty() &&
                clang_equalCursors(candidate.declaration, declaration) != 0;
     });
-    if (entry == locals.end() || *entry->referent >= locals.size()) {
+    if (entry == locals.end()) {
+        return std::nullopt;
+    }
+    const auto referent = entry->referent.value_or(locals.size());
+    if (referent >= locals.size()) {
         return std::nullopt;
     }
     // The leaf it names stands as deep inside the object as the entry's path
     // says, so what stands before that is where the object lies.
-    const Local& leaf = locals[*entry->referent];
+    const Local& leaf = locals[referent];
     if (leaf.path.size() < entry->path.size()) {
         return std::nullopt;
     }

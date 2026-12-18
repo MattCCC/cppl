@@ -3,7 +3,6 @@
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
-#include "expressions.hpp"
 #include "floating.hpp"
 #include "library_functions.hpp"
 #include "places.hpp"
@@ -17,7 +16,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 // The numeric functions of `<cmath>`, `<cstdlib>` and `<limits>` a verified body
 // calls. A function of a value is a trusted summary of what the standard says it

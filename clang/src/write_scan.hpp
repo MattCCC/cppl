@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cppl/clang/ast.hpp"
 #include "places.hpp"
 
 #include <clang-c/Index.h>

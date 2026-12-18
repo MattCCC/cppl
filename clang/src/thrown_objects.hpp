@@ -1,6 +1,6 @@
 #pragma once
 
-#include "signature.hpp"
+#include "cppl/clang/bridge.hpp"
 
 #include <clang-c/Index.h>
 #include <optional>

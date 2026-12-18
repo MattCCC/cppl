@@ -1,4 +1,5 @@
 #include "access.hpp"
+#include "cppl/source/representation.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "refused_casts.hpp"
@@ -135,7 +136,7 @@ bool BodyLowering::may_share(CXCursor first, CXCursor second, const Locals& loca
         return clang_getCursorKind(object) == CXCursor_CallExpr && !returns_reference(object);
     };
     if (!left.has_value() || !right.has_value()) {
-        return !(!left.has_value() && temporary(first)) && !(!right.has_value() && temporary(second));
+        return (left.has_value() || !temporary(first)) && (right.has_value() || !temporary(second));
     }
     const auto named = [&](const ResolvedAccess& access, const Local& entry) {
         return clang_equalCursors(entry.declaration, access.declaration) != 0 && !entry.referent.has_value() &&

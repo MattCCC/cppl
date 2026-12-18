@@ -650,8 +650,8 @@ bool binds_temporary(CXCursor argument) {
 
 std::optional<CXCursor> copied_by_another_name(const ClosureCall& call, const Captures& captures) {
     struct Scan {
-        const ClosureCall* call;
-        const Captures* captures;
+        const ClosureCall* call = nullptr;
+        const Captures* captures = nullptr;
         std::optional<CXCursor> found;
     } scan{&call, &captures, std::nullopt};
     clang_visitChildren(

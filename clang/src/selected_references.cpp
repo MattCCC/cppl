@@ -1,13 +1,10 @@
 #include "access.hpp"
+#include "aggregate_values.hpp"
 #include "cppl/clang/ast.hpp"
-#include "cppl/source/location.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
-#include "refinements.hpp"
-#include "sequences.hpp"
 #include "signature.hpp"
 
-#include <algorithm>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>

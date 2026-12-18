@@ -126,8 +126,8 @@ std::optional<std::string> ghost_type_refusal(CXType type) {
     if (modeled.kind != TypeKind::Value) {
         return "it is not a modeled value";
     }
-    if (const std::optional<std::string> copied = aggregates::user_provided_copy(canonical)) {
-        return *copied;
+    if (auto copied = aggregates::user_provided_copy(canonical)) {
+        return copied;
     }
     if (source::is_sum(kind) ||
         (kind == source::RepresentationKind::Record && modeled.representation.components.empty())) {

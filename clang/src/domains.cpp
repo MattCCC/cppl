@@ -61,9 +61,9 @@ std::string domain_spelling(bool natural) {
 // The same for a collection: its family over its type arguments, each by the
 // name it is written with.
 std::string collection_spelling(source::MathDomain family, const std::vector<Type>& arguments) {
-    std::string spelled = family == source::MathDomain::Sequence ? "@Seq<"
-                          : family == source::MathDomain::Set    ? "@Set<"
-                                                                 : "@Map<";
+    std::string spelled = family == source::MathDomain::Sequence ? std::string("@Seq<")
+                          : family == source::MathDomain::Set    ? std::string("@Set<")
+                                                                 : std::string("@Map<");
     for (std::size_t index = 0; index < arguments.size(); ++index) {
         const Type& argument = arguments[index];
         spelled += index == 0 ? "" : ", ";
