@@ -1,0 +1,24 @@
+From CppL Require NativeKernelOrderedTableKeys.
+Print Assumptions NativeKernelOrderedTableKeys.table_not_node.
+Print Assumptions NativeKernelOrderedTableKeys.owner_apart.
+Print Assumptions NativeKernelOrderedTableKeys.key_sequence.
+Print Assumptions NativeKernelOrderedTableKeys.row_key.
+Print Assumptions NativeKernelOrderedTableKeys.borrowed_external.
+
+From CppL Require NativeKernelOrderedTableOutside.
+Print Assumptions NativeKernelOrderedTableOutside.erasures_outside.
+Print Assumptions NativeKernelOrderedTableOutside.both_results.
+Print Assumptions NativeKernelOrderedTableOutside.untouched_table.
+
+From CppL Require NativeKernelOrderedTableSurvivors.
+Print Assumptions NativeKernelOrderedTableSurvivors.group_survivors.
+Print Assumptions NativeKernelOrderedTableSurvivors.resident_subset.
+Print Assumptions NativeKernelOrderedTableSurvivors.joint_survivors.
+
+From CppL Require NativeKernelOrderedTableBorrow.
+Print Assumptions NativeKernelOrderedTableBorrow.erase_borrowed.
+
+From CppL Require NativeKernelOrderedTableBorrowCases.
+Print Assumptions NativeKernelOrderedTableBorrowCases.twin_tables.
+Print Assumptions NativeKernelOrderedTableBorrowCases.shared_owner_excluded.
+Print Assumptions NativeKernelOrderedTableBorrowCases.repeated_borrow.
