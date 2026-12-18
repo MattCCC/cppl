@@ -235,6 +235,7 @@ Manifest: `features/trust-propagation.yaml`
 
 | Required case | Category | Status |
 | --- | --- | --- |
+| Report dependencies | positive, negative, interaction | covered — evidence hashes agree across text and JSON, claims index the correct unit, assumptions have no proof digest, local calls are distinguished from possible external calls, and no solver is trusted (`e2e/trust_report_json.sh`, `unit/proof_cache_test.cpp`) |
 | Direct trust | positive | covered — a law, a proof and a proof of a law instance each name a trusted law and are reported as resting on it directly (`fixtures/trust_closure.cpp`, `e2e/trust_closure.sh` citing `TRUSTED-006`) |
 | Transitive trust through a chain | positive, adversarial | covered — only the first of three proofs names the law, and all three rest on it; dropping inherited premises is an internal error, and not discharging them is a kernel rejection (`e2e/trust_closure.sh`) |
 | Several trusted laws in one claim | positive, adversarial | covered — two premises in declaration order; reversing their hypotheses is a kernel rejection (`fixtures/trust_closure.cpp`) |

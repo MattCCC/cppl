@@ -347,6 +347,7 @@ xtu-provenance-unused-interfaces	compiler/driver/src/trust_report.cpp	summary.im
 xtu-provenance-interfaces-counted	compiler/driver/src/driver.cpp	summary.interfaces_imported = imported_interfaces.size();	(void)imported_interfaces;	^e2e_trust_report_json$
 trust-json-closure-flag	compiler/driver/src/trust_report.cpp	json.boolean(!obligations::rests_on_trusted_laws(claim));	json.boolean(true);	^unit_trust_report_test$|^e2e_trust_report_json$
 trust-contract-evidence	compiler/obligations/src/trust.cpp	closure.claims.back().evidence_indices = std::move(contract_evidence[index]);	closure.claims.back().evidence_indices.clear();	^e2e_trust_report_json$
+trust-boundary-scan	compiler/driver/src/profile_domain.cpp	request.observe_boundaries = boundaries != nullptr;	request.observe_boundaries = false;	^e2e_trust_report_json$
 trust-json-assumption-free-flag	compiler/driver/src/trust_report.cpp	json.boolean(assumption_free(claim));	json.boolean(true);	^unit_trust_report_test$|^e2e_trust_report_json$
 trust-json-escaped	compiler/driver/src/report_json.hpp	if (character == '"' || character == '\\') {	if (false) {	^unit_trust_report_test$
 trust-json-displayed	compiler/driver/src/report_json.hpp	for (const char character : artifact::displayed(value)) {	for (const char character : std::string(value)) {	^unit_trust_report_test$
@@ -870,7 +871,7 @@ msp-open-entry-conditional	compiler/driver/src/memory_safety.cpp	if (!claim.open
 msp-only-executable-closed	compiler/driver/src/memory_safety.cpp	claim.closed = domain.scope == Scope::Executable;	claim.closed = true;	^unit_memory_safety_test$|^e2e_memory_safety_profile$
 msp-open-entry-listed	compiler/driver/src/memory_safety.cpp	if (definition.external && domain.scope != Scope::Executable) {	if (false) {	^unit_memory_safety_test$|^e2e_memory_safety_profile$
 msp-profile-option-strongest	compiler/driver/src/options.cpp	options.profile = strongest(options.profile, *policy);	options.profile = *policy;	^unit_driver_options_test$|^e2e_memory_safety_profile$
-msp-every-unit-scanned	compiler/driver/src/driver.cpp	if (summary.memory_safety.has_value() && !outcome.failed) {	if (false) {	^e2e_memory_safety_profile$
+msp-every-unit-scanned	compiler/driver/src/driver.cpp	if ((summary.memory_safety.has_value() || request.record_dependencies) && !outcome.failed) {	if (false) {	^e2e_memory_safety_profile$
 msp-claim-decided	compiler/driver/src/driver.cpp	if (summary.memory_safety.has_value() && !failed) {	if (false) {	^e2e_memory_safety_profile$
 msp-link-only-command-refused	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && options.inputs.empty() && !options.positional.empty()) {	if (false) {	^e2e_memory_safety_profile$
 msp-profile-never-dropped	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && (options.passthrough || !options.emit_erased_header.empty())) {	if (false) {	^e2e_memory_safety_profile$

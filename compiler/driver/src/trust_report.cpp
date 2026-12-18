@@ -1,6 +1,7 @@
 #include "cppl/driver/trust_report.hpp"
 
 #include "cppl/artifact/interface.hpp"
+#include "cppl/clang/runtime_domain.hpp"
 #include "cppl/driver/memory_safety.hpp"
 #include "cppl/driver/scratch.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -664,10 +665,38 @@ std::string render_trust_report(const TrustSummary& summary, const BuildRecord& 
     unsafe_regions(json, summary);
     json.key("runtime_validation_sites");
     runtime_sites(json, summary);
-    // What this implementation does not look at is said to be unlooked at,
-    // never counted as zero (TRUST.md 36.2).
     json.key("unverified_ffi_boundaries");
-    json.string("not_analysed");
+    json.string(summary.boundary_scans.empty() ? "not_analysed" : "source_sites");
+    json.key("boundary_scans");
+    json.begin_array();
+    for (const auto& scan : summary.boundary_scans) {
+        json.begin_object();
+        json.key("unit");
+        json.string(scan.unit);
+        json.key("scope");
+        json.string("non_system_runtime_syntax");
+        json.key("complete");
+        json.boolean(scan.complete);
+        json.key("sites");
+        json.begin_array();
+        for (const auto& site : scan.sites) {
+            json.begin_object();
+            json.key("kind");
+            json.string(clangbridge::describe(site.kind));
+            json.key("status");
+            json.string("UNVERIFIED");
+            json.key("location");
+            location(json, site.location);
+            json.key("name");
+            optional_string(json, site.name);
+            json.key("symbol");
+            optional_string(json, site.symbol);
+            json.end_object();
+        }
+        json.end_array();
+        json.end_object();
+    }
+    json.end_array();
     // No solver, plugin or external checker is trusted without evidence the
     // kernel checks (TRUST.md Annex C.4).
     json.key("trusted_solvers");

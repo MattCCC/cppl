@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SPEC: TUBOUND-006, TUBOUND-014, RUNTIMECHECK-013, RUNTIMECHECK-014, STDMODEL-018
+# SPEC: FFI-001, FFI-002, TRUSTED-002
 # TRUST.md 36.2, Annex C, TCB-REPORT-006, TCB-XTU-010, TCB-TEST-006
 #
 # The trust report as a JSON document (`--cppl-emit-trust-report=<file>`) says
@@ -202,11 +203,26 @@ verified unsigned keep(unsigned x) ensures (result == x) { return x; }
 CPP
 cat > "$run/second.cpp" <<'CPP'
 verified unsigned discard(unsigned x) ensures (result == 0u) { return 0u; }
+extern "C" int board(int);
+int local(int i) { return i; }
+int run(int (*callback)(int)) {
+    asm volatile("");
+    return board(local(callback(0)));
+}
 CPP
 compile two -std=c++20 -fsyntax-only "$run/first.cpp" "$run/second.cpp"
 grep -q '"vir_function": [0-9]' "$run/two.json" || fail "no VIR contract owner"
 grep -Eq ' keep \[0\]$' "$run/two.report" || fail "missing first contract evidence"
 grep -Eq ' discard \[1\]$' "$run/two.report" || fail "missing or misbound second contract evidence"
+grep -q '"unverified_ffi_boundaries": "source_sites"' "$run/two.json" || fail "no FFI inventory"
+grep -q 'UNVERIFIED external_call board ' "$run/two.report" || fail "missing external call"
+for kind in external_call indirect_call assembly; do
+    grep -q "\"kind\": \"$kind\"" "$run/two.json" || fail "missing $kind"
+done
+[ "$(grep -c '"status": "UNVERIFIED"' "$run/two.json")" = 3 ] || fail "unexpected boundary count"
+if grep -q 'UNVERIFIED .* local ' "$run/two.report"; then
+    fail "a local definition was classified as foreign"
+fi
 
 compile unsafe -std=c++20 "$FIXTURES/unsafe_boundary.cpp" -o "$run/unsafe"
 [ "$(json_count "$run/unsafe.json" unsafe_dependent_claims)" -gt 0 ] || fail "unsafe_boundary.cpp rests on no unsafe code"

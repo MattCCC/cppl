@@ -45,6 +45,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -273,10 +274,16 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     // Under a memory safety profile every unit is in the domain, ordinary C++
     // as much as C++L, and what is scanned is what Clang compiles for it
     // (RFC 0031 MSP-041).
-    if (summary.memory_safety.has_value() && !outcome.failed) {
+    if ((summary.memory_safety.has_value() || request.record_dependencies) && !outcome.failed) {
         const Stage scanning{"scanning the runtime domain"};
-        detail::scan_unit(options, input, outcome.has_cppl ? outcome.runtime_path : preprocessed_path.string(),
-                          result.counters.unsafe_boundaries, summary.memory_safety->domain, result.runtime_digest);
+        Domain ordinary;
+        BoundaryScan* boundaries = nullptr;
+        if (request.record_dependencies)
+            boundaries = &summary.boundary_scans.emplace_back(BoundaryScan{input.path});
+        detail::scan_unit(
+            options, input, outcome.has_cppl ? outcome.runtime_path : preprocessed_path.string(),
+            result.counters.unsafe_boundaries, summary.memory_safety ? summary.memory_safety->domain : ordinary,
+            summary.memory_safety ? std::string_view(result.runtime_digest) : std::string_view{}, boundaries);
     }
 
     return outcome;

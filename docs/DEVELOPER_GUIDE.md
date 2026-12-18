@@ -2556,15 +2556,18 @@ rests on, each kind apart:
       "library_models": [],
       "runtime_checks": [],
       "imported_contracts": [],
-      "proof_dependencies": []
+      "proof_dependencies": [],
+      "evidence_indices": [0]
     },
     ...
   ],
   "trusted_laws": [...],
+  "proof_graph": {"version": 1, "nodes": [...]},
   "imported_contracts": [],
   "unsafe_regions": [],
   "runtime_validation_sites": [],
-  "unverified_ffi_boundaries": "not_analysed",
+  "unverified_ffi_boundaries": "source_sites",
+  "boundary_scans": [...],
   "trusted_solvers": [],
   "directly_trusted_automation": [],
   "trusted_translation": {
@@ -2612,6 +2615,22 @@ Every string is written as a report shows text read from outside: printable
 ASCII other than `%` as itself and every other byte as `%XX`, so any byte of a
 path or a name survives and none can forge the document's structure. A tool
 refuses a `version` it does not know.
+
+To find a claim's checked evidence, look up each zero-based
+`evidence_indices` entry in `proof_graph.nodes`. A contract can have
+several obligations. Each node gives its translation unit, source
+location, origin, subject, applicable VIR IDs, reachable definitions and
+the SHA-256 `evidence_identity`. An assumption has no proof digest.
+Compare the claim identity to track the statement and the evidence
+identities to track the proof chosen for each obligation. Only compare
+VIR IDs within a unit and a single compilation.
+
+`boundary_scans` lists possible external calls, indirect calls, dynamic
+dispatch, Objective-C messages and assembly in non-system runtime syntax.
+Use `complete` to distinguish a finished scan from a partial or unavailable
+one. An empty list cannot establish that the linked program never calls
+foreign code. An imported contract and a call to an externally defined
+function can appear in both inventories.
 
 The document is written only once the compile has verified and produced its
 output, from a file beside the destination renamed over it, so no reader sees

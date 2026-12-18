@@ -41,6 +41,7 @@ using detail::bridge::take;
 constexpr unsigned kMaxDepth = 256;
 constexpr unsigned kMaxVariableChain = 16;
 constexpr unsigned kMaxNamedTokens = 32;
+constexpr std::size_t kMaxBoundarySites = 65536;
 
 // The spellings of the tokens of `range`.
 std::vector<std::string> spellings(CXTranslationUnit unit, CXSourceRange range) {
@@ -70,6 +71,49 @@ bool has_word(const std::vector<std::string>& words, std::string_view word) {
 bool is_function(CXCursorKind kind) {
     return kind == CXCursor_FunctionDecl || kind == CXCursor_CXXMethod || kind == CXCursor_Constructor ||
            kind == CXCursor_Destructor || kind == CXCursor_ConversionFunction;
+}
+
+// Inspect the runtime AST only. A reference to a pointer variable is not
+// a direct call to a function of the same spelling. A virtual call can
+// cross a boundary even when the static target has a visible definition.
+CXChildVisitResult boundary_site(CXCursor cursor, CXCursor /*parent*/, CXClientData data) {
+    const auto at = clang_getCursorLocation(cursor);
+    if (clang_Location_isInSystemHeader(at) != 0)
+        return CXChildVisit_Continue;
+    const auto kind = clang_getCursorKind(cursor);
+    BoundaryKind boundary{};
+    CXCursor target = clang_getNullCursor();
+    if (kind == CXCursor_CallExpr) {
+        target = clang_getCursorReferenced(cursor);
+        if (clang_Cursor_isDynamicCall(cursor) != 0)
+            boundary = BoundaryKind::DynamicCall;
+        else if (!is_function(clang_getCursorKind(target)))
+            boundary = BoundaryKind::IndirectCall;
+        else if (clang_Cursor_isNull(clang_getCursorDefinition(target)) != 0)
+            boundary = BoundaryKind::ExternalCall;
+        else
+            return CXChildVisit_Recurse;
+    } else if (kind == CXCursor_ObjCMessageExpr) {
+        boundary = BoundaryKind::ObjectiveCMessage;
+        target = clang_getCursorReferenced(cursor);
+    } else if (kind == CXCursor_GCCAsmStmt || kind == CXCursor_MSAsmStmt) {
+        boundary = BoundaryKind::Assembly;
+    } else {
+        return CXChildVisit_Recurse;
+    }
+
+    auto& domain = *static_cast<RuntimeDomain*>(data);
+    if (domain.boundaries.size() >= kMaxBoundarySites) {
+        domain.truncated = true;
+        return CXChildVisit_Break;
+    }
+    RuntimeBoundary site{boundary, presumed_location(at), {}, {}};
+    if (clang_Cursor_isNull(target) == 0) {
+        site.name = qualified_name_of(target);
+        site.symbol = take(clang_getCursorUSR(target));
+    }
+    domain.boundaries.push_back(std::move(site));
+    return CXChildVisit_Recurse;
 }
 
 // Declarations that can make no code run however the unit uses them: what
@@ -688,6 +732,22 @@ class Scan {
 
 } // namespace
 
+std::string_view describe(BoundaryKind kind) {
+    switch (kind) {
+        case BoundaryKind::ExternalCall:
+            return "external_call";
+        case BoundaryKind::IndirectCall:
+            return "indirect_call";
+        case BoundaryKind::DynamicCall:
+            return "dynamic_call";
+        case BoundaryKind::ObjectiveCMessage:
+            return "objective_c_message";
+        case BoundaryKind::Assembly:
+            return "assembly";
+    }
+    return "unknown";
+}
+
 std::expected<RuntimeDomain, std::string> scan_runtime_domain(const RuntimeDomainRequest& request) {
     CXIndex index = clang_createIndex(/*excludeDeclarationsFromPCH=*/0, /*displayDiagnostics=*/0);
     if (index == nullptr) {
@@ -750,10 +810,23 @@ std::expected<RuntimeDomain, std::string> scan_runtime_domain(const RuntimeDomai
         return domain;
     }
 
+    if (request.observe_boundaries)
+        clang_visitChildren(clang_getTranslationUnitCursor(unit), boundary_site, &domain);
     Scan scan(unit, request);
     scan.declarations_of(clang_getTranslationUnitCursor(unit));
     scan.explicit_instantiations();
     domain.definitions = scan.finish();
+    if (request.observe_boundaries) {
+        for (const auto& definition : domain.definitions) {
+            if (definition.kind != RuntimeDefinitionKind::FileScopeAssembly || definition.system_header)
+                continue;
+            if (domain.boundaries.size() >= kMaxBoundarySites) {
+                domain.truncated = true;
+                break;
+            }
+            domain.boundaries.push_back({BoundaryKind::Assembly, definition.location, {}, {}});
+        }
+    }
     return domain;
 }
 
