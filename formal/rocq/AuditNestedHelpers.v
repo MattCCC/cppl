@@ -1,0 +1,22 @@
+From CppL Require NativeKernelHelperLinks.
+Print Assumptions NativeKernelHelperLinks.original_link.
+Print Assumptions NativeKernelHelperLinks.missing_child.
+From CppL Require NativeKernelNestedQuantifiers.
+Print Assumptions NativeKernelNestedQuantifiers.nested_all2.
+Print Assumptions NativeKernelNestedQuantifiers.nested_all3.
+Print Assumptions NativeKernelNestedQuantifiers.nested_int_all3.
+From CppL Require NativeKernelNestedRelations.
+Print Assumptions NativeKernelNestedRelations.nested_fin.
+Print Assumptions NativeKernelNestedRelations.nested_fle.
+Print Assumptions NativeKernelNestedRelations.nested_flt.
+From CppL Require NativeKernelNestedPredicates.
+Print Assumptions NativeKernelNestedPredicates.nested_negation_keeps.
+Print Assumptions NativeKernelNestedPredicates.nested_nan_operand.
+Print Assumptions NativeKernelNestedPredicates.nested_finite_not_nan.
+From CppL Require NativeKernelNestedQuotient.
+Print Assumptions NativeKernelNestedQuotient.nested_quotient_product_fits.
+Print Assumptions NativeKernelNestedQuotient.nested_toward_zero.
+Print Assumptions NativeKernelNestedQuotient.nested_antitone.
+From CppL Require NativeKernelHelperLeaves.
+Print Assumptions NativeKernelHelperLeaves.float_leaves.
+Print Assumptions NativeKernelHelperLeaves.int_leaves.

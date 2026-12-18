@@ -1,0 +1,8 @@
+From CppL Require NativeKernelNestedIntSwitch.
+Print Assumptions NativeKernelNestedIntSwitch.resolve_int_once.
+From CppL Require NativeKernelNestedSigned.
+Print Assumptions NativeKernelNestedSigned.nested_signed.
+From CppL Require NativeKernelNestedUnsigned.
+Print Assumptions NativeKernelNestedUnsigned.nested_unsigned.
+From CppL Require NativeKernelNestedIntegers.
+Print Assumptions NativeKernelNestedIntegers.nested_integer_rows.

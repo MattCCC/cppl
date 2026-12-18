@@ -1,0 +1,18 @@
+From CppL Require NativeKernelNestedTables.
+Print Assumptions NativeKernelNestedTables.all_routes.
+Print Assumptions NativeKernelNestedTables.same_tables.
+From CppL Require NativeKernelNestedConversion.
+Print Assumptions NativeKernelNestedConversion.nested_conversion.
+From CppL Require NativeKernelNestedRowsArithmetic.
+Print Assumptions NativeKernelNestedRowsArithmetic.nested_rows_arithmetic.
+From CppL Require NativeKernelNestedRowsPredicates.
+Print Assumptions NativeKernelNestedRowsPredicates.nested_rows_predicates.
+From CppL Require NativeKernelNestedRowsRelations.
+Print Assumptions NativeKernelNestedRowsRelations.nested_rows_relations.
+From CppL Require NativeKernelNestedRowsMonotonicity.
+Print Assumptions NativeKernelNestedRowsMonotonicity.nested_rows_monotonicity.
+From CppL Require NativeKernelNestedRowsComparisons.
+Print Assumptions NativeKernelNestedRowsComparisons.nested_rows_comparisons.
+From CppL Require NativeKernelNestedDispatch.
+Print Assumptions NativeKernelNestedDispatch.nested_float_rows.
+Print Assumptions NativeKernelNestedDispatch.nested_dispatch_result.

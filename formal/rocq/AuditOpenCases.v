@@ -1,0 +1,10 @@
+From CppL Require NativeKernelRecursiveTransport.
+Print Assumptions NativeKernelRecursiveTransport.open_frame_equality_elim.
+From CppL Require NativeKernelRecursiveInduction.
+Print Assumptions NativeKernelRecursiveInduction.open_frame_induction.
+From CppL Require NativeKernelRecursiveLin.
+Print Assumptions NativeKernelRecursiveLin.open_frame_lin.
+From CppL Require NativeKernelRecursiveCond.
+Print Assumptions NativeKernelRecursiveCond.open_frame_cond.
+From CppL Require NativeKernelRecursiveOrE.
+Print Assumptions NativeKernelRecursiveOrE.open_frame_or_elim.

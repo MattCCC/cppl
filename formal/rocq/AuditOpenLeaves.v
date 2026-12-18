@@ -1,0 +1,14 @@
+From CppL Require NativeKernelFrameCalls.
+Print Assumptions NativeKernelFrameCalls.recover_frame.
+From CppL Require NativeKernelRecursiveFalsity.
+Print Assumptions NativeKernelRecursiveFalsity.open_frame_false_elim.
+From CppL Require NativeKernelRecursiveReflexivity.
+Print Assumptions NativeKernelRecursiveReflexivity.open_frame_refl.
+From CppL Require NativeKernelRecursiveHypothesis.
+Print Assumptions NativeKernelRecursiveHypothesis.open_frame_hyp.
+From CppL Require NativeKernelRecursiveDisjunction.
+Print Assumptions NativeKernelRecursiveDisjunction.open_frame_or_intro.
+From CppL Require NativeKernelRecursiveGeneralization.
+Print Assumptions NativeKernelRecursiveGeneralization.open_frame_all_intro.
+From CppL Require NativeKernelRecursiveExistential.
+Print Assumptions NativeKernelRecursiveExistential.open_frame_exists_elim.

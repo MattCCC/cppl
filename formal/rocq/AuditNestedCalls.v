@@ -1,0 +1,18 @@
+From CppL Require NativeKernelNestedDomain.
+Print Assumptions NativeKernelNestedDomain.nested_conversion_missing.
+Print Assumptions NativeKernelNestedDomain.nested_float_undecoded.
+Print Assumptions NativeKernelNestedDomain.nested_int_undecoded.
+From CppL Require NativeKernelNestedResults.
+Print Assumptions NativeKernelNestedResults.nested_float_sound.
+Print Assumptions NativeKernelNestedResults.nested_int_sound.
+Print Assumptions NativeKernelNestedResults.nested_float_result.
+Print Assumptions NativeKernelNestedResults.nested_float_missing.
+Print Assumptions NativeKernelNestedResults.nested_int_result.
+Print Assumptions NativeKernelNestedResults.nested_int_missing.
+From CppL Require NativeKernelHelperRouting.
+Print Assumptions NativeKernelHelperRouting.included_routes.
+Print Assumptions NativeKernelHelperRouting.route_agreement.
+Print Assumptions NativeKernelHelperRouting.local_dispatch.
+Print Assumptions NativeKernelHelperRouting.omitted_route.
+Print Assumptions NativeKernelHelperRouting.missing_term_builder.
+Print Assumptions NativeKernelHelperRouting.malformed_tables.
