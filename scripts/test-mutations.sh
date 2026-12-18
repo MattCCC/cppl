@@ -389,6 +389,9 @@ capability-index-domain	clang/src/formed_places.cpp	result.type.width = 32;	resu
 capability-receiver-bound	clang/src/formed_places.cpp	if (!access.indexes_region) {	if (false && !access.indexes_region) {	^negative_memory_capabilities$
 capability-empty-receiver-bound	clang/src/formed_places.cpp	if (receiver->leaves.empty() && !reach_pointee(object->access, Capability::Kind::Readable, terms)) {	if (false) {	^negative_memory_capabilities$
 base-list-destroyed-base	clang/src/declarations.cpp	convert_type(base, 0, ReferenceModel::Opaque, refinements, DestructorModel::Scoped);	convert_type(base, 0, ReferenceModel::Opaque, refinements);	^negative_constructor_adversarial$
+variant-emplace-index	clang/src/sum_recognition.cpp	return *index + 1;	return 1;	^negative_sum_type_operations$
+variant-emplace-unique	clang/src/sum_recognition.cpp	found = static_cast<std::uint32_t>(position) + 1;	return static_cast<std::uint32_t>(position) + 1;	^negative_sum_type_operations$
+variant-named-cv	clang/src/sum_recognition.cpp	const CXType target = clang_getCanonicalType(wanted);	const CXType target = value_type(wanted);	^negative_sum_type_operations$
 sum-payload-destroyed	clang/src/sum_types.cpp	if (destroys_program_object(payload_type(	if (false && destroys_program_object(payload_type(	^negative_sum_type_operations$
 parameter-destroyed	clang/src/body_entry.cpp	if (clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {	if (false && clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {	^negative_struct_values$
 variant-destructor-all-alternatives	clang/src/types.cpp	if (!modeled_element(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(i))))	if (i == 0 && !modeled_element(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(i))))	^negative_struct_values$

@@ -132,7 +132,11 @@ refuse sum_unmodeled_forms \
     "'std::optional::operator*' reads a payload of type 'Counted', which is not modeled: the copy constructor of 'Counted' is user-provided" \
     "the postcondition of verified function 'measured' is not modeled by this implementation: 'std::optional::operator*' reads a payload of type 'Measured', which is not modeled: only a scalar, or a struct whose members are all such payloads, is" \
     "verified function 'paired' has a body this implementation cannot state as a value: local 'p.text' has type 'const char *', which is not modeled" \
-    "the alternative 'std::variant::emplace' constructs is not one alternative of 'std::variant<int, int>'"
+    "error [proof-failure]: verified function 'wrong_qualification' does not satisfy its contract" \
+    "$(owed different_qualification 'std::variant::get')" \
+    "$(owed repeated 'std::variant::get')" \
+    "$(owed repeated_stale 'std::variant::get')" \
+    "return path 'repeated_clause path 1' does not satisfy its contract"
 
 # SPEC: STDMODEL-003, STDMODEL-004, CLASS-020
 # Replacing the payload held destroys it, and a destructor the program provides

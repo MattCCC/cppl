@@ -127,6 +127,55 @@ verified unsigned long long switched_index(int a)
     return v.index();
 }
 
+// SPEC: STDMODEL-004, STDOBL-020
+using Repeated = std::variant<int, int>;
+using Qualified = const int;
+constexpr unsigned last_slot = 1u;
+
+verified bool qualified_tag(int a)
+    ensures (result)
+{
+    const std::variant<int, Qualified> v(std::in_place_type<Qualified>, a);
+    return std::holds_alternative<Qualified>(v) && v.index() == 1;
+}
+
+verified int qualified_alternative(std::variant<int, const int> v, int a)
+    ensures (result == a)
+{
+    v.emplace<const int>(a);
+    return std::get<const int>(v);
+}
+
+verified int repeated(Repeated v, int a)
+    ensures (result == a)
+{
+    v.emplace<1>(a);
+    return std::get<1>(v);
+}
+
+verified int repeated_first(int a)
+    ensures (result == a)
+{
+    Repeated v(std::in_place_index<1>, 3);
+    v.emplace<last_slot - 1>(a);
+    return std::get<0>(v);
+}
+
+verified bool repeated_state(Repeated v, int a)
+    ensures (result)
+{
+    v.emplace<last_slot>(a);
+    return v.index() == 1;
+}
+
+verified int repeated_write(Repeated& v, int a)
+    ensures (v.index() == 1 && std::get<1>(v) == a && result == a)
+{
+    v.emplace<1>(0);
+    std::get<1>(v) = a;
+    return std::get<1>(v);
+}
+
 // SPEC: STDMODEL-004
 // `std::get<T>` and `std::holds_alternative<T>` name the alternative by type.
 verified int by_type(int a)
@@ -178,6 +227,13 @@ int main() {
     failures += split_after_write(8) == 8 ? 0 : 1;
     failures += switched(1, 9u) == 9u ? 0 : 1;
     failures += switched_index(1) == 1ull ? 0 : 1;
+    failures += qualified_tag(0) ? 0 : 1;
+    failures += qualified_alternative({}, 33) == 33 ? 0 : 1;
+    failures += repeated(Repeated{std::in_place_index<0>, 2}, 12) == 12 ? 0 : 1;
+    failures += repeated_first(-1) == -1 ? 0 : 1;
+    failures += repeated_state(Repeated{}, 4) ? 0 : 1;
+    Repeated slots{};
+    failures += repeated_write(slots, -7) == -7 && std::get<1>(slots) == -7 ? 0 : 1;
     failures += by_type(10) == 10 ? 0 : 1;
     failures += first_alternative() == 0 ? 0 : 1;
     failures += emptied(level, row, 7u) == 7u && !level.has_value() && !row.has_value() ? 0 : 1;
