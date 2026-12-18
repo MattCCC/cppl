@@ -40,6 +40,7 @@ add_library(cppl_obligations STATIC
     src/definedness_diagnostics.cpp
     src/specification_connectives.cpp
     src/library.cpp
+    src/computed_library.cpp
     src/numeric_library.cpp
     src/readable.cpp
     src/resource_call.cpp

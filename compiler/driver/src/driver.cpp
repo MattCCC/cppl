@@ -29,6 +29,7 @@
 #include "profile_artifacts.hpp"
 #include "profile_domain.hpp"
 #include "proof_cache_io.hpp"
+#include "target.hpp"
 #include "trust_report_text.hpp"
 #include "version.hpp"
 #include "withdrawal.hpp"
@@ -165,6 +166,9 @@ UnitOutcome compile_unit(const Options& options, const Input& input, const std::
     request.stem = stem;
     request.clang = options.clang;
     request.clang_arguments = base_arguments(options);
+    request.library_macros = [&] {
+        return detail::unit_macros(options.clang, request.clang_arguments, input.type, input.path);
+    };
     request.language = input.language;
     request.objective_c_words = reads_objective_c(input);
     request.profile = options.profile;

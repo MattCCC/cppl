@@ -6,6 +6,7 @@
 #include "numeric_functions.hpp"
 #include "places.hpp"
 #include "signature.hpp"
+#include "smart_pointers.hpp"
 #include "types.hpp"
 
 #include <clang-c/Index.h>
@@ -154,6 +155,9 @@ constexpr std::size_t kMaxListedInClause = 4;
 
 Expr value_expression(const ValueCall& call, CXCursor cursor, const Signature& signature, const Locals& locals,
                       unsigned depth) {
+    if (source::is_computed_function(call.model)) {
+        return computed_expression(call, cursor, signature, locals, depth);
+    }
     const std::string name(source::describe_model(call.model));
     const bool selects = call.model == source::RepresentationKind::Min || call.model == source::RepresentationKind::Max;
     const bool bounds =
@@ -223,6 +227,9 @@ std::optional<ValueCall> value_call(CXCursor cursor) {
     if (std::optional<ValueCall> numeric = numeric_call(cursor)) {
         return numeric;
     }
+    if (std::optional<ValueCall> computed = computed_call(cursor)) {
+        return computed;
+    }
     const CXCursor callee = clang_getCursorReferenced(cursor);
     const K model = modeled_function(callee);
     if (model == K::None) {
@@ -265,6 +272,9 @@ std::optional<ValueCall> value_call(CXCursor cursor) {
 }
 
 std::optional<Expr> library_value(CXCursor cursor, const Signature& signature, const Locals& locals, unsigned depth) {
+    if (auto observation = owner_observation(cursor, locals)) {
+        return observation;
+    }
     if (std::optional<Expr> constant = numeric_constant(cursor)) {
         return constant;
     }

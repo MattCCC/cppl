@@ -11,6 +11,7 @@
 #include "domain_preprocessing.hpp"
 #include "interface_io.hpp"
 #include "pipeline.hpp"
+#include "target.hpp"
 
 #include <expected>
 #include <filesystem>
@@ -96,6 +97,7 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
         preprocess.push_back(directory.string());
     }
     preprocess.insert(preprocess.end(), request.clang_arguments.begin(), request.clang_arguments.end());
+    const auto macro_arguments = preprocess;
     preprocess.emplace_back("-E");
     preprocess.push_back(source_path.string());
     preprocess.emplace_back("-o");
@@ -176,6 +178,9 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
     pipeline_request.stem = stem;
     pipeline_request.clang = clang;
     pipeline_request.clang_arguments = request.clang_arguments;
+    pipeline_request.library_macros = [&] {
+        return detail::unit_macros(clang, macro_arguments, input.type, source_path.string());
+    };
     pipeline_request.language = input.language;
     // A document named as a file `cppl` does not read may be Objective-C,
     // whose `@` words are never C++L; in C, which has no `@` word, none is

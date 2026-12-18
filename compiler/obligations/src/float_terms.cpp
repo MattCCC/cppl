@@ -17,6 +17,7 @@
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/types.hpp"
 #include "generate_detail.hpp"
+#include "library.hpp"
 
 #include <cstddef>
 #include <expected>
@@ -40,23 +41,32 @@ const vir::Call* magnitude_of(const vir::Expr& expr) {
                : nullptr;
 }
 
-// The magnitudes `expr` computes from, through the arithmetic and the negations
-// above them.
-std::size_t magnitudes_in(const vir::Expr& expr) {
+const vir::Call* fallback_of(const vir::Expr& expr) {
+    const auto* call = std::get_if<vir::Call>(&expr.node);
+    return call && call->library && call->library->operation == source::LibraryOperation::ValueOr &&
+                   call->arguments.size() == 2 && std::holds_alternative<vir::FloatType>(expr.type.node)
+               ? call
+               : nullptr;
+}
+
+// Each choice expands the continuation two or three times. Bound all
+// choices together, including a fallback that itself computes a magnitude.
+std::size_t choices_in(const vir::Expr& expr) {
+    if (const auto* fallback = fallback_of(expr))
+        return 1 + choices_in(fallback->arguments.back());
     if (const vir::Call* magnitude = magnitude_of(expr)) {
-        return 1 + magnitudes_in(magnitude->arguments.front());
+        return 1 + choices_in(magnitude->arguments.front());
     }
     std::size_t found = 0;
     if (const auto* floating = std::get_if<vir::Floating>(&expr.node)) {
         for (const vir::Expr& operand : floating->operands) {
-            found += magnitudes_in(operand);
+            found += choices_in(operand);
         }
     }
     return found;
 }
 
-// Each triples what the comparison reading it states.
-constexpr std::size_t kMaxMagnitudes = 3;
+constexpr std::size_t kMaxChoices = 3;
 
 } // namespace
 
@@ -81,20 +91,44 @@ std::optional<std::expected<kernel::Term, Failure>> TermLowering::lower_classifi
     if (!type.has_value() || !type->is_float() || !expr.type.is_boolean()) {
         return fail("malformed classification of a floating value", location);
     }
-    std::expected<kernel::Term, Failure> value = lower(call.arguments.front());
-    if (!value) {
-        return value;
-    }
+    if (choices_in(call.arguments.front()) > kMaxChoices)
+        return fail("a floating classification exceeds the conditional expansion limit", location);
     const kernel::FloatOp classified = operation == Library::IsNan   ? kernel::FloatOp::IsNan
                                        : operation == Library::IsInf ? kernel::FloatOp::IsInf
                                                                      : kernel::FloatOp::IsFinite;
-    return kernel::Term::float_primitive(classified, *type, {std::move(*value)});
+    return with_floating(call.arguments.front(), [&](const kernel::Term& value) {
+        return kernel::Term::float_primitive(classified, *type, {value});
+    });
 }
 
 // What `next` states of the floating value `expr`, on each side a magnitude in it
 // may take: of `-x` where `x < 0`, of +0 where `x` is a zero, and of `x` itself
 // otherwise, a NaN included (TRUST.md TCB-LIB-015).
 std::expected<kernel::Term, Failure> TermLowering::with_floating(const vir::Expr& expr, const FloatReader& next) {
+    if (const auto* fallback = fallback_of(expr)) {
+        const auto& subject = fallback->arguments.front();
+        const auto& other = fallback->arguments.back();
+        const auto domain = lower_type(subject.type);
+        const auto result = lower_type(expr.type);
+        if (!domain || !result || result != lower_type(other.type))
+            return fail("a floating fallback has inconsistent operand types", expr.provenance.range.begin);
+        const auto object = lower(subject);
+        if (!object)
+            return object;
+        const auto guard = detail::fallback_guard(*fallback->library, *domain, *result, *object);
+        if (!guard)
+            return fail("a floating fallback has no matching payload", expr.provenance.range.begin);
+        auto held = next(kernel::Term::project(*domain, fallback->library->projection, *object));
+        if (!held)
+            return held;
+        // The fallback argument is evaluated even in the engaged state.
+        // Its definedness sites remain in the original call's argument list.
+        auto given = with_floating(other, next);
+        if (!given)
+            return given;
+        return kernel::Term::primitive(kernel::PrimOp::Select, kernel::kBoolean,
+                                       {*guard, std::move(*held), std::move(*given)});
+    }
     if (const vir::Call* magnitude = magnitude_of(expr)) {
         return with_floating(
             magnitude->arguments.front(), [&](const kernel::Term& value) -> std::expected<kernel::Term, Failure> {
@@ -122,7 +156,7 @@ std::expected<kernel::Term, Failure> TermLowering::with_floating(const vir::Expr
             });
     }
     const auto* floating = std::get_if<vir::Floating>(&expr.node);
-    if (floating == nullptr || magnitudes_in(expr) == 0) {
+    if (floating == nullptr || choices_in(expr) == 0) {
         std::expected<kernel::Term, Failure> value = lower(expr);
         return value ? next(*value) : value;
     }
@@ -150,13 +184,13 @@ std::expected<kernel::Term, Failure> TermLowering::lower_floating(const vir::Exp
     using Op = vir::Floating::Op;
     const source::SourceLocation& location = expr.provenance.range.begin;
     if (payloads_ && expr.type.is_boolean()) {
-        const std::size_t magnitudes = magnitudes_in(expr);
-        if (magnitudes > kMaxMagnitudes) {
-            return fail("a comparison in a specification reads more than " + std::to_string(kMaxMagnitudes) +
-                            " magnitudes of floating values",
+        const std::size_t choices = choices_in(expr);
+        if (choices > kMaxChoices) {
+            return fail("a comparison in a specification reads more than " + std::to_string(kMaxChoices) +
+                            " magnitudes of floating values or floating fallbacks",
                         location);
         }
-        if (magnitudes > 0) {
+        if (choices > 0) {
             return with_operands(expr, floating, {}, [](const kernel::Term& compared) { return compared; });
         }
     }

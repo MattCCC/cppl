@@ -2143,7 +2143,19 @@ The precondition is an ordinary obligation where the path reads the payload, so 
 
 A payload read in a contract clause, a loop invariant or a refinement predicate is the projection `payload_k(o)` of the value the clause reads, with no summary call; its precondition is owed as a definedness obligation of the clause (`SPEC.md` ARITH-010, SPECEXPR-002): `state(o) == k` must hold where the clause evaluates the read, under the operands of `->`, `&&`, `||` and `?:` that guard it. So `result.has_value() -> (*result).units == u` is provable where the path established the value it returns, and `(*result).units == u` on a path that may return an empty optional is not (`compiler/obligations/src/definedness.cpp`, `PayloadState`). The clause's claim rests on the case-analysis model as a body's read does. A `pure` function's body is a total definition owing nothing (ARITH-011), so a payload read in one is refused as before.
 
-**[TCB-LIB-013]** The **state observations** extend the representation correspondence of §19.1: `has_value()` and the contextual conversion to `bool` of an optional or an expected are its state, `index()` is a variant's, and `std::holds_alternative<T>(v)` is `index(v) == i` for the one alternative `i` of type `T`. Each is recognized by Clang's resolved declaration in namespace `std` and the canonical type it operates on (`clang/src/sum_types.cpp`), never by a spelling. An alternative named by type is found by canonical type identity, and one whose type the alternatives repeat is refused rather than guessed. `valueless_by_exception()` is `index() == std::variant_npos`. A comparison is stated over the state and the payloads: with `std::nullopt` it reads the state alone; with a payload or a `std::unexpected(e)` it is true exactly where that payload is held and equal (`HoldsValue`); with another value of the type, exactly where both hold the same payload and it is equal, or neither holds one (`SameValue`); and `!=` is its negation. This is assumed only for integer, `bool` and enumeration payloads, and refused where the program declares an `operator==` the library could call for one. Like `has_value()` before them, the observations are representation correspondence: a claim resting only on them is not listed as library-model dependent.
+**[TCB-LIB-013]** The **state observations** extend the representation correspondence of §19.1: `has_value()` and the contextual conversion to `bool` of an optional or an expected are its state, `index()` is a variant's, and `std::holds_alternative<T>(v)` is `index(v) == i` for the one alternative `i` of type `T`. Each is recognized by Clang's resolved declaration in namespace `std` and the canonical type it operates on (`clang/src/sum_types.cpp`), never by a spelling. An alternative named by type is found by canonical type identity, and one whose type the alternatives repeat is refused rather than guessed. `valueless_by_exception()` is `index() == std::variant_npos`. A comparison is stated over the state and the payloads: with `std::nullopt` it reads the state alone; with a payload or a `std::unexpected(e)` it is true exactly where that payload is held and equal (`HoldsValue`); with another value of the type, exactly where both hold the same payload and it is equal, or neither holds one (`SameValue`); and `!=` is its negation. The comparison of a scalar payload uses built-in integer, Boolean or floating equality. Enumerations with a program comparison are refused. Only a state observation alone can avoid a payload dependency.
+
+For a floating payload, equality uses `FEq`. The two zeros compare equal and
+a NaN compares unequal even to itself. Copying continues to preserve the
+datum under TCB-LIB-012. A floating fallback in a clause is selected at the
+Boolean comparison or classification that consumes it. Evaluating the
+fallback argument owes its definedness on both paths. Equality between
+values of the same sum type may recursively compare standard pairs, tuples,
+arrays and sums of built-in scalars. Product equality examines every
+component. Sum equality first compares states and examines only a held
+payload. This correspondence assumes the library uses those comparisons
+without calling user code. The bridge excludes user records and enumerations
+from nested comparisons. The compiler records nested model dependencies.
 
 Under STDMODEL-004, `sum_recognition.cpp` retains cv-qualification in the
 canonical alternative type for `get<T>`, `holds_alternative<T>`,
@@ -2244,6 +2256,34 @@ the sign of zero. The bridge relies on Clang for `numeric_limits`,
 library and translation assumptions with no new kernel rule, axiom
 or term former (`e2e_numeric_functions`, `negative_numeric_functions`).
 
+TCB-LIB-015 also covers the calls recognized in
+`clang/src/library_predicates.cpp`. The trusted correspondence is to
+the public operation Clang resolved. The clause and the body summary use
+the same expression in `compiler/obligations/src/computed_library.cpp`.
+
+- `cmp_equal`, `cmp_not_equal`, `cmp_less`, `cmp_less_equal`, `cmp_greater`,
+  `cmp_greater_equal` and `in_range` compare the exact integer values.
+  The last uses the destination type's inclusive machine bounds.
+- `isless`, `islessequal`, `isgreater`, `isgreaterequal`, `islessgreater`
+  and `isunordered` use the IEC 559 comparisons at one modeled format.
+  In particular, `islessgreater` is false on unordered operands.
+- The unsigned queries `bit_width`, `bit_floor`, `has_single_bit`, `popcount`,
+  `countl_zero`, `countl_one`, `countr_zero` and `countr_one` use the
+  operand's full width, including leading zero bits.
+- `count`, `equal`, `is_sorted` and `lexicographical_compare` and their
+  range counterparts read whole named `std::array` values. So do
+  `ranges::contains`, `ranges::starts_with` and `ranges::ends_with`.
+  The correspondence includes obtaining the endpoints and using default
+  comparisons and identity projections without observable effects.
+  The three-iterator equality overload needs sufficient second extent.
+  The bridge excludes callbacks, partial ranges, stale iterator variables
+  and floating orderings. No fact about an iterator's lifetime survives
+  the call. Expansion is limited to 64 elements per array.
+
+These are additional trusted library summaries. They introduce no kernel
+rules, axioms or term formers. Erasure preserves the calls and their native
+argument evaluations.
+
 ## 28.4 The library models of the memory safety profile
 
 The memory safety profile (RFC 0031 4.6) states `std::unique_ptr` with `std::make_unique`, `std::vector`, `std::string`, `std::span`, `std::array` and their contiguous iterators as library models (`SPEC.md` STDOBL-044 to STDOBL-062). None of them is established against libstdc++ or libc++: each is a trusted assumption, which a resource certificate imports as an asserted summary (`SPEC.md` MEM-019; RFC 0031 MSP-053 b) and a verdict resting on it names as conditional. The strict profile refuses them as unproved program-specific premises (MSP-044).
@@ -2259,6 +2299,49 @@ The memory safety profile (RFC 0031 4.6) states `std::unique_ptr` with `std::mak
 **[TCB-LIB-020]** Whether destroying a parameter of a standard library class runs code the program provides is read from the class Clang resolved (`library_destruction` in `clang/src/library_destruction.cpp`, `destroys_program_object` in `clang/src/types.cpp`), by what C++ states its destructor runs ([container.reqmts], [container.adaptors], [unique.ptr.single.dtor]): a container's that of its elements and of the function objects beside them, through `std::allocator`; an adaptor's that of its container; `std::unique_ptr`'s, with `std::default_delete`, that of the object it owns, unless that object's class has a virtual destructor a derived class may override or declares a deallocation function; and an exception class's, none. Each of those types is asked in turn. A class not listed, one the program specializes and one given an allocator or a deleter of the program's count as running the program's code, so a parameter of it is refused. Trusted is that the library's destructors run what the C++ standard states and nothing else of the program's. Regressions: `parameter_destroyed_*` in `negative_struct_values`, `e2e_passed_objects`; mutation entries `library-destruction-*`.
 
 TCB delta so far: kernel rules 0, axioms 0, term formers 0; trusted assumptions: the statement table and its summaries, bound to the configurations above, and the producer's key and pointer correspondence (TCB-LIB-019). No producer emits a summary yet and no verdict rests on one (`STATUS.md`, "Memory model status").
+
+---
+
+## 28.5 Local smart pointers and library configuration
+
+**[TCB-LIB-021]** For STDOBL-024 through STDOBL-026,
+`clang/src/smart_pointers.cpp` trusts the normal continuation of
+`make_unique` and `make_shared` to supply a fresh live scalar object with
+the specified initial value. Empty construction supplies none. The model
+assumes conforming allocation and deallocation, the default unique deleter,
+and no observable program effects of those operations on tracked storage.
+It preserves C++ allocation, destruction and exceptional exits. It makes
+no claim of allocation success or leak freedom.
+
+The bridge checks that the set of handles is closed in one function body.
+Each handle denotes an allocation or is empty. A shared copy adds a strong
+owner. A move transfers ownership according to the selected overload. A
+weak observer retains only an identity. Its count includes only the live
+strong handles, and `lock()` obtains ownership exactly when that count is
+positive. Reset, assignment and swap update the association. Discarding
+`release()` removes access without claiming destruction. Ordinary storage
+reads and writes follow the allocation's current version. Dereference
+requires live ownership. A null comparison, including one through `get()`,
+establishes no independent capability. Local handles cannot escape, and
+aliasing constructors, raw adoption, user deleters, concurrency and
+untracked observers are outside this model.
+
+**[TCB-LIB-022]** The public operation summaries assume a conforming
+implementation. For libc++, the driver binds that assumption to the
+major release and stable ABI reported by the unit's own headers. It uses
+the release limits and ABI decoder of TCB-LIB-017. This relies on the same
+macro provenance and stable preprocessing inputs as that decoder. The
+editor queries its copy of the active buffer. Ordinary verification
+keeps the selected language mode in the interface configuration and
+records the release beside each affected contract's model dependencies.
+Imported dependencies retain their original release. An unsupported or
+ambiguous libc++ configuration is refused. This binding does not certify
+the library binary or establish a memory safety profile.
+
+The TCB grows by the source correspondence, ownership analysis, release
+binding and public operation assumptions above. The kernel calculus,
+axioms, native ABI and erasure rules are unchanged. Verification semantics
+`cppl-verification-19` invalidates the earlier interfaces and proof caches.
 
 ---
 

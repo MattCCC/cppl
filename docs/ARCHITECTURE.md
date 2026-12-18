@@ -3027,6 +3027,32 @@ channels apart and a caller owes both.
 
 ---
 
+## 66.2 Scalar operations, whole-array algorithms and local ownership
+
+The bridge resolves scalar library functions and complete array ranges in
+`clang/src/library_predicates.cpp`. A resolved operation carries its
+library identity and the native domains of its arguments into VIR.
+Array arguments retain their extents even when two iterator overloads
+have the same C++ signature. `computed_library.cpp` builds one term used
+by both the call summary and the specification expression. It uses
+existing core operations and the same bit extraction as C++ expressions.
+
+`smart_pointers.cpp` restricts ownership to a closed set of local handles.
+The handle selects the allocation place held in the current path's
+locals. Copies, moves and swaps change which allocation a handle reaches.
+Shared owners and weak observers refer to the same allocation. Pointee
+writes use the ordinary storage version transition, including through a
+different owner. The compiler emits no native handle or reference count.
+
+Before checking a unit with library dependencies, the driver reads its
+header configuration. `library_specification.cpp` binds libc++ public
+models to the selected release and ABI. The ordinary trust closure
+propagates the binding through calls and verification interfaces.
+`TRUST.md` TCB-LIB-013, TCB-LIB-015, TCB-LIB-021 and TCB-LIB-022 describe
+the correspondence assumptions.
+
+---
+
 # 67. Foreign-code boundaries
 
 Foreign code is integrated through explicit semantic boundaries.

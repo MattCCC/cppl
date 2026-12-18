@@ -13,7 +13,7 @@ specification and the kernel calculus by the RFCs and slices below, each naming 
 normative text it changes; the freeze statements of the specification, the grammar and
 the kernel calculus move to 1.2.0 (`docs/STATUS.md`, "V1 closure: stability"). The
 kernel is `cppl-kernel-0.17.0`, the formal core `cppl-core-0.17.0` and the verification
-semantics `cppl-verification-18`. The compiler rejects older interfaces and
+semantics `cppl-verification-19`. The compiler rejects older interfaces and
 ignores older proof-cache entries.
 
 Full memory safety (RFC 0031) is 1.3.0. The concurrency model, a `dynamic_cast` that
@@ -22,6 +22,12 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+
+- Extended the public library models for scalar comparisons, unsigned bit
+  queries, complete array ranges, nested sum equality, floating fallbacks
+  and local smart pointers. Claims using libc++ models also carry the
+  selected library release and ABI. These extensions await regression and
+  erasure testing.
 
 - Verified calls can initialize local vectors and strings. The string
   fill constructor evaluates both arguments even at length zero.

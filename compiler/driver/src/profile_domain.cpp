@@ -10,6 +10,7 @@
 #include "cppl/resource/models/configuration.hpp"
 #include "cppl/resource/models/summaries.hpp"
 #include "cppl/source/location.hpp"
+#include "library_specification.hpp"
 #include "profile_artifacts.hpp"
 #include "resource_gate.hpp"
 #include "target.hpp"
@@ -185,14 +186,7 @@ LibraryModels library_models(const Options& options, const Input& input) {
         bound.refusal = "what the unit defines could not be read: " + dump.error();
         return bound;
     }
-    resource::models::LibraryMacros macros;
-    macros.cplusplus = defined_value(*dump, "__cplusplus");
-    macros.glibcxx_release = defined_value(*dump, "_GLIBCXX_RELEASE");
-    macros.glibcxx_debug = defined_value(*dump, "_GLIBCXX_DEBUG");
-    macros.glibcxx_cxx11_abi = defined_value(*dump, "_GLIBCXX_USE_CXX11_ABI");
-    macros.libcpp_version = defined_value(*dump, "_LIBCPP_VERSION");
-    macros.libcpp_abi_version = defined_value(*dump, "_LIBCPP_ABI_VERSION");
-    macros.msvc_stl_version = defined_value(*dump, "_MSVC_STL_VERSION");
+    const auto macros = library_definitions(*dump);
     const std::expected<resource::models::Configuration, std::string> configuration =
         resource::models::read_configuration(macros);
     if (!configuration) {

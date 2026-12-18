@@ -28,6 +28,7 @@
 #include "refused_constructs.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
+#include "smart_pointers.hpp"
 #include "statements.hpp"
 #include "static_storage.hpp"
 #include "sum_types.hpp"
@@ -95,16 +96,9 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         result.node = Projection{index, {std::move(subject)}};
         return result;
     };
-    const auto strip = [](CXCursor value) {
-        while (clang_getCursorKind(value) == CXCursor_UnexposedExpr ||
-               clang_getCursorKind(value) == CXCursor_ParenExpr) {
-            const auto nested = children_of(value);
-            if (nested.size() != 1)
-                break;
-            value = nested[0];
-        }
-        return value;
-    };
+    const auto strip = bridge::strip_parens;
+    if (auto comparison = owner_null_test(cursor, locals))
+        return std::move(*comparison);
     if (kind == CXCursor_BinaryOperator && (clang_getCursorBinaryOperatorKind(cursor) == CXBinaryOperator_EQ ||
                                             clang_getCursorBinaryOperatorKind(cursor) == CXBinaryOperator_NE)) {
         const auto children = children_of(cursor);

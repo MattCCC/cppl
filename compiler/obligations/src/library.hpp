@@ -6,6 +6,7 @@
 #include "cppl/obligations/contracts.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
+#include "cppl/vir/types.hpp"
 #include "lowering.hpp"
 
 #include <cstdint>
@@ -35,10 +36,22 @@ namespace cppl::obligations::detail {
 
 // The value a reading library operation other than a payload read has in a
 // specification, as its summary states it: `o.value_or(x)`, `o == x` and
-// `a == b`, over integer payloads, of `arguments` at the core types
+// `a == b`, over supported scalar payloads, of `arguments` at the core types
 // `parameters`. Nothing where the operation is another, or the payload is.
-[[nodiscard]] std::optional<kernel::Term> specified_value(const source::LibraryCall& library,
+[[nodiscard]] std::optional<kernel::Term> specified_value(const source::LibraryCall& library, const vir::Type& subject,
                                                           const std::vector<kernel::Type>& parameters,
                                                           const std::vector<kernel::Term>& arguments);
+
+// Project a floating value_or/error_or only under the Boolean selection
+// made by its consumer. The core has no conditional on floating values.
+[[nodiscard]] std::optional<kernel::Term> fallback_guard(const source::LibraryCall& library,
+                                                         const kernel::Type& subject, const kernel::Type& result,
+                                                         const kernel::Term& object);
+
+// The same total function of argument values in a clause and a call summary.
+[[nodiscard]] std::optional<kernel::Term> computed_value(const source::LibraryCall& library,
+                                                         const std::vector<kernel::Type>& parameters,
+                                                         const std::vector<kernel::Term>& arguments,
+                                                         const kernel::Type& result);
 
 } // namespace cppl::obligations::detail

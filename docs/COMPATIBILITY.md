@@ -1417,6 +1417,25 @@ does not have it, and the other three models apply in every supported mode.
 
 ---
 
+## 50.2 Public library operations and ABI selection
+
+For contracts using public library summaries with libc++, the driver
+records libc++ releases 16 through 22 on stable ABI version 1. The
+library headers supply the version macros. The CLI and live editor
+query the same configuration for their respective inputs. This extra
+dependency applies only to verification that uses library models.
+Ordinary C++ continues to use the library selected by the native driver.
+
+Whole-array algorithms use the named arrays' scalar values and declared
+extents. The bridge accepts the library's own iterator types without
+assuming pointer layout. Ranges customization points require the
+standard function object with its defaults. Local smart pointer
+operations preserve the library's native handle representation and
+allocation calls. The compiler introduces no wrapper, runtime check or
+control block. See `TRUST.md` TCB-LIB-015, TCB-LIB-021 and TCB-LIB-022.
+
+---
+
 # 51. Standard-library feature availability
 
 C++L structural proof models apply only when the corresponding C++ facility is

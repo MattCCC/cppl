@@ -41,9 +41,11 @@ bool in_standard_library(CXCursor cursor) {
 
 bool holds_argument(std::string_view name, LibraryTemplates refused) {
     static constexpr std::array<std::string_view, 4> sums{"optional", "variant", "expected", "make_optional"};
+    static constexpr std::array<std::string_view, 6> scalar_arguments{"unique_ptr",  "shared_ptr",  "weak_ptr",
+                                                                      "make_unique", "make_shared", "in_range"};
     static constexpr std::array<std::string_view, 3> sequences{"vector", "basic_string", "span"};
     static constexpr std::array<std::string_view, 5> products{"pair", "tuple", "array", "make_pair", "make_tuple"};
-    return std::ranges::contains(sums, name) ||
+    return std::ranges::contains(sums, name) || std::ranges::contains(scalar_arguments, name) ||
            (refused != LibraryTemplates::Sums && std::ranges::contains(sequences, name)) ||
            (refused == LibraryTemplates::Every && std::ranges::contains(products, name));
 }

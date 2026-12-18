@@ -19,6 +19,9 @@ namespace cppl::obligations::detail {
 
 enum class BitOperation : std::uint8_t { And, Or, Xor };
 
+// One digit of an unsigned machine value at a position below its width.
+[[nodiscard]] kernel::Term unsigned_bit(const kernel::IntType& bits, const kernel::Term& value, std::uint16_t position);
+
 // The most nodes the shift and bitwise operations of one value may state. The
 // core states `&`, `|` and `^` of two unknown values over every bit position,
 // and a constant mask over each run of its bits, so each restates its operands

@@ -67,6 +67,18 @@ void note_model(const vir::Type& type, std::set<source::RepresentationKind>& mod
     }
 }
 
+// Equality of a sum invokes the comparisons of the active payloads, which
+// can themselves be library products or other sums.
+static void comparison_models(const vir::Type& type, std::set<source::RepresentationKind>& models) {
+    note_model(type, models);
+    if (source::is_sum(type.representation.kind))
+        models.insert(type.representation.kind);
+    if (const auto* value = std::get_if<vir::ValueType>(&type.node)) {
+        for (const auto& member : value->projections)
+            comparison_models(member, models);
+    }
+}
+
 // Every standard-library model an expression's values are instances of. Every
 // node's children are visited, so a node kind added later is searched without
 // being listed here.
@@ -74,6 +86,8 @@ void collect_models(const vir::Expr& expr, std::set<source::RepresentationKind>&
     note_model(expr.type, models);
     if (const auto* call = std::get_if<vir::Call>(&expr.node); call != nullptr && call->library.has_value()) {
         models.insert(call->library->container);
+        if (call->library->operation == source::LibraryOperation::SameValue && !call->arguments.empty())
+            comparison_models(call->arguments.front().type, models);
     }
     std::visit(
         [&models](const auto& node) {

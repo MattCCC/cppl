@@ -32,6 +32,12 @@ struct ValueCall {
 
 std::optional<ValueCall> value_call(CXCursor cursor);
 
+// For mixed integer comparisons and algorithms, each argument keeps its
+// own native type. For in_range, type is the destination of the query.
+std::optional<ValueCall> computed_call(CXCursor cursor);
+Expr computed_expression(const ValueCall& call, CXCursor cursor, const Signature& signature, const Locals& locals,
+                         unsigned depth);
+
 // Whether `declaration` is declared in the translation unit's namespace
 // `std`, inline namespaces and linkage specifications being transparent.
 bool in_std(CXCursor declaration);
