@@ -2283,7 +2283,14 @@ calls through a reference capture. The two `lambda_initializers.cpp`
 fixtures check aliases, a refined destination, a loop and an unordered
 sibling write in C++17, C++20 and C++23.
 
-Other refusals include a `mutable` lambda holding a captured copy, a capture with unmodeled
+Private state of mutable local and immediately invoked lambdas is
+`IMPLEMENTED` for modeled captures. Successive calls share their copies,
+including calls of different generic specializations. Distinct closures
+have distinct state. A loop carries the places a call can change.
+`lambda_state.cpp` and its negative twin check these cases, orders of
+evaluation, overflow and the distinction between the source and its copy.
+
+Other refusals include a capture with unmodeled
 effects, a body with `goto`, `throw`, `try`, inline assembly, ghost or
 unsafe code, a C variadic call operator, a call
 in an operand C++ evaluates on some paths only, or whose body calls a function

@@ -30,7 +30,7 @@ struct Lock {
 
 Lock::~Lock() {}
 
-// A copy a call writes is kept for the next call.
+// The two calls can update the closure in either order.
 verified int mutable_lambda(int x)
     expects (x >= 0 && x < 100)
     ensures (result == x + 1)
@@ -39,7 +39,7 @@ verified int mutable_lambda(int x)
         x = x + 1;
         return x;
     };
-    return next();
+    return next() - next();
 }
 
 // A closure copied, passed, or passed to itself may be called where what it
@@ -279,14 +279,14 @@ verified int c_variadic(int x)
     return first(x, 1);
 }
 
-// A mutable lambda with a private init-capture, or a call with an
+// A private init-capture changed before it is read, or a call with an
 // argument that writes.
 verified int invoked_init_capture(int x)
     expects (x >= 0 && x < 100)
     ensures (result == x)
 {
     return [n = x]() mutable {
-        return n;
+        return ++n;
     }();
 }
 

@@ -402,18 +402,16 @@ verified unsigned library_operator(std::plus<unsigned> plus, unsigned a, unsigne
 CPP
 
 # SPEC: CONSTRUCT-078
-# A lambda's call is verified where it stands (tests/e2e/lambdas.sh); a
-# mutable one keeps what a call writes to its copies for the next call, which
-# is not modeled.
-case_of lambda_call 'lambda_call(' "$(body lambda_call "the lambda at line LINE is 'mutable': what a call writes to its copies is kept for the next call, which is not modeled (SPEC.md CONSTRUCT-078)")" <<'CPP'
+# Each call writes the same private copy. C++ does not fix their order.
+case_of lambda_call 'lambda_call(' "$(body lambda_call "a side effect inside this expression writes storage the same expression also reads or writes, and this implementation does not establish that C++ orders the two (C++ [intro.execution]); write it as a statement of its own (SPEC.md EXPR-002)")" <<'CPP'
 verified unsigned lambda_call(unsigned x)
     ensures (result == x)
 {
-    return [x]() mutable { return x; }();
+    auto step = [x]() mutable { return ++x; };
+    return step() - step();
 }
 
 CPP
-expected[-1]="${expected[-1]/LINE/$(line_of 'mutable')}"
 
 # SPEC: STDOBL-027
 case_of type_erased 'type_erased(' "$(body type_erased "it uses 'std::function' at line LINE, a type-erased callable (SPEC.md STDOBL-027), which this implementation does not model")" <<'CPP'

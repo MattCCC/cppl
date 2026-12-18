@@ -83,6 +83,11 @@ void Walk::lambda_call(const ClosureCall& call, Evaluation evaluation, bool earl
         touch(captured.name, std::nullopt);
     }
     here_.effects.pop_back();
+    // Two calls of the same stateful object must not silently acquire a
+    // left-to-right order. Its identity is distinct from each source it copied.
+    if (!written_here && captures->may_write_copies(call.call_operator)) {
+        touch(call.closure, id);
+    }
     const ClosureReach reach = closure_reach(call, *captures);
     for (const CXCursor variable : reach.named) {
         touch(variable, id);

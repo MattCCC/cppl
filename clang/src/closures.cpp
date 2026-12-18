@@ -611,21 +611,20 @@ std::expected<Captures, std::string> captures_of(CXCursor lambda) {
     return captures;
 }
 
+bool Captures::may_write_copies(CXCursor call_operator) const {
+    return clang_CXXMethod_isConst(call_operator) == 0 &&
+           (!copied.empty() || !std::ranges::all_of(initialized, is_reference));
+}
+
 // A lambda's body is lowered where it is called as a function's is, a loop
 // with its clauses and a `switch` among its statements: each call lowers a loop
 // of its own, entered from the state that call runs in, so its invariants are
-// owed of every call. A mutable lambda's copies keep what one call wrote for
-// the next, which is state a call of it does not follow.
+// owed of every call.
 std::optional<std::string> unmodeled_lambda(CXCursor call_operator, const Captures& captures,
                                             const std::string& prefix) {
     const std::string lambda_at = "the lambda at " + line_of(call_operator);
-    // SPEC: EXPR-029. A reference-only closure has no private value whose
-    // mutation must survive the call. Each reference names the caller's place.
-    const bool owns_values = !captures.copied.empty() || !std::ranges::all_of(captures.initialized, is_reference);
-    if (clang_CXXMethod_isConst(call_operator) == 0 && owns_values) {
-        return lambda_at +
-               " is 'mutable': what a call writes to its copies is kept for the next call, which is not modeled "
-               "(SPEC.md CONSTRUCT-078)";
+    if (clang_CXXMethod_isStatic(call_operator) != 0 && (!captures.copied.empty() || !captures.initialized.empty())) {
+        return lambda_at + " has captures on a static call operator (SPEC.md CONSTRUCT-078)";
     }
     if (clang_Cursor_isVariadic(call_operator) != 0) {
         return lambda_at + " takes a C variadic argument list, which is not modeled (SPEC.md CONSTRUCT-078)";

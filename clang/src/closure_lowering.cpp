@@ -562,10 +562,25 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
         frame.locals_outside = locals.size();
         frame.loops_outside = frames.size();
         frame.switches_outside = switch_frames.size();
+        // A mutable closure keeps its members between calls. Give their
+        // writes, including writes through an alias, ordinary local storage
+        // semantics. Leaving the call exchanges names, never versions.
+        const bool writable = captures->may_write_copies(callee);
+        if (writable) {
+            for (Local& entry : inner) {
+                const auto names = [&](CXCursor name) {
+                    return clang_equalCursors(entry.declaration, name) != 0;
+                };
+                if (std::ranges::any_of(captures->initialized, names) ||
+                    std::ranges::any_of(captures->copied, [&](const CapturedCopy& copy) { return names(copy.copy); })) {
+                    entry.captured = false;
+                }
+            }
+        }
         for (const CapturedCopy& captured : captures->copied) {
             if (holds(inner, captured.copy)) {
                 frame.copies.push_back(captured);
-            } else if (clang_getCursorKind(captured.name) != CXCursor_ParmDecl ||
+            } else if (writable || clang_getCursorKind(captured.name) != CXCursor_ParmDecl ||
                        !signature.position_of(captured.name).has_value() || holds(inner, captured.name)) {
                 return reject(called + " captures '" + spelled_name(captured.name) +
                               "' by copy, and its copy is not modeled here (SPEC.md CONSTRUCT-078)");

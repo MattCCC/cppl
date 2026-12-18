@@ -53,6 +53,10 @@ struct CapturedCopy {
 struct Captures {
     std::vector<CapturedCopy> copied;
     std::vector<CXCursor> initialized;
+
+    // A mutable call may change the closure itself, independently of
+    // anything the body reaches by reference.
+    [[nodiscard]] bool may_write_copies(CXCursor call_operator) const;
 };
 
 // The variable the initializer of a closure's copy names; null for any other
