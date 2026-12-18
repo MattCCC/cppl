@@ -42,13 +42,28 @@ model="$out/model"
 sh "$root/tools/formal/check.sh" "$model"
 source "$root/tools/formal/rocq-env.sh"
 obligation_sources "$model"
-awk -f "$audit/obligations.awk" "$registry" > "$model/AuditObligations.v"
-if ! obligation_prove "$model" module_AuditObligations AuditObligations > "$out/obligations.log" 2>&1; then
+awk -v endpoints="$model" -f "$audit/obligations.awk" "$registry" > "$model/AuditObligations.v"
+mapfile -t endpoints < <(awk -F '\t' '!/^#/ && $2 == "endpoint" && $3 != "-" {
+    gsub(/-/, "_", $1); print "AuditEndpoint_" $1
+}' "$registry")
+registered=(AuditObligations "${endpoints[@]}")
+# Compile every input to the specification walk, including independent
+# regressions such as RowsCheck that the witness proofs do not import.
+printf 'From CppL Require %s.\n' "${obligation_modules[@]}" "${registered[@]}" > "$model/AuditRegistered.v"
+if ! obligation_prove "$model" module_AuditRegistered "${registered[@]}" AuditRegistered > "$out/obligations.log" 2>&1; then
     tail -n 25 "$out/obligations.log" >&2
     fail 'a registered theorem does not have the statement it is registered with, assumes what cannot be met, or only repeats a premise'
     exit 1
 fi
-obligation_closed "$model" AuditObligations || fail "an obligation rests on an assumption: $model/AuditObligations.out"
+registered_sources=("$model/AuditRegistered.v")
+for part in "${registered[@]}"; do
+    registered_sources+=("$model/$part.v")
+    obligation_closed "$model" "$part" || fail "an obligation rests on an assumption: $model/$part.out"
+done
+# The split must issue exactly the same queries as the single-file audit.
+awk -f "$audit/obligations.awk" "$registry" | grep '^Print Assumptions ' | sort > "$out/queries"
+grep -h '^Print Assumptions ' "${registered_sources[@]}" | sort | cmp - "$out/queries" ||
+    fail 'the endpoint audit does not match the registry'
 while IFS=$'\t' read -r id kind theorem _ _ note; do
     [[ $id == \#* || $theorem != - ]] || unresolved "obligation	$id	$kind	$note"
 done < "$registry"
@@ -123,7 +138,7 @@ awk '
 [[ ! -s $out/unaudited ]] || unresolved "unaudited	theorems Audit.v does not name	$(wc -l < "$out/unaudited")	$out/unaudited"
 
 # Nothing turns a check of Rocq's kernel off.
-obligation_safe "$root"/formal/rocq/*.v "$audit"/*.v "$model/CheckRows.v" "$model/RowsCheck.v" "$model/AuditObligations.v" ||
+obligation_safe "$root"/formal/rocq/*.v "$audit"/*.v "$model/CheckRows.v" "$model/RowsCheck.v" "${registered_sources[@]}" ||
     fail 'the development turns off a check or leaves a proof open'
 
 # What the semantics gate knows to be wrong keeps the refinement open too.
