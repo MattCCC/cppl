@@ -1,0 +1,46 @@
+From CppL Require NativeKernelEvidenceClock.
+Print Assumptions NativeKernelEvidenceClock.introductions_later.
+Print Assumptions NativeKernelEvidenceClock.intro_nil.
+Print Assumptions NativeKernelEvidenceClock.call_introduction.
+
+From CppL Require NativeKernelEvidenceTicks.
+Print Assumptions NativeKernelEvidenceTicks.introduction_interval.
+Print Assumptions NativeKernelEvidenceTicks.intro_step.
+Print Assumptions NativeKernelEvidenceTicks.intro_ticks.
+
+From CppL Require NativeKernelEvidenceIntervals.
+Print Assumptions NativeKernelEvidenceIntervals.opening_count.
+Print Assumptions NativeKernelEvidenceIntervals.opening_layers.
+Print Assumptions NativeKernelEvidenceIntervals.opening_calls.
+Print Assumptions NativeKernelEvidenceIntervals.introduction_intervals.
+Print Assumptions NativeKernelEvidenceIntervals.ticks_bound.
+Print Assumptions NativeKernelEvidenceIntervals.assigned_both.
+Print Assumptions NativeKernelEvidenceIntervals.sparse_both.
+
+From CppL Require NativeKernelEvidenceRequests.
+Print Assumptions NativeKernelEvidenceRequests.accepted_introductions.
+Print Assumptions NativeKernelEvidenceRequests.align_openings.
+Print Assumptions NativeKernelEvidenceRequests.shadow_after.
+
+From CppL Require NativeKernelEvidenceSlots.
+Print Assumptions NativeKernelEvidenceSlots.pair_openings.
+Print Assumptions NativeKernelEvidenceSlots.projected_prefix.
+
+From CppL Require NativeKernelEvidenceSchedule.
+Print Assumptions NativeKernelEvidenceSchedule.slots_preserve.
+Print Assumptions NativeKernelEvidenceSchedule.joint_policy.
+Print Assumptions NativeKernelEvidenceSchedule.second_alignment.
+
+From CppL Require NativeKernelEvidencePasses.
+Print Assumptions NativeKernelEvidencePasses.assign_both_passes.
+
+From CppL Require NativeKernelPublicIntervals.
+Print Assumptions NativeKernelPublicIntervals.time_handoff.
+
+From CppL Require NativeKernelEvidenceClockCases.
+Print Assumptions NativeKernelEvidenceClockCases.entry_tick_is_taken.
+Print Assumptions NativeKernelEvidenceClockCases.consecutive_pushes_too_short.
+Print Assumptions NativeKernelEvidenceClockCases.separate_copy_and_parameter.
+Print Assumptions NativeKernelEvidenceClockCases.no_slot_for_indexed_copy.
+Print Assumptions NativeKernelEvidenceClockCases.preserve_gap_before_evidence_push.
+Print Assumptions NativeKernelEvidenceClockCases.empty_prefix_uses_no_push.

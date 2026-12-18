@@ -1,0 +1,3 @@
+From CppL Require NativeKernelPublicIntervals.
+Optimize Heap.
+Print Assumptions NativeKernelPublicIntervals.published_intervals.
