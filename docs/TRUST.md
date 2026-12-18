@@ -474,6 +474,13 @@ with its caller heap restored, and compares values when both return.
 It allows storage failures at different requests. The Builder members
 instead preserve the postconditions on their mutable state. These
 results do not extend the public dispatch in `nested_publication`.
+The separate `branch_publication` proof covers argument permutations
+at the four direct sites in conditional elimination and induction as
+well as the orders in `combined_publication`. It uses the evidence tag
+in the caller's store to choose where to permute expressions. The tag
+never supplies the result of a check. This leaves argument evaluation
+inside the called helpers and their parameter initialization to be
+connected to the same execution.
 
 `routed_publication` additionally permits selected argument orders
 in `induction_base`, `induction_step`, `existential_premise` and

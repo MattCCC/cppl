@@ -1890,8 +1890,24 @@ the local bindings throughout the callers remains separate work.
 
 For `predicate`, each operand must be safe even if evaluated first.
 The proof uses `feed` to retain the locations read from the operand
-vector while checking the continuation once. These local results leave
-the public checker's dispatch to these bodies in interpreter order.
+vector while checking the continuation once. Dispatch to the 25 sites
+covered from function entry and the ten indexed sites above retains
+interpreter order in the public proof.
+
+The other four calls are in `check_under`. `checker_groups` verifies
+from the captured expressions that each has two actions, possibly with
+a leading name, and no move sources. `branch_product` covers the
+interpreter's trials and an independently chosen evaluation order.
+`original_branch` recovers the previous frame by conversion. At each
+recursive entry, `live_choice` reads the represented evidence to select
+these groups in conditional elimination and induction. Both choices
+start at the first parameter of the same captured function. This covers
+construction of the selected term, both implications and the call to
+`induction_motive`. `branch_publication` composes their orders with the
+recursive, table and traversal selections and both guards' parameter
+orders. It preserves the caller on exceptions and excludes publication
+of falsity. The body of `induction_motive` itself uses interpreter order
+in this composition. Its separate local result is `selected_motive`.
 
 `selected_float_row` applies the selection in the dispatcher and
 both floating builders. `NativeKernelTableDomain.v` also handles
