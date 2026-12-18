@@ -12,6 +12,8 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -178,6 +180,53 @@ CPPL_TEST(mutually_expanding_equalities_do_not_exhaust_memory) {
     CPPL_CHECK(not_accepted_from_automation(closed(kU32, 2, {xy, yx}, equal(kU32, x, lit(kU32, 1)))));
     const auto three = equal(kU32, y, lit(kU32, 3));
     CPPL_CHECK(proven(closed(kU32, 2, {xy, three}, equal(kU32, x, lit(kU32, 6)))));
+}
+
+// SPEC: EQ-002, EQ-007, PROOF-002. All eight orientations of a
+// three-step computation state the same equalities, including at wrap.
+CPPL_TEST(each_equation_can_introduce_a_value_on_either_side) {
+    const auto step = [](const k::Term& x) {
+        return add(kU32, binary(k::PrimOp::MulWrap, kU32, x, var(3)), lit(kU32, 1));
+    };
+    const auto residue = [](const k::Term& x) {
+        return binary(k::PrimOp::Remainder, kU32, x, lit(kU32, 71));
+    };
+    const auto computed = step(step(step(var(4))));
+    for (unsigned order = 0; order != 8; ++order) {
+        std::vector<k::Proposition> premises;
+        for (std::uint32_t i = 0; i != 3; ++i) {
+            const auto expr = step(var(i == 0 ? 4 : 3 - i));
+            const auto value = var(2 - i);
+            premises.push_back((order & (1u << i)) ? equal(kU32, expr, value) : equal(kU32, value, expr));
+        }
+        CPPL_CHECK(proven(closed(kU32, 5, premises, equal(kU32, residue(var(0)), residue(computed)))));
+        const auto other = residue(add(kU32, computed, lit(kU32, 1)));
+        CPPL_CHECK(not_accepted_from_automation(closed(kU32, 5, premises, equal(kU32, residue(var(0)), other))));
+    }
+}
+
+// SPEC: EQ-007. The leaf is opaque to arithmetic. The middle equation
+// mentions neither side of the goal until the outer steps expose it.
+CPPL_TEST(projected_values_close_by_reflexivity_after_reversing_the_chain) {
+    const auto leaf = k::Type::value("Leaf", {type(kU32)});
+    const auto inner = k::Type::value("Inner", {leaf, leaf});
+    const auto middle = k::Type::value("Middle", {inner});
+    const auto outer = k::Type::value("Outer", {middle});
+    const auto a = k::Term::project(outer, 0, var(3));
+    const auto b = k::Term::project(middle, 0, a);
+    const std::array links{k::Proposition::equality(inner, k::Term::project(middle, 0, var(2)), var(1)),
+                           k::Proposition::equality(middle, var(2), a),
+                           k::Proposition::equality(leaf, k::Term::project(inner, 0, var(1)), var(0))};
+    std::array order{0u, 1u, 2u};
+    do {
+        const auto through = [&](std::uint32_t slot) {
+            const auto goal = k::Proposition::equality(leaf, var(0), k::Term::project(inner, slot, b));
+            return quantify({outer, middle, inner, leaf},
+                            imply_all({links[order[0]], links[order[1]], links[order[2]]}, goal));
+        };
+        CPPL_CHECK(proven(through(0)));
+        CPPL_CHECK(not_accepted_from_automation(through(1)));
+    } while (std::ranges::next_permutation(order).found);
 }
 
 CPPL_TEST(distinct_constants_are_not_proven_equal) {

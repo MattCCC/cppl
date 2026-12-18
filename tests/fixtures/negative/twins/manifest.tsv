@@ -104,6 +104,7 @@ twin	quantified_propositions.cpp	negative/twins/quantified_propositions.cpp	erro
 twin	refined_quantifiers.cpp	negative/twins/refined_quantifiers.cpp	error \[proof-failure\]: 'small' does not prove what proof 'instance_at_member' claims	-	-
 twin	refinement_types.cpp	negative/twins/refinement_types.cpp	error \[kernel-rejection\]: this value is not shown to satisfy refinement type 'Index'	-	-
 twin	rewritten_proof.cpp	negative/twins/rewritten_proof.cpp	error \[kernel-rejection\]: proof 'identity_at_zero_holds' does not establish law 'identity_at_zero'	-	-
+twin	oriented_equalities.cpp	negative/twins/oriented_equalities.cpp	error \[kernel-rejection\]: law 'wrapped' is not proven	-	-
 twin	runtime_validation_cross_tu/consume.cpp	negative/twins/runtime_validation_cross_tu_consume.cpp	error \[kernel-rejection\]: return path 'through_interface path [0-9]+' does not satisfy its contract	runtime_validation_cross_tu/validate.cpp	-
 twin	runtime_validation_cross_tu/relay.cpp	negative/twins/runtime_validation_cross_tu_relay.cpp	error \[kernel-rejection\]: return path 'relayed path [0-9]+' does not satisfy its contract	runtime_validation_cross_tu/validate.cpp,runtime_validation_cross_tu/consume.cpp	-
 twin	runtime_validation_cross_tu/validate.cpp	negative/twins/runtime_validation_cross_tu_validate.cpp	error \[kernel-rejection\]: this value is not shown to satisfy refinement type 'Positive'	-	-
