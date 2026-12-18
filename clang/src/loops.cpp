@@ -1,4 +1,5 @@
 #include "access.hpp"
+#include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"

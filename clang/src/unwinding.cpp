@@ -1,3 +1,4 @@
+#include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "lowering.hpp"
@@ -236,8 +237,7 @@ std::optional<Expr> BodyLowering::lower_deciding(CXCursor condition, const Conti
     };
     const Branch taken = past(when_true);
     const Branch untaken = past(when_false);
-    return lower_excepting(
-        condition, next, locals, sites, depth, [&] { return decide(taken, untaken); }, &decided);
+    return lower_excepting(condition, next, locals, sites, depth, [&] { return decide(taken, untaken); }, &decided);
 }
 
 // The exposed sites no exceptional continuation models: a site of a

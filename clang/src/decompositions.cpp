@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
+#include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
@@ -203,8 +204,8 @@ bool call_may_write(CXCursor call) {
     // Even the non-const std::array subscript only designates an
     // element. The walk still checks both operands and any enclosing write.
     if (const auto access = sequence_call(call); access && !access->constructor &&
-        access->family == source::RepresentationKind::StdArray && access->name == "operator[]" &&
-        access->arguments.size() == 1) {
+                                                 access->family == source::RepresentationKind::StdArray &&
+                                                 access->name == "operator[]" && access->arguments.size() == 1) {
         return false;
     }
     const CXCursor callee = clang_getCursorReferenced(call);

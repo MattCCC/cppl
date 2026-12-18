@@ -16,6 +16,7 @@ add_library(cppl_obligations STATIC
     src/generate_proofs.cpp
     src/generate_propositions.cpp
     src/generate_ranges.cpp
+    src/generate_rewrites.cpp
     src/generate_states.cpp
     src/generate_terms.cpp
     src/characterized.cpp

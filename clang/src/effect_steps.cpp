@@ -1,6 +1,6 @@
-#include "access.hpp"
 #include "aggregate_values.hpp"
 #include "bit_fields.hpp"
+#include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "effect_events.hpp"
 #include "lowering.hpp"
@@ -135,9 +135,8 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
     // places staying its own (constructed_objects.cpp).
     if (event.kind == EffectEvent::Kind::Constructed) {
         return forming(event.cursor, [&] {
-            return lower_temporary(event.cursor, locals, depth, [&](const Locals& made, Expr value) {
-                return yielding(made, std::move(value));
-            });
+            return lower_temporary(event.cursor, locals, depth,
+                                   [&](const Locals& made, Expr value) { return yielding(made, std::move(value)); });
         });
     }
     // A call computing a subscript's index is a step of its own: bound, with
@@ -156,7 +155,7 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
             }
             const std::uint32_t version = next_version++;
             const Place place = anonymous_place(event.kind == EffectEvent::Kind::Index ? "the index a call computes"
-                                                                             : "the object a call returns");
+                                                                                       : "the object a call returns");
             Expr read;
             read.type = value->type;
             read.location = value->location;

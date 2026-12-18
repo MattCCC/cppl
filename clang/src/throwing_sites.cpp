@@ -1,4 +1,6 @@
 #include "call_objects.hpp"
+#include "constructors.hpp"
+#include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "dispatch.hpp"
@@ -43,8 +45,8 @@ bool declared_non_throwing(CXCursor function) {
 // end the program: one declared not to throw, a computed specification taken
 // to be so.
 bool ends_the_program(CXCursor function) {
-    return declared_non_throwing(function) || clang_getCursorExceptionSpecificationType(function) ==
-                                                  CXCursor_ExceptionSpecificationKind_ComputedNoexcept;
+    return declared_non_throwing(function) ||
+           clang_getCursorExceptionSpecificationType(function) == CXCursor_ExceptionSpecificationKind_ComputedNoexcept;
 }
 
 // A site at `cursor` itself that may end by an exception: a call of a

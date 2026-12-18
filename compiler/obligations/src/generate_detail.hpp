@@ -352,6 +352,9 @@ class Underneath {
     std::vector<std::pair<std::uint32_t, kernel::Proposition>> assumptions_;
 };
 
+std::optional<kernel::ProofTerm> transport(Body& body, const vir::ProofStep& step, const vir::RewriteStep& named,
+                                           const kernel::Proposition& goal, diagnostics::Engine& engine);
+
 std::optional<kernel::ProofTerm> prove(Body& body, const kernel::Proposition& goal, diagnostics::Engine& engine);
 
 // Defined in generate_states.cpp. `enter_state` describes `goal` as the body's

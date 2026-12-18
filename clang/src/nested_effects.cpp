@@ -5,8 +5,8 @@
 #include "call_objects.hpp"
 #include "closures.hpp"
 #include "constructors.hpp"
-#include "cppl/source/storage.hpp"
 #include "effect_events.hpp"
+#include "effect_walk.hpp"
 #include "lowering.hpp"
 #include "overflow_builtins.hpp"
 #include "places.hpp"
@@ -14,13 +14,10 @@
 #include "sequences.hpp"
 #include "statements.hpp"
 #include "sum_types.hpp"
-#include "unsafe.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
 #include <cstddef>
-#include <cstdint>
-#include <expected>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -64,138 +61,15 @@ namespace cppl::clangbridge::detail {
 using bridge::children_of;
 using bridge::strip_parens;
 
+namespace effects {
 namespace {
-
-// The storage an access reaches: a local of this body by its declaration, or
-// storage the caller owns. The implicit object and every reference parameter
-// may share that storage, so all of it is one key.
-struct Key {
-    bool external = false;
-    unsigned storage = 0;
-    bool operator==(const Key&) const = default;
-};
-
-// The side effects and the commas or braced lists enclosing a read or a
-// write, and which operand or element of each it stands in.
-struct Position {
-    std::vector<std::size_t> effects;
-    std::vector<std::pair<std::size_t, std::size_t>> commas;
-    std::vector<std::size_t> calls; // the calls whose arguments it stands in
-};
-
-// A call the expression makes, where it stands.
-struct CallSite {
-    Position at;
-    std::size_t effect = 0; // the effect its writes are, for one that writes
-};
-
-struct Touch {
-    Key key;
-    Position at;
-    CXCursor cursor = clang_getNullCursor();
-    CXCursor declaration = clang_getNullCursor();   // the storage's, for a local
-    std::optional<std::size_t> write;               // the effect, for a write
-    bool statement = false;                         // the write the statement itself makes
-    bool before = false;                            // read by a condition the route was split on, before every effect
-    std::optional<std::size_t> call = std::nullopt; // the call site, for a write a call makes
-};
-
-// Whether an operand is evaluated wherever the expression is, only on some
-// paths, or in a way this walk does not model.
-enum class Evaluation : std::uint8_t { Always, Conditional, Unknown };
-
-// How the value of an operand is used: read as a value, discarded, or
-// anything else, such as an object an operator or a reference designates.
-enum class Use : std::uint8_t { Value, Discarded, Other };
 
 // An access that writes storage.
 bool writes_storage(const Touch& touch) {
     return touch.write.has_value();
 }
 
-class Walk {
-  public:
-    Walk(const Locals& locals, const std::vector<ChosenArm>& chosen, const std::unordered_set<unsigned>& escaped,
-         const std::unordered_set<unsigned>& unconfined, bool ordered_assignment, UnsafeEffects* unsafe)
-        : locals_(locals),
-          chosen_(chosen),
-          escaped_(escaped),
-          unconfined_(unconfined),
-          ordered_assignment_(ordered_assignment),
-          unsafe_(unsafe) {}
-
-    std::vector<EffectEvent> events;
-    std::optional<std::string> refusal;
-    // The call the statement evaluates as a whole, a call statement, an
-    // initializer, a returned value or a condition, which its lowering
-    // evaluates after everything inside it.
-    CXCursor whole = clang_getNullCursor();
-    // The constructions that initialize the objects a declaration declares,
-    // each lowered as that object's (constructed_objects.cpp), and the
-    // declarations marked verified.
-    std::vector<CXCursor> declared;
-    const std::vector<std::size_t>* verified = nullptr;
-
-    void visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, unsigned depth);
-
-    // The write a statement makes itself, after everything in it is evaluated.
-    void statement(CXCursor effect);
-
-    void finish();
-
-    // An assignment's operands where the mode sequences its right operand
-    // before its left: on the two sides of one sequencing point, right first.
-    void ordered_operands(const std::vector<CXCursor>& operands, bool early, unsigned depth);
-
-    // A call of a lambda this body follows: its arguments, then its body,
-    // which touches what it reaches where the call stands.
-    void lambda_call(const ClosureCall& call, Evaluation evaluation, bool early, unsigned depth);
-
-  private:
-    struct Target {
-        std::optional<Key> key;
-        CXCursor declaration = clang_getNullCursor();
-        bool through_pointer = false;
-    };
-
-    std::optional<Target> storage_of(CXCursor declaration) const;
-    Target target_of(CXCursor place, unsigned depth) const;
-    void refuse(std::string why) {
-        if (!refusal) {
-            refusal = std::move(why);
-        }
-    }
-    bool confined(const Touch& write) const;
-    // Whether `cursor` makes a temporary by a verified constructor, a step of
-    // its own, and whether the value of `element` is one already made.
-    bool makes_temporary(CXCursor cursor) const;
-    bool made_already(CXCursor element) const;
-    bool reaches_other_calls(std::size_t own) const;
-    void call(CXCursor cursor, const std::vector<CXCursor>& children, Evaluation evaluation, bool early,
-              unsigned depth);
-    bool indexed(CXCursor cursor, const std::vector<CXCursor>& children, Evaluation evaluation, bool early,
-                 unsigned depth);
-
-    const Locals& locals_;
-    const std::vector<ChosenArm>& chosen_;
-    const std::unordered_set<unsigned>& escaped_;
-    const std::unordered_set<unsigned>& unconfined_;
-    bool ordered_assignment_ = false;
-    UnsafeEffects* unsafe_ = nullptr;
-    std::vector<Touch> touches_;
-    std::vector<CallSite> call_sites_;
-    // The lambda calls whose bodies may reach storage they do not name.
-    std::vector<std::size_t> unbounded_;
-    Position here_;
-    std::size_t effects_ = 0;
-    std::size_t commas_ = 0;
-    bool calls_ = false;
-    bool pointers_ = false;
-    bool opaque_ = false;
-    bool unresolved_ = false;
-    bool truncated_ = false;
-    std::optional<std::string> call_refusal_;
-};
+} // namespace
 
 std::optional<Walk::Target> Walk::storage_of(CXCursor declaration) const {
     // A reference to an object names the object's storage.
@@ -221,10 +95,10 @@ std::optional<Walk::Target> Walk::storage_of(CXCursor declaration) const {
         const CXCursor root = clang_Cursor_isNull(named) != 0 ? storage.declaration : named;
         const CXCursorKind kind = clang_getCursorKind(root);
         const bool external =
-            storage.external || (storage.captured && std::ranges::any_of(locals_, [&](const Local& other) {
-                                     return other.external &&
-                                            clang_equalCursors(captured_name(other.declaration), root) != 0;
-                                 }));
+            storage.external ||
+            (storage.captured && std::ranges::any_of(locals_, [&](const Local& other) {
+                 return other.external && clang_equalCursors(captured_name(other.declaration), root) != 0;
+             }));
         if (external || storage.is_deref() || (kind != CXCursor_VarDecl && kind != CXCursor_ParmDecl)) {
             return Target{Key{true, 0}, root, false};
         }
@@ -642,221 +516,6 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
     }
 }
 
-// The lambda's body runs after its arguments are evaluated and is
-// indeterminately sequenced with the rest of the full-expression (C++
-// [expr.call], [intro.execution]), so what it names by reference is written
-// where the call stands, sequenced after what its arguments read; a lambda
-// called where it is written copies what it captures by copy as it is created.
-void Walk::lambda_call(const ClosureCall& call, Evaluation evaluation, bool early, unsigned depth) {
-    const bool evaluated = evaluation == Evaluation::Always;
-    if (!evaluated) {
-        refuse("a lambda called in an operand C++ evaluates only on some paths, the right operand of '&&' or '||' or "
-               "an arm of '?:', or in one whose evaluation is not modeled, is not modeled; call it in a statement of "
-               "its own (SPEC.md EXPR-015, CONSTRUCT-078)");
-        return;
-    }
-    const std::expected<Captures, std::string> captures = captures_of(call.lambda);
-    if (!captures) {
-        refuse(captures.error());
-        return;
-    }
-    const std::size_t id = effects_++;
-    const std::size_t before = events.size();
-    here_.effects.push_back(id);
-    for (std::size_t index = 0; index < call.arguments.size(); ++index) {
-        const CXTypeKind passing =
-            clang_getCanonicalType(
-                clang_getCursorType(clang_Cursor_getArgument(call.call_operator, static_cast<unsigned>(index))))
-                .kind;
-        const bool reference = passing == CXType_LValueReference || passing == CXType_RValueReference;
-        // A parameter by value is made by a copy, which only reads its operand
-        // where C++ defines it memberwise.
-        visit(reference ? call.arguments[index] : aggregates::copied_value(call.arguments[index]),
-              reference ? Use::Other : Use::Value, Evaluation::Always, early, depth + 1);
-    }
-    const bool written_here = clang_Cursor_isNull(call.closure) != 0;
-    if (written_here && events.size() != before) {
-        refuse("an argument of a lambda called where it is written has a side effect, which is not modeled; write "
-               "it as a statement of its own (SPEC.md CONSTRUCT-078)");
-        return;
-    }
-    const auto touch = [&](CXCursor variable, std::optional<std::size_t> write) {
-        const std::optional<Target> storage = storage_of(variable);
-        if (!storage || !storage->key) {
-            unresolved_ = true;
-            return;
-        }
-        touches_.push_back(Touch{*storage->key, here_, call.call, storage->declaration, write, false, early});
-    };
-    for (const CapturedCopy& captured : written_here ? captures->copied : std::vector<CapturedCopy>{}) {
-        touch(captured.name, std::nullopt);
-    }
-    here_.effects.pop_back();
-    const ClosureReach reach = closure_reach(call, *captures);
-    for (const CXCursor variable : reach.named) {
-        touch(variable, id);
-    }
-    // What a parameter binds by a reference the body may write through is
-    // written where the body runs, as what it names is.
-    bool unnamed = reach.unnamed;
-    for (std::size_t index = 0; index < call.arguments.size(); ++index) {
-        const CXCursor parameter = clang_Cursor_getArgument(call.call_operator, static_cast<unsigned>(index));
-        if (!source::may_write(passing_of(clang_getCursorType(parameter))) ||
-            binds_temporary(call.arguments[index])) {
-            continue;
-        }
-        const Target bound = target_of(call.arguments[index], 0);
-        if (bound.key) {
-            touches_.push_back(Touch{*bound.key, here_, call.call, bound.declaration, id, false, early});
-        } else if (bound.through_pointer) {
-            unnamed = true;
-        } else {
-            unresolved_ = true;
-        }
-    }
-    if (unnamed) {
-        unbounded_.push_back(id);
-    }
-    events.push_back(EffectEvent{EffectEvent::Kind::Closure, call.call});
-}
-
-// A call's arguments are evaluated before it, and what it writes of what it
-// is handed is written where it returns, after them: each such place is a
-// write at the call, and what its arguments read stands inside it. A braced
-// list an argument passes for a parameter it initializes is formed where the
-// argument stands, after whatever its elements do.
-void Walk::call(CXCursor cursor, const std::vector<CXCursor>& children, Evaluation evaluation, bool early,
-                unsigned depth) {
-    calls_ = true;
-    const std::size_t site = call_sites_.size();
-    call_sites_.push_back(CallSite{here_, 0});
-    // The statement's own call writes after everything inside it is evaluated,
-    // where the statement is lowered; and a call C++ may not evaluate on this
-    // path is refused where it is lowered, since only a call standing as a
-    // step of its own may write.
-    const bool statement_call = clang_equalCursors(cursor, whole) != 0;
-    const std::optional<CallWrites> writes =
-        statement_call || evaluation != Evaluation::Always ? std::nullopt : writes_of(cursor, unsafe_);
-    if (writes) {
-        const std::size_t id = effects_++;
-        call_sites_[site].effect = id;
-        if (writes->opaque && !call_refusal_) {
-            call_refusal_ = "a call inside this expression may write, through a pointer, a view or unsafe code, "
-                            "storage no argument of it names, while the expression evaluates something else "
-                            "unsequenced with that call; write the call as a statement of its own (SPEC.md "
-                            "EXPR-002)";
-        }
-        std::vector<CXCursor> written = writes->arguments;
-        if (writes->object) {
-            written.push_back(*writes->object);
-        }
-        for (const CXCursor place : written) {
-            const Target target = clang_Cursor_isNull(place) != 0 ? Target{} : target_of(place, 0);
-            if (!target.key) {
-                if (!call_refusal_) {
-                    call_refusal_ = "the storage a call inside this expression writes, through a reference it is "
-                                    "handed or as its object, could not be resolved; write the call as a statement "
-                                    "of its own";
-                }
-                continue;
-            }
-            touches_.push_back(Touch{*target.key, here_, place, target.declaration, id, false, false, site});
-        }
-        here_.effects.push_back(id);
-    }
-    const std::vector<BracedArgument> lists =
-        evaluation == Evaluation::Always ? braced_arguments(cursor) : std::vector<BracedArgument>{};
-    here_.calls.push_back(site);
-    for (const CXCursor child : children) {
-        visit(evaluated_argument(cursor, child), Use::Other, evaluation, early, depth + 1);
-        for (const auto& [argument, list, passed] : lists) {
-            if (same_node(child, argument) && chosen_for(chosen_, list) == nullptr) {
-                events.push_back(EffectEvent{EffectEvent::Kind::Braced, list, passed});
-            }
-        }
-    }
-    here_.calls.pop_back();
-    if (writes) {
-        here_.effects.pop_back();
-    }
-    // A constructor writes only the object it makes, which nothing else in the
-    // expression names but through the value the step yields.
-    if (evaluation == Evaluation::Always && makes_temporary(cursor)) {
-        events.push_back(EffectEvent{EffectEvent::Kind::Constructed, cursor});
-    }
-}
-
-bool Walk::makes_temporary(CXCursor cursor) const {
-    return verified != nullptr && constructs_verified(cursor, *verified) &&
-           std::ranges::none_of(declared,
-                                [&](CXCursor construction) { return clang_equalCursors(construction, cursor) != 0; });
-}
-
-bool Walk::made_already(CXCursor element) const {
-    const CXCursor value = unwrapped(aggregates::copied_value(element));
-    const CXCursor made = provided_construction(value).value_or(value);
-    return std::ranges::any_of(events, [&](const EffectEvent& event) {
-        return makes_object(event) && clang_equalCursors(event.cursor, made) != 0;
-    });
-}
-
-// `a[i]` evaluates `a` before `i` (C++17 [expr.sub]), and an operator[]
-// written as one its operands in that order ([over.match.oper]). A call
-// computing the index that writes what it is handed is lowered as a step of
-// its own, after the object, and the subscript reads the element at the value
-// it returned. The object is formed where the statement is, after that step,
-// so one that names storage the call writes is refused.
-bool Walk::indexed(CXCursor cursor, const std::vector<CXCursor>& children, Evaluation evaluation, bool early,
-                   unsigned depth) {
-    if (!ordered_assignment_ || evaluation != Evaluation::Always) {
-        return false;
-    }
-    CXCursor base = clang_getNullCursor();
-    CXCursor index = clang_getNullCursor();
-    const CXCursorKind kind = clang_getCursorKind(cursor);
-    if (kind == CXCursor_ArraySubscriptExpr && children.size() == 2 &&
-        is_array(clang_getCursorType(unwrapped(children[0])))) {
-        base = children[0];
-        index = children[1];
-    } else if (kind == CXCursor_CallExpr) {
-        if (const std::optional<SequenceCall> subscript = sequence_call(cursor);
-            subscript && !subscript->constructor && subscript->name == "operator[]" &&
-            subscript->arguments.size() == 1 && clang_Cursor_isNull(subscript->object) == 0) {
-            base = subscript->object;
-            index = subscript->arguments.front();
-        }
-    }
-    if (clang_Cursor_isNull(base) != 0) {
-        return false;
-    }
-    const CXCursor computed = unwrapped(index);
-    // A lambda's call is a step of its own already (lambda_call).
-    if (clang_getCursorKind(computed) != CXCursor_CallExpr || chosen_for(chosen_, computed) != nullptr ||
-        closure_call(computed).has_value() || !writes_of(computed, unsafe_).has_value()) {
-        return false;
-    }
-    const std::size_t id = commas_++;
-    here_.commas.emplace_back(id, 0);
-    const std::size_t first = touches_.size();
-    visit(base, Use::Other, evaluation, early, depth + 1);
-    const std::size_t based = touches_.size();
-    here_.commas.back().second = 1;
-    visit(index, Use::Value, evaluation, early, depth + 1);
-    here_.commas.pop_back();
-    for (std::size_t read = first; read < based; ++read) {
-        for (std::size_t written = based; written < touches_.size(); ++written) {
-            if (touches_[written].call.has_value() && touches_[written].key == touches_[read].key) {
-                refuse("the object a subscript selects from names storage the call computing its index writes; C++ "
-                       "evaluates the object first, and this implementation forms it after that call, so it is not "
-                       "modeled; write the call as a statement of its own (C++ [expr.sub])");
-                return true;
-            }
-        }
-    }
-    events.push_back(EffectEvent{EffectEvent::Kind::Index, computed});
-    return true;
-}
-
 // Whether a call other than call site `own`, which makes a write, may run
 // unsequenced with it: one neither in its arguments nor holding it in its own.
 bool Walk::reaches_other_calls(std::size_t own) const {
@@ -875,6 +534,8 @@ bool Walk::confined(const Touch& write) const {
            clang_Cursor_isNull(write.declaration) == 0 && plain_storage(clang_getCursorType(write.declaration));
 }
 
+namespace {
+
 bool separated(const Position& first, const Position& second) {
     return std::ranges::any_of(first.commas, [&](const auto& comma) {
         return std::ranges::any_of(second.commas, [&](const auto& other) {
@@ -882,6 +543,8 @@ bool separated(const Position& first, const Position& second) {
         });
     });
 }
+
+} // namespace
 
 void Walk::finish() {
     if (events.empty() || refusal) {
@@ -952,7 +615,11 @@ void Walk::finish() {
     }
 }
 
-} // namespace
+} // namespace effects
+
+using effects::Evaluation;
+using effects::Use;
+using effects::Walk;
 
 std::optional<std::vector<EffectEvent>> BodyLowering::nested_effects(CXCursor statement, const Locals& locals) {
     Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment, unsafe_effects);

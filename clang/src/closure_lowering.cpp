@@ -3,6 +3,7 @@
 #include "call_objects.hpp"
 #include "closures.hpp"
 #include "constructors.hpp"
+#include "continuation.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
@@ -11,6 +12,7 @@
 #include "lowering.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
+#include "signature.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
 

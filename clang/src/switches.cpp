@@ -1,3 +1,4 @@
+#include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "effect_events.hpp"
@@ -112,9 +113,8 @@ std::optional<Expr> BodyLowering::lower_switch_dispatch(const SwitchHeader& head
     if (excepting(*header.exit, locals)) {
         sites = declarator_throwing_sites(header.condition);
     }
-    return sites.empty()
-               ? dispatched()
-               : lower_excepting(header.condition, *header.exit, locals, sites, depth, dispatched, &decided);
+    return sites.empty() ? dispatched()
+                         : lower_excepting(header.condition, *header.exit, locals, sites, depth, dispatched, &decided);
 }
 
 std::optional<Expr> BodyLowering::dispatch_switch(const SwitchHeader& header, const Locals& locals, unsigned depth,
