@@ -510,15 +510,24 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
     std::vector<OrderedBase> ordered;
     bool in_order = true;
     std::size_t held = 0;
-    for (const CXCursor specifier : direct_bases(record)) {
+    // [class.base.init] Direct virtual bases precede every nonvirtual
+    // base. A base containing virtual bases itself needs a distinct
+    // subobject plan: its complete receiver includes shared fields.
+    auto direct = direct_bases(record);
+    std::stable_partition(direct.begin(), direct.end(), [](CXCursor base) { return clang_isVirtualBase(base) != 0; });
+    for (const CXCursor specifier : direct) {
         const CXType type = clang_getCanonicalType(clang_getCursorType(specifier));
         const auto positions = bridge::base_positions(type, record);
         const std::size_t begin = held;
-        in_order = in_order && clang_isVirtualBase(specifier) == 0 && positions.has_value() &&
+        in_order = in_order && positions.has_value() &&
                    std::ranges::all_of(*positions, [&](std::size_t at) { return at == held++; });
         ordered.push_back(OrderedBase{specifier, type, begin, held});
     }
     in_order = in_order && held <= fields.size();
+    if (!in_order && std::ranges::any_of(parts->bases, [](const BaseInitializer& init) {
+            return clang_isVirtualBase(init.specifier) != 0;
+        }))
+        return std::unexpected("an explicit virtual base has no unique construction order");
     if (!in_order && empty_calls != 0)
         return std::unexpected("the direct bases have no exact construction order");
     const auto own = [&](CXCursor field) {
@@ -537,7 +546,12 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
                 if (auto added = append_call(*call, call_site(*call, base.specifier), base.type, {}, {}); !added)
                     return std::unexpected(added.error());
             }
-            constructed(base.specifier, base.type, call != nullptr, {});
+            // Virtual subobjects have a single declaration identity even
+            // when reached through multiple specifiers (destructions.cpp).
+            const auto part = clang_isVirtualBase(base.specifier)
+                                  ? clang_getCanonicalCursor(clang_getTypeDeclaration(base.type))
+                                  : base.specifier;
+            constructed(part, base.type, call != nullptr, {});
         }
         if (index == fields.size())
             break;

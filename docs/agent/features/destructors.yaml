@@ -146,7 +146,7 @@ required_test_categories:
   - a member left indeterminate until its object's end, refused
   - a postcondition reading a member outside `old(...)`, refused
   - a postcondition the destructor does not establish, refused
-  - virtual destructors refused
+  - virtual destructors and scope exits, including intermediate bases with trivial virtual cleanup
   - the destruction of a member, an element and a base leaving its precondition unmet, refused
   - a destruction an exception runs leaving the precondition unmet, refused
   - a call in a condition not shown not to throw while a local is alive, refused

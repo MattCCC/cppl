@@ -347,11 +347,22 @@ law-whole-declaration	compiler/frontend/src/recognizer_laws.cpp	engine.error_cou
 law-clause-has-tokens	compiler/frontend/src/recognizer_laws.cpp	clause_close == cursor + 2	clause_close < cursor + 2	^unit_recognizer_test$
 proof-has-proposition	compiler/frontend/src/recognizer_proofs.cpp	proves_close == proves + 2	proves_close < proves + 2	^unit_recognizer_test$
 contract-measure-last	compiler/frontend/src/recognizer.cpp	if (std::ranges::contains(seen, ClauseKind::Decreases)) {	if (false) {	^unit_recognizer_test$
+function-invariant-entry	compiler/elaboration/src/elaborate_contracts.cpp	ordinary = conjoin(std::move(ordinary), std::move(*expected));	(void)ordinary;	^e2e_contract_boundaries$
+function-invariant-exit	compiler/elaboration/src/elaborate_contracts.cpp	*ensured = postcondition ? conjoin(std::move(*ensured), std::move(*exit)) : std::move(*exit);	(void)exit;	^negative_contract_boundaries$
+wp-result-substitution	compiler/obligations/src/contracts_build.cpp	goal = kernel::instantiate(goal, assignment->value);	(void)assignment;	^e2e_contract_boundaries$
+override-capability-place	compiler/obligations/src/contracts_overrides.cpp	positions[index] != required.place.root.id || given.kind != required.kind ||	given.kind != required.kind ||	^negative_contract_boundaries$
+override-capability-extent	compiler/obligations/src/contracts_overrides.cpp	positions[count->parameter] == needed->parameter;	true;	^negative_contract_boundaries$
+override-capability-guard	compiler/obligations/src/contracts_overrides.cpp	(given.nullable && !required.nullable) || given.extent.size() != required.extent.size())	given.extent.size() != required.extent.size())	^negative_contract_boundaries$
+virtual-initializer-complete	clang/src/constructors.cpp	!declared_final(clang_getCursorDefinition(record)))	false)	^negative_multiple_inheritance$
+virtual-unwind-identity	clang/src/destructions.cpp	declared_part = clang_getCanonicalCursor(clang_getTypeDeclaration(shared));	declared_part = clang_getNullCursor();	^e2e_contract_boundaries$
+intermediate-destructor-cleanup	clang/src/destructions.cpp	if (std::ranges::any_of(*virtuals, requires_program_destruction))	if (false)	^negative_contract_boundaries$
+base-pointer-origin	clang/src/base_subobjects.cpp	if (!base_upcast(target, object))	if (false && !base_upcast(target, object))	^negative_contract_boundaries$
+rtti-identity	clang/src/base_subobjects.cpp	return (clang_equalCursors(*left, *right) != 0) == (op == "operator==");	return op == "operator==";	^negative_contract_boundaries$
 contract-valid-order	compiler/frontend/src/recognizer_state.hpp	if (!ordered && refuse_unsupported) {	if (false && !ordered && refuse_unsupported) {	^unit_recognizer_test$
 contract-clause-has-tokens	compiler/frontend/src/recognizer_functions.cpp	clause_close == cursor + 2	clause_close < cursor + 2	^unit_recognizer_test$
 contract-loop-clause-order	compiler/frontend/src/recognizer_statements.cpp	ordered.push_back(decreases);	(void)decreases;	^unit_recognizer_test$
 contract-loop-invalid	compiler/frontend/src/recognizer_statements.cpp	if (!check_clause_sequence(ordered, engine)) {	if (!check_clause_sequence(ordered, engine) && false) {	^unit_recognizer_test$
-contract-measure-admissible	compiler/frontend/src/recognizer.cpp	accepted = {ClauseKind::Expects, ClauseKind::Ensures, ClauseKind::Decreases};	accepted = {ClauseKind::Expects, ClauseKind::Ensures};	^unit_draft_recognition_test$
+contract-measure-admissible	compiler/frontend/src/recognizer.cpp	accepted = {ClauseKind::Expects, ClauseKind::Invariant, ClauseKind::Ensures, ClauseKind::Decreases};	accepted = {ClauseKind::Expects, ClauseKind::Invariant, ClauseKind::Ensures};	^unit_draft_recognition_test$
 contract-rewrite-conditional	compiler/automation/src/arithmetic_rewriting.cpp	proof = by_conditional(current);	proof = std::nullopt;	^e2e_verified_calls$
 symmetry-binder	compiler/automation/src/arithmetic_rewriting.cpp	k::shift(equality.rhs, 1), variable(0)	equality.rhs, variable(0)	^(unit_arithmetic_test|e2e_rewritten_proof)$
 symmetry-sides	compiler/automation/src/arithmetic_rewriting.cpp	std::swap(equality.lhs, equality.rhs);	(void)equality;	^(unit_arithmetic_test|e2e_rewritten_proof)$

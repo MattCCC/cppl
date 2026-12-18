@@ -1,7 +1,11 @@
 #include "defaulted_members.hpp"
+#include "dispatch.hpp"
 #include "places.hpp"
+#include "refused_casts.hpp"
+#include "sum_recognition.hpp"
 
 #include <algorithm>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <expected>
@@ -125,6 +129,7 @@ struct BaseWalk {
     std::vector<CXType> virtual_bases;
     bool polymorphic = false;
     bool effectful_construction = false;
+    bool indirect_virtual = false;
 };
 
 bool among(const std::vector<CXCursor>& cursors, CXCursor identity) {
@@ -154,8 +159,8 @@ std::optional<std::string> walk_bases(CXType record, unsigned depth, BaseWalk& w
             return refused;
         }
         const bool provided = user_constructor(base);
-        if (provided && clang_isVirtualBase(specifier))
-            return "a provided base constructor requires a nonvirtual base";
+        if (clang_isVirtualBase(specifier) && depth != kMaxBaseDepth)
+            walk.indirect_virtual = true;
         walk.effectful_construction = walk.effectful_construction || provided;
         walk.polymorphic = walk.polymorphic || declares_virtual(definition);
         const CXCursor identity = clang_getCanonicalCursor(declaration);
@@ -241,13 +246,14 @@ std::expected<std::vector<CXCursor>, std::string> decomposed_fields(CXType recor
     if (std::optional<std::string> refused = walk_bases(record, kMaxBaseDepth, walk)) {
         return std::unexpected(std::move(*refused));
     }
-    // Shared virtual storage requires the most-derived construction phase,
-    // including the dispatch state during that phase. Do not infer it from
-    // a field layout or a non-virtual receiver substitution.
-    if (walk.polymorphic && !walk.virtual_bases.empty())
+    // A final class has only the complete-object construction and
+    // destruction variants. No further-derived class can take over
+    // initialization of its virtual bases or supply another final overrider.
+    const bool complete = declared_final(clang_getCursorDefinition(clang_getTypeDeclaration(record)));
+    if (walk.polymorphic && !walk.virtual_bases.empty() && !complete)
         return std::unexpected("it has a virtual base and a virtual function, and the lifetime of such an object is "
                                "not modeled");
-    if (walk.effectful_construction && !walk.virtual_bases.empty())
+    if (walk.effectful_construction && !walk.virtual_bases.empty() && (!complete || walk.indirect_virtual))
         return std::unexpected("effectful base construction with shared base identity is not modeled");
     std::vector<CXCursor> fields;
     for (const CXType shared : walk.virtual_bases) {
@@ -281,8 +287,8 @@ bool derives_from(CXType record, CXCursor base, unsigned depth) {
 
 // The direct bases of `record` whose members it holds as its own: bases
 // have modeled construction/destruction, unique subobject identities, and
-// resolved layouts. Polymorphic hierarchies with shared virtual bases are
-// still refused by `decomposed_fields`; other virtual methods are handled
+// resolved layouts. Polymorphic hierarchies with shared virtual bases need
+// a final complete object. Virtual methods are handled
 // by the independent dispatch and override-contract checks. The record is
 // no template specialization and member names cannot be ambiguous.
 // A missing semantic premise is a refusal (SPEC.md CLASS-015, [class.mi]).
@@ -550,6 +556,108 @@ bool most_derived_object(CXCursor origin) {
     const CXCursorKind declared = clang_getCursorKind(named);
     return (declared == CXCursor_VarDecl || declared == CXCursor_ParmDecl || declared == CXCursor_FieldDecl) &&
            clang_getCanonicalType(clang_getCursorType(named)).kind == CXType_Record;
+}
+
+// CONSTRUCT-065, DEFINEDBEHAVIOR-017. Keep the actual pointer parameter
+// as the root of the place. Only built-in upcasts and a static downcast
+// back to that very class are known to select its subobject. In particular
+// two different derived types with a common base are never interchangeable.
+std::optional<CXCursor> base_pointer_origin(CXCursor cursor) {
+    std::vector<CXType> targets;
+    for (unsigned depth = 0; depth < 2 * kMaxBaseDepth; ++depth) {
+        const auto pointer = clang_getCanonicalType(clang_getCursorType(cursor));
+        if (pointer.kind != CXType_Pointer)
+            return std::nullopt;
+        const auto object = clang_getCanonicalType(clang_getPointeeType(pointer));
+        if (object.kind != CXType_Record || clang_isVolatileQualifiedType(object))
+            return std::nullopt;
+        const auto kind = clang_getCursorKind(cursor);
+        if (kind == CXCursor_DeclRefExpr) {
+            if (targets.empty() || clang_getCursorKind(clang_getCursorReferenced(cursor)) != CXCursor_ParmDecl)
+                return std::nullopt;
+            bool adjusted = false;
+            for (const auto target : targets) {
+                if (same_class(target, object))
+                    continue;
+                if (!base_upcast(target, object))
+                    return std::nullopt;
+                adjusted = true;
+            }
+            return adjusted ? std::optional{cursor} : std::nullopt;
+        }
+        if (kind != CXCursor_ParenExpr && kind != CXCursor_UnexposedExpr && kind != CXCursor_CXXStaticCastExpr)
+            return std::nullopt;
+        std::optional<CXCursor> operand;
+        for (const auto child : children_of(cursor)) {
+            if (!clang_isExpression(clang_getCursorKind(child)))
+                continue;
+            if (operand)
+                return std::nullopt;
+            operand = child;
+        }
+        if (!operand)
+            return std::nullopt;
+        targets.push_back(object);
+        cursor = *operand;
+    }
+    return std::nullopt;
+}
+
+namespace {
+
+// A direct by-value parameter remains alive throughout the expression.
+// Only a polymorphic base view observes its dynamic class. Other forms,
+// including dereferences, type-ids and calls, need their own evaluation
+// and lifetime rules and are deliberately left to the refusal path.
+std::optional<CXCursor> observed_class(CXCursor argument) {
+    argument = strip_parens(argument);
+    if (clang_getCursorKind(argument) != CXCursor_CXXTypeidExpr)
+        return std::nullopt;
+    const auto parts = children_of(argument);
+    if (parts.size() != 1 || !clang_isExpression(clang_getCursorKind(parts.front())))
+        return std::nullopt;
+    const auto operand = strip_parens(parts.front());
+    auto origin = operand;
+    if (clang_getCursorKind(operand) == CXCursor_CXXStaticCastExpr && !casts_to_value(operand)) {
+        const auto base = class_type(clang_getCursorType(operand));
+        if (base.kind != CXType_Record || !declares_virtual(clang_getCursorDefinition(clang_getTypeDeclaration(base))))
+            return std::nullopt;
+        std::optional<CXCursor> direct;
+        for (const auto child : children_of(operand)) {
+            if (!clang_isExpression(clang_getCursorKind(child)))
+                continue;
+            if (direct)
+                return std::nullopt;
+            direct = strip_parens(child);
+        }
+        if (!direct || !base_upcast(base, clang_getCursorType(*direct)))
+            return std::nullopt;
+        origin = *direct;
+    }
+    if (clang_getCursorKind(origin) != CXCursor_DeclRefExpr ||
+        clang_getCursorKind(clang_getCursorReferenced(origin)) != CXCursor_ParmDecl || !most_derived_object(origin))
+        return std::nullopt;
+    return clang_getCanonicalCursor(clang_getTypeDeclaration(clang_getCanonicalType(clang_getCursorType(origin))));
+}
+
+} // namespace
+
+std::optional<bool> type_identity_comparison(CXCursor cursor) {
+    if (clang_getCursorKind(cursor) != CXCursor_CallExpr || clang_Cursor_getNumArguments(cursor) != 2)
+        return std::nullopt;
+    const auto method = clang_getCursorReferenced(cursor);
+    if (clang_getCursorKind(method) != CXCursor_CXXMethod ||
+        !clang_Location_isInSystemHeader(clang_getCursorLocation(method)) ||
+        !sums::is_standard_class(clang_getCursorType(clang_getCursorSemanticParent(method)), "type_info"))
+        return std::nullopt;
+    const auto op = take(clang_getCursorSpelling(method));
+    if (op != "operator==" && op != "operator!=")
+        return std::nullopt;
+    const auto left = observed_class(clang_Cursor_getArgument(cursor, 0));
+    const auto right = observed_class(clang_Cursor_getArgument(cursor, 1));
+    if (!left || !right || clang_Cursor_isNull(*left) || clang_Cursor_isNull(*right))
+        return std::nullopt;
+    return (clang_equalCursors(*left, *right) != 0) == (op == "operator==");
 }
 
 // The object the downcast `cast` designates part of, when the cast is defined

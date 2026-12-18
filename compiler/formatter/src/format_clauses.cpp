@@ -200,9 +200,11 @@ std::string canonical_clause_block(std::string_view text, const std::vector<cons
     auto ordered = clauses;
     std::ranges::stable_sort(ordered, [](const auto* a, const auto* b) {
         const auto rank = [](frontend::ClauseKind kind) {
-            if (kind == frontend::ClauseKind::Expects || kind == frontend::ClauseKind::Invariant)
+            if (kind == frontend::ClauseKind::Expects)
                 return 0;
-            return kind == frontend::ClauseKind::Decreases ? 2 : 1;
+            if (kind == frontend::ClauseKind::Invariant)
+                return 1;
+            return kind == frontend::ClauseKind::Decreases ? 3 : 2;
         };
         return rank(a->kind) < rank(b->kind);
     });

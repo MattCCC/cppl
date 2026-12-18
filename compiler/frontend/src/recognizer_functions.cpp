@@ -113,7 +113,7 @@ bool has_specification_clause(const std::vector<Token>& tokens, std::size_t name
     return false;
 }
 
-// Reads `expects`/`ensures`/`decreases` clauses starting at `cursor` into
+// Reads the function clauses starting at `cursor` into
 // `clauses`, exactly as GRAMMAR.md 6 orders them, stopping at the first token
 // that is not a recognized clause keyword. Shared between `try_verified` and
 // the Edit-mode-only formatter layout path below for a `pure` function with
@@ -124,7 +124,8 @@ std::optional<std::size_t> scan_function_clauses(const TokenStream& stream, std:
                                                  diagnostics::Engine& engine, std::vector<Clause>& clauses) {
     const std::vector<Token>& tokens = stream.tokens();
     while (cursor < tokens.size()) {
-        const std::optional<ClauseKind> kind = clause_kind(tokens[cursor]);
+        const auto kind =
+            tokens[cursor].is_identifier("invariant") ? ClauseKind::Invariant : clause_kind(tokens[cursor]);
         if (!kind.has_value()) {
             break;
         }

@@ -123,28 +123,45 @@ kernel::Proposition owed_at_return(const ContractVerification& function, const s
     return at_state(function, function.owed_at_return, entry, std::move(arguments), std::move(value));
 }
 
+// Transform the continuation backwards, inside its original binder scope.
+// Definedness, entry checks and loop cutpoints each use the prefix ending
+// immediately before the action they justify (VERIFIED-009..VERIFIED-011).
+kernel::Proposition weakest_precondition(const std::vector<kernel::Type>& parameters,
+                                         const std::vector<PredicateStep>& path, kernel::Proposition goal) {
+    for (const auto& step : std::views::reverse(path)) {
+        if (const auto* assignment = std::get_if<Assignment>(&step))
+            goal = kernel::instantiate(goal, assignment->value);
+        else if (const auto* binder = std::get_if<kernel::Type>(&step))
+            goal = kernel::Proposition::for_all(*binder, std::move(goal));
+        else
+            goal = kernel::Proposition::implication(std::get<kernel::Proposition>(step), std::move(goal));
+    }
+    return quantify(parameters, std::move(goal));
+}
+
 kernel::Proposition close(const ContractVerification& function, const ReturnPath& path, std::size_t prefix,
-                          std::size_t conditions, bool abstract, kernel::Proposition goal) {
-    for (std::size_t index = prefix; index > 0; --index) {
-        goal = kernel::Proposition::implication(
-            kernel::shift(path.calls[index - 1].postcondition, static_cast<std::uint32_t>(prefix - index)),
-            std::move(goal));
+                          std::size_t conditions, bool abstract, kernel::Proposition goal,
+                          std::optional<Assignment> result) {
+    // The composition proof opens all call results before using the guards.
+    // Lift every earlier fact into precisely that context.
+    std::vector<PredicateStep> steps;
+    steps.reserve(2 * prefix + function.preconditions.size() + conditions + 1);
+    for (std::size_t index = 0; index < prefix; ++index)
+        steps.emplace_back(path.calls[index].result);
+    for (const auto& precondition : function.preconditions)
+        steps.emplace_back(kernel::shift(precondition, static_cast<std::uint32_t>(prefix)));
+    for (std::size_t index = 0; index < conditions; ++index) {
+        const auto& condition = path.conditions[index];
+        steps.emplace_back(abstract
+                               ? kernel::shift(condition.abstract, static_cast<std::uint32_t>(prefix - condition.calls))
+                               : condition.actual);
     }
-    for (std::size_t index = conditions; index > 0; --index) {
-        const auto& condition = path.conditions[index - 1];
-        goal = kernel::Proposition::implication(
-            abstract ? kernel::shift(condition.abstract, static_cast<std::uint32_t>(prefix - condition.calls))
-                     : condition.actual,
-            std::move(goal));
-    }
-    for (const auto& precondition : std::views::reverse(function.preconditions)) {
-        goal = kernel::Proposition::implication(kernel::shift(precondition, static_cast<std::uint32_t>(prefix)),
-                                                std::move(goal));
-    }
-    for (std::size_t index = prefix; index > 0; --index) {
-        goal = kernel::Proposition::for_all(path.calls[index - 1].result, std::move(goal));
-    }
-    return quantify(function.parameters, std::move(goal));
+    for (std::size_t index = 0; index < prefix; ++index)
+        steps.emplace_back(
+            kernel::shift(path.calls[index].postcondition, static_cast<std::uint32_t>(prefix - index - 1)));
+    if (result)
+        steps.emplace_back(std::move(*result));
+    return weakest_precondition(function.parameters, steps, std::move(goal));
 }
 
 } // namespace contracts
@@ -695,15 +712,14 @@ std::expected<ContractVerification, Failure> build(const vir::Function& function
         }
         path.returned_value = std::move(*actual_return);
         const auto abstract_post = kernel::shift(plan.postcondition, static_cast<std::uint32_t>(path.calls.size()), 1);
-        path.reasoning_goal = close(plan, path, path.calls.size(), path.conditions.size(), true,
-                                    kernel::instantiate(abstract_post, *abstract_return));
+        path.reasoning_goal = close(plan, path, path.calls.size(), path.conditions.size(), true, abstract_post,
+                                    Assignment{*abstract_return});
         path.obligation = program.obligations.size() + obligations.size();
         obligations.push_back(obligation_for(
             program, path, leaves.size() == 1 ? Origin::FunctionContract : Origin::ReturnPath,
             function.qualified_name + (leaves.size() == 1 ? "" : " path " + std::to_string(plan.paths.size() + 1)),
             leaf.returned->provenance.range,
-            close(plan, path, 0, path.conditions.size(), false,
-                  kernel::instantiate(plan.postcondition, path.returned_value)),
+            close(plan, path, 0, path.conditions.size(), false, plan.postcondition, Assignment{path.returned_value}),
             path.reasoning_goal));
         plan.paths.push_back(std::move(path));
     }

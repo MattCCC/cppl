@@ -86,8 +86,19 @@ kernel::Proposition owed_at_return(const ContractVerification& function, const s
 std::vector<kernel::Term> state_values(const ContractVerification& contract, const std::vector<kernel::Term>& entry,
                                        std::vector<kernel::Term> arguments, kernel::Term value);
 
+// A path in SSA form. A type binds an arbitrary value, a proposition
+// restricts the path, and an assignment discharges the innermost binder.
+// Closed goals for distinct paths are required conjunctively by the plan.
+struct Assignment {
+    kernel::Term value;
+};
+using PredicateStep = std::variant<kernel::Type, kernel::Proposition, Assignment>;
+kernel::Proposition weakest_precondition(const std::vector<kernel::Type>& parameters,
+                                         const std::vector<PredicateStep>& path, kernel::Proposition goal);
+
 kernel::Proposition close(const ContractVerification& function, const ReturnPath& path, std::size_t prefix,
-                          std::size_t conditions, bool abstract, kernel::Proposition goal);
+                          std::size_t conditions, bool abstract, kernel::Proposition goal,
+                          std::optional<Assignment> result = std::nullopt);
 
 // One expression a path evaluates before it returns: a guard, whose outcome
 // then holds on this path, or the value a local's version was given. Both are
@@ -186,13 +197,11 @@ class Conditions {
     // outcome of a condition C++ evaluates at run time is a fact like any
     // other: a crossing proven from it is proven statically (SPEC.md
     // RUNTIMECHECK-010).
-    using Event = std::variant<kernel::Type, kernel::Proposition>;
-
     struct Scope {
         std::vector<kernel::Type> binders; // the parameters, then each fresh value
         // What a diagnostic calls a fresh value, by its position among them.
         std::map<std::size_t, std::string> names;
-        std::vector<Event> events;
+        std::vector<PredicateStep> events;
         CallBindings calls;
         VersionBindings versions;
         OpaqueBindings opaque;

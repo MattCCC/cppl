@@ -12,6 +12,8 @@
 // run (dispatch.cpp, where each is documented).
 namespace cppl::clangbridge::detail {
 
+bool declared_final(CXCursor cursor);
+
 // The functions `method` directly overrides, as Clang resolved them: declared
 // `override`, `final` or neither (SPEC.md CLASS-014). A destructor overrides
 // `overridden_destructors` of its class.

@@ -346,7 +346,7 @@ std::optional<ClauseKind> clause_kind(const Token& token) {
 }
 
 bool is_specification_clause(const Token& token) {
-    return clause_kind(token).has_value() || token.is_identifier("decreases");
+    return clause_kind(token).has_value() || token.is_identifier("invariant");
 }
 
 } // namespace detail::recognizer
@@ -368,6 +368,10 @@ std::optional<std::string> out_of_sequence(ClauseKind kind, const std::vector<Cl
     if (kind == ClauseKind::Expects && conclusion) {
         return "'expects' must precede the conclusion clause";
     }
+    if (kind == ClauseKind::Expects && std::ranges::contains(seen, ClauseKind::Invariant))
+        return "'expects' must precede 'invariant'";
+    if (kind == ClauseKind::Invariant && conclusion)
+        return "'invariant' must precede the conclusion clause";
     return std::nullopt;
 }
 
@@ -568,7 +572,7 @@ std::vector<ClauseKind> clauses_admitted(ClauseOwner owner, const std::vector<Cl
             accepted = {ClauseKind::Proves};
             break;
         case ClauseOwner::VerifiedFunction:
-            accepted = {ClauseKind::Expects, ClauseKind::Ensures, ClauseKind::Decreases};
+            accepted = {ClauseKind::Expects, ClauseKind::Invariant, ClauseKind::Ensures, ClauseKind::Decreases};
             break;
     }
     // A kind is admitted where the clauses with it written there pass the
@@ -636,7 +640,7 @@ const Clause* VerifiedFunction::postcondition() const {
 std::vector<const Clause*> VerifiedFunction::preconditions() const {
     std::vector<const Clause*> found;
     for (const Clause& clause : clauses) {
-        if (clause.kind == ClauseKind::Expects) {
+        if (clause.kind == ClauseKind::Expects || clause.kind == ClauseKind::Invariant) {
             found.push_back(&clause);
         }
     }

@@ -878,6 +878,15 @@ Status here describes test coverage, not implementation maturity.
 `docs/STATUS.md` is authoritative for the latter, and neither weakens what
 `docs/SPEC.md` requires.
 
+### function-invariants
+
+| Requirement | Categories | Coverage |
+| --- | --- | --- |
+| CONTRACT-003, CONTRACT-016 | syntax, negative | `draft_recognition_test`, `function_invariant_order.cpp` |
+| CONTRACT-005, CONTRACT-016, TUBOUND-003 | positive, negative, interaction | `contract_boundaries.cpp` and `invariant_units` compare both forms and refuse mismatches |
+| CONTRACT-011, CONTRACT-012, CONTRACT-016 | adversarial | `function_invariant_lifetime.cpp` checks both object lifetimes and capability refusal |
+| VERIFIED-009, VERIFIED-010, ERASE-002 | positive, negative, erasure | `e2e_contract_boundaries` and `negative_contract_boundaries` check versions, paths and erased C++ |
+
 ## Adversarial baseline
 
 These apply to every feature and correspond to `AGENTS.md` §38:

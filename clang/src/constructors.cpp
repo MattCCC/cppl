@@ -9,6 +9,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "defaulted_members.hpp"
+#include "dispatch.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
@@ -472,10 +473,11 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
             const auto direct = std::ranges::find_if(bases, [&](CXCursor base) {
                 return clang_equalTypes(target, clang_getCanonicalType(clang_getCursorType(base))) != 0;
             });
-            if (direct != bases.end() && clang_isVirtualBase(*direct))
+            if (direct != bases.end() && clang_isVirtualBase(*direct) &&
+                !declared_final(clang_getCursorDefinition(record)))
                 return std::unexpected("it initializes virtual base '" + take(clang_getTypeSpelling(target)) +
-                                       "' in its mem-initializers, and the construction of a virtual base is not "
-                                       "modeled (SPEC.md CONTRACT-011, CLASS-015)");
+                                       "' in a non-final class whose initializer can be skipped in a derived object "
+                                       "(SPEC.md CONTRACT-011, CLASS-015)");
             if (kind != CXCursor_TypeRef || target.kind != CXType_Record || direct == bases.end() ||
                 !bridge::base_positions(target, clang_getCursorType(record)) || index + 1 >= children.size() ||
                 clang_isExpression(clang_getCursorKind(children[index + 1])) == 0) {

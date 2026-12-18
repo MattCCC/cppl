@@ -18,11 +18,11 @@ summary: >
   member under `old(...)`, since none holds a value on entry. A
   construction in a verified body owes the precondition, supposes the
   postcondition and leaves every member outside the summary indeterminate.
-  A delegation and the construction of a nonvirtual base are
-  calls on the matching places. Inherited constructors, members that construct,
-  copies and moves, exceptions that may escape and virtual calls on the object
-  under construction are refused. The program erases with every constructor
-  unchanged.
+  Delegation and provided base constructors are calls on the matching
+  places. A final class initializes its direct virtual bases first.
+  Unwinding destroys only completed parts in reverse order. Inherited
+  constructors and provided copies and moves are refused. The program
+  erases with every constructor unchanged.
 
 normative_sources:
   spec:

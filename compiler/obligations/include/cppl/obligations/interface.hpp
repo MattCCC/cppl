@@ -185,7 +185,9 @@ namespace cppl::obligations {
 // Version 19 states scalar and array library functions over their native
 // domains, uses IEEE equality for floating sum payloads, and tracks local
 // ownership and the libc++ release in the dependencies of a contract.
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-19";
+// Version 20 binds function invariants at both boundaries, compares
+// virtual capabilities and records complete-object base cleanup semantics.
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-20";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).

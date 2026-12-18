@@ -63,6 +63,7 @@ section numbers move and rule IDs do not.
 | Feature | Rule families | SPEC | Grammar | Foundations | Trust |
 | --- | --- | --- | --- | --- | --- |
 | Termination, recursion and totality | `TERMINATION-*`, `CORRECT-*`, `LOOP-001`, `LOOP-003`, `LOOP-006` | §22, §23, §24.3 | §25–§27 | Termination and consistency | §12.1 |
+| Function invariants (`function-invariants`) | `CONTRACT-016`, `CONTRACT-003` | §11 | Function specification clauses | Predicate transformers | Contract boundaries |
 | Loop invariants | `LOOP-*` | §24 | §25, §26 | Hoare logic | — |
 | Machine arithmetic | `ARITH-*`, `DEFINEDBEHAVIOR-001`–`DEFINEDBEHAVIOR-003` | §29, §31, Annex T | — | Machine integer domains, arithmetic normalization and certificates | §5.2, §17 |
 | Floating point | `FLOAT-*` | §30 | — | — | — |

@@ -1163,10 +1163,42 @@ It does not imply that a runtime copy must be created.
 ## 11.5 Clause cardinality, ordering and layout
 
 [CONTRACT-003] Specification predicates and measures MUST be parenthesized. A construct has at
-most one clause of each kind. Function clauses are `expects`, `ensures`,
+most one clause of each kind. Function clauses are `expects`, `invariant`, `ensures`,
 `decreases`; Law clauses are `expects`, `proves`; loop clauses are `invariant`,
 `decreases`, in those orders. Conjoined predicates belong in a single `&&`
 expression. A measure list is lexicographic and MUST NOT be merged as conjunction.
+
+[CONTRACT-016] A verified function's optional `invariant (I)` states one
+specification proposition over the contract parameters and, where applicable,
+the implicit object.
+
+The clause is semantically equivalent to appending `I` by conjunction to both
+the ordinary entry precondition and the normal-return postcondition. An omitted
+precondition or postcondition is treated as `true` for this transformation only.
+This transformation does not waive independent result specification requirements.
+
+The proposition MUST be well-defined at each respective boundary under the
+ordinary specification-expression, lifetime and memory-capability rules. A
+verified caller MUST establish the effective precondition, and the implementation
+MUST establish the effective postcondition at every normal return. CONTRACT-006
+applies unchanged.
+
+Each occurrence observes the corresponding entry-state or normal-return versions
+(CONTRACT-009, VERIFIED-009, VERIFIED-010). Neither the special `result` binding
+nor the `old(...)` snapshot operator is available within the invariant.
+
+The invariant cannot introduce or grant a memory capability, observe an object
+outside its lifetime, or bypass constructor and destructor restrictions
+(CONTRACT-011, CONTRACT-012).
+
+It imposes no independent obligation between the two boundaries or on exceptional
+exit. It introduces no termination, purity, ownership or exception-safety guarantee.
+
+Its normalized obligations participate in declaration matching, substitution,
+contract reuse, override substitutability and evidence dependencies exactly as
+the equivalent explicit precondition and postcondition would.
+
+The clause erases completely and introduces no runtime storage, evaluation or checks.
 
 [CONTRACT-004] Whitespace between a clause word and its opening parenthesis is not semantically
 significant. A conforming parser MUST therefore accept both:
@@ -1865,7 +1897,7 @@ without granting unrestricted definitional unfolding.
 [SPECEXPR-004] An unverified function declaration, an unchecked `pure` claim or a function name
 by itself supplies no formal semantics.
 
-[SPECEXPR-006] A contract clause (`expects`, `ensures`) MAY apply a `verified pure` function
+[SPECEXPR-006] A contract clause (`expects`, `invariant`, `ensures`) MAY apply a `verified pure` function
 whose body is not a definition the formal core unfolds, such as one that runs a loop,
 when that function is characterized by its contract. It is characterized when its
 contract is established in the same translation unit before the clause is stated; it

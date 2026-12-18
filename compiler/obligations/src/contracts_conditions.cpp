@@ -29,7 +29,6 @@
 #include <iterator>
 #include <limits>
 #include <optional>
-#include <ranges>
 #include <string>
 #include <utility>
 #include <variant>
@@ -137,14 +136,7 @@ std::unexpected<Failure> Conditions::fail(std::string reason, const source::Sour
 }
 
 kernel::Proposition Conditions::close(const Scope& scope, kernel::Proposition goal) const {
-    for (const auto& event : std::ranges::reverse_view(scope.events)) {
-        if (const auto* binder = std::get_if<kernel::Type>(&event)) {
-            goal = kernel::Proposition::for_all(*binder, std::move(goal));
-        } else {
-            goal = kernel::Proposition::implication(std::get<kernel::Proposition>(event), std::move(goal));
-        }
-    }
-    return quantify(plan_.parameters, std::move(goal));
+    return weakest_precondition(plan_.parameters, scope.events, std::move(goal));
 }
 
 std::expected<kernel::Term, Failure> Conditions::lower(const vir::Expr& expression, const Scope& scope) const {

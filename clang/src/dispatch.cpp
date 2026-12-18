@@ -29,15 +29,6 @@ namespace cppl::clangbridge::detail {
 using bridge::children_of;
 using bridge::take;
 
-namespace {
-
-// More overrides than any class hierarchy a unit verifies holds. A hierarchy
-// past it is refused rather than followed without bound.
-constexpr std::size_t kMaxOverriders = 4096;
-
-// Deeper than any class hierarchy a unit verifies derives.
-constexpr unsigned kMaxDerivation = 64;
-
 // Whether `cursor`, a class or a member function, is declared `final`.
 bool declared_final(CXCursor cursor) {
     for (const CXCursor child : children_of(cursor)) {
@@ -47,6 +38,15 @@ bool declared_final(CXCursor cursor) {
     }
     return false;
 }
+
+namespace {
+
+// More overrides than any class hierarchy a unit verifies holds. A hierarchy
+// past it is refused rather than followed without bound.
+constexpr std::size_t kMaxOverriders = 4096;
+
+// Deeper than any class hierarchy a unit verifies derives.
+constexpr unsigned kMaxDerivation = 64;
 
 std::string usr_of(CXCursor cursor) {
     return take(clang_getCursorUSR(cursor));

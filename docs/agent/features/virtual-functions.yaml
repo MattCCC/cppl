@@ -22,7 +22,8 @@ summary: >
   member's, or the class whose constructor or destructor runs on it.
   An override may write only what its base may and states a measure at most the
   base's, and recursion closed by dispatch descends against the function named.
-  Memory capabilities on virtual functions are refused. The program erases with
+  Every capability an override requires must be supplied by the mapped base
+  contract, including its guard and extent. The program erases with
   its virtual tables unchanged.
 
 normative_sources:
@@ -157,7 +158,7 @@ required_test_categories:
   - a qualified call accepted, and one naming a pure virtual function refused
   - a call through a pointer with and without readable
   - an override with unsafe code refused at the dispatched call
-  - an override writing a place its base may not, and capabilities, refused
+  - an override writing a place its base may not, or demanding a stronger capability, refused
   - an override without a measure, or with a larger one, than its base's refused
   - recursion closed by a dispatched call refused unless every override descends
   - erasure with virtual tables, symbols and code unchanged

@@ -669,6 +669,11 @@ inline std::vector<std::vector<std::string>> contract_probe_rows(const frontend:
             continue;
         std::vector<std::string> row{function->usr, post_probe->usr};
         const auto pre = declaration.preconditions();
+        // This replay format names a single exit probe. An invariant also
+        // contributes to the exit predicate and cannot be replayed as entry only.
+        if (std::ranges::any_of(pre,
+                                [](const auto* clause) { return clause->kind == frontend::ClauseKind::Invariant; }))
+            continue;
         if (pre.size() != projected.precondition_names.size())
             continue;
         bool complete = true;

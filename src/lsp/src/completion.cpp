@@ -175,6 +175,8 @@ constexpr ClauseText kClauses[] = {
     {frontend::ClauseOwner::Law, frontend::ClauseKind::Proves, "C++L: what it states", "proposition"},
     {frontend::ClauseOwner::Proof, frontend::ClauseKind::Proves, "C++L: what it proves", "proposition"},
     {frontend::ClauseOwner::VerifiedFunction, frontend::ClauseKind::Expects, "C++L: a precondition", "condition"},
+    {frontend::ClauseOwner::VerifiedFunction, frontend::ClauseKind::Invariant,
+     "C++L: holds on entry and every normal return", "condition"},
     {frontend::ClauseOwner::VerifiedFunction, frontend::ClauseKind::Ensures, "C++L: a postcondition", "result == 0"},
 };
 

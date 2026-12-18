@@ -1334,7 +1334,7 @@ Kernel fuzzing                         test         tests/kernel/proof_fuzz_test
 | Inductive reasoning             | `SPECIFIED`   |
 | Equality model                  | `SPECIFIED`   |
 | Hoare-style contracts           | `PROTOTYPE`   |
-| Weakest-precondition reasoning  | `PROTOTYPE`   |
+| Weakest-precondition reasoning  | `IMPLEMENTED` |
 | Refinement typing               | `SPECIFIED`   |
 | SMT-assisted reasoning          | `SPECIFIED`   |
 | Exact core calculus             | `SPECIFIED`   |
@@ -1697,21 +1697,40 @@ obligation generation and the trust closure, never by the kernel.
 | ------------------------------------------------- | ------------- |
 | Preconditions (supported fragment)                | `IMPLEMENTED` |
 | Postconditions (supported fragment)               | `IMPLEMENTED` |
-| Function invariants                               | `SPECIFIED`   |
+| Function invariants                               | `IMPLEMENTED` |
 | Loop invariants                                   | `IMPLEMENTED` |
 | Loop termination (`decreases`)                    | `IMPLEMENTED` |
 | Function termination and recursion (`decreases`)  | `IMPLEMENTED` |
 | Verification-condition generation (returns/paths) | `IMPLEMENTED` |
 | Verification-condition generation (loops)         | `IMPLEMENTED` |
 | Local versioning (declarations/assignments)       | `IMPLEMENTED` |
-| Weakest-precondition engine                       | `NOT STARTED` |
+| Weakest-precondition engine                       | `IMPLEMENTED` |
 | Contract composition                              | `IMPLEMENTED` |
 | Member-function contracts (non-virtual)           | `IMPLEMENTED` |
-| Virtual-function contracts and overrides          | `PARTIAL`     |
-| Constructor contracts and construction            | `PARTIAL`     |
-| Destructor contracts and scope-exit destruction   | `PARTIAL`     |
-| Base classes: multiple, virtual, downcasts        | `PARTIAL`     |
+| Virtual-function contracts and overrides          | `IMPLEMENTED` |
+| Constructor contracts and construction            | `IMPLEMENTED` |
+| Destructor contracts and scope-exit destruction   | `IMPLEMENTED` |
+| Base classes: multiple, virtual, downcasts        | `IMPLEMENTED` |
 | Contract reuse across translation units           | `IMPLEMENTED` |
+
+The table covers the verified C++ subset. CLASS-015 and CLASS-016
+require refusal where object identity, lifetime or dispatch cannot be
+established. The restrictions on each form are listed below.
+
+`invariant (I)` on a verified function appends `I` to both ordinary
+contract predicates (CONTRACT-016). The same statement can be written
+with explicit conjunctions in another unit. `e2e_contract_boundaries`
+checks both spellings, templates, quantified binders, receiver updates,
+exceptional exit and erasure in the supported language modes.
+`negative_contract_boundaries` checks missing entry evidence, failed
+preservation, undefined exit expressions and conflicting declarations.
+
+The weakest-precondition engine folds assignments, guards, call results
+and fresh versions backwards over each typed path prefix. All paths are
+required, with loop cutpoints for induction and separate checks for
+termination. The result is a set of obligations for the kernel. See
+`e2e_verified_paths`, `e2e_verified_loops`, `negative_verified_calls`
+and the `wp-result-substitution` mutation.
 
 For the admitted bodies, preconditions enter at the parameters' initial
 versions. Each return owes the postcondition at its own versions. Loops
@@ -2503,8 +2522,11 @@ supposes nothing of that member. Effects and measures across overrides are
 `IMPLEMENTED` for closed dispatch (CLASS-021). The `sequenced_calls` tests
 exercise a compound update through two levels of overrides with mixed
 natural and machine measures. They reject a result computed from the value
-before dispatch. A memory capability in the contract of
-a virtual function and `pure` on one stay refused (CLASS-018). `fixtures/virtual_functions.cpp` and
+before dispatch. Every storage capability an override requires must
+match a grant on the mapped base parameter, including kind, null guard
+and extent. The supported counts are matching parameters or equal
+typed integer literals. Unestablished inclusions and `pure` on virtual
+functions stay refused (CLASS-018). `fixtures/virtual_functions.cpp` and
 `negative_virtual_functions` pin each accepted form and each refusal, and
 `fixtures/equivalence/virtual_functions.cpp` pins that the program keeps its
 virtual tables, symbols and code.
@@ -2550,7 +2572,7 @@ write no storage and run on no object, each owing its precondition there and sta
 its contract states; a default argument such a call relies on is evaluated as if written
 there and may do the same. One that reads the object, writes, or reads a global that is
 no constant, whose value any code may change (CONCUR-002), is refused
-(`e2e_constructor_argument_calls`, `negative_constructors`). This is `PROTOTYPE`.
+(`e2e_constructor_argument_calls`, `negative_constructors`).
 
 A constructor may throw, hold a `try` statement and call what may throw. An
 exception leaving its body destroys the members and bases it constructed, or the
@@ -2559,14 +2581,20 @@ postcondition is owed on normal returns only (CLASS-004, EXCEPT-001,
 `fixtures/constructor_exceptions.cpp`). A member of class type may take the whole value
 of another object or of a call, and a reference parameter keeps its value through the
 writes of the members, since it designates no part of the object under construction
-(`fixtures/constructor_parameters.cpp`). This is `PROTOTYPE`.
+(`fixtures/constructor_parameters.cpp`).
 
 Each mem-initializer runs as a full-expression. Its effects and supported
 temporaries occur before the next initializer. Access to an unconstructed
 member is checked even through a call. On exceptional exit only completed
 subobjects are destroyed, in reverse order (`implicit_construction.cpp`,
 `initializer_effects.cpp`, `initializer_exceptions.cpp` and their twins).
-Inherited, copy and move constructors, virtual bases, unverified delegation,
+A final class can initialize a direct virtual base by a braced list or
+a verified constructor. Virtual bases initialize before the nonvirtual
+bases. Unwinding identifies each completed virtual base by declaration
+(`fixtures/contract_boundaries.cpp`). Explicit virtual initialization in
+an extensible class, unresolved construction order, effectful base
+construction with indirect virtual bases, inherited, copy and move
+constructors, unverified delegation,
 delegation alongside other initializers, untracked members and unsupported
 array initializers are refused. The model also refuses a member
 call on the object under construction, or a use of `this` as a value, in an abstract
@@ -2609,14 +2637,16 @@ and bases are destroyed. The object is refused whole where one step cannot be
 modeled: a destructor that is deleted, not verified or whose unsafe code
 may write, the destruction of a library class, a union or a template specialization
 that has effects, more than 256 elements of an array, and a provided destructor of
-an intermediate base of a class with virtual bases. This is `PROTOTYPE`.
+an intermediate base whose complete-object contract includes effectful
+virtual cleanup. Where skipped virtual cleanup runs no program code,
+an intermediate destructor can run on its unique receiver leaves.
 
 A virtual destructor runs, like any other, where an object of its class ends, and a base
 may have one, defaulted or verified. A verified one is checked against each verified
 destructor it overrides, through those C++ generates; one that is not verified is
 refused where it is declared, and so is a class whose generated destructor overrides a
 verified one and runs another beside it (CLASS-017). Nothing in verified code destroys an
-object by dispatch: a `delete` is refused. This is `PROTOTYPE` (`fixtures/polymorphic_bases.cpp`,
+object by dispatch. A `delete` is refused (`fixtures/polymorphic_bases.cpp`,
 `negative_virtual_functions`).
 
 A parameter passed by value whose class, or a member or base of it, has such a
@@ -2634,8 +2664,8 @@ where its destruction runs none of the program's code: the containers and adapto
 `std::allocator`, `std::unique_ptr` with `std::default_delete` of a type that shows what
 its `delete` runs, and the exception classes, over such types. Refused: a standard
 wrapper of a class with a destructor of the program's, `std::shared_ptr` and every other
-class that erases what it owns, and a program's allocator or deleter. This is
-`PROTOTYPE` (`e2e_passed_objects`, `negative_struct_values`).
+class that erases what it owns, and a program's allocator or deleter
+(`e2e_passed_objects`, `negative_struct_values`).
 
 Refused by
 name: a destructor that may throw, or that calls a function which is neither declared not to
@@ -2671,7 +2701,7 @@ a base is the same declaration, one component, wherever it is reached
 COVERAGE-053, COVERAGE-054). The members of the nonvirtual bases of a polymorphic
 class are held the same way, matched by declaration, and a base's member function
 may be called on a derived object, on the places of its base subobject, unqualified
-from a member function included; both are `PROTOTYPE`. A base member is read and written through a
+from a member function included. A base member is read and written through a
 derived object, in a body and in a contract, by the derived class's member
 functions and constructors too, whose implicit object holds the base's members
 as places of its own; a derived object converts to a reference to any of its
@@ -2680,7 +2710,7 @@ those members hold; and the shared base of a diamond is one subobject, so a
 write along one path is read along the other. A call handed a base may write
 its members and no others of the object, and a copy of a derived object into an
 object of a base's class, by initialization, assignment, argument or return,
-takes that base's members (`PROTOTYPE`; `fixtures/base_objects.cpp`,
+takes that base's members (`fixtures/base_objects.cpp`,
 `e2e_base_objects`, `negative_base_objects`). An aggregate initializer gives
 each base its own braced element, in the order the bases are declared, and
 value-initializes a base it leaves out; a class with a virtual base, which is
@@ -2692,21 +2722,28 @@ it is modeled where the object it converts, beneath its conversions to bases,
 is of the class cast to or of one deriving from it, whose dynamic type then is
 too, and designates that object or its subobject of that class; a
 `dynamic_cast` to a reference to a base is the conversion to the base
-(CONSTRUCT-065, CONSTRUCT-149). Refused by name: a polymorphic class with a
+(CONSTRUCT-065, CONSTRUCT-149). A final polymorphic class can hold virtual
+bases. A field selected through a base pointer conversion or a static
+downcast back to the original parameter class retains its place and owes
+the pointer's capability. Direct `typeid` equality comparisons of known
+by-value objects include views through polymorphic bases. The tests
+`e2e_contract_boundaries` and `negative_contract_boundaries` check both
+the identity of the selected field and the dynamic class.
+Refusals include a non-final polymorphic class with a
 virtual base, a base that is a template specialization, one that is a base subobject twice, virtually and
 otherwise included, two members of one name, an aggregate's base initialized without its
-own braces, a pointer to a base and a pointer cast, a
+own braces, escaping base pointer conversions, a
 derived object handed as its base to unsafe code, which may write past that
 base; one this body follows as one value, because a member of it is refined as
 an object, handed as its base to a call that may write it; a copy of a base
 whose destructor the program provides, made for a by-value parameter; a
 downcast of an object whose dynamic
 type is not known to be the class cast to -- one reached through a reference
-or `this` that is of the base's class, one of a pointer, and one of a
+or `this` that is of the base's class, one of a pointer of unknown origin, and one of a
 most-derived object of the base, whose behavior is undefined, refused wherever
 it is written --; every `dynamic_cast` that tests a dynamic type, of a pointer,
 of an object whose dynamic type is not known or is known and not the class cast
-to, which throws; and `typeid`, whose `std::type_info` is not modeled.
+to, which throws. General `std::type_info` values are unsupported.
 `fixtures/base_conversion.cpp`, `fixtures/multiple_inheritance.cpp` and
 `fixtures/downcasts.cpp` (`e2e_base_conversion`, `e2e_multiple_inheritance`,
 `e2e_downcasts`, in every supported standard) and `negative_base_conversion`,
@@ -4031,7 +4068,7 @@ changed, that shows the construct is modeled rather than passed over. The other
 23 are refused wherever a verified body uses them, each with the diagnostic its
 row pins, and never written to an object: among them pointers
 other than parameters read under `readable`, dynamic allocation,
-`typeid`, a `dynamic_cast` that tests a dynamic type, casts between class types
+unresolved `typeid` observations and `dynamic_cast` tests, casts between class types
 other than a conversion to a reference to a base whose members the class holds
 and a downcast of an object known to be of the class cast to or of one deriving
 from it, unions,
@@ -6631,15 +6668,16 @@ in `KERNEL.md` against the version header without freezing its contents.
 
 | Frozen document | SHA-256 of its text, line endings as LF |
 | --- | --- |
-| `docs/SPEC.md` | `ebac204e7cec994df7fa2b157e0ccda2cbdfe165d0efd61540fc5df4186ad205` |
-| `docs/GRAMMAR.md` | `d6cb31a55923fbfb34d7669f369d5c105e970dc7c271d01643eb31d1d99975f4` |
+| `docs/SPEC.md` | `632726bd8f601078da640b65d4a8475dce18d7aa3c929d641ca075f62920c916` |
+| `docs/GRAMMAR.md` | `c44dc15e34eba2346fee786573fcedc1a3b6613808ab0402da170667a4bb3980` |
 
 The release history and RFCs remain recorded in `CHANGELOG.md`. The M5/M6
 mechanization record and M7 native refinement extend the kernel documentation
 without redefining the source language or its grammar.
 
+RFC 0037 adds function invariants to the upcoming 1.2.0 language and grammar.
 The verification semantics of 1.0.0 is `cppl-verification-9`, that of 1.1.0 is
-`cppl-verification-12` and that of 1.2.0 is `cppl-verification-19`. The compiler
+`cppl-verification-12` and that of 1.2.0 is `cppl-verification-20`. The compiler
 reads format 4 and rejects interfaces from builds with different verification
 semantics (`SPEC.md` TUBOUND-005, TUBOUND-013).
 

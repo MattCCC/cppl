@@ -254,6 +254,8 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         }
     }
     if (kind == CXCursor_CallExpr) {
+        if (const auto same = bridge::type_identity_comparison(cursor))
+            return boolean_literal(*same, cursor);
         if (const std::optional<SequenceCall> call = sequence_call(cursor)) {
             return sequence_expression(*call, cursor, signature, locals, depth);
         }

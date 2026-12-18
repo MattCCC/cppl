@@ -1,5 +1,8 @@
 # A refused twin for every accepted fixture (tests/negative/refused_twins.sh).
 # kind	fixture	refused counterpart	diagnostic, script or reason	imports	flags
+covered	contract_boundaries.cpp	negative/contract_boundaries.cpp	negative/contract_boundaries.sh	-	-
+covered	invariant_units/provider.cpp	negative/invariant_unit_conflict.cpp	e2e/contract_boundaries.sh	-	-
+covered	invariant_units/client.cpp	negative/invariant_unit_conflict.cpp	e2e/contract_boundaries.sh	-	-
 covered	array_algorithms.cpp	negative/array_algorithms.cpp	negative/standard_library.sh	-	-
 covered	library_predicates.cpp	negative/library_predicates.cpp	negative/standard_library.sh	-	-
 covered	owner_transfers.cpp	negative/owner_transfers.cpp	negative/standard_library.sh	-	-

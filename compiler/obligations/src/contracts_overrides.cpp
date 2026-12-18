@@ -12,9 +12,12 @@
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/storage.hpp"
+#include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
+#include "cppl/vir/place.hpp"
+#include "cppl/vir/types.hpp"
 #include "definedness.hpp"
 #include "exact_counts.hpp"
 #include "lowering.hpp"
@@ -28,6 +31,7 @@
 #include <ranges>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace cppl::obligations::detail::contracts {
@@ -59,6 +63,37 @@ Obligation substitution(const Program& program, Origin origin, const vir::Functi
 bool is_destructor(const vir::Function& function) {
     const std::size_t own = function.qualified_name.rfind("::~");
     return own != std::string::npos && function.qualified_name.find("::", own + 2) == std::string::npos;
+}
+
+// CONTRACT-014, CLASS-018. A resource cannot be established by the
+// propositional implication below. Match the parameter in the validated
+// embedding, including the guard and extent. Unknown relations between
+// counts do not establish inclusion.
+bool supplies(const vir::Capability& given, const vir::Capability& required, const std::vector<std::size_t>& positions,
+              std::size_t receiver) {
+    const auto entry = [](const vir::Capability& grant) {
+        return grant.origin == vir::CapabilityOrigin::Contract &&
+               grant.place.root.kind == vir::PlaceRoot::Kind::Parameter && grant.place.root.version == 0 &&
+               grant.place.path.empty() && grant.extent.size() <= 1;
+    };
+    const auto index = given.place.root.id;
+    if (!entry(given) || !entry(required) || index < receiver || index >= positions.size() ||
+        positions[index] != required.place.root.id || given.kind != required.kind ||
+        (given.nullable && !required.nullable) || given.extent.size() != required.extent.size())
+        return false;
+    if (given.extent.empty())
+        return true;
+    const auto& from = given.extent.front();
+    const auto& to = required.extent.front();
+    if (!(from.type == to.type))
+        return false;
+    if (const auto* count = std::get_if<vir::ParameterRef>(&from.node)) {
+        const auto* needed = std::get_if<vir::ParameterRef>(&to.node);
+        return needed && count->parameter < positions.size() && positions[count->parameter] == needed->parameter;
+    }
+    const auto* fixed = std::get_if<vir::IntLiteral>(&from.node);
+    const auto* needed = std::get_if<vir::IntLiteral>(&to.node);
+    return fixed && needed && *fixed == *needed;
 }
 
 // The obligations checking `function` against `base`, one function it
@@ -124,6 +159,14 @@ std::expected<std::vector<Obligation>, Failure> against(const vir::Function& fun
         if (!(plan.parameters[mapped] == stated.parameters[index]) || !same_effect) {
             return refuse("their mapped parameter types or effects do not correspond");
         }
+    }
+    if (!function.contract || !base.contract)
+        return refuse("a virtual declaration lacks a contract");
+    for (const auto& demand : function.contract->capabilities) {
+        if (std::ranges::none_of(base.contract->capabilities,
+                                 [&](const auto& given) { return supplies(given, demand, positions, base_object); }))
+            return refuse("the base contract does not supply the override's memory capability '" +
+                          vir::describe(demand) + "' (SPEC.md CONTRACT-014, CLASS-018)");
     }
     // Both plans already include their exact scalar and aggregate refinement
     // memberships. The ordinary P_base -> P_override obligations below decide
