@@ -316,3 +316,75 @@ CPPL_TEST(induction_site_offers_the_principles_cases) {
     const auto unrecorded = enclosing_case_site(syntax, none, 120);
     CPPL_CHECK(unrecorded.has_value() && missing_case_completions(*unrecorded).empty());
 }
+
+// --- the split a code action's range overlaps -------------------------------
+//
+// A diagnostic about a split is reported at its keyword. These build each
+// statement over real text, with its spans found in that text.
+
+namespace {
+
+// A `cases` statement written in `text` at `keyword`, its spans found there:
+// the statement through the brace closing its arms, and one arm per label.
+ProofStatement cases_in(const std::string& text, std::size_t keyword, const std::vector<std::string>& labels,
+                        std::uint32_t line) {
+    ProofStatement statement;
+    statement.kind = ProofStatementKind::Cases;
+    statement.reference = "s";
+    statement.location = location_at(line);
+    const std::size_t open = text.find('{', keyword);
+    std::size_t close = open;
+    for (std::size_t depth = 0; close < text.size(); ++close) {
+        depth += text[close] == '{' ? 1 : 0;
+        depth -= text[close] == '}' ? 1 : 0;
+        if (depth == 0) {
+            break;
+        }
+    }
+    statement.arms_span = {open, close + 1 - open};
+    statement.span = {keyword, close + 1 - keyword};
+    for (const std::string& label : labels) {
+        ProofArm arm;
+        arm.spelling = label;
+        arm.label = {text.find(label, open), label.size()};
+        arm.location = location_at(line);
+        statement.arms.push_back(std::move(arm));
+    }
+    return statement;
+}
+
+} // namespace
+
+CPPL_TEST(the_split_is_found_from_the_keyword_a_diagnostic_points_at) {
+    // `enclosing_case_site` looks inside the arm block, for completion; a
+    // diagnostic about the split is at its keyword, before the block.
+    const std::string text = "proof p(One s, One t)\n    proves (s == s)\n{\n"
+                             "    cases s {\n"
+                             "        One::one => {\n"
+                             "            cases t {\n"
+                             "                One::one => {\n"
+                             "                }\n"
+                             "            }\n"
+                             "        }\n"
+                             "    }\n"
+                             "}\n";
+    const std::size_t outer_keyword = text.find("cases s");
+    const std::size_t inner_keyword = text.find("cases t");
+    ProofStatement outer = cases_in(text, outer_keyword, {"One::one"}, 4);
+    outer.arms.front().statements.push_back(cases_in(text, inner_keyword, {"One::one"}, 6));
+    const Syntax syntax = syntax_with({std::move(outer)});
+    const std::vector<SubjectStates> recorded;
+
+    CPPL_CHECK(!enclosing_case_site(syntax, recorded, outer_keyword).has_value());
+    const auto outer_site = case_site_overlapping(syntax, recorded, outer_keyword, outer_keyword + 5);
+    CPPL_CHECK(outer_site.has_value());
+    if (outer_site.has_value()) {
+        CPPL_CHECK_EQ(outer_site->statement->location.line, std::uint32_t{4});
+    }
+    const auto inner_site = case_site_overlapping(syntax, recorded, inner_keyword, inner_keyword);
+    CPPL_CHECK(inner_site.has_value());
+    if (inner_site.has_value()) {
+        CPPL_CHECK_EQ(inner_site->statement->location.line, std::uint32_t{6});
+    }
+    CPPL_CHECK(!case_site_overlapping(syntax, recorded, 0, 3).has_value());
+}

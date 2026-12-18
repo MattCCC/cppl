@@ -32,24 +32,57 @@ bool is_decomposition(const frontend::ProofStatement& statement) {
            statement.kind == frontend::ProofStatementKind::Induction;
 }
 
-// The innermost decomposition statement containing `offset`, searching the
+// Whether the statement's text, keyword through closing brace, overlaps the
+// bytes [from, to].
+bool overlaps(const frontend::ProofStatement& statement, std::size_t from, std::size_t to) {
+    const source::ByteSpan& span = statement.span;
+    return span.length != 0 && span.offset <= to && from <= span.end();
+}
+
+// The innermost decomposition statement `wanted` accepts, searching the
 // proof-step tree depth-first.
 //
 // Innermost wins: an arm of an outer `cases` may hold another `cases`, and the
 // editor is completing in whichever one the cursor actually sits in.
-const frontend::ProofStatement* innermost(const std::vector<frontend::ProofStatement>& statements, std::size_t offset) {
+template <typename Wanted>
+const frontend::ProofStatement* innermost(const std::vector<frontend::ProofStatement>& statements,
+                                          const Wanted& wanted) {
     const frontend::ProofStatement* found = nullptr;
     for (const frontend::ProofStatement& statement : statements) {
         for (const frontend::ProofArm& arm : statement.arms) {
-            if (const frontend::ProofStatement* nested = innermost(arm.statements, offset)) {
+            if (const frontend::ProofStatement* nested = innermost(arm.statements, wanted)) {
                 return nested;
             }
         }
-        if (is_decomposition(statement) && encloses(statement, offset)) {
+        if (is_decomposition(statement) && wanted(statement)) {
             found = &statement;
         }
     }
     return found;
+}
+
+// The innermost decomposition statement `wanted` accepts, in a proof or in a
+// split on a runtime path.
+template <typename Wanted>
+const frontend::ProofStatement* innermost_site(const frontend::Syntax& syntax, const Wanted& wanted) {
+    for (const frontend::ProofDeclaration& proof : syntax.proofs) {
+        if (const frontend::ProofStatement* statement = innermost(proof.statements, wanted)) {
+            return statement;
+        }
+    }
+    // A split on a runtime path is one statement with the same arms, so the
+    // same search finds the innermost split.
+    for (const frontend::PathCaseSplit& split : syntax.path_splits) {
+        for (const frontend::ProofArm& arm : split.statement.arms) {
+            if (const frontend::ProofStatement* statement = innermost(arm.statements, wanted)) {
+                return statement;
+            }
+        }
+        if (wanted(split.statement)) {
+            return &split.statement;
+        }
+    }
+    return nullptr;
 }
 
 // The engine's record for the statement written at `location`.
@@ -88,29 +121,19 @@ std::string arm_skeleton(const elaboration::SubjectStates::State& state) {
 std::optional<CaseSite> enclosing_case_site(const frontend::Syntax& syntax,
                                             const std::vector<elaboration::SubjectStates>& recorded,
                                             std::size_t offset) {
-    const frontend::ProofStatement* statement = nullptr;
-    for (const frontend::ProofDeclaration& proof : syntax.proofs) {
-        statement = innermost(proof.statements, offset);
-        if (statement != nullptr) {
-            break;
-        }
+    const frontend::ProofStatement* statement = innermost_site(
+        syntax, [offset](const frontend::ProofStatement& candidate) { return encloses(candidate, offset); });
+    if (statement == nullptr) {
+        return std::nullopt;
     }
-    // A split on a runtime path is one statement with the same arms, so the
-    // same search finds the innermost split around the cursor.
-    for (const frontend::PathCaseSplit& split : syntax.path_splits) {
-        if (statement != nullptr) {
-            break;
-        }
-        for (const frontend::ProofArm& arm : split.statement.arms) {
-            statement = innermost(arm.statements, offset);
-            if (statement != nullptr) {
-                break;
-            }
-        }
-        if (statement == nullptr && encloses(split.statement, offset)) {
-            statement = &split.statement;
-        }
-    }
+    return CaseSite{statement, record_for(recorded, statement->location)};
+}
+
+std::optional<CaseSite> case_site_overlapping(const frontend::Syntax& syntax,
+                                              const std::vector<elaboration::SubjectStates>& recorded, std::size_t from,
+                                              std::size_t to) {
+    const frontend::ProofStatement* statement = innermost_site(
+        syntax, [from, to](const frontend::ProofStatement& candidate) { return overlaps(candidate, from, to); });
     if (statement == nullptr) {
         return std::nullopt;
     }
