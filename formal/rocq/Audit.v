@@ -4944,3 +4944,8 @@ Print Assumptions NativeKernelPrimitiveMoves.primitive_not.
 Print Assumptions NativeKernelPrimitiveMoves.primitive_convert.
 Print Assumptions NativeKernelPrimitiveMoves.primitive_fits.
 Print Assumptions NativeKernelPrimitiveMoves.primitive_comparisons.
+From CppL Require NativeKernelPrimitiveArithmetic.
+Print Assumptions NativeKernelPrimitiveArithmetic.bind_temporary.
+Print Assumptions NativeKernelPrimitiveArithmetic.wp_read_temporary.
+Print Assumptions NativeKernelPrimitiveArithmetic.wp_render_temporary.
+Print Assumptions NativeKernelPrimitiveArithmetic.primitive_arithmetic.
