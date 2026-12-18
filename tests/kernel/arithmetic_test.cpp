@@ -449,7 +449,8 @@ CPPL_TEST(coefficient_accumulation_checks_addition_after_a_successful_product) {
     }
     const auto sum = farkas({{0, 1}, {1, 1}, {2, 1}, {3, 1}});
     const auto result = k::refutes(system, sum, {});
-    CPPL_CHECK(!result.has_value() && result.error() == "the combination overflows the core's integers");
+    CPPL_CHECK(!result.has_value());
+    CPPL_CHECK(result.error() == "the combination overflows the core's integers");
     system.constraints[1].terms[0].second = -half;
     system.constraints[3].terms[0].second = -half;
     CPPL_CHECK(k::refutes(system, sum, {}).has_value());

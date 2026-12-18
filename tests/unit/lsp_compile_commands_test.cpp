@@ -235,7 +235,7 @@ CPPL_TEST(a_build_option_the_editor_cannot_pass_on_makes_the_document_unverified
 // RFC 0032 CLI-001, CLI-024
 CPPL_TEST(shared_headers_follow_their_matching_source_but_other_sources_keep_their_language) {
     const cppl::driver::ScratchDirectory scratch;
-    const auto root = scratch.path();
+    const auto& root = scratch.path();
     write(root / "compile_commands.json", R"([{"directory":")" + root.string() +
                                               R"(","file":"a.c","command":"clang --std c17 -DAPI -c a.c"},)"
                                               R"({"directory":")" +

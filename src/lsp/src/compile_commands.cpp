@@ -291,7 +291,7 @@ std::vector<std::string> split_command(std::string_view command) {
 
 namespace {
 
-enum class Borrowing { None, C, Cpp };
+enum class Borrowing : std::uint8_t { None, C, Cpp };
 
 std::vector<std::string> collect_flags(const std::vector<std::string>& arguments,
                                        const std::filesystem::path& directory, Borrowing borrowing) {

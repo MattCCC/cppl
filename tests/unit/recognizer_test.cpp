@@ -397,8 +397,8 @@ CPPL_TEST(a_deduced_return_type_is_recorded) {
                              "verified static const auto f(unsigned x) ensures (result == x) { return x; }\n",
                              "verified decltype(auto) f(unsigned x) ensures (result == x) { return x; }\n",
                              "verified auto f(unsigned x) -> decltype(auto) ensures (result == x) { return x; }\n",
-                             "struct S { unsigned n; verified operator auto() const ensures (result == n) { return n; "
-                             "} };\n"}) {
+                             ("struct S { unsigned n; verified operator auto() const ensures (result == n) { return n; "
+                              "} };\n")}) {
         const std::string owned = text;
         const cppl::frontend::TokenStream stream = cppl::frontend::lex(owned, "main.cpp");
         cppl::diagnostics::Engine engine;
