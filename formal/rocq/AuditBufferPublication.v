@@ -1,0 +1,3 @@
+From CppL Require NativeKernelFrameBufferPublication.
+Optimize Heap.
+Print Assumptions NativeKernelFrameBufferPublication.published_inputs.

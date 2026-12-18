@@ -1,0 +1,56 @@
+From CppL Require NativeKernelFrameBufferExternal.
+Print Assumptions NativeKernelFrameBufferExternal.push_recorded.
+
+From CppL Require NativeKernelFrameBufferLayers.
+Print Assumptions NativeKernelFrameBufferLayers.read_subplace.
+Print Assumptions NativeKernelFrameBufferLayers.read_layer.
+Print Assumptions NativeKernelFrameBufferLayers.keep_object.
+Print Assumptions NativeKernelFrameBufferLayers.apart_from.
+Print Assumptions NativeKernelFrameBufferLayers.apart_preserved.
+Print Assumptions NativeKernelFrameBufferLayers.apart_trans.
+Print Assumptions NativeKernelFrameBufferLayers.kept_capacity.
+Print Assumptions NativeKernelFrameBufferLayers.stack_length.
+Print Assumptions NativeKernelFrameBufferLayers.scope_cons.
+Print Assumptions NativeKernelFrameBufferLayers.capacity_cons.
+Print Assumptions NativeKernelFrameBufferLayers.layer_bounds.
+
+From CppL Require NativeKernelFrameBufferDescent.
+Print Assumptions NativeKernelFrameBufferDescent.descend.
+
+From CppL Require NativeKernelFrameBufferReturn.
+Print Assumptions NativeKernelFrameBufferReturn.retag_stacks.
+Print Assumptions NativeKernelFrameBufferReturn.after_pop.
+Print Assumptions NativeKernelFrameBufferReturn.return_binders.
+
+From CppL Require NativeKernelFrameBufferNested.
+Print Assumptions NativeKernelFrameBufferNested.inner_proof.
+Print Assumptions NativeKernelFrameBufferNested.inner_root.
+Print Assumptions NativeKernelFrameBufferNested.inner_fits.
+Print Assumptions NativeKernelFrameBufferNested.lift_checked.
+Print Assumptions NativeKernelFrameBufferNested.framed_outside.
+Print Assumptions NativeKernelFrameBufferNested.finish_calls.
+
+From CppL Require NativeKernelFrameBufferStart.
+Print Assumptions NativeKernelFrameBufferStart.fresh_stacks.
+Print Assumptions NativeKernelFrameBufferStart.fresh_inputs.
+Print Assumptions NativeKernelFrameBufferStart.clear_restored.
+
+From CppL Require NativeKernelFrameBufferValidation.
+Print Assumptions NativeKernelFrameBufferValidation.validated_prefix.
+Print Assumptions NativeKernelFrameBufferValidation.pop_validation.
+
+From CppL Require NativeKernelFrameBufferPrefix.
+Print Assumptions NativeKernelFrameBufferPrefix.match_body_some.
+Print Assumptions NativeKernelFrameBufferPrefix.peel_exact.
+Print Assumptions NativeKernelFrameBufferPrefix.peel_layers.
+Print Assumptions NativeKernelFrameBufferPrefix.peel_unsupported.
+Print Assumptions NativeKernelFrameBufferPrefix.peel_mismatch.
+Print Assumptions NativeKernelFrameBufferPrefix.peel_depth.
+
+From CppL Require NativeKernelFrameBufferPublication.
+Print Assumptions NativeKernelFrameBufferPublication.checked_body.
+Print Assumptions NativeKernelFrameBufferPublication.checked_sound.
+
+From CppL Require NativeKernelFrameBufferPasses.
+Print Assumptions NativeKernelFrameBufferPasses.prefix_capacity.
+Print Assumptions NativeKernelFrameBufferPasses.cleared_arguments.

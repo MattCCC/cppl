@@ -1,0 +1,3 @@
+From CppL Require NativeKernelFrameBufferValidation.
+Optimize Heap.
+Print Assumptions NativeKernelFrameBufferValidation.validate_nested.
