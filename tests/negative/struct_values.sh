@@ -446,6 +446,13 @@ $guard
 verified unsigned f(std::optional<Guard> o) ensures (result == 1u) { return 1u; }
 CPP
 
+# CLASS-020, STDMODEL-004. The active alternative can be the second one.
+refuse parameter_destroyed_variant "$(destroyed "parameter 'o'" 'std::variant<int, Guard>' "its class is the standard library's")" <<CPP
+#include <variant>
+$guard
+verified unsigned f(std::variant<int, Guard> o) ensures (result == 1u) { return 1u; }
+CPP
+
 refuse parameter_destroyed_vector "$(destroyed "parameter 'o'" 'std::pair<int, std::vector<Guard>>' "its class is the standard library's")" <<CPP
 #include <utility>
 #include <vector>

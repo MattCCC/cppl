@@ -147,6 +147,10 @@ the only assurance for production code (`README.md`, "Status").
   place and read by `value_or`, `error_or` and `->`. What one holds may be written, as in
   `++*count` or `at->x = 7`, and may be an array or another such value; `std::expected<void, E>`
   works too (STDMODEL-003 to STDMODEL-005).
+- A member of type `std::variant<int, bool>` and other variants of modeled
+  built-in scalars can be destroyed in verified code even when a standard
+  library implementation declares destructors in its internal base classes.
+  Every alternative must qualify for this treatment (CLASS-020).
 - A verified function declared not to throw, and a verified destructor, may throw or call
   what may throw inside a `try` block whose `catch (...)` catches it (EXCEPTCONCUR-002).
   It may also call a verified function of the unit that is not declared `noexcept`, where that
