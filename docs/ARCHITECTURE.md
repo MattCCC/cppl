@@ -3268,14 +3268,31 @@ like any other. The composition gates of a verified body, which decide whether
 a callee's contract may be used at all, run as they do without a cache, and
 only the search inside them is answered from it.
 
+The cache key uses one traversal to obtain the portable question and the
+local definition numbers in portable order. Dependency collection visits
+the same forms as the evidence writer without building discarded text.
+The portable reader checks the input bounds and compares the entire
+reconstructed document byte for byte. The search reader checks its key,
+origin, empty subject and absence of premises. A hit avoids constructing
+the candidate for rewriting. The kernel checks the recalled proof before
+composition and checks the final obligation as usual.
+
 The dependencies of a search are the closure of the kernel definitions its goal
 calls (69): the search sees nothing else. A callee's contract reaches its
 callers' searches as the premise their goals state, so an edit to it changes
 those keys and no other; an edit to a function nothing depends on changes none.
-Invalidation is a change of key, and nothing is evicted: an entry whose
-question is no longer asked is never consulted. VIR is not hashed (70), since
+Invalidation changes the key. Directory entries remain in place, and an
+entry whose question is no longer asked is never consulted. VIR is not hashed (70), since
 the search does not see it and every compile generates its obligations from the
 source again.
+
+The alternative `--cppl-proof-cache-memory=<bytes>` selects an in-memory
+store scoped to one driver invocation. Translation units share that store.
+The store uses the same keys, canonical entries, reader, kernel checks and
+statistics as the directory. It bounds the sum of serialized lengths by
+the requested byte count and the index by 4096 entries. An insertion
+evicts the oldest entries first. An oversized entry leaves the others in
+place. The store keeps neither context references nor kernel acceptances.
 
 **[ARCH-CACHE-003]** A cache answers a search and never decides a verdict. What
 it recalls is a candidate the kernel checks for the goal asked, and the

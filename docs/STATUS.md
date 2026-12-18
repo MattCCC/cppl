@@ -4818,6 +4818,14 @@ mentions it, and the trust report has no cache category. Tests:
 `tests/e2e/proof_cache.sh`, `tests/e2e/proof_cache_corpus.sh`, the
 `proof_cache` fuzz target and the cache mutations.
 
+The optional `--cppl-proof-cache-memory=<bytes>` store shares the same
+canonical answers between translation units of a single invocation.
+`e2e_proof_cache` checks reuse at the exact byte budget, FIFO eviction
+one byte below it, an entry larger than the budget, cold starts, changed
+contracts and refusal of a false postcondition. The budget limits retained
+entry bytes. The index has a separate limit of 4096 entries. Neither mode
+skips the kernel checks or persists a verdict.
+
 The rows are `PROTOTYPE` for what they do not yet do:
 
 - Incremental verification architecture: only the search is reused. Every

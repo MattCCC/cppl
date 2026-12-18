@@ -12,6 +12,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <expected>
 #include <filesystem>
 #include <fstream>
@@ -261,16 +262,21 @@ std::string describe(const ProofCacheCounts& counts) {
     return text;
 }
 
-DirectoryCache::DirectoryCache(std::filesystem::path directory, artifact::SearchIdentity identity)
-    : directory_(std::move(directory)),
-      identity_(std::move(identity)) {
+CommandCache::CommandCache(const Options& options)
+    : limit_(options.proof_cache_memory),
+      directory_(options.proof_cache),
+      identity_(this_compiler()) {
+    if (limit_ != 0) {
+        usable_ = true;
+        return;
+    }
     std::error_code error;
     std::filesystem::create_directories(directory_, error);
     usable_ = !error && std::filesystem::is_directory(directory_, error) && !error;
 }
 
-std::optional<automation::Evidence> DirectoryCache::recall(const kernel::Context& context,
-                                                           const kernel::Proposition& goal) {
+std::optional<automation::Evidence> CommandCache::recall(const kernel::Context& context,
+                                                         const kernel::Proposition& goal) {
     ++counts_.consulted;
     const std::optional<source::Digest> key = artifact::search_key(identity_, context, goal);
     if (!key.has_value()) {
@@ -281,17 +287,29 @@ std::optional<automation::Evidence> DirectoryCache::recall(const kernel::Context
         ++counts_.absent;
         return std::nullopt;
     }
-    const EntryFile file = read_entry(directory_ / (key->to_hex() + ".evidence"));
-    if (file.found == Found::Absent) {
-        ++counts_.absent;
-        return std::nullopt;
-    }
-    if (file.found == Found::Unusable) {
-        ++counts_.refused;
-        return std::nullopt;
+    EntryFile file;
+    std::string_view text;
+    if (limit_ != 0) {
+        const auto found = entries_.find(key->to_hex());
+        if (found == entries_.end()) {
+            ++counts_.absent;
+            return std::nullopt;
+        }
+        text = found->second;
+    } else {
+        file = read_entry(directory_ / (key->to_hex() + ".evidence"));
+        if (file.found == Found::Absent) {
+            ++counts_.absent;
+            return std::nullopt;
+        }
+        if (file.found == Found::Unusable) {
+            ++counts_.refused;
+            return std::nullopt;
+        }
+        text = file.text;
     }
     std::expected<artifact::SearchAnswer, std::string> answer =
-        artifact::read_search_entry(file.text, identity_, context, goal);
+        artifact::read_search_entry(text, identity_, context, goal);
     if (!answer.has_value()) {
         ++counts_.refused;
         return std::nullopt;
@@ -299,17 +317,46 @@ std::optional<automation::Evidence> DirectoryCache::recall(const kernel::Context
     return automation::Evidence{std::move(answer->proof), std::move(answer->strategy)};
 }
 
-void DirectoryCache::recalled(const kernel::Context& /*context*/, const kernel::Proposition& /*goal*/, bool accepted) {
+void CommandCache::recalled(const kernel::Context& /*context*/, const kernel::Proposition& /*goal*/, bool accepted) {
     ++(accepted ? counts_.reused : counts_.rejected);
 }
 
-void DirectoryCache::remember(const kernel::Context& context, const kernel::Proposition& goal,
-                              const automation::Evidence& evidence) {
-    const std::optional<source::Digest> key = artifact::search_key(identity_, context, goal);
-    const std::optional<std::string> text = artifact::write_search_entry(
-        identity_, context, goal, artifact::SearchAnswer{evidence.proof, evidence.strategy});
-    if (!usable_ || !key.has_value() || !text.has_value() ||
-        !write_entry(directory_ / (key->to_hex() + ".evidence"), *text)) {
+bool CommandCache::store(const artifact::SearchEntry& entry) {
+    const std::string key = entry.key.to_hex();
+    if (limit_ == 0) {
+        return write_entry(directory_ / (key + ".evidence"), entry.text);
+    }
+    // Bound serialized bytes and separately bound index overhead. Evict
+    // oldest insertions first. An oversized answer leaves the store intact.
+    constexpr std::size_t max_entries = 4096;
+    if (entry.text.size() > limit_) {
+        return false;
+    }
+    if (const auto previous = entries_.find(key); previous != entries_.end()) {
+        used_ -= previous->second.size();
+        entries_.erase(previous);
+        std::erase(order_, key);
+    }
+    while (used_ > limit_ - entry.text.size() || order_.size() >= max_entries) {
+        const auto oldest = entries_.find(order_.front());
+        used_ -= oldest->second.size();
+        entries_.erase(oldest);
+        order_.pop_front();
+    }
+    entries_.emplace(key, entry.text);
+    order_.push_back(key);
+    used_ += entry.text.size();
+    return true;
+}
+
+void CommandCache::remember(const kernel::Context& context, const kernel::Proposition& goal,
+                            const automation::Evidence& evidence) {
+    if (!usable_) {
+        ++counts_.unrecorded;
+        return;
+    }
+    const auto entry = artifact::make_search_entry(identity_, context, goal, evidence.proof, evidence.strategy);
+    if (!entry || !store(*entry)) {
         ++counts_.unrecorded;
         return;
     }
@@ -317,8 +364,8 @@ void DirectoryCache::remember(const kernel::Context& context, const kernel::Prop
 }
 
 ProofCache::ProofCache(const Options& options) : stats_(options.proof_cache_stats) {
-    if (!options.proof_cache.empty()) {
-        cache_.emplace(options.proof_cache, this_compiler());
+    if (!options.proof_cache.empty() || options.proof_cache_memory != 0) {
+        cache_.emplace(options);
     }
 }
 

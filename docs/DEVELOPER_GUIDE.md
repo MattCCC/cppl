@@ -4650,6 +4650,25 @@ They verify every translation unit given, even after one fails, and fail if any
 does. None of them decides anything itself: each prints the verdicts the same
 compile reaches.
 
+When several translation units ask the same proof questions, keep the
+answers for the duration of one command with `--cppl-proof-cache-memory`.
+For example, this command allows up to 8 MiB of serialized entries.
+
+```sh
+cppl check -std=c++20 first.cpp second.cpp --cppl-proof-cache-memory=8388608
+```
+
+Give a decimal number of bytes from 1 to 67108864. The cache keeps up to
+4096 answers, discards the oldest first and skips an answer larger than
+the budget. The compiler also needs memory for the index, Clang and the
+proofs it is checking. No cache directory is created.
+
+To keep answers across commands, use `--cppl-proof-cache=build/proofs`
+instead. Both modes check each recalled proof against the current goal.
+Add `--cppl-proof-cache-stats=build/proof-stats.txt` to see how many answers
+were reused, refused or too large to record. The statistics file is
+optional. Without either cache option the compiler searches as usual.
+
 `cppl prove` prints one line per obligation, then a count:
 
 ```text

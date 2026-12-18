@@ -1,6 +1,6 @@
 #pragma once
 
-// The proof-search cache directory (`--cppl-proof-cache=<dir>`, TRUST.md 32.4):
+// The proof-search cache (directory or memory, TRUST.md 32.4):
 // answers earlier searches found, read back as candidates for the kernel to
 // check, and the answers this compile's searches find, written for the next.
 //
@@ -22,7 +22,9 @@
 #include "cppl/kernel/proposition.hpp"
 
 #include <cstddef>
+#include <deque>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 
@@ -43,10 +45,11 @@ struct ProofCacheCounts {
 
 [[nodiscard]] std::string describe(const ProofCacheCounts& counts);
 
-// A directory of entries, each named by its search's key.
-class DirectoryCache final : public automation::SearchCache {
+// A directory or an invocation-local store. Both use the same canonical
+// entry reader and the same search key.
+class CommandCache final : public automation::SearchCache {
   public:
-    DirectoryCache(std::filesystem::path directory, artifact::SearchIdentity identity);
+    explicit CommandCache(const Options& options);
 
     [[nodiscard]] std::optional<automation::Evidence> recall(const kernel::Context& context,
                                                              const kernel::Proposition& goal) override;
@@ -59,14 +62,18 @@ class DirectoryCache final : public automation::SearchCache {
     }
 
   private:
+    bool store(const artifact::SearchEntry& entry);
+    std::size_t limit_;
+    std::size_t used_ = 0;
+    std::map<std::string, std::string> entries_;
+    std::deque<std::string> order_;
     std::filesystem::path directory_;
     artifact::SearchIdentity identity_;
     bool usable_ = false;
     ProofCacheCounts counts_;
 };
 
-// The proof cache of one command: none unless `--cppl-proof-cache` names a
-// directory, and then one directory shared by every unit the command compiles.
+// One cache shared by every translation unit in this command when enabled.
 class ProofCache {
   public:
     explicit ProofCache(const Options& options);
@@ -80,7 +87,7 @@ class ProofCache {
     void finish() const;
 
   private:
-    std::optional<DirectoryCache> cache_;
+    std::optional<CommandCache> cache_;
     std::string stats_;
 };
 

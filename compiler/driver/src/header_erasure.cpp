@@ -97,6 +97,7 @@ std::optional<std::string> refused_command(const Options& options) {
           std::pair<std::string_view, bool>{"--cppl-emit-evidence", !options.emit_evidence.empty()},
           std::pair<std::string_view, bool>{"--cppl-import-interface", !options.import_interfaces.empty()},
           std::pair<std::string_view, bool>{"--cppl-proof-cache", !options.proof_cache.empty()},
+          std::pair<std::string_view, bool>{"--cppl-proof-cache-memory", options.proof_cache_memory != 0},
           std::pair<std::string_view, bool>{"--cppl-trust-report", options.trust_report}}) {
         if (given) {
             return std::string(kOption) + " erases a header and verifies nothing, so '" + std::string(option) +

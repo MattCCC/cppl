@@ -131,6 +131,8 @@ struct Options {
     // offers its searches as candidates for the kernel to check, and to which
     // it adds the answers it finds (TRUST.md 32.4). Empty means none.
     std::string proof_cache;
+    // Alternative to a directory. Zero disables the command-local store.
+    std::size_t proof_cache_memory = 0;
     // Where to write how the proof cache was used. Empty means nowhere.
     std::string proof_cache_stats;
     // The memory safety policy `--cppl-profile=` selects (RFC 0031 MSP-001):

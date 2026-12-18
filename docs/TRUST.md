@@ -2199,6 +2199,15 @@ TCB delta of this feature (Annex D.6): TCB unchanged for every claim a compile r
 
 ## 32.4 Proof-search cache
 
+`--cppl-proof-cache-memory=<bytes>` retains canonical entries for the
+translation units of one invocation. It replaces the directory and its
+file operations. TCB-CACHE-006 through TCB-CACHE-009 apply to the in-memory
+bytes as well. The portable reader compares the reconstructed document
+byte for byte. The search reader binds its ID to the current key and
+checks the origin, empty subject and absence of premises. The kernel checks
+the proof anew before composition. The memory budget and FIFO eviction
+affect hit rates only. No kernel rule, assumption or TCB component changes.
+
 `--cppl-proof-cache=<dir>` keeps the answers of automation's proof search in a directory, so that a later compile asking the same question is given the answer instead of searching for it (`compiler/artifact/include/cppl/artifact/proof_cache.hpp`, `compiler/automation/include/cppl/automation/search_cache.hpp`, `compiler/driver/src/proof_cache_io.cpp`). It saves a search and never a check. Every obligation is still generated from the source, and every proof is still put to the kernel, by every compile; what a cache recalls is only a candidate the search would otherwise have had to find. `--cppl-proof-cache-stats=<file>` writes how often it was consulted, reused, refused and written to; nothing else a compile writes mentions it.
 
 **[TCB-CACHE-006]** The proof-search cache is outside the TCB, as TCB-CACHE-002 allows. A recalled proof is used only when the kernel accepts it for exactly the goal now asked, under the definitions this compile admitted, and only when it names a strategy the search runs after its first (`recallable`); otherwise it is discarded and the search runs as though nothing had been recalled. A proof used is then checked by the kernel again, as part of verifying the obligation, exactly as a proof the search found. The worst a stale, corrupt or forged cache can do is therefore cost a search, or supply a proof the kernel accepts for the goal asked. No verdict rests on the cache, the key, the reader or the directory.

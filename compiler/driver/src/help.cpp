@@ -33,6 +33,7 @@ Options:
                                       memory-safe or memory-safe-strict.
   --cppl-import-interface=<file>      Read another unit's verification interface.
   --cppl-proof-cache=<directory>      Keep found proofs here, and check them again when reused.
+  --cppl-proof-cache-memory=<bytes>   Keep proofs in memory for this invocation only (1 to 67108864).
   --cppl-proof-cache-stats=<file>     Write how the proof cache was used.
 
 Options that write a file beside the compile:

@@ -45,9 +45,15 @@ kernel::CheckResult tried(const kernel::Context& context, const kernel::Proposit
     return kernel::check(context, goal, proof, kernel::CoreLimits{});
 }
 
-// Whether the kernel accepts `proof` for `goal`.
-bool kernel_accepts(const kernel::Context& context, const kernel::Proposition& goal, const kernel::ProofTerm& proof) {
-    return tried(context, goal, proof).has_value();
+// The cache supplies no authority. Only this fresh check can accompany
+// the candidate into composition, just as on a successful search.
+bool check_recalled(const kernel::Context& context, const kernel::Proposition& goal, Evidence& candidate) {
+    auto checked = tried(context, goal, candidate.proof);
+    if (!checked) {
+        return false;
+    }
+    candidate.acceptance.emplace(std::move(*checked));
+    return true;
 }
 
 // `proof` as evidence for `goal` where the kernel accepts it.
@@ -135,19 +141,19 @@ std::optional<Evidence> propose(const kernel::Context& context, const kernel::Pr
             accepted(context, goal, obligations::definitional_evidence(goal), "definitional-equality")) {
         return definitional;
     }
-    kernel::ProofTerm rewritten = obligations::automatic_evidence(context, goal);
     // The first strategy costs one check, so a cache is asked only for a goal
     // it does not close. What the cache recalls is checked like any candidate,
     // for this goal under this context; refused, it is searched for anew.
     if (cache != nullptr) {
         if (std::optional<Evidence> recalled = cache->recall(context, goal)) {
-            const bool holds = recallable(recalled->strategy) && kernel_accepts(context, goal, recalled->proof);
+            const bool holds = recallable(recalled->strategy) && check_recalled(context, goal, *recalled);
             cache->recalled(context, goal, holds);
             if (holds) {
                 return recalled;
             }
         }
     }
+    kernel::ProofTerm rewritten = obligations::automatic_evidence(context, goal);
     if (std::optional<Evidence> found = search(context, goal, rewritten)) {
         if (cache != nullptr) {
             cache->remember(context, goal, *found);
