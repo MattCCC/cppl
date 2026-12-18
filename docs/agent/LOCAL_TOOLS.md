@@ -26,12 +26,15 @@ with a qualified name. Status and trust search heading substrings literally.
 Implementation and matrix queries use exact feature headings. When a matrix
 heading differs, consult TEST_MATRIX.md as well as the listed manifest paths.
 
+Start with `bash scripts/cppl-context changed` to list matching features and
+unmapped paths. Request details per feature to keep the output small.
 Feature and changed views accept --rules, --review (completion criteria)
 or --tests (candidate paths). Changed uses the working tree against HEAD
 including staged and nonignored untracked paths. Review unmapped paths,
 dependencies and interactions separately. Keep manifest paths and IDs as
 single unquoted block-list items. For --rules build cppl-spec-rules first or
 set CPPL_SPEC_RULES to its executable path. The default is build/dev/bin.
+Extraction includes cross-family IDs and referenced TCB paragraphs from TRUST.md.
 The optional --budget counts bytes and refuses oversized results with exit 3
 without returning partial rules. It does not estimate model billing.
 
@@ -44,30 +47,11 @@ reports from the existing targets. Each invocation prints a unique full log
 under tmp/agent. The wrapper preserves the child status. Make itself returns
 its usual failure status. These targets do not replace check or full CI.
 
-## Reproducible payload comparison
+## Measuring context size
 
 Run `bash scripts/measure-agent-context.sh [baseline-commit]` with the spec
 extractor available. Without the graph CLI only the symbol benchmark is
-skipped. The default revision predates routing.
-Column sizes are bytes. The last column estimates before/after tokens at four
-bytes per token. This is a fixed proxy, not a tokenizer or a billing report.
-The startup rows compare the original file and its observed 32 KiB prefix
-against the new entry point. They exclude rules loaded later by topic.
-The document rows compare whole current documents against termination queries
-on the same checkout. They illustrate the cost of accidental whole-file reads.
-The symbol row compares three raw graph queries against the local navigator.
-Results depend on the current index. Do not add these percentages together
-or extrapolate them to session costs. Track command traffic separately with
-`rtk gain --project`.
-
-The initial run measured 42,537 bytes on disk, 32,768 in the injected prefix
-and 4,016 after routing. The termination implementation section used 3,584
-bytes and the matrix section 5,829. The ambiguous main query returned 31,266
-bytes through both paths before optimizing graph output.
-
-With jq available an ambiguous symbol now lists qualified candidates once.
-The same main query fell to 1,071 bytes on that index. Without jq the raw
-queries remain available. Start with `bash scripts/cppl-context changed` to
-see just matching names and unmapped paths. Request details per feature
-before considering a broad `changed --rules` query. Rule extraction includes
-explicit cross-family IDs and the referenced TCB paragraphs from TRUST.md.
+skipped. The baseline applies only to AGENTS.md. Document and symbol queries
+use the current checkout and graph index. The script measures bytes and
+estimates tokens at four bytes per token. Session costs cannot be inferred
+from these samples.
