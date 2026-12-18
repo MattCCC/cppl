@@ -2,6 +2,7 @@
 // compiler from the recorded C++ types. refinement.sh compares it with the
 // Rocq model's schema; the model cannot describe a record the writers left.
 #include "cppl/clang/ast.hpp"
+#include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/digest.hpp"

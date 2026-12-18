@@ -127,11 +127,16 @@ for standard in c++17 c++20 c++23; do
             # outside the system linker's default search path.
             if [ -f "$llvm_lib/libc++.so" ]; then
                 link_flags+=("-L$llvm_lib" "-Wl,-rpath,$llvm_lib")
+                # Some installations provide a symlink instead of a linker
+                # script that groups libc++ with its C++ ABI library.
+                if [ -L "$llvm_lib/libc++.so" ] && [ -f "$llvm_lib/libc++abi.so" ]; then
+                    link_flags+=(-lc++abi)
+                fi
             fi
         fi
         "$CLANG" "${flags[@]}" -c "$run/native.cpp" -o "$out/native.o"
         "$archiver" rcs "$out/libdevice.a" "$run/device.o" "$out/native.o"
-        "$CPPL" "${flags[@]}" "${link_flags[@]}" "$run/wrapper.cpp" "$run/caller.o" "$out/libdevice.a" -o "$out/wrapper" \
+        "$CPPL" "${flags[@]}" "$run/wrapper.cpp" "$run/caller.o" "$out/libdevice.a" "${link_flags[@]}" -o "$out/wrapper" \
             --cppl-trust-report "--cppl-emit-projection=$out/erased.cpp" > "$out/report"
         grep -Eq '^Function contracts proven: +3$' "$out/report"
         grep -Eq '^Unsafe-dependent claims: +2$' "$out/report"
@@ -140,7 +145,7 @@ for standard in c++17 c++20 c++23; do
         grep -Eq '^Trust-dependent claims: +0$' "$out/report"
         grep -Eq '^Unresolved obligations: +0$' "$out/report"
         "$out/wrapper"
-        "$CLANG" "${flags[@]}" "${link_flags[@]}" -O2 "$out/erased.cpp" "$run/caller.o" "$out/libdevice.a" -o "$out/erased"
+        "$CLANG" "${flags[@]}" -O2 "$out/erased.cpp" "$run/caller.o" "$out/libdevice.a" "${link_flags[@]}" -o "$out/erased"
         "$out/erased"
 
         status=0

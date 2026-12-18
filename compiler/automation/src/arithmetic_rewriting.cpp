@@ -296,7 +296,7 @@ std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goa
         if (!scaled.empty()) {
             proof = by_arithmetic(current, scaled);
             if (!proof && scaled.size() + facts_in_scope->size() <= k::CoreLimits{}.max_arithmetic_facts) {
-                scaled.append_range(*facts_in_scope);
+                scaled.insert(scaled.end(), facts_in_scope->begin(), facts_in_scope->end());
                 proof = by_arithmetic(current, scaled);
             }
         }

@@ -37,6 +37,20 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
     if (type == "vir::InductionStep") members = members auxiliary("predecessor", "std::string")
     if (type == "obligations::Obligation") members = members auxiliary("written_in", "std::optional<vir::ProofId>")
     if (type == "clangbridge::TranslationUnit") members = members auxiliary("deduced_results", "std::vector<clangbridge::DeducedResult>")
+    # Interface signature digests, diagnostic searches and the trust report's
+    # navigation links are outside the v3 observation. Check their position
+    # and type just like the unprojected elaboration data above.
+    if (type == "clangbridge::Function")
+        sub(/m_resource_refusal/, "&" auxiliary("interface_type", "std::optional<source::Digest>"), members)
+    if (type == "vir::Function")
+        sub(/m_linkage_name/, "&" auxiliary("interface_type", "std::optional<source::Digest>"), members)
+    if (type == "obligations::ObligationResult")
+        members = members auxiliary("search", "std::optional<diagnostics::CounterexampleSearch>")
+    if (type == "obligations::ClaimUse") members = members auxiliary("symbol", "std::string")
+    if (type == "obligations::ClaimClosure") {
+        members = members auxiliary("evidence_indices", "std::vector<std::size_t>")
+        members = members auxiliary("function", "std::optional<vir::FunctionId>")
+    }
     if (type == "obligations::Program") {
         sub(/m_obligations/, "&" auxiliary("observations", "obligations::Observations"), members)
         sub(/m_guarded/, "&" auxiliary("law_statements", "std::vector<obligations::LawStatement>"), members)

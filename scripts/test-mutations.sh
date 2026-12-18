@@ -1617,7 +1617,7 @@ signed-product-zero	compiler/automation/src/quotients.cpp	edge_ = unit;	edge_ = 
 signed-product-interval	compiler/automation/src/quotients.cpp	auto proof = intervals(0, bits);	auto proof = intervals(0, bits - 1);	^unit_nonlinear_arithmetic_test$
 unsigned-ring-even	compiler/automation/src/arithmetic_rewriting.cpp	odd /= 2;	return std::nullopt;	^(unit_arithmetic_test|e2e_linear_equalities)$
 unsigned-ring-scale	compiler/automation/src/arithmetic_rewriting.cpp	inverse |= bit;	static_cast<void>(bit);	^(unit_arithmetic_test|e2e_linear_equalities)$
-unsigned-ring-connected	compiler/automation/src/arithmetic_rewriting.cpp	scaled.append_range(*facts_in_scope);	static_cast<void>(scaled);	^e2e_linear_equalities$
+unsigned-ring-connected	compiler/automation/src/arithmetic_rewriting.cpp	scaled.insert(scaled.end(), facts_in_scope->begin(), facts_in_scope->end());	static_cast<void>(scaled);	^e2e_linear_equalities$
 shift-count-related	compiler/automation/src/operand_cases.cpp	counts.push_back(*next->count);	static_cast<void>(next);	^unit_bit_bounds_test$
 shift-count-premise	compiler/automation/src/operand_cases.cpp	proof = by_arithmetic(concrete, specialized);	proof = by_arithmetic(concrete);	^e2e_bit_bounds$
 shift-count-split-bound	compiler/automation/src/arithmetic_prover.hpp	constexpr std::size_t kMaxCountSplits = 128;	constexpr std::size_t kMaxCountSplits = 16;	^e2e_bit_bounds$
