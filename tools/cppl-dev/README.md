@@ -114,6 +114,123 @@ is no total over units, because two units can report the same claim, and nothing
 here shows that the manifest names every unit of a program or that the reports are
 fresh.
 
+## Linting
+
+```sh
+cppl-dev lint src/account.cpp src/ledger.cpp -- -Iinclude
+cppl-dev lint --format=sarif src/*.cpp -- -Iinclude > cppl.sarif
+cppl-dev lint --format=json --max-warnings=0 --std=c++23 src/account.cpp
+```
+
+`lint` runs `cppl check --cppl-json` on each source, one after another, and for
+each source that verifies, `cppl trust-report --cppl-json` as well: a command
+that verifies writes no trust report, so a unit that verifies is compiled twice.
+It reports what those documents record as findings. It parses no C++L and
+decides nothing about a proof: each finding restates a record of the compiler's,
+under a code that keeps its meaning. What follows `--` is given to every
+compile, as a build would give it.
+
+It exits 0 when no finding is an error and the warnings are within the budget,
+1 otherwise, and 2 when the command line, the configuration or a source is
+wrong. Findings come in one order however the sources are named, and the same
+inputs give the same output byte for byte.
+
+### Rules
+
+| Code | Level | What it reports |
+| --- | --- | --- |
+| `cppl.compiler.<category>` | the diagnostic's | A compiler diagnostic, under its category: `cppl-syntax`, `cpp-semantic`, `elaboration`, `unsupported-semantics`, `proof-failure`, `kernel-rejection`, `verification-interface`, `policy`, `style`, `partial-correctness`, `internal`. A category this release does not know is `cppl.compiler.other`, an error. |
+| `cppl.obligation.unresolved` | error | An obligation UNRESOLVED that no diagnostic reported. |
+| `cppl.claim.trusted` | warning | A claim that is TRUSTED: assumed, and proven by nothing. |
+| `cppl.claim.unsafe` | warning | A claim that is UNSAFE. |
+| `cppl.claim.unverified` | warning | A claim that is UNVERIFIED. |
+| `cppl.claim.runtime-checked` | note | A claim established by a check at run time, not by a proof. |
+| `cppl.claim.rests-on-trusted` | note | A claim PROVEN relative to trusted Laws, named as related locations. |
+| `cppl.claim.rests-on-unsafe` | note | A PROVEN claim that depends on unsafe blocks. |
+| `cppl.contract.vacuous` | warning | A contract that holds vacuously: no path of the body returns normally. |
+| `cppl.trust.unused` | warning | A trusted proposition that no proven claim of its unit rests on. A trusted memory proposition is a capability nothing rests on, and is not reported. |
+| `cppl.law.unused` | note | A proven Law that no proof dependency of the linted units names. Units not linted may use it. |
+| `cppl.proof.unused` | note | A proven standalone proof that no proof dependency of the linted units names. |
+| `cppl.results.incomplete` | warning | The compiler reported an error that is not about an obligation, so claims may be missing. |
+| `cppl.results.missing` | error | A compile wrote no results, or a unit that verifies has no trust report: it did not finish, or wrote no document. |
+| `cppl.lint.suppression-unused` | warning | A suppression that matched no finding. |
+| `cppl.lint.suppression-invalid` | error | A suppression comment that is malformed, names no rule, has no reason, or names a refusal. |
+
+A failed proof keeps its obligation, its goal and, when the compiler found one,
+its counterexample. Its `resolution` is `counterexample` when values that
+falsify the goal were found and `inconclusive` when none were: finding none
+proves nothing.
+
+A refusal stays an error. A compiler diagnostic that is an error,
+`cppl.obligation.unresolved`, `cppl.results.missing` and
+`cppl.lint.suppression-invalid` cannot be lowered, turned off or suppressed, and a
+configuration that tries is refused.
+
+### Configuration
+
+`--config=<file>`, or `cppl-lint.json` in the directory `lint` runs in:
+
+```json
+{
+  "format": "cppl-lint-config",
+  "version": 1,
+  "rules": {"cppl.law.unused": "warning", "cppl.claim.runtime-checked": "off"},
+  "max_warnings": 0,
+  "suppressions": [
+    {"rule": "cppl.contract.vacuous", "path": "src/", "subject": "never_returns",
+     "reason": "throws on every path by design"}
+  ]
+}
+```
+
+- `rules` sets a rule's level: `off`, `note`, `warning` or `error`.
+- `max_warnings` is the most warnings that still pass; `--max-warnings` overrides it.
+- A suppression names a rule, optionally a `path` relative to the directory
+  `lint` runs in (a file, or a directory when it ends in `/`) and a `subject`,
+  and always a `reason`.
+
+A member this release does not know is refused, not ignored.
+
+In a source, a comment suppresses one rule on its own line and on the next:
+
+```cpp
+// cppl-lint: allow cppl.contract.vacuous -- throws on every path by design
+verified int never_returns(int x)
+    expects (x < 1000)
+    ensures (result == 0)
+{
+    throw x + 1;
+}
+```
+
+Comments are looked for in each source given and in each file a finding is in.
+A suppressed finding is still written, with its reason, to JSON and SARIF, and
+counted as suppressed instead of at its level.
+
+### Output
+
+- `text`: `file:line:column: level: message [code]`, related locations,
+  counterexample and help indented below, then the totals and the claims by status.
+- `json`: a `cppl-lint` document, `version` 1: `exit_status`, `complete`,
+  `summary` (counts, budget, claims by status, claims proven relative to trusted
+  Laws) and `findings`, each with its `rule`, `level`, `message`, `location`,
+  `related`, `subject`, `status`, `resolution`, `counterexample`, `remediation`,
+  `suppressed` and `fingerprint`.
+- `sarif`: SARIF 2.1.0, one run, every rule in `tool.driver.rules`, results under
+  the `PROJECTROOT` base, a `cpplFinding/v1` partial fingerprint, and suppressions
+  with their justification. Regions name lines and not columns: the compiler
+  counts columns in bytes, and SARIF does not.
+
+A path is shown relative to the directory `lint` runs in when the file is inside
+it. A fingerprint is the SHA-256 of the code, that path, the subject and the
+message and not of the line, so a finding that moves keeps it, unless its message
+names a line, as some compiler messages do.
+
+The findings are what the documents say of the units linted, and nothing more:
+a clean run shows that no record the compiler wrote of them asks for attention,
+not that their Laws say enough. `cppl.law.unused` and `cppl.proof.unused` see
+only the units linted together.
+
 ## Agent skills
 
 [`skills/`](../../skills/README.md) teaches coding agents to write C++L. Install

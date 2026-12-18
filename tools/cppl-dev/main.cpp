@@ -1,6 +1,7 @@
 #include "cppl/devtools/compiler.hpp"
 #include "cppl/devtools/doctor.hpp"
 #include "cppl/devtools/files.hpp"
+#include "cppl/devtools/lint.hpp"
 #include "cppl/devtools/process.hpp"
 #include "cppl/devtools/report.hpp"
 #include "cppl/devtools/reproduce.hpp"
@@ -10,12 +11,18 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
+#include <chrono>
 #include <cstddef>
 #include <exception>
+#include <filesystem>
 #include <iostream>
+#include <limits>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace {
@@ -28,6 +35,11 @@ constexpr unsigned kCompiler = 1U << 0U;
 constexpr unsigned kMatrix = 1U << 1U;
 constexpr unsigned kStandard = 1U << 2U;
 constexpr unsigned kFrom = 1U << 3U;
+// --format, --config, --max-warnings, --timeout and compiler options after --.
+constexpr unsigned kLint = 1U << 4U;
+
+// A command that takes one argument or more.
+constexpr std::size_t kOneOrMore = std::numeric_limits<std::size_t>::max();
 
 constexpr int kReview = 1;
 constexpr int kError = 2;
@@ -58,6 +70,17 @@ A bug report:
                                          leave the obligation <name> unresolved for
                                          the same reason.
 
+Linting, from what 'cppl check' and 'cppl trust-report' record of each source:
+  lint <source>... [-- <compiler options>]
+                                         Report findings with stable codes; exits 1
+                                         when there is an error or the warnings
+                                         exceed the budget.
+    --format=text|json|sarif             How to write them (default: text).
+    --config=<file>                      Levels, budget and suppressions (default:
+                                         cppl-lint.json in this directory, if any).
+    --max-warnings=<n>                   The most warnings that still pass.
+    --timeout=<seconds>                  For each compile (default: 300).
+
 Agent skills (skills/README.md of a C++L source tree), for 'codex' or 'claude':
   skills install <project> <client>      Put the skills of --from into a project.
   skills update <project> <client>       Replace them, unless they were changed.
@@ -83,6 +106,11 @@ struct Request {
     std::string compiler = "cppl";
     std::string standard = "c++20";
     std::string from;
+    std::string format = "text";
+    std::string config;
+    std::optional<std::size_t> max_warnings;
+    std::chrono::seconds timeout{300};
+    std::vector<std::string> compiler_options;
 };
 
 void print(const cppl::json::Value& value) {
@@ -168,6 +196,62 @@ int skills(const Request& request) {
     return 0;
 }
 
+int lint(const Request& request) {
+    namespace lint = dev::lint;
+    const std::optional<lint::Format> format = lint::parse_format(request.format);
+    if (!format.has_value()) {
+        throw dev::Failure("unknown format '" + request.format + "': 'text', 'json' or 'sarif'");
+    }
+    const std::filesystem::path root = std::filesystem::current_path();
+    lint::Config config;
+    std::error_code error;
+    if (!request.config.empty()) {
+        config = lint::load_config(request.config);
+    } else if (std::filesystem::is_regular_file(root / "cppl-lint.json", error)) {
+        config = lint::load_config(root / "cppl-lint.json");
+    }
+    if (request.max_warnings.has_value()) {
+        config.max_warnings = request.max_warnings;
+    }
+    for (const std::string& source : request.arguments) {
+        if (!std::filesystem::is_regular_file(source, error)) {
+            throw dev::Failure("'" + source + "' is not a file");
+        }
+    }
+
+    const dev::Compiler compiler(request.compiler);
+    const lint::CheckRequest check{
+        .standard = request.standard, .options = request.compiler_options, .timeout = request.timeout};
+    std::vector<lint::Unit> units;
+    units.reserve(request.arguments.size());
+    for (const std::string& source : request.arguments) {
+        units.push_back(lint::check_unit(compiler, check, source));
+    }
+    const lint::Outcome outcome = lint::lint(units, config, root);
+    switch (*format) {
+        case lint::Format::Text:
+            std::cout << lint::render_text(outcome, root);
+            break;
+        case lint::Format::Json:
+            print(lint::render_json(outcome, root));
+            break;
+        case lint::Format::Sarif:
+            print(lint::render_sarif(outcome, root, CPPL_VERSION));
+            break;
+    }
+    return outcome.exit_status();
+}
+
+// A whole number from `text`, in [low, high].
+std::optional<std::size_t> whole_number(std::string_view text, std::size_t low, std::size_t high) {
+    std::size_t value = 0;
+    const auto [end, problem] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (problem != std::errc{} || end != text.data() + text.size() || value < low || value > high) {
+        return std::nullopt;
+    }
+    return value;
+}
+
 struct Command {
     std::string_view name;
     std::size_t arguments;
@@ -186,6 +270,7 @@ constexpr std::array kCommands = {
     Command{"reproduce", 2, kCompiler | kStandard, reproduce},
     Command{"minimize", 3, kCompiler | kStandard, minimize},
     Command{"skills", 3, kFrom, skills},
+    Command{"lint", kOneOrMore, kCompiler | kStandard | kLint, lint},
 };
 
 int usage(const std::string& problem) {
@@ -208,7 +293,39 @@ int run(int argc, char** argv) {
         constexpr std::string_view kCompilerOption = "--cppl=";
         constexpr std::string_view kStandardOption = "--std=";
         constexpr std::string_view kFromOption = "--from=";
-        if (argument.starts_with(kCompilerOption) && argument.size() > kCompilerOption.size()) {
+        constexpr std::string_view kFormatOption = "--format=";
+        constexpr std::string_view kConfigOption = "--config=";
+        constexpr std::string_view kBudgetOption = "--max-warnings=";
+        constexpr std::string_view kTimeoutOption = "--timeout=";
+        constexpr std::size_t kMaxBudget = 1'000'000'000;
+        constexpr std::size_t kMaxTimeout = 86'400;
+        if (argument == "--") {
+            // What follows is the compiler's, as a build would pass it.
+            for (++index; index < argc; ++index) {
+                request.compiler_options.emplace_back(argv[index]);
+            }
+            request.options |= kLint;
+        } else if (argument.starts_with(kFormatOption)) {
+            request.format = argument.substr(kFormatOption.size());
+            request.options |= kLint;
+        } else if (argument.starts_with(kConfigOption) && argument.size() > kConfigOption.size()) {
+            request.config = argument.substr(kConfigOption.size());
+            request.options |= kLint;
+        } else if (argument.starts_with(kBudgetOption)) {
+            request.max_warnings = whole_number(std::string_view(argument).substr(kBudgetOption.size()), 0, kMaxBudget);
+            if (!request.max_warnings.has_value()) {
+                return usage("'--max-warnings' takes a whole number from 0");
+            }
+            request.options |= kLint;
+        } else if (argument.starts_with(kTimeoutOption)) {
+            const std::optional<std::size_t> seconds =
+                whole_number(std::string_view(argument).substr(kTimeoutOption.size()), 1, kMaxTimeout);
+            if (!seconds.has_value()) {
+                return usage("'--timeout' takes a whole number of seconds from 1 to 86400");
+            }
+            request.timeout = std::chrono::seconds(static_cast<std::chrono::seconds::rep>(*seconds));
+            request.options |= kLint;
+        } else if (argument.starts_with(kCompilerOption) && argument.size() > kCompilerOption.size()) {
             request.compiler = argument.substr(kCompilerOption.size());
             request.options |= kCompiler;
         } else if (argument.starts_with(kStandardOption)) {
@@ -237,7 +354,11 @@ int run(int argc, char** argv) {
     if (command == kCommands.end()) {
         return usage("unknown command '" + name + "'");
     }
-    if (request.arguments.size() != command->arguments) {
+    if (command->arguments == kOneOrMore) {
+        if (request.arguments.empty()) {
+            return usage("'" + name + "' takes one argument or more");
+        }
+    } else if (request.arguments.size() != command->arguments) {
         return usage("'" + name + "' takes " + std::to_string(command->arguments) + " argument" +
                      (command->arguments == 1 ? "" : "s"));
     }
