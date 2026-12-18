@@ -168,6 +168,7 @@ covered	equivalence/methods.cpp	negative/methods_call_through_alias_member.cpp	n
 covered	equivalence/omitted_case.cpp	negative/rejected_omissions.cpp	negative/contradictions.sh	-	-
 covered	impossible_path.cpp	negative/impossible_path_reachable.cpp	negative/impossible_paths.sh	-	-
 covered	induction.cpp	negative/cyclic_proofs.cpp	negative/written_proofs.sh	-	-
+covered	induction_alternatives.cpp	negative/induction_alternatives.cpp	negative/induction.sh	-	-
 twin	induction_restated.cpp	negative/twins/induction_restated.cpp	error \[proof-failure\]: automation does not establish the 'successor' case of induction over 'x'	-	-
 covered	integration/ledger.cpp	negative/integration_debit_omitted.cpp	negative/integration_ledger.sh	-	-
 covered	integration/text.cpp	negative/integration_text_changed.cpp	negative/integration_ledger.sh	-	-

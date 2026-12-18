@@ -274,6 +274,8 @@ class Prover {
     std::size_t cases_given_back_ = 0;
     // How many searches the current goal is inside (`prove`).
     std::size_t searching_ = 0;
+    // Of those, how many are trying a side of a disjunctive goal.
+    std::size_t disjunctions_open_ = 0;
     std::vector<k::Proposition> implying_;
     BooleanBudget boolean_budget_;
     FloatBudget float_budget_;
