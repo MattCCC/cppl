@@ -1,0 +1,32 @@
+From CppL Require NativeKernelContainerSeparation.
+Print Assumptions NativeKernelContainerSeparation.table_cell_shape.
+Print Assumptions NativeKernelContainerSeparation.separate_kinds.
+Print Assumptions NativeKernelContainerSeparation.separate_models.
+Print Assumptions NativeKernelContainerSeparation.table_after_edit.
+Print Assumptions NativeKernelContainerSeparation.buffers_after_erase.
+From CppL Require NativeKernelContainerOperations.
+Print Assumptions NativeKernelContainerOperations.live_bound.
+Print Assumptions NativeKernelContainerOperations.borrowed_alive.
+Print Assumptions NativeKernelContainerOperations.mixed_step.
+From CppL Require NativeKernelContainerHistory.
+Print Assumptions NativeKernelContainerHistory.advance_refl.
+Print Assumptions NativeKernelContainerHistory.advance_trans.
+Print Assumptions NativeKernelContainerHistory.observe_step.
+Print Assumptions NativeKernelContainerHistory.mixed_history.
+From CppL Require NativeKernelContainerCases.
+Print Assumptions NativeKernelContainerCases.sample_order.
+Print Assumptions NativeKernelContainerCases.sample_heap.
+Print Assumptions NativeKernelContainerCases.sample_remove.
+Print Assumptions NativeKernelContainerCases.sample_grow.
+Print Assumptions NativeKernelContainerCases.sample_sequence.
+Print Assumptions NativeKernelContainerCases.reject_receiver_key.
+Print Assumptions NativeKernelContainerCases.reject_map_as_vector.
+From CppL Require NativeKernelContainerFailures.
+Print Assumptions NativeKernelContainerFailures.reserve_answer.
+Print Assumptions NativeKernelContainerFailures.sample_reservation.
+Print Assumptions NativeKernelContainerFailures.simultaneous.
+Print Assumptions NativeKernelContainerFailures.sample_outcome.
+Print Assumptions NativeKernelContainerFailures.erase_grow_erase.
+Print Assumptions NativeKernelContainerFailures.erase_then_denied.
+From CppL Require NativeKernelContainerReplay.
+Print Assumptions NativeKernelContainerReplay.container_replay.
