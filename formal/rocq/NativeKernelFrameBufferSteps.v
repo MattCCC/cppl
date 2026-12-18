@@ -72,21 +72,21 @@ Proof.
   cbn [serve demand_of]. rewrite !(proj2 (Z.ltb_ge _ _)) by nia. reflexivity.
 Qed.
 
-Lemma reserve_matches : forall E t m n cap k o,
+Lemma reserve_matches_indexed : forall E t m n cap k o start stop,
   n <= cap -> (Z.of_nat cap * object_size E t <= difference_max)%Z ->
-  reserve_result E t (object_size E t) cap k o ->
-  exists i, forall j, same_allocation o (serve (frame_view E m i j n cap) m 0 [Reserve t n (Z.of_nat k)]).
+  start < stop -> reserve_window E t (object_size E t) cap k start stop o ->
+  exists i, start <= i < stop /\ forall j, same_allocation o (serve (frame_view E m i j n cap) m 0 [Reserve t n (Z.of_nat k)]).
 Proof.
-  intros E t m n cap k o N C R. unfold reserve_result, slots_result in R.
+  intros E t m n cap k o start stop N C Span R. unfold reserve_window, slots_window in R.
   destruct (Z.leb_spec (Z.of_nat k) (Z.of_nat cap)) as [Le|Gt].
-  - subst o. exists 0. intros j. left. cbn [serve demand_of max_size frame_view].
+  - subst o. exists start. split; [lia|]. intros j. left. cbn [serve demand_of max_size frame_view].
     rewrite frame_room by assumption. pose proof (existing_length E t _ C).
     rewrite (proj2 (Z.ltb_ge _ _)) by lia. rewrite (proj2 (Z.leb_le _ _) Le). reflexivity.
   - destruct (Z.ltb_spec (max_frame (object_size E t)) (Z.of_nat k)) as [Too|Fits].
-    + subst o. exists 0. intros j. right. cbn [serve demand_of max_size frame_view].
+    + subst o. exists start. split; [lia|]. intros j. right. cbn [serve demand_of max_size frame_view].
       pose proof (frame_limit E t). rewrite (proj2 (Z.ltb_lt _ _)) by lia. cbn [invalid_length buffer frame_view].
       rewrite Nat.eqb_refl. do 2 eexists. split; reflexivity.
-    + destruct R as [i <-]. exists i. intros j. rewrite slots_served by exact Fits.
+    + destruct R as [i [I <-]]. exists i. split; [exact I|]. intros j. rewrite slots_served by exact Fits.
       cbn [serve demand_of max_size frame_view]. rewrite frame_room by assumption.
       destruct (Z.ltb_spec (max_size E t) (Z.of_nat k)) as [Big|Ok].
       * assert (Out : (difference_max < Z.of_nat k * object_size E t)%Z).
@@ -96,6 +96,22 @@ Proof.
       * rewrite (proj2 (Z.leb_gt _ _)) by lia.
         unfold capacity_for. cbn [NativeCxxPlatform.grown refuses frame_view].
         rewrite Nat.eqb_refl. rewrite Z.min_l by lia. rewrite Z.max_id. left. reflexivity.
+Qed.
+
+Lemma reserve_matches : forall E t m n cap k o,
+  n <= cap -> (Z.of_nat cap * object_size E t <= difference_max)%Z ->
+  reserve_result E t (object_size E t) cap k o ->
+  exists i, forall j, same_allocation o (serve (frame_view E m i j n cap) m 0 [Reserve t n (Z.of_nat k)]).
+Proof.
+  intros E t m n cap k o N C R.
+  assert (W : exists stop, reserve_window E t (object_size E t) cap k 0 (S stop) o).
+  { unfold reserve_window, slots_window. unfold reserve_result, slots_result in R.
+    destruct (Z.of_nat k <=? Z.of_nat cap)%Z; [now exists 0|].
+    destruct (max_frame (object_size E t) <? Z.of_nat k)%Z; [now exists 0|].
+    destruct R as [i D]. exists i, i. split; [lia|exact D]. }
+  destruct W as [stop W].
+  destruct (reserve_matches_indexed E t m n cap k o 0 (S stop) N C ltac:(lia) W) as [i [_ D]].
+  now exists i.
 Qed.
 
 Lemma view_copy : forall E m i j n cap ds part,

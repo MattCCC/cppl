@@ -1688,6 +1688,15 @@ steps the checker uses the decisions observed by that step. The relation
 preserves the exception kind and both stores on failure. An excessive array
 length can carry different diagnostic details in the two interpreters.
 
+`NativeKernelFrameBufferHistory.v` composes any finite sequence of
+`reserve` calls on one represented buffer. Each allocation uses a source
+counter within its call. The counters increase strictly even across calls
+that need no allocation. One checker schedule reproduces the spare capacity
+and allocator decisions throughout the sequence. Success keeps the elements
+and the maximum capacity requested or already held. On a throw the failing
+request contributes no capacity change and no later request runs.
+`reserve_from_empty` constructs the initial stores and the replay schedule.
+
 The heap interpreter runs range loops over element places. A loop reference
 denotes that element, while a value binding owns its local copy. When a table
 node constructs a key and the mapped constructor throws, unwinding destroys
