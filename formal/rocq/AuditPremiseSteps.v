@@ -1,0 +1,30 @@
+From CppL Require NativeCxxOperandProducts.
+Print Assumptions NativeCxxOperandProducts.attainable_contract.
+Print Assumptions NativeCxxOperandProducts.attainable_list.
+Print Assumptions NativeCxxOperandProducts.feed_values.
+Print Assumptions NativeCxxOperandProducts.feed_known.
+Print Assumptions NativeCxxOperandProducts.products.
+From CppL Require NativeCxxOperandSelection.
+Print Assumptions NativeCxxOperandSelection.selected_run.
+Print Assumptions NativeCxxOperandSelection.wp_selected.
+Print Assumptions NativeCxxOperandSelection.choose_arguments.
+From CppL Require NativeCxxOperandPositions.
+Print Assumptions NativeCxxOperandPositions.cut_correct.
+Print Assumptions NativeCxxOperandPositions.every_selection.
+From CppL Require NativeKernelGuardSelection.
+Print Assumptions NativeKernelGuardSelection.original_guard.
+Print Assumptions NativeKernelGuardSelection.seven_selected.
+From CppL Require NativeKernelOrderedOpening.
+Print Assumptions NativeKernelOrderedOpening.opening_order.
+From CppL Require NativeKernelOrderedInduction.
+Print Assumptions NativeKernelOrderedInduction.induction_order.
+From CppL Require NativeKernelSelectedGuard.
+Print Assumptions NativeKernelSelectedGuard.selected_zero.
+Print Assumptions NativeKernelSelectedGuard.invoke_guard.
+From CppL Require NativeKernelOrderedEntry.
+Print Assumptions NativeKernelOrderedEntry.ordered_replayable.
+From CppL Require NativeKernelPremiseCases.
+Print Assumptions NativeKernelPremiseCases.recursive_premises.
+Print Assumptions NativeKernelPremiseCases.positional_results.
+Print Assumptions NativeKernelPremiseCases.earlier_throw.
+Print Assumptions NativeKernelPremiseCases.no_hidden_failure.
