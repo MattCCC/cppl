@@ -217,7 +217,8 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     // refused by name wherever the body uses it, reached or not (SPEC.md
     // CONCUR-003, FAILCLOSED-004). What a constructor's initializers use is read
     // with its definition, there and for the casts below.
-    if (std::optional<std::string> library = unmodeled_library_use(scanned, invariant_prefix)) {
+    if (std::optional<std::string> library =
+            unmodeled_library_use(scanned, invariant_prefix, &lowering.closed_owners)) {
         function.body_rejection = std::move(*library);
         return;
     }

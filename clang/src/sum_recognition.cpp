@@ -2,13 +2,16 @@
 
 #include "access.hpp"
 #include "call_objects.hpp"
+#include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"
 #include "places.hpp"
 #include "sum_types.hpp"
 #include "types.hpp"
 
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -40,6 +43,36 @@ bool in_std(CXCursor declaration) {
 } // namespace
 
 namespace sums {
+
+// For a nested comparison only library operators and built-in scalar
+// comparisons may be involved. A user-defined class or enumeration could
+// introduce its own operator through argument-dependent lookup.
+bool comparable_composite(const Type& type, CXType written, unsigned depth) {
+    const CXType native = clang_getCanonicalType(written);
+    if (depth > kMaxPlaceDepth || native.kind == CXType_Invalid || clang_isVolatileQualifiedType(native) != 0)
+        return false;
+    if (depth > 0 && scalar_type(type))
+        return native.kind != CXType_Enum && native.kind != CXType_Record && native.kind != CXType_LValueReference &&
+               native.kind != CXType_RValueReference;
+    if (depth > 0 && native.kind == CXType_Void)
+        return true;
+    const K kind = type.representation.kind;
+    const bool sum = source::is_sum(kind);
+    if ((!sum && !source::is_product(kind) && kind != K::StdArray) || native.kind != CXType_Record ||
+        type.projections.empty() || !type.representation.rejection.empty() || (depth == 0 && !modeled_payload(type)))
+        return false;
+    const CXCursor declaration = clang_getTypeDeclaration(native);
+    if (library_kind(declaration) != kind || clang_Location_isInSystemHeader(clang_getCursorLocation(declaration)) == 0)
+        return false;
+    const std::size_t first = sum ? 1 : 0;
+    for (std::size_t index = first; index < type.projections.size(); ++index) {
+        const auto argument = kind == K::StdArray ? 0U : static_cast<unsigned>(index - first);
+        if (!comparable_composite(type.projections[index], clang_Type_getTemplateArgumentAsType(native, argument),
+                                  depth + 1))
+            return false;
+    }
+    return true;
+}
 
 // The object type an expression or a reference to one has, canonical and
 // without its qualifiers.

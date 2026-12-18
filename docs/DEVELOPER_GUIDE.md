@@ -2518,7 +2518,7 @@ rests on, each kind apart:
   "string_encoding": "percent",
   "build": {
     "compiler": "1.2.0",
-    "verification_semantics": "cppl-verification-18",
+    "verification_semantics": "cppl-verification-19",
     "kernel": "cppl-kernel-0.17.0",
     "formal_core": "cppl-core-0.17.0",
     "target": "x86_64-unknown-linux-gnu",
@@ -3248,6 +3248,46 @@ What `push_back`, `pop_back`, `clear`, `reserve`, `append` and the rest do is a
 trusted **library summary**: nothing about libc++ or libstdc++ is verified, and
 the trust report lists every claim resting on one under
 `Library-model-dependent claims`, never as assumption-free.
+
+The following extensions are awaiting regression testing. Their trust
+boundaries are described in `TRUST.md` under TCB-LIB-013, TCB-LIB-015,
+TCB-LIB-021 and TCB-LIB-022.
+
+#### Scalar values and fixed ranges
+
+Use `std::cmp_less(x, y)` when the signed and unsigned operands should be
+compared by mathematical value. Use `std::in_range<T>(x)` to ask whether
+the target type can represent that value. Both need the standard integer
+types accepted by those functions. Queries such as `std::popcount(x)` and
+`std::bit_width(x)` take unsigned values at their native width.
+
+With `float` or `double`, use the same format for both operands of
+`std::islessgreater` or `std::isunordered`. The latter detects an unordered
+pair. Comparing two optionals containing NaNs yields false. Comparing
+one holding negative zero with one holding positive zero yields true.
+A fallback expression in `value_or` or `error_or` is evaluated even when
+the stored value is used.
+
+For `std::count`, `std::equal`, `std::is_sorted` and
+`std::lexicographical_compare`, use a named local or by-value
+`std::array` with at most 64 scalar elements. Pass its matching begin
+and end iterators in the call, or pass the whole array to the
+`std::ranges` overload. Use the same scalar type for all elements
+and the search value. The ordering algorithms need integer or Boolean
+elements. Custom comparisons and projections are outside this model.
+
+#### Local ownership
+
+Keep the handles in the outer block of a verified function. Start
+with empty handles or create a scalar with `std::make_unique<T>` or
+`std::make_shared<T>`. Keep a shared owner alive while using a weak
+observer, or store the result of `lock()` and check its state.
+Writing through one shared owner changes the value all the others
+read. A raw pointer from `get()` can be compared with `nullptr`.
+Returning it, keeping a reference to the pointee, passing handles
+to other functions and using custom deleters are outside this model.
+The ownership group must stay closed, with changes to its handles
+in separate statements outside branches and loops.
 
 For `std::string text(n, c)`, the length is `n` even if `c` is the null
 character. Both arguments must be safe to evaluate even when `n` is zero.

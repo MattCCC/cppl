@@ -14,6 +14,7 @@
 #include "places.hpp"
 #include "product_types.hpp"
 #include "signature.hpp"
+#include "smart_pointers.hpp"
 #include "static_storage.hpp"
 #include "sum_types.hpp"
 #include "types.hpp"
@@ -80,6 +81,11 @@ std::optional<std::optional<std::size_t>> BodyLowering::read_reference(CXCursor 
 std::optional<std::size_t> BodyLowering::written_local(CXCursor target, Locals& locals) {
     target = strip_parens(target);
     note_product_models(target, library_models);
+    if (const auto owned = owner_place(target, locals)) {
+        if (!*owned)
+            return reject(owned->error());
+        return **owned;
+    }
     // An element of a vector, a string or a span is written through its
     // element place at the current generation, owing its bound and the
     // element type's refinement (RFC 0020 §3, §6).

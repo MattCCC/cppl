@@ -121,6 +121,49 @@ std::vector<Observation> spellings_of(const vir::Type& type) {
             case Kind::IsInf:
             case Kind::IsFinite:
             case Kind::Magnitude:
+            case Kind::CmpEqual:
+            case Kind::CmpNotEqual:
+            case Kind::CmpLess:
+            case Kind::CmpLessEqual:
+            case Kind::CmpGreater:
+            case Kind::CmpGreaterEqual:
+            case Kind::InRange:
+            case Kind::IsLess:
+            case Kind::IsLessEqual:
+            case Kind::IsGreater:
+            case Kind::IsGreaterEqual:
+            case Kind::IsLessGreater:
+            case Kind::IsUnordered:
+            case Kind::Count:
+            case Kind::Equal:
+            case Kind::IsSorted:
+            case Kind::LexicographicalCompare:
+            case Kind::UniquePtr:
+            case Kind::SharedPtr:
+            case Kind::WeakPtr:
+            case Kind::Libcxx16:
+            case Kind::Libcxx17:
+            case Kind::Libcxx18:
+            case Kind::Libcxx19:
+            case Kind::Libcxx20:
+            case Kind::Libcxx21:
+            case Kind::Libcxx22:
+            case Kind::HasSingleBit:
+            case Kind::BitWidth:
+            case Kind::BitFloor:
+            case Kind::Popcount:
+            case Kind::CountlZero:
+            case Kind::CountlOne:
+            case Kind::CountrZero:
+            case Kind::CountrOne:
+            case Kind::RangesCount:
+            case Kind::RangesEqual:
+            case Kind::RangesIsSorted:
+            case Kind::RangesLexicographicalCompare:
+            case Kind::RangesContains:
+            case Kind::RangesStartsWith:
+            case Kind::RangesEndsWith:
+            case Kind::PrefixEqual:
                 break;
         }
         observations.push_back(std::move(observation));

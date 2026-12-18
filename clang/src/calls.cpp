@@ -13,6 +13,7 @@
 #include "places.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
+#include "smart_pointers.hpp"
 #include "statements.hpp"
 #include "sum_types.hpp"
 #include "types.hpp"
@@ -783,6 +784,15 @@ std::optional<Expr> BodyLowering::evaluate(CXCursor cursor, Locals& state, std::
 
 std::optional<Expr> BodyLowering::lower_call(CXCursor statement, const Continuation& next, const Locals& locals,
                                              unsigned depth) {
+    if (std::ranges::any_of(locals, [](const Local& local) { return local.owner.has_value(); })) {
+        Locals updated = locals;
+        std::string refusal;
+        if (owner_statement(statement, updated, refusal)) {
+            if (!refusal.empty())
+                return reject(std::move(refusal));
+            return lower_statements(next, updated, depth + 1);
+        }
+    }
     if (const std::optional<SequenceCall> call = sequence_call(statement)) {
         return lower_sequence_statement(*call, statement, next, locals, depth);
     }

@@ -72,6 +72,10 @@ struct LibraryMacros {
 // contiguous container are other types.
 [[nodiscard]] std::expected<Configuration, std::string> read_configuration(const LibraryMacros& macros);
 
+// The stable libc++ release used by the public value models. The memory
+// profile additionally limits the language standards it certifies.
+[[nodiscard]] std::expected<std::uint32_t, std::string> libcxx_release(const LibraryMacros& macros);
+
 // The configuration in the words a model's implementation identity and the
 // trust report use: `c++20`, `libstdc++ 16`, `c++20, libstdc++ 16`.
 [[nodiscard]] std::string describe(Standard standard);

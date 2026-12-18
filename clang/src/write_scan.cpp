@@ -12,6 +12,7 @@
 #include "product_types.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
+#include "smart_pointers.hpp"
 #include "sum_types.hpp"
 
 #include <algorithm>
@@ -261,6 +262,10 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
         // `mark_sequence_writes` (RFC 0020 §3).
         if (const std::optional<SequenceCall> element = sequence_call(target);
             element && !element->constructor && element->name == "operator[]" && source::is_sequence(element->family)) {
+            return;
+        }
+        if (const auto owned = owner_place(target, *scan.locals); owned && *owned) {
+            (*scan.written)[**owned] = true;
             return;
         }
         if (payload_access(target)) {

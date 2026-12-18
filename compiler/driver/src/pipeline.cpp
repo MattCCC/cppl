@@ -40,6 +40,7 @@
 #include "evidence_io.hpp"
 #include "explain.hpp"
 #include "floating_target.hpp"
+#include "library_specification.hpp"
 #include "pipeline_diagnostics.hpp"
 #include "refinement_snapshot.hpp"
 #include "target.hpp"
@@ -392,9 +393,17 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         return std::move(evidence->proof);
     };
     std::vector<obligations::ProofTrace> traces;
-    const obligations::Program program = obligations::generate(elaborated.module, elaborated, engine,
-                                                               request.imports != nullptr ? *request.imports : none,
-                                                               cases, request.record_proof_states ? &traces : nullptr);
+    obligations::Program program = obligations::generate(elaborated.module, elaborated, engine,
+                                                         request.imports != nullptr ? *request.imports : none, cases,
+                                                         request.record_proof_states ? &traces : nullptr);
+    if (!engine.has_errors()) {
+        if (const auto refusal = bind_library_specification(request, program)) {
+            report(engine, diagnostics::Category::UnsupportedSemantics,
+                   "cannot bind the standard library specification for '" + request.original_path + "': " + *refusal);
+            outcome.failed = true;
+            return outcome;
+        }
+    }
     if (!engine.has_errors() && program.proofs.size() != syntax.proofs.size()) {
         report(engine, diagnostics::Category::Internal, "not every written proof produced explicit evidence");
     }

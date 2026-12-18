@@ -211,7 +211,7 @@ Expr held_error(CXCursor constructed, Expr value) {
                                                    "', a conversion that is not modeled");
 }
 
-// `value` as the type of an integer or `bool` payload it is compared with,
+// `value` as the type of a scalar payload it is compared with,
 // where that is the type C++ compares them at (C++ [expr.arith.conv]); nothing
 // where they are compared at another.
 std::optional<Expr> compared_payload(Expr value, const Type& payload, std::uint16_t int_width, CXCursor cursor) {
@@ -377,20 +377,22 @@ Expr sum_comparison(const SumCall& call, Expr subject, CXCursor cursor, const Si
     const Type container = subject.type;
     const auto comparable = [&](std::size_t position) {
         const Type& payload = container.projections[position];
-        return (payload.kind == TypeKind::Int || payload.kind == TypeKind::Bool) &&
+        return (payload.kind == TypeKind::Int || payload.kind == TypeKind::Bool || payload.kind == TypeKind::Float) &&
                (payload.representation.kind != K::ScopedEnum ||
                 !compared_by_program(payload_type(call.written, static_cast<std::uint32_t>(position))));
     };
     const auto refused = [&](const Type& payload) {
-        return unsupported_expression(cursor,
-                                      "'" + qualified + "' compares a payload of type '" + payload.spelling +
-                                          "', which is modeled only for integers, 'bool' and enumerations "
-                                          "the program declares no 'operator==' or '!=' of (TRUST.md TCB-LIB-013)");
+        return unsupported_expression(
+            cursor, "'" + qualified + "' compares a payload of type '" + payload.spelling +
+                        "', which is modeled only for integers, floating values, 'bool' and enumerations "
+                        "the program declares no 'operator==' or '!=' of (TRUST.md TCB-LIB-013)");
     };
     if (clang_equalTypes(given, call.written) != 0) {
         for (std::size_t position = 1; position < container.projections.size(); ++position) {
             const Type& payload = container.projections[position];
-            if (!comparable(position) && !empty_value(payload)) {
+            if (!comparable(position) && !empty_value(payload) &&
+                !sums::comparable_composite(payload,
+                                            payload_type(call.written, static_cast<std::uint32_t>(position)))) {
                 return refused(payload);
             }
         }

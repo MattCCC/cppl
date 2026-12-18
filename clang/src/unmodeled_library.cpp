@@ -2,6 +2,7 @@
 
 #include "library_functions.hpp"
 #include "places.hpp"
+#include "smart_pointers.hpp"
 #include "unsafe.hpp"
 
 #include <algorithm>
@@ -346,6 +347,8 @@ std::optional<Use> use_of(CXCursor cursor) {
 
 struct Scan {
     const std::string* prefix = nullptr;
+    CXCursor body = clang_getNullCursor();
+    std::optional<bool> closed_owners;
     std::optional<std::string> refusal;
 };
 
@@ -390,6 +393,13 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
         return CXChildVisit_Continue;
     }
     if (const std::optional<Use> use = use_of(cursor)) {
+        const auto family = use->family->name;
+        if (family == "unique_ptr" || family == "shared_ptr" || family == "weak_ptr") {
+            if (!scan.closed_owners)
+                scan.closed_owners = closed_owner_body(scan.body);
+            if (*scan.closed_owners)
+                return CXChildVisit_Recurse;
+        }
         scan.refusal = refusal_of(*use, cursor);
         return CXChildVisit_Break;
     }
@@ -398,9 +408,11 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
 
 } // namespace
 
-std::optional<std::string> unmodeled_library_use(CXCursor body, const std::string& prefix) {
-    Scan scan{.prefix = &prefix};
+std::optional<std::string> unmodeled_library_use(CXCursor body, const std::string& prefix, bool* closed_owners) {
+    Scan scan{.prefix = &prefix, .body = body};
     clang_visitChildren(body, visit, &scan);
+    if (closed_owners != nullptr)
+        *closed_owners = !scan.refusal && scan.closed_owners.value_or(false);
     return scan.refusal;
 }
 

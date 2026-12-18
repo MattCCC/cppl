@@ -414,7 +414,9 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
         }
         // So is the value another reading operation of one states, which owes
         // nothing (TRUST.md TCB-LIB-012).
-        if (call->library.has_value() && source::is_sum(call->library->container) && payloads_) {
+        if (call->library.has_value() && payloads_ &&
+            (source::is_sum(call->library->container) ||
+             call->library->operation == source::LibraryOperation::ComputeValue)) {
             std::vector<kernel::Type> domains;
             std::vector<kernel::Term> values;
             for (const vir::Expr& argument : call->arguments) {
@@ -427,11 +429,13 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
                 domains.push_back(*domain);
                 values.push_back(std::move(*value));
             }
-            auto stated = detail::specified_value(*call->library, domains, values);
+            if (!type || call->arguments.empty())
+                return fail("a library observation has no result domain", location);
+            auto stated = call->library->operation == source::LibraryOperation::ComputeValue
+                              ? detail::computed_value(*call->library, domains, values, *type)
+                              : detail::specified_value(*call->library, call->arguments.front().type, domains, values);
             if (!stated)
-                return fail("'" + call->callee_name +
-                                "' is not modeled in a specification for a payload that is not an integer",
-                            location);
+                return fail("'" + call->callee_name + "' is not modeled for these argument and result types", location);
             return std::move(*stated);
         }
         // What a floating value is classified as is the core's own

@@ -28,6 +28,7 @@
 #include "cppl/source/profile.hpp"
 
 #include <cstddef>
+#include <expected>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -57,6 +58,9 @@ struct PipelineRequest {
     // input/output selection already stripped (driver::base_arguments).
     std::string clang;
     std::vector<std::string> clang_arguments;
+    // Query only for units whose contracts use library models. The CLI
+    // and editor retain their own source and include search path.
+    std::function<std::expected<std::string, std::string>()> library_macros;
     // The language the unit is compiled in. Recognition, the questions put to
     // the driver, the analysis and the runtime program all use it, so none of
     // them reads the unit in another mode than the one it is compiled in (RFC

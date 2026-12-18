@@ -7,6 +7,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
+#include "cppl/vir/types.hpp"
 #include "exact_counts.hpp"
 #include "lowering.hpp"
 #include "numeric_library.hpp"
@@ -216,11 +217,72 @@ kernel::Term holds(const SumState& held, const kernel::Type& type, kernel::Term 
 // The most payloads two values compared with each other may hold: each is a
 // case of the comparison's summary.
 constexpr std::size_t kMaxCompared = 8;
+constexpr std::size_t kMaxComparisonNodes = 256;
 
-// Each payload two values of the case-analysis type `type` are compared by,
-// with the state it is held in: every one is an integer, whose comparison the
-// core states, or the empty value. Nothing where one is another type, whose
-// `operator==` is not the model's to state.
+// SPEC: STDMODEL-003 to STDMODEL-005. Copying a floating payload
+// preserves its representation. Comparing it uses C++ floating equality,
+// including unordered NaNs and the two representations of zero.
+bool comparable_scalar(const kernel::Type& type) {
+    return type.is_integer() || type.is_float();
+}
+
+kernel::Term payload_equal(const kernel::Type& type, kernel::Term left, kernel::Term right) {
+    if (type.is_float())
+        return kernel::Term::float_primitive(kernel::FloatOp::FEq, type, {std::move(left), std::move(right)});
+    return kernel::Term::primitive(kernel::PrimOp::Equal, type.integer_type(), {std::move(left), std::move(right)});
+}
+
+// Compare a library product component by component. At a sum, compare
+// discriminators first, then select only the active payload. Inactive
+// projections never contribute to equality, including at a nested sum.
+std::optional<kernel::Term> composite_equal(const vir::Type& shape, const kernel::Type& type, const kernel::Term& lhs,
+                                            const kernel::Term& rhs, std::size_t& remaining, unsigned depth = 0) {
+    if (depth > kMaxPayloadDepth || remaining == 0)
+        return std::nullopt;
+    --remaining;
+    if (comparable_scalar(type))
+        return payload_equal(type, lhs, rhs);
+    const auto yes = kernel::Term::literal(kernel::kBoolean, 1);
+    const auto no = kernel::Term::literal(kernel::kBoolean, 0);
+    if (empty_value(type))
+        return yes;
+    const auto* core = std::get_if<kernel::ValueType>(&type.node);
+    const auto* components = std::get_if<vir::ValueType>(&shape.node);
+    const auto kind = shape.representation.kind;
+    const bool sum = source::is_sum(kind);
+    if (!core || !components || components->projections.size() != core->projections.size() ||
+        (!sum && !source::is_product(kind) && kind != source::RepresentationKind::StdArray) ||
+        (sum && (core->projections.size() < 2 || core->projections.size() > kMaxCompared + 1)))
+        return std::nullopt;
+    const auto select = [](kernel::Term condition, kernel::Term then, kernel::Term other) {
+        return kernel::Term::primitive(kernel::PrimOp::Select, kernel::kBoolean,
+                                       {std::move(condition), std::move(then), std::move(other)});
+    };
+    auto answer = yes;
+    for (std::uint32_t slot = sum ? 1U : 0U; slot < core->projections.size(); ++slot) {
+        auto same = composite_equal(components->projections[slot], core->projections[slot],
+                                    kernel::Term::project(type, slot, lhs), kernel::Term::project(type, slot, rhs),
+                                    remaining, depth + 1);
+        if (!same)
+            return std::nullopt;
+        if (sum) {
+            const auto state = sum_state(kind, type, slot);
+            if (!state)
+                return std::nullopt;
+            answer = select(holds(*state, type, lhs), std::move(*same), std::move(answer));
+        } else {
+            answer = select(std::move(*same), std::move(answer), no);
+        }
+    }
+    if (sum) {
+        const auto tags = payload_equal(core->projections.front(), kernel::Term::project(type, 0, lhs),
+                                        kernel::Term::project(type, 0, rhs));
+        answer = select(tags, std::move(answer), no);
+    }
+    return answer;
+}
+
+// Each comparable scalar or empty payload with the state it is held in.
 std::optional<std::vector<std::pair<std::uint32_t, SumState>>> compared_payloads(source::RepresentationKind kind,
                                                                                  const kernel::Type& type) {
     const auto* value = std::get_if<kernel::ValueType>(&type.node);
@@ -230,7 +292,7 @@ std::optional<std::vector<std::pair<std::uint32_t, SumState>>> compared_payloads
     std::vector<std::pair<std::uint32_t, SumState>> payloads;
     for (std::uint32_t projection = 1; projection < value->projections.size(); ++projection) {
         std::optional<SumState> held = sum_state(kind, type, projection);
-        if (!held.has_value() || (!held->payload.is_integer() && !empty_value(held->payload))) {
+        if (!held.has_value() || (!comparable_scalar(held->payload) && !empty_value(held->payload))) {
             return std::nullopt;
         }
         payloads.emplace_back(projection, std::move(*held));
@@ -254,13 +316,12 @@ kernel::Proposition compared(const std::vector<std::pair<std::uint32_t, SumState
     for (const auto& [projection, held] : payloads) {
         const kernel::Proposition holding = both(held_state(held, type, lhs), held_state(held, type, rhs));
         neither = both(std::move(neither), kernel::predicate(holds(held, type, lhs), false));
-        if (!held.payload.is_integer()) {
+        if (empty_value(held.payload)) {
             cases = kernel::Proposition::disjunction(both(holding, answers(true)), std::move(cases));
             continue;
         }
-        const kernel::Term equal = kernel::Term::primitive(
-            kernel::PrimOp::Equal, held.payload.integer_type(),
-            {kernel::Term::project(type, projection, lhs), kernel::Term::project(type, projection, rhs)});
+        const kernel::Term equal = payload_equal(held.payload, kernel::Term::project(type, projection, lhs),
+                                                 kernel::Term::project(type, projection, rhs));
         cases = kernel::Proposition::disjunction(
             both(holding, both(kernel::predicate(equal, true), answers(true))),
             kernel::Proposition::disjunction(both(holding, both(kernel::predicate(equal, false), answers(false))),
@@ -333,7 +394,15 @@ std::optional<kernel::Proposition> payload_state(source::RepresentationKind kind
     return held_state(*held, type, std::move(value));
 }
 
-std::optional<kernel::Term> specified_value(const source::LibraryCall& library,
+std::optional<kernel::Term> fallback_guard(const source::LibraryCall& library, const kernel::Type& subject,
+                                           const kernel::Type& result, const kernel::Term& object) {
+    const auto state = sum_state(library.container, subject, library.projection);
+    if (library.operation != Op::ValueOr || !state || !result.is_float() || state->payload != result)
+        return std::nullopt;
+    return holds(*state, subject, object);
+}
+
+std::optional<kernel::Term> specified_value(const source::LibraryCall& library, const vir::Type& subject,
                                             const std::vector<kernel::Type>& parameters,
                                             const std::vector<kernel::Term>& arguments) {
     if (parameters.size() != 2 || arguments.size() != 2) {
@@ -344,40 +413,25 @@ std::optional<kernel::Term> specified_value(const source::LibraryCall& library,
         return kernel::Term::primitive(kernel::PrimOp::Select, of,
                                        {std::move(condition), std::move(then), std::move(other)});
     };
-    const auto equal = [](const kernel::IntType& of, kernel::Term lhs, kernel::Term rhs) {
-        return kernel::Term::primitive(kernel::PrimOp::Equal, of, {std::move(lhs), std::move(rhs)});
-    };
     if (library.operation == Op::SameValue) {
-        const auto payloads = compared_payloads(library.container, type);
-        if (!payloads.has_value() || !(parameters[0] == parameters[1])) {
+        if (!source::is_sum(library.container) || subject.representation.kind != library.container ||
+            parameters[0] != parameters[1]) {
             return std::nullopt;
         }
-        kernel::Term answer = kernel::Term::literal(kernel::kBoolean, 1);
-        for (const auto& [projection, held] : *payloads) {
-            if (held.payload.is_integer()) {
-                answer =
-                    choose(kernel::kBoolean, holds(held, type, arguments[0]),
-                           equal(held.payload.integer_type(), kernel::Term::project(type, projection, arguments[0]),
-                                 kernel::Term::project(type, projection, arguments[1])),
-                           std::move(answer));
-            }
-        }
-        return choose(kernel::kBoolean,
-                      equal(payloads->front().second.tag, kernel::Term::project(type, 0, arguments[0]),
-                            kernel::Term::project(type, 0, arguments[1])),
-                      std::move(answer), kernel::Term::literal(kernel::kBoolean, 0));
+        std::size_t remaining = kMaxComparisonNodes;
+        return composite_equal(subject, type, arguments[0], arguments[1], remaining);
     }
     const std::optional<SumState> held = sum_state(library.container, type, library.projection);
-    if (!held.has_value() || !held->payload.is_integer() || !(parameters[1] == held->payload)) {
+    if (!held.has_value() || !comparable_scalar(held->payload) || !(parameters[1] == held->payload)) {
         return std::nullopt;
     }
-    const kernel::IntType payload = held->payload.integer_type();
     kernel::Term kept = kernel::Term::project(type, library.projection, arguments[0]);
-    if (library.operation == Op::ValueOr) {
-        return choose(payload, holds(*held, type, arguments[0]), std::move(kept), arguments[1]);
+    if (library.operation == Op::ValueOr && held->payload.is_integer()) {
+        return choose(held->payload.integer_type(), holds(*held, type, arguments[0]), std::move(kept), arguments[1]);
     }
     if (library.operation == Op::HoldsValue) {
-        return choose(kernel::kBoolean, holds(*held, type, arguments[0]), equal(payload, std::move(kept), arguments[1]),
+        return choose(kernel::kBoolean, holds(*held, type, arguments[0]),
+                      payload_equal(held->payload, std::move(kept), arguments[1]),
                       kernel::Term::literal(kernel::kBoolean, 0));
     }
     return std::nullopt;
@@ -449,6 +503,19 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
         case Op::IsFinite:
         case Op::Magnitude:
             return refuse("it is no numeric function");
+        case Op::ComputeValue: {
+            std::vector<kernel::Term> arguments;
+            for (std::size_t index = 0; index < count; ++index) {
+                arguments.push_back(post.variable(index));
+            }
+            auto computed = computed_value(*call.library, summary.parameters, arguments, summary.result);
+            if (!computed || !summary.result.is_integer()) {
+                return refuse("the argument or result types do not match the library function");
+            }
+            summary.postcondition = SummaryTerms::compare(kernel::PrimOp::Equal, summary.result.integer_type(),
+                                                          post.variable(count), std::move(*computed));
+            break;
+        }
         // A sequence of a stated length: default (0), a list (its element
         // count), a count constructor, a string literal (its length up to the
         // first null character).
@@ -724,16 +791,16 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
             const std::uint32_t projection = call.library->projection;
             const std::optional<SumState> held =
                 count == 2 ? sum_state(call.library->container, summary.parameters[0], projection) : std::nullopt;
-            if (!held.has_value() || !held->payload.is_integer() || !(summary.parameters[1] == held->payload) ||
+            if (!held.has_value() || !comparable_scalar(held->payload) || !(summary.parameters[1] == held->payload) ||
                 !(summary.result == kernel::Type{kernel::kBoolean})) {
-                return refuse("a value is compared with an integer payload of its own type");
+                return refuse("a value is compared with a scalar payload of its own type");
             }
             const auto answers = [&](bool answer) {
                 return kernel::predicate(post.variable(count), answer);
             };
-            const kernel::Term equal = kernel::Term::primitive(
-                kernel::PrimOp::Equal, held->payload.integer_type(),
-                {kernel::Term::project(summary.parameters[0], projection, post.variable(0)), post.variable(1)});
+            const kernel::Term equal =
+                payload_equal(held->payload, kernel::Term::project(summary.parameters[0], projection, post.variable(0)),
+                              post.variable(1));
             const kernel::Term holding = holds(*held, summary.parameters[0], post.variable(0));
             summary.postcondition = kernel::Proposition::disjunction(
                 both(kernel::predicate(holding, true), both(kernel::predicate(equal, true), answers(true))),
@@ -746,8 +813,17 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
         case Op::SameValue: {
             const auto payloads =
                 count == 2 ? compared_payloads(call.library->container, summary.parameters[0]) : std::nullopt;
-            if (!payloads.has_value() || !same(0, 1) || !(summary.result == kernel::Type{kernel::kBoolean})) {
-                return refuse("two values of one type are compared, each payload an integer");
+            if (!same(0, 1) || !(summary.result == kernel::Type{kernel::kBoolean})) {
+                return refuse("comparison requires two values of the same type");
+            }
+            if (!payloads) {
+                auto equal = specified_value(*call.library, call.arguments.front().type, summary.parameters,
+                                             {post.variable(0), post.variable(1)});
+                if (!equal)
+                    return refuse("the payload comparisons are not modeled within the expansion limit");
+                summary.postcondition = SummaryTerms::compare(kernel::PrimOp::Equal, kernel::kBoolean,
+                                                              post.variable(count), std::move(*equal));
+                break;
             }
             summary.postcondition =
                 compared(*payloads, summary.parameters[0], post.variable(0), post.variable(1),

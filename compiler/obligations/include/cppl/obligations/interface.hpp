@@ -182,7 +182,10 @@ namespace cppl::obligations {
 // exception specification across units, checks possible self-assignment
 // and retains the capability source of a converted span (TUBOUND-004,
 // STDMODEL-016, STDMODEL-021).
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-18";
+// Version 19 states scalar and array library functions over their native
+// domains, uses IEEE equality for floating sum payloads, and tracks local
+// ownership and the libc++ release in the dependencies of a contract.
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-19";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).

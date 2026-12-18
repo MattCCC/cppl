@@ -190,6 +190,10 @@ kernel::Wide fold(BitOperation operation, kernel::Wide lhs, kernel::Wide rhs) {
 
 } // namespace
 
+Term unsigned_bit(const kernel::IntType& bits, const Term& value, std::uint16_t position) {
+    return bit(bits, value, position);
+}
+
 std::optional<kernel::Wide> constant_value(const Term& term) {
     const kernel::Context none;
     const auto normal = kernel::normalize(none, term);

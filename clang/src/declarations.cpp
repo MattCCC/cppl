@@ -15,6 +15,7 @@
 #include "refinements.hpp"
 #include "refused_constructs.hpp"
 #include "sequences.hpp"
+#include "smart_pointers.hpp"
 #include "statements.hpp"
 #include "static_storage.hpp"
 #include "types.hpp"
@@ -678,6 +679,11 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
     const auto canonical = clang_getCanonicalType(written);
     const bool reference = canonical.kind == CXType_LValueReference || canonical.kind == CXType_RValueReference;
     const CXType value_type = reference ? reference_value_type(written) : written;
+    if (!reference && smart_pointer_kind(canonical) != source::RepresentationKind::None) {
+        return lower_owner(declaration, locals, [&](const Locals& declaring) {
+            return lower_declaration(declared, index + 1, next, declaring, depth);
+        });
+    }
     // Resolve all destruction that C++ runs, including an implicit derived
     // destructor which has no cursor/body of its own. An unresolved plan is
     // not the empty plan: it cannot authorize a scoped value representation.

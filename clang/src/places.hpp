@@ -84,6 +84,15 @@ struct Local {
     Type type;
     std::optional<std::size_t> referent = std::nullopt;
     bool external = false; // may alias another reference parameter
+    // A local smart pointer records which allocation it observes, if any.
+    // An allocation is rooted at its factory expression and remains distinct
+    // from the handle that first owned it, even after a swap or move.
+    struct Owner {
+        CXCursor handle = clang_getNullCursor();
+        source::RepresentationKind family = source::RepresentationKind::None;
+        std::optional<std::size_t> allocation;
+    };
+    std::optional<Owner> owner;
     // Not a place: `index_value < extent`, owed of a place formed earlier by an
     // access whose capability states another extent (SPEC.md VERIFIED-038).
     bool bound_only = false;

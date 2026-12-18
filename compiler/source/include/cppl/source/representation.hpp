@@ -41,7 +41,52 @@ enum class RepresentationKind : std::uint8_t {
     IsNan,
     IsInf,
     IsFinite,
-    Magnitude
+    Magnitude,
+    CmpEqual,
+    CmpNotEqual,
+    CmpLess,
+    CmpLessEqual,
+    CmpGreater,
+    CmpGreaterEqual,
+    InRange,
+    IsLess,
+    IsLessEqual,
+    IsGreater,
+    IsGreaterEqual,
+    IsLessGreater,
+    IsUnordered,
+    Count,
+    Equal,
+    IsSorted,
+    LexicographicalCompare,
+    UniquePtr,
+    SharedPtr,
+    WeakPtr,
+    // The specification of the public interface assumes the selected
+    // implementation conforms. This assumption travels with each claim.
+    Libcxx16,
+    Libcxx17,
+    Libcxx18,
+    Libcxx19,
+    Libcxx20,
+    Libcxx21,
+    Libcxx22,
+    HasSingleBit,
+    BitWidth,
+    BitFloor,
+    Popcount,
+    CountlZero,
+    CountlOne,
+    CountrZero,
+    CountrOne,
+    RangesCount,
+    RangesEqual,
+    RangesIsSorted,
+    RangesLexicographicalCompare,
+    RangesContains,
+    RangesStartsWith,
+    RangesEndsWith,
+    PrefixEqual,
 };
 
 // Whether a representation is one of the modeled standard sequences whose
@@ -71,13 +116,54 @@ constexpr bool has_fields(RepresentationKind kind) {
     return kind == RepresentationKind::Record || is_product(kind);
 }
 
-// Whether a model is of a library function of scalar values alone, which reads
-// and writes no storage: what it returns is all its summary states.
+// Each algorithm expands once per element into an ordinary core term.
+inline constexpr std::uint32_t kMaxAlgorithmExtent = 64;
+
+// An iterator and a range overload have separate trust identities, but
+// their statements over two complete arrays are identical.
+constexpr RepresentationKind array_operation(RepresentationKind kind) {
+    using K = RepresentationKind;
+    switch (kind) {
+        case K::RangesCount:
+            return K::Count;
+        case K::RangesEqual:
+            return K::Equal;
+        case K::RangesIsSorted:
+            return K::IsSorted;
+        case K::RangesLexicographicalCompare:
+            return K::LexicographicalCompare;
+        default:
+            return kind;
+    }
+}
+
+constexpr bool is_array_algorithm(RepresentationKind kind) {
+    using K = RepresentationKind;
+    const auto op = array_operation(kind);
+    return op == K::Count || op == K::Equal || op == K::IsSorted || op == K::LexicographicalCompare ||
+           op == K::RangesContains || op == K::RangesStartsWith || op == K::RangesEndsWith || op == K::PrefixEqual;
+}
+
+constexpr bool is_bit_query(RepresentationKind kind) {
+    using K = RepresentationKind;
+    return kind == K::HasSingleBit || kind == K::BitWidth || kind == K::BitFloor || kind == K::Popcount ||
+           kind == K::CountlZero || kind == K::CountlOne || kind == K::CountrZero || kind == K::CountrOne;
+}
+
+constexpr bool is_computed_function(RepresentationKind kind) {
+    using K = RepresentationKind;
+    return is_array_algorithm(kind) || is_bit_query(kind) || kind == K::CmpEqual || kind == K::CmpNotEqual ||
+           kind == K::CmpLess || kind == K::CmpLessEqual || kind == K::CmpGreater || kind == K::CmpGreaterEqual ||
+           kind == K::InRange || kind == K::IsLess || kind == K::IsLessEqual || kind == K::IsGreater ||
+           kind == K::IsGreaterEqual || kind == K::IsLessGreater || kind == K::IsUnordered;
+}
+
+// All inputs are values. There is no write through any argument.
 constexpr bool is_value_function(RepresentationKind kind) {
     return kind == RepresentationKind::Clamp || kind == RepresentationKind::Min || kind == RepresentationKind::Max ||
            kind == RepresentationKind::Midpoint || kind == RepresentationKind::IsNan ||
            kind == RepresentationKind::IsInf || kind == RepresentationKind::IsFinite ||
-           kind == RepresentationKind::Magnitude;
+           kind == RepresentationKind::Magnitude || is_computed_function(kind);
 }
 
 // An operation of a modeled standard sequence that changes or constructs its
@@ -118,6 +204,7 @@ enum class LibraryOperation : std::uint8_t {
     IsInf,
     IsFinite,
     Magnitude, // a number without its sign, owing that the type holds it
+    ComputeValue,
 };
 
 constexpr std::string_view describe(LibraryOperation operation) {
@@ -176,6 +263,8 @@ constexpr std::string_view describe(LibraryOperation operation) {
             return "isfinite";
         case LibraryOperation::Magnitude:
             return "abs";
+        case LibraryOperation::ComputeValue:
+            return "compute";
     }
     return "operation";
 }
@@ -217,6 +306,92 @@ constexpr std::string_view describe_model(RepresentationKind kind) {
             return "std::isfinite";
         case RepresentationKind::Magnitude:
             return "std::abs";
+        case RepresentationKind::CmpEqual:
+            return "std::cmp_equal";
+        case RepresentationKind::CmpNotEqual:
+            return "std::cmp_not_equal";
+        case RepresentationKind::CmpLess:
+            return "std::cmp_less";
+        case RepresentationKind::CmpLessEqual:
+            return "std::cmp_less_equal";
+        case RepresentationKind::CmpGreater:
+            return "std::cmp_greater";
+        case RepresentationKind::CmpGreaterEqual:
+            return "std::cmp_greater_equal";
+        case RepresentationKind::InRange:
+            return "std::in_range";
+        case RepresentationKind::IsLess:
+            return "std::isless";
+        case RepresentationKind::IsLessEqual:
+            return "std::islessequal";
+        case RepresentationKind::IsGreater:
+            return "std::isgreater";
+        case RepresentationKind::IsGreaterEqual:
+            return "std::isgreaterequal";
+        case RepresentationKind::IsLessGreater:
+            return "std::islessgreater";
+        case RepresentationKind::IsUnordered:
+            return "std::isunordered";
+        case RepresentationKind::Count:
+            return "std::count";
+        case RepresentationKind::Equal:
+            return "std::equal";
+        case RepresentationKind::IsSorted:
+            return "std::is_sorted";
+        case RepresentationKind::LexicographicalCompare:
+            return "std::lexicographical_compare";
+        case RepresentationKind::UniquePtr:
+            return "std::unique_ptr";
+        case RepresentationKind::SharedPtr:
+            return "std::shared_ptr";
+        case RepresentationKind::WeakPtr:
+            return "std::weak_ptr";
+        case RepresentationKind::Libcxx16:
+            return "libc++ 16 (ABI 1)";
+        case RepresentationKind::Libcxx17:
+            return "libc++ 17 (ABI 1)";
+        case RepresentationKind::Libcxx18:
+            return "libc++ 18 (ABI 1)";
+        case RepresentationKind::Libcxx19:
+            return "libc++ 19 (ABI 1)";
+        case RepresentationKind::Libcxx20:
+            return "libc++ 20 (ABI 1)";
+        case RepresentationKind::Libcxx21:
+            return "libc++ 21 (ABI 1)";
+        case RepresentationKind::Libcxx22:
+            return "libc++ 22 (ABI 1)";
+        case RepresentationKind::HasSingleBit:
+            return "std::has_single_bit";
+        case RepresentationKind::BitWidth:
+            return "std::bit_width";
+        case RepresentationKind::BitFloor:
+            return "std::bit_floor";
+        case RepresentationKind::Popcount:
+            return "std::popcount";
+        case RepresentationKind::CountlZero:
+            return "std::countl_zero";
+        case RepresentationKind::CountlOne:
+            return "std::countl_one";
+        case RepresentationKind::CountrZero:
+            return "std::countr_zero";
+        case RepresentationKind::CountrOne:
+            return "std::countr_one";
+        case RepresentationKind::RangesCount:
+            return "std::ranges::count";
+        case RepresentationKind::RangesEqual:
+            return "std::ranges::equal";
+        case RepresentationKind::RangesIsSorted:
+            return "std::ranges::is_sorted";
+        case RepresentationKind::RangesLexicographicalCompare:
+            return "std::ranges::lexicographical_compare";
+        case RepresentationKind::RangesContains:
+            return "std::ranges::contains";
+        case RepresentationKind::RangesStartsWith:
+            return "std::ranges::starts_with";
+        case RepresentationKind::RangesEndsWith:
+            return "std::ranges::ends_with";
+        case RepresentationKind::PrefixEqual:
+            return "std::equal (three iterators)";
         case RepresentationKind::None:
         case RepresentationKind::ScopedEnum:
         case RepresentationKind::Pointer:

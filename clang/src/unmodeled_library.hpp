@@ -11,6 +11,7 @@ namespace cppl::clangbridge::detail {
 // Why the body `body` of a verified function is refused, when it uses a
 // standard library facility this implementation has no model of: the first such
 // use in source order, outside the unsafe blocks marked with `prefix`.
-std::optional<std::string> unmodeled_library_use(CXCursor body, const std::string& prefix);
+std::optional<std::string> unmodeled_library_use(CXCursor body, const std::string& prefix,
+                                                 bool* closed_owners = nullptr);
 
 } // namespace cppl::clangbridge::detail

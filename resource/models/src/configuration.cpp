@@ -83,6 +83,18 @@ std::optional<std::uint32_t> libcxx_major(std::optional<std::uint32_t> version) 
 
 } // namespace
 
+std::expected<std::uint32_t, std::string> libcxx_release(const LibraryMacros& macros) {
+    if (!macros.libcpp_version || macros.glibcxx_release || macros.msvc_stl_version)
+        return std::unexpected("the headers do not identify libc++ unambiguously (SPEC.md STDOBL-044)");
+    if (macros.libcpp_abi_version != std::optional<std::string>("1")) {
+        return std::unexpected("the library models are bound to libc++'s stable ABI, version 1, and the unit's "
+                               "headers define _LIBCPP_ABI_VERSION " +
+                               shown(macros.libcpp_abi_version) + " (SPEC.md STDOBL-044)");
+    }
+    return bounded_release(LibraryFamily::Libcxx, libcxx_major(decimal(*macros.libcpp_version)), "_LIBCPP_VERSION",
+                           *macros.libcpp_version);
+}
+
 std::expected<Configuration, std::string> read_configuration(const LibraryMacros& macros) {
     const std::expected<Standard, std::string> standard = standard_of(macros.cplusplus);
     if (!standard.has_value()) {
@@ -120,15 +132,8 @@ std::expected<Configuration, std::string> read_configuration(const LibraryMacros
         return configuration;
     }
     if (llvm) {
-        if (macros.libcpp_abi_version != std::optional<std::string>("1")) {
-            return std::unexpected("the library models are bound to libc++'s stable ABI, version 1, and the unit's "
-                                   "headers define _LIBCPP_ABI_VERSION " +
-                                   shown(macros.libcpp_abi_version) + " (SPEC.md STDOBL-044)");
-        }
         configuration.family = LibraryFamily::Libcxx;
-        const std::expected<std::uint32_t, std::string> release =
-            bounded_release(configuration.family, libcxx_major(decimal(*macros.libcpp_version)), "_LIBCPP_VERSION",
-                            *macros.libcpp_version);
+        const auto release = libcxx_release(macros);
         if (!release.has_value()) {
             return std::unexpected(release.error());
         }
