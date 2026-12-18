@@ -24,20 +24,20 @@ Qed.
 Lemma no_limits_object : forall c fs, c <> C_CoreLimits ->
   Forall (fun kv => no_limits (snd kv)) fs -> no_limits (VObj c fs).
 Proof.
-  intros c fs N F [|[f| | | | | |] p] L; try discriminate.
+  intros c fs N F [|[f| | | | | | |] p] L; try discriminate.
   - unfold enc_limits. cbn [path_get]. congruence.
   - cbn [path_get step_get]. destruct (field_get f fs) as [v|] eqn:H; [exact (no_limits_fields fs F f v H p L)|discriminate].
 Qed.
 Lemma no_limits_vector : forall A (enc : A -> value) t xs,
   Forall (fun x => no_limits (enc x)) xs -> no_limits (VVec t (map enc xs)).
 Proof.
-  intros A enc t xs F [|[| |i| | | |] p] L; try discriminate.
+  intros A enc t xs F [|[| |i| | | | |] p] L; try discriminate.
   cbn [path_get step_get]. rewrite nth_error_map. destruct (nth_error xs i) as [x|] eqn:E; [|discriminate].
   rewrite Forall_forall in F. exact (F x (nth_error_In _ _ E) p L).
 Qed.
 Lemma no_limits_alt : forall i x, no_limits x -> no_limits (VAlt i x).
 Proof.
-  intros i x X [|[|j| | | | |] p] L; try discriminate.
+  intros i x X [|[|j| | | | | |] p] L; try discriminate.
   cbn [path_get step_get]. destruct (Nat.eqb j i); [apply X|discriminate].
 Qed.
 Lemma no_limits_box : forall v, no_limits v -> no_limits (VUniq (Some v)).
@@ -45,7 +45,7 @@ Proof. intros v H [|[] p] L; try discriminate. exact (H p L). Qed.
 
 Lemma no_limits_list : forall t xs, Forall no_limits xs -> no_limits (VVec t xs).
 Proof.
-  intros t xs F [|[| |i| | | |] p] L; try discriminate.
+  intros t xs F [|[| |i| | | | |] p] L; try discriminate.
   cbn [path_get step_get]. destruct (nth_error xs i) as [x|] eqn:E; [|discriminate].
   rewrite Forall_forall in F. exact (F x (nth_error_In _ _ E) p L).
 Qed.

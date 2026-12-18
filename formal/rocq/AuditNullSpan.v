@@ -1,7 +1,7 @@
-From CppL Require NativeKernelFrameBufferViews NativeKernelLinearSystemMain NativeKernelFactLifetime NativeKernelViewCases.
+From CppL Require NativeCxxSpanPlaces NativeKernelFrameBufferViews NativeKernelLinearSystemMain NativeKernelFactLifetime NativeKernelViewCases.
 
 Print Assumptions NativeKernelFrameBufferViews.null_range.
-Print Assumptions NativeKernelLinearSystemMain.backed_span_places.
+Print Assumptions NativeCxxSpanPlaces.backed_span_places.
 Print Assumptions NativeKernelLinearSystemMain.origin_below.
 Print Assumptions NativeKernelFactLifetime.span_argument_at.
 Print Assumptions NativeKernelViewCases.empty_without_root.
