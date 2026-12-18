@@ -50,15 +50,67 @@ Local Open Scope exec_scope.
 #[local] Arguments hmethod : simpl never.
 
 (* append(value): construct at the end, growing to exactly size_ + 1 first when full. *)
-Theorem frame_append_spec : forall refuse t width M n a data xs cap r x M1,
+(* A copied element can request its own storage after the array has
+   been allocated. A move consumes only its source. *)
+Definition into_result (E : platform) n r x : option exception_kind :=
+  match r with
+  | RLoc _ =>
+      match copying x with
+      | CopyOk => if owns_storage x then serve E n 0 (copy_needs x) else None
+      | CopyEmptyBox =>
+          match serve E n 0 (copy_needs x) with
+          | Some e => Some e
+          | None => Some InvalidBoxFailure
+          end
+      | CopyMoved => None
+      end
+  | _ => None
+  end.
+
+Lemma wp_into_recorded : forall E layout t r x M M1 (Q : state -> value -> Prop) (X : state -> exception_kind -> Prop) n,
+  taken r x M M1 -> settled layout t x ->
+  (forall m, n <= m <= S n -> into_result E n r x = None -> Q (State M1 m) x) ->
+  (forall m e, n <= m <= S n -> throws r x e -> into_result E n r x = Some e -> X (State M m) e) ->
+  wp (into E layout t r) Q X (State M n).
+Proof.
+  intros E layout t [v|q|q] x M M1 Q X n T Sx HQ HX; cbn [taken] in T; [contradiction | |].
+  - destruct T as [F [C ->]]. rewrite into_plain by exact (proj1 Sx). apply wp_chain.
+    unfold obtain. apply wp_chain. eapply wp_load; [exact F | exact (proj1 (proj1 (proj2 Sx)))|].
+    unfold copy, into_result in *. destruct (copying x) eqn:Cx; [| |contradiction].
+    + destruct (owns_storage x).
+      * apply wp_chain. apply wp_acquire_exact.
+        -- intros R. apply wp_ret. rewrite initialize_settled by exact Sx. apply wp_ret, HQ; [lia|exact R].
+        -- intros e R. apply HX; [lia|left; exact (serve_kind _ _ _ _ _ R)|exact R].
+      * apply wp_ret. rewrite initialize_settled by exact Sx. apply wp_ret, HQ; [lia|reflexivity].
+    + apply wp_chain. apply wp_acquire_exact.
+      * intros R. apply wp_raise, HX; [lia | right; auto|rewrite R; reflexivity].
+      * intros e R. apply HX; [lia |left; exact (serve_kind _ _ _ _ _ R)|rewrite R; reflexivity].
+  - destruct T as [F A]. eapply wp_into_move; [exact F|exact Sx|]. destruct (is_scalar x).
+    + subst. apply HQ; [lia|reflexivity].
+    + exists M1. split; [exact A|]. apply HQ; [lia|reflexivity].
+Qed.
+
+Definition append_result (E : platform) t width cap k r x out : Prop :=
+  exists a, reserve_result E t width cap k a /\
+  match a with
+  | Some e => out = Some e
+  | None => exists j, into_result E j r x = out
+  end.
+
+Local Ltac no_growth Res :=
+  exists None; split; [unfold reserve_result; rewrite (proj2 (Z.leb_le _ _)) by lia; reflexivity | eexists; exact Res].
+Local Ltac full :=
+  unfold reserve_result; rewrite (proj2 (Z.leb_gt _ _)) by lia.
+
+Theorem frame_append_recorded : forall refuse t width M n a data xs cap r x M1,
   sizeof_ok width -> holds t width M a data xs cap -> below n M ->
   taken r x M M1 -> settled kernel_layout t x -> keeps r a data ->
   wp (frame_run refuse t width fb_append [RLoc (at_cell a); r])
-     (fun s v => v = RVal VUnit /\ n <= next s /\
+     (fun s v => append_result refuse t width cap (S (List.length xs)) r x None /\ v = RVal VUnit /\ n <= next s /\
         (List.length xs < cap /\ memory s = stored t M1 a data (xs ++ [x]) cap \/
          List.length xs = cap /\ (Z.of_nat (S (List.length xs)) <= max_frame width)%Z /\
          exists b', n <= b' < next s /\ memory s = grown t M1 a data b' (xs ++ [x])))
-     (fun s e => n <= next s /\ memory s = M /\ throws r x e) (State M n).
+     (fun s e => append_result refuse t width cap (S (List.length xs)) r x (Some e) /\ n <= next s /\ memory s = M /\ throws r x e) (State M n).
 Proof.
   intros refuse t width M n a data xs cap r x M1 W H B T Sx K.
   destruct (holds_word _ _ _ _ _ _ _ W H) as [W1 [W2 [W3 W4]]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
@@ -79,13 +131,13 @@ Proof.
     replace (Z.to_nat (Z.of_nat 0 + Z.of_nat (List.length xs))) with (List.length xs) by lia; go;
     rewrite (slots_vacant t xs cap) in Lb by lia;
     eapply wp_construct_slot; [look; reflexivity | len |];
-    (eapply wp_into_taken; [exact T | exact Sx | intros m Hm' | intros m e Hm' Ht]);
+    (eapply wp_into_recorded; [exact T | exact Sx | intros m Hm' Res | intros m e Hm' Ht Res]);
     [ do 3 eexists; split; [cbn [memory]; rewrite LB by reflexivity; exact Lb |];
       split; [apply nth_error_app_at |]; split; [apply list_set_app |]; cbn [memory next]; go;
       eapply wp_increment_put; [look; reflexivity | reflexivity | exact W4 | reflexivity |]; go;
-      cbn; split; [reflexivity |]; split; [lia |]; left; split; [lia |];
+      cbn; split; [no_growth Res|]; split; [reflexivity |]; split; [lia |]; left; split; [lia |];
       unfold stored; rewrite (put_swap a b) by auto; rewrite slots_snoc, length_app, Nat.add_1_r; reflexivity
-    | cbn; split; [lia |]; split; [reflexivity | exact Ht] ]).
+    | cbn; split; [no_growth Res|]; split; [lia |]; split; [reflexivity | exact Ht] ]).
   (* Full: check max_size, allocate size_ + 1, construct the new element, then relocate. *)
   all: assert (Ec : List.length xs = cap) by lia.
   all: member_call; cbn.
@@ -93,29 +145,31 @@ Proof.
   all: intros [M2 n2] v [Hm2 [Hn2 ->]]; cbn in Hm2, Hn2; subst M2; go.
   all: eapply wp_compare_ints; [reflexivity | apply in_kind_size; exact W3 | apply in_range; cbn; lia | reflexivity |]; cbn; go.
   all: destruct (Z.eqb_spec (Z.of_nat (List.length xs)) (max_frame width)) as [Eq|Ne]; cbn; go.
-  1, 3: (cbn; split; [lia|]; split; [reflexivity|]; cbn; first [reflexivity | left; reflexivity]).
+  1, 3: (cbn; split; [exists (Some (ArrayLengthFailure None)); split; [full; unfold slots_result; rewrite (proj2 (Z.ltb_lt _ _)) by lia; reflexivity | reflexivity] |]; split; [lia|]; split; [reflexivity|]; cbn; first [reflexivity | left; reflexivity]).
   all: eapply wp_arith_ints; [eapply arith_exact; [reflexivity | apply in_kind_size; exact W3 | apply in_range; cbn; lia
     | reflexivity | replace (Z.of_nat (List.length xs) + 1)%Z with (Z.of_nat (S (List.length xs))) by lia;
       apply in_kind_size; exact W4 | discriminate] | exact I |].
   all: cbv beta; go.
   all: eapply (wp_hinto_size_gives _ _ _ (S (List.length xs))); [cbn [gives]; unfold VSize; f_equal; lia | exact W4 |]; go.
   all: member_call; cbn.
-  all: (eapply wp_mono; [exact (frame_allocate_spec refuse t width ((n2, Cell 0 (VSize (S (List.length xs)))) :: M) (S n2) a
+  all: (eapply wp_mono; [exact (frame_allocate_recorded refuse t width ((n2, Cell 0 (VSize (S (List.length xs)))) :: M) (S n2) a
           (RLoc (at_cell n2)) (S (List.length xs)) W ltac:(apply below_cons; [eapply below_later; [exact B | lia] | lia])
           ltac:(lia) ltac:(cbn; apply fetch_top) W4) | |
-        intros [M3 n3] e [Hm3 [Hn3 Ae]]; cbn in Hm3, Hn3; subst M3; cbn;
-        split; [reflexivity|]; split; [lia|]; split; [reflexivity|]; cbn; auto]).
-  all: intros [M3 n3] v [Mk [Hn3 [b' [Hb1 [Hb2 [Hm3 ->]]]]]]; cbn in Hn3, Hb1, Hb2, Hm3; subst M3; go.
+        intros [M3 n3] e [A [Hm3 [Hn3 Ae]]]; cbn in Hm3, Hn3; subst M3; cbn;
+        split; [reflexivity|]; split; [exists (Some e); split; [full; exact A | reflexivity]|];
+        split; [lia|]; split; [reflexivity|]; cbn; auto]).
+  all: intros [M3 n3] v [A [Mk [Hn3 [b' [Hb1 [Hb2 [Hm3 ->]]]]]]]; cbn in Hn3, Hb1, Hb2, Hm3; subst M3; go.
   all: eapply wp_offset; [look; reflexivity | len |].
   all: replace (Z.to_nat (Z.of_nat 0 + Z.of_nat (List.length xs))) with (List.length xs) by lia; go.
   all: eapply wp_construct_slot; [look; reflexivity | len |].
-  all: (eapply wp_into_taken; [eapply (taken_frame _ _ _ _ [_; _] [_]); [exact T | apply lookup_pair_none; cbn [source] in *; lia]
-        | exact Sx | intros m Hm' | intros m e Hm' Ht]).
+  all: (eapply wp_into_recorded; [eapply (taken_frame _ _ _ _ [_; _] [_]); [exact T | apply lookup_pair_none; cbn [source] in *; lia]
+        | exact Sx | intros m Hm' Res | intros m e Hm' Ht Res]).
   (* The element throws: the fresh storage is given back and the buffer is as it was. *)
   2, 4: (cbn; go; eapply (wp_deallocate_drop _ b' 0 t (S (List.length xs))); [look; reflexivity |];
          rewrite drop_cons_ne by lia; rewrite drop_cons_ne by lia;
          rewrite drop_app_new by (eapply lookup_none_below; [exact B | lia]); go;
-         cbn; split; [reflexivity|]; split; [reflexivity|]; split; [lia|]; split; [reflexivity | exact Ht]).
+         cbn; split; [reflexivity|]; split; [reflexivity|]; split; [exists None; split; [full; exact A | eexists; exact Res]|];
+         split; [lia|]; split; [reflexivity | exact Ht]).
   all: do 3 eexists; split; [cbn [memory app]; look; reflexivity |].
   all: split; [apply nth_error_repeat_snoc |]; split; [apply list_set_repeat_snoc |].
   all: cbn [memory next app]; rewrite put_cons_ne by lia; rewrite put_cons_ne by lia;
@@ -144,7 +198,7 @@ Proof.
   all: eapply wp_increment_put; [look; reflexivity | reflexivity | exact W4 | reflexivity |].
   all: norm; go.
   all: split; [reflexivity|]; split; [reflexivity|]; go.
-  all: split; [reflexivity|]; split; [lia|]; right; split; [lia|]; split; [exact Mk|];
+  all: split; [exists None; split; [full; exact A | eexists; exact Res]|]; split; [reflexivity|]; split; [lia|]; right; split; [lia|]; split; [exact Mk|];
        exists b'; split; [lia|].
   all: unfold grown; rewrite length_app; cbn [List.length]; rewrite Nat.add_1_r.
   all: lazymatch goal with
@@ -154,4 +208,19 @@ Proof.
            exact (relocated_memory M1 a (Some b) b' _ _ _ _ La1 (lookup_none_below n M1 b' B1 ltac:(lia)) ltac:(lia) D)
        | _ => exact (relocated_memory M1 a None b' _ _ _ _ La1 (lookup_none_below n M1 b' B1 ltac:(lia)) ltac:(lia) I)
        end.
+Qed.
+
+Theorem frame_append_spec : forall refuse t width M n a data xs cap r x M1,
+  sizeof_ok width -> holds t width M a data xs cap -> below n M ->
+  taken r x M M1 -> settled kernel_layout t x -> keeps r a data ->
+  wp (frame_run refuse t width fb_append [RLoc (at_cell a); r])
+     (fun s v => v = RVal VUnit /\ n <= next s /\
+        (List.length xs < cap /\ memory s = stored t M1 a data (xs ++ [x]) cap \/
+         List.length xs = cap /\ (Z.of_nat (S (List.length xs)) <= max_frame width)%Z /\
+         exists b', n <= b' < next s /\ memory s = grown t M1 a data b' (xs ++ [x])))
+     (fun s e => n <= next s /\ memory s = M /\ throws r x e) (State M n).
+Proof.
+  intros E t width M n a data xs cap r x M1 W H B T Sx K.
+  eapply wp_mono; [exact (frame_append_recorded E t width M n a data xs cap r x M1 W H B T Sx K)| |];
+    intros s v [_ P]; exact P.
 Qed.
