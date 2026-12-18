@@ -1774,6 +1774,25 @@ factory body. An arithmetic expression must return normally for its
 value to be reused. `validator_return` applies this result to every
 direct multi-argument call to `validate_proposition` in the inventory.
 
+The arithmetic tables allow a different conclusion when reordering
+can change which storage request fails. `row_values` establishes each
+operand's result at every later counter. The same derivation shows it
+is safe to start that operand first. A successful evaluation supplies
+the result at its source position, while a storage failure prevents
+the continuation from running.
+
+`NativeKernelRowOrder.v`, `NativeKernelConversionOrder.v` and
+`NativeKernelIntTableOrder.v` abstract the operand groups of
+`float_row_at`, `float_row_from` and `int_row`. Each recovers the
+captured body by conversion. A selection can reorder unsequenced
+groups, including nested groups. Braced initializers retain their
+order. `original_dispatch` checks the connection from `float_row`
+to the two floating builders. `float_order_sound` and `int_order_sound`
+prove that a return supplies exactly the optional row of the model,
+including absence, and that any proposition supplied holds in every
+interpretation. The proofs cover unsupported indices and type lists
+and preserve the caller's store on return and storage failure.
+
 Three recursive calls to `check_under` construct a proposition while
 evaluating their arguments. They use `induction_base`, `induction_step`
 and `existential_premise`. The construction can allocate or fail during
