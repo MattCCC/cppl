@@ -8,6 +8,10 @@ spec=${CPPL_SPEC_RULES:-build/dev/bin/cppl-spec-rules}
 mode=${1:-help}
 shift || :
 case $mode in
+    rocq)
+        query=()
+        while (($#)) && [[ $1 != --budget ]]; do query+=("$1"); shift; done
+        ((${#query[@]})) || { echo 'Missing Rocq query' >&2; exit 2; } ;;
     changed) name='' ;;
     feature|symbol|tests|implementation|trust|status) name=${1:?missing topic}; shift ;;
     *) echo 'cppl-context feature|symbol|implementation|tests|status|trust TOPIC or changed [--rules|--tests|--review] [--budget BYTES]' >&2; exit 2 ;;
@@ -75,6 +79,7 @@ detail() {
 
 generate() {
     case $mode in
+        rocq) bash scripts/rocq-context.sh "${query[@]}" ;;
         changed)
             git diff --name-only --no-renames HEAD -- >"$work/paths"
             git ls-files --others --exclude-standard >>"$work/paths"
