@@ -1,0 +1,70 @@
+From CppL Require NativeKernelFrameBufferViews.
+Print Assumptions NativeKernelFrameBufferViews.range_at.
+Print Assumptions NativeKernelFrameBufferViews.prefix_range.
+Print Assumptions NativeKernelFrameBufferViews.source_range.
+Print Assumptions NativeKernelFrameBufferViews.checker_range.
+Print Assumptions NativeKernelFrameBufferViews.matching_views.
+From CppL Require NativeKernelViewCases.
+Print Assumptions NativeKernelViewCases.past_span.
+Print Assumptions NativeKernelViewCases.expired_range.
+Print Assumptions NativeKernelViewCases.retired_array.
+Print Assumptions NativeKernelViewCases.spare_slot_is_hidden.
+From CppL Require NativeKernelFactObjects.
+Print Assumptions NativeKernelFactObjects.facts_range.
+Print Assumptions NativeKernelFactObjects.read_fact.
+Print Assumptions NativeKernelFactObjects.copyable_fact.
+Print Assumptions NativeKernelFactObjects.singleton_buffer.
+Print Assumptions NativeKernelFactObjects.keep_proof.
+Print Assumptions NativeKernelFactObjects.next_collection.
+From CppL Require NativeKernelFactActions.
+Print Assumptions NativeKernelFactActions.action_bound.
+Print Assumptions NativeKernelFactActions.reserve_collection.
+Print Assumptions NativeKernelFactActions.copy_collection.
+Print Assumptions NativeKernelFactActions.fact_step.
+From CppL Require NativeKernelFactSequence.
+Print Assumptions NativeKernelFactSequence.remaining_facts.
+Print Assumptions NativeKernelFactSequence.collection_path.
+Print Assumptions NativeKernelFactSequence.fact_bounds.
+From CppL Require NativeKernelFactHistory.
+Print Assumptions NativeKernelFactHistory.after_failed_copy.
+Print Assumptions NativeKernelFactHistory.fact_history.
+From CppL Require NativeKernelFactRange.
+Print Assumptions NativeKernelFactRange.indexed_rows.
+Print Assumptions NativeKernelFactRange.range_projection.
+Print Assumptions NativeKernelFactRange.checker_projection.
+Print Assumptions NativeKernelFactRange.gather_history.
+From CppL Require NativeKernelFactReplay.
+Print Assumptions NativeKernelFactReplay.collected_views.
+Print Assumptions NativeKernelFactReplay.replay_gather.
+Print Assumptions NativeKernelFactReplay.begin_gather.
+Print Assumptions NativeKernelFactReplay.gather_facts.
+From CppL Require NativeKernelLinearSystemMain.
+Print Assumptions NativeKernelLinearSystemMain.fact_argument_extends.
+Print Assumptions NativeKernelLinearSystemMain.pure_declare_facts.
+Print Assumptions NativeKernelLinearSystemMain.wp_fact_each.
+Print Assumptions NativeKernelLinearSystemMain.pure_fact_params.
+Print Assumptions NativeKernelLinearSystemMain.arithmetic_system_ranges.
+From CppL Require NativeKernelFactEvidence.
+Print Assumptions NativeKernelFactEvidence.checked_rows.
+Print Assumptions NativeKernelFactEvidence.checked_linear.
+Print Assumptions NativeKernelFactEvidence.rows_fit.
+Print Assumptions NativeKernelFactEvidence.decoded_rows.
+Print Assumptions NativeKernelFactEvidence.read_certificate.
+From CppL Require NativeKernelFactSystem.
+Print Assumptions NativeKernelFactSystem.run_fact_system.
+From CppL Require NativeKernelFactLifetime.
+Print Assumptions NativeKernelFactLifetime.release_facts.
+Print Assumptions NativeKernelFactLifetime.source_span_input.
+From CppL Require NativeKernelFactConsumption.
+Print Assumptions NativeKernelFactConsumption.live_consumers.
+From CppL Require NativeKernelFactProjection.
+Print Assumptions NativeKernelFactProjection.checked_projection.
+From CppL Require NativeKernelFactCases.
+Print Assumptions NativeKernelFactCases.pair_fits.
+Print Assumptions NativeKernelFactCases.pair_reservation.
+Print Assumptions NativeKernelFactCases.pair_copy.
+Print Assumptions NativeKernelFactCases.pair_gather.
+Print Assumptions NativeKernelFactCases.both_facts_visible.
+Print Assumptions NativeKernelFactCases.second_copy_denied.
+Print Assumptions NativeKernelFactCases.missing_fact.
+Print Assumptions NativeKernelFactCases.empty_input_range.
