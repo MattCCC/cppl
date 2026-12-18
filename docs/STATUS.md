@@ -366,9 +366,9 @@ greatest products of the bounds, the four McCormick inequalities relate it to
 its factors, a square of either sign is not negative, and a common factor that
 is not negative keeps the order of the other two. A signed product is shown
 representable where each operand's proven range lies in a type narrow enough
-that the kernel decides the product fits from the types alone. Without such
-bounds, a signed product is decided only where the types the operands were
-widened from bound it: two values promoted from 8- or 16-bit types, except two
+that the kernel decides the product fits from the types alone. A quotient
+guard can also establish representability where neither type alone suffices.
+Examples of widening include two values promoted from 8- or 16-bit types, except two
 `unsigned short` values, or two `int` values each converted to `long long`
 before they are multiplied (`fixtures/integration/ledger.cpp`,
 `Ledger::line_amount`; `fixtures/nonlinear_arithmetic.cpp`). Shifts, bitwise
@@ -3319,7 +3319,7 @@ The exact formal memory calculus is not yet frozen.
 | Order reasoning (linear)         | `IMPLEMENTED` |
 | Signed `+` `-` `*` and unary `-` | `IMPLEMENTED` |
 | Division, remainder              | `IMPLEMENTED` |
-| Integral conversions             | `PARTIAL`     |
+| Integral conversions             | `IMPLEMENTED` |
 | Shifts, bitwise operators        | `IMPLEMENTED` |
 | Checked arithmetic               | `PARTIAL`     |
 | Checked arithmetic builtins      | `IMPLEMENTED` |
@@ -3393,6 +3393,19 @@ corner overflow. The tests cover the corresponding 64-bit bounds and
 reject each stronger claim at a reachable corner (ARITH-006,
 `unit_nonlinear_arithmetic_test`, `e2e_nonlinear_arithmetic`,
 `negative_nonlinear_arithmetic`). Proof search remains bounded.
+
+Integral conversions use the types Clang resolved (ARITH-008).
+An unsigned target receives the residue. A signed target requires a
+proof that the value fits, including in C++20 and C++23. For example,
+given unsigned operands, `stride > 0` and `count <= INT_MAX / stride`,
+the checker can establish that `count * stride` fits in `int`. On each
+divisor interval the search compares the product with the quotient
+times the divisor, then reconstructs the original bound. Tests cover
+explicit casts, initialization, assignment and return, round trips
+and a guard allowing one value too many for each of four signed widths
+(`unit_definedness_arithmetic_test`, `unit_nonlinear_arithmetic_test`,
+`e2e_unsigned_quotients`, `negative_unsigned_quotients`,
+`e2e_signed_arithmetic`, `negative_signed_arithmetic`).
 
 A compound assignment, `++` and `--` of any modeled integer type, `bool`, every character
 type, an enumeration whose promotion Clang gives and a narrow bit-field included,

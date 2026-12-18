@@ -25,6 +25,9 @@ for standard in c++17 c++20 c++23; do
     done
     grep -Eq "error .*'least_over_minus_one'.*overflow" "$log" || fail "missing division overflow check"
     grep -Eq "error .*'minus_one_group'.*overflow" "$log" || fail "missing nested division overflow check"
+    for name in byte_one_past tiny_one_past wide_one_past batch_one_past; do
+        grep -Eq "error .*'$name'.*unrepresentable conversion" "$log" || fail "missing conversion check for $name"
+    done
     for name in zero_integer zero_natural; do
         grep -Eq "error .*law '$name' is not proven" "$log" || fail "missing refusal for $name"
     done
