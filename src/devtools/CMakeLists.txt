@@ -12,6 +12,7 @@ add_library(cppl_devtools STATIC
     src/lint_findings.cpp
     src/lint_render.cpp
     src/lint_rules.cpp
+    src/lint_source.cpp
     src/mcp.cpp
     src/process.cpp
     src/report.cpp

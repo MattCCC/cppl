@@ -459,6 +459,102 @@ CPPL_TEST(a_malformed_suppression_comment_is_an_error) {
     files().clear();
 }
 
+namespace {
+
+// A vacuous contract on each of lines 1 to `lines` of /project/src/a.cpp.
+Unit vacuous_on_every_line(int lines) {
+    std::string claims;
+    for (int line = 1; line <= lines; ++line) {
+        claims += (line == 1 ? "" : ",") + claim("contract", "f" + std::to_string(line), "PROVEN", line, "true");
+    }
+    return unit(results("", claims, ""));
+}
+
+} // namespace
+
+CPPL_TEST(text_that_only_looks_like_a_suppression_suppresses_nothing) {
+    // Inside a string or raw string literal, a `/* */` comment, a macro's
+    // string, or on the line a comment continues onto, the text is not a
+    // suppression comment: it neither hides a finding nor is reported unused.
+    files()["/project/src/a.cpp"] = R"src(const char* s = "// cppl-lint: allow cppl.contract.vacuous -- in a string";
+const char* r = R"(
+// cppl-lint: allow cppl.contract.vacuous -- in a raw string
+)";
+const char* d = R"x( )" // cppl-lint: allow cppl.contract.vacuous -- after a false end )x";
+/* // cppl-lint: allow cppl.contract.vacuous -- in a block comment */
+/*
+// cppl-lint: allow cppl.contract.vacuous -- in a block comment
+*/
+const char* e = "\" // cppl-lint: allow cppl.contract.vacuous -- after an escaped quote";
+#define NOTE "// cppl-lint: allow cppl.contract.vacuous -- in a macro"
+const char* n = NOTE;
+// a comment that goes on \
+cppl-lint: allow cppl.contract.vacuous -- on the line it goes on to
+const char* t = "a string that goes on \
+// cppl-lint: allow cppl.contract.vacuous -- in a string spliced";
+int last;
+)src";
+    const Outcome outcome = run({vacuous_on_every_line(17)});
+    CPPL_CHECK_EQ(outcome.suppressed, std::size_t{0});
+    CPPL_CHECK_EQ(outcome.warnings, std::size_t{17});
+    CPPL_CHECK(std::ranges::all_of(outcome.findings,
+                                   [](const Finding& finding) { return finding.rule == "cppl.contract.vacuous"; }));
+    files().clear();
+}
+
+CPPL_TEST(a_suppression_after_text_like_a_comment_or_a_quote_still_suppresses) {
+    // Each comment covers the line after it; what comes before the comment on
+    // its own line must not hide it, nor be taken for the start of a literal.
+    files()["/project/src/a.cpp"] =
+        R"src(int n = 1'000; // cppl-lint: allow cppl.contract.vacuous -- after a digit separator
+int a;
+char q = '"'; // cppl-lint: allow cppl.contract.vacuous -- after a quote character
+int b;
+const char* url = "http://example.com"; // cppl-lint: allow cppl.contract.vacuous -- after a URL
+int c;
+const char* raw = R"(")"; // cppl-lint: allow cppl.contract.vacuous -- after a raw string
+int d;
+char32_t e = U'\''; // cppl-lint: allow cppl.contract.vacuous -- after an escaped quote
+int f;
+/* a block comment */ // cppl-lint: allow cppl.contract.vacuous -- after a block comment
+int g;
+)src";
+    std::string claims;
+    for (const int line : {2, 4, 6, 8, 10, 12}) {
+        claims += (line == 2 ? "" : ",") + claim("contract", "f" + std::to_string(line), "PROVEN", line, "true");
+    }
+    const Outcome outcome = run({unit(results("", claims, ""))});
+    CPPL_CHECK_EQ(outcome.suppressed, std::size_t{6});
+    CPPL_CHECK_EQ(outcome.warnings, std::size_t{0});
+    CPPL_CHECK(first(outcome, "cppl.lint.suppression-unused") == nullptr);
+    files().clear();
+}
+
+CPPL_TEST(a_suppression_on_a_macro_definition_does_not_reach_where_it_is_expanded) {
+    // A comment is gone before a macro expands, so the one on the definition
+    // covers only the definition's lines, and the finding where the macro is
+    // used stays.
+    files()["/project/src/a.cpp"] = "#define FOREVER for (;;) {} // cppl-lint: allow cppl.contract.vacuous -- defined\n"
+                                    "\n"
+                                    "\n"
+                                    "void serve() {\n"
+                                    "    FOREVER\n"
+                                    "}\n";
+    const Outcome outcome = run({unit(results("", claim("contract", "serve", "PROVEN", 5, "true"), ""))});
+    CPPL_CHECK_EQ(outcome.suppressed, std::size_t{0});
+    const Finding* vacuous = first(outcome, "cppl.contract.vacuous");
+    CPPL_CHECK(vacuous != nullptr);
+    if (vacuous != nullptr) {
+        CPPL_CHECK(!vacuous->suppressed.has_value());
+    }
+    const Finding* unused = first(outcome, "cppl.lint.suppression-unused");
+    CPPL_CHECK(unused != nullptr);
+    if (unused != nullptr) {
+        CPPL_CHECK_EQ(unused->location.line, std::uint32_t{1});
+    }
+    files().clear();
+}
+
 CPPL_TEST(a_configured_suppression_matches_rule_path_and_subject) {
     const std::vector<Unit> units = {unit(results(
         "", claim("contract", "loops", "PROVEN", 4, "true") + "," + claim("contract", "other", "PROVEN", 5, "true"),

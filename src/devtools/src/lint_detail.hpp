@@ -35,6 +35,17 @@ namespace cppl::devtools::lint::detail {
 // document that lacks a field it reads.
 [[nodiscard]] std::vector<Finding> extract(std::span<const Unit> units, Outcome& outcome);
 
+// A `//` comment of a source as the compiler reads it: never text inside a
+// string, character or raw string literal, nor inside a `/* */` comment.
+// `text` is what follows the `//`, with any line it continues onto by a
+// backslash at the end of a line joined to it, and `line` is the line the
+// `//` is on, counted from 1.
+struct LineComment {
+    std::uint32_t line = 0;
+    std::string text;
+};
+[[nodiscard]] std::vector<LineComment> line_comments(std::string_view source);
+
 // A path made absolute and lexically normal, so one file has one key.
 [[nodiscard]] std::string file_key(const std::string& file);
 

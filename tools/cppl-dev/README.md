@@ -204,6 +204,9 @@ verified int never_returns(int x)
 ```
 
 Comments are looked for in each source given and in each file a finding is in.
+Only a `//` comment counts: the same text inside a string or raw string literal,
+or inside a `/* */` comment, suppresses nothing. A comment is gone before a
+macro expands, so one on a macro's definition does not reach where it is used.
 A suppressed finding is still written, with its reason, to JSON and SARIF, and
 counted as suppressed instead of at its level.
 

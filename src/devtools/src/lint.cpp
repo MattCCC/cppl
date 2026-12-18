@@ -12,7 +12,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
-#include <limits>
 #include <map>
 #include <optional>
 #include <span>
@@ -100,13 +99,10 @@ struct Comment {
     bool used = false;
 };
 
-std::optional<Comment> comment(std::string_view line, std::uint32_t number) {
+// `text` is what follows the `//` of a comment on line `number`.
+std::optional<Comment> comment(std::string_view text, std::uint32_t number) {
     constexpr std::string_view kMark = "cppl-lint:";
-    const std::size_t slashes = line.find("//");
-    if (slashes == std::string_view::npos) {
-        return std::nullopt;
-    }
-    std::string_view rest = line.substr(slashes + 2);
+    std::string_view rest = text;
     rest.remove_prefix(std::min(rest.find_first_not_of(" \t"), rest.size()));
     if (!rest.starts_with(kMark)) {
         return std::nullopt;
@@ -143,16 +139,14 @@ std::optional<Comment> comment(std::string_view line, std::uint32_t number) {
     return found;
 }
 
+// Only a comment is read: text that looks like one inside a string or raw
+// string literal, or inside a `/* */` comment, suppresses nothing.
 std::vector<Comment> comments(std::string_view source) {
     std::vector<Comment> out;
-    std::uint32_t number = 0;
-    while (!source.empty() && number < std::numeric_limits<std::uint32_t>::max()) {
-        ++number;
-        const std::size_t end = std::min(source.find('\n'), source.size());
-        if (std::optional<Comment> found = comment(source.substr(0, end), number)) {
+    for (const detail::LineComment& written : detail::line_comments(source)) {
+        if (std::optional<Comment> found = comment(written.text, written.line)) {
             out.push_back(std::move(*found));
         }
-        source.remove_prefix(std::min(end + 1, source.size()));
     }
     return out;
 }
