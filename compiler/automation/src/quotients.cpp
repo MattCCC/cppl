@@ -1,5 +1,7 @@
 #include "quotients.hpp"
 
+#include "cppl/kernel/arithmetic.hpp"
+#include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/integer_facts.hpp"
 #include "cppl/kernel/proof.hpp"
@@ -62,6 +64,8 @@ bool signed_machine(const k::IntType& type) {
 // normal terms. A product can have the quotient on either side.
 struct Uses {
     bool has_quotient = false;
+    bool collect_products = false;
+    std::vector<k::Term> products;
     std::vector<k::Term> remainders;
     std::vector<k::Term> factors;
 
@@ -75,6 +79,10 @@ struct Uses {
 void collect(const k::Term& term, std::vector<Quotient>& found, Uses& uses) {
     if (const auto* primitive = std::get_if<k::Prim>(&term.node)) {
         uses.has_quotient |= primitive->op == k::PrimOp::Quotient;
+        if (uses.collect_products && primitive->op == k::PrimOp::MulWrap && primitive->arguments.size() == 2 &&
+            uses.products.size() < kMaxQuotients && !std::holds_alternative<k::Literal>(primitive->arguments[0].node)) {
+            uses.products.push_back(term);
+        }
         if (primitive->op == k::PrimOp::Quotient && primitive->arguments.size() == 2 &&
             k::is_supported(primitive->type) && !std::holds_alternative<k::Literal>(primitive->arguments[1].node) &&
             std::ranges::none_of(found, [&](const Quotient& known) { return known.term == term; })) {
@@ -376,6 +384,186 @@ class Search {
     EvidenceBudget kept_{kMaxKeptEvidence};
 };
 
+// SPEC: ARITH-006, ARITH-007. A guard a <= MAX / b establishes
+// representability for 0 <= a and 0 < b. To prove the sign of a*b as
+// well, split b into power-of-two intervals. The signed lower limit and
+// its guard MIN / b <= a <= 0 use the same argument with reversed order.
+class GuardedProduct {
+  public:
+    GuardedProduct(Refuter& refuter, k::IntType type, k::Wide limit)
+        : refuter_(refuter),
+          type_(type),
+          limit_(limit),
+          lemmas_(refuter) {}
+
+    [[nodiscard]] std::optional<k::ProofTerm> prove(std::span<const k::Type> binders,
+                                                    std::span<const k::ArithmeticFact> facts,
+                                                    const k::Proposition& goal, const k::Term& a, const k::Term& b) {
+        std::vector<Known> known;
+        std::vector<k::Proposition> premises;
+        for (const auto& fact : facts) {
+            known.push_back({fact.proposition, *fact.evidence});
+            premises.push_back(fact.proposition);
+        }
+        // Build a closed lemma only if its premises hold and its conclusion
+        // would suffice. These probes are never used as evidence.
+        const auto unit = limit_ < 0 ? -1 : 1;
+        if (detail::follows(refuter_, binders, known, toward(number(unit), a))) {
+            edge_ = unit;
+        }
+        for (const auto& premise : guards(a, b)) {
+            if (!detail::follows(refuter_, binders, known, premise)) {
+                return std::nullopt;
+            }
+        }
+        premises.push_back(conclusion(a, b));
+        if (!refuter_.refute(binders, premises, goal)) {
+            return std::nullopt;
+        }
+        path_ = guards(x_, y_);
+        auto proof = intervals(0, type_.width - 1);
+        if (!proof) {
+            return std::nullopt;
+        }
+        auto statement = conclusion(x_, y_);
+        for (const auto& guard : std::views::reverse(path_)) {
+            statement = k::Proposition::implication(guard, std::move(statement));
+            proof = k::ProofTerm::implication_introduction(guard, std::move(*proof));
+        }
+        for (const auto& binder : local_) {
+            statement = k::Proposition::for_all(binder, std::move(statement));
+            proof = k::ProofTerm::forall_introduction(binder, std::move(*proof));
+        }
+        if (!k::check(refuter_.context(), statement, *proof, k::CoreLimits{})) {
+            return std::nullopt;
+        }
+        const k::Term arguments[] = {a, b};
+        auto applied = detail::apply(refuter_, binders, known, statement, std::move(*proof), arguments);
+        if (!applied) {
+            return std::nullopt;
+        }
+        known.push_back(std::move(*applied));
+        return detail::linear(refuter_, binders, known, goal);
+    }
+
+  private:
+    k::Term number(k::Wide n) const {
+        return detail::literal(type_, n);
+    }
+    k::Term quotient(const k::Term& b) const {
+        return k::Term::primitive(k::PrimOp::Quotient, type_, {number(limit_), b});
+    }
+    k::Proposition toward(const k::Term& a, const k::Term& b) const {
+        return limit_ < 0 ? detail::at_most(type_, b, a) : detail::at_most(type_, a, b);
+    }
+    std::vector<k::Proposition> guards(const k::Term& a, const k::Term& b) const {
+        return {detail::at_most(type_, number(1), b), toward(number(edge_), a), toward(a, quotient(b))};
+    }
+    k::Proposition conclusion(const k::Term& a, const k::Term& b) const {
+        return toward(number(edge_), detail::times(type_, a, b));
+    }
+    template <class Left, class Right>
+    std::optional<k::ProofTerm> cases(const k::Term& condition, Left left, Right right) {
+        path_.push_back(k::predicate(condition, true));
+        auto yes = left();
+        path_.back() = k::predicate(condition, false);
+        auto no = yes ? right() : std::nullopt;
+        path_.pop_back();
+        if (!yes || !no) {
+            return std::nullopt;
+        }
+        return k::ProofTerm::conditional_elimination(
+            k::Type{k::kBoolean}, condition, k::Term::literal(k::kBoolean, 1), k::Term::literal(k::kBoolean, 0),
+            k::shift(conclusion(x_, y_), 1),
+            k::ProofTerm::implication_introduction(k::predicate(condition, true), std::move(*yes)),
+            k::ProofTerm::implication_introduction(k::predicate(condition, false), std::move(*no)));
+    }
+    std::optional<k::ProofTerm> intervals(unsigned first, unsigned last) {
+        if (last - first > 1) {
+            const auto middle = first + (last - first) / 2;
+            auto condition = k::Term::primitive(k::PrimOp::Less, type_, {y_, number(k::Wide{1} << middle)});
+            return cases(condition, [&] { return intervals(first, middle); }, [&] { return intervals(middle, last); });
+        }
+        // For d <= b < 2d, |q| <= 2L where q = limit/b and
+        // L = 2^(width-2)/d. All products through L fit.
+        const auto d = k::Wide{1} << first;
+        const auto bound = k::Wide{1} << (type_.width - 2 - first);
+        // Share the induction proof between the two branches by implication
+        // elimination. Each branch cites it one hypothesis below its guard.
+        const auto* ordered = lemmas_.ordered({type_, limit_ < 0 ? -bound : 0, limit_ < 0 ? 0 : bound, 2 * d - 1});
+        if (!ordered) {
+            return std::nullopt;
+        }
+        const auto condition = k::Term::primitive(k::PrimOp::LessEqual, type_,
+                                                  limit_ < 0 ? std::vector<k::Term>{number(-bound), x_}
+                                                             : std::vector<k::Term>{x_, number(bound)});
+        path_.push_back(ordered->statement);
+        auto body = cases(condition, [&] { return leaf(d, false); }, [&] { return leaf(d, true); });
+        path_.pop_back();
+        if (!body) {
+            return std::nullopt;
+        }
+        auto result = k::ProofTerm::implication_elimination(
+            k::Proposition::implication(ordered->statement, conclusion(x_, y_)),
+            k::ProofTerm::implication_introduction(ordered->statement, std::move(*body)), ordered->proof);
+        if (!kept_.take(evidence_size(result, kMaxKeptEvidence + 1))) {
+            return std::nullopt;
+        }
+        return result;
+    }
+
+    std::optional<k::ProofTerm> leaf(k::Wide d, bool far) {
+        std::vector<Known> known;
+        for (const auto& premise : std::views::reverse(path_)) {
+            known.push_back(
+                {premise, k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(known.size())})});
+        }
+        const auto row = [&](std::uint32_t id, std::initializer_list<k::Term> args) {
+            const k::Type t{type_};
+            const auto statement = k::int_row(id, std::span{&t, 1});
+            if (!statement) {
+                return false;
+            }
+            auto fact = detail::apply(refuter_, local_, known, *statement, k::ProofTerm::int_fact(id, {t}), args);
+            if (!fact) {
+                return false;
+            }
+            known.push_back(std::move(*fact));
+            return true;
+        };
+        // On the far side use s = q-a+sign(limit), with 1 <= |s| <= L.
+        // For MAX, b <= s*b, so a*b = MAX - rem + b - s*b lies
+        // between zero and MAX. For MIN reverse signs throughout.
+        const bool negative = limit_ < 0;
+        if (far && (!row(negative ? kAntitoneNonpositive : kAntitoneNonnegative, {number(limit_), number(d), y_}) ||
+                    !row(rows::quot_rem, {number(limit_), y_}))) {
+            return std::nullopt;
+        }
+        const auto edge = number(far ? (negative ? -1 : 1) : edge_);
+        const auto value =
+            far ? k::Term::primitive(k::PrimOp::AddWrap, type_, {detail::minus(type_, quotient(y_), x_), edge}) : x_;
+        const k::Term args[] = {y_, negative ? value : edge, negative ? edge : value};
+        const auto& ordered = known[1];
+        auto order = detail::apply(refuter_, local_, known, ordered.proposition, ordered.evidence.proof(), args);
+        if (!order) {
+            return std::nullopt;
+        }
+        known.push_back(std::move(*order));
+        return detail::linear(refuter_, local_, known, conclusion(x_, y_));
+    }
+
+    Refuter& refuter_;
+    k::IntType type_;
+    k::Wide limit_;
+    k::Wide edge_ = 0;
+    detail::Lemmas lemmas_;
+    const k::Type local_[2] = {k::Type{type_}, k::Type{type_}};
+    const k::Term x_ = detail::variable(1);
+    const k::Term y_ = detail::variable(0);
+    std::vector<k::Proposition> path_;
+    EvidenceBudget kept_{kMaxKeptEvidence};
+};
+
 } // namespace
 
 std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<const kernel::Type> binders,
@@ -387,6 +575,7 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
     }
     std::vector<Quotient> quotients;
     Uses goal_uses;
+    goal_uses.collect_products = true;
     Uses fact_uses;
     collect(refuter.context(), goal, quotients, goal_uses);
     for (const k::ArithmeticFact& fact : facts) {
@@ -466,6 +655,27 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
     for (const Quotient& q : quotients) {
         if (zeros.zero_product(q)) {
             if (auto closed = zeros.close(goal)) {
+                return closed;
+            }
+        }
+    }
+    for (const Quotient& q : quotients) {
+        const auto* dividend = std::get_if<k::Literal>(&q.dividend.node);
+        if (!dividend || !signed_machine(q.type) || q.type.width < 2) {
+            continue;
+        }
+        const auto limit = k::literal_integer(*dividend);
+        if (limit != k::maximum_value(q.type) && limit != k::minimum_value(q.type)) {
+            continue;
+        }
+        for (const auto& term : goal_uses.products) {
+            const auto& op = std::get<k::Prim>(term.node);
+            if (op.type != q.type || !std::ranges::contains(op.arguments, q.divisor)) {
+                continue;
+            }
+            const auto& other = op.arguments[op.arguments.front() == q.divisor ? 1 : 0];
+            GuardedProduct guard(refuter, q.type, limit);
+            if (auto closed = guard.prove(binders, facts, goal, other, q.divisor)) {
                 return closed;
             }
         }

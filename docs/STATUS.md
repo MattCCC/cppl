@@ -2976,7 +2976,7 @@ A theorem about C++ execution is not meaningful if undefined behavior or incorre
 
 | Capability                            | Status        |
 | ------------------------------------- | ------------- |
-| Signed-overflow reasoning             | `PARTIAL`     |
+| Signed-overflow reasoning             | `IMPLEMENTED` |
 | Division-by-zero reasoning            | `IMPLEMENTED` |
 | Shift validity                        | `IMPLEMENTED` |
 | Bounds checking                       | `PROTOTYPE`   |
@@ -3357,9 +3357,21 @@ the divisor check. The kernel checks both branches and the original division
 still owes its own conditions (`unit_arithmetic_test`, `e2e_unsigned_quotients`,
 `negative_unsigned_quotients`, `e2e_arithmetic_properties`). The search is
 bounded and does not decide arbitrary inequalities over symbolic divisors.
-Signed products and conversions remain `PARTIAL` where the available bounds
-do not establish representability. A
-compound assignment, `++` and `--` of any modeled integer type, `bool`, every character
+Signed overflow is checked at the promoted type before use of each
+result (ARITH-006, DEFINEDBEHAVIOR-001). The arithmetic search proves
+representability from linear constraints, checked bounds on both factors
+or a guard through a quotient. For positive `b`, a proof of
+`0 <= a <= MAX / b` also gives `0 <= a * b`, and `MIN / b <= a <= 0`
+gives `a * b <= 0`. The search partitions `b` at powers of two. In each
+interval it bounds either the product directly or the distance from the
+quotient using the checked reconstruction identity. A strict sign needs
+the corresponding strict bound on `a`. Tests exercise both factor orders,
+the signed minimum, zero, a guard one short and an attempted replay under
+a weaker guard (`unit_nonlinear_arithmetic_test`, `e2e_signed_arithmetic`,
+`negative_signed_arithmetic`, `e2e_quotient_bounds`, `negative_quotient_bounds`).
+If the search cannot prove representability, verification fails.
+
+A compound assignment, `++` and `--` of any modeled integer type, `bool`, every character
 type, an enumeration whose promotion Clang gives and a narrow bit-field included,
 computes where C++ does (ARITH-013): at the type the operands convert to, a right
 operand wider than the target among them, or at the target's promoted type for a shift,

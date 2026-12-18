@@ -542,6 +542,21 @@ verified T wrapped_sum(T a, T b)
     return a + b;
 }
 
+// SPEC: ARITH-006, ARITH-007, DEFINEDBEHAVIOR-001
+verified long long nonnegative_product(long long amount, long long factor)
+    expects (amount >= 0 && factor > 0 && amount <= LLONG_MAX / factor)
+    ensures (result >= 0)
+{
+    return amount * factor;
+}
+
+verified int nonpositive_product(int amount, int factor)
+    expects (amount <= 0 && factor > 0 && amount >= INT_MIN / factor)
+    ensures (result <= 0)
+{
+    return factor * amount;
+}
+
 int main() {
     int failures = 0;
     const auto check = [&failures](bool holds) {
@@ -611,5 +626,19 @@ int main() {
     check(predecessor_of_successor(-2147483647 - 1) == -2147483647);
     check(successor_cancels(7) == 7);
     check(second_successor(40) == 42);
+    check(nonnegative_product(LLONG_MAX, 1) == LLONG_MAX);
+    check(nonnegative_product(0, LLONG_MAX) == 0);
+    check(nonpositive_product(INT_MIN, 1) == INT_MIN);
+    check(nonpositive_product(0, INT_MAX) == 0);
+    for (long long power = 1; power <= LLONG_MAX / 2; power *= 2) {
+        for (long long factor = power; factor <= power + 1; ++factor) {
+            const long long amount = LLONG_MAX / factor;
+            check(nonnegative_product(amount, factor) == LLONG_MAX - LLONG_MAX % factor);
+            if (factor <= INT_MAX) {
+                const int scale = static_cast<int>(factor);
+                check(nonpositive_product(INT_MIN / scale, scale) == INT_MIN - INT_MIN % scale);
+            }
+        }
+    }
     return failures;
 }

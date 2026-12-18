@@ -223,6 +223,7 @@ tests:
     - tests/fixtures/negative/arith_int16_sum_past_min.cpp
     - tests/fixtures/negative/arith_int32_large_product.cpp
     - tests/fixtures/negative/arith_int64_large_product.cpp
+    - tests/fixtures/negative/arith_product_sign.cpp
     - tests/fixtures/negative/arith_int16_unsigned_product.cpp
     - tests/fixtures/negative/arith_negate_min.cpp
     - tests/fixtures/negative/arith_division_by_zero.cpp
@@ -300,6 +301,7 @@ required_test_categories:
   - checked arithmetic stores the residue and reports overflow even when the flag is discarded or used as a value
   - checked arithmetic excludes ordinary functions and writes only on the routes that evaluate it
   - large products, rejected, and products of promoted narrow values accepted
+  - signs of products checked against quotient guards, including the zero factor and signed minimum
   - carry and borrow through unsigned wrap, cancellation of an odd factor and refusal for an even one
   - products of factors bounded by constants, bounded, squared and ordered, with each bound one past refused
   - unsigned narrow operands promoted to a signed int, owing and computing as int
