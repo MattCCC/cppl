@@ -10,7 +10,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeCxxFrames NativeKernelBoxes NativeKernelObserverTruth NativeKernelObserverBox NativeKernelObserverPlaces NativeKernelObserverOrder NativeKernelCallCoverage
   NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface NativeKernelGuardOrder NativeKernelOrderScope NativeKernelTraversalSites NativeKernelTableSites
   NativeKernelLiteralOrder NativeKernelDivisionOrder NativeKernelNaturalOrder NativeKernelRoundOrder
-  NativeKernelListOrder NativeKernelMemberOrder NativeKernelPredicateOrder.
+  NativeKernelListOrder NativeKernelMemberOrder NativeKernelPredicateOrder NativeKernelIndexedSites.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -25,6 +25,12 @@ Definition local_bodies :=
    arith_id "compare_lists"; arith_id "representability"; proposition_function "predicate" 0;
    builder_id "Builder::bound"; builder_id "Builder::outside"].
 
+(* These proofs start at a represented vector in the caller's store.
+   Keep the results separate from the function entry contracts. *)
+Definition indexed_bodies :=
+  [arith_id "normalize_primitive"; context_function "type_of_impl" 0;
+   float_term_function "normalize_float_primitive" 0].
+
 Definition standalone_sites :=
   flat_map (fun fn =>
     if existsb (String.eqb (fn_file (snd fn)))
@@ -38,17 +44,33 @@ Definition from_local_body (p : positive * site) :=
   existsb (Pos.eqb (fst p)) local_bodies.
 
 Definition independent_sites := filter from_local_body standalone_sites.
-Definition further_sites := filter (fun p => negb (from_local_body p)) standalone_sites.
+Definition other_sites := filter (fun p => negb (from_local_body p)) standalone_sites.
+Definition from_indexed_body (p : positive * site) :=
+  existsb (Pos.eqb (fst p)) indexed_bodies.
+Definition indexed_sites := filter from_indexed_body other_sites.
+Definition further_sites := filter (fun p => negb (from_indexed_body p)) other_sites.
 
-Lemma standalone_partition :
-  Permutation standalone_sites (independent_sites ++ further_sites).
+Lemma classify_occurrences : forall (test : positive * site -> bool) xs,
+  Permutation xs (filter test xs ++ filter (fun p => negb (test p)) xs).
 Proof.
-  unfold independent_sites, further_sites. generalize standalone_sites. intros xs.
-  induction xs as [|p ps IH]; [constructor|].
-  cbn [filter]. destruct (from_local_body p); cbn [negb app].
+  intros test xs. induction xs as [|p ps IH]; [constructor|].
+  cbn [filter]. destruct (test p); cbn [negb app].
   - now constructor.
   - eapply Permutation_trans; [apply perm_skip; exact IH|apply Permutation_middle].
 Qed.
+
+Lemma classify_twice : forall (a b : positive * site -> bool) xs,
+  let remaining := filter (fun p => negb (a p)) xs in
+  Permutation xs (filter a xs ++ filter b remaining ++ filter (fun p => negb (b p)) remaining).
+Proof.
+  intros a b xs remaining.
+  eapply Permutation_trans; [exact (classify_occurrences a xs)|].
+  apply Permutation_app_head. exact (classify_occurrences b remaining).
+Qed.
+
+Lemma standalone_partition :
+  Permutation standalone_sites (independent_sites ++ indexed_sites ++ further_sites).
+Proof. exact (classify_twice from_local_body from_indexed_body standalone_sites). Qed.
 
 Definition occurrence_counts ids xs :=
   map (fun i => length (filter (fun p : positive * site => Pos.eqb (fst p) i) xs)) ids.
@@ -58,10 +80,13 @@ Example independent_inventory :
     (39, 21, [9;1;1;2;1;1;1;3;1;1]).
 Proof. vm_compute. reflexivity. Qed.
 
+Example indexed_inventory :
+  (length indexed_sites, occurrence_counts indexed_bodies indexed_sites) = (10, [4;5;1]).
+Proof. vm_compute. reflexivity. Qed.
+
 Example further_inventory :
   (length further_sites,
-   occurrence_counts [arith_id "normalize_primitive"; check_function "check_under" 0;
-     context_function "type_of_impl" 0; float_term_function "normalize_float_primitive" 0;
+   occurrence_counts [check_function "check_under" 0;
      builder_id "Builder::unbounded"; builder_id "Builder::define_conversion"] further_sites) =
-    (18, [4;4;5;1;1;3]).
+    (8, [4;1;3]).
 Proof. vm_compute. reflexivity. Qed.

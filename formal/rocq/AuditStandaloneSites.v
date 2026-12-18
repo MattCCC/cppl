@@ -5,4 +5,5 @@ Print Assumptions NativeKernelPredicateOrder.selected_predicate.
 Print Assumptions NativeKernelPredicateOrder.predicate_orders_agree.
 Print Assumptions NativeKernelStandaloneSites.standalone_partition.
 Print Assumptions NativeKernelStandaloneSites.independent_inventory.
+Print Assumptions NativeKernelStandaloneSites.indexed_inventory.
 Print Assumptions NativeKernelStandaloneSites.further_inventory.
