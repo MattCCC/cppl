@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# SPEC: STDMODEL-003, STDMODEL-004, STDMODEL-005, STDOBL-024, STDOBL-025,
+# STDOBL-026, STDOBL-043, STDOBL-044, STORAGE-010, FLOAT-003
+set -euo pipefail
+CPPL="$1"
+FIXTURES="$2"
+WORK="$3"
+mkdir -p "$WORK"
+run=$(mktemp -d "$WORK/standard_library.XXXXXX")
+
+refuse() {
+    if "$CPPL" -std=c++23 -ffp-contract=off -c "$@" -o "$run/refused.o" > "$run/report" 2>&1 ||
+        [ -e "$run/refused.o" ]; then
+        echo "accepted $*" >&2
+        exit 1
+    fi
+}
+
+diagnostic() {
+    grep -Fq -- "$1" "$run/report" || { echo "missing $1" >&2; cat "$run/report" >&2; exit 1; }
+}
+
+false_result() {
+    local name
+    for name in "$@"; do
+        diagnostic "error [kernel-rejection]: return path '$name path 1' does not satisfy its contract"
+    done
+}
+
+refuse "$FIXTURES/negative/library_predicates.cpp"
+false_result signed_wrap byte_overflow zero_bit byte_width nan_order
+
+refuse "$FIXTURES/negative/sum_comparisons.cpp"
+false_result nan_equal distinct_zeros ignored_error same_tag
+diagnostic "call-site precondition for 'eager_fallback -> std::optional::value' is not proven"
+
+refuse "$FIXTURES/negative/array_algorithms.cpp"
+false_result stale_count longer_prefix
+for name in mixed_range short_range custom_order; do
+    diagnostic "error [unsupported-semantics]: verified function '$name'"
+done
+diagnostic 'std::equal requires at least as many elements in its second range'
+
+refuse "$FIXTURES/negative/owner_transfers.cpp"
+for name in moved_from after_reset after_expiry after_release; do
+    diagnostic "error [unsupported-semantics]: verified function '$name'"
+done
+test "$(grep -c 'requires a live owned object' "$run/report")" = 4
+diagnostic "error [proof-failure]: verified function 'stale_owner' does not satisfy its contract"
+
+# The macros come from the verified unit, including changes after an include.
+configuration() {
+    printf '%s\n' '#include <bit>' "#undef $1" "#define $1 $2" \
+        'verified bool one() ensures (result) { return std::has_single_bit(1u); }' > "$run/config.cpp"
+    refuse -stdlib=libc++ "$run/config.cpp"
+    diagnostic "$3"
+}
+configuration _LIBCPP_ABI_VERSION 2 'stable ABI, version 1'
+configuration _LIBCPP_VERSION 990000 'headers define _LIBCPP_VERSION 990000'
+configuration _GLIBCXX_RELEASE 15 'do not identify libc++ unambiguously'

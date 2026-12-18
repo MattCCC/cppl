@@ -236,14 +236,16 @@ verified unsigned auto_unique(unsigned x)
     ensures (result == x)
 {
     auto p = std::make_unique<unsigned>(x);
-    return *p;
+    auto raw = p.get();
+    return *raw;
 }
 
 verified unsigned typedef_shared(unsigned x)
     ensures (result == x)
 {
     Shared p = std::make_shared<unsigned>(x);
-    return *p;
+    auto raw = p.get();
+    return *raw;
 }
 
 verified unsigned typedef_function(unsigned x)

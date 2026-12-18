@@ -13,7 +13,6 @@
 #include <array>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
-#include <cstddef>
 #include <optional>
 #include <string>
 #include <utility>
@@ -65,15 +64,15 @@ K resolved_function(CXCursor function) {
     const CXCursor primary = clang_getSpecializedCursorTemplate(function);
     const bool specialized = clang_getCursorKind(primary) == CXCursor_FunctionTemplate;
     const CXCursor declaration = clang_getCanonicalCursor(specialized ? primary : function);
-    if (!in_std(declaration) || !system_declaration(declaration))
+    if (!system_declaration(declaration))
         return K::None;
     const std::string name = "std::" + take(clang_getCursorSpelling(declaration));
     for (const K model :
          std::array{K::IsLess, K::IsLessEqual, K::IsGreater, K::IsGreaterEqual, K::IsLessGreater, K::IsUnordered}) {
-        if (name == source::describe_model(model))
+        if (name == source::describe_model(model) && standard_math_function(declaration))
             return model;
     }
-    if (specialized) {
+    if (specialized && in_std(declaration)) {
         for (const K model : std::array{K::CmpEqual, K::CmpNotEqual, K::CmpLess, K::CmpLessEqual, K::CmpGreater,
                                         K::CmpGreaterEqual, K::InRange, K::Count, K::Equal, K::IsSorted,
                                         K::LexicographicalCompare, K::HasSingleBit, K::BitWidth, K::BitFloor,
@@ -166,9 +165,10 @@ std::optional<ValueCall> algorithm(K model, CXCursor cursor, int arity, CXType r
     // Sorting and lexicographic comparison require a strict weak ordering,
     // which floating point < does not provide in the presence of NaNs.
     const bool floating = item.kind == CXType_Float || item.kind == CXType_Double;
-    if (clang_isVolatileQualifiedType(item) != 0 ||
-        !(standard_integer(item) || item.kind == CXType_Bool || item.kind == CXType_Char_U ||
-          item.kind == CXType_Char_S || (floating && !sorted && op != K::LexicographicalCompare)))
+    const bool integral =
+        standard_integer(item) || item.kind == CXType_Bool || item.kind == CXType_Char_U || item.kind == CXType_Char_S;
+    const bool ordered = sorted || op == K::LexicographicalCompare;
+    if (clang_isVolatileQualifiedType(item) != 0 || (!integral && (!floating || ordered)))
         return std::nullopt;
     ValueCall call{prefix ? K::PrefixEqual : model, {*left}, item};
     if (takes_needle(model)) {

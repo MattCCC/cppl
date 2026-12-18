@@ -242,7 +242,7 @@ std::optional<kernel::Term> composite_equal(const vir::Type& shape, const kernel
     --remaining;
     if (comparable_scalar(type))
         return payload_equal(type, lhs, rhs);
-    const auto yes = kernel::Term::literal(kernel::kBoolean, 1);
+    auto yes = kernel::Term::literal(kernel::kBoolean, 1);
     const auto no = kernel::Term::literal(kernel::kBoolean, 0);
     if (empty_value(type))
         return yes;
@@ -258,7 +258,7 @@ std::optional<kernel::Term> composite_equal(const vir::Type& shape, const kernel
         return kernel::Term::primitive(kernel::PrimOp::Select, kernel::kBoolean,
                                        {std::move(condition), std::move(then), std::move(other)});
     };
-    auto answer = yes;
+    auto answer = std::move(yes);
     for (std::uint32_t slot = sum ? 1U : 0U; slot < core->projections.size(); ++slot) {
         auto same = composite_equal(components->projections[slot], core->projections[slot],
                                     kernel::Term::project(type, slot, lhs), kernel::Term::project(type, slot, rhs),
@@ -282,7 +282,8 @@ std::optional<kernel::Term> composite_equal(const vir::Type& shape, const kernel
     return answer;
 }
 
-// Each comparable scalar or empty payload with the state it is held in.
+// The case expansion for integer and empty payloads. Floating and nested
+// payloads use the same conditional value term as a contract expression.
 std::optional<std::vector<std::pair<std::uint32_t, SumState>>> compared_payloads(source::RepresentationKind kind,
                                                                                  const kernel::Type& type) {
     const auto* value = std::get_if<kernel::ValueType>(&type.node);
@@ -292,7 +293,7 @@ std::optional<std::vector<std::pair<std::uint32_t, SumState>>> compared_payloads
     std::vector<std::pair<std::uint32_t, SumState>> payloads;
     for (std::uint32_t projection = 1; projection < value->projections.size(); ++projection) {
         std::optional<SumState> held = sum_state(kind, type, projection);
-        if (!held.has_value() || (!comparable_scalar(held->payload) && !empty_value(held->payload))) {
+        if (!held.has_value() || (!held->payload.is_integer() && !empty_value(held->payload))) {
             return std::nullopt;
         }
         payloads.emplace_back(projection, std::move(*held));
@@ -490,6 +491,19 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
         return kernel::Term::project(summary.result, 0, post.variable(count));
     };
 
+    // Float comparisons and nested values are evaluated as a single
+    // Boolean selection, just as in a contract. This lets substitution of
+    // an exact payload datum decide FEq without equating FEq with datum
+    // equality, or branching over the contents of inactive alternatives.
+    const auto compare_values = [&]() {
+        auto equal = specified_value(*call.library, call.arguments.front().type, summary.parameters,
+                                     {post.variable(0), post.variable(1)});
+        if (!equal)
+            return false;
+        summary.postcondition =
+            SummaryTerms::compare(kernel::PrimOp::Equal, kernel::kBoolean, post.variable(count), std::move(*equal));
+        return true;
+    };
     if (is_numeric_summary(*call.library, summary)) {
         if (const std::optional<std::string> refused = numeric_summary(summary)) {
             return refuse(*refused);
@@ -505,6 +519,7 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
             return refuse("it is no numeric function");
         case Op::ComputeValue: {
             std::vector<kernel::Term> arguments;
+            arguments.reserve(count);
             for (std::size_t index = 0; index < count; ++index) {
                 arguments.push_back(post.variable(index));
             }
@@ -795,6 +810,11 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
                 !(summary.result == kernel::Type{kernel::kBoolean})) {
                 return refuse("a value is compared with a scalar payload of its own type");
             }
+            if (held->payload.is_float()) {
+                if (!compare_values())
+                    return refuse("the floating comparison has no modeled payload");
+                break;
+            }
             const auto answers = [&](bool answer) {
                 return kernel::predicate(post.variable(count), answer);
             };
@@ -817,12 +837,8 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
                 return refuse("comparison requires two values of the same type");
             }
             if (!payloads) {
-                auto equal = specified_value(*call.library, call.arguments.front().type, summary.parameters,
-                                             {post.variable(0), post.variable(1)});
-                if (!equal)
+                if (!compare_values())
                     return refuse("the payload comparisons are not modeled within the expansion limit");
-                summary.postcondition = SummaryTerms::compare(kernel::PrimOp::Equal, kernel::kBoolean,
-                                                              post.variable(count), std::move(*equal));
                 break;
             }
             summary.postcondition =

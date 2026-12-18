@@ -646,6 +646,23 @@ Rules: `FLOAT-001`–`FLOAT-004`, `COVERAGE-012`, `CONSTRUCT-002`, `EDGECASE-025
 | Numeric constants and summaries | positive, negative, erasure, mutation | FLOAT-001, FLOAT-003, STDOBL-043. `e2e_numeric_functions`, `negative_numeric_functions` cover magnitude, finite bounds, NaN and ordering. `e2e_floating_equalities` checks value identity. |
 | Mutation checks | mutation | covered — each obligation kind and its condition, the truncation bounds and encodings, the target's contraction, option, macro, x87, configuration and pragma gates, the type gate, the environment's propagation, export and reporting, the row prover, comparisons, updates, increments, literal reading, calls inside an operation and rewriting inside one (`float-bridge-*` in `scripts/test-mutations.sh`) |
 
+### standard-library
+
+Manifest: `features/standard-library.yaml`
+
+`e2e_standard_library` verifies the fixtures, checks model provenance and
+runs their erased programs. `negative_standard_library` requires each
+refusal below. The `stdlib-` entries in `scripts/test-mutations.sh` exercise
+these checks.
+
+| Rules | Accepted cases | Refused cases |
+| --- | --- | --- |
+| ARITH-008, FLOAT-003 | Mixed signs, bit queries, signed zero, unordered comparisons | Narrowing beyond the target range, wrong bit widths, ordered NaN |
+| STDMODEL-003 through STDMODEL-005 | Nested equality and floating fallbacks | Missing fallback preconditions, false payload and NaN equalities |
+| STDOBL-024 through STDOBL-026 | Move, shared write, swap, lock and expiration | Stale reads, escaping borrows, dereference after release, reset, move or expiry |
+| STDMODEL-011, STDOBL-043 | Empty arrays, prefix equality, ordering and counts after mutation | Mixed endpoints, short second range, custom comparisons and stale counts |
+| STDMODEL-018, TUBOUND-014 | libc++ release in the importing unit's report | Ambiguous headers, unsupported release or ABI |
+
 ### verified-sequences
 
 Manifest: `features/verified-sequences.yaml`

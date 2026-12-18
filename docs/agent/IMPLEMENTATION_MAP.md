@@ -1255,6 +1255,17 @@ resolver. A sum member remains one versioned place. Whole-record binding
 in `compiler/obligations/src/aggregates.cpp` requires the state and every
 payload projection. The library model follows the claim through calls.
 
+## standard-library
+
+Manifest: `features/standard-library.yaml`
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| Scalar and array calls | Resolve the public declaration, complete ranges and native operand types. Use one term for clauses and summaries (STDMODEL-001, STDOBL-043). | `clang/src/library_predicates.cpp`, `compiler/obligations/src/computed_library.cpp` |
+| Sum comparisons | Compare active states and held payloads. Keep floating comparisons distinct from datum equality. Check fallback arguments on both paths (STDMODEL-003 through STDMODEL-005, FLOAT-003). | `clang/src/sum_types.cpp`, `compiler/obligations/src/library.cpp`, `compiler/obligations/src/float_terms.cpp` |
+| Local smart pointers | Track the allocation held by each local handle, enforce live ownership and route pointee access through shared storage (STDOBL-024 through STDOBL-026). | `clang/src/smart_pointers.cpp`, `clang/src/writes.cpp` |
+| Model dependencies | Carry nested dependencies and the header-selected libc++ release through contracts, reports and interfaces (STDMODEL-018, TUBOUND-014). | `compiler/elaboration/src/body_walks.cpp`, `compiler/driver/src/library_specification.cpp`, `resource/models/src/configuration.cpp` |
+
 ## verified-sequences
 
 Manifest: `features/verified-sequences.yaml`

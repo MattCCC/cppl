@@ -46,6 +46,8 @@ WORK="$3"
 CLANG="$4"
 # shellcheck source=../support/parallel.sh
 source "$(dirname "$0")/../support/parallel.sh"
+# shellcheck source=../support/libcxx.sh
+source "$(dirname "$0")/../support/libcxx.sh"
 
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/v1-sweep.XXXXXX")
@@ -77,7 +79,26 @@ closure() {
 same_closure() {
     local report="$1"
     cat > "$report.closure.expected"
-    closure "$report" > "$report.closure.actual"
+    # Each model in this fixture has exactly one matching libc++ binding
+    # on libc++. An imported pair is ordered by identity, so either may
+    # come first. Require identical provenance before comparing the rest.
+    closure "$report" | awk -v binding="$binding" '
+        binding != "" && /rests on the (std::|libc[+][+])/ {
+            if (!pending) { pending = $0; next }
+            model = pending ~ /rests on the std::/ ? pending : $0
+            release = model == pending ? $0 : pending
+            expected = model
+            if (!sub(/std::[^ ]+ model/, binding, expected) || release != expected) {
+                print "mismatched library dependencies", pending, $0 > "/dev/stderr"
+                exit 1
+            }
+            print model
+            pending = ""
+            next
+        }
+        pending { exit 1 }
+        { print }
+        END { if (pending) exit 1 }' > "$report.closure.actual"
     diff -u "$report.closure.expected" "$report.closure.actual" >&2 || fail "the trust closure of $report differs"
 }
 
@@ -122,7 +143,8 @@ runs_as_stated() {
 }
 
 in_standard() {
-    local standard="$1" unit
+    local standard="$1" unit binding
+    binding=$(libcxx_binding "$CLANG" "-std=$standard")
     mkdir "$run/$standard"
     cp "$FIXTURES"/v1_sweep/* "$run/$standard/"
     cd "$run/$standard"

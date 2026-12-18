@@ -3249,9 +3249,10 @@ trusted **library summary**: nothing about libc++ or libstdc++ is verified, and
 the trust report lists every claim resting on one under
 `Library-model-dependent claims`, never as assumption-free.
 
-The following extensions are awaiting regression testing. Their trust
-boundaries are described in `TRUST.md` under TCB-LIB-013, TCB-LIB-015,
-TCB-LIB-021 and TCB-LIB-022.
+The examples in `tests/fixtures/library_predicates.cpp`,
+`sum_comparisons.cpp`, `array_algorithms.cpp` and `owner_transfers.cpp`
+exercise the operations below. `TRUST.md` describes their assumptions
+under TCB-LIB-013, TCB-LIB-015, TCB-LIB-021 and TCB-LIB-022.
 
 #### Scalar values and fixed ranges
 

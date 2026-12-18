@@ -5144,27 +5144,49 @@ includes one of them is left to its next compile.
 
 # Standard library verification status
 
-| Area                       | Status        |
-| -------------------------- | ------------- |
-| Primitive types            | `NOT STARTED` |
-| `std::array`               | `IMPLEMENTED` |
-| `std::span`                | `IMPLEMENTED` |
-| `std::optional`            | `PARTIAL`     |
-| `std::variant`             | `PARTIAL`     |
-| `std::expected`            | `PARTIAL`     |
-| `std::vector`              | `IMPLEMENTED` |
-| `std::string`              | `IMPLEMENTED` |
-| Smart pointers             | `NOT STARTED` |
-| Standard algorithms        | `PARTIAL`     |
-| libc++ specification layer | `NOT STARTED` |
+The status of each row applies to the tested subset in the last column.
+Proofs using library summaries depend on the assumptions in `TRUST.md`.
+The broader targets for complete implementations in COVERAGE-081 through
+COVERAGE-096 remain open, as does independent verification of the library
+implementations themselves.
+
+| Area                       | Status        | Tested subset |
+| -------------------------- | ------------- | ------------- |
+| Primitive types            | `IMPLEMENTED` | Integer comparisons, representability, unsigned bit queries and floating predicates |
+| `std::array`               | `IMPLEMENTED` | Fixed products, element places, bounds and whole-array reads |
+| `std::span`                | `IMPLEMENTED` | Dynamic extent, capabilities and view invalidation |
+| `std::optional`            | `IMPLEMENTED` | Engagement, payload access and updates, comparisons and `value_or` |
+| `std::variant`             | `IMPLEMENTED` | Indexed alternatives, valueless state, payload access and updates, comparisons |
+| `std::expected`            | `IMPLEMENTED` | Value and error states, guarded access, updates, comparisons and fallbacks |
+| `std::vector`              | `IMPLEMENTED` | Length, element access, mutations and storage generations |
+| `std::string`              | `IMPLEMENTED` | Length, character access, mutations and storage generations |
+| Smart pointers             | `IMPLEMENTED` | Closed groups of local unique, shared and weak handles to scalars |
+| Standard algorithms        | `IMPLEMENTED` | Numeric selection, midpoint and whole-array algorithms with default comparisons |
+| libc++ specification layer | `IMPLEMENTED` | Release and ABI binding for public summaries and imported dependencies |
+
+`e2e_standard_library` checks the claims and their model dependencies,
+runs the programs, then compiles and runs their erased projections with
+Clang. `negative_standard_library` checks false claims, missing preconditions,
+unsupported operations and conflicting header configurations.
+
+The scalar models use the exact integer values for `std::cmp_*` and
+`std::in_range<T>`, and the operand's native width for `bit_width`,
+`bit_floor`, `has_single_bit`, `popcount` and the leading and trailing bit
+counts. The six floating comparison predicates, including `isunordered`,
+operate on two values of the same modeled format (TCB-LIB-015).
+
+For libc++, the driver reads the unit's own header macros and binds
+each dependent contract to a major release from 16 through 22 and
+stable ABI 1. The dependency survives export and import. The tests
+exercise the installed release and reject an unsupported release,
+a different ABI and ambiguous headers (TCB-LIB-022).
 
 The four sequence rows cover the verified subset in STDMODEL-010 through
 STDMODEL-027 (RFC 0020). This includes dynamic-extent spans from C++20,
 vectors with the standard allocator excluding `vector<bool>`, and
 `basic_string<char>` with standard traits and allocator. Iterators, fixed
 span extents and operations outside the subset remain unsupported here.
-The broader targets COVERAGE-081, COVERAGE-082, COVERAGE-088 and COVERAGE-089
-and the separate memory safety profile (STDOBL-044) remain open.
+The separate memory safety profile has its own status under STDOBL-044.
 
 The fixed product model for `std::array` covers the scalar element domain
 of STDMODEL-010 and STDMODEL-011, subject to the 256-element expansion
@@ -5231,12 +5253,11 @@ Booleans and supported scoped enumerations. Reference components,
 `std::tie`, unmodeled comparisons and a `get` directly on a freshly made
 pair are refused (`e2e_library_values`, `negative_library_members`).
 
-`std::optional`, `std::variant` and `std::expected` are `PARTIAL`: verified
-code operates on them when every payload is a scalar (an integer, a floating value, `bool` or
-an enumeration), or a struct, an array or another value of these three types made of such
-payloads, copied memberwise
-and destroyed without code of the program's, implemented and tested end to end, with no formal evidence for
-the summaries beyond what `TRUST.md` 28.2 assumes of the library. A value is
+The models of `std::optional`, `std::variant` and `std::expected` implement
+STDMODEL-003 through STDMODEL-005 for scalar payloads (integers, modeled
+floating values, `bool` and enumerations), supported structs, arrays and
+nested values copied memberwise and destroyed without user code.
+The summaries rely on TCB-LIB-012 and TCB-LIB-013. A value is
 one place whose projection 0 is its state, the signature the case providers
 split on. `has_value()`, the contextual conversion to `bool`, `index()` and
 `std::holds_alternative<T>` observe the state in a body and in a contract. `*o`,
@@ -5247,8 +5268,13 @@ is stated member by member. A contract clause, a loop invariant and a
 refinement predicate read a payload as its projection, owing its state where
 the clause evaluates the read, under the operands that select it. `value_or` and `error_or` give the payload or the value
 given in its place. `==` and `!=` compare one with `std::nullopt`, a payload,
-`std::unexpected(e)` or another value of its type, where the payloads are integers, `bool` or
-enumerations the program declares no `operator==` of. `valueless_by_exception()` is read too.
+`std::unexpected(e)` or another value of its type. Scalar comparisons
+include integers, `bool`, supported enumerations without user comparisons
+and floating values. The two zeros compare equal and a NaN compares
+unequal to itself. For like sum types, equality can descend through
+standard products, arrays and sums of built-in scalars, comparing only
+active payloads. Each compared sum has at most eight payloads.
+`valueless_by_exception()` is read too.
 Construction
 from a payload, a braced list of a struct payload's members, `std::nullopt`,
 `std::unexpected(e)`, nothing, a copy or a move, assignment of the same, construction in
@@ -5266,12 +5292,13 @@ The sum operation suites cover `emplace<I>` followed by a write through
 `get<I>`, a postcondition on the new state, and a read at a stale index.
 A payload of an optional or an expected given another integer type is converted as an
 initialization converts it, owing what that conversion owes. Refused: an ambiguous type,
-any other payload conversion, comparing floating or struct payloads, writing a payload inside
+any other payload conversion, comparing user-defined struct payloads, writing a payload inside
 a payload (`**o = 5`), writing one member where the member or the whole states a refinement,
 `swap` where the program declares its own for a payload, monadic operations, a pointer
 payload, a payload copied by code of the
-program's and a reference into a payload. Contracts also refuse
-`value_or` and comparison of payloads other than integers.
+program's and a reference into a payload. A floating `value_or` or
+`error_or` in a clause can feed a comparison or classification.
+The fallback expression must be defined even when the payload is held.
 An optional, variant or expected member of a record is one place. A
 method can reset an optional member. A caller then needs evidence that
 it holds a value again before reading its payload. The same guard is
@@ -5322,17 +5349,34 @@ contract false at run time was proven (`TRUST.md` 36.4, `negative_negative_indic
 claims verify against libc++ and libstdc++, and the erased program is the same
 code as its hand-erased twin (`tests/e2e/containers.sh`).
 
-A verified body that uses a family of `SPEC.md` Annex Y with no model is
-refused by name at the use, reached or not (`negative_unmodeled_library`):
+Local `std::unique_ptr`, `std::shared_ptr` and `std::weak_ptr` handles
+can be empty or track scalars created by `make_unique` and `make_shared`.
+The model tracks moves, copies where available, reset, assignment, swap,
+discarded `release()`, shared writes, strong counts, expiration and
+`lock()`. Dereference requires a live owner. The handles must stay in
+the function's outer block. Escaping borrows, raw adoption, aliasing
+constructors, custom deleters and concurrent ownership are refused.
+The model assumes conforming allocation on normal return and makes
+no leak-freedom claim (TCB-LIB-021, STDOBL-024 through STDOBL-026).
+
+The following families remain refused by name at the use, reached or
+not (`negative_unmodeled_library`, `negative_fail_closed_adversarial`):
 `std::deque`, `std::list`, `std::forward_list`, the ordered and hashed
 associative containers, the container adaptors, `std::mdspan`,
-`std::string_view`, `std::unique_ptr`, `std::shared_ptr`, `std::weak_ptr`,
-`std::function`, `std::move_only_function`, `std::reference_wrapper`, and
-whatever `std::filesystem`, `std::chrono`, `std::pmr` and `std::ranges` declare,
-and the algorithms of `<algorithm>` and `<numeric>` but four. A comparator, hash
-or deleter of such a family is never assumed pure or lawful: no claim is made.
+`std::string_view`, `std::function`, `std::move_only_function`,
+`std::reference_wrapper`, `std::filesystem`, `std::chrono` and `std::pmr`.
+Unsupported algorithms and ranges are also refused.
 
-Standard algorithms are `PARTIAL`: `std::clamp(v, lo, hi)`, without a
+`std::count`, `std::equal`, `std::is_sorted`, `std::lexicographical_compare`
+and their ranges overloads read whole named local or by-value `std::array`
+objects of up to 64 scalar elements. Iterator pairs must name the same
+object. Three-iterator `equal` requires a sufficiently long second range.
+The C++23 ranges models also cover `contains`, `starts_with` and
+`ends_with` when available. Ordering excludes floating elements.
+User comparisons, projections and stored iterators remain unsupported
+(STDOBL-043, TCB-LIB-015).
+
+`std::clamp(v, lo, hi)`, without a
 comparison, over one standard integer type other than `bool` and the
 character types of a stated encoding, is a trusted summary of the value
 [alg.clamp] states (`TRUST.md` TCB-LIB-015). It is recognized by its resolved
@@ -6579,7 +6623,7 @@ mechanization record and M7 native refinement extend the kernel documentation
 without redefining the source language or its grammar.
 
 The verification semantics of 1.0.0 is `cppl-verification-9`, that of 1.1.0 is
-`cppl-verification-12` and that of 1.2.0 is `cppl-verification-18`. The compiler
+`cppl-verification-12` and that of 1.2.0 is `cppl-verification-19`. The compiler
 reads format 4 and rejects interfaces from builds with different verification
 semantics (`SPEC.md` TUBOUND-005, TUBOUND-013).
 

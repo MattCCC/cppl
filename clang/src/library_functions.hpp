@@ -42,6 +42,9 @@ Expr computed_expression(const ValueCall& call, CXCursor cursor, const Signature
 // `std`, inline namespaces and linkage specifications being transparent.
 bool in_std(CXCursor declaration);
 
+// <cmath> also exports functions from libc++'s system namespace std::__math.
+bool standard_math_function(CXCursor function);
+
 // The value of such a call: a library call whose summary states it, and what
 // it owes where it is evaluated (TRUST.md TCB-LIB-015); or of a constant the
 // library states by a call. Nothing where the call is neither.
