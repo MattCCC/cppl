@@ -538,15 +538,24 @@ through normal pops and `clear`. These stores have designated cells for
 the arguments and two distinct stack objects. The proof does not identify
 them with every possible caller layout. A replay may encounter allocation
 failure even when the original interpreter call published a result.
-`published_history` extends the allocator schedule at the start of the
-evidence pass. It preserves all earlier entries and reproduces both
-sequences of pushes, including a throwing second pass. The validator
-between them ran on the earlier schedule. A proof that extending the
-schedule preserves its execution is still needed.
+`published_policy` places both push sequences, validation, clearing and
+checking under one schedule. For a fixed choice of operand trials,
+`replay_public` proves that rescheduling a returning public call on its
+original storage gives the same state and result or a storage failure
+with all caller arguments intact. This conclusion relies on the checked
+absence of storage failure handlers in the functions executed at the
+checker level. It does not cover the heap interpreter's cleanup handlers.
+
+`published_execution` recovers the actual parameter locations and stack
+generations used by the interpreted public call. `published_capacity`
+derives the maximum binder storage needed across the validated formula
+and relates a reconstructed array of that capacity to the original
+`check_under` frame. The [kernel proof description](KERNEL.md#source-bound-native-kernel-verification)
+distinguishes this replay from the one that starts with fresh stores.
 The remaining recursive calls use vector primitives. Open work includes
-accounting for their capacity changes, other external arguments and moves,
-all live spans and one allocation history across the passes, tables and
-other objects.
+relating each capacity change to an actual source allocation, other
+external arguments and moves, all live spans and one allocation history
+across the passes, tables and other objects.
 The linked allocator and the adequacy of the lifetime model remain trusted.
 
 The OrderedTable step proofs relate a live tree to a map in a checker cell.
