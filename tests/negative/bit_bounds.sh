@@ -59,6 +59,12 @@ for standard in c++17 c++20 c++23; do
         "bit_bounds_claims.cpp:40:12: error [kernel-rejection]: return path 'unhalved path 1' does not satisfy its contract" \
         "bit_bounds_claims.cpp:40:12: note: counterexample: the goal is false when x = 1, k = 0" \
         "bit_bounds_claims.cpp:48:12: error [kernel-rejection]: return path 'wrapped path 1' does not satisfy its contract" \
-        "bit_bounds_claims.cpp:48:12: note: counterexample: the goal is false when x = 2, k = 31"
+        "bit_bounds_claims.cpp:48:12: note: counterexample: the goal is false when x = 2, k = 31" \
+        "bit_bounds_claims.cpp:56:12: error [kernel-rejection]: an operation in verified function 'successive_past' is not shown to have defined behavior: invalid shift count" \
+        "bit_bounds_claims.cpp:56:12: note: counterexample: the goal is false when x = 0, k = 63" \
+        "bit_bounds_claims.cpp:63:12: error [kernel-rejection]: return path 'wrong_total path 1' does not satisfy its contract" \
+        "bit_bounds_claims.cpp:63:12: note: counterexample: the goal is false when x = 1, i = 0, j = 0" \
+        "bit_bounds_claims.cpp:70:12: error [proof-failure]: verified function 'wrong_mask' does not satisfy its contract" \
+        "bit_bounds_claims.cpp:70:12: note: counterexample: the goal is false when a = 1, b = 1"
 done
 echo 'bounds of bitwise operators and of shifts refused where a claim goes one step past them'

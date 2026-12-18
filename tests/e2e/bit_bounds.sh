@@ -28,7 +28,7 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/bit_bounds.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: ARITH-005, CONSTRUCT-035, CONSTRUCT-036, CONSTRUCT-037, EXPR-018, COVERAGE-015
-    expect '^Function contracts proven: +14$'
+    expect '^Function contracts proven: +20$'
     expect '^Unresolved obligations: +0$'
     expect '^Trusted solvers: +0$'
     expect '^Trusted external axioms: +0$'
@@ -37,7 +37,7 @@ for standard in c++17 c++20 c++23; do
     # SPEC: ERASE-003, CONSTRUCT-033, CONSTRUCT-034
     # The operators are the program's own, unchanged, and nothing checks them.
     for written in 'return x & y;' 'return x | y;' 'return x ^ y;' 'z &= y;' 'return x >> k;' 'return x << k;' \
-        'y >>= k;'; do
+        'y >>= k;' 'return (x << i) << j;' 'return value << count;' 'a &= b;' 'a |= b;' 'a ^= b;'; do
         if ! grep -Fq -e "$written" "$run/runtime.cpp"; then
             echo "the runtime program lost: $written" >&2
             exit 1

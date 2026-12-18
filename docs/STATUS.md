@@ -2978,7 +2978,7 @@ A theorem about C++ execution is not meaningful if undefined behavior or incorre
 | ------------------------------------- | ------------- |
 | Signed-overflow reasoning             | `PARTIAL`     |
 | Division-by-zero reasoning            | `IMPLEMENTED` |
-| Shift validity                        | `PROTOTYPE`   |
+| Shift validity                        | `IMPLEMENTED` |
 | Bounds checking                       | `PROTOTYPE`   |
 | Nullability reasoning                 | `PARTIAL`     |
 | Object lifetime model                 | `PARTIAL`     |
@@ -3320,7 +3320,7 @@ The exact formal memory calculus is not yet frozen.
 | Signed `+` `-` `*` and unary `-` | `PARTIAL`     |
 | Division, remainder              | `IMPLEMENTED` |
 | Integral conversions             | `PARTIAL`     |
-| Shifts, bitwise operators        | `PROTOTYPE`   |
+| Shifts, bitwise operators        | `IMPLEMENTED` |
 | Checked arithmetic               | `PARTIAL`     |
 | Checked arithmetic builtins      | `IMPLEMENTED` |
 | Wrapping arithmetic              | `SPECIFIED`   |
@@ -3355,9 +3355,10 @@ operand wider than the target among them, or at the target's promoted type for a
 back, each operation and the conversion owing its condition, through a pointer or an
 element as through a name (`PROTOTYPE`; `e2e_bit_operations`, `e2e_bool_integers`,
 `e2e_compound_integer_types`, `e2e_pointer_updates`, `negative_compound_integer_types`,
-`negative_pointer_updates`, `negative_bit_operations_adversarial`). `|=`, `&=` and
-`^=` on two unconstrained `bool` values are modeled
-but automation does not find their proof. A bit-field promotes by its width as Clang records
+`negative_pointer_updates`, `negative_bit_operations_adversarial`). The kernel
+checks `|=`, `&=` and `^=` on two unconstrained `bool` values by cases on
+their promoted values (`e2e_bit_bounds`, `negative_bit_bounds`).
+A bit-field promotes by its width as Clang records
 (`negative_signed_arithmetic`). An integer cast to an enumeration whose
 underlying type is fixed, scoped or written `: T`, is the integral conversion to
 that type, owing that a signed one holds the value (`e2e_enum_casts`,
@@ -3368,8 +3369,8 @@ and signedness the Clang driver reports for the target (`__WCHAR_WIDTH__`,
 width and a parse is given that answer. Each promotes and converts as Clang
 records it
 (`e2e_character_types`, `negative_character_types`). Shifts and
-bitwise operators are `PROTOTYPE` (implemented, awaiting exhaustive validation;
-no kernel change): `<<`, `>>`, `&`, `|`, `^`, `~` and the compound assignments
+bitwise operators are `IMPLEMENTED`. The operators `<<`, `>>`, `&`, `|`,
+`^`, `~` and the compound assignments
 `<<=`, `>>=`, `&=`, `|=`, `^=` are lowered exactly onto the existing ring,
 quotient and remainder primitives (`compiler/obligations/src/bits.cpp`): a shift
 is the product with, or truncating quotient by, `2^count` (a selection over the
@@ -3413,9 +3414,15 @@ with its counterexample (`e2e_bit_bounds`, `negative_bit_bounds`,
 `cppl-verification-12`. The search can now use a power-of-two bound
 for both operands of OR and XOR. It can prove `(x | y) <= 255` for two
 unsigned bytes and `(x & y & z) <= x` for unsigned operands
-(`bit_ranges.cpp` and its refused twin). The row stays `PROTOTYPE`.
-Two shifts by different unknown counts in one claim may still exceed
-the budget; an operation past `kMaxBitTermNodes` is refused; and every goal that
+(`bit_ranges.cpp` and its refused twin). At a leaf of a count selection,
+the search can establish another count by linear arithmetic and substitute
+it in a goal or a premise. This covers consecutive counts, counts adding up
+to 63 and a C++17 signed left shift guarded by a shifted upper bound.
+The kernel checks the equality and the substitution. A weaker sum bound
+and a count that may reach 64 are refused (`e2e_bit_bounds`,
+`negative_bit_bounds`, `unit_bit_bounds_test`). Independent counts may
+still exhaust the case budget. The compiler refuses operations past
+`kMaxBitTermNodes`. Every goal that
 uses the lemma carries its evidence, about 3 MB as `--cppl-emit-evidence`
 writes it for 32-bit operands and 6.5 MB for 64-bit ones, which the compiler
 holds while it checks the translation unit. The lowering's identities are proven

@@ -119,6 +119,51 @@ verified unsigned shrunk(unsigned x, unsigned k)
     return y;
 }
 
+// SPEC: ARITH-005, ARITH-009, DEFINEDBEHAVIOR-004, DEFINEDBEHAVIOR-005
+// At a leaf of one shift, prove the remaining count in the goal or guard.
+verified unsigned long long successive(unsigned long long x, unsigned k)
+    expects (k < 63u)
+    ensures (result <= x >> k)
+{
+    return x >> (k + 1u);
+}
+
+verified unsigned long long twice_shifted(unsigned long long x, unsigned i, unsigned j)
+    expects (i < 64u && j < 64u && i + j == 63u)
+    ensures (result == x << 63u)
+{
+    return (x << i) << j;
+}
+
+verified int guarded_shift(int value, unsigned count)
+    expects (count < 31u && 0 <= value && value <= 2147483647 >> (count + 1u))
+    ensures (result >= 0)
+{
+    return value << count;
+}
+
+// SPEC: ARITH-013. Both bool operands promote before the update.
+verified bool bool_mask(bool a, bool b)
+    ensures (result == (a != b))
+{
+    a ^= b;
+    return a;
+}
+
+verified bool bool_union(bool a, bool b)
+    ensures (result == (a || b))
+{
+    a |= b;
+    return a;
+}
+
+verified bool bool_both(bool a, bool b)
+    ensures (result == (a && b))
+{
+    a &= b;
+    return a;
+}
+
 int main() {
     if (common(12u, 10u) != 8u || either(12u, 10u) != 14u || differing(12u, 10u) != 6u) {
         return 1;
@@ -134,6 +179,20 @@ int main() {
     }
     if (grown(1u, 5u) != 32u || signed_shifted(100, 2) != 25 || shrunk(4096u, 31u) != 0u) {
         return 5;
+    }
+    for (unsigned k = 0; k < 64; ++k) {
+        if (twice_shifted(3, k, 63u - k) != 0x8000000000000000ull ||
+            (k < 63 && successive(~0ull, k) != (~0ull >> (k + 1))) ||
+            (k < 31 && guarded_shift(2147483647 >> (k + 1), k) != ((2147483647 >> (k + 1)) << k))) {
+            return 6;
+        }
+    }
+    for (unsigned flags = 0; flags < 4; ++flags) {
+        const bool a = (flags & 1u) != 0;
+        const bool b = (flags & 2u) != 0;
+        if (bool_mask(a, b) != (a != b) || bool_union(a, b) != (a || b) || bool_both(a, b) != (a && b)) {
+            return 7;
+        }
     }
     return 0;
 }

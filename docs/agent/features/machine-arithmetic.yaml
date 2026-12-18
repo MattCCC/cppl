@@ -78,6 +78,14 @@ rules:
   - DEFINEDBEHAVIOR-001
   - DEFINEDBEHAVIOR-002
   - DEFINEDBEHAVIOR-003
+  - DEFINEDBEHAVIOR-004
+  - DEFINEDBEHAVIOR-005
+  - CONSTRUCT-021
+  - CONSTRUCT-033
+  - CONSTRUCT-034
+  - CONSTRUCT-035
+  - CONSTRUCT-036
+  - CONSTRUCT-037
   - EXPR-007
   - EXPR-008
   - EXPR-009
@@ -121,11 +129,14 @@ implementation:
   obligations:
     - compiler/obligations/src/definedness.hpp
     - compiler/obligations/src/definedness.cpp
+    - compiler/obligations/src/bits.cpp
     - compiler/obligations/src/generate_terms.cpp
     - compiler/obligations/src/contracts_evaluation.cpp
     - compiler/obligations/include/cppl/obligations/obligation.hpp
   automation:
     - compiler/automation/src/arithmetic.cpp
+    - compiler/automation/src/arithmetic_premises.cpp
+    - compiler/automation/src/selections.cpp
     - compiler/automation/src/boolean_cases.hpp
     - compiler/automation/src/boolean_cases.cpp
     - compiler/automation/src/evidence.cpp
@@ -166,6 +177,8 @@ tests:
     - tests/fixtures/bool_call_conditions.cpp
     - tests/fixtures/bool_integers.cpp
     - tests/fixtures/bit_bounds.cpp
+    - tests/fixtures/bit_operations.cpp
+    - tests/fixtures/shift_modes.cpp
     - tests/fixtures/unscoped_enumerations.cpp
     - tests/fixtures/linear_equalities.cpp
     - tests/fixtures/integer_divisibility.cpp
@@ -188,6 +201,8 @@ tests:
     - tests/negative/bool_integers.sh
     - tests/fixtures/negative/bool_integer_claims.cpp
     - tests/negative/bit_bounds.sh
+    - tests/negative/bit_operations.sh
+    - tests/negative/bit_term_bound.sh
     - tests/fixtures/negative/bit_bounds_claims.cpp
     - tests/negative/unscoped_enumerations.sh
     - tests/fixtures/negative/unscoped_enumeration_claims.cpp
@@ -255,6 +270,7 @@ tests:
     - tests/unit/arithmetic_test_obligations.cpp
     - tests/unit/arithmetic_test_booleans.cpp
     - tests/unit/bit_bounds_test.cpp
+    - tests/unit/bit_operations_test.cpp
     - tests/unit/refutation_test.cpp
     - tests/unit/driver_options_test.cpp
   property:
@@ -270,12 +286,16 @@ tests:
     - tests/e2e/bool_call_conditions.sh
     - tests/e2e/bool_integers.sh
     - tests/e2e/bit_bounds.sh
+    - tests/e2e/bit_operations.sh
+    - tests/e2e/shift_modes.sh
     - tests/e2e/unscoped_enumerations.sh
     - tests/e2e/linear_equalities.sh
     - tests/e2e/integer_divisibility.sh
 
 required_test_categories:
   - the boundary of every width, rejected, with its twin one step inside accepted
+  - shift counts checked at the promoted type, with the extra signed operand conditions before C++20
+  - related shift counts in a guard and a conclusion, and an off-by-one count that makes the shift invalid
   - checked arithmetic stores the residue and reports overflow even when the flag is discarded or used as a value
   - checked arithmetic excludes ordinary functions and writes only on the routes that evaluate it
   - large products, rejected, and products of promoted narrow values accepted
