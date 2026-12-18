@@ -1,0 +1,3 @@
+From CppL Require NativeKernelSelectedLinear.
+Optimize Heap.
+Print Assumptions NativeKernelSelectedLinear.selected_linear_operands.

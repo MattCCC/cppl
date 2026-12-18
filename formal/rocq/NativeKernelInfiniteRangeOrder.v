@@ -1,0 +1,39 @@
+From Stdlib Require Import String List ZArith Bool Arith Lia Sorting.Permutation Sorting.Sorted.
+From CppL Require Import Syntax Semantics Typing NativeTypeAdmission Normalize Certificate Linear LinearFuel LinearConsistency NativeExecution NativeCxxSyntax NativeCxxParser
+  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
+  NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelCells NativeKernelTypes
+  NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear NativeKernelLinearValues
+  NativeKernelLinearRanges NativeKernelLinearConstraints NativeKernelLinearTranslation NativeKernelLinearMembers NativeKernelLinearVariable
+  NativeKernelLinearStatic NativeKernelLinearWrap NativeKernelLinearSteps.
+From CppL Require Import NativeCxxPlatform NativeCxxOperands NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
+  NativeCxxOperandSelection NativeCxxSingleAction NativeCxxOperandPositions NativeCxxOperandSplits NativeCxxOperandPair
+  NativeKernelRowOrder NativeKernelHelperSelection NativeKernelWalkOrder.
+From CppL Require Import NativeKernelMemberOrder NativeKernelLinearConversion NativeKernelUnboundedOrder NativeKernelConversionOrders.
+Import ListNotations.
+Local Open Scope nat_scope.
+Local Open Scope string_scope.
+Local Open Scope exec_scope.
+#[local] Unset Lia Cache.
+#[local] Hint Resolve inlined_term_primitive : inlined_functions.
+#[local] Opaque min_int max_int.
+
+Section ConversionOrder.
+Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : NativeCxxPlatform.platform) (pick : selection).
+
+Lemma infinite_range_conversion : type_of_refines ->
+  forall r, beneath (value_at_level ds L G refuse) r -> conversion_case ds L G refuse pick r false.
+Proof using Type.
+  conversion_start ds L G refuse. Optimize Proof.
+  conversion_kinds Okf Ok Mode fw fs w s i Fi.
+  (* The operand's value itself. *)
+  { equated i Fi S1 ex rx kx Hx Rfx Kfx.
+    all: called. all: try solve [raised]. 2: solve [value_run; first [errs | raised]].
+    concluded. apply converted_exact; assumption. }
+  all: conversion_ranges fw fs i Fi S1 ex rx kx Hx Rfx Kfx.
+  conversion_modulus w Ww.
+  all: conversion_variable S1 w s x ex Fw. Optimize Proof. Optimize Heap.
+  all: conversion_rows v0 vars1 S1 Nv Fk rx w Ir Bx Hx Rfx. Optimize Proof.
+  all: conversion_term Fi Cv Fk Bk Hk w Fm2 currentN CONT. Optimize Proof.
+  all: conversion_result i Fi ex k w rx kx X1 Rf2 Kfx v0.
+Qed.
+End ConversionOrder.

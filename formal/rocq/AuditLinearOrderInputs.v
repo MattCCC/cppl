@@ -1,0 +1,8 @@
+From CppL Require NativeKernelUnboundedOrder NativeKernelOrderedConversion.
+
+Print Assumptions NativeKernelUnboundedOrder.captured_unbounded.
+Print Assumptions NativeKernelUnboundedOrder.unbounded_order_from_values.
+Print Assumptions NativeKernelConversionOrders.captured_conversion.
+Print Assumptions NativeKernelFiniteRangeOrder.finite_range_conversion.
+Print Assumptions NativeKernelInfiniteRangeOrder.infinite_range_conversion.
+Print Assumptions NativeKernelOrderedConversion.conversion_order_from_values.
