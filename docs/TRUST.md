@@ -556,13 +556,13 @@ and a joint placement of both tables' nodes. `shared_owner_excluded`
 shows why separate checks on each table alone would allow a shared node.
 
 For the three typed maps in a Builder, `builder_lookups_at` relates the
-checker member lookup and tree search by row number. `typed_position`
-allows allocation failure during a checker comparison. The heap search
-uses a pure order derived from the encoded keys. Replacing it with the
-captured comparator in the tree traversal still requires accounting for
-the sequence of comparisons, allocations and unwinding on that path.
-The source receiver's node layout and its relation to the enclosing object
-also remain to be derived across insertion, copying and erasure.
+checker member lookup and tree search by row number. `compared_builder`
+uses the captured comparator for both searches, including the two
+directions of comparison in the tree. Each search preserves its store
+on a comparison exception. The proof gives the same row if both return.
+Their sequences of allocation requests and their failures may differ.
+Relating those requests and deriving the source receiver's node layout
+from the enclosing object across insertion, copying and erasure remain open.
 
 The represented heaps and containers use mathematical tokens, ordered
 values and explicit lifetimes. The correspondence to the actual C++ object
