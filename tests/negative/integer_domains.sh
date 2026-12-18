@@ -83,6 +83,17 @@ cat "$run/pick.hpp" "$run/pick.cpp" | refuse_consumed stream "$bad" -x c++ /dev/
     printf '%s\n' 'law consumed() proves (PICK(@\  ' 'Z) == 1);' 'int main() { return 0; }'
 } > "$run/splice.cpp"
 refuse_consumed splice "$bad" "$run/splice.cpp"
+echo '#define FOUND_HEADER 1' > "$run/@Z"
+cat > "$run/header-name.cpp" <<'CPP'
+#include "pick.hpp"
+%:if __has_include(<@Z>) && !PICK(@Z)
+law consumed() proves (0 == 1);
+#else
+law consumed() proves (1 == 1);
+#endif
+int main() { return 0; }
+CPP
+refuse_consumed header_name "$bad" "-I$run" "$run/header-name.cpp"
 refuse_consumed forced "$bad" "--imacros=$run/pick.hpp" "$run/pick.cpp"
 options=('-DPICK(x)=SECOND(x,0,0)' '-DSECOND(a,b,...)=b' "$run/pick.cpp")
 refuse_consumed named "$bad" '--define-macro=USE_Z=PICK(@Z)' "${options[@]}"

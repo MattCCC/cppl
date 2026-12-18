@@ -845,6 +845,8 @@ driver-language-reset-for-any-input	compiler/driver/src/arguments.cpp	std::range
 domain-protect-name	compiler/driver/src/domain_preprocessing.cpp	copy += marker;	if (text[offset + 1] != 'Z') copy += marker;	^negative_integer_domains$
 domain-discarded-argument	compiler/driver/src/domain_preprocessing.cpp	if (may_include) {	if (may_include && bytes(output).value_or("").contains('@')) {	^negative_integer_domains$
 domain-conditional-argument	compiler/frontend/src/lexer.cpp	kind.is_identifier("if") || kind.is_identifier("elif")	kind.is_identifier("elif")	^(unit_lexer_test|negative_integer_domains)$
+domain-header-name	compiler/frontend/src/lexer.cpp	if (direct || query) {	if (direct && query) {	^(unit_lexer_test|e2e_integer_domains|negative_integer_domains)$
+domain-embed-arguments	compiler/frontend/src/lexer.cpp	kind.is_identifier("embed") || kind.is_identifier("pragma")	kind.is_identifier("pragma")	^unit_lexer_test$
 domain-trigraph-splice	compiler/frontend/src/lexer.cpp	if (trigraphs && current == '?'	if (false && trigraphs && current == '?'	^(unit_lexer_test|negative_integer_domains)$
 domain-splice	compiler/frontend/src/lexer.cpp	&& is_horizontal_space(text[end]))	&& false && is_horizontal_space(text[end]))	^(unit_lexer_test|negative_integer_domains)$
 domain-config	compiler/driver/src/target.cpp	if (!frontend::domain_offsets(definition).empty())	if (false && !frontend::domain_offsets(definition).empty())	^negative_integer_domains$
