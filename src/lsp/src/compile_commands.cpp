@@ -289,14 +289,30 @@ std::vector<std::string> split_command(std::string_view command) {
     return words;
 }
 
-std::vector<std::string> reading_flags(const std::vector<std::string>& arguments,
-                                       const std::filesystem::path& directory) {
+namespace {
+
+enum class Borrowing { None, C, Cpp };
+
+std::vector<std::string> collect_flags(const std::vector<std::string>& arguments,
+                                       const std::filesystem::path& directory, Borrowing borrowing) {
     std::vector<std::string> kept;
     for (std::size_t index = 1; index < arguments.size(); ++index) {
         const std::string_view argument = arguments[index];
         const bool has_next = index + 1 < arguments.size();
         if (argument == "--") {
             break; // only inputs follow
+        }
+        // A nearby command may supply include paths and macros to an unlisted
+        // source, but a C standard cannot select a C++ dialect or vice versa.
+        if (borrowing != Borrowing::None &&
+            (argument.starts_with("-std=") || argument.starts_with("--std=") || (argument == "--std" && has_next))) {
+            const std::string_view standard = argument == "--std" ? std::string_view(arguments[index + 1]) : argument;
+            if (standard.contains("++") != (borrowing == Borrowing::Cpp)) {
+                if (argument == "--std") {
+                    ++index;
+                }
+                continue;
+            }
         }
         if (one_of(argument, kDroppedWithValue)) {
             ++index;
@@ -335,6 +351,13 @@ std::vector<std::string> reading_flags(const std::vector<std::string>& arguments
         }
     }
     return kept;
+}
+
+} // namespace
+
+std::vector<std::string> reading_flags(const std::vector<std::string>& arguments,
+                                       const std::filesystem::path& directory) {
+    return collect_flags(arguments, directory, Borrowing::None);
 }
 
 std::vector<std::string> language_selection(const std::vector<std::string>& arguments,
@@ -525,8 +548,28 @@ std::vector<std::string> CompileCommands::flags_for(const std::string& path) {
     if (entry == nullptr) {
         return {};
     }
+    if (normal(path) != entry->file) {
+        if (path.ends_with(".c") || path.ends_with(".m")) {
+            return collect_flags(entry->arguments, entry->directory, Borrowing::C);
+        }
+        if (driver::is_source_path(path) || driver::is_objective_cpp_path(path)) {
+            return collect_flags(entry->arguments, entry->directory, Borrowing::Cpp);
+        }
+    }
     std::vector<std::string> flags = reading_flags(entry->arguments, entry->directory);
     const std::vector<std::string> selection = language_selection(entry->arguments, entry->directory, entry->file);
+    if (selection.empty() && normal(path) != entry->file && path.ends_with(".h")) {
+        // A shared .h has no language of its own. Use the including source's
+        // implicit language just as we would use its explicit -x.
+        const std::string source = entry->file.string();
+        if (source.ends_with(".c")) {
+            flags.insert(flags.end(), {"-x", "c"});
+        } else if (source.ends_with(".m")) {
+            flags.insert(flags.end(), {"-x", "objective-c"});
+        } else if (driver::is_objective_cpp_path(source)) {
+            flags.insert(flags.end(), {"-x", "objective-c++"});
+        }
+    }
     flags.insert(flags.end(), selection.begin(), selection.end());
     return flags;
 }

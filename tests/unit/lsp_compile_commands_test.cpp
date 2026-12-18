@@ -232,6 +232,24 @@ CPPL_TEST(a_build_option_the_editor_cannot_pass_on_makes_the_document_unverified
     CPPL_CHECK(!unpassed_option({"cppl", "-c", "--", "@a.cpp"}, "/", driver).has_value());
 }
 
+// RFC 0032 CLI-001, CLI-024
+CPPL_TEST(shared_headers_follow_their_matching_source_but_other_sources_keep_their_language) {
+    const cppl::driver::ScratchDirectory scratch;
+    const auto root = scratch.path();
+    write(root / "compile_commands.json", R"([{"directory":")" + root.string() +
+                                              R"(","file":"a.c","command":"clang --std c17 -DAPI -c a.c"},)"
+                                              R"({"directory":")" +
+                                              root.string() +
+                                              R"(","file":"b.m","command":"clang -c b.m"},)"
+                                              R"({"directory":")" +
+                                              root.string() + R"(","file":"c.mm","command":"clang++ -c c.mm"}])");
+    CompileCommands commands;
+    expect(commands.flags_for((root / "a.h").string()), {"--std", "c17", "-DAPI", "-x", "c"}, __LINE__);
+    expect(commands.flags_for((root / "b.h").string()), {"-x", "objective-c"}, __LINE__);
+    expect(commands.flags_for((root / "c.h").string()), {"-x", "objective-c++"}, __LINE__);
+    expect(commands.flags_for((root / "a.cpp").string()), {"-DAPI"}, __LINE__);
+}
+
 CPPL_TEST(the_nearest_database_gives_a_file_its_own_entry_or_the_most_alike) {
     const cppl::driver::ScratchDirectory scratch;
     const std::filesystem::path root = scratch.path() / "project";
