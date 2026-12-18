@@ -97,10 +97,6 @@ struct EditorUnit::State {
         words.push_back(options.driver);
         words.insert(words.end(), options.arguments.begin(), options.arguments.end());
         words.emplace_back("-w");
-        // A C++L document is often named `.cppl`, which says nothing to Clang;
-        // what it reads is C++ either way.
-        words.emplace_back("-x");
-        words.emplace_back("c++");
         std::vector<const char*> argv;
         argv.reserve(words.size());
         for (const std::string& word : words) {

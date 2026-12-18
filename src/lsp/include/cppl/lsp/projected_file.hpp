@@ -29,7 +29,8 @@ namespace cppl::lsp {
 // position and is never shown.
 class ProjectedFile {
   public:
-    ProjectedFile(std::string path, std::string text);
+    ProjectedFile(std::string path, std::string text, frontend::Dialect dialect = frontend::Dialect::Cpp,
+                  bool verifiable = true);
     ~ProjectedFile();
     ProjectedFile(const ProjectedFile&) = delete;
     ProjectedFile& operator=(const ProjectedFile&) = delete;

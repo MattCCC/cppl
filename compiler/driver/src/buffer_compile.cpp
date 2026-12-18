@@ -71,34 +71,6 @@ std::string naming_line(const std::string& path) {
     return directive;
 }
 
-// The document as `cppl` reads a unit of its name given the same arguments,
-// by the same options parse (RFC 0032 CLI-001, CLI-024): the language the `-x`
-// before it selects, else `-ObjC` or `-ObjC++`, else its name. A name `cppl`
-// reads as no source of its own, such as a `.c` or `.m` file's, is compiled in
-// the language Clang selects by it, which C++L does not verify; it is returned
-// as such, with no `type`.
-Input language_of(const BufferCompileRequest& request) {
-    std::vector<std::string> words{"cppl", describe(Command::Check)};
-    words.insert(words.end(), request.clang_arguments.begin(), request.clang_arguments.end());
-    words.push_back(request.virtual_path);
-    std::vector<const char*> argv;
-    argv.reserve(words.size());
-    for (const std::string& word : words) {
-        argv.push_back(word.c_str());
-    }
-    const Options options = parse(static_cast<int>(argv.size()), argv.data());
-    for (auto input = options.inputs.rbegin(); input != options.inputs.rend(); ++input) {
-        if (input->argument_index + 1 == options.arguments.size() && input->path == request.virtual_path) {
-            return *input;
-        }
-    }
-    Input other;
-    other.path = request.virtual_path;
-    other.language = Language::Unsupported;
-    other.type.clear();
-    return other;
-}
-
 } // namespace
 
 BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnostics::Engine& engine) {
@@ -152,7 +124,7 @@ BufferCompileOutcome compile_buffer(const BufferCompileRequest& request, diagnos
     preprocess.emplace_back("-w");
 
     const std::string clang = request.clang.empty() ? std::string{CPPL_DEFAULT_CLANG} : request.clang;
-    const Input input = language_of(request);
+    const Input input = buffer_language(request.virtual_path, request.clang_arguments);
     bool restored = false;
     const ProcessResult preprocessing =
         input.language == Language::Unsupported

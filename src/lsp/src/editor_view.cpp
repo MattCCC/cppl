@@ -2,7 +2,9 @@
 
 #include "cppl/clang/editor.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/driver/options.hpp"
 #include "cppl/frontend/syntax.hpp"
+#include "cppl/frontend/token.hpp"
 #include "cppl/lsp/completion.hpp"
 #include "cppl/lsp/hover.hpp"
 #include "cppl/lsp/position.hpp"
@@ -100,7 +102,19 @@ bool EditorView::refresh(const OpenBuffer& document, const std::vector<OpenBuffe
     mappers_.clear();
     disk_.clear();
     uri_ = document.uri;
-    main_ = std::make_unique<ProjectedFile>(document.path, *document.text);
+    const driver::Input input = driver::buffer_language(document.path, options.arguments);
+    const auto dialect = (driver::reads_objective_c(input) || (input.type.empty() && document.path.ends_with(".m")))
+                             ? frontend::Dialect::ObjectiveCpp
+                             : frontend::Dialect::Cpp;
+    const bool native = document.path.ends_with(".c") || document.path.ends_with(".m");
+    // Editor-only C++ suffixes such as .ipp still get a projection.
+    const bool verifiable = input.language != driver::Language::Unsupported || (input.type.empty() && !native);
+    if (main_ && (main_->tokens().dialect() != dialect || verifiable_ != verifiable)) {
+        buffers_.clear();
+        headers_.clear();
+    }
+    verifiable_ = verifiable;
+    main_ = std::make_unique<ProjectedFile>(document.path, *document.text, dialect, verifiable_);
 
     // Every other open buffer is read as the editor holds it, not as it was
     // last saved. One that has not changed keeps the projection made of it.
@@ -115,7 +129,7 @@ bool EditorView::refresh(const OpenBuffer& document, const std::vector<OpenBuffe
         if (known != buffers_.end() && known->second->text() == *buffer.text) {
             buffers[key] = known->second;
         } else {
-            buffers[key] = std::make_shared<const ProjectedFile>(buffer.path, *buffer.text);
+            buffers[key] = std::make_shared<const ProjectedFile>(buffer.path, *buffer.text, dialect, verifiable_);
         }
         uris[key] = buffer.uri;
     }
@@ -135,8 +149,18 @@ bool EditorView::refresh(const OpenBuffer& document, const std::vector<OpenBuffe
     const clangbridge::FileContent main{document.path, main_->analysis()};
     if (rebuild) {
         unit_.reset();
+        auto flags = options_.arguments;
+        if (!input.type.empty()) {
+            flags.insert(flags.end(), {"-x", input.type});
+        } else if (document.path.ends_with(".c")) {
+            // Default .c to C while preserving -ObjC, -ObjC++ and explicit -x.
+            flags.insert(flags.begin(), "--driver-mode=gcc");
+        } else if (!document.path.ends_with(".m")) {
+            // Editor-only header suffixes such as .ipp have no driver type.
+            flags.insert(flags.begin(), {"-x", "c++"});
+        }
         auto parsed =
-            clangbridge::EditorUnit::parse({options_.driver, options_.arguments, options_.once}, main, unsaved());
+            clangbridge::EditorUnit::parse({options_.driver, std::move(flags), options_.once}, main, unsaved());
         if (!parsed.has_value()) {
             return false;
         }
@@ -183,7 +207,8 @@ bool EditorView::read_included_headers() {
         if (!text.has_value()) {
             continue;
         }
-        auto projected = std::make_shared<const ProjectedFile>(file, std::move(*text));
+        auto projected =
+            std::make_shared<const ProjectedFile>(file, std::move(*text), main_->tokens().dialect(), verifiable_);
         Header header{written, projected->projected() ? std::move(projected) : nullptr};
         added = added || header.file != nullptr;
         headers_.emplace(key, std::move(header));
@@ -523,6 +548,9 @@ CompletionList EditorView::complete(const Position& position, bool snippets) con
             scope = unit_->scope_at(*analysis);
             list = cpp_completions(unit_->complete(*analysis), prefix, snippets);
         }
+    }
+    if (!verifiable_) {
+        return list;
     }
     // C++L is read from the recognizer's draft of the text, which keeps what
     // is not written whole yet; what the author is writing starts at `start`.

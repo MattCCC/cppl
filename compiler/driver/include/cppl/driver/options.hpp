@@ -182,4 +182,8 @@ struct Options {
 // language mode it was verified in (SPEC.md TUBOUND-005).
 [[nodiscard]] std::string selected_standard(const std::vector<std::string>& arguments);
 
+// The compiler and editor select the same language for an in-memory document.
+// An empty type leaves native inputs to Clang.
+[[nodiscard]] Input buffer_language(const std::string& path, const std::vector<std::string>& arguments);
+
 } // namespace cppl::driver

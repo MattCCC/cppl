@@ -17,8 +17,14 @@
 
 namespace cppl::lsp {
 
-ProjectedFile::ProjectedFile(std::string path, std::string text) : path_(std::move(path)), text_(std::move(text)) {
-    tokens_ = std::make_unique<frontend::TokenStream>(frontend::lex(text_, path_));
+ProjectedFile::ProjectedFile(std::string path, std::string text, frontend::Dialect dialect, bool verifiable)
+    : path_(std::move(path)),
+      text_(std::move(text)) {
+    tokens_ = std::make_unique<frontend::TokenStream>(frontend::lex(text_, path_, dialect));
+    if (!verifiable) {
+        syntax_ = std::make_unique<frontend::Syntax>();
+        return;
+    }
     diagnostics::Engine engine;
     syntax_ = std::make_unique<frontend::Syntax>(frontend::recognize(*tokens_, engine));
     if (syntax_->empty()) {
