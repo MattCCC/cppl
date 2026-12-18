@@ -8,15 +8,15 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes Derived FloatFacts IntFacts NativeKernelUnder
   NativeCxxPlatform NativeCxxOperands NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeKernelGuardSelection NativeKernelGuardProducts NativeKernelRecursiveFrame NativeKernelChildCases
-  NativeKernelFrameCalls NativeKernelChildDrive.
+  NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelChildDrive.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
-#[local] Ltac enter_seven ::= enter_open_frame.
-#[local] Ltac fgo ::= order_go.
+#[local] Ltac enter_seven ::= enter_routed_frame.
+#[local] Ltac fgo ::= routed_go.
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
 #[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
   advance_frame IH VIH ds L H pl pa next_case.
@@ -52,13 +52,18 @@ Ltac part_here :=
   lazymatch goal with |- wp (part (at_cell ?a) ?st) _ _ (State ?Mem _) =>
     let q := fresh "q" in let F := fresh "F" in let R := fresh "R" in
     eapply (wp_part Mem (at_cell a) st); [fetch_tac | apply extends_refl | reflexivity | intros q F R; cbv beta iota] end.
-Lemma open_frame_refl : forall pick refuse child float_target int_target, frame_case (open_frame refuse pick child float_target int_target) NERefl.
+Lemma routed_frame_refl : forall pick refuse child float_target int_target traversal, frame_case (routed_frame refuse pick child float_target int_target traversal) NERefl.
 Proof using type_of_ok describe_kind_ok describe_in_context_ok normalize_ok.
-  intros pick refuse child float_target int_target. under_prefix. all: udrive (I) validate_ok ds L H pl pa.
+  intros pick refuse child float_target int_target traversal. under_prefix. all: udrive (I) validate_ok ds L H pl pa.
   all: repeat (part_here; udrive (I) validate_ok ds L H pl pa).
   use_decisions. destruct Ra as [_ Ea]. destruct Ra0 as [_ Ea0].
   close_framed; left; split; [eexists; reflexivity|]; eexists; split; [reflexivity|].
   exists 0; intros l' _; cbn [chk]. unfold normal_of. rewrite <- Ea, <- Ea0. apply term_eqb_refl.
+Qed.
+
+Lemma open_frame_refl : forall pick refuse child float_target int_target, frame_case (open_frame refuse pick child float_target int_target) NERefl.
+Proof using type_of_ok describe_kind_ok describe_in_context_ok normalize_ok.
+  intros pick refuse child float_target int_target. rewrite <- recover_open_frame. apply routed_frame_refl.
 Qed.
 
 Lemma frame_refl : forall pick refuse child, frame_case (check_frame refuse pick child) NERefl.

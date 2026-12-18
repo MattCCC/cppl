@@ -7,7 +7,7 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes Derived FloatFacts IntFacts NativeKernelUnder
   NativeCxxPlatform NativeCxxOperands NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeKernelGuardSelection NativeKernelGuardProducts NativeKernelRecursiveFrame NativeKernelChildCases
-  NativeKernelChildDrive NativeKernelFrameCalls NativeKernelNestedResults.
+  NativeKernelChildDrive NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelNestedResults.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -27,10 +27,10 @@ Ltac nested_target :=
   end.
 
 Ltac nested_go :=
-  repeat (repeat (first [nested_target | selected_step | fstep]);
+  repeat (repeat (first [nested_target | routed_step | fstep]);
           try (split_if; try (exfalso; congruence))).
 
-#[local] Ltac enter_seven ::= enter_open_frame.
+#[local] Ltac enter_seven ::= enter_routed_frame.
 #[local] Ltac fgo ::= nested_go.
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
 #[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
@@ -57,10 +57,25 @@ Let validate_ok := validate_spec type_of_ok describe_kind_ok.
 #[local] Hint Extern 1 (context_at _ _ _) => split; [eassumption | eexists; gives_tac] : kernel_specs.
 #[local] Hint Extern 1 (limits_at _ _ _) => split; [eassumption | gives_tac] : kernel_specs.
 
+Lemma routed_case_float : forall pick refuse tables child traversal k ts,
+  frame_case (routed_frame refuse pick child (nested_float_call refuse tables) (nested_int_call refuse tables) traversal) (NEFloat k ts).
+Proof using type_of_ok describe_kind_ok describe_in_context_ok.
+  intros pick refuse tables child traversal k ts.
+  destruct (collect (map type_of_native ts)) as [us|] eqn:Ets; [rewrite <- (decoded_types _ _ Ets) in *|].
+  all: under_prefix.
+  all: udrive (I) validate_ok ds L H pl pa.
+Qed.
+
 Lemma nested_case_float : forall pick refuse tables child k ts,
   frame_case (open_frame refuse pick child (nested_float_call refuse tables) (nested_int_call refuse tables)) (NEFloat k ts).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok.
-  intros pick refuse tables child k ts.
+  intros pick refuse tables child. rewrite <- recover_open_frame. apply routed_case_float.
+Qed.
+
+Lemma routed_case_int : forall pick refuse tables child traversal k ts,
+  frame_case (routed_frame refuse pick child (nested_float_call refuse tables) (nested_int_call refuse tables) traversal) (NEInt k ts).
+Proof using type_of_ok describe_kind_ok describe_in_context_ok.
+  intros pick refuse tables child traversal k ts.
   destruct (collect (map type_of_native ts)) as [us|] eqn:Ets; [rewrite <- (decoded_types _ _ Ets) in *|].
   all: under_prefix.
   all: udrive (I) validate_ok ds L H pl pa.
@@ -69,9 +84,6 @@ Qed.
 Lemma nested_case_int : forall pick refuse tables child k ts,
   frame_case (open_frame refuse pick child (nested_float_call refuse tables) (nested_int_call refuse tables)) (NEInt k ts).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok.
-  intros pick refuse tables child k ts.
-  destruct (collect (map type_of_native ts)) as [us|] eqn:Ets; [rewrite <- (decoded_types _ _ Ets) in *|].
-  all: under_prefix.
-  all: udrive (I) validate_ok ds L H pl pa.
+  intros pick refuse tables child. rewrite <- recover_open_frame. apply routed_case_int.
 Qed.
 End Cases.

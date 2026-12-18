@@ -8,15 +8,15 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes Derived FloatFacts IntFacts NativeKernelUnder
   NativeCxxPlatform NativeCxxOperands NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeKernelGuardSelection NativeKernelGuardProducts NativeKernelRecursiveFrame NativeKernelChildCases
-  NativeKernelFrameCalls NativeKernelChildDrive.
+  NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelChildDrive.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
-#[local] Ltac enter_seven ::= enter_open_frame.
-#[local] Ltac fgo ::= order_go.
+#[local] Ltac enter_seven ::= enter_routed_frame.
+#[local] Ltac fgo ::= routed_go.
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
 #[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
   advance_frame IH VIH ds L H pl pa next_case.
@@ -42,10 +42,10 @@ Let validate_ok := validate_spec type_of_ok describe_kind_ok.
 #[local] Hint Extern 1 (context_at _ _ _) => split; [eassumption | eexists; gives_tac] : kernel_specs.
 #[local] Hint Extern 1 (limits_at _ _ _) => split; [eassumption | gives_tac] : kernel_specs.
 
-Lemma open_frame_or_elim : forall pick refuse child float_target int_target j, child_cases child j ->
-  forall D e e1 e2, native_evid_size (NEOrE D e e1 e2) <= j -> frame_case (open_frame refuse pick child float_target int_target) (NEOrE D e e1 e2).
+Lemma routed_frame_or_elim : forall pick refuse child float_target int_target traversal j, child_cases child j ->
+  forall D e e1 e2, native_evid_size (NEOrE D e e1 e2) <= j -> frame_case (routed_frame refuse pick child float_target int_target traversal) (NEOrE D e e1 e2).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok.
-  intros pick refuse child float_target int_target j IH D e e1 e2 Z. under_prefix.
+  intros pick refuse child float_target int_target traversal j IH D e e1 e2 Z. under_prefix.
   (* Release each completed branch before entering the next recursive check. *)
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
@@ -66,6 +66,12 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok.
   Optimize Proof.
   Optimize Heap.
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+Qed.
+
+Lemma open_frame_or_elim : forall pick refuse child float_target int_target j, child_cases child j ->
+  forall D e e1 e2, native_evid_size (NEOrE D e e1 e2) <= j -> frame_case (open_frame refuse pick child float_target int_target) (NEOrE D e e1 e2).
+Proof using type_of_ok describe_kind_ok describe_in_context_ok.
+  intros pick refuse child float_target int_target. rewrite <- recover_open_frame. apply routed_frame_or_elim.
 Qed.
 
 Lemma frame_or_elim : forall pick refuse child j, child_cases child j ->
