@@ -1,8 +1,5 @@
 // SPEC: CONSTRUCT-122, DECLCOVER-011, EDGECASE-061
-// A bit-field's default member initializer (C++20) is not modeled: libclang
-// shows the bit-field's width where the initializer would be, so reading it
-// would claim this count is 3, its width, when C++ makes it 5. Whether the
-// object is value-initialized or default-initialized, it is refused by name.
+// A field of width 3 initialized with 5 does not hold its width.
 
 struct Defaulted {
     unsigned count : 3 = 5u;
@@ -17,10 +14,39 @@ verified unsigned width_read()
 }
 
 verified unsigned default_initialized()
-    ensures (result == 5u)
+    ensures (result == 3u)
 {
     Defaulted value;
     value.other = 0u;
+    return value.count;
+}
+
+struct Constructed {
+    unsigned count : 3 = 5u;
+
+    verified Constructed()
+        ensures (count == 3u) {}
+};
+
+struct TooLarge {
+    unsigned count : 3 = 8u;
+};
+
+verified unsigned narrowed()
+    ensures (result == 0u)
+{
+    TooLarge value{};
+    return value.count;
+}
+
+struct Computed {
+    unsigned count : 3 = 2u + 3u;
+};
+
+verified unsigned computed()
+    ensures (result == 3u)
+{
+    Computed value{};
     return value.count;
 }
 

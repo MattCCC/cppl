@@ -22,6 +22,8 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- Constructors and aggregates use the literal default of a bit-field.
+  A constructor could previously treat its width as the initial value.
 - Bit-fields may be wider than their declared type. Padding leaves the
   value range unchanged through methods and structured bindings.
 - Floating ghost initializers can select values with `?:`. Each arm

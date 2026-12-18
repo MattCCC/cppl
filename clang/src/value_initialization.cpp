@@ -16,6 +16,7 @@
 #include "types.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
@@ -24,6 +25,8 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -32,9 +35,7 @@
 // copy-initialized from an empty initializer list, which for a scalar is its
 // zero, +0 for a floating one, and for an aggregate is the same rule again,
 // member by member. A member with a default member initializer takes that
-// initializer instead, and a class with a constructor of its own runs it;
-// neither is modeled, so each is refused by name rather than read as a zero it
-// may not hold.
+// initializer instead. Only supported constants are used for scalar members.
 namespace cppl::clangbridge::detail {
 
 using bridge::children_of;
@@ -42,12 +43,85 @@ using bridge::class_members;
 using bridge::record_fields;
 using bridge::take;
 
+namespace {
+
+// libclang visits the width expression of a bit-field but omits its
+// initializer. Ask Clang to print the same resolved declaration with and
+// without initializers. Only an exact suffix can supply a value. An empty
+// suffix here means the declaration could not be separated safely.
+std::optional<std::string> bit_field_initializer(CXCursor field) {
+    CXPrintingPolicy policy = clang_getCursorPrintingPolicy(field);
+    if (!policy)
+        return std::string{};
+    clang_PrintingPolicy_setProperty(policy, CXPrintingPolicy_SuppressInitializers, 0);
+    const auto full = take(clang_getCursorPrettyPrinted(field, policy));
+    clang_PrintingPolicy_setProperty(policy, CXPrintingPolicy_SuppressInitializers, 1);
+    const auto bare = take(clang_getCursorPrettyPrinted(field, policy));
+    clang_PrintingPolicy_dispose(policy);
+    if (bare.empty() || !full.starts_with(bare))
+        return std::string{};
+    if (full == bare)
+        return std::nullopt;
+    return full.substr(bare.size());
+}
+
+std::optional<std::int64_t> fitting_integer(std::int64_t value, const Type& model, int width) {
+    if (model.kind == TypeKind::Bool)
+        return value == 0 || value == 1 ? std::optional{value} : std::nullopt;
+    if (model.kind != TypeKind::Int || width <= 0 || model.width == 0 || model.width > 64)
+        return std::nullopt;
+    const int bits = std::min<int>(width, model.width);
+    if (model.is_signed) {
+        if (bits == 64)
+            return value;
+        const auto bound = std::int64_t{1} << (bits - 1);
+        return value >= -bound && value < bound ? std::optional{value} : std::nullopt;
+    }
+    if (value < 0 || (bits < 64 && static_cast<std::uint64_t>(value) >= (std::uint64_t{1} << bits)))
+        return std::nullopt;
+    return value;
+}
+
+// Only literal values in the intersection of the declared and stored
+// ranges. In particular -1U is an expression in an unsigned type.
+std::optional<std::int64_t> bit_field_literal(CXCursor field, const Type& model) {
+    const auto printed = bit_field_initializer(field);
+    if (!printed)
+        return std::nullopt;
+    std::string_view text = *printed;
+    if (text.starts_with(" = "))
+        text.remove_prefix(3);
+    else if (text.starts_with(" {"))
+        text.remove_prefix(1);
+    else
+        return std::nullopt;
+    if (text.starts_with('{') && text.ends_with('}')) {
+        text.remove_prefix(1);
+        text.remove_suffix(1);
+    }
+    if (text == "true" || text == "false")
+        text = text == "true" ? "1" : "0";
+    std::int64_t value = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (error != std::errc{})
+        return std::nullopt;
+    const std::string_view suffix(end, text.data() + text.size());
+    const bool unsigned_suffix = suffix == "U" || suffix == "UL" || suffix == "ULL";
+    if (unsigned_suffix ? value < 0 : !suffix.empty() && suffix != "L" && suffix != "LL")
+        return std::nullopt;
+    return fitting_integer(value, model, clang_getFieldDeclBitWidth(field));
+}
+
+} // namespace
+
 // Whether `field` is declared with a default member initializer, `= value` or
 // `{value}` after its declarator. The C API reports no such initializer, so it
 // is read from the field's own tokens past its name: an array bound written
 // there holds neither token, and anything that does is taken for one, which
 // only refuses more.
 bool has_default_member_initializer(CXCursor field) {
+    if (clang_Cursor_isBitField(field) && bit_field_initializer(field).has_value())
+        return true;
     CXTranslationUnit unit = clang_Cursor_getTranslationUnit(field);
     unsigned name_offset = 0;
     clang_getFileLocation(clang_getCursorLocation(field), nullptr, nullptr, nullptr, &name_offset);
@@ -101,6 +175,8 @@ std::optional<std::int64_t> constant_member_initializer(CXCursor field, const Ty
     if (!scalar_type(model)) {
         return std::nullopt;
     }
+    if (clang_Cursor_isBitField(field))
+        return bit_field_literal(field, model);
     std::optional<CXCursor> initializer;
     for (const CXCursor child : children_of(field)) {
         if (clang_isExpression(clang_getCursorKind(child)) != 0) {
@@ -122,27 +198,9 @@ std::optional<std::int64_t> constant_member_initializer(CXCursor field, const Ty
                      decided->magnitude() > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()))) {
         return std::nullopt;
     }
-    const std::optional<std::int64_t> value = decided->negative()
-                                                  ? -static_cast<std::int64_t>(decided->magnitude() - 1) - 1
-                                                  : static_cast<std::int64_t>(decided->magnitude());
-    if (model.kind == TypeKind::Bool) {
-        return *value == 0 || *value == 1 ? value : std::nullopt;
-    }
-    const unsigned width = model.width;
-    if (width == 0 || width > 64) {
-        return std::nullopt;
-    }
-    if (model.is_signed) {
-        const std::int64_t low =
-            width == 64 ? std::numeric_limits<std::int64_t>::min() : -(std::int64_t{1} << (width - 1));
-        const std::int64_t high =
-            width == 64 ? std::numeric_limits<std::int64_t>::max() : (std::int64_t{1} << (width - 1)) - 1;
-        return *value >= low && *value <= high ? value : std::nullopt;
-    }
-    if (*value < 0) {
-        return std::nullopt;
-    }
-    return width == 64 || *value < (std::int64_t{1} << width) ? value : std::nullopt;
+    const auto value = decided->negative() ? -static_cast<std::int64_t>(decided->magnitude() - 1) - 1
+                                           : static_cast<std::int64_t>(decided->magnitude());
+    return fitting_integer(value, model, model.width);
 }
 
 // The elements are then not matched to members by position.
@@ -483,7 +541,7 @@ std::optional<std::string> BodyLowering::designated_leaves(CXCursor list, const 
 // holding no value until a write assigns it. A member that is itself an
 // aggregate is followed into its members, all left out the same way. Refused
 // where C++ does something else: a default member initializer that is not a
-// constant its storage holds, a bit-field's default member initializer, a class
+// constant its storage holds, a class
 // with a constructor of its own, or a member of a type not tracked. A bit-field
 // left out starts at zero, stored into its width's storage.
 std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& type, const std::string& written,
@@ -560,14 +618,6 @@ std::optional<std::string> BodyLowering::left_out(CXType aggregate, const Type& 
         }
         std::optional<std::int64_t> member_initializer;
         if (next.field.has_value() && has_default_member_initializer(*next.field)) {
-            // libclang shows a bit-field's width among its children and never
-            // its default member initializer (C++20), so the constant read
-            // would be the width.
-            if (clang_Cursor_isBitField(*next.field) != 0) {
-                return refused + "'" + next.spelling +
-                       "', a bit-field whose default member initializer this implementation cannot read, which is "
-                       "not modeled (SPEC.md DECLCOVER-011)";
-            }
             member_initializer = constant_member_initializer(*next.field, *next.model);
             if (!member_initializer.has_value()) {
                 return refused + "'" + next.spelling +

@@ -47,8 +47,8 @@
 // refinement, whose predicate is stated of the declared type rather than of
 // the storage; one whose type is not an integer type, an enumeration or
 // `bool`; one of a union, whose members share one storage, which is also
-// refused whole (`convert_type`); and a bit-field's default member initializer,
-// which libclang does not expose (`left_out`). A compound assignment, an
+// refused whole (`convert_type`); and a bit-field's nonliteral default
+// member initializer (`bit_field_literal`). A compound assignment, an
 // increment or a decrement of a narrow bit-field computes in the type its
 // width promotes it to (`promoted_type`) or the common type with the right
 // operand, converts the result to the declared type and stores it (ARITH-013).

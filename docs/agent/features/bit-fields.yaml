@@ -16,7 +16,8 @@ summary: >
   the implementation. Each is a place of its own. An unnamed bit-field is not a
   member. Extra padding does not change the declared value domain.
   Updates compute at the promoted type. Refined fields, union members and
-  bit-field default member initializers are refused.
+  nonliteral bit-field default member initializers are refused. Literal
+  defaults must fit the declared type and the field width.
 
 normative_sources:
   spec:

@@ -31,4 +31,39 @@ for standard in c++17 c++20 c++23; do
     "$CLANG" "-std=$standard" -x c++-cpp-output "$run/runtime.cpp" -o "$run/erased"
     test "$("$run/erased")" = "$expected"
 done
+# SPEC: EDGECASE-061, CLASS-004. The literal is distinct from the width.
+cat > "$run/default.cpp" <<'CPP'
+#define INITIALIZER = 5u
+struct Defaults {
+    unsigned count : 3 INITIALIZER;
+    signed delta : 4 {-8};
+    bool active : 1 = true;
+};
+struct Device {
+    unsigned code : 3 = 6u;
+
+    verified Device()
+        ensures (code == 6u) {}
+};
+verified int defaults()
+    ensures (result == -3)
+{
+    Defaults a{};
+    Defaults b;
+    return b.active ? static_cast<int>(a.count) + b.delta : 0;
+}
+int main() {
+    Device device;
+    return defaults() == -3 && device.code == 6u ? 0 : 1;
+}
+CPP
+for standard in c++20 c++23; do
+    "$CPPL" "-std=$standard" "$run/default.cpp" -o "$run/default" \
+        --cppl-trust-report "--cppl-emit-projection=$run/initializers.cpp" > "$run/report"
+    grep -Eq '^Function contracts proven: +2$' "$run/report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/report"
+    "$run/default"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/initializers.cpp" -o "$run/erased"
+    "$run/erased"
+done
 echo 'bit-fields verified at their widths in every language mode, with ordinary wraparound beside them'

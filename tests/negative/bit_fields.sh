@@ -7,7 +7,7 @@
 # choose, is refused as an obligation that does not hold; and a write to one
 # bit-field leaves the one beside it as it was. What this implementation does
 # not model is refused by name: a refined one,
-# one of a union and one with a default member initializer. Clang refuses taking
+# one of a union and an unsupported initializer. Clang refuses taking
 # a bit-field's address and binding a non-const reference to one. The accepted
 # programs, an unnamed bit-field among them, are in `fixtures/bit_fields.cpp`,
 # driven by `e2e/bit_fields.sh`.
@@ -75,6 +75,7 @@ refuse bit_field_wrong_claims \
 # Padding does not constrain a member's value.
 # SPEC: CONSTRUCT-122, DECLCOVER-011
 refuse bit_field_wider \
+    "goal: forall value[9:c:@S@Wide]{u8;u4;}" \
     "verified function 'code_of' does not satisfy its contract" \
     "verified function 'set_of' does not satisfy its contract"
 
@@ -92,13 +93,15 @@ refuse bit_field_union \
     "bit_field_union.cpp:19:19: error [unsupported-semantics]: verified function 'low_of' has a body this implementation cannot state as a value: bit-field 'low' is a member of a union, whose members share one storage (SPEC.md DECLCOVER-011)" \
     "bit_field_union.cpp:25:19: error [unsupported-semantics]: verified function 'small_of' has a body this implementation cannot state as a value: bit-field 'small' is a member of a union, whose members share one storage (SPEC.md DECLCOVER-011)"
 
-# libclang shows a bit-field's width where its default member initializer
-# would be, so the initializer is refused rather than read: the width, 3, is
-# not the 5 C++ stores, whether the object is value- or default-initialized.
+# A width is never an initializer. The same guard covers constructors.
 # SPEC: CONSTRUCT-122, DECLCOVER-011, EDGECASE-061
 refuse bit_field_default_initializer \
-    "bit_field_default_initializer.cpp:12:19: error [unsupported-semantics]: verified function 'width_read' has a body this implementation cannot state as a value: local 'value' of type 'Defaulted' leaves out 'value.count', a bit-field whose default member initializer this implementation cannot read, which is not modeled (SPEC.md DECLCOVER-011)" \
-    "bit_field_default_initializer.cpp:19:19: error [unsupported-semantics]: verified function 'default_initialized' has a body this implementation cannot state as a value: local 'value' of type 'Defaulted' is default-initialized, and leaves 'value.count', a bit-field whose default member initializer this implementation cannot read, which is not modeled (SPEC.md DECLCOVER-011)"
+    "return path 'width_read path 1' does not satisfy its contract" \
+    "return path 'default_initialized path 1' does not satisfy its contract" \
+    "return path 'Constructed::Constructed path 1' does not satisfy its contract" \
+    "verified function 'narrowed' has a body" \
+    "verified function 'computed' has a body" \
+    "whose default member initializer is not a constant of its scalar type"
 
 # An increment or a compound assignment computes in the type the bit-field's
 # width promotes it to, which may be `int`, and owes that the width holds the
