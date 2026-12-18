@@ -43,6 +43,7 @@ normative_sources:
   rfcs:
     - "0006 Machine arithmetic"
     - "0019 Signed arithmetic, division and integer conversions"
+    - "0034 Checked arithmetic builtins"
 
 rule_families:
   - ARITH
@@ -55,6 +56,7 @@ rules:
   - ARITH-002
   - ARITH-003
   - ARITH-004
+  - ARITH-005
   - ARITH-006
   - ARITH-007
   - ARITH-008
@@ -64,6 +66,9 @@ rules:
   - ARITH-012
   - ARITH-013
   - ARITH-014
+  - ARITH-015
+  - ARITH-016
+  - ARITH-017
   - EQ-002
   - EQ-003
   - EQ-009
@@ -105,6 +110,7 @@ implementation:
     - clang/src/control.cpp
     - clang/src/conversions.cpp
     - clang/src/expressions.cpp
+    - clang/src/overflow_builtins.cpp
     - clang/src/types.cpp
     - clang/src/writes.cpp
   elaboration:
@@ -127,6 +133,7 @@ implementation:
     - compiler/automation/src/nonlinear.cpp
     - compiler/automation/src/nonlinear_detail.hpp
     - compiler/automation/src/nonlinear_lemmas.cpp
+    - compiler/automation/src/quotients.cpp
   refutation:
     - compiler/refutation/src/refute.cpp
   driver:
@@ -150,6 +157,7 @@ interactions:
 tests:
   positive:
     - tests/fixtures/signed_arithmetic.cpp
+    - tests/fixtures/overflow_builtins.cpp
     - tests/fixtures/specification_comma.cpp
     - tests/fixtures/verified_arithmetic.cpp
     - tests/fixtures/nonlinear_arithmetic.cpp
@@ -161,6 +169,10 @@ tests:
     - tests/fixtures/integer_divisibility.cpp
   negative:
     - tests/negative/signed_arithmetic.sh
+    - tests/negative/overflow_builtins.sh
+    - tests/fixtures/negative/overflow_builtins_claims.cpp
+    - tests/fixtures/negative/overflow_builtins_refusals.cpp
+    - tests/fixtures/negative/overflow_builtins_ill_formed.cpp
     - tests/negative/term_short_circuits.sh
     - tests/fixtures/negative/twins/specification_comma.cpp
     - tests/negative/nonlinear_arithmetic.sh
@@ -246,6 +258,7 @@ tests:
     - tests/e2e/arithmetic_properties.sh
   end_to_end:
     - tests/e2e/signed_arithmetic.sh
+    - tests/e2e/overflow_builtins.sh
     - tests/e2e/term_short_circuits.sh
     - tests/e2e/verified_arithmetic.sh
     - tests/e2e/nonlinear_arithmetic.sh
@@ -258,6 +271,8 @@ tests:
 
 required_test_categories:
   - the boundary of every width, rejected, with its twin one step inside accepted
+  - checked arithmetic stores the residue and reports overflow even when the flag is discarded or used as a value
+  - checked arithmetic excludes ordinary functions and writes only on the routes that evaluate it
   - large products, rejected, and products of promoted narrow values accepted
   - products of factors bounded by constants, bounded, squared and ordered, with each bound one past refused
   - unsigned narrow operands promoted to a signed int, owing and computing as int

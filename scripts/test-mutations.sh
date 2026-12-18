@@ -1535,6 +1535,8 @@ overflow-builtin-stored-op	clang/src/overflow_builtins.cpp	{"__builtin_mul_overf
 overflow-builtin-tested-op	clang/src/overflow_builtins.cpp	{"__builtin_sub_overflow", BinaryOp::SubWrapping, BinaryOp::SubOverflows},	{"__builtin_sub_overflow", BinaryOp::SubWrapping, BinaryOp::AddOverflows},	^(e2e|negative)_overflow_builtins$
 overflow-builtin-flag-negated	compiler/obligations/src/generate_terms.cpp	{kernel::Term::primitive(*fits, operand->integer_type(), {std::move(*lhs), std::move(*rhs)})});	{kernel::Term::primitive(kernel::PrimOp::Not, kernel::kBoolean, {kernel::Term::primitive(*fits, operand->integer_type(), {std::move(*lhs), std::move(*rhs)})})});	^(e2e|negative)_overflow_builtins$
 overflow-builtin-operand-converted	clang/src/overflow_builtins.cpp	: integral_conversion(std::move(*value), type, operand, false));	: std::move(*value));	^(e2e|negative)_overflow_builtins$
+overflow-builtin-bounded-flag	compiler/automation/src/arithmetic.cpp	stated = nonlinear_evidence(refuter_, binders_, *known, test);	stated = std::nullopt;	^(unit_arithmetic_test|e2e_overflow_builtins)$
+overflow-builtin-quotient-flag	compiler/automation/src/arithmetic.cpp	stated = quotient_evidence(refuter_, binders_, *known, test);	stated = std::nullopt;	^e2e_overflow_builtins$
 overflow-builtin-declaration	clang/src/overflow_builtins.cpp	|| !builtin_declaration(callee) ||	|| (false && !builtin_declaration(callee)) ||	^negative_overflow_builtins$
 overflow-builtin-some-paths	clang/src/overflow_builtins.cpp	    if (!always_evaluated) {	    if (false && !always_evaluated) {	^negative_overflow_builtins$
 overflow-builtin-automatic-object	clang/src/overflow_builtins.cpp	    if (!automatic(declaration)) {	    if (false && !automatic(declaration)) {	^negative_overflow_builtins$
