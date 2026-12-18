@@ -44,6 +44,7 @@ twin	directives/erasure.cpp	negative/twins/directives_erasure.cpp	error \[proof-
 twin	disjunction.cpp	negative/twins/disjunction.cpp	error \[kernel-rejection\]: law 'bounded_by_cases' is not proven	-	-
 twin	entry_values.cpp	negative/twins/entry_values.cpp	error \[kernel-rejection\]: return path 'swap path [0-9]+' does not satisfy its contract	-	-
 twin	equivalence/abi_library.cpp	negative/twins/equivalence_abi_library.cpp	error \[kernel-rejection\]: law 'twice_is_a_sum' is not proven	-	-
+twin	equivalence/abi_targets.cpp	negative/twins/abi_targets.cpp	error \[kernel-rejection\]: return path 'identity path 1' does not satisfy its contract	-	-
 twin	equivalence/abi_reverse.cpp	negative/twins/abi_reverse.cpp	verified function 'select_lower' does not satisfy its contract	-	-
 twin	exact_products.cpp	negative/twins/exact_products.cpp	law 'square_is_nonnegative' is not proven	-	-ffp-contract=off
 covered	constructor_subobjects.cpp	negative/constructor_member_precondition.cpp	negative/constructors.sh	-	-
@@ -237,6 +238,7 @@ exempt	words_as_cpp/qualified_names.cpp	-	ordinary C++ using C++L words as its o
 exempt	words_as_cpp/temporaries.cpp	-	ordinary C++ using C++L words as its own names; it states no claim	-	-
 exempt	words_as_cpp/trailing_returns.cpp	-	ordinary C++ using C++L words as its own names; it states no claim	-	-
 exempt	words_as_cpp/type_names.cpp	-	ordinary C++ using C++L words as its own names; it states no claim	-	-
+exempt	equivalence/abi_target_client.cpp	-	ordinary C++ client for the independent target layout test	-	-
 exempt	equivalence/abi_client.cpp	-	the ordinary C++ client of abi_library.cpp; it states no claim	-	-
 exempt	cppl_with_cpp_type_error.cpp	-	a C++ type error for the editor tests, refused by Clang before any claim is read	-	-
 exempt	equivalence/tampered/checked.cpp	-	an erasure altered to check at run time, which the erasure harness must tell apart; it states no claim	-	-

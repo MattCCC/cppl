@@ -1,0 +1,94 @@
+// SPEC: ABI-001, ABI-002, ABI-003, ERASE-010, CXXTYPE-001.
+// Observe two independently parsed translation units. A matching symbol,
+// size and alignment alone cannot distinguish the changes below.
+#include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
+#include "cppl/testing/test.hpp"
+
+#include <array>
+#include <string>
+#include <string_view>
+
+namespace {
+
+constexpr std::array<std::string_view, 5> targets{"x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu",
+                                                  "x86_64-pc-windows-msvc", "arm64-apple-macosx11.0.0",
+                                                  "x86_64-apple-macosx11.0.0"};
+
+bool corresponding(std::string_view target, std::string_view before, std::string_view after,
+                   std::string_view declaration) {
+    cppl::clangbridge::ParseRequest request;
+    request.path = "abi.cpp";
+    request.arguments = {"-x", "c++", "-std=c++20", "-nostdinc++", "--target=" + std::string(target)};
+    request.content = std::string(before) + "\n" + std::string(declaration);
+    request.selection.offsets = {request.content->find("inspect(")};
+    const auto analyzed = cppl::clangbridge::parse(request);
+    CPPL_CHECK(analyzed.has_value());
+    CPPL_CHECK(!analyzed->has_errors);
+    const auto* expected = analyzed->find_by_name("inspect");
+    CPPL_CHECK(expected != nullptr);
+    CPPL_CHECK(expected->abi_snapshot.has_value());
+    CPPL_CHECK(!expected->usr.empty());
+    request.selection = {};
+    request.abi_symbols = {expected->usr};
+    request.content = std::string(after) + "\n" + std::string(declaration);
+    const auto erased = cppl::clangbridge::parse(request);
+    CPPL_CHECK(erased.has_value());
+    CPPL_CHECK(!erased->has_errors);
+    CPPL_CHECK_EQ(erased->target, analyzed->target);
+    CPPL_CHECK(erased->functions.size() == 1);
+    const auto& actual = erased->functions.front();
+    CPPL_CHECK(actual.abi_snapshot);
+    CPPL_CHECK_EQ(actual.linkage_name, expected->linkage_name);
+    return *expected->abi_snapshot == *actual.abi_snapshot;
+}
+
+} // namespace
+
+CPPL_TEST(indirect_parameters_record_the_target_layout) {
+    const std::string normal = "struct Row { unsigned value; unsigned flag; Row* next; };";
+    const std::string renamed = "using Index = unsigned; struct Row { Index value; unsigned flag; Row* next; };";
+    const std::string changed = "struct Row { unsigned flag; unsigned value; Row* next; };";
+    for (const auto target : targets) {
+        for (const auto function :
+             {"unsigned inspect(const Row& r) { return r.value; }", "unsigned inspect(Row* p) { return p->value; }",
+              "unsigned inspect(Row&& r) { return r.value; }", "Row* inspect() { return nullptr; }"}) {
+            CPPL_CHECK(corresponding(target, normal, renamed, function));
+            CPPL_CHECK(!corresponding(target, normal, changed, function));
+        }
+    }
+}
+
+CPPL_TEST(reference_layout_includes_bit_widths_enumerators_and_base_subobjects) {
+    for (const auto target : targets) {
+        constexpr std::string_view function = "void inspect(const Row&) {}";
+        CPPL_CHECK(!corresponding(target, "struct Row { unsigned a:3, b:5; };", "struct Row { unsigned a:4, b:4; };",
+                                  function));
+        CPPL_CHECK(!corresponding(target, "enum class Row : unsigned { up=1, down=0 };",
+                                  "enum class Row : unsigned { up=0, down=1 };", function));
+        CPPL_CHECK(!corresponding(target, "struct A { int x,y; }; struct Row : A { int n; };",
+                                  "struct A { int y,x; }; struct Row : A { int n; };", function));
+        CPPL_CHECK(!corresponding(target, "struct Row { virtual void up(); virtual void down(); };",
+                                  "struct Row { virtual void down(); virtual void up(); };", function));
+    }
+}
+
+// SPEC: ABI-001, ABI-002. The C symbol is identical under the
+// two calling conventions, even for an aggregate result.
+CPPL_TEST(c_linkage_does_not_hide_a_different_calling_convention) {
+    constexpr std::string_view function = R"cpp(
+struct Row { unsigned long words[5]; };
+extern "C" Row CALL inspect(Row row) { return row; }
+)cpp";
+    constexpr std::string_view sysv = "#define CALL __attribute__((sysv_abi))";
+    constexpr std::string_view microsoft = "#define CALL __attribute__((ms_abi))";
+    CPPL_CHECK(corresponding(targets[0], microsoft, microsoft, function));
+    CPPL_CHECK(!corresponding(targets[0], sysv, microsoft, function));
+}
+
+CPPL_TEST(an_opaque_handle_does_not_need_a_definition) {
+    for (const auto target : targets) {
+        CPPL_CHECK(
+            corresponding(target, "struct Handle;", "struct Handle;", "unsigned inspect(Handle*) { return 1; }"));
+    }
+}
