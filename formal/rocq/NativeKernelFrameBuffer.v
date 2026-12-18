@@ -536,13 +536,45 @@ Proof.
   assert (Z.of_nat k <= (2 ^ 64 - 1) / width)%Z by lia.
   pose proof (Z.mul_div_le (2 ^ 64 - 1) width ltac:(lia)). nia.
 Qed.
-(* allocate(count): storage for count elements, none of them alive. *)
-Theorem frame_allocate_spec : forall refuse t width M n a r k,
+(* The counter of the heap evaluator includes local cells. Retain the
+   actual allocator decision without imposing a numbering on the checker. *)
+Definition slots_result (E : platform) t width k out : Prop :=
+  if (max_frame width <? Z.of_nat k)%Z then out = Some (ArrayLengthFailure None)
+  else exists i, serve E i 0 [Slots t width (Z.of_nat k)] = out.
+
+Definition reserve_result E t width cap k out : Prop :=
+  if (Z.of_nat k <=? Z.of_nat cap)%Z then out = None else slots_result E t width k out.
+
+Lemma wp_acquire_exact : forall E ds (Q : state -> unit -> Prop) (X : state -> exception_kind -> Prop) M n,
+  (serve E n 0 ds = None -> Q (State M (S n)) tt) ->
+  (forall e, serve E n 0 ds = Some e -> X (State M (S n)) e) ->
+  wp (acquire E ds) Q X (State M n).
+Proof.
+  intros E ds Q X M n HQ HX. destruct (serve E n 0 ds) as [e|] eqn:R.
+  - apply (wp_now_raises _ _ (State M (S n)) e); [|apply HX; reflexivity].
+    intros d. unfold acquire. cbn [memory next]. rewrite R. reflexivity.
+  - apply (wp_now _ _ (State M (S n)) tt); [|apply HQ; reflexivity].
+    intros d. unfold acquire. cbn [memory next]. rewrite R. reflexivity.
+Qed.
+
+Lemma wp_storage_recorded : forall E width t k (Q : state -> value -> Prop) (X : state -> exception_kind -> Prop) M n,
+  (serve E n 0 [Slots t width (Z.of_nat k)] = None ->
+   Q (State (M ++ [(S n, Cell 0 (VVec t (List.repeat vacant k)))]) (S (S n))) (VPtr (Some (slot (S n) 0)))) ->
+  (forall e, serve E n 0 [Slots t width (Z.of_nat k)] = Some e -> X (State M (S n)) e) ->
+  wp (storage E width t (VSize k)) Q X (State M n).
+Proof.
+  intros E width t k Q X M n HQ HX. unfold storage, VSize. apply wp_chain.
+  apply wp_acquire_exact; [|exact HX]. intros R. cbv beta. apply wp_chain. apply wp_new_cell.
+  cbn [memory next]. rewrite Nat2Z.id. apply wp_ret. exact (HQ R).
+Qed.
+
+(* allocate(count) returns storage for count elements, none of them alive. *)
+Theorem frame_allocate_recorded : forall refuse t width M n a r k,
   sizeof_ok width -> below n M -> a < n -> gives M r (VSize k) -> word k ->
   wp (frame_run refuse t width fb_allocate [RLoc (at_cell a); r])
-     (fun s v => (Z.of_nat k <= max_frame width)%Z /\ n <= next s /\ exists b, n <= b /\ b < next s /\
+     (fun s v => slots_result refuse t width k None /\ (Z.of_nat k <= max_frame width)%Z /\ n <= next s /\ exists b, n <= b /\ b < next s /\
         memory s = M ++ [(b, Cell 0 (VVec t (List.repeat vacant k)))] /\ v = RVal (VPtr (Some (slot b 0))))
-     (fun s e => memory s = M /\ n <= next s /\ only_allocation e) (State M n).
+     (fun s e => slots_result refuse t width k (Some e) /\ memory s = M /\ n <= next s /\ only_allocation e) (State M n).
 Proof.
   intros refuse t width M n a r k W B An G Wk.
   frame_enter fb_allocate. cbn. apply wp_chain.
@@ -552,11 +584,23 @@ Proof.
   intros [M1 n1] v [Hm [Hn ->]]. cbn in Hm, Hn. subst M1. go.
   pose proof (max_frame_word _ W) as Mw. assert (Mp : (0 <= max_frame width)%Z) by (unfold max_frame, sizeof_ok in *; apply Z.min_glb; [lia | apply Z.div_pos; lia]).
   eapply wp_compare_ints; [reflexivity | apply in_kind_size; exact Wk | apply in_range; cbn; lia | reflexivity |]. cbn. go.
-  destruct (Z.ltb_spec (max_frame width) (Z.of_nat k)) as [Gt|Le]; cbn; go.
-  - cbn. split; [reflexivity|]. split; [reflexivity|]. split; [lia | reflexivity].
-  - apply wp_storage; [intros _ | intros e A].
-    + go. cbn. split; [reflexivity|]. split; [exact Le|]. split; [lia|]. exists (S n1). repeat split; try lia.
-    + cbn. split; [reflexivity|]. split; [reflexivity|]. split; [lia | exact A].
+  unfold slots_result. destruct (Z.ltb_spec (max_frame width) (Z.of_nat k)) as [Gt|Le]; cbn; go.
+  - cbn. repeat split; lia.
+  - apply wp_storage_recorded; [intros R | intros e R].
+    + go. cbn. split; [reflexivity|]. split; [exists n1; exact R|]. split; [exact Le|]. split; [lia|]. exists (S n1). repeat split; try lia.
+    + cbn. split; [reflexivity|]. split; [exists n1; exact R|]. split; [reflexivity|]. split; [lia | exact (serve_kind _ _ _ _ _ R)].
+Qed.
+
+Theorem frame_allocate_spec : forall refuse t width M n a r k,
+  sizeof_ok width -> below n M -> a < n -> gives M r (VSize k) -> word k ->
+  wp (frame_run refuse t width fb_allocate [RLoc (at_cell a); r])
+     (fun s v => (Z.of_nat k <= max_frame width)%Z /\ n <= next s /\ exists b, n <= b /\ b < next s /\
+        memory s = M ++ [(b, Cell 0 (VVec t (List.repeat vacant k)))] /\ v = RVal (VPtr (Some (slot b 0))))
+     (fun s e => memory s = M /\ n <= next s /\ only_allocation e) (State M n).
+Proof.
+  intros E t width M n a r k W B L G K.
+  eapply wp_mono; [exact (frame_allocate_recorded E t width M n a r k W B L G K)| |];
+    intros s v [_ P]; exact P.
 Qed.
 
 Lemma relocated_memory : forall M1 a data b' f v w c,

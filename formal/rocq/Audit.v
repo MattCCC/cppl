@@ -251,6 +251,7 @@ From CppL Require AuditCheckHolds.
 From CppL Require AuditCheckRefinement.
 From CppL Require AuditCheckUnder.
 From CppL Require AuditCompilation.
+From CppL Require AuditBuffers.
 From CppL Require AuditContainers.
 From CppL Require AuditContexts.
 From CppL Require AuditExecution.
