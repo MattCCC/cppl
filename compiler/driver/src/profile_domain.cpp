@@ -207,7 +207,8 @@ LibraryModels library_models(const Options& options, const Input& input) {
 } // namespace
 
 void scan_unit(const Options& options, const Input& input, const std::string& analyzed,
-               const std::vector<UnsafeBoundary>& unsafe, Domain& domain, std::string_view runtime_digest) {
+               const std::vector<UnsafeBoundary>& unsafe, Domain& domain, std::string_view runtime_digest,
+               BoundaryScan* boundaries) {
     // What the driver compiles with and libclang does not read is outside the
     // analysis, and an option it adds outside the closure: the environment
     // variable by which the driver edits its arguments, and its configuration
@@ -260,11 +261,12 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
     // Ordinary input may be preprocessed again by the native driver. It must
     // not inherit a certificate about this snapshot. Objective-C++ has its
     // own runtime semantics and is outside this initial certificate slice.
+    request.observe_boundaries = boundaries != nullptr;
     request.certify_runtime = !runtime_digest.empty() && input.language == Language::Cpp;
     for (const UnsafeBoundary& boundary : unsafe) {
         (boundary.function.empty() ? request.unsafe_blocks : request.unsafe_functions).push_back(boundary.location);
     }
-    const std::expected<clangbridge::RuntimeDomain, std::string> scanned = clangbridge::scan_runtime_domain(request);
+    auto scanned = clangbridge::scan_runtime_domain(request);
     if (!scanned) {
         domain.exclusions.push_back(Exclusion{
             "'" + input.path + "'", "its runtime domain could not be analyzed: " + scanned.error(), {}, false});
@@ -288,6 +290,10 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
         domain.exclusions.push_back(Exclusion{
             "'" + input.path + "'", "the runtime-domain scan did not read the checked erased bytes", {}, false});
         return;
+    }
+    if (boundaries != nullptr) {
+        boundaries->complete = !scanned->truncated && target->configuration_files.empty();
+        boundaries->sites = std::move(scanned->boundaries);
     }
     const std::string configuration =
         target->effective + ";" + target->language.identity() + ";" + std::string(describe(domain.policy));
@@ -324,7 +330,8 @@ void scan_unit(const Options& options, const Input& input, const std::string& an
         }
         domain.definitions.push_back(std::move(definition));
     }
-    domain.libraries.push_back(library_models(options, input));
+    if (domain.policy != Policy::Ordinary)
+        domain.libraries.push_back(library_models(options, input));
 }
 
 // What the domain declares, its scope, and what its closure cannot account for

@@ -2385,6 +2385,15 @@ TCB. Neither a digest nor a report authorizes proof reuse. A scheduled
 project build still checks every candidate against the current obligation
 (TCB-CACHE-009) and uses the ordinary interface and link checks.
 
+The runtime AST scan is also reporting TCB. It lists possible external
+boundaries in non-system syntax, including calls with no visible definition,
+indirect calls, dynamic calls, Objective-C messages and assembly. These
+observations are UNVERIFIED. They neither add an assumption to a proof nor
+establish that a call runs. They can include a declaration with an imported
+contract. The scanner records incomplete analysis on failure or truncation.
+It makes no claim about hidden system code, implicit operations absent
+from that AST, or the absence of foreign code in a linked program.
+
 A contract whose body has no path that returns normally holds vacuously, because `ensures` is owed on normal return only (`SPEC.md` CLASS-002). Both renderers list such a contract apart: the text under `Contracts holding vacuously`, with "ensures holds vacuously: no path of its body returns normally", and the document with `"vacuous": true`. A count of proven contracts therefore never passes for a statement of what such a function returns. Neither renderer says this of a body with a path that returns, even when that path cannot be reached, since nothing proves that it cannot.
 
 ## 36.3 Status provenance audit

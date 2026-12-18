@@ -25,6 +25,7 @@
 #include <expected>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cppl::clangbridge {
@@ -72,6 +73,17 @@ struct RuntimeDefinition {
     std::optional<ResourceProgram> resource_program = std::nullopt;
 };
 
+// Possible boundaries observed in the runtime syntax. Never used to infer
+// that a call executes, is pure, or supplies a fact (SPEC: FFI-001, FFI-002).
+enum class BoundaryKind : std::uint8_t { ExternalCall, IndirectCall, DynamicCall, ObjectiveCMessage, Assembly };
+[[nodiscard]] std::string_view describe(BoundaryKind kind);
+struct RuntimeBoundary {
+    BoundaryKind kind;
+    source::SourceLocation location;
+    std::string name;
+    std::string symbol;
+};
+
 struct RuntimeDomainRequest {
     // A preprocessed unit: the runtime program of a unit with C++L in it, or
     // the preprocessed text of one without. Read as `language`, preprocessed
@@ -87,6 +99,7 @@ struct RuntimeDomainRequest {
     std::vector<source::SourceLocation> unsafe_blocks;
     // Only the driver that will compile these exact erased bytes enables this.
     bool certify_runtime = false;
+    bool observe_boundaries = false;
 };
 
 struct RuntimeDomain {
@@ -99,6 +112,8 @@ struct RuntimeDomain {
     // Empty values cannot authenticate a compile-local resource judgment.
     std::string target = {};
     std::string runtime_digest = {};
+    std::vector<RuntimeBoundary> boundaries = {};
+    bool truncated = false;
 };
 
 // Lists the runtime-bearing definitions of a unit. An error result means the

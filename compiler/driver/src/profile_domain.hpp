@@ -24,7 +24,8 @@ namespace cppl::driver::detail {
 // resource gate establish coverage. A unit the scan cannot analyze is excluded.
 // The library model configuration is recorded independently (STDOBL-063).
 void scan_unit(const Options& options, const Input& input, const std::string& analyzed,
-               const std::vector<UnsafeBoundary>& unsafe, Domain& domain, std::string_view runtime_digest = {});
+               const std::vector<UnsafeBoundary>& unsafe, Domain& domain, std::string_view runtime_digest,
+               BoundaryScan* boundaries);
 
 // Adds what the units declare or import that a claim may rest on (MSP-025,
 // MSP-043), and what the command adds that the domain cannot account for:

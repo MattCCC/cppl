@@ -2,6 +2,7 @@
 
 #include "cppl/artifact/interface.hpp"
 #include "cppl/clang/bridge.hpp"
+#include "cppl/clang/runtime_domain.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/driver/trust_report.hpp"
 #include "cppl/kernel/version.hpp"
@@ -439,7 +440,17 @@ void print_trust_report(const Options& options, const TrustSummary& summary) {
                   << check.refinement << ", where " << check.predicate << ", in verified function " << check.function
                   << "\n";
     }
-    std::cout << "Unverified FFI boundaries:   not analysed\n\n";
+    std::cout << "Unverified FFI boundaries:   "
+              << (summary.boundary_scans.empty() ? "not analysed" : "possible sites in non-system runtime syntax")
+              << "\n";
+    for (const auto& scan : summary.boundary_scans) {
+        std::cout << "  " << artifact::displayed(scan.unit) << (scan.complete ? "" : " (incomplete scan)") << "\n";
+        for (const auto& site : scan.sites) {
+            std::cout << "    UNVERIFIED " << clangbridge::describe(site.kind) << " " << artifact::displayed(site.name)
+                      << " " << written_at(site.location) << "\n";
+        }
+    }
+    std::cout << "\n";
     if (!summary.proof_graph.empty()) {
         std::cout << "Checked evidence (SHA-256):\n";
         for (std::size_t index = 0; index < summary.proof_graph.size(); ++index) {

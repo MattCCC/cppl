@@ -8,6 +8,7 @@
 // and a claim is classified by the predicates below in both, so the two
 // cannot disagree about what a claim rests on (TRUST.md TCB-REPORT-006).
 
+#include "cppl/clang/runtime_domain.hpp"
 #include "cppl/driver/memory_safety.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/trust.hpp"
@@ -65,6 +66,14 @@ struct ProofNode {
     std::vector<std::string> definitions;
 };
 
+// The scan may be incomplete, e.g. for an input in a language the bridge
+// does not analyze. Such a unit must never be reported as having zero sites.
+struct BoundaryScan {
+    std::string unit;
+    bool complete = false;
+    std::vector<clangbridge::RuntimeBoundary> sites = {};
+};
+
 // Everything a compile of one or more units proved, assumed and left to
 // runtime, unit by unit in the order the units were given.
 struct TrustSummary {
@@ -87,6 +96,7 @@ struct TrustSummary {
     std::vector<ReportedAssumption> trusted;
     std::vector<obligations::ClaimClosure> claims;
     std::vector<ProofNode> proof_graph;
+    std::vector<BoundaryScan> boundary_scans;
     // Trusted laws admitting a memory proposition, which nothing can rest on.
     std::vector<obligations::TrustedMemoryAssumption> memory_trusted;
     // Every unsafe boundary written, whether or not a proven claim rests on it.

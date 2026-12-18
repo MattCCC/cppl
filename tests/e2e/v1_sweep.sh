@@ -200,7 +200,7 @@ Implementation binding:      no imported contract is relied on
 Runtime-check-dependent claims: 0
 Unsafe regions:              0
 Runtime validation sites:    0
-Unverified FFI boundaries:   not analysed
+Unverified FFI boundaries:   possible sites in non-system runtime syntax
 CLOSURE
     [ "$(grep -c '^entry ' stock.cppli)" = 12 ] || fail "stock did not record its twelve contracts ($standard)"
     [ -n "$(recorded stock.cppli 'Shelf@F@push#' model)" ] || fail "the record of Shelf::push names no model ($standard)"
@@ -240,7 +240,7 @@ Unsafe regions:              2
   unsafe block:            intake.cpp:$unsafe_line:5, in verified function configured_slots
 Runtime validation sites:    1
   RUNTIME-CHECKED:           intake.cpp:$check_line:$check_column, validates a value against Quantity, where (self <= 1000), in verified function accepted_units
-Unverified FFI boundaries:   not analysed
+Unverified FFI boundaries:   possible sites in non-system runtime syntax
 CLOSURE
     [ "$(recorded intake.cppli '@F@configured_slots#' unsafe | cut -d' ' -f2)" = "$unsafe_line" ] ||
         fail "the record of configured_slots does not name its unsafe block ($standard)"
@@ -323,7 +323,7 @@ Runtime-check-dependent claims: 2
     rests on the validation of Quantity (intake.cpp:$check_line:$check_column), through the imported contract of accepted_units, imported from intake.cppli, entry #
 Unsafe regions:              0
 Runtime validation sites:    0
-Unverified FFI boundaries:   not analysed
+Unverified FFI boundaries:   possible sites in non-system runtime syntax
 CLOSURE
 
     # The three objects link and run to what the contracts state.

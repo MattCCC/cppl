@@ -3600,8 +3600,8 @@ error). A fixture added without a row fails the test.
 | Unsafe dependency reporting         | `IMPLEMENTED` |
 | Trust propagation                   | `IMPLEMENTED` |
 | Assumption closure                  | `IMPLEMENTED` |
-| Trust reporting (closures, categories) | `PARTIAL`  |
-| Trust report output (text and JSON) | `PARTIAL`     |
+| Trust reporting (closures, categories) | `IMPLEMENTED` |
+| Trust report output (text and JSON) | `IMPLEMENTED` |
 
 The intended verification statuses are:
 
@@ -3662,12 +3662,11 @@ TCB-XTU-010). A verified call to a function defined in another unit whose
 interface is not imported is refused, so no claim rests on an assumption this
 unit cannot list.
 
-Both trust-report rows are `PARTIAL` for the same reasons: unverified foreign
-boundaries are not analysed and are reported as such -- in the V1 subset no
-verified body calls a function without a contract, so a proven claim reaches
-foreign code only through an unsafe block, which is reported -- and neither form
-gives the identity of a claim's evidence, since proof terms have no canonical
-serialization (`TRUST.md` 36.1). The JSON document names, for each claim, the
+Both reports identify each checked proof by the SHA-256 digest of its
+canonical portable evidence and associate the obligations with the claims
+they support. They also list possible external boundaries in the non-system
+runtime AST with source locations and scan completeness. The JSON document
+names, for each claim, the
 proven claims its proof uses directly (`proof_dependencies`, `TRUST.md` Annex
 C.2), so the proof-dependency graph is discoverable from it. The report is written as text by
 `--cppl-trust-report` and as a JSON document for tools by
@@ -4288,7 +4287,7 @@ some goals that are not proven get none (Counterexample extraction).
 | `cppl check`                         | `PROTOTYPE`   |
 | `cppl prove`                         | `PROTOTYPE`   |
 | `cppl explain`                       | `PROTOTYPE`   |
-| `cppl trust-report`                  | `PARTIAL`     |
+| `cppl trust-report`                  | `IMPLEMENTED` |
 | LSP: sync and diagnostics            | `PARTIAL`     |
 | LSP/CLI: canonical clause formatting | `PROTOTYPE`   |
 | LSP: case completion and hover       | `PROTOTYPE`   |
@@ -4364,7 +4363,7 @@ proven claim with the content identity of what it states, apart by whether it
 rests on trusted laws and, if so, with each law it rests on, and lists every
 trusted law with its identity and the ones nothing rests on.
 `--cppl-emit-trust-report=<file>` writes the same report as a JSON document
-(`DEVELOPER_GUIDE.md` 12.2). Neither prints evidence hashes (`TRUST.md` 36.1).
+(`DEVELOPER_GUIDE.md` 12.2). Both include checked evidence hashes (`TRUST.md` 36.2).
 
 `cppl-lsp` implements `initialize`, `shutdown`, `exit`, incrementally synced
 `textDocument/didOpen`, `didChange` and `didClose`, and
@@ -4862,10 +4861,18 @@ of a whole project. There is no remote cache. The wider goals remain in
 | Small-kernel architecture   | `PROTOTYPE`   |
 | Hidden axioms forbidden     | `PROTOTYPE`   |
 | Trust transitivity          | `IMPLEMENTED` |
-| Solver trust reporting      | `SPECIFIED`   |
-| FFI trust reporting         | `NOT STARTED` |
+| Solver trust reporting      | `IMPLEMENTED` |
+| FFI trust reporting         | `IMPLEMENTED` |
 | Per-Law assumption closure  | `IMPLEMENTED` |
-| Trust-report implementation | `PARTIAL`     |
+| Trust-report implementation | `IMPLEMENTED` |
+
+No solver or automation is trusted directly. The text count and JSON
+inventories record that policy. The FFI inventory reports potential calls
+without a visible definition, indirect and dynamic calls, Objective-C
+messages and assembly as `UNVERIFIED` in non-system runtime syntax.
+It records incomplete scans and makes no whole-program absence claim.
+`e2e_trust_report_json` checks solver authority and distinguishes a local
+definition from external and indirect calls and assembly.
 
 The TCB is stated in `TRUST.md` 4 and 5. There are no axioms. A
 `trusted law` (`SPEC.md` 27) is the one implemented way to admit a proposition
@@ -5561,10 +5568,9 @@ Evidence:
   report, the JSON report and the editor;
 - the `trust-*` and `lsp-*` mutation entries.
 
-The rows "Trust reporting (closures, categories)" and "Trust report output"
-stay `PARTIAL` for what V1 does not claim. There is no evidence identity, since
-proof terms have no serialized form, and trusted memory propositions are not
-consumable.
+The reports now identify checked evidence and record possible external
+boundaries (`TRUST.md` 36.2). Trusted memory propositions remain visible
+as unused assumptions. No proof statement consumes them.
 
 ## V1 closure: kernel assurance, mechanized model (G13)
 

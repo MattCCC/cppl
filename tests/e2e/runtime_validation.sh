@@ -86,7 +86,7 @@ Runtime validation sites:    7
   RUNTIME-CHECKED:           runtime_validation.cpp:282:10, validates a value against Positive, where (self > 0), in verified function revalidated
   RUNTIME-CHECKED:           runtime_validation.cpp:286:10, validates a value against Positive, where (self > 0), in verified function revalidated
   RUNTIME-CHECKED:           runtime_validation.cpp:310:12, validates a value against Positive, where (self > 0), in verified function validated_halvings
-Unverified FFI boundaries:   not analysed
+Unverified FFI boundaries:   possible sites in non-system runtime syntax
 REPORT
     if ! diff -u "$base.sites.expected" "$base.sites.actual" >&2; then
         fail "the runtime validation sites differ ($standard)"
