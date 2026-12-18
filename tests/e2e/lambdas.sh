@@ -41,8 +41,9 @@ for standard in c++17 c++20 c++23; do
     # Copies fork the current private state and retain reference bindings.
     "$CPPL" "-std=$standard" "$FIXTURES/lambda_copies.cpp" -o "$run/copies" \
         --cppl-trust-report "--cppl-emit-projection=$run/copies.cpp" > "$run/report"
-    expect '^Function contracts proven: +6$'
-    expect '^  assumption-free: +6$'
+    expect '^Function contracts proven: +10$'
+    expect '^  assumption-free: +10$'
+    test "$(grep -c 'refinement membership refined_record -> Ordered' "$run/report")" -eq 2
     expect '^Unresolved obligations: +0$'
     "$run/copies"
     grep -Fq 'auto other = next;' "$run/copies.cpp"

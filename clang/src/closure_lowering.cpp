@@ -143,7 +143,7 @@ bool holds(const Locals& locals, CXCursor declaration) {
         locals, [&](const Local& entry) { return clang_equalCursors(entry.declaration, declaration) != 0; });
 }
 
-// A direct local copy snapshots the current values of the source's scalar
+// A direct local copy snapshots the current leaves of the source's value
 // members. Reference captures continue to name their original places.
 std::vector<CapturedCopy> value_members(const Captures& captures, CXCursor closure) {
     std::vector<CapturedCopy> members = captures.copied;
@@ -162,11 +162,16 @@ std::vector<CapturedCopy> value_members(const Captures& captures, CXCursor closu
     return members;
 }
 
-std::vector<PlaceStep> member_path(const CapturedCopy& member) {
+std::vector<PlaceStep> member_path(const CapturedCopy& member, std::vector<PlaceStep> path) {
     if (member.field) {
-        return {PlaceStep{PlaceStep::Kind::Field, *member.field}};
+        path.insert(path.begin(), PlaceStep{PlaceStep::Kind::Field, *member.field});
     }
-    return {};
+    return path;
+}
+
+bool in_member(const Local& entry, const CapturedCopy& member) {
+    return !member.field ||
+           (!entry.path.empty() && entry.path.front() == PlaceStep{PlaceStep::Kind::Field, *member.field});
 }
 
 // The names of the variables a lambda copies, and of its copies, exchange what
@@ -175,14 +180,15 @@ void exchange_copies(const std::vector<CapturedCopy>& copies, Locals& state) {
     for (Local& entry : state) {
         const auto held = std::ranges::find_if(copies, [&](const CapturedCopy& captured) {
             const bool copy = clang_equalCursors(entry.declaration, captured.copy) != 0;
-            return clang_equalCursors(entry.declaration, captured.name) != 0 ||
-                   (copy && (!captured.field || entry.path == member_path(captured)));
+            return clang_equalCursors(entry.declaration, captured.name) != 0 || (copy && in_member(entry, captured));
         });
         if (held != copies.end()) {
             const bool hide = clang_equalCursors(entry.declaration, held->name) != 0;
             entry.declaration = hide ? held->copy : held->name;
-            if (held->field) {
-                entry.path = hide ? member_path(*held) : std::vector<PlaceStep>{};
+            if (held->field && hide) {
+                entry.path = member_path(*held, std::move(entry.path));
+            } else if (held->field) {
+                entry.path.erase(entry.path.begin());
             }
         }
     }
@@ -284,21 +290,35 @@ std::optional<Expr> BodyLowering::lower_closure(const std::vector<CXCursor>& dec
         const auto destination = value_members(*captures, declaration);
         for (std::size_t slot = 0; slot < members.size(); ++slot) {
             const CapturedCopy& member = members[slot];
-            const auto held = find_local(locals, member.copy, member_path(member));
-            if (!held || !scalar(locals[*held].type) || !locals[*held].assigned || locals[*held].is_deref() ||
-                locals[*held].borrows || locals[*held].sequence || locals[*held].binder) {
+            const CXType written = clang_getCursorType(member.name);
+            const CXType value = binds_reference(written) ? reference_value_type(written) : written;
+            const Type type = convert_type(value, 0, ReferenceModel::Opaque, refinements);
+            std::vector<std::vector<PlaceStep>> paths;
+            if (scalar(type)) {
+                paths.emplace_back();
+            } else if (refines_an_object(type) || needs_destruction_plan(value) || has_mutable_member(value) ||
+                       aggregates::user_provided_copy(value) || !aggregates::leaf_paths(type, {}, paths) ||
+                       paths.empty()) {
                 return reject("copying closure '" + take(clang_getCursorSpelling(source)) +
-                              "' requires tracked scalar values for all its private captures (SPEC.md EXPR-029)");
+                              "' requires memberwise copies of tracked values (SPEC.md EXPR-029)");
             }
-            const Local& original = locals[*held];
-            Local copy{.declaration = declaration,
-                       .version = original.version,
-                       .type = original.type,
-                       .path = member_path(destination[slot]),
-                       .spelling = original.spelling};
-            copy.captured = true;
-            copy.refinement_owed = copy.version;
-            declaring.push_back(std::move(copy));
+            for (const auto& path : paths) {
+                const auto held = find_local(locals, member.copy, member_path(member, path));
+                if (!held || !scalar(locals[*held].type) || !locals[*held].assigned || locals[*held].is_deref() ||
+                    locals[*held].borrows || locals[*held].sequence || locals[*held].binder) {
+                    return reject("copying closure '" + take(clang_getCursorSpelling(source)) +
+                                  "' requires a current value of each scalar leaf (SPEC.md EXPR-029)");
+                }
+                const Local& original = locals[*held];
+                Local copy{.declaration = declaration,
+                           .version = original.version,
+                           .type = original.type,
+                           .path = member_path(destination[slot], path),
+                           .spelling = original.spelling};
+                copy.captured = true;
+                copy.refinement_owed = copy.version;
+                declaring.push_back(std::move(copy));
+            }
         }
         return lower_declaration(declared, index + 1, next, declaring, depth);
     }
@@ -624,11 +644,16 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
         if (local_copy_operand(call->closure)) {
             frame.copies = value_members(*captures, call->closure);
             for (const CapturedCopy& member : frame.copies) {
-                const auto held = find_local(inner, member.copy, member_path(member));
-                if (!held) {
+                bool found = false;
+                for (Local& entry : inner) {
+                    if (clang_equalCursors(entry.declaration, member.copy) != 0 && in_member(entry, member)) {
+                        entry.captured = !writable;
+                        found = true;
+                    }
+                }
+                if (!found) {
                     return reject(called + " has no live copy of '" + spelled_name(member.name) + "'");
                 }
-                inner[*held].captured = !writable;
             }
         } else {
             if (writable) {

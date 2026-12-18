@@ -76,7 +76,68 @@ verified unsigned copy_record(unsigned x)
     ensures (result == x)
 {
     Box b{x};
-    auto read = [b]() { return b.value; };
+    auto read = [b]() mutable {
+        ++b.value;
+        return b.value;
+    };
     auto other = read;
     return other();
+}
+
+struct Row {
+    Box item;
+    unsigned step;
+};
+
+verified unsigned wrong_snapshot(unsigned x)
+    ensures (result == x + 2u)
+{
+    Row row{{x}, 2u};
+    auto next = [row]() mutable {
+        row.item.value += row.step;
+        return row.item.value;
+    };
+    next();
+    auto copy = next;
+    return copy();
+}
+
+struct Receiver {
+    unsigned value;
+
+    verified unsigned wrong_receiver() const
+        ensures (result != value)
+    {
+        auto read = [*this]() { return value; };
+        auto copy = read;
+        return copy();
+    }
+};
+
+struct Bounds {
+    unsigned lo;
+    unsigned hi;
+};
+
+type Ordered = Bounds where (self.lo <= self.hi);
+
+verified unsigned refined_record()
+    ensures (result == 3u)
+{
+    Ordered b{1u, 2u};
+    auto overwrite = [b]() mutable {
+        b.lo = 3u;
+        return b.lo;
+    };
+    auto copy = overwrite;
+    return copy();
+}
+
+verified unsigned refined_at_return()
+    ensures (result == 3u)
+{
+    Ordered b{2u, 2u};
+    auto overwrite = [b]() mutable { return ++b.lo; };
+    auto copy = overwrite;
+    return copy();
 }

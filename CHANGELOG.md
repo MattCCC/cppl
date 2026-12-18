@@ -22,9 +22,9 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
-- A local closure with scalar and reference captures can be copied into
-  another local. The copy keeps independent mutable values and shares
-  the original reference bindings (EXPR-029, CONSTRUCT-078).
+- A local closure with references, scalars or records copied memberwise
+  can be copied into another local. The copy keeps independent mutable
+  values and shares the original reference bindings (EXPR-029, CONSTRUCT-078).
 - Direct lambda calls in scalar `&&`, `||` and `?:` initializers, assignments
   and returns are checked on the paths where they run (EXPR-015, EXPR-029).
 - C++23 static lambdas can be called directly or through a local, including
