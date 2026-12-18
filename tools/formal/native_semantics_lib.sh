@@ -14,7 +14,11 @@ exceptions unwinding resource-exhaustion publication evaluation-order control-fl
 semantic_seed=${CPPL_SEMANTICS_SEED:-1}
 semantic_samples=${CPPL_SEMANTICS_SAMPLES:-4}
 semantic_jobs=${CPPL_SEMANTICS_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+[[ $semantic_jobs =~ ^[1-9][0-9]*$ ]] || { echo 'CPPL_SEMANTICS_JOBS must be a positive integer' >&2; return 1; }
 if ((semantic_jobs > 8)) && [[ -z ${CPPL_SEMANTICS_JOBS:-} ]]; then semantic_jobs=8; fi
+# The native driver accepts at most 256 workers.
+[[ ${#semantic_jobs} -le 3 && $semantic_jobs -le 256 ]] ||
+    { echo 'CPPL_SEMANTICS_JOBS exceeds the native driver limit of 256' >&2; return 1; }
 
 semantic_error() { printf 'native semantics: %s\n' "$*" >&2; return 1; }
 semantic_title() { printf '%s%s' "$(tr '[:lower:]' '[:upper:]' <<< "${1:0:1}")" "${1:1}"; }
@@ -24,6 +28,33 @@ semantic_wait() {
     local pid status=0
     for pid in "$@"; do wait "$pid" || status=1; done
     return "$status"
+}
+
+# Limit live compilers, including while building the reference. Reap
+# the remaining children before propagating a failed compilation.
+semantic_submit() {
+    local -n pending=$1
+    shift
+    if ((${#pending[@]} >= semantic_jobs)); then
+        if ! wait "${pending[0]}"; then
+            semantic_wait "${pending[@]:1}" || true
+            pending=()
+            return 1
+        fi
+        pending=("${pending[@]:1}")
+    fi
+    "$@" &
+    pending+=("$!")
+}
+
+# Bound the product of concurrent mutants and workers per mutant.
+semantic_mutation_budget() {
+    semantic_mutants=${CPPL_SEMANTICS_MUTANTS:-4}
+    [[ $semantic_mutants =~ ^[1-9][0-9]*$ ]] ||
+        { semantic_error 'CPPL_SEMANTICS_MUTANTS must be a positive integer'; return 1; }
+    if ((${#semantic_mutants} > 3 || semantic_mutants > semantic_jobs)); then semantic_mutants=$semantic_jobs; fi
+    semantic_jobs=$((semantic_jobs / semantic_mutants))
+    if ((semantic_jobs > 2)); then semantic_jobs=2; fi
 }
 
 # The reference states what the standard says: it may name neither the code
@@ -46,15 +77,16 @@ semantic_independence() {
 
 # semantic_references OUT: the reference program and its rows.
 semantic_references() {
-    local out=$1 cxx=${CXX:-g++} file pids=()
+    local out=$1 cxx=${CXX:-g++} file pids=() objects=()
     semantic_independence || return 1
     mkdir -p "$out/reference"
     for file in "$semantics"/reference/*.cpp; do
-        "$cxx" -std=c++23 -O2 -Wall -Wextra -Wpedantic -Wconversion -c "$file" \
-            -o "$out/reference/$(basename "$file" .cpp).o" & pids+=($!)
+        objects+=("$out/reference/$(basename "$file" .cpp).o")
+        semantic_submit pids "$cxx" -std=c++23 -O2 -Wall -Wextra -Wpedantic -Wconversion -c "$file" \
+            -o "${objects[-1]}" || return 1
     done
     semantic_wait "${pids[@]}" || return 1
-    "$cxx" "$out"/reference/*.o -o "$out/semantic_reference" || return 1
+    "$cxx" "${objects[@]}" -o "$out/semantic_reference" || return 1
     for file in "${semantic_suites[@]}"; do
         "$out/semantic_reference" "$file" "$semantic_seed" "$semantic_samples" > "$out/$file.reference" || return 1
     done
@@ -102,14 +134,18 @@ semantic_driver() {
         local source=$1
         shift
         objects+=("$work/$(basename "$(dirname "$source")")-$(basename "$source" .cpp).o")
-        "$cxx" "$@" -c "$source" -o "${objects[-1]}" & pids+=($!)
+        semantic_submit pids "$cxx" "$@" -c "$source" -o "${objects[-1]}"
     }
-    for file in "${sources[@]}" "$work/registry.cpp"; do semantic_object "$file" "${common[@]}" "${flags[@]}"; done
+    for file in "${sources[@]}" "$work/registry.cpp"; do
+        semantic_object "$file" "${common[@]}" "${flags[@]}" || return 1
+    done
     if [[ $suite == kernel ]]; then
-        for file in "$kernel"/kernel/src/*.cpp; do semantic_object "$file" "${common[@]}" "${flags[@]}"; done
+        for file in "$kernel"/kernel/src/*.cpp; do
+            semantic_object "$file" "${common[@]}" "${flags[@]}" || return 1
+        done
     fi
     for file in driver allocation; do
-        semantic_object "$semantics/native/$file.cpp" -std=c++23 -O1 -Wall -Wextra -I"$semantics/native"
+        semantic_object "$semantics/native/$file.cpp" -std=c++23 -O1 -Wall -Wextra -I"$semantics/native" || return 1
     done
     semantic_wait "${pids[@]}" || return 1
     "$cxx" "${flags[@]}" "${objects[@]}" -o "$out/${suite}_driver"

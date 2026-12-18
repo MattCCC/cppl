@@ -33,6 +33,7 @@ source "$root/tools/formal/native_semantics_lib.sh"
 
 # The rows of the formal side carry the compiler's outcomes, so it always runs.
 native_inventory "$root"
+bash tests/formal/native_semantics_jobs.sh
 semantic_references "$out"
 semantic_probes "$out"
 for suite in "${semantic_suites[@]}"; do
