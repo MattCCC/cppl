@@ -921,6 +921,10 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   `reproduce` writes a source and its diagnostics into a directory for a bug report,
   and `minimize` first removes the lines a refusal does not need.
   `skills` installs, updates and removes the agent skills in a project.
+  `lint` reports what `cppl check` and `cppl trust-report` record of each source
+  as findings with stable codes, as text, JSON or SARIF 2.1.0. It keeps every
+  status and counterexample, does not let a refusal be lowered or suppressed,
+  and suppresses other findings only with a reason (`e2e_dev_lint`).
 - `cppl-mcp`, installed with it: a Model Context Protocol server that lets a coding
   agent check, prove and explain the sources of one workspace
   (`tools/cppl-mcp/README.md`).
