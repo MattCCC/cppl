@@ -11,7 +11,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface NativeKernelGuardOrder NativeKernelOrderScope NativeKernelTraversalSites NativeKernelTableSites
   NativeKernelLiteralOrder NativeKernelDivisionOrder NativeKernelNaturalOrder NativeKernelRoundOrder
   NativeKernelListOrder NativeKernelMemberOrder NativeKernelPredicateOrder NativeKernelIndexedSites
-  NativeKernelOrderedConversion NativeKernelUnboundedOrder.
+  NativeKernelOrderedConversion NativeKernelUnboundedOrder NativeKernelPropositions NativeKernelRangePredicate.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -90,4 +90,37 @@ Example further_inventory :
   (length further_sites,
    occurrence_counts [check_function "check_under" 0] further_sites) =
     (4, [4]).
+Proof. vm_compute. reflexivity. Qed.
+(* Count each direct site in the three bodies reached by the new
+   branch selection. Direct two-argument predicate calls occur both in
+   check_under and in the two functions that build induction ranges. *)
+Definition branch_bodies :=
+  [check_function "check_under" 0; guard_id; proposition_function "predicate" 0].
+
+Definition in_branch_body (p : positive * site) :=
+  existsb (Pos.eqb (fst p)) branch_bodies.
+
+Definition branch_occurrences := filter in_branch_body standalone_sites.
+Definition outside_branches := filter (fun p => negb (in_branch_body p)) standalone_sites.
+
+Lemma branch_partition :
+  Permutation standalone_sites (branch_occurrences ++ outside_branches).
+Proof. apply classify_occurrences. Qed.
+
+Example branch_inventory :
+  (length branch_occurrences, occurrence_counts branch_bodies branch_occurrences,
+   length outside_branches, length (filter from_local_body outside_branches),
+   length (filter from_indexed_body outside_branches)) = (9, [4;2;3], 30, 20, 10).
+Proof. vm_compute. reflexivity. Qed.
+
+Definition predicate_sites :=
+  flat_map (fun fn =>
+    map (fun p => (fst fn, p))
+      (filter (calling (proposition_function "predicate" 0)) (body_sites (snd fn))))
+    kernel_functions.
+
+Example predicate_callers :
+  (length predicate_sites,
+   occurrence_counts [check_function "check_under" 0; natural_id;
+     goal_function "induction_step" 0] predicate_sites) = (4, [2;1;1]).
 Proof. vm_compute. reflexivity. Qed.
