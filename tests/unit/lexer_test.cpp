@@ -40,6 +40,22 @@ CPPL_TEST(domain_tokens_in_code_and_replacement_lists) {
     CPPL_CHECK(cppl::frontend::domain_offsets(text) == offsets);
 }
 
+// SPEC: CXXTYPE-008
+CPPL_TEST(domain_offsets_preserve_physical_positions_across_splices) {
+    const std::string text = "// @N\r@\\  \t\r\nZ a;\r@Ma\\ \np<K,V> b;\n"
+                             "// a continued comment \\ \n@Set\n@Seq<X> c;";
+    const std::vector<std::size_t> offsets{text.find("@\\"), text.find("@Ma"), text.find("@Seq")};
+    CPPL_CHECK(cppl::frontend::domain_offsets(text) == offsets);
+}
+
+// SPEC: CXXTYPE-008
+CPPL_TEST(domain_tokens_in_directive_arguments) {
+    const std::string text = "#if SELECT(@Z)\n#elif SELECT(@Map)\n#endif\n"
+                             "#include HEADER(@Seq)\n#include <@N>\n#include \"@Set\"\n";
+    const std::vector<std::size_t> offsets{text.find("@Z"), text.find("@Map"), text.find("@Seq")};
+    CPPL_CHECK(cppl::frontend::domain_offsets(text) == offsets);
+}
+
 CPPL_TEST(line_markers_give_tokens_their_user_visible_position) {
     const std::string text = "# 1 \"main.cpp\"\n"
                              "int first;\n"

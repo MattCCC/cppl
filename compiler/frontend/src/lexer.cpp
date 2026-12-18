@@ -484,16 +484,25 @@ std::vector<std::size_t> domain_offsets(std::string_view text) {
     // positions so inserting a marker never changes a physical line break.
     std::string joined;
     std::vector<std::size_t> positions;
-    if (text.contains("\\\n") || text.contains("\\\r\n")) {
+    if (text.contains('\\') || text.contains('\r')) {
         for (std::size_t i = 0; i < text.size(); ++i) {
-            if (text[i] == '\\' && text.substr(i + 1).starts_with("\r\n")) {
-                i += 2;
-            } else if (text[i] == '\\' && text.substr(i + 1).starts_with('\n')) {
-                ++i;
-            } else {
-                positions.push_back(i);
-                joined.push_back(text[i]);
+            // C++23 permits horizontal whitespace before the newline.
+            // Clang also splices these lines in earlier language modes.
+            if (text[i] == '\\') {
+                auto end = i + 1;
+                while (end < text.size() && text[end] != '\r' && is_horizontal_space(text[end]))
+                    ++end;
+                if (end < text.size() && (text[end] == '\r' || text[end] == '\n')) {
+                    i = end;
+                    if (text[end] == '\r' && text.substr(end + 1).starts_with('\n'))
+                        ++i;
+                    continue;
+                }
             }
+            positions.push_back(i);
+            joined.push_back(text[i] == '\r' ? '\n' : text[i]);
+            if (text[i] == '\r' && text.substr(i + 1).starts_with('\n'))
+                ++i;
         }
         text = joined;
     }
@@ -517,7 +526,15 @@ std::vector<std::size_t> domain_offsets(std::string_view text) {
         if (hash == std::string_view::npos || !line.contains('@'))
             continue;
         const auto body = lex(line.substr(hash + 1), {});
-        if (!body.tokens().empty() && body.tokens().front().is_identifier("define"))
+        if (body.tokens().empty())
+            continue;
+        const auto& kind = body.tokens().front();
+        // Conditional directives expand arguments too. A literal header
+        // name such as <@Z> is a header-name token, not a domain.
+        if (kind.is_identifier("define") || kind.is_identifier("if") || kind.is_identifier("elif") ||
+            kind.is_identifier("line") ||
+            ((kind.is_identifier("include") || kind.is_identifier("include_next") || kind.is_identifier("import")) &&
+             body.tokens().size() > 1 && !body.tokens()[1].is_punctuator("<")))
             scan(body, directive.span.offset + hash + 1);
     }
     std::ranges::sort(offsets);

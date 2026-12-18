@@ -4,6 +4,7 @@
 #include "cppl/driver/options.hpp"
 #include "cppl/driver/process.hpp"
 #include "cppl/driver/scratch.hpp"
+#include "cppl/frontend/token.hpp"
 #include "floating_target.hpp"
 
 #include <algorithm>
@@ -412,6 +413,34 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
     target.triple = *triple;
     target.effective = *effective;
     target.configuration_files = configuration_files(*version);
+    // A configuration file can inject -D options outside the command
+    // line that preprocess_domains protected. Check the effective options
+    // of those files alone, so a direct -D from the caller remains valid.
+    if (!target.configuration_files.empty()) {
+        const auto probe = scratch.path() / "config.cpp";
+        const auto listed = scratch.path() / "config.jobs";
+        if (!write_scratch_file(probe, ""))
+            return std::unexpected("could not check macro definitions from the Clang configuration");
+        std::vector<std::string> asked{"--no-default-config"};
+        for (const auto& file : target.configuration_files)
+            asked.push_back("--config=" + file);
+        asked.insert(asked.end(), {"-E", "-###", "-x", source_type(language), probe.string()});
+        const auto result = run_capturing_stderr(clang, asked, listed);
+        const auto listing =
+            result.started && !result.signaled && result.exit_code == 0 ? read_bounded(listed) : std::nullopt;
+        const auto job = listing ? compile_job(*listing) : std::nullopt;
+        if (!job)
+            return std::unexpected("could not check macro definitions from the Clang configuration");
+        for (std::size_t i = 0; i < job->size(); ++i) {
+            const auto& option = (*job)[i];
+            if (!option.starts_with("-D"))
+                continue;
+            const auto& definition = option == "-D" && i + 1 < job->size() ? (*job)[i + 1] : option;
+            if (!frontend::domain_offsets(definition).empty())
+                return std::unexpected("a Clang configuration defines a macro containing a mathematical domain "
+                                       "outside the protected command line (SPEC.md CXXTYPE-008)");
+        }
+    }
     target.language = *mode;
     target.wide_character = wide_character_of(*macros);
     target.int_width = int_width_of(*macros);

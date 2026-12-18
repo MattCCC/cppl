@@ -43,10 +43,43 @@ static_assert(sizeof(Seq) == sizeof(long) && sizeof(Set) == sizeof(unsigned) && 
 static_assert(sizeof(PRINT(@Map)) == sizeof("@Map"));
 int main() { return PRINT(@Z)[1] == 'Z' && PRINT(N)[0] == '4' ? 0 : 1; }
 CPP
+# Clang accepts definitions from several driver forms, and /dev/stdin
+# cannot be read again after the first expansion.
+cat > "$run/pick.hpp" <<'CPP'
+#define SECOND(first, second, ...) second
+#define PICK(argument) SECOND(argument, 0, 0)
+#define USE_Z PICK(@Z)
+CPP
+cat > "$run/pick.cpp" <<'CPP'
+law consumed() proves (USE_Z == 0);
+int main() { return 0; }
+CPP
+{
+    cat "$run/pick.hpp"
+    cat "$run/pick.cpp"
+} | "$CPPL" -std=c++20 -x c++ '-DZ=0,1' /dev/stdin -o "$run/stream" --cppl-trust-report > "$run/stream.report"
+grep -Eq '^Laws proven: +1$' "$run/stream.report"
+"$run/stream"
+printf '%s\n' 'int main() { return 7; }' | "$CPPL" -std=c++20 -x c++ /dev/stdin -o "$run/plain"
+result=0
+"$run/plain" || result=$?
+[ "$result" = 7 ]
+"$CPPL" -std=c++20 "--imacros=$run/pick.hpp" '-DZ=0,1' "$run/pick.cpp" -o "$run/forced" \
+    --cppl-trust-report > "$run/forced.report"
+grep -Eq '^Laws proven: +1$' "$run/forced.report"
+"$run/forced"
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" '-DEXACT=@Z' "$run/domain-macros.cpp" --cppl-trust-report -o "$run/macros" > "$run/macro.report"
     grep -Eq '^Laws proven: +4$' "$run/macro.report"
     "$run/macros"
+    # Even a domain consumed entirely by a macro must have been protected.
+    "$CPPL" "-std=$standard" "$FIXTURES/domain_argument.cpp" -o "$run/argument" \
+        --cppl-trust-report "--cppl-emit-projection=$run/argument.cpp" > "$run/argument.report"
+    grep -Eq '^Laws proven: +2$' "$run/argument.report"
+    grep -Eq '^Trusted external axioms: +0$' "$run/argument.report"
+    "$run/argument"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/argument.cpp" -o "$run/argument.erased"
+    "$run/argument.erased"
     "$CPPL" "-std=$standard" "$run/domain-cast.cpp" -MD -MF "$run/cast.d" -MT cast \
         --cppl-trust-report -o "$run/cast" > "$run/cast.report" 2> "$run/cast.err"
     grep -Eq '^Laws proven: +1$' "$run/cast.report"

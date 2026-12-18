@@ -101,8 +101,7 @@ bool written_domains(const TokenStream& stream, std::vector<diagnostics::Diagnos
                    "'@" + std::string(name.text) +
                        "' is not a C++L mathematical domain: the domains are @N, @Z, @Seq, @Set and @Map (SPEC.md "
                        "CXXTYPE-005)",
-                   "a macro named like a domain is expanded before C++L reads the program; '@" +
-                       std::string(name.text) + "' is what it read");
+                   "write the complete mathematical domain name immediately after '@'");
         }
     }
     return written;
