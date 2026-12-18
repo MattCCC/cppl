@@ -30,6 +30,33 @@ verified unsigned checked_two(unsigned a, unsigned b, unsigned c, unsigned d)
     return 0u;
 }
 
+// SPEC: ARITH-003, EQ-002, EQ-009
+verified unsigned even_multiplier(unsigned x, unsigned y)
+    expects (1000002u * x == 1000002u * y)
+    ensures (result == y)
+{
+    return x;
+}
+
+verified unsigned long long wrong_offset(unsigned long long x, unsigned long long y)
+    expects (1000003ull * x + 47ull == 1000003ull * y + 48ull)
+    ensures (result == y)
+{
+    return x;
+}
+
+verified unsigned no_carry_guard(unsigned x, unsigned y)
+    ensures (result >= x)
+{
+    return x + y;
+}
+
+verified unsigned no_borrow_guard(unsigned x, unsigned y)
+    ensures (result <= x)
+{
+    return x - y;
+}
+
 int main() {
     return 0;
 }

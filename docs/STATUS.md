@@ -3315,7 +3315,7 @@ The exact formal memory calculus is not yet frozen.
 | -------------------------------- | ------------- |
 | Mathematical integer distinction | `SPECIFIED`   |
 | Fixed-width integer semantics    | `PARTIAL`     |
-| Unsigned `+` `-` `*` (modular)   | `PROTOTYPE`   |
+| Unsigned `+` `-` `*` (modular)   | `IMPLEMENTED` |
 | Order reasoning (linear)         | `PROTOTYPE`   |
 | Signed `+` `-` `*` and unary `-` | `PARTIAL`     |
 | Division, remainder              | `IMPLEMENTED` |
@@ -3335,6 +3335,18 @@ unsigned or a signed common type (the one the integral promotions and the usual
 arithmetic conversions select), `/` and `%`, integral conversions and all six
 comparisons are modeled exactly at every width from 1 to 64 bits, each operation C++
 defines only under a condition owing it where it is evaluated (RFC 0019).
+
+Unsigned addition, subtraction and multiplication use the ring modulo
+`2^width` of the promoted common type (ARITH-003, EQ-002, EQ-009). Proofs
+cover carry and borrow tests and cancellation under a common offset. For
+an odd literal factor, automation can multiply both sides of an equality
+by its modular inverse. The kernel checks the congruence and normalizes
+the products at the original width. Even factors can map distinct inputs
+to the same value. Tests reject cancellation in that case, replay with
+a different coefficient and order claims that ignore a possible wrap
+(`unit_arithmetic_test`, `e2e_linear_equalities`, `negative_linear_equalities`,
+`e2e_arithmetic_properties`).
+
 Division and remainder implement truncation toward zero at the promoted
 type. Both owe a nonzero divisor and both exclude the signed minimum over
 `-1` on every evaluating path (ARITH-007, ARITH-009). When a quotient is

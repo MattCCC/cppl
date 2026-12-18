@@ -45,6 +45,53 @@ verified unsigned checked(unsigned a, unsigned b, unsigned c, unsigned d)
     return 0u;
 }
 
+// SPEC: ARITH-003, EQ-002, EQ-009. These operations may wrap, and the
+// multiplication can wrap many times even on a single input.
+verified unsigned carry_add(unsigned x, unsigned y)
+    expects (x <= 4294967295u - y)
+    ensures (result >= x && result >= y)
+{
+    return x + y;
+}
+
+verified bool carry_test(unsigned x, unsigned y)
+    ensures (result == (x > 4294967295u - y))
+{
+    return x + y < x;
+}
+
+verified bool borrow_test(unsigned x, unsigned y)
+    ensures (result == (x < y))
+{
+    return x - y > x;
+}
+
+verified unsigned cancel_odd(unsigned x, unsigned y)
+    expects (1000003u * x == 1000003u * y)
+    ensures (result == y)
+{
+    return x;
+}
+
+verified bool product_same(unsigned x, unsigned y)
+    ensures (result == (x == y))
+{
+    return 1000003u * x == 1000003u * y;
+}
+
+verified bool sum_same(unsigned x, unsigned y, unsigned z)
+    ensures (result == (x == y))
+{
+    return x + z == y + z;
+}
+
+verified unsigned long long cancel_offset(unsigned long long x, unsigned long long y)
+    expects (1000003ull * x + 47ull == 1000003ull * y + 47ull)
+    ensures (result == y)
+{
+    return x;
+}
+
 int main() {
     if (scaled(4u, 4u, 7u, 1u) != 4u || scaled(40u, 40u, 70u, 10u) != 40u) {
         return 1;
@@ -54,6 +101,14 @@ int main() {
     }
     if (checked(4u, 4u, 7u, 1u) != 0u || checked(5u, 4u, 7u, 1u) != 0u) {
         return 3;
+    }
+    if (carry_add(4294967294u, 1u) != 4294967295u || !carry_test(4294967295u, 1u) || carry_test(4294967294u, 1u) ||
+        !borrow_test(0, 1) || borrow_test(1, 1)) {
+        return 4;
+    }
+    if (cancel_odd(~0u, ~0u) != ~0u || !product_same(~0u, ~0u) || product_same(0, 0x80000000u) ||
+        !sum_same(1u, 1u, ~0u) || sum_same(0, 1, ~0u) || cancel_offset(~0ull, ~0ull) != ~0ull) {
+        return 5;
     }
     return 0;
 }
