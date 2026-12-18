@@ -465,10 +465,24 @@ three forwarding functions. Both can depend on the incoming state.
 Other callees keep the interpreter order. No equality of allocation
 traces across orders is assumed.
 
+`routed_publication` additionally permits selected argument orders
+in `induction_base`, `induction_step`, `existential_premise` and
+the four substitution overloads. `traversal_inventory` counts all
+43 direct calls of these overloads, including those inside a
+traversal. The correctness argument uses the captured bodies and
+the input objects to establish each recursive bound. It keeps
+substitution overflow distinct from storage failure. This result
+still uses the interpreter for other callees and for parameter
+binding. It adds no trusted assumption.
+
 For both public guards, `published_parameters` replays every order of
 reference bindings and depth initialization in the actual publication
-trace. This proof starts with the evaluated arguments. The interleaving
-of argument evaluation with binding, other parameter initializations,
+trace. This proof starts with the evaluated arguments.
+`published_initializers` includes the argument expressions. At each
+guard, `combined_publication` selects a permutation of the groups
+that each evaluate one argument and initialize its parameter. This
+works because the references name existing places and the only
+value parameter is an integer literal. Other parameter initializations,
 additional expressions, the remaining exception orders and the
 correspondence of abstract containers with heap executions remain open.
 
