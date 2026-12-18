@@ -718,7 +718,7 @@ struct BodyLowering {
     };
     Unwinding unwinding;      // from where lowering stands
     Unwinding body_unwinding; // from the body, every initialization done
-    void plan_unwinding(bool whole);
+    void plan_unwinding(CXCursor record, bool whole);
     [[nodiscard]] Unwinding unwinding_at(const ConstructionPlan& plan, std::size_t step) const;
     [[nodiscard]] bool unwinds_object() const;
     std::optional<Expr> unwind_object(const Locals& locals, CXCursor at, const Branch& then);

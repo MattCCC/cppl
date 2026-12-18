@@ -403,9 +403,10 @@ std::optional<std::size_t> BodyLowering::updated_local(CXCursor target, Locals& 
     }
     const std::size_t before = state.size();
     if (const CXCursor named = strip_parens(target); clang_getCursorKind(named) == CXCursor_DeclRefExpr) {
-        if (const auto binding = find_binding(state, clang_getCursorReferenced(named));
-            binding && state[*binding].unreadable.has_value()) {
-            return reject(*state[*binding].unreadable);
+        if (const auto binding = find_binding(state, clang_getCursorReferenced(named))) {
+            if (const auto& unreadable = state[*binding].unreadable) {
+                return reject(*unreadable);
+            }
         }
     }
     if (is_sequence_subscript(target)) {

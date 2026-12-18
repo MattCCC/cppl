@@ -532,13 +532,12 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
             const OrderedBase& base = ordered[complete];
             const auto named = std::ranges::find_if(
                 parts->bases, [&](const BaseInitializer& init) { return clang_equalTypes(init.type, base.type) != 0; });
-            const bool called = named != parts->bases.end() && named->call.has_value();
-            if (called && base.begin == base.end) {
-                if (auto added = append_call(*named->call, call_site(*named->call, base.specifier), base.type, {}, {});
-                    !added)
+            const SubobjectCall* call = named != parts->bases.end() && named->call ? &*named->call : nullptr;
+            if (call != nullptr && base.begin == base.end) {
+                if (auto added = append_call(*call, call_site(*call, base.specifier), base.type, {}, {}); !added)
                     return std::unexpected(added.error());
             }
-            constructed(base.specifier, base.type, called, {});
+            constructed(base.specifier, base.type, call != nullptr, {});
         }
         if (index == fields.size())
             break;

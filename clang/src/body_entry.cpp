@@ -128,7 +128,7 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
         construction = std::move(*planned);
         function.initialized_members = construction.initialized;
         lowering.initialized_members = &construction.initialized;
-        lowering.plan_unwinding(construction.delegation.has_value());
+        lowering.plan_unwinding(signature.receiver->record, construction.delegation.has_value());
         const CXType constructed = clang_getCursorType(signature.receiver->record);
         for (const CXCursor parameter : parameters) {
             if (source::aliases_storage(passing_of(clang_getCursorType(parameter))) &&
@@ -141,7 +141,11 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     // destroy are destroyed, as they are where it returns.
     const bool destroying = tried.has_value() && clang_getCursorKind(cursor) == CXCursor_Destructor;
     if (destroying) {
-        lowering.plan_unwinding(false);
+        if (!signature.receiver) {
+            function.body_rejection = "the destructor has no modeled object to unwind";
+            return;
+        }
+        lowering.plan_unwinding(signature.receiver->record, false);
         if (lowering.body_unwinding.refusal.has_value()) {
             function.body_rejection = std::move(*lowering.body_unwinding.refusal);
             return;

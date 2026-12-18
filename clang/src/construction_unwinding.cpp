@@ -43,8 +43,8 @@ bool destroys(const BodyLowering::DestructionStep& destruction, const Constructe
 // What an exception leaving the body of a constructor or a destructor destroys
 // of its object: the `whole` of it where a constructor delegated, and otherwise
 // its bases and members.
-void BodyLowering::plan_unwinding(bool whole) {
-    auto destroyed = destruction_plan(clang_getCursorType(signature.receiver->record), /*include_self=*/whole);
+void BodyLowering::plan_unwinding(CXCursor record, bool whole) {
+    auto destroyed = destruction_plan(clang_getCursorType(record), /*include_self=*/whole);
     if (destroyed) {
         body_unwinding.subobjects = std::move(*destroyed);
     } else {

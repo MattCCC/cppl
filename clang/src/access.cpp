@@ -586,7 +586,7 @@ std::optional<ResolvedAccess> resolve_through(CXCursor cursor, unsigned followed
                 return std::nullopt;
             }
             reached->path.push_back(PlaceStep{PlaceStep::Kind::SymbolicElement, 0, 0});
-            reached->extents.push_back(iterated->extent);
+            reached->extents.emplace_back(iterated->extent);
             reached->symbolic_indices.push_back(iterated->iterator);
             std::ranges::fill(reached->symbolic_indices, iterated->iterator);
             reached->library_array = reached->library_array ||

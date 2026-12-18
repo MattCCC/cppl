@@ -172,10 +172,12 @@ std::optional<Region> Model::region_of(const Value& value) {
 bool Model::over_region(const kernel::Prim& operation, Environment environment, std::size_t depth,
                         std::optional<Value>& result) {
     const bool converts = operation.op == kernel::PrimOp::Convert && operation.arguments.size() == 1;
-    if (!converts && !(kernel::is_comparison(operation.op) && operation.arguments.size() == 2)) {
+    const bool compares = kernel::is_comparison(operation.op) && operation.arguments.size() == 2;
+    if (!converts && !compares) {
         return false;
     }
     std::vector<std::optional<Value>> operands;
+    operands.reserve(operation.arguments.size());
     for (const kernel::Term& argument : operation.arguments) {
         operands.push_back(value_of(argument, environment, depth));
     }
@@ -186,7 +188,11 @@ bool Model::over_region(const kernel::Prim& operation, Environment environment, 
     }
     result.reset();
     if (converts) {
-        const auto& region = std::get<Region>(*operands.front());
+        const auto& operand = operands.front();
+        if (!operand) {
+            return true;
+        }
+        const auto& region = std::get<Region>(*operand);
         if (kernel::is_unbounded(operation.type) ||
             (region.least && region.greatest && kernel::is_representable(operation.type, *region.least) &&
              kernel::is_representable(operation.type, *region.greatest))) {
@@ -194,8 +200,10 @@ bool Model::over_region(const kernel::Prim& operation, Environment environment, 
         }
         return true;
     }
-    const auto left = operands[0] ? region_of(*operands[0]) : std::nullopt;
-    const auto right = operands[1] ? region_of(*operands[1]) : std::nullopt;
+    const auto& lhs = operands[0];
+    const auto& rhs = operands[1];
+    const auto left = lhs ? region_of(*lhs) : std::nullopt;
+    const auto right = rhs ? region_of(*rhs) : std::nullopt;
     if (left && right) {
         if (const auto answer = compared(operation.op, *left, *right)) {
             result = Value{kernel::Term::literal(kernel::kBoolean, *answer ? 1 : 0)};
@@ -428,7 +436,7 @@ Truth Model::ranged(const Ranged& subject, const kernel::Proposition& body, std:
     // A bound that is not known yet decides which instances matter. One that is
     // another part of the same object is left out instead: it is given its
     // values inside.
-    const bool open = wanted_ && !(subject.at && wanted_->at.binder == subject.at->binder);
+    const bool open = wanted_ && (!subject.at || wanted_->at.binder != subject.at->binder);
     if (before || !open) {
         wanted_ = before;
     }
