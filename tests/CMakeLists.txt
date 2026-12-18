@@ -483,6 +483,10 @@ target_include_directories(unit_bit_bounds_test PRIVATE
 cppl_add_unit_test(unit_formal_equality_test unit/formal_equality_test.cpp)
 target_link_libraries(unit_formal_equality_test PRIVATE cppl_automation)
 
+cppl_add_unit_test(unit_pure_definitions_test unit/pure_definitions_test.cpp)
+target_link_libraries(unit_pure_definitions_test PRIVATE cppl_elaboration)
+target_include_directories(unit_pure_definitions_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/elaboration/src)
+
 cppl_add_unit_test(unit_quantified_propositions_test unit/quantified_propositions_test.cpp)
 target_link_libraries(unit_quantified_propositions_test PRIVATE cppl_automation)
 

@@ -1,10 +1,12 @@
 #include "arithmetic_prover.hpp"
 #include "cppl/kernel/box.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/conversion.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "decided_cases.hpp"
 #include "evidence_size.hpp"
@@ -26,6 +28,12 @@
 namespace cppl::automation::detail {
 
 namespace {
+
+bool applies_definition(const k::Term& term) {
+    if (const auto* op = std::get_if<k::Prim>(&term.node))
+        return std::ranges::any_of(op->arguments, applies_definition);
+    return std::holds_alternative<k::Call>(term.node);
+}
 
 // Whether `scope[index]` was reached through an implication. A side of a
 // written conjunction is not: its premise is already taken apart where it is.
@@ -494,7 +502,27 @@ std::optional<k::ProofTerm> Prover::by_conditional(const k::Proposition& goal) {
         return decided;
     }
     const auto selection = selection_in(goal, counting_);
-    if (!selection || (selection->count ? ++splits_.counts > kMaxCountSplits : ++splits_.cases > kMaxCaseSplits)) {
+    if (!selection) {
+        // SPEC: EQ-001, EQ-005, EQ-007. A definition can hide the selection
+        // that determines this comparison. Split the exposed term only if
+        // the ordinary case rule applies, then transport back to the exact
+        // written endpoints. Both transports require kernel-checked refl.
+        const auto* eq = std::get_if<k::Eq>(&goal.node);
+        if (!eq || (!applies_definition(eq->lhs) && !applies_definition(eq->rhs)))
+            return std::nullopt;
+        auto lhs = k::normalize(context_, eq->lhs);
+        auto rhs = k::normalize(context_, eq->rhs);
+        if (!lhs || !rhs)
+            return std::nullopt;
+        const auto exposed = k::Proposition::equality(eq->type, std::move(*lhs), std::move(*rhs));
+        constexpr std::size_t max_nodes = 16384;
+        if (proposition_size(exposed, max_nodes) >= max_nodes || !selection_in(exposed, counting_))
+            return std::nullopt;
+        if (auto proof = by_conditional(exposed))
+            return obligations::convert_equality(std::get<k::Eq>(exposed.node), *eq, std::move(*proof));
+        return std::nullopt;
+    }
+    if (selection->count ? ++splits_.counts > kMaxCountSplits : ++splits_.cases > kMaxCaseSplits) {
         return std::nullopt;
     }
     const auto& branch = std::get<k::Prim>(selection->term.node);

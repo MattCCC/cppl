@@ -77,8 +77,17 @@ declares Laws it:
 The verified fragment is deliberately small: a Law states a modeled proposition
 over built-in integer expressions, optionally under one `expects`
 precondition, universally quantified over its parameters, over
-functions declared `pure` whose bodies are a single `return` of a modeled
-expression. A proof declaration claims a Law at arguments of its choosing or states a modeled
+functions declared `pure` with a checked definition. Alongside a single
+return expression, a standalone helper can compute a scalar through local
+versions, assignments and branches over by-value parameters. Every operand,
+even the initializer of an unused local, must be total. The kernel checks
+definitional equality after unfolding. Propositional equality requires
+evidence, including each transport from a normalized conditional expression
+back to the written goal. The same rules preserve unsigned wraparound and
+reject signed overflow (EQ-001 through EQ-007, PURE-005, ARITH-011,
+`e2e_verified_pure_applications`, `negative_verified_locals`,
+`negative_verified_paths`, `unit_pure_definitions_test`).
+A proof declaration claims a Law at arguments of its choosing or states a modeled
 proposition directly, including explicit `Eq<T>(a, b)`,
 and its body is a sequence of `refl`, `exact`, `apply`, `assume` and `rewrite`
 statements;
@@ -958,16 +967,16 @@ The project should not claim broad language implementation before the proof sema
 | runtime pattern matching      | `NOT PLANNED` |
 | impossible-state elimination  | `IMPLEMENTED` |
 | impossible runtime paths      | `IMPLEMENTED` |
-| definitional equality         | `PROTOTYPE`   |
-| propositional equality        | `PROTOTYPE`   |
-| normalization                 | `PROTOTYPE`   |
+| definitional equality         | `IMPLEMENTED` |
+| propositional equality        | `IMPLEMENTED` |
+| normalization                 | `IMPLEMENTED` |
 | `induction`                   | `IMPLEMENTED` |
 | well-founded recursion        | `IMPLEMENTED` |
 | termination checking          | `IMPLEMENTED` |
 | `expects` on functions        | `PROTOTYPE`   |
 | `ensures` on functions        | `PROTOTYPE`   |
 | `old(e)` entry values         | `IMPLEMENTED` |
-| `pure`                        | `PROTOTYPE`   |
+| `pure`                        | `IMPLEMENTED` |
 | `verified`                    | `PROTOTYPE`   |
 | verified-call composition     | `PROTOTYPE`   |
 | path-sensitive `if`/`else`    | `PROTOTYPE`   |

@@ -157,6 +157,18 @@ reject call_effect 'not declared pure' \
     'unsigned effect(); verified unsigned f(unsigned x) ensures (result == x) { unsigned y = effect(); return x; }'
 reject out_of_scope 'undeclared identifier|not a parameter or local' \
     'verified unsigned f(unsigned x) ensures (result == x) { if (x == 0u) { unsigned y = x; } return y; }'
-reject pure_local 'single return expression' \
-    'pure unsigned g(unsigned x) { unsigned y = x; return y; } law l(unsigned x) proves (g(x) == x);'
+# SPEC: PURE-001, PURE-002, PURE-005, ARITH-011, EQ-002, EQ-007.
+# The direct copy is proven in pure_local_definitions.cpp.
+reject pure_local 'is not proven' \
+    'pure unsigned g(unsigned x) { unsigned y = x; y = 0u; return y; } law l(unsigned x) proves (g(x) == x);'
+reject pure_local_wrap 'is not proven' \
+    'pure unsigned g(unsigned x) { unsigned y = x + 1u; return y; } law l(unsigned x) proves (g(x) > x);'
+reject pure_unread_overflow 'signed overflow' \
+    'pure int g(int x) { int y = x + 1; return x; } law l(int x) proves (g(x) == x);'
+reject pure_nonlocal 'not available|not admitted' \
+    'unsigned hidden = 0u; pure unsigned g(unsigned x) { unsigned y = x; hidden = x; return y; } law l(unsigned x) proves (g(x) == x);'
+reject pure_guarded_local 'preconditions only a verified caller owes' \
+    'verified pure unsigned only_zero(unsigned x) expects (x == 0u) ensures (result == x) { return x; } pure unsigned g(unsigned x) { unsigned y = only_zero(x); return y; } law l(unsigned x) proves (g(x) == x);'
+reject pure_expansion 'expands to more than' \
+    "pure unsigned g(unsigned x) { $chain return y40; } law l(unsigned x) proves (g(x) == x);"
 echo 'stale versions, moved calls, and unsupported declarations fail closed'

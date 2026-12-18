@@ -3,6 +3,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
+#include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
 
 #include <algorithm>
@@ -11,6 +12,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <type_traits>
 #include <variant>
 #include <vector>
 
@@ -107,6 +109,42 @@ bool contains_unsafe_region(const vir::Expr& expr) {
             if constexpr (requires { node.operands; }) {
                 return std::ranges::any_of(node.operands,
                                            [](const vir::Expr& child) { return contains_unsafe_region(child); });
+            } else {
+                return false;
+            }
+        },
+        expr.node);
+}
+
+// SPEC: PURE-001, PURE-002, PURE-003, PURE-005, ARITH-011. The same
+// TermLowering that reads a version in a contract can substitute its value
+// in a definition. A path needing a capability, refinement crossing, or
+// caller-visible write cannot be reduced to the returned term this way.
+bool local_definition(const vir::Expr& expr) {
+    if ((!expr.type.is_integer() && !expr.type.is_boolean()) || expr.type.is_domain() || expr.type.is_refined() ||
+        expr.type.representation.kind != source::RepresentationKind::None) {
+        return false;
+    }
+    return std::visit(
+        [](const auto& node) {
+            using Node = std::decay_t<decltype(node)>;
+            if constexpr (std::is_same_v<Node, vir::ParameterRef> || std::is_same_v<Node, vir::IntLiteral>) {
+                return true;
+            } else if constexpr (std::is_same_v<Node, vir::PlaceRef>) {
+                return node.place.root.kind == vir::PlaceRoot::Kind::Local && node.place.path.empty();
+            } else if constexpr (std::is_same_v<Node, vir::PlaceVersion>) {
+                return node.place.root.kind == vir::PlaceRoot::Kind::Local && node.place.path.empty() &&
+                       node.operands.size() == 2 && !node.declared.is_refined() &&
+                       node.declared == node.operands.front().type &&
+                       std::ranges::all_of(node.operands, local_definition);
+            } else if constexpr (std::is_same_v<Node, vir::Call>) {
+                return node.effects.empty() && node.dispatch.empty() && !node.library && !node.validation &&
+                       !node.formal_membership && !node.dependent_equality &&
+                       std::ranges::all_of(node.arguments, local_definition);
+            } else if constexpr (std::is_same_v<Node, vir::Binary> || std::is_same_v<Node, vir::Conditional> ||
+                                 std::is_same_v<Node, vir::Negation> || std::is_same_v<Node, vir::Minus> ||
+                                 std::is_same_v<Node, vir::Conversion>) {
+                return std::ranges::all_of(node.operands, local_definition);
             } else {
                 return false;
             }

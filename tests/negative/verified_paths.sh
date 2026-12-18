@@ -95,8 +95,20 @@ reject sibling_summary 'return path.*does not satisfy' \
     'verified unsigned g(unsigned x) ensures (result == 0u) { return 0u; } verified unsigned f(unsigned x) ensures (result == 0u) { if (x == 0u) return g(x); return x; }'
 reject failed_callee_path 'callee.*not proven' \
     'verified unsigned g(unsigned x) ensures (result <= 10u) { if (x <= 10u) return x; return 11u; } verified unsigned f(unsigned x) ensures (result <= 10u) { return g(x); }'
-reject pure_branch 'single return|not available' \
-    'pure unsigned g(unsigned x) { if (x <= 10u) return x; return 10u; } law l(unsigned x) proves (g(x) <= 10u);'
+# SPEC: PURE-005, PURE-007, EQ-001, EQ-004, EQ-005. The corresponding
+# non-strict bound is proven in pure_local_definitions.cpp.
+reject pure_branch 'is not proven' \
+    'pure unsigned g(unsigned x) { if (x <= 10u) return x; return 10u; } law l(unsigned x) proves (g(x) < 10u);'
+reject pure_wrong_order 'is not proven' \
+    'pure unsigned g(unsigned x) { if (x <= 10u) return 10u; return x; } law l(unsigned x) proves (g(x) <= 10u);'
+reject pure_unknown_branch 'is not proven|reflexivity' \
+    'pure unsigned g(unsigned x) { if (x == 0u) return 1u; return 0u; } law l(unsigned x) proves (g(x) == 0u) { refl; }'
+reject pure_input_not_constant 'is not proven' \
+    'pure unsigned g(unsigned x) { if (x == 0u) return 1u; return x; } law l(unsigned x) proves (1u == g(x));'
+reject pure_undefined_branch 'division by zero|only under a condition' \
+    'pure unsigned g(unsigned x) { if (x == 0u) return 1u / x; return x; } law l() proves (g(3u) == 3u);'
+reject pure_recursive_branch 'recursive' \
+    'pure unsigned g(unsigned x) { if (x == 0u) return x; return g(x); } law l() proves (g(0u) == 0u);'
 reject recursive_branch 'recursive|not available' \
     'verified unsigned f(unsigned x) ensures (result <= 10u) { if (x <= 10u) return x; return f(x); }'
 # SPEC: VERIFIED-020

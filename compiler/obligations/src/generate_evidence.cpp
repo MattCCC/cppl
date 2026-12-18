@@ -10,6 +10,7 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/conversion.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
@@ -528,18 +529,22 @@ bool alike(const kernel::Context& context, const kernel::Proposition& available,
         available.node);
 }
 
+} // namespace
+
 // Definitional conversion is derived from the existing equality rule. Both
 // conversions are explicit reflexivity evidence, checked independently by the
 // kernel; normalization in the producer merely chooses when to offer them.
-kernel::ProofTerm convert_equality(const kernel::Eq* from, const kernel::Eq* to, kernel::ProofTerm evidence) {
+kernel::ProofTerm convert_equality(const kernel::Eq& from, const kernel::Eq& to, kernel::ProofTerm evidence) {
     const auto hole = kernel::Term::variable(kernel::VarIndex{0});
     auto right = kernel::ProofTerm::equality_elimination(
-        to->type, to->rhs, from->rhs, kernel::Proposition::equality(to->type, kernel::shift(from->lhs, 1), hole),
+        to.type, to.rhs, from.rhs, kernel::Proposition::equality(to.type, kernel::shift(from.lhs, 1), hole),
         kernel::ProofTerm::reflexivity(), std::move(evidence));
     return kernel::ProofTerm::equality_elimination(
-        to->type, to->lhs, from->lhs, kernel::Proposition::equality(to->type, hole, kernel::shift(to->rhs, 1)),
+        to.type, to.lhs, from.lhs, kernel::Proposition::equality(to.type, hole, kernel::shift(to.rhs, 1)),
         kernel::ProofTerm::reflexivity(), std::move(right));
 }
+
+namespace {
 
 // Evidence for `from -> to`, which names no premise but its own, so it stands
 // beneath whatever is in scope.
@@ -553,7 +558,7 @@ kernel::ProofTerm through_conversion(const kernel::Proposition& from, const kern
     const auto* stated = std::get_if<kernel::Eq>(&from.node);
     const auto* wanted = std::get_if<kernel::Eq>(&to.node);
     if (stated != nullptr && wanted != nullptr)
-        return convert_equality(stated, wanted, std::move(evidence));
+        return convert_equality(*stated, *wanted, std::move(evidence));
     return kernel::ProofTerm::implication_elimination(kernel::Proposition::implication(from, to), conversion(from, to),
                                                       std::move(evidence));
 }
