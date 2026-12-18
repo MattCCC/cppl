@@ -141,6 +141,8 @@ commands() {
     refuse "interface.$s" "'--cppl-emit-interface' has nothing to do" \
         "--cppl-emit-erased-header=$run/interface.$s/out/erased.h" "$header" "-std=$s" \
         "--cppl-emit-interface=$run/interface.$s/out/half.cppli"
+    refuse "memory.$s" "'--cppl-proof-cache-memory' has nothing to do" \
+        "--cppl-emit-erased-header=$run/memory.$s/out/erased.h" "$header" "-std=$s" --cppl-proof-cache-memory=128
     refuse "unnamed.$s" "'--cppl-emit-erased-header=' names no file" \
         "--cppl-emit-erased-header=" "$header" "-std=$s"
     refuse "twice.$s" "'--cppl-emit-erased-header' is given more than once" \

@@ -4,10 +4,12 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -518,6 +520,19 @@ Options parse(int argc, const char* const* argv) {
                 } else {
                     options.import_interfaces.push_back(path);
                 }
+            } else if (argument.starts_with("--cppl-proof-cache-memory=")) {
+                constexpr std::string_view prefix = "--cppl-proof-cache-memory=";
+                const std::string_view value = std::string_view(argument).substr(prefix.size());
+                std::size_t bytes = 0;
+                const auto parsed = std::from_chars(value.data(), value.data() + value.size(), bytes);
+                if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size() || bytes == 0 ||
+                    bytes > (std::size_t{64} << 20U)) {
+                    options.errors.emplace_back("'--cppl-proof-cache-memory' needs a byte count from 1 to 67108864");
+                } else if (options.proof_cache_memory != 0) {
+                    options.errors.emplace_back("'--cppl-proof-cache-memory' is given more than once");
+                } else {
+                    options.proof_cache_memory = bytes;
+                }
             } else if (argument.starts_with("--cppl-proof-cache=")) {
                 const std::string path = argument.substr(std::string_view("--cppl-proof-cache=").size());
                 if (path.empty()) {
@@ -636,7 +651,10 @@ Options parse(int argc, const char* const* argv) {
                                  "this command compiles " +
                                  (options.passthrough ? std::string("none") : std::to_string(options.inputs.size())));
     }
-    if (!options.proof_cache_stats.empty() && options.proof_cache.empty()) {
+    if (options.proof_cache_memory != 0 && !options.proof_cache.empty()) {
+        options.errors.emplace_back("'--cppl-proof-cache-memory' and '--cppl-proof-cache' select different stores");
+    }
+    if (!options.proof_cache_stats.empty() && options.proof_cache.empty() && options.proof_cache_memory == 0) {
         options.errors.emplace_back("'--cppl-proof-cache-stats' reports how a proof cache was used, and no "
                                     "'--cppl-proof-cache' names one");
     }

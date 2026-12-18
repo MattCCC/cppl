@@ -111,6 +111,12 @@ refused_option "'--cppl-proof-cache=' names no directory" --cppl-proof-cache=
 refused_option "'--cppl-proof-cache' is given more than once" --cppl-proof-cache="$run/a" --cppl-proof-cache="$run/b"
 refused_option "'--cppl-proof-cache-stats=' names no file" --cppl-proof-cache="$run/a" --cppl-proof-cache-stats=
 refused_option "no '--cppl-proof-cache' names one" --cppl-proof-cache-stats="$run/stats"
+for invalid in '' 0 -1 +1 4M 67108865 18446744073709551616; do
+    refused_option 'needs a byte count' --cppl-proof-cache-memory="$invalid"
+done
+refused_option 'select different stores' --cppl-proof-cache-memory=512 --cppl-proof-cache="$run/a"
+refused_option 'select different stores' --cppl-proof-cache="$run/a" --cppl-proof-cache-memory=512
+refused_option 'given more than once' --cppl-proof-cache-memory=512 --cppl-proof-cache-memory=512
 
 # ---- miss, then hit ----------------------------------------------------------
 
@@ -134,6 +140,38 @@ done
 # Deterministic: the same compile fills another cache with the same bytes.
 with_cache "$run/v1.cpp" "$run/again" "$run/cache-again"
 diff -r "$run/cache" "$run/cache-again" > /dev/null || fail "two caches filled by one compile differ"
+
+# ---- bounded memory, shared by units of one command only -------------------
+
+bytes=$(cat "$run/cache"/*.evidence | wc -c)
+cp "$run/v1.cpp" "$run/again.cpp"
+memory_pair() {
+    local budget="$1" second="$2" name="$3"
+    "$CPPL" -std=c++20 -fsyntax-only "$run/v1.cpp" "$run/$second.cpp" --cppl-proof-cache-memory="$budget" \
+        --cppl-proof-cache-stats="$run/$name.stats" > "$run/$name.report" 2>&1 ||
+        fail "memory cache ($name): $(cat "$run/$name.report")"
+}
+memory_pair "$bytes" again exact
+expect "$run/exact.stats" consulted=12 absent=6 reused=6 recorded=6 unrecorded=0
+# The sixth insertion displaces the first. Repeating the same sequence
+# misses at every position under FIFO, although every entry fits alone.
+memory_pair "$((bytes - 1))" again evict
+expect "$run/evict.stats" consulted=12 absent=12 reused=0 recorded=12 unrecorded=0
+memory_pair 1 again tiny
+expect "$run/tiny.stats" consulted=12 absent=12 reused=0 recorded=0 unrecorded=12
+compile "$run/v1.cpp" "$run/memory" --cppl-proof-cache-memory=67108864 --cppl-proof-cache-stats="$run/memory.stats"
+expect "$run/memory.stats" consulted=6 reused=0 recorded=6
+same "$run/plain" "$run/memory" "a new command with a memory cache"
+# Equivalent bodies in the same unit can ask the same question. A hit
+# must leave the published evidence, trust report and object identical.
+cat "$run/v1.cpp" > "$run/repeated.cpp"
+sed 's/callee(/again(/' "$run/callee.cpp" >> "$run/repeated.cpp"
+compile "$run/repeated.cpp" "$run/repeated-plain"
+compile "$run/repeated.cpp" "$run/repeated-memory" --cppl-proof-cache-memory=1048576 \
+    --cppl-proof-cache-stats="$run/repeated.stats"
+[[ $(cat "$run/repeated-memory.status") == 0 ]] || fail "repeated contracts did not verify"
+[[ $(count "$run/repeated.stats" reused) -ge 1 ]] || fail "equivalent bodies did not reuse a search"
+same "$run/repeated-plain" "$run/repeated-memory" "a memory hit within one translation unit"
 
 # ---- semantic invalidation -------------------------------------------------
 
@@ -162,6 +200,8 @@ for edited in unrelated contract; do
     new=$(($(LC_ALL=C comm -23 <(entries "$run/keys-$edited") <(entries "$run/cache") | wc -l)))
     kept=$(($(LC_ALL=C comm -12 <(entries "$run/keys-$edited") <(entries "$run/cache") | wc -l)))
     expect "$run/edited-$edited.stats" absent="$new" reused="$kept" recorded="$new" refused=0 rejected=0
+    memory_pair 1048576 "$edited" "memory-$edited"
+    expect "$run/memory-$edited.stats" absent="$((6 + new))" reused="$kept" recorded="$((6 + new))" refused=0 rejected=0
 done
 # An unrelated edit leaves every entry of the callee and its caller in use.
 LC_ALL=C comm -23 <(entries "$run/keys-pair") <(entries "$run/keys-unrelated") | grep -q . &&
@@ -282,6 +322,11 @@ with_cache "$run/false.cpp" "$run/false-warm" "$run/cache"
 same "$run/false-plain" "$run/false-cold" "a refused unit filling the cache"
 same "$run/false-plain" "$run/false-warm" "a refused unit from the cache"
 [ "$(count "$run/false-warm.stats" absent)" -ge 1 ] || fail "a goal no search closes was answered from the cache"
+status=0
+"$CPPL" -std=c++20 -fsyntax-only "$run/v1.cpp" "$run/false.cpp" --cppl-proof-cache-memory=1048576 \
+    > "$run/memory-false.report" 2>&1 || status=$?
+[[ $status == 1 ]] && grep -q 'false.cpp.*error' "$run/memory-false.report" ||
+    fail "a changed false contract did not fail verification after a memory hit: $(cat "$run/memory-false.report")"
 
 # ---- compiles sharing a cache at once --------------------------------------
 

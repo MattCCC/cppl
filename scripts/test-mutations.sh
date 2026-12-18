@@ -1014,9 +1014,14 @@ selected-element-refined-pointee	clang/src/refined_pointees.cpp	if (!object || !
 selected-element-first-object	clang/src/aliasing.cpp	if (member != (other.path.front().kind == PlaceStep::Kind::Field)) {	if (false && member != (other.path.front().kind == PlaceStep::Kind::Field)) {	^negative_selected_elements$
 array-element-update-type	clang/src/writes.cpp	const CXType updated_type = clang_getCanonicalType(clang_getCursorType(updated));	const CXType updated_type = clang_getCanonicalType(clang_getCursorType(clang_getCursorReferenced(updated)));	^e2e_compound_integer_types$
 update-bit-field-promoted-by-width	clang/src/conversions.cpp	const std::uint16_t bits = place.kind == TypeKind::Bool ? 1 : narrow ? place.bit_width : place.width;	const std::uint16_t bits = place.kind == TypeKind::Bool ? 1 : place.width;	^negative_compound_integer_types$
-proof-cache-recall-checked	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && kernel_accepts(context, goal, recalled->proof);	const bool holds = recallable(recalled->strategy) && (true || kernel_accepts(context, goal, recalled->proof));	^unit_proof_cache_test$|^e2e_proof_cache$
+proof-cache-recall-checked	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && check_recalled(context, goal, *recalled);	const bool holds = recallable(recalled->strategy) && (true || check_recalled(context, goal, *recalled));	^unit_proof_cache_test$|^e2e_proof_cache$
 proof-cache-recall-strategy	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && 	const bool holds = true && 	^unit_proof_cache_test$
-proof-cache-entry-rewritten	compiler/artifact/src/proof_cache.cpp	if (*expected != text) {	if (false) {	^unit_proof_cache_test$|^e2e_proof_cache$
+proof-cache-entry-rewritten	compiler/artifact/src/proof_cache.cpp	!key || evidence->id != key->to_hex() ||	!key ||	^unit_proof_cache_test$|^e2e_proof_cache$
+proof-cache-memory-size	compiler/driver/src/proof_cache_io.cpp	if (entry.text.size() > limit_) {	if (false) {	^e2e_proof_cache$
+proof-cache-memory-evict	compiler/driver/src/proof_cache_io.cpp	used_ > limit_ - entry.text.size() ||	false ||	^e2e_proof_cache$
+proof-cache-entry-origin	compiler/artifact/src/proof_cache.cpp	evidence->origin != kSearchOrigin ||	false ||	^unit_proof_cache_test$
+proof-cache-entry-subject	compiler/artifact/src/proof_cache.cpp	!evidence->subject.empty() ||	false ||	^unit_proof_cache_test$
+proof-cache-entry-premises	compiler/artifact/src/proof_cache.cpp	!evidence->premises.empty()) {	false) {	^unit_proof_cache_test$
 three-way-zero-first-swap	clang/src/three_way.cpp	: ThreeWayTest{*op, operands->second, operands->first};	: ThreeWayTest{*op, operands->first, operands->second};	^e2e_three_way$|^negative_three_way$
 three-way-relation-table	clang/src/three_way.cpp	{"operator<=", BinaryOp::LessEqual},	{"operator<=", BinaryOp::Less},	^e2e_three_way$|^negative_three_way$
 three-way-named-table	clang/src/three_way.cpp	{"is_gteq", BinaryOp::GreaterEqual},	{"is_gteq", BinaryOp::Greater},	^e2e_three_way$|^negative_three_way$
