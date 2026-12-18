@@ -60,7 +60,8 @@ struct SubjectStates {
 
     struct State {
         std::string label;
-        // The provider's own binder names for this state, in order.
+        // Suggested names in payload order, made distinct from enclosing
+        // values and from each other before an editor inserts the arm.
         std::vector<std::string> binders;
         // The state completing the partition, which the engine derives by
         // negating the others rather than the provider supplying it.

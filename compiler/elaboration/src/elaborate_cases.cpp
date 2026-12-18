@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -156,13 +157,36 @@ bool product_arm(const frontend::ProofStatement& statement, const decomposition:
     return true;
 }
 
+// Each arm has its own scope. Reserve all its original names before choosing
+// suffixes, so renaming a field called value never takes another field's value1.
+void suggest_binders(SubjectStates& record, const std::vector<std::string>& value_names) {
+    for (auto& state : record.states) {
+        if (state.binders.empty())
+            continue;
+        std::set<std::string> taken(value_names.begin(), value_names.end());
+        std::vector<std::size_t> conflicts;
+        for (std::size_t i = 0; i < state.binders.size(); ++i) {
+            if (!taken.insert(state.binders[i]).second)
+                conflicts.push_back(i);
+        }
+        for (const std::size_t i : conflicts) {
+            const std::string base = state.binders[i];
+            std::size_t suffix = 1;
+            do {
+                state.binders[i] = base + std::to_string(suffix++);
+            } while (!taken.insert(state.binders[i]).second);
+        }
+    }
+}
+
 // Records what the engine decided about one statement's subject, for editors.
 // This is a read-only byproduct: nothing consults it while elaborating, so it
 // cannot change which proofs or bodies are accepted. A statement elaborated
 // more than once, as a split on a runtime path is once per path reaching it, is
 // recorded once.
 void record_states(const frontend::ProofStatement& statement, const vir::Type& subject,
-                   const decomposition::Decomposition& decomposed, std::vector<SubjectStates>* recorded) {
+                   const decomposition::Decomposition& decomposed, const std::vector<std::string>& value_names,
+                   std::vector<SubjectStates>* recorded) {
     const decomposition::Provider* modeled = decomposition::provider_for(subject);
     if (recorded == nullptr || modeled == nullptr || std::ranges::any_of(*recorded, [&](const SubjectStates& entry) {
             return entry.location == statement.location;
@@ -196,6 +220,7 @@ void record_states(const frontend::ProofStatement& statement, const vir::Type& s
     } else {
         return;
     }
+    suggest_binders(record, value_names);
     recorded->push_back(std::move(record));
 }
 
@@ -261,7 +286,7 @@ std::optional<vir::Expr> ExpressionElaborator::convert_split(const clangbridge::
                "proof decomposition is not defined for '" + unsupported->representation + "'", unsupported->reason);
         return refused();
     }
-    record_states(*statement, subject->type, decomposed, states_);
+    record_states(*statement, subject->type, decomposed, split_value_names_, states_);
 
     vir::CaseSplit converted;
     std::vector<std::vector<vir::Expr>> values(split.arms.size());
@@ -337,7 +362,11 @@ std::optional<vir::Expr> ExpressionElaborator::convert_split(const clangbridge::
             binders_.insert_or_assign(std::tuple{split.marker, static_cast<std::uint32_t>(position), index},
                                       values[position][index]);
         }
+        const auto& names = statement->arms[position].binders;
+        const std::size_t enclosing = split_value_names_.size();
+        split_value_names_.insert(split_value_names_.end(), names.begin(), names.end());
         std::optional<vir::Expr> continued = convert(split.operands[first_arm + position]);
+        split_value_names_.resize(enclosing);
         for (std::uint32_t index = 0; index < values[position].size(); ++index) {
             binders_.erase(std::tuple{split.marker, static_cast<std::uint32_t>(position), index});
         }

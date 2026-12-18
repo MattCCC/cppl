@@ -355,6 +355,25 @@ ProofStatement cases_in(const std::string& text, std::size_t keyword, const std:
 
 } // namespace
 
+CPPL_TEST(case_action_ranges_are_half_open_and_a_cursor_must_be_inside) {
+    const std::string text = "  cases s { One::one => {} }  ";
+    const std::size_t start = text.find("cases");
+    const std::size_t end = text.rfind('}') + 1;
+    const Syntax syntax = syntax_with({cases_in(text, start, {"One::one"}, 1)});
+    const std::vector<SubjectStates> recorded;
+    const auto found = [&](std::size_t from, std::size_t to) {
+        return case_site_overlapping(syntax, recorded, from, to).has_value();
+    };
+    CPPL_CHECK(!found(0, start));
+    CPPL_CHECK(found(0, start + 1));
+    CPPL_CHECK(found(start, start));
+    CPPL_CHECK(found(end - 1, end - 1));
+    CPPL_CHECK(found(end - 1, text.size()));
+    CPPL_CHECK(!found(end, end));
+    CPPL_CHECK(!found(end, text.size()));
+    CPPL_CHECK(!found(end - 1, start + 1));
+}
+
 CPPL_TEST(the_split_is_found_from_the_keyword_a_diagnostic_points_at) {
     // `enclosing_case_site` looks inside the arm block, for completion; a
     // diagnostic about the split is at its keyword, before the block.

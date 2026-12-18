@@ -101,7 +101,9 @@ automatic requests an editor sends as the cursor moves.
 
 A `cases` or `induction` statement that has no arm for some of its subject's
 states is offered a `quickfix` that adds one for each, in the order the
-provider lists them, each with the provider's binder names and an empty body.
+provider lists them, each with the compiler's suggested binders and an empty body.
+The cursor must be inside the statement or the selection must include part of
+it. A selection ending just before the keyword does not select the statement.
 Which states are missing is the compiler's answer, recorded when its case engine
 matched every arm to a state (`SubjectStates::State::covered`): an arm spelled
 with an alias of a state's label covers that state, which comparing spellings
@@ -127,9 +129,11 @@ forbidden.
 Completion offers each state the subject's provider lists and this statement
 has no arm for yet, including the residual one — a residual state is a real
 semantic state, not a catch-all, so it is offered like any other (`AGENTS.md`
-39, no wildcard). Each item inserts an arm skeleton carrying the provider's own
-binder names, so an accepted completion already has the right binder count for
-that state's payload. Hover names the subject's resolved representation, which
+39, no wildcard). Completion and the quick fix use the same binder names.
+The compiler keeps the provider's names when available and adds numeric
+suffixes to avoid parameters, enclosing binders and other binders in the same
+arm. For example, with `pred` and `pred1` in scope it suggests `successor(pred2)`.
+Hover names the subject's resolved representation, which
 provider modeled it, and the full partition with the written arms checked off.
 An omitted case is marked as claimed impossible, not as proven: hover reads the
 written syntax, and whether the claim checks is reported as a diagnostic. A case

@@ -56,7 +56,8 @@ std::optional<CaseSite> enclosing_case_site(frontend::Syntax&&, const std::vecto
                                             std::size_t) = delete;
 
 // The innermost `cases`/`decompose`/`induction` statement whose text, from its
-// keyword through the brace closing its arms, overlaps the bytes [from, to].
+// keyword through the brace closing its arms, overlaps the bytes [from, to)
+// or contains the cursor when from == to.
 // A diagnostic about a statement is reported at its keyword, outside the arm
 // block `enclosing_case_site` looks in, so this is the site the actions for
 // that diagnostic are asked about.
@@ -83,7 +84,7 @@ struct MissingCasesFix {
 // engine matched every arm (`SubjectStates::coverage_known`): an arm spelled
 // with an alias of a state's label covers that state, which no comparison of
 // spellings can see. When the compiler did not get that far there is no fix,
-// rather than one built on a guess. Each arm carries the provider's binder
+// rather than one built on a guess. Each arm carries the compiler's suggested binder
 // names and an empty body, so the split becomes exhaustive and what is left is
 // each new arm's proof, which the compiler still reports.
 [[nodiscard]] std::optional<MissingCasesFix> missing_cases_fix(const CaseSite& site, std::string_view text);
@@ -91,7 +92,7 @@ struct MissingCasesFix {
 // The labels `site` still admits at `offset`: every state the provider listed,
 // minus the ones this statement already has an arm for.
 //
-// Each item carries the provider's own binder names, so an accepted completion
+// Each item carries the compiler's suggested names, so an accepted completion
 // inserts an arm whose binder count already matches the state's payload. A
 // residual state is offered like any other: it is a real semantic state, not a
 // catch-all (`AGENTS.md` 39, no wildcard).

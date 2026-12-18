@@ -23,6 +23,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -75,8 +76,11 @@ bool exhaustive(const decomposition::SumDecomposition& sum, const Coverage& cove
 bool product_arm(const frontend::ProofStatement& statement, const decomposition::ProductDecomposition& product,
                  diagnostics::Engine& engine);
 
+void suggest_binders(SubjectStates& record, const std::vector<std::string>& value_names);
+
 void record_states(const frontend::ProofStatement& statement, const vir::Type& subject,
-                   const decomposition::Decomposition& decomposed, std::vector<SubjectStates>* recorded);
+                   const decomposition::Decomposition& decomposed, const std::vector<std::string>& value_names,
+                   std::vector<SubjectStates>* recorded);
 
 // Records which states the arms of `statement` cover, once every arm has been
 // matched and before exhaustiveness is checked. The coverage is the engine's
@@ -108,13 +112,19 @@ class ExpressionElaborator {
     // `Request::cplusplus` gives it: every operator is given its meaning there.
     explicit ExpressionElaborator(std::uint32_t& next_id, std::uint32_t cplusplus,
                                   const ResolvedClaims* claims = nullptr, const ResolvedSplits* splits = nullptr,
-                                  diagnostics::Engine* engine = nullptr, std::vector<SubjectStates>* states = nullptr)
+                                  diagnostics::Engine* engine = nullptr, std::vector<SubjectStates>* states = nullptr,
+                                  std::span<const vir::Parameter> parameters = {})
         : next_id_(next_id),
           cplusplus_(cplusplus),
           claims_(claims),
           splits_(splits),
           engine_(engine),
-          states_(states) {}
+          states_(states) {
+        if (splits_ != nullptr && !splits_->empty()) {
+            for (const auto& parameter : parameters)
+                split_value_names_.push_back(parameter.name);
+        }
+    }
 
     // Whether conversion stopped at a case split whose arms were refused. That
     // refusal was reported where it was found, in the words a proof-side split
@@ -160,6 +170,8 @@ class ExpressionElaborator {
     const ResolvedSplits* splits_;
     diagnostics::Engine* engine_;
     std::vector<SubjectStates>* states_;
+    // Parameters and enclosing arm names, only for editor suggestions.
+    std::vector<std::string> split_value_names_;
     bool refused_ = false;
     std::function<bool(const std::string&)> shown_;
     // The value each binder of the arms being elaborated stands for, by the
