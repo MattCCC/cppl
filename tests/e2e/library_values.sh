@@ -28,7 +28,7 @@ values() {
         "$CPPL" "-std=$standard" -ffp-contract=off "$FIXTURES/$fixture.cpp" -o "$run/$fixture" \
             --cppl-trust-report "--cppl-emit-projection=$run/$fixture.runtime.cpp" > "$run/report" ||
             fail "$fixture is refused in $standard"
-        expected=$(grep -c '^verified ' "$FIXTURES/$fixture.cpp")
+        expected=$(grep -c '^[[:space:]]*verified ' "$FIXTURES/$fixture.cpp")
         for line in "^Function contracts proven: +$expected\$" "rests on the $model model" \
             '^Unresolved obligations: +0$' '^Trusted external axioms: +0$' '^Trusted solvers: +0$'; do
             grep -Eq -- "$line" "$run/report" || fail "$fixture in $standard: the report does not state: $line"
@@ -47,6 +47,8 @@ values midpoints std::midpoint '4 2147483646 7 3' c++20 c++23
 values optional_values std::optional $'4 3 1 1 0 6 8 5\n2 2.5 4 1 0 0' c++17 c++20 c++23
 values payload_writes std::optional $'5 7 2 8 9 12\n6 11 10' c++17 c++20 c++23
 values expected_values std::expected '4 0 1 1 0 6' c++23
+values expected_members std::expected '9 7 7 4' c++23
+values sum_member_calls std::optional '0' c++17 c++20 c++23
 values sum_members std::optional $'4 7 7 8 6\n9 12 7 3\n11 10 17' c++17 c++20 c++23
 
 # SPEC: STDMODEL-001, CONSTRUCT-112
