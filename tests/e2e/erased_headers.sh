@@ -244,7 +244,9 @@ callers() {
     local base="$run/callers.$standard"
     local erased="$base/erased"
     mkdir -p "$erased"
-    cp "$FIXTURES/half.erased.h" "$erased/half.h"
+    # Compile consumers against the header this driver actually emits. Keep
+    # the golden file independent for the byte comparison in emitted().
+    emit "$erased/half.h" "$FIXTURES/half.h" "-std=$standard" -DHALF_EXTRAS=2
     cp "$FIXTURES/half_types.h" "$FIXTURES/caller.c" "$FIXTURES/caller.cpp" "$FIXTURES/consumer.cpp" "$erased/"
 
     "$CPPL" "-std=$standard" -c "$FIXTURES/half.cpp" -o "$base/half.o" \
@@ -270,13 +272,14 @@ callers() {
         cat "$base/caller_cpp.err" >&2
         fail "the C++ caller of the erased header ($standard) is refused"
     }
-    local caller
+    local caller output
     for caller in caller_c caller_cpp; do
         "$CLANG" "$base/$caller.o" "$base/half.o" -o "$base/$caller" 2> "$base/$caller.link.err" || {
             cat "$base/$caller.link.err" >&2
             fail "$caller ($standard) does not link with half.cpp's object"
         }
-        [ "$("$base/$caller")" = "5 3 4 5" ] || fail "$caller ($standard) does not print '5 3 4 5'"
+        output=$("$base/$caller") || fail "$caller ($standard) failed its runtime check"
+        [ "$output" = "5 3 4 5" ] || fail "$caller ($standard) does not print '5 3 4 5'"
     done
     "$CLANG" -x objective-c "-std=$(c_standard "$standard")" -Wall -Wextra -Werror -fsyntax-only \
         "$erased/caller.c" 2> "$base/caller_objc.err" || {
