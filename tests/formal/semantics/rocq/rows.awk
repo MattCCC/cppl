@@ -45,13 +45,13 @@ function emit(probe,    first, last, i, decision, good, name, m, swept, step) {
         if (files == 0 || in_file > 0 && in_file + last - first + 1 > size) { if (files) close(path); open_file() }
         in_file += last - first + 1
         name = probe "_" ++part[probe]
-        printf "Definition run_%s : runner := fun refuse => kernel refuse (Z.to_nat 10000) (kernel_named \"\" \"%s%s\" 0).\n", name, qualifier, probe > path
+        printf "Definition run_%s : runner := fun refuse => kernel (probe_platform refuse) (kernel_named \"\" \"%s%s\" 0).\n", name, qualifier, probe > path
         printf "Theorem named_%s : option_map fn_name (kernel_function (kernel_named \"\" \"%s%s\" 0)) = Some \"%s%s\".\nProof. vm_cast_no_check (eq_refl (Some \"%s%s\")). Qed.\n", name, qualifier, probe, qualifier, probe, qualifier, probe > path
         printf "Definition rows_%s : list row := [\n", name > path
         for (i = first; i <= last; i++) printf "  %s%s\n", held[probe, i], (i < last ? ";" : "") > path
         print "]." > path
     decision = swept ? "in_every_sweep" : decided[m]
-    good = swept ? "swept_row run_" name : m == "conservative" ? "(fun r => orb (exact_row run_" name " r) (refused_row run_" name " r))" : (m == "unspecified" ? "permitted_row run_" : "exact_row run_") name
+    good = swept ? "swept_row run_" name : m == "conservative" ? "(fun r => orb (exact_row run_" name " r) (refused_row run_" name " r))" : (m == "unspecified" ? "permitted_row run_" : m == "refused" ? "refused_row run_" : "exact_row run_") name
     sub(/^[^(].*/, "(&)", good)
     printf "(* diagnose: Eval vm_compute in disagreements %s run_%s rows_%s. *)\n", good, name, name > path
     printf "Theorem holds_%s : %s run_%s rows_%s = true.\nProof. vm_cast_no_check (eq_refl true). Qed.\n", name, decision, name, name > path
