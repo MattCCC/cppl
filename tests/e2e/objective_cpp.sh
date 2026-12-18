@@ -79,6 +79,9 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" -c "$FIXTURES/verified.mm" -o "$out/verified.o" --cppl-trust-report \
         "--cppl-emit-projection=$out/verified.runtime.mm" > "$out/verified.report"
     proven "$out/verified.report" "Function contracts" 1
+    # SPEC: FFI-001, FFI-002. The local C++ contract cannot certify the
+    # receivers of the five messages the retained runtime syntax sends.
+    test "$(grep -c 'UNVERIFIED objective_c_message ' "$out/verified.report")" = 5
     if grep -Eq '\b(verified|expects|ensures)\b' <(grep -v '^# [0-9]' "$out/verified.runtime.mm"); then
         echo "C++L survived erasure in the runtime program of verified.mm" >&2
         exit 1
