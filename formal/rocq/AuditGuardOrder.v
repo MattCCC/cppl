@@ -1,0 +1,30 @@
+From CppL Require NativeKernelArithmeticReads.
+Print Assumptions NativeKernelArithmeticReads.literal_integer.
+Print Assumptions NativeKernelArithmeticReads.integer_result.
+Print Assumptions NativeKernelArithmeticReads.arithmetic_result.
+Print Assumptions NativeKernelArithmeticReads.literal_right.
+Print Assumptions NativeKernelArithmeticReads.read_shape.
+Print Assumptions NativeKernelArithmeticReads.evaluate_arithmetic.
+Print Assumptions NativeKernelArithmeticReads.arithmetic_observes.
+Print Assumptions NativeKernelArithmeticReads.numeric_observation.
+
+From CppL Require NativeKernelGuardReads.
+Print Assumptions NativeKernelGuardReads.falsity_observes.
+Print Assumptions NativeKernelGuardReads.guard_observation.
+Print Assumptions NativeKernelGuardReads.guard_roles.
+
+From CppL Require NativeKernelGuardOrder.
+Print Assumptions NativeKernelGuardOrder.split_guard_calls.
+Print Assumptions NativeKernelGuardOrder.by_caller.
+Print Assumptions NativeKernelGuardOrder.inventory.
+Print Assumptions NativeKernelGuardOrder.permuted_return.
+Print Assumptions NativeKernelGuardOrder.all_validation_sites.
+Print Assumptions NativeKernelGuardOrder.validator_return.
+Print Assumptions NativeKernelGuardOrder.guard_counts.
+
+From CppL Require NativeKernelGuardCases.
+Print Assumptions NativeKernelGuardCases.nested_arithmetic.
+Print Assumptions NativeKernelGuardCases.undefined_results.
+Print Assumptions NativeKernelGuardCases.unsigned_wrap.
+Print Assumptions NativeKernelGuardCases.exclude_side_effects.
+Print Assumptions NativeKernelGuardCases.factory_identity.
