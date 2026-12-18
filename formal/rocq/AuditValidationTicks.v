@@ -1,0 +1,31 @@
+From CppL Require NativeKernelValidationClock.
+Print Assumptions NativeKernelValidationClock.issued_wider.
+Print Assumptions NativeKernelValidationClock.paid_later.
+Print Assumptions NativeKernelValidationClock.wp_paid_append.
+Print Assumptions NativeKernelValidationClock.wp_paid_copy.
+Print Assumptions NativeKernelValidationClock.call_stamped.
+
+From CppL Require NativeKernelValidationTicks.
+Print Assumptions NativeKernelValidationTicks.stamp_next.
+Print Assumptions NativeKernelValidationTicks.validate_ticks.
+
+From CppL Require NativeKernelBinderTimed.
+Print Assumptions NativeKernelBinderTimed.timed_before.
+Print Assumptions NativeKernelBinderTimed.timed_app.
+Print Assumptions NativeKernelBinderTimed.paid_trace.
+Print Assumptions NativeKernelBinderTimed.timed_push.
+Print Assumptions NativeKernelBinderTimed.change_count.
+Print Assumptions NativeKernelBinderTimed.timed_traversal.
+
+From CppL Require NativeKernelPublicTicks.
+Print Assumptions NativeKernelPublicTicks.validation_ticks.
+Print Assumptions NativeKernelPublicTicks.project_inputs.
+Print Assumptions NativeKernelPublicTicks.projection_issued.
+
+From CppL Require NativeKernelBinderClockCases.
+Print Assumptions NativeKernelBinderClockCases.issued_minimum.
+Print Assumptions NativeKernelBinderClockCases.guards_have_time.
+Print Assumptions NativeKernelBinderClockCases.reuse_needs_two_counters.
+Print Assumptions NativeKernelBinderClockCases.no_counter_reuse.
+Print Assumptions NativeKernelBinderClockCases.separate_copy_tick.
+Print Assumptions NativeKernelBinderClockCases.retained_array_copy_failure.
