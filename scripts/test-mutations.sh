@@ -1280,6 +1280,8 @@ proof-proposition-effect-named	compiler/elaboration/src/elaborate_proofs.cpp	if 
 ground-instances-hook	compiler/automation/src/arithmetic.cpp	if (auto instanced = by_ground_instances(goal)) {	if (auto instanced = std::optional<k::ProofTerm>{}) {	^e2e_integer_domains$
 nonlinear-hook	compiler/automation/src/arithmetic.cpp	if (auto products = rewriting_ ? std::nullopt : nonlinear_evidence(refuter_, binders_, *facts(), goal)) {	if (auto products = std::optional<k::ProofTerm>{}) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
 nonlinear-square-split	compiler/automation/src/nonlinear.cpp	if (u == v && first->low < 0 && first->high > 0) {	if (false) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
+negative-common-factor	compiler/automation/src/nonlinear.cpp	if (factor->low < 0) {	if (false) {	^e2e_nonlinear_arithmetic$
+quotient-goal-literals	compiler/automation/src/quotients.cpp	goal_uses.collect_literals = true;	goal_uses.collect_literals = false;	^e2e_nonlinear_arithmetic$
 nonlinear-defined	compiler/automation/src/nonlinear.cpp	return leaf.defined(goal);	return std::nullopt;	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
 nonlinear-ordering	compiler/automation/src/nonlinear.cpp	leaf.order(products);	static_cast<void>(products);	^e2e_nonlinear_arithmetic$
 nonlinear-degree	compiler/automation/src/nonlinear.cpp	constexpr std::size_t kMaxDegree = 4;	constexpr std::size_t kMaxDegree = 2;	^e2e_nonlinear_arithmetic$

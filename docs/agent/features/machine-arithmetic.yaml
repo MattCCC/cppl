@@ -179,6 +179,7 @@ tests:
     - tests/fixtures/specification_comma.cpp
     - tests/fixtures/verified_arithmetic.cpp
     - tests/fixtures/nonlinear_arithmetic.cpp
+    - tests/fixtures/ordered_arithmetic.cpp
     - tests/fixtures/bool_call_conditions.cpp
     - tests/fixtures/bool_integers.cpp
     - tests/fixtures/bit_bounds.cpp
@@ -201,6 +202,7 @@ tests:
     - tests/negative/term_short_circuits.sh
     - tests/fixtures/negative/twins/specification_comma.cpp
     - tests/negative/nonlinear_arithmetic.sh
+    - tests/fixtures/negative/ordered_arithmetic.cpp
     - tests/fixtures/negative/nonlinear_false_bound.cpp
     - tests/fixtures/negative/nonlinear_overflowing_product.cpp
     - tests/fixtures/negative/nonlinear_false_claims.cpp

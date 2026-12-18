@@ -81,3 +81,11 @@ refuse nonlinear_false_claims \
     "nonlinear_false_claims.cpp:89:12: note: counterexample: the goal is false when x = -46340, y = 46340" \
     "nonlinear_false_claims.cpp:96:12: error [kernel-rejection]: return path 'past_upper_corner path 1' does not satisfy its contract" \
     "nonlinear_false_claims.cpp:96:12: note: counterexample: the goal is false when a = -3037000499, b = -3037000499"
+
+# SPEC: ARITH-006, ARITH-007
+refuse ordered_arithmetic \
+    "error [kernel-rejection]: return path 'scaled path 1' does not satisfy its contract" \
+    "error [kernel-rejection]: return path 'reverse_scale path 1' does not satisfy its contract" \
+    "error [kernel-rejection]: return path 'buckets path 1' does not satisfy its contract" \
+    "error [kernel-rejection]: return path 'toward_zero path 1' does not satisfy its contract" \
+    "error [kernel-rejection]: return path 'smaller_divisor path 1' does not satisfy its contract"

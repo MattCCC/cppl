@@ -65,9 +65,11 @@ bool signed_machine(const k::IntType& type) {
 struct Uses {
     bool has_quotient = false;
     bool collect_products = false;
+    bool collect_literals = false;
     std::vector<k::Term> products;
     std::vector<k::Term> remainders;
     std::vector<k::Term> factors;
+    std::vector<Quotient> literal_quotients;
 
     [[nodiscard]] bool mentions(const Quotient& quotient) const {
         return std::ranges::contains(factors, quotient.term) ||
@@ -84,9 +86,14 @@ void collect(const k::Term& term, std::vector<Quotient>& found, Uses& uses) {
             uses.products.push_back(term);
         }
         if (primitive->op == k::PrimOp::Quotient && primitive->arguments.size() == 2 &&
-            k::is_supported(primitive->type) && !std::holds_alternative<k::Literal>(primitive->arguments[1].node) &&
-            std::ranges::none_of(found, [&](const Quotient& known) { return known.term == term; })) {
-            found.push_back(Quotient{primitive->type, primitive->arguments[0], primitive->arguments[1], term});
+            k::is_supported(primitive->type)) {
+            const auto* divisor = std::get_if<k::Literal>(&primitive->arguments[1].node);
+            auto& out = divisor ? uses.literal_quotients : found;
+            if ((!divisor ||
+                 (uses.collect_literals && k::literal_integer(*divisor) > 0 && out.size() < kMaxDivisors)) &&
+                std::ranges::none_of(out, [&](const Quotient& known) { return known.term == term; })) {
+                out.push_back(Quotient{primitive->type, primitive->arguments[0], primitive->arguments[1], term});
+            }
         }
         if (primitive->op == k::PrimOp::Remainder) {
             uses.remainders.push_back(term);
@@ -252,12 +259,9 @@ class Search {
     }
 
     // Compares `quotient` with the quotients of its dividend by other divisors,
-    // by the row for the dividend's sign, in both directions. Of the literal
-    // divisors only the greatest shown to be at most its own and the least
-    // shown to be at least it are used: linear arithmetic orders the quotients
-    // by two literals, so the rest follow from those. A signed one-bit type
-    // has no positive literal at all.
-    void compare_divisors(const Quotient& quotient, std::span<const Quotient> all) {
+    // by the row for the dividend's sign, in both directions. In addition
+    // to the goal's divisors, use the closest established literal bounds.
+    void compare_divisors(const Quotient& quotient, std::span<const Quotient> all, std::span<const Quotient> targets) {
         const k::IntType& type = quotient.type;
         const std::optional<std::uint32_t> row = antitone(quotient);
         if (!row) {
@@ -270,6 +274,14 @@ class Search {
             return facts_.size() < k::CoreLimits{}.max_arithmetic_facts &&
                    suppose(*row, type, {quotient.dividend, lesser, greater});
         };
+        // SPEC: ARITH-007. A divisor in the goal need not occur in a premise.
+        // Apply the signed or unsigned row at that divisor directly.
+        for (const Quotient& target : targets) {
+            if (target.type == type && target.dividend == quotient.dividend) {
+                ordered(target.divisor, quotient.divisor);
+                ordered(quotient.divisor, target.divisor);
+            }
+        }
         // A literal at most the divisor is so with every lesser one, and one at
         // least it with every greater.
         const std::vector<k::Wide> literals = divisors(type);
@@ -640,6 +652,7 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
     std::vector<Quotient> quotients;
     Uses goal_uses;
     goal_uses.collect_products = true;
+    goal_uses.collect_literals = true;
     Uses fact_uses;
     fact_uses.collect_products = true;
     collect(refuter.context(), goal, quotients, goal_uses);
@@ -678,7 +691,7 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
         }
     }
     for (const Quotient& quotient : quotients) {
-        search.compare_divisors(quotient, quotients);
+        search.compare_divisors(quotient, quotients, goal_uses.literal_quotients);
     }
     if (auto closed = search.grew() ? search.close(goal) : std::nullopt) {
         return closed;
