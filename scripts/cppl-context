@@ -97,6 +97,15 @@ generate() {
             fi
             ;;
         symbol)
+            if ! command -v code-review-graph >/dev/null; then
+                echo 'Literal matches in tracked files. Call and test relationships unavailable.'
+                git grep -nIF -e "$name" -- || {
+                    local status=$?
+                    if ((status != 1)); then return "$status"; fi
+                    echo 'No literal matches.'
+                }
+                return
+            fi
             code-review-graph query callers_of "$name" >"$work/callers"
             if command -v jq >/dev/null && jq -e '.status == "ambiguous"' "$work/callers" >/dev/null; then
                 jq -r '.summary, (.candidates[] | .qualified_name),

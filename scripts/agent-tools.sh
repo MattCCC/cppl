@@ -1,9 +1,25 @@
 #!/usr/bin/env bash
-# Optional local diagnostic. Requires jq and timeout (gtimeout on macOS).
+# Diagnose installed accelerators independently.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
-rtk --version
+if command -v rtk >/dev/null; then
+    rtk --version
+else
+    echo 'Skipping optional RTK probe'
+fi
+for tool in code-review-graph jq; do
+    if ! command -v "$tool" >/dev/null; then
+        echo "Skipping optional graph probe ($tool unavailable)"
+        exit 0
+    fi
+done
+timer=timeout
+command -v timeout >/dev/null || timer=gtimeout
+if ! command -v "$timer" >/dev/null; then
+    echo 'Skipping optional graph probe (timeout unavailable)'
+    exit 0
+fi
 head=$(git rev-parse --short=12 HEAD)
 status=$(code-review-graph status)
 printf 'HEAD %s, %s\n' "$head" "$(grep 'Built at commit' <<<"$status")"
@@ -11,8 +27,6 @@ git status --porcelain | awk 'END {print NR, "changed paths. Check these directl
 code-review-graph search termination | jq -e '
   .search_mode == "hybrid" and (.results | length > 0)' >/dev/null
 echo 'Offline hybrid search OK'
-timer=timeout
-command -v timeout >/dev/null || timer=gtimeout
 requests='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"cppl","version":"1"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'

@@ -16,9 +16,12 @@ bash scripts/cppl-context changed --review
 bash scripts/cppl-context symbol checkTermination --budget 3000
 ```
 
-The optional graph probe uses RTK, code-review-graph, cached embeddings, jq
-and timeout. It tests the CLI server independently of client registration.
-The symbol view needs only the graph CLI. Check ambiguous names and retry
+RTK and code-review-graph are independent, optional local tools. Builds,
+verification and CI require neither. The diagnostic skips missing tools.
+The graph probe uses cached embeddings, jq and timeout and tests the CLI
+server independently of client registration. Without the graph CLI the
+symbol view lists literal Git matches and cannot infer call relationships.
+With the graph, check ambiguous names and retry
 with a qualified name. Status and trust search heading substrings literally.
 Implementation and matrix queries use exact feature headings. When a matrix
 heading differs, consult TEST_MATRIX.md as well as the listed manifest paths.
@@ -43,8 +46,9 @@ its usual failure status. These targets do not replace check or full CI.
 
 ## Reproducible payload comparison
 
-Run `bash scripts/measure-agent-context.sh [baseline-commit]` with the graph
-CLI and spec extractor available. The default revision predates routing.
+Run `bash scripts/measure-agent-context.sh [baseline-commit]` with the spec
+extractor available. Without the graph CLI only the symbol benchmark is
+skipped. The default revision predates routing.
 Column sizes are bytes. The last column estimates before/after tokens at four
 bytes per token. This is a fixed proxy, not a tokenizer or a billing report.
 The startup rows compare the original file and its observed 32 KiB prefix

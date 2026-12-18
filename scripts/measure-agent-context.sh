@@ -26,5 +26,11 @@ sample tests docs/agent/TEST_MATRIX.md
 sample status docs/STATUS.md
 sample trust docs/TRUST.md
 row feature-rules "$(wc -c <docs/SPEC.md)" "$(bash scripts/cppl-context feature termination --rules | wc -c)"
-row symbol-main "$(for q in callers_of callees_of tests_for; do code-review-graph query "$q" main; done | wc -c)" "$(bash scripts/cppl-context symbol main | wc -c)"
+if command -v code-review-graph >/dev/null; then
+    raw=$(for q in callers_of callees_of tests_for; do code-review-graph query "$q" main; done | wc -c)
+    compact=$(bash scripts/cppl-context symbol main | wc -c)
+    row symbol-main "$raw" "$compact"
+else
+    echo 'Skipping optional graph benchmark'
+fi
 echo 'Token estimates use 4 bytes/token. See docs/agent/LOCAL_TOOLS.md.'
