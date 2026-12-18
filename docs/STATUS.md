@@ -946,7 +946,7 @@ The project should not claim broad language implementation before the proof sema
 | Capability                    | Status        |
 | ----------------------------- | ------------- |
 | C++L language mission         | `SPECIFIED`   |
-| Genuine C++ superset model    | `PROTOTYPE`   |
+| Genuine C++ superset model    | `IMPLEMENTED` |
 | `law` declarations            | `IMPLEMENTED` |
 | rejection of Law `ensures`    | `IMPLEMENTED` |
 | `proves` clauses              | `IMPLEMENTED` |
@@ -999,6 +999,16 @@ The project should not claim broad language implementation before the proof sema
 | `trusted`                     | `IMPLEMENTED` |
 | `decreases`                   | `IMPLEMENTED` |
 | proof erasure                 | `PROTOTYPE`   |
+
+In the ordinary C++ path the driver leaves compilation to Clang. A type
+named `verified`, `pure` or `unsafe` can precede a declarator with repeated
+GNU attributes or an assembler label. A declaration using a type named
+`ghost` can have C linkage. The recognizer resolves ordinary uses of
+`ghost` before checking prefixes on declarations it would erase. A C++
+specifier, attribute or template header on an erased declaration is refused
+so it cannot attach to the next declaration. See `conformance_words_as_cpp`,
+`conformance_target_standard_isolation` and `negative_linkage_specification`
+(CXX-001 to CXX-004, WORD-015, WORD-018, FFI-011).
 
 A Law states one `proves` conclusion after at most one `expects` premise.
 `ensures` is invalid here (LAW-001, `GRAMMAR.md` 3). Compilation discards a

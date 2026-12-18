@@ -163,7 +163,24 @@ bool begins_return_type(const std::vector<Token>& tokens, std::size_t cursor) {
     if (!past.has_value() || *past >= tokens.size()) {
         return false;
     }
-    const Token& after = tokens[*past];
+    // SPEC: WORD-015, CXX-001. A suffix on the declarator in
+    // `verified item __attribute__((used)) = 1;` is no second name.
+    // Look past attributes, since a function may still follow an
+    // attributed return type. An asm label already names its entity.
+    cursor = *past;
+    constexpr auto attributes = std::to_array<std::string_view>({"__attribute__", "__attribute", "__declspec"});
+    while (cursor + 1 < tokens.size() && is_one_of(tokens[cursor], attributes) &&
+           tokens[cursor + 1].is_punctuator("(")) {
+        const auto close = detail::recognizer::matching_parenthesis(tokens, cursor + 1);
+        if (close >= tokens.size())
+            return false;
+        cursor = close + 1;
+    }
+    if (cursor >= tokens.size())
+        return false;
+    const Token& after = tokens[cursor];
+    if (after.is_identifier("asm") || after.is_identifier("__asm") || after.is_identifier("__asm__"))
+        return false;
     return after.kind == TokenKind::Identifier || after.is_punctuator("*") || after.is_punctuator("&") ||
            after.is_punctuator("&&");
 }

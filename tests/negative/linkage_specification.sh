@@ -36,6 +36,27 @@ expected=(
 )
 
 for standard in c++17 c++20 c++23; do
+    # SPEC: ERASE-003, CXX-001, FFI-011. No prefix can migrate to kept().
+    cat > "$run/prefix.cpp" <<'CPP'
+#define UNUSED [[maybe_unused]]
+UNUSED law hidden(unsigned x) proves (x == x);
+static proof local(unsigned x) proves (x == x) { refl; }
+template<class T> trusted law generic(unsigned x) proves (x == x);
+inline type Positive = unsigned where (self != 0u);
+int kept() { return 12; }
+CPP
+    if "$CPPL" "-std=$standard" -c "$run/prefix.cpp" -o "$run/prefix.o" > "$run/prefix.log" 2>&1; then
+        fail "$standard accepted a prefix on an erased declaration"
+    fi
+    [ ! -e "$run/prefix.o" ] || fail "$standard emitted an object after refusing a prefix"
+    for what in 'a law' 'a proof' 'a trusted law' 'a refinement type'; do
+        grep -qF "error [cppl-syntax]: a C++ specifier, attribute or template header cannot apply to $what" \
+            "$run/prefix.log" || {
+            cat "$run/prefix.log" >&2
+            fail "$standard missed a prefix on $what"
+        }
+    done
+
     log="$run/$standard.log"
     status=0
     "$CPPL" "-std=$standard" -c "$FIXTURES/linkage_before_erased.cpp" -o "$run/$standard.o" > "$log" 2>&1 ||

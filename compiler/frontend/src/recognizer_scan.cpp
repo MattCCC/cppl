@@ -95,23 +95,26 @@ void Recognizer::close_scope(std::size_t brace) {
     open_namespaces.pop_back();
 }
 
-void Recognizer::read_declarations() {
-    // A linkage specification, or a GNU or Microsoft attribute, applies to the
-    // function or variable declared after it. A law, a proof, a refinement
-    // type and a ghost declaration are erased from the program, which would
-    // leave it to whatever is declared next, so it is refused by name before
-    // any of them (RFC 0032 CLI-029). Whether one was written is asked only of
-    // a declaration read as C++L, so the same words as C++ names are C++'s.
-    const auto refused_linkage = [&](std::size_t keyword, std::string_view what) {
-        if (!linkage_or_attribute_before(tokens, keyword)) {
+// SPEC: FFI-011, ERASE-003, WORD-018. Only check this after the
+// declaration has been distinguished from ordinary C++. A prefix left
+// behind by erasure would attach to the next declaration in the file.
+bool Recognizer::refused_prefix(std::size_t keyword, std::string_view what) {
+    if (!linkage_or_attribute_before(tokens, keyword)) {
+        if (specifiers_start(tokens, keyword) == keyword && !template_header_start(tokens, keyword))
             return false;
-        }
         report(engine, stream, tokens[keyword], diagnostics::Category::CpplSyntax,
-               "a linkage specification or a GNU or Microsoft attribute cannot apply to " + std::string(what),
-               std::string(what) + " is erased from the program and has no linkage, symbol or attributes; declare "
-                                   "it without them (RFC 0032 CLI-029)");
+               "a C++ specifier, attribute or template header cannot apply to " + std::string(what),
+               "put the prefix on the runtime declaration it belongs to");
         return true;
-    };
+    }
+    report(engine, stream, tokens[keyword], diagnostics::Category::CpplSyntax,
+           "a linkage specification or a GNU or Microsoft attribute cannot apply to " + std::string(what),
+           std::string(what) + " is erased from the program and has no linkage, symbol or attributes. Declare "
+                               "it without them (RFC 0032 CLI-029)");
+    return true;
+}
+
+void Recognizer::read_declarations() {
     // A Law and a proof stand at namespace scope or directly in a class that
     // does (GRAMMAR.md 36). One in a class is stated of an object of that class,
     // which is recorded, so that class has to be one: a class template's members
@@ -301,9 +304,7 @@ void Recognizer::read_declarations() {
                 !scopes.empty() && scopes.back() == ScopeKind::Block && at_statement_start(tokens, index);
             if (in_block || at_declaration_start(tokens, index, stream.dialect())) {
                 if (const std::optional<std::size_t> end = ghost_declaration_end(tokens, index)) {
-                    if (!refused_linkage(index, "a ghost declaration")) {
-                        written_ghosts.push_back(WrittenGhost{index, *end, in_block});
-                    }
+                    written_ghosts.push_back(WrittenGhost{index, *end, in_block});
                     index = *end + 1;
                     continue;
                 }
@@ -320,7 +321,7 @@ void Recognizer::read_declarations() {
             RefinementType refinement;
             std::size_t next = index + 1;
             if (try_refinement_type(stream, index, engine, refinement, next)) {
-                if (!refinement.name.empty() && !refused_linkage(index, "a refinement type")) {
+                if (!refinement.name.empty() && !refused_prefix(index, "a refinement type")) {
                     if (at_namespace_scope()) {
                         syntax.refinement_types.push_back(std::move(refinement));
                     } else {
@@ -350,7 +351,7 @@ void Recognizer::read_declarations() {
                            "a trusted Law ends with ';': an assumption cannot also have a proof body");
                     law.name.clear();
                 }
-                if (!law.name.empty() && refused_linkage(index, "a trusted law")) {
+                if (!law.name.empty() && refused_prefix(index, "a trusted law")) {
                     law.name.clear();
                 }
                 if (!law.name.empty()) {
@@ -392,7 +393,7 @@ void Recognizer::read_declarations() {
             ProofDeclaration body;
             std::size_t next = index + 1;
             if (try_law(stream, index, engine, law, next, body, mode)) {
-                if (!law.name.empty() && !refused_linkage(index, "a law")) {
+                if (!law.name.empty() && !refused_prefix(index, "a law")) {
                     if (admitted_at(index, "law '" + law.name + "'", law.owner) || (tolerant && at_layout_scope())) {
                         if (!body.name.empty()) {
                             body.inline_law = syntax.laws.size();
@@ -415,7 +416,7 @@ void Recognizer::read_declarations() {
             ProofDeclaration proof;
             std::size_t next = index + 1;
             if (try_proof(stream, index, engine, proof, next, mode)) {
-                if (!proof.name.empty() && !refused_linkage(index, "a proof")) {
+                if (!proof.name.empty() && !refused_prefix(index, "a proof")) {
                     if (admitted_at(index, "proof '" + proof.name + "'", proof.owner) ||
                         (tolerant && at_layout_scope())) {
                         syntax.proofs.push_back(std::move(proof));

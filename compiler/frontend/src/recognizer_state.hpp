@@ -624,6 +624,7 @@ struct Recognizer {
     }
 
     // Every declaration and statement the scan reads, in one pass over the tokens.
+    bool refused_prefix(std::size_t keyword, std::string_view what);
     void read_declarations();
 
     // Whether the unit imports a module, which may declare any word.
