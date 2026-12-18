@@ -15,6 +15,11 @@ namespace cppl::automation {
 [[nodiscard]] std::optional<kernel::Proposition> normalized_selection(const kernel::Context& context,
                                                                       const kernel::Eq& equality);
 
+// A definitional equality exposing a selection in one endpoint
+// of a compound goal, without moving a term out of its binder.
+[[nodiscard]] std::optional<kernel::Eq> alternative_selection(const kernel::Context& context,
+                                                              const kernel::Proposition& goal);
+
 // The leftmost selection occurring in an equality, innermost first, if any.
 // Its branches are what a case analysis puts in its place.
 [[nodiscard]] std::optional<kernel::Term> first_selection(const kernel::Eq& equality);
@@ -30,8 +35,8 @@ struct Selection {
     std::optional<kernel::Term> count;
 };
 
-// The selection to take cases on in `goal`, an equality or a disjunction of
-// them: the leftmost, innermost selection outside every selection among
+// A case split on an equality, conjunction or disjunction takes
+// the leftmost, innermost selection outside every selection among
 // counts, and otherwise the leftmost such selection, whole. A selection among
 // `n` counts taken from its root splits `n - 1` times, once for each of its
 // conditions; taken from the innermost, each split would double the

@@ -11,6 +11,7 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
+#include "selections.hpp"
 
 #include <algorithm>
 #include <array>
@@ -759,6 +760,114 @@ CPPL_TEST(a_case_the_premises_exclude_is_closed_before_the_selections_inside_it)
 // -----------------------------------------------------------------------------
 // Definition unfolding in arithmetic.
 // -----------------------------------------------------------------------------
+
+// SPEC: EQ-007, FORALL-001. A conditional in the right arm can be
+// exposed at its own scope, even after passing other atomic goals.
+CPPL_TEST(conditional_search_respects_its_scope_and_leaf_budget) {
+    const k::DefId id{4};
+    const auto t = kU32;
+    const auto x = var(0);
+    const auto y = var(1);
+    const auto zero = lit(t, 0);
+    const auto value = select(t, compare(k::PrimOp::Less, t, x, lit(t, 10)), x, zero);
+    k::Context context;
+    CPPL_CHECK(context.define(unary_definition(id, "small", t, t, value)).has_value());
+    const auto call = k::Term::call(id, {x});
+    const auto plain = equal(t, x, y);
+    const auto right = equal(t, zero, call);
+    const auto scoped = k::Proposition::disjunction(plain, closed(t, 1, {}, right));
+    CPPL_CHECK(!cppl::automation::alternative_selection(context, scoped));
+    auto goal = k::Proposition::conjunction(plain, right);
+    for (unsigned leaves = 2; leaves < 32; ++leaves)
+        goal = k::Proposition::disjunction(plain, goal);
+    const auto picked = cppl::automation::alternative_selection(context, goal);
+    CPPL_CHECK(picked.has_value());
+    CPPL_CHECK(picked->lhs == call);
+    CPPL_CHECK(picked->rhs == value);
+    CPPL_CHECK(!cppl::automation::alternative_selection(context, k::Proposition::disjunction(plain, goal)));
+}
+
+// SPEC: EQ-001, EQ-007, PROOF-002. Neither the guard nor a
+// constant argument occurs in these goals. The only source for
+// the case split is the definition of the callee.
+CPPL_TEST(an_opaque_choice_splits_both_endpoints_even_when_neither_guard_is_in_the_goal) {
+    const k::DefId id{3};
+    k::Context context;
+    const auto t = kU32;
+    const auto pick = select(t, compare(k::PrimOp::Less, t, var(2), var(1)), var(2), var(0));
+    const k::Definition definition{id, "pick", {type(t), type(t), type(t)}, type(t), pick};
+    CPPL_CHECK(context.define(definition).has_value());
+    const auto x = var(3);
+    const auto y = var(2);
+    const auto z = var(1);
+    const auto w = var(0);
+    for (const bool reverse : {true, false}) {
+        const auto side = [&](const k::Term& fallback, const k::Term& selected) {
+            const auto term = k::Term::call(id, {x, y, fallback});
+            return reverse ? equal(t, selected, term) : equal(t, term, selected);
+        };
+        const auto alternatives = [&](const k::Proposition& left, const k::Proposition& right) {
+            return closed(t, 4, {}, k::Proposition::disjunction(left, right));
+        };
+        CPPL_CHECK(proven(context, alternatives(side(z, x), side(z, z))));
+        CPPL_CHECK(!proven(context, alternatives(side(z, x), side(z, w))));
+        const auto first = k::Proposition::conjunction(side(z, x), side(w, x));
+        const auto second = k::Proposition::conjunction(side(z, z), side(w, w));
+        const auto pair = alternatives(first, second);
+        const auto evidence = proposal(context, pair);
+        CPPL_CHECK(evidence.has_value());
+        CPPL_CHECK(accepted(context, pair, evidence->proof));
+        const auto wrong = k::Proposition::conjunction(side(z, z), side(w, z));
+        CPPL_CHECK(!accepted(context, alternatives(first, wrong), evidence->proof));
+        CPPL_CHECK(!proven(context, alternatives(first, wrong)));
+    }
+}
+
+// SPEC: EQ-001, EQ-002, EQ-007, PROOF-002, FORALL-001. A
+// conditional occurrence may sit to either side of either equality.
+// Replaying at a changed definition must check the unfolding again.
+CPPL_TEST(conditional_alternatives_replay_the_original_definition_under_binders) {
+    const k::DefId id{1};
+    for (const auto& t : {kU8, kU32, kI32}) {
+        const auto definition = [&](unsigned offset) {
+            return unary_definition(
+                id, "chosen", t, t,
+                select(t, compare(k::PrimOp::Less, t, var(0), lit(t, 17)), lit(t, 3), add(t, var(0), lit(t, offset))));
+        };
+        k::Context context;
+        k::Context changed;
+        CPPL_CHECK(context.define(definition(1)).has_value());
+        CPPL_CHECK(changed.define(definition(2)).has_value());
+        for (std::uint32_t depth = 1; depth <= 3; ++depth) {
+            const auto x = var(depth);
+            const auto h = var(0);
+            const auto chosen = k::Term::call(id, {x});
+            for (const bool reverse : {true, false}) {
+                const auto goal = [&](const k::Term& fallback, const k::Term& offset) {
+                    const auto same = [&](const k::Term& expected) {
+                        const auto written = add(t, chosen, offset);
+                        const auto required = add(t, h, expected);
+                        return reverse ? equal(t, required, written) : equal(t, written, required);
+                    };
+                    const auto first =
+                        k::Proposition::conjunction(same(lit(t, 3)), holds(k::PrimOp::Less, t, x, lit(t, 17)));
+                    const auto other =
+                        k::Proposition::conjunction(holds(k::PrimOp::LessEqual, t, lit(t, 17), x), same(fallback));
+                    return closed(t, depth + 1, {}, k::Proposition::disjunction(first, other));
+                };
+                const auto incremented = add(t, x, lit(t, 1));
+                const auto original = goal(incremented, h);
+                const auto proof = proposal(context, original);
+                CPPL_CHECK(proof.has_value());
+                CPPL_CHECK(accepted(context, original, proof->proof));
+                CPPL_CHECK(!accepted(changed, original, proof->proof));
+                CPPL_CHECK(!accepted(context, goal(x, h), proof->proof));
+                CPPL_CHECK(!accepted(context, goal(incremented, x), proof->proof));
+                CPPL_CHECK(!proven(context, goal(x, h)));
+            }
+        }
+    }
+}
 
 CPPL_TEST(total_definition_can_be_unfolded_for_reflexive_arithmetic_goal) {
     k::Context context;

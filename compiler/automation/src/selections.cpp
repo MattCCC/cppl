@@ -190,6 +190,40 @@ std::optional<k::Proposition> normalized_selection(const k::Context& context, co
     return exposed;
 }
 
+// SPEC: EQ-001, EQ-007. Expose one conditional definition at a
+// time. A quantified arm needs its own context before it can be
+// opened. Only conjunction and disjunction keep the same scope.
+std::optional<k::Eq> alternative_selection(const k::Context& context, const k::Proposition& goal) {
+    constexpr std::size_t max_leaves = 32;
+    std::size_t remaining = max_leaves;
+    const auto visit_arm = [&](const auto& self, const k::Proposition& current) -> std::optional<k::Eq> {
+        if (remaining == 0)
+            return std::nullopt;
+        if (const auto* both = std::get_if<k::And>(&current.node)) {
+            auto left = self(self, *both->left);
+            return left ? left : self(self, *both->right);
+        }
+        if (const auto* either = std::get_if<k::Or>(&current.node)) {
+            auto left = self(self, *either->left);
+            return left ? left : self(self, *either->right);
+        }
+        --remaining;
+        const auto* eq = std::get_if<k::Eq>(&current.node);
+        if (!eq)
+            return std::nullopt;
+        auto normal = normalized_selection(context, *eq);
+        if (!normal)
+            return std::nullopt;
+        auto& exposed = std::get<k::Eq>(normal->node);
+        if (holds_selection(exposed.lhs) && eq->lhs != exposed.lhs)
+            return k::Eq{eq->type, eq->lhs, std::move(exposed.lhs)};
+        if (holds_selection(exposed.rhs) && eq->rhs != exposed.rhs)
+            return k::Eq{eq->type, eq->rhs, std::move(exposed.rhs)};
+        return std::nullopt;
+    };
+    return visit_arm(visit_arm, goal);
+}
+
 std::optional<k::Term> first_selection(const k::Eq& equality) {
     std::optional<k::Term> found;
     std::optional<k::Term> counts;
@@ -201,6 +235,10 @@ std::optional<k::Term> first_selection(const k::Eq& equality) {
 std::optional<Selection> selection_in(const k::Proposition& goal, std::span<const k::Term> counting) {
     if (const auto* equality = std::get_if<k::Eq>(&goal.node)) {
         return selection_of_equality(*equality, counting);
+    }
+    if (const auto* both = std::get_if<k::And>(&goal.node)) {
+        auto found = selection_in(*both->left, counting);
+        return found ? found : selection_in(*both->right, counting);
     }
     if (const auto* disjunction = std::get_if<k::Or>(&goal.node)) {
         auto found = selection_in(*disjunction->left, counting);

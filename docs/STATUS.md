@@ -1053,27 +1053,27 @@ refusal, edge-table, generated-derivation and mutation tests.
 | Propositions-as-types model          | `SPECIFIED`   |
 | Trusted proof kernel architecture    | `PROTOTYPE`   |
 | Kernel implementation                | `PROTOTYPE`   |
-| Proof-term representation            | `PROTOTYPE`   |
+| Proof-term representation            | `IMPLEMENTED` |
 | Proof-term binary/serialized format  | `IMPLEMENTED` |
-| Equality checking                    | `PROTOTYPE`   |
-| Substitution                         | `PROTOTYPE`   |
+| Equality checking                    | `IMPLEMENTED` |
+| Substitution                         | `IMPLEMENTED` |
 | Dependent application of type families | `NOT STARTED` |
 | Universal introduction               | `IMPLEMENTED` |
 | Universal elimination                | `IMPLEMENTED` |
 | Implication introduction             | `IMPLEMENTED` |
 | Implication elimination              | `IMPLEMENTED` |
 | Hypothesis context                   | `IMPLEMENTED` |
-| Equality substitution (rewriting)    | `PROTOTYPE`   |
-| Conditional elimination              | `PROTOTYPE`   |
-| Machine-arithmetic normal form       | `PROTOTYPE`   |
-| Linear arithmetic (certificates)     | `PROTOTYPE`   |
+| Equality substitution (rewriting)    | `IMPLEMENTED` |
+| Conditional elimination              | `IMPLEMENTED` |
+| Machine-arithmetic normal form       | `IMPLEMENTED` |
+| Linear arithmetic (certificates)     | `IMPLEMENTED` |
 | Conjunction introduction/elimination | `IMPLEMENTED` |
 | Disjunction introduction/elimination | `IMPLEMENTED` |
 | Falsity elimination                  | `IMPLEMENTED` |
 | Existential introduction/elimination | `IMPLEMENTED` |
 | Induction checking                   | `IMPLEMENTED` |
 | Dedicated refinement kernel rules    | `NOT PLANNED` |
-| Normalization engine                 | `PROTOTYPE`   |
+| Normalization engine                 | `IMPLEMENTED` |
 | Kernel termination checker (recursive kernel definitions) | `NOT STARTED` |
 | Serialized proof certificate format  | `IMPLEMENTED` |
 | Kernel fuzzing (in-suite, structural) | `PROTOTYPE`  |
@@ -1111,6 +1111,22 @@ The kernel implements nineteen rules:
 18. Floating-point facts (a row of the float lemma table)
 19. Integer facts (a row of the integer lemma table)
 ```
+
+The native checker represents the nineteen rules as typed proof
+constructors. Rules 1, 2, 8 and 9 check normalization, substitution
+under binders, both cases of a conditional and linear certificates over
+the arithmetic translation in `KERNEL.md`. The translation accounts for
+machine width and wrap. Coverage includes changed motives, malformed
+evidence and certificate coefficients (`kernel_check_edges_test`,
+`kernel_substitution_property_test`, `kernel_normalization_edges_test`,
+`kernel_arithmetic_test`, `kernel_model_oracle_test`, `e2e_proof_evidence`).
+
+In a disjunction, proof search can expose a conditional definition on
+either side of an equality under conjunctions and disjunctions. It looks
+through up to 32 leaves in the same scope per attempt. It transports the
+whole goal by a checked definitional equality. An altered branch, binder
+or definition can invalidate the evidence (`unit_arithmetic_test`,
+`e2e_disjunction`, EQ-001, EQ-007, PROOF-002). Search remains bounded.
 
 Rules 3–7 and 10–14 are implemented by the native checker. It checks
 the binder type, the substituted body, the shifted hypothesis and each

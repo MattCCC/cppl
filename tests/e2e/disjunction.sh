@@ -50,6 +50,21 @@ for standard in c++17 c++20 c++23; do
     "$run/choices"
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/choices.cpp" -o "$run/choices-erased"
     "$run/choices-erased"
+
+    # SPEC: EQ-007, PROOF-002, ERASE-003. The choice hidden in a
+    # definition remains executable. All logical alternatives erase.
+    "$CPPL" "-std=$standard" "$FIXTURES/conditional_alternatives.cpp" -o "$run/selected" \
+        --cppl-trust-report "--cppl-emit-projection=$run/selected.cpp" > "$run/report"
+    grep -Eq '^Laws proven: +13$' "$run/report"
+    grep -Eq '^Function contracts proven: +1$' "$run/report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/report"
+    grep -Eq '^Trust-dependent claims: +0$' "$run/report"
+    if grep -Eq '\b(law|pure|forall|expects|ensures|verified|transported|assert|__builtin_trap)\b' "$run/selected.cpp"; then
+        exit 1
+    fi
+    "$run/selected"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/selected.cpp" -o "$run/native"
+    "$run/native"
 done
 
 reject() {
@@ -68,6 +83,26 @@ reject() {
     fi
     grep -q error "$run/$name.log"
 }
+
+# SPEC: EQ-007, PROOF-002, FORALL-001, ARITH-003.
+reject changed_arm <<'CPP'
+pure unsigned pick(unsigned a, unsigned b, unsigned c) { return a < b ? a : c; }
+law bad(unsigned a, unsigned b, unsigned c)
+    proves ((pick(a,b,c) == a && a < b) || (pick(a,b,c) == b && b <= a));
+CPP
+reject captured_offset <<'CPP'
+pure unsigned pick(unsigned a, unsigned b) { return a < b ? a : b; }
+law bad(unsigned a, unsigned b)
+    proves (forall (unsigned a) { pick(a,b) + a == a + a || pick(a,b) + a == b + b });
+CPP
+reject wrapped_order <<'CPP'
+pure unsigned pick(unsigned a, unsigned b) { return a < b ? a : b; }
+law bad(unsigned a, unsigned b)
+    proves (pick(a,b) + 1u > a || pick(a,b) + 1u > b);
+CPP
+for name in changed_arm captured_offset wrapped_order; do
+    grep -q "error \\[kernel-rejection\\]: law 'bad' is not proven" "$run/$name.log"
+done
 
 # SPEC: FORALL-001, PROOF-002. Candidate values never justify their guards.
 reject neither_guard <<'CPP'
