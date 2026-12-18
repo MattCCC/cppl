@@ -554,9 +554,15 @@ table, `erase_borrowed` derives the separation of the keys from the
 receiver's writes. It requires distinct roots, distinct checker cells
 and a joint placement of both tables' nodes. `shared_owner_excluded`
 shows why separate checks on each table alone would allow a shared node.
-The proofs still need to cover
-tables embedded in larger objects, the actual typed-term comparator and
-histories interleaving insertion, copying and erasure in the checker.
+
+For the three typed maps in a Builder, `builder_lookups_at` relates the
+checker member lookup and tree search by row number. `typed_position`
+allows allocation failure during a checker comparison. The heap search
+uses a pure order derived from the encoded keys. Replacing it with the
+captured comparator in the tree traversal still requires accounting for
+the sequence of comparisons, allocations and unwinding on that path.
+The source receiver's node layout and its relation to the enclosing object
+also remain to be derived across insertion, copying and erasure.
 
 The represented heaps and containers use mathematical tokens, ordered
 values and explicit lifetimes. The correspondence to the actual C++ object
