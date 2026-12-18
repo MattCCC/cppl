@@ -400,11 +400,18 @@ export CPPL_COQ_JOBS=1
 export OCAMLRUNPARAM=o=45
 ```
 
-The `AuditBufferCheck`, `AuditBufferPop`, `AuditBufferScope` and
-`AuditBufferBinder` modules each walk a proof that depends on the full
-checker. Each process releases its proof data when it exits.
-`check.sh` counts each module's answers
+The `AuditBufferCheck`, `AuditBufferPop`, `AuditBufferScope`,
+`AuditBufferBinder`, `AuditBufferNested` and `AuditBufferPasses` modules
+each walk a proof that depends on the full checker. Each process releases
+its proof data when it exits. `check.sh` counts each module's answers
 against its own `Print Assumptions` commands.
+
+The native obligations gate streams each printed answer to `sha256sum`.
+The original Rocq output stays available for inspection in the model
+directory. The digest pass keeps only the names and digests and creates
+no per-answer files. Missing, malformed and repeated answer headers fail
+the audit. The mutation checks copy only the compiled `.vo` modules from
+the audited model into their work directories.
 
 `ci-native-kernel` (`tools/formal/verify_native_kernel.sh`) runs the full
 native-source fragment gate, including native ASan/UBSan regressions,
