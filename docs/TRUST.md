@@ -353,10 +353,21 @@ The execution model quantifies over `NativeCxxPlatform.platform`. Its
 contracts include the ABI sizes and alignments, library length limits and
 capacity policy, allocator refusals and operand selection. The model uses
 64-bit `size_t` and `ptrdiff_t`. Representability of the caller's arguments
-is derived from their storage blocks and integer bytes. A successful copy
+is derived from their storage blocks and integer bytes. The proof of
+`source_preserves_storage` covers the four arguments of `check`, including
+the fields a copy would never reach after encountering an empty box.
+A successful copy
 still depends on the allocator. The library can reject an excessive length
-before calling it. The small platform instances used for reachability
-witnesses do not establish the ABI of the host.
+before calling it.
+
+`NativeKernelPlatforms.v` gives x86-64 examples for libstdc++ 16 and libc++
+23. The layout table covers the kernel's public allocation types and takes
+a separate parameter for unlisted internal types. Growth, spare capacity,
+operand order and allocator decisions remain parameters. The examples use
+exact requested capacities. `tests/formal/native_platform.cpp` checks sizes,
+alignments and container limits against the host library on matching
+configurations. These observations cannot establish the host ABI for other
+releases or certify a particular allocation trace.
 
 `NativeCxxOperands` checks interference by trying an operand with objects
 consumed by other operands marked as moved, then evaluates the expression

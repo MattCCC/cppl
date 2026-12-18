@@ -4990,3 +4990,9 @@ Print Assumptions NativeKernelSoundness.retained_all.
 Print Assumptions NativeKernelSoundness.storage_kept.
 From CppL Require NativeKernelCheckRefinement.
 Print Assumptions NativeKernelCheckRefinement.source_preserves_storage.
+From CppL Require NativeKernelPlatforms.
+Print Assumptions NativeKernelPlatforms.maximum_range.
+Print Assumptions NativeKernelPlatforms.rounded_range.
+Print Assumptions NativeKernelPlatforms.allocated_row_size.
+Print Assumptions NativeKernelPlatforms.type_vector_layout.
+Print Assumptions NativeKernelPlatforms.string_allocation_boundary.
