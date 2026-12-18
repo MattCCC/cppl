@@ -52,6 +52,19 @@ std::optional<CaseSite> enclosing_case_site(const frontend::Syntax&, std::vector
 std::optional<CaseSite> enclosing_case_site(frontend::Syntax&&, const std::vector<elaboration::SubjectStates>&,
                                             std::size_t) = delete;
 
+// The innermost `cases`/`decompose`/`induction` statement whose text, from its
+// keyword through the brace closing its arms, overlaps the bytes [from, to].
+// A diagnostic about a statement is reported at its keyword, outside the arm
+// block `enclosing_case_site` looks in, so this is the site the actions for
+// that diagnostic are asked about.
+[[nodiscard]] std::optional<CaseSite> case_site_overlapping(const frontend::Syntax& syntax,
+                                                            const std::vector<elaboration::SubjectStates>& recorded,
+                                                            std::size_t from, std::size_t to);
+std::optional<CaseSite> case_site_overlapping(const frontend::Syntax&, std::vector<elaboration::SubjectStates>&&,
+                                              std::size_t, std::size_t) = delete;
+std::optional<CaseSite> case_site_overlapping(frontend::Syntax&&, const std::vector<elaboration::SubjectStates>&,
+                                              std::size_t, std::size_t) = delete;
+
 // The labels `site` still admits at `offset`: every state the provider listed,
 // minus the ones this statement already has an arm for.
 //
