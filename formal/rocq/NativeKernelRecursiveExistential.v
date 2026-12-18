@@ -48,5 +48,10 @@ Let validate_ok := validate_spec type_of_ok describe_kind_ok.
 Lemma frame_exists_elim : forall pick refuse child j, child_cases child j ->
   forall A e1 e2, native_evid_size (NEExE A e1 e2) <= j -> frame_case (check_frame refuse pick child) (NEExE A e1 e2).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok.
-  intros pick refuse child j IH A e1 e2 Z. under_prefix. all: udrive IH validate_ok ds L H pl pa. Qed.
+  intros pick refuse child j IH A e1 e2 Z. under_prefix. Optimize Proof.
+  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+  Optimize Heap.
+  all: udrive IH validate_ok ds L H pl pa.
+Qed.
 End Cases.
