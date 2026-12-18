@@ -1,7 +1,7 @@
 (* arithmetic_system of kernel/src/linear.cpp against the model's translation. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia Sorting.Permutation Sorting.Sorted.
 From CppL Require Import Syntax Semantics Normalize Certificate Linear NativeExecution NativeCxxSyntax NativeCxxParser
-  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
+  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSpanPlaces NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear NativeKernelLinearConstraints
   NativeKernelLinearTranslation NativeKernelLinearMembers NativeKernelLinearSystem NativeKernelLinearSystemRefuted LinearConsistency NativeKernelLinearValues.
@@ -86,16 +86,6 @@ Proof.
 Qed.
 
 (* A loop over a span held in a cell: each element is an object of the caller. *)
-Lemma backed_span_places : forall M sp v f n, fetch M sp = Some v ->
-  span_places sp f n =
-    (q <- part sp (PIdx 0) ;
-     ret (map (fun i => Place (root sp) (version q) (path sp ++ [PIdx i])) (seq f n))).
-Proof.
-  intros M [a g [|st tail]] v f n F; [reflexivity|]. destruct st; try reflexivity.
-  unfold fetch in F. cbn [root path] in F. destruct (lookup a M) as [c|]; [|discriminate].
-  destruct (current _ _); [destruct (contents c)|]; discriminate.
-Qed.
-
 Lemma wp_span_each : forall (I : nat -> state -> Prop) M0 c g sp t before vs after body Q E s,
   lookup c (memory s) = Some (Cell g (VSpan sp (List.length before) (List.length vs))) ->
   fetch M0 sp = Some (VVec t (window before vs after)) -> extends M0 (memory s) -> I 0 s ->

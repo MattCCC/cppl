@@ -3,7 +3,7 @@
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require FloatRound FloatEncode FloatOps FloatKernel.
 From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission NativeExecution NativeCxxSyntax
-  NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames
+  NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSpanPlaces NativeCxxSemantics NativeCxxLogic NativeCxxFrames
   NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic
   NativeKernelTypes NativeKernelInterface NativeKernelBoxes NativeKernelTerms NativeKernelFactSteps NativeTermOrder NativeKernelFloatValues.
 Import ListNotations.
@@ -134,6 +134,8 @@ Ltac term_extra :=
   | H : _ /\ _ |- _ => destruct H
   | H : every _ (_ :: _) |- _ => cbn [every term_fits ty_fits] in H
   | |- wp (if ?c then _ else _) _ _ _ => decide_test c
+  | Fs : fetch ?M ?sp = Some (VVec _ (window _ _ _)) |- wp (span_places ?sp ?f ?n) _ _ _ =>
+      rewrite (backed_span_places M sp _ f n Fs)
   | Fs : fetch ?M ?sp = Some (VVec _ (window _ _ _)) |- wp (part ?sp (PIdx 0)) _ _ _ =>
       eapply (wp_window_generation M sp); [exact Fs | cbn [memory]; extends_tac | intros ? ?]
   | |- wp (for_each (map _ (seq (List.length _) _)) _) _ _ _ => span_loop
