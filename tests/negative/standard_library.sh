@@ -30,9 +30,13 @@ false_result() {
 refuse "$FIXTURES/negative/library_predicates.cpp"
 false_result signed_wrap byte_overflow zero_bit byte_width nan_order
 
-refuse "$FIXTURES/negative/sum_comparisons.cpp"
-false_result nan_equal distinct_zeros ignored_error same_tag
-diagnostic "call-site precondition for 'eager_fallback -> std::optional::value' is not proven"
+sum_comparisons() {
+    refuse "$@" "$FIXTURES/negative/sum_comparisons.cpp"
+    false_result nan_equal distinct_zeros ignored_error same_tag
+    diagnostic "call-site precondition for 'eager_fallback -> std::optional::value' is not proven"
+}
+sum_comparisons
+sum_comparisons -stdlib=libc++
 
 refuse "$FIXTURES/negative/array_algorithms.cpp"
 false_result stale_count longer_prefix

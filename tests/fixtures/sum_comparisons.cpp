@@ -1,5 +1,4 @@
 // SPEC: STDMODEL-003, STDMODEL-004, STDMODEL-005, FLOAT-003, ERASE-003
-#include <array>
 #include <cmath>
 #include <expected>
 #include <limits>
@@ -9,6 +8,14 @@
 using Maybe = std::optional<double>;
 using Choice = std::variant<int, double>;
 using Answer = std::expected<double, double>;
+
+verified bool reset_value(Maybe a)
+    expects (a.has_value())
+    ensures (!result)
+{
+    a.reset();
+    return a.has_value();
+}
 
 verified bool same_zero()
     ensures (result)
@@ -54,6 +61,8 @@ verified bool nested(Nested a, Nested b)
 }
 
 int main() {
+    if (reset_value(1.0))
+        return 2;
     const auto nan = std::numeric_limits<double>::quiet_NaN();
     return same_zero() && !variant_nan() && check_value(1.0) && !check_value(std::nullopt) && error_zero() &&
                    check_error(std::unexpected(nan)) && !check_error(1.0) && nested(Choice{1}, Choice{1}) &&

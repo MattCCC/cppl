@@ -277,6 +277,22 @@ std::optional<SumCall> sum_call(CXCursor cursor) {
             first = 1;
         }
         operated = clang_getCursorType(call.object);
+        // SPEC: STDMODEL-003. libc++ can expose has_value and reset with
+        // using-declarations. Clang then converts the implicit object to
+        // a library base. Require the original receiver to be the public
+        // optional itself and leave explicit casts and user types alone.
+        if (kind == CXCursor_CXXMethod && count == 0 && (call.name == "has_value" || call.name == "reset") &&
+            clang_CXXMethod_isStatic(callee) == 0 && clang_getCursorKind(call.object) == CXCursor_UnexposedExpr &&
+            clang_Location_isInSystemHeader(clang_getCursorLocation(callee)) != 0 &&
+            in_std(clang_getCursorSemanticParent(callee)) && sum_kind(value_type(operated)) == K::None) {
+            const auto receiver = strip_parens(call.object);
+            const auto type = value_type(clang_getCursorType(receiver));
+            if (sum_kind(type) == K::Optional &&
+                clang_Location_isInSystemHeader(clang_getCursorLocation(clang_getTypeDeclaration(type))) != 0) {
+                call.object = receiver;
+                operated = type;
+            }
+        }
     } else if (kind == CXCursor_FunctionDecl && count >= 1 &&
                (call.name == "get" || call.name == "holds_alternative") && in_std(callee)) {
         call.object = clang_Cursor_getArgument(cursor, 0);
