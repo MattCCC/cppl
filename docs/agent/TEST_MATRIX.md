@@ -214,6 +214,7 @@ See `features/written-proofs.yaml`.
 | Required case | Category | Coverage |
 | --- | --- | --- |
 | Specialize under several premises | positive, negative, interaction, erasure, mutation | `e2e_applied_proofs` checks ordered subgoals, compound bindings, distinct enum types, unused undefined arguments and a runtime contradiction (PROOF-016, FORALL-001). |
+| Admit complete Laws | positive, negative, adversarial, erasure, mutation | `unit_recognizer_test` and `e2e_applied_laws` check clause count and order, empty statements, recovery of the next declaration, and refusal of a trusted body or runtime conclusion (LAW-001, LAW-002, LAW-004). |
 | Bind and rewrite under quantifiers | positive, negative, adversarial, erasure, mutation | `e2e_converted_propositions` checks fresh variables, converted case facts, nested induction scopes and refusal to capture a local argument (PROOF-008, PROOF-010, PROOF-011). |
 | Apply compound evidence | positive, negative, adversarial, erasure, mutation | `e2e_disjunction` checks both conjuncts, both directions of equivalence, intervening binders and mandatory premises. Neither disjunct can be projected (PROOFSRC-003, PROOFSRC-004, PROOF-007). |
 | Evidence provenance | interaction, adversarial | `e2e_named_laws`, `negative_named_laws` and `negative_written_proofs` check cycles, failed proofs, hypothesis scope and transitive assumptions (LAW-002, PROOFSRC-005). |

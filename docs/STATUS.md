@@ -928,13 +928,13 @@ The project should not claim broad language implementation before the proof sema
 | ----------------------------- | ------------- |
 | C++L language mission         | `SPECIFIED`   |
 | Genuine C++ superset model    | `PROTOTYPE`   |
-| `law` declarations            | `PROTOTYPE`   |
-| `ensures` clauses on laws     | `PROTOTYPE`   |
-| `proves` clauses              | `PROTOTYPE`   |
+| `law` declarations            | `IMPLEMENTED` |
+| rejection of Law `ensures`    | `IMPLEMENTED` |
+| `proves` clauses              | `IMPLEMENTED` |
 | proof declarations            | `IMPLEMENTED` |
 | `refl` / `exact` / `apply`    | `IMPLEMENTED` |
 | proof instantiation `q(t)`    | `IMPLEMENTED` |
-| `expects` clauses on laws     | `PROTOTYPE`   |
+| `expects` clauses on laws     | `IMPLEMENTED` |
 | `assume`                      | `IMPLEMENTED` |
 | `rewrite`                     | `IMPLEMENTED` |
 | `contradiction`               | `IMPLEMENTED` |
@@ -980,6 +980,12 @@ The project should not claim broad language implementation before the proof sema
 | `trusted`                     | `IMPLEMENTED` |
 | `decreases`                   | `IMPLEMENTED` |
 | proof erasure                 | `PROTOTYPE`   |
+
+A Law states one `proves` conclusion after at most one `expects` premise.
+`ensures` is invalid here (LAW-001, `GRAMMAR.md` 3). Compilation discards a
+malformed declaration together with its proof body, including a malformed
+`trusted law`. The next valid declaration keeps its own proof
+(`unit_recognizer_test`, `e2e_applied_laws`, `e2e_class_laws`).
 
 Proof `let` (RFC 0024): `let h : P = e;` and `let h : P = { ... }` establish
 `P` inside a proof body, by evidence used as `exact` uses it or by a nested

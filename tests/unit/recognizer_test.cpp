@@ -596,6 +596,49 @@ CPPL_TEST(a_law_with_two_propositions_is_rejected) {
     CPPL_CHECK(result.syntax.laws.empty());
 }
 
+// SPEC: LAW-001, LAW-002, LAW-004. A diagnostic alone cannot prevent
+// downstream clients of the syntax tree from seeing a truncated assumption.
+CPPL_TEST(a_malformed_law_leaves_neither_a_statement_nor_its_body) {
+    for (const std::string prefix : {"law ", "trusted law "}) {
+        for (const std::string suffix : {
+                 "expects (x > 0) expects (x > 2) proves (x > 0);",
+                 "proves (x > 0) expects (x > 0);",
+                 "proves (x == x) proves (x > 0);",
+                 "proves (x == x) ensures (x == x);",
+                 "proves (x == x) expects (x > 0) { refl; }",
+                 "proves (x == x) proves",
+                 "proves (x == x) expects (",
+                 "proves (x == x)",
+                 "proves (/* missing */);",
+                 "expects (/* missing */) proves (x == x);",
+             }) {
+            Recognized result;
+            std::string source = prefix;
+            source += "bad(int x) ";
+            source += suffix;
+            recognize(source, result);
+            CPPL_CHECK(result.engine.has_errors());
+            CPPL_CHECK(result.syntax.laws.empty());
+            CPPL_CHECK(result.syntax.proofs.empty());
+        }
+    }
+}
+
+// SPEC: LAW-001, PROOF-001. Recovery preserves the following proof's owner.
+CPPL_TEST(an_earlier_error_does_not_discard_the_next_inline_law) {
+    Recognized result;
+    recognize("trusted law bad(int x) proves (x > 0) expects (x > 0);\n"
+              "proof empty(int x) proves (/* comment */) { refl; }\n"
+              "law kept(int x) proves (x == x) { refl; }\n",
+              result);
+    CPPL_CHECK_EQ(result.engine.error_count(), std::size_t{2});
+    CPPL_CHECK_EQ(result.syntax.laws.size(), std::size_t{1});
+    CPPL_CHECK_EQ(result.syntax.proofs.size(), std::size_t{1});
+    CPPL_CHECK(result.syntax.laws.front().name == "kept");
+    CPPL_CHECK(!result.syntax.laws.front().trusted);
+    CPPL_CHECK(result.syntax.proofs.front().inline_law == 0);
+}
+
 CPPL_TEST(a_trusted_law_is_recognized_as_an_explicit_assumption) {
     Recognized result;
     recognize("trusted law assumed(int x)\n    proves (x == x);\n", result);

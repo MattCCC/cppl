@@ -17,8 +17,10 @@ namespace cppl::frontend {
 
 namespace detail::recognizer {
 
-bool try_law(const TokenStream& stream, std::size_t index, diagnostics::Engine& engine, LawDeclaration& law,
-             std::size_t& next_index, ProofDeclaration& body, RecognitionMode mode) {
+namespace {
+
+bool read_law(const TokenStream& stream, std::size_t index, diagnostics::Engine& engine, LawDeclaration& law,
+              std::size_t& next_index, ProofDeclaration& body, RecognitionMode mode) {
     const std::vector<Token>& tokens = stream.tokens();
 
     if (index + 2 >= tokens.size()) {
@@ -58,7 +60,6 @@ bool try_law(const TokenStream& stream, std::size_t index, diagnostics::Engine& 
 
     head();
 
-    bool malformed = false;
     while (cursor < tokens.size()) {
         const std::optional<ClauseKind> kind = clause_kind(tokens[cursor]);
         if (!kind.has_value()) {
@@ -86,22 +87,19 @@ bool try_law(const TokenStream& stream, std::size_t index, diagnostics::Engine& 
         clause.location = stream.location_of(tokens[cursor]);
         clause.expression = source::ByteSpan{tokens[cursor + 1].span.end(),
                                              tokens[clause_close].span.offset - tokens[cursor + 1].span.end()};
-        if (stream.spelling(clause.expression).find_first_not_of(" \t\r\n") == std::string_view::npos) {
+        if (clause_close == cursor + 2) {
             report(engine, stream, tokens[cursor], diagnostics::Category::CpplSyntax,
                    "'" + std::string(tokens[cursor].text) + "' requires an expression");
-            malformed = true;
         }
         law.clauses.push_back(clause);
         if (*kind == ClauseKind::Decreases) {
             report(engine, stream, tokens[cursor], diagnostics::Category::CpplSyntax,
                    "a Law has only 'expects' and 'proves' clauses");
-            malformed = true;
         }
         if (*kind == ClauseKind::Ensures) {
             report(engine, stream, tokens[cursor], diagnostics::Category::CpplSyntax,
                    "a Law conclusion uses 'proves', never 'ensures'",
                    "replace 'ensures' with 'proves'; a Law has no runtime result");
-            malformed = true;
         }
         cursor = clause_close + 1;
     }
@@ -159,29 +157,38 @@ bool try_law(const TokenStream& stream, std::size_t index, diagnostics::Engine& 
         if (!read_block(stream, cursor, end, engine, body.statements, 0, draft) || body.statements.empty()) {
             report(engine, stream, tokens[cursor], diagnostics::Category::ProofFailure,
                    "a Law proof body must supply evidence closing its goal");
-            malformed = true;
         }
         next_index = end + 1;
     }
 
-    const auto ensures_count =
+    const auto proves_count =
         std::ranges::count_if(law.clauses, [](const Clause& clause) { return clause.kind == ClauseKind::Proves; });
-    if (ensures_count == 0) {
+    if (proves_count == 0) {
         report(engine, stream, tokens[index], diagnostics::Category::CpplSyntax,
                "law '" + law.name + "' states no proposition", "a law requires exactly one proves clause");
-        malformed = true;
-    } else if (ensures_count > 1) {
+    } else if (proves_count > 1) {
         report(engine, stream, tokens[index], diagnostics::Category::CpplSyntax,
-               "law '" + law.name + "' has " + std::to_string(ensures_count) + " proves clauses",
+               "law '" + law.name + "' has " + std::to_string(proves_count) + " proves clauses",
                "a law has exactly one proves clause");
-        malformed = true;
     }
 
-    if (malformed && mode == RecognitionMode::Compile) {
-        law.clauses.clear();
-        law.name.clear();
-    }
     return true;
+}
+
+} // namespace
+
+bool try_law(const TokenStream& stream, std::size_t index, diagnostics::Engine& engine, LawDeclaration& law,
+             std::size_t& next_index, ProofDeclaration& body, RecognitionMode mode) {
+    // SPEC: LAW-001, LAW-002, LAW-004. Recover at the next declaration
+    // without publishing a partial statement or detaching its written proof.
+    // Only errors from this declaration affect its admission.
+    const std::size_t before = engine.error_count();
+    const bool recognized = read_law(stream, index, engine, law, next_index, body, mode);
+    if (mode == RecognitionMode::Compile && engine.error_count() != before) {
+        law = LawDeclaration{};
+        body = ProofDeclaration{};
+    }
+    return recognized;
 }
 
 // type name [(index parameters)] = base-type where (predicate);
