@@ -70,17 +70,20 @@ Fixpoint pops (call : exec rv) (n : nat) : exec unit :=
 Definition pop_source E := frame_run E binders (object_size E binders) fb_pop_back [RLoc (at_cell 0)].
 Definition pop_checker policy pl := call_method policy kernel_layout MPopBack (RLoc (at_cell pl)) [].
 
+Definition objects_intact M N :=
+  forall p, rooted_object M p -> lookup (root p) N = lookup (root p) M.
+
 Theorem return_binders : forall E policy pl pa G H cl ca inner M n V m,
   below n M -> stacks_at E (State M n) (State V m) pl pa (inner ++ G) H cl ca ->
   wp (pops (pop_source E) (length inner))
-    (fun s _ => next s = n /\ below n (memory s) /\
+    (fun s _ => next s = n /\ below n (memory s) /\ objects_intact M (memory s) /\
       wp (pops (pop_checker policy pl) (length inner))
         (fun u _ => next u = m /\ apart_cells pl pa V (memory u) /\ stacks_at E s u pl pa G H cl ca)
         (fun _ _ => False) (State V m))
     (fun _ _ => False) (State M n).
 Proof.
   intros E policy pl pa G H cl ca inner. induction inner as [|T rest IH]; intros M n V m B Both.
-  - apply wp_ret. split; [reflexivity|]. split; [exact B|]. apply wp_ret.
+  - apply wp_ret. split; [reflexivity|]. split; [exact B|]. split; [intros p _; reflexivity|]. apply wp_ret.
     split; [reflexivity|]. split; [intros z _ _; reflexivity|exact Both].
   - set (R := rest ++ G). change (stacks_at E (State M n) (State V m) pl pa (T :: R) H cl ca) in Both.
     destruct (proj1 Both 0 (Buffer pl binders (types_of (T :: R)) cl) eq_refl) as [_ [[d Live] [g Old]]].
@@ -93,7 +96,11 @@ Proof.
       rewrite Last, removelast_last in Update. subst k N.
       pose proof (after_pop _ _ _ _ _ _ _ _ _ _ _ _ _ _ B Both Live Old) as New.
       eapply wp_mono; [exact (IH _ n _ m (stored_below _ _ _ _ _ _ _ B) New)| |auto].
-      intros s v [Eq [Bound Run]]. split; [exact Eq|]. split; [exact Bound|].
+      intros s v [Eq [Bound [Intact Run]]]. split; [exact Eq|]. split; [exact Bound|].
+      split.
+      { intros p Obj. destruct (keep_object _ _ _ _ _ _ _ _ _ _ _ _ _ Both Obj
+          (store_cells _ _ _ _ _ _ _ _ (types_of R) Live)) as [Here Same].
+        now rewrite (Intact p Here). }
       apply wp_chain. eapply wp_pop_locals; [exact Old|]. eapply wp_mono; [exact Run| |auto].
       intros u a [Count [Keep LastState]]. split; [exact Count|]. split; [|exact LastState].
       intros z L A. rewrite (Keep z L A). now apply lookup_update_other.

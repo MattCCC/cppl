@@ -20,9 +20,10 @@ Definition source_layers E ts p :=
 Definition checker_layers E f pl ts q :=
   enter_layers (external_checker (scheduled E f) pl) ts q.
 
-Definition entered E pl pa ts G H cl ca p q Q n V m s :=
+Definition entered E pl pa ts G H cl ca p q Q M n V m s :=
   below (next s) (memory s) /\
   fetch (memory s) (innermost ts p) = Some (enc_of_prop Q) /\
+  lookup (root p) (memory s) = lookup (root p) M /\
   exists es W, layer_events E (length G) cl (length ts) n (next s) es /\
     apart_cells pl pa V W /\
     fetch W (innermost ts q) = Some (enc_of_prop Q) /\
@@ -51,13 +52,13 @@ Theorem descend : forall E pl pa ts H ca Q,
   fetch M p = Some (enc_of_prop (quantified ts Q)) ->
   fetch V q = Some (enc_of_prop (quantified ts Q)) ->
   wp (source_layers E ts p)
-    (fun s _ => entered E pl pa ts G H cl ca p q Q n V m s)
+    (fun s _ => entered E pl pa ts G H cl ca p q Q M n V m s)
     (stopped_at E pl pa ts G H cl ca p q Q n V m)
     (State M n).
 Proof.
   intros E pl pa ts H ca Q Fits. induction ts as [|T ts IH];
     intros G cl M n V m p q B Live Object ZL ZA P R.
-  - apply wp_ret. split; [exact B|]. split; [exact P|]. exists [], V.
+  - apply wp_ret. split; [exact B|]. split; [exact P|]. split; [reflexivity|]. exists [], V.
     split; [constructor|]. split; [intros z _ _; reflexivity|]. split; [exact R|].
     unfold capacity_after. cbn [scope_after rev app length]. rewrite Nat.add_0_r.
     rewrite Nat.max_l by exact (stack_length _ _ _ _ _ _ _ _ _ Live).
@@ -83,8 +84,9 @@ Proof.
       assert (B2 : fetch W (body q) = Some (enc_of_prop (quantified ts Q))).
       { unfold fetch. change (root (body q)) with (root q). now rewrite (Outside _ ZL ZA). }
       eapply wp_mono; [exact (IH Tail (T :: G) _ N l W _ (body p) (body q) Bound New Obj ZL ZA B1 B2)| |].
-      * intros s _ [Bs [Goal [fs [U [Trace [Stable [Check [Last Replay]]]]]]]].
-        split; [exact Bs|]. split; [exact Goal|]. exists (es ++ fs), U.
+      * intros s _ [Bs [Goal [Preserve [fs [U [Trace [Stable [Check [Last Replay]]]]]]]]].
+        split; [exact Bs|]. split; [exact Goal|].
+        split; [exact (eq_trans Preserve Unchanged)|]. exists (es ++ fs), U.
         split; [eapply more_requests; [exact Order|exact Trace]|].
         split; [exact (apart_trans _ _ _ _ _ Outside Stable)|]. split; [exact Check|].
         rewrite scope_cons, capacity_cons, length_app, Nat.add_assoc. split; [exact Last|].
