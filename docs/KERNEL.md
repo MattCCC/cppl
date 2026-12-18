@@ -1874,6 +1874,48 @@ the builders. Omitting a selected target from a caller's list gives
 `undefined`. For the ten terminal helpers, substituting that failing
 dispatch leaves the captured computation unchanged by conversion.
 
+`routed_publication` adds a third choice of argument order for
+substitution and the constructors of recursive premises.
+`routed_calls` extracts the two proposition overloads and the three
+constructors from the checker frame. `recover_open_frame` restores the
+original dispatch. `premise_source` and `walk_source` recover the
+captured bodies of the constructors and the four traversals.
+The selection applies inside these functions at each recursive call.
+Braced initializers keep their specified order.
+
+`walk_entry` accepts explicit triples and supplies the default index
+for two arguments. `default_index` checks the default against the
+captured declaration of each overload. The recursive engine only
+accepts explicit triples. `literal_zero` and `literal_one` check the
+conversions used when constructing premises.
+
+The recursion bound comes from the objects supplied by the caller.
+`argument_nodes` inspects a value or its place in the incoming heap.
+`term_nodes` and `proposition_nodes` show that the encoding covers
+every visited node. Including the replacement term leaves enough
+height to shift it under binders. Exhausting the height gives no
+outcome and cannot discharge a total correctness obligation. On
+return, each overload produces the encoded result of checked
+substitution. A substitution overflow requires failure of that
+checked operation. Storage exceptions are accounted for separately.
+
+`combined_publication` groups argument evaluation and parameter
+initialization at the two public guards. `guard_arguments` reads
+the argument expressions from the resolved body of `check`. The
+reference expressions name places. The final expression supplies
+the depth literal, which is converted to the unsigned parameter
+type and stored in a fresh cell. A selected permutation can create
+this cell before, between or after reference bindings. The
+continuation releases it on return or unwind.
+
+`validation_initializers` and `evidence_initializers` identify the
+resulting operations with the slots of the two guard signatures.
+`guard_source` recovers the binding prefix of the recursive evidence
+checker with its three selections intact. `wp_initializers` transfers
+total correctness through each chosen order. The two guards choose
+their orders independently. `published_initializers` separately
+replays a publication at its original places and allocation counters.
+
 The buffer relation in `NativeKernelFrameBufferSteps.v` pairs a concrete
 allocation and its live elements with a checker vector and a capacity bound.
 The empty, size, reserve, push by copy or move, pop and clear proofs relate

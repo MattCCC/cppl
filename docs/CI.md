@@ -390,15 +390,18 @@ builds, including in the shared cache. The formal container also receives
 `OCAMLRUNPARAM` when set. With the memory limit enabled, `OCAMLRUNPARAM=o=38`
 makes the OCaml collector reclaim unused space more frequently.
 
-For the M7 buffer proofs, the following settings kept the recursive
-`check_under` assumption walks within both limits in the pinned Linux
-image. Use the same settings for the source and obligations checks.
+For M7, the following settings kept the recursive `check_under` and
+publication assumption checks within both limits in the pinned Linux
+image. The larger checks include the transitive proofs of arithmetic
+and substitution. With `o=45`, two publication checks exhausted the
+per-process memory budget. Use the same settings for the source and
+obligations checks.
 
 ```sh
 export CPPL_COQ_BOUNDED=1
 export CPPL_COQ_JOBS=1
 export CPPL_SEMANTICS_JOBS=1
-export OCAMLRUNPARAM=o=45
+export OCAMLRUNPARAM=o=36
 ```
 
 The semantics gate uses `CPPL_SEMANTICS_JOBS` for the reference build,
