@@ -1713,6 +1713,19 @@ argument is invalid. In that case the result is either `Undefined` or
 an interruption by the one other computation. `preempted_lookup`
 shows how an allocation failure can precede an invalid name lookup.
 
+`passive_arguments` in `NativeCxxMoveNames.v` proves that successful
+resolution of move sources preserves the store and counter, including
+for dereferences and literal subscripts. `raw_return` recovers the
+ordinary operand evaluations from a completed interpreter call.
+`refused_observation` shows why this implication only runs one way.
+If the move source is absent, a store comparison can fail even when
+the operand computations alone would have returned values.
+`moved_call_returns` covers calls with one potentially effectful
+argument that may move from objects. `stable_returns` combines these
+with the previous groups. Every permutation reproduces the same
+normal return and final state. `classified_program` proves the partition
+of all direct calls, preserving repeated occurrences.
+
 `NativeKernelVariableOrder.v` uses the proofs of the two `var` functions
 from the arithmetic fact tables. A call on a literal index produces the
 encoded variable or raises a storage failure, including when evaluated

@@ -394,7 +394,11 @@ interpreter outcome. `read_call_order` covers direct calls with the
 supported reads. `isolated_call_order` covers normal returns at a further
 set of calls with one potentially effectful argument. A failed lookup
 can be preempted by an exception. Reference fields are excluded from
-the fixed operands. For calls using the fact tables' `var`
+the fixed operands. `stable_returns` also covers a group of calls with
+moves. When the interpreter returns normally, every argument order
+reproduces that result. The converse is open for those calls because
+the interpreter separately checks the move sources. This proof does
+not permit skipping those checks. For calls using the fact tables' `var`
 helpers, `fact_argument_order` identifies the results of argument
 evaluation in every successful order. The proof allows storage failure
 at different requests. The [call inventory](KERNEL.md#source-bound-native-kernel-verification)
