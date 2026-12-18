@@ -6,6 +6,20 @@
 
 .DEFAULT_GOAL := help
 
+.PHONY: agent-build agent-test agent-lint agent-check agent-preflight
+agent-build agent-test agent-lint:
+	+@sh scripts/agent-log.sh $@ $(MAKE) $(patsubst agent-%,%,$@)
+
+agent-check:
+	+@sh scripts/agent-log.sh $@ $(MAKE) agent-preflight
+
+agent-preflight:
+	$(CMAKE) -P cmake/ci/CheckAgentContext.cmake
+	$(CMAKE) -P cmake/ci/CheckFileLength.cmake
+	$(BUILD_DIR)/bin/cppl-spec-rules check
+	bash scripts/test-mutations.sh --check-anchors
+	CPPL_SPEC_RULES="$(BUILD_DIR)/bin/cppl-spec-rules" bash scripts/test-agent-context.sh
+
 SHELL := /bin/sh
 
 CMAKE ?= cmake

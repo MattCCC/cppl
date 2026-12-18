@@ -31,3 +31,12 @@ single unquoted block-list items. For --rules build cppl-spec-rules first or
 set CPPL_SPEC_RULES to its executable path. The default is build/dev/bin.
 The optional --budget counts bytes and refuses oversized results with exit 3
 without returning partial rules. It does not estimate model billing.
+
+Run `make agent-check` with a current cppl-spec-rules in BUILD_DIR
+(`make spec-rules-check` builds it). This local preflight checks startup size,
+rule routing, manifest paths, file lengths, citations, mutation anchors and
+context regressions. REVIEW lines flag changes for human judgment.
+Use `make agent-build`, `make agent-test` and `make agent-lint` for abbreviated
+reports from the existing targets. Each invocation prints a unique full log
+under tmp/agent. The wrapper preserves the child status. Make itself returns
+its usual failure status. These targets do not replace check or full CI.
