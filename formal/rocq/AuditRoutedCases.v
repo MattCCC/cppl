@@ -1,0 +1,27 @@
+From CppL Require NativeKernelRecursiveReflexivity.
+Print Assumptions NativeKernelRecursiveReflexivity.routed_frame_refl.
+From CppL Require NativeKernelRecursiveDischarge.
+Print Assumptions NativeKernelRecursiveDischarge.routed_frame_imp_intro.
+From CppL Require NativeKernelRecursiveGeneralization.
+Print Assumptions NativeKernelRecursiveGeneralization.routed_frame_all_intro.
+From CppL Require NativeKernelRecursiveFalsity.
+Print Assumptions NativeKernelRecursiveFalsity.routed_frame_false_elim.
+From CppL Require NativeKernelRecursiveExistential.
+Print Assumptions NativeKernelRecursiveExistential.routed_frame_exists_elim.
+From CppL Require NativeKernelRecursiveInduction.
+Print Assumptions NativeKernelRecursiveInduction.routed_frame_induction.
+From CppL Require NativeKernelRecursiveEliminations.
+Print Assumptions NativeKernelRecursiveEliminations.routed_frame_and_elim.
+From CppL Require NativeKernelRecursiveIntroductions.
+Print Assumptions NativeKernelRecursiveIntroductions.routed_frame_and_intro.
+From CppL Require NativeKernelRecursiveImplication.
+Print Assumptions NativeKernelRecursiveImplication.routed_frame_imp_elim.
+From CppL Require NativeKernelRecursiveDisjunction.
+Print Assumptions NativeKernelRecursiveDisjunction.routed_frame_or_intro.
+From CppL Require NativeKernelRecursiveOrE.
+Print Assumptions NativeKernelRecursiveOrE.routed_frame_or_elim.
+From CppL Require NativeKernelRecursiveLin.
+Print Assumptions NativeKernelRecursiveLin.routed_frame_lin.
+From CppL Require NativeKernelNestedFrame.
+Print Assumptions NativeKernelNestedFrame.routed_case_float.
+Print Assumptions NativeKernelNestedFrame.routed_case_int.

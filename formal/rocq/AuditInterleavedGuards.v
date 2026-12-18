@@ -1,0 +1,13 @@
+From CppL Require NativeKernelInterleavedGuards.
+Print Assumptions NativeKernelInterleavedGuards.missing_depth.
+Print Assumptions NativeKernelInterleavedGuards.temporary_reference.
+Print Assumptions NativeKernelInterleavedGuards.validation_initializers.
+Print Assumptions NativeKernelInterleavedGuards.evidence_initializers.
+From CppL Require NativeKernelCombinedBindings.
+Print Assumptions NativeKernelCombinedBindings.validation_combined.
+Print Assumptions NativeKernelCombinedBindings.evidence_combined.
+Print Assumptions NativeKernelCombinedBindings.interleaved_validation.
+Print Assumptions NativeKernelCombinedBindings.interleaved_evidence.
+From CppL Require NativeKernelPublicInitializers.
+Print Assumptions NativeKernelPublicInitializers.combined_replay.
+Print Assumptions NativeKernelPublicInitializers.published_initializers.

@@ -1,0 +1,3 @@
+From CppL Require NativeKernelRoutedPublication.
+Optimize Heap.
+Print Assumptions NativeKernelRoutedPublication.routed_publication.

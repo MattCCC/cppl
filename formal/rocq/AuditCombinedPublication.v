@@ -1,0 +1,3 @@
+From CppL Require NativeKernelCombinedPublication.
+Optimize Heap.
+Print Assumptions NativeKernelCombinedPublication.combined_publication.

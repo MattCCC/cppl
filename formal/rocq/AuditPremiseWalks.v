@@ -1,0 +1,23 @@
+From CppL Require NativeKernelShiftEquality.
+Print Assumptions NativeKernelShiftEquality.ordered_shift_equality.
+From CppL Require NativeKernelWalkLiterals.
+Print Assumptions NativeKernelWalkLiterals.literal_zero.
+Print Assumptions NativeKernelWalkLiterals.literal_shift_zero.
+Print Assumptions NativeKernelWalkLiterals.literal_one.
+Print Assumptions NativeKernelWalkLiterals.literal_shift_one.
+From CppL Require NativeKernelPremiseWalks.
+Print Assumptions NativeKernelPremiseWalks.induction_base_source.
+Print Assumptions NativeKernelPremiseWalks.induction_step_source.
+Print Assumptions NativeKernelPremiseWalks.existential_premise_source.
+Print Assumptions NativeKernelPremiseWalks.short_premise.
+Print Assumptions NativeKernelPremiseWalks.ordered_induction_base.
+Print Assumptions NativeKernelPremiseWalks.ordered_induction_step.
+Print Assumptions NativeKernelPremiseWalks.ordered_existential_premise.
+From CppL Require NativeKernelFrameWalks.
+Print Assumptions NativeKernelFrameWalks.premise_source.
+Print Assumptions NativeKernelFrameWalks.target_induction_base.
+Print Assumptions NativeKernelFrameWalks.target_induction_step.
+Print Assumptions NativeKernelFrameWalks.target_existential_premise.
+From CppL Require NativeKernelTraversalSites.
+Print Assumptions NativeKernelTraversalSites.traversal_inventory.
+Print Assumptions NativeKernelTraversalSites.premise_groups.

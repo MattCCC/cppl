@@ -1,0 +1,10 @@
+From CppL Require NativeKernelInitializedRoot.
+Print Assumptions NativeKernelInitializedRoot.guard_source.
+Print Assumptions NativeKernelInitializedRoot.wp_initializers.
+Print Assumptions NativeKernelInitializedRoot.initialized_at_zero.
+From CppL Require NativeKernelInitializedValidator.
+Print Assumptions NativeKernelInitializedValidator.proof_unused.
+Print Assumptions NativeKernelInitializedValidator.validator_order.
+Print Assumptions NativeKernelInitializedValidator.missing_guard_argument.
+From CppL Require NativeKernelCombinedEntry.
+Print Assumptions NativeKernelCombinedEntry.combined_entry_replayable.
