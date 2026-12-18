@@ -398,10 +398,11 @@ the fixed operands. `stable_returns` also covers a group of calls with
 moves. When the interpreter returns normally, every argument order
 reproduces that result. The converse is open for those calls because
 the interpreter separately checks the move sources. This proof does
-not permit skipping those checks. For calls using the fact tables' `var`
-helpers, `fact_argument_order` identifies the results of argument
-evaluation in every successful order. The proof allows storage failure
-at different requests. The [call inventory](KERNEL.md#source-bound-native-kernel-verification)
+not permit skipping those checks. For the covered calls using the fact
+tables' `var` helpers, `completed_returns` uses the exact cost of each
+helper. It preserves the normal return of the entire call for every
+permutation when all live cells lie below the caller's counter.
+The [call inventory](KERNEL.md#source-bound-native-kernel-verification)
 counts syntactic occurrences. It establishes no reachability result.
 Additional expressions, parameter initialization, the remaining exception
 orders and the correspondence of abstract containers with heap executions

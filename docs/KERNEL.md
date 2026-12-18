@@ -1726,17 +1726,21 @@ with the previous groups. Every permutation reproduces the same
 normal return and final state. `classified_program` proves the partition
 of all direct calls, preserving repeated occurrences.
 
-`NativeKernelVariableOrder.v` uses the proofs of the two `var` functions
-from the arithmetic fact tables. A call on a literal index produces the
-encoded variable or raises a storage failure, including when evaluated
-after another argument has requested storage. `fact_argument_order` in
-`NativeKernelFactOrder.v` applies this result to a further group of calls.
-If an argument is invalid in every state, no order can return a complete
-list of values. Otherwise the interpreter and every permutation satisfy
-the same argument contract. A normal return supplies the same values at
-the same positions. A storage exception leaves the caller's store intact.
-This proof ends before parameter initialization and permits different
-allocation outcomes in different orders.
+`fact_argument_order` covers the arguments of calls using the arithmetic
+fact tables' two `var` helpers. An invalid name prevents every order from
+returning a complete list of values. `NativeKernelVariableClock.v` proves
+that each helper on a fitting integer index uses two local cells and
+returns the encoded variable without requesting storage. `timed_evaluation`
+adds the costs in evaluation order and places the values in their
+syntactic slots, including repeated arguments. The callee starts with
+the same store, counter and parameters in every order.
+
+`completed_returns` in `NativeKernelCompletedOrder.v` combines these
+calls with the groups in `stable_returns`. For a caller with live cells
+below its counter, each argument permutation reproduces a normal return
+of the entire call in the total execution semantics. The interpreter
+keeps its parameter initialization order. `completed_partition` accounts
+for every occurrence in the inventory.
 
 The buffer relation in `NativeKernelFrameBufferSteps.v` pairs a concrete
 allocation and its live elements with a checker vector and a capacity bound.
