@@ -37,8 +37,7 @@ verified void set_tag(Plain& plain, unsigned value)
 }
 
 verified void marked_whole(Marked& marked)
-    ensures (marked.tag == 5u && marked.range.lo == old(marked.range.lo) &&
-             marked.range.hi == old(marked.range.hi))
+    ensures (marked.tag == 5u && marked.range.lo == old(marked.range.lo) && marked.range.hi == old(marked.range.hi))
 {
     set_tag(marked, 5u);
 }

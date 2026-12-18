@@ -19,8 +19,7 @@ verified unsigned clamped(auto at)
     expects (Limit != 0u)
     ensures (result < Limit);
 
-template <unsigned Bound>
-unsigned clamped(auto at) {
+template <unsigned Bound> unsigned clamped(auto at) {
     return at < Bound ? at : Bound - 1u;
 }
 
@@ -42,16 +41,14 @@ bool Tally::holds(auto expected, unsigned slack) const {
     return count == expected || slack == 0u;
 }
 
-template <typename T>
-struct Cell {
+template <typename T> struct Cell {
     T value;
 
     verified bool below(const auto& limit) const
         ensures (result == (value < limit));
 };
 
-template <typename U>
-bool Cell<U>::below(const auto& limit) const {
+template <typename U> bool Cell<U>::below(const auto& limit) const {
     return value < limit;
 }
 

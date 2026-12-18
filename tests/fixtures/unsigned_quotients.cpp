@@ -64,8 +64,8 @@ law natural_divisors(@N x, @N d)
 int main() {
     constexpr unsigned top = std::numeric_limits<unsigned>::max();
     return bounded(top, 1) == top && halved(top, 2) == top / 2 && !product_overflows(top, 7) &&
-                   !scaled_overflows(top / 3, 3) && reconstruct(top, 7) == top &&
-                   signed_reconstruct(-17, 3) == -17 && signed_reconstruct(17, -3) == 17 &&
+                   !scaled_overflows(top / 3, 3) && reconstruct(top, 7) == top && signed_reconstruct(-17, 3) == -17 &&
+                   signed_reconstruct(17, -3) == 17 &&
                    signed_reconstruct(std::numeric_limits<int>::min(), 1) == std::numeric_limits<int>::min()
                ? 0
                : 1;

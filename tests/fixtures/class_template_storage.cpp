@@ -3,8 +3,7 @@
 // object does: value-initialized, each starts at zero, because the template
 // declares no constructor of its own.
 
-template <class T>
-struct Cell {
+template <class T> struct Cell {
     T value;
     T spare;
 };
@@ -15,14 +14,14 @@ struct Tray {
 };
 
 verified unsigned fresh_value()
-    ensures(result == 0u)
+    ensures (result == 0u)
 {
     Tray tray{};
     return tray.cell.value;
 }
 
 verified unsigned fresh_spare()
-    ensures(result == 5u)
+    ensures (result == 5u)
 {
     Tray tray{};
     tray.cell.spare = 5u;

@@ -31,8 +31,7 @@ template <unsigned Width>
 verified unsigned sweep(unsigned row, unsigned column)
     expects (row <= 1000u && column <= Width && Width <= 1000u)
     ensures (result == 0u)
-    decreases (row,
-               Width - column)
+    decreases (row, Width - column)
 {
     if (column < Width) {
         return sweep<Width>(row, column + 1u);

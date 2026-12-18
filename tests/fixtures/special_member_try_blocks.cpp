@@ -26,8 +26,7 @@ struct Meter {
     unsigned reading;
 
     verified explicit Meter(unsigned value)
-        ensures (lock.held == 0u && reading == value && value <= 10u)
-    try : lock{0u}, reading(checked(value)) {
+        ensures (lock.held == 0u && reading == value && value <= 10u) try : lock{0u}, reading(checked(value)) {
     } catch (int) {
         throw value;
     }
@@ -38,8 +37,7 @@ struct Gauge {
     unsigned level;
 
     verified explicit Gauge(unsigned value)
-        ensures (lock.held == 0u && level == value && value <= 10u)
-    try : lock{1u}, level(0u) {
+        ensures (lock.held == 0u && level == value && value <= 10u) try : lock{1u}, level(0u) {
         lock.held = 0u;
         level = checked(value);
     } catch (...) {
@@ -51,8 +49,7 @@ struct Session {
     unsigned used;
 
     verified ~Session()
-        expects (lock.held <= 1u)
-    try {
+        expects (lock.held <= 1u) try {
         lock.held = 0u;
         used = checked(used);
     } catch (...) {

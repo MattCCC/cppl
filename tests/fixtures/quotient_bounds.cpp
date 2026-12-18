@@ -296,8 +296,7 @@ int main() {
         quotient_and_one(INT64_MAX_VALUE, 2) != INT64_MAX_VALUE / 2 + 1 || quotient_and_one(-7, 2) != -2)
         return 16;
     if (part_of_share(INT64_MIN_VALUE, 3, 3) != INT64_MIN_VALUE / 3 * 3 || part_of_share(100, 7, 0) != 0 ||
-        part_of_negative_share(INT64_MIN_VALUE, -2, -2) != INT64_MIN_VALUE ||
-        part_of_negative_share(100, -7, -3) != 42)
+        part_of_negative_share(INT64_MIN_VALUE, -2, -2) != INT64_MIN_VALUE || part_of_negative_share(100, -7, -3) != 42)
         return 17;
     if (shared_among_more(100, 3, 7) != 14 || owed_among_more(-100, 3, 7) != -14 ||
         shared_among_more(INT64_MAX_VALUE, 1, 1) != INT64_MAX_VALUE)

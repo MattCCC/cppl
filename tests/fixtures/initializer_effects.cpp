@@ -11,9 +11,8 @@ struct Range {
 
     verified Range(unsigned from, unsigned length)
         expects (from <= 100u && length <= 100u)
-        ensures (low == from && high == from + length)
-        : low(from), high(from + length)
-    {}
+        ensures (low == from && high == from + length) : low(from),
+          high(from + length) {}
 
     verified unsigned width() const
         expects (low <= high)
@@ -43,9 +42,9 @@ struct Counter {
 
     verified explicit Counter(unsigned value)
         expects (value <= 50u)
-        ensures (before == value && after == value + 2u && last == value + 5u)
-        : before(value++), after(++value), last((value += 3u, value))
-    {}
+        ensures (before == value && after == value + 2u && last == value + 5u) : before(value++),
+          after(++value),
+          last((value += 3u, value)) {}
 };
 
 // A member already initialized may be written by the initializer of a later one.
@@ -55,9 +54,8 @@ struct Renumbered {
 
     verified explicit Renumbered(unsigned value)
         expects (value <= 50u)
-        ensures (first == value + 1u && second == value)
-        : first(value), second(first++)
-    {}
+        ensures (first == value + 1u && second == value) : first(value),
+          second(first++) {}
 };
 
 struct Measured {
@@ -66,9 +64,8 @@ struct Measured {
 
     verified explicit Measured(unsigned from)
         expects (from <= 50u)
-        ensures (width == 2u && gap == 4u)
-        : width(Range(from, 2u).width()), gap(distance({from, from + 4u}))
-    {}
+        ensures (width == 2u && gap == 4u) : width(Range(from, 2u).width()),
+          gap(distance({from, from + 4u})) {}
 };
 
 struct Table {
@@ -83,9 +80,8 @@ struct Picked {
 
     verified Picked(const Table& table, std::size_t at)
         expects (at < 3u)
-        ensures (cell == again)
-        : cell(table.cells[at]), again(table.cells[at])
-    {}
+        ensures (cell == again) : cell(table.cells[at]),
+          again(table.cells[at]) {}
 };
 
 int main() {

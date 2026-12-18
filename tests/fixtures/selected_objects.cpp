@@ -19,10 +19,7 @@ struct Meter {
 
     verified explicit Meter(unsigned start)
         expects (start < 100u)
-        ensures (value == start + 1u)
-        : value(start + 1u)
-    {
-    }
+        ensures (value == start + 1u) : value(start + 1u) {}
 };
 
 verified Span made(unsigned low)

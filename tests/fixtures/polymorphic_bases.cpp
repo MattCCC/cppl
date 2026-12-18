@@ -34,7 +34,8 @@ struct Square : Shape {
 
     verified Square(unsigned named, unsigned across)
         expects (named < 100u && across < 100u)
-        ensures (tag == named && width == across) : Shape(named), width(across) {}
+        ensures (tag == named && width == across) : Shape(named),
+          width(across) {}
 
     verified unsigned sides() const override
         ensures (result == 4u)
@@ -75,9 +76,7 @@ struct Dial {
 
     verified explicit Dial(unsigned start)
         expects (start < 100u)
-        ensures (at == start + 3u)
-        : at(start)
-    {
+        ensures (at == start + 3u) : at(start) {
         at = at + step();
     }
 };
@@ -103,9 +102,7 @@ struct Meter {
 
     verified explicit Meter(unsigned value)
         expects (value < 100u)
-        ensures (reading == value + 2u)
-        : reading(value)
-    {
+        ensures (reading == value + 2u) : reading(value) {
         reading = adjusted();
     }
 
@@ -123,7 +120,8 @@ struct Fine : Meter {
 
     verified explicit Fine(unsigned value)
         expects (value < 100u)
-        ensures (reading == value + 2u && held == 0u) : Meter(value), held(0u) {}
+        ensures (reading == value + 2u && held == 0u) : Meter(value),
+          held(0u) {}
 
     verified unsigned scale() const noexcept override
         ensures (result == 2u)

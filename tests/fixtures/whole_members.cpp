@@ -28,9 +28,8 @@ struct Span {
 
     verified Span(unsigned from, unsigned length)
         expects (from <= 100u && length <= 100u)
-        ensures (low == from && high == from + length) : low(from), high(from + length)
-    {
-    }
+        ensures (low == from && high == from + length) : low(from),
+          high(from + length) {}
 };
 
 struct Row {

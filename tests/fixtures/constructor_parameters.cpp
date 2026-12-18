@@ -29,8 +29,7 @@ struct Span {
     Pair high;
 
     verified explicit Span(Pair both)
-        ensures (low.first == both.first && low.second == both.second && high.first == both.first) : low(both),
-          high(low) {}
+        ensures (low.first == both.first && low.second == both.second && high.first == both.first) : low(both), high(low) {}
 
     verified Span(const Pair& from, unsigned width)
         expects (from.first <= 1000u && width <= 1000u)
@@ -43,8 +42,7 @@ struct Mirror {
     Pair turned;
 
     verified explicit Mirror(const Pair& given)
-        ensures (kept.first == given.first && turned.first == given.second) : kept(given),
-          turned(swapped(kept)) {}
+        ensures (kept.first == given.first && turned.first == given.second) : kept(given), turned(swapped(kept)) {}
 };
 
 struct Larger {

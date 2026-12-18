@@ -12,21 +12,23 @@ struct Interval {
 };
 
 struct Mark {
-	union {
+    union {
         int held;
         unsigned raw;
     };
-    struct {   struct { int inner; } nested;   } outer[2];
+    struct {
+        struct {
+            int inner;
+        } nested;
+    } outer[2];
     int count;
 };
 
-int counted(Interval interval)
-{
+int counted(Interval interval) {
     return interval.count;
 }
 
-int marked(const Mark& mark)
-{
+int marked(const Mark& mark) {
     return mark.count;
 }
 

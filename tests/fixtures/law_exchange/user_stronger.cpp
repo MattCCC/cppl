@@ -5,4 +5,4 @@ inline pure unsigned scaled_oblong(unsigned k, unsigned m) {
 }
 
 law constant_from_steps(unsigned k, unsigned n, unsigned other)
-    proves (scaled_oblong(k, n) == scaled_oblong(k, other * other));
+    proves (scaled_oblong(k, n) == scaled_oblong(k, other* other));
