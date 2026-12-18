@@ -17,7 +17,8 @@ for standard in c++17 c++20 c++23; do
     "$run/program"
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/runtime.cpp" -o "$run/erased"
     "$run/erased"
-    for twin in refinement_index_wrong_static refinement_index_static_receiver refinement_index_initializer_family; do
+    for twin in refinement_index_wrong_static refinement_index_static_receiver refinement_index_initializer_family \
+        refinement_index_initializer_effect; do
         status=0
         "$CPPL" "-std=$standard" --cppl-trust-report "$FIXTURES/negative/$twin.cpp" \
             -o "$run/$twin" > "$run/$twin.log" 2>&1 || status=$?
@@ -30,6 +31,8 @@ for standard in c++17 c++20 c++23; do
                 grep -F 'does not satisfy its contract' "$run/$twin.log" ;;
             refinement_index_static_receiver)
                 grep -Ei 'refinement|index|does not satisfy its contract' "$run/$twin.log" ;;
+            refinement_index_initializer_effect)
+                grep -F 'default member initializer is not a constant' "$run/$twin.log" ;;
             refinement_index_initializer_family)
                 grep -Ei 'not shown to satisfy refinement type|does not satisfy its contract' "$run/$twin.log" ;;
         esac

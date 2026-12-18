@@ -747,6 +747,16 @@ template <class Operand> std::optional<Index> operation(CXCursor cursor, Integer
     };
     if (kind == CXCursor_ParenExpr || kind == CXCursor_UnexposedExpr || kind == CXCursor_CXXStaticCastExpr ||
         kind == CXCursor_CStyleCastExpr || kind == CXCursor_CXXFunctionalCastExpr) {
+        // In Slot<N>{value} Clang visits the type's template arguments as
+        // expressions too. The trailing list is the complete operand of a
+        // braced scalar cast. Evaluate that list, including its conversion.
+        if (kind == CXCursor_CXXFunctionalCastExpr && !children.empty() &&
+            clang_getCursorKind(children.back()) == CXCursor_InitListExpr &&
+            clang_equalTypes(clang_getCanonicalType(clang_getCursorType(children.back())),
+                             clang_getCanonicalType(clang_getCursorType(cursor)))) {
+            const auto value = value_of(children.back());
+            return value ? convert(result, *value) : std::nullopt;
+        }
         // A cast can contain a TypeRef as well as an expression. Read exactly
         // one expression operand and refuse all other shapes.
         std::optional<std::size_t> operand;
