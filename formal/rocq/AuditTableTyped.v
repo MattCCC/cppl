@@ -1,0 +1,34 @@
+From CppL Require NativeKernelOrderedTableTyped.
+Print Assumptions NativeKernelOrderedTableTyped.key_compares.
+Print Assumptions NativeKernelOrderedTableTyped.recover_member.
+Print Assumptions NativeKernelOrderedTableTyped.typed_lt_keys.
+Print Assumptions NativeKernelOrderedTableTyped.native_member.
+Print Assumptions NativeKernelOrderedTableTyped.tree_order_steady.
+Print Assumptions NativeKernelOrderedTableTyped.equivalent_keys.
+Print Assumptions NativeKernelOrderedTableTyped.typed_strict_weak.
+
+From CppL Require NativeKernelOrderedTablePosition.
+Print Assumptions NativeKernelOrderedTablePosition.builder_comparison.
+Print Assumptions NativeKernelOrderedTablePosition.comparison_result.
+Print Assumptions NativeKernelOrderedTablePosition.typed_position.
+
+From CppL Require NativeKernelOrderedTableFind.
+Print Assumptions NativeKernelOrderedTableFind.member_lookup.
+Print Assumptions NativeKernelOrderedTableFind.search_number.
+Print Assumptions NativeKernelOrderedTableFind.typed_find.
+
+From CppL Require NativeKernelOrderedTableRank.
+Print Assumptions NativeKernelOrderedTableRank.encoded_rows.
+Print Assumptions NativeKernelOrderedTableRank.locate_keys.
+Print Assumptions NativeKernelOrderedTableRank.builder_rank.
+
+From CppL Require NativeKernelOrderedTableMember.
+Print Assumptions NativeKernelOrderedTableMember.matches_member.
+
+From CppL Require NativeKernelOrderedTableBuilder.
+Print Assumptions NativeKernelOrderedTableBuilder.builder_lookups_at.
+
+From CppL Require NativeKernelOrderedTableTypedCases.
+Print Assumptions NativeKernelOrderedTableTypedCases.signedness_changes_position.
+Print Assumptions NativeKernelOrderedTableTypedCases.one_variable.
+Print Assumptions NativeKernelOrderedTableTypedCases.stale_variable_map.
