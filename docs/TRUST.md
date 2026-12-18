@@ -242,23 +242,26 @@ goal. Traversing an implication premise or dropping a different guard could
 admit false theorems. `tests/kernel/induction_test.cpp` exercises both refusals.
 The producer's choice of binder carries no authority.
 
-The correspondence for CXXTYPE-008 includes the frontend's identification
-of domain names and the driver's preprocessing overlay. A macro that changes
-`@Z` to `@N` could make a false Law about negative integers pass. Clang reads
-the domain name behind a preprocessing number, and the driver removes the
-marker from the preprocessed text, including stringized copies. Files entered
-by Clang can require a second pass with protected headers. The driver
-intersects Clang's dependency rule with source files entered during
-directive processing. It repeats expansion with the protected headers even
-when an unprotected call-like spelling first caused a macro arity error.
-Only the selected expansion supplies the verification input. The checker sees
-only the resulting domain. No kernel rule or assumption changes. Regressions
-include `negative_integer_domains` and `e2e_integer_domains`, with mutations
-`domain-protect-name` and `domain-protect-includes`.
-The driver refuses a domain spelling that reaches verification without
-protection, for example one assembled by a macro. This check in
-`domain_preprocessing.cpp` cannot recover a token that preprocessing
-removed entirely.
+CXXTYPE-008 depends on the frontend recognizing domain tokens and the
+driver protecting them before Clang expands macros. Expanding `Z` in
+`@Z` can inject a comma into a macro argument and select a different
+proposition. The expansion can discard the entire token. Inspecting
+the final text alone would miss the change.
+
+The driver shields domain names with a preprocessing number. It checks
+entered headers against Clang's dependency list and repeats discovery
+when a protected conditional can select a different header. Only the
+final expansion supplies the verification input. The driver restores
+protected names, including stringized copies, and refuses unprotected
+domains that survive expansion. A named input stream is captured once
+so every pass reads the same bytes. The driver also checks macro options
+forwarded to Clang and refuses domain definitions hidden in a configuration
+file. The kernel sees the resulting domain and cannot check
+these preprocessing decisions. No kernel rule or assumption changes.
+The integer domain suites cover these decisions with the mutations
+`domain-protect-name`, `domain-protect-includes`, `domain-discarded-argument`,
+`domain-conditional-argument`, `domain-no-preprocessing`, `domain-marker-required`,
+`domain-config`, `domain-define-option` and `domain-splice`.
 
 TCB-CORE-001 and TCB-CORE-004 now include keyed observations on the nominal
 `cppl:math:lookup` domain. The checker requires the exact two-type signature
@@ -2713,7 +2716,9 @@ The source string does not authenticate a file. Replay checks the evidence
 against the receiving claim and preserves its assumptions.
 Whole-suite observation is a differential test, not a new verification
 judgment. It accounts for every obligation reaching `automation::verify` and
-records the actual direct written, induction and composed-contract judgments.
+records the direct written, induction, imported Law and composed-contract
+judgments. For an imported Law, admission checks the implication from
+the local premises. Verification records the claim and its premises separately.
 Absence of a candidate supplies no mathematical judgment. Speculative search
 is not an additional published claim. A private wire observation of a claim
 outside the canonical format's limits is not an M6 artifact.

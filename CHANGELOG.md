@@ -22,13 +22,17 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
-- Member templates and members of class templates are checked at- Construction now accounts for implicit calls, effects in member
+- Domain tokens keep their spelling across macros, including a macro
+  that consumes a token while choosing another argument (CXXTYPE-008).
+- A braced scalar initializer such as `Slot<8u>{3u}` uses the value in
+  braces. A refined member still owes its own declared bound.
+- Construction now accounts for implicit calls, effects in member
   initializers and unwinding before function-try-block handlers.
 - Range loops can bind or copy records and arrays. Member writes through
   references and pointers must reestablish the enclosing refinement.
 - Proof search can use nested bit bounds. The library models include
   floating classification, magnitude and ordered selection.
-
+- Member templates and members of class templates are checked at
   instantiation. Verified functions support abbreviated parameters, and
   non-template definitions can use deduced return types.
 - Called lambdas can use loops and switches, pass and return objects,

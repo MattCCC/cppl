@@ -749,7 +749,12 @@ proposition is parenthesized where necessary so `->` is not confused with formal
 implication.
 
 The mathematical domain names are `@N`, `@Z`, `@Seq<T>`, `@Set<T>` and
-`@Map<K, V>`. They are proof-only and do not rename C++ machine integers:
+`@Map<K, V>`. They are proof-only. Write the `@` and the name together.
+A macro named `N` can expand in ordinary code without changing `@N` in
+a Law. When defining a macro for a domain, write the whole token in its
+replacement list, as in `#define COUNT_TYPE @N`.
+
+These Laws use each mathematical type directly.
 
 ```cpp
 law mathematical_identity(@Z x)

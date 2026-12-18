@@ -2885,8 +2885,11 @@ other `@` spelling and a program's `$Z`, `$N`, `$Seq`, `$Set`, `$Map` or `$math`
 refused, and both domains erase completely (`e2e_integer_domains`,
 `negative_integer_domains`, a refused twin, `kernel_integer_domain_test`). The
 kernel represents integers of magnitude at most `2^127 - 1` and rejects a proof
-that needs more (CXXTYPE-014). A macro named `Z`, `N`, `Seq`, `Set` or `Map` does not change a
-domain spelling written in the program or a header it includes (CXXTYPE-008).
+that needs more (CXXTYPE-014). The integer domain suites cover protection
+of all five domain names in ordinary files and included headers (CXXTYPE-008),
+including a macro that consumes the entire token. They also cover line
+splicing, a pipe, command-line definitions and a configuration file that
+tries to define a domain outside the source overlay.
 
 The mathematical collections `@Seq<T>`, `@Set<T>` and `@Map<K, V>` are `IMPLEMENTED`
 for the observations and equality in RFC 0036 and `SPEC.md` CXXTYPE-005, CXXTYPE-006,
