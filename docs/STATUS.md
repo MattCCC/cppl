@@ -4035,7 +4035,7 @@ for them yet.
 | Runtime-equivalence tests        | `PARTIAL`     |
 | ABI-equivalence tests            | `PARTIAL`     |
 | Formal erasure correctness proof | `NOT STARTED` |
-| Erased shared headers            | `PROTOTYPE`   |
+| Erased shared headers            | `IMPLEMENTED` |
 
 Erasure currently removes law and trusted-law declarations, proofs, contracts,
 loop invariants and measures, ghost declarations whole, the `verified`, `pure`
@@ -4161,11 +4161,15 @@ standard or of another configuration of the header's macros. Objective-C and
 Objective-C++ readings are recognized in the Objective-C++ dialect, so a
 contract right after an `@end` is erased. `tests/negative/erased_headers.sh` runs each refusal and each refused
 command; `unit_header_erasure_test` holds the checks to hand-written readings.
-`PROTOTYPE` because erasure takes one configuration: C++L in a branch no mode
-reads under it is refused rather than erased, so a header writing C++L in both
-arms of one `#if` cannot be erased; and binding generators are covered only
-through Clang's acceptance, since they read headers through Clang, and are not
-run.
+Erasure uses one configuration (TU-008). If no language reads a branch
+containing C++L, the command refuses the header. Each reading gets the unit
+validator's token checks. An inner clause word supplied by a macro is refused
+even if the first and last tokens are written directly. The scanner joins
+continued directives, recognizes `%:` and checks replacement lists and line
+directives after splicing. The native test generates C declarations from
+Clang's AST of the emitted header and uses them alone to compile, link and
+run a client of both scalar and typedef-based functions (TU-007). Third-party
+binding generators have no separate compatibility guarantee.
 
 C++L's intended mature pipeline is:
 

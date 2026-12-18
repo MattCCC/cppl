@@ -1,5 +1,6 @@
 #include "cppl/erasure/erase.hpp"
 
+#include "boundaries.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/syntax.hpp"
@@ -112,7 +113,9 @@ class Boundary {
     std::span<const frontend::Token> remaining_;
 };
 
-bool checked_boundaries(const frontend::TokenStream& stream, const frontend::Syntax& syntax) {
+} // namespace
+
+bool detail::checked_boundaries(const frontend::TokenStream& stream, const frontend::Syntax& syntax) {
     const auto modifier = [&](source::ByteSpan span, std::string_view spelling) {
         return Boundary(stream, span.offset).word(span, spelling);
     };
@@ -182,6 +185,8 @@ bool checked_boundaries(const frontend::TokenStream& stream, const frontend::Syn
     }
     return true;
 }
+
+namespace {
 
 // The proof-only spans as disjoint intervals in source order, so the walk below
 // decides whether a byte was erased without searching every span for it.
@@ -321,7 +326,7 @@ Erased erase(const frontend::TokenStream& stream, const frontend::Syntax& syntax
                             }) ||
         std::ranges::any_of(syntax.path_splits,
                             [&](const auto& item) { return invalid(item.span) || item.span.length == 0; });
-    if (malformed || !checked_boundaries(stream, syntax)) {
+    if (malformed || !detail::checked_boundaries(stream, syntax)) {
         diagnostics::Diagnostic diagnostic;
         diagnostic.severity = diagnostics::Severity::Error;
         diagnostic.category = diagnostics::Category::Internal;

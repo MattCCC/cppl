@@ -154,6 +154,10 @@ class TokenStream {
 // SPEC: CXXTYPE-008. The same recognizer is used on either side of preprocessing.
 [[nodiscard]] bool domain_name(std::string_view name);
 
+// A directive the lexer recorded in written source, after its # or %:
+// and with continued physical lines joined before scanning its tokens.
+[[nodiscard]] std::string directive_body(std::string_view directive);
+
 // Physical offsets in source, including macro replacement lists. Clang
 // decides whether trigraphs take effect before backslash-newline splicing.
 [[nodiscard]] std::vector<std::size_t> domain_offsets(std::string_view text, bool trigraphs = false);

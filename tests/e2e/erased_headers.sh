@@ -292,6 +292,26 @@ callers() {
         fail "the Objective-C++ caller of the erased header ($standard) is refused"
     }
 
+    # SPEC: TU-007. Generate the caller's C declarations from Clang's AST
+    # of the erased header, including the typedef from its include. Compile
+    # this consumer in isolation so no original declaration can rescue it.
+    "$CLANG" -x c "-std=$(c_standard "$standard")" -Xclang -ast-print -Xclang -ast-dump-filter=half \
+        -fsyntax-only "$erased/half.h" |
+        awk '/^typedef .* half_count;?$|^int half\(|^half_count half_count_of\(/ {
+            sub(/;$/, ""); print $0 ";"; count++
+        } END { exit count != 3 }' > "$base/bindings.c"
+    cat >> "$base/bindings.c" <<'C'
+int main(void) {
+    half_count (*count)(half_count) = &half_count_of;
+    int (*scalar)(int) = &half;
+    return count(9u) == 4u && scalar(10) == 5 ? 0 : 1;
+}
+C
+    "$CLANG" -x c "-std=$(c_standard "$standard")" -Wall -Wextra -Werror -pedantic-errors \
+        -c "$base/bindings.c" -o "$base/bindings.o"
+    "$CLANG" "$base/bindings.o" "$base/half.o" -o "$base/bindings"
+    "$base/bindings" || fail "bindings generated from the erased header ($standard) failed"
+
     # The C++L caller: half.h and the interface, and nothing less.
     "$CPPL" "-std=$standard" "$FIXTURES/consumer.cpp" -o "$base/consumer" \
         "--cppl-import-interface=$base/half.cppli" "$base/half.o" > "$base/consumer.report" \
