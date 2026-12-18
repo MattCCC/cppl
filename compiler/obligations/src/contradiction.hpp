@@ -4,11 +4,13 @@
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/generate.hpp"
 
 #include <cstdint>
 #include <expected>
 #include <span>
 #include <string>
+#include <vector>
 
 // The one checked-contradiction mechanism (SPEC.md CASE-011, CASE-013).
 //
@@ -17,9 +19,9 @@
 // here, so the three claims share one account of what a contradiction is while
 // each caller keeps its own origin, provenance and diagnostics (CASE-016).
 //
-// A contradiction is evidence for `False`: linear arithmetic refuting the named
-// evidence and the premises standing where it is written, with no goal taking
-// part. What it discharges is then closed by the kernel's falsity elimination,
+// A contradiction derives `False` from the named evidence and the premises
+// standing where it is written. The enclosing goal takes no part in this
+// derivation. The kernel's falsity elimination then closes that goal,
 // whatever its shape (FOUNDATIONS.md 26). Every term built here is ordinary
 // kernel evidence, and every certificate in it is rechecked by the kernel
 // against the system the kernel states for itself (CASE-014). Nothing found is
@@ -60,14 +62,13 @@ struct Standing {
 // a context cannot occur and closing it because its goal happened to be
 // provable.
 //
-// A conjunction contributes each conjunct. A premise linear arithmetic cannot
-// state takes no part, and neither does one past the core's limit on facts,
-// which is why the innermost - an omitted case's own discriminator, a runtime
-// path's latest condition - come first: leaving a premise out can only fail to
-// find a contradiction, never make one appear.
+// The first attempt uses the arithmetic leaves of conjunctions, innermost
+// first. If it finds no certificate, the checked search can use the full
+// standing propositions to prove that the named equality implies False.
 [[nodiscard]] std::expected<kernel::ProofTerm, Unestablished> refute(const kernel::Context& context,
                                                                      kernel::ArithmeticFact named,
-                                                                     std::span<const Standing> standing,
-                                                                     std::span<const kernel::Type> locals);
+                                                                     const std::vector<Standing>& standing,
+                                                                     const std::vector<kernel::Type>& locals,
+                                                                     const CaseAutomation* automation);
 
 } // namespace cppl::obligations::detail

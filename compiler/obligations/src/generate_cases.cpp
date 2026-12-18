@@ -801,7 +801,7 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine, const 
         }
         std::expected<kernel::ProofTerm, Unestablished> absurd = detail::refute(
             program.context, kernel::ArithmeticFact{named, kernel::Box<kernel::ProofTerm>{std::move(term)}}, standing,
-            local_types);
+            local_types, &automation);
         if (!absurd.has_value()) {
             refuse(omission ? "omitted " + obligation.subject + " is not shown to be impossible"
                             : "runtime path '" + obligation.subject + "' is not shown to be unreachable",

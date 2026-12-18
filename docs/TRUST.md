@@ -597,11 +597,10 @@ optimization of proof terms
 
 **[TCB-PRODUCER-003]** If an automation engine is trusted directly, it becomes part of the appropriate TCB and that direct trust MUST appear in the trust report.
 
-The arithmetic refutation search (`compiler/refutation`) is such a producer. It
-serves automation and the written `contradiction` alike, and it only proposes
-certificates: the kernel states the constraint system itself and checks every
-one, and a search that finds nothing, or runs out of budget, leaves the claim
-unproven. Before it combines every pair of rows, the search substitutes each
+The arithmetic refutation search (`compiler/refutation`) proposes certificates
+for automation and written contradictions. The kernel states the constraint
+system and checks every certificate. A failed or exhausted search supplies
+no evidence. Before it combines every pair of rows, the search substitutes each
 equality the system states for one of its unknowns, and it combines every pair
 only where a substitution would leave the core's integers or the rows outgrow
 its bound. That changes which certificates it finds, never what the kernel
@@ -611,6 +610,15 @@ Where its search refutes nothing, it searches again pinning first each wrap of
 a comparison the rows leave a single integer, which changes the order of its
 cases and, likewise, never what the kernel accepts (`unit_refutation_test`,
 `e2e_settled_refutation`).
+
+For a written contradiction the compiler first attempts a direct linear
+refutation. When that yields no certificate, the untrusted producer may
+propose a proof that the named equality implies `False` under the original
+binders and premises. This keeps disjunctions intact. The kernel checks the
+closed proof before instantiation and checks the application to the named
+evidence in the resulting proof. Neither query receives the enclosing goal.
+Failure of both attempts leaves the claim unproven (`unit_contradiction_test`,
+`e2e_contradiction`, `negative_contradictions`).
 
 It also rounds a row whose unknowns' coefficients share a factor its constant
 does not (`integer_rounding.cpp`), and proposes each rounding as an
@@ -1327,14 +1335,12 @@ Structural proof features can be logically sound while still depending on a repr
 **[TCB-DECOMP-006]** A product decomposition MUST be obtained from the resolved type rather than from whatever declaration cursors the C++ authority happens to expose, and MUST account for every part of the object, base subobjects included. A route that reports no members for an instantiated class template, or no base for a derived one, does not report an empty object: it reports nothing, and a decomposition built from it would identify values that differ in the part left out (`TCB-DECOMP-002`).
 
 A case omission, `omit label by contradiction evidence;` (`SPEC.md` `CASE-004`,
-`CASE-011`), adds nothing to this TCB. Its claim is discharged by ordinary kernel
-evidence: the named evidence and the premises standing in the case, including the
-discriminator the provider supplies, are refuted into `False` by linear
-arithmetic whose certificate the kernel checks, and the claim is recorded and
-checked as an obligation of its own. The kernel rules involved are linear
-arithmetic and, where a goal is closed from the contradiction, falsity
-elimination (§5.1); neither is specific to cases. Axioms: 0. Assumptions: 0.
-The certificate search is an untrusted producer (§6). What an
+`CASE-011`), adds nothing to this TCB. The named evidence and the standing
+premises, including the case discriminator, must yield `False` by the checked
+refutation above (§6). This also applies to the residual discriminator the
+engine derives. The kernel checks the omission as a separate obligation.
+Falsity elimination (§5.1) then closes the enclosing goal. This uses existing
+kernel rules and adds no axiom or assumption. What an
 omission rests on is what an arm rests on: that the provider's discriminator for
 the omitted case is the right one (TCB-DECOMP-002). A discriminator that stated
 the wrong condition could make a possible state look contradictory, exactly as

@@ -24,6 +24,7 @@
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/elaboration/elaborate.hpp"
 #include "cppl/kernel/check.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
@@ -81,15 +82,15 @@ v::Expr implies(v::Expr premise, v::Expr conclusion) {
     return implication;
 }
 
-v::Proof omitting() {
+v::Proof omitting(v::Expr premise = equals(subject(), literal(1))) {
     v::Proof result;
     result.name = "omitting";
     result.parameters = {{"s", representation()}};
-    result.proposition = implies(equals(subject(), literal(1)), equals(subject(), subject()));
+    result.proposition = implies(premise, equals(subject(), subject()));
     const v::ProofStep refl{v::ReflexivityStep{}, {}};
     const v::ProofStep discharge{v::ContradictionStep{v::Reference{v::HypothesisRef{0}, "is_a"}, {}}, {}};
     v::CasesStep split{subject(), {{0U, "E::a", false, {refl}, {}}, {std::nullopt, "unnamed", true, {discharge}, {}}}};
-    result.steps = {{v::AssumeStep{"is_a", equals(subject(), literal(1))}, {}}, {std::move(split), {}}};
+    result.steps = {{v::AssumeStep{"is_a", std::move(premise)}, {}}, {std::move(split), {}}};
     return result;
 }
 
@@ -246,6 +247,32 @@ CPPL_TEST(the_kernel_alone_decides_whether_an_omission_holds) {
     // The evidence does not stand for any other claim, including the proof's
     // own goal.
     CPPL_CHECK(!k::check(program.context, program.proofs[0].goal, original, {}).has_value());
+}
+
+// SPEC: CASE-013, CASE-014, CASE-015
+CPPL_TEST(a_producer_cannot_close_a_reachable_omission_by_proving_the_enclosing_goal) {
+    // The named fact is reflexive. The unnamed state is reachable even
+    // though reflexivity would suffice for the enclosing proof's goal.
+    cppl::elaboration::Result elaborated;
+    elaborated.module.proofs.push_back(omitting(equals(subject(), subject())));
+    cppl::diagnostics::Engine engine;
+    bool asked = false;
+    const auto producer = [&](const k::Context&, const k::Proposition& claim) {
+        asked = true;
+        const auto* body = &claim;
+        while (const auto* binder = std::get_if<k::Forall>(&body->node)) {
+            body = &*binder->body;
+        }
+        while (const auto* implication = std::get_if<k::Implies>(&body->node)) {
+            body = &*implication->conclusion;
+        }
+        CPPL_CHECK(std::holds_alternative<k::Falsity>(body->node));
+        return k::ProofTerm::reflexivity();
+    };
+    const auto program = o::generate(elaborated.module, elaborated, engine, {}, producer);
+    CPPL_CHECK(asked);
+    CPPL_CHECK(engine.has_errors());
+    CPPL_CHECK(omission_in(program) == nullptr);
 }
 
 // SPEC: CASE-012, CASE-015, CASE-016, VERIFIED-023

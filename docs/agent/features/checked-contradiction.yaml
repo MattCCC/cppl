@@ -13,8 +13,9 @@ summary: >
   `cases` as `omit label by contradiction evidence;`, and the same statement in a
   verified body claiming a runtime path cannot occur. The named evidence and the
   premises standing where it is written, an omitted case's own discriminator
-  included, are refuted into `False` before the goal is considered, by ordinary
-  kernel-checked linear arithmetic, and the goal is then closed from `False` by
+  included, are refuted into `False` before the goal is considered. The kernel
+  checks either a linear certificate or a proof using the full premises and
+  implication elimination. The goal is then closed from `False` by
   falsity elimination, whatever its shape. An omission and a runtime claim are
   each an obligation of their own, under distinct origins; a claim ends its path
   and erases to an empty statement.
@@ -92,6 +93,7 @@ implementation:
   obligations:
     - compiler/obligations/src/contradiction.hpp
     - compiler/obligations/src/contradiction.cpp
+    - compiler/obligations/src/generate_detail.hpp
     - compiler/obligations/src/generate_cases.cpp
     - compiler/obligations/src/contracts_conditions.cpp
     - compiler/obligations/include/cppl/obligations/obligation.hpp
@@ -130,6 +132,7 @@ tests:
   positive:
     - tests/fixtures/omitted_case.cpp
     - tests/fixtures/contradiction.cpp
+    - tests/fixtures/contradiction_alternatives.cpp
     - tests/fixtures/contextual_omission_words.cpp
     - tests/fixtures/impossible_path.cpp
     - tests/fixtures/contradiction_as_a_cpp_name.cpp
@@ -144,6 +147,7 @@ tests:
     - tests/fixtures/negative/omission_absent.cpp
     - tests/fixtures/negative/omission_and_arm.cpp
     - tests/fixtures/negative/contradiction_satisfiable.cpp
+    - tests/fixtures/negative/contradiction_alternatives.cpp
     - tests/fixtures/negative/contradiction_not_an_equality.cpp
     - tests/fixtures/negative/contradiction_structured_goal_satisfiable.cpp
     - tests/fixtures/negative/impossible_path_reachable.cpp
@@ -179,6 +183,8 @@ required_test_categories:
   - residual case omitted by its discriminator
   - omission under a quantifier the cases statement introduces
   - corrupted omission evidence
+  - a standing disjunction with every alternative excluded or one still reachable
+  - a modular equality that excludes a path only for an odd factor
   - a goal equating structured values, closed and refused as a matched pair
   - falsity elimination over evidence that does not establish False
   - one contradiction under two origins

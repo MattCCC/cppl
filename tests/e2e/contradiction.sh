@@ -49,4 +49,28 @@ if grep -qE '(^|[^_[:alnum:]])contradiction +[A-Za-z_]|proves \(|(^|[^_[:alnum:]
     exit 1
 fi
 
+# SPEC: CASE-013, CASE-014, CASE-016, VERIFIED-045, ERASE-016
+# Both alternatives must be checked, including the unnamed case. The two
+# runtime returns after the contradiction must survive erasure.
+for standard in c++17 c++20 c++23; do
+    "$CPPL" "-std=$standard" "$FIXTURES/contradiction_alternatives.cpp" -o "$run/alternatives" \
+        --cppl-trust-report "--cppl-emit-projection=$run/alternatives.cpp" > "$report"
+    grep -Eq '^Laws proven: +2$' "$report"
+    grep -Eq '^Function contracts proven: +2$' "$report"
+    grep -Eq '^Omitted cases proven: +2$' "$report"
+    grep -Eq '^Impossible paths proven: +2$' "$report"
+    grep -Eq '^Unresolved obligations: +0$' "$report"
+    grep -Eq '^Laws trusted: +0$' "$report"
+    grep -Eq '^Trusted external axioms: +0$' "$report"
+    grep -Eq '^Trusted solvers: +0$' "$report"
+    if grep -qE 'contradiction +[[:alpha:]]|omit Phase|cases p|reflexive\(' "$run/alternatives.cpp"; then
+        echo 'an impossible path or omission left proof syntax in the projection' >&2
+        exit 1
+    fi
+    test "$(grep -cF 'return 42u;' "$run/alternatives.cpp")" -eq 2
+    "$run/alternatives"
+    "$4" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/alternatives.cpp" -o "$run/erased"
+    "$run/erased"
+done
+
 echo 'contradiction discharges a goal from a false premise and erases completely'

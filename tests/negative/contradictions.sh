@@ -90,4 +90,12 @@ refuse contradiction_not_an_equality "'quantified_evidence' does not establish a
 # included, so only the premise being satisfiable refuses this.
 refuse contradiction_structured_goal_satisfiable "'possible' does not state a contradiction"
 
+# SPEC: CASE-013, CASE-015, VERIFIED-045
+# One reachable alternative suffices to refute the claim. An even factor
+# admits distinct operands with the same modular product.
+refuse contradiction_alternatives "'reflexive' does not state a contradiction"
+grep -qF "omitted case 'Phase::ready' is not shown to be impossible" "$run/contradiction_alternatives.log"
+grep -qF "runtime path 'from_choice path 1' is not shown to be unreachable" "$run/contradiction_alternatives.log"
+grep -qF "runtime path 'from_product path 1' is not shown to be unreachable" "$run/contradiction_alternatives.log"
+
 echo 'contradictions and case omissions are refused unless the context genuinely cannot occur'

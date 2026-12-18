@@ -641,21 +641,24 @@ enters the type. Refined parameters supply their predicate to the body and refin
 results are proven on every return. The boundary is stated under
 [Refinement status](#refinement-status).
 
-`contradiction e;` is `PROTOTYPE`: a proof statement that closes the goal from
-evidence that the context where it is written cannot occur (`GRAMMAR.md` 5.6,
-`SPEC.md` `CASE-011`, `CASE-013`). The named evidence and every premise standing
-there are first refuted into `False` by linear arithmetic, which the goal takes
-no part in, and only then is the goal closed from that by falsity elimination,
-so a goal that merely follows from the premises establishes nothing. The kernel
-checks the certificate against constraints it states itself. Certificates are
-found by the same bounded refutation search automation uses
-(`compiler/refutation`), which is untrusted: when it finds nothing, the claim is
-unproven, never an impossibility (`CASE-015`). The goal may have any shape,
-an equality of structured values such as two records included, because falsity
-elimination looks only at the evidence for `False`. Automation closes a goal
-from contradictory premises the same way, so a path whose premises cannot hold
-is proven whatever its goal equates. No axiom or trusted mechanism is added.
-`formal/rocq/Derived.v` states the composition as a derived rule: the checker's
+`contradiction e;` is `IMPLEMENTED` (`GRAMMAR.md` 5.6, CASE-011, CASE-013).
+The compiler instantiates the named evidence and checks its premises.
+It first seeks a linear certificate refuting the established equality
+together with the arithmetic facts in scope. If that search finds none,
+it asks for a proof that the equality implies `False` under the original
+premises. This lets the proof use both branches of a disjunction. The
+kernel checks the closed proof and its application to the named evidence.
+Neither search sees the enclosing goal. Only a derivation of `False`
+allows falsity elimination to close that goal, including an equality of
+two records. A failed search leaves the claim unproven (CASE-015).
+
+`e2e_contradiction` and `negative_contradictions` exercise a statement, an
+omitted enum state and a runtime branch under alternatives. They also
+distinguish odd and even multipliers in a modular equality.
+`unit_contradiction_test` checks that an invalid proof from automation
+cannot discharge a reachable omission even when the goal is reflexive.
+
+`formal/rocq/Derived.v` states the direct linear case as a derived rule. The checker's
 verdict on it does not depend on the goal, and what it is accepted for is that
 the context cannot occur (`chk_contradiction`, `contradiction_goal_free`,
 `contradiction_sound`; `KERNEL.md` 17). Three rows of
@@ -663,7 +666,7 @@ the context cannot occur (`chk_contradiction`, `contradiction_goal_free`,
 the C++ kernel, and a mutation that drops the named evidence from the refuted
 facts is caught (`contradiction-names-its-evidence`).
 
-Omitting a case is `PROTOTYPE`: `omit label by contradiction e;` inside a
+Omitting a case is `IMPLEMENTED`. Writing `omit label by contradiction e;` inside a
 `cases` statement accounts for a case without an arm (`GRAMMAR.md` 5.7,
 `SPEC.md` `CASE-004`) and is the only way a case goes uncovered. An absent arm
 with no omission stays non-exhaustive, and the engine never searches the
@@ -676,7 +679,7 @@ stated apart from the proof it is written in, and evidence the kernel checks
 against that goal. The trust report counts them as `Omitted cases proven`, apart
 from the laws they occur in.
 
-Claiming a runtime path impossible is `PROTOTYPE`: `contradiction e;` written as
+Claiming a runtime path impossible is `IMPLEMENTED`. A `contradiction e;` written as
 a statement of a verified body claims that no execution reaches it (`GRAMMAR.md`
 5.6, `SPEC.md` `VERIFIED-023`, `VERIFIED-045`). The claim is checked where it
 stands: the named proof, instantiated at arguments read at the versions current
@@ -908,10 +911,10 @@ The project should not claim broad language implementation before the proof sema
 | `expects` clauses on laws     | `PROTOTYPE`   |
 | `assume`                      | `PROTOTYPE`   |
 | `rewrite`                     | `PROTOTYPE`   |
-| `contradiction`               | `PROTOTYPE`   |
+| `contradiction`               | `IMPLEMENTED` |
 | multi-statement proof bodies  | `PROTOTYPE`   |
 | proof `let`                   | `IMPLEMENTED` |
-| proof case analysis `cases`   | `PROTOTYPE`   |
+| proof case analysis `cases`   | `IMPLEMENTED` |
 | case splits in verified code  | `IMPLEMENTED` |
 | proposition types             | `PROTOTYPE`   |
 | explicit `Eq<T>` propositions | `PROTOTYPE`   |
@@ -927,8 +930,8 @@ The project should not claim broad language implementation before the proof sema
 | refinement types              | `PROTOTYPE`   |
 | algebraic data types          | `NOT PLANNED` |
 | runtime pattern matching      | `NOT PLANNED` |
-| impossible-state elimination  | `PROTOTYPE`   |
-| impossible runtime paths      | `PROTOTYPE`   |
+| impossible-state elimination  | `IMPLEMENTED` |
+| impossible runtime paths      | `IMPLEMENTED` |
 | definitional equality         | `PROTOTYPE`   |
 | propositional equality        | `PROTOTYPE`   |
 | normalization                 | `PROTOTYPE`   |
@@ -2826,7 +2829,7 @@ RFC 0005).
 | Cross-provider nested decomposition         | `IMPLEMENTED` |
 | Case splits on a runtime path               | `IMPLEMENTED` |
 | Case facts invalidated with their version   | `IMPLEMENTED` |
-| Impossible cases (`omit ... by ...`)        | `PROTOTYPE`   |
+| Impossible cases (`omit ... by ...`)        | `IMPLEMENTED` |
 | `induction` with explicit arms / short form | `IMPLEMENTED` |
 | Machine-integer induction principles        | `IMPLEMENTED` |
 | Pointer-structure induction (premised)      | `SPECIFIED`   |
@@ -4128,7 +4131,7 @@ status).
 | Simplification                   | `SPECIFIED`   |
 | Rewriting                        | `PROTOTYPE`   |
 | Arithmetic automation            | `IMPLEMENTED` |
-| Contradiction solving            | `PROTOTYPE`   |
+| Contradiction solving            | `IMPLEMENTED` |
 | Induction tactic                 | `SPECIFIED`   |
 | cvc5 integration                 | `NOT STARTED` |
 | Z3 integration                   | `NOT STARTED` |
@@ -4148,6 +4151,13 @@ maximum. It splits the divisor into intervals and uses quotient
 reconstruction and product order to exclude the reversed strict inequality.
 The search is bounded. An exhausted budget leaves the obligation unresolved
 unless another checked proof succeeds. No external solver is trusted.
+
+Contradiction solving uses the same checked arithmetic and logical
+evidence. The search for a written contradiction is always about
+`False` under the current premises. An omitted case contributes its
+discriminator and a runtime claim contributes the facts of its path.
+Automation cannot replace the named evidence or discharge either claim
+by proving the surrounding goal (CASE-012 to CASE-016, VERIFIED-045).
 
 The elimination substitutes each equality a system states for one of its
 unknowns before it combines every row that bounds an unknown from above with
