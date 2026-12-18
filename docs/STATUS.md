@@ -5182,26 +5182,19 @@ candidate of 1.2.0 exists yet. This table says where the work stands.
 Recorded on the development tree, not on a release candidate, so no box of the roadmap
 is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal image.
 
-### Native proof checkpoint
+### Native kernel verification results
 
-Between `63ae4988` and `1e5e633c` the statement inventory grew from 3790
-to 5895 audited theorems. The four open endpoints now have proofs. A new
-obligation exhibits a length failure, bringing the register from 19 of 23
-to 24 of 24. The audit checks 771 definitions of the specification.
 The source and semantics checks and `verify_native_obligations.sh --complete`
-passed on the native tree of `1e5e633c`. `Print Assumptions` reported
-`Closed under the global context` for refinement, termination, soundness
-and consistency of the captured checker in the interpreter.
-The gate still lists 13 trusted dependencies. The [M7 record](#native-kernel-refinement-m7)
-distinguishes these results from the remaining correspondence work.
+passed on the native tree of `9fa3886b` with 5945 audited theorems, 24 of
+24 registered obligations and 771 specification definitions.
+`Print Assumptions` reported `Closed under the global context` for
+refinement, termination, soundness and consistency of the captured checker
+in the interpreter. The [M7 record](#native-kernel-refinement-m7) lists
+the remaining connections to native execution.
 
-On the native tree of `9fa3886b`, the same three checks passed with
-5945 audited theorems, 24 of 24 registered obligations and the same 771
-specification definitions. All four endpoint assumption reports remained
-closed. The native kernel regressions ran under ASan and UBSan. The host
+The native kernel regressions ran under ASan and UBSan. The host
 comparison covered 2,157,408 states. The Rocq comparison covered 79,976
-states and 192 rule verdicts. The 50 additional theorems cover buffer
-histories, rollback and entry into the checker. All 35 obligation audit
+states and 192 rule verdicts. All 35 obligation audit
 cases gave their expected results. The semantics checks detected the four
 selected mutations `frame-read-past-end`, `frame-keeps-removed`,
 `allocation-never-fails` and `copy-without-allocation`. The 13 external
