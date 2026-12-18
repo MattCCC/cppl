@@ -739,8 +739,7 @@ inline StatementResult execute(CXCursor statement, Bindings& bindings, Budget& b
 // What a conversion, an operator or a selection computes exactly from its
 // operands, each of which `value_of` gives, where C++ defines it.
 // An operand C++ does not evaluate is never asked for.
-template <class Operand>
-std::optional<Index> operation(CXCursor cursor, Integer result, const Operand& value_of) {
+template <class Operand> std::optional<Index> operation(CXCursor cursor, Integer result, const Operand& value_of) {
     const auto kind = clang_getCursorKind(cursor);
     const auto children = bridge::children_of(cursor);
     const auto read = [&](std::size_t i) {

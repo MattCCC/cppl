@@ -259,8 +259,7 @@ std::optional<CXCursor> accessed_object(CXCursor access) {
     // An access the program does not write, as a conversion's, has no place and
     // no template arguments written either.
     const bool specialized =
-        placed(name) &&
-        clang_Cursor_isNull(clang_getSpecializedCursorTemplate(clang_getCursorReferenced(access))) == 0;
+        placed(name) && clang_Cursor_isNull(clang_getSpecializedCursorTemplate(clang_getCursorReferenced(access))) == 0;
     CXCursor object = clang_getNullCursor();
     for (const CXCursor child : children_of(access)) {
         // A qualifier, `Base::` in `b.Base::f()`, names the member, which Clang

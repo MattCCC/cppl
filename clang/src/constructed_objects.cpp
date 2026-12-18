@@ -239,8 +239,7 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
 std::optional<std::size_t> made_member(CXCursor cursor, const Locals& locals) {
     std::vector<PlaceStep> path;
     cursor = strip_parens(cursor);
-    for (unsigned depth = 0; depth < kMaxPlaceDepth && clang_getCursorKind(cursor) == CXCursor_MemberRefExpr;
-         ++depth) {
+    for (unsigned depth = 0; depth < kMaxPlaceDepth && clang_getCursorKind(cursor) == CXCursor_MemberRefExpr; ++depth) {
         const CXCursor field = clang_getCursorReferenced(cursor);
         const std::vector<CXCursor> children = children_of(cursor);
         if (clang_getCursorKind(field) != CXCursor_FieldDecl || children.size() != 1 ||

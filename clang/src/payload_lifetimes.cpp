@@ -34,8 +34,7 @@ using bridge::strip_parens;
 namespace {
 
 bool returns_reference(CXCursor call) {
-    const CXTypeKind returned =
-        clang_getCanonicalType(clang_getCursorResultType(clang_getCursorReferenced(call))).kind;
+    const CXTypeKind returned = clang_getCanonicalType(clang_getCursorResultType(clang_getCursorReferenced(call))).kind;
     return returned == CXType_LValueReference || returned == CXType_RValueReference;
 }
 

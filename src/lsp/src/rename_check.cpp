@@ -176,7 +176,9 @@ void collect(const std::vector<frontend::ProofStatement>& statements, std::vecto
 // Whether `names` holds one the rename rewrites beside another that already is
 // `name`.
 bool mixed(const std::vector<ProofName>& names, const std::set<std::size_t>& rewritten, std::string_view name) {
-    const auto renamed = [&](const ProofName& each) { return rewritten.contains(each.offset); };
+    const auto renamed = [&](const ProofName& each) {
+        return rewritten.contains(each.offset);
+    };
     return std::ranges::any_of(names, renamed) &&
            std::ranges::any_of(names, [&](const ProofName& each) { return each.name == name && !renamed(each); });
 }

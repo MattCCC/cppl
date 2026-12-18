@@ -40,8 +40,8 @@ Expr assembled(const Locals& locals, const BodyLowering::ObjectLevel& level,
                const std::vector<PlaceStep>& path, CXCursor at) {
     const std::string spelled = take(clang_getCursorSpelling(level.declaration));
     if (!aggregates::structural(type) || path.size() >= kMaxPlaceDepth) {
-        return unsupported_expression(
-            at, "what '" + spelled + "' designates has type '" + type.spelling + "', which is not followed by members");
+        return unsupported_expression(at, "what '" + spelled + "' designates has type '" + type.spelling +
+                                              "', which is not followed by members");
     }
     const bool array = type.representation.kind != source::RepresentationKind::Record;
     Aggregate value;
@@ -129,11 +129,10 @@ bool BodyLowering::form_refined_pointee(const ResolvedAccess& access, const std:
     if (!object || !object->has_value()) {
         return true;
     }
-    const std::string designated = "'" + take(clang_getCursorSpelling(access.declaration)) +
-                                   "' designates an object of type '" +
-                                   take(clang_getTypeSpelling(clang_getPointeeType(
-                                       clang_getCursorType(access.declaration)))) +
-                                   "', which states a refinement of a whole object";
+    const std::string designated =
+        "'" + take(clang_getCursorSpelling(access.declaration)) + "' designates an object of type '" +
+        take(clang_getTypeSpelling(clang_getPointeeType(clang_getCursorType(access.declaration)))) +
+        "', which states a refinement of a whole object";
     const Type* level = &**object;
     std::size_t into = access.indexes_region ? 1 : 0;
     for (; into < access.path.size() && level->refinements.empty(); ++into) {
@@ -162,8 +161,9 @@ bool BodyLowering::form_refined_pointee(const ResolvedAccess& access, const std:
         return false;
     }
     if (!reach_pointee(access, Capability::Kind::Readable, terms)) {
-        rejection = designated + "; a write of part of it owes that of all it leaves, the members not written "
-                                 "included: " +
+        rejection = designated +
+                    "; a write of part of it owes that of all it leaves, the members not written "
+                    "included: " +
                     rejection;
         return false;
     }

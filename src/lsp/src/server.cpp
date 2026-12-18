@@ -482,9 +482,8 @@ std::expected<WorkspaceEdit, std::string> Server::text_document_rename(const Tex
         edit.changes.insert_or_assign(file.uri, std::move(edits));
     }
     std::vector<OpenBuffer> open;
-    documents_.for_each([&open](const Document& buffer) {
-        open.push_back(OpenBuffer{buffer.uri(), buffer.path(), &buffer.text()});
-    });
+    documents_.for_each(
+        [&open](const Document& buffer) { open.push_back(OpenBuffer{buffer.uri(), buffer.path(), &buffer.text()}); });
     if (std::optional<std::string> why = changes_names(rewritten, open, driver_, new_name)) {
         return std::unexpected(std::move(*why));
     }

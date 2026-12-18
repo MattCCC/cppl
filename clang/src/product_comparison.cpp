@@ -374,11 +374,11 @@ bool overloads(CXType type, std::string_view name) {
                             // enumeration its specialization declares anew.
                             const CXType parameter = object_type(
                                 clang_getCursorType(clang_Cursor_getArgument(cursor, static_cast<unsigned>(index))));
-                            state.found = state.found || clang_equalTypes(parameter, state.type) != 0 ||
-                                          parameter.kind == CXType_Unexposed ||
-                                          (parameter.kind == state.type.kind &&
-                                           take(clang_getCursorSpelling(clang_getTypeDeclaration(parameter))) ==
-                                               state.spelled);
+                            state.found =
+                                state.found || clang_equalTypes(parameter, state.type) != 0 ||
+                                parameter.kind == CXType_Unexposed ||
+                                (parameter.kind == state.type.kind &&
+                                 take(clang_getCursorSpelling(clang_getTypeDeclaration(parameter))) == state.spelled);
                         }
                     }
                     break;

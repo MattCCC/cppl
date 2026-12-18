@@ -60,8 +60,9 @@ std::optional<std::string> named_refusal(CXCursor named, std::optional<CXCursor>
     const CXType type = clang_getCursorType(named);
     if (clang_getCursorKind(named) != CXCursor_VarDecl || clang_Cursor_hasVarDeclGlobalStorage(named) == 0 ||
         clang_isConstQualifiedType(type) == 0 || clang_isVolatileQualifiedType(type) != 0) {
-        return "reads " + name + ", which is not a constant of static storage, so C++ does not check that it is a "
-                                 "constant expression";
+        return "reads " + name +
+               ", which is not a constant of static storage, so C++ does not check that it is a "
+               "constant expression";
     }
     if (!initialized_before(named)) {
         return "reads " + name + ", which is not initialized before it, so it is not a constant expression";
@@ -72,8 +73,9 @@ std::optional<std::string> named_refusal(CXCursor named, std::optional<CXCursor>
     }
     const CXTypeKind kind = clang_getCanonicalType(type).kind;
     if ((kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {
-        return "reads " + name + ", which is neither an integer nor declared 'constexpr', so it is not a constant "
-                                 "expression";
+        return "reads " + name +
+               ", which is neither an integer nor declared 'constexpr', so it is not a constant "
+               "expression";
     }
     if (!initializer_is_checked(named)) {
         expanded = clang_Cursor_getVarDeclInitializer(declaration);
@@ -206,8 +208,7 @@ bool initialized_before(CXCursor named) {
     return initialized(named) || initialized(clang_getCanonicalCursor(named));
 }
 
-Expr computed_constant(CXCursor read, CXCursor variable, const Type& type, const Signature& signature,
-                       unsigned depth) {
+Expr computed_constant(CXCursor read, CXCursor variable, const Type& type, const Signature& signature, unsigned depth) {
     const std::string name = "'" + take(clang_getCursorSpelling(variable)) + "'";
     const std::optional<CXCursor> shown = shown_initializer(variable);
     if (!shown) {
@@ -231,8 +232,8 @@ Expr computed_constant(CXCursor read, CXCursor variable, const Type& type, const
     std::optional<Expr> held = scalar_conversion(std::move(value), type, read);
     if (!held) {
         return unsupported_expression(read, name + " is a constant of type '" + type.spelling +
-                                                   "' whose initializer is a value of type '" + given +
-                                                   "', a conversion that is not modeled");
+                                                "' whose initializer is a value of type '" + given +
+                                                "', a conversion that is not modeled");
     }
     held->type = type;
     return std::move(*held);

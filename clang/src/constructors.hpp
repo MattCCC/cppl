@@ -114,7 +114,7 @@ struct ConstructedPart {
 struct ConstructionPlan {
     std::vector<ConstructionStep> steps;
     std::vector<ConstructedPart> parts; // in the order C++ constructs them
-    std::vector<bool> initialized; // by receiver leaf
+    std::vector<bool> initialized;      // by receiver leaf
     std::optional<CXCursor> delegation;
 };
 

@@ -678,7 +678,7 @@ std::vector<OperandRange> operand_ranges(Refuter& refuter, std::span<const kerne
         }
     }
     const auto system = kernel::arithmetic_system(refuter.context(), premises, kernel::Proposition::falsity(),
-                                                   kernel::CoreLimits{}, binders);
+                                                  kernel::CoreLimits{}, binders);
     if (!system) {
         return {};
     }

@@ -99,8 +99,8 @@ bool runs_no_program_code(CXType type, const std::vector<Selection::Refinement>*
             return CXVisit_Continue;
         },
         &bases);
-    return std::ranges::all_of(
-        bases, [&](CXType base) { return runs_no_program_code(base, refinements, made, depth + 1); });
+    return std::ranges::all_of(bases,
+                               [&](CXType base) { return runs_no_program_code(base, refinements, made, depth + 1); });
 }
 
 // Whether `operand` makes an object of type `type` from nothing, `T()` and
@@ -147,8 +147,7 @@ std::vector<CXCursor> expressions_of(CXCursor cursor) {
     return found;
 }
 
-std::optional<UnstatedObject> unstated_object(CXCursor operand,
-                                              const std::vector<Selection::Refinement>* refinements) {
+std::optional<UnstatedObject> unstated_object(CXCursor operand, const std::vector<Selection::Refinement>* refinements) {
     const CXType type = clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(operand)));
     Made made;
     UnstatedObject object;

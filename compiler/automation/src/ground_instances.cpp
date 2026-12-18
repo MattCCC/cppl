@@ -80,8 +80,8 @@ std::optional<GroundInstance> Prover::instance_of(const k::Proposition& proposit
                 return std::nullopt;
             }
             k::Proposition body = k::instantiate(*universal->body, arguments[used]);
-            instance.evidence = k::ProofTerm::forall_elimination(instance.proposition, std::move(instance.evidence),
-                                                                 arguments[used]);
+            instance.evidence =
+                k::ProofTerm::forall_elimination(instance.proposition, std::move(instance.evidence), arguments[used]);
             instance.proposition = std::move(body);
             ++used;
             continue;
@@ -126,9 +126,8 @@ std::vector<GroundInstance> Prover::ground_instances(const k::Proposition& goal)
     }
     const auto offer = [&](std::optional<GroundInstance> instance) {
         if (instance && !by_assumption(instance->proposition) &&
-            std::ranges::none_of(instances, [&](const GroundInstance& known) {
-                return known.proposition == instance->proposition;
-            })) {
+            std::ranges::none_of(
+                instances, [&](const GroundInstance& known) { return known.proposition == instance->proposition; })) {
             instances.push_back(std::move(*instance));
         }
     };
@@ -201,15 +200,9 @@ std::optional<k::ProofTerm> Prover::by_ground_instances(const k::Proposition& go
         // What is left may need cases, on a selection or a boolean operator.
         ++instanced_goals_;
         const auto rounds = std::exchange(instance_rounds_, kMaxInstanceRounds);
-        const auto budget = std::tuple{splits_,
-                                       selection_splits_,
-                                       implied_premises_,
-                                       witness_attempts_,
-                                       quantified_attempts_,
-                                       existential_attempts_,
-                                       product_splits_,
-                                       operand_branches_,
-                                       substitution_nodes_left_,
+        const auto budget = std::tuple{splits_,           selection_splits_,    implied_premises_,
+                                       witness_attempts_, quantified_attempts_, existential_attempts_,
+                                       product_splits_,   operand_branches_,    substitution_nodes_left_,
                                        boolean_budget_};
         auto searched = prove(goal);
         instance_rounds_ = rounds;

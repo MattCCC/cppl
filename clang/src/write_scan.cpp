@@ -374,8 +374,9 @@ static std::unordered_set<unsigned> scan_escapes(CXCursor body, bool for_aliasin
                 // is walked as usual.
                 const CXCursor base = strip_parens(children[0]);
                 if (!names_array(base) ||
-                    (for_aliasing && clang_getArrayElementType(clang_getCanonicalType(clang_getCursorType(base))).kind ==
-                                         CXType_ConstantArray)) {
+                    (for_aliasing &&
+                     clang_getArrayElementType(clang_getCanonicalType(clang_getCursorType(base))).kind ==
+                         CXType_ConstantArray)) {
                     self(self, children[0]);
                 }
                 self(self, children[1]);

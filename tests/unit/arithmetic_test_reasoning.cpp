@@ -30,8 +30,8 @@ CPPL_TEST(guarded_induction_below_conjunction_keeps_separate_hypotheses) {
     const auto step = [&](std::uint32_t channel) {
         return closed(z, 1, {natural, at(channel, var(0))}, at(channel, add(z, var(0), lit(z, 1))));
     };
-    const auto both = k::Proposition::conjunction(closed(z, 1, {natural}, at(2, var(0))),
-                                                  closed(z, 1, {natural}, at(1, var(0))));
+    const auto both =
+        k::Proposition::conjunction(closed(z, 1, {natural}, at(2, var(0))), closed(z, 1, {natural}, at(1, var(0))));
     const auto left = at(1, lit(z, 0));
     const auto right = at(0, lit(z, 0));
     CPPL_CHECK(proven(quantify({lookup, lookup}, imply_all({left, right, step(2), step(1)}, both))));
@@ -78,7 +78,8 @@ CPPL_TEST(rounded_integer_upper_bound_has_the_rounded_endpoint) {
     const auto rounded = k::Term::float_primitive(k::FloatOp::FOfInt, floating, {var(0)});
     const auto endpoint = k::Term::float_literal(format, 0x4b800000U);
     const auto at_most = k::Proposition::equality(
-        type(k::kBoolean), k::Term::float_primitive(k::FloatOp::FLe, floating, {rounded, endpoint}), lit(k::kBoolean, 1));
+        type(k::kBoolean), k::Term::float_primitive(k::FloatOp::FLe, floating, {rounded, endpoint}),
+        lit(k::kBoolean, 1));
     const auto up_to = [&](int bound) {
         return closed(kI32, 1, {holds(k::PrimOp::LessEqual, kI32, var(0), lit(kI32, bound))}, at_most);
     };
