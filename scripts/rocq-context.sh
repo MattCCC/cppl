@@ -4,6 +4,7 @@ set -euo pipefail
 mode=$1
 shift
 src=formal/rocq
+build=${CPPL_COQ_BUILD_DIR:-build/formal}
 scanner=scripts/rocq-declarations.awk
 module_file() {
     [[ $1 =~ ^[A-Za-z][A-Za-z0-9_]*$ && -f $src/$1.v ]] || {
@@ -12,6 +13,11 @@ module_file() {
     }
 }
 case $mode in
+    deps|users|impact)
+        [[ $# == 1 ]] || exit 2
+        module_file "$1"
+        awk -v target="$1" -v view="$mode" -v build="$build" \
+            -f scripts/rocq-dependencies.awk "$src"/*.v ;;
     module)
         [[ $# == 1 ]] || exit 2
         module_file "$1"
@@ -33,5 +39,5 @@ case $mode in
         { git diff --name-only --no-renames HEAD -- "$src/*.v"
           git ls-files --others --exclude-standard -- "$src/*.v"
         } | sort -u ;;
-    *) echo 'Expected module, theorem, proof or changed' >&2; exit 2 ;;
+    *) echo 'Expected module, theorem, proof, deps, users, impact or changed' >&2; exit 2 ;;
 esac
