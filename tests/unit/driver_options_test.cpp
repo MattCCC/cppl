@@ -106,6 +106,16 @@ CPPL_TEST(the_standard_is_never_read_from_a_value) {
     CPPL_CHECK_EQ(options.standard, std::string("c++20"));
 }
 
+// SPEC: TUBOUND-005. The mode recorded in an interface follows the last
+// standard option, including the two-argument spelling.
+CPPL_TEST(the_separate_standard_overrides_an_earlier_language_mode) {
+    using cppl::driver::selected_standard;
+    CPPL_CHECK_EQ(selected_standard({"-std=c++17", "--std", "c++20", "main.cpp"}), std::string("c++20"));
+    CPPL_CHECK_EQ(selected_standard({"--std", "c++20", "--std=c++23"}), std::string("c++23"));
+    CPPL_CHECK_EQ(selected_standard({"-std=c++17", "-Xanalyzer", "--std", "main.cpp"}), std::string("c++17"));
+    CPPL_CHECK(selected_standard({"--std"}).empty());
+}
+
 // Evidence is what the kernel accepted for one unit (TRUST.md "Independent
 // rechecking"), so it is written for a command that compiles exactly one.
 CPPL_TEST(evidence_is_written_for_exactly_one_unit) {

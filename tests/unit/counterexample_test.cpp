@@ -434,6 +434,28 @@ CPPL_TEST(a_nested_quantifier_over_an_object_is_decided_through_its_parts) {
     }
 }
 
+// CEX-001. A quantified key may agree in every observed field with a
+// known object. The known object's table entry then says nothing about
+// the other key, even though the lookup of that exact object is settled.
+CPPL_TEST(a_known_table_entry_does_not_settle_every_object_with_the_same_parts) {
+    const k::Context context;
+    const auto key = k::Type::value("Tag", {k::Type{k::kBoolean}});
+    const auto table = k::Type::value("cppl:math:lookup", {key, k::Type{kI32}});
+    const std::vector<const k::Type*> binders{&table, &key};
+    const a::Literals literals;
+    const a::CounterexampleLimits limits;
+    a::Model model(context, binders, literals, limits);
+    const auto tag_zero = equal(k::kBoolean, k::Term::project(key, 0, var(0)), lit(k::kBoolean, 0));
+    const auto entry = [&](std::uint32_t binder) {
+        return equal(kI32, k::Term::element(table, var(binder), var(0)), lit(kI32, 7));
+    };
+    CPPL_CHECK(model.settle(tag_zero, 2));
+    CPPL_CHECK(model.settle(entry(1), 2));
+    CPPL_CHECK(model.evaluate(entry(1), 2) == a::Truth::True);
+    const auto all = k::Proposition::for_all(key, k::Proposition::implication(tag_zero, entry(2)));
+    CPPL_CHECK(model.evaluate(all, 2) == a::Truth::Unknown);
+}
+
 // An object and a float are keys as integers are: one by its parts, the other by
 // its bits.
 CPPL_TEST(a_key_that_is_an_object_or_a_float_is_told_apart_by_what_it_holds) {
