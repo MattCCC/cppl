@@ -5,6 +5,7 @@
 // it exactly as written. formatter_test.cpp lists the canonical rules under
 // test.
 
+#include "cppl/source/location.hpp"
 #include "cppl/testing/test.hpp"
 #include "formatter_test_support.hpp"
 
@@ -142,6 +143,16 @@ CPPL_TEST(macro_before_a_member_or_a_template_lays_out_as_without_it) {
                                                 "{\n"
                                                 "    return v;\n"
                                                 "}\n");
+}
+
+CPPL_TEST(template_header_range_breaks_before_the_leading_macro_in_one_pass) {
+    // A range gets only one pass. The contract still shares the line when
+    // clang-format sees it, so it cannot supply the break for a multiline body.
+    const std::string header = kExport + "template <typename T>";
+    const std::string declaration = "EXPORT_API verified T id(T x) ensures (result == x) { return x; }\n";
+    const std::string input = header + " " + declaration;
+    const auto formatted = format_ranges_text(input, {source::ByteSpan{header.size(), 1}});
+    CPPL_CHECK(formatted.starts_with(header + "\nEXPORT_API verified T id(T x)"));
 }
 
 CPPL_TEST(on_type_formatting_reaches_a_clause_a_macro_leads) {
