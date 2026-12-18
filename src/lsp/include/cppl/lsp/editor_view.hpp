@@ -47,6 +47,10 @@ class EditorView {
     // empty rather than answered from an older unit.
     bool refresh(const OpenBuffer& document, const std::vector<OpenBuffer>& open, const Options& options);
 
+    [[nodiscard]] bool has_cppl() const {
+        return main_ && !main_->syntax().empty();
+    }
+
     [[nodiscard]] std::vector<Location> navigate(clangbridge::Destination destination, const Position& position) const;
 
     // What the name at `position` denotes, in a form every open document's
@@ -185,6 +189,7 @@ class EditorView {
     bool read_included_headers();
 
     std::string uri_;
+    bool verifiable_ = true;
     std::unique_ptr<ProjectedFile> main_;
     std::map<std::string, std::shared_ptr<const ProjectedFile>> buffers_; // other open buffers, by normal path
     std::map<std::string, std::string> buffer_uris_;

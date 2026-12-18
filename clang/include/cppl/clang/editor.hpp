@@ -262,7 +262,7 @@ class EditorUnit {
         // system headers, as it does when it compiles. It must name the
         // executable by path: Clang finds its own headers relative to it.
         std::string driver;
-        // Compile flags: include paths, defines, `-std=`. Never the input or
+        // Compile flags: input language, include paths, defines, `-std=`. Never the input or
         // an output.
         std::vector<std::string> arguments;
         // The unit is read once and never reparsed or completed in, as an
@@ -270,7 +270,7 @@ class EditorUnit {
         bool once = false;
     };
 
-    // Parses `main` as a C++ translation unit, reading `unsaved` files in place
+    // Parses `main` in the selected language, reading `unsaved` files in place
     // of the disk. An error means Clang could not run at all; a program with
     // errors in it is parsed like any other, with recovery.
     [[nodiscard]] static std::expected<std::unique_ptr<EditorUnit>, std::string> parse(

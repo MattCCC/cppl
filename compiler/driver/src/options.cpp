@@ -643,4 +643,32 @@ Options parse(int argc, const char* const* argv) {
     return options;
 }
 
+// The document as `cppl` reads a unit of its name given the same arguments,
+// by the same options parse (RFC 0032 CLI-001, CLI-024): the language the `-x`
+// before it selects, else `-ObjC` or `-ObjC++`, else its name. A name `cppl`
+// reads as no source of its own, such as a `.c` or `.m` file's, is compiled in
+// the language Clang selects by it, which C++L does not verify; it is returned
+// as such, with no `type`.
+Input buffer_language(const std::string& path, const std::vector<std::string>& arguments) {
+    std::vector<std::string> words{"cppl", describe(Command::Check)};
+    words.insert(words.end(), arguments.begin(), arguments.end());
+    words.push_back(path);
+    std::vector<const char*> argv;
+    argv.reserve(words.size());
+    for (const std::string& word : words) {
+        argv.push_back(word.c_str());
+    }
+    const Options options = parse(static_cast<int>(argv.size()), argv.data());
+    for (auto input = options.inputs.rbegin(); input != options.inputs.rend(); ++input) {
+        if (input->argument_index + 1 == options.arguments.size() && input->path == path) {
+            return *input;
+        }
+    }
+    Input other;
+    other.path = path;
+    other.language = Language::Unsupported;
+    other.type.clear();
+    return other;
+}
+
 } // namespace cppl::driver

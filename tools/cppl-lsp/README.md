@@ -774,7 +774,8 @@ list, each naming the entry it is nested in.
 
 Files no document holds open answer too. The server indexes every file under
 each folder the client opened (`workspaceFolders`, or else `rootUri` or
-`rootPath`): each C++ and C++L source and header (`.cppl`, `.cpp`, `.cc`,
+`rootPath`): each C, Objective-C and Objective-C++ source (`.c`, `.m`, `.mm`, `.M`),
+each C++ and C++L source and header (`.cppl`, `.cpp`, `.C`, `.cp`, `.cc`,
 `.cxx`, `.c++`, `.h`, `.hh`, `.hpp`, `.hxx`, `.h++`, `.ipp`, `.inl`), and each
 file a compilation database at a root (`compile_commands.json` or
 `build/compile_commands.json`) lists, wherever that file lives. The walk passes
@@ -1645,6 +1646,12 @@ does not pass on, such as `-fno-access-control` or `-fno-elide-constructors`,
 may change what the text means, so a document whose entry has one is not
 verified in the editor. `-mllvm` and `-mmlir`, which reach only code generation, are dropped
 with their values.
+
+An unlisted source borrows include paths and macros from a nearby command.
+Its own suffix selects the language. The server drops the borrowed command's
+language override and any standard for the other language family. Headers
+still borrow the command's language selection. Native C and Objective-C
+sources provide Clang symbols and references without C++L verification.
 
 The database belongs to the project, and opening a file must not run the
 project's code. The compiler an entry names is never run: the server always

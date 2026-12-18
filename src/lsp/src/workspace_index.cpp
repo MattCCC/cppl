@@ -2,9 +2,8 @@
 
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/buffer_compile.hpp"
+#include "cppl/driver/options.hpp"
 #include "cppl/elaboration/elaborate.hpp"
-#include "cppl/frontend/syntax.hpp"
-#include "cppl/frontend/token.hpp"
 #include "cppl/lsp/compile_commands.hpp"
 #include "cppl/lsp/editor_view.hpp"
 #include "cppl/lsp/position.hpp"
@@ -54,6 +53,11 @@ constexpr int kDeepest = 32;
 
 bool is_source(const std::filesystem::path& file) {
     std::string extension = file.extension().string();
+    // Case matters here: .C is C++, and .M is Objective-C++.
+    if (extension == ".c" || extension == ".m" || driver::is_source_path(file.string()) ||
+        driver::is_objective_cpp_path(file.string())) {
+        return true;
+    }
     std::ranges::transform(extension, extension.begin(),
                            [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
     static const std::set<std::string, std::less<>> kSources = {".cppl", ".cpp", ".cc",  ".cxx", ".c++", ".h",
@@ -269,12 +273,8 @@ WorkspaceIndex::Entry WorkspaceIndex::read(const std::filesystem::path& file, st
 
     // What the names its proof statements use resolve to, which only the
     // compile says; a file with no C++L uses none.
-    {
-        const frontend::TokenStream stream = frontend::lex(*text, path);
-        diagnostics::Engine unreported;
-        if (frontend::recognize(stream, unreported).empty()) {
-            return entry;
-        }
+    if (!view.has_cppl()) {
+        return entry;
     }
     driver::BufferCompileRequest request;
     request.virtual_path = path;

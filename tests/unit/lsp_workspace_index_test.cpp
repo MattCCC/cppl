@@ -187,6 +187,40 @@ CPPL_TEST(every_source_under_a_root_is_indexed_but_hidden_package_build_and_nest
     CPPL_CHECK(index.symbols("in_", 0).empty());
 }
 
+// RFC 0032 CLI-001, CLI-024. Only the selected language exposes each symbol.
+CPPL_TEST(mixed_workspace_uses_native_languages_and_explicit_overrides) {
+    const cppl::driver::ScratchDirectory scratch;
+    const auto root = scratch.path();
+    const std::string branches = "#if defined(__OBJC__) && defined(__cplusplus)\nint mode_bridge(void);\n"
+                                 "#elif defined(__OBJC__)\nint mode_objc(void);\n"
+                                 "#elif defined(__cplusplus)\nint mode_cpp(void);\n"
+                                 "#else\nint mode_c(void);\n#endif\n";
+    for (const auto* name : {"a.c", "b.m", "c.C", "d.cp", "e.mm", "f.M", "g.cpp", "h.mm", "i.cpp"}) {
+        write(root / name, (std::string(name) == "a.c" ? "#ifdef SHARED\n" + branches + "#endif\n" : branches));
+    }
+    write(root / "compile_commands.json",
+          R"([{"directory":")" + root.string() +
+              R"(","file":"g.cpp","command":"clang++ -std=c++20 -DSHARED -x objective-c++ -c g.cpp"},)"
+              R"({"directory":")" +
+              root.string() +
+              R"(","file":"h.mm","command":"clang++ -x c++ -c h.mm"},)"
+              R"({"directory":")" +
+              root.string() + R"(","file":"i.cpp","command":"clang++ -ObjC -c i.cpp"}])");
+    auto config = options();
+    config.clang_arguments.clear();
+    WorkspaceIndex index({root}, config);
+    CPPL_CHECK(index.wait_until_current(kIndexed));
+    const auto symbols = index.symbols("mode_", 20);
+    CPPL_CHECK_EQ(symbols.size(), std::size_t{9});
+    const std::string found = names(symbols);
+    for (const auto* expected : {"mode_c@a.c", "mode_objc@b.m", "mode_cpp@c.C", "mode_cpp@d.cp", "mode_bridge@e.mm",
+                                 "mode_bridge@f.M", "mode_bridge@g.cpp", "mode_cpp@h.mm", "mode_objc@i.cpp"}) {
+        if (found.find(expected) == std::string::npos) {
+            ::cppl::testing::fail(__FILE__, __LINE__, std::string(expected) + " missing from " + found);
+        }
+    }
+}
+
 CPPL_TEST(each_file_is_indexed_with_its_builds_flags_and_its_declarations_nested) {
     const cppl::driver::ScratchDirectory scratch;
     const std::filesystem::path root = scratch.path() / "project";
