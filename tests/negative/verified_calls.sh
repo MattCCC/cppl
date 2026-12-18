@@ -99,4 +99,51 @@ accept later_argument_twin \
 # strengthenings.
 reject ordering_strengthening 'does not satisfy its contract' \
     'verified unsigned g(unsigned x) expects (x <= 7u) ensures (result < 7u) { return x; }'
+# SPEC: CONTRACTCOMP-005, VERIFIED-015, VERIFIED-025, VERIFIED-028.
+# The two calls pass the same place. Each reads a different version.
+take='verified unsigned take(unsigned& x) ensures (result == old(x) && x == 0u) { unsigned previous = x; x = 0u; return previous; }'
+twice='unsigned x = 7u; unsigned first = take(x); unsigned second = take(x); return first - second;'
+accept separate_results "$take verified unsigned f() ensures (result == 7u) { $twice }"
+reject conflated_results 'does not satisfy its contract' \
+    "$take verified unsigned f() ensures (result == 0u) { $twice }"
+
+# SPEC: VERIFIED-047. Neither a wide index nor a call's required element
+# count may be truncated to the held extent's width.
+accept count_fits 'verified void f(unsigned* p) expects (writable(p, 2u)) { p[1ull] = 0u; }'
+reject truncated_subscript 'bound|index' \
+    'verified void f(unsigned* p) expects (writable(p, 2u)) { p[4294967297ull] = 0u; }'
+reject truncated_capability 'call-site precondition|capability' \
+    'verified void fill(unsigned* p) expects (writable(p, 4294967297ull)) { p[0u] = 0u; }
+    verified void f(unsigned* p) expects (writable(p, 2u)) { fill(p); }'
+
+# SPEC: CONTRACT-003, LOOP-001. A valid measure still belongs last.
+reject late_ensures "'ensures' must precede 'decreases'" \
+    'verified unsigned f(unsigned x) decreases (x) ensures (result == x) { return x; }'
+reject late_expects "'expects' must precede 'decreases'" \
+    'verified void f(unsigned x) decreases (x) expects (x > 0u) {}'
+reject late_invariant "'invariant' must precede 'decreases'" \
+    'verified unsigned f(unsigned n) ensures (result == n) { unsigned i = 0u; while (i < n) decreases(n-i) invariant(i <= n) { ++i; } return i; }'
+
+# SPEC: CONTRACT-001, CONTRACT-002, VERIFIED-011, VERIFIED-014, VERIFIED-020,
+# VERIFIED-024, VERIFIED-028, LOOP-002, LOOP-005, CORRECT-004.
+cap='pure unsigned cap(unsigned x) { if (x <= 10u) return x; return 10u; }'
+summarized="$cap verified unsigned limit(unsigned x) ensures (result == cap(x)) { return cap(x); }"
+reject summary_too_weak 'call-site precondition' \
+    "$summarized verified unsigned below(unsigned x) expects (x < 10u) ensures (result == x) { return x; }
+    verified unsigned f(unsigned x) ensures (result <= 10u) { return below(limit(x)); }"
+reject summary_wrong_arm 'does not satisfy its contract' \
+    "$cap verified unsigned f(unsigned x, unsigned y) ensures (result <= 10u) { if (x == cap(y)) return 0u; return x; }"
+reject summary_stale 'does not satisfy its contract' \
+    "$summarized verified unsigned f(unsigned x) ensures (result <= 10u) { unsigned local = limit(x); if (local == 0u) local = 11u; return local; }"
+reject summary_failed_callee 'not proven|does not satisfy its contract' \
+    "$cap verified unsigned wrong(unsigned x) ensures (result == cap(x)) { return x; }
+    verified unsigned f(unsigned x) ensures (result <= 10u) { return wrong(x); }"
+reject summary_not_preserved 'loop invariant .* is not preserved by an iteration' \
+    "$summarized verified unsigned f(unsigned x, unsigned n) ensures (result <= 10u) {
+    unsigned value = limit(x); unsigned i = 0u;
+    while (i < n) invariant (value == cap(x) && i <= n) { ++i; if (i == n) { value = 11u; continue; } value = limit(x); }
+    return value; }"
+reject summary_partial 'not total|termination|no .decreases.' \
+    "$summarized verified unsigned spin(unsigned x) ensures (result == cap(x)) { while (x == 0u) {} return limit(x); }
+    verified unsigned f(unsigned x) ensures (result <= 10u) decreases (x) { return spin(x); }"
 echo 'unproved preconditions, weak summaries, and cyclic dependencies fail closed'

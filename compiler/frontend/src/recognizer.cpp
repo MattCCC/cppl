@@ -354,12 +354,16 @@ bool is_specification_clause(const Token& token) {
 namespace {
 
 // Why a clause of `kind` may not follow the clauses `seen`, or nothing when it
-// may: each kind is written once, and `expects` precedes the conclusion.
+// may. Each kind is written once, `expects` precedes the conclusion,
+// and a measure is last on both functions and loops (SPEC: CONTRACT-003).
 // `check_clause_sequence` refuses what this names, and `clauses_admitted`
 // offers only what it does not.
 std::optional<std::string> out_of_sequence(ClauseKind kind, const std::vector<ClauseKind>& seen, bool conclusion) {
     if (std::ranges::find(seen, kind) != seen.end()) {
         return "use one '" + describe(kind) + "' clause; combine conjoined predicates with '&&'";
+    }
+    if (std::ranges::contains(seen, ClauseKind::Decreases)) {
+        return "'" + describe(kind) + "' must precede 'decreases'";
     }
     if (kind == ClauseKind::Expects && conclusion) {
         return "'expects' must precede the conclusion clause";
@@ -371,11 +375,13 @@ std::optional<std::string> out_of_sequence(ClauseKind kind, const std::vector<Cl
 
 namespace detail::recognizer {
 
-void check_clause_sequence(const std::vector<Clause>& clauses, diagnostics::Engine& engine) {
+bool check_clause_sequence(const std::vector<Clause>& clauses, diagnostics::Engine& engine) {
     std::vector<ClauseKind> seen;
     bool conclusion = false;
+    bool valid = true;
     for (const auto& clause : clauses) {
         if (std::optional<std::string> message = out_of_sequence(clause.kind, seen, conclusion)) {
+            valid = false;
             diagnostics::Diagnostic diagnostic;
             diagnostic.severity = diagnostics::Severity::Error;
             diagnostic.category = diagnostics::Category::CpplSyntax;
@@ -386,6 +392,7 @@ void check_clause_sequence(const std::vector<Clause>& clauses, diagnostics::Engi
         seen.push_back(clause.kind);
         conclusion = conclusion || clause.kind == ClauseKind::Ensures || clause.kind == ClauseKind::Proves;
     }
+    return valid;
 }
 
 // A span from the first byte of `first` through the last byte of `last`.
@@ -551,7 +558,7 @@ std::optional<source::SourceLocation> draft_only(const Syntax& syntax) {
 std::vector<ClauseKind> clauses_admitted(ClauseOwner owner, const std::vector<Clause>& written, std::size_t at) {
     // What each declaration reads as a clause at all: `try_law` refuses
     // `ensures` and `decreases`, a proof has only its claim, and a verified
-    // function refuses `proves` and does not verify `decreases`.
+    // function refuses `proves` and may end with a measure.
     std::vector<ClauseKind> accepted;
     switch (owner) {
         case ClauseOwner::Law:
@@ -561,7 +568,7 @@ std::vector<ClauseKind> clauses_admitted(ClauseOwner owner, const std::vector<Cl
             accepted = {ClauseKind::Proves};
             break;
         case ClauseOwner::VerifiedFunction:
-            accepted = {ClauseKind::Expects, ClauseKind::Ensures};
+            accepted = {ClauseKind::Expects, ClauseKind::Ensures, ClauseKind::Decreases};
             break;
     }
     // A kind is admitted where the clauses with it written there pass the

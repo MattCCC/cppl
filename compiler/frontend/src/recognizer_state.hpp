@@ -64,7 +64,7 @@ inline void report(diagnostics::Engine& engine, const TokenStream& stream, const
 }
 
 // Defined in recognizer.cpp.
-void check_clause_sequence(const std::vector<Clause>& clauses, diagnostics::Engine& engine);
+bool check_clause_sequence(const std::vector<Clause>& clauses, diagnostics::Engine& engine);
 
 // `law` introduces a Law only when a contract clause follows the parameter
 // list. Up to that point the token sequence is still ordinary C++ (a function
@@ -309,7 +309,7 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
     }
     std::size_t cursor = *scanned;
 
-    check_clause_sequence(verified.clauses, engine);
+    const bool ordered = check_clause_sequence(verified.clauses, engine);
     const auto ensures_count = std::ranges::count_if(
         verified.clauses, [](const Clause& clause) { return clause.kind == ClauseKind::Ensures; });
     if (ensures_count > 1) {
@@ -317,6 +317,9 @@ inline bool try_verified(const TokenStream& stream, std::size_t index, diagnosti
                "verified function '" + declarator_name_text(tokens, *name) + "' has " + std::to_string(ensures_count) +
                    " ensures clauses",
                "a verified function has exactly one ensures clause");
+        return false;
+    }
+    if (!ordered && refuse_unsupported) {
         return false;
     }
     // A pure virtual member function's pure-specifier, `= 0`, stands after

@@ -309,6 +309,14 @@ std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goa
     if (!proof && current != goal) {
         proof = by_boolean_values(current);
     }
+    // SPEC: VERIFIED-014, VERIFIED-020, VERIFIED-025, LOOP-005. A checked
+    // summary, path equality or invariant can expose a conditional value
+    // only after replacing a version by what the premise says it equals.
+    // Prove both arms with the existing case budget before replaying every
+    // equality elimination back to the original goal.
+    if (!proof && !induction_at_ && current != goal) {
+        proof = by_conditional(current);
+    }
     if (!proof)
         return float_cases(goal, floats.cases, float_search(), float_budget_);
     for (auto& step : std::views::reverse(steps)) {

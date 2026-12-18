@@ -279,6 +279,33 @@ CPPL_TEST(a_function_measure_is_a_clause_and_an_empty_component_is_refused) {
     }
 }
 
+// SPEC: CONTRACT-003, CONTRACT-004, LOOP-001, TERMINATION-004
+CPPL_TEST(a_measure_ends_the_clause_sequence) {
+    for (const char* text : {
+             "verified unsigned f(unsigned n) decreases(n) ensures(result == n) { return n; }",
+             "verified void f(unsigned n) decreases (n) expects(n != 0u) {}",
+             "verified unsigned f(unsigned n) ensures (/* no value */) { return n; }",
+         }) {
+        Recognized result;
+        recognize(text, result);
+        CPPL_CHECK(result.engine.has_errors());
+        CPPL_CHECK(result.syntax.verified_functions.empty());
+    }
+    for (const char* loop : {
+             "while(n) decreases(n) invariant(n > 0) { --n; }",
+             "for(;n;--n) decreases(n) invariant(n > 0) {}",
+             "do decreases(n) invariant(n > 0) { --n; } while(n);",
+         }) {
+        Recognized result;
+        std::string text = "verified void f(unsigned n) expects(n > 0) { ";
+        text += loop;
+        text += " }";
+        recognize(text, result);
+        CPPL_CHECK(result.engine.has_errors());
+        CPPL_CHECK(result.syntax.loops.empty());
+    }
+}
+
 CPPL_TEST(a_second_decreases_clause_on_one_loop_is_refused) {
     Recognized result;
     recognize("verified unsigned f(unsigned n) ensures (result == n) { unsigned i = 0u;\n"
