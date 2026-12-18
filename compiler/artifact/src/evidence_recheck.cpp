@@ -1,6 +1,7 @@
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/version.hpp"
 
@@ -45,13 +46,31 @@ Recheck recheck(const EvidenceDocument& document) {
     for (const EvidenceObligation& obligation : document.obligations) {
         RecheckedObligation checked;
         if (!obligation.proof.has_value()) {
-            // An explicit assumption is checked against nothing. It names no
-            // premise of its own; one that did would be claiming a proof.
+            // SPEC: TRUSTED-001, TRUSTED-005. Ask the kernel to check the
+            // closed statement P via the identity P -> P. The acceptance
+            // belongs only to that implication. P remains an assumption.
             if (obligation.premises.empty()) {
-                checked.status = RecheckStatus::Trusted;
+                if (obligation.subject.empty()) {
+                    checked.detail = "an explicit assumption has no name";
+                } else {
+                    const auto identity = kernel::Proposition::implication(obligation.goal, obligation.goal);
+                    const auto proof = kernel::ProofTerm::implication_introduction(
+                        obligation.goal, kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{0}));
+                    if (const auto typed = kernel::check(context, identity, proof, kernel::CoreLimits{}); typed)
+                        checked.status = RecheckStatus::Trusted;
+                    else
+                        checked.detail = "ill-formed explicit assumption: " + typed.error().detail;
+                }
             } else {
                 checked.detail = "an explicit assumption is recorded as resting on premises";
             }
+            result.obligations.push_back(std::move(checked));
+            continue;
+        }
+        // A caller can supply a document directly without reading text.
+        // Bound the fold before constructing any implications.
+        if (obligation.premises.size() >= kMaxEvidenceDepth) {
+            checked.detail = "too many premises for one replay goal";
             result.obligations.push_back(std::move(checked));
             continue;
         }

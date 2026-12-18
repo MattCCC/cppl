@@ -6,6 +6,7 @@
 #include "evidence_names.hpp"
 #include "evidence_reader.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -149,6 +150,7 @@ std::optional<std::string_view> Reader::open_any() {
     }
     ++position_;
     ++depth_;
+    deepest_ = std::max(deepest_, depth_);
     ++forms_;
     return symbol();
 }
@@ -309,7 +311,7 @@ std::optional<kernel::Definition> Reader::definition() {
     return admitted;
 }
 
-std::optional<EvidencePremise> Reader::premise() {
+std::optional<EvidencePremise> Reader::premise(std::size_t implications) {
     if (!open("premise")) {
         return std::nullopt;
     }
@@ -321,8 +323,15 @@ std::optional<EvidencePremise> Reader::premise() {
         fail("a premise has no name");
         return std::nullopt;
     }
+    deepest_ = depth_;
     std::optional<kernel::Proposition> stated = name ? proposition() : std::nullopt;
-    if (!stated || !close()) {
+    if (!stated)
+        return std::nullopt;
+    if (deepest_ - depth_ > kMaxEvidenceDepth - implications) {
+        fail("a premise under its implications exceeds the replay depth");
+        return std::nullopt;
+    }
+    if (!close()) {
         return std::nullopt;
     }
     return EvidencePremise{std::move(*name), std::move(*stated)};
@@ -346,10 +355,28 @@ std::optional<EvidenceObligation> Reader::obligation() {
         return std::nullopt;
     }
     std::optional<std::string> strategy = text();
+    deepest_ = depth_;
     std::optional<kernel::Proposition> goal = strategy ? proposition() : std::nullopt;
-    if (!goal || !open("premises") || !rest(recorded.premises, [this] { return premise(); })) {
+    if (!goal)
         return std::nullopt;
+    // The checked statement is p1 -> ... -> pn -> goal. The wire
+    // nests none of these n implications. Charge the goal for all n
+    // and each premise for its own position before folding the list.
+    const std::size_t remaining = kMaxEvidenceDepth - (deepest_ - depth_);
+    if (!open("premises"))
+        return std::nullopt;
+    while (!at_close()) {
+        if (recorded.premises.size() >= remaining) {
+            fail("the goal under its premises exceeds the replay depth");
+            return std::nullopt;
+        }
+        auto item = premise(recorded.premises.size() + 1);
+        if (!item)
+            return std::nullopt;
+        recorded.premises.push_back(std::move(*item));
     }
+    if (!close())
+        return std::nullopt;
     const std::optional<std::string_view> status = open_any();
     if (!status) {
         return std::nullopt;

@@ -358,6 +358,7 @@ Produced produce(bool assumed) {
             const kernel::Proposition stated = resource::closure(program, input.context, owed);
             artifact::EvidenceObligation obligation;
             obligation.id = "resource-" + std::to_string(produced.document.obligations.size());
+            obligation.subject = "leaves are counted";
             obligation.goal = stated;
             if (!assumed) {
                 obligation.premises.push_back(artifact::EvidencePremise{"leaves are counted", stated});
@@ -473,9 +474,13 @@ CPPL_TEST(EvidenceThatIsAnothersRefusedOrAssumedDischargesNothing) {
             .context == &accepted.context);
     CPPL_CHECK(recheck(owes_nothing).assurance == resource::Assurance::Checked);
 
-    // An explicit assumption is checked against nothing and discharges nothing.
+    // An explicit assumption has a well-formed statement and discharges nothing.
     const Produced assumed = produce(true);
     CPPL_CHECK(assumed.refusal.empty());
+    const auto assumptions = artifact::recheck(assumed.document);
+    CPPL_CHECK(assumptions.passed());
+    CPPL_CHECK(!assumptions.obligations.empty());
+    CPPL_CHECK(assumptions.obligations.front().status == artifact::RecheckStatus::Trusted);
     CPPL_CHECK(refused_by(recheck(assumed), "MEM-020"));
 
     // A proof the kernel refuses discharges nothing either.

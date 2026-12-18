@@ -818,6 +818,13 @@ specification-node-bound	compiler/obligations/src/specification_connectives.cpp	
 connective-selected-definedness	compiler/obligations/src/specification_connectives.cpp	return form(left.truth, *right.required);	static_cast<void>(form); return std::nullopt;	^negative_specification_chains$
 disjunct-stated-right-definedness	compiler/obligations/src/specification_connectives.cpp	kernel::Proposition::disjunction(left.truth, std::move(right.stated)));	kernel::Proposition::disjunction(left.truth, std::move(right.truth)));	^negative_specification_chains$
 recheck-assumption-without-premises	compiler/artifact/src/evidence_recheck.cpp	if (obligation.premises.empty()) {	if (true) {	^unit_evidence_test$
+recheck-assumption-named	compiler/artifact/src/evidence_recheck.cpp	if (obligation.subject.empty()) {	if (false) {	^unit_evidence_test$
+recheck-assumption-typed	compiler/artifact/src/evidence_recheck.cpp	kernel::CoreLimits{}); typed)	kernel::CoreLimits{}); typed || !typed)	^unit_evidence_test$
+recheck-assumption-stays-trusted	compiler/artifact/src/evidence_recheck.cpp	checked.status = RecheckStatus::Trusted;	checked.status = RecheckStatus::Proven;	^unit_evidence_test$
+recheck-bounded-list	compiler/artifact/src/evidence_recheck.cpp	if (obligation.premises.size() >= kMaxEvidenceDepth) {	if (obligation.premises.size() > kMaxEvidenceDepth) {	^unit_evidence_test$
+recheck-bound-goal	compiler/artifact/src/evidence_read.cpp	if (recorded.premises.size() >= remaining) {	if (recorded.premises.size() > remaining) {	^unit_evidence_test$
+recheck-bound-premise	compiler/artifact/src/evidence_read.cpp	kMaxEvidenceDepth - implications) {	kMaxEvidenceDepth - implications + 1) {	^unit_evidence_test$
+recheck-bound-peak	compiler/artifact/src/evidence_read.cpp	deepest_ = std::max(deepest_, depth_);	deepest_ = depth_;	^unit_evidence_test$
 complement-all-ones	clang/src/expressions.cpp	static_cast<std::int64_t>((std::uint64_t{1} << type.width) - 1u)};	static_cast<std::int64_t>((std::uint64_t{1} << type.width) - 2u)};	^(e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial|e2e_safety_subset)$
 signed-conversion-owed	compiler/obligations/src/definedness.cpp	if (!to.is_integer() || !from.is_integer() || !to.integer_type().is_signed || to.is_domain() ||	if (true ||	^negative_signed_arithmetic$
 definedness-then-arm	compiler/obligations/src/definedness.cpp	guards.emplace_back(&choice->operands[0], true);	guards.emplace_back(&choice->operands[0], false);	^e2e_signed_arithmetic$|^negative_signed_arithmetic$

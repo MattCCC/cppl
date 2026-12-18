@@ -47,6 +47,8 @@ class Reader {
     std::string_view input_;
     std::size_t position_ = 0;
     std::size_t depth_ = 0;
+    // Peak depth since the start of the current goal or premise.
+    std::size_t deepest_ = 0;
     std::size_t forms_ = 0;
     std::optional<std::string> error_;
 
@@ -104,7 +106,7 @@ class Reader {
 
     // The document's structure (evidence_read.cpp).
     std::optional<kernel::Definition> definition();
-    std::optional<EvidencePremise> premise();
+    std::optional<EvidencePremise> premise(std::size_t implications);
     std::optional<EvidenceObligation> obligation();
 
     // Formers (evidence_read_formers.cpp).
