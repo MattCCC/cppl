@@ -1,0 +1,14 @@
+From CppL Require NativeKernelBranchOrder NativeKernelRecursiveCond NativeKernelRecursiveInduction
+  NativeKernelBranchEvidence NativeKernelBranchSites.
+
+Print Assumptions NativeKernelBranchOrder.branch_product.
+Print Assumptions NativeKernelBranchOrder.original_branch.
+Print Assumptions NativeKernelBranchSites.checker_groups.
+Print Assumptions NativeKernelRecursiveCond.branch_case_cond.
+Print Assumptions NativeKernelRecursiveInduction.branch_case_induction.
+Print Assumptions NativeKernelBranchEvidence.live_choice.
+Print Assumptions NativeKernelBranchEvidence.enter_chosen.
+Print Assumptions NativeKernelBranchEvidence.chosen_case.
+Print Assumptions NativeKernelBranchEvidence.every_branch_frame.
+Print Assumptions NativeKernelBranchEvidence.branch_refuses_wrong_arity.
+Print Assumptions NativeKernelBranchEvidence.empty_branch_budget.
