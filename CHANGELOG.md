@@ -13,7 +13,7 @@ specification and the kernel calculus by the RFCs and slices below, each naming 
 normative text it changes; the freeze statements of the specification, the grammar and
 the kernel calculus move to 1.2.0 (`docs/STATUS.md`, "V1 closure: stability"). The
 kernel is `cppl-kernel-0.17.0`, the formal core `cppl-core-0.17.0` and the verification
-semantics `cppl-verification-14`. The compiler rejects older interfaces and
+semantics `cppl-verification-15`. The compiler rejects older interfaces and
 ignores older proof-cache entries.
 
 Full memory safety (RFC 0031) is 1.3.0. The concurrency model, a `dynamic_cast` that
@@ -22,6 +22,12 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- From C++17 the verifier evaluates a writing call on the right of an
+  assignment before selecting the destination or reading it for a compound
+  update. In `a[i] = replace(i)`, the bound now uses the index left by
+  `replace`. Comma operands and successive braced initializers also carry
+  call effects forward. This moves the verification semantics to
+  `cppl-verification-15` (EXPR-019, STORAGE-010, VERIFIED-040).
 - Automatic induction can prove either side of a disjunction, including
   nested alternatives over `@N` and unsigned integers (INDUCT-005).
 - The Clang bridge distinguishes checked arithmetic builtins from ordinary

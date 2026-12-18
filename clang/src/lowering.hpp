@@ -888,6 +888,11 @@ struct BodyLowering {
     // with whether the result overflowed (overflow_builtins.cpp).
     std::optional<Expr> overflow_then(CXCursor call, const Locals& locals, const Yield& rest);
     std::optional<Expr> assign_then(CXCursor statement, const Locals& locals, const AfterWrite& rest);
+    std::optional<Expr> assignment_operand(CXCursor given, const Locals& locals, const Resume& assign);
+    std::optional<Expr> assign_value(CXCursor statement, CXCursor target, Expr value, const Locals& locals,
+                                     const AfterWrite& rest);
+    std::optional<Expr> sequence_evaluated(CXCursor at, Expr value, Place place, const Locals& state,
+                                           const std::vector<std::size_t>& invalidated, const Resume& resume);
     std::optional<Expr> update_then(CXCursor statement, const Locals& locals, const AfterWrite& rest);
     // The operation a compound assignment, `++` or `--` applies, and the value
     // it leaves in the place it updates, of type `stored` and named `name`,

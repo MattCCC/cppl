@@ -170,7 +170,10 @@ namespace cppl::obligations {
 // Version 14 restricts checked arithmetic to Clang's builtin declarations.
 // A namespaced function sharing the name no longer gets the builtin's
 // write, flag or exemption from address escape (ARITH-015 to ARITH-017).
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-14";
+// Version 15 forms the assignment target after the right operand's call
+// effects. Version 14 could check a subscript against the pre-call index
+// (STORAGE-010, VERIFIED-040).
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-15";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).

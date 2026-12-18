@@ -116,7 +116,7 @@ interactions:
   - ghost state read by a measure
   - unsafe blocks, which stop totality
   - calls to partial functions
-  - function templates, whose measures are refused
+  - function templates, with measures checked at each specialization
   - trust closure over a recursion group
   - erasure
 
@@ -124,10 +124,14 @@ tests:
   positive:
     - tests/fixtures/conditional_contracts.cpp
     - tests/fixtures/termination.cpp
+    - tests/fixtures/sequenced_calls.cpp
     - tests/fixtures/equivalence/termination.cpp
     - tests/fixtures/partial_correctness.cpp
   negative:
     - tests/negative/termination.sh
+    - tests/negative/sequenced_calls.sh
+    - tests/fixtures/negative/sequenced_calls.cpp
+    - tests/fixtures/negative/termination_natural_tie.cpp
     - tests/fixtures/negative/termination_recursion_without_measure.cpp
     - tests/fixtures/negative/termination_mutual_without_measure.cpp
     - tests/fixtures/negative/termination_mismatched_measures.cpp
@@ -159,6 +163,7 @@ tests:
   end_to_end:
     - tests/e2e/verified_calls.sh
     - tests/e2e/termination.sh
+    - tests/e2e/sequenced_calls.sh
     - tests/e2e/partial_correctness.sh
     - tests/e2e/verified_loops.sh
     - tests/e2e/impossible_path.sh

@@ -69,6 +69,14 @@ bool writes_storage(const Touch& touch) {
     return touch.write.has_value();
 }
 
+bool separated(const Position& first, const Position& second) {
+    return std::ranges::any_of(first.commas, [&](const auto& comma) {
+        return std::ranges::any_of(second.commas, [&](const auto& other) {
+            return other.first == comma.first && other.second != comma.second;
+        });
+    });
+}
+
 } // namespace
 
 std::optional<Walk::Target> Walk::storage_of(CXCursor declaration) const {
@@ -190,7 +198,7 @@ void Walk::statement(CXCursor effect) {
     here_.effects.push_back(id);
     // The object assigned is designated; the value assigned is read.
     if (ordered) {
-        ordered_operands(operands, false, 0);
+        ordered_operands(effect, operands, false, 0);
     } else {
         for (std::size_t index = 0; index < operands.size(); ++index) {
             visit(operands[index], index == 0 ? Use::Other : Use::Value, Evaluation::Always, false, 1);
@@ -207,16 +215,22 @@ void Walk::statement(CXCursor effect) {
 // after both. Where the left has an effect, the right's value is read as a step
 // of its own before that effect, since the assignment itself is lowered after
 // it and would read what it wrote.
-void Walk::ordered_operands(const std::vector<CXCursor>& operands, bool early, unsigned depth) {
+void Walk::ordered_operands(CXCursor assignment, const std::vector<CXCursor>& operands, bool early, unsigned depth) {
     here_.commas.back().second = 0;
     visit(operands[1], Use::Value, Evaluation::Always, early, depth + 1);
     const std::size_t right = events.size();
     here_.commas.back().second = 1;
     visit(operands[0], Use::Other, Evaluation::Always, early, depth + 1);
-    if (events.size() == right || yields_already(operands[1])) {
+    // SPEC: EXPR-019. A compound assignment reads the target before
+    // computing the operation. Capture a writing right operand first,
+    // even when designating the target has no effects of its own.
+    const bool compound_call = clang_getCursorKind(assignment) == CXCursor_CompoundAssignOperator &&
+                               chosen_for(chosen_, operands[1]) == nullptr &&
+                               writes_of(unwrapped(operands[1]), unsafe_).has_value();
+    if ((events.size() == right && !compound_call) || yields_already(operands[1])) {
         return;
     }
-    if (!integral(clang_getCursorType(operands[1]))) {
+    if (events.size() != right && !integral(clang_getCursorType(operands[1]))) {
         refuse("a value assigned to an object whose designation has a side effect, of a type other than an integer, "
                "'bool' or an enumeration, is not modeled; write the effect as a statement of its own");
         return;
@@ -318,7 +332,7 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
         touches_.push_back(Touch{*target.key, here_, cursor, target.declaration, id, false, false});
         here_.effects.push_back(id);
         if (ordered) {
-            ordered_operands(children, early, depth);
+            ordered_operands(cursor, children, early, depth);
         } else {
             for (std::size_t index = 0; index < children.size(); ++index) {
                 visit(children[index], index == 0 ? Use::Other : Use::Value, Evaluation::Always, early, depth + 1);
@@ -392,8 +406,15 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
                 chosen_for(chosen_, made) == nullptr && returns_object(made)) {
                 events.push_back(EffectEvent{EffectEvent::Kind::Member, made});
             }
-            if (!std::all_of(events.begin() + static_cast<std::ptrdiff_t>(before), events.end(), makes_object) ||
-                std::any_of(touches_.begin() + static_cast<std::ptrdiff_t>(touched), touches_.end(), writes_storage)) {
+            // A scalar call writing storage needs its own step even at
+            // the end of the list. Bind its effects before assembling the
+            // aggregate, just as for a call returning a record above.
+            if (!product && chosen_for(chosen_, elements[index]) == nullptr &&
+                integral(clang_getCursorType(elements[index])) && writes_of(unwrapped(elements[index]), unsafe_)) {
+                last = index + 1;
+            } else if (!std::all_of(events.begin() + static_cast<std::ptrdiff_t>(before), events.end(), makes_object) ||
+                       std::any_of(touches_.begin() + static_cast<std::ptrdiff_t>(touched), touches_.end(),
+                                   writes_storage)) {
                 last = index;
             }
             ends.push_back(events.size());
@@ -516,12 +537,14 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
     }
 }
 
-// Whether a call other than call site `own`, which makes a write, may run
-// unsequenced with it: one neither in its arguments nor holding it in its own.
+// Nested calls finish before their caller. Sibling calls can reach the same
+// storage where a comma, list or C++17 assignment orders the two. The later
+// call still reads the versions left by the earlier one (VERIFIED-040).
 bool Walk::reaches_other_calls(std::size_t own) const {
     for (std::size_t site = 0; site < call_sites_.size(); ++site) {
         if (site == own || std::ranges::contains(call_sites_[site].at.calls, own) ||
-            std::ranges::contains(call_sites_[own].at.calls, site)) {
+            std::ranges::contains(call_sites_[own].at.calls, site) ||
+            separated(call_sites_[own].at, call_sites_[site].at)) {
             continue;
         }
         return true;
@@ -533,18 +556,6 @@ bool Walk::confined(const Touch& write) const {
     return !write.key.external && !escaped_.contains(write.key.storage) && !unconfined_.contains(write.key.storage) &&
            clang_Cursor_isNull(write.declaration) == 0 && plain_storage(clang_getCursorType(write.declaration));
 }
-
-namespace {
-
-bool separated(const Position& first, const Position& second) {
-    return std::ranges::any_of(first.commas, [&](const auto& comma) {
-        return std::ranges::any_of(second.commas, [&](const auto& other) {
-            return other.first == comma.first && other.second != comma.second;
-        });
-    });
-}
-
-} // namespace
 
 void Walk::finish() {
     if (events.empty() || refusal) {

@@ -591,7 +591,8 @@ value before. Every obligation stands where it did: the write's conversion and
 refinement, the read's initialization, the operation's definedness and the
 element's bound. A write is lowered early only where every other access to its
 storage in the full-expression is inside the effect or on the other side of a
-comma, or, from C++17, on the other side of an assignment, whose right operand
+comma, in a different initializer of a braced list or, from C++17, on the
+other side of an assignment, whose right operand
 C++17 sequences before its left (`a[i] = i++`, `x = x++` and `x += x++` are
 verified from C++17 and refused in C++14, read from the unit's `-std=`, and a
 mode not named is taken to be earlier); anything else, every unsequenced
@@ -606,15 +607,17 @@ before that effect; an object element there, an element the list is built
 from elsewhere than its recorded value, and a parenthesized aggregate
 initialization are refused
 (`clang/src/nested_effects.cpp`, `e2e_nested_effects`,
-`negative_nested_effects`, 36 refusals). No kernel rule and no runtime change.
+`negative_nested_effects`). No kernel rule and no runtime change.
 
 A call inside a full-expression that writes what it is handed, through a
 reference parameter or as its object, writes that storage where it returns,
 after its arguments: each such place is a write the sequencing check above
 holds to the same rule, so a read of it beside the call, in another operand
-of `+` or beside a comma holding the call, is refused, as is such a call
-beside another call that may reach what it writes and one that may write,
-through a pointer, a view or unsafe code, storage no argument names. From
+of `+` or beside a comma holding the call, is refused. Two calls that may
+reach the same storage need a known order. A comma or successive braced
+initializers give that order. From C++17 the right operand of an assignment
+also precedes the left. A call that may write unnamed storage through a
+pointer, a view or unsafe code still blocks early evaluation. From
 C++17 `a[i]` evaluates `a` before `i` (C++ [expr.sub]): a subscript of a
 built-in array or a modeled sequence whose index is such a call
 (`values[next_index(i)]`, read, assigned or updated) lowers the call as a
@@ -625,6 +628,15 @@ type states what it is, and a constant index keeps its per-element tracking.
 An object naming what the call writes is refused by name, and in C++14, where
 the object and the index are unsequenced, the subscript is refused
 (`clang/src/nested_effects.cpp`, `e2e_indexed_calls`, `negative_indexed_calls`).
+
+For `a[i] = replace(i)`, the subscript owes its bound at the value of `i`
+left by the call. For `x += replace(x)`, the addition reads the new `x`.
+The bridge binds the result once, invalidates possible aliases and checks
+whole-object refinements before continuing. This also covers a discarded
+comma operand, the last scalar initializer in braces and assignment to an
+engaged payload. The C++14 verifier refuses assignments that need the newer
+order. See `TRUST.md` TCB-EFFECT-006, `e2e_sequenced_calls` and
+`negative_sequenced_calls` (EXPR-019, VERIFIED-032, VERIFIED-040, STORAGE-010).
 
 An `if` may have an init-statement and a condition variable (C++ [stmt.if]):
 the init-statement runs first, in a scope around the whole statement, so what
@@ -2421,8 +2433,11 @@ verified when each override in the cycle has a measure, descending against the o
 of the function named; an override that states none is refused (CONTRACT-015,
 CLASS-021, TERMINATION-007; `e2e_termination_definedness`). An override that writes a
 base member the overridden body never writes, though it may, is accepted, and a caller
-supposes nothing of that member. Effects and
-measures across overrides are `PROTOTYPE`. A memory capability in the contract of
+supposes nothing of that member. Effects and measures across overrides are
+`IMPLEMENTED` for closed dispatch (CLASS-021). The `sequenced_calls` tests
+exercise a compound update through two levels of overrides with mixed
+natural and machine measures. They reject a result computed from the value
+before dispatch. A memory capability in the contract of
 a virtual function and `pure` on one stay refused (CLASS-018). `fixtures/virtual_functions.cpp` and
 `negative_virtual_functions` pin each accepted form and each refusal, and
 `fixtures/equivalence/virtual_functions.cpp` pins that the program keeps its
@@ -3010,13 +3025,12 @@ state.
 
 The same membership checks cover partial-correctness bodies containing loops and
 their callers, including unused refined locals. Corrupt or unresolved refinement
-metadata fails closed. This closes a verification gap without promoting the
-overall refinement feature beyond `PROTOTYPE`.
+metadata fails closed.
 
 A verified refined return can now supply the postcondition without a repeated
 `ensures`. Ordinary refined-return declarations and unverified refined storage
-are diagnosed explicitly. Mutable object construction remains outside the body
-model; this boundary audit does not implement refined fields or aggregates.
+are diagnosed explicitly. Refined fields and aggregates follow the construction
+and update rules described above.
 
 ---
 
@@ -3175,10 +3189,16 @@ layer. Nontermination is isolated because a function with a loop or recursion
 is never a core definition, so the kernel unfolds nothing that could diverge.
 Structural recursion without a written measure is not inferred.
 
-Measures over `@N`, the comparison of components of different types by exact value
-and the membership owed at both readings (`SPEC.md` TERMINATION-008), and measures
-of virtual functions (CLASS-021) are `PROTOTYPE`; the rows above judge unsigned
-measures of loops and statically bound functions. A measure of `@Z` is refused.
+Measures over `@N` and mixed unsigned and natural tuples are `IMPLEMENTED`
+(TERMINATION-005, TERMINATION-007, TERMINATION-008). The comparison uses
+exact values. Every component owes definedness and membership at both
+readings, even when an earlier component already decreases. The
+`sequenced_calls` tests check a measure above the machine maximum, reject
+a trailing component that leaves `@N` after a call and check membership at
+entry to a nonrecursive function. The `termination` and
+`termination_definedness` tests cover mutual recursion, equality and
+mixed widths. Measures across closed virtual dispatch are covered under
+[Contracts status](#contracts-status) (CLASS-021). A measure of `@Z` is refused.
 
 ---
 
@@ -3264,9 +3284,9 @@ never silently verified.
 | Lifetime model                 | `PARTIAL`     |
 | Ownership model                | `SPECIFIED`   |
 | Borrowing/equivalent reasoning | `SPECIFIED`   |
-| Aliasing rules                 | `SPECIFIED`   |
+| Aliasing rules                 | `IMPLEMENTED` |
 | Pointer provenance             | `SPECIFIED`   |
-| Mutation model                 | `PROTOTYPE`   |
+| Mutation model                 | `IMPLEMENTED` |
 | Move semantics                 | `SPECIFIED`   |
 | Destructor semantics           | `SPECIFIED`   |
 | Standard container models      | `PARTIAL`     |
@@ -3287,6 +3307,15 @@ own. The memory verifier is `PARTIAL`: memory capabilities over pointer and span
 parameters, bounds at every modeled subscript and the container generations are
 checked; ownership, provenance, destruction and moves beyond a container's are
 not.
+
+Aliasing here concerns invalidation in the verified storage model
+(VERIFIED-039, VERIFIED-040). A direct write, a loop iteration and a
+callee's effects all invalidate observations of possibly overlapping
+places, including observations through a `const` reference. Only established
+disjointness preserves them. This gives no general proof of C++ type-based
+access validity or pointer provenance. The positive and negative suites for
+`verified_storage`, `verified_methods`, `member_storage` and `sequenced_calls`
+cover writes through aliases, repeated actual arguments and index changes.
 
 Capabilities under a null test are `IMPLEMENTED` (RFC 0035, `SPEC.md`
 VERIFIED-046, `TRUST.md` TCB-EFFECT-009). Tests pair each of 64 combinations
@@ -3535,7 +3564,7 @@ The exact formal memory calculus is not yet frozen.
 
 | Capability                       | Status        |
 | -------------------------------- | ------------- |
-| Mathematical integer distinction | `SPECIFIED`   |
+| Mathematical integer distinction | `IMPLEMENTED` |
 | Fixed-width integer semantics    | `IMPLEMENTED` |
 | Unsigned `+` `-` `*` (modular)   | `IMPLEMENTED` |
 | Order reasoning (linear)         | `IMPLEMENTED` |
@@ -3551,6 +3580,12 @@ The exact formal memory calculus is not yet frozen.
 | Bitvector solver integration     | `NOT STARTED` |
 | Overflow diagnostics             | `IMPLEMENTED` |
 | Floating point (binary32/64)     | `PARTIAL`     |
+
+Explicit lifts into `@Z` and `@N` preserve the value of the machine
+expression at the lift (ARITH-001, ARITH-003, CXXTYPE-007). The
+`integer_domains` and `sequenced_calls` tests distinguish lifting a
+wrapped unsigned sum from adding one to the lifted maximum. They also
+reject an implicit change of domain and a false equality at wraparound.
 
 Fixed-width integer semantics are `IMPLEMENTED` for the modeled widths
 from 1 to 64 bits. Arithmetic, shifts, bitwise operations, conversions
@@ -4356,10 +4391,16 @@ C++L does not intend to introduce a mandatory theorem runtime.
 | Mandatory C++L garbage collector | `NOT PLANNED` |
 | Mandatory alternate runtime      | `NOT PLANNED` |
 | Runtime refinement validation    | `IMPLEMENTED` |
-| Ordinary C++ execution           | `SPECIFIED`   |
-| Clang/LLVM native output         | `SPECIFIED`   |
+| Ordinary C++ execution           | `IMPLEMENTED` |
+| Clang/LLVM native output         | `IMPLEMENTED` |
 
-Proofs should normally disappear before runtime.
+On the Linux x86_64 profile, `conformance_ordinary_cpp` exercises ordinary
+sources and `e2e_abi_equivalence` and `e2e_erasure_equivalence` compare
+the native output with ordinary C++ (ERASE-005, ERASE-006).
+`e2e_sequenced_calls` links the emitted object with Clang and separately
+compiles the erased source at `-O2`. Both executables run the same checks
+in C++17, C++20 and C++23. Its negative twin checks that a failed
+verification leaves no executable.
 
 Runtime refinement validation is ordinary C++ and nothing else. A condition the
 program writes is kept byte for byte, and a crossing it selects is proven, not
@@ -6374,7 +6415,7 @@ mechanization record and M7 native refinement extend the kernel documentation
 without redefining the source language or its grammar.
 
 The verification semantics of 1.0.0 is `cppl-verification-9`, that of 1.1.0 is
-`cppl-verification-12` and that of 1.2.0 is `cppl-verification-14`. The compiler
+`cppl-verification-12` and that of 1.2.0 is `cppl-verification-15`. The compiler
 reads format 4 and rejects interfaces from builds with different verification
 semantics (`SPEC.md` TUBOUND-005, TUBOUND-013).
 

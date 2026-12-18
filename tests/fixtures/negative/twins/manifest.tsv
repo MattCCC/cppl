@@ -262,6 +262,7 @@ twin	destructors.cpp	negative/twins/destructors.cpp	error \[kernel-rejection\]: 
 twin	base_conversion.cpp	negative/twins/base_conversion.cpp	error \[kernel-rejection\]: return path 'read_through path [0-9]+' does not satisfy its contract	-	-
 covered	braced_arguments.cpp	negative/braced_argument_claims.cpp	negative/braced_arguments.sh	-	-
 covered	indexed_calls.cpp	negative/indexed_call_claims.cpp	negative/indexed_calls.sh	-	-
+covered	sequenced_calls.cpp	negative/sequenced_calls.cpp	negative/sequenced_calls.sh	-	-
 covered	out_parameters.cpp	negative/out_parameter_claims.cpp	negative/out_parameters.sh	-	-
 twin	verified_pure_applications.cpp	negative/twins/verified_pure_applications.cpp	error \[proof-failure\]: verified function 'use_twice' does not satisfy its contract	-	-
 twin	verified_pure_explicit_object.cpp	negative/twins/verified_pure_explicit_object.cpp	error \[proof-failure\]: verified function 'use_gauge' does not satisfy its contract	-	-

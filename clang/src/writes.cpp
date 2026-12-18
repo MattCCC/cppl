@@ -292,19 +292,41 @@ std::optional<Expr> BodyLowering::assign_then(CXCursor statement, const Locals& 
     if (const std::optional<PayloadAccess> payload = payload_access(operands[0])) {
         return assign_payload(*payload, statement, operands[1], locals, rest);
     }
+    return assignment_operand(operands[1], locals, [&](const Locals& after, Expr value) {
+        return assign_value(statement, operands[0], std::move(value), after, rest);
+    });
+}
+
+std::optional<Expr> BodyLowering::assignment_operand(CXCursor given, const Locals& locals, const Resume& assign) {
     Locals state = locals;
-    const std::optional<std::size_t> local = written_local(operands[0], state);
+    std::vector<std::size_t> invalidated;
+    auto evaluated = evaluate(given, state, invalidated);
+    if (!evaluated) {
+        return std::nullopt;
+    }
+    const auto* call = std::get_if<Call>(&evaluated->node);
+    if (invalidated.empty() && (!call || call->effects.empty())) {
+        return assign(state, std::move(*evaluated));
+    }
+    // SPEC: VERIFIED-032, VERIFIED-040, STORAGE-010. The call may
+    // change the very index the target uses. Form the left operand in
+    // the scope of the call result, its writes and all invalidations.
+    if (!signature.ordered_assignment) {
+        return reject(
+            "a writing call on the right of an assignment requires C++17 assignment ordering (SPEC.md EXPR-002)");
+    }
+    return sequence_evaluated(given, std::move(*evaluated), anonymous_place("the assigned call result"), state,
+                              invalidated, assign);
+}
+
+std::optional<Expr> BodyLowering::assign_value(CXCursor statement, CXCursor target, Expr value, const Locals& locals,
+                                               const AfterWrite& rest) {
+    Locals state = locals;
+    const std::optional<std::size_t> local = written_local(target, state);
     if (!local) {
         return std::nullopt;
     }
     const Type type = state[*local].type;
-    std::vector<std::size_t> invalidated;
-    auto evaluated = evaluate(operands[1], state, invalidated);
-    if (!evaluated)
-        return std::nullopt;
-    Expr value = std::move(*evaluated);
-    if (!invalidated.empty())
-        return reject("assignment call has uncertain aliases; use a separate call statement");
     // C++ evaluates the assigned value before the place it is assigned to
     // (C++17 [expr.ass]). A call there that may replace a container's storage
     // leaves an element or an element reference resolved on the left

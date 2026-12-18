@@ -111,6 +111,7 @@ interactions:
 tests:
   positive:
     - tests/fixtures/virtual_functions.cpp
+    - tests/fixtures/sequenced_calls.cpp
     - tests/fixtures/polymorphic_bases.cpp
     - tests/fixtures/equivalence/virtual_functions.cpp
     - tests/fixtures/subset/x059_virtual_call.cpp
@@ -118,6 +119,7 @@ tests:
     - tests/fixtures/subset/x147_pure_virtual_function.cpp
   negative:
     - tests/negative/virtual_functions.sh
+    - tests/fixtures/negative/sequenced_calls.cpp
     - tests/fixtures/negative/virtual_precondition_strengthened.cpp
     - tests/fixtures/negative/virtual_postcondition_weakened.cpp
     - tests/fixtures/negative/virtual_unverified_override.cpp

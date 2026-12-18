@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <optional>
 #include <utility>
+#include <variant>
 #include <vector>
 
 // The side effects a full-expression holds, each lowered as a step of its own
@@ -139,42 +140,8 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
                                    [&](const Locals& made, Expr value) { return yielding(made, std::move(value)); });
         });
     }
-    // A call computing a subscript's index is a step of its own: bound, with
-    // the versions it leaves what it wrote, before the subscript reads the
-    // element at the value it returned (C++17 [expr.sub]). What it wrote of
-    // an object owes the object's refinement before anything reads it. So is a
-    // call returning the object a member of a braced list is, which each place
-    // inside the member reads (C++ [dcl.init.aggr]).
-    if (event.kind == EffectEvent::Kind::Index || event.kind == EffectEvent::Kind::Member) {
-        return forming(event.cursor, [&]() -> std::optional<Expr> {
-            Locals state = locals;
-            std::vector<std::size_t> invalidated;
-            std::optional<Expr> value = evaluate(event.cursor, state, invalidated);
-            if (!value) {
-                return std::nullopt;
-            }
-            const std::uint32_t version = next_version++;
-            const Place place = anonymous_place(event.kind == EffectEvent::Kind::Index ? "the index a call computes"
-                                                                                       : "the object a call returns");
-            Expr read;
-            read.type = value->type;
-            read.location = value->location;
-            read.node = PlaceRef{version, place};
-            std::optional<Expr> rest = owing_objects(
-                state, event.cursor, [&](const Locals& owed) -> std::optional<Expr> { return yielding(owed, read); });
-            if (!rest) {
-                return std::nullopt;
-            }
-            for (const std::size_t changed : invalidated) {
-                *rest = unknown(state, changed, std::move(*rest), event.cursor);
-            }
-            return bind(version, place, std::move(*value), std::move(*rest), event.cursor);
-        });
-    }
     return forming(event.cursor, [&]() -> std::optional<Expr> {
-        // A comma's left operand is evaluated for its effects and its value
-        // discarded; the comma yields its right operand's value, evaluated
-        // after the left's effects (C++ [expr.comma]).
+        // The comma's right operand runs only after the left's effects.
         CXCursor evaluated = event.cursor;
         if (event.kind == EffectEvent::Kind::Value) {
             const std::vector<CXCursor> operands = children_of(event.cursor);
@@ -189,31 +156,51 @@ std::optional<Expr> BodyLowering::lower_effects(const std::vector<EffectEvent>& 
         if (!value) {
             return std::nullopt;
         }
-        if (!invalidated.empty()) {
-            return reject(event.kind == EffectEvent::Kind::Element
-                              ? "an element of this braced list calls a function that writes storage, which is not "
-                                "modeled inside an expression; write the call as a statement of its own"
-                          : event.kind == EffectEvent::Kind::Assigned
-                              ? "the value assigned here calls a function that writes storage, which is not modeled "
-                                "inside an expression; write the call as a statement of its own"
-                              : "an operand of this comma operator calls a function that writes storage, which is not "
-                                "modeled inside an expression; write the call as a statement of its own");
+        if (event.kind == EffectEvent::Kind::Discard) {
+            return sequence_evaluated(event.cursor, std::move(*value),
+                                      anonymous_place("the discarded operand of a comma"), state, invalidated,
+                                      [&](const Locals& owed, const Expr&) {
+                                          return lower_effects(events, index + 1, owed, depth + 1, finish);
+                                      });
         }
-        if (event.kind != EffectEvent::Kind::Discard) {
+        // A call computing an index or a braced member is always a step.
+        // Other operands that only read storage can yield the read directly.
+        const bool index_call = event.kind == EffectEvent::Kind::Index;
+        const bool member_call = event.kind == EffectEvent::Kind::Member;
+        const auto* call = std::get_if<Call>(&value->node);
+        if (!index_call && !member_call && invalidated.empty() && (!call || call->effects.empty())) {
             return yielding(state, std::move(*value));
         }
-        // A call discarded here that wrote an object made an update, owed of
-        // what it left before the next operand runs.
-        std::optional<Expr> rest = owing_objects(state, event.cursor, [&](const Locals& owed) {
-            return lower_effects(events, index + 1, owed, depth + 1, finish);
-        });
-        if (!rest) {
-            return std::nullopt;
-        }
-        const std::uint32_t version = next_version++;
-        return bind(version, anonymous_place("the discarded operand of a comma"), std::move(*value), std::move(*rest),
-                    event.cursor);
+        Place place = anonymous_place(index_call    ? "the index a call computes"
+                                      : member_call ? "the object a call returns"
+                                                    : "the value a call returns");
+        return sequence_evaluated(event.cursor, std::move(*value), std::move(place), state, invalidated, yielding);
     });
+}
+
+// SPEC: VERIFIED-032, VERIFIED-040, REFINE-010, EXPR-020. Bind a
+// sequenced operand exactly once. Its effect versions belong to the call
+// itself. Every other possibly affected place gets its own fresh binding
+// before checking whole-object refinements and continuing the expression.
+std::optional<Expr> BodyLowering::sequence_evaluated(CXCursor at, Expr value, Place place, const Locals& state,
+                                                     const std::vector<std::size_t>& invalidated,
+                                                     const Resume& resume) {
+    const std::uint32_t version = next_version++;
+    Expr read;
+    read.type = value.type;
+    read.location = value.location;
+    read.node = PlaceRef{version, place};
+    // A subscript formed by the continuation can use a version introduced
+    // by this call. Its bounds must be bound inside that version's scope.
+    auto rest = owing_objects(
+        state, at, [&](const Locals& owed) { return forming(at, [&] { return resume(owed, std::move(read)); }); });
+    if (!rest) {
+        return std::nullopt;
+    }
+    for (const std::size_t changed : invalidated) {
+        *rest = unknown(state, changed, std::move(*rest), at);
+    }
+    return bind(version, std::move(place), std::move(value), std::move(*rest), at);
 }
 
 } // namespace cppl::clangbridge::detail

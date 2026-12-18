@@ -91,7 +91,7 @@ class Walk {
 
     // An assignment's operands where the mode sequences its right operand
     // before its left: on the two sides of one sequencing point, right first.
-    void ordered_operands(const std::vector<CXCursor>& operands, bool early, unsigned depth);
+    void ordered_operands(CXCursor assignment, const std::vector<CXCursor>& operands, bool early, unsigned depth);
 
     // A call of a lambda this body follows: its arguments, then its body,
     // which touches what it reaches where the call stands.

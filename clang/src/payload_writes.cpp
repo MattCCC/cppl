@@ -98,16 +98,9 @@ std::expected<Type, std::string> written_member(const Type& payload, const std::
 // sequences an assignment's operands ([expr.ass], [over.match.oper]).
 std::optional<Expr> BodyLowering::assign_payload(const PayloadAccess& target, CXCursor statement, CXCursor given,
                                                  const Locals& locals, const AfterWrite& rest) {
-    Locals state = locals;
-    std::vector<std::size_t> invalidated;
-    std::optional<Expr> value = evaluate(given, state, invalidated);
-    if (!value) {
-        return std::nullopt;
-    }
-    if (!invalidated.empty()) {
-        return reject("assignment call has uncertain aliases; use a separate call statement");
-    }
-    return write_payload(target, statement, std::move(*value), state, rest);
+    return assignment_operand(given, locals, [&](const Locals& after, Expr value) {
+        return write_payload(target, statement, std::move(value), after, rest);
+    });
 }
 
 // Writes `value`, read in the state `before`, to the payload `target` names. It
