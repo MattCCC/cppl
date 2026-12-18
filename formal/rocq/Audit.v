@@ -4964,3 +4964,6 @@ Print Assumptions NativeKernelPrimitiveSelect.inverted_op.
 Print Assumptions NativeKernelPrimitiveSelect.select_unchanged.
 Print Assumptions NativeKernelPrimitiveSelect.select_prim.
 Print Assumptions NativeKernelPrimitiveSelect.primitive_select.
+From CppL Require NativeKernelPrimitiveEquality.
+Print Assumptions NativeKernelPrimitiveEquality.literal_flag.
+Print Assumptions NativeKernelPrimitiveEquality.primitive_equality.
