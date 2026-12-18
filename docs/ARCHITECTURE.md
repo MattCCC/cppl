@@ -2920,6 +2920,15 @@ Headers and C++ module interfaces are first-class formal interface locations.
 Formal declarations must participate in the same semantic identity and summary
 system regardless of physical file organization.
 
+For ordinary Laws, `law_exchange.cpp` writes portable evidence with its
+premises. `law_evidence.cpp` matches it to a local obligation and local
+trusted declarations and submits it to the kernel. A proof using that Law
+inherits its premises through `generate_written_proofs.cpp`. Contract records
+follow the separate implementation-binding path. For a compile-and-link
+command with imports, `one_step_link.cpp` replaces each source in its input
+slot with the compiled object and validates the resulting link before
+passing those same objects to Clang.
+
 Header/module reuse must distinguish contexts that change semantics, including:
 
 - preprocessor definitions;
@@ -3221,7 +3230,8 @@ automation::propose(context, goal, cache)
     cache->recall(context, goal)
         key: SHA-256 over the format, the compiler's identity, the kernel and
              core versions, and the canonical text of the goal and of the
-             definitions it calls, transitively (artifact::search_key)
+             definitions it calls transitively, plus their relative admission
+             order (artifact::search_key)
         <dir>/<key>.evidence ── a bounded read of a regular file, no links
         artifact::read_search_entry ── refused unless written again it is
                                        the same bytes
@@ -3264,12 +3274,11 @@ diagnostics, trust report, interface, evidence and object file are the bytes it
 writes without one, and the trust report does not mention a cache
 (`tests/e2e/proof_cache_corpus.sh`).
 
-Owed: a definition's key names it by its position in the kernel context, so a
-definition admitted before others renumbers those after it, and their searches
-miss once (a miss, never a reuse); there is no remote cache, eviction or bound
-on the directory's size; and the cache saves searches only, not the generation
-of obligations, the kernel's checks or Clang's own work, so what a hit saves
-is the search's time alone.
+Portable numbering lets a key survive an unrelated definition being added
+earlier in another unit. `artifact::search_key` also hashes the permutation
+of the reached definitions in admission order, because search can encounter
+them in that order. The cache is local and has no eviction or directory
+size bound. A hit saves only the time spent searching for evidence.
 
 ---
 

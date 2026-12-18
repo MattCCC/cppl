@@ -106,6 +106,7 @@ tests:
     - tests/fixtures/link_binding/instances.cpp
     - tests/fixtures/link_binding/replaceable.cpp
     - tests/e2e/link_binding.sh
+    - tests/e2e/one_step_link.sh
     - tests/e2e/library_binding.sh
     - tests/unit/interface_test.cpp
     - tests/unit/archive_test.cpp
@@ -115,6 +116,7 @@ tests:
     - tests/fixtures/link_binding/interposer.cpp
     - tests/fixtures/negative/xtu_format_v3.cppli
     - tests/negative/link_binding.sh
+    - tests/negative/one_step_link.sh
     - tests/negative/link_binding_formats.sh
     - tests/negative/library_binding.sh
     - tests/negative/interface_fields.sh
@@ -135,6 +137,7 @@ required_test_categories:
   - an interface for a command writing no object or linking what it compiles
   - a record bound to another symbol than the one a call links to, refused where it would be used
   - ELF, Mach-O and COFF objects each bound to their own symbols, with weak and second definitions refused in each, on any host
+  - compile and link with imported interfaces, checking the same objects the linker receives
   - no record of an inline function, of an instantiation of a template, implicit or explicit, or of a function defined weakly, in any object format, and a record of an explicit specialization
   - a record bound to a symbol its object defines as data, refused in any object format
   - a static and a shared library built with an interface, unchanged by it, and a program linked against each, checked, and run
@@ -153,4 +156,4 @@ completion_requires:
 
 open_questions:
   - Mach-O dylibs, frameworks and XCFrameworks, and Windows DLLs through their import libraries, are not bound yet; the library tests run on ELF hosts and are skipped elsewhere.
-  - A command that compiles and links in one step with imported interfaces is not validated; its reliance stays conditional.
+  - A library interface still requires a separate compile and link.

@@ -95,14 +95,24 @@ is: it is accepted when the two become one proposition once `pure` functions are
 unfolded, inside implications, conjunctions, disjunctions and quantifiers as well as
 in an equality (`e2e_converted_propositions`). The kernel checks the conversion.
 
+An application of a Law in a proposition states its claim and owes its
+requirements even under negation, a connective or a quantifier. In an
+evidence position, `exact`, `apply` and `rewrite` may name an ordinary Law
+only once its proof is established. Ambiguous names, self-reference and
+cycles fail. A trusted Law used as evidence remains a reported premise.
+A proof or Law in a named non-template class can refer to earlier Laws
+there and to its object. Lookup stays within the class. An unnamed class,
+a primary class template and a trusted member Law are refused
+(`e2e_applied_laws`, `e2e_named_laws`, `negative_named_laws`, `e2e_class_laws`).
+
 A proposition may also state explicit universal quantification,
 `forall (T x, ...) { P }`, and implication, `P -> Q`, in any of those same
 places. The binders are ordinary C++ parameters Clang resolves, and they name the
 innermost variables: a binder that shadows a parameter denotes the binder. A
 statement written under such a binder means what it would anywhere else, so
-`assume` and `rewrite` reach a goal however deeply it quantifies. A binder is not
-a name a statement can use, so evidence that stays quantified cannot be
-instantiated at one. `forall` and `exists` are formal only in that complete form,
+`assume` and `rewrite` reach a goal however deeply it quantifies. An unnamed binder cannot be spelled as an argument.
+`apply` can infer arguments by matching the conclusion against the goal.
+An argument occurring only in a premise still needs an explicit value. `forall` and `exists` are formal only in that complete form,
 and an `->` outside all brackets is implication, so a program that spells its own
 `forall` or dereferences inside an expression keeps its own meaning. A
 parenthesized operand of a proposition's `&&` or `||` is a proposition of its
@@ -201,10 +211,9 @@ it is reached is still refused (`e2e_specification_chains`,
 `negative_specification_chains`). A connective that would state more than
 `kMaxSpecificationNodes` (2^20) nodes is refused by name before it is built;
 nested equivalences, which restate both operands, still double, and a loop
-invariant of twenty-three is refused there. Outstanding: a loop invariant of
-about a dozen nested equivalences of definedness-owing comparisons stays
-within that bound and exhausts memory in the proof search
-(`compiler/automation/src/arithmetic.cpp`) instead of being refused.
+invariant of twenty-three is refused there. Proof search also bounds the
+size of the propositions it explores. A smaller invariant of nested
+equivalences can still exhaust that search and remain unproven.
 As a value in a specification's term, beneath `!` or compared with a result,
 `&&` and `||` owe their second operand's definedness where the first selects
 it, as the `?:` C++ evaluates; they once owed it unguarded, so a postcondition
@@ -770,9 +779,10 @@ declaration so named as generated.
 
 Induction is implemented over unsigned machine integers and over `@N` (see
 [Case analysis and induction status](#case-analysis-and-induction-status)). The
-implementation does **not** provide induction over signed integers, structures,
-pointer structures or collections, structural recursion without a measure, solvers,
-proof caching, or a general model of C++ memory: what exists is the storage model of places, versions and capabilities
+implementation refuses induction over signed integers, structures, pointers
+and collections. Recursive functions need a measure. The compiler can reuse
+proof search across compilations as described under [Proof caching status](#proof-caching-status).
+Its memory model covers places, versions and capabilities
 (`SPEC.md` 12.10) and the storage generations of the standard container subset
 (RFC 0020), described below. The rest remains `SPECIFIED`. `trusted law` and `unsafe` are
 implemented and described under
@@ -1138,13 +1148,14 @@ is rejected), the `evidence` fuzz target and its corpus,
 `tests/architecture/recheck_boundary.sh` and the installed-package test.
 Outstanding: a document nesting more than 256 forms is refused, since the
 kernel bounds the depth of a term but not of a proof term and the rechecker
-must stay within its stack; the trust report does not yet identify a claim by
-its evidence (`TRUST.md` 36.2); evidence does not cross units, so an imported
-contract is still trusted rather than rechecked (`TRUST.md` TCB-XTU-010); and a
-recheck cannot show that the file holds every obligation of its source, which
-remains the compile's claim (`TRUST.md` TCB-RECHECK-004). Existential formers
-the kernel gains must be added to the format, which fails to compile until
-they are.
+must stay within its stack. A recheck cannot show that the file holds every
+obligation of its source (TCB-RECHECK-004). A function contract imported
+from another unit still relies on the producing compiler and the interface
+(TCB-XTU-010). Ordinary Laws can instead carry portable evidence. The
+importing kernel checks it against the local goal after matching all
+trusted premises to local trusted declarations. A missing or altered
+premise, a circular justification and an invalid proof cannot supply the Law
+(`e2e_law_exchange`).
 
 Several rows of this table name the kernel layer only, and a capability of the
 same name elsewhere in this file is a different layer:
@@ -1550,9 +1561,12 @@ and a library build whose units are not
 the objects bound, were verified under different configurations or from
 different content of one source each refuse, in three standards, on ELF hosts
 (`e2e_library_binding`, `negative_library_binding`, `unit_archive_test`);
-elsewhere those tests are skipped. Frameworks, XCFrameworks and DLLs with
-their import libraries, and a command that compiles and links in one step,
-stay conditional. `cppl-lsp` imports the interfaces a
+elsewhere those tests are skipped. A single command with imported
+interfaces can compile sources to objects and validate those objects with
+the other link inputs before invoking the linker. The result appears in
+the text and JSON reports (`e2e_one_step_link`, `negative_one_step_link`).
+Frameworks, XCFrameworks and DLL import libraries are unsupported for
+validated links. `cppl-lsp` imports the interfaces a
 document's `compile_commands.json` entry names, read and checked by the same
 code as the CLI's, and names the imported contract beside the verdict of every
 claim resting on one (`lsp_interfaces_test`).
@@ -4187,22 +4201,16 @@ as the source names it: a parameter, a member (`l.high`), what a call returned
 (`counted(limit)`), or a variable a loop changes, as it is at the loop's head
 (`i at line 9`). A value the compiler has no name for is `binder` and its number
 (`e2e_counterexamples`, `negative_counterexamples`). It is a diagnostic
-and never evidence, and it changes no verdict (`TRUST.md` §6). Missing: a
-premise that quantifies over objects or over more values than regions decide, and products
-and quotients of unknowns whose values no choice above meets. For these the
-search reports nothing, which establishes nothing.
+and never evidence, and it changes no verdict (`TRUST.md` §6). The search
+can choose records and arrays for quantified variables and use object and
+floating keys. It can miss values in domains it cannot enumerate or split
+into regions, including products and quotients of unknowns.
 
-Known cost: evidence reaches a side of a conjunction in scope by one
-conjunction elimination per level, each restating the conjunction it is taken
-from, so a premise of `n` clauses makes chains of `n²` restated clauses in all.
-The proof search builds a chain only for a fact a proof uses
-(`compiler/automation/src/scope.cpp`), but the obligation layer still builds
-every chain of every premise in scope wherever it shapes evidence
-(`in_scope`, `reachable` and `shaped_body` in
-`compiler/obligations/src/status.cpp`). A loop invariant carrying a table of
-nineteen cases peaks at about 650 MB in one compile for that reason
-(`tests/fixtures/exponent_tables.cpp`). No verdict depends on it: the kernel
-checks whatever evidence results.
+For a fact inside a conjunction, each elimination in its proof restates
+the conjunction selected at that level. The search and the obligation
+generator now build those steps on demand (`compiler/automation/src/scope.cpp`
+and `compiler/obligations/src/available.cpp`). The kernel checks the resulting
+proof.
 
 ---
 
@@ -4756,7 +4764,7 @@ first compile recorded (`tests/e2e/proof_cache_corpus.sh`).
 mentions it, and the trust report has no cache category. Tests:
 `tests/unit/proof_cache_test.cpp`, `tests/unit/proof_cache_invalidation_test.cpp`,
 `tests/e2e/proof_cache.sh`, `tests/e2e/proof_cache_corpus.sh`, the
-`proof_cache` fuzz target and its corpus, and three mutation-suite entries.
+`proof_cache` fuzz target and the cache mutations.
 
 The rows are `PROTOTYPE` for what they do not yet do:
 
@@ -4768,13 +4776,12 @@ The rows are `PROTOTYPE` for what they do not yet do:
   kernel definitions its goal calls, and the trust report names the proven
   claims each claim's proof uses (`TRUST.md` 36.2). There is no graph over
   source entities, VIR or units.
-- Content-addressed proof cache and semantic invalidation: a key names a
-  definition by its position in the kernel context, so a definition admitted
-  before others renumbers those after it and their searches miss once (a miss,
-  never a reuse). An edit to a callee's contract changes the keys of its
-  callers' searches that use it, and an edit to an unrelated function changes
-  none (`proof_cache_invalidation_test`); invalidation is a change of key, and
-  nothing is evicted.
+- Content-addressed proof cache and semantic invalidation. The key uses the
+  transitive definitions by name and content and includes their relative
+  admission order. An unrelated declaration can renumber a definition
+  without invalidating the proof. A change to a dependency, the order in
+  which called definitions were admitted or a template argument that changes
+  the question prevents reuse (`unit_proof_cache_test`, `e2e_proof_cache`).
 - Cross-build proof reuse: a directory may be shared by builds and by
   concurrent compiles, and is used by those of one compiler version and
   verifier semantics digest. There is no remote cache and no bound on the

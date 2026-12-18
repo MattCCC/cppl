@@ -23,6 +23,10 @@ the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
 
+- Laws and proofs can refer to their object at class scope. An application
+  states the Law under connectives and quantifiers. Proof commands can
+  use an established Law by name, and `apply` infers arguments from the goal.
+
 - Mathematical collections `@Seq<T>`, `@Set<T>` and `@Map<K, V>` with `size`,
   `at` and `contains`, finiteness, membership of their elements and extensional
   equality (`SPEC.md` CXXTYPE-006, CXXTYPE-015, CXXTYPE-016). Symmetry, transitivity, transfer of
@@ -826,6 +830,12 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   slice with the resource checker. Every other definition stays refused as not modeled.
 
 ### Tools
+
+- An importing unit can recheck portable Law evidence against its local
+  claim and trusted premises. Compiling and linking in one command now
+  validates the resulting objects against imported interfaces.
+- Proof searches can reuse evidence across units when unrelated declarations
+  change definition numbers. The key preserves the order of the dependencies.
 
 - `cppl trust-report` verifies its files and prints what each result rests on, as text or, with
   `--cppl-json`, as JSON. It prints no report unless every file verifies and compiles

@@ -791,6 +791,13 @@ obligations, even when an idealized mathematical identity would hold.
 
 The commands are easiest to understand by looking at the current goal.
 
+A Law in a proposition says what you want to show. Once it has a proof,
+you can also name it in `exact`, `apply` or `rewrite`. Use a unique name.
+If the proof relies on trusted Laws, your proof will list them too.
+`apply` can infer arguments that appear in the conclusion from the
+current goal. Supply an argument explicitly if it appears only in
+a premise.
+
 Use `refl` when the goal reduces definitionally to equality with itself:
 
 ```cpp
@@ -2570,15 +2577,13 @@ TCB-XTU-010); `imported_contracts` lists those a claim does rest on. The text
 report's `Interface provenance` line says the same, and says when no claim rests
 on what was imported.
 
-`implementation_binding` is `none_relied` when the compile established no
-imported contract, and `conditional` when it did: a compile cannot see what
-will be linked, so what it relies on holds of a program only where a link cppl
-drives checks that it links the object each record is bound to (`SPEC.md`
-BIND-005, `TRUST.md` 31.2). The text report's `Implementation binding` line
-says the same. Such a link, given the interfaces with `--cppl-import-interface`
-and `--cppl-trust-report`, prints a `C++L link binding report` naming each
-record it bound, the input and symbol it is bound to, and what it assumes; a
-library build adds a `C++L library binding report`.
+Check `implementation_binding` in the JSON report. With no imported
+contracts in use it reads `none_relied`. A separate compile that relies on
+imports reports `conditional` until cppl checks the link. A command that
+compiles and validates the link together can report `validated`. Its
+`link_binding` object records the validation counts (BIND-005).
+Use `--cppl-trust-report` for the text report naming each record, input
+and symbol. A library build adds a `C++L library binding report`.
 
 `trusted_closure_empty` answers whether a `PROVEN` claim rests on any trusted
 law, its own or one an imported record's proof rested on, and
@@ -3671,6 +3676,27 @@ that every record a linked unit's claims rest on is held by one of them; a
 rebuilt or replaced object, a missing interface or an interposed symbol refuses
 the link (`SPEC.md` BIND-004 to BIND-006). A compile alone reports what it
 relies on as conditional, pending that link.
+
+You can also pass a source file and the objects it uses to one command.
+
+```sh
+cppl client.cpp library.o -o program --cppl-import-interface=library.cppli \
+    --cppl-trust-report
+```
+
+cppl compiles the source, checks the resulting object together with the
+other link inputs, and links those same files. Name the inputs directly.
+A response file can hide inputs from the check. Use `-o program` with
+a separate output name when requesting side files. With `-save-temps=obj`
+the saved objects go beside the output. With `-save-temps=cwd` they go
+in the current directory. If two saved objects would have the same name,
+or you need `-save-stats=obj`, compile each source separately with `-c`.
+
+A unit can also publish proof evidence for an ordinary Law. Declare
+the same claim in the importing unit. If the original proof used trusted
+Laws, declare each of those trusted premises locally too. The importer
+checks the proof against your declaration and reports those dependencies.
+See `tests/fixtures/law_exchange` for a complete example.
 
 A library cppl builds from such units gets an interface of its own:
 
