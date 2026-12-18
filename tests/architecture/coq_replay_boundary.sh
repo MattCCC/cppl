@@ -15,8 +15,11 @@ grep -q '^Extraction "cppl_checker.ml" replay_execution_run' "$root/tools/formal
 grep -Fq 'try replay_execution_one admitted entry' "$root/tools/formal/replay_driver.ml"
 grep -Fq 'let context = try replay_execution_prepare' "$root/tools/formal/replay_driver.ml"
 # Each direct compiler checking site must have an explicit accounting policy.
-# Artifact replay is tested independently; the first automation call is a
-# speculative candidate check, not an additional generated obligation.
+# Artifact replay checks each submitted proof. Its second checking site
+# validates the closed statement P of an explicit assumption using P -> P.
+# Only this implication is checked. The assumption stays TRUSTED and
+# contributes no generated obligation (unit_evidence_test).
+# Automation first checks a speculative candidate for the same obligation.
 # The driver rechecks generated and standalone written proofs at publication.
 # Both checks cover claims already counted by the inventory. The check in
 # arithmetic.cpp only filters an induction candidate that evidence.cpp then
@@ -28,7 +31,7 @@ grep -Fq 'let context = try replay_execution_prepare' "$root/tools/formal/replay
 sites=$(cd "$root" && grep -R -nE --include='*.cpp' 'kernel::check[[:space:]]*\(' compiler |
     cut -d: -f1 | LC_ALL=C sort | uniq -c | awk '{print $1, $2}')
 expected=$(cat <<'SITES'
-1 compiler/artifact/src/evidence_recheck.cpp
+2 compiler/artifact/src/evidence_recheck.cpp
 1 compiler/automation/src/arithmetic.cpp
 2 compiler/automation/src/composition.cpp
 2 compiler/automation/src/evidence.cpp
