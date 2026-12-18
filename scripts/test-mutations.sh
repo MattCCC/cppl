@@ -840,6 +840,12 @@ range-definedness-owed	compiler/obligations/src/generate_proofs.cpp	std::optiona
 range-rewrites-each-observation	compiler/obligations/src/generate_rewrites.cpp	found = next(true);	found = next(true) && false;	^e2e_integer_domains$
 induction-restates-the-premise	compiler/obligations/src/generate_cases.cpp	return kernel::shift(outside, binders) == premise ? std::optional{std::move(outside)} : std::nullopt;	return std::optional{std::move(outside)};	^(e2e|negative)_induction$
 induction-closed-past-trusted	compiler/obligations/src/generate_cases.cpp	const std::size_t standing = trusted + body.assumptions.size();	const std::size_t standing = body.assumptions.size();	^e2e_induction$
+statement-scope	compiler/obligations/src/generate_proofs.cpp	*written = kernel::shift(*written, extra);	*written = kernel::shift(*written, 0);	^e2e_converted_propositions$
+statement-quantifier	compiler/obligations/src/generate_proofs.cpp	lower_proposition(assumed.proposition, body.program, body.definitions, parameters);	lower_proposition(assumed.proposition, body.program, body.definitions, depth);	^e2e_converted_propositions$
+statement-parameter	compiler/obligations/src/generate_cases.cpp	--at_zero.source_parameters;	(void)at_zero.source_parameters;	^e2e_converted_propositions$
+statement-conversion	compiler/obligations/src/generate_proofs.cpp	states(shifted) || convertible(body.context, shifted, *written)	states(shifted)	^e2e_converted_propositions$
+statement-premise-once	compiler/obligations/src/generate_proofs.cpp	stated ? position : kConverted	stated ? position : kRange	^e2e_converted_propositions$
+statement-rewrite	compiler/obligations/src/generate_rewrites.cpp	rewrite_arguments(*node.body, terms, remaining, depth + 1, binders + 1);	return;	^e2e_converted_propositions$
 induction-consumes-the-predecessor	compiler/elaboration/src/elaborate_statements.cpp	if (index < frame.enclosing && mentions(mentions, aliases[index], frame.subject))	if (false && index < frame.enclosing && mentions(mentions, aliases[index], frame.subject))	^negative_induction$
 induction-predecessor-again	compiler/elaboration/src/elaborate_statements.cpp	return frame.subject == position && frame.enclosing >= bound;	return false && frame.subject == position && frame.enclosing >= bound;	^negative_induction$
 mathematical-observation-instantiates-nothing	clang/src/proof_instantiation.cpp	|| mathematical_namespace(declaration)) {	|| (false && mathematical_namespace(declaration))) {	^e2e_integer_domains$

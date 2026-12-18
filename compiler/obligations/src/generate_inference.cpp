@@ -29,9 +29,11 @@ constexpr std::size_t kMaxRead = 4096;
 constexpr unsigned kMaxReadDepth = 64;
 constexpr std::size_t kMaxLeftOut = 32;
 
+} // namespace
+
 // `term`, stated beneath `binders` binders its reader does not stand under,
 // stated without them. Absent where it names one of them.
-std::optional<kernel::Term> outside(kernel::Term term, std::uint32_t binders) {
+std::optional<kernel::Term> detail::generation::outside_binders(kernel::Term term, std::uint32_t binders) {
     const auto any = kernel::Term::literal(kernel::kBoolean, 0);
     for (; binders > 0; --binders) {
         kernel::Term lowered = kernel::instantiate(term, any);
@@ -41,6 +43,8 @@ std::optional<kernel::Term> outside(kernel::Term term, std::uint32_t binders) {
     }
     return term;
 }
+
+namespace {
 
 // What each quantified variable of a conclusion stands for where that
 // conclusion is the goal, read off the shape the two share. A reading is only a
@@ -116,7 +120,7 @@ class Reading {
                 return;
             std::optional<kernel::Term>& term = found_[index - beneath];
             if (!term)
-                term = outside(goal, beneath);
+                term = detail::generation::outside_binders(goal, beneath);
             return;
         }
         std::visit(

@@ -271,6 +271,9 @@ struct Body {
     // underneath, and what keeps a name in a statement denoting the same
     // variable however deeply the goal nests (SPEC.md 8).
     std::size_t depth = 0;
+    // Source parameters still present after induction. A quantifier in
+    // a statement starts here, before lifting past anonymous goal binders.
+    std::size_t source_parameters = proof.parameters.size();
     const std::vector<vir::ProofStep>* steps = &proof.steps;
     source::SourceLocation body_location = proof.range.begin;
 
@@ -318,6 +321,9 @@ struct Body {
 // of a variable it quantifies over. An `assume` names either.
 inline constexpr std::uint32_t kUnnamed = std::numeric_limits<std::uint32_t>::max();
 inline constexpr std::uint32_t kRange = kUnnamed - 1;
+// The original premise under a named definitional conversion. It cannot
+// be named again as an independent premise (PROOF-008).
+inline constexpr std::uint32_t kConverted = kRange - 1;
 
 // Introduces binders in front of everything a body stands under, for as long as
 // this lives: its depth, its binder types, and every premise already standing,
@@ -423,6 +429,9 @@ std::optional<Instantiation> at_members(const Body& body, const std::vector<Cand
 // Defined in generate_proofs.cpp.
 std::optional<Instantiation> named_evidence(const Body& body, const vir::ProofStep& step,
                                             const vir::Reference& reference, diagnostics::Engine& engine);
+
+// A candidate term may leave a binder only if it is independent of it.
+std::optional<kernel::Term> outside_binders(kernel::Term term, std::uint32_t binders);
 
 // Defined in generate_inference.cpp. The arguments `apply` leaves out (SPEC.md
 // 15.6.3): a term for each quantifier evidence for `available` states on the way

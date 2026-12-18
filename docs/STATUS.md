@@ -95,6 +95,16 @@ is: it is accepted when the two become one proposition once `pure` functions are
 unfolded, inside implications, conjunctions, disjunctions and quantifiers as well as
 in an equality (`e2e_converted_propositions`). The kernel checks the conversion.
 
+A proposition written in `assume` or `let` keeps its own binders distinct
+from quantifiers already opened on the goal. The compiler lifts the free
+references only, including in an induction arm. A converted case premise
+has to be justified by the original hypothesis and can be named once.
+When inferring a rewrite argument beneath a quantifier, the compiler
+checks that the argument can leave that binder without capture. Rewriting
+then uses equality elimination with the original goal as its source
+(PROOF-008, PROOF-010, PROOF-011, `e2e_converted_propositions`,
+`negative_proof_cases`, `negative_quantified_propositions`).
+
 An application of a Law in a proposition states its claim and owes its
 requirements even under negation, a connective or a quantifier. In an
 evidence position, `exact`, `apply` and `rewrite` may name an ordinary Law
@@ -921,17 +931,17 @@ The project should not claim broad language implementation before the proof sema
 | `refl` / `exact` / `apply`    | `PROTOTYPE`   |
 | proof instantiation `q(t)`    | `IMPLEMENTED` |
 | `expects` clauses on laws     | `PROTOTYPE`   |
-| `assume`                      | `PROTOTYPE`   |
-| `rewrite`                     | `PROTOTYPE`   |
+| `assume`                      | `IMPLEMENTED` |
+| `rewrite`                     | `IMPLEMENTED` |
 | `contradiction`               | `IMPLEMENTED` |
-| multi-statement proof bodies  | `PROTOTYPE`   |
+| multi-statement proof bodies  | `IMPLEMENTED` |
 | proof `let`                   | `IMPLEMENTED` |
 | proof case analysis `cases`   | `IMPLEMENTED` |
 | case splits in verified code  | `IMPLEMENTED` |
 | proposition types             | `PROTOTYPE`   |
-| explicit `Eq<T>` propositions | `PROTOTYPE`   |
+| explicit `Eq<T>` propositions | `IMPLEMENTED` |
 | direct proposition proofs     | `IMPLEMENTED` |
-| universal quantification      | `PROTOTYPE`   |
+| universal quantification      | `IMPLEMENTED` |
 | implication                   | `IMPLEMENTED` |
 | conjunction                   | `PROTOTYPE`   |
 | logical equivalence           | `PROTOTYPE`   |

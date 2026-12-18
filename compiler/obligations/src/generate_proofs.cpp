@@ -46,6 +46,7 @@ using detail::generation::established_here;
 using detail::generation::inferred_arguments;
 using detail::generation::instantiate_evidence;
 using detail::generation::Instantiation;
+using detail::generation::kConverted;
 using detail::generation::kRange;
 using detail::generation::kUnnamed;
 using detail::generation::lower_proposition;
@@ -141,16 +142,23 @@ std::optional<kernel::ProofTerm> suppose(Body& body, const vir::ProofStep& step,
     const kernel::Proposition* inner = under_quantifiers(goal, binders);
     const std::size_t depth = body.depth + binders.size();
 
-    auto written = lower_proposition(assumed.proposition, body.program, body.definitions, depth);
+    // SPEC: FORALL-001, PROOF-008. The statement's own quantifiers
+    // start after the source parameters. Quantifiers opened on the
+    // goal do not take a source position. Shift only the free variables.
+    const auto parameters = std::min(body.source_parameters, depth);
+    const auto extra = static_cast<std::uint32_t>(depth - parameters);
+    auto written = lower_proposition(assumed.proposition, body.program, body.definitions, parameters);
     if (!written) {
         report(engine, diagnostics::Category::UnsupportedSemantics, step.location,
                "the assumed proposition cannot be stated: " + written.error().reason);
         return std::nullopt;
     }
+    if (extra != 0)
+        *written = kernel::shift(*written, extra);
     std::optional<kernel::Proposition> truth;
     if (body.partial) {
-        if (auto stated = lower_truth(assumed.proposition, body.program, body.definitions, depth))
-            truth = std::move(*stated);
+        if (auto stated = lower_truth(assumed.proposition, body.program, body.definitions, parameters))
+            truth = kernel::shift(*stated, extra);
     }
     const auto states = [&](const kernel::Proposition& premise) {
         return premise == *written || premise == truth;
@@ -160,13 +168,34 @@ std::optional<kernel::ProofTerm> suppose(Body& body, const vir::ProofStep& step,
     const auto standing = [&](std::uint32_t unnamed) -> std::optional<std::size_t> {
         for (std::size_t index = body.assumptions.size(); index > 0; --index) {
             const auto& premise = body.assumptions[index - 1];
-            if (premise.first == unnamed &&
-                states(kernel::shift(premise.second, static_cast<std::uint32_t>(binders.size()))))
+            if (premise.first != unnamed)
+                continue;
+            const auto shifted = kernel::shift(premise.second, static_cast<std::uint32_t>(binders.size()));
+            if (states(shifted) || convertible(body.context, shifted, *written))
                 return index - 1;
         }
         return std::nullopt;
     };
-    const auto named = [&](std::size_t index) {
+    const auto named = [&](std::size_t index) -> std::optional<kernel::ProofTerm> {
+        const auto premise = kernel::shift(body.assumptions[index].second, static_cast<std::uint32_t>(binders.size()));
+        if (!states(premise)) {
+            // Introduce the converted statement only for the remaining
+            // proof. The original premise supplies its evidence, even
+            // when the goal has introduced more binders since the split.
+            const Underneath introduced(body, binders);
+            body.assumptions[index].first = kConverted;
+            const auto offset = static_cast<std::uint32_t>(body.assumptions.size() - 1 - index);
+            auto source = kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{offset});
+            body.assumptions.emplace_back(position, written.value());
+            auto rest = prove(body, *inner, engine);
+            if (!rest)
+                return std::nullopt;
+            auto use = kernel::ProofTerm::implication_introduction(*written, std::move(*rest));
+            auto result = kernel::ProofTerm::implication_elimination(kernel::Proposition::implication(*written, *inner),
+                                                                     std::move(use),
+                                                                     converted(premise, *written, std::move(source)));
+            return quantify(binders, std::move(result));
+        }
         const std::uint32_t unnamed = std::exchange(body.assumptions[index].first, position);
         auto result = prove(body, goal, engine);
         body.assumptions[index].first = unnamed;
@@ -228,7 +257,7 @@ std::optional<kernel::ProofTerm> suppose(Body& body, const vir::ProofStep& step,
         for (const kernel::Proposition& membership : passed) {
             body.assumptions.emplace_back(kRange, membership);
         }
-        body.assumptions.emplace_back(stated ? position : kRange, *implication->premise);
+        body.assumptions.emplace_back(stated ? position : kConverted, *implication->premise);
         if (!stated)
             body.assumptions.emplace_back(position, written.value());
         rest = prove(body, *implication->conclusion, engine);
@@ -596,13 +625,16 @@ std::optional<kernel::ProofTerm> establish(Body& body, const vir::ProofStep& ste
     const kernel::Proposition* inner = under_quantifiers(goal, binders);
     const std::size_t depth = body.depth + binders.size();
 
-    auto written = lower_proposition(let.proposition, body.program, body.definitions, depth);
+    const auto parameters = std::min(body.source_parameters, depth);
+    auto written = lower_proposition(let.proposition, body.program, body.definitions, parameters);
     if (!written) {
         report(engine, diagnostics::Category::UnsupportedSemantics, step.location,
                "the proposition '" + let.name + "' names cannot be stated: " + written.error().reason);
         return std::nullopt;
     }
 
+    if (depth > parameters)
+        *written = kernel::shift(*written, static_cast<std::uint32_t>(depth - parameters));
     std::optional<kernel::ProofTerm> established;
     std::optional<kernel::ProofTerm> rest;
     {
@@ -659,7 +691,7 @@ std::optional<kernel::ProofTerm> establish(Body& body, const vir::ProofStep& ste
             nested.steps = &let.body;
             nested.cursor = 0;
             nested.body_location = step.location;
-            nested.partial = owes_definedness(body.program, body.definitions, let.proposition, depth);
+            nested.partial = owes_definedness(body.program, body.definitions, let.proposition, parameters);
             if (body.watched.trace != nullptr) {
                 nested.watched.branch = "to establish '" + let.name + "'";
             }
@@ -820,7 +852,7 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
     // The reading in which the goal's parameters are introduced and the
     // quantifiers it writes for itself are not: an argument may name the first
     // alone, and evidence quantified alike answers the goal as it is written.
-    const std::size_t named = proof.parameters.size() > body.depth ? proof.parameters.size() - body.depth : 0;
+    const std::size_t named = body.source_parameters > body.depth ? body.source_parameters - body.depth : 0;
     if (!discharge.has_value() && named < binders.size() && instantiated->open) {
         const kernel::Proposition* written = &goal;
         for (std::size_t introduced = 0; introduced < named; ++introduced) {
