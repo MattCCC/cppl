@@ -14,7 +14,7 @@ case $mode in
         ((${#query[@]})) || { echo 'Missing Rocq query' >&2; exit 2; } ;;
     changed) name='' ;;
     feature|symbol|tests|implementation|trust|status) name=${1:?missing topic}; shift ;;
-    *) echo 'cppl-context feature|symbol|implementation|tests|status|trust TOPIC or changed [--rules|--tests|--review] [--budget BYTES]' >&2; exit 2 ;;
+    *) echo 'cppl-context feature|symbol|implementation|tests|status|trust TOPIC or changed or rocq QUERY [--budget BYTES]. See docs/agent/LOCAL_TOOLS.md' >&2; exit 2 ;;
 esac
 view=summary
 budget=0
