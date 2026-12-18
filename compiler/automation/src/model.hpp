@@ -191,6 +191,7 @@ class Model {
     std::optional<Region> region_of(const Value& value);
     bool over_region(const kernel::Prim& operation, Environment environment, std::size_t depth,
                      std::optional<Value>& result);
+    void suggest_near(const kernel::Term& open, kernel::Wide beside, Environment environment, std::size_t depth);
     void suggest(const kernel::Term& open, const std::optional<kernel::Term>& known, Environment environment,
                  std::size_t depth);
 

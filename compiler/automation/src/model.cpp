@@ -227,12 +227,7 @@ std::optional<Model::Value> Model::folded(const kernel::Term& operation) {
 
 // A comparison of an observation with a value says where its answer changes:
 // at that value or beside it.
-void Model::suggest(const kernel::Term& open, const std::optional<kernel::Term>& known, Environment environment,
-                    std::size_t depth) {
-    const auto beside = known ? value_of_literal(*known) : std::nullopt;
-    if (!beside) {
-        return;
-    }
+void Model::suggest_near(const kernel::Term& open, kernel::Wide beside, Environment environment, std::size_t depth) {
     const kernel::Term* inner = &open;
     for (const auto* conversion = std::get_if<kernel::Prim>(&inner->node);
          conversion != nullptr && conversion->op == kernel::PrimOp::Convert && conversion->arguments.size() == 1;
@@ -249,13 +244,97 @@ void Model::suggest(const kernel::Term& open, const std::optional<kernel::Term>&
         return;
     }
     auto& suggestions = suggestions_[place.at];
-    offer(suggestions, *place.type, *beside, limits_.max_candidates);
-    if (*beside > -kernel::kUnboundedMagnitude) {
-        offer(suggestions, *place.type, *beside - 1, limits_.max_candidates);
+    offer(suggestions, *place.type, beside, limits_.max_candidates);
+    if (beside > -kernel::kUnboundedMagnitude) {
+        offer(suggestions, *place.type, beside - 1, limits_.max_candidates);
     }
-    if (*beside < kernel::kUnboundedMagnitude) {
-        offer(suggestions, *place.type, *beside + 1, limits_.max_candidates);
+    if (beside < kernel::kUnboundedMagnitude) {
+        offer(suggestions, *place.type, beside + 1, limits_.max_candidates);
     }
+}
+
+// SPEC: CEX-001, CEX-002. Search near inverse images of comparisons.
+// Every choice goes back through the original operation, including
+// conversions, truncation and wrap. None of these guesses decides truth.
+void Model::suggest(const kernel::Term& open, const std::optional<kernel::Term>& known, Environment environment,
+                    std::size_t depth) {
+    const auto beside = known ? value_of_literal(*known) : std::nullopt;
+    if (!beside || depth >= limits_.max_depth)
+        return;
+    const auto* operation = std::get_if<kernel::Prim>(&open.node);
+    if (!operation || operation->op == kernel::PrimOp::Convert) {
+        suggest_near(open, *beside, environment, depth);
+        return;
+    }
+    const auto op = operation->op;
+    const auto& arguments = operation->arguments;
+    if (arguments.size() != 2 || !kernel::is_machine(operation->type) ||
+        (op != kernel::PrimOp::MulWrap && op != kernel::PrimOp::MulFits && op != kernel::PrimOp::Quotient))
+        return;
+
+    const auto operand = [&](const kernel::Term& term) -> std::optional<kernel::Wide> {
+        const auto value = literal_of(term, environment, depth + 1);
+        const auto* integer = value ? std::get_if<kernel::Literal>(&value->node) : nullptr;
+        return integer && integer->type == operation->type ? std::optional(integer->value) : std::nullopt;
+    };
+    const auto left = operand(arguments[0]);
+    const auto right = operand(arguments[1]);
+    const auto magnitude = [](kernel::Wide value) {
+        return value < 0 ? -value : value;
+    };
+    const auto try_near = [&](std::size_t position, kernel::Wide value) {
+        suggest_near(arguments[position], value, environment, depth + 1);
+    };
+    const auto product = [&](kernel::Wide target) {
+        if (left || right) {
+            const auto factor = left ? *left : *right;
+            if (factor != 0)
+                try_near(left ? 1 : 0, kernel::divide(target, factor));
+            return;
+        }
+        // The root and its neighbours cover a repeated operand.
+        // For two unknown factors try one here and the other once
+        // the first has been assigned. A machine target has at most
+        // 64 bits, so every intermediate square fits in Wide.
+        kernel::Wide low = 0;
+        kernel::Wide high = kernel::Wide{1} << 32;
+        while (low + 1 < high) {
+            const auto middle = (low + high) >> 1;
+            if (middle * middle <= magnitude(target))
+                low = middle;
+            else
+                high = middle;
+        }
+        for (std::size_t index = 0; index < arguments.size(); ++index) {
+            try_near(index, low);
+            try_near(index, -low);
+        }
+    };
+    if (op == kernel::PrimOp::MulFits) {
+        product(kernel::maximum_value(operation->type));
+        product(kernel::minimum_value(operation->type));
+        return;
+    }
+    if (!kernel::is_representable(operation->type, *beside))
+        return;
+    if (op == kernel::PrimOp::MulWrap) {
+        product(*beside);
+        return;
+    }
+    // n/d == q changes at the ends of the interval for q. A
+    // prospective numerator outside the machine range can be
+    // skipped. Check before multiplying even for two u64 values.
+    const auto quotient = [&](kernel::Wide q) {
+        if (left && q != 0)
+            try_near(1, kernel::divide(*left, q));
+        if (right && *right != 0 && magnitude(q) <= kernel::divide(kernel::kUnboundedMagnitude, magnitude(*right)))
+            try_near(0, q * *right);
+    };
+    quotient(*beside);
+    if (*beside >= 0)
+        quotient(*beside + 1);
+    if (*beside <= 0)
+        quotient(*beside - 1);
 }
 
 Truth Model::truth(const kernel::Proposition& proposition, Environment environment, std::size_t depth) {
@@ -266,6 +345,12 @@ Truth Model::truth(const kernel::Proposition& proposition, Environment environme
         const auto left = value_of(equality->lhs, environment, depth + 1);
         const auto right = value_of(equality->rhs, environment, depth + 1);
         if (!left || !right) {
+            // A direct equality can have an unevaluated operation
+            // on either side while the other is already a literal.
+            if (right)
+                suggest(equality->lhs, settled(*right), environment, depth + 1);
+            if (left)
+                suggest(equality->rhs, settled(*left), environment, depth + 1);
             return Truth::Unknown;
         }
         const Truth agree = same(*left, *right, depth + 1);

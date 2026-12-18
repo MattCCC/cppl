@@ -192,6 +192,18 @@ cases x erasure                          ERASE-*
 
 ---
 
+## counterexamples
+
+See `features/counterexamples.yaml` for the rules and tests.
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| Candidate selection | Try literals, linear solutions and arithmetic boundaries within deterministic limits. | `compiler/automation/src/candidates.cpp`, `compiler/automation/src/model.cpp` |
+| Evaluation | Check every premise and the failed conclusion using the modeled operations (CEX-001). | `compiler/automation/src/counterexample.cpp`, `compiler/automation/src/model_values.cpp` |
+| Diagnostics | Retain names, values, collection restrictions and unresolved status independently of search success (CEX-002). | `compiler/automation/src/evidence.cpp`, `compiler/driver/src/result_json.cpp` |
+
+---
+
 ## written-proofs
 
 See `features/written-proofs.yaml` for the rules and tests.

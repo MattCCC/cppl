@@ -1879,6 +1879,13 @@ class-proof-owner	compiler/elaboration/src/elaborate_statements.cpp	declaration.
 counterexample-object-key	compiler/automation/src/model.cpp	bool agree = same_key(first, second);	bool agree = true || same_key(first, second);	^unit_counterexample_test$
 counterexample-other-object	compiler/automation/src/model_objects.cpp	if (answer == settles && !is_another(variable)) {	if (answer == settles && true) {	^unit_counterexample_test$
 counterexample-certain-key	compiler/automation/src/model_values.cpp	if (is_certain(*at)) {	if (true || is_certain(*at)) {	^unit_counterexample_test$
+counterexample-bound-left	compiler/automation/src/model.cpp	if (right)	if (false && right)	^unit_counterexample_test$
+counterexample-bound-right	compiler/automation/src/model.cpp	if (left)	if (false && left)	^unit_counterexample_test$
+counterexample-bound-square	compiler/automation/src/model.cpp	try_near(index, low);	try_near(index, 0);	^unit_counterexample_test$
+counterexample-bound-factor	compiler/automation/src/model.cpp	kernel::divide(target, factor)	kernel::divide(target, factor + 2 * factor)	^unit_counterexample_test$
+counterexample-bound-dividend	compiler/automation/src/model.cpp	try_near(0, q * *right);	try_near(0, q);	^unit_counterexample_test$
+counterexample-bound-divisor	compiler/automation/src/model.cpp	try_near(1, kernel::divide(*left, q));	try_near(1, q);	^unit_counterexample_test$
+counterexample-bound-overflow	compiler/automation/src/model.cpp	product(kernel::maximum_value(operation->type));	product(0);	^unit_counterexample_test$
 one-step-binding-refused	compiler/driver/src/one_step_link.cpp	if (!binding.has_value()) {	if (!binding.has_value()) { return 0;	^negative_one_step_link$
 lambda-end-body	clang/src/closure_lowering.cpp	end_body_of(frame, after);	if (false) end_body_of(frame, after);	^(e2e_lambda_statements|negative_lambdas)$
 lambda-leave-loop	clang/src/closure_lowering.cpp	frames.resize(std::min(frames.size(), frame.loops_outside));	if (false) frames.resize(std::min(frames.size(), frame.loops_outside));	^(e2e_lambda_statements|negative_lambdas)$
