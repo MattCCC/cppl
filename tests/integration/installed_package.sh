@@ -16,9 +16,8 @@
 #   - serve an editor: initialize, publish the same refusal for an open
 #     document, shut down and exit cleanly, over standard input and output.
 #
-# The release archive CPack writes is then checked the same way a download
-# would be: its SHA-256 file matches it, and it holds exactly what the install
-# holds.
+# Package the same build twice, checking the bytes, SHA-256 record and
+# correspondence with the relocated install.
 set -euo pipefail
 export LC_ALL=C
 
@@ -256,7 +255,7 @@ wait "$LSP_PID" || lsp_status=$?
 [ "$lsp_status" -eq 0 ] || fail "the installed cppl-lsp exited with status $lsp_status after shutdown and exit"
 
 # The release archive: its checksum, and what it holds.
-"$CPACK" --config "$BUILD/CPackConfig.cmake" -B "$run/package" > "$run/cpack.log" ||
+SOURCE_DATE_EPOCH=1234567890 TZ=UTC0 "$CPACK" --config "$BUILD/CPackConfig.cmake" -B "$run/package" > "$run/cpack.log" ||
     fail "CPack could not write the release archive: $(cat "$run/cpack.log")"
 archives=("$run/package"/cppl-*.tar.gz)
 [ "${#archives[@]}" -eq 1 ] && [ -f "${archives[0]}" ] || fail "CPack did not write exactly one archive"
@@ -266,6 +265,14 @@ recorded=$(awk '{ print $1 }' "$archive.sha256")
 actual=$("$CMAKE" -E sha256sum "$archive" | awk '{ print $1 }')
 [ "$recorded" = "$actual" ] || fail "the archive's recorded SHA-256 is $recorded, and it has $actual"
 grep -Fq "$(basename "$archive")" "$archive.sha256" || fail "the checksum file does not name the archive"
+
+# Two distinct input epochs make a missing timestamp policy observable even
+# when both packaging runs finish within a second. Vary the staging path too.
+SOURCE_DATE_EPOCH=1700000000 TZ=EST5 "$CPACK" --config "$BUILD/CPackConfig.cmake" -B "$run/second" > "$run/second.log" ||
+    fail "CPack could not repeat the release archive: $(cat "$run/second.log")"
+second="$run/second/$(basename "$archive")"
+cmp -s "$archive" "$second" || fail "packaging the same installation changed the archive bytes"
+cmp -s "$archive.sha256" "$second.sha256" || fail "packaging the same installation changed the checksum record"
 
 mkdir "$run/unpacked"
 (cd "$run/unpacked" && "$CMAKE" -E tar xzf "$archive")

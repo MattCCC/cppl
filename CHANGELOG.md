@@ -930,6 +930,9 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
 
 ### Tools
 
+- Packaging the same Linux build twice now produces identical `.tar.gz`
+  and SHA-256 files under the conditions in `docs/INSTALL.md`. The
+  installation test compares both files across two staging directories.
 - The installed `CpplVerification.cmake` module schedules local Ninja builds
   of verified translation units. It tracks headers and transitive interface
   imports, shares proof search across units and checks the bindings at link time.
