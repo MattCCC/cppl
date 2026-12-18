@@ -13,7 +13,9 @@ verified int copied_closure(int x)
 verified unsigned independent(unsigned x)
     ensures (result == x + 2u)
 {
-    auto next = [x]() mutable { return ++x; };
+    auto next = [x]() mutable {
+        return ++x;
+    };
     next();
     auto other = next;
     next();
@@ -63,7 +65,9 @@ verified unsigned shared(unsigned& x)
 verified unsigned copied_empty(unsigned x)
     ensures (result == x)
 {
-    auto read = [](auto value) { return value; };
+    auto read = [](auto value) {
+        return value;
+    };
     auto copy = read;
     return copy(x);
 }
@@ -76,7 +80,9 @@ verified unsigned copy_record(unsigned x)
     ensures (result == x)
 {
     Box b{x};
-    auto read = [b]() { return b.value; };
+    auto read = [b]() {
+        return b.value;
+    };
     auto other = read;
     return other();
 }
@@ -109,7 +115,9 @@ struct Receiver {
     verified unsigned copy_value() const
         ensures (result == value)
     {
-        auto read = [*this]() { return value; };
+        auto read = [*this]() {
+            return value;
+        };
         auto copy = read;
         return copy();
     }
@@ -126,7 +134,9 @@ verified unsigned refined_record()
     ensures (result == 2u)
 {
     Ordered b{1u, 2u};
-    auto advance = [b]() mutable { return ++b.lo; };
+    auto advance = [b]() mutable {
+        return ++b.lo;
+    };
     auto copy = advance;
     return copy();
 }
@@ -134,9 +144,8 @@ verified unsigned refined_record()
 int main() {
     unsigned y = 4u;
     return copied_closure(8) == 8 && independent(2u) == 4u && copied_twice(3u) == 6u && mixed(4u, y) == 11u &&
-                   y == 6u && shared(y) == 8u && y == 8u && copied_empty(2u) == 2u &&
-                   copy_record(8u) == 8u && nested_record(3u) == 10u && Receiver{6u}.copy_value() == 6u &&
-                   refined_record() == 2u
+                   y == 6u && shared(y) == 8u && y == 8u && copied_empty(2u) == 2u && copy_record(8u) == 8u &&
+                   nested_record(3u) == 10u && Receiver{6u}.copy_value() == 6u && refined_record() == 2u
                ? 0
                : 1;
 }

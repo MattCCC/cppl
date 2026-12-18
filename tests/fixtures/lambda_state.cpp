@@ -22,7 +22,9 @@ verified int invoked_init_capture(int x)
 verified unsigned private_counter(unsigned x)
     ensures (result == x + 2u)
 {
-    auto next = [x]() mutable { return ++x; };
+    auto next = [x]() mutable {
+        return ++x;
+    };
     unsigned first = next();
     unsigned second = next();
     if (first != x + 1u) {
@@ -34,7 +36,9 @@ verified unsigned private_counter(unsigned x)
 verified unsigned read_copy(unsigned x)
     ensures (result == x)
 {
-    auto read = [x]() mutable { return x; };
+    auto read = [x]() mutable {
+        return x;
+    };
     return read();
 }
 
@@ -52,8 +56,12 @@ verified unsigned generic_counter(unsigned& x)
 verified unsigned distinct(unsigned x)
     ensures (result == x + 3u)
 {
-    auto first = [=]() mutable { return ++x; };
-    auto second = [x]() mutable { return ++x; };
+    auto first = [=]() mutable {
+        return ++x;
+    };
+    auto second = [x]() mutable {
+        return ++x;
+    };
     first();
     second();
     return first() + second() - x - 1u;

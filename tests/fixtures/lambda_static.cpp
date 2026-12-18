@@ -2,7 +2,9 @@
 verified unsigned twice(unsigned x)
     ensures (result == x + x)
 {
-    auto add = [](unsigned a, unsigned b) static { return a + b; };
+    auto add = [](unsigned a, unsigned b) static {
+        return a + b;
+    };
     return add(x, x);
 }
 
@@ -10,7 +12,9 @@ verified int immediate(int x)
     expects (x < 100)
     ensures (result == x + 1)
 {
-    return [](int n) static { return n + 1; }(x);
+    return [](int n) static {
+        return n + 1;
+    }(x);
 }
 
 verified unsigned generic(unsigned& x)
@@ -27,7 +31,9 @@ verified unsigned generic(unsigned& x)
 verified unsigned constant()
     ensures (result == 12u)
 {
-    auto value = []() static { return 12u; };
+    auto value = []() static {
+        return 12u;
+    };
     return value();
 }
 

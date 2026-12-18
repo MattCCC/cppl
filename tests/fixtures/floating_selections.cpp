@@ -116,8 +116,8 @@ verified int ghost_reciprocal(double x)
 }
 
 int main() {
-    if (ghost_choices(true, false) != 1u || ghost_choices(false, true) != 1u ||
-        ghost_choices(false, false) != 1u || ghost_reciprocal(0.0) != 7 || ghost_reciprocal(1.0) != 7) {
+    if (ghost_choices(true, false) != 1u || ghost_choices(false, true) != 1u || ghost_choices(false, false) != 1u ||
+        ghost_reciprocal(0.0) != 7 || ghost_reciprocal(1.0) != 7) {
         return 1;
     }
     std::printf("%.2f %.2f %.2f %.2f\n", branched(true), branched(false), chosen(true), chosen(false));

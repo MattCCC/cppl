@@ -58,7 +58,9 @@ verified unsigned counted(unsigned n)
         invariant (i <= n)
         decreases (n - i)
     {
-        [&r = i]() mutable { ++r; }();
+        [&r = i]() mutable {
+            ++r;
+        }();
     }
     return i;
 }
@@ -71,7 +73,9 @@ verified unsigned crossing(unsigned n)
     ensures (result == n)
 {
     Small x = 0u;
-    [&r = x](unsigned v) mutable { r = v; }(n);
+    [&r = x](unsigned v) mutable {
+        r = v;
+    }(n);
     return x;
 }
 
