@@ -1,0 +1,35 @@
+From CppL Require NativeCxxMoveNames.
+Print Assumptions NativeCxxMoveNames.observes_chain.
+Print Assumptions NativeCxxMoveNames.observes_load.
+Print Assumptions NativeCxxMoveNames.observes_part.
+Print Assumptions NativeCxxMoveNames.observes_read.
+Print Assumptions NativeCxxMoveNames.observes_pointee.
+Print Assumptions NativeCxxMoveNames.observes_subscript.
+Print Assumptions NativeCxxMoveNames.observes_field.
+Print Assumptions NativeCxxMoveNames.observes_name.
+Print Assumptions NativeCxxMoveNames.observes_source.
+Print Assumptions NativeCxxMoveNames.observes_places.
+Print Assumptions NativeCxxMoveNames.passive_arguments.
+Print Assumptions NativeCxxMoveNames.stale_move_source.
+
+From CppL Require NativeCxxMoveOrder.
+Print Assumptions NativeCxxMoveOrder.watched_return.
+Print Assumptions NativeCxxMoveOrder.unwatch_turn.
+Print Assumptions NativeCxxMoveOrder.trial_return.
+Print Assumptions NativeCxxMoveOrder.raw_return.
+Print Assumptions NativeCxxMoveOrder.isolated_action.
+Print Assumptions NativeCxxMoveOrder.isolated_returns.
+Print Assumptions NativeCxxMoveOrder.refused_observation.
+
+From CppL Require NativeKernelMoveOrder.
+Print Assumptions NativeKernelMoveOrder.split_move_calls.
+Print Assumptions NativeKernelMoveOrder.field_operands.
+Print Assumptions NativeKernelMoveOrder.isolated_move.
+Print Assumptions NativeKernelMoveOrder.moved_call_returns.
+Print Assumptions NativeKernelMoveOrder.move_inventory.
+
+From CppL Require NativeKernelReturnOrder.
+Print Assumptions NativeKernelReturnOrder.classified_sites.
+Print Assumptions NativeKernelReturnOrder.classified_program.
+Print Assumptions NativeKernelReturnOrder.stable_returns.
+Print Assumptions NativeKernelReturnOrder.return_inventory.
