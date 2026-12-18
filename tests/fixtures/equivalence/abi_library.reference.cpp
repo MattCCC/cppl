@@ -69,6 +69,10 @@ auto select_index(unsigned const n, Index<0> const i) -> Index<0> {
     return i;
 }
 
+auto limited(const unsigned n, const Index<0> i) -> Index<0> {
+    return i;
+}
+
 } // namespace ledger
 
 extern "C" unsigned small_as_c(Small s) {

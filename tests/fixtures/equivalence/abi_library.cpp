@@ -100,6 +100,15 @@ verified auto select_index(unsigned const n, Index<n> const i) -> Index<n> {
     return i;
 }
 
+// SPEC: DEP-004, DEP-005, DEP-006, ERASE-010, ERASE-011.
+// Neither occurrence of a computed index affects this function's ABI.
+verified auto limited(const unsigned n, const Index<(n > 10u ? 10u : n)> i) -> Index<(n > 10u ? 10u : n)>
+    ensures (result < 10u)
+{
+    ghost unsigned original = i;
+    return i;
+}
+
 } // namespace ledger
 
 // C linkage names no parameter type, and the refined one is its base.

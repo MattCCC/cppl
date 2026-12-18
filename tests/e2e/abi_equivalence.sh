@@ -43,7 +43,7 @@ for standard in c++17 c++20 c++23; do
     tokens "$run/reference-$standard.tokens" "$CLANG" "$standard" "$FIXTURES/abi_library.reference.cpp"
     same_text "abi_library ($standard)" "$run/verified-$standard.tokens" "$run/reference-$standard.tokens"
     grep -Eq '^Laws proven: +1$' "$run/verified-$standard.report"
-    grep -Eq '^Function contracts proven: +8$' "$run/verified-$standard.report"
+    grep -Eq '^Function contracts proven: +9$' "$run/verified-$standard.report"
     grep -Eq '^Unresolved obligations: +0$' "$run/verified-$standard.report"
 
     for level in -O0 -O2; do

@@ -945,7 +945,7 @@ The project should not claim broad language implementation before the proof sema
 
 | Capability                    | Status        |
 | ----------------------------- | ------------- |
-| C++L language mission         | `SPECIFIED`   |
+| C++L language mission         | `IMPLEMENTED` |
 | Genuine C++ superset model    | `IMPLEMENTED` |
 | `law` declarations            | `IMPLEMENTED` |
 | rejection of Law `ensures`    | `IMPLEMENTED` |
@@ -998,7 +998,13 @@ The project should not claim broad language implementation before the proof sema
 | `unsafe`                      | `IMPLEMENTED` |
 | `trusted`                     | `IMPLEMENTED` |
 | `decreases`                   | `IMPLEMENTED` |
-| proof erasure                 | `PROTOTYPE`   |
+| proof erasure                 | `IMPLEMENTED` |
+
+The mission row covers the pipeline from Laws to native output for the
+supported subset. The ledger and cross-feature tests exercise that pipeline
+across translation units, including the refused counterparts
+(`e2e_integration_ledger`, `negative_integration_ledger`, `e2e_cross_feature`,
+`negative_cross_feature`). The release criteria are tracked separately.
 
 In the ordinary C++ path the driver leaves compilation to Clang. A type
 named `verified`, `pure` or `unsafe` can precede a declarator with repeated
@@ -4022,10 +4028,10 @@ for them yet.
 
 | Capability                       | Status        |
 | -------------------------------- | ------------- |
-| Proof erasure model              | `SPECIFIED`   |
+| Proof erasure model              | `IMPLEMENTED` |
 | Ghost erasure model              | `IMPLEMENTED` |
-| Dependent argument erasure       | `SPECIFIED`   |
-| Erasure implementation           | `PROTOTYPE`   |
+| Dependent argument erasure       | `IMPLEMENTED` |
+| Erasure implementation           | `IMPLEMENTED` |
 | Runtime-equivalence tests        | `PARTIAL`     |
 | ABI-equivalence tests            | `PARTIAL`     |
 | Formal erasure correctness proof | `NOT STARTED` |
@@ -4104,8 +4110,17 @@ refused too.
 The standard library is trusted not to change with where it is instantiated at
 the program's types (`TRUST.md` `TCB-SOURCE-010`).
 
-The check trusts the recognizer's spans. What shows a span wrong is comparison
-with programs written without C++L: each construct family has a C++L fixture and
+The validator checks the recognizer's spans against lexical tokens for
+modifiers, Laws, proofs, contracts, loop clauses, ghost declarations and
+standalone path claims. `unit_projection_test` varies the metadata and
+projected bytes together, including a `verified` span widened over `static`.
+It also checks an expression shortened inside nested parentheses and a
+proof body extended past its matching brace. `e2e_abi_equivalence` calls
+a function with a dependent parameter and result through an ordinary
+function pointer, including an unchecked native call outside its contract.
+The computed index and ghost local disappear in the native program.
+
+Each construct family also has a C++L fixture and
 its erasure written by hand, and the two must print the same and compile to
 identical assembly at `-O0` and `-O2` in `c++17`, `c++20` and `c++23`
 (`tests/e2e/erasure_equivalence.sh`). ABI equivalence is tested the same way for

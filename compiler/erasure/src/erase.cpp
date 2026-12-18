@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -22,6 +23,164 @@ namespace {
 // interval into permission to erase a different part of a program.
 bool within(source::ByteSpan span, std::size_t length) {
     return span.offset <= length && span.length <= length - span.offset;
+}
+
+// SPEC: ERASE-003, ERASE-016. Checking the projected bytes against the
+// recognizer's own interval alone cannot catch a specifier widened over
+// `static`, or a contract extended into a function body. Check boundaries
+// against the lexer before permitting the projector to remove these tokens.
+// Directives and trivia between tokens are checked by the byte walk below.
+class Boundary {
+  public:
+    Boundary(const frontend::TokenStream& stream, std::size_t offset) {
+        const auto& tokens = stream.tokens();
+        const auto first = std::ranges::lower_bound(tokens, offset, {},
+                                                    [](const frontend::Token& token) { return token.span.offset; });
+        remaining_ = std::span(first, tokens.end());
+    }
+
+    bool at(std::size_t offset) const {
+        return !remaining_.empty() && remaining_.front().span.offset == offset;
+    }
+
+    bool word(source::ByteSpan span, std::string_view spelling) {
+        if (remaining_.empty() || remaining_.front().span != span || !remaining_.front().is_identifier(spelling))
+            return false;
+        remaining_ = remaining_.subspan(1);
+        return true;
+    }
+
+    bool parenthesized(source::ByteSpan contents) {
+        if (remaining_.empty() || !remaining_.front().is_punctuator("(") ||
+            remaining_.front().span.end() != contents.offset)
+            return false;
+        std::size_t depth = 0;
+        while (!remaining_.empty()) {
+            const auto& token = remaining_.front();
+            remaining_ = remaining_.subspan(1);
+            if (token.is_punctuator("("))
+                ++depth;
+            else if (token.is_punctuator(")") && --depth == 0)
+                return token.span.offset - contents.offset == contents.length;
+        }
+        return false;
+    }
+
+    bool clause(const frontend::Clause& clause) {
+        return word(clause.keyword, frontend::describe(clause.kind)) && parenthesized(clause.expression);
+    }
+
+    bool ends_law(std::size_t end) const {
+        if (remaining_.empty())
+            return false;
+        const auto& next = remaining_.front();
+        return (next.is_punctuator(";") && next.span.end() == end) ||
+               (next.is_punctuator("{") && next.span.offset == end);
+    }
+
+    // The first complete statement ends at the outer semicolon. Keep
+    // that token for a path claim, remove it for a ghost declaration.
+    bool ends_statement(std::size_t end, bool keep_semicolon) const {
+        std::size_t depth = 0;
+        for (const auto& token : remaining_) {
+            if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("{"))
+                ++depth;
+            else if (token.is_punctuator(")") || token.is_punctuator("]") || token.is_punctuator("}")) {
+                if (depth == 0)
+                    return false;
+                --depth;
+            } else if (depth == 0 && token.is_punctuator(";"))
+                return end == (keep_semicolon ? token.span.offset : token.span.end());
+        }
+        return false;
+    }
+
+    bool body(source::ByteSpan span) const {
+        if (!at(span.offset) || !remaining_.front().is_punctuator("{"))
+            return false;
+        std::size_t depth = 0;
+        for (const auto& token : remaining_) {
+            if (token.is_punctuator("{"))
+                ++depth;
+            else if (token.is_punctuator("}") && --depth == 0)
+                return token.span.end() - span.offset == span.length;
+        }
+        return false;
+    }
+
+  private:
+    std::span<const frontend::Token> remaining_;
+};
+
+bool checked_boundaries(const frontend::TokenStream& stream, const frontend::Syntax& syntax) {
+    const auto modifier = [&](source::ByteSpan span, std::string_view spelling) {
+        return Boundary(stream, span.offset).word(span, spelling);
+    };
+    for (const auto& marker : syntax.pure_markers)
+        if (!modifier(marker.keyword, "pure"))
+            return false;
+    for (const auto& function : syntax.unsafe_functions)
+        if (!modifier(function.keyword, "unsafe"))
+            return false;
+    for (const auto& block : syntax.unsafe_blocks)
+        if (!modifier(block.keyword, "unsafe"))
+            return false;
+    for (const auto& function : syntax.verified_functions) {
+        if (!modifier(function.keyword, "verified") || !within(function.parameters, stream.text().size()) ||
+            !within(function.trailing_return, stream.text().size()))
+            return false;
+        Boundary cursor(stream, function.clause_region.offset);
+        for (const auto& clause : function.clauses)
+            if (!cursor.clause(clause))
+                return false;
+        if (!cursor.at(function.clause_region.end()))
+            return false;
+    }
+    for (const auto& loop : syntax.loops) {
+        Boundary cursor(stream, loop.clause_region.offset);
+        for (const auto& invariant : loop.invariants)
+            if (!cursor.clause(invariant))
+                return false;
+        if (const auto& measure = loop.decreases; measure.has_value() && !cursor.clause(*measure))
+            return false;
+        if (!cursor.at(loop.clause_region.end()))
+            return false;
+    }
+    for (const auto& ghost : syntax.ghost_declarations) {
+        Boundary cursor(stream, ghost.erased.offset);
+        if (!cursor.word(ghost.keyword, "ghost") || !cursor.ends_statement(ghost.erased.end(), false))
+            return false;
+    }
+    for (const auto& claim : syntax.path_contradictions) {
+        if (claim.split)
+            continue;
+        Boundary cursor(stream, claim.erased.offset);
+        if (!cursor.word(claim.statement.keyword, "contradiction") || !cursor.ends_statement(claim.erased.end(), true))
+            return false;
+    }
+    for (const auto& law : syntax.laws) {
+        Boundary cursor(stream, law.range.span.offset);
+        if ((law.trusted && !cursor.word(law.trusted_keyword, "trusted")) || !cursor.word(law.keyword, "law") ||
+            !cursor.word(law.name_span, law.name) || !cursor.parenthesized(law.parameters))
+            return false;
+        for (const auto& clause : law.clauses)
+            if (!cursor.clause(clause))
+                return false;
+        if (!cursor.ends_law(law.range.span.end()))
+            return false;
+    }
+    for (const auto& proof : syntax.proofs) {
+        Boundary cursor(stream, proof.range.span.offset);
+        // An inline proof starts at its opening brace. Its header belongs to the Law.
+        if (proof.keyword.length &&
+            (!cursor.word(proof.keyword, "proof") || !cursor.word(proof.name_span, proof.name) ||
+             !cursor.parenthesized(proof.parameters) || !cursor.word(proof.proves_keyword, "proves") ||
+             !cursor.parenthesized(proof.proposition)))
+            return false;
+        if (!cursor.body(proof.body) || proof.body.end() != proof.range.span.end())
+            return false;
+    }
+    return true;
 }
 
 // The proof-only spans as disjoint intervals in source order, so the walk below
@@ -162,7 +321,7 @@ Erased erase(const frontend::TokenStream& stream, const frontend::Syntax& syntax
                             }) ||
         std::ranges::any_of(syntax.path_splits,
                             [&](const auto& item) { return invalid(item.span) || item.span.length == 0; });
-    if (malformed) {
+    if (malformed || !checked_boundaries(stream, syntax)) {
         diagnostics::Diagnostic diagnostic;
         diagnostic.severity = diagnostics::Severity::Error;
         diagnostic.category = diagnostics::Category::Internal;

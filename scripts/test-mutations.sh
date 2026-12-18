@@ -94,6 +94,23 @@ domains-exact-arithmetic	compiler/obligations/src/definedness.cpp	return type.is
 domains-no-implicit-conversion	clang/src/domains.cpp	} else if (const std::optional<std::int64_t> value = literal_value(argument)) {	} else if (!literal_value(argument)) { operands.push_back(build_expression(argument, signature, locals, depth + 1)); } else if (const std::optional<std::int64_t> value = literal_value(argument)) {	^(e2e|negative)_integer_domains$
 spend-dependency-proven	compiler/automation/src/composition.cpp	dependency.has_value() && !proven_.contains(*dependency)	false && (dependency.has_value() && !proven_.contains(*dependency))	^unit_contracts_test$
 erasure-span-blank	compiler/erasure/src/erase.cpp	spans_erased = false; // proof-only text left in the program	(void)spans_erased;	^unit_projection_test$
+erasure-modifier-span	compiler/erasure/src/erase.cpp	remaining_.front().span != span ||	(static_cast<void>(span), false) ||	^unit_projection_test$
+erasure-word-spelling	compiler/erasure/src/erase.cpp	!remaining_.front().is_identifier(spelling)	(false && !remaining_.front().is_identifier(spelling))	^unit_projection_test$
+erasure-balanced-expression	compiler/erasure/src/erase.cpp	return token.span.offset - contents.offset == contents.length;	return true;	^unit_projection_test$
+erasure-pure-word	compiler/erasure/src/erase.cpp	!modifier(marker.keyword, "pure")	(false && !modifier(marker.keyword, "pure"))	^unit_projection_test$
+erasure-unsafe-function-word	compiler/erasure/src/erase.cpp	!modifier(function.keyword, "unsafe")	(false && !modifier(function.keyword, "unsafe"))	^unit_projection_test$
+erasure-unsafe-block-word	compiler/erasure/src/erase.cpp	!modifier(block.keyword, "unsafe")	(false && !modifier(block.keyword, "unsafe"))	^unit_projection_test$
+erasure-verified-word	compiler/erasure/src/erase.cpp	!modifier(function.keyword, "verified")	(false && !modifier(function.keyword, "verified"))	^unit_projection_test$
+erasure-parameter-span	compiler/erasure/src/erase.cpp	!within(function.parameters, stream.text().size())	(false && !within(function.parameters, stream.text().size()))	^unit_projection_test$
+erasure-result-span	compiler/erasure/src/erase.cpp	!within(function.trailing_return, stream.text().size())	(false && !within(function.trailing_return, stream.text().size()))	^unit_projection_test$
+erasure-contract-end	compiler/erasure/src/erase.cpp	!cursor.at(function.clause_region.end())	(false && !cursor.at(function.clause_region.end()))	^unit_projection_test$
+erasure-invariant-expression	compiler/erasure/src/erase.cpp	!cursor.clause(invariant)	(static_cast<void>(cursor.clause(invariant)), false)	^unit_projection_test$
+erasure-loop-end	compiler/erasure/src/erase.cpp	!cursor.at(loop.clause_region.end())	(false && !cursor.at(loop.clause_region.end()))	^unit_projection_test$
+erasure-ghost-end	compiler/erasure/src/erase.cpp	!cursor.ends_statement(ghost.erased.end(), false)	(false && !cursor.ends_statement(ghost.erased.end(), false))	^unit_projection_test$
+erasure-claim-end	compiler/erasure/src/erase.cpp	!cursor.ends_statement(claim.erased.end(), true)	(false && !cursor.ends_statement(claim.erased.end(), true))	^unit_projection_test$
+erasure-law-end	compiler/erasure/src/erase.cpp	!cursor.ends_law(law.range.span.end())	(false && !cursor.ends_law(law.range.span.end()))	^unit_projection_test$
+erasure-proof-body	compiler/erasure/src/erase.cpp	!cursor.body(proof.body)	(false && !cursor.body(proof.body))	^unit_projection_test$
+erasure-proof-end	compiler/erasure/src/erase.cpp	proof.body.end() != proof.range.span.end()	(false && proof.body.end() != proof.range.span.end())	^unit_projection_test$
 erasure-lowering-canonical	compiler/erasure/src/erase.cpp	runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected	(false && (runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected))	^unit_projection_test$
 law-formal-namespace-hidden	compiler/frontend/src/projection_scopes.cpp	std::string text = "\nnamespace " + name_of(path) + " {";	std::string text = "\ninline namespace " + name_of(path) + " {";	^negative_erasure$
 proof-instantiation-refused	clang/src/bridge.cpp	if (!result.has_errors) {	if (false && !result.has_errors) {	^negative_proof_instantiation$
