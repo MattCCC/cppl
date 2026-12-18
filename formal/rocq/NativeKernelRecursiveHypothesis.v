@@ -8,14 +8,14 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes Derived FloatFacts IntFacts NativeKernelUnder
   NativeCxxPlatform NativeCxxOperands NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeKernelGuardSelection NativeKernelGuardProducts NativeKernelRecursiveFrame NativeKernelChildCases
-  NativeKernelChildDrive.
+  NativeKernelFrameCalls NativeKernelChildDrive.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
-#[local] Ltac enter_seven ::= enter_frame.
+#[local] Ltac enter_seven ::= enter_open_frame.
 #[local] Ltac fgo ::= order_go.
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
 #[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
@@ -42,9 +42,9 @@ Let validate_ok := validate_spec type_of_ok describe_kind_ok.
 #[local] Hint Extern 1 (context_at _ _ _) => split; [eassumption | eexists; gives_tac] : kernel_specs.
 #[local] Hint Extern 1 (limits_at _ _ _) => split; [eassumption | gives_tac] : kernel_specs.
 
-Lemma frame_hyp : forall pick refuse child k, frame_case (check_frame refuse pick child) (NEHyp k).
+Lemma open_frame_hyp : forall pick refuse child float_target int_target k, frame_case (open_frame refuse pick child float_target int_target) (NEHyp k).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok.
-  intros pick refuse child k. under_prefix.
+  intros pick refuse child float_target int_target k. under_prefix.
   all: udrive (I) validate_ok ds L H pl pa.
   all: try solve [numerals; rewrite ?length_rev in *; lia].
   rewrite length_rev in *.
@@ -70,5 +70,10 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok.
   all: try replace ((Z.of_nat (List.length G) - Z.of_nat bk) mod 18446744073709551616)%Z with (Z.of_nat (List.length G - bk))
     by (numerals; rewrite Z.mod_small by lia; lia).
   all: udrive (I) validate_ok ds L H pl pa.
+Qed.
+
+Lemma frame_hyp : forall pick refuse child k, frame_case (check_frame refuse pick child) (NEHyp k).
+Proof using type_of_ok describe_kind_ok describe_in_context_ok.
+  intros pick refuse child. rewrite <- recover_frame. apply open_frame_hyp.
 Qed.
 End Cases.

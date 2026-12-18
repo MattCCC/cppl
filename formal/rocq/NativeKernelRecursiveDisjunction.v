@@ -8,14 +8,14 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes Derived FloatFacts IntFacts NativeKernelUnder
   NativeCxxPlatform NativeCxxOperands NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeKernelGuardSelection NativeKernelGuardProducts NativeKernelRecursiveFrame NativeKernelChildCases
-  NativeKernelChildDrive.
+  NativeKernelFrameCalls NativeKernelChildDrive.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
-#[local] Ltac enter_seven ::= enter_frame.
+#[local] Ltac enter_seven ::= enter_open_frame.
 #[local] Ltac fgo ::= order_go.
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
 #[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
@@ -42,11 +42,17 @@ Let validate_ok := validate_spec type_of_ok describe_kind_ok.
 #[local] Hint Extern 1 (context_at _ _ _) => split; [eassumption | eexists; gives_tac] : kernel_specs.
 #[local] Hint Extern 1 (limits_at _ _ _) => split; [eassumption | gives_tac] : kernel_specs.
 
+Lemma open_frame_or_intro : forall pick refuse child float_target int_target j, child_cases child j ->
+  forall e1 right, native_evid_size (NEOrI e1 right) <= j -> frame_case (open_frame refuse pick child float_target int_target) (NEOrI e1 right).
+Proof using type_of_ok describe_kind_ok describe_in_context_ok.
+  intros pick refuse child float_target int_target j IH e1 right Z. under_prefix.
+  destruct P as [T x y | T Q | T Q | Q1 Q2 | Q1 Q2 | Q1 Q2 |]; known_members.
+  all: udrive IH validate_ok ds L H pl pa.
+Qed.
+
 Lemma frame_or_intro : forall pick refuse child j, child_cases child j ->
   forall e1 right, native_evid_size (NEOrI e1 right) <= j -> frame_case (check_frame refuse pick child) (NEOrI e1 right).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok.
-  intros pick refuse child j IH e1 right Z. under_prefix.
-  destruct P as [T x y | T Q | T Q | Q1 Q2 | Q1 Q2 | Q1 Q2 |]; known_members.
-  all: udrive IH validate_ok ds L H pl pa.
+  intros pick refuse child. rewrite <- recover_frame. apply open_frame_or_intro.
 Qed.
 End Cases.
