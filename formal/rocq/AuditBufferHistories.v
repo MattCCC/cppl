@@ -1,0 +1,43 @@
+From CppL Require NativeKernelFrameBufferIsolation.
+Print Assumptions NativeKernelFrameBufferIsolation.points_unique.
+Print Assumptions NativeKernelFrameBufferIsolation.owner.
+Print Assumptions NativeKernelFrameBufferIsolation.same_cells.
+Print Assumptions NativeKernelFrameBufferIsolation.store_cells.
+Print Assumptions NativeKernelFrameBufferIsolation.replace_cells.
+Print Assumptions NativeKernelFrameBufferIsolation.separate_swap.
+Print Assumptions NativeKernelFrameBufferIsolation.untouched.
+Print Assumptions NativeKernelFrameBufferIsolation.separate_kept.
+
+From CppL Require NativeKernelFrameBufferCopy.
+Print Assumptions NativeKernelFrameBufferCopy.scheduled_copy.
+Print Assumptions NativeKernelFrameBufferCopy.element_events.
+Print Assumptions NativeKernelFrameBufferCopy.plan_append.
+Print Assumptions NativeKernelFrameBufferCopy.traced_copy.
+
+From CppL Require NativeKernelFrameBufferRollback.
+Print Assumptions NativeKernelFrameBufferRollback.second_request.
+Print Assumptions NativeKernelFrameBufferRollback.rollback_after_growth.
+
+From CppL Require NativeKernelFrameBufferEdits.
+Print Assumptions NativeKernelFrameBufferEdits.duplicate_with_storage.
+
+From CppL Require NativeKernelFrameBufferSequence.
+Print Assumptions NativeKernelFrameBufferSequence.chronological_bounds.
+
+From CppL Require NativeKernelFrameBufferShared.
+Print Assumptions NativeKernelFrameBufferShared.other_buffer.
+Print Assumptions NativeKernelFrameBufferShared.shared_update.
+Print Assumptions NativeKernelFrameBufferShared.same_outside.
+Print Assumptions NativeKernelFrameBufferShared.preserve_next.
+Print Assumptions NativeKernelFrameBufferShared.shared_step.
+Print Assumptions NativeKernelFrameBufferShared.shared_history.
+
+From CppL Require NativeKernelFrameBufferContext.
+Print Assumptions NativeKernelFrameBufferContext.stacks_below.
+Print Assumptions NativeKernelFrameBufferContext.stack_fits.
+Print Assumptions NativeKernelFrameBufferContext.stack_values.
+Print Assumptions NativeKernelFrameBufferContext.stack_owners.
+Print Assumptions NativeKernelFrameBufferContext.stack_representation.
+Print Assumptions NativeKernelFrameBufferContext.outside_stacks.
+Print Assumptions NativeKernelFrameBufferContext.still_given.
+Print Assumptions NativeKernelFrameBufferContext.resume_state.
