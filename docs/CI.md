@@ -605,7 +605,14 @@ The latter is an integration gate: the shared M7 execution model must supply
 native normalization and builder correspondence. Neither test is expected-fail.
 Do not introduce a separate normalization or translation calculus in replay.
 
-Build replay manifest version 2 additionally binds a separately recorded
+Build replay manifest version 4 binds the per-unit erasure observation and
+the extracted erasure checker. `formal_coq_erasure` exercises the checker
+on real captures and changes paths, predicates, calls, arguments, erased
+regions, indexed types, directives and executable bytes. The build test
+also checks units with no claims. The closure protocol requires one exact
+`ERASURE-MATCH` line and a successful exit for each unit in both modes.
+
+The manifest also binds a separately recorded
 claim inventory generated from the verifier's obligations and results, before
 proof serialization. It includes the ordered claims, their goals, premises,
 locations, context and trust classes. The reference transport compares the

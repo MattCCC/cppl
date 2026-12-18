@@ -3282,20 +3282,33 @@ verification interfaces and canonical proof evidence, and requires the
 extracted checker to accept each listed proof. Verify mode checks the anchored
 manifest and current artifact bytes, source and dependency digests from the
 interfaces, executable identities and independent replay verdicts. The
-manifest records hashes of the compiler, emitter and checker executables,
-not the entire dynamic toolchain, host environment or external library closure.
+manifest records hashes of the compiler, emitter, proof checker and erasure
+checker executables. Dynamic libraries, the host environment and the complete
+toolchain remain outside that inventory.
 It assumes trusted tools and plan, a stable build environment and a trustworthy
 capture and receipt. Hashes detect changes relative to that receipt; an
 attacker controlling both the receipt and bundle can replace both. No signature
 or attestation is implied. Explicit `TRUSTED` and `RELATIVE` statuses retain
 their meaning, including in a successful build report.
 
-TCB-RECHECK-004 still applies: neither the manifest nor independent replay
-establishes that the plan names every unit an external build system intended,
-that the compiler generated every required source obligation, or that its
-lowering and erasure are correct. Imported contracts, models, unsafe code,
-runtime validation and resource claims keep their existing trust boundaries.
-Replay does not establish source correspondence, erasure or resource safety.
+Manifest v4 adds the per-unit `evidence.erasure` observation. The extracted
+`ErasureUnit.check_unit` checks the path, reconstructs the canonical alias,
+validator, indexed carrier and empty statement replacements from source
+token intervals, and compares the complete projection. Plain units supply
+the preprocessed text for both sides. For C++L units the recorder reads the
+selected runtime file back and compares its digest with the compiler's.
+The recorder, preprocessing, token and span classification, name resolution,
+the binding to the file Clang consumes, and object generation remain trusted.
+The additional replay boundary includes the recording code, the extracted
+checker transport and the wrapper's exact result check. This adds no kernel
+rule, axiom or trusted Law. `ERASURE-MATCH` cannot discharge a claim or
+promote a runtime validation to a proof.
+
+TCB-RECHECK-004 still applies. Plan completeness and generation of every
+required source obligation are assumptions. The byte theorem in
+[KERNEL.md](KERNEL.md) covers the classified input. Source correspondence,
+runtime behavior of arbitrary C++, ABI implementation and resource safety
+remain separate obligations.
 
 - **Model and version (TCB-META-001).** `formal/rocq` states the core `cppl-core-0.17.0`. `tests/architecture/formal_model.sh` fails if the kernel's core version, or its number of term formers, integer primitives, float primitives, float lemma rows, integer lemma rows or evidence formers, differs from the model's.
 - **Proof assistant (TCB-META-003).** Rocq 9.3.0 with Stdlib 9.2.0 is the configured toolchain (see `CI.md`). Every audited theorem must be reported by `Print Assumptions` as closed under the global context: it rests on the prover's kernel and on no axiom, and no proof in the model is admitted (`tools/formal/check.sh` fails otherwise). Historical Coq 8.18.0 results are not evidence of a successful Rocq audit.

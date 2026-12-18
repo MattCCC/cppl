@@ -37,6 +37,12 @@ bool replay_inventory_requested() {
     return value != nullptr && std::string_view(value) == "1";
 }
 
+bool replay_erasure_requested() {
+    // NOLINTNEXTLINE(concurrency-mt-unsafe): nothing in this program writes the environment.
+    const char* value = std::getenv("CPPL_REPLAY_BUILD_ERASURE");
+    return value != nullptr && std::string_view(value) == "1";
+}
+
 std::string empty_replay_inventory() {
     return artifact::replay_inventory(no_evidence());
 }
@@ -306,6 +312,8 @@ void withdraw_evidence(const std::string& path) {
     std::filesystem::remove(path, ignored);
     if (replay_inventory_requested())
         std::filesystem::remove(path + ".inventory", ignored);
+    if (replay_erasure_requested())
+        std::filesystem::remove(path + ".erasure", ignored);
 }
 
 } // namespace cppl::driver::detail

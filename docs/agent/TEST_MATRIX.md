@@ -851,6 +851,7 @@ and native kernel refinement checks.
 | Reference checker against the native one | formal, adversarial | partial — `formal_coq_evidence`, `formal_coq_known_rules`, `formal_coq_known_certificates`, `formal_coq_samples` and the stress shards; the observed ordinary suite (`replay-suite.sh`) is a closure gate not yet recorded |
 | Adapter and wire bounds | adversarial | covered — `formal_coq_wire_boundary`, `formal_coq_adapter_protocol`, `formal_coq_resource_limits`, `architecture_coq_replay_boundary` |
 | Evidence inventory and build plans | formal, adversarial | covered — `formal_coq_evidence_boundary`, `formal_coq_capture_smoke`, `formal_capture_ledgers`, `formal_coq_build_replay`, `formal_replay_build_snapshot`: omission, substitution and stale inputs fail |
+| Erasure in build replay | formal, adversarial, erasure | ERASE-005, ERASE-010, ERASE-017. `formal_coq_erasure` compares the actual projection and rejects changes to directives, validation, ghost spans, splits, dependent arity and ordinary bytes. `formal_coq_closure_protocol` checks refusal and malformed results. |
 | Replay refusals under mutation | mutation | covered — replay rows of `scripts/test-mutations.sh` (`MUTATION_TESTING.md`) |
 | Native refinement regressions | adversarial, formal | partial — `tests/formal/native_*` (budgets, Builder admission and fuel, ordered tables, frame buffer, storage, substitution, typing, context revision, acceptance lifetime); universal correspondence open |
 

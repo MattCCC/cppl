@@ -1,5 +1,6 @@
 #include "indexed_binders.hpp"
 
+#include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
@@ -161,3 +162,21 @@ std::optional<IndexedBinder> indexed_binder(const TokenStream& stream, std::size
 }
 
 } // namespace cppl::frontend::detail
+
+namespace cppl::frontend {
+
+std::optional<std::size_t> dependent_arity(const TokenStream& stream, source::ByteSpan type) {
+    const auto [first, last] = detail::token_range(stream, type);
+    const auto& tokens = stream.tokens();
+    auto open = first;
+    while (open < last && tokens[open].text != "<")
+        ++open;
+    if (open == last || last - open < 3)
+        return std::nullopt;
+    const auto groups = detail::binder_groups(tokens, open + 1, last - 1);
+    if (!groups)
+        return std::nullopt;
+    return groups->size();
+}
+
+} // namespace cppl::frontend

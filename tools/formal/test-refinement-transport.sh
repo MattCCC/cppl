@@ -122,6 +122,7 @@ for mode in --observe --certify-scalar; do
     change "$mode" 'another kernel' "s/(B x6370706c2d6b65726e656c2d$hex)/(B x6370706c2d6b65726e656c2d30)/"
     change "$mode" 'another formal core' "s/(B x6370706c2d636f72652d$hex)/(B x6370706c2d636f72652d30)/"
     change "$mode" 'another target' "s/\\((R Compilation (N [0-9]*) (B x$hex) \\)(B x$hex)/\\1(B x00)/"
+    change "$mode" 'another count of erased spans' 's/(R ErasureReport (N [0-9]*)/(R ErasureReport (N 9)/'
     change "$mode" 'changed runtime source' "s/(B x$hex) (R VModule /(B x00) (R VModule /"
     change "$mode" 'a changed goal' 's/\((R OObligation [^K]*(R KProp (R KForall (R KType (R KIntType (N \)32/\116/'
     change "$mode" 'a replaced proof' 's/(R KProof (R KRefl))/(R KProof (R KHyp (N 0)))/'
@@ -152,7 +153,6 @@ change --certify-scalar 'a changed resolved contract predicate' 's/(R CBinary (N
 change --certify-scalar 'a missing source clause association' \
     "s/ (L (L (B x$hex) (B x$hex))) (L) (L)) (L (S (R KProof / (L) (L) (L)) (L (S (R KProof /"
 # Descriptive fields: the recorded report, names and correctness label.
-change --certify-scalar 'another count of erased spans' 's/(R ErasureReport (N [0-9]*)/(R ErasureReport (N 9)/'
 change --certify-scalar 'another count of erased bytes' 's/\((R ErasureReport (N [0-9]*) \)(N [0-9]*)/\1(N 1)/'
 change --certify-scalar 'a report of a program erasure did not keep' 's/\((R ErasureReport .* true true true true true \)true/\1false/'
 change --certify-scalar 'another contract name' 's/(R OContract (B x6964656e74697479)/(R OContract (B x00)/'

@@ -97,6 +97,8 @@ inline ErasurePlan erasure_plan(const frontend::TokenStream& stream, const front
     return result;
 }
 
+struct ErasureRecipe;
+
 class Writer {
   public:
     explicit Writer(std::ostream& out) : out_(out) {}
@@ -471,6 +473,7 @@ class Writer {
     void write(const erasure::Report& x);
     void write(const frontend::RuntimeLowering& x);
     void write(const ErasurePlan& x);
+    void write(const ErasureRecipe& x);
     void write(const AbiPair& x);
 
   private:

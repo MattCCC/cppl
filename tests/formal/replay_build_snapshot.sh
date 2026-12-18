@@ -38,6 +38,7 @@ fi
 if [[ -n $evidence ]]; then
     printf 'evidence\n' > "$evidence"
     printf 'inventory\n' > "$evidence.inventory"
+    printf 'projection\n' > "$evidence.erasure"
     printf 'interface\n' > "$interface"
     if [[ ${TEST_MUTATE_PLAN:-0} == 1 ]]; then
         printf 'changed\n' > "$TEST_ROOT/plan/units.list"
@@ -78,6 +79,12 @@ if [[ ${TEST_MUTATE_DEPENDENCY:-0} == 1 ]]; then
 fi
 printf 'PROVEN 0\nCOMPLETE 1\n'
 TOOL
+cat > "$work/bin/cppl-refinement-checker" <<'TOOL'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $1 == --erasure && $(cat "$2") == projection ]]
+echo ERASURE-MATCH
+TOOL
 chmod +x "$work/bin/"*
 tools=("$work/bin/compiler" "$work/bin/emitter" "$work/bin/checker")
 receipt=$(bash "$runner" capture "$work/plan" "$work/bundle" "${tools[@]}" 2> "$work/log")
@@ -102,6 +109,10 @@ cp "$work/bundle/units/second/object.o" "$work/saved"
 printf 'wrong\n' >> "$work/bundle/units/second/object.o"
 refuse_before_emitter 'artifact bytes differ: second'
 mv "$work/saved" "$work/bundle/units/second/object.o"
+cp "$work/bin/cppl-refinement-checker" "$work/real-checker"
+printf '\n# changed\n' >> "$work/bin/cppl-refinement-checker"
+refuse_before_emitter 'erasure checker identity differs'
+mv "$work/real-checker" "$work/bin/cppl-refinement-checker"
 # Linked executable bytes must also be authenticated before replay.
 cp "$work/bundle/program" "$work/saved"
 printf 'wrong\n' >> "$work/bundle/program"

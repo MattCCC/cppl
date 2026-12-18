@@ -20,6 +20,7 @@ law use_assumption(unsigned x) proves (x == x) { exact assumed_identity(x); }
 int main() { return 0; }
 SOURCE
 cat > "$plan/plain.cpp" <<'SOURCE'
+#include <vector>
 unsigned plain() { return 1u; }
 SOURCE
 printf 'first\nsecond\nplain\n' > "$plan/units.list"
@@ -31,6 +32,8 @@ receipt=$("$run" capture "$plan" "$bundle" "$cppl" "$emitter" "$checker")
 verify() { "$run" verify "$plan" "$bundle" "$cppl" "$emitter" "$checker" "$receipt"; }
 verify > "$work/result"
 grep -q '^BUILD-REPLAY COMPLETE 3$' "$work/result"
+[[ $(grep -cx 'ERASURE-MATCH' "$work/result") == 3 ]]
+grep -qx 'CPPL-BUILD-REPLAY 4' "$bundle/manifest"
 grep -q '^PROVEN ' "$work/result"
 grep -q '^RELATIVE ' "$work/result"
 grep -q '^TRUSTED ' "$work/result"
@@ -75,7 +78,12 @@ change() {
     reject "$label"
     mv "$work/saved" "$file"
 }
-for kind in evidence evidence.inventory interface object.o args; do change "$bundle/units/first/$kind" "$kind"; done
+for kind in evidence evidence.inventory evidence.erasure interface object.o args; do change "$bundle/units/first/$kind" "$kind"; done
+mv "$bundle/units/first/evidence.erasure" "$work/saved-erasure"
+reject missing-erasure
+cp "$bundle/units/plain/evidence.erasure" "$bundle/units/first/evidence.erasure"
+reject swapped-erasure
+mv "$work/saved-erasure" "$bundle/units/first/evidence.erasure"
 change "$plan/shared.hpp" header
 change "$plan/first.cpp" source
 change "$plan/first.args" plan-arguments

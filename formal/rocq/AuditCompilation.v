@@ -92,6 +92,17 @@ Print Assumptions CompilationErasure.CompilationErasure.render_refuses_bad_plan.
 Print Assumptions CompilationErasure.CompilationErasure.render_no_lowerings.
 Print Assumptions CompilationErasure.CompilationErasure.no_lowering_keeps_runtime_byte.
 Print Assumptions CompilationErasure.CompilationErasure.checked_snapshot_bytes.
+From CppL Require ErasureCorrespondence ErasureReplay.
+From CppL Require ErasurePreservation.
+Print Assumptions ErasurePreservation.ErasurePreservation.proof_noninterference.
+Print Assumptions ErasurePreservation.ErasurePreservation.recipe_emitted.
+Print Assumptions ErasurePreservation.ErasurePreservation.validation_preserved.
+Print Assumptions ErasureCorrespondence.ErasureCorrespondence.directives_exact.
+Print Assumptions ErasureCorrespondence.ErasureCorrespondence.checked_projection.
+Print Assumptions ErasureCorrespondence.ErasureCorrespondence.checked_locations.
+Print Assumptions ErasureCorrespondence.ErasureCorrespondence.unit_projection.
+Print Assumptions ErasureReplay.ErasureReplay.observed_projection.
+Print Assumptions ErasureReplay.ErasureReplay.certified_projection.
 
 From CppL Require CompilationKernelDecode.
 Print Assumptions CompilationKernelDecode.CompilationKernelDecode.nat32_exact.

@@ -1,14 +1,15 @@
 // Prints the wire schema of the compiler's snapshot writers, derived by the
 // compiler from the recorded C++ types. refinement.sh compares it with the
 // Rocq model's schema; the model cannot describe a record the writers left.
-#include "cppl/clang/ast.hpp"
-#include "cppl/diagnostics/diagnostic.hpp"
+// Include-cleaner cannot see names used only by the generated refinement_rows.inc.
+#include "cppl/clang/ast.hpp"              // IWYU pragma: keep
+#include "cppl/diagnostics/diagnostic.hpp" // IWYU pragma: keep
 #include "cppl/kernel/types.hpp"
-#include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/obligation.hpp" // IWYU pragma: keep
 #include "cppl/source/digest.hpp"
 #include "cppl/source/refinement_index.hpp"
 #include "cppl/vir/ids.hpp"
-#include "cppl/vir/module.hpp"
+#include "cppl/vir/module.hpp" // IWYU pragma: keep
 #include "refinement_snapshot.hpp"
 
 #include <algorithm>

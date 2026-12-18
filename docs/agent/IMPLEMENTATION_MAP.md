@@ -1790,8 +1790,10 @@ replay adapter          tools/cppl-coq-replay/            canonical evidence to 
 observation             compiler/automation/src/          opt-in record of each candidate's
                         replay_capture.cpp                final judgment (CPPL_BUILD_COQ_REPLAY)
 evidence inventory      compiler/driver/src/evidence_io.cpp,  claim inventory against the
-(M6)                    compiler/artifact/include/cppl/   canonical document; manifest v2
+(M6)                    compiler/artifact/include/cppl/   canonical document; manifest v4
                         artifact/replay_inventory.hpp
+erasure replay (M6)     compiler/driver/src/erasure_record.cpp,  capture source token intervals,
+                        formal/rocq/ErasureUnit.v         reconstruct replacements and compare bytes
 build-plan replay       tools/formal/replay-build.sh      capture and verify of a trusted plan
 coverage accounting     compiler/obligations/src/         structural accounting over VIR and
                         coverage*.hpp                     the contract graph; checks no proof

@@ -1,0 +1,141 @@
+#include "cppl/driver/scratch.hpp"
+#include "cppl/erasure/erase.hpp"
+#include "cppl/frontend/projection.hpp"
+#include "cppl/frontend/syntax.hpp"
+#include "cppl/frontend/token.hpp"
+#include "cppl/source/digest.hpp"
+#include "cppl/source/location.hpp"
+#include "evidence_io.hpp"
+#include "pipeline.hpp"
+#include "refinement_snapshot.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <fstream>
+#include <ios>
+#include <locale>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace cppl::driver::detail::refinement_snapshot {
+
+// These are source locations, never the canonical C++ strings the projector
+// and native validator share. Rocq constructs the replacement independently.
+using Spans = std::vector<source::ByteSpan>;
+struct AliasInput {
+    source::ByteSpan name;
+    Spans indices;
+    Spans base;
+    Spans predicate;
+};
+struct ValidationInput {
+    Spans tokens;
+};
+struct CarrierInput {
+    Spans tokens;
+    std::size_t arity;
+};
+struct SplitInput {};
+struct ErasureRecipe {
+    source::ByteSpan span;
+    std::variant<AliasInput, ValidationInput, CarrierInput, SplitInput> input;
+};
+
+void Writer::write(const ErasureRecipe& x) {
+    if (const auto* alias = std::get_if<AliasInput>(&x.input))
+        record("Alias", x.span, alias->name, alias->indices, alias->base, alias->predicate);
+    else if (const auto* validation = std::get_if<ValidationInput>(&x.input))
+        record("Validate", x.span, validation->tokens);
+    else if (const auto* carrier = std::get_if<CarrierInput>(&x.input))
+        record("Carrier", x.span, carrier->tokens, carrier->arity);
+    else if (std::holds_alternative<SplitInput>(x.input))
+        record("Split", x.span);
+    else
+        out_.setstate(std::ios::failbit);
+}
+
+static Spans tokens_in(const frontend::TokenStream& stream, source::ByteSpan part) {
+    Spans spans;
+    const auto& tokens = stream.tokens();
+    auto at = std::ranges::lower_bound(tokens, part.offset, {}, [](const frontend::Token& t) { return t.span.offset; });
+    while (at != tokens.end() && at->kind != frontend::TokenKind::EndOfFile && at->span.end() <= part.end()) {
+        spans.push_back(at->span);
+        ++at;
+    }
+    return spans;
+}
+
+static bool write_unit(Writer& writer, const frontend::TokenStream& stream, const frontend::Syntax& syntax,
+                       std::string_view path, std::string_view runtime) {
+    Spans directives;
+    directives.reserve(stream.directives().size());
+    for (const auto& line : stream.directives())
+        directives.push_back(line.span);
+    std::vector<ErasureRecipe> recipes;
+    recipes.reserve(syntax.refinement_types.size() + syntax.validations.size() + syntax.path_splits.size());
+    for (const auto& type : syntax.refinement_types) {
+        recipes.push_back(
+            {type.range.span, AliasInput{type.name_span, type.indexed ? tokens_in(stream, type.indices) : Spans{},
+                                         tokens_in(stream, type.base), tokens_in(stream, type.predicate)}});
+    }
+    for (const auto& call : syntax.validations)
+        recipes.push_back({call.callee, ValidationInput{tokens_in(stream, call.callee)}});
+    for (const auto& split : syntax.path_splits)
+        recipes.push_back({split.span, SplitInput{}});
+    const auto carrier = [&](source::ByteSpan span) {
+        const auto arity = frontend::dependent_arity(stream, span);
+        if (!arity)
+            return false;
+        recipes.push_back({span, CarrierInput{tokens_in(stream, span), *arity}});
+        return true;
+    };
+    for (const auto& function : syntax.verified_functions) {
+        if (auto result = frontend::canonical_dependent_result(stream, syntax, function);
+            result && !carrier(result->span))
+            return false;
+        for (const auto& parameter : frontend::canonical_dependent_parameters(stream, syntax, function))
+            if (!carrier(parameter.span))
+                return false;
+    }
+    std::ranges::sort(recipes, {}, [](const ErasureRecipe& x) { return x.span.offset; });
+    writer.record("ErasureUnit", 1U, path, stream.text(), runtime, erasure::proof_only_spans(syntax), directives,
+                  recipes);
+    return true;
+}
+
+} // namespace cppl::driver::detail::refinement_snapshot
+
+namespace cppl::driver::detail {
+
+bool record_erasure(const PipelineRequest& request, const PipelineOutcome& outcome) {
+    if (!outcome.tokens || !outcome.syntax)
+        return false;
+    // A plain unit has an identity projection. For a projected unit read
+    // back the file selected for Clang and bind it to the checked bytes.
+    std::string bytes;
+    std::string_view runtime = request.preprocessed_text;
+    if (outcome.has_cppl) {
+        std::ifstream input(outcome.runtime_path, std::ios::binary);
+        std::ostringstream copy;
+        copy << input.rdbuf();
+        if (!input || !copy)
+            return false;
+        bytes = std::move(copy).str();
+        if (source::hash_bytes(bytes).to_hex() != outcome.runtime_digest)
+            return false;
+        runtime = bytes;
+    }
+    std::ostringstream wire;
+    wire.imbue(std::locale::classic());
+    refinement_snapshot::Writer writer(wire);
+    if (!refinement_snapshot::write_unit(writer, *outcome.tokens, *outcome.syntax, request.original_path, runtime))
+        return false;
+    wire << '\n';
+    return wire && write_scratch_file(request.emit.evidence + ".erasure", std::move(wire).str());
+}
+
+} // namespace cppl::driver::detail

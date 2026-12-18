@@ -12,6 +12,9 @@
 
 namespace cppl::driver::detail {
 
+struct PipelineRequest;
+struct PipelineOutcome;
+
 // The evidence of what verification established, from `program` and its
 // `results` with the proof term `accepted` holds for each PROVEN one
 // (automation::verify): the kernel's definitions, and every proven or trusted
@@ -29,6 +32,8 @@ namespace cppl::driver::detail {
 
 // An internal opt-in build capture, separate from the proof serializer.
 [[nodiscard]] bool replay_inventory_requested();
+[[nodiscard]] bool replay_erasure_requested();
+[[nodiscard]] bool record_erasure(const PipelineRequest& request, const PipelineOutcome& outcome);
 [[nodiscard]] std::string empty_replay_inventory();
 [[nodiscard]] std::expected<std::string, std::string> record_replay_inventory(
     const obligations::Program& program, const std::vector<obligations::ObligationResult>& results);

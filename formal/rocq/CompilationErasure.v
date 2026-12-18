@@ -105,14 +105,29 @@ Lemma column_append : forall c xs ys, column_from c (xs++ys) = column_from (colu
 Proof. intros c xs. revert c. induction xs; intros c ys; simpl; auto. Qed.
 Definition directives_within ds s := filter (overlap s) ds.
 Definition original_chunk (xs : list byte) s := firstn (size s) (skipn (start s) xs).
-Definition contains_subsequence (pattern text : list byte) :=
-  existsb (fun pos => byte_equal pattern (firstn (List.length pattern) (skipn pos text)))
-    (seq 0 (S (List.length text))).
-(* Retain the complete bytes of every intersected directive within a
-   canonical lowering. The origin of the lowering text is separately trusted
-   until the source syntax and canonical generator are refined. *)
+(* SPEC: ERASE-017. A substring elsewhere, or a longer directive with this
+   prefix, can change which declarations a pragma affects. Count from the
+   start of the lowering, since its first line can change length. *)
+Fixpoint line_start (lines : nat) (xs : list byte) : option (list byte) :=
+  match lines, xs with
+  | O, _ => Some xs
+  | S n, x::rest => line_start (if N.eqb x 10%N then n else lines) rest
+  | _, [] => None
+  end.
+Definition directive_at_line written emitted offset count :=
+  let before := firstn offset written in
+  let n := line_count before in
+  (0 <? n) && (0 <? count) && (offset + count <? List.length written) &&
+  Nat.eqb (column_from 0 before) 0 &&
+  match line_start n emitted with
+  | Some tail =>
+    let line := firstn (S count) (skipn offset written) in
+    N.eqb (last line 0%N) 10%N && byte_equal line (firstn (S count) tail)
+  | None => false end.
 Definition lowering_directives xs ds l :=
-  forallb (fun d => contains_subsequence (original_chunk xs d) (replacement l))
+  forallb (fun d => (start (replaced l) <=? start d) &&
+      directive_at_line (original_chunk xs (replaced l)) (replacement l)
+        (start d - start (replaced l)) (size d))
     (directives_within ds (replaced l)).
 Fixpoint transform es ds original (pos sc rc : nat) remaining ls : option (list byte) :=
   match ls with
