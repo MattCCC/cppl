@@ -495,9 +495,13 @@ successful push. The proof covers using that reference as the argument
 to the push and does not justify using it after the push.
 `reserve_history` derives a single checker schedule for successive
 reservations of one buffer from the source run, including the first
-failure. The checker still needs these alias conditions at each call,
-one allocation history across interleaved operations and containers, and
-the validity of all live spans.
+failure. `edit_history` shares a schedule across reservations, pops,
+clears and copies from a fresh subscript of the same buffer. It requires
+valid indices, nonempty pops and element copies that need no allocation.
+Growth of the array may allocate. Open obligations include these conditions
+at checker call sites, copies with their own allocation requests in mixed
+histories, sharing the allocator across containers and the validity of
+all live spans.
 The linked allocator and the adequacy of the lifetime model remain trusted.
 
 The OrderedTable step proofs relate a live tree to a map in a checker cell.
