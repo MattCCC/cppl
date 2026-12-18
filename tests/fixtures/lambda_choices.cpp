@@ -12,7 +12,9 @@ verified bool conditional_operand(int x)
 verified bool guarded_division(unsigned d)
     ensures (result == (d != 0u))
 {
-    auto bounded = [](auto x) { return 7u % x < x; };
+    auto bounded = [](auto x) {
+        return 7u % x < x;
+    };
     return d != 0u && bounded(d);
 }
 
@@ -39,7 +41,9 @@ verified unsigned selected(bool flag, unsigned& x)
 verified unsigned local(bool run)
     ensures ((run -> result == 4u) && (!run -> result == 3u))
 {
-    auto next = [i = 2u]() mutable { return ++i; };
+    auto next = [i = 2u]() mutable {
+        return ++i;
+    };
     unsigned first = run ? next() : 0u;
     return next();
 }
@@ -52,7 +56,10 @@ verified unsigned choose_once(unsigned x)
         return x == 0u;
     };
     unsigned answer = 0u;
-    answer = test() ? [&x]() { return x; }() : x;
+    answer = test() ? [&x]() {
+        return x;
+    }()
+                    : x;
     return answer;
 }
 
