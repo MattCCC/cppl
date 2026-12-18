@@ -412,6 +412,11 @@ factory. The result gives no permission to evaluate an invalid shift
 or overflowing signed addition.
 The [call inventory](KERNEL.md#source-bound-native-kernel-verification)
 counts syntactic occurrences. It establishes no reachability result.
+For induction and existential elimination, `ordered_publication` proves
+that a public call remains sound when each unsequenced seven-argument
+call in the outer evidence frame uses a selected permutation. It also
+covers refusal and unwinding. It requires no successful run in the
+default order. Recursive callees retain the interpreter's order.
 Additional expressions, parameter initialization, the remaining exception
 orders and the correspondence of abstract containers with heap executions
 remain open.
