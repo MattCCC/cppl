@@ -63,3 +63,16 @@ Print Assumptions NativeKernelSparseCalls.sparse_list.
 Print Assumptions NativeKernelSparseCalls.single_call_returns.
 Print Assumptions NativeKernelSparseCalls.split_body.
 Print Assumptions NativeKernelSparseCalls.order_inventory.
+
+From CppL Require NativeKernelVariableOrder.
+Print Assumptions NativeKernelVariableOrder.variable_form.
+Print Assumptions NativeKernelVariableOrder.variable_contract.
+Print Assumptions NativeKernelVariableOrder.fixed_contract.
+Print Assumptions NativeKernelVariableOrder.fact_contracts.
+
+From CppL Require NativeKernelFactOrder.
+Print Assumptions NativeKernelFactOrder.argument_values.
+Print Assumptions NativeKernelFactOrder.fact_orders.
+Print Assumptions NativeKernelFactOrder.fact_argument_order.
+Print Assumptions NativeKernelFactOrder.split_fact_calls.
+Print Assumptions NativeKernelFactOrder.fact_inventory.
