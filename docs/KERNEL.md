@@ -1871,7 +1871,22 @@ following proofs start with the argument objects of the named functions.
 * `selected_bound` and `selected_outside` use the original member
   postconditions, including the changed Builder cell and the level
   restored on failure. `original_member` checks the postconditions by
-  conversion against `member_call_at`.
+  conversion against `member_call_at`. `selected_linear_operands` uses
+  `type_of_ok` and `values_at_all_levels` to discharge both query
+  contracts for `Builder::unbounded` and `Builder::define_conversion`.
+  The conversion proof distinguishes finite source and target ranges
+  from conversions involving an unbounded type. Only the finite pair
+  needs both calls to `floor_divide`.
+
+Ten other sites have a result at the call itself. In
+`NativeKernelIndexedSites.v`, `normalize_indices` covers the four
+calls involving moves, `float_indices` the comparison and `type_indices`
+the five recursive typing calls. Given the local vector binding and a
+normal interpreter return, each permutation returns the same result and
+state at the same depth. A move requires the library function to be
+unshadowed. The vector must be readable at its current generation.
+Each list of arguments comes from the resolved function body. Deriving
+the local bindings throughout the callers remains separate work.
 
 For `predicate`, each operand must be safe even if evaluated first.
 The proof uses `feed` to retain the locations read from the operand

@@ -10,7 +10,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeCxxFrames NativeKernelBoxes NativeKernelObserverTruth NativeKernelObserverBox NativeKernelObserverPlaces NativeKernelObserverOrder NativeKernelCallCoverage
   NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface NativeKernelGuardOrder NativeKernelOrderScope NativeKernelTraversalSites NativeKernelTableSites
   NativeKernelLiteralOrder NativeKernelDivisionOrder NativeKernelNaturalOrder NativeKernelRoundOrder
-  NativeKernelListOrder NativeKernelMemberOrder NativeKernelPredicateOrder NativeKernelIndexedSites.
+  NativeKernelListOrder NativeKernelMemberOrder NativeKernelPredicateOrder NativeKernelIndexedSites
+  NativeKernelOrderedConversion NativeKernelUnboundedOrder.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -23,7 +24,8 @@ Local Open Scope list_scope.
 Definition local_bodies :=
   [literal_fold; op_at "divide"; op_at "remainder"; guard_id; round_id;
    arith_id "compare_lists"; arith_id "representability"; proposition_function "predicate" 0;
-   builder_id "Builder::bound"; builder_id "Builder::outside"].
+   builder_id "Builder::bound"; builder_id "Builder::outside";
+   builder_id "Builder::unbounded"; builder_id "Builder::define_conversion"].
 
 (* These proofs start at a represented vector in the caller's store.
    Keep the results separate from the function entry contracts. *)
@@ -77,7 +79,7 @@ Definition occurrence_counts ids xs :=
 
 Example independent_inventory :
   (length standalone_sites, length independent_sites, occurrence_counts local_bodies independent_sites) =
-    (39, 21, [9;1;1;2;1;1;1;3;1;1]).
+    (39, 25, [9;1;1;2;1;1;1;3;1;1;1;3]).
 Proof. vm_compute. reflexivity. Qed.
 
 Example indexed_inventory :
@@ -86,7 +88,6 @@ Proof. vm_compute. reflexivity. Qed.
 
 Example further_inventory :
   (length further_sites,
-   occurrence_counts [check_function "check_under" 0;
-     builder_id "Builder::unbounded"; builder_id "Builder::define_conversion"] further_sites) =
-    (8, [4;1;3]).
+   occurrence_counts [check_function "check_under" 0] further_sites) =
+    (4, [4]).
 Proof. vm_compute. reflexivity. Qed.
