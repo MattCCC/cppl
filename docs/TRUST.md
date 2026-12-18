@@ -647,11 +647,20 @@ throw, and the proof covers the completed prefix and the failing
 push. The full public call and its guards can be replayed separately
 under that policy. Their normal results agree with the originals.
 The [kernel proof description](KERNEL.md#source-bound-native-kernel-verification)
-describes the scope of this replay. The recursive calls still use
-vector primitives. Open work includes the first exception across
-the whole run, evidence operations below the introduction prefix,
-other external arguments and moves, live spans and the joint history
-of buffers, tables and other objects.
+describes the scope of this replay.
+
+`published_facts` covers the storage operations of a linear step at
+the root or below matching universal introductions. The fresh heaps
+place the local buffer and the proof in cells 0 and 1. The empty-span
+representation consults a live root in cell 0 and yields no elements.
+The two consumers use the same list of facts and certificate. Their
+translation and refutation calls can fail independently. The proof
+establishes the model judgment for each successful refutation.
+It does not replay the validation and recursive checks between copies
+or identify their allocator counters with those of the projection.
+Open work includes the first exception across the whole run, other
+evidence paths, external arguments and moves, spans across mutations
+and the joint history of buffers, tables and other objects.
 The linked allocator and the adequacy of the lifetime model remain trusted.
 
 The OrderedTable step proofs relate a live tree to a map in a checker cell.
