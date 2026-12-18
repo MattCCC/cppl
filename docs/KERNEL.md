@@ -1848,6 +1848,36 @@ the two arithmetic files with calls outside `permuted_return` by
 its resolved identifier and parameter count. Twenty helpers have
 local proofs with their own operand selections.
 
+`NativeKernelStandaloneSites.v` partitions the 39 direct sites left
+after setting aside both arithmetic tables, substitution, the three
+premise constructors and calls to `check_under`. It counts occurrences
+by resolved caller and callee. The partition concerns syntax. The
+following proofs start with the argument objects of the named functions.
+
+* `fold_orders_agree`, `divide_orders_agree`, `remainder_orders_agree`,
+  `compare_orders_agree`, `represent_orders_agree` and
+  `predicate_orders_agree` compare the captured execution to any selected
+  order in the function body. Both executions finish and restore the
+  caller's heap. Two normal returns give identical values, even with
+  independent allocation schedules. Either execution can instead report
+  a storage failure. The counters can differ.
+* `round_orders_agree` gives the same rounded cell on both returns
+  without a storage exception. `selected_natural_guard` carries the
+  selection through recursive binders and implications. A returned
+  proposition must be the one obtained by stripping the natural guard.
+  `selected_motive` dispatches from the captured `induction_motive`,
+  starting the recursion at a signed zero converted to the unsigned
+  index type. An empty result still refuses the rule.
+* `selected_bound` and `selected_outside` use the original member
+  postconditions, including the changed Builder cell and the level
+  restored on failure. `original_member` checks the postconditions by
+  conversion against `member_call_at`.
+
+For `predicate`, each operand must be safe even if evaluated first.
+The proof uses `feed` to retain the locations read from the operand
+vector while checking the continuation once. These local results leave
+the public checker's dispatch to these bodies in interpreter order.
+
 `selected_float_row` applies the selection in the dispatcher and
 both floating builders. `NativeKernelTableDomain.v` also handles
 type lists that cannot be decoded. `table_publication` starts at
