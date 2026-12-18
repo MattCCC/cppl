@@ -71,6 +71,39 @@ law zero_integer(@Z x, @Z d)
 law zero_natural(@N x, @N d)
     proves (x / d * d + x % d == x);
 
+// SPEC: ARITH-008. Each quotient permits exactly one value past
+// the target's maximum at stride one.
+verified int byte_one_past(unsigned count, unsigned stride)
+    expects (stride != 0u && count <= 2147483648u / stride)
+    ensures (result >= 0 && static_cast<unsigned>(result) == count * stride)
+{
+    return static_cast<int>(count * stride);
+}
+
+verified signed char tiny_one_past(unsigned count, unsigned stride)
+    expects (stride != 0u && count <= 128u / stride)
+    ensures (result >= 0 && static_cast<unsigned>(result) == count * stride)
+{
+    return stride * count;
+}
+
+verified long long wide_one_past(unsigned long long count, unsigned long long stride)
+    expects (stride != 0ull && count <= 9223372036854775808ull / stride)
+    ensures (result >= 0 && static_cast<unsigned long long>(result) == count * stride)
+{
+    const long long amount = count * stride;
+    return amount;
+}
+
+verified short batch_one_past(unsigned count, unsigned stride)
+    expects (stride != 0u && count <= 32768u / stride)
+    ensures (result >= 0 && static_cast<unsigned>(result) == count * stride)
+{
+    short amount = 0;
+    amount = count * stride;
+    return amount;
+}
+
 int main() {
     return 0;
 }

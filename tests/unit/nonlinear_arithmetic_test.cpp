@@ -110,6 +110,26 @@ CPPL_TEST(quotient_guards_preserve_strict_and_weak_product_signs) {
     }
 }
 
+// SPEC: ARITH-008. A signed target can hold the unsigned product.
+// The same evidence fails when the source guard permits one extra value.
+CPPL_TEST(quotient_guard_bounds_an_unsigned_product_before_conversion) {
+    const k::Context context;
+    for (const auto limit : {127, 32767, 2147483647}) {
+        const auto bound = [&](k::Wide dividend) {
+            const auto q = k::Term::primitive(k::PrimOp::Quotient, kU32, {lit(kU32, dividend), var(0)});
+            return over_two(kU32, {le(kU32, lit(kU32, 1), var(0)), le(kU32, var(1), q)},
+                            le(kU32, mul(kU32, var(1), var(0)), lit(kU32, limit)));
+        };
+        const auto goal = bound(limit);
+        const auto wider = bound(static_cast<k::Wide>(limit) + 1);
+        auto evidence = cppl::automation::propose(context, goal);
+        CPPL_CHECK(evidence.has_value());
+        CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+        CPPL_CHECK(!k::check(context, wider, evidence->proof, k::CoreLimits{}).has_value());
+        CPPL_CHECK(refused(wider));
+    }
+}
+
 CPPL_TEST(bound_one_below_the_greatest_product_is_refused) {
     CPPL_CHECK(refused(over_two(kU32, both_within(kU32, 0, 99), le(kU32, mul(kU32, var(1), var(0)), lit(kU32, 9800)))));
 }

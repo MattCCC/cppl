@@ -318,6 +318,7 @@ required_test_categories:
   - negation of the least value
   - truncation toward zero and the remainder's sign, in every sign combination
   - conversions that do not fit a signed target, implicit and cast
+  - signed conversions of a product bounded by a quotient, at the limit and one beyond
   - mixed signedness through the usual arithmetic conversions
   - arithmetic proven by a guard, a precondition, a refinement, an invariant, a callee
   - either arm of `?:` and the right of `&&` and `||`, each owing only on its route

@@ -384,10 +384,12 @@ class Search {
     EvidenceBudget kept_{kMaxKeptEvidence};
 };
 
-// SPEC: ARITH-006, ARITH-007. A guard a <= MAX / b establishes
+// SPEC: ARITH-006, ARITH-007, ARITH-008. A guard a <= MAX / b establishes
 // representability for 0 <= a and 0 < b. To prove the sign of a*b as
 // well, split b into power-of-two intervals. The signed lower limit and
 // its guard MIN / b <= a <= 0 use the same argument with reversed order.
+// An unsigned product bounded by a signed target's maximum also admits
+// a direct comparison with the product of the quotient and the divisor.
 class GuardedProduct {
   public:
     GuardedProduct(Refuter& refuter, k::IntType type, k::Wide limit)
@@ -408,7 +410,7 @@ class GuardedProduct {
         // Build a closed lemma only if its premises hold and its conclusion
         // would suffice. These probes are never used as evidence.
         const auto unit = limit_ < 0 ? -1 : 1;
-        if (detail::follows(refuter_, binders, known, toward(number(unit), a))) {
+        if (signed_machine(type_) && detail::follows(refuter_, binders, known, toward(number(unit), a))) {
             edge_ = unit;
         }
         for (const auto& premise : guards(a, b)) {
@@ -421,7 +423,8 @@ class GuardedProduct {
             return std::nullopt;
         }
         path_ = guards(x_, y_);
-        auto proof = intervals(0, type_.width - 1);
+        const unsigned bits = signed_machine(type_) ? type_.width - 1 : type_.width;
+        auto proof = intervals(0, bits);
         if (!proof) {
             return std::nullopt;
         }
@@ -460,6 +463,9 @@ class GuardedProduct {
         return {detail::at_most(type_, number(1), b), toward(number(edge_), a), toward(a, quotient(b))};
     }
     k::Proposition conclusion(const k::Term& a, const k::Term& b) const {
+        if (!signed_machine(type_)) {
+            return detail::at_most(type_, detail::times(type_, a, b), number(limit_));
+        }
         return toward(number(edge_), detail::times(type_, a, b));
     }
     template <class Left, class Right>
@@ -484,9 +490,16 @@ class GuardedProduct {
             auto condition = k::Term::primitive(k::PrimOp::Less, type_, {y_, number(k::Wide{1} << middle)});
             return cases(condition, [&] { return intervals(first, middle); }, [&] { return intervals(middle, last); });
         }
+        const auto d = k::Wide{1} << first;
+        if (!signed_machine(type_)) {
+            auto result = leaf(d, false);
+            if (!result || !kept_.take(evidence_size(*result, kMaxKeptEvidence + 1))) {
+                return std::nullopt;
+            }
+            return result;
+        }
         // For d <= b < 2d, |q| <= 2L where q = limit/b and
         // L = 2^(width-2)/d. All products through L fit.
-        const auto d = k::Wide{1} << first;
         const auto bound = k::Wide{1} << (type_.width - 2 - first);
         // Share the induction proof between the two branches by implication
         // elimination. Each branch cites it one hypothesis below its guard.
@@ -531,25 +544,43 @@ class GuardedProduct {
             known.push_back(std::move(*fact));
             return true;
         };
+        const bool negative = limit_ < 0;
+        if (far || !signed_machine(type_)) {
+            const auto antitone = !signed_machine(type_) ? rows::quot_antitone_unsigned
+                                                         : (negative ? kAntitoneNonpositive : kAntitoneNonnegative);
+            if (!row(antitone, {number(limit_), number(d), y_}) || !row(rows::quot_rem, {number(limit_), y_})) {
+                return std::nullopt;
+            }
+        }
+        const auto finish = [&](const k::Proposition& statement, k::ProofTerm proof, const k::Term& low,
+                                const k::Term& high) -> std::optional<k::ProofTerm> {
+            const k::Term args[] = {y_, low, high};
+            auto order = detail::apply(refuter_, local_, known, statement, std::move(proof), args);
+            if (!order) {
+                return std::nullopt;
+            }
+            known.push_back(std::move(*order));
+            return detail::linear(refuter_, local_, known, conclusion(x_, y_));
+        };
+        // When the unsigned limit is at most half the maximum,
+        // (2d-1)*(limit/d) fits for every interval. Thus b*a <= b*q
+        // follows by monotonicity on that rectangle. Reconstruction
+        // and 0 <= remainder <= limit give b*q <= limit.
+        if (!signed_machine(type_)) {
+            const auto* ordered = lemmas_.ordered({type_, 0, k::divide(limit_, d), 2 * d - 1});
+            if (!ordered) {
+                return std::nullopt;
+            }
+            return finish(ordered->statement, ordered->proof, x_, quotient(y_));
+        }
         // On the far side use s = q-a+sign(limit), with 1 <= |s| <= L.
         // For MAX, b <= s*b, so a*b = MAX - rem + b - s*b lies
         // between zero and MAX. For MIN reverse signs throughout.
-        const bool negative = limit_ < 0;
-        if (far && (!row(negative ? kAntitoneNonpositive : kAntitoneNonnegative, {number(limit_), number(d), y_}) ||
-                    !row(rows::quot_rem, {number(limit_), y_}))) {
-            return std::nullopt;
-        }
         const auto edge = number(far ? (negative ? -1 : 1) : edge_);
         const auto value =
             far ? k::Term::primitive(k::PrimOp::AddWrap, type_, {detail::minus(type_, quotient(y_), x_), edge}) : x_;
-        const k::Term args[] = {y_, negative ? value : edge, negative ? edge : value};
         const auto& ordered = known[1];
-        auto order = detail::apply(refuter_, local_, known, ordered.proposition, ordered.evidence.proof(), args);
-        if (!order) {
-            return std::nullopt;
-        }
-        known.push_back(std::move(*order));
-        return detail::linear(refuter_, local_, known, conclusion(x_, y_));
+        return finish(ordered.proposition, ordered.evidence.proof(), negative ? value : edge, negative ? edge : value);
     }
 
     Refuter& refuter_;
@@ -661,11 +692,12 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
     }
     for (const Quotient& q : quotients) {
         const auto* dividend = std::get_if<k::Literal>(&q.dividend.node);
-        if (!dividend || !signed_machine(q.type) || q.type.width < 2) {
+        if (!dividend || !k::is_machine(q.type) || q.type.width < 2) {
             continue;
         }
         const auto limit = k::literal_integer(*dividend);
-        if (limit != k::maximum_value(q.type) && limit != k::minimum_value(q.type)) {
+        if (signed_machine(q.type) ? limit != k::maximum_value(q.type) && limit != k::minimum_value(q.type)
+                                   : limit < 1 || limit > k::maximum_value(q.type) / 2) {
             continue;
         }
         for (const auto& term : goal_uses.products) {

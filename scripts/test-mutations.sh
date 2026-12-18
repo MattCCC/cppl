@@ -1366,8 +1366,10 @@ bit-bounds-capacity	compiler/automation/src/bit_lemmas.cpp	return literal(power(
 signed-product-corners	compiler/automation/src/arithmetic_premises.cpp	factors(*term);	static_cast<void>(term);	^(unit_nonlinear_arithmetic_test|e2e_nonlinear_arithmetic)$
 signed-product-guard	compiler/automation/src/quotients.cpp	goal_uses.collect_products = true;	goal_uses.collect_products = false;	^unit_nonlinear_arithmetic_test$
 signed-product-reconstruct	compiler/automation/src/quotients.cpp	!row(rows::quot_rem, {number(limit_), y_})	false	^unit_nonlinear_arithmetic_test$
+unsigned-product-limit	compiler/automation/src/quotients.cpp	k::divide(limit_, d), 2 * d - 1	limit_, 2 * d - 1	^e2e_unsigned_quotients$
+unsigned-product-order	compiler/automation/src/quotients.cpp	return finish(ordered->statement, ordered->proof, x_, quotient(y_));	return std::nullopt;	^e2e_unsigned_quotients$
 signed-product-zero	compiler/automation/src/quotients.cpp	edge_ = unit;	edge_ = 0;	^unit_nonlinear_arithmetic_test$
-signed-product-interval	compiler/automation/src/quotients.cpp	auto proof = intervals(0, type_.width - 1);	auto proof = intervals(0, type_.width - 2);	^unit_nonlinear_arithmetic_test$
+signed-product-interval	compiler/automation/src/quotients.cpp	auto proof = intervals(0, bits);	auto proof = intervals(0, bits - 1);	^unit_nonlinear_arithmetic_test$
 unsigned-ring-even	compiler/automation/src/arithmetic_rewriting.cpp	odd /= 2;	return std::nullopt;	^(unit_arithmetic_test|e2e_linear_equalities)$
 unsigned-ring-scale	compiler/automation/src/arithmetic_rewriting.cpp	inverse |= bit;	static_cast<void>(bit);	^(unit_arithmetic_test|e2e_linear_equalities)$
 unsigned-ring-connected	compiler/automation/src/arithmetic_rewriting.cpp	scaled.append_range(*facts_in_scope);	static_cast<void>(scaled);	^e2e_linear_equalities$
