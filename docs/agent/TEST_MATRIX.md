@@ -650,6 +650,18 @@ Rules: `FLOAT-001`–`FLOAT-004`, `COVERAGE-012`, `CONSTRUCT-002`, `EDGECASE-025
 
 Manifest: `features/verified-sequences.yaml`
 
+The size alias in `container_crossings.cpp` uses a direct `sizeof` query.
+A call with a hidden result predicate is refused (REFINE-019).
+The `container_results.cpp` fixtures exercise returned owners, the call's
+precondition and effects, a string fill at zero length, bounds, refinements
+and possible self-assignment (STDMODEL-013, STDMODEL-021, STDMODEL-023,
+STDMODEL-027). The `container_views.cpp` fixtures exercise qualification
+conversion, missing or unrelated grants and stale storage (STDMODEL-016,
+STDMODEL-017, STDMODEL-025). Both pairs run in `e2e_containers` and
+`negative_containers`, including trust reports and native execution after
+erasure for the accepted programs. `unit_abi_snapshot_test` varies the
+instantiation, exception condition and field type independently (TUBOUND-004).
+
 Every refusal in `negative/containers.sh` is a written-out
 `fixtures/negative/container_*.cpp` whose accepted twin, differing in the one
 thing the refusal is about, is a function of `fixtures/containers.cpp`.

@@ -427,6 +427,21 @@ Expr sequence_expression(const SequenceCall& call, CXCursor cursor, const Signat
             return build_expression(call.arguments.front(), signature, locals, depth + 1);
         }
         if (call.family == K::Span && call.arguments.size() == 1) {
+            // A conversion to a read-only view keeps its source. In
+            // particular, a parameter still needs its caller's capability.
+            const auto source = strip_parens(call.arguments.front());
+            if (clang_getCursorKind(source) == CXCursor_DeclRefExpr &&
+                convert_type(clang_getCursorType(source)).representation.kind == K::Span) {
+                Expr view = build_expression(source, signature, locals, depth + 1);
+                if (std::holds_alternative<Unsupported>(view.node))
+                    return view;
+                if (!resolved.representation.rejection.empty() || !view.type.representation.rejection.empty() ||
+                    view.type.representation.kind != K::Span ||
+                    (!std::holds_alternative<ParameterRef>(view.node) && !std::holds_alternative<PlaceRef>(view.node)))
+                    return unsupported_expression(cursor, "a converted span requires a live modeled view");
+                return library_call({K::Span, source::LibraryOperation::ViewOf}, resolved, qualified, {std::move(view)},
+                                    resolved, cursor);
+            }
             return view_argument(call.arguments.front(), resolved, locals, cursor);
         }
         // A copy of a `std::array` is the value it copies, element for element

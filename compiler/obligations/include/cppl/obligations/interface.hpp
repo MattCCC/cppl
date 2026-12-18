@@ -176,7 +176,13 @@ namespace cppl::obligations {
 // Version 16 checks bounds embedded in clauses and pure expressions,
 // including singleton array selections whose projection erases the index
 // (STDMODEL-011, STORAGE-005). Version 15 could omit this obligation.
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-17";
+// Version 17 preserves cv-qualifiers in type-selected variant operations
+// and selects repeated alternatives by index (STDMODEL-004).
+// Version 18 binds sequence storage constructors to their dependent
+// exception specification across units, checks possible self-assignment
+// and retains the capability source of a converted span (TUBOUND-004,
+// STDMODEL-016, STDMODEL-021).
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-18";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).

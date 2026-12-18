@@ -883,6 +883,10 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
                     call.arguments.push_back(std::move(subject));
                     continue;
                 }
+                if (data->family == source::RepresentationKind::Span &&
+                    !std::holds_alternative<ParameterRef>(subject.node) &&
+                    !std::holds_alternative<PlaceRef>(subject.node))
+                    return unsupported_expression(argument, "span data requires a named view with a known capability");
                 const Type container = subject.type;
                 call.arguments.push_back(library_call({data->family, source::LibraryOperation::DataOf}, container,
                                                       library_name(data->family, "data"), {std::move(subject)},

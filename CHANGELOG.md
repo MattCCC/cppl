@@ -13,7 +13,7 @@ specification and the kernel calculus by the RFCs and slices below, each naming 
 normative text it changes; the freeze statements of the specification, the grammar and
 the kernel calculus move to 1.2.0 (`docs/STATUS.md`, "V1 closure: stability"). The
 kernel is `cppl-kernel-0.17.0`, the formal core `cppl-core-0.17.0` and the verification
-semantics `cppl-verification-17`. The compiler rejects older interfaces and
+semantics `cppl-verification-18`. The compiler rejects older interfaces and
 ignores older proof-cache entries.
 
 Full memory safety (RFC 0031) is 1.3.0. The concurrency model, a `dynamic_cast` that
@@ -23,6 +23,12 @@ the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
 
+- Verified calls can initialize local vectors and strings. The string
+  fill constructor evaluates both arguments even at length zero.
+  Converting a span to a view of const elements preserves the caller's
+  access requirements. Assignment rejects potentially identical owners.
+  Cross-unit checks distinguish a library storage constructor's dependent
+  `noexcept` condition from the point at which Clang instantiates it.
 - `std::variant` keeps cv-qualifiers when resolving an alternative named
   by type. An earlier build could accept a read of `const int` when the
   active alternative was `int`. Indexed emplacement distinguishes repeated

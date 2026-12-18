@@ -2518,7 +2518,7 @@ rests on, each kind apart:
   "string_encoding": "percent",
   "build": {
     "compiler": "1.2.0",
-    "verification_semantics": "cppl-verification-17",
+    "verification_semantics": "cppl-verification-18",
     "kernel": "cppl-kernel-0.17.0",
     "formal_core": "cppl-core-0.17.0",
     "target": "x86_64-unknown-linux-gnu",
@@ -3249,6 +3249,13 @@ trusted **library summary**: nothing about libc++ or libstdc++ is verified, and
 the trust report lists every claim resting on one under
 `Library-model-dependent claims`, never as assumption-free.
 
+For `std::string text(n, c)`, the length is `n` even if `c` is the null
+character. Both arguments must be safe to evaluate even when `n` is zero.
+You can initialize a local with a verified call returning a vector or string.
+Its postcondition can give you a length. It supplies no refinement for the
+elements. Copy assignment requires two distinct containers, so two reference
+parameters that might name the same container do not suffice.
+
 Storage can now end or move, so every view is tied to it. Any operation that
 may reallocate, shrink, replace or move a container's storage gives it a new
 **storage generation**: a span or element reference formed before is refused
@@ -3264,7 +3271,8 @@ return first;           // refused: 'first' refers to an element of 'v', which m
                         // have been reallocated or ended by 'std::vector::push_back'
 ```
 
-A `std::span` parameter holds no validity by existing: reading it needs
+A `std::span` parameter retains its access requirements when passed as a
+span of const elements. Reading it needs
 `readable(s)`, writing it `writable(s)`, conjoined with ordinary predicates in
 the one `expects` clause. A caller passes a span it holds that capability for,
 a live span of its own, or its container converted to a span, and never a span

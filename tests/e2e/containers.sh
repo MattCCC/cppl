@@ -227,15 +227,40 @@ member_arrays() {
     "$out.erased"
 }
 
+# SPEC: STDMODEL-013, STDMODEL-016, STDMODEL-018, STDMODEL-022, STDMODEL-023
+sequence_results() {
+    local standard="$1" fixture="$2" claims="$3" out="$run/$2-$1"
+    "$CPPL" "-std=$standard" "$FIXTURES/$fixture.cpp" --cppl-trust-report \
+        "--cppl-emit-projection=$out.cpp" -o "$out" > "$out.report"
+    grep -Eq "^Function contracts proven: +$claims$" "$out.report"
+    grep -Eq "^Library-model-dependent claims: +$claims$" "$out.report"
+    grep -Eq '^Assumption-free claims: +0$' "$out.report"
+    grep -Eq '^Unresolved obligations: +0$' "$out.report"
+    grep -Fq 'rests on the std::basic_string<char> model' "$out.report"
+    grep -Fq 'rests on the std::vector model' "$out.report"
+    if [ "$fixture" = container_views ]; then
+        grep -Fq 'rests on the std::span model' "$out.report"
+        grep -Fq 'std::span<const unsigned>(view)' "$out.cpp"
+    else
+        grep -Fq 'std::string text(n, c)' "$out.cpp"
+        grep -Fq 'extended(data)' "$out.cpp"
+    fi
+    "$out"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$out.cpp" -o "$out.erased"
+    "$out.erased"
+}
+
 cases_begin "$run/cases"
 for mode in c++17 c++20 c++23; do
     case_run empty_arrays "$mode"
     case_run member_arrays "$mode"
+    case_run sequence_results "$mode" container_results 6
 done
 case_run main_program
 case_run crossings
 for standard in c++20 c++23; do
     case_run equivalence_in "$standard"
+    case_run sequence_results "$standard" container_views 5
 done
 case_run three_units
 cases_end

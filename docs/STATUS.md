@@ -5135,15 +5135,23 @@ includes one of them is left to its next compile.
 | -------------------------- | ------------- |
 | Primitive types            | `NOT STARTED` |
 | `std::array`               | `IMPLEMENTED` |
-| `std::span`                | `PARTIAL`     |
+| `std::span`                | `IMPLEMENTED` |
 | `std::optional`            | `PARTIAL`     |
 | `std::variant`             | `PARTIAL`     |
 | `std::expected`            | `PARTIAL`     |
-| `std::vector`              | `PARTIAL`     |
-| `std::string`              | `PARTIAL`     |
+| `std::vector`              | `IMPLEMENTED` |
+| `std::string`              | `IMPLEMENTED` |
 | Smart pointers             | `NOT STARTED` |
 | Standard algorithms        | `PARTIAL`     |
 | libc++ specification layer | `NOT STARTED` |
+
+The four sequence rows cover the verified subset in STDMODEL-010 through
+STDMODEL-027 (RFC 0020). This includes dynamic-extent spans from C++20,
+vectors with the standard allocator excluding `vector<bool>`, and
+`basic_string<char>` with standard traits and allocator. Iterators, fixed
+span extents and operations outside the subset remain unsupported here.
+The broader targets COVERAGE-081, COVERAGE-082, COVERAGE-088 and COVERAGE-089
+and the separate memory safety profile (STDOBL-044) remain open.
 
 The fixed product model for `std::array` covers the scalar element domain
 of STDMODEL-010 and STDMODEL-011, subject to the 256-element expansion
@@ -5151,8 +5159,7 @@ limit. Reads and writes use the corresponding element place. A clause on
 an array member selects its entry or exit value and owes the index bound
 even when only one projection exists (`e2e_containers`, `negative_containers`).
 
-`std::vector`, `std::string` and dynamic-extent `std::span` are `PARTIAL`.
-Verified code uses these four types through the subset in RFC 0020. Each is recognized by its resolved identity, a template of the
+Each type is recognized by its resolved identity, a template of the
 translation unit's `std` seen through inline namespaces and through the `extern
 "C++"` blocks a header such as libstdc++'s `<cmath>` first declares it in,
 whatever order the headers are included in; a namespace named `std` nested in
@@ -5191,6 +5198,16 @@ element it also passes by mutable reference beside a writable span or `data()`
 of the same container. `data()` is modeled only as such a capability argument,
 over the length; a capability over zero elements says nothing of its pointer,
 and `writable` of `const` elements is refused where it is stated.
+
+The `container_results.cpp` and `container_views.cpp` cases in
+`e2e_containers` and `negative_containers` cover string fills, verified
+calls initializing owners, their effect on existing views and conversions
+to a span of const elements. A result supplies no element refinement, and
+two references that might name the same owner cannot be assigned to each
+other. The tests check trust reports and execute the erased programs.
+`unit_abi_snapshot_test` and `e2e_cross_feature` cover the case where
+Clang instantiates a storage constructor's exception specification in only
+one unit.
 
 The model follows `std::pair` and `std::tuple` component by component
 (STDMODEL-001, CONSTRUCT-112). It covers construction, conversion, copying,
@@ -6536,7 +6553,7 @@ mechanization record and M7 native refinement extend the kernel documentation
 without redefining the source language or its grammar.
 
 The verification semantics of 1.0.0 is `cppl-verification-9`, that of 1.1.0 is
-`cppl-verification-12` and that of 1.2.0 is `cppl-verification-17`. The compiler
+`cppl-verification-12` and that of 1.2.0 is `cppl-verification-18`. The compiler
 reads format 4 and rejects interfaces from builds with different verification
 semantics (`SPEC.md` TUBOUND-005, TUBOUND-013).
 
