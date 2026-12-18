@@ -192,8 +192,8 @@ void ReplayCapture::finish() {
         add(std::move(entry), !check.accepted ? "REJECTED" : proof.assumptions.empty() ? "PROVEN" : "RELATIVE");
         flush();
     }
-    // Induction arms and composed callee contracts are separate, actually
-    // submitted judgments, including those refused before final verification.
+    // Capture induction arms, composed callee contracts and imported Law
+    // admissions, including judgments refused before final verification.
     // Consume this queue once so a reused Program cannot replay old checks.
     phase_ = "AUXILIARY";
     auto auxiliary = std::exchange(program_.replay_auxiliary_checks, {});

@@ -22,6 +22,9 @@ grep -Fq 'let context = try replay_execution_prepare' "$root/tools/formal/replay
 # arithmetic.cpp only filters an induction candidate that evidence.cpp then
 # checks, and resource_gate.cpp writes what it checked to the evidence
 # evidence_recheck.cpp checks again.
+# Law admission records the exact implication submitted for each imported
+# candidate, including rejections. Accepted evidence is checked again by
+# automation with the receiving obligation and its explicit premise list.
 sites=$(cd "$root" && grep -R -nE --include='*.cpp' 'kernel::check[[:space:]]*\(' compiler |
     cut -d: -f1 | LC_ALL=C sort | uniq -c | awk '{print $1, $2}')
 expected=$(cat <<'SITES'
@@ -33,6 +36,7 @@ expected=$(cat <<'SITES'
 1 compiler/driver/src/resource_gate.cpp
 1 compiler/obligations/src/generate_cases.cpp
 1 compiler/obligations/src/generate_written_proofs.cpp
+1 compiler/obligations/src/law_evidence.cpp
 SITES
 )
 if [[ $sites != "$expected" ]]; then
@@ -41,6 +45,7 @@ fi
 grep -Fq 'replay_capture.candidate(' "$root/compiler/automation/src/evidence.cpp"
 grep -Fq 'replay_written_checks.push_back(' "$root/compiler/obligations/src/generate_written_proofs.cpp"
 grep -Fq 'observe_auxiliary_check(' "$root/compiler/obligations/src/generate_cases.cpp"
+grep -Fq 'observe_auxiliary_check(' "$root/compiler/obligations/src/law_evidence.cpp"
 grep -Fq 'observe_auxiliary_check(' "$root/compiler/automation/src/composition.cpp"
 printf '%s\n' 'M5/M6 transport boundary verified'
 model=$(sed -n 's/^Definition replay_kernel_version : string := "\([^"]*\)"%string\.$/\1/p' \
