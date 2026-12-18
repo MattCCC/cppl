@@ -483,6 +483,7 @@ RFC 0026, RFC 0036; `TRUST.md` §5.1.
 | bridge | Read `$Z` and `$N` as the integer type of width 0; read each declared operator as the exact operation, a literal operand at the domain; read `@Z(x)` and `@N(x)` as conversions; refuse any other machine operand, cast into a domain or cast out of one. | `clang/src/domains.cpp`, `clang/src/types.cpp`, `clang/src/expressions.cpp`, `clang/src/ghost.cpp` |
 | obligations | Lower both domains to `int(0, signed)`; owe no machine condition at width 0; owe `b <= a` for `@N` subtraction and `0 <= x` for `@N(x)`; suppose `0 <= n` of an `@N` binder or parameter. Read a collection through observations, suppose and owe its finiteness and the membership of its elements, keys and values, owe the bound or key of `at`, and state equality extensionally. | `compiler/obligations/src/generate_terms.cpp`, `compiler/obligations/src/definedness.cpp`, `compiler/obligations/src/contracts_membership.cpp`, `compiler/obligations/src/generate_propositions.cpp`, `compiler/obligations/src/math_collections.hpp` |
 | automation | Never decide a goal over `@Z` by enumerating values. | `compiler/automation/src/arithmetic.cpp` |
+| Automatic induction | Search positive goals including both sides of a disjunction. Submit the selected introduction, base and step for kernel checking (INDUCT-005, PROOFSRC-004). | `compiler/automation/src/arithmetic.cpp` (`inductive_evidence`, `Prover::search`) |
 
 ### Required behavior
 

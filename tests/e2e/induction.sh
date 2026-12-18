@@ -62,6 +62,22 @@ for standard in c++17 c++20 c++23; do
     fi
 done
 
+# SPEC: INDUCT-001, INDUCT-003, INDUCT-005, PROOFSRC-004
+for standard in c++17 c++20 c++23; do
+    base="$run/alternatives-$standard"
+    "$CPPL" "-std=$standard" "$FIXTURES/induction_alternatives.cpp" -o "$base" --cppl-trust-report \
+        "--cppl-emit-projection=$base.cpp" > "$base.report"
+    expect '^Laws proven: +2$' "$base.report"
+    expect '^  by a written proof: +0$' "$base.report"
+    expect '^  assumption-free: +2$' "$base.report"
+    expect '^Unresolved obligations: +0$' "$base.report"
+    "$base"
+    if grep -Eq 'prefix_right|finite_left|@Set|forall' "$base.cpp"; then
+        echo "automatic induction reached the runtime program ($standard)" >&2
+        exit 1
+    fi
+done
+
 # Induction over a variable already introduced: the premises that mention it are
 # supposed again of the value each arm proves, the others keep standing, and the
 # trusted law one proof names stays outside all of them.

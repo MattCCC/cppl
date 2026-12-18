@@ -22,6 +22,8 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- Automatic induction can prove either side of a disjunction, including
+  nested alternatives over `@N` and unsigned integers (INDUCT-005).
 - The Clang bridge distinguishes checked arithmetic builtins from ordinary
   functions with the same spelling (`ARITH-015` to `ARITH-017`). This moves
   the verification semantics to `cppl-verification-14`.

@@ -997,6 +997,8 @@ range-definedness-owed	compiler/obligations/src/generate_proofs.cpp	std::optiona
 range-rewrites-each-observation	compiler/obligations/src/generate_rewrites.cpp	found = next(true);	found = next(true) && false;	^e2e_integer_domains$
 induction-restates-the-premise	compiler/obligations/src/generate_cases.cpp	return kernel::shift(outside, binders) == premise ? std::optional{std::move(outside)} : std::nullopt;	return std::optional{std::move(outside)};	^(e2e|negative)_induction$
 induction-closed-past-trusted	compiler/obligations/src/generate_cases.cpp	const std::size_t standing = trusted + body.assumptions.size();	const std::size_t standing = body.assumptions.size();	^e2e_induction$
+induction-disjunctive-goal	compiler/automation/src/arithmetic.cpp	searching_ == disjunctions_open_ && quantified->binder.is_integer()	searching_ == 0 && quantified->binder.is_integer()	^unit_arithmetic_test$
+induction-right-alternative	compiler/automation/src/arithmetic.cpp	            self(self, *either->right, depth);	            (void)either;	^unit_arithmetic_test$
 statement-scope	compiler/obligations/src/generate_proofs.cpp	*written = kernel::shift(*written, extra);	*written = kernel::shift(*written, 0);	^e2e_converted_propositions$
 statement-quantifier	compiler/obligations/src/generate_proofs.cpp	lower_proposition(assumed.proposition, body.program, body.definitions, parameters);	lower_proposition(assumed.proposition, body.program, body.definitions, depth);	^e2e_converted_propositions$
 statement-parameter	compiler/obligations/src/generate_cases.cpp	--at_zero.source_parameters;	(void)at_zero.source_parameters;	^e2e_converted_propositions$

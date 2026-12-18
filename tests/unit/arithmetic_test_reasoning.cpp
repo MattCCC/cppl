@@ -43,6 +43,35 @@ CPPL_TEST(guarded_induction_below_conjunction_keeps_separate_hypotheses) {
     CPPL_CHECK(not_accepted_from_automation(quantify({lookup, lookup}, imply_all({left, step(2), step(1)}, both))));
 }
 
+// SPEC: INDUCT-001, INDUCT-005, PROOFSRC-004. Trying the wrong
+// alternative first must leave the other side available for induction.
+CPPL_TEST(induction_under_disjunction_checks_the_chosen_side) {
+    const k::Context context;
+    const auto z = k::kMathInteger;
+    const auto lookup = k::Type::value("cppl:math:lookup", {type(z), type(k::kBoolean)});
+    const auto at = [&](std::uint32_t channel, k::Term index) {
+        return k::predicate(k::Term::element(lookup, var(channel), std::move(index)), true);
+    };
+    const auto natural = holds(k::PrimOp::LessEqual, z, lit(z, 0), var(0));
+    const auto step = closed(z, 1, {natural, at(1, var(0))}, at(1, add(z, var(0), lit(z, 1))));
+    const auto base = at(0, lit(z, 0));
+    const auto all = closed(z, 1, {natural}, at(1, var(0)));
+    const auto wrong = k::Proposition::falsity();
+    for (const bool right : {false, true}) {
+        const auto goal = right ? k::Proposition::disjunction(wrong, all) : k::Proposition::disjunction(all, wrong);
+        const auto claim = quantify({lookup}, imply_all({base, step}, goal));
+        const auto evidence = proposal(context, claim);
+        CPPL_CHECK(evidence.has_value());
+        CPPL_CHECK(evidence->strategy == "automatic-induction");
+        CPPL_CHECK(accepted(context, claim, evidence->proof));
+        for (const auto& only : {base, step}) {
+            const auto incomplete = quantify({lookup}, imply_all({only}, goal));
+            CPPL_CHECK(!accepted(context, incomplete, evidence->proof));
+            CPPL_CHECK(not_accepted_from_automation(context, incomplete));
+        }
+    }
+}
+
 // SPEC: CXXTYPE-011, INDUCT-001, ARITH-007
 CPPL_TEST(exact_products_are_ordered_by_the_sign_of_the_multiplier) {
     const auto z = k::kMathInteger;

@@ -4382,7 +4382,7 @@ status).
 | Rewriting                        | `IMPLEMENTED` |
 | Arithmetic automation            | `IMPLEMENTED` |
 | Contradiction solving            | `IMPLEMENTED` |
-| Induction tactic                 | `SPECIFIED`   |
+| Induction tactic                 | `IMPLEMENTED` |
 | cvc5 integration                 | `NOT STARTED` |
 | Z3 integration                   | `NOT STARTED` |
 | Proof certificates               | `IMPLEMENTED` |
@@ -4390,6 +4390,15 @@ status).
 | Counterexample extraction        | `IMPLEMENTED` |
 
 Automation must not weaken the meaning of `PROVEN`.
+
+Automatic induction searches unsigned and `@N` goals under universal
+binders, conjunctions, either side of a disjunction and conclusions of
+implications (INDUCT-001, INDUCT-005, PROOFSRC-004). The search is bounded.
+The kernel checks the chosen alternative, including the base and step.
+Failure to find evidence leaves the goal unresolved. `unit_arithmetic_test`
+replays candidates against the original and weakened premises.
+`e2e_induction`, `negative_induction` and `kernel_induction_test` cover
+the two domains, nested alternatives, missing cases and invalid guards.
 
 Proof certificates and independent checking cover the current kernel
 proof terms, including arithmetic certificates. Every successful strategy

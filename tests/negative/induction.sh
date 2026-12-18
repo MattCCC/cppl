@@ -74,6 +74,11 @@ CPP
     refused "$name" "$status" "$@"
 }
 
+# SPEC: INDUCT-001, INDUCT-003, INDUCT-005, PROOFSRC-004
+refuse induction_alternatives \
+    "error [kernel-rejection]: law 'missing_base' is not proven" \
+    "error [kernel-rejection]: law 'missing_step' is not proven"
+
 # SPEC: INDUCT-001, INDUCT-005, CORPUS-021
 # The refused half of `constant_from_steps`: the successor case without the
 # hypothesis. The kernel refuses the evidence written for it.

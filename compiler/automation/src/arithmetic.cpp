@@ -67,9 +67,10 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
             induction_at_ && induction_active_ == 0 && induction_roots_ < 8 && binders_.size() >= *induction_at_;
         const bool nested_induction = induction_active_ > 0 && induction_active_ < 4 &&
                                       induction_nested_attempts_ < 12 && binders_.size() >= induction_floor_;
-        const auto motive = (root_induction || nested_induction) && searching_ == 0 && quantified->binder.is_integer()
-                                ? k::induction_motive(quantified->binder.integer_type(), *quantified->body)
-                                : std::nullopt;
+        const auto motive =
+            (root_induction || nested_induction) && searching_ == disjunctions_open_ && quantified->binder.is_integer()
+                ? k::induction_motive(quantified->binder.integer_type(), *quantified->body)
+                : std::nullopt;
         if (motive) {
             if (root_induction)
                 ++induction_roots_;
@@ -178,6 +179,20 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
         return assumed;
     if (std::holds_alternative<k::Eq>(goal.node) && definitional(goal))
         return k::ProofTerm::reflexivity();
+    // SPEC: PROOFSRC-004, INDUCT-005. During the induction pass, try
+    // positive alternatives before opening unrelated existential premises
+    // (for example a set's finite support). Keep the enclosing search open
+    // so refuting one side cannot refute the entire disjunction.
+    const bool introduce_first =
+        induction_at_ && searching_ == disjunctions_open_ + 1 && std::holds_alternative<k::Or>(goal.node);
+    if (introduce_first) {
+        ++disjunctions_open_;
+        auto chosen = by_disjunction(goal);
+        --disjunctions_open_;
+        if (chosen) {
+            return chosen;
+        }
+    }
     // What the quantified equalities in scope state of the goal's own terms.
     if (auto instanced = by_ground_instances(goal)) {
         return instanced;
@@ -209,8 +224,10 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
         if (auto specialized = by_quantified_premise(goal)) {
             return specialized;
         }
-        if (auto chosen = by_disjunction(goal)) {
-            return chosen;
+        if (!introduce_first) {
+            if (auto chosen = by_disjunction(goal)) {
+                return chosen;
+            }
         }
         if (auto branch = by_conditional(goal)) {
             return branch;
@@ -575,8 +592,8 @@ std::optional<kernel::ProofTerm> arithmetic_evidence(Refuter& refuter, const ker
 
 std::optional<kernel::ProofTerm> inductive_evidence(Refuter& refuter, const kernel::Proposition& goal) {
     // Only positive introductions give us a goal on which to use the
-    // rule. Look under both sides of a conjunction and the conclusion
-    // of an implication, never inside a supposed premise.
+    // rule. Look under both sides of a conjunction or disjunction and
+    // the conclusion of an implication, never inside a supposed premise.
     constexpr std::size_t max_binders = 16;
     constexpr std::size_t max_candidates = 8;
     std::size_t remaining = 128;
@@ -590,6 +607,9 @@ std::optional<kernel::ProofTerm> inductive_evidence(Refuter& refuter, const kern
         } else if (const auto* both = std::get_if<kernel::And>(&current.node)) {
             self(self, *both->left, depth);
             self(self, *both->right, depth);
+        } else if (const auto* either = std::get_if<kernel::Or>(&current.node)) {
+            self(self, *either->left, depth);
+            self(self, *either->right, depth);
         } else if (const auto* quantified = std::get_if<kernel::Forall>(&current.node)) {
             if (quantified->binder.is_integer() && !std::ranges::contains(candidates, depth) &&
                 kernel::induction_motive(quantified->binder.integer_type(), *quantified->body))
