@@ -5012,3 +5012,12 @@ Print Assumptions NativeKernelOrderedTableStorage.placed_try_emplace.
 Print Assumptions NativeKernelOrderedTableStorage.placed_emplace.
 Print Assumptions NativeKernelOrderedTableStorage.placed_erase.
 Print Assumptions NativeKernelOrderedTableStorage.placed_copy_assign_keeps.
+From CppL Require NativeCxxLogic.
+Print Assumptions NativeCxxLogic.path_set_reads.
+Print Assumptions NativeCxxLogic.assign_reads.
+Print Assumptions NativeCxxLogic.stale_store_undefined.
+Print Assumptions NativeCxxLogic.spanned_temporary.
+Print Assumptions NativeCxxLogic.spanned_unwind.
+Print Assumptions NativeCxxLogic.spanned_released.
+From CppL Require NativeCxxDepth.
+Print Assumptions NativeCxxDepth.follows_spanned.
