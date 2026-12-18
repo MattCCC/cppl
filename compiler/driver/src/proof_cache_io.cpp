@@ -262,9 +262,83 @@ std::string describe(const ProofCacheCounts& counts) {
     return text;
 }
 
+CommandCache::DirectoryBudget::DirectoryBudget(const std::filesystem::path& directory, std::uintmax_t limit)
+    : marker_(directory / ".cppl-proof-cache-writing"),
+      limit_(limit) {
+    namespace fs = std::filesystem;
+    std::error_code error;
+    owned_ = fs::create_directory(marker_, error);
+    if (!owned_) {
+        return;
+    }
+    // Count regular evidence files only. Do not follow a link, open a
+    // pipe, or retain an in-memory list proportional to directory size.
+    fs::directory_iterator file(directory, error);
+    const fs::directory_iterator end;
+    constexpr std::size_t max_files = 65536;
+    std::size_t seen = 0;
+    for (; !error && file != end; file.increment(error)) {
+        if (++seen > max_files) {
+            return;
+        }
+        if (file->path().extension() != ".evidence") {
+            continue;
+        }
+        const auto status = file->symlink_status(error);
+        if (error) {
+            return;
+        }
+        if (fs::is_regular_file(status)) {
+            const auto bytes = file->file_size(error);
+            if (error || bytes > limit_ - used_) {
+                return;
+            }
+            used_ += bytes;
+        }
+    }
+    ready_ = !error;
+}
+
+CommandCache::DirectoryBudget::~DirectoryBudget() {
+    if (owned_) {
+        std::error_code error;
+        if (std::filesystem::is_directory(std::filesystem::symlink_status(marker_, error))) {
+            std::filesystem::remove(marker_, error);
+        }
+    }
+}
+
+bool CommandCache::DirectoryBudget::publish(const std::filesystem::path& path, std::string_view text) {
+    namespace fs = std::filesystem;
+    if (!ready_) {
+        return false;
+    }
+    // Replacing a refused regular entry releases exactly its old size
+    // when the rename succeeds. A write failure spends no budget.
+    std::error_code error;
+    const auto status = fs::symlink_status(path, error);
+    std::uintmax_t old = 0;
+    if (status.type() != fs::file_type::not_found) {
+        if (error || !fs::is_regular_file(status)) {
+            return false;
+        }
+        old = fs::file_size(path, error);
+        if (error || old > used_) {
+            return false;
+        }
+    }
+    const auto retained = used_ - old;
+    if (text.size() > limit_ - retained || !write_entry(path, text)) {
+        return false;
+    }
+    used_ = retained + text.size();
+    return true;
+}
+
 CommandCache::CommandCache(const Options& options)
     : limit_(options.proof_cache_memory),
       directory_(options.proof_cache),
+      directory_limit_(options.proof_cache_limit),
       identity_(this_compiler()) {
     if (limit_ != 0) {
         usable_ = true;
@@ -324,7 +398,17 @@ void CommandCache::recalled(const kernel::Context& /*context*/, const kernel::Pr
 bool CommandCache::store(const artifact::SearchEntry& entry) {
     const std::string key = entry.key.to_hex();
     if (limit_ == 0) {
-        return write_entry(directory_ / (key + ".evidence"), entry.text);
+        const auto path = directory_ / (key + ".evidence");
+        if (directory_limit_ == 0) {
+            return write_entry(path, entry.text);
+        }
+        if (entry.text.size() > directory_limit_) {
+            return false;
+        }
+        if (!budget_) {
+            budget_.emplace(directory_, directory_limit_);
+        }
+        return budget_->publish(path, entry.text);
     }
     // Bound serialized bytes and separately bound index overhead. Evict
     // oldest insertions first. An oversized answer leaves the store intact.

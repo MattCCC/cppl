@@ -1017,6 +1017,9 @@ update-bit-field-promoted-by-width	clang/src/conversions.cpp	const std::uint16_t
 proof-cache-recall-checked	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && check_recalled(context, goal, *recalled);	const bool holds = recallable(recalled->strategy) && (true || check_recalled(context, goal, *recalled));	^unit_proof_cache_test$|^e2e_proof_cache$
 proof-cache-recall-strategy	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && 	const bool holds = true && 	^unit_proof_cache_test$
 proof-cache-entry-rewritten	compiler/artifact/src/proof_cache.cpp	!key || evidence->id != key->to_hex() ||	!key ||	^unit_proof_cache_test$|^e2e_proof_cache$
+proof-cache-directory-existing	compiler/driver/src/proof_cache_io.cpp	used_ += bytes;	used_ += 0;	^e2e_proof_cache$
+proof-cache-directory-limit	compiler/driver/src/proof_cache_io.cpp	text.size() > limit_ - retained ||	false ||	^e2e_proof_cache$
+proof-cache-directory-replace	compiler/driver/src/proof_cache_io.cpp	const auto retained = used_ - old;	const auto retained = used_;	^e2e_proof_cache$
 proof-cache-memory-size	compiler/driver/src/proof_cache_io.cpp	if (entry.text.size() > limit_) {	if (false) {	^e2e_proof_cache$
 proof-cache-memory-evict	compiler/driver/src/proof_cache_io.cpp	used_ > limit_ - entry.text.size() ||	false ||	^e2e_proof_cache$
 proof-cache-entry-origin	compiler/artifact/src/proof_cache.cpp	evidence->origin != kSearchOrigin ||	false ||	^unit_proof_cache_test$

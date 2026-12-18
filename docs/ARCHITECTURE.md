@@ -3294,6 +3294,17 @@ the requested byte count and the index by 4096 entries. An insertion
 evicts the oldest entries first. An oversized entry leaves the others in
 place. The store keeps neither context references nor kernel acceptances.
 
+With a directory, `--cppl-proof-cache-limit=<bytes>` bounds the sum of
+published regular `.evidence` file lengths. The first attempted write
+that fits alone takes a directory marker and scans metadata once. The
+writer holds the marker until the command ends. Other limited writers
+continue reading and skip publication. An incomplete scan, more than
+65536 directory entries including the marker, or a store already over
+budget disables publication. Only successful atomic replacements change
+the running total. No old entries are pruned. This is a cooperative
+limit for commands using the same budget, independent of temporary files,
+filesystem overhead and other processes that modify the directory.
+
 **[ARCH-CACHE-003]** A cache answers a search and never decides a verdict. What
 it recalls is a candidate the kernel checks for the goal asked, and the
 evidence of every obligation is checked again when the obligation is verified,
