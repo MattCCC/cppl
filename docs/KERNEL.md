@@ -1793,6 +1793,31 @@ including absence, and that any proposition supplied holds in every
 interpretation. The proofs cover unsupported indices and type lists
 and preserve the caller's store on return and storage failure.
 
+`NativeCxxOperandSplits.v` handles groups in which evaluating an
+operand can move an object. `selected_branches` takes each remaining
+position in turn, evaluates its operand in the current store and
+continues from the resulting store. A throw ends that branch at the
+state reached by its prefix. `selected_single` handles at most one
+action. `insert_first` in `NativeCxxOperandPair.v` factors out a
+constant first operand while retaining both orders of the other two.
+
+`NativeKernelHelperSelection.v` abstracts the operand groups of a
+resolved helper. At its declared arity the interpreter grouping must
+recover the captured body by conversion. Calls of any other arity
+give `undefined`. `table_caller_covered` identifies each caller in
+the two arithmetic files with calls outside `permuted_return` by
+its resolved identifier and parameter count. Twenty helpers have
+local proofs with their own operand selections.
+
+`selected_float_row` applies the selection in the dispatcher and
+both floating builders. `NativeKernelTableDomain.v` also handles
+type lists that cannot be decoded. `table_publication` starts at
+`check` with integer or floating evidence, with the corresponding
+table calls replaced in the outer checker frame. It establishes
+caller preservation and the public verdict conditions on return,
+and caller preservation with a storage failure on unwind. This
+execution retains the interpreter order inside the twenty helpers.
+
 Three recursive calls to `check_under` construct a proposition while
 evaluating their arguments. They use `induction_base`, `induction_step`
 and `existential_premise`. The construction can allocate or fail during

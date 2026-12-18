@@ -448,11 +448,16 @@ the result does not compare the allocation traces of two permutations.
 The arithmetic table proofs also permit independent selections in
 `float_row_at`, `float_row_from` and `int_row`. Each operand group
 that uses the selection must have no moved source. Fixed groups retain
-the interpreter's sequencing. The dispatcher and the bodies of the
-other helpers retain the interpreter's order. `NativeKernelTableTruth`
-establishes the exact optional result on return and accounts for
-storage exceptions. It gives no equality of failure points across
-orders.
+the interpreter's sequencing. `NativeKernelTableTruth` establishes
+the exact optional result on return and accounts for storage
+exceptions. Two orders can fail at different points.
+`dispatch_order_sound` includes the dispatcher. `table_publication`
+allows these selections in the outer checker frame at the public
+entry for either integer or floating evidence, even when the type
+list has no decoding. The twenty helper proofs separately follow
+the current store through operand moves and the prefix of a group
+that throws. The public theorem retains the interpreter order
+inside these helpers.
 
 For both public guards, `published_parameters` replays every order of
 reference bindings and depth initialization in the actual publication
