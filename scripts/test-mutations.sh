@@ -1518,7 +1518,9 @@ typeid-refused	clang/src/refused_casts.cpp	        case CXCursor_CXXTypeidExpr:	
 lambda-closure-local	clang/src/declarations.cpp	if (closure_lambda(declaration).has_value()) {	if (false) {	^e2e_lambdas$
 lambda-call-followed	clang/src/nested_effects.cpp	if (const std::optional<ClosureCall> call = closure_call(cursor)) {	if (const std::optional<ClosureCall> call = std::optional<ClosureCall>{}) {	^e2e_lambdas$
 lambda-call-closure-class	clang/src/closures.cpp	if (!same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	if (same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	^e2e_lambdas$
-lambda-mutable-refused	clang/src/closures.cpp	if (clang_CXXMethod_isConst(call_operator) == 0 && owns_values) {	if (false && owns_values) {	^(negative_lambdas|negative_operator_calls)$
+lambda-mutable-ordered	clang/src/nested_calls.cpp	touch(call.closure, id);	(void)id;	^(negative_lambdas|negative_operator_calls)$
+lambda-mutable-loop-copy	clang/src/write_scan.cpp	mark_storage(copy.copy, {}, scan);	(void)copy;	^negative_lambdas$
+lambda-mutable-parameter	clang/src/write_scan.cpp	mark_storage(copy.name, {}, scan);	(void)copy;	^e2e_lambdas$
 lambda-c-variadic-refused	clang/src/closures.cpp	if (clang_Cursor_isVariadic(call_operator) != 0) {	if (false) {	^negative_lambdas$
 lambda-body-statement-refused	clang/src/closures.cpp	if (std::optional<std::string> statement = unmodeled_statement_in(body, prefix, 0)) {	if (std::optional<std::string> statement = false ? unmodeled_statement_in(body, prefix, 0) : std::optional<std::string>{}) {	^negative_lambdas$
 lambda-star-this-refused	clang/src/closures.cpp	if (spelled.size() == 2 && spelled[0] == "*" && spelled[1] == "this") {	if (false) {	^negative_lambdas$

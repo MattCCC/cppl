@@ -91,7 +91,8 @@ struct Local {
     // A closure's copy of a variable its lambda captured by copy, or of a
     // scalar init-capture: a member of the closure, or a member of that one,
     // holding what the variable held where the closure was created (C++
-    // [expr.prim.lambda.capture]), at that version. Nothing writes it. Its
+    // [expr.prim.lambda.capture]), at that version. Entering a mutable call
+    // clears this isolation flag and ordinary aliasing rules apply. Its
     // declaration is the expression that initializes the copy, which no name of
     // the program finds, except while the lambda's body runs, where the
     // variable's name means the copy and the two exchange declarations

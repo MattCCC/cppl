@@ -136,6 +136,21 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
     // CONSTRUCT-078). A lambda cannot name itself, so this ends; the bound
     // only makes that plain.
     if (const std::optional<ClosureCall> lambda = closure_call(cursor); lambda && nesting < kMaxExpressionDepth) {
+        // Outside a call, the places of its private copies are named by
+        // their initializers. The body names the source variables instead.
+        // Carry the actual members through a loop containing this call,
+        // including a call nested in a different closure (EXPR-029, LOOP-005).
+        if (const auto captures = captures_of(lambda->lambda);
+            captures && captures->may_write_copies(lambda->call_operator)) {
+            for (const CapturedCopy& copy : captures->copied) {
+                // At function entry the copy has not been made. Keep the
+                // source parameter as a place from which to create it.
+                mark_storage(copy.name, {}, scan);
+                mark_storage(copy.copy, {}, scan);
+            }
+            // Init-captures have their own declarations. The body walk
+            // below already finds them by those declarations.
+        }
         mark_writes_in(body_of(lambda->call_operator), scan, nesting + 1);
     }
     const bool assigns =

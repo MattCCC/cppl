@@ -23,8 +23,9 @@ the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
 - An immediately invoked lambda can initialize its captures. A `mutable`
-  lambda can operate on reference captures when it keeps no captured
-  values of its own. Writes use the caller's storage model (EXPR-029).
+  lambda keeps its own copies between calls, including calls of different
+  specializations. Writes through references reach the caller. Calls that
+  could update the same closure in unspecified order are refused (EXPR-029).
 - Arithmetic automation orders bounded products with a nonpositive common
   factor and compares quotients against positive literal divisors found in
   the conclusion (ARITH-006, ARITH-007).
