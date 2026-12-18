@@ -2120,6 +2120,31 @@ heap contains exactly the original proof cell. `pair_scope_unwind`
 checks this result when a nested argument vector needs storage
 during the second copy.
 
+`linear_root_sound` in `NativeKernelFactSoundness.v` starts with
+a callable input whose proof is a linear arithmetic node. The
+goal and proof can both be malformed. The theorem derives the
+representation bounds from the input. The projection checks the
+depth limit, calls the captured validator on the native goal and
+reads the fact count from the proof before reserving storage.
+
+`run_verified_rows` keeps the same two context stacks for the
+whole range. Each iteration calls `validate_proposition`, inspects
+the proposition node for equality, follows `Box::operator*` to the
+evidence and calls `check_under`. Only then does it copy the
+proposition from the proof. A failed check leaves the earlier
+prefix in the buffer. A throwing check can also disturb the two
+stacks. Removing the stack cells exposes the original proof and
+the buffer with exactly the completed prefix.
+
+On completion the captured span conversion supplies
+`arithmetic_system` and the certificate comes from the same
+proof object. A true decision implies model acceptance and truth
+in every model of the caller's context. Success, rejection and
+exceptions all leave just the input proof on this heap.
+`NativeKernelFactComparisons.v` compares the projection and
+the captured public entry on nine concrete inputs, including a
+second fact with an unavailable hypothesis and a zero fact limit.
+
 The projections allow time to advance between edits. They do not
 reconstruct the intervening control flow of the whole heap interpreter.
 The first exception in a projection still needs to be related to the

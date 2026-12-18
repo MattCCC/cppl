@@ -5751,7 +5751,7 @@ is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal ima
 The source check, including the native kernel regressions under ASan and
 UBSan, passed on `b22d9f25`. The semantics checks and
 `verify_native_obligations.sh --complete` passed on the native tree of
-`6fa0a5f3` with 6918 audited theorems, 24 of
+`6110ef75` with 6955 audited theorems, 24 of
 24 registered obligations and 771 specification definitions.
 `Print Assumptions` reported `Closed under the global context` for
 refinement, termination, soundness and consistency of the captured checker
@@ -6362,6 +6362,7 @@ M6 have separate release checks. See
 | Interleaved buffers | `PROVEN` for the operations and disjoint storage described by `shared_history` |
 | Shared container heaps | `PROVEN` in `container_replay` for sequences of buffer edits and borrowed-key erasures on two represented tables with a steady strict weak comparator. `fault_at` identifies the same first failing edit and matching earlier replies. |
 | Linear fact storage | `PROVEN` in `published_facts` and `published_exits` for reservation, range-based copies from proof subobjects, live spans, translation, refutation and cleanup on fresh heaps for a linear step at the root or below matching universal introductions. |
+| Linear root decision | `PROVEN` in `linear_root_sound` for the fresh heap projection starting from a callable input with linear root evidence. It validates the goal and checks each fact before copying it. A true decision implies model acceptance and semantic truth. Nine concrete comparisons with `check` cover decisions and final storage. |
 | Scope changes before checking evidence | `PROVEN` for the two pops in `pop_then_check` and the matching introduction in `enter_universal`, under their representation and input conditions |
 | Matching universal prefixes | `PROVEN` in `published_stacks` for the two buffer passes constructed from a published goal and its evidence |
 | Binder storage | `PROVEN` in `published_capacity` for the bound from the actual validator and in `published_buffers` for the full sequence of binder edits replayed through the evidence prefix |
