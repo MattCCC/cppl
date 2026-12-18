@@ -55,6 +55,7 @@ for tool in "${tools[@]}"; do
     [ -x "$prefix/bin/$tool" ] || fail "the install holds no executable '$tool'"
 done
 [ -f "$prefix/share/doc/cppl/INSTALL.md" ] || fail "the install holds no installation guide"
+[ -f "$prefix/share/cppl/cmake/CpplVerification.cmake" ] || fail "the incremental verification module is missing"
 
 # Nothing installed names the tree it was built from, so nothing installed can
 # read a file of it: a style, a header, a model, a script. A sanitizer writes

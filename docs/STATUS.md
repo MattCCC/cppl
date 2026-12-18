@@ -4796,8 +4796,8 @@ proof fact of it (`e2e_concurrency`).
 
 | Capability | Status | Scope |
 | --- | --- | --- |
-| Incremental verification architecture | `PARTIAL` | Proof search can be reused. Elaboration, obligation generation and kernel checks still run. |
-| Proof dependency graph | `PARTIAL` | Transitive kernel definitions and claim dependencies. Dependencies between source entities, VIR and translation units remain open. |
+| Incremental verification architecture | `IMPLEMENTED` | Local Ninja builds schedule changed units and consumers of their interfaces. Every scheduled compile regenerates obligations and checks evidence. |
+| Proof dependency graph | `IMPLEMENTED` | Source locations, unit-local VIR IDs, claim and interface dependencies, checked evidence and transitive definitions in trust reports. |
 | Content-addressed proof cache | `IMPLEMENTED` | Canonical proof-search entries in a directory or in memory for one command. |
 | Semantic invalidation | `IMPLEMENTED` | Search questions, their dependencies and verifier identity (TCB-CACHE-007). |
 | Deterministic proof artifacts | `IMPLEMENTED` | Canonical evidence for the proof selected. |
@@ -4846,9 +4846,15 @@ The directory limit requires cooperating writers. A third party can
 supply a valid proof the local search would miss. Reproducing such a
 build can require the same cache (`TRUST.md` TCB-CACHE-009).
 
-The dependency information in the trust report (`TRUST.md` 36.2) and
-the closure used for search keys do not yet support incremental checking
-of a whole project. There is no remote cache. The wider goals remain in
+The installed `CpplVerification.cmake` module tracks headers and the
+transitive interface closure. `e2e_incremental_verification` builds four
+units, checks a no-op rebuild, changes a provider header, checks that
+the independent sibling is untouched and compares the consumer's object
+and report byte for byte. It exercises missing interfaces, damaged cache
+entries, a false postcondition and recovery. `e2e_trust_report_json`
+checks evidence links across units and both report formats.
+Incremental scheduling is at translation-unit granularity. Within a unit,
+the cache saves proof search only. There is no remote cache. The wider goals remain in
 [Scalable Verification](ROADMAP.md#180---scalable-verification).
 
 ---

@@ -3188,6 +3188,27 @@ Semantic changes must invalidate the complete affected closure.
 **[ARCH-INCR-001]** A cache hit is valid only when every dependency relevant to
 proof meaning is unchanged or independently revalidated.
 
+The local project graph has two levels. In a Ninja build using
+`cmake/CpplVerification.cmake`, a unit depends on its source, Clang's
+depfile inputs, the configured tools, explicit file dependencies and the
+interfaces of its direct and transitive providers. Changes to the command
+also reschedule the unit. Each scheduled invocation runs the ordinary
+pipeline and emits an object, its bound interface and a report. Linking
+uses the same closure of objects and interfaces. The scheduler assumes an
+ordinary up-to-date build tree. Its timestamps never enter a proof key or
+authorize a claim. A clean rebuild is necessary after changes outside the
+declared inputs, including changes to implicit toolchain settings.
+
+Within a unit, `close_trust` records the obligation positions owned by
+each claim. After the replay inventory matches, `driver/src/claims.cpp`
+joins those positions to checked evidence and source locations. The driver
+rebases positions when merging units. Report readers can follow
+`claims[].evidence_indices` into `proof_graph.nodes`, use unit-local VIR
+IDs for functions, laws and proofs, and follow imported interfaces and
+the called symbols to their providers. The nodes list transitive kernel
+definitions. The graph describes the compile. Reuse goes through the
+search interface below and does not read the report.
+
 ---
 
 # 70. Semantic hashing
@@ -3326,8 +3347,8 @@ writes without one, and the trust report does not mention a cache
 Portable numbering lets a key survive an unrelated definition being added
 earlier in another unit. `artifact::search_key` also hashes the permutation
 of the reached definitions in admission order, because search can encounter
-them in that order. The cache is local and has no eviction or directory
-size bound. A hit saves only the time spent searching for evidence.
+them in that order. A directory without an explicit budget grows without
+a bound. A hit saves only the time spent searching for evidence.
 
 ---
 

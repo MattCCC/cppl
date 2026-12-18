@@ -571,6 +571,7 @@ install(
         docs/INSTALL.md
     DESTINATION "${CMAKE_INSTALL_DOCDIR}"
 )
+install(FILES cmake/CpplVerification.cmake DESTINATION "${CMAKE_INSTALL_DATADIR}/cppl/cmake")
 
 # -----------------------------------------------------------------------------
 # Packaging
