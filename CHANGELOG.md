@@ -27,6 +27,12 @@ the only assurance for production code (`README.md`, "Status").
   states the Law under connectives and quantifiers. Proof commands can
   use an established Law by name, and `apply` infers arguments from the goal.
 
+- Verified code can select a struct value with a condition, bind a reference
+  to an array element at a computed index or to a pointee with a capability,
+  and use pairs and tuples component by component. It can compare modeled
+  products and arrays, and track writes to optional, variant and expected
+  members across calls.
+
 - Mathematical collections `@Seq<T>`, `@Set<T>` and `@Map<K, V>` with `size`,
   `at` and `contains`, finiteness, membership of their elements and extensional
   equality (`SPEC.md` CXXTYPE-006, CXXTYPE-015, CXXTYPE-016). Symmetry, transitivity, transfer of
