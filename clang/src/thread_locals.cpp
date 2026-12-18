@@ -1,5 +1,6 @@
 #include "access.hpp"
 #include "closures.hpp"
+#include "continuation.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/representation.hpp"

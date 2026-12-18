@@ -13,6 +13,7 @@ add_library(cppl_clang STATIC
     src/asserting_attributes.cpp
     src/base_subobjects.cpp
     src/base_upcasts.cpp
+    src/body_entry.cpp
     src/bit_fields.cpp
     src/braced_values.cpp
     src/bridge.cpp
@@ -24,6 +25,7 @@ add_library(cppl_clang STATIC
     src/constant_values.cpp
     src/constants.cpp
     src/constructed_objects.cpp
+    src/construction_steps.cpp
     src/construction_unwinding.cpp
     src/constructions.cpp
     src/destructions.cpp
@@ -65,6 +67,7 @@ add_library(cppl_clang STATIC
     src/numeric_functions.cpp
     src/loops.cpp
     src/lowering.cpp
+    src/nested_calls.cpp
     src/nested_effects.cpp
     src/objective_c.cpp
     src/out_parameters.cpp
@@ -72,6 +75,7 @@ add_library(cppl_clang STATIC
     src/overflow_builtins.cpp
     src/effect_calls.cpp
     src/effect_nodes.cpp
+    src/storage_reads.cpp
     src/static_storage.cpp
     src/thread_locals.cpp
     src/effect_steps.cpp
@@ -107,6 +111,7 @@ add_library(cppl_clang STATIC
     src/specification_effects.cpp
     src/statements.cpp
     src/sum_members.cpp
+    src/sum_recognition.cpp
     src/sum_types.cpp
     src/switches.cpp
     src/three_way.cpp

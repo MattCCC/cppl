@@ -98,7 +98,7 @@ proof-instantiation-deduction-guide	clang/src/proof_instantiation_hazards.cpp	re
 proof-instantiation-alias	clang/src/proof_instantiation_cursors.cpp	return !states_constraint(declaration) && std::ranges::all_of(children_of(declaration), inert_alias_member);	return !states_constraint(declaration) && (std::ranges::all_of(children_of(declaration), inert_alias_member) || true);	^negative_proof_instantiation$
 proof-instantiation-candidates	clang/src/proof_instantiation.cpp	if (kind_of(function) == CXCursor_FunctionTemplate) {	if (false && kind_of(function) == CXCursor_FunctionTemplate) {	^negative_proof_instantiation$
 proof-instantiation-operators	clang/src/proof_instantiation.cpp	report(expression, namespace_candidates(is_operator_name));	(void)expression;	^negative_proof_instantiation$
-proof-instantiation-standard-arguments	clang/src/proof_instantiation_hazards.cpp	if (argument.kind == CXType_Invalid) {	if (true || argument.kind == CXType_Invalid) {	^negative_proof_instantiation$
+proof-instantiation-standard-arguments	clang/src/proof_instantiation_hazards.cpp	if (argument.kind != CXType_Invalid) {	if (false && argument.kind != CXType_Invalid) {	^negative_proof_instantiation$
 proof-instantiation-specializations	clang/src/proof_instantiation.cpp	checker.walk_specialization(specialization);	(void)specialization;	^negative_proof_instantiation$
 proof-instantiation-restated-parameters	clang/src/proof_instantiation.cpp	if (defined || passing == CXType_LValueReference || passing == CXType_RValueReference) {	if (true || defined || passing == CXType_LValueReference || passing == CXType_RValueReference) {	^negative_proof_instantiation$
 proof-instantiation-variable-template	clang/src/proof_instantiation_hazards.cpp	if (templated) {	if (false && templated) {	^negative_proof_instantiation$
@@ -149,14 +149,14 @@ if-constexpr-only-selected	clang/src/control.cpp	if (!header.constant) {	if (tru
 if-consteval-refused	clang/src/control.cpp	if (head->immediate) {	if (false) {	^negative_if_statements$
 if-condition-call-second-operand	clang/src/control.cpp	return lower_condition(operands[1], when_true, when_false, state, depth + 1, false, route_effects);	return lower_condition(operands[1], when_true, when_false, state, depth + 1, true, route_effects);	^(negative_condition_calls|negative_conditions_adversarial)$
 if-condition-call-first-operand	clang/src/control.cpp	return lower_condition(operands[0], conjunction ? rest : when_true, conjunction ? when_false : rest, locals,	return lower_condition(operands[0], conjunction ? rest : when_true, conjunction ? when_false : rest, locals, depth + 1, true); (void)(	^negative_conditions_adversarial$
-if-condition-call-named-writes	clang/src/control.cpp	return writes.has_value() && !writes->opaque;	return writes.has_value();	^negative_conditions_adversarial$
+if-condition-call-named-writes	clang/src/control.cpp	return writes.has_value() && !(writes->opaque && writes_unsafely(unsafe, clang_getCursorReferenced(cursor)));	return writes.has_value() && (true || !(writes->opaque && writes_unsafely(unsafe, clang_getCursorReferenced(cursor))));	^negative_conditions_adversarial$
 if-condition-call-if-only	clang/src/lowering.hpp	const Locals& locals, unsigned depth, bool if_condition = false,	const Locals& locals, unsigned depth, bool if_condition = true,	^(negative_condition_calls|negative_conditions_adversarial)$
 if-condition-call-writes-bound	clang/src/control.cpp	body = unknown(state, changed, std::move(body), leaf);	(void)changed;	^e2e_condition_calls$
 std-identity-through-linkage	clang/src/cursors.cpp	while (clang_getCursorKind(parent) == CXCursor_LinkageSpec)	while (false && clang_getCursorKind(parent) == CXCursor_LinkageSpec)	^e2e_include_orders$
 std-identity-global-namespace	clang/src/types.cpp	clang_getCursorKind(bridge::enclosing_scope(parent)) != CXCursor_TranslationUnit)	false)	^negative_include_orders$
 clamp-std-translation-unit	clang/src/library_functions.cpp	clang_getCursorKind(bridge::enclosing_scope(parent)) == CXCursor_TranslationUnit;	true;	^negative_clamped_values$
-clamp-integer-types	clang/src/library_functions.cpp	if (!clamped_integer(type)) {	if (false && !clamped_integer(type)) {	^negative_clamped_values$
-clamp-clause-refused	clang/src/library_functions.cpp	if (signature.clause) {	if (false) {	^negative_clamped_values$
+clamp-integer-types	clang/src/library_functions.cpp	if (!modeled_at(model, type)) {	if (false && !modeled_at(model, type)) {	^negative_clamped_values$
+clamp-clause-refused	clang/src/library_functions.cpp	        if (signature.clause) {	        if (false) {	^negative_clamped_values$
 clamp-arguments-scanned	clang/src/unmodeled_library.cpp	if (visit(argument, cursor, data) == CXChildVisit_Recurse) {	if (false && visit(argument, cursor, data) == CXChildVisit_Recurse) {	^negative_clamped_values$
 clamp-precondition-owed	compiler/obligations/src/library.cpp	summary.preconditions.push_back(kernel::predicate(less(pre.variable(2), pre.variable(1)), false));	(void)0;	^negative_clamped_values$
 clamp-returns-lower	compiler/obligations/src/library.cpp	both(kernel::predicate(below, true), returns(1)),	both(kernel::predicate(below, true), returns(2)),	^e2e_clamped_values$
@@ -273,24 +273,24 @@ call-capability-extent	compiler/obligations/src/contracts_evaluation.cpp	if (!re
 memory-assumption-trusted-only	compiler/elaboration/src/elaborate_contracts.cpp	    if (!declaration.trusted) {	    if (false && !declaration.trusted) {	^negative_trusted_dependencies$
 verified-specifier-span	compiler/frontend/src/recognizer_state.hpp	verified.keyword = tokens[index].span;	verified.keyword = source::ByteSpan{tokens[specifiers_start(tokens, index)].span.offset, tokens[index].span.end() - tokens[specifiers_start(tokens, index)].span.offset};	^e2e_erasure_equivalence$
 unsafe-block-havoc	clang/src/unsafe.cpp	const std::vector<std::size_t> reached = unsafe_reach(state);	const std::vector<std::size_t> reached;	^negative_unsafe_boundary$
-unsafe-names-escape	clang/src/lowering.cpp	lowering.escaped.insert(named);	(void)named;	^negative_unsafe_boundary$
+unsafe-names-escape	clang/src/body_entry.cpp	lowering.escaped.insert(named);	(void)named;	^negative_unsafe_boundary$
 unsafe-revokes-capabilities	clang/src/unsafe.cpp	revoked_by = where;	(void)where;	^negative_unsafe_boundary$
 capability-rechecked-on-reuse	clang/src/formed_places.cpp	granted_capability(signature.position(static_cast<std::size_t>(at - parameters.begin())), required);	granted_capability(signature.position(static_cast<std::size_t>(at - parameters.begin())), required); if (stated == nullptr && existing) { return existing; }	^negative_unsafe_boundary$|^negative_memory_capabilities$
 capability-reuse-callable-position	clang/src/formed_places.cpp	granted_capability(signature.position(static_cast<std::size_t>(at - parameters.begin())), required);	granted_capability(static_cast<std::uint32_t>(at - parameters.begin()), required);	^e2e_memory_capabilities$
 capability-first-object-bound	clang/src/lowering.cpp	void BodyLowering::owe_extent(const StatedCapability& stated, std::optional<Expr> index) {	void BodyLowering::owe_extent(const StatedCapability& stated, std::optional<Expr> index) { if (!index.has_value()) { return; }	^negative_memory_capabilities$
 capability-reuse-bound	clang/src/formed_places.cpp	} else if (owed.empty() || !same_term(owed.front(), stated->extent.front())) {	} else if (false && (owed.empty() || !same_term(owed.front(), stated->extent.front()))) {	^negative_memory_capabilities$
-capability-receiver-bound	clang/src/formed_places.cpp	granted_capability(position, kind);	granted_capability(position, kind); if (stated != nullptr) { continue; }	^negative_memory_capabilities$
-capability-empty-receiver-bound	clang/src/formed_places.cpp	if (receiver->leaves.empty() && !reached(Capability::Kind::Readable)) {	if (false && receiver->leaves.empty() && !reached(Capability::Kind::Readable)) {	^negative_memory_capabilities$
+capability-receiver-bound	clang/src/formed_places.cpp	if (!access.indexes_region) {	if (false && !access.indexes_region) {	^negative_memory_capabilities$
+capability-empty-receiver-bound	clang/src/formed_places.cpp	if (receiver->leaves.empty() && !reach_pointee(object->access, Capability::Kind::Readable, terms)) {	if (false) {	^negative_memory_capabilities$
 base-list-destroyed-base	clang/src/declarations.cpp	convert_type(base, 0, ReferenceModel::Opaque, refinements, DestructorModel::Scoped);	convert_type(base, 0, ReferenceModel::Opaque, refinements);	^negative_constructor_adversarial$
 sum-payload-destroyed	clang/src/sum_types.cpp	if (destroys_program_object(payload_type(	if (false && destroys_program_object(payload_type(	^negative_sum_type_operations$
-parameter-destroyed	clang/src/lowering.cpp	if (clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {	if (false && clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {	^negative_struct_values$
+parameter-destroyed	clang/src/body_entry.cpp	if (clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {	if (false && clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {	^negative_struct_values$
 destroyed-library-payload	clang/src/types.cpp	if (destroys_program_object(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(at)),	if (false && destroys_program_object(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(at)),	^negative_struct_values$
 destroyed-sequence-elements	clang/src/types.cpp	return sequence_refusal(type, declaration, kind).has_value();	return false;	^negative_struct_values$
 destroyed-provided	clang/src/types.cpp	if (has_user_provided_destructor(clang_getCursorDefinition(declaration))) {	if (false && has_user_provided_destructor(clang_getCursorDefinition(declaration))) {	^negative_struct_values$
 destroyed-parts	clang/src/types.cpp	std::ranges::any_of(parts, [&](CXType part) { return destroys_program_object(part, depth + 1); });	(false && std::ranges::any_of(parts, [&](CXType part) { return destroys_program_object(part, depth + 1); }));	^negative_struct_values$
-destroyed-parameter-followed	clang/src/lowering.cpp	if (candidates[index].sequence.has_value() || lowering.scheduled(candidates[index].declaration)) {	if (candidates[index].sequence.has_value()) {	^e2e_passed_objects$
+destroyed-parameter-followed	clang/src/body_entry.cpp	if (candidates[index].sequence.has_value() || lowering.scheduled(candidates[index].declaration)) {	if (candidates[index].sequence.has_value()) {	^e2e_passed_objects$
 passed-object-verified-callee	clang/src/passed_objects.cpp	!std::ranges::contains(*signature.verified, physical_offset(clang_getCanonicalCursor(callee)))) {	false) {	^negative_struct_values$
-passed-object-exposed-arguments	clang/src/lowering.cpp	std::ranges::move(passing, std::back_inserter(function.exposed_calls));	passing.clear();	^negative_struct_values$
+passed-object-exposed-arguments	clang/src/body_entry.cpp	std::ranges::move(passing, std::back_inserter(function.exposed_calls));	passing.clear();	^negative_struct_values$
 aggregate-part-initialized	clang/src/passed_objects.cpp	lowering.throwing_sites(elements[index], false, false, found, 0);	if (index > elements.size()) lowering.throwing_sites(elements[index], false, false, found, 0);	^negative_struct_values$
 aggregate-part-element	clang/src/passed_objects.cpp	return index != 0 && destroys_program_object(clang_getArrayElementType(type));	return false;	^negative_struct_values$
 aggregate-part-base	clang/src/passed_objects.cpp	static_cast<std::vector<CXType>*>(data)->push_back(clang_getCursorType(base));	if (data == nullptr) static_cast<std::vector<CXType>*>(data)->push_back(clang_getCursorType(base));	^negative_struct_values$
@@ -349,8 +349,8 @@ trust-translation-stated-json	compiler/driver/src/trust_report.cpp	json.key("ver
 trust-json-needs-a-compile	compiler/driver/src/driver.cpp	if (!options.emit_trust_report.empty() && (options.passthrough || options.inputs.empty())) {	if (false) {	^e2e_trust_report_json$
 xtu-unsafe-imported	compiler/obligations/src/contracts.cpp	recorded->entry.unsafe, recorded->entry.depends,	std::vector<artifact::UnsafeBlock>{}, recorded->entry.depends,	^e2e_cross_tu$|^unit_cross_unit_contracts_test$
 library-model-closure-through-calls	compiler/obligations/src/trust.cpp	changed = models[index].emplace(model, LibraryDependency{model, false}).second || changed;	changed = (models[index].contains(model) && false) || changed;	^e2e_containers$
-container-stale-view	clang/src/access.cpp	root.version == entry.borrows->version	true	^negative_containers$|^negative_integration_ledger$|^negative_cross_feature$|^negative_sequence_attacks$
-container-element-generation	clang/src/access.cpp	root.version == generation.version	true	^negative_containers$|^negative_sequence_attacks$
+container-stale-view	clang/src/storage_reads.cpp	root.version == entry.borrows->version	true	^negative_containers$|^negative_integration_ledger$|^negative_cross_feature$|^negative_sequence_attacks$
+container-element-generation	clang/src/storage_reads.cpp	root.version == generation.version	true	^negative_containers$|^negative_sequence_attacks$
 sequence-mutator-new-generation	clang/src/sequence_statements.cpp	effects.push_back(new_generation(state[*root], where));	(void)where;	^negative_containers$|^negative_sequence_attacks$
 call-two-writable-views	clang/src/calls.cpp	for (const std::size_t other : written_roots) {	for (const std::size_t other : std::vector<std::size_t>{}) {	^negative_sequence_boundaries$
 call-span-parameter-written-twice	clang/src/calls.cpp	if (writes && std::ranges::any_of(written_span_parameters, [&](CXCursor written_parameter) {	if (false && writes && std::ranges::any_of(written_span_parameters, [&](CXCursor written_parameter) {	^negative_sequence_boundaries$
@@ -375,10 +375,10 @@ label-names-statement	clang/src/control.cpp	    if (kind == CXCursor_LabelStmt) 
 reference-binds-temporary	clang/src/declarations.cpp	const bool binds_temporary = reference && is_prvalue(initializer);	const bool binds_temporary = false && reference && is_prvalue(initializer);	^e2e_safety_subset$
 linkage-specification-is-namespace-scope	compiler/frontend/src/recognizer_statements.cpp	if (brace >= 2 && tokens[brace - 1].kind == TokenKind::StringLiteral && tokens[brace - 2].is_identifier("extern")) {	if (false && brace >= 2 && tokens[brace - 1].kind == TokenKind::StringLiteral && tokens[brace - 2].is_identifier("extern")) {	^e2e_safety_subset$
 call-statement-temporaries-mutator-only	clang/src/control.cpp	if (clang_getCursorKind(inner) == CXCursor_CallExpr && sequence_call(inner).has_value()) {	if (clang_getCursorKind(inner) == CXCursor_CallExpr) {	^negative_sequence_generations$
-call-writable-span-havocs-pointees	clang/src/access.cpp	return convert_type(canonical).representation.kind == source::RepresentationKind::Span &&	return false && convert_type(canonical).representation.kind == source::RepresentationKind::Span &&	^negative_sequence_boundaries$
-const-reference-mutable-member	clang/src/access.cpp	if (!grants_write(clang_getPointeeType(canonical)))	if (clang_isConstQualifiedType(clang_getPointeeType(canonical)) != 0)	^(e2e|negative)_const_access_paths$
-const-access-nested-member	clang/src/access.cpp	holds_mutable(clang_getCursorType(field), *state.seen, state.depth + 1);	false;	^(e2e|negative)_const_access_paths$
-const-access-inherited-member	clang/src/access.cpp	state.found = holds_mutable(clang_getCursorType(base), *state.seen, state.depth + 1);	state.found = holds_mutable(clang_getCursorType(base), *state.seen, state.depth + 1) && false;	^(e2e|negative)_const_access_paths$
+call-writable-span-havocs-pointees	clang/src/storage_reads.cpp	return convert_type(canonical).representation.kind == source::RepresentationKind::Span &&	return false && convert_type(canonical).representation.kind == source::RepresentationKind::Span &&	^negative_sequence_boundaries$
+const-reference-mutable-member	clang/src/storage_reads.cpp	if (!grants_write(clang_getPointeeType(canonical)))	if (clang_isConstQualifiedType(clang_getPointeeType(canonical)) != 0)	^(e2e|negative)_const_access_paths$
+const-access-nested-member	clang/src/storage_reads.cpp	holds_mutable(clang_getCursorType(field), *state.seen, state.depth + 1);	false;	^(e2e|negative)_const_access_paths$
+const-access-inherited-member	clang/src/storage_reads.cpp	state.found = holds_mutable(clang_getCursorType(base), *state.seen, state.depth + 1);	state.found = holds_mutable(clang_getCursorType(base), *state.seen, state.depth + 1) && false;	^(e2e|negative)_const_access_paths$
 const-access-reader-calls-writer	clang/src/effect_calls.cpp	(has_implicit_object(callee) && may_write_object(callee))	false	^(e2e|negative)_const_access_paths$
 unsafe-reaches-viewed-container	clang/src/unsafe.cpp	reach(*held->views);	(void)held;	^negative_sequence_attacks$
 unsafe-reaches-whole-object	clang/src/unsafe.cpp	reach(other);	(void)other;	^negative_sequence_attacks$
@@ -387,25 +387,25 @@ array-reference-element-refinement	clang/src/types.cpp	type = reference_value_ty
 hidden-refinement-spelling-refused	clang/src/refinements.cpp	if (written.kind == CXType_Unexposed && unnamed &&	if (false && written.kind == CXType_Unexposed && unnamed &&	^negative_refinement_types$
 template-argument-default-refinement	clang/src/collect.cpp	if (auto by_default = defaulted(named)) {	if (auto by_default = std::optional<RefinedTemplateArgument>{}) {	^negative_refinement_types$
 template-argument-decltype-refinement	clang/src/collect.cpp	if (kind == CXCursor_DeclRefExpr && user_template.has_value()) {	if (false && kind == CXCursor_DeclRefExpr && user_template.has_value()) {	^negative_refinement_types$
-template-specializations-indexed	clang/src/bridge.cpp	collector.specializations.push_back(specialization);	(void)specialization;	^negative_template_identity$
-template-index-resolves-specialization	clang/src/bridge.cpp	const CXCursor referenced = clang_getCursorReferenced(reference->cursor);	const CXCursor referenced = reference->referencedEntity->cursor;	^negative_template_identity$
+template-specializations-indexed	clang/src/instantiations.cpp	collector.specializations.push_back(specialization);	(void)specialization;	^negative_template_identity$
+template-index-resolves-specialization	clang/src/instantiations.cpp	const CXCursor referenced = clang_getCursorReferenced(reference->cursor);	const CXCursor referenced = reference->referencedEntity->cursor;	^negative_template_identity$
 default-argument-evaluated-at-call	clang/src/expressions.cpp	if (is_default_argument(argument)) {	if (false && is_default_argument(argument)) {	^e2e_default_arguments$|^negative_default_arguments$
 default-argument-refusal-named	clang/src/default_arguments.cpp	refused->reason = "the default argument of " + owner +	refused->reason = std::string() +	^negative_default_arguments$
 default-argument-reference-refused	clang/src/calls.cpp	if (is_default_argument(argument)) {	if (false && is_default_argument(argument)) {	^negative_default_arguments$
 default-argument-ghost-effects	clang/src/ghost.cpp	if (std::optional<std::string> found = ghost_effect(*initializer, depth + 1)) {	if (std::optional<std::string> found = std::nullopt) {	^negative_default_arguments$
 default-argument-ghost-calls	clang/src/ghost.cpp	collect_calls(*initializer, ghost, depth + 1);	(void)initializer;	^negative_default_arguments$
-probe-parameters-without-defaults	compiler/frontend/src/formal_projection.cpp	} else if (depth == 0 && !current.has_value() && token.is_punctuator("=")) {	} else if (false && depth == 0 && !current.has_value() && token.is_punctuator("=")) {	^unit_default_arguments_test$|^e2e_default_arguments$
-probe-default-not-delimited	compiler/frontend/src/formal_projection.cpp	if (angles != 0 && !defaults.ambiguous.has_value()) {	if (false && angles != 0 && !defaults.ambiguous.has_value()) {	^unit_default_arguments_test$|^negative_default_arguments$
+probe-parameters-without-defaults	compiler/frontend/src/projection_parameters.cpp	} else if (depth == 0 && !current.has_value() && token.is_punctuator("=")) {	} else if (false && depth == 0 && !current.has_value() && token.is_punctuator("=")) {	^unit_default_arguments_test$|^e2e_default_arguments$
+probe-default-not-delimited	compiler/frontend/src/projection_parameters.cpp	if (angles != 0 && !defaults.ambiguous.has_value()) {	if (false && angles != 0 && !defaults.ambiguous.has_value()) {	^unit_default_arguments_test$|^negative_default_arguments$
 contract-probe-parameter-count	compiler/elaboration/src/elaborate_contracts.cpp	restated == Restated::UpToOne	true || restated == Restated::UpToOne	^unit_default_arguments_test$
 contract-probe-parameter-types	compiler/elaboration/src/elaborate_contracts.cpp	const clangbridge::Type& stated = probe->parameters[index].type;	const clangbridge::Type& stated = function.parameters[index].type;	^unit_default_arguments_test$
 range-for-initialization-refused	clang/src/range_for.cpp	if (range_for_initializes(statement)) {	if (false && range_for_initializes(statement)) {	^negative_head_initializers$
 range-for-invariant-before-variable	clang/src/loops.cpp	named_declarations(initializer).contains(clang_hashCursor(header.range->variable))) {	false) {	^negative_range_for$
 range-for-range-is-a-name	clang/src/range_for.cpp	if (clang_getCursorKind(named) != CXCursor_DeclRefExpr) {	if (false) {	^negative_range_for$|^negative_sequence_boundaries$|^negative_verified_loops$
 range-for-unmodeled-range-refused	clang/src/range_for.cpp	return reject("the range of the range-based for at " + where + " is '" + range.range + "' of type '" +	(void)std::string("the range of the range-based for at " + where + " is '" + range.range + "' of type '" +	^negative_range_for$
-range-for-aggregate-elements-refused	clang/src/range_for.cpp	held.kind != CXType_Invalid && !scalar_type(elements)) {	false) {	^negative_range_for$
+range-for-aggregate-elements-refused	clang/src/range_elements.cpp	if (clang_equalTypes(without_qualifiers(declared), without_qualifiers(element_of(array))) == 0) {	if (false && clang_equalTypes(without_qualifiers(declared), without_qualifiers(element_of(array))) == 0) {	^negative_range_for$
 range-for-span-parameter-reference	clang/src/range_for.cpp	if (range.reference && range.sequence && !range.region.root.has_value()) {	if (false) {	^negative_range_for$
 range-for-storage-kept	clang/src/range_for.cpp	locals[root].version == frame.head[root].version) {	true) {	^negative_range_for$|^negative_sequence_attacks$
-range-for-element-alias-carried	clang/src/range_for.cpp	    if (!range.writable) {	    if (true) {	^e2e_range_for$
+range-for-element-alias-carried	clang/src/range_for.cpp	if (!range.writable || range.declared) {	if (true) {	^e2e_range_for$
 range-for-generated-measure	clang/src/loops.cpp	measures.push_back(range_measure(*header.range, frame.head));	(void)frame;	^e2e_range_for$
 range-for-condition-bounds-position	clang/src/range_for.cpp	below.op = BinaryOp::Less;	below.op = BinaryOp::LessEqual;	^e2e_range_for$
 operator-parameters-after-operator	compiler/frontend/src/recognizer_declarators.cpp	return at + 2;	return name + 1;	^unit_recognizer_test$|^negative_verified_methods$
@@ -417,7 +417,7 @@ format-keeps-directives	compiler/formatter/src/format.cpp	return spans_overlap(e
 format-document-fixed-point	compiler/formatter/src/format.cpp	    if (!ranges.empty() || !first.ok || first.edits.empty()) {	    if (true) {	^formatter_test$
 lsp-meaning-option-unverified	src/lsp/src/compile_commands.cpp	if (argument.starts_with("-f") && !passed_on(argument) && !ignorable_flag(argument)) {	if (false && argument.starts_with("-f") && !passed_on(argument) && !ignorable_flag(argument)) {	^lsp_compile_commands_test$
 template-argument-refinement-use-site	clang/src/collect.cpp	collector.refused_arguments.emplace_back(refined_template_argument_refusal(*refined), cursor);	(void)refined;	^negative_refinement_types$
-template-argument-refinement-verified-body	clang/src/bridge.cpp	found.refused_arguments.emplace_back(refined_template_argument_refusal(*refined), cursor);	(void)refined;	^negative_refinement_types$
+template-argument-refinement-verified-body	clang/src/bridge.cpp	if (const auto refined = refined_template_argument(cursor, *found.selection)) {	if (const auto refined = refined_template_argument(cursor, *found.selection); false && refined) {	^negative_refinement_types$
 template-argument-refinement-through-alias	clang/src/collect.cpp	if (auto hidden = refined_template_argument(named, selection, depth + 1)) {	if (auto hidden = std::optional<RefinedTemplateArgument>{}) {	^negative_refinement_types$
 unsafe-block-new-generation	clang/src/unsafe.cpp	new_generation(state[index], "the unsafe block at " + at);	(void)state[index];	^negative_containers$|^negative_sequence_attacks$
 container-span-capability	clang/src/formed_places.cpp	if (!region.parameter.has_value() || granted(*region.parameter, required)) {	if (true) {	^negative_containers$
@@ -428,7 +428,7 @@ container-mutable-call-aliases	clang/src/calls.cpp	!may_alias(state[target], sta
 container-copy-refinement	clang/src/sequence_statements.cpp	if (auto gap = refinement_gap(root, declaring[*origin])) {	if (auto gap = refinement_gap(root, declaring[*origin]); false) {	^negative_containers$
 container-refined-mutable-reference	clang/src/calls.cpp	if (handed.sequence.has_value() && !handed.sequence->element.refinements.empty()) {	if (false) {	^negative_containers$
 container-element-beside-view	clang/src/calls.cpp	if (root == owner || may_alias(state[root], state[owner])) {	if (false) {	^negative_containers$
-container-refined-result	clang/src/lowering.cpp	if (const bool refined_result = !element->refinements.empty(); refined_result) {	if (const bool refined_result = false; refined_result) {	^negative_containers$
+container-refined-result	clang/src/body_entry.cpp	if (const bool refined_result = !element->refinements.empty(); refined_result) {	if (const bool refined_result = false; refined_result) {	^negative_containers$
 container-refined-std-array	clang/src/types.cpp	if (!stated || !stated->empty()) {	if (false) {	^negative_containers$
 container-refined-span-local	clang/src/sequence_statements.cpp	!written || !written->refinements.empty()) {	false) {	^negative_containers$
 trusted-memory-kind	compiler/obligations/src/generate.cpp	(cap.kind != vir::CapabilityKind::Readable && cap.kind != vir::CapabilityKind::Writable) ||	false ||	^unit_contracts_test$
@@ -454,7 +454,7 @@ conjoined-capability-trusted-law	compiler/elaboration/src/elaborate.cpp	report_c
 ghost-runtime-use	clang/src/ghost.cpp	        if (is_ghost(referenced)) {	        if (false && is_ghost(referenced)) {	^negative_ghost_state$
 ghost-initializer-effect	clang/src/ghost.cpp	if (const std::optional<std::string> effect = ghost_effect(initializer, 0)) {	if (const std::optional<std::string> effect = (false ? ghost_effect(initializer, 0) : std::optional<std::string>{})) {	^negative_ghost_state$
 ghost-initializer-pure	compiler/elaboration/src/elaborate.cpp	            if (!pure_symbols.contains(call.callee_usr)) {	            if (false && !pure_symbols.contains(call.callee_usr)) {	^negative_ghost_state$
-ghost-scalar-type	clang/src/ghost.cpp	    if (!ghost_scalar(type)) {	    if (false && !ghost_scalar(type)) {	^negative_ghost_state$
+ghost-scalar-type	clang/src/ghost.cpp	if (const std::optional<std::string> refusal = ghost_type_refusal(type)) {	if (const std::optional<std::string> refusal = ghost_type_refusal(type); false && refusal) {	^negative_ghost_state$
 ghost-erased-whole	compiler/erasure/src/erase.cpp	        spans.push_back(ghost.erased);	        spans.push_back(ghost.keyword);	^e2e_ghost_state$
 generated-prefix-reserved	compiler/driver/src/pipeline.cpp	token.text.starts_with(projection_options.generated_prefix)	false && token.text.starts_with(projection_options.generated_prefix)	^negative_ghost_state$
 recursive-call-descent-owed	compiler/obligations/src/contracts_evaluation.cpp	if (std::ranges::find(recursion_, found->second) != recursion_.end() || recursive_dispatch) {	if (false && (std::ranges::find(recursion_, found->second) != recursion_.end() || recursive_dispatch)) {	^negative_termination$
@@ -551,38 +551,37 @@ override-postcondition-checked	compiler/obligations/src/contracts_overrides.cpp	
 override-measure-stated	compiler/obligations/src/contracts_overrides.cpp	if (overriding.empty())	if (false)	^negative_virtual_functions$
 dispatch-relies-on-overrides	compiler/obligations/src/contracts_evaluation.cpp	scope.relied_on.push_back(overriding->second);	(void)overriding;	^negative_virtual_functions$
 dispatch-recursion-ranking	compiler/obligations/src/contracts.cpp	if (ranked_path(target.usr, call.callee.usr, candidate.function->contract->measures.size()))	if (true || ranked_path(target.usr, call.callee.usr, candidate.function->contract->measures.size()))	^negative_virtual_functions$
-constructor-empty-base-call	clang/src/constructions.cpp	if (position == index) {	if (false && position == index) {	^negative_constructors$
+constructor-empty-base-call	clang/src/constructions.cpp	if (called && base.begin == base.end) {	if (false) {	^negative_constructors$
 constructor-member-ready	clang/src/constructions.cpp	const bool ready = target_plan->initialized[i];	const bool ready = member || target_plan->initialized[i];	^negative_constructors$
-constructor-declaration-order	clang/src/constructions.cpp	const ConstructionStep& initialization = plan.steps[step];	const ConstructionStep& initialization = plan.steps[plan.steps.size() - 1 - step];	^e2e_constructors$|^negative_constructors$
 constructor-summary-owed	clang/src/lowering.cpp	uninitialized.push_back(*local);	(void)local;	^negative_constructors$
 constructor-caller-flags	clang/src/constructed_objects.cpp	        if (initialized[leaf]) {	        if (true) {	^negative_constructors$
 constructor-precondition-member	compiler/elaboration/src/elaborate_contracts.cpp	return converted.constructed.has_value() && parameter < *converted.constructed;	return false && parameter < *converted.constructed;	^negative_constructors$
 constructor-postcondition-indeterminate	compiler/elaboration/src/elaborate_contracts.cpp	return parameter < initialized.size() && !initialized[parameter];	return false && !initialized[parameter];	^negative_constructors$
 constructor-entry-member	compiler/elaboration/src/elaborate_contracts.cpp	where = Read::Anywhere;	(void)where;	^negative_constructors$
 constructor-entry-unrefined	compiler/obligations/src/contracts_build.cpp	for (std::size_t index = function.constructed.value_or(0); index < function.parameters.size(); ++index) {	for (std::size_t index = 0; index < function.parameters.size(); ++index) {	^e2e_constructors$|^negative_constructors$
-constructor-exception-destroys	clang/src/handlers.cpp	        return run_destruction(unwound_subobjects, 0, object, state, at,	        return run_destruction({}, 0, object, state, at,	^negative_constructors$
-constructor-initializer-unwinds	clang/src/constructions.cpp	            plan.steps[marked].unwinds = earlier || (destroyed && !called);	            plan.steps[marked].unwinds = false;	^negative_constructors$
-constructor-noexcept-initializer	clang/src/throwing_sites.cpp	        if ((!step.unwinds && !terminates) ||	        if (!step.unwinds ||	^negative_constructors$
+constructor-exception-destroys	clang/src/construction_unwinding.cpp	run_destruction(destroyed.subobjects, 0, object, locals, at,	run_destruction({}, 0, object, locals, at,	^negative_constructors$
+constructor-initializer-unwinds	clang/src/construction_unwinding.cpp	return part.after <= step;	return false && part.after <= step;	^negative_constructors$
+constructor-noexcept-initializer	clang/src/throwing_sites.cpp	if (ends_the_program(function)) {	if (false) {	^negative_constructors$
 constructor-abstract-call	clang/src/constructors.cpp	if (!object.has_value() || (object->receiver && object->path.empty())) {	if (false) {	^negative_constructors$
 constructor-abstract-this	clang/src/constructors.cpp	    if (kind == CXCursor_CXXThisExpr) {	    if (false) {	^negative_virtual_functions$
 constructor-self-reference	clang/src/constructed_objects.cpp	        if (names(argument, declaration)) {	        if (false && names(argument, declaration)) {	^negative_constructors$
 destructor-run-at-scope-exit	clang/src/destructions.cpp	        if (std::ranges::contains(open, scheduled.scope)) {	        if (true) {	^negative_destructors$
 destructor-run-at-return	clang/src/destructions.cpp	    if (!alive_destroyed(locals).has_value()) {	    if (true) {	^negative_destructors$
 destructor-handed-members-site	clang/src/destructions.cpp	            checked->site = InitializedRead::Site::Destroyed;	            (void)checked;	^negative_destructors$
-destructor-throw-unwinds	clang/src/exceptions.cpp	    if (excepting(next, locals) || unwound_refusal.has_value()) {	    if (false) {	^(negative_destructors|negative_exceptional_flow|negative_exception_handlers)$
+destructor-throw-unwinds	clang/src/exceptions.cpp	if (excepting(next, locals) || unwinding.refusal.has_value()) {	if (false && (excepting(next, locals) || unwinding.refusal.has_value())) {	^(negative_destructors|negative_exceptional_flow|negative_exception_handlers)$
 destructor-exposed-call-recorded	clang/src/throwing_sites.cpp	    if ((named && declared_non_throwing(callee)) || (!prefix.empty() && spelling.starts_with(prefix))) {	    if ((named || declared_non_throwing(callee)) || (!prefix.empty() && spelling.starts_with(prefix))) {	^negative_destructors$
 destructor-exposed-call-throwing	compiler/elaboration/src/throwing.cpp	    return !usr.empty() && !throwing.contains(usr) && std::ranges::any_of(functions, [&](const auto& candidate) {	    return !usr.empty() && (throwing.empty() || true) && std::ranges::any_of(functions, [&](const auto& candidate) {	^negative_destructors$
-unsafe-binding-named	clang/src/unsafe.cpp	            if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl || decomposition_of(declaration).has_value()) {	            if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl) {	^negative_unsafe_exits_adversarial$
+unsafe-binding-named	clang/src/unsafe.cpp	if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl || decomposition_of(declaration).has_value()) {	if (kind == CXCursor_VarDecl || kind == CXCursor_ParmDecl) {	^negative_unsafe_exits_adversarial$
 unsafe-throw-while-alive	clang/src/unwinding.cpp	        return unsafe_throwing({statement}, false);	        return {};	^(negative_unsafe_exits_adversarial|negative_exception_handlers)$
-unsafe-throwing-recorded	clang/src/lowering.cpp	        lowering.unsafe_throwing(uncaught_unsafe_blocks(members[body_index], invariant_prefix), true);	        std::vector<Function::ExposedCall>{};	^negative_unsafe_exits_adversarial$
+unsafe-throwing-recorded	clang/src/body_entry.cpp	lowering.unsafe_throwing(uncaught_unsafe_blocks(cursor, members[body_index], invariant_prefix), true);	std::vector<Function::ExposedCall>{};	^negative_unsafe_exits_adversarial$
 unsafe-throwing-fixpoint	compiler/elaboration/src/throwing.cpp	                first_unshown_unsafe(function, functions, throwing) != nullptr) {	                false) {	^negative_unsafe_exits_adversarial$
 unsafe-throwing-constructor	clang/src/throwing_sites.cpp	    if (!alive.has_value() && tried == nullptr && !object) {	    if (!alive.has_value() && tried == nullptr) {	^negative_unsafe_exits_adversarial$
 unsafe-throwing-terminates	clang/src/throwing_sites.cpp	    if (leaving && terminates) {	    if (leaving && terminates && false) {	^e2e_unsafe_exits_adversarial$
 exposed-new	clang/src/throwing_sites.cpp	    if (kind == CXCursor_CXXNewExpr) {	    if (kind == CXCursor_CXXNewExpr && false) {	^negative_unsafe_exits_adversarial$
 throwing-dynamic-cast	clang/src/throwing_sites.cpp	    if (kind == CXCursor_CXXDynamicCastExpr &&	    if (false && kind == CXCursor_CXXDynamicCastExpr &&	^negative_unsafe_exits_adversarial$
-library-throwing-recorded	clang/src/lowering.cpp	    function.throwing_sites = lowering.body_throwing_sites(scanned);	    function.throwing_sites = {};	^negative_exceptional_flow$
+library-throwing-recorded	clang/src/body_entry.cpp	    function.throwing_sites = lowering.body_throwing_sites(scanned);	    function.throwing_sites = {};	^negative_exceptional_flow$
 library-throwing-fixpoint	compiler/elaboration/src/throwing.cpp	                first_unshown_site(function, functions, throwing) != nullptr ||	                false ||	^negative_exceptional_flow$
-library-throwing-constructor	clang/src/lowering.cpp	    std::ranges::move(lowering.construction_sites(construction), std::back_inserter(function.exposed_calls));	    (void)lowering.construction_sites(construction);	^negative_exceptional_flow$
+library-throwing-constructor	clang/src/construction_steps.cpp	sites = initializer_sites(initialization);	sites.clear();	^negative_exceptional_flow$
 unwinding-statement-edge	clang/src/control.cpp	        sites = statement_throwing_sites(statement);	        sites = {};	^(e2e|negative)_exceptional_flow$
 unwinding-condition-edge	clang/src/unwinding.cpp	sites = declarator_throwing_sites(condition);	sites = {};	^(negative_exceptional_flow|negative_exception_handlers)$
 unwinding-switch-edge	clang/src/switches.cpp	sites = declarator_throwing_sites(header.condition);	sites = {};	^negative_refused_twins$
@@ -596,7 +595,7 @@ handlers-dispatch	clang/src/handlers.cpp	    if (frame != nullptr) {	    if (fal
 handlers-leave-block	clang/src/handlers.cpp	        return leave_scopes(frame->next, locals, at,	        return leave_scopes(from, locals, at,	^negative_exception_handlers$
 handlers-match-same-type	clang/src/handlers.cpp	    if (clang_equalTypes(handler, object) != 0) {	    if (false) {	^negative_exception_handlers$
 handlers-match-other-scalar	clang/src/handlers.cpp	        return Match::No;	        return Match::Maybe;	^e2e_exception_handlers$
-handlers-parameter-bound	clang/src/handlers.cpp	    if (!thrown.value.empty() && matches(parts->parameter, thrown.type) == Match::Yes) {	    if (false) {	^e2e_exception_handlers$
+handlers-parameter-bound	clang/src/handlers.cpp	if (!thrown.value.empty() && matches(parts->parameter, thrown) == Match::Yes) {	if (false) {	^e2e_exception_handlers$
 handlers-parameter-by-value	clang/src/handlers.cpp	    if (clang_getCanonicalType(written).kind == CXType_Record) {	    if (false) {	^negative_exception_handlers$
 handlers-parameter-read	clang/src/handlers.cpp	    if (!modeled) {	    if (!modeled && false) {	^negative_exception_handlers$
 handlers-exposed-in-try	clang/src/throwing_sites.cpp	    const TryFrame* tried = catching(&next);	    const TryFrame* tried = (static_cast<void>(next), nullptr);	^negative_exception_handlers$
@@ -605,8 +604,8 @@ handlers-frames-outside	clang/src/handlers.cpp	    frames.resize(std::min(frames
 handlers-pause-watches	clang/src/handlers.cpp	        if (watch->active) {	        if (false) {	^e2e_exception_handlers$
 handlers-rethrow	clang/src/exceptions.cpp	        const Thrown* again = rethrown(&next);	        const Thrown* again = nullptr;	^e2e_exception_handlers$
 handlers-route-bound	clang/src/handlers.cpp	    if (++frame.entered > kMaxHandlerRoutes) {	    if (++frame.entered > kMaxHandlerRoutes * 4) {	^negative_exception_handlers$
-function-try-special-member	compiler/frontend/src/recognizer_state.hpp	    if (verified.function_try && refuse_unsupported && (constructor || destructor)) {	    if (false && verified.function_try && refuse_unsupported && (constructor || destructor)) {	^(negative_constructors|negative_destructors)$
-function-try-body-written	compiler/frontend/src/projection_declarations.cpp	        if (verified.function_try) {	        if (verified.function_try && false) {	^(e2e_exception_handlers|unit_projection)$
+function-try-special-member	compiler/frontend/src/recognizer_state.hpp	const bool block = verified.function_try && (constructor || destructor);	const bool block = false;	^(negative_constructors|negative_destructors)$
+function-try-body-written	compiler/frontend/src/projection_declarations.cpp	if (verified.function_try && !verified.constructor && !verified.destructor) {	if (false) {	^(e2e_exception_handlers|unit_projection)$
 function-try-handlers-delimited	compiler/frontend/src/recognizer_functions.cpp	        close = block_end(matching_parenthesis(tokens, close + 2) + 1);	        return block_end(matching_parenthesis(tokens, close + 2) + 1);	^(e2e_exception_handlers|unit_projection)$
 noexcept-verified-callee-shown	clang/src/throwing_sites.cpp	return ends_the_program(function) ? body_throwing_sites(root)	return false ? body_throwing_sites(root)	^negative_noexcept_bodies$
 noexcept-catch-all-only	clang/src/noexcept_bodies.cpp	    const std::vector<CXCursor> last = children_of(parts.back());	    const std::vector<CXCursor> last{children_of(parts.back()).back()};	^negative_noexcept_bodies$
@@ -667,7 +666,7 @@ base-decomposed-upcast-members	clang/src/base_upcasts.cpp	            base.opera
 base-prefix-member-access	clang/src/expressions.cpp	        const CXCursor object = upcast_operand(children[0]).value_or(children[0]);	        const CXCursor object = children[0];	^e2e_base_conversion$
 base-prefix-reference-cast	clang/src/expressions.cpp	            if (kind != CXCursor_CXXFunctionalCastExpr && upcast_operand(*operand).has_value()) {	            if (kind != CXCursor_CXXFunctionalCastExpr && false) {	^e2e_base_conversion$
 base-prefix-initializer-offset	clang/src/declarations.cpp	            positional_leaves(type, clang_getCursorType(list), elements, next, offset, written, prefix, leaves)) {	            positional_leaves(type, clang_getCursorType(list), elements, next, (static_cast<void>(offset), 0), written, prefix, leaves)) {	^e2e_base_conversion$|^e2e_multiple_inheritance$
-base-decomposed-initializer-braces	clang/src/declarations.cpp	            if (given && clang_getCursorKind(strip_parens(elements[first])) != CXCursor_InitListExpr) {	            if (false) {	^negative_base_conversion$
+base-decomposed-initializer-braces	clang/src/declarations.cpp	            if (given && !whole && clang_getCursorKind(strip_parens(elements[first])) != CXCursor_InitListExpr) {	            if (false) {	^negative_base_conversion$
 base-prefix-handed-written	clang/src/calls.cpp	        if (derived.has_value()) {	        if (false) {	^negative_base_conversion$
 base-handed-to-unsafe-code	clang/src/calls.cpp	if (derived.has_value() && unsafe_callee) {	if (false) {	^negative_base_conversion$
 base-group-member-positions	clang/src/aggregate_effects.cpp	reached.front().index = static_cast<std::uint32_t>(member - group.base->begin());	(void)member;	^e2e_base_objects$|^negative_base_objects$
@@ -677,9 +676,9 @@ base-copied-from-derived	clang/src/aggregate_values.cpp	depth < kMaxExpressionDe
 base-call-write-scanned	clang/src/write_scan.cpp	bridge::handed_object(call_argument(cursor, callee, static_cast<unsigned>(index)));	strip_parens(call_argument(cursor, callee, static_cast<unsigned>(index)));	^e2e_base_objects$|^negative_base_objects$
 base-assignment-scanned	clang/src/write_scan.cpp	const CXCursor assigned = bridge::handed_object(clang_Cursor_getArgument(cursor, 0));	const CXCursor assigned = clang_Cursor_getArgument(cursor, 0);	^negative_base_objects$
 object-reference-resolved	clang/src/access.cpp	std::optional<BoundObject> bound = bound_through(clang_getCursorReferenced(cursor), followed);	std::optional<BoundObject> bound = false ? bound_through(clang_getCursorReferenced(cursor), followed) : std::nullopt;	^e2e_object_references$
-object-reference-fixed	clang/src/access.cpp	if (!access || access->dereferenced || !access->symbolic_indices.empty()) {	if (!access) {	^negative_object_references$
+object-reference-fixed	clang/src/selected_references.cpp	fixed.fixes_indices = true;	fixed.fixes_indices = false;	^(e2e|negative)_object_references$
 object-reference-own-type	clang/src/access.cpp	if (!names_one(named)) {	if (false) {	^negative_object_references$
-object-reference-inside-extent	clang/src/declarations.cpp	if (outside_extent(bound->named)) {	if (false && outside_extent(bound->named)) {	^negative_object_references$
+object-reference-inside-extent	clang/src/declarations.cpp	if (!bound->selected() && outside_extent(bound->named)) {	if (false && !bound->selected() && outside_extent(bound->named)) {	^negative_object_references$
 object-reference-refinement	clang/src/declarations.cpp	if (!stated->empty() && *stated != *held) {	if (false) {	^negative_object_references$
 object-reference-unsequenced	clang/src/nested_effects.cpp	if (const std::optional<BoundObject> bound = bound_object(declaration)) {	if (const std::optional<BoundObject> bound = std::nullopt) {	^negative_object_references$
 object-reference-unsafe	clang/src/unsafe.cpp	found.insert(clang_hashCursor(bound->access.declaration));	(void)bound;	^negative_object_references$
@@ -688,7 +687,7 @@ object-reference-member-written	clang/src/write_scan.cpp	return find_local(local
 base-prefix-handed-reached	clang/src/calls.cpp	        if (reached || !tracked) {	        if (!tracked) {	^negative_base_conversion$
 member-refinement-kept	clang/src/signature.cpp	converted.refinements = std::move(*declared);	(void)declared;	^negative_verified_methods$
 container-element-refinement-kept	clang/src/refinements.cpp	auto refinements = refinements_of(declared, element, *known);	auto refinements = decltype(refinements_of(declared, element, *known)){};	^negative_containers$|^negative_integration_ledger$
-reference-aggregate-witness	clang/src/lowering.cpp	if (parameter.type.kind == TypeKind::Value && source::aliases_storage(parameter.passing) &&	if (false && parameter.type.kind == TypeKind::Value && source::aliases_storage(parameter.passing) &&	^negative_verified_storage$|^negative_member_storage$
+reference-aggregate-witness	clang/src/body_entry.cpp	if (parameter.type.kind == TypeKind::Value && source::aliases_storage(parameter.passing) &&	if (false && parameter.type.kind == TypeKind::Value && source::aliases_storage(parameter.passing) &&	^negative_verified_storage$|^negative_member_storage$
 unsafe-member-write-rooted	clang/src/unsafe.cpp	return !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;	return access->path.empty() && !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;	^negative_unsafe_boundary$
 alias-write-charged	clang/src/writes.cpp	        require(locals[index].type);	        (void)index;	^negative_verified_methods$
 alias-write-validity-from-prior	clang/src/writes.cpp	const bool valid = valid_versions.contains(locals[index].version);	const bool valid = true;	^negative_verified_methods$
@@ -698,7 +697,7 @@ unsafe-reach-counted-valid	clang/src/unsafe.cpp	new_generation(state[index], "th
 loop-head-counted-valid	clang/src/loops.cpp	"the loop at " + describe_location(header.statement) + ", which may change it");	"the loop at " + describe_location(header.statement) + ", which may change it"); valid_versions.insert(frame.head[index].version);	^negative_cross_feature$
 read-only-position-kept-apart	clang/src/calls.cpp	if (!position.writable && !reached_by_a_write(position.storage)) {	if (!position.writable && (true || !reached_by_a_write(position.storage))) {	^negative_verified_methods$|^e2e_verified_methods$
 call-effect-common-alias-model	clang/src/calls.cpp	[&](std::size_t written) { return may_alias(state[written], state[other]); })) {	[&](std::size_t written) { return false && may_alias(state[written], state[other]); })) {	^negative_verified_methods$
-pointer-receiver-capability	clang/src/formed_places.cpp	granted_capability(position, kind);	granted_capability(position, kind); if (stated == nullptr) { continue; }	^negative_verified_methods$
+pointer-receiver-capability	clang/src/formed_places.cpp	bounds = reach_pointee(object->access, kind, terms);	bounds = reach_pointee(object->access, kind, terms).value_or(PointeeBounds{});	^negative_verified_methods$
 rvalue-receiver-is-the-object	clang/src/call_objects.cpp	return strip_parens(clang_Cursor_getArgument(expression, 0));	return (void)clang_Cursor_getArgument(expression, 0), expression;	^e2e_verified_methods$
 volatile-member-function-refused	clang/src/signature.cpp	if (volatile_member_function(cursor)) {	if (false && volatile_member_function(cursor)) {	^negative_verified_methods$
 signed-overflow-owed	compiler/obligations/src/definedness.cpp	return type.is_integer() && type.integer_type().is_signed && !type.is_domain();	return false && type.is_integer();	^negative_signed_arithmetic$|^negative_integration_ledger$|^negative_cross_feature$
@@ -798,7 +797,7 @@ formal-equality-refinement-owed	compiler/obligations/src/definedness.cpp	equalit
 entry-values-post-state-shifted	compiler/obligations/src/entry_values.cpp	parameter->parameter += static_cast<std::uint32_t>(parameters_);	(void)parameters_;	^(e2e|negative)_entry_values$
 entry-values-read-at-entry	compiler/obligations/src/entry_values.cpp	if (scoped_ && (!entry || parameter->parameter >= parameters_)) {	if (scoped_) {	^(e2e|negative)_entry_values$
 entry-values-result-refused	compiler/obligations/src/entry_values.cpp	if (entry && parameter->parameter == parameters_) {	if (false) {	^(e2e|negative)_entry_values$
-entry-values-where-written	compiler/obligations/src/contracts_build.cpp	return source::may_write(parameter.passing);	return false && source::may_write(parameter.passing);	^(e2e|negative)_entry_values$
+entry-values-where-written	compiler/obligations/src/contracts_build.cpp	return source::aliases_storage(parameter.passing);	return false && source::aliases_storage(parameter.passing);	^(e2e|negative)_entry_values$
 entry-values-bound-outermost	compiler/obligations/src/contracts_build.cpp	values = entry;	values = arguments; (void)entry;	^(e2e|negative)_entry_values$
 entry-values-return-entered	compiler/obligations/src/contracts_conditions.cpp	entry.push_back(kernel::Term::variable(kernel::parameter_reference(scope.binders.size(), index)));	entry.push_back(arguments[index]);	^(e2e|negative)_entry_values$
 entry-values-call-before-effects	compiler/obligations/src/contracts_evaluation.cpp	postcondition_at(*callee, entry, arguments,	postcondition_at(*callee, arguments, arguments,	^(e2e|negative)_entry_values$
@@ -812,7 +811,7 @@ entry-values-marker-instantiates-nothing	clang/src/proof_instantiation.cpp	if (e
 range-membership-recognized	compiler/obligations/src/generate_ranges.cpp	if (member.has_value() && member->has_value() && **member == premise) {	if (false && member.has_value() && member->has_value() && **member == premise) {	^e2e_integer_domains$
 range-membership-owed	compiler/obligations/src/generate_ranges.cpp	if (!member.has_value()) {	if (false) {	^(e2e|negative)_integer_domains$
 range-definedness-owed	compiler/obligations/src/generate_proofs.cpp	std::optional<kernel::ProofTerm> required = established_here(body, *owed.left);	std::optional<kernel::ProofTerm> required = kernel::ProofTerm::reflexivity();	^negative_integer_domains$
-range-rewrites-each-observation	compiler/obligations/src/generate_proofs.cpp	found = next(true);	found = next(true) && false;	^e2e_integer_domains$
+range-rewrites-each-observation	compiler/obligations/src/generate_rewrites.cpp	found = next(true);	found = next(true) && false;	^e2e_integer_domains$
 induction-restates-the-premise	compiler/obligations/src/generate_cases.cpp	return kernel::shift(outside, binders) == premise ? std::optional{std::move(outside)} : std::nullopt;	return std::optional{std::move(outside)};	^(e2e|negative)_induction$
 induction-closed-past-trusted	compiler/obligations/src/generate_cases.cpp	const std::size_t standing = trusted + body.assumptions.size();	const std::size_t standing = body.assumptions.size();	^e2e_induction$
 induction-consumes-the-predecessor	compiler/elaboration/src/elaborate_statements.cpp	if (index < frame.enclosing && mentions(mentions, aliases[index], frame.subject))	if (false && index < frame.enclosing && mentions(mentions, aliases[index], frame.subject))	^negative_induction$
@@ -915,7 +914,7 @@ counterexample-disjunction-unknown	compiler/automation/src/model.cpp	return left
 counterexample-instances-sampled	compiler/automation/src/model.cpp	Truth result = covered ? exhausts : Truth::Unknown;	Truth result = covered || !whole ? exhausts : Truth::Unknown;	^unit_counterexample_test$
 counterexample-agreeing-values	compiler/automation/src/model.cpp	if (first.at == second.at) {	if (first.at.path == second.at.path) {	^unit_counterexample_test$
 counterexample-premise-unsupposed	compiler/automation/src/counterexample.cpp	if (conclusion == Truth::False && open.empty()) {	if (conclusion == Truth::False) {	^unit_counterexample_test$
-counterexample-element-in-range	compiler/automation/src/model.cpp	position->value >= domain->extent ||	false ||	^unit_counterexample_test$
+counterexample-element-in-range	compiler/automation/src/model_values.cpp	position->value >= domain->extent ||	false ||	^unit_counterexample_test$
 counterexample-conjunction-unknown	compiler/automation/src/model.cpp	return left == Truth::True && right == Truth::True ? Truth::True : Truth::Unknown;	return right == Truth::True ? Truth::True : Truth::Unknown;	^unit_counterexample_test$
 readable-goal-denied-choice-whole	compiler/obligations/src/readable.cpp	truthful->value == 1 && choice	choice	^unit_readable_goal_test$
 readable-goal-names-in-scope	compiler/obligations/src/readable.cpp	bound.push_back(binder_name(names, bound.size()));	bound.insert(bound.begin(), binder_name(names, bound.size()));	^unit_readable_goal_test$
@@ -945,9 +944,9 @@ unsafe-callee-call-sequenced	clang/src/expressions.cpp	if (!sequenced_call && wr
 unsafe-callee-default-argument-sequenced	clang/src/default_arguments.cpp	{}, std::nullopt, signature.clause, signature.refinements, signature.unsafe_effects};	{}, std::nullopt, signature.clause, signature.refinements, nullptr};	^negative_unsafe_callees$
 member-disjoint-symbolic-target	clang/src/places.hpp	if (path[step].kind == PlaceStep::Kind::SymbolicElement ||	if (false ||	^negative_member_storage$
 member-disjoint-symbolic-other	clang/src/places.hpp	other.path[step].kind == PlaceStep::Kind::SymbolicElement) {	false) {	^negative_member_storage$
-reference-object-leaves-external	clang/src/lowering.cpp	member.external = true;	member.external = false;	^negative_member_storage$
+reference-object-leaves-external	clang/src/body_entry.cpp	member.external = true;	member.external = false;	^negative_member_storage$
 reference-object-post-state	clang/src/lowering.cpp	} else if (designated.has_value()) {	} else if (false) {	^negative_member_storage$|^negative_refused_twins$
-reference-object-refined-whole	clang/src/lowering.cpp	aggregates::structural(parameter.type) && !refines_an_object(parameter.type)) {	aggregates::structural(parameter.type)) {	^negative_member_storage$
+reference-object-refined-whole	clang/src/body_entry.cpp	                lowering.register_refined_object(parameters[index], parameter.type);	                lowering.register_refined_object(parameters[index], Type{});	^(negative_member_storage|negative_refined_references|negative_refined_objects)$
 receiver-std-array-refined-element	clang/src/signature.cpp	if (!stated || !stated->empty()) {	if (false) {	^negative_member_storage$
 nested-effect-unsequenced	clang/src/nested_effects.cpp	sequenced = separated(other.at, write.at) ||	sequenced = true ||	^negative_nested_effects$
 nested-effect-postfix-value	clang/src/writes.cpp	return rest(settled, effect_of(statement) == Effect::Postfix	return rest(settled, false && effect_of(statement) == Effect::Postfix	^e2e_nested_effects$
@@ -955,7 +954,7 @@ nested-effect-conditional	clang/src/nested_effects.cpp	        if (evaluation ==
 nested-effect-reach	clang/src/nested_effects.cpp	        if ((reached || pointers_) && !confined(write)) {	        if (false && (reached || pointers_) && !confined(write)) {	^negative_nested_effects$
 nested-effect-do-carried	clang/src/loops.cpp	                next.operands.push_back(carried_value(state, index, frame.statement));	                next.operands.push_back(carried_value(locals, index, frame.statement));	^e2e_nested_effects$
 nested-effect-switch-state	clang/src/switches.cpp	                             [&](const Locals& state) { return dispatch_switch(header, state, depth + 1, decided); });	                             [&](const Locals&) { return dispatch_switch(header, locals, depth + 1, decided); });	^e2e_nested_effects$
-nested-effect-list-capture	clang/src/nested_effects.cpp	        for (std::size_t index = last; index-- > 0;) {	        for (std::size_t index = last * 0; index-- > 0;) {	^(e2e_nested_effects|negative_nested_effects)$
+nested-effect-list-capture	clang/src/nested_effects.cpp	for (std::size_t index = product ? 0 : last; index-- > 0;) {	for (std::size_t index = product ? 0 : last * 0; index-- > 0;) {	^(e2e_nested_effects|negative_nested_effects)$
 nested-effect-list-read	clang/src/effect_steps.cpp	        if (rest && event.kind == EffectEvent::Kind::Element && !read) {	        if (false) {	^(negative_nested_effects|negative_control_effects_adversarial)$
 nested-effect-condition-variable	clang/src/nested_effects.cpp	    if (kind == CXCursor_DeclStmt || kind == CXCursor_VarDecl) {	    if (kind == CXCursor_DeclStmt) {	^e2e_nested_effects$
 goto-label-expression	clang/src/control.cpp	                                  clang_isExpression(clang_getCursorKind(parts[0])) == 0)) {	                                  true)) {	^e2e_goto_statements$
@@ -982,22 +981,21 @@ reference-cast-read	clang/src/refused_casts.cpp	    return reference ? Written::
 reference-cast-unread-name	clang/src/refused_casts.cpp	                const Written read = name == names.end() ? Written::Unread : name->second;	                const Written read = name == names.end() ? Written::Value : name->second;	^negative_casts$
 reference-cast-qualifier	clang/src/refused_casts.cpp	    const bool dropping = drops_qualifier(source, target);	    const bool dropping = drops_qualifier(source, target) && false;	^negative_casts$
 law-refusal-reason	compiler/elaboration/src/elaborate.cpp	                       : function->body_rejection.value_or("the specification expression produced no value"));	                       : std::string("the specification expression produced no value"));	^negative_casts$
-predicate-refusal-reason	compiler/elaboration/src/elaborate_contracts.cpp	                                       : function->body_rejection.value_or("the predicate produced no value"));	                                       : std::string("the predicate produced no value"));	^negative_casts$
-proposition-refusal-reason	compiler/elaboration/src/elaborate_contracts.cpp	                                       : function->body_rejection.value_or("the proposition produced no value"));	                                       : std::string("the proposition produced no value"));	^negative_casts$
+predicate-refusal-reason	compiler/elaboration/src/elaborate_proofs.cpp	                                       : function->body_rejection.value_or("the predicate produced no value"));	                                       : std::string("the predicate produced no value"));	^negative_casts$
+proposition-refusal-reason	compiler/elaboration/src/elaborate_proofs.cpp	                                       : function->body_rejection.value_or("the proposition produced no value"));	                                       : std::string("the proposition produced no value"));	^negative_casts$
 goto-forward-only	clang/src/jumps.cpp	        if (position < level->index) {	        if (false) {	^negative_goto_statements$
 goto-leaves-loops	clang/src/jumps.cpp	            level = frame.exit;	            level = level->outer;	^e2e_goto_statements$
 goto-skipped-declaration	clang/src/jumps.cpp	            if (clang_getCursorKind(list[skipped]) == CXCursor_DeclStmt) {	            if (false) {	^negative_goto_statements$
 class-template-members	clang/src/cursors.cpp	if (clang_Cursor_isNull(pattern) != 0 ||	if (clang_Cursor_isNull(pattern) == 0 ||	^negative_refused_twins$
 trust-report-only-compiled	compiler/driver/src/driver.cpp	if (result.exit_code != 0) {	if (result.exit_code != 0 && options.command != Command::TrustReport) {	^e2e_cli_commands$
 value-init-zero	clang/src/value_initialization.cpp	return scalar_constant(leaf.type, leaf.member_initializer.value_or(0), at);	return scalar_constant(leaf.type, leaf.member_initializer.value_or(1), at);	^negative_member_storage$
-value-init-default-member-initializer	clang/src/value_initialization.cpp	if (next.field.has_value() && has_default_member_initializer(*next.field)) {	if (next.field.has_value() && (false && has_default_member_initializer(*next.field))) {	^negative_member_storage$
 value-init-constructor	clang/src/value_initialization.cpp	if (record && (!memberwise_default(canonical) || effectful_base_construction(canonical))) {	if (record && effectful_base_construction(canonical)) {	^negative_member_storage$
 value-init-designated	clang/src/value_initialization.cpp	            if (auto refusal = left_out(clang_getCursorType(list), type, written, prefix, member, false, refused,	            if (auto refusal = left_out(clang_getCursorType(list), type, written, prefix, member, true, refused,	^negative_member_storage$
 value-init-scalar-braces	clang/src/expressions.cpp	        if (elements.size() != 1) {	        if (elements.size() != 2) {	^negative_member_storage$
 std-array-element-not-through-pointer	clang/src/formed_places.cpp	if (access.library_array && !access.symbolic_indices.empty()) {	if (false) {	^negative_member_storage$
-selected-element-terms	clang/src/access.cpp	return lhs.size() == rhs.size() && std::equal(lhs.begin(), lhs.end(), rhs.begin(), same_term);	return lhs.size() == rhs.size();	^negative_selected_elements$
+selected-element-terms	clang/src/storage_reads.cpp	return lhs.size() == rhs.size() && std::equal(lhs.begin(), lhs.end(), rhs.begin(), same_term);	return lhs.size() == rhs.size();	^negative_selected_elements$
 selected-element-each-bound	clang/src/lowering.cpp	for (std::size_t step = std::min(entry.index_value.size(), entry.extent.size()); step > 0; --step) {	for (std::size_t step = std::min(entry.index_value.size(), entry.extent.size()); step > 1; --step) {	^negative_selected_elements$
-selected-element-refined-pointee	clang/src/formed_places.cpp	if (!refines_an_object(object)) {	if (true) {	^negative_selected_elements$
+selected-element-refined-pointee	clang/src/refined_pointees.cpp	if (!object || !object->has_value()) {	if (true) {	^negative_selected_elements$
 selected-element-first-object	clang/src/aliasing.cpp	if (member != (other.path.front().kind == PlaceStep::Kind::Field)) {	if (false && member != (other.path.front().kind == PlaceStep::Kind::Field)) {	^negative_selected_elements$
 array-element-update-type	clang/src/writes.cpp	const CXType updated_type = clang_getCanonicalType(clang_getCursorType(updated));	const CXType updated_type = clang_getCanonicalType(clang_getCursorType(clang_getCursorReferenced(updated)));	^e2e_compound_integer_types$
 update-bit-field-promoted-by-width	clang/src/conversions.cpp	const std::uint16_t bits = place.kind == TypeKind::Bool ? 1 : narrow ? place.bit_width : place.width;	const std::uint16_t bits = place.kind == TypeKind::Bool ? 1 : place.width;	^negative_compound_integer_types$
@@ -1021,23 +1019,22 @@ binding-bit-field-unmodeled	clang/src/decompositions.cpp	member ? unmodeled_bit_
 binding-unsequenced	clang/src/decompositions.cpp	if (std::ranges::none_of(operands, [](CXCursor operand) { return writes_anything(operand, 0); })) {	if (true) {	^negative_structured_bindings$
 binding-call-may-write	clang/src/decompositions.cpp	            return call_may_write(cursor);	            return false && call_may_write(cursor);	^negative_structured_bindings$
 binding-written-storage	clang/src/write_scan.cpp	if (const auto bound = binding_access(declaration))	if (const auto bound = std::optional<ResolvedAccess>{})	^e2e_structured_bindings$
-binding-parameter-followed	clang/src/lowering.cpp	if (is_decomposition(child)) {	if (false) {	^e2e_structured_bindings$
+binding-parameter-followed	clang/src/body_entry.cpp	if (is_decomposition(child)) {	if (false) {	^e2e_structured_bindings$
 refined-object-boundary	clang/src/control.cpp	if (!pending->empty()) {	if (false && !pending->empty()) {	^negative_refined_objects$
 refined-object-initialization	clang/src/declarations.cpp	        return owing_objects(declaring, declaration, rest);	        return rest(declaring);	^negative_refined_objects$
 refined-object-assignment	clang/src/writes.cpp	        return owing_in_turn(state, assigned, statement,	        return [&](const Branch& owed) { return owed(assigned); }(	^negative_refined_objects$
 refined-object-update	clang/src/writes.cpp	        return owing_objects(updated, statement,	        return [&](const Branch& owed) { return owed(updated); }(	^negative_refined_objects$
 refined-object-head-settled	clang/src/loops.cpp	            frame.head[index].refinement_owed = frame.head[index].version;	            frame.head[index].refinement_owed = std::nullopt;	^e2e_refined_objects$
-refined-object-parameter	clang/src/lowering.cpp	            lowering.register_refined_object(parameters[index], parameter.type);	            lowering.register_refined_object(parameters[index], Type{});	^negative_refined_objects$
 refined-object-whole-refinements	clang/src/declarations.cpp	        object.refinements = std::move(*resolved);	        object.refinements.clear();	^negative_refined_objects$
 refined-object-indeterminate	clang/src/declarations.cpp	        if (refines_an_object(object) && std::ranges::any_of(leaves, &AggregateLeaf::indeterminate)) {	        if (false && refines_an_object(object) && std::ranges::any_of(leaves, &AggregateLeaf::indeterminate)) {	^negative_refined_objects$
-refined-object-levels	clang/src/refined_objects.cpp	            if (!level->refinements.empty() && !listed) {	            if (!level->refinements.empty() && !listed && prefix.empty()) {	^negative_refined_objects$
+refined-object-levels	clang/src/refined_objects.cpp	if (!level->refinements.empty() && !owed_there) {	if (!level->refinements.empty() && !owed_there && prefix.empty()) {	^negative_refined_objects$
 refined-object-call-before-write	clang/src/refined_objects.cpp	    return owing_objects(before, at, [&](const Locals& settled) {	    return [&](const Branch& owed) { return owed(before); }([&](const Locals& settled) {	^negative_refined_objects$
 refined-object-call-discarded	clang/src/effect_steps.cpp	        std::optional<Expr> rest = owing_objects(state, event.cursor, [&](const Locals& owed) {	        std::optional<Expr> rest = [&](const Branch& go) { return go(state); }([&](const Locals& owed) {	^negative_refined_objects$
 refined-object-call-returned	clang/src/selections.cpp	        std::optional<Expr> body = owing_objects(state, statement, [&](const Locals& owed) -> std::optional<Expr> {	        std::optional<Expr> body = [&](const Branch& go) { return go(state); }([&](const Locals& owed) -> std::optional<Expr> {	^negative_refined_objects$
 refined-object-call-whole	clang/src/aggregate_effects.cpp	    std::optional<Expr> lowered = body.owing_objects(state, statement, [&](const Locals& owed) {	    std::optional<Expr> lowered = [&](const Rest& go) { return go(state); }([&](const Locals& owed) {	^negative_refined_objects$
-refined-object-receiver	clang/src/lowering.cpp	lowering.register_refined_object(signature.receiver->record, std::move(*object));	static_cast<void>(object);	^negative_refined_objects$
-refined-object-member-completed	clang/src/constructions.cpp	return owing_objects(written, initialization.at,	return [&](const Branch& go) { return go(written); }(	^negative_refined_objects$
-refined-object-default-member	clang/src/constructions.cpp	if (std::optional<std::string> refused = default_initialized_member(plan, locals)) {	if (std::optional<std::string> refused = std::optional<std::string>{}) {	^negative_refined_objects$
+refined-object-receiver	clang/src/body_entry.cpp	lowering.register_refined_object(signature.receiver->record, std::move(*object));	static_cast<void>(object);	^negative_refined_objects$
+refined-object-member-completed	clang/src/construction_steps.cpp	return completes ? owing_objects(written, initialization.at, rest) : rest(written);	return false && completes ? owing_objects(written, initialization.at, rest) : rest(written);	^negative_refined_objects$
+refined-object-default-member	clang/src/construction_steps.cpp	if (std::optional<std::string> refused = default_initialized_member(plan, locals)) {	if (std::optional<std::string> refused = std::optional<std::string>{}) {	^negative_refined_objects$
 refined-object-entry-premise	compiler/obligations/src/contracts_build.cpp	if (!function.constructed.has_value()) {	if (false) {	^e2e_refined_objects$
 refined-object-exit-premise	compiler/obligations/src/contracts_build.cpp	plan.postcondition = conjoined(plan.postcondition, plan.postcondition_applications, std::move(*left));	static_cast<void>(left);	^e2e_refined_objects$
 refined-object-premise-leaves	compiler/obligations/src/contracts_build.cpp	path.push_back(static_cast<std::uint32_t>(index));	path.push_back(static_cast<std::uint32_t>(aggregate->operands.size() - 1 - index));	^e2e_refined_objects$
@@ -1066,7 +1063,7 @@ operator-call-conversion-modifier	compiler/frontend/src/recognizer_declarators.c
 operator-call-static-refused	clang/src/call_objects.cpp	if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) != 0) {	if (false) {	^negative_(operator_calls|member_forms)$
 law-proposition-effect-refused	compiler/elaboration/src/elaborate.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
 proof-proposition-effect-refused	clang/src/formal.cpp	if (std::optional<std::string> effect = specification_effect(child)) {	if (std::optional<std::string> effect = std::optional<std::string>{}) {	^negative_specification_admissibility$
-proof-proposition-effect-named	compiler/elaboration/src/elaborate_contracts.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
+proof-proposition-effect-named	compiler/elaboration/src/elaborate_proofs.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
 ground-instances-hook	compiler/automation/src/arithmetic.cpp	if (auto instanced = by_ground_instances(goal)) {	if (auto instanced = std::optional<k::ProofTerm>{}) {	^e2e_integer_domains$
 nonlinear-hook	compiler/automation/src/arithmetic.cpp	if (auto products = rewriting_ ? std::nullopt : nonlinear_evidence(refuter_, binders_, *facts(), goal)) {	if (auto products = std::optional<k::ProofTerm>{}) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
 nonlinear-square-split	compiler/automation/src/nonlinear.cpp	if (u == v && first->low < 0 && first->high > 0) {	if (false) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
@@ -1089,35 +1086,35 @@ member-static-object-member-access	clang/src/call_objects.cpp	if (clang_getCurso
 member-static-object-thread-local	clang/src/call_objects.cpp	clang_getCursorTLSKind(declaration) == CXTLS_None);	true);	^negative_member_forms$
 member-explicit-object	clang/src/signature.cpp	const bool explicit_object = count > 0 && clang_getTokenKind(tokens[0]) == CXToken_Keyword &&	const bool explicit_object = false && count > 0 && clang_getTokenKind(tokens[0]) == CXToken_Keyword &&	^(e2e|negative)_member_forms$
 member-explicit-object-probe	compiler/frontend/src/projection_declarations.cpp	implicit_object = verified.member && !verified.static_member && verified.explicit_object.length == 0;	implicit_object = verified.member && !verified.static_member;	^(e2e|negative)_member_forms$
-member-explicit-object-deduced	compiler/frontend/src/recognizer_state.hpp	if (explicit_object && refuse_unsupported && deduced_explicit_object(stream, open + 1, close, engine)) {	if (false) {	^unit_recognizer_test$|^negative_member_forms$
+member-explicit-object-deduced	compiler/frontend/src/recognizer_state.hpp	if (!verified.explicit_specialization && !placeholders.empty()) {	if (!explicit_object && !verified.explicit_specialization && !placeholders.empty()) {	^unit_recognizer_test$|^negative_member_forms$
 member-specifier-result-type	compiler/frontend/src/projection_declarations.cpp	keep(source::ByteSpan{from, specifier.offset - from});	keep(source::ByteSpan{from, specifier.end() - from});	^e2e_member_forms$
 member-specifier-pure-after	compiler/frontend/src/recognizer_functions.cpp	if (is_specifier(tokens, cursor, "pure") && specifier_introduces_declaration(tokens, cursor)) {	if (false) {	^unit_recognizer_test$|^negative_member_forms$
 member-specifier-unsafe-after	compiler/frontend/src/recognizer_functions.cpp	if (is_specifier(tokens, cursor, "unsafe") && specifier_introduces_declaration(tokens, cursor)) {	if (false) {	^unit_recognizer_test$|^negative_member_forms$
-member-specifier-deduced-return	compiler/frontend/src/recognizer_state.hpp	if (tokens[cursor].is_identifier("auto")) {	if (false) {	^negative_member_forms$
+member-specifier-deduced-return	compiler/frontend/src/recognizer_state.hpp	verified.deduced_result = word;	verified.deduced_result = {};	^negative_member_forms$
 unsafe-rebind-static-operator	clang/src/unsafe.cpp	const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;	const int skipped = as_operator ? 1 : 0;	^negative_member_forms$
 member-trailing-return-result	compiler/frontend/src/projection_declarations.cpp	if (verified.trailing_return.length != 0) {	if (false) {	^e2e_member_forms$
 member-trailing-return-qualified	compiler/frontend/src/recognizer_functions.cpp	} else if (tokens[cursor].is_punctuator("->")) {	} else if (false) {	^unit_recognizer_test$|^e2e_member_forms$
-brace-elision-direct	clang/src/value_initialization.cpp	        if (clang_getCursorKind(element) == CXCursor_InitListExpr ||	        if (true ||	^e2e_brace_elision$
+brace-elision-direct	clang/src/value_initialization.cpp	clang_getCursorKind(element) == CXCursor_InitListExpr ||	true ||	^e2e_brace_elision$
 brace-elision-left-out	clang/src/value_initialization.cpp	    return left_out(object, type, written, prefix, member, false, refused, leaves);	    return std::nullopt;	^(e2e_brace_elision|e2e_member_storage)$
 brace-elision-constructor-refused	clang/src/value_initialization.cpp	        if (inner.kind == CXType_Record && (declares_constructor(inner) || !bridge::decomposed_bases(inner).empty())) {	        if (false) {	^negative_brace_elision$
 destruction-labelled-declaration	clang/src/destructions.cpp	    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(statement) == CXCursor_LabelStmt;	    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(statement) == CXCursor_InvalidCode;	^(e2e_destructors|negative_destructors)$
-pack-probe-expansion	compiler/frontend/src/projection_declarations.cpp	names += "...";	names += "";	^e2e_fold_expressions$
+pack-probe-expansion	compiler/frontend/src/template_headers.cpp	arguments += pack ? "..." : "";	arguments += "";	^e2e_fold_expressions$
 pack-argument-elements	clang/src/collect.cpp	argument.spelling = (**printed)[position];	argument.spelling = std::to_string(index);	^e2e_fold_expressions$
 fold-empty-comma	clang/src/statements.cpp	const bool ellipsis = count == 1 && take(clang_getTokenSpelling(unit, tokens[0])) == "...";	const bool ellipsis = false;	^e2e_fold_expressions$
 fold-if-condition	clang/src/control.cpp	(inside == 1 && within_fold(start_of(parts[0]), *head));	false;	^e2e_fold_expressions$
 fold-sizeof-pack	clang/src/expressions.cpp	if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || kind == CXCursor_SizeOfPackExpr) {	if (kind == CXCursor_UnaryExpr || kind == CXCursor_RequiresExpr || false) {	^e2e_fold_expressions$
 fold-parenthesized-statement	clang/src/control.cpp	return lower_statement_form(inner.front(), next, locals, depth + 1);	static_cast<void>(inner.front());	^e2e_fold_expressions$
 pack-element-name	clang/src/cursors.cpp	return spelling + "...[" + std::to_string(*position) + "]";	return spelling;	^negative_fold_expressions$
-braced-argument-formed	clang/src/nested_effects.cpp	                events.push_back(EffectEvent{EffectEvent::Kind::Braced, list, passed});	                static_cast<void>(list);	^e2e_braced_arguments$
-braced-argument-every-path	clang/src/nested_effects.cpp	        evaluation == Evaluation::Always ? braced_arguments(cursor) : std::vector<BracedArgument>{};	        braced_arguments(cursor);	^negative_braced_arguments$
+braced-argument-formed	clang/src/nested_calls.cpp	                events.push_back(EffectEvent{EffectEvent::Kind::Braced, list, passed});	                static_cast<void>(list);	^e2e_braced_arguments$
+braced-argument-every-path	clang/src/nested_calls.cpp	        evaluation == Evaluation::Always ? braced_arguments(cursor) : std::vector<BracedArgument>{};	        braced_arguments(cursor);	^negative_braced_arguments$
 braced-argument-rvalue-refused	clang/src/calls.cpp	clang_getCursorKind(strip_parens(aggregates::copied_value(argument))) == CXCursor_InitListExpr) {	false) {	^negative_braced_arguments$
 braced-argument-cleanups-statement	clang/src/control.cpp	if (effect_of(inner) != Effect::None && temporaries_destroy_silently(statement)) {	if (false) {	^e2e_braced_arguments$
-call-write-touches	clang/src/nested_effects.cpp	            touches_.push_back(Touch{*target.key, here_, place, target.declaration, id, false, false, site});	            static_cast<void>(site);	^negative_nested_effects$
-call-write-opaque	clang/src/nested_effects.cpp	        if (writes->opaque && !call_refusal_) {	        if (false) {	^negative_nested_effects$
+call-write-touches	clang/src/nested_calls.cpp	            touches_.push_back(Touch{*target.key, here_, place, target.declaration, id, false, false, site});	            static_cast<void>(site);	^negative_nested_effects$
+call-write-opaque	clang/src/nested_calls.cpp	        if (writes->opaque && !call_refusal_) {	        if (false) {	^negative_nested_effects$
 call-write-other-calls	clang/src/nested_effects.cpp	const bool reached = write.call.has_value() ? reaches_other_calls(*write.call) : calls_;	const bool reached = write.call.has_value() ? false : calls_;	^negative_nested_effects$
-indexed-call-ordered	clang/src/nested_effects.cpp	    if (!ordered_assignment_ || evaluation != Evaluation::Always) {	    if (evaluation != Evaluation::Always) {	^negative_indexed_calls$
-indexed-call-object-written	clang/src/nested_effects.cpp	            if (touches_[written].call.has_value() && touches_[written].key == touches_[read].key) {	            if (false) {	^negative_indexed_calls$
-indexed-call-step	clang/src/nested_effects.cpp	    events.push_back(EffectEvent{EffectEvent::Kind::Index, computed});	    static_cast<void>(computed);	^e2e_indexed_calls$
+indexed-call-ordered	clang/src/nested_calls.cpp	    if (!ordered_assignment_ || evaluation != Evaluation::Always) {	    if (evaluation != Evaluation::Always) {	^negative_indexed_calls$
+indexed-call-object-written	clang/src/nested_calls.cpp	            if (touches_[written].call.has_value() && touches_[written].key == touches_[read].key) {	            if (false) {	^negative_indexed_calls$
+indexed-call-step	clang/src/nested_calls.cpp	    events.push_back(EffectEvent{EffectEvent::Kind::Index, computed});	    static_cast<void>(computed);	^e2e_indexed_calls$
 indexed-call-writes-kept	clang/src/effect_steps.cpp	                *rest = unknown(state, changed, std::move(*rest), event.cursor);	                static_cast<void>(changed);	^e2e_indexed_calls$
 out-parameter-handed-summary	clang/src/calls.cpp	assigns_handed(cursor, callee, handed.parameter, local.declaration, signature.verified, invariant_prefix);	true;	^negative_out_parameters$
 out-parameter-handed-site	clang/src/calls.cpp	                checked->site = InitializedRead::Site::Handed;	                static_cast<void>(checked);	^negative_out_parameters$
@@ -1131,7 +1128,7 @@ float-row-types	kernel/src/float_facts.cpp	if (types.size() != 1) {	if (false &&
 float-row-precision	kernel/src/float_facts.cpp	is_machine(n) && n.width <= precision(f)	is_machine(n) && (true || n.width <= precision(f))	^kernel_float_test$
 float-row-integer	kernel/src/float_facts.cpp	row == 15 && is_supported(n)	row == 15 && (true || is_supported(n))	^kernel_float_test$
 float-row-count	kernel/include/cppl/kernel/floating.hpp	kFloatRows = 59;	kFloatRows = 58;	^kernel_float_test$
-float-row-mono-order	kernel/src/float_facts.cpp	implies(fle(f, var(2), var(1)), fle(f, std::move(a)	implies(fle(f, var(1), var(2)), fle(f, std::move(a)	^kernel_float_test$
+float-row-mono-order	kernel/src/float_facts.cpp	body = implies(fle(f, var(2), var(1)), std::move(body));	body = implies(fle(f, var(1), var(2)), std::move(body));	^kernel_float_test$
 float-row-mono-premises	kernel/src/float_facts.cpp	body = implies(std::move(premise), std::move(body));	static_cast<void>(premise);	^kernel_float_test$
 float-row-mono-finite	kernel/src/float_facts.cpp	implies(fin(f, var(0)), std::move(body))	std::move(body)	^kernel_float_test$
 float-row-negation-keeps	kernel/src/float_facts.cpp	f1(predicate, f, f1(FloatOp::FNeg, f, var(0)))	f1(predicate, f, var(0))	^kernel_float_test$
@@ -1232,7 +1229,7 @@ coverage-dispatched-descent	compiler/obligations/src/coverage_values.hpp	if (rec
 dependent-index-reads-object	clang/src/formal.cpp	if (signature.receiver.has_value() && reads_implicit_object(arg))	if (false && signature.receiver.has_value() && reads_implicit_object(arg))	^negative_dependent_signatures$
 dependent-family-farthest	compiler/frontend/src/namespaces.cpp	for (std::size_t around = path.size() + 1; around > 0; --around) {	for (std::size_t around = 1; around > 0; --around) {	^e2e_dependent_signature_scopes$|^negative_dependent_signatures$
 dependent-family-transparent	compiler/frontend/src/namespaces.cpp	} else if (!step.transparent) {	} else if (true) {	^e2e_dependent_signature_scopes$
-dependent-default-delimited	compiler/frontend/src/formal_projection.cpp	binder_groups(tokens, first, last, defaults.spans)	binder_groups(tokens, first, last)	^e2e_dependent_signature_scopes$
+dependent-default-delimited	compiler/frontend/src/projection_parameters.cpp	binder_groups(tokens, first, last, defaults.spans)	binder_groups(tokens, first, last)	^e2e_dependent_signature_scopes$
 dependent-probe-binds-own-name	compiler/frontend/src/projection_declarations.cpp	{written.offset, parameter.name_span.offset - written.offset}, dependent, defaults);	{written.offset, parameter.name_span.end() - written.offset}, dependent, defaults);	^e2e_dependent_signature_scopes$
 dependent-index-modifiable	clang/src/formal.cpp	if ((!clang_isConstQualifiedType(type) || clang_isVolatileQualifiedType(type) ||	if ((	^negative_dependent_signatures$
 dependent-index-by-value	clang/src/formal.cpp	designates_storage(type)) &&	false) &&	^negative_dependent_signatures$
@@ -1281,42 +1278,41 @@ lambda-mutable-refused	clang/src/closures.cpp	if (clang_CXXMethod_isConst(call_o
 lambda-c-variadic-refused	clang/src/closures.cpp	if (clang_Cursor_isVariadic(call_operator) != 0) {	if (false) {	^negative_lambdas$
 lambda-body-statement-refused	clang/src/closures.cpp	if (std::optional<std::string> statement = unmodeled_statement_in(body, prefix, 0)) {	if (std::optional<std::string> statement = false ? unmodeled_statement_in(body, prefix, 0) : std::optional<std::string>{}) {	^negative_lambdas$
 lambda-star-this-refused	clang/src/closures.cpp	if (spelled.size() == 2 && spelled[0] == "*" && spelled[1] == "this") {	if (false) {	^negative_lambdas$
-lambda-pack-capture-refused	clang/src/closures.cpp	if (std::ranges::contains(spelled, "...")) {	if (false) {	^negative_lambdas$
+lambda-pack-capture-refused	clang/src/closures.cpp	while (next < named.size() && (pack || next == first) &&	while (next < named.size() && next == first &&	^(e2e_lambda_captures|negative_lambdas)$
 lambda-reference-init-capture-refused	clang/src/closures.cpp	if (reference) {	if (false) {	^negative_lambdas$
-lambda-acting-init-capture-refused	clang/src/closures.cpp	if (acts(clang_Cursor_getVarDeclInitializer(variable), 0)) {	if (false) {	^negative_lambdas$
-lambda-explicit-copy	clang/src/closures.cpp	if (!reference) {	if (false) {	^(e2e_lambdas|negative_lambdas)$
+lambda-acting-init-capture-refused	clang/src/closures.cpp	if (acts(initializer, 0)) {	if (false && acts(initializer, 0)) {	^negative_lambdas$
+lambda-explicit-copy	clang/src/closures.cpp	if (reference) {	if (true || reference) {	^(e2e_lambdas|negative_lambdas)$
 lambda-default-copy	clang/src/closures.cpp	if (default_copy == offset_of(clang_getCursorLocation(copy)) &&	if (false &&	^(e2e_lambdas|negative_lambdas)$
 lambda-escape-refused	clang/src/closures.cpp	state.escaped = cursor;	(void)cursor;	^negative_lambdas$
 lambda-escape-call-object	clang/src/closures.cpp	state.calls.push_back(strip_parens(clang_Cursor_getArgument(cursor, 0)));	(void)0;	^e2e_lambdas$
-lambda-written-parameter-copy-refused	clang/src/closure_lowering.cpp	signature.position_of(variable).has_value() && !aggregates::tracked_inside(declaring, variable, {})) {	signature.position_of(variable).has_value()) {	^negative_lambdas$
-lambda-written-parameter-copy-at-call	clang/src/closure_lowering.cpp	!find_local(locals, variable).has_value() && !aggregates::tracked_inside(locals, variable, {})) {	!find_local(locals, variable).has_value()) {	^negative_lambdas$
+lambda-written-parameter-copy-refused	clang/src/closure_lowering.cpp	forget(captured.copy, declaring);	if (clang_getCursorKind(captured.name) == CXCursor_ParmDecl) { continue; } forget(captured.copy, declaring);	^(e2e_lambdas|negative_lambdas)$
+lambda-written-parameter-copy-at-call	clang/src/closure_lowering.cpp	!signature.position_of(captured.name).has_value() || holds(inner, captured.name)) {	!signature.position_of(captured.name).has_value()) {	^negative_lambdas$
 lambda-unsafe-named-refused	clang/src/closure_lowering.cpp	if (named_declarations(block).contains(clang_hashCursor(declaration))) {	if (false) {	^negative_lambdas$
 lambda-reach-reference-writes	clang/src/closures.cpp	state.reach.named.push_back(declaration);	(void)declaration;	^negative_lambdas$
 lambda-reach-unbounded	clang/src/closures.cpp	state.reach.unnamed = true;	state.reach.unnamed = false;	^negative_lambdas$
 lambda-unbounded-sequenced	clang/src/nested_effects.cpp	if (calls_ || pointers_ || reached) {	if (false && (calls_ || pointers_ || reached)) {	^negative_lambdas$
-lambda-conditional-operand-refused	clang/src/nested_effects.cpp	const bool evaluated = evaluation == Evaluation::Always;	const bool evaluated = ((void)evaluation, true);	^negative_lambdas$
-lambda-invoked-argument-effect-refused	clang/src/nested_effects.cpp	if (written_here && events.size() != before) {	if (false && written_here && events.size() != before) {	^negative_lambdas$
-lambda-copy-hidden-at-creation	clang/src/closure_lowering.cpp	copy.capture = Local::Capture{declaration, variable, false};	copy.capture = Local::Capture{declaration, variable, true};	^e2e_lambdas$
-lambda-copy-visible-in-body	clang/src/closure_lowering.cpp	visible.capture = Local::Capture{call->closure, variable, true};	visible.capture = Local::Capture{call->closure, variable, false};	^e2e_lambdas$
-lambda-copy-leaves-view	clang/src/closure_lowering.cpp	show(copy, false);	show(copy, true);	^e2e_lambdas$
-lambda-outer-copies-hidden	clang/src/closure_lowering.cpp	if (written_inside(call->lambda, around->lambda)) {	if (true) {	^(e2e_lambdas|negative_lambdas)$
+lambda-conditional-operand-refused	clang/src/nested_calls.cpp	const bool evaluated = evaluation == Evaluation::Always;	const bool evaluated = ((void)evaluation, true);	^negative_lambdas$
+lambda-invoked-argument-effect-refused	clang/src/nested_calls.cpp	if (written_here && events.size() != before) {	if (false && written_here && events.size() != before) {	^negative_lambdas$
+lambda-copy-hidden-at-creation	clang/src/closure_lowering.cpp	Local copy{.declaration = captured.copy,	Local copy{.declaration = captured.name,	^e2e_lambdas$
+lambda-copy-visible-in-body	clang/src/closure_lowering.cpp	exchange_copies(frame.copies, inner);	(void)frame.copies;	^e2e_lambdas$
+lambda-copy-leaves-view	clang/src/closure_lowering.cpp	exchange_copies(frame.copies, after);	(void)frame.copies;	^e2e_lambdas$
+lambda-outer-copies-hidden	clang/src/closure_lowering.cpp	if ((*around)->in_view && !written_inside(call->lambda, (*around)->lambda)) {	if (false && (*around)->in_view && !written_inside(call->lambda, (*around)->lambda)) {	^(e2e_lambdas|negative_lambdas)$
 lambda-unassigned-copy-refused	clang/src/closure_lowering.cpp	if (!stored.assigned) {	if (false) {	^negative_lambdas$
 lambda-destructor-alive-refused	clang/src/closure_lowering.cpp	if (const std::optional<std::string> alive = alive_destroyed(locals)) {	if (const std::optional<std::string> alive = std::optional<std::string>{}) {	^negative_lambdas$
 lambda-destructor-in-body-refused	clang/src/closure_lowering.cpp	if (const std::optional<CXCursor> destroyed = destroyed_local(body_of(callee), *this, 0)) {	if (const std::optional<CXCursor> destroyed = false ? destroyed_local(body_of(callee), *this, 0) : std::optional<CXCursor>{}) {	^negative_lambdas$
 lambda-specification-refused	clang/src/closure_lowering.cpp	if (!executable_state) {	if (false) {	^(negative_lambdas|negative_verified_functions)$
 lambda-default-argument	clang/src/closure_lowering.cpp	const bool defaulted = is_default_argument(argument);	const bool defaulted = false;	^e2e_lambdas$
 lambda-reference-default-refused	clang/src/closure_lowering.cpp	if (reference && defaulted) {	if (false) {	^negative_lambdas$
-lambda-reference-parameter-binds	clang/src/closure_lowering.cpp	.referent = referent,	.referent = std::nullopt,	^e2e_lambdas$
-lambda-parameter-refinement	clang/src/closure_lowering.cpp	type.refinements = std::move(*refined);	(void)refined;	^(negative_lambdas|e2e_refinement_flow)$
+lambda-reference-parameter-binds	clang/src/closure_lowering.cpp	                              .referent = referent,	                              .referent = std::nullopt,	^e2e_lambdas$
 lambda-result-refinement	clang/src/closure_lowering.cpp	result.refinements = std::move(*refined);	(void)refined;	^(negative_lambdas|e2e_refinement_flow)$
-lambda-result-type-refused	clang/src/closure_lowering.cpp	if (result.kind != TypeKind::Void && !scalar(result)) {	if (false) {	^negative_lambdas$
-lambda-invoked-init-capture-refused	clang/src/closure_lowering.cpp	if (clang_Cursor_isNull(call->closure) != 0 && !captures->initialized.empty()) {	if (false) {	^negative_lambdas$
+lambda-result-type-refused	clang/src/closure_lowering.cpp	(result.kind != TypeKind::Void && !modeled(result))) {	false) {	^negative_lambdas$
+lambda-invoked-init-capture-refused	clang/src/closure_lowering.cpp	if (!captures->initialized.empty()) {	if (false) {	^negative_lambdas$
 lambda-missing-return-refused	clang/src/control.cpp	const bool returns_nothing = result_type.kind == TypeKind::Void;	const bool returns_nothing = true;	^negative_lambdas$
 lambda-return-resumes-caller	clang/src/selections.cpp	return give_back(std::move(*returned), state, statement);	return returning(std::move(*returned), state, statement);	^e2e_lambdas$
 lambda-loop-writes	clang/src/write_scan.cpp	mark_writes_in(body_of(lambda->call_operator), scan, nesting + 1);	(void)nesting;	^e2e_lambdas$
 lambda-loop-sequence-writes	clang/src/aliasing.cpp	mark_sequence_writes(body_of(lambda->call_operator), locals, written, depth + 1);	(void)lambda;	^e2e_lambdas$
-lambda-copy-unaliased	clang/src/aliasing.cpp	if (target.capture.has_value() || other.capture.has_value()) {	if (false) {	^e2e_lambdas$
-lambda-copy-found-only-in-view	clang/src/places.hpp	return capture->visible && clang_equalCursors(capture->name, object) != 0 && projection.empty();	return clang_equalCursors(capture->name, object) != 0 && projection.empty();	^e2e_lambdas$
+lambda-copy-unaliased	clang/src/aliasing.cpp	if (target.captured || other.captured || target.fixes_indices || other.fixes_indices) {	if (target.fixes_indices || other.fixes_indices) {	^e2e_lambdas$
+lambda-copy-found-only-in-view	clang/src/closure_lowering.cpp	clang_equalCursors(entry.declaration, captured.copy) != 0;	false;	^e2e_lambdas$
 unscoped-enumeration-narrowed	clang/src/types.cpp	if (const std::optional<bool> fixed = fixed_underlying_type(declaration); fixed && !*fixed) {	if (const std::optional<bool> fixed = fixed_underlying_type(declaration); fixed && !*fixed && false) {	^e2e_unscoped_enumerations$
 unscoped-enumeration-sign-bit	clang/src/enumerations.cpp	static_cast<std::uint16_t>(1 + std::max(std::bit_width(greatest), std::bit_width(most_negative)));	static_cast<std::uint16_t>(std::max(std::bit_width(greatest), std::bit_width(most_negative)));	^e2e_unscoped_enumerations$
 unscoped-enumeration-unfixed-shape	clang/src/enumerations.cpp	if (text == head) {	if (text.starts_with(head)) {	^(e2e|negative)_unscoped_enumerations$
@@ -1422,7 +1418,7 @@ thread-local-refined	clang/src/thread_locals.cpp	if (!resolved->empty()) {	if (f
 thread-local-arbitrary-entry	clang/src/thread_locals.cpp	return unknown(declaring, entry, std::move(*rest), declaration);	return false ? std::optional<Expr>{unknown(declaring, entry, std::move(*rest), declaration)} : rest;	^(e2e_static_storage|negative_static_storage|e2e_safety_subset)$
 thread-local-pure	compiler/elaboration/src/elaborate.cpp	if (candidate.pure && function->hidden_state.has_value()) {	if (false && function->hidden_state.has_value()) {	^negative_static_storage$
 thread-local-state-found	clang/src/static_storage.cpp	if (clang_getCursorKind(body) == CXCursor_VarDecl && clang_getCursorTLSKind(body) != CXTLS_None) {	if (false) {	^negative_static_storage$
-thread-local-state-recorded	clang/src/lowering.cpp	function.hidden_state = thread_local_in(members[body_index]);	function.hidden_state = std::nullopt;	^negative_static_storage$
+thread-local-state-recorded	clang/src/body_entry.cpp	function.hidden_state = thread_local_in(members[body_index]);	function.hidden_state = std::nullopt;	^negative_static_storage$
 float-bridge-divisor-owed	compiler/obligations/src/float_definedness.cpp	return {Definedness::FloatDivisor, Definedness::FloatRange};	return {Definedness::FloatRange};	^negative_floating_values$
 float-bridge-divisor-condition	compiler/obligations/src/float_definedness.cpp	operands[1].second, zero), false);	operands[1].second, zero), true);	^e2e_floating_values$|^negative_floating_values$
 float-bridge-divisor-zero	compiler/obligations/src/float_definedness.cpp	const kernel::Term zero = kernel::Term::float_literal(format_of(operand_type), 0);	const kernel::Term zero = kernel::Term::float_literal(format_of(operand_type), 1);	^negative_floating_values$
@@ -1507,7 +1503,7 @@ overflow-builtin-some-paths	clang/src/overflow_builtins.cpp	    if (!always_eval
 overflow-builtin-automatic-object	clang/src/overflow_builtins.cpp	    if (!automatic(declaration)) {	    if (false && !automatic(declaration)) {	^negative_overflow_builtins$
 overflow-builtin-operand-within	clang/src/overflow_builtins.cpp	        if (!within(*range, *target)) {	        if (false && !within(*range, *target)) {	^negative_overflow_builtins$
 overflow-builtin-loop-write	clang/src/write_scan.cpp	builtin && clang_Cursor_isNull(builtin->object) == 0) {	builtin && false) {	^(e2e|negative)_overflow_builtins$
-overflow-builtin-escape	clang/src/write_scan.cpp	state.written.push_back(strip_parens(builtin->address));	(void)builtin;	^(e2e|negative)_overflow_builtins$
+overflow-builtin-escape	clang/src/write_scan.cpp	if (clang_getCursorKind(address) != CXCursor_UnaryOperator) {	if (true || clang_getCursorKind(address) != CXCursor_UnaryOperator) {	^(e2e|negative)_overflow_builtins$
 overflow-builtin-route-split	clang/src/control.cpp	        const bool routes = splits_routes(parts[0]);	        const bool routes = false;	^(e2e|negative)_overflow_builtins$
 overflow-builtin-route-leaf	clang/src/control.cpp	if (route_effects) {	if (false) {	^(e2e|negative)_overflow_builtins$
 overflow-builtin-statement-read	clang/src/nested_effects.cpp	use != Use::Other || clang_equalCursors(cursor, whole)	use != Use::Other	^(e2e|negative)_overflow_builtins$
@@ -1735,12 +1731,18 @@ multiline_names=(forall-recursive-evidence implication-recursive-evidence
                  arithmetic-fact-evidence callee-body-linkage
                  call-precondition-gate conjunction-introduction-right
                  disjunction-right-case conjunction-elimination-evidence
-                 receiver-caller-storage post-state-after-returned-call)
+                 receiver-caller-storage post-state-after-returned-call
+                 constructor-declaration-order value-init-default-member-initializer
+                 refined-object-parameter lambda-parameter-refinement)
 
 multiline_file() {
     case "$1" in
         callee-body-linkage|call-precondition-gate) echo "compiler/automation/src/composition.cpp" ;;
-        receiver-caller-storage) echo "clang/src/lowering.cpp" ;;
+        receiver-caller-storage) echo "clang/src/body_entry.cpp" ;;
+        constructor-declaration-order) echo "clang/src/construction_steps.cpp" ;;
+        value-init-default-member-initializer) echo "clang/src/value_initialization.cpp" ;;
+        refined-object-parameter) echo "clang/src/body_entry.cpp" ;;
+        lambda-parameter-refinement) echo "clang/src/closure_lowering.cpp" ;;
         post-state-after-returned-call) echo "compiler/obligations/src/contracts_conditions.cpp" ;;
         *) echo "kernel/src/check.cpp" ;;
     esac
@@ -1750,6 +1752,10 @@ multiline_tests() {
     case "$1" in
         callee-body-linkage) echo '^unit_contracts_test$' ;;
         receiver-caller-storage) echo '^negative_verified_methods$' ;;
+        constructor-declaration-order) echo '^e2e_constructors$|^negative_constructors$' ;;
+        value-init-default-member-initializer) echo '^negative_member_storage$' ;;
+        refined-object-parameter) echo '^negative_refined_objects$' ;;
+        lambda-parameter-refinement) echo '^(negative_lambdas|e2e_refinement_flow)$' ;;
         post-state-after-returned-call) echo '^negative_verified_storage$' ;;
         call-precondition-gate) echo '^unit_contracts_test$|^negative_verified_calls$|^negative_verified_paths$' ;;
         *) echo '^kernel_' ;;
@@ -1811,6 +1817,19 @@ multiline_before() {
         conjunction-elimination-evidence)
             printf '%s' '*taken->conjunction, *taken->evidence, limits, depth + 1);
             !evidence)' ;;
+        constructor-declaration-order)
+            printf '%s' 'const ConstructionStep& initialization = plan.steps[step];
+    if (!initialization.whole.empty())' ;;
+        value-init-default-member-initializer)
+            printf '%s' 'std::optional<std::int64_t> member_initializer;
+        if (next.field.has_value() && has_default_member_initializer(*next.field)) {' ;;
+        refined-object-parameter)
+            printf '%s' 'if (parameter.type.kind == TypeKind::Value && !source::aliases_storage(parameter.passing)) {
+            lowering.register_refined_object(parameters[index], parameter.type);' ;;
+        lambda-parameter-refinement)
+            printf '%s' 'type.refinements = std::move(*refined);
+    }
+    Locals inner = locals;' ;;
         receiver-caller-storage)
             printf '%s' '.type = leaf.type,
                                        .external = true,' ;;
@@ -1866,6 +1885,19 @@ multiline_after() {
         conjunction-elimination-evidence)
             printf '%s' '*taken->conjunction, *taken->evidence, limits, depth + 1);
             false && !evidence)' ;;
+        constructor-declaration-order)
+            printf '%s' 'const ConstructionStep& initialization = plan.steps[plan.steps.size() - 1 - step];
+    if (!initialization.whole.empty())' ;;
+        value-init-default-member-initializer)
+            printf '%s' 'std::optional<std::int64_t> member_initializer;
+        if (next.field.has_value() && (false && has_default_member_initializer(*next.field))) {' ;;
+        refined-object-parameter)
+            printf '%s' 'if (parameter.type.kind == TypeKind::Value && !source::aliases_storage(parameter.passing)) {
+            lowering.register_refined_object(parameters[index], Type{});' ;;
+        lambda-parameter-refinement)
+            printf '%s' '(void)refined;
+    }
+    Locals inner = locals;' ;;
         receiver-caller-storage)
             printf '%s' '.type = leaf.type,
                                        .external = false,' ;;

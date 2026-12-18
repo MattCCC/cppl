@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "call_objects.hpp"
 #include "closures.hpp"
+#include "continuation.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/math_domain.hpp"

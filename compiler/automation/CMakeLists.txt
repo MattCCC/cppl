@@ -34,6 +34,7 @@ add_library(cppl_automation STATIC
     src/witnesses.cpp
     src/candidates.cpp
     src/model.cpp
+    src/model_values.cpp
     src/model_objects.cpp
     src/counterexample.cpp)
 

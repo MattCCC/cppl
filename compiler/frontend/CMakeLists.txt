@@ -17,6 +17,7 @@ add_library(cppl_frontend STATIC
     src/objective_c.cpp
     src/projection.cpp
     src/projection_declarations.cpp
+    src/projection_parameters.cpp
     src/projection_paths.cpp
     src/projection_placeholders.cpp
     src/projection_refinements.cpp

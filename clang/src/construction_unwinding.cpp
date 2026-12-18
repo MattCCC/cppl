@@ -1,4 +1,5 @@
 #include "constructors.hpp"
+#include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "lowering.hpp"
@@ -66,9 +67,8 @@ BodyLowering::Unwinding BodyLowering::unwinding_at(const ConstructionPlan& plan,
     Unwinding here;
     std::ranges::copy_if(body_unwinding.subobjects, std::back_inserter(here.subobjects),
                          [&](const DestructionStep& destruction) {
-                             return std::ranges::any_of(constructed, [&](const ConstructedPart& part) {
-                                 return destroys(destruction, part);
-                             });
+                             return std::ranges::any_of(
+                                 constructed, [&](const ConstructedPart& part) { return destroys(destruction, part); });
                          });
     const bool named = std::ranges::all_of(constructed, [&](const ConstructedPart& part) {
         return std::ranges::any_of(here.subobjects,

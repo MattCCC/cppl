@@ -1,3 +1,4 @@
+#include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "expressions.hpp"

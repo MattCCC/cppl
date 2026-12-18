@@ -1,4 +1,5 @@
 #include "access.hpp"
+#include "continuation.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
@@ -456,8 +457,8 @@ std::optional<Expr> BodyLowering::enter_handler(TryFrame& frame, std::size_t ind
     handling.push_back(Handling{&statements, &thrown, handler});
     Continuation ended = *frame.next;
     ended.rethrows = &statements;
-    std::optional<Expr> body = lower_statements(
-        Continuation{frame.whole_function ? &ended : frame.next, &statements, 0}, state, depth + 1);
+    std::optional<Expr> body =
+        lower_statements(Continuation{frame.whole_function ? &ended : frame.next, &statements, 0}, state, depth + 1);
     std::erase_if(handling, [&](const Handling& open) { return open.body == &statements; });
     frames = loops;
     switch_frames = switches;
