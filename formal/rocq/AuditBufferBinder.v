@@ -1,0 +1,16 @@
+From CppL Require NativeKernelFrameBufferExternal.
+Print Assumptions NativeKernelFrameBufferExternal.external_plan.
+Print Assumptions NativeKernelFrameBufferExternal.external_copy.
+Print Assumptions NativeKernelFrameBufferExternal.push_lvalue.
+
+From CppL Require NativeKernelFrameBufferBinder.
+Print Assumptions NativeKernelFrameBufferBinder.universal_fields.
+Print Assumptions NativeKernelFrameBufferBinder.extend_stacks.
+Print Assumptions NativeKernelFrameBufferBinder.binder_context.
+Print Assumptions NativeKernelFrameBufferBinder.push_binder.
+
+From CppL Require NativeKernelFrameBufferUniversal.
+Print Assumptions NativeKernelFrameBufferUniversal.proof_body.
+Print Assumptions NativeKernelFrameBufferUniversal.object_away.
+Optimize Heap.
+Print Assumptions NativeKernelFrameBufferUniversal.enter_universal.
