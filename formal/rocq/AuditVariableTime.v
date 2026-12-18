@@ -1,0 +1,22 @@
+From CppL Require NativeKernelVariableClock.
+Print Assumptions NativeKernelVariableClock.int_var_clock.
+Print Assumptions NativeKernelVariableClock.float_var_clock.
+
+From CppL Require NativeCxxTimedArguments.
+Print Assumptions NativeCxxTimedArguments.select_timed.
+Print Assumptions NativeCxxTimedArguments.timed_evaluation.
+Print Assumptions NativeCxxTimedArguments.timed_reorder.
+
+From CppL Require NativeKernelVariableTiming.
+Print Assumptions NativeKernelVariableTiming.timed_variable.
+Print Assumptions NativeKernelVariableTiming.fact_timing.
+
+From CppL Require NativeKernelCompletedOrder.
+Print Assumptions NativeKernelCompletedOrder.fact_returns.
+Print Assumptions NativeKernelCompletedOrder.completed_returns.
+Print Assumptions NativeKernelCompletedOrder.completed_partition.
+Print Assumptions NativeKernelCompletedOrder.completed_count.
+
+From CppL Require NativeKernelVariableCases.
+Print Assumptions NativeKernelVariableCases.repeated_variables.
+Print Assumptions NativeKernelVariableCases.cannot_skip_cells.
