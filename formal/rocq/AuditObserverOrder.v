@@ -1,0 +1,45 @@
+From CppL Require NativeKernelObserverTruth.
+Print Assumptions NativeKernelObserverTruth.chain_returned.
+Print Assumptions NativeKernelObserverTruth.observes_then.
+Print Assumptions NativeKernelObserverTruth.observes_quiet.
+Print Assumptions NativeKernelObserverTruth.bool_no_storage.
+Print Assumptions NativeKernelObserverTruth.observes_bool.
+Print Assumptions NativeKernelObserverTruth.observes_bind_ret.
+Print Assumptions NativeKernelObserverTruth.scope_truth_read.
+Print Assumptions NativeKernelObserverTruth.truthy_read.
+Print Assumptions NativeKernelObserverTruth.truth_location.
+
+From CppL Require NativeKernelObserverBox.
+Print Assumptions NativeKernelObserverBox.dereference_location.
+Print Assumptions NativeKernelObserverBox.reference_finish.
+Print Assumptions NativeKernelObserverBox.get_guard.
+Print Assumptions NativeKernelObserverBox.get_observes.
+Print Assumptions NativeKernelObserverBox.call_get.
+Print Assumptions NativeKernelObserverBox.star_observes.
+Print Assumptions NativeKernelObserverBox.box_reads.
+Print Assumptions NativeKernelObserverBox.arrow_observes.
+Print Assumptions NativeKernelObserverBox.arrow_location.
+
+From CppL Require NativeKernelObserverPlaces.
+Print Assumptions NativeKernelObserverPlaces.place_chain.
+Print Assumptions NativeKernelObserverPlaces.field_place.
+Print Assumptions NativeKernelObserverPlaces.arrow_place.
+Print Assumptions NativeKernelObserverPlaces.named_place.
+Print Assumptions NativeKernelObserverPlaces.path_place.
+
+From CppL Require NativeKernelObserverOrder.
+Print Assumptions NativeKernelObserverOrder.observed_evaluation.
+Print Assumptions NativeKernelObserverOrder.observed_roles.
+Print Assumptions NativeKernelObserverOrder.returning_reads.
+Print Assumptions NativeKernelObserverOrder.observed_returns.
+
+From CppL Require NativeKernelCallCoverage.
+Print Assumptions NativeKernelCallCoverage.split_observed.
+Print Assumptions NativeKernelCallCoverage.coverage_partition.
+Print Assumptions NativeKernelCallCoverage.covered_returns.
+Print Assumptions NativeKernelCallCoverage.coverage_count.
+
+From CppL Require NativeKernelObserverCases.
+Print Assumptions NativeKernelObserverCases.same_box_place.
+Print Assumptions NativeKernelObserverCases.empty_observation.
+Print Assumptions NativeKernelObserverCases.stale_observation.
