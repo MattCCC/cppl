@@ -752,7 +752,10 @@ The mathematical domain names are `@N`, `@Z`, `@Seq<T>`, `@Set<T>` and
 `@Map<K, V>`. They are proof-only. Write the `@` and the name together.
 A macro named `N` can expand in ordinary code without changing `@N` in
 a Law. When defining a macro for a domain, write the whole token in its
-replacement list, as in `#define COUNT_TYPE @N`.
+replacement list, as in `#define COUNT_TYPE @N`. When trigraphs are enabled,
+line splicing can join a domain across lines. For verification, use
+source headers the compiler can read directly. Clang file remappings
+and explicit precompiled headers can hide a macro definition.
 
 These Laws use each mathematical type directly.
 

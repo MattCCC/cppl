@@ -24,6 +24,10 @@ the only assurance for production code (`README.md`, "Status").
 ### Language and proof system
 - Domain tokens keep their spelling across macros, including a macro
   that consumes a token while choosing another argument (CXXTYPE-008).
+  Protection follows Clang's trigraph mode. Verification refuses file
+  remappings that could make the proof refer to different source bytes.
+- Both operands of a comma in a specification must be defined. A discarded
+  division by zero can no longer make an unconditional claim pass.
 - A braced scalar initializer such as `Slot<8u>{3u}` uses the value in
   braces. A refined member still owes its own declared bound.
 - Construction now accounts for implicit calls, effects in member
