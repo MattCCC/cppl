@@ -13,6 +13,16 @@ agent-build agent-test agent-lint:
 agent-check:
 	+@sh scripts/agent-log.sh $@ $(MAKE) agent-preflight
 
+.PHONY: agent-rocq agent-rocq-fast agent-rocq-affected agent-rocq-check
+agent-rocq:
+	+@sh scripts/agent-log.sh $@ $(MAKE) rocq-module
+
+agent-rocq-fast agent-rocq-affected:
+	+@sh scripts/agent-log.sh $@ $(MAKE) $(subst agent-rocq-,ci-,$@) SCOPE=formal
+
+agent-rocq-check:
+	+@sh scripts/agent-log.sh $@ $(MAKE) coq
+
 agent-preflight:
 	$(CMAKE) -P cmake/ci/CheckAgentContext.cmake
 	$(CMAKE) -P cmake/ci/CheckFileLength.cmake

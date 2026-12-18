@@ -71,6 +71,19 @@ If a current source is missing or differs in the snapshot, navigation falls
 back to approximate From CppL imports. Deleted or generated modules can make
 a snapshot stale. Never use navigation results to omit verification steps.
 
+### Compact Rocq logs
+
+| Target | Delegates to |
+|---|---|
+| `make agent-rocq MODULE=ErasureCore` | `make rocq-module MODULE=ErasureCore` |
+| `make agent-rocq-fast` | `make ci-fast SCOPE=formal` |
+| `make agent-rocq-affected` | `make ci-affected SCOPE=formal` |
+| `make agent-rocq-check` | `make coq` including the assumption audit |
+
+The wrapper keeps the complete log and reports the first located error.
+The nearby declaration is a hint from the current source. Check the log for
+generated files or concurrent errors. Run native gates separately.
+
 ## Measuring context size
 
 Run `bash scripts/measure-agent-context.sh [baseline-commit]` with the spec
