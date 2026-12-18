@@ -388,9 +388,16 @@ by its peers marked as moved, then evaluates the expression in source order.
 When no moves occur, ordinary C++ arguments may have observable effects.
 The checker proofs still establish the stronger store check. The lemmas
 `checked_sequence` and `wp_attempt` relate successful checks to execution.
-Coverage of every permitted C++ operand order remains open, as does the
-connection between the checker's abstract container operations and the
-corresponding heap executions.
+`entry_argument_order` proves that every permutation of the argument
+expressions in the two calls guarding publication gives the same
+interpreter outcome. `read_call_order` covers direct calls with the
+supported reads. `single_call_returns` covers normal returns at a further
+set of calls with one potentially effectful argument. It does not equate
+exceptions with failed lookups. The [call inventory](KERNEL.md#source-bound-native-kernel-verification)
+counts syntactic occurrences. It establishes no reachability result.
+Additional expressions, parameter initialization, the remaining exception
+orders and the correspondence of abstract containers with heap executions
+remain open.
 
 An accepted proposition must remain exactly a checked proposition after
 publication. Copy assignment of an Acceptance is transactional, including
