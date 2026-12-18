@@ -1647,9 +1647,9 @@ links; each is listed with what checks it.
    detects change to the reviewed text; it is evidence of identity, not of
    meaning, and it is no stronger than those hash functions.
 3. **Formal execution.** `NativeCxxLexer.v` and `NativeCxxParser.v` read the
-   captured text; `source-is-parsed` proves that the parse of `kernel_sources`
-   is exactly the program interpreted (`NativeKernelProgram.v`), and
-   `entry-point` that the function called is `check` of
+   captured text. `source-is-parsed` proves that parsing consumes all of
+   `kernel_sources` and overload resolution produces exactly the interpreted
+   program (`NativeKernelParsing.v`). `entry-point` identifies `check` in
    `kernel/src/check.cpp`. `NativeCxxSemantics.v` and the other `NativeCxx*.v`
    modules give that program an execution: values, a heap with lifetimes,
    frames, integer arithmetic, exceptions, and the outcomes `Returned`,

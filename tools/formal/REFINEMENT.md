@@ -172,9 +172,11 @@ section is the maintainers' reference for the mechanics.
   `layout`, `induction`, `builder`, `certificate`, `substitution`, `frames`,
   `typing`) emit line slices into the `Native*Input.v` audits run by
   `verify_native_source.sh`.
-- **Interpretation.** `NativeCxxParser.parse_files` turns `kernel_sources` into
-  `NativeKernelProgram.kernel_program`; `NativeCxxSemantics.v` runs it from
-  the entry `check` with the four arguments of a `call`.
+- **Interpretation.** `NativeKernelParsing.kernel_source_elaborates` proves
+  that `NativeCxxParser.parse_files` consumes all of `kernel_sources` and
+  `NativeCxxElaboration.elaborate` resolves the calls to give exactly
+  `NativeKernelProgram.kernel_program`. `NativeCxxSemantics.v` runs it from
+  `check` with the four arguments of a `call`.
 - **Termination.** The interpreter is a function of its depth; a run that has
   not finished returns `None`, which `ends_well` accepts. Termination is the
   separate obligation `native_kernel_terminates`: some depth reaches an
@@ -186,12 +188,13 @@ section is the maintainers' reference for the mechanics.
   `verify_native_obligations.sh` lists open rows; `--complete` fails while one
   is open.
 
-Follow the existing native host and source gates in `docs/CI.md`. The universal
-native acceptance theorem still needs a simulation relating actual native C++
-execution to the configured Rocq interpreter and resource invariants derived
-from that execution. A successful scalar certificate, matching source digest,
-clean `Print Assumptions` output for a conditional theorem, or large test
-suite does not discharge those premises.
+The four public proofs in `NativeKernelCheckRefinement.v` instantiate the
+simulation with `check_holds`. The storage theorem additionally covers the
+caller's objects on return and unwinding. To review those statements, run
+the source, semantics and obligation gates in `docs/CI.md`. Check the
+remaining dependencies in `audit/residual_trust.tsv`, particularly the
+coverage of C++ operand orders and the connection between abstract container
+operations and their heap implementations.
 
 A change of a kernel source named in `native-source.blobs` makes that inventory
 and the source-fragment captures of the changed text stop matching, and the gate
