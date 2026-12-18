@@ -1846,11 +1846,34 @@ the schedule with the evidence pass, preserving every earlier entry.
 The extended schedule replays the validation pushes to the same store
 and counter. `retained_slots` proves that every push in the second
 sequence has room, including a push whose element copy throws.
-The intervening validator runs on the initial schedule. Reproducing
-its entire execution on the extended schedule remains open. Both inner
-calls still use vector primitives. Capacity in the replay measures
-growth by the explicit pushes and excludes any additional array growth
-inside those calls.
+
+`published_policy` runs the intervening validator on the same schedule
+as both sequences. An operand trial may inspect a future allocation
+decision. The proof uses `allocator_returns` to show that, with the same
+trial selection, two normal returns agree on the result, store and
+counter. Total correctness accounts for the other possibility, a
+storage failure that stops the replay before the next phase. The
+checker functions that run at this level propagate storage failures.
+A handler that recovered from one could change the result.
+
+`published_execution` in `NativeKernelPublicExecution.v` recovers the
+four parameter bindings, the calls to `validate_proposition` and
+`check_under`, and the construction of the published Acceptance.
+Each borrowed argument keeps its root, generation and path. A value
+parameter bound by reference occupies a fresh cell. The two calls use
+the same locals cell. Its generation advances on `clear`, and the
+premises cell comes into existence only after validation.
+
+`published_capacity` derives a bound in bytes from the successful
+appends in that validation. `binder_peak` counts both kinds of
+quantifier and takes the maximum of the two branches of each binary
+connective. The source array reconstructed at the entry to
+`check_under` has that many slots. The proof relates it to the original
+checker frame and replays the matching universal introductions without
+growth, including a possible failure while copying an element. It
+does not yet reconstruct the allocation history that produced the
+array through all recursive calls. Those calls still use vector
+primitives.
 
 The heap interpreter runs range loops over element places. A loop reference
 denotes that element, while a value binding owns its local copy. When a table
