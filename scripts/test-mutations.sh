@@ -2121,7 +2121,7 @@ replay-erasure-exit	tools/formal/replay-build.sh	|| fail "erasure refused: $id"	
 replay-erasure-result	tools/formal/replay-build.sh	printf 'ERASURE-MATCH\n' | cmp -s - "$work/erasure" || fail	true || fail	^formal_coq_closure_protocol$
 replay-erasure-checker	tools/formal/replay-build.sh	[[ $(sed -n '9p' "$work/anchor") == "erasure-checker $(hash "$erasure_checker")" ]] || fail	true || fail	^formal_replay_build_snapshot$
 replay-erasure-unit	tools/formal/refinement_driver.ml	if not (ErasureUnit.check_unit (characters Sys.argv.(3)) data)	if false	^formal_coq_erasure$
-replay-erasure-arity	formal/rocq/ErasureUnit.v	if Nat.eqb n arity then Some [] else None	if true then Some [] else None	^formal_coq_erasure$
+replay-erasure-arity	formal/rocq/ErasureUnit.v	if Nat.eqb n arity then Some [] else None	if Nat.eqb arity arity then Some [] else None	^formal_coq_erasure$
 replay-erasure-validation	compiler/driver/src/erasure_record.cpp	ValidationInput{tokens_in(stream, call.callee)}	ValidationInput{}	^formal_coq_erasure$
 replay-erasure-runtime	compiler/driver/src/erasure_record.cpp	runtime = bytes;	runtime = request.preprocessed_text;	^formal_coq_erasure$
 replay-capture-accounting	tools/formal/check-capture.sh	(( observed == candidates+trusted+standalone+auxiliary && observed_trusted == trusted ))	(( 1 ))	^formal_coq_closure_protocol$
