@@ -1740,6 +1740,16 @@ The schedule uses the original allocator policy after the history.
 both scopes close. The proof covers the stack operations preceding that
 call. Inside the call the checker still uses vector primitives.
 
+`NativeKernelFrameBufferExternal.v` covers a push from a live lvalue
+without a preceding subscript. If the receiver has a free slot, the copy
+can start immediately. `NativeKernelFrameBufferBinder.v` reads the binder
+field of a universal proposition and preserves the boxed body across
+relocation. For matching universal introduction evidence,
+`enter_universal` in `NativeKernelFrameBufferUniversal.v` follows the push
+with the captured recursive call on the two bodies. It starts with the
+two stacks at their current lengths and checks the successor depth even
+when the parent is at the configured limit.
+
 The heap interpreter runs range loops over element places. A loop reference
 denotes that element, while a value binding owns its local copy. When a table
 node constructs a key and the mapped constructor throws, unwinding destroys
