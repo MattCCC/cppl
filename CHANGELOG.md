@@ -22,6 +22,8 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- `cppl::Saturating<T>` in `<cppl/saturating.hpp>` clamps the exact
+  sum, difference or product to the range of the requested type (ARITH-015).
 - `cppl::Checked<T>` in `<cppl/checked.hpp>` returns the overflow flag
   and writes the residue of addition, subtraction and multiplication.
   The caller can use the flag to prove signed arithmetic safe (ARITH-015).

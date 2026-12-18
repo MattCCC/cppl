@@ -72,7 +72,8 @@ trusted is named.
 induction and termination `SPEC.md` specifies, over the subset
 [RFC 0022](rfcs/0022-v1-verified-subset.md) and its successors admit. The memory safety
 profile is in this release only as far as its reports claim coverage; its full scope is
-1.3.0. No construct is added to widen the subset.
+1.3.0. The explicit checked, wrapping and saturating integer types use
+the existing checked builtins and pure definitions within this subset.
 
 ## Release criteria
 
@@ -281,8 +282,8 @@ into unverified code.
 **Scope.** Models of the rest of the members of `std::array`, `std::span`, `std::vector`
 and strings, of element types beyond scalars, iterators and algorithms, of writes to
 `std::optional` and `std::variant`, and of smart pointers; verified members of class
-templates, which such models need; explicit checked, wrapping and saturating arithmetic
-types. Trusted summaries are replaced by verified ones where the source allows it.
+templates, which such models need. Trusted summaries are replaced by verified ones
+where the source allows it.
 
 **Exit criteria.**
 
@@ -367,7 +368,7 @@ remains; what exists already is in `STATUS.md`.
 | 6 Dependent and refinement types | Value-dependent relationships participate in real type checking and proof checking. | 1.2.0 |
 | 7 Induction and mathematical domains | C++L can prove universal properties of C++ values without enumeration and without redeclaring C++ types. | 1.2.0 |
 | 8 Imperative verification | Useful imperative C++ can be verified without rewriting it as a purely functional language. | 1.2.0; lifetime 1.3.0; class templates 1.7.0 |
-| 9 Machine arithmetic | Mathematical proofs cannot silently assume arithmetic semantics different from runtime C++. | 1.2.0; explicit arithmetic types 1.7.0 |
+| 9 Machine arithmetic | Mathematical proofs cannot silently assume arithmetic semantics different from runtime C++. | 1.2.0 |
 | 10 Memory model | Verified memory safety claims correspond to actual C++ object and memory behavior. | 1.3.0 |
 | 11 UB verification | Verified regions cannot silently depend on UB. | 1.3.0 |
 | 12 Automation | Common proof obligations require minimal manual proof code without weakening the kernel model. | 1.2.0; external solvers 1.8.0 |

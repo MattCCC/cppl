@@ -3197,6 +3197,13 @@ and `cppl::wrap_add(a, b)` is the value written. Replace `add` with `sub`
 or `mul` for subtraction and multiplication. Calling the overloads keeps
 the clause free of writes and template instantiations (ERASE-019).
 
+To clamp the exact result into the destination range, include
+`<cppl/saturating.hpp>`. For example, `cppl::Saturating<unsigned>::sub(0u, 1u)`
+returns zero. On signed overflow, `add`, `sub` and `mul` choose the endpoint
+from the operands. Multiplying the smallest `int` by `-1` returns the largest
+`int`. All three policies accept plain `char` and the standard signed and
+unsigned integer types, including their aliases. Use an unqualified type.
+
 ### 13.4. Standard containers and views
 
 Verified code may use `std::array`, `std::vector`, `std::string` and

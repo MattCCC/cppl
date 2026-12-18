@@ -3624,7 +3624,7 @@ The exact formal memory calculus is not yet frozen.
 | Checked arithmetic               | `IMPLEMENTED` |
 | Checked arithmetic builtins      | `IMPLEMENTED` |
 | Wrapping arithmetic              | `IMPLEMENTED` |
-| Saturating arithmetic            | `SPECIFIED`   |
+| Saturating arithmetic            | `IMPLEMENTED` |
 | Big integer proof domain         | `IMPLEMENTED` |
 | Bitvector solver integration     | `NOT STARTED` |
 | Overflow diagnostics             | `IMPLEMENTED` |
@@ -3864,6 +3864,14 @@ Each verified call returns the overflow flag and writes the residue to a
 overloads. The arithmetic search can unfold the flag in a caller's
 premise and prove both cases with the existing kernel rules
 (`e2e_checked`, `negative_checked`, `unit_arithmetic_test`).
+
+`<cppl/saturating.hpp>` supplies `cppl::Saturating<T>::add`, `sub` and
+`mul`. The pure definitions choose the endpoint from the operands on
+overflow, including unsigned subtraction below zero and the signed minimum
+times minus one. `e2e_saturating` proves bounds and checks every byte pair
+and wider boundaries before and after erasure. `negative_saturating` checks
+false endpoints and unsupported types. All three headers install under
+`include/cppl` and use the existing builtin correspondence (TCB-EFFECT-008).
 
 Checked arithmetic builtins are `IMPLEMENTED` (RFC 0034, ARITH-015 to
 ARITH-017, `TRUST.md` TCB-EFFECT-008). The bridge checks Clang's declaration
