@@ -1713,15 +1713,32 @@ request contributes no capacity change and no later request runs.
 `reserve_from_empty` constructs the initial stores and the replay schedule.
 
 `NativeKernelFrameBufferEdits.v` and `NativeKernelFrameBufferSequence.v`
-extend this to mixed histories on one represented buffer. `edit_history`
-allows reservation, pop from a nonempty buffer, clear and
-`push_back(buffer[i])` for an in-range element whose own copy needs no
-storage. The array can still grow or fail to grow. Each push evaluates the
-subscript again. Pop and clear keep both capacity and allocator counters.
-The proof joins the per-call schedules in source order. On failure it
-relates both stores to the completed prefix and preserves the exception
-class. `from_singleton` supplies the two stores and the schedule for a
-one-element buffer with or without a free slot.
+extend this to mixed histories of reservation, pop from a nonempty buffer,
+clear and `push_back(buffer[i])`. Each push evaluates the subscript again.
+The element must be in range and cannot be moved from. Pop and clear keep
+both capacity and allocator counters. `NativeKernelFrameBufferCopy.v`
+uses the source library policy for the element copy, including all its
+nested requests. On failure the two stores represent the completed prefix
+and the exception classes agree. In `rollback_after_growth` the array
+allocation succeeds but copying a string throws. Both old references
+still read the original string.
+
+`shared_history` in `NativeKernelFrameBufferShared.v` interleaves these
+operations on any number of represented buffers, including buffers of
+different element types. The receivers share a source heap and a checker
+heap. Each side uses a single allocator schedule. The proof checks that
+the other arrays remain separate when one grows and preserves checker
+cells outside the set of receivers.
+
+`NativeKernelFrameBufferContext.v` constructs separate arrays for the
+binders and premises of a checker state whose elements fit in storage.
+`stacks_then_check` reestablishes the input conditions for the captured
+`check_under` after a successful history ending in the given contexts.
+The schedule uses the original allocator policy after the history.
+`pop_then_check` removes the innermost premise and binder. In
+`retired_hypothesis`, hypothesis zero can no longer prove falsity after
+both scopes close. The proof covers the stack operations preceding that
+call. Inside the call the checker still uses vector primitives.
 
 The heap interpreter runs range loops over element places. A loop reference
 denotes that element, while a value binding owns its local copy. When a table

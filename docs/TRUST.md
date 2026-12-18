@@ -497,11 +497,16 @@ to the push and does not justify using it after the push.
 reservations of one buffer from the source run, including the first
 failure. `edit_history` shares a schedule across reservations, pops,
 clears and copies from a fresh subscript of the same buffer. It requires
-valid indices, nonempty pops and element copies that need no allocation.
-Growth of the array may allocate. Open obligations include these conditions
-at checker call sites, copies with their own allocation requests in mixed
-histories, sharing the allocator across containers and the validity of
-all live spans.
+valid indices, nonempty pops and elements that have not been moved from.
+An element copy can allocate and throw after the new array has been
+allocated. `shared_history` covers interleavings on represented buffers
+with disjoint storage and distinct checker cells. `stacks_then_check`
+constructs the two stacks from a checker state with space for its elements
+and proves that a successful history can feed the captured `check_under`.
+The proof uses the existing vector semantics inside that call. Open work
+includes deriving the representation throughout recursive calls, tracking
+copies and moves from external arguments, sharing allocation decisions
+with tables and other objects, and accounting for all live spans.
 The linked allocator and the adequacy of the lifetime model remain trusted.
 
 The OrderedTable step proofs relate a live tree to a map in a checker cell.
