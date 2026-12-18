@@ -1,0 +1,3 @@
+From CppL Require NativeKernelFrameBufferJoined.
+Optimize Heap.
+Print Assumptions NativeKernelFrameBufferJoined.published_history.

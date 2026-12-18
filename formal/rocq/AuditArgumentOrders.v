@@ -76,3 +76,25 @@ Print Assumptions NativeKernelFactOrder.fact_orders.
 Print Assumptions NativeKernelFactOrder.fact_argument_order.
 Print Assumptions NativeKernelFactOrder.split_fact_calls.
 Print Assumptions NativeKernelFactOrder.fact_inventory.
+
+From CppL Require NativeCxxSparseFailure.
+Print Assumptions NativeCxxSparseFailure.constant_cases.
+Print Assumptions NativeCxxSparseFailure.sparse_cases.
+Print Assumptions NativeCxxSparseFailure.blocked_tail.
+Print Assumptions NativeCxxSparseFailure.blocked_order.
+Print Assumptions NativeCxxSparseFailure.blocked_with_action.
+Print Assumptions NativeCxxSparseFailure.sparse_source.
+Print Assumptions NativeCxxSparseFailure.sparse_failures.
+Print Assumptions NativeCxxSparseFailure.preempted_lookup.
+
+From CppL Require NativeKernelFieldOrder.
+Print Assumptions NativeKernelFieldOrder.direct_simple.
+Print Assumptions NativeKernelFieldOrder.direct_access.
+Print Assumptions NativeKernelFieldOrder.direct_value.
+Print Assumptions NativeKernelFieldOrder.direct_operand.
+Print Assumptions NativeKernelFieldOrder.field_list.
+Print Assumptions NativeKernelFieldOrder.split_field_calls.
+Print Assumptions NativeKernelFieldOrder.isolated_operands.
+Print Assumptions NativeKernelFieldOrder.isolated_call_order.
+Print Assumptions NativeKernelFieldOrder.field_inventory.
+Print Assumptions NativeKernelFieldOrder.field_reference_excluded.
