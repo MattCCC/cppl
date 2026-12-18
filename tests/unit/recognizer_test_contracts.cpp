@@ -76,8 +76,9 @@ CPPL_TEST(a_law_inside_a_class_is_recorded_with_its_class) {
 
     CPPL_CHECK(!result.engine.has_errors());
     CPPL_CHECK_EQ(result.syntax.laws.size(), std::size_t{1});
-    CPPL_CHECK(result.syntax.laws[0].owner.has_value());
-    CPPL_CHECK_EQ(result.syntax.laws[0].owner->name, std::string("Account"));
+    const auto& owner = result.syntax.laws[0].owner;
+    CPPL_CHECK(owner.has_value());
+    CPPL_CHECK_EQ(owner->name, std::string("Account"));
 }
 
 CPPL_TEST(a_law_inside_a_namespace_is_recognized) {

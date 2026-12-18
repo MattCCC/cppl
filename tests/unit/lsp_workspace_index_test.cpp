@@ -190,7 +190,7 @@ CPPL_TEST(every_source_under_a_root_is_indexed_but_hidden_package_build_and_nest
 // RFC 0032 CLI-001, CLI-024. Only the selected language exposes each symbol.
 CPPL_TEST(mixed_workspace_uses_native_languages_and_explicit_overrides) {
     const cppl::driver::ScratchDirectory scratch;
-    const auto root = scratch.path();
+    const auto& root = scratch.path();
     const std::string branches = "#if defined(__OBJC__) && defined(__cplusplus)\nint mode_bridge(void);\n"
                                  "#elif defined(__OBJC__)\nint mode_objc(void);\n"
                                  "#elif defined(__cplusplus)\nint mode_cpp(void);\n"

@@ -363,6 +363,7 @@ CPPL_TEST(a_difference_replaces_whole_tokens_and_rebuilds_the_new_ones) {
         CPPL_CHECK_EQ(edit->start % 5, std::size_t{0});
         CPPL_CHECK_EQ(edit->removed % 5, std::size_t{0});
         std::vector<std::uint32_t> rebuilt;
+        rebuilt.reserve(after.size());
         for (std::size_t index = 0; index < edit->start; ++index) {
             rebuilt.push_back(before[index]);
         }

@@ -30,6 +30,7 @@
 #include "cppl/vir/types.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -90,7 +91,8 @@ CPPL_TEST(unknown_memory_permission_is_not_reported_as_writable) {
     CPPL_CHECK_EQ(valid.memory_assumptions.size(), std::size_t{1});
     CPPL_CHECK(valid.obligations.empty());
 
-    elaborated.module.memory_assumptions.front().capabilities.front().kind = static_cast<v::CapabilityKind>(255);
+    elaborated.module.memory_assumptions.front().capabilities.front().kind =
+        std::bit_cast<v::CapabilityKind>(std::uint8_t{255});
     auto invalid = o::generate(elaborated.module, elaborated, engine);
     CPPL_CHECK(engine.has_errors());
     CPPL_CHECK(invalid.memory_assumptions.empty());

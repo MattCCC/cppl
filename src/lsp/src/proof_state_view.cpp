@@ -72,7 +72,7 @@ void describe_goal(const obligations::ProofState& state, const std::string& inde
         markdown += "`" + premise.proposition + "`\n";
     }
     for (const std::string& assumption : state.assumptions) {
-        markdown += indent + "- assuming `" + assumption + "`\n";
+        markdown.append(indent).append("- assuming `").append(assumption).append("`\n");
     }
     markdown += indent + "- to prove `" + state.goal + "`\n";
 }

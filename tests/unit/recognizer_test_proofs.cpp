@@ -179,8 +179,9 @@ CPPL_TEST(a_proof_inside_a_class_is_recorded_with_its_class) {
 
     CPPL_CHECK(!result.engine.has_errors());
     CPPL_CHECK_EQ(result.syntax.proofs.size(), std::size_t{1});
-    CPPL_CHECK(result.syntax.proofs[0].owner.has_value());
-    CPPL_CHECK_EQ(result.syntax.proofs[0].owner->name, std::string("S"));
+    const auto& owner = result.syntax.proofs[0].owner;
+    CPPL_CHECK(owner.has_value());
+    CPPL_CHECK_EQ(owner->name, std::string("S"));
 }
 
 CPPL_TEST(every_proof_statement_records_where_its_keyword_was_written) {

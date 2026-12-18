@@ -11,6 +11,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <bit>
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
@@ -152,7 +153,8 @@ CPPL_TEST(an_int_row_is_stated_only_at_one_supported_integer_type) {
     for (std::uint32_t row = 0; row < k::kIntRows; ++row) {
         CPPL_CHECK(!k::int_row(row, {{k::Type::integer(0, k::Signedness::Unsigned)}}).has_value());
         CPPL_CHECK(!k::int_row(row, {{k::Type::integer(65, k::Signedness::Unsigned)}}).has_value());
-        CPPL_CHECK(!k::int_row(row, {{k::Type::integer(32, static_cast<k::Signedness>(2))}}).has_value());
+        CPPL_CHECK(
+            !k::int_row(row, {{k::Type::integer(32, std::bit_cast<k::Signedness>(std::uint8_t{2}))}}).has_value());
         CPPL_CHECK(!k::int_row(row, {{signed_type(65)}}).has_value());
         CPPL_CHECK(!k::int_row(row, {{i64, i64}}).has_value());
         CPPL_CHECK(!k::int_row(row, {}).has_value());

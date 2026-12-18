@@ -249,6 +249,7 @@ std::optional<std::string> mixes_proof_names(const std::string& path, const std:
     }
 
     std::vector<ProofName> declared;
+    declared.reserve(syntax.laws.size());
     for (const frontend::LawDeclaration& law : syntax.laws) {
         declared.push_back(ProofName{law.name, law.name_span.offset});
     }

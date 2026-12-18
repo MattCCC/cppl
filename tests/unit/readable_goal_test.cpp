@@ -53,7 +53,7 @@ o::ReadableGoal read(const k::Proposition& goal, const std::vector<std::string>&
 }
 
 // What `condition`, stated of two integers, reads as.
-std::string claimed(k::Term condition, bool positive = true) {
+std::string claimed(const k::Term& condition, bool positive = true) {
     return read(over(over(k::predicate(condition, positive)))).claim;
 }
 

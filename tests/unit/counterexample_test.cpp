@@ -19,7 +19,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace {
@@ -307,7 +306,8 @@ CPPL_TEST(a_nested_quantifier_is_evaluated_over_the_values_it_ranges_over) {
             search(over(kU32, k::Proposition::implication(holds(k::PrimOp::Greater, kU32, var(0), lit(kU32, 3)), nine)),
                    {"n"});
         CPPL_CHECK(found.has_value());
-        CPPL_CHECK(found->assignments[0].value > 3 && found->assignments[0].value <= 9);
+        CPPL_CHECK(found->assignments[0].value > 3);
+        CPPL_CHECK(found->assignments[0].value <= 9);
     }
     // The same over a converted variable and the greatest value of its type.
     {
@@ -366,7 +366,8 @@ CPPL_TEST(a_nested_quantifier_over_an_object_is_decided_through_its_parts) {
     };
     const auto found = search(bounded(20), {"n"});
     CPPL_CHECK(found.has_value());
-    CPPL_CHECK(found->assignments[0].value >= 10 && found->assignments[0].value <= 20);
+    CPPL_CHECK(found->assignments[0].value >= 10);
+    CPPL_CHECK(found->assignments[0].value <= 20);
     CPPL_CHECK(!search(bounded(9), {"n"}).has_value());
     // forall n. (exists p. p.0 == n && p.1 == 7) -> n == 3
     {
@@ -455,7 +456,8 @@ CPPL_TEST(a_quantifier_over_a_wide_range_is_decided_by_regions) {
     };
     const auto found = search(bounded(900), {"n"});
     CPPL_CHECK(found.has_value());
-    CPPL_CHECK(found->assignments[0].value >= 900 && found->assignments[0].value <= 1000);
+    CPPL_CHECK(found->assignments[0].value >= 900);
+    CPPL_CHECK(found->assignments[0].value <= 1000);
     CPPL_CHECK(!search(bounded(1001), {"n"}).has_value());
 }
 
@@ -543,7 +545,9 @@ CPPL_TEST(premises_away_from_every_edge_are_solved) {
     CPPL_CHECK_EQ(found->assignments.size(), std::size_t{2});
     const k::Wide x = found->assignments[0].value;
     const k::Wide y = found->assignments[1].value;
-    CPPL_CHECK(x + y == 1000 && x > 650 && y >= 300);
+    CPPL_CHECK(x + y == 1000);
+    CPPL_CHECK(x > 650);
+    CPPL_CHECK(y >= 300);
     // y is at most 349 under the same premises, so nothing refutes that.
     CPPL_CHECK(!search(claim(350)).has_value());
 }

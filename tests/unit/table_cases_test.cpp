@@ -186,7 +186,8 @@ CPPL_TEST(a_connected_premise_is_decided_part_by_part) {
     Scope scope{{k::Proposition::implication(premise, equates(1, 1))}, {}};
     a::BooleanBudget budget;
     CPPL_CHECK(!a::connected_case_split(equates(1, 1), proving_nothing(scope), budget));
-    CPPL_CHECK(budget.connected == 1U && !budget.connecting);
+    CPPL_CHECK(budget.connected == 1U);
+    CPPL_CHECK(!budget.connecting);
     CPPL_CHECK(scope.supposed.size() == 2U);
     CPPL_CHECK(scope.supposed[0] == equates(2, 3));
     CPPL_CHECK(scope.supposed[1] == equates(3, 4));
