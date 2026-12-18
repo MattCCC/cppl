@@ -106,8 +106,9 @@ struct DefinednessSite {
 
 // The operations `expression` evaluates, operands before the operation they
 // belong to. A read of a local is not searched: its value was evaluated, and
-// owed its conditions, where the local was written. Nor is anything that is not
-// a value: the rest of a body under a binding, a loop, a claim.
+// owed its conditions, where the local was written. A binding within the
+// expression evaluates both operands. Control nodes such as loops and
+// claims belong to the separate path walk.
 // A call of a definition `guarded` holds is such an operation too.
 [[nodiscard]] std::vector<DefinednessSite> definedness_sites(const vir::Expr& expression, Guarded guarded = nullptr);
 

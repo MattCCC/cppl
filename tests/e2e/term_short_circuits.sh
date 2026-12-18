@@ -49,5 +49,22 @@ for standard in c++17 c++20 c++23; do
     }
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/runtime.cpp" -o "$run/erased"
     "$run/erased"
+
+    # SPEC: EXPR-020, ARITH-010, ERASE-003
+    "$CPPL" "-std=$standard" "$FIXTURES/specification_comma.cpp" -o "$run/with-comma" \
+        --cppl-trust-report "--cppl-emit-projection=$run/comma.cpp" > "$run/report" 2>&1 || {
+        cat "$run/report" >&2
+        exit 1
+    }
+    expect '^Laws proven: +1$'
+    expect '^Function contracts proven: +1$'
+    expect '^Unresolved obligations: +0$'
+    "$run/with-comma"
+    if grep -Eq '\b(law|verified|ensures|expects)\b|1u / x' "$run/comma.cpp"; then
+        echo 'an erased comma operand reached the program' >&2
+        exit 1
+    fi
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/comma.cpp" -o "$run/without-comma"
+    "$run/without-comma"
 done
 echo "a term's && and || owe their second operand's definedness where the first selects it"

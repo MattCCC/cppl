@@ -238,6 +238,10 @@ void collect(const vir::Expr& expression, Guards& guards, std::vector<Definednes
     const bool value = std::visit(
         [](const auto& node) {
             using Node = std::decay_t<decltype(node)>;
+            // An expression can bind a value and then evaluate its body.
+            // In particular a comma's discarded left operand still owes
+            // every condition of its evaluation (EXPR-020, ARITH-010).
+            // A later PlaceRef is a read, not a second evaluation.
             // A struct value assembled from its members evaluates each member's
             // value, so an operation among them owes what it owes anywhere.
             return std::is_same_v<Node, vir::Binary> || std::is_same_v<Node, vir::Negation> ||
@@ -245,7 +249,7 @@ void collect(const vir::Expr& expression, Guards& guards, std::vector<Definednes
                    std::is_same_v<Node, vir::Call> || std::is_same_v<Node, vir::Projection> ||
                    std::is_same_v<Node, vir::Element> || std::is_same_v<Node, vir::FormalEquality> ||
                    std::is_same_v<Node, vir::Aggregate> || std::is_same_v<Node, vir::InitializedRead> ||
-                   std::is_same_v<Node, vir::Floating>;
+                   std::is_same_v<Node, vir::Floating> || std::is_same_v<Node, vir::PlaceVersion>;
         },
         expression.node);
     if (!value) {
