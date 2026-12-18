@@ -56,5 +56,6 @@ site_refines	parameter	RefinementTranslation	translation validation, per site
 simulation	parameter	RefinementTrace	simulation between any two transition systems
 backward_simulation	parameter	RefinementTrace	the same, backwards
 contract	parameter	RefinementComputation	contracts of any computation
+argument_contract	parameter	NativeCxxOperandProducts	safety of an arbitrary operand implies a contract for its attainable values; each use in check_under proves safety by symbolic execution
 body_contract	parameter	RefinementModules	contracts of any module
 local_recursive_contract	parameter	RefinementModules	the same, under recursion

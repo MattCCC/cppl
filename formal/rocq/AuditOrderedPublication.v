@@ -1,0 +1,5 @@
+From CppL Require NativeKernelOrderedPublication.
+Optimize Heap.
+Print Assumptions NativeKernelOrderedPublication.ordered_outcome.
+Optimize Heap.
+Print Assumptions NativeKernelOrderedPublication.ordered_publication.
