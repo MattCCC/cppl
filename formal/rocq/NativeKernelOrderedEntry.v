@@ -1,6 +1,6 @@
-(* Execute check.cpp from its argument bindings through publication
-   with a selected permutation at each seven-argument call in the
-   outer evidence frame. Preserve the actual error and unwind paths. *)
+(* Execute check.cpp from argument binding through publication.
+   The same proof applies to a single selected evidence frame and to
+   recursively selected frames. The literal zero is bound by the guard. *)
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Normalize CheckedSubstitution KernelFuel EvidenceReplay
   NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics
@@ -17,10 +17,9 @@ Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
-
 #[local] Ltac fgo ::=
   repeat (repeat (lazymatch goal with
-    | |- wp (reordered_guard _ _ _ _ _ _ _ _ _) _ _ _ => fail
+    | |- wp (?guard _ _ _ _ _ _ _) _ _ _ => tryif is_var guard then fail else fstep
     | _ => fstep end); try (split_if; try (exfalso; congruence))).
 #[local] Ltac lia ::=
   lazymatch goal with
@@ -31,6 +30,19 @@ Local Open Scope list_scope.
 #[local] Unset Lia Cache.
 #[local] Set Default Proof Using "All".
 
+(* These two operations have no dependency on the recursion of the
+   evidence checker. Keep them out of the induction hypotheses. *)
+Lemma validator_depth_literal : forall refuse a b c d, alike refuse (check_function "validate_proposition" 0)
+  [RLoc a; RLoc b; RLoc c; RLoc d; RVal (VInt (KI 32) 0)] [RLoc a; RLoc b; RLoc c; RLoc d; RVal (VInt (KU 32) (Z.of_nat 0))].
+Proof. literal_arguments. Qed.
+
+Lemma ordered_constructor : forall refuse p q ds revision Q M0 M1 M n, below n M -> extends M0 M -> extends M1 M ->
+  fetch M0 p = Some (enc_context ds revision) -> fetch M1 q = Some (enc_prop Q) -> fits_prop Q ->
+  pure (kernel refuse (acceptance_function "Acceptance::constructor" 1) [RLoc p; RLoc q]) M n
+    (yields (VObj C_Acceptance [(F_proposition_, enc_prop Q); (F_revision, VShared revision); (F_valid, VBool true)])) only_allocation.
+Proof.
+  intros refuse p q ds revision Q M0 M1 M n B X0 X1 F0 F1 FQ. enter. fgo. leave. reflexivity.
+Qed.
 
 Section Public.
 Hypothesis type_of_ok : type_of_refines.
@@ -47,18 +59,30 @@ Ltac forget_unused :=
   repeat match goal with K : state -> control -> Prop, HK : forall t c, _ -> ?K t c |- _ =>
     lazymatch goal with |- context [K] => fail | _ => idtac end; clear HK K end.
 
-Lemma ordered_replayable : forall pick refuse a b c d ds revision P e L M n,
-  guard_case pick refuse e ->
+Definition at_zero (call_guard : rv -> rv -> rv -> rv -> rv -> rv -> rv -> exec rv) (e : native_evid) :=
+  forall ds L a l h q k d P N n (Q : state -> rv -> Prop) (X : state -> exception_kind -> Prop),
+  proof_state ds L [] [] (RLoc a) (RLoc d) l h N n ->
+  fetch N q = Some (enc_of_prop P) -> prop_fits P -> away (RLoc q) l h ->
+  fetch N k = Some (enc_evid e) -> fits_evid e -> away (RLoc k) l h ->
+  (forall gl ga m r, n <= m -> checked_under ds L [] [] P e r ->
+     Q (State (update l (Cell gl (locals_value [])) (update h (Cell ga (premises_value [])) N)) m) r) ->
+  (forall gl vl ga va m x, n <= m -> substitution_fails x ->
+     X (State (update l (Cell gl vl) (update h (Cell ga va) N)) m) x) ->
+  wp (call_guard (RLoc a) (RLoc (at_cell l)) (RLoc (at_cell h)) (RLoc q) (RLoc k) (RLoc d)
+        (RVal (VInt (KI 32) 0))) Q X (State N n).
+
+Lemma entry_replayable : forall call_guard refuse a b c d ds revision P e L M n,
+  at_zero call_guard e ->
   below n M -> context_fits ds -> fits_prop P -> fits_evid e -> limits_fit L ->
   argument_is (State M n) (enc_context ds revision) a -> argument_is (State M n) (enc_prop P) b ->
   argument_is (State M n) (enc_evid e) c -> argument_is (State M n) (enc_limits L) d ->
-  pure (selected_entry pick refuse [a; b; c; d]) M n (replayable ds revision L P e) only_allocation.
-Proof.
-  intros pick refuse a b c d ds revision P e L M n Cases B Fds FP Fe FL Ga Gb Gc Gd.
+  pure (kernel_body refuse (with_guard refuse call_guard) entry_point [a; b; c; d]) M n (replayable ds revision L P e) only_allocation.
+Proof using type_of_ok describe_kind_ok.
+  intros call_guard refuse a b c d ds revision P e L M n Cases B Fds FP Fe FL Ga Gb Gc Gd.
   lazymatch goal with |- pure _ _ _ ?R ?X =>
     let source := constr:(fun guard a b c d => kernel_body refuse (with_guard refuse guard) entry_point [a; b; c; d]) in
     let body := eval residual in source in
-    let applied := eval cbv beta in (body (reordered_guard pick refuse) a b c d) in
+    let applied := eval cbv beta in (body call_guard a b c d) in
     change (pure applied M n R X)
   end.
   eapply pure_argument; [exact B | exact Ga | reflexivity | right; reflexivity |]. intros M0 p0 n0 B0 L0 X0 F0.
@@ -72,14 +96,14 @@ Proof.
   assert (Dmax : (Z.of_nat (max_term_depth L) < 4294967295)%Z) by (apply Z.le_neq; split; [unfold limits_fit in FL; numerals; lia | exact D]).
   pose proof (fetch_root _ _ _ _ F0 B0) as R0. pose proof (fetch_root _ _ _ _ F1 B1) as R1.
   pose proof (fetch_root _ _ _ _ F2 B2) as R2. pose proof (fetch_root _ _ _ _ F3 B3) as R3.
-  apply (wp_alike _ _ _ _ _ _ _ (validate_from_zero type_of_ok describe_kind_ok check_under_ok refuse _ _ _ _)).
+  apply (wp_alike _ _ _ _ _ _ _ (validator_depth_literal refuse _ _ _ _)).
   eapply (call_alone refuse (S (native_prop_size P)) (fun Q _ => validate_ok refuse Q) ds L [] (RLoc p0) n3 (RLoc p1) (RLoc p3) 0 P);
     [lia | public_state | gives_tac | exact FP | away_tac | lia | |].
   2: { intros gl vl m x Lm Ax. cbn [update]; rewrite ?Nat.eqb_refl. destruct x; try discriminate Ax; fgo. }
   intros gl m r Lm V. cbn [update]; rewrite ?Nat.eqb_refl. destruct V as [[[w ->] (Q & EQ & VQ)] | (v & -> & (k & text & _ & ->))].
   2: { fgo; try solve [uncaught_storage; leave; reflexivity]. leave. right. eexists. reflexivity. }
   apply encoded_prop in EQ. subst P. fgo.
-  eapply (invoke_guard pick refuse e Cases ds L p0 n3 (S m) p1 p2 p3 Q);
+  eapply (Cases ds L p0 n3 (S m) p1 p2 p3 Q);
     [public_state | fetch_tac | apply prop_fits_iff; exact FP | away_tac | fetch_tac | exact Fe | away_tac | |].
   2: { intros gl' vl ga va m' x Lm' Hx. cbn [update]; rewrite ?Nat.eqb_refl, update_cons by lia; cbn [update]; rewrite ?Nat.eqb_refl.
        destruct Hx as [Hx|Hx]; [destruct x; try discriminate Hx | subst x]; forget_unused; fgo.
@@ -89,7 +113,7 @@ Proof.
   destruct V as [[[w' ->] (k & Ek & Ck)] | (v & -> & (k & text & _ & ->))].
   2: { fgo; try solve [uncaught_storage; leave; reflexivity]. leave. right. eexists. reflexivity. }
   fgo.
-  eapply wp_mono; [eapply (acceptance_made type_of_ok describe_kind_ok check_under_ok); [below_tac | | | exact F0 | exact F1 | exact FP]; extends_tac | |].
+  eapply wp_mono; [eapply ordered_constructor; [below_tac | | | exact F0 | exact F1 | exact FP]; extends_tac | |].
   2: { intros [M' m''] x [EM [Lm2 Hx]]. cbn [memory next] in EM, Lm2. subst M'. destruct x; try discriminate Hx; fgo. }
   intros [M' m''] r [EM [Lm2 Hr]]. cbn [memory next] in EM, Lm2. subst M'. rewrite Hr. fgo; try solve [uncaught_storage; leave; reflexivity]. leave. left.
   exists (VObj C_Acceptance [(F_proposition_, enc_of_prop Q); (F_revision, VShared revision); (F_valid, VBool true)]), Q, k.
@@ -97,4 +121,15 @@ Proof.
   exact (conj Ek (conj VQ (conj Ck Dmax))).
 Qed.
 
+Lemma ordered_replayable : forall pick refuse a b c d ds revision P e L M n,
+  guard_case pick refuse e ->
+  below n M -> context_fits ds -> fits_prop P -> fits_evid e -> limits_fit L ->
+  argument_is (State M n) (enc_context ds revision) a -> argument_is (State M n) (enc_prop P) b ->
+  argument_is (State M n) (enc_evid e) c -> argument_is (State M n) (enc_limits L) d ->
+  pure (selected_entry pick refuse [a; b; c; d]) M n (replayable ds revision L P e) only_allocation.
+Proof.
+  intros pick refuse a b c d ds revision P e L M n Cases.
+  exact (entry_replayable (reordered_guard pick refuse) refuse a b c d ds revision P e L M n
+    (invoke_guard pick refuse e Cases)).
+Qed.
 End Public.
