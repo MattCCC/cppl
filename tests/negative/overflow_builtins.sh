@@ -119,7 +119,9 @@ refuse overflow_builtins_refusals c++20 \
     "$refusals:50:15: error [unsupported-semantics]: verified function 'into_static' $unstated: local 'sum' has static storage and is not a constant" \
     "$refusals:55:15: error [unsupported-semantics]: verified function 'unsequenced' $unstated: a side effect inside this expression writes storage the same expression also reads or writes" \
     "$refusals:60:15: error [unsupported-semantics]: verified function 'into_bool' $unstated: '__builtin_add_overflow' writes 'sum' of type 'bool', which is not a signed or unsigned integer type it is modeled at (SPEC.md ARITH-016)" \
-    "$refusals:65:15: error [unsupported-semantics]: verified function 'typed_variant' $unstated: operator '&' is not modeled"
+    "$refusals:65:15: error [unsupported-semantics]: verified function 'typed_variant' $unstated: operator '&' is not modeled" \
+    "$refusals:76:15: error [unsupported-semantics]: verified function 'ordinary_call' $unstated: operator '&' is not modeled" \
+    "$refusals:80:15: error [unsupported-semantics]: verified function 'variadic_call' $unstated: operator '&' is not modeled"
 
 # SPEC: ARITH-016
 refuse overflow_builtins_ill_formed c++20 \

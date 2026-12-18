@@ -5949,10 +5949,9 @@ mechanization record and M7 native refinement extend the kernel documentation
 without redefining the source language or its grammar.
 
 The verification semantics of 1.0.0 is `cppl-verification-9`, that of 1.1.0 is
-`cppl-verification-12` and that of 1.2.0 is `cppl-verification-13`, and the
-verification-interface format is version 3:
-an interface an earlier build wrote is refused rather than read (`SPEC.md`
-TUBOUND-005, TUBOUND-013).
+`cppl-verification-12` and that of 1.2.0 is `cppl-verification-14`. The compiler
+reads format 4 and rejects interfaces from builds with different verification
+semantics (`SPEC.md` TUBOUND-005, TUBOUND-013).
 
 ## V1 closure: delivery
 

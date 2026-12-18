@@ -13,8 +13,8 @@ specification and the kernel calculus by the RFCs and slices below, each naming 
 normative text it changes; the freeze statements of the specification, the grammar and
 the kernel calculus move to 1.2.0 (`docs/STATUS.md`, "V1 closure: stability"). The
 kernel is `cppl-kernel-0.17.0`, the formal core `cppl-core-0.17.0` and the verification
-semantics `cppl-verification-13`: an interface an earlier build wrote is refused, not
-read, and a proof-cache entry it wrote is not reused.
+semantics `cppl-verification-14`. The compiler rejects older interfaces and
+ignores older proof-cache entries.
 
 Full memory safety (RFC 0031) is 1.3.0. The concurrency model, a `dynamic_cast` that
 tests a dynamic type, `typeid`, `long double`, unsupported math functions and `<cfenv>` stay refused by
@@ -22,6 +22,9 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- The Clang bridge distinguishes checked arithmetic builtins from ordinary
+  functions with the same spelling (`ARITH-015` to `ARITH-017`). This moves
+  the verification semantics to `cppl-verification-14`.
 - Domain tokens keep their spelling across macros, including a macro
   that consumes a token while choosing another argument (CXXTYPE-008).
   Protection follows Clang's trigraph mode and preserves literal header
