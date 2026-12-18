@@ -435,12 +435,12 @@ std::optional<kernel::Term> outside_binders(kernel::Term term, std::uint32_t bin
 
 // Defined in generate_inference.cpp. The arguments `apply` leaves out (SPEC.md
 // 15.6.3): a term for each quantifier evidence for `available` states on the way
-// to the conclusion that is `goal` at them, the outermost first, and how many
-// premises stand before that conclusion. Absent where the goal does not decide
-// them, and `reason` then says which.
+// to the conclusion that is `goal` at them, the outermost first. Preserve
+// the intervening projections and implication eliminations in order.
+enum class ApplicationStep : std::uint8_t { Premise, Left, Right };
 struct InferredArguments {
     std::vector<kernel::Term> terms;
-    std::size_t premises = 0;
+    std::vector<ApplicationStep> steps;
 };
 std::optional<InferredArguments> inferred_arguments(const Body& body, const kernel::Proposition& available,
                                                     const kernel::Proposition& goal, std::string& reason);

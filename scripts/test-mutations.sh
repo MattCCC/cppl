@@ -130,6 +130,10 @@ contradiction-scope	compiler/obligations/src/contradiction.cpp	if (!facts.empty(
 contradiction-runtime-scope	compiler/obligations/src/generate_cases.cpp	local_types, &automation);	local_types, nullptr);	^e2e_contradiction$
 contradiction-proof-scope	compiler/obligations/src/generate_detail.hpp	body.binders, body.automation);	body.binders, nullptr);	^e2e_contradiction$
 apply-discharges-each-premise	compiler/obligations/src/generate_proofs.cpp	discharged = prove(body, premise, engine);	discharged = prove(body, premise, engine); if (discharged) { discharged = kernel::ProofTerm::reflexivity(); }	^(e2e_conditional_proof|e2e_instantiated_proof)$
+application-project-left	compiler/obligations/src/generate_inference.cpp	descend(ApplicationStep::Left, *pair->left) ||	false ||	^e2e_disjunction$
+application-project-right	compiler/obligations/src/generate_inference.cpp	|| descend(ApplicationStep::Right, *pair->right);	|| false;	^e2e_disjunction$
+application-selected-side	compiler/obligations/src/generate_proofs.cpp	inferred.steps[index] == ApplicationStep::Right	inferred.steps[index] != ApplicationStep::Right	^e2e_disjunction$
+application-inferred-conclusion	compiler/obligations/src/generate_inference.cpp	inferred.steps[step++] == ApplicationStep::Left	inferred.steps[step++] != ApplicationStep::Left	^e2e_disjunction$
 instantiation-substitutes-the-argument	compiler/obligations/src/generate_evidence.cpp	auto eliminated = kernel::instantiate(*quantified.body, argument);	auto eliminated = *quantified.body;	^(e2e_instantiated_proof|e2e_conditional_proof)$
 specialize-guard	compiler/obligations/src/generate_evidence.cpp	if (++premises > 32)	if (++premises > 0)	^e2e_applied_proofs$
 specialize-order	compiler/obligations/src/generate_evidence.cpp	auto premise = kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{--index});	auto premise = kernel::ProofTerm::hypothesis(kernel::HypothesisIndex{index--});	^e2e_applied_proofs$

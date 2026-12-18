@@ -205,7 +205,7 @@ premise was stronger than written and a trusted law over a refined parameter
 was assumed of every base value; both proved false claims (`TRUST.md` 36.3).
 Evidence: `e2e_refined_quantifiers` and its refused twin,
 `negative_quantified_propositions`, `unit_quantified_propositions_test`.
-Conjunction of supported Boolean predicates is now `PROTOTYPE`: nested `&&`
+Conjunction is `IMPLEMENTED` for supported predicates. Nested `&&`
 works in Laws, direct proofs, preconditions, postconditions and `assume`, under
 quantifiers and implications. Introduction proves both sides; elimination exposes
 either side of a checked premise. Written `refl`, `exact`, `apply`, and `rewrite`
@@ -213,10 +213,14 @@ compose with conjunctive goals, and arithmetic automation uses explicit evidence
 for conjunctive facts. This adds two kernel rules (core/kernel 0.4.0), no
 assumptions or axioms. Formal propositions now also compose as `&&` operands;
 logical equivalence `<->` lowers to both implications, using those same rules.
-Disjunction is `PROTOTYPE` on two further kernel rules (core/kernel 0.5.0), again
-with no assumptions or axioms: `||` is introduced from one side and used by a
-case analysis over both, automation shapes both and the kernel checks them, and
-nothing grants `P || not P`. In a verified `if` or loop condition, `&&`, `||`
+`apply` can select either conjunct, including either direction of an
+equivalence. It infers omitted arguments from the selected conclusion and
+retains every intervening premise in order. `exact` requires the entire
+proposition up to conversion. Disjunction is `IMPLEMENTED` using the two
+kernel rules of core/kernel 0.5.0. Introduction needs one side and elimination
+requires both cases. Neither projection nor excluded middle is available
+(`e2e_disjunction`, PROOFSRC-003, PROOFSRC-004).
+In a verified `if` or loop condition, `&&`, `||`
 and `!` are elaborated into the routes they select between (SPEC.md 12.7). A loop
 invariant states `&&` and `||` as a contract does, the conjunction and the
 disjunction of its operands, each specified on its own and nested to any depth
@@ -928,7 +932,7 @@ The project should not claim broad language implementation before the proof sema
 | `ensures` clauses on laws     | `PROTOTYPE`   |
 | `proves` clauses              | `PROTOTYPE`   |
 | proof declarations            | `IMPLEMENTED` |
-| `refl` / `exact` / `apply`    | `PROTOTYPE`   |
+| `refl` / `exact` / `apply`    | `IMPLEMENTED` |
 | proof instantiation `q(t)`    | `IMPLEMENTED` |
 | `expects` clauses on laws     | `PROTOTYPE`   |
 | `assume`                      | `IMPLEMENTED` |
@@ -938,14 +942,14 @@ The project should not claim broad language implementation before the proof sema
 | proof `let`                   | `IMPLEMENTED` |
 | proof case analysis `cases`   | `IMPLEMENTED` |
 | case splits in verified code  | `IMPLEMENTED` |
-| proposition types             | `PROTOTYPE`   |
+| proposition types             | `IMPLEMENTED` |
 | explicit `Eq<T>` propositions | `IMPLEMENTED` |
 | direct proposition proofs     | `IMPLEMENTED` |
 | universal quantification      | `IMPLEMENTED` |
 | implication                   | `IMPLEMENTED` |
-| conjunction                   | `PROTOTYPE`   |
-| logical equivalence           | `PROTOTYPE`   |
-| disjunction                   | `PROTOTYPE`   |
+| conjunction                   | `IMPLEMENTED` |
+| logical equivalence           | `IMPLEMENTED` |
+| disjunction                   | `IMPLEMENTED` |
 | existential quantification    | `IMPLEMENTED` |
 | dependent types               | `PROTOTYPE`   |
 | symbolic refinement indices   | `PROTOTYPE`   |

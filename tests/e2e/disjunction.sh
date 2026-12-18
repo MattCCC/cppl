@@ -20,6 +20,21 @@ for standard in c++17 c++20 c++23; do
     test "$("$run/program")" = '2 1'
     "$CLANG" "-std=$standard" -x c++-cpp-output "$run/runtime.cpp" -o "$run/erased"
     test "$("$run/erased")" = '2 1'
+
+    # SPEC: PROOFSRC-001, PROOFSRC-002, PROOFSRC-003, PROOFSRC-004, PROOF-007
+    "$CPPL" "-std=$standard" "$FIXTURES/proposition_projections.cpp" -o "$run/projections" \
+        --cppl-trust-report "--cppl-emit-projection=$run/projections.cpp" > "$run/report"
+    grep -Eq '^Laws proven: +3$' "$run/report"
+    grep -Eq '^Proof declarations proven: +9$' "$run/report"
+    grep -Eq '^Laws trusted: +0$' "$run/report"
+    grep -Eq '^Trusted external axioms: +0$' "$run/report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/report"
+    if grep -Eq 'split|guarded_direction|infer_right|projected_pair' "$run/projections.cpp"; then
+        exit 1
+    fi
+    "$run/projections"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/projections.cpp" -o "$run/ordinary"
+    "$run/ordinary"
 done
 
 reject() {
@@ -38,6 +53,40 @@ reject() {
     fi
     grep -q error "$run/$name.log"
 }
+
+# SPEC: PROOFSRC-003, PROOFSRC-004, PROOF-007
+reject cannot_project_disjunct <<'CPP'
+proof wrong(unsigned x) proves ((x == 0u || x == 1u) -> x == 0u) {
+    assume h : x == 0u || x == 1u;
+    apply h;
+}
+CPP
+reject projection_requires_premise <<'CPP'
+law pair(unsigned x) expects (x < 2u) proves (x <= 1u && (x == 0u || x == 1u));
+proof wrong(unsigned x) proves (x <= 1u) { apply pair(x); }
+CPP
+reject exact_requires_whole <<'CPP'
+proof wrong(unsigned x) proves ((x == 0u && x < 5u) -> x == 0u) {
+    assume h : x == 0u && x < 5u;
+    exact h;
+}
+CPP
+reject one_way_only <<'CPP'
+proof wrong(unsigned a, unsigned b) proves ((a == 0u -> b == 1u) -> b == 1u -> a == 0u) {
+    assume h : a == 0u -> b == 1u;
+    assume p : b == 1u;
+    apply h;
+    exact p;
+}
+CPP
+reject undecided_inside_pair <<'CPP'
+proof mixed(unsigned x) proves (((forall(unsigned y){ y == x -> x == 0u }) && x < 6u) -> x == 0u) {
+    assume h : (forall(unsigned y){ y == x -> x == 0u }) && x < 6u;
+    apply h;
+    refl;
+}
+CPP
+grep -qF 'the goal does not decide argument 1' "$run/undecided_inside_pair.log"
 
 # SPEC: PROOFSRC-004
 # Neither side holds, so the disjunction does not.
