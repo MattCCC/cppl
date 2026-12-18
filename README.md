@@ -32,7 +32,11 @@ A C++L program can say not only **what to execute**, but also **what must be tru
 ## Status
 
 > [!NOTE]
-> C++L is ready for evaluation, and for adding proofs to code that your existing tests and reviews also cover. Don't rely on it yet as the only assurance for production or safety-critical code: the review of the proof kernel and wider testing of proofs are still in progress, and the C++-to-proof translation is trusted, not itself verified ([TRUST.md](docs/TRUST.md)). This note will be updated as that work completes.
+> **Using C++L in production**
+>
+> You can evaluate C++L today by adding proofs to code you already test and review. For production or safety-critical code, keep those checks in place and do not rely on C++L alone yet.
+>
+> The proof kernel review and broader testing are still underway. The translation from C++ to proof obligations [remains a trusted part of the compiler](docs/TRUST.md).
 
 **C++L 1.2.0, "Production-Ready Mathematical Foundation", is in development.** It completes the formal core for the supported C++ subset; what must hold before it is released is listed in [ROADMAP.md](docs/ROADMAP.md#120---production-ready-mathematical-foundation). Complete memory safety is the goal of 1.3.0. The language specification and grammar are frozen at 1.2.0; the kernel remains under active development.
 
