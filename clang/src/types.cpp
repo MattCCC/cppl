@@ -18,6 +18,7 @@
 #include "refinements.hpp"
 
 #include <algorithm>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -98,6 +99,24 @@ bool has_user_provided_destructor(CXCursor definition) {
     return declares(definition) || (clang_Cursor_isNull(primary) == 0 && declares(primary));
 }
 
+bool modeled_element(CXType element);
+
+// [variant.dtor] makes destruction trivial when every alternative has
+// trivial destruction. Library implementation bases can still contain
+// destructor declarations. Apply the guarantee only to a resolved library
+// specialization whose alternatives are all modeled built-in scalars.
+bool scalar_variant(CXType type, CXCursor definition) {
+    if (library_kind(definition) != source::RepresentationKind::Variant ||
+        !clang_Location_isInSystemHeader(clang_getCursorLocation(definition)))
+        return false;
+    const int count = clang_Type_getNumTemplateArguments(type);
+    for (int i = 0; i < count; ++i) {
+        if (!modeled_element(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(i))))
+            return false;
+    }
+    return count > 0;
+}
+
 // Whether destroying an object of `record` runs code of the program's: a
 // user-provided destructor of the class, of a base, or of a member's class, at
 // any depth.
@@ -117,7 +136,11 @@ bool destruction_runs_user_code(CXCursor record, unsigned depth = 0) {
         if (type.kind != CXType_Record)
             return false;
         const auto definition = clang_getCursorDefinition(clang_getTypeDeclaration(type));
-        if (clang_Cursor_isNull(definition) || has_user_provided_destructor(definition))
+        if (clang_Cursor_isNull(definition))
+            return true;
+        if (scalar_variant(type, definition))
+            return false;
+        if (has_user_provided_destructor(definition))
             return true;
         std::vector<CXCursor> parts;
         clang_visitCXXBaseClasses(
