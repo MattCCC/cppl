@@ -76,4 +76,20 @@ refuse nullable_capabilities_forms \
 # SPEC: VERIFIED-046, VERIFIED-044
 refuse nullable_capabilities_law \
     "nullable_capabilities_law.cpp:6:5: error [unsupported-semantics]: trusted law 'device_flag' admits a capability under a null test, which only a contract's precondition states (SPEC.md VERIFIED-046)"
+# SPEC: VERIFIED-046. Each comparison here leads to the null arm.
+# shellcheck source=../support/nullable_routes.sh
+source "$(dirname "$0")/../support/nullable_routes.sh"
+nullable_routes refused > "$run/routes.cpp"
+status=0
+"$CPPL" -std=c++20 --cppl-trust-report "$run/routes.cpp" -o "$run/routes" > "$run/routes.log" 2>&1 || status=$?
+test "$status" -eq 1
+test ! -e "$run/routes"
+for ((i = 0; i < 64; ++i)); do
+    if ! grep -F "verified function 'route_$i' " "$run/routes.log" | grep -F "no test of 'p != nullptr' leads here" > /dev/null; then
+        echo "missing null-route refusal for route_$i" >&2
+        cat "$run/routes.log" >&2
+        exit 1
+    fi
+done
+test "$(grep -c 'error \[' "$run/routes.log")" -eq 64
 echo 'capabilities under a null test refused where no test leads, past their form and in a trusted law'

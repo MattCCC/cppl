@@ -317,9 +317,9 @@ struct BodyLowering {
     [[nodiscard]] bool confined_element(const Local& entry) const;
     Expr bind_formed_derefs(Expr body, CXCursor at);
     // Records that this statement owes `index < extent`; `owe_extent`, where
-    // `stated` states an extent, of the first object when no index is given.
+    // `stated` states an extent, checks the first object for `*p` or `p->m`.
     void owe_bound(Expr index, Expr extent);
-    void owe_extent(const StatedCapability& stated, std::optional<Expr> index = std::nullopt);
+    void owe_extent(const StatedCapability& stated);
     [[nodiscard]] const StatedCapability* granted_capability(std::uint32_t parameter, Capability::Kind kind) const;
     [[nodiscard]] bool granted(std::uint32_t parameter, Capability::Kind kind) const;
     // The callable position of the pointer parameter `condition` compares with
@@ -347,7 +347,7 @@ struct BodyLowering {
         std::vector<Expr> extents;
     };
     std::optional<PointeeBounds> pointee_bounds(const ResolvedAccess& access, const StatedCapability& stated,
-                                                Capability::Kind required, const std::vector<Expr>& terms);
+                                                const std::vector<Expr>& terms);
     std::optional<PointeeBounds> reach_pointee(const ResolvedAccess& access, Capability::Kind required,
                                                const std::vector<Expr>& terms);
     [[nodiscard]] std::uint64_t tracked_extent(const Locals& state, CXCursor declaration,

@@ -347,8 +347,12 @@ unsafe-names-escape	clang/src/body_entry.cpp	lowering.escaped.insert(named);	(vo
 unsafe-revokes-capabilities	clang/src/unsafe.cpp	revoked_by = where;	(void)where;	^negative_unsafe_boundary$
 capability-rechecked-on-reuse	clang/src/formed_places.cpp	granted_capability(signature.position(static_cast<std::size_t>(at - parameters.begin())), required);	granted_capability(signature.position(static_cast<std::size_t>(at - parameters.begin())), required); if (stated == nullptr && existing) { return existing; }	^negative_unsafe_boundary$|^negative_memory_capabilities$
 capability-reuse-callable-position	clang/src/formed_places.cpp	granted_capability(signature.position(static_cast<std::size_t>(at - parameters.begin())), required);	granted_capability(static_cast<std::uint32_t>(at - parameters.begin()), required);	^e2e_memory_capabilities$
-capability-first-object-bound	clang/src/lowering.cpp	void BodyLowering::owe_extent(const StatedCapability& stated, std::optional<Expr> index) {	void BodyLowering::owe_extent(const StatedCapability& stated, std::optional<Expr> index) { if (!index.has_value()) { return; }	^negative_memory_capabilities$
-capability-reuse-bound	clang/src/formed_places.cpp	} else if (owed.empty() || !same_term(owed.front(), stated->extent.front())) {	} else if (false && (owed.empty() || !same_term(owed.front(), stated->extent.front()))) {	^negative_memory_capabilities$
+capability-first-object-bound	clang/src/lowering.cpp	if (stated.extent.empty()) {	if (true) {	^negative_memory_capabilities$
+capability-reuse-bound	clang/src/formed_places.cpp	} else if (owed.empty() || !same_term(owed.front(), bounds->extents.front())) {	} else if (false && (owed.empty() || !same_term(owed.front(), bounds->extents.front()))) {	^negative_memory_capabilities$
+capability-one-object-end	clang/src/formed_places.cpp	region_constant(1, access.object)	region_constant(2, access.object)	^negative_verified_storage$
+capability-one-object-start	clang/src/formed_places.cpp	region_constant(1, access.object)	region_constant(0, access.object)	^e2e_nullable_capabilities$
+capability-literal-index	clang/src/formed_places.cpp	region_constant(taken.index, access.object)	region_constant(0, access.object)	^negative_selected_elements$
+capability-index-domain	clang/src/formed_places.cpp	result.type.width = 32;	result.type.width = 8;	^e2e_nullable_capabilities$
 capability-receiver-bound	clang/src/formed_places.cpp	if (!access.indexes_region) {	if (false && !access.indexes_region) {	^negative_memory_capabilities$
 capability-empty-receiver-bound	clang/src/formed_places.cpp	if (receiver->leaves.empty() && !reach_pointee(object->access, Capability::Kind::Readable, terms)) {	if (false) {	^negative_memory_capabilities$
 base-list-destroyed-base	clang/src/declarations.cpp	convert_type(base, 0, ReferenceModel::Opaque, refinements, DestructorModel::Scoped);	convert_type(base, 0, ReferenceModel::Opaque, refinements);	^negative_constructor_adversarial$

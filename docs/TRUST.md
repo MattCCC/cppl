@@ -1110,6 +1110,15 @@ The implementation MAY check these through a dedicated capability calculus rathe
 
 **[TCB-CAP-006]** Pointer dereference and subscript checking MUST consume the capability/bounds/lifetime facts required by `SPEC.md`; omission of such a check is a correspondence-TCB defect.
 
+The pointer-region correspondence in `clang/src/formed_places.cpp` also
+covers a subscript on the one object named by `readable(p)` or `writable(p)`
+(VERIFIED-038, VERIFIED-046, VERIFIED-047). The bridge supplies the count one
+and keeps a folded index in the full unsigned domain of its place step.
+This extends the correspondence TCB to this access form. At a reused place
+the bound of the current grant still applies, even after a wider access.
+An inner array keeps its own extent. The null test selects a route and
+supplies no grant of its own. No kernel rule or axiom is added.
+
 **[TCB-CAP-007]** Bounds proofs that are represented as formal arithmetic propositions MUST still be checked by the formal proof machinery; capability tracking MUST NOT silently decide arithmetic facts it is not specified to decide.
 
 **[TCB-CAP-008]** A `trusted law` that admits a memory proposition expands the trusted-assumption closure; it does not change runtime memory or create a runtime validation.

@@ -357,14 +357,59 @@ verified unsigned f(unsigned* a, unsigned n) expects (readable(a, n)) ensures (r
 }
 CPP
 
-# The unsized form names a single object, so it states no extent at all. There
-# is no bound to compare an index against, and an unstated extent is not an
-# unbounded one: the access fails closed rather than treating the absent extent
-# as permission to reach any element.
-# SPEC: VERIFIED-038, VERIFIED-043
-reject an_unsized_capability_does_not_cover_an_element 'the one-object form bounds no element' <<'CPP'
+# The first object is the whole region. A symbolic index still needs
+# both bounds, and a place reached earlier under a wider capability
+# cannot carry that wider bound into a second access.
+# SPEC: VERIFIED-037, VERIFIED-038, VERIFIED-043, VERIFIED-046, VERIFIED-047
+reject one_object_unknown_index "element index' is not proven" <<'CPP'
 verified unsigned f(unsigned* p, unsigned i) expects (readable(p)) ensures (result == result) {
     return p[i];
+}
+CPP
+
+reject one_object_end "element index' is not proven" <<'CPP'
+verified unsigned f(unsigned* p) expects (readable(p)) ensures (result == result) {
+    return p[1];
+}
+CPP
+reject one_object_negative "element index' is not proven" <<'CPP'
+verified unsigned f(unsigned* p, int i) expects (readable(p) && i < 0) ensures (result == result) {
+    return p[i];
+}
+CPP
+reject narrow_region_count "element index' is not proven" <<'CPP'
+verified unsigned f(unsigned* p, unsigned char n) expects (readable(p, n) && n > 0) ensures (result == result) {
+    return p[256];
+}
+CPP
+reject one_object_invalid_write "element index' is not proven" <<'CPP'
+verified void f(unsigned* p) expects (readable(p, 2u) && writable(p)) {
+    p[1] = p[1];
+}
+CPP
+reject one_object_invalid_read "element index' is not proven" <<'CPP'
+verified unsigned f(unsigned* p) expects (writable(p, 2u) && readable(p)) ensures (result == 3u) {
+    p[1] = 3u;
+    return p[1];
+}
+CPP
+reject one_object_missing_read "requires 'readable" <<'CPP'
+verified unsigned f(unsigned* p) expects (writable(p)) ensures (result == 0u) {
+    p[0] = 0u;
+    return p[0];
+}
+CPP
+reject one_object_refined 'not shown to satisfy refinement type' <<'CPP'
+type Positive = int where (self > 0);
+verified void f(Positive* p) expects (writable(p)) {
+    p[0] = 0;
+}
+CPP
+reject one_object_stale_write 'does not satisfy its contract' <<'CPP'
+verified unsigned f(unsigned* p) expects (readable(p) && writable(p)) ensures (result == 12u) {
+    p[0] = 12u;
+    *p = 13u;
+    return p[0];
 }
 CPP
 

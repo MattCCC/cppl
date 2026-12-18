@@ -24,6 +24,10 @@ expect() {
     fi
 }
 
+# shellcheck source=../support/nullable_routes.sh
+source "$(dirname "$0")/../support/nullable_routes.sh"
+nullable_routes accepted > "$run/routes.cpp"
+
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/nullable_capabilities.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
@@ -48,5 +52,30 @@ for standard in c++17 c++20 c++23; do
     fi
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/runtime.cpp" -o "$run/erased"
     "$run/erased"
+
+    # SPEC: VERIFIED-038, VERIFIED-046, VERIFIED-047, ERASE-003.
+    for source in "$FIXTURES/one_object_bounds.cpp" "$run/routes.cpp"; do
+        "$CPPL" "-std=$standard" "$source" -o "$run/checked" \
+            --cppl-trust-report "--cppl-emit-projection=$run/objects.cpp" > "$run/report"
+        if [[ $source == "$run/routes.cpp" ]]; then
+            expect '^Function contracts proven: +64$'
+            count=64
+        else
+            expect '^Function contracts proven: +9$'
+            count=8
+        fi
+        expect '^Unresolved obligations: +0$'
+        expect '^Trusted solvers: +0$'
+        expect '^Trusted external axioms: +0$'
+        test "$(grep -c 'element index within extent' "$run/report")" -eq "$count"
+        "$run/checked"
+        grep -Fq 'p[0]' "$run/objects.cpp"
+        if grep -Eq '\b(verified|ensures|expects|readable|writable|assert|abort|__builtin_trap)\b' "$run/objects.cpp"; then
+            echo "a proof or a runtime check survived erasure of $source" >&2
+            exit 1
+        fi
+        "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/objects.cpp" -o "$run/objects"
+        "$run/objects"
+    done
 done
 echo 'capabilities of a pointer that may be null verified, with the runtime program unchanged'
