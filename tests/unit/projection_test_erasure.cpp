@@ -154,6 +154,72 @@ CPPL_TEST(the_projector_erases_every_kind_of_proof_only_span) {
     CPPL_CHECK(!engine.has_errors());
 }
 
+// SPEC: ERASE-003, ERASE-005, ERASE-016, CXX-001.
+// Give the validator matching bad metadata and runtime bytes. A comparison
+// against the projected bytes alone would accept every one of these changes.
+CPPL_TEST(proof_boundaries_are_checked_against_the_lexed_program) {
+    const std::string source = "static verified unsigned f(unsigned n) ensures ((result == n)) {\n"
+                               "  ghost unsigned old_n = n; unsigned i = 0u;\n"
+                               "  while (i < n) invariant (i <= n) decreases (n-i) { ++i; }\n"
+                               "  if (i > n) contradiction bound(i); return i;\n"
+                               "}\n"
+                               "static pure unsigned id(unsigned x) { return x; }\n"
+                               "static unsafe unsigned raw() { unsafe { return 1u; } }\n"
+                               "trusted law bound(unsigned i) proves (i == i); int kept;\n"
+                               "proof reflexive(int x) proves (x == x) { refl; } int kept_too;\n"
+                               "law inline_body(unsigned n) proves (n == n) { refl; }\n";
+    cppl::diagnostics::Engine engine;
+    const auto stream = cppl::frontend::lex(source, "boundaries.cpp");
+    const auto syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+    const auto projection = cppl::frontend::project(stream, syntax, {});
+    CPPL_CHECK(cppl::erasure::erase(stream, syntax, projection, engine).report.preserved());
+    CPPL_CHECK(!engine.has_errors());
+
+    const auto reject = [&](auto change) {
+        ErasedUnit unit{stream, syntax, projection};
+        change(unit.syntax);
+        unit.projection.runtime = source;
+        for (const auto& span : cppl::erasure::proof_only_spans(unit.syntax)) {
+            for (std::size_t i = span.offset; i < span.end(); ++i)
+                if (unit.projection.runtime[i] != '\n')
+                    unit.projection.runtime[i] = ' ';
+        }
+        refused(unit, unit.projection.runtime);
+    };
+    const auto swallow_static = [](cppl::source::ByteSpan& keyword) {
+        keyword.offset -= 7;
+        keyword.length += 7;
+    };
+    reject([&](auto& bad) { swallow_static(bad.verified_functions.at(0).keyword); });
+    reject([&](auto& bad) { swallow_static(bad.pure_markers.at(0).keyword); });
+    reject([&](auto& bad) { swallow_static(bad.unsafe_functions.at(0).keyword); });
+    reject([](auto& bad) { bad.unsafe_blocks.at(0).keyword.length += 2; });
+    reject([](auto& bad) { --bad.pure_markers.at(0).keyword.length; });
+    reject([](auto& bad) { bad.verified_functions.at(0).keyword.offset += sizeof("verified"); });
+    reject([&](auto& bad) { bad.verified_functions.at(0).parameters.length = source.size(); });
+    reject([&](auto& bad) { bad.verified_functions.at(0).trailing_return = {source.size(), 1}; });
+    reject([](auto& bad) { ++bad.verified_functions.at(0).clause_region.length; });
+    reject([](auto& bad) { --bad.verified_functions.at(0).clauses.at(0).expression.length; });
+    reject([](auto& bad) { bad.verified_functions.at(0).clauses.at(0).kind = cppl::frontend::ClauseKind::Expects; });
+    reject([](auto& bad) { ++bad.loops.at(0).clause_region.length; });
+    reject([](auto& bad) { --bad.loops.at(0).invariants.at(0).expression.length; });
+    reject([](auto& bad) { --bad.loops.at(0).decreases->expression.length; });
+    reject([](auto& bad) { bad.ghost_declarations.at(0).erased.length += sizeof(" unsigned i = 0u;") - 1; });
+    reject([](auto& bad) { ++bad.path_contradictions.at(0).erased.length; });
+    reject([](auto& bad) { bad.laws.at(0).range.span.length += sizeof(" int kept;") - 1; });
+    reject([](auto& bad) { bad.laws.at(0).trusted = false; });
+    reject([](auto& bad) { --bad.laws.at(0).parameters.length; });
+    reject([](auto& bad) { --bad.laws.at(0).clauses.at(0).expression.length; });
+    reject([](auto& bad) { --bad.proofs.at(0).proposition.length; });
+    reject([](auto& bad) { ++bad.proofs.at(0).range.span.length; });
+    reject([](auto& bad) {
+        auto& proof = bad.proofs.at(0);
+        proof.body.length += sizeof(" int kept_too;") - 1;
+        proof.range.span.length += sizeof(" int kept_too;") - 1;
+    });
+}
+
 // Erasure checks that each proof-only span is gone, not only that whatever
 // changed lies inside one. A span the projector left in place would otherwise
 // reach Clang as runtime code.

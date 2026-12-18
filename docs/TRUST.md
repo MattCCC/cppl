@@ -2024,7 +2024,22 @@ Such validation can reduce the trusted erasure implementation only to the extent
 
 This implementation's validator (`compiler/erasure/`) checks the runtime text against the analysed text byte by byte. Outside the recognized proof-only spans and runtime-bearing declarations nothing may differ; inside a proof-only span every byte must be blank except a newline and the bytes of a preprocessor directive line, which must be exactly as written (`TCB-ERASE-011`), so no proof-only text is left behind and no directive is lost; each refinement must be exactly the canonical alias recomputed from its declaration, directives included, and what follows it on its line must keep its column (`TCB-ERASE-012`); and the line count must be unchanged. The driver writes the program Clang compiles only after this check passes, and from the text it checked. A failed check is an internal error (`TCB-ERASE-006`).
 
-What the validator does not establish is that the recognized spans are the right ones. It takes each span from the recognizer, so a span that also covered runtime text, such as a `static` beside a `verified` specifier, would be blanked with the validator's approval. The recognizer therefore stays in the correspondence TCB (`TCB-SOURCE-002`). Its spans are checked from outside by tests rather than by the validator: fixtures erased by hand as `SPEC.md` Annex M prescribes must compile to the same assembly as their C++L originals, in every supported standard, and an ordinary C++ client compiled without C++L must link against and call a library written with refinements and contracts. Those tests are evidence about the constructs they exercise; they do not remove the recognizer from the TCB.
+The unit validator checks lexical boundaries against the original token stream
+before it accepts deletion. Each `verified`, `pure` and `unsafe` marker must be
+exactly its token. Law and proof headers must account for their parameters and
+clauses. The first matching delimiter ends each clause and proof body. The last
+clause of a contract or loop must stop before the next token, and the first
+outer semicolon ends a ghost declaration or a standalone path claim. These
+checks catch a span widened over `static` even when the projector and the
+recognizer agree on the wrong bytes (`unit_projection_test`).
+
+The lexer and the recognizer remain in the correspondence TCB (`TCB-SOURCE-002`).
+The check assumes the lexer identified the tokens correctly and the recognizer
+identified all constructs and assigned the right role to each. Tests also compare
+the output with hand erasures, including assembly in each supported standard
+and a client compiled by Clang linked against a library with dependent signatures
+(`e2e_erasure_equivalence`, `e2e_abi_equivalence`). The check adds no kernel
+rule, axiom or trusted premise.
 
 ---
 
