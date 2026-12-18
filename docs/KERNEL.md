@@ -2085,6 +2085,41 @@ entry and separate reruns of each guard on the original arguments.
 When an edit fails, the projection stops at that edit and retains
 the completed prefix.
 
+`matching_views` in `NativeKernelFrameBufferViews.v` compares the
+captured conversion to `std::span` with conversion of the checker
+vector. For each index in the live prefix, a subscript returns the
+same place as iteration on that heap. Both loads yield the same
+element. The length excludes spare slots. A generation change in the
+checker or retirement of the source array invalidates the old range.
+
+`published_facts` in `NativeKernelFactPublication.v` applies when the
+published evidence starts with a linear arithmetic node or reaches one
+through matching universal introductions. The proof recovers the
+context, the checked evidence of every fact and the element bounds.
+On fresh heaps, `gather_facts` executes the reservation and the range
+loop's copies of `fact.proposition`. The operand of each push is a
+member of the original evidence object. The first failing operation
+matches under one allocator schedule, including failure of a nested
+copy after a successful reservation. The destructor preserves the
+evidence object on both exits.
+
+On success, `live_consumers` passes each view to the captured
+`arithmetic_system` and, on successful translation, uses the original
+certificate in `refutes`. A successful refutation implies the model's
+linear judgment on the same facts. An unallocated empty buffer converts
+to a null span. Both passes over it visit zero elements. The proof of
+`arithmetic_system_ranges` handles this case separately and retains
+`arithmetic_system_holds` for the vector-backed interface.
+
+`published_exits` additionally runs the captured destructor and
+removes the automatic object's cell. `exact_layout` accounts for
+the entire source heap during collection. The initial reservation
+creates at most one backing array, and subsequent pushes fit in
+that space. On normal return, rejection or unwinding, the final
+heap contains exactly the original proof cell. `pair_scope_unwind`
+checks this result when a nested argument vector needs storage
+during the second copy.
+
 The projections allow time to advance between edits. They do not
 reconstruct the intervening control flow of the whole heap interpreter.
 The first exception in a projection still needs to be related to the
