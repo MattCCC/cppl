@@ -20,6 +20,8 @@ if(CPPL_BUILD_COQ_REPLAY)
     # The model test revalidates the same content keys after the build.
     set(CPPL_REPLAY_MODEL_DIR "${CMAKE_CURRENT_BINARY_DIR}/extracted/model" PARENT_SCOPE)
     file(GLOB formal_sources CONFIGURE_DEPENDS "${root}/formal/rocq/*.v" "${root}/tests/kernel/*_edges.tsv")
+    list(APPEND formal_sources "${root}/tools/formal/audit/KernelEntry.v"
+                               "${root}/tools/formal/audit/NativeObligations.v")
     set(CPPL_REPLAY_CHECKER "${CMAKE_BINARY_DIR}/bin/cppl-coq-checker${CMAKE_EXECUTABLE_SUFFIX}"
         CACHE INTERNAL "Path to independently extracted reference checker" FORCE)
     add_custom_command(OUTPUT "${CPPL_REPLAY_CHECKER}"
@@ -47,7 +49,8 @@ if(CPPL_BUILD_COQ_REPLAY)
                 "${root}/tools/formal/test-refinement-transport.sh" "${root}/tools/formal/ExtractRefinement.v"
                 "${root}/tools/formal/refinement_driver.ml"
         VERBATIM USES_TERMINAL)
-    add_custom_target(cppl-refinement-checker-build DEPENDS "${CPPL_REFINEMENT_CHECKER}")
+    # The full CI build invokes the default target before running CTest.
+    add_custom_target(cppl-refinement-checker-build ALL DEPENDS "${CPPL_REFINEMENT_CHECKER}")
 else()
     # Keep header ownership and explicit builds, without work in normal builds.
     set_target_properties(cppl_replay_wire cppl-coq-replay PROPERTIES EXCLUDE_FROM_ALL TRUE)
