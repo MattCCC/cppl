@@ -2826,15 +2826,17 @@ that term, and the bound is proved the same way an array's is. The capability
 and the bound stay on their separate channels: the capability permits reaching
 the region, and the arithmetic decides which element was named.
 
-The one-object form of a pointer states no extent at all, so it bounds no element and a
-subscript under it fails closed. An unstated extent is not an unbounded one. The form
-of a span without a count covers the span's own elements, none for an empty one.
+A pointer capability without a count covers one object. A subscript on
+that pointer owes `0 <= index < 1`, including for a member call or a write
+following a read under a wider bound. A span without a count covers the
+span's own elements, none for an empty one.
 An index and an extent of different integer types, and a held and a required count,
 are compared as exact integers, nonnegative and below (`SPEC.md` VERIFIED-047), so no
 conversion changes a bound. A container subscript still states its bound on the index
 converted to the size type (`SPEC.md` STDMODEL-012). A count stated in a contract owes
 that it is defined, of its type and nonnegative on entry, whether the body uses it or not.
-The comparison across types and the obligation of the count are `PROTOTYPE`.
+`e2e_nullable_capabilities`, `negative_verified_storage` and `negative_verified_calls`
+exercise mixed widths and refuse indices and required counts that would fit only after truncation.
 
 The obligation is generated wherever the index is a term, and the extent comes
 from the array's resolved type rather than from whichever of its elements an
@@ -3086,7 +3088,7 @@ A theorem about C++ execution is not meaningful if undefined behavior or incorre
 | Signed-overflow reasoning             | `IMPLEMENTED` |
 | Division-by-zero reasoning            | `IMPLEMENTED` |
 | Shift validity                        | `IMPLEMENTED` |
-| Bounds checking                       | `PROTOTYPE`   |
+| Bounds checking                       | `IMPLEMENTED` |
 | Nullability reasoning                 | `PARTIAL`     |
 | Object lifetime model                 | `PARTIAL`     |
 | Reference validity                    | `PARTIAL`     |
@@ -3163,7 +3165,7 @@ never silently verified.
 | Destructor semantics           | `SPECIFIED`   |
 | Standard container models      | `PARTIAL`     |
 | Memory verifier                | `PARTIAL`     |
-| Capabilities under a null test | `PROTOTYPE`   |
+| Capabilities under a null test | `IMPLEMENTED` |
 | Bit-fields                     | `PARTIAL`     |
 | Resource calculus (RFC 0031)   | `PROTOTYPE`   |
 | Resource intrinsics (RFC 0031) | `SPECIFIED`   |
@@ -3180,9 +3182,9 @@ parameters, bounds at every modeled subscript and the container generations are
 checked; ownership, provenance, destruction and moves beyond a container's are
 not.
 
-Capabilities under a null test are `PROTOTYPE` (RFC 0035; `SPEC.md`
-VERIFIED-046; `TRUST.md` TCB-EFFECT-009; implemented, awaiting exhaustive
-validation; no kernel change). A precondition stating `p == nullptr ||
+Capabilities under a null test are `IMPLEMENTED` (RFC 0035, `SPEC.md`
+VERIFIED-046, `TRUST.md` TCB-EFFECT-009). Tests pair each of 64 combinations
+of operation, precondition and comparison with access on the opposite route. A precondition stating `p == nullptr ||
 writable(p)`, or `p != nullptr -> writable(p)`, or either with `readable`,
 holds the capability of `p` on the routes a comparison of `p` with `nullptr`
 selects where it is not null: an `if` condition, alone, negated, or in a

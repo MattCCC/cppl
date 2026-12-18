@@ -52,6 +52,18 @@ Expr count_of(std::uint64_t extent, const Expr& index) {
     return count;
 }
 
+// PlaceStep holds a constant index as uint32_t. Use that exact domain
+// for the index even when the contract's count is narrower (VERIFIED-047).
+Expr region_constant(std::uint32_t value, CXCursor object) {
+    Expr result;
+    result.type.kind = TypeKind::Int;
+    result.type.is_signed = false;
+    result.type.width = 32;
+    result.location = bridge::presumed_location(clang_getCursorLocation(object));
+    result.node = IntLiteral{value};
+    return result;
+}
+
 // The type of an element of `array`, a built-in array or a `std::array`, as its
 // type is written, so a refinement the element type names is kept (SPEC.md
 // 17.3). An invalid type where `array` is neither.
@@ -123,30 +135,23 @@ bool runs_along(const Local& candidate, CXCursor declaration, const std::vector<
 // hypothesis, while `index < extent` is a proposition about values that
 // the kernel proves (RFC 0014 §10, §17 step 7, SPEC.md VERIFIED-038).
 //
-// Only the sized form states an extent. `readable(p)` describes one
-// object, so it reaches no element beyond the first and there is no
-// bound to compare against; the access fails closed rather than
-// treating an unstated extent as an unbounded one (VERIFIED-043).
-//
+// A one-object capability abbreviates a count of one. This produces the
+// same index obligation as the sized form, including for a guarded
+// capability after the null test (VERIFIED-038, VERIFIED-046).
 // A subscript on the pointer owes `index < n` against the extent the
 // contract stated, whether the index is a term or a constant: nothing about
 // a literal makes it within the extent. Each further subscript selects an
 // element of an array inside the object, whose extent is its type's.
 std::optional<BodyLowering::PointeeBounds> BodyLowering::pointee_bounds(const ResolvedAccess& access,
                                                                         const StatedCapability& stated,
-                                                                        Capability::Kind required,
                                                                         const std::vector<Expr>& terms) {
     const std::string spelled = take(clang_getCursorSpelling(access.declaration));
     if (access.library_array && !access.symbolic_indices.empty()) {
         return reject("an element of a std::array that a pointer designates, selected at a term, is not modeled; "
                       "reach it through a member function of the object, or at a constant index");
     }
-    if (access.indexes_region && stated.extent.empty()) {
-        return reject("subscripting '" + spelled + "' requires '" +
-                      (required == Capability::Kind::Writable ? "writable(" : "readable(") + spelled +
-                      ", n)' to state the extent its index must lie within; the one-object form bounds no "
-                      "element");
-    }
+    if (access.indexes_region && (access.path.empty() || !is_element(access.path.front())))
+        return reject("the subscript through '" + spelled + "' has no region index to bound");
     // `p[i]` of several arrays and `(*p)[i]` of one would be one path.
     if (access.indexes_region &&
         element_type(clang_getPointeeType(clang_getCursorType(access.declaration))).kind != CXType_Invalid) {
@@ -164,16 +169,8 @@ std::optional<BodyLowering::PointeeBounds> BodyLowering::pointee_bounds(const Re
             return reject("this subscript has no index expression to bound");
         }
         if (step == 0 && access.indexes_region) {
-            if (at_term) {
-                bounds.indices.push_back(terms[term++]);
-            } else {
-                Expr index;
-                index.type = stated.extent.front().type;
-                index.location = stated.extent.front().location;
-                index.node = IntLiteral{static_cast<std::int64_t>(taken.index)};
-                bounds.indices.push_back(std::move(index));
-            }
-            bounds.extents.push_back(stated.extent.front());
+            bounds.indices.push_back(at_term ? terms[term++] : region_constant(taken.index, access.object));
+            bounds.extents.push_back(stated.extent.empty() ? region_constant(1, access.object) : stated.extent.front());
             continue;
         }
         const std::optional<std::uint64_t> extent = access.extents[step];
@@ -202,7 +199,7 @@ std::optional<BodyLowering::PointeeBounds> BodyLowering::reach_pointee(const Res
     if (stated == nullptr) {
         return reject(capability_refusal(take(clang_getCursorSpelling(access.declaration)), required));
     }
-    std::optional<PointeeBounds> bounds = pointee_bounds(access, *stated, required, terms);
+    std::optional<PointeeBounds> bounds = pointee_bounds(access, *stated, terms);
     if (!bounds) {
         return std::nullopt;
     }
@@ -279,7 +276,7 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
         rejection = capability_refusal(spelled, required);
         return std::nullopt;
     }
-    std::optional<PointeeBounds> bounds = pointee_bounds(*access, *stated, required, terms);
+    std::optional<PointeeBounds> bounds = pointee_bounds(*access, *stated, terms);
     if (!bounds) {
         return std::nullopt;
     }
@@ -297,8 +294,8 @@ std::optional<std::size_t> BodyLowering::resolve_storage(CXCursor cursor, Locals
         const std::vector<Expr>& owed = state[*existing].extent;
         if (!region) {
             owe_extent(*stated);
-        } else if (owed.empty() || !same_term(owed.front(), stated->extent.front())) {
-            owe_extent(*stated, std::move(bounds->indices.front()));
+        } else if (owed.empty() || !same_term(owed.front(), bounds->extents.front())) {
+            owe_bound(std::move(bounds->indices.front()), std::move(bounds->extents.front()));
         }
         return existing;
     }

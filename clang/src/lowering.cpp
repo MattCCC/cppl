@@ -114,17 +114,15 @@ Expr BodyLowering::bind_formed_derefs(Expr body, CXCursor at) {
     return body;
 }
 
-void BodyLowering::owe_extent(const StatedCapability& stated, std::optional<Expr> index) {
+void BodyLowering::owe_extent(const StatedCapability& stated) {
     if (stated.extent.empty()) {
         return;
     }
-    if (!index) {
-        index.emplace();
-        index->type = stated.extent.front().type;
-        index->location = stated.extent.front().location;
-        index->node = IntLiteral{0};
-    }
-    owe_bound(std::move(*index), stated.extent.front());
+    Expr index;
+    index.type = stated.extent.front().type;
+    index.location = stated.extent.front().location;
+    index.node = IntLiteral{0};
+    owe_bound(std::move(index), stated.extent.front());
 }
 
 void BodyLowering::owe_bound(Expr index, Expr extent) {
