@@ -486,7 +486,13 @@ its temporary token without modifying the old slots, cells or layout.
 operations on a represented buffer. Reservation and push use the actual
 capacity and allocation decisions at the relevant requests, including a
 copy after a successful reservation. A failed operation preserves both
-stores. The step proofs require arguments that leave the buffer intact.
+stores. Moves require arguments that leave the buffer intact.
+`indexed_copy_step` also handles a copy from the receiver's own storage.
+It requires a live in-range element that can be copied, a represented
+buffer and unique heap addresses. The source reference survives a push
+that fits. The checker conservatively invalidates its reference on every
+successful push. The proof covers using that reference as the argument
+to the push and does not justify using it after the push.
 `reserve_history` derives a single checker schedule for successive
 reservations of one buffer from the source run, including the first
 failure. The checker still needs these alias conditions at each call,

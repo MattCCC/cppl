@@ -228,11 +228,11 @@ Proof.
 Qed.
 
 (* operator[] gives the element, or throws InvalidFrameAccess past the end. *)
-Theorem frame_index_spec : forall refuse t width M n a data xs cap i,
+Theorem frame_index_counted : forall refuse t width M n a data xs cap i,
   sizeof_ok width -> holds t width M a data xs cap -> below n M -> word i ->
   wp (frame_run refuse t width fb_index [RLoc (at_cell a); RVal (VSize i)])
-     (fun s r => memory s = M /\ exists b, data = Some b /\ i < List.length xs /\ r = RLoc (slot b i))
-     (fun s e => memory s = M /\ e = OtherException /\ List.length xs <= i) (State M n).
+     (fun s r => s = State M (S n) /\ exists b, data = Some b /\ i < List.length xs /\ r = RLoc (slot b i))
+     (fun s e => s = State M (S n) /\ e = OtherException /\ List.length xs <= i) (State M n).
 Proof.
   intros refuse t width M n a data xs cap i W H B Wi.
   destruct (holds_word _ _ _ _ _ _ _ W H) as [W1 [W2 [W3 W4]]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
@@ -251,6 +251,17 @@ Proof.
     replace (Z.to_nat (Z.of_nat 0 + Z.of_nat i)) with i by lia.
     go. eapply wp_pointed_slot; [look; reflexivity | lia |]. go.
     cbn. split; [reflexivity|]. split; [reflexivity|]. exists b. repeat split; lia.
+Qed.
+
+Theorem frame_index_spec : forall refuse t width M n a data xs cap i,
+  sizeof_ok width -> holds t width M a data xs cap -> below n M -> word i ->
+  wp (frame_run refuse t width fb_index [RLoc (at_cell a); RVal (VSize i)])
+     (fun s r => memory s = M /\ exists b, data = Some b /\ i < List.length xs /\ r = RLoc (slot b i))
+     (fun s e => memory s = M /\ e = OtherException /\ List.length xs <= i) (State M n).
+Proof.
+  intros refuse t width M n a data xs cap i W H B Wi.
+  eapply wp_mono; [exact (frame_index_counted refuse t width M n a data xs cap i W H B Wi)| |].
+  all: intros s r [-> P]; split; [reflexivity|exact P].
 Qed.
 
 Lemma snoc_cases : forall A (l : list A), l = [] \/ exists l' x, l = l' ++ [x].

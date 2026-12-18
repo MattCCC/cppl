@@ -14,6 +14,7 @@ Print Assumptions NativeKernelFrameBuffer.frame_data_spec.
 Print Assumptions NativeKernelFrameBuffer.frame_destructor_spec.
 Print Assumptions NativeKernelFrameBuffer.frame_empty_holds.
 Print Assumptions NativeKernelFrameBuffer.frame_fresh.
+Print Assumptions NativeKernelFrameBuffer.frame_index_counted.
 Print Assumptions NativeKernelFrameBuffer.frame_index_spec.
 Print Assumptions NativeKernelFrameBuffer.frame_max_size_spec.
 Print Assumptions NativeKernelFrameBuffer.frame_pop_back_spec.
@@ -124,3 +125,12 @@ Print Assumptions NativeKernelFrameBufferHistory.replay_covers.
 Print Assumptions NativeKernelFrameBufferHistory.reserve_from_empty.
 Print Assumptions NativeKernelFrameBufferHistory.reserve_history.
 Print Assumptions NativeKernelFrameBufferHistory.scheduled_request.
+
+From CppL Require NativeKernelFrameBufferAlias.
+Print Assumptions NativeKernelFrameBufferAlias.vector_index.
+Print Assumptions NativeKernelFrameBufferAlias.stale_element.
+Print Assumptions NativeKernelFrameBufferAlias.grown_retires.
+Print Assumptions NativeKernelFrameBufferAlias.pushed_slots.
+Print Assumptions NativeKernelFrameBufferAlias.indexed_copy_step.
+Print Assumptions NativeKernelFrameBufferAlias.singleton_copy.
+Print Assumptions NativeKernelFrameBufferAlias.indexed_copy_pop.
