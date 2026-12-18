@@ -4,21 +4,18 @@
 // specialization written out is a class of its own, whatever its template
 // declares.
 
-template <class T>
-struct Cell {
+template <class T> struct Cell {
     T value;
     T spare;
 };
 template struct Cell<unsigned>;
 
-template <class T>
-struct Started {
+template <class T> struct Started {
     T value;
     Started() : value(7) {}
 };
 
-template <>
-struct Started<unsigned> {
+template <> struct Started<unsigned> {
     unsigned value;
 };
 

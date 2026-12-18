@@ -26,7 +26,7 @@ struct Order {
 };
 
 class Basket {
-public:
+  public:
     Line lines[2];
 
     // A member array named by a reference, ranged over in a member function.

@@ -100,9 +100,9 @@ verified bool converse(double x, double y)
 
 int main() {
     return known_number(-0.0) == 0.0 && ordered_left(1, 2) == 1 && ordered_right(2, 2) == 2 &&
-                   equal_operand(-0.0f, 0.0f) == 0 && swapped(0.0, -0.0) && different(2, 3) &&
-                   chained(4, 4, 4) == 4 && lower(1, 2) == 2 && clamp_both(8, 1, 3) == 3 &&
-                   clamp_both(2, 1, 3) == 2 && guarded(4, 2) == 4 && disjunctive(0, 3) == 3 && converse(2, 1)
+                   equal_operand(-0.0f, 0.0f) == 0 && swapped(0.0, -0.0) && different(2, 3) && chained(4, 4, 4) == 4 &&
+                   lower(1, 2) == 2 && clamp_both(8, 1, 3) == 3 && clamp_both(2, 1, 3) == 2 && guarded(4, 2) == 4 &&
+                   disjunctive(0, 3) == 3 && converse(2, 1)
                ? 0
                : 1;
 }

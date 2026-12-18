@@ -61,7 +61,7 @@ verified unsigned row_element(unsigned i, unsigned j, unsigned v)
     ensures (result == v)
 {
     unsigned table[2][3] = {{1u, 2u, 3u}, {4u, 5u, 6u}};
-    unsigned(&line)[3] = table[i];
+    unsigned (&line)[3] = table[i];
     line[j] = v;
     return line[j];
 }

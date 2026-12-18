@@ -27,8 +27,7 @@ static verified unsigned clamped(auto at)
     return at < Limit ? at : Limit - 1u;
 }
 
-template <typename T>
-struct Tally {
+template <typename T> struct Tally {
     T count;
 
     verified bool holds(auto expected) const

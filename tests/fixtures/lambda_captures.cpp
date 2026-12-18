@@ -167,7 +167,8 @@ struct Meter {
     // A member function called in the body is called on the copy.
     // SPEC: CONSTRUCT-078, EXPR-029, CLASS-008
     verified int called_on_copy(int v)
-        expects (total >= 0 && total < 100 && step >= 0 && step < 100 && v >= 0 && v < 100)
+        expects (total >= 0 && total < 100 && step >= 0 && step < 100 && v >= 0 &&
+                                               v < 100)
         ensures (result == old(total) + old(step) && total == v)
     {
         auto held = [*this]() {

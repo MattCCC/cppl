@@ -174,7 +174,7 @@ verified unsigned array_member(unsigned i, unsigned v)
     ensures (result == v)
 {
     Outer outer{{1u, 2u}, {3u, 4u}, {5u, 6u, 7u}};
-    unsigned(&items)[3] = outer.items;
+    unsigned (&items)[3] = outer.items;
     items[i] = v;
     return outer.items[i];
 }
@@ -315,8 +315,7 @@ struct Twice {
     unsigned b;
 
     verified Twice(unsigned v)
-        ensures (a == v && b == v) : a(v)
-    {
+        ensures (a == v && b == v) : a(v) {
         unsigned& other = b;
         other = v;
     }

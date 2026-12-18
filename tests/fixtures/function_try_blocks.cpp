@@ -22,16 +22,12 @@ verified unsigned throwing(unsigned value)
 }
 
 verified unsigned bounded(unsigned value)
-    ensures (result <= 8u)
-try {
-    return throwing(value);
-} catch (int) {
+    ensures (result <= 8u) try { return throwing(value); } catch (int) {
     return 8u;
 }
 
 verified void settled(unsigned value, unsigned& total) noexcept
-    ensures (total == 0u || total == value)
-try {
+    ensures (total == 0u || total == value) try {
     total = value;
     total = throwing(value);
 } catch (...) {
@@ -39,8 +35,7 @@ try {
 }
 
 verified auto selected(unsigned value) -> unsigned
-    ensures (result == value || result == 7u)
-try {
+    ensures (result == value || result == 7u) try {
     if (value > 8u) {
         throw value;
     }
@@ -54,8 +49,7 @@ try {
 
 template <typename T>
 verified T echoed(T value)
-    ensures (result == value)
-try {
+    ensures (result == value) try {
     if (value > 8u) {
         throw value;
     }
@@ -68,18 +62,12 @@ struct Meter {
     unsigned reading;
 
     verified unsigned read() const
-        ensures (result == reading || result == 0u)
-    try {
-        return throwing(reading);
-    } catch (...) {
+        ensures (result == reading || result == 0u) try { return throwing(reading); } catch (...) {
         return 0u;
     }
 
     verified static unsigned clamp(unsigned value)
-        ensures (result <= 8u)
-    try {
-        return throwing(value);
-    } catch (int) {
+        ensures (result <= 8u) try { return throwing(value); } catch (int) {
         return 8u;
     } catch (...) {
         return 0u;
@@ -87,8 +75,7 @@ struct Meter {
 };
 
 verified unsigned released(Lock lock, unsigned value)
-    ensures (result <= 8u)
-try {
+    ensures (result <= 8u) try {
     lock.held = 1u;
     const unsigned got = throwing(value);
     lock.held = 0u;

@@ -41,7 +41,8 @@ struct Gauge {
 
     verified explicit Gauge(double value)
         expects (value >= 0.0 && value <= 100.0)
-        ensures (level <= 100.0 && scale == 0.5f && spare == 0.0) : level(value), spare{} {}
+        ensures (level <= 100.0 && scale == 0.5f && spare == 0.0) : level(value),
+          spare{} {}
 };
 
 verified bool constructed()
@@ -244,8 +245,8 @@ verified bool differing(double a, double b)
 #endif
 
 int main() {
-    std::printf("%.2f %d %.2f %.2f %d %.2f\n", omitted(), constructed(), constants(), kept_constant(),
-                remembered(0.5), assigned_later());
+    std::printf("%.2f %d %.2f %.2f %d %.2f\n", omitted(), constructed(), constants(), kept_constant(), remembered(0.5),
+                assigned_later());
     std::printf("%d %d %d %d\n", nonzero(0.5), nonzero(-0.0), classified(2.0f), classified(0.0f));
     std::printf("%.2f %d %.2f %.2f\n", static_cast<double>(promoted()), scaled(),
                 static_cast<double>(stepped_by_integer()), braced());

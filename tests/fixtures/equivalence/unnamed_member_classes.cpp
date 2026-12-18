@@ -14,11 +14,15 @@ struct Interval {
 };
 
 struct Mark {
-	union {
+    union {
         int held;
         unsigned raw;
     };
-    struct {   struct { int inner; } nested;   } outer[2];
+    struct {
+        struct {
+            int inner;
+        } nested;
+    } outer[2];
     int count;
 };
 

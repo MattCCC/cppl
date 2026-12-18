@@ -29,8 +29,7 @@ struct Grid {
     static const int cap = kRows * 2;
 };
 
-template <int N>
-struct Ring {
+template <int N> struct Ring {
     static const int size = N * 2;
 };
 

@@ -346,6 +346,7 @@ int main() {
                 gauge_flow(), refined_after_call(), chained(), member_on_value());
     std::printf("%u %u %u %u %u %u %u\n", assigned(five), assigned_from_call(), self_assigned(), bump(five).limit,
                 holder.config().limit, holder.copy().uses, holder.limit_of());
-    std::printf("%u %u %u\n", chosen(five, outer.inner, true), chosen(five, outer.inner, false), chosen_assigned(five, 0u));
+    std::printf("%u %u %u\n", chosen(five, outer.inner, true), chosen(five, outer.inner, false),
+                chosen_assigned(five, 0u));
     return 0;
 }
