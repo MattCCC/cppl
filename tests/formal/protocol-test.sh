@@ -45,7 +45,7 @@ check() {
 stage_wire() {
     local wire='(ReplayDocument x x (L) (L' i
     for ((i=0; i<$1; ++i)); do
-        wire+=" (ReplayObligation x$(printf '%02x' "$i") (L) PFalse None)"
+        wire+=" (ReplayObligation x$(printf '%02x' "$i") (L) PFalse (Assumption x74))"
     done
     set_mock emitter "$wire))"$'\n' 0
 }

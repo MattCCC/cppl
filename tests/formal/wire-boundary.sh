@@ -17,7 +17,7 @@ count=0
 check() {
     local value=$1 expected_status=$2 expected=$3 status=0
     printf '%s\n' "$value" > "$work/case.wire"
-    "$checker" --test-cases "$work/case.wire" > "$work/case.actual" 2> "$work/case.err" || status=$?
+    "$checker" "${4:---test-cases}" "$work/case.wire" > "$work/case.actual" 2> "$work/case.err" || status=$?
     printf '%s' "$expected" > "$work/case.expected"
     if [[ $status != "$expected_status" ]] || ! cmp -s "$work/case.expected" "$work/case.actual"; then
         echo "wire case $count expected $expected_status, got $status: $value" >&2
@@ -27,6 +27,10 @@ check() {
 }
 check "$empty" 0 $'COMPLETE 0\n'
 check "$proof" 0 $'PROVEN 0\nCOMPLETE 1\n'
+trusted="(ReplayDocument $k $c (L) (L (ReplayObligation x61 (L) PFalse (Assumption x62))))"
+check "$trusted" 0 $'TRUSTED 0 "a"\nCOMPLETE 1\n'
+check "(ReplayInventoryDocument $trusted $trusted)" 0 $'TRUSTED 0 "a"\nCOMPLETE 1\n' --inventory
+check "(ReplayInventoryDocument $trusted ${trusted/Assumption x62/Assumption x63})" 1 $'REFUSED\n' --inventory
 check "$refused" 1 $'REFUSED\n'
 check "(Batch (L $proof $refused $empty))" 1 $'PROVEN 0\nCOMPLETE 1\nREFUSED\nCOMPLETE 0\n'
 # Only the explicitly selected test interface accepts batches or model probes.
@@ -42,6 +46,7 @@ for bad in '' '()' '(Batch (L))' '(Batch (L (Batch (L))))' '(Unknown)' ')' '(' \
     "(ReplayDocument x0 $c (L) (L))" "(ReplayDocument xgg $c (L) (L))" \
     "(ReplayDocument xFF $c (L) (L))" "(ReplayDocument $k $c (L) (L (ReplayObligation x (L) $truep (Some Unknown))))" \
     "(ReplayDocument $k $c (L) (L (ReplayObligation x (L) $truep (Some (ERefl)))))" \
+    "(ReplayDocument $k $c (L) (L (ReplayObligation x61 (L) $truep None)))" \
     "(ReplayDocument $k $c (L) (L (ReplayObligation x (L) $truep (Some (EHyp -1)))))" \
     '(CertificateCase -1 (L) (L) (FarkasSum (L)))' '(CertificateCase 01 (L) (L) (FarkasSum (L)))' \
     '(CertificateCase -0 (L) (L) (FarkasSum (L)))' '(CertificateCase +1 (L) (L) (FarkasSum (L)))' \

@@ -134,7 +134,7 @@ Definition choose_authority fuel written records goal strategy : option authorit
   end.
 Definition reconstruct_one fuel goals written records goal result accepted : option (replay_obligation * replay_obligation) :=
   match goal,result with
-  | DRecord "OObligation" [id;_;_;_;_;DBool trusted;claim;_;_;_;_;_;_;_],
+  | DRecord "OObligation" [id;_;subject;_;_;DBool trusted;claim;_;_;_;_;_;_;_],
     DRecord "OResult" [observed;DRecord "OVerdict" [status;_;DList result_ps];strategy;_] =>
     if eqd fuel goal observed && nonempty_id id then
       a <- choose_authority fuel written records goal strategy ;;
@@ -144,13 +144,15 @@ Definition reconstruct_one fuel goals written records goal result accepted : opt
         ps <- decode_list (decode_premise fuel) (auth_premises a) ;;
         match trusted,status,accepted with
         | true,DNat 1%N,DNone => match ps,auth_proof a with
-          | [],None => let o := ReplayObligation name [] proposition None in Some (o,o)
+          | [],None =>
+              label <- bytes subject ;;
+              let o := ReplayObligation name [] proposition (ReplayAssumption label) in Some (o,o)
           | _,_ => None end
         | false,DNat 0%N,DSome proof =>
             if proof_matches fuel a proof then
               e <- decode_evidence fuel proof ;;
-              Some (ReplayObligation name ps proposition (Some ERefl),
-                    ReplayObligation name ps proposition (Some e))
+              Some (ReplayObligation name ps proposition (ReplayProof ERefl),
+                    ReplayObligation name ps proposition (ReplayProof e))
             else None
         | _,_,_ => None end
       else None
@@ -169,8 +171,8 @@ Definition instance_row fuel goals d : option (option (replay_obligation * repla
       if premises_admitted fuel goals ps then
         label <- bytes name ;; proposition <- decode_prop fuel claim ;;
         premises <- decode_list (decode_premise fuel) ps ;; e <- decode_evidence fuel proof ;;
-        Some (Some (ReplayObligation ("proof:" ++ label) premises proposition (Some ERefl),
-                    ReplayObligation ("proof:" ++ label) premises proposition (Some e)))
+        Some (Some (ReplayObligation ("proof:" ++ label) premises proposition (ReplayProof ERefl),
+                    ReplayObligation ("proof:" ++ label) premises proposition (ReplayProof e)))
       else None
   | DRecord "OWrittenProof" [_;_;_;_;DBool _;_;_;_;_] => Some None
   | _ => None end.
@@ -231,7 +233,7 @@ Qed.
 Theorem captured_claim_valid : forall fuel snapshot results expected k c ds os C (M : model C) i name ps P,
   reconstruct fuel snapshot = Some (expected,ReplayDocument k c ds os) ->
   check fuel snapshot = Some results -> replay_execution_prepare k c ds = Some C ->
-  nth_error (inventory_of_document expected) i = Some (InventoryClaim name ps P false) ->
+  nth_error (inventory_of_document expected) i = Some (InventoryClaim name ps P None) ->
   Forall (fun premise => holds (m_carrier C M) (m_interp C M) [] (snd premise)) ps ->
   holds (m_carrier C M) (m_interp C M) [] P.
 Proof.

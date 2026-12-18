@@ -11,9 +11,9 @@ Local Open Scope list_scope.
 Module CompilationPublication.
 Import CompilationScalarConditions CompilationVirScalar.
 Definition claim_eqb (name : string) (P : prop) (c : inventory_claim) :=
-  match c with InventoryClaim id [] Q false => String.eqb name id && prop_eqb P Q | _ => false end.
+  match c with InventoryClaim id [] Q None => String.eqb name id && prop_eqb P Q | _ => false end.
 Lemma claim_eqb_sound : forall name P c,
-  claim_eqb name P c = true -> c = InventoryClaim name [] P false.
+  claim_eqb name P c = true -> c = InventoryClaim name [] P None.
 Proof.
   intros name P [id ps Q trusted] E. destruct ps; destruct trusted; simpl in E; try discriminate.
   apply andb_true_iff in E as [N Q']. apply String.eqb_eq in N. apply prop_eqb_eq in Q'. now subst.
@@ -22,7 +22,7 @@ Definition bind_unconditional_claim expected name P :=
   match CompilationReplay.select (claim_eqb name P) (inventory_of_document expected) with Some _ => true | None => false end.
 Theorem bind_claim_exact : forall expected name P,
   bind_unconditional_claim expected name P = true -> exists i,
-  nth_error (inventory_of_document expected) i = Some (InventoryClaim name [] P false).
+  nth_error (inventory_of_document expected) i = Some (InventoryClaim name [] P None).
 Proof.
   intros expected name P E. unfold bind_unconditional_claim in E.
   destruct (CompilationReplay.select _ _) as [c|] eqn:C; [|discriminate].

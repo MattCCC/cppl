@@ -144,7 +144,7 @@ Local Opaque replay_execution_check.
 Theorem replay_execution_one_valid : forall (C : context) (M : model C) o,
   replay_result_valid (m_carrier C M) (m_interp C M) o (replay_execution_one C o).
 Proof.
-  intros C M [id ps P [e|]]. unfold replay_execution_one, replay_one_with.
+  intros C M [id ps P [e|name]]; unfold replay_execution_one, replay_one_with.
   - destruct (replay_named ps && replay_execution_check C (replay_goal ps P) e) eqn:E.
     + apply andb_true_iff in E as [N K]. destruct ps as [|a rest]; cbn [replay_result_valid].
       * split; [reflexivity|]. eapply replay_execution_check_sound. exact K.
@@ -152,7 +152,9 @@ Proof.
         apply (proj1 (replay_goal_entailment (m_carrier C M) (m_interp C M) (a::rest) P)).
         eapply replay_execution_check_sound. exact K.
     + exact I.
-  - destruct ps; [split; reflexivity|exact I].
+  - destruct ps; [|exact I].
+    destruct (replay_assumption_checked (replay_execution_check C) name P) eqn:A; [|exact I].
+    split; [reflexivity|]. exists name. split; [reflexivity|]. intro E. subst name. discriminate.
 Qed.
 
 Definition replay_execution_run (d : replay_document) : option (list replay_status) :=
@@ -235,29 +237,20 @@ Qed.
 
 Theorem replay_execution_trusted_exact : forall C id ps P e,
   replay_execution_one C (ReplayObligation id ps P e) = ReplayTrusted <->
-  ps = [] /\ e = None.
-Proof.
-  intros C id ps P [e|]; destruct ps as [|p ps].
-  - unfold replay_execution_one, replay_one_with.
-    destruct (replay_named [] && replay_execution_check C (replay_goal [] P) e).
-    all: split; [discriminate|intros [_ H]; discriminate H].
-  - unfold replay_execution_one, replay_one_with.
-    destruct (replay_named (p::ps) && replay_execution_check C (replay_goal (p::ps) P) e).
-    all: split; [discriminate|intros [H _]; discriminate H].
-  - split; [intros _; split; reflexivity|intros _; reflexivity].
-  - split; [discriminate|intros [H _]; discriminate H].
-Qed.
+  ps = [] /\ exists name, e = ReplayAssumption name /\
+    replay_assumption_checked (replay_execution_check C) name P = true.
+Proof. intros. apply replay_one_with_trusted_exact. Qed.
 
 Theorem replay_execution_unnamed_rejected : forall C id ps P e,
   replay_named ps = false ->
-  replay_execution_one C (ReplayObligation id ps P (Some e)) = ReplayRejected.
+  replay_execution_one C (ReplayObligation id ps P (ReplayProof e)) = ReplayRejected.
 Proof.
   intros C id ps P e N. unfold replay_execution_one, replay_one_with.
   now rewrite N.
 Qed.
 
-Theorem replay_execution_missing_proof_relative_rejected : forall C id p ps P,
-  replay_execution_one C (ReplayObligation id (p::ps) P None) = ReplayRejected.
+Theorem replay_execution_missing_proof_relative_rejected : forall C id p ps P name,
+  replay_execution_one C (ReplayObligation id (p::ps) P (ReplayAssumption name)) = ReplayRejected.
 Proof. reflexivity. Qed.
 
 (* The shared configured builder retains exactly the replay fact-count

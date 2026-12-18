@@ -7,11 +7,11 @@ Import ListNotations.
 Local Open Scope list_scope.
 
 Definition proved_claim (claim : inventory_claim) : Prop :=
-  match claim with InventoryClaim _ _ _ trusted => trusted = false end.
+  match claim with InventoryClaim _ _ _ trusted => trusted = None end.
 Definition unconditional_claim (claim : inventory_claim) : Prop :=
-  match claim with InventoryClaim _ ps _ trusted => ps = [] /\ trusted = false end.
+  match claim with InventoryClaim _ ps _ trusted => ps = [] /\ trusted = None end.
 Definition proof_bearing (claim : inventory_claim) : bool :=
-  match claim with InventoryClaim _ _ _ trusted => negb trusted end.
+  match claim with InventoryClaim _ _ _ trusted => match trusted with None => true | Some _ => false end end.
 Definition proof_only_inventory (expected : replay_document) : bool :=
   forallb proof_bearing (inventory_of_document expected).
 Definition replay_proof_only expected actual : option (list replay_status) :=
@@ -25,21 +25,21 @@ Proof.
   - split; [intro H; split; [reflexivity|exact H]|intros [_ H]; exact H].
   - split; [discriminate|intros [H _]; discriminate].
 Qed.
-Theorem proof_only_excludes_trust : forall expected i name ps P,
+Theorem proof_only_excludes_trust : forall expected i name ps P subject,
   proof_only_inventory expected = true ->
-  nth_error (inventory_of_document expected) i = Some (InventoryClaim name ps P true) -> False.
+  nth_error (inventory_of_document expected) i = Some (InventoryClaim name ps P (Some subject)) -> False.
 Proof.
-  intros expected i name ps P Gate At. unfold proof_only_inventory in Gate.
+  intros expected i name ps P subject Gate At. unfold proof_only_inventory in Gate.
   rewrite forallb_forall in Gate.
-  assert (Member : In (InventoryClaim name ps P true) (inventory_of_document expected)) by (eapply nth_error_In; eauto).
-  specialize (Gate (InventoryClaim name ps P true) Member).
+  assert (Member : In (InventoryClaim name ps P (Some subject)) (inventory_of_document expected)) by (eapply nth_error_In; eauto).
+  specialize (Gate (InventoryClaim name ps P (Some subject)) Member).
   discriminate.
 Qed.
 Section Meaning.
 Context (C : context) (M : model C).
 Definition claim_holds (claim : inventory_claim) : Prop :=
   match claim with InventoryClaim _ ps P trusted =>
-    trusted = false /\
+    trusted = None /\
     (Forall (fun premise => holds (m_carrier C M) (m_interp C M) [] (snd premise)) ps ->
      holds (m_carrier C M) (m_interp C M) [] P) end.
 Theorem replay_proof_only_claims : forall expected k c ds os results,
@@ -59,7 +59,7 @@ Qed.
 Theorem replay_unconditional_publication : forall expected k c ds os results i name P,
   replay_execution_prepare k c ds = Some C ->
   replay_bound_inventory expected (ReplayDocument k c ds os) = Some results ->
-  nth_error (inventory_of_document expected) i = Some (InventoryClaim name [] P false) ->
+  nth_error (inventory_of_document expected) i = Some (InventoryClaim name [] P None) ->
   holds (m_carrier C M) (m_interp C M) [] P.
 Proof. intros. eapply replay_bound_inventory_claim_sound; [eassumption|eassumption|eassumption|constructor]. Qed.
 End Meaning.

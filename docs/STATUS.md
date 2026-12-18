@@ -1341,7 +1341,7 @@ Kernel fuzzing                         test         tests/kernel/proof_fuzz_test
 | Formal typing rules             | `SPECIFIED`   |
 | Formal reduction rules          | `SPECIFIED`   |
 | Formal substitution rules       | `SPECIFIED`   |
-| Formal erasure theorem          | `NOT STARTED` |
+| Formal erasure theorem          | `PARTIAL`     |
 | Mechanized soundness model      | `PARTIAL`     |
 
 This table records the mathematical theory as written down in `FOUNDATIONS.md`,
@@ -4330,7 +4330,7 @@ for them yet.
 | Erasure implementation           | `IMPLEMENTED` |
 | Runtime-equivalence tests        | `IMPLEMENTED` |
 | ABI-equivalence tests            | `IMPLEMENTED` |
-| Formal erasure correctness proof | `NOT STARTED` |
+| Formal erasure correctness proof | `PARTIAL`     |
 | Erased shared headers            | `IMPLEMENTED` |
 
 Erasure currently removes law and trusted-law declarations, proofs, contracts,
@@ -6183,8 +6183,10 @@ Evidence:
 - `e2e_erasure_source_mapping` and `negative_erasure`;
 - the `erasure-*` mutation entries.
 
-The formal erasure theorem is not started. The checker is the V1 guarantee, and
-it is trusted (G15).
+The V1 guarantee relies on the native checker (G15). The
+[M6 erasure proofs](#mathematical-foundation-status) cover the recorded
+projection and preservation of validation. Correct source classification
+and compiled C++ behavior remain trust boundaries.
 
 ## V1 closure: trust reporting (G12)
 

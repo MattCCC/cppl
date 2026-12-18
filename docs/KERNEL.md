@@ -1607,8 +1607,11 @@ check against its predecessors. The final environment is checked again for
 the signature and body conditions of the soundness theorem. For an obligation
 with premises, `replay_relative_sound` establishes the implication over those
 premises. `replay_proven_sound` establishes the goal for a closed proof under
-the same interpretation conditions as M4. An explicit assumption has neither
-proof nor premises and remains `TRUSTED`. `tools/formal/ReplayAudit.v` audits
+the same interpretation conditions as M4. An explicit assumption must have
+a nonempty subject, no premises and no proof. Both replay paths check the
+identity `P -> P` to validate the closed statement. Only the identity has
+been proved. The entry for `P` stays `TRUSTED` (TRUSTED-005). The inventory
+binds its subject separately from its ID. `tools/formal/ReplayAudit.v` audits
 these theorems separately. Rechecking all obligations of a build also
 requires evidence from every translation unit and a way to establish its
 completeness and origin (TCB-RECHECK-004).

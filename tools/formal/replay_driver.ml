@@ -153,9 +153,13 @@ let optional f = function
   | Atom "None" -> None
   | Form [Atom "Some"; p] -> Some (f p)
   | _ -> bad ()
+let payload = function
+  | Form [Atom "Some"; p] -> ReplayProof (proof p)
+  | Form [Atom "Assumption"; name] -> ReplayAssumption (bytes name)
+  | _ -> bad ()
 let obligation = function
   | Form [Atom "ReplayObligation"; id; ps; p; e] ->
-      ReplayObligation (bytes id, list (pair bytes prop) ps, prop p, optional proof e)
+      ReplayObligation (bytes id, list (pair bytes prop) ps, prop p, payload e)
   | _ -> bad ()
 let constraint_ = function
   | Form [Atom "Constraint"; xs; z] -> replay_constraint (coefficients xs) (integer z)

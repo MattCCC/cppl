@@ -186,11 +186,11 @@ Proof.
   repeat rewrite andb_true_iff in E. destruct E as [[[[[[_ _] _] _] F] _] _]. now apply empty_field_exact.
 Qed.
 Definition unconditional_inventory expected := forallb (fun claim => match claim with
-  | InventoryClaim _ [] _ false => true | _ => false end) (inventory_of_document expected).
+  | InventoryClaim _ [] _ None => true | _ => false end) (inventory_of_document expected).
 Theorem unconditional_inventory_at : forall expected i name ps P trusted,
   unconditional_inventory expected = true ->
   nth_error (inventory_of_document expected) i = Some (InventoryClaim name ps P trusted) ->
-  ps = [] /\ trusted = false.
+  ps = [] /\ trusted = None.
 Proof.
   intros expected i name ps P trusted E N. unfold unconditional_inventory in E.
   apply forallb_forall with (x:=InventoryClaim name ps P trusted) in E; [|eapply nth_error_In; eauto].

@@ -39,14 +39,23 @@ Proof.
 Qed.
 Definition inventory_premise_dec : forall x y : string * prop, {x=y}+{x<>y} :=
   inventory_decision inventory_premise_eqb inventory_premise_eqb_exact.
-Inductive inventory_claim := InventoryClaim : string -> list (string * prop) -> prop -> bool -> inventory_claim.
+Definition inventory_assumption_eqb (x y : option string) : bool :=
+  match x,y with
+  | Some a,Some b => String.eqb a b
+  | None,None => true
+  | _,_ => false end.
+Lemma inventory_assumption_eqb_exact : forall x y, inventory_assumption_eqb x y = true <-> x=y.
+Proof.
+  intros [a|] [b|]; cbn [inventory_assumption_eqb]; try rewrite String.eqb_eq; split; congruence.
+Qed.
+Inductive inventory_claim := InventoryClaim : string -> list (string * prop) -> prop -> option string -> inventory_claim.
 Definition inventory_claim_eqb (x y : inventory_claim) : bool := match x,y with
   | InventoryClaim a ps P s,InventoryClaim b qs Q t =>
-    String.eqb a b && inventory_list_eqb inventory_premise_eqb ps qs && prop_eqb P Q && Bool.eqb s t end.
+    String.eqb a b && inventory_list_eqb inventory_premise_eqb ps qs && prop_eqb P Q && inventory_assumption_eqb s t end.
 Lemma inventory_claim_eqb_exact : forall x y, inventory_claim_eqb x y = true <-> x=y.
 Proof.
   intros [a ps P s] [b qs Q t]. cbn [inventory_claim_eqb].
-  rewrite !andb_true_iff,String.eqb_eq,prop_eqb_exact,Bool.eqb_true_iff,
+  rewrite !andb_true_iff,String.eqb_eq,prop_eqb_exact,inventory_assumption_eqb_exact,
     (inventory_list_eqb_exact _ _ inventory_premise_eqb_exact).
   split; [intros [[[-> ->] ->] ->]; reflexivity|intros E; inversion E; auto].
 Qed.
@@ -56,7 +65,7 @@ Definition inventory_claims_dec : forall x y : list inventory_claim, {x=y}+{x<>y
   inventory_decision _ (inventory_list_eqb_exact _ _ inventory_claim_eqb_exact).
 Definition inventory_of_obligation (o : replay_obligation) : inventory_claim :=
   match o with ReplayObligation id premises goal evidence =>
-    InventoryClaim id premises goal (match evidence with Some _ => false | None => true end) end.
+    InventoryClaim id premises goal (match evidence with ReplayProof _ => None | ReplayAssumption name => Some name end) end.
 Definition inventory_of_document (doc : replay_document) : list inventory_claim :=
   match doc with ReplayDocument _ _ _ os => map inventory_of_obligation os end.
 Definition inventory_matches expected doc :=
@@ -69,8 +78,11 @@ Proof.
 Qed.
 Definition inventory_expected_status (claim : inventory_claim) : option replay_status :=
   match claim with InventoryClaim _ premises _ trusted =>
-    if trusted then match premises with [] => Some ReplayTrusted | _ => None end
-    else match premises with [] => Some ReplayProven | _ => Some ReplayRelative end end.
+    match trusted,premises with
+    | Some _,[] => Some ReplayTrusted
+    | Some _,_ => None
+    | None,[] => Some ReplayProven
+    | None,_ => Some ReplayRelative end end.
 Definition inventory_status_eq_dec : forall x y : replay_status, {x=y}+{x<>y}.
 Proof. decide equality. Defined.
 Fixpoint inventory_verdicts_match expected actual : bool :=
@@ -269,7 +281,7 @@ Theorem replay_bound_inventory_claim_sound :
   forall expected k c ds os C (M : model C) results i name ps P,
   replay_execution_prepare k c ds = Some C ->
   replay_bound_inventory expected (ReplayDocument k c ds os) = Some results ->
-  nth_error (inventory_of_document expected) i = Some (InventoryClaim name ps P false) ->
+  nth_error (inventory_of_document expected) i = Some (InventoryClaim name ps P None) ->
   Forall (fun premise => holds (m_carrier C M) (m_interp C M) [] (snd premise)) ps ->
   holds (m_carrier C M) (m_interp C M) [] P.
 Proof.
@@ -282,7 +294,7 @@ Proof.
   destruct (nth_error os i) as [ob|] eqn:O; simpl in Claim; try discriminate.
   destruct (inventory_pair_lookup _ _ _ _ _ Valid i _ O) as [r' [R' V]].
   rewrite R in R'. inversion R'; subst r'.
-  destruct ob as [id qs Q payload]. destruct payload as [e|];
+  destruct ob as [id qs Q payload]. destruct payload as [e|subject];
     cbn [inventory_of_obligation] in Claim; try discriminate.
   inversion Claim; subst id qs Q.
   destruct ps as [|p ps]; cbn [inventory_expected_status] in S;
@@ -294,7 +306,7 @@ Qed.
 (* Regression fixtures check the distinction between an obligation's proof
    presence marker and the proof it is actually discharged by. *)
 Definition inventory_example_goal := PEq (TInt 8 true) (Lit 8 true 0%Z) (Lit 8 true 0%Z).
-Definition inventory_example_claim := ReplayObligation "law"%string [] inventory_example_goal (Some ERefl).
+Definition inventory_example_claim := ReplayObligation "law"%string [] inventory_example_goal (ReplayProof ERefl).
 Definition inventory_example_document := ReplayDocument replay_kernel_version core_version [] [inventory_example_claim].
 Example inventory_example_context_mutation :
   replay_bound_inventory (ReplayDocument "wrong"%string core_version [] [inventory_example_claim])
@@ -306,7 +318,7 @@ Proof. reflexivity. Qed.
 Example inventory_example_trust_mutation :
   replay_bound_inventory inventory_example_document
     (ReplayDocument replay_kernel_version core_version []
-      [ReplayObligation "law"%string [] inventory_example_goal None]) = None.
+      [ReplayObligation "law"%string [] inventory_example_goal (ReplayAssumption "law"%string)]) = None.
 Proof. reflexivity. Qed.
 (* Acceptance evaluates too, not only the three refusals above. *)
 Example inventory_example_definition_accepted :
