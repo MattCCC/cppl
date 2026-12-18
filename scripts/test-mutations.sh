@@ -291,6 +291,13 @@ specifier-scope-is-a-name	compiler/frontend/src/recognizer_declarators.cpp	if (n
 specifier-word-scope-is-a-name	compiler/frontend/src/recognizer_declarators.cpp	tokens[index].is_identifier(word) && !names_a_scope(tokens, index);	tokens[index].is_identifier(word) && true;	^unit_recognizer_test$
 declarator-attribute-is-no-name	compiler/frontend/src/recognizer_declarators.cpp	is_one_of(tokens[cursor], attributes) &&	false && is_one_of(tokens[cursor], attributes) &&	^unit_recognizer_test$
 declarator-asm-is-no-name	compiler/frontend/src/recognizer_declarators.cpp	after.is_identifier("asm") ||	false ||	^unit_recognizer_test$
+concept-verified	compiler/frontend/src/recognizer_scan.cpp	(verified_concept || imported)	((verified_concept && false) || imported)	^unit_recognizer_test$
+concept-pure	compiler/frontend/src/recognizer_scan.cpp	(pure_concept || imported)	((pure_concept && false) || imported)	^unit_recognizer_test$
+concept-imported	compiler/frontend/src/recognizer_scan.cpp	module_import && *module_import < word	false	^unit_recognizer_test$
+concept-decltype-auto	compiler/frontend/src/recognizer_scan.cpp	&& !decltype_auto)	&& (!decltype_auto || true))	^unit_recognizer_test$
+concept-keep-contract	compiler/frontend/src/recognizer_scan.cpp	!detail::recognizer::is_specification_clause(tokens[next])	true	^unit_recognizer_test$
+concept-keep-trailing	compiler/frontend/src/recognizer_scan.cpp	!trailing_return_type(tokens, close + 1, next);	true;	^unit_recognizer_test$
+concept-arrow-in-requirement	compiler/frontend/src/recognizer_functions.cpp	tokens[cursor].is_identifier("requires") && templates::constraint_end(tokens, cursor)) {	false && tokens[cursor].is_identifier("requires") && templates::constraint_end(tokens, cursor)) {	^conformance_ordinary_cpp$
 ghost-scope-is-a-name	compiler/frontend/src/recognizer_statements.cpp	if (index + 1 >= tokens.size() || (tokens[index + 1].kind != TokenKind::Identifier && !domain)) {	if (index + 1 >= tokens.size() || (tokens[index + 1].kind != TokenKind::Identifier && !domain && !tokens[index + 1].is_punctuator("::"))) {	^unit_recognizer_test$|^conformance_words_as_cpp$
 split-scope-is-a-name	compiler/frontend/src/recognizer_statements.cpp	if (names_a_scope(tokens, index)) {	if (false && names_a_scope(tokens, index)) {	^unit_recognizer_test$
 specifiers-after-type-decide-nothing	compiler/frontend/src/recognizer_declarators.cpp	(is_one_of(tokens[cursor], kSpecifiersAfterType) || tokens[cursor].is_identifier("explicit"))) {	(false || tokens[cursor].is_identifier("explicit"))) {	^unit_recognizer_test$|^conformance_words_as_cpp$

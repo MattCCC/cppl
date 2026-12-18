@@ -26,6 +26,35 @@ CPPL_TEST(a_law_declaration_is_recognized) {
     CPPL_CHECK(result.syntax.laws[0].proposition() != nullptr);
 }
 
+// SPEC: CXX-001, WORD-008, WORD-015, TEMPLATE-002, MODULE-001.
+CPPL_TEST(concepts_on_placeholders_remain_constraints_in_mixed_units) {
+    for (const char* declarations : {"template<class T> concept verified = true;\n"
+                                     "template<class T> concept pure = true;\n",
+                                     "import vocabulary;\n"}) {
+        Recognized result;
+        const std::string source = std::string(declarations) +
+                                   "verified auto a = 1u;\n"
+                                   "pure auto b = 2u;\n"
+                                   "verified auto f(verified auto x) { return x; }\n"
+                                   "pure decltype(auto) g() { return 1u; }\n"
+                                   "verified auto checked(unsigned x) ensures (result == x) { return x; }\n"
+                                   "verified auto stored(unsigned x) -> Index<8u> { return 0u; }\n"
+                                   "pure unsigned twice(unsigned x) { return x + x; }\n";
+        recognize(source, result);
+        CPPL_CHECK(!result.engine.has_errors());
+        CPPL_CHECK_EQ(result.syntax.pure_markers.size(), std::size_t{1});
+        CPPL_CHECK_EQ(result.syntax.verified_functions.size(), std::size_t{2});
+    }
+}
+CPPL_TEST(a_plain_auto_result_without_a_concept_still_marks_the_declaration) {
+    Recognized result;
+    recognize("pure auto f(unsigned x) { return x; }\n"
+              "verified auto g(unsigned x) { return x; }\n",
+              result);
+    CPPL_CHECK_EQ(result.syntax.pure_markers.size(), std::size_t{1});
+    CPPL_CHECK_EQ(result.syntax.verified_functions.size(), std::size_t{1});
+}
+
 CPPL_TEST(ordinary_identifiers_named_after_cppl_words_stay_ordinary) {
     Recognized result;
     recognize("int law = 1;\n"

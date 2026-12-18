@@ -8,13 +8,21 @@
 import words;
 #include <cstdio>
 
+verified auto increment(pure auto n) {
+    return n + 1;
+}
+
+pure auto original(verified auto n) {
+    return increment(n) - 1;
+}
+
 int main() {
     contradiction verdict;
     cases c{3};
     decompose d{4};
     ghost g;
     unsafe{};
-    const int doubled = validate<int>(5);
+    const int doubled = validate<int>(original(5));
     (void)verdict;
     std::printf("%d %d %d %d\n", c.v, d.v, g.v, doubled);
     return 0;

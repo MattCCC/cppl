@@ -1392,25 +1392,37 @@ producers are not established by differential tests or a manifest.
 
 # C++ integration status
 
-| Capability                               | Status      |
-| ---------------------------------------- | ----------- |
-| Clang-based C++ semantic integration     | `PROTOTYPE` |
-| Clang AST bridge                         | `PROTOTYPE` |
-| Source mapping                           | `PROTOTYPE` |
-| C++ name lookup reuse                    | `PROTOTYPE` |
-| C++ overload-resolution reuse            | `PROTOTYPE` |
-| C++ template interoperability            | `PROTOTYPE` |
-| C++ `constexpr` interoperability         | `SPECIFIED` |
-| C++ exceptions model                     | `PARTIAL`   |
-| C++ RTTI model                           | `SPECIFIED` |
-| C++ ABI preservation                     | `SPECIFIED` |
-| libc++ interoperability                  | `SPECIFIED` |
-| Existing native library interoperability | `SPECIFIED` |
-| C interoperability                       | `SPECIFIED` |
-| Objective-C++ interoperability           | `PROTOTYPE` |
-| JNI interoperability                     | `SPECIFIED` |
-| N-API interoperability                   | `SPECIFIED` |
-| WASM target compatibility                | `SPECIFIED` |
+| Capability                               | Status        |
+| ---------------------------------------- | ------------- |
+| Clang-based C++ semantic integration     | `PROTOTYPE`   |
+| Clang AST bridge                         | `PROTOTYPE`   |
+| Source mapping                           | `PROTOTYPE`   |
+| C++ name lookup reuse                    | `IMPLEMENTED` |
+| C++ overload-resolution reuse            | `IMPLEMENTED` |
+| C++ template interoperability            | `IMPLEMENTED` |
+| C++ `constexpr` interoperability         | `IMPLEMENTED` |
+| C++ exceptions model                     | `PARTIAL`     |
+| C++ RTTI model                           | `SPECIFIED`   |
+| C++ ABI preservation                     | `SPECIFIED`   |
+| libc++ interoperability                  | `SPECIFIED`   |
+| Existing native library interoperability | `SPECIFIED`   |
+| C interoperability                       | `SPECIFIED`   |
+| Objective-C++ interoperability           | `PROTOTYPE`   |
+| JNI interoperability                     | `SPECIFIED`   |
+| N-API interoperability                   | `SPECIFIED`   |
+| WASM target compatibility                | `SPECIFIED`   |
+
+For the supported declarations Clang resolves names, dependent calls,
+overloads and specializations. A concept named `verified` or `pure`
+can constrain a placeholder, including in an imported declaration. An
+arrow inside a compound requirement stays in the constraint. A constraint
+supplies no proof evidence, and a function with an explicit C++L contract
+still owes it. `conformance_ordinary_cpp` checks argument-dependent lookup,
+specialization, constrained overloads, constant evaluation and a failed
+constraint alongside a failed contract. `e2e_verified_templates` checks
+each instantiated contract, including an instantiation where it fails.
+`constexpr` follows Clang in the selected mode. A call in a specification
+still needs its formal interpretation.
 
 A `throw` statement on a verified path ends that path (`SPEC.md` 33,
 EXCEPT-001, Annex K.1): it owes no postcondition, because `ensures` describes
@@ -1494,23 +1506,24 @@ Current status:
 | C++98/03                        | `NOT STARTED` |
 | C++11                           | `NOT STARTED` |
 | C++14                           | `NOT STARTED` |
-| C++17                           | `PROTOTYPE`   |
-| C++20                           | `PROTOTYPE`   |
-| C++23                           | `PROTOTYPE`   |
+| C++17                           | `IMPLEMENTED` |
+| C++20                           | `IMPLEMENTED` |
+| C++23                           | `IMPLEMENTED` |
 | Newer Clang-supported standards | `SPECIFIED`   |
 
-No C++ compatibility level should be claimed as implemented until compatibility tests exist.
-
-The conformance suite covers each of C++17, C++20 and C++23 with an ordinary
-program and with a program that uses C++L words as ordinary identifiers, and
-checks that the runtime program emitted for a C++17 target compiles as C++17 on
-its own. That is enough for `PROTOTYPE`, not for `IMPLEMENTED`: templates,
-modules, concepts and ABI-sensitive constructs are not yet covered. What a
-module declares is not read, so a unit that imports one keeps every statement
-led by `contradiction`, `cases`, `decompose`, `validate`, `unsafe` or `ghost`
-ordinary C++, since the module may declare the word (`WORD-019`); a unit using a
-module's entities so named builds as Clang builds it
-(`conformance_words_as_cpp`). Verification across modules is not implemented.
+These rows cover source mode selection and ordinary C++ interoperability
+on the tested Linux x86-64 Clang profile (CXX-001 to CXX-004). Each mode
+checks `__cplusplus`, evaluates a constant expression and calls across
+separately built C++ and C++L objects in both directions. The call passes
+an aligned aggregate and a callback through a `noexcept` function pointer.
+C++20 adds concepts and `consteval`, C++23 exercises both arms of
+`if consteval`. The two newer modes also import a native module declaring
+C++L words and concepts. Clang resolves them without an erasure step
+(`conformance_ordinary_cpp`, `conformance_words_as_cpp`,
+`conformance_target_standard_isolation`, `e2e_abi_equivalence`).
+The tests cover ordinary module imports only. Transport of verification
+metadata across named modules remains open (MODULE-002). Other targets,
+standard libraries and ABI guarantees have separate status.
 
 ---
 

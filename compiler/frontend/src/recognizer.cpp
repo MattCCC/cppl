@@ -654,8 +654,8 @@ const Clause* VerifiedFunction::measure() const {
 
 Syntax recognize(const TokenStream& stream, diagnostics::Engine& engine, RecognitionMode mode) {
     Recognizer recognizer(stream, engine, mode);
-    recognizer.read_declarations();
     recognizer.find_module_import();
+    recognizer.read_declarations();
     recognizer.settle_contradictions();
     recognizer.settle_splits();
     recognizer.settle_unsafe();

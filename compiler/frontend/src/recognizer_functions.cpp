@@ -450,6 +450,10 @@ std::optional<source::ByteSpan> trailing_return_type(const std::vector<Token>& t
     for (std::size_t cursor = from; cursor < end && cursor < tokens.size(); ++cursor) {
         if (tokens[cursor].is_punctuator("(")) {
             cursor = matching_parenthesis(tokens, cursor);
+        } else if (tokens[cursor].is_identifier("requires") && templates::constraint_end(tokens, cursor)) {
+            // SPEC: TEMPLATE-002. In a compound requirement the arrow
+            // constrains an expression inside the trailing requires-clause.
+            return std::nullopt;
         } else if (tokens[cursor].is_punctuator("->")) {
             arrow = cursor;
             break;

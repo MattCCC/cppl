@@ -26,6 +26,7 @@ using detail::recognizer::class_name_before;
 using detail::recognizer::class_template_before;
 using detail::recognizer::contradiction_statement_end;
 using detail::recognizer::declarator_name_text;
+using detail::recognizer::declarator_parameters;
 using detail::recognizer::find_declarator_name;
 using detail::recognizer::ghost_declaration_end;
 using detail::recognizer::handlers_end;
@@ -44,9 +45,11 @@ using detail::recognizer::record_unchecked_clauses;
 using detail::recognizer::report;
 using detail::recognizer::scope_kind_before;
 using detail::recognizer::ScopeKind;
+using detail::recognizer::skip_ordinary_declarator_suffix;
 using detail::recognizer::specifier_introduces_declaration;
 using detail::recognizer::specifiers_start;
 using detail::recognizer::split_statement_end;
+using detail::recognizer::trailing_return_type;
 using detail::recognizer::try_explicit_instantiation;
 using detail::recognizer::try_law;
 using detail::recognizer::try_loop_clauses;
@@ -145,6 +148,37 @@ void Recognizer::read_declarations() {
         owner = ClassScope{scope_bodies.back(), std::string(scope_names.back())};
         return true;
     };
+    // SPEC: CXX-001, WORD-008, WORD-015, TEMPLATE-002. In C++20 a
+    // concept may constrain a placeholder in a variable, parameter or result.
+    // Keep a possible constraint intact for Clang to resolve. Explicit
+    // contract clauses and a trailing return still identify a C++L function.
+    bool verified_concept = false;
+    bool pure_concept = false;
+    const auto constrained_placeholder = [&](std::size_t word) {
+        const bool imported = module_import && *module_import < word;
+        if (!((tokens[word].is_identifier("verified") && (verified_concept || imported)) ||
+              (tokens[word].is_identifier("pure") && (pure_concept || imported))))
+            return false;
+        if (word + 1 >= tokens.size())
+            return false;
+        const bool decltype_auto = word + 4 < tokens.size() && tokens[word + 1].is_identifier("decltype") &&
+                                   tokens[word + 2].is_punctuator("(") && tokens[word + 3].is_identifier("auto") &&
+                                   tokens[word + 4].is_punctuator(")");
+        if (!tokens[word + 1].is_identifier("auto") && !decltype_auto)
+            return false;
+        const auto name = find_declarator_name(tokens, word);
+        if (!name)
+            return true;
+        const auto open = declarator_parameters(tokens, *name);
+        if (open >= tokens.size() || !tokens[open].is_punctuator("("))
+            return true;
+        const auto close = matching_parenthesis(tokens, open);
+        if (close >= tokens.size())
+            return true;
+        const auto next = skip_ordinary_declarator_suffix(tokens, close + 1);
+        return (next >= tokens.size() || !detail::recognizer::is_specification_clause(tokens[next])) &&
+               !trailing_return_type(tokens, close + 1, next);
+    };
     std::size_t index = 0;
     while (index < tokens.size() && tokens[index].kind != TokenKind::EndOfFile) {
         if (tokens[index].is_punctuator("{")) {
@@ -167,6 +201,17 @@ void Recognizer::read_declarations() {
                 scope_bodies.pop_back();
                 close_scope(index);
             }
+            ++index;
+            continue;
+        }
+
+        if (tokens[index].is_identifier("concept") && index > 0 && index + 2 < tokens.size() &&
+            (tokens[index - 1].is_punctuator(">") || tokens[index - 1].is_punctuator(">>")) &&
+            tokens[index + 2].is_punctuator("=")) {
+            verified_concept |= tokens[index + 1].is_identifier("verified");
+            pure_concept |= tokens[index + 1].is_identifier("pure");
+        }
+        if (constrained_placeholder(index)) {
             ++index;
             continue;
         }
