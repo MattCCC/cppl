@@ -488,9 +488,14 @@ int run_driver(int argc, const char* const* argv) {
                          "and as Objective-C++; compile each language's units in a command of its own\n";
             return fail_with(1);
         }
-        std::expected<artifact::Configuration, std::string> current = detail::current_configuration(
-            options.clang, options.command == Command::TrustReport ? given : base_arguments(options),
-            languages.empty() ? Language::Cpp : *languages.begin());
+        // A consumer compares the verifier semantics and toolchain. The
+        // executable digest is provenance only, needed when emitting a record.
+        const auto configure = options.emit_interface.empty() && options.emit_trust_report.empty() && !prints_document
+                                   ? detail::compared_configuration
+                                   : detail::current_configuration;
+        std::expected<artifact::Configuration, std::string> current =
+            configure(options.clang, options.command == Command::TrustReport ? given : base_arguments(options),
+                      languages.empty() ? Language::Cpp : *languages.begin());
         if (!current) {
             std::cerr << "cppl: error: " << current.error() << "\n";
             return fail_with(1);
