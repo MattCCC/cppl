@@ -438,7 +438,7 @@ target_include_directories(unit_counterexample_test PRIVATE
 
 cppl_add_unit_test(unit_arithmetic_test unit/arithmetic_test.cpp unit/arithmetic_test_reasoning.cpp
                    unit/arithmetic_test_authority.cpp unit/arithmetic_test_obligations.cpp
-                   unit/arithmetic_test_booleans.cpp)
+                   unit/arithmetic_test_booleans.cpp unit/arithmetic_test_bitvectors.cpp)
 target_link_libraries(unit_arithmetic_test PRIVATE cppl_automation)
 target_include_directories(unit_arithmetic_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
@@ -979,6 +979,8 @@ cppl_add_script_test(e2e_numeric_functions e2e/numeric_functions.sh)
 cppl_add_script_test(negative_numeric_functions negative/numeric_functions.sh)
 cppl_add_script_test(negative_bit_fields negative/bit_fields.sh)
 cppl_add_script_test(e2e_bit_operations e2e/bit_operations.sh)
+cppl_add_script_test(e2e_bitvectors e2e/bitvectors.sh)
+cppl_add_script_test(negative_bitvectors negative/bitvectors.sh)
 cppl_add_script_test(e2e_shift_modes e2e/shift_modes.sh)
 cppl_add_script_test(e2e_character_types e2e/character_types.sh)
 cppl_add_script_test(negative_character_types negative/character_types.sh)

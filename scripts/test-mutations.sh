@@ -1805,6 +1805,8 @@ overflow-builtin-statement-read	clang/src/nested_effects.cpp	use != Use::Other |
 overflow-builtin-representability-split	compiler/automation/src/boolean_cases.cpp	(k::is_comparison(primitive->op) || k::is_representability(primitive->op))	k::is_comparison(primitive->op)	^(e2e|negative)_overflow_builtins$
 overflow-builtin-disjunction-split	compiler/automation/src/boolean_cases.cpp	if (std::holds_alternative<k::Or>(goal.node)) {	if (false && std::holds_alternative<k::Or>(goal.node)) {	^(e2e|negative)_overflow_builtins$
 checked-call-flag	compiler/automation/src/arithmetic.cpp	if (auto exposed = by_overflow_premise(goal)) {	if (auto exposed = std::optional<k::ProofTerm>{}) {	^(e2e_checked|unit_arithmetic_test)$
+bitvector-solver-hook	compiler/automation/src/evidence.cpp	if (auto words = bitvector_evidence(refuter, goal)) {	if (auto words = std::optional<kernel::ProofTerm>{}) {	^(e2e_bitvectors|unit_arithmetic_test)$
+bitvector-solver-width	compiler/automation/src/bitvectors.cpp	bits + width > kInputBits	bits + width >= kInputBits	^unit_arithmetic_test$
 disjunction-split-stated-holding	compiler/automation/src/boolean_cases.cpp	literal == nullptr || literal->value != 1 || primitive == nullptr ||	literal == nullptr || primitive == nullptr ||	^e2e_disjunction$
 nullable-capability-route	clang/src/lowering.cpp	(!stated.nullable || std::ranges::contains(tested_not_null, parameter));	(true || std::ranges::contains(tested_not_null, parameter));	^(e2e|negative)_nullable_capabilities$
 nullable-capability-route-direction	clang/src/control.cpp	if (!tested || tested->second != holds) {	if (!tested || tested->second == holds) {	^(e2e|negative)_nullable_capabilities$

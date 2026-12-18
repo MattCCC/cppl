@@ -142,6 +142,7 @@ implementation:
     - compiler/obligations/src/contracts_evaluation.cpp
     - compiler/obligations/include/cppl/obligations/obligation.hpp
   automation:
+    - compiler/automation/src/bitvectors.cpp
     - compiler/automation/src/arithmetic.cpp
     - compiler/automation/src/arithmetic_premises.cpp
     - compiler/automation/src/arithmetic_rewriting.cpp
@@ -195,6 +196,7 @@ tests:
     - tests/fixtures/linear_equalities.cpp
     - tests/fixtures/integer_divisibility.cpp
   negative:
+    - tests/negative/bitvectors.sh
     - tests/negative/saturating.sh
     - tests/negative/checked.sh
     - tests/negative/wrapping.sh
@@ -282,6 +284,7 @@ tests:
     - tests/kernel/arithmetic_test.cpp
     - tests/kernel/normalization_edges_test.cpp
   unit:
+    - tests/unit/arithmetic_test_bitvectors.cpp
     - tests/unit/definedness_arithmetic_test.cpp
     - tests/unit/arithmetic_test.cpp
     - tests/unit/nonlinear_arithmetic_test.cpp
@@ -298,6 +301,7 @@ tests:
     - tests/property/arithmetic_oracle.cpp
     - tests/e2e/arithmetic_properties.sh
   end_to_end:
+    - tests/e2e/bitvectors.sh
     - tests/e2e/saturating.sh
     - tests/e2e/checked.sh
     - tests/e2e/wrapping.sh

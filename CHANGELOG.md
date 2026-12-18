@@ -22,6 +22,9 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- A built-in bitvector solver can prove claims about up to eight input
+  bits, including high and low fields of wider words. Its certificates
+  replay in `cppl-recheck` (EQ-009, EQ-010).
 - `cppl::Saturating<T>` in `<cppl/saturating.hpp>` clamps the exact
   sum, difference or product to the range of the requested type (ARITH-015).
 - `cppl::Checked<T>` in `<cppl/checked.hpp>` returns the overflow flag
