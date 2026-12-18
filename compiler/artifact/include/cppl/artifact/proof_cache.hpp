@@ -62,6 +62,17 @@ struct SearchAnswer {
     std::string strategy;
 };
 
+// Keep the directory name and the canonical document bound to one key.
+struct SearchEntry {
+    source::Digest key;
+    std::string text;
+};
+
+[[nodiscard]] std::optional<SearchEntry> make_search_entry(const SearchIdentity& identity,
+                                                           const kernel::Context& context,
+                                                           const kernel::Proposition& goal,
+                                                           const kernel::ProofTerm& proof, std::string_view strategy);
+
 // The definitions of `context` that `goal`, and `proof` when given, depend on:
 // each one either calls, and each one those call in turn, each after those it
 // calls. Nothing when one of them is not in the context: a dependency that

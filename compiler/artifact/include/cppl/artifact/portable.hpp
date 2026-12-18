@@ -5,6 +5,7 @@
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
@@ -60,10 +61,26 @@ struct PortableEvidence {
 [[nodiscard]] std::optional<std::string> portable_question(const kernel::Context& context,
                                                            const kernel::Proposition& goal);
 
+// The same question and the local definition numbers in portable order.
+// The search key needs both, so obtain them from one dependency walk.
+struct SearchQuestion {
+    std::string text;
+    std::vector<std::uint32_t> definitions;
+};
+[[nodiscard]] std::optional<SearchQuestion> search_question(const kernel::Context& context,
+                                                            const kernel::Proposition& goal);
+
 // The text of `evidence` for `goal` under `context`. Nothing when a dependency
 // is missing, or when no reader would accept the text.
 [[nodiscard]] std::optional<std::string> write_portable(const kernel::Context& context, const kernel::Proposition& goal,
                                                         const PortableEvidence& evidence);
+
+// A proof-search answer has no premises or subject. Borrow its proof
+// directly from the search, even if it is too large to record.
+[[nodiscard]] std::optional<std::string> write_portable_answer(const kernel::Context& context,
+                                                               const kernel::Proposition& goal, std::string_view id,
+                                                               std::string_view origin, std::string_view strategy,
+                                                               const kernel::ProofTerm& proof);
 
 // The evidence `text` holds for `goal` under `context`, its premises and proof
 // in the numbers `context` gives their definitions, or why it is not evidence
