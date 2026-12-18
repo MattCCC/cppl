@@ -4,8 +4,7 @@
 # [class.bit]): a store through it of a value its width cannot hold, unsigned
 # or signed; a claim past its width; a claim that a store through a copy's name
 # reaches the original, or that one through a reference's name reaches another
-# member. Refused by name: a name bound to a bit-field the model does not
-# cover, one declared with a refinement or a false claim about padding. The accepted
+# member. A bound field keeps its refinement and value range. The accepted
 # counterpart is `fixtures/bit_field_bindings.cpp`, driven by
 # `e2e/bit_field_bindings.sh`.
 set -euo pipefail
@@ -48,9 +47,6 @@ refuse() {
     done
 }
 
-body() {
-    echo "error [unsupported-semantics]: verified function '$1' has a body this implementation cannot state as a value: $2"
-}
 store() {
     echo "error [kernel-rejection]: an operation in verified function '$1' is not shown to have defined behavior: unrepresentable bit-field store: 'x' of type '$2' is not shown to be a value of the $3 bit-field it is stored into"
 }
@@ -63,7 +59,8 @@ for standard in c++17 c++20 c++23; do
         "bit_field_bindings_claims.cpp:52:17: error [kernel-rejection]: return path 'copy_reaches path 1' does not satisfy its contract" \
         "bit_field_bindings_claims.cpp:61:2: error [kernel-rejection]: return path 'neighbour path 1' does not satisfy its contract"
     refuse bit_field_bindings_unmodeled "$standard" \
-        "bit_field_bindings_unmodeled.cpp:15:19: $(body level_of "structured binding '[level]' is not modeled: bit-field 'level' is declared with the refinement 'Small', whose predicate is stated of its declared type rather than of its width (SPEC.md DECLCOVER-011)")" \
-        "verified function 'code_of' does not satisfy its contract"
+        "not shown to satisfy refinement type 'Small'" \
+        "verified function 'code_of' does not satisfy its contract" \
+        "structured binding '[status]' is not modeled: bit-field 'status' has type 'volatile unsigned int'"
 done
 echo 'names bound to bit-fields refused where a store does not fit, a claim does not hold, or the bit-field is not modeled'

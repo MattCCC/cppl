@@ -168,6 +168,45 @@ struct Counter {
     }
 };
 
+// SPEC: REFINE-055, REFINE-060. Predicates see the declared type.
+type Small = unsigned where (self < 4u);
+type Negative = int where (self < 0);
+
+struct Gauge {
+    Small level : 3;
+    Negative change : 4;
+
+    verified unsigned read_level() const
+        ensures (result < 4u)
+    {
+        return level;
+    }
+};
+
+verified int read_change(Gauge gauge)
+    ensures (result < 0 && result == gauge.change)
+{
+    return gauge.change;
+}
+
+verified unsigned adjust(Gauge& gauge, unsigned value)
+    expects (value < 4u)
+    ensures (result == value && gauge.level == value && gauge.change == -8)
+{
+    auto& [level, change] = gauge;
+    level = value;
+    change = -8;
+    return level;
+}
+
+verified int adjusted()
+    ensures (result == -8)
+{
+    Gauge gauge{0, -1};
+    adjust(gauge, 3u);
+    return read_change(gauge);
+}
+
 // Padding changes neither the value domain nor a neighbouring member.
 struct Padded {
     unsigned char code : 9;
@@ -198,6 +237,8 @@ void overflow(Flags& flags, unsigned value) {
 }
 
 int main() {
+    if (adjusted() != -8)
+        return 2;
     Padded wide{255, false, 0};
     if (padded(wide) != -128 || wide.read() != 255u)
         return 1;

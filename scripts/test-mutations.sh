@@ -956,7 +956,8 @@ bit-field-store-bound	compiler/obligations/src/definedness.cpp	if (conversion->o
 bit-field-bind-converts	clang/src/lowering.cpp	value = stored_in_bit_field(std::move(value), declared, at);	(void)at;	^(e2e|negative)_bit_fields$
 bit-field-update-read-widened	clang/src/writes.cpp	Expr current = widened_bit_field(previous, updated, signature.refinements);	Expr current = previous;	^e2e_compound_integer_types$
 bit-field-padding	clang/src/bit_fields.cpp	if (width >= declared.width) {	if (width == declared.width) {	^negative_bit_fields$
-bit-field-refinement-refused	clang/src/bit_fields.cpp	if (!declared.refinements.empty()) {	if (false) {	^negative_bit_fields$
+bit-field-refinement-widened	compiler/obligations/src/contracts_membership.cpp	arguments.push_back(kernel::Term::primitive(kernel::PrimOp::Convert, declared.integer_type(), {value}));	arguments.push_back(value);	^e2e_bit_fields$
+bit-field-refinement-retained	compiler/elaboration/src/elaborate_expressions.cpp	converted = std::move(storage);	return storage;	^negative_bit_field_bindings$
 bit-field-union-refused	clang/src/bit_fields.cpp	if (clang_getCursorKind(clang_getCursorSemanticParent(field)) == CXCursor_UnionDecl) {	if (false) {	^negative_bit_fields$
 bit-field-unnamed-skipped	clang/src/base_subobjects.cpp	if (clang_Cursor_isBitField(field) == 0 || !take(clang_getCursorSpelling(field)).empty()) {	if (true) {	^e2e_bit_fields$
 bit-field-const-reference-temporary	clang/src/call_objects.cpp	if (accessed_bit_field(outer).has_value()) {	if (false) {	^e2e_bit_fields$
@@ -1581,7 +1582,7 @@ unscoped-enumeration-cast-marked	clang/src/enumerations.cpp	std::get<Conversion>
 unscoped-enumeration-cast-elaborated	compiler/elaboration/src/elaborate_expressions.cpp	vir::Conversion{{std::move(*operand)}, conversion->written, conversion->stored, conversion->enumerated};	vir::Conversion{{std::move(*operand)}, conversion->written, conversion->stored, false};	^(negative_unscoped_enumerations|negative_enum_casts)$
 unscoped-enumeration-cast-owed	compiler/obligations/src/definedness.cpp	site(Definedness::Enumeration);	(void)0;	^(negative_unscoped_enumerations|negative_enum_casts)$
 unscoped-enumeration-only-zero-refused	clang/src/enumerations.cpp	if (unfixed_values(clang_getCursorDefinition(declaration), underlying.is_signed).only_zero) {	if (false) {	^negative_unscoped_enumerations$
-unscoped-enumeration-bit-field-holds	clang/src/bit_fields.cpp	width > declared.width && enumeration.kind == CXType_Enum &&	false && enumeration.kind == CXType_Enum &&	^e2e_unscoped_enumerations$
+unscoped-enumeration-bit-field-holds	clang/src/bit_fields.cpp	if (width >= declared.width) {	if (width == declared.width || (width > declared.width && clang_getCanonicalType(clang_getCursorType(field)).kind != CXType_Enum)) {	^(negative_bit_fields|e2e_unscoped_enumerations)$
 bit-bounds-share	compiler/automation/src/arithmetic.cpp	if (auto shared = bitwise_conjunction(refuter_.context(), binders_, goal)) {	if (auto shared = std::optional<k::ProofTerm>{}) {	^unit_bit_bounds_test$
 bit-bounds-retention	compiler/automation/src/bit_lemmas.cpp	if (built.size() == max_lemmas) {	if (false && built.size() == max_lemmas) {	^unit_bit_bounds_test$
 bit-bounds-hook	compiler/automation/src/nonlinear.cpp	if (auto bits = bitwise_evidence(refuter, binders, facts, goal)) {	if (auto bits = std::optional<k::ProofTerm>{}) {	^(e2e_bit_bounds|unit_bit_bounds_test)$

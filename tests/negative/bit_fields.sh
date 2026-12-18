@@ -6,8 +6,7 @@
 # store of a value it cannot hold, which C++ leaves the implementation to
 # choose, is refused as an obligation that does not hold; and a write to one
 # bit-field leaves the one beside it as it was. What this implementation does
-# not model is refused by name: a refined one,
-# one of a union and an unsupported initializer. Clang refuses taking
+# not model is refused by name: one of a union and an unsupported initializer. Clang refuses taking
 # a bit-field's address and binding a non-const reference to one. The accepted
 # programs, an unnamed bit-field among them, are in `fixtures/bit_fields.cpp`,
 # driven by `e2e/bit_fields.sh`.
@@ -75,16 +74,19 @@ refuse bit_field_wrong_claims \
 # Padding does not constrain a member's value.
 # SPEC: CONSTRUCT-122, DECLCOVER-011
 refuse bit_field_wider \
+    "verified function 'packed_code' does not satisfy its contract" \
+    "goal: forall value[11:c:@S@Packed]{u2;}" \
     "goal: forall value[9:c:@S@Wide]{u8;u4;}" \
     "verified function 'code_of' does not satisfy its contract" \
     "verified function 'set_of' does not satisfy its contract"
 
-# A refinement's predicate is stated of the declared type, not of the width the
-# bit-field holds, through the implicit object or through a value of the class.
 # SPEC: CONSTRUCT-122, DECLCOVER-011, REFINE-060
 refuse bit_field_refined \
-    "bit_field_refined.cpp:12:23: error [unsupported-semantics]: verified function 'Gauge::read_level' has a body this implementation cannot state as a value: bit-field 'level' is declared with the refinement 'Small', whose predicate is stated of its declared type rather than of its width (SPEC.md DECLCOVER-011)" \
-    "bit_field_refined.cpp:19:19: error [unsupported-semantics]: verified function 'level_of' has a body this implementation cannot state as a value: bit-field 'level' is declared with the refinement 'Small', whose predicate is stated of its declared type rather than of its width (SPEC.md DECLCOVER-011)"
+    "return path 'Gauge::read_level path 1' does not satisfy its contract" \
+    "verified function 'level_of' does not satisfy its contract" \
+    "bit_field_refined.cpp:26:5: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Small'" \
+    "bit_field_refined.cpp:32:11: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Small'" \
+    "an operation in verified function 'too_wide' is not shown to have defined behavior: unrepresentable bit-field store"
 
 # A bit-field of a union shares its storage with every other member, in a named
 # union and in a struct's anonymous one.

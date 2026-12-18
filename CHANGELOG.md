@@ -22,6 +22,8 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- Refined bit-fields keep their predicate across reads, writes and
+  structured bindings. A store must also fit the field width.
 - Constructors and aggregates use the literal default of a bit-field.
   A constructor could previously treat its width as the initial value.
 - Bit-fields may be wider than their declared type. Padding leaves the

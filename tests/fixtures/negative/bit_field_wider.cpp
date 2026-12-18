@@ -23,6 +23,18 @@ verified bool set_of(Flag flag)
     return flag.set;
 }
 
+enum Phase { first, last = 2 };
+
+struct Packed {
+    Phase phase : 4;
+};
+
+verified int packed_code(Packed value)
+    ensures (result < 2)
+{
+    return value.phase;
+}
+
 int main() {
     Wide wide{1u, 2u};
     Flag flag{true, 3u};
