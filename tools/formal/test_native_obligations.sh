@@ -31,6 +31,32 @@ result() {
         printf '%-28s NOT AS STATED: %s\n' "$1" "$3"; failed=$((failed + 1)); fi
 }
 
+# Each answer has its own digest, including an empty answer. Metadata
+# and lines before the first answer are not hashed.
+printf '%s\n' 'preamble' '@@ Z' 'one' 'premise x' '' 'conclusion y' 'two' '@@ A' > "$work/answers"
+{
+    printf 'A %s\n' "$(sha256sum < /dev/null | cut -d' ' -f1)"
+    printf 'Z %s\n' "$(printf 'one\n\ntwo\n' | sha256sum | cut -d' ' -f1)"
+} > "$work/expected"
+if obligation_digests "$work/answers" > "$work/current" && cmp -s "$work/expected" "$work/current"; then
+    result digest-blocks ok 'boundaries and metadata'
+else
+    result digest-blocks no 'incorrect SHA-256 input'
+fi
+for name in no-header unnamed duplicate extra-field; do
+    case "$name" in
+        no-header) printf '%s\n' 'preamble' ;;
+        unnamed) printf '%s\n' '@@ A' '@@' ;;
+        duplicate) printf '%s\n' '@@ A' '@@ A' ;;
+        extra-field) printf '%s\n' '@@ A B' ;;
+    esac > "$work/invalid"
+    if obligation_digests "$work/invalid" > /dev/null; then
+        result "digest-$name" no 'accepted malformed or duplicate header'
+    else
+        result "digest-$name" ok 'invalid stream refused'
+    fi
+done
+
 cp "$cases/NativeObligationMutants.v" "$model"
 (cd "$model" && "$COQC" -q -Q . CppL NativeObligationMutants.v) > "$work/mutants.log" 2>&1 ||
     { cat "$work/mutants.log" >&2; echo 'the mutants themselves do not build' >&2; exit 1; }
@@ -90,7 +116,7 @@ while IFS=$'\t' read -r id module definition anchor replacement; do
         tail -n 4 "$copy/log" >&2
         continue
     fi
-    obligation_digests "$copy/Printed.out" "$copy" > "$copy/current"
+    obligation_digests "$copy/Printed.out" > "$copy/current"
     grep "^$definition " "$audit/specification.lock" > "$copy/lock" || true
     if [[ -s $copy/lock ]] && ! obligation_lock "$copy/lock" "$copy/current" && grep -qx "$definition" "$copy/current.changed"; then
         result "specification-$id" ok "$definition changed"; else result "specification-$id" no 'the lock did not notice'; fi
