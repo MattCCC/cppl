@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -245,13 +246,13 @@ class Related {
             if (lemma_of(pair.type) != lemmas_.end()) {
                 continue;
             }
-            const detail::Lemma* bounds = bounds_lemma(refuter_, pair.type, pair.type.width);
+            auto bounds = bounds_lemma(pair.type, pair.type.width);
             if (bounds == nullptr) {
                 continue;
             }
             lemmas_.emplace_back(pair.type, premises_.size());
             premises_.push_back(bounds->statement);
-            evidence_.push_back(bounds->proof);
+            bounds_.push_back(std::move(bounds));
         }
         for (const auto& fact : facts) {
             premises_.push_back(fact.proposition);
@@ -293,7 +294,7 @@ class Related {
                 continue;
             }
             const auto set = std::max(first, settable_positions(refuter_, binders_, path, pair.type, pair.second));
-            const detail::Lemma* bounds = set < pair.type.width ? bounds_lemma(refuter_, pair.type, set) : nullptr;
+            const auto bounds = set < pair.type.width ? bounds_lemma(pair.type, set) : nullptr;
             if (bounds == nullptr) {
                 continue;
             }
@@ -337,7 +338,17 @@ class Related {
         if (!under) {
             return std::nullopt;
         }
-        return discharged(premises_, std::move(evidence_), goal, std::move(scope_).close(goal, std::move(*under)));
+        // A failed search needs only the bounds' statements. Copy the
+        // large evidence once, when we know both the goal and its proof.
+        std::vector<k::ProofTerm> proofs;
+        proofs.reserve(premises_.size());
+        for (const auto& bounds : bounds_) {
+            proofs.push_back(bounds->proof);
+        }
+        for (auto& evidence : evidence_) {
+            proofs.push_back(std::move(evidence));
+        }
+        return discharged(premises_, std::move(proofs), goal, std::move(scope_).close(goal, std::move(*under)));
     }
 
   private:
@@ -374,6 +385,7 @@ class Related {
     // Each type's general bounds lemma, by its position among the premises,
     // where the lemmas stand before the facts.
     std::vector<TypeLemma> lemmas_;
+    std::vector<std::shared_ptr<const detail::Lemma>> bounds_;
     std::vector<k::Proposition> premises_;
     std::vector<k::ProofTerm> evidence_;
     Scope scope_{std::vector<k::Proposition>{}};
@@ -568,7 +580,46 @@ std::optional<k::ProofTerm> related(Refuter& refuter, std::span<const k::Type> b
     return std::move(bounds).prove(goal);
 }
 
+const k::Prim* comparison(const k::Proposition& goal) {
+    const auto* equality = std::get_if<k::Eq>(&goal.node);
+    if (equality == nullptr || !equality->type.is_integer()) {
+        return nullptr;
+    }
+    const auto* test = std::get_if<k::Prim>(&equality->lhs.node);
+    return test != nullptr && test->op == k::PrimOp::LessEqual && test->arguments.size() == 2 ? test : nullptr;
+}
+
 } // namespace
+
+std::optional<kernel::ProofTerm> bitwise_conjunction(const kernel::Context& context,
+                                                     std::span<const kernel::Type> binders,
+                                                     const kernel::Proposition& goal) {
+    const auto* both = std::get_if<k::And>(&goal.node);
+    if (both == nullptr) {
+        return std::nullopt;
+    }
+    const auto* left = comparison(*both->left);
+    const auto* right = comparison(*both->right);
+    if (left == nullptr || right == nullptr) {
+        return std::nullopt;
+    }
+    // Detect a shared large operand before normalizing anything. A
+    // common expression only selects a candidate. Both comparisons
+    // still require their own proofs under the same quantified bounds.
+    for (const auto& term : left->arguments) {
+        if (small(term) || !std::ranges::contains(right->arguments, term)) {
+            continue;
+        }
+        Refuter isolated(context);
+        const k::Term* terms[] = {&term};
+        auto pairs = pairs_of(isolated, terms);
+        if (!pairs.empty()) {
+            Related bounds(isolated, binders, {}, std::move(pairs));
+            return std::move(bounds).prove(goal);
+        }
+    }
+    return std::nullopt;
+}
 
 std::optional<kernel::ProofTerm> bitwise_evidence(Refuter& refuter, std::span<const kernel::Type> binders,
                                                   std::span<const kernel::ArithmeticFact> facts,

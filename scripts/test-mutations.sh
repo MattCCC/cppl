@@ -1342,6 +1342,8 @@ unscoped-enumeration-cast-elaborated	compiler/elaboration/src/elaborate_expressi
 unscoped-enumeration-cast-owed	compiler/obligations/src/definedness.cpp	site(Definedness::Enumeration);	(void)0;	^(negative_unscoped_enumerations|negative_enum_casts)$
 unscoped-enumeration-only-zero-refused	clang/src/enumerations.cpp	if (unfixed_values(clang_getCursorDefinition(declaration), underlying.is_signed).only_zero) {	if (false) {	^negative_unscoped_enumerations$
 unscoped-enumeration-bit-field-holds	clang/src/bit_fields.cpp	width > declared.width && enumeration.kind == CXType_Enum &&	false && enumeration.kind == CXType_Enum &&	^e2e_unscoped_enumerations$
+bit-bounds-share	compiler/automation/src/arithmetic.cpp	if (auto shared = bitwise_conjunction(refuter_.context(), binders_, goal)) {	if (auto shared = std::optional<k::ProofTerm>{}) {	^unit_bit_bounds_test$
+bit-bounds-retention	compiler/automation/src/bit_lemmas.cpp	if (built.size() == max_lemmas) {	if (false && built.size() == max_lemmas) {	^unit_bit_bounds_test$
 bit-bounds-hook	compiler/automation/src/nonlinear.cpp	if (auto bits = bitwise_evidence(refuter, binders, facts, goal)) {	if (auto bits = std::optional<k::ProofTerm>{}) {	^(e2e_bit_bounds|unit_bit_bounds_test)$
 bit-bounds-sum-fits	compiler/automation/src/bit_bounds.cpp	known.push_back(std::move(*fitted));	static_cast<void>(fitted);	^(e2e_bit_bounds|unit_bit_bounds_test)$
 bit-bounds-merge-weight	compiler/automation/src/bit_lemmas.cpp	return plus(type_, lower, detail::times(type_, literal(power(length)), upper));	return plus(type_, lower, detail::times(type_, literal(power(length) / 2), upper));	^(e2e_bit_bounds|unit_bit_bounds_test)$

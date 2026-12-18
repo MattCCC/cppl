@@ -12,11 +12,11 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <map>
+#include <deque>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <span>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -619,18 +619,37 @@ class Bounds {
 } // namespace
 
 // The bounds lemma for `type` of two values whose bits from position `set` on
-// are zero, or of any two where `set` is the type's width, built once for each
-// thread that asks for it. It is closed, so whether the kernel accepts it does
-// not depend on the context it was checked in, and every proof that uses it
-// carries its evidence, which the kernel checks again there.
-const detail::Lemma* bounds_lemma(Refuter& refuter, const k::IntType& type, std::uint16_t set) {
-    thread_local std::map<std::tuple<std::uint16_t, k::Signedness, std::uint16_t>, std::optional<detail::Lemma>> built;
-    const auto key = std::tuple{type.width, type.signedness, set};
-    auto found = built.find(key);
-    if (found == built.end()) {
-        found = built.emplace(key, Bounds(refuter, type, set).build()).first;
+// are zero, or of any two where `set` is the type's width. Each proof can
+// hold thousands of terms. Retain at most four, enough for the four usual
+// machine widths. Each use still submits the whole proof to the kernel.
+std::shared_ptr<const detail::Lemma> bounds_lemma(const k::IntType& type, std::uint16_t set) {
+    struct Entry {
+        k::IntType type;
+        std::uint16_t set;
+        std::shared_ptr<const detail::Lemma> lemma;
+    };
+    constexpr std::size_t max_lemmas = 4;
+    thread_local std::deque<Entry> built;
+    for (const Entry& entry : built) {
+        if (entry.type == type && entry.set == set) {
+            return entry.lemma;
+        }
     }
-    return found->second ? &*found->second : nullptr;
+
+    // Closed lemmas have no definitions. Give every build the same empty
+    // context and fresh search state so that eviction cannot affect a
+    // caller's budgets, valuations or evidence.
+    const k::Context empty;
+    Refuter isolated(empty);
+    auto answer = Bounds(isolated, type, set).build();
+    if (!answer) {
+        return nullptr;
+    }
+    if (built.size() == max_lemmas) {
+        built.pop_front();
+    }
+    built.push_back(Entry{type, set, std::make_shared<const detail::Lemma>(std::move(*answer))});
+    return built.back().lemma;
 }
 
 } // namespace cppl::automation::detail::bit_bounds
