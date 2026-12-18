@@ -88,17 +88,21 @@ Definition copy_schedule E t n cap start stop events :=
 Definition extended bs a c t xs cap x :=
   replace_buffer bs a (Buffer c t (xs ++ [x]) (Nat.max cap (S (length xs)))).
 
-Theorem push_lvalue : forall E M n V m bs a c t xs cap p q x,
+(* Fix the new checker heap before choosing the rest of the allocator
+   schedule. This allows a later recursive call to contribute its own
+   entries to that same schedule. *)
+Theorem push_recorded : forall E M n V m bs a c t xs cap p q x,
   below n M -> together E (State M n) (State V m) bs ->
   bs a = Some (Buffer c t xs cap) ->
   fetch M p = Some x -> fetch V q = Some x -> copying x <> CopyMoved ->
   settled kernel_layout t x ->
   wp (external_source E t a p)
     (fun s r => r = RVal VUnit /\ below (next s) (memory s) /\ confined M n a (memory s) /\
-      exists es, copy_schedule E t (length xs) cap n (next s) es /\
+      exists es W, copy_schedule E t (length xs) cap n (next s) es /\
+        preserved bs V W /\
+        together E s (State W (m + length es)) (extended bs a c t xs cap x) /\
         forall f, covers f m es -> wp (external_checker (scheduled E f) c q)
-          (fun u w => w = r /\ next u = m + length es /\ preserved bs V (memory u) /\
-            together E s u (extended bs a c t xs cap x))
+          (fun u w => u = State W (m + length es) /\ w = r)
           (fun _ _ => False) (State V m))
     (fun s d => memory s = M /\
       exists es, copy_schedule E t (length xs) cap n (next s) es /\
@@ -125,16 +129,14 @@ Proof.
     + cbn [memory next]. destruct Change as [[_ ->]|[_ [_ [b [Nb ->]]]]].
       * apply stored_below. eapply below_later; [exact B|lia].
       * rewrite grown_moved_to. eapply relocated_below; [eapply below_later; [exact B|lia]|lia].
-    + split; [exact C|]. exists ((i, Some (cap - length xs)) :: tail).
+    + split; [exact C|]. exists ((i, Some (cap - length xs)) :: tail), (updated V c g t (xs ++ [x])).
       split; [exists i, j, tail; exact (conj eq_refl Order)|].
-      intros f Cover. eapply wp_mono;
-        [exact (external_copy _ _ m _ _ _ _ _ _ _ _ L Q Ok Sx (Run f q Cover))| |].
-      * intros u w [_ [-> ->]]. split; [reflexivity|]. split; [reflexivity|].
-        assert (Keep : forall z, z <> c -> lookup z (updated V c g t (xs ++ [x])) = lookup z V).
-        { intros z Ne. unfold updated. now apply lookup_update_other. }
-        split; [intros z Z; apply Keep; exact (Z _ _ A)|].
-        eapply (shared_update E M n V m bs a _ N l _ _ (xs ++ [x]) (Nat.max cap (S (length xs)))
-          B All A); [|exact C|exact Keep].
+      assert (Keep : forall z, z <> c -> lookup z (updated V c g t (xs ++ [x])) = lookup z V).
+      { intros z Ne. unfold updated. now apply lookup_update_other. }
+      split; [intros z Z; apply Keep; exact (Z _ _ A)|].
+      split.
+      * eapply (shared_update E M n V m bs a _ N l _ _ (xs ++ [x]) (Nat.max cap (S (length xs)))
+            B All A); [|exact C|exact Keep].
         split.
         -- specialize (Fit eq_refl). cbn [element_type].
            destruct (Nat.max_spec cap (S (length xs))) as [[_ ->]|[_ ->]]; assumption.
@@ -145,7 +147,10 @@ Proof.
               apply Forall_app. split; [exact (holds_elements _ _ _ _ _ _ _ H)|constructor; auto].
            ++ rewrite Nat.max_r by lia. exists (Some b). eapply grown_holds;
                 [exact H|exact B|lia|exact Sx|exact Mk].
-      * intros u e [_ [Bad|[? [? [Bad _]]]]]; discriminate.
+      * intros f Cover. eapply wp_mono;
+          [exact (external_copy _ _ m _ _ _ _ _ _ _ _ L Q Ok Sx (Run f q Cover))| |].
+        -- intros u w [_ R]. exact R.
+        -- intros u e [_ [Bad|[? [? [Bad _]]]]]; discriminate.
   - intros s d [Win [_ [Eq _]]].
     destruct (external_plan E t m _ _ _ _ _ _ _ Len Bound Win) as [i [j [tail [Order [_ Run]]]]].
     split; [exact Eq|]. exists ((i, Some (cap - length xs)) :: tail).
@@ -153,4 +158,31 @@ Proof.
     intros f Cover. eapply wp_mono;
       [exact (external_copy _ _ m _ _ _ _ _ _ _ _ L Q Ok Sx (Run f q Cover))|
        intros ? ? [Bad _]; discriminate|auto].
+Qed.
+
+Theorem push_lvalue : forall E M n V m bs a c t xs cap p q x,
+  below n M -> together E (State M n) (State V m) bs ->
+  bs a = Some (Buffer c t xs cap) ->
+  fetch M p = Some x -> fetch V q = Some x -> copying x <> CopyMoved ->
+  settled kernel_layout t x ->
+  wp (external_source E t a p)
+    (fun s r => r = RVal VUnit /\ below (next s) (memory s) /\ confined M n a (memory s) /\
+      exists es, copy_schedule E t (length xs) cap n (next s) es /\
+        forall f, covers f m es -> wp (external_checker (scheduled E f) c q)
+          (fun u w => w = r /\ next u = m + length es /\ preserved bs V (memory u) /\
+            together E s u (extended bs a c t xs cap x))
+          (fun _ _ => False) (State V m))
+    (fun s d => memory s = M /\
+      exists es, copy_schedule E t (length xs) cap n (next s) es /\
+        forall f, covers f m es -> wp (external_checker (scheduled E f) c q)
+          (fun _ _ => False)
+          (fun u e => u = State V (m + length es) /\ same_allocation (Some d) (Some e)) (State V m))
+    (State M n).
+Proof.
+  intros E M n V m bs a c t xs cap p q x B All A P Q Ok Sx.
+  eapply wp_mono; [exact (push_recorded E M n V m bs a c t xs cap p q x B All A P Q Ok Sx)| |auto].
+  intros s r [R [Bound [Cells [es [W [Order [Keep [Next Run]]]]]]]].
+  split; [exact R|]. split; [exact Bound|]. split; [exact Cells|]. exists es.
+  split; [exact Order|]. intros f Cover. eapply wp_mono; [exact (Run f Cover)| |auto].
+  intros u w [-> ->]. split; [reflexivity|]. split; [reflexivity|]. exact (conj Keep Next).
 Qed.
