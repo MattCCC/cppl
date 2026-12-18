@@ -16,10 +16,11 @@ namespace cppl::driver::detail {
 // `results` with the proof term `accepted` holds for each PROVEN one
 // (automation::verify): the kernel's definitions, and every proven or trusted
 // obligation. Refused when any result is neither, or a proven one has no proof:
-// a document never claims what the kernel did not accept.
+// a document never claims what the kernel did not accept. The caller can
+// transfer ownership of the trees after their last use by verification.
 [[nodiscard]] std::expected<artifact::EvidenceDocument, std::string> record_evidence(
     const obligations::Program& program, const std::vector<obligations::ObligationResult>& results,
-    const std::vector<std::optional<kernel::ProofTerm>>& accepted);
+    std::vector<std::optional<kernel::ProofTerm>> accepted);
 
 // Rebuild the logical context and independently check the complete evidence
 // document. Explicit assumptions remain assumptions, and a relative proof

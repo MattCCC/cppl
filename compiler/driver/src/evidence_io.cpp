@@ -196,7 +196,7 @@ std::expected<std::string, std::string> record_replay_inventory(
 
 std::expected<artifact::EvidenceDocument, std::string> record_evidence(
     const obligations::Program& program, const std::vector<obligations::ObligationResult>& results,
-    const std::vector<std::optional<kernel::ProofTerm>>& accepted) {
+    std::vector<std::optional<kernel::ProofTerm>> accepted) {
     if (accepted.size() != results.size() || results.size() != program.obligations.size()) {
         return std::unexpected(std::string("the accepted evidence does not match the verified obligations"));
     }
@@ -231,7 +231,7 @@ std::expected<artifact::EvidenceDocument, std::string> record_evidence(
                               kernel::CoreLimits{});
             if (!checked || !checked->matches_context(program.context))
                 return std::unexpected("the emitted proof is not accepted in the final context");
-            recorded.proof = accepted[index];
+            recorded.proof = std::move(accepted[index]);
             for (const obligations::TrustedPremise& premise : *authority->premises) {
                 recorded.premises.push_back(artifact::EvidencePremise{premise.name, premise.proposition});
             }

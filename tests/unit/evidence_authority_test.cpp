@@ -1,5 +1,6 @@
 // Exercise the real driver publication boundary, not a second implementation.
 #include "../../compiler/driver/src/evidence_io.hpp"
+#include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -76,11 +77,25 @@ Fixture outright() {
 }
 } // namespace
 
+CPPL_TEST(transferring_proofs_keeps_the_same_claims_and_trust) {
+    auto f = outright();
+    const auto premise = f.declare();
+    f.add_relative(premise, true);
+    const auto copied = d::record_evidence(f.program, f.results, f.accepted);
+    const auto transferred = d::record_evidence(f.program, f.results, std::move(f.accepted));
+    CPPL_CHECK(copied && transferred);
+    if (copied && transferred) {
+        CPPL_CHECK(cppl::artifact::write_evidence(*copied) == cppl::artifact::write_evidence(*transferred));
+        CPPL_CHECK(d::recheck_recorded_evidence(*transferred).has_value());
+    }
+}
+
 CPPL_TEST(publication_rechecks_the_exact_serialized_proof) {
     auto f = outright();
     f.require_both(true);
     f.accepted[0] = k::ProofTerm::hypothesis(k::HypothesisIndex{0});
     CPPL_CHECK(!d::record_evidence(f.program, f.results, f.accepted));
+    CPPL_CHECK(!d::record_evidence(f.program, f.results, std::move(f.accepted)));
     CPPL_CHECK(d::record_replay_inventory(f.program, f.results).has_value());
 }
 CPPL_TEST(publication_rejects_substituted_obligation_metadata) {
