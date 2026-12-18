@@ -117,6 +117,35 @@ verified void kept(Flag& flag, unsigned mask)
     flag.set &= mask;
 }
 
+verified void scale_small(short& amount, unsigned stride)
+    expects (amount >= 0 && stride > 0u && static_cast<unsigned>(amount) <= 32767u / stride)
+    ensures (amount >= 0 && static_cast<unsigned>(amount) == static_cast<unsigned>(old(amount)) * stride)
+{
+    amount *= stride;
+}
+
+verified void too_wide(short& amount, unsigned stride)
+    expects (amount >= 0 && stride > 0u && static_cast<unsigned>(amount) <= 32768u / stride)
+    ensures (amount >= 0)
+{
+    scale_small(amount, stride);
+}
+
+verified void no_room(short& amount, unsigned stride)
+    expects (amount >= 0 && stride > 0u && static_cast<unsigned>(amount) <= 32767u / stride)
+    ensures (amount >= 1)
+{
+    scale_small(amount, stride);
+    ++amount;
+}
+
+verified unsigned reversed_dividends(unsigned stride)
+    expects (stride > 0u)
+    ensures (result <= 32766u / stride)
+{
+    return 32767u / stride;
+}
+
 int main() {
     return 0;
 }

@@ -177,6 +177,56 @@ verified void kept(Flag& flag, unsigned mask)
     flag.set &= mask;
 }
 
+// The call needs a weaker bound than the caller has. The subsequent
+// increment must use the product in the callee's postcondition.
+verified void scale_small(short& amount, unsigned stride)
+    expects (amount >= 0 && stride > 0u && static_cast<unsigned>(amount) <= 32767u / stride)
+    ensures (amount >= 0 && static_cast<unsigned>(amount) == static_cast<unsigned>(old(amount)) * stride)
+{
+    amount *= stride;
+}
+
+verified int read_after_scale(short count, unsigned stride)
+    expects (count >= 0 && stride > 0u && static_cast<unsigned>(count) <= 32767u / stride)
+    ensures (result >= 0 && static_cast<unsigned>(result) == static_cast<unsigned>(count) * stride)
+{
+    short saved = count;
+    scale_small(saved, stride);
+    return saved;
+}
+
+verified void scale_signed(int& amount, int stride)
+    expects (amount >= 0 && stride > 0 && amount <= INT_MAX / stride)
+    ensures (amount >= 0 && amount == old(amount) * stride)
+{
+    amount *= stride;
+}
+
+verified short scale_rounded(short count, unsigned stride)
+    expects (count >= 0 && stride > 0u && static_cast<unsigned>(count) <= 32766u / stride)
+    ensures (result >= 1)
+{
+    short saved = count;
+    saved *= stride;
+    ++saved;
+    return saved;
+}
+
+verified void scale_chunk(short& amount, unsigned stride)
+    expects (amount >= 0 && stride > 0u && static_cast<unsigned>(amount) <= 32766u / stride)
+    ensures (amount >= 1)
+{
+    scale_small(amount, stride);
+    ++amount;
+}
+
+verified unsigned ordered_dividends(unsigned stride)
+    expects (stride > 0u)
+    ensures (result <= 32767u / stride)
+{
+    return 32766u / stride;
+}
+
 int main() {
     short a = 3;
     a += 4LL;
@@ -239,5 +289,23 @@ int main() {
     }
     Flag flag{true};
     kept(flag, 3u);
-    return flag.set ? 0 : 8;
+    if (!flag.set) {
+        return 8;
+    }
+    short value = 16383;
+    scale_chunk(value, 2u);
+    if (value != 32767 || read_after_scale(32767, 1u) != 32767 || scale_rounded(0, ~0u) != 1) {
+        return 9;
+    }
+    int full_value = INT_MAX;
+    scale_signed(full_value, 1);
+    if (full_value != INT_MAX) {
+        return 10;
+    }
+    for (unsigned stride = 1u; stride <= 32768u; ++stride) {
+        if (ordered_dividends(stride) > 32767u / stride) {
+            return 11;
+        }
+    }
+    return 0;
 }
