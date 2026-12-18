@@ -72,21 +72,23 @@ Proof.
   cbn [serve demand_of]. rewrite !(proj2 (Z.ltb_ge _ _)) by nia. reflexivity.
 Qed.
 
-Lemma reserve_matches_indexed : forall E t m n cap k o start stop,
+Lemma reserve_position : forall E t m n cap k o start stop,
   n <= cap -> (Z.of_nat cap * object_size E t <= difference_max)%Z ->
-  start < stop -> reserve_window E t (object_size E t) cap k start stop o ->
-  exists i, start <= i < stop /\ forall j, same_allocation o (serve (frame_view E m i j n cap) m 0 [Reserve t n (Z.of_nat k)]).
+  reserve_window E t (object_size E t) cap k start stop o ->
+  exists i, start <= i /\ (i = start \/ i < stop) /\
+    (cap < k -> (Z.of_nat k <= max_frame (object_size E t))%Z -> i < stop) /\
+    forall j, same_allocation o (serve (frame_view E m i j n cap) m 0 [Reserve t n (Z.of_nat k)]).
 Proof.
-  intros E t m n cap k o start stop N C Span R. unfold reserve_window, slots_window in R.
+  intros E t m n cap k o start stop N C R. unfold reserve_window, slots_window in R.
   destruct (Z.leb_spec (Z.of_nat k) (Z.of_nat cap)) as [Le|Gt].
-  - subst o. exists start. split; [lia|]. intros j. left. cbn [serve demand_of max_size frame_view].
+  - subst o. exists start. split; [lia|]. split; [lia|]. split; [lia|]. intros j. left. cbn [serve demand_of max_size frame_view].
     rewrite frame_room by assumption. pose proof (existing_length E t _ C).
     rewrite (proj2 (Z.ltb_ge _ _)) by lia. rewrite (proj2 (Z.leb_le _ _) Le). reflexivity.
   - destruct (Z.ltb_spec (max_frame (object_size E t)) (Z.of_nat k)) as [Too|Fits].
-    + subst o. exists start. split; [lia|]. intros j. right. cbn [serve demand_of max_size frame_view].
+    + subst o. exists start. split; [lia|]. split; [lia|]. split; [lia|]. intros j. right. cbn [serve demand_of max_size frame_view].
       pose proof (frame_limit E t). rewrite (proj2 (Z.ltb_lt _ _)) by lia. cbn [invalid_length buffer frame_view].
       rewrite Nat.eqb_refl. do 2 eexists. split; reflexivity.
-    + destruct R as [i [I <-]]. exists i. split; [exact I|]. intros j. rewrite slots_served by exact Fits.
+    + destruct R as [i [I <-]]. exists i. split; [lia|]. split; [lia|]. split; [lia|]. intros j. rewrite slots_served by exact Fits.
       cbn [serve demand_of max_size frame_view]. rewrite frame_room by assumption.
       destruct (Z.ltb_spec (max_size E t) (Z.of_nat k)) as [Big|Ok].
       * assert (Out : (difference_max < Z.of_nat k * object_size E t)%Z).
@@ -96,6 +98,16 @@ Proof.
       * rewrite (proj2 (Z.leb_gt _ _)) by lia.
         unfold capacity_for. cbn [NativeCxxPlatform.grown refuses frame_view].
         rewrite Nat.eqb_refl. rewrite Z.min_l by lia. rewrite Z.max_id. left. reflexivity.
+Qed.
+
+Lemma reserve_matches_indexed : forall E t m n cap k o start stop,
+  n <= cap -> (Z.of_nat cap * object_size E t <= difference_max)%Z ->
+  start < stop -> reserve_window E t (object_size E t) cap k start stop o ->
+  exists i, start <= i < stop /\ forall j, same_allocation o (serve (frame_view E m i j n cap) m 0 [Reserve t n (Z.of_nat k)]).
+Proof.
+  intros E t m n cap k o start stop N C Span R.
+  destruct (reserve_position E t m n cap k o start stop N C R) as [i [L [D [_ S]]]].
+  exists i. split; [lia|exact S].
 Qed.
 
 Lemma reserve_matches : forall E t m n cap k o,
@@ -227,6 +239,35 @@ Proof.
     rewrite view_copy. reflexivity.
 Qed.
 
+(* The counters are positions in the source call. Only a growth request
+   needs a position strictly before element construction. Only a copy
+   that asks for storage consumes the second position. *)
+Definition push_positions E t m n cap r x start stop i j :=
+  start <= i /\ i <= j /\ j <= stop /\
+  (cap < S n -> (Z.of_nat (S n) <= max_frame (object_size E t))%Z -> i < j) /\
+  (serve (frame_view E m i j n cap) m 0 [Append t (S n)] = None -> j + copy_tick r x <= stop).
+
+Lemma append_matches_indexed : forall E t m n cap move p q x o start stop,
+  n <= cap -> (Z.of_nat cap * object_size E t <= difference_max)%Z ->
+  append_window E t (object_size E t) cap (S n) (argument_at move p) x start stop o ->
+  exists i j, push_positions E t m n cap (argument_at move q) x start stop i j /\
+    same_allocation o (push_result (frame_view E m i j n cap) t m n (argument_at move q) x).
+Proof.
+  intros E t m n cap move p q x o start stop N C [j [a [L [U [R A]]]]].
+  destruct (reserve_position E t m n cap (S n) a start j N C R) as [i [B [D [Time Match]]]].
+  specialize (Match j). rewrite reserve_append in Match. exists i, j.
+  unfold push_positions. split.
+  - split; [exact B|]. split; [lia|]. split; [exact U|]. split; [exact Time|].
+    intros Alloc. rewrite Alloc in Match. destruct Match as [->|[d [f [_ Bad]]]]; [|discriminate].
+    destruct A as [Fit _]. destruct move; exact Fit.
+  - unfold push_result. destruct a as [e|].
+    + subst o. destruct (serve _ _ _ _); [exact Match|].
+      destruct Match as [Bad|[d [f [_ Bad]]]]; discriminate.
+    + destruct A as [_ <-]. destruct Match as [Eq|[d [f [Bad _]]]]; [|discriminate].
+      rewrite <- Eq. left. destruct move; cbn [argument_at into_result]; [reflexivity|].
+      rewrite view_copy. reflexivity.
+Qed.
+
 Lemma push_method : forall E t V m c g xs r x V1 (Q : state -> rv -> Prop) (X : state -> exception_kind -> Prop),
   lookup c V = Some (Cell g (VVec t xs)) -> taken r x V V1 -> settled kernel_layout t x ->
   keeps r c None ->
@@ -248,6 +289,31 @@ Proof.
   - intros e A. rewrite A in H. apply H.
 Qed.
 
+Lemma pushed_indexed : forall E t M n a data xs cap move p x M1,
+  holds t (object_size E t) M a data xs cap -> below n M ->
+  taken (argument_at move p) x M M1 -> settled kernel_layout t x -> keeps (argument_at move p) a data ->
+  wp (frame_run E t (object_size E t) (push_function move) [RLoc (at_cell a); argument_at move p])
+     (fun s v => append_window E t (object_size E t) cap (S (List.length xs)) (argument_at move p) x n (next s) None /\
+        v = RVal VUnit /\ exists d, holds t (object_size E t) (memory s) a d (xs ++ [x]) (Nat.max cap (S (List.length xs))))
+     (fun s e => append_window E t (object_size E t) cap (S (List.length xs)) (argument_at move p) x n (next s) (Some e) /\
+        memory s = M) (State M n).
+Proof.
+  intros E t M n a data xs cap move p x M1 H B T Sx K.
+  destruct (taken_keeps _ _ _ _ _ _ T K) as [LA LB].
+  pose proof (holds_moved _ _ _ _ _ _ _ _ H LA LB) as H1. pose proof (taken_below _ _ _ _ _ T B) as B1.
+  destruct move.
+  1: eapply wp_mono; [exact (frame_push_move_indexed E t _ M n a data xs cap p x M1 (element_width E t) H B T Sx K)| |].
+  3: destruct T as [F [C ->]];
+     eapply wp_mono; [exact (frame_push_copy_indexed E t _ M n a data xs cap p x (element_width E t) H B F C Sx)| |].
+  all: try solve [intros s e [R [_ [Hm _]]]; split; assumption].
+  all: intros s v [R [-> [_ Tm]]]; split; [exact R|]; split; [reflexivity|].
+  all: destruct Tm as [[Lt ->] | [Eq [Mk [b' [Nb ->]]]]].
+  1,3: rewrite Nat.max_l by lia; exists data; eapply stored_holds;
+    [exact H1 | rewrite length_app; cbn; lia |
+     apply Forall_app; split; [exact (holds_elements _ _ _ _ _ _ _ H) | constructor; auto]].
+  all: rewrite Nat.max_r by lia; exists (Some b'); eapply grown_holds; [exact H1 | exact B1 | lia | exact Sx | exact Mk].
+Qed.
+
 Lemma pushed : forall E t M n a data xs cap move p x M1,
   holds t (object_size E t) M a data xs cap -> below n M ->
   taken (argument_at move p) x M M1 -> settled kernel_layout t x -> keeps (argument_at move p) a data ->
@@ -258,19 +324,50 @@ Lemma pushed : forall E t M n a data xs cap move p x M1,
         memory s = M) (State M n).
 Proof.
   intros E t M n a data xs cap move p x M1 H B T Sx K.
-  destruct (taken_keeps _ _ _ _ _ _ T K) as [LA LB].
-  pose proof (holds_moved _ _ _ _ _ _ _ _ H LA LB) as H1. pose proof (taken_below _ _ _ _ _ T B) as B1.
-  destruct move.
-  1: eapply wp_mono; [exact (frame_push_move_recorded E t _ M n a data xs cap p x M1 (element_width E t) H B T Sx K)| |].
-  3: destruct T as [F [C ->]];
-     eapply wp_mono; [exact (frame_push_copy_recorded E t _ M n a data xs cap p x (element_width E t) H B F C Sx)| |].
-  all: try solve [intros s e [R [_ [Hm _]]]; split; assumption].
-  all: intros s v [R [-> [_ Tm]]]; split; [exact R|]; split; [reflexivity|].
-  all: destruct Tm as [[Lt ->] | [Eq [Mk [b' [Nb ->]]]]].
-  1,3: rewrite Nat.max_l by lia; exists data; eapply stored_holds;
-    [exact H1 | rewrite length_app; cbn; lia |
-     apply Forall_app; split; [exact (holds_elements _ _ _ _ _ _ _ H) | constructor; auto]].
-  all: rewrite Nat.max_r by lia; exists (Some b'); eapply grown_holds; [exact H1 | exact B1 | lia | exact Sx | exact Mk].
+  eapply wp_mono; [exact (pushed_indexed E t M n a data xs cap move p x M1 H B T Sx K)| |].
+  all: intros s v [R P]; split; [eapply append_window_result; exact R|exact P].
+Qed.
+
+Theorem push_step_indexed : forall E t M n a V m c xs cap move p q x M1 V1,
+  buffer_rep E t a c (State M n) (State V m) xs cap -> below n M ->
+  taken (argument_at move p) x M M1 -> taken (argument_at move q) x V V1 ->
+  settled kernel_layout t x ->
+  (forall data, holds t (object_size E t) M a data xs cap -> keeps (argument_at move p) a data) ->
+  keeps (argument_at move q) c None ->
+  let operation i j := call_method (frame_view E m i j (List.length xs) cap) kernel_layout
+    MPushBack (RLoc (at_cell c)) [argument_at move q] in
+  wp (frame_run E t (object_size E t) (push_function move) [RLoc (at_cell a); argument_at move p])
+    (fun s v => exists i j,
+      push_positions E t m (List.length xs) cap (argument_at move q) x n (next s) i j /\
+      wp (operation i j)
+      (fun u w => v = w /\ w = RVal VUnit /\
+         (exists g, lookup c V = Some (Cell g (VVec t xs)) /\
+           memory u = update c (Cell (S g) (VVec t (xs ++ [x]))) V1) /\
+         buffer_rep E t a c s u (xs ++ [x]) (Nat.max cap (S (List.length xs))))
+      (fun _ _ => False) (State V m))
+    (fun s e => memory s = M /\ exists i j,
+      push_positions E t m (List.length xs) cap (argument_at move q) x n (next s) i j /\
+      wp (operation i j)
+      (fun _ _ => False)
+      (fun u f => memory u = V /\ same_allocation (Some e) (Some f)) (State V m))
+    (State M n).
+Proof.
+  intros E t M n a V m c xs cap move p q x M1 V1 [C [[data H] [g L]]] B T U Sx A K operation.
+  cbn [memory] in H, L. pose proof (holds_size _ _ _ _ _ _ _ H) as N.
+  eapply wp_mono; [exact (pushed_indexed E t M n a data xs cap move p x M1 H B T Sx (A data H))| |].
+  - intros s v [R [-> [d D]]].
+    destruct (append_matches_indexed E t m _ _ _ _ q _ _ _ _ N C R) as [i [j [Order [Z|[b [f [Bad _]]]]]]]; [|discriminate].
+    exists i, j. split; [exact Order|]. unfold operation. eapply push_method; [exact L | exact U | exact Sx | exact K|]. rewrite <- Z.
+    intros k Bound. split; [reflexivity|]. split; [reflexivity|]. split; [exists g; split; [exact L|reflexivity]|].
+    unfold buffer_rep. cbn [memory]. split.
+    + cbn [held object_size frame_view] in Bound. destruct (Nat.max_spec cap (S (List.length xs))) as [[_ ->]|[_ ->]]; assumption.
+    + split; [now exists d|]. exists (S g). eapply lookup_update_same.
+      rewrite (proj1 (taken_keeps _ _ _ _ _ _ U K)). exact L.
+  - intros s e [R Hm]. split; [exact Hm|].
+    destruct (append_matches_indexed E t m _ _ _ _ q _ _ _ _ N C R) as [i [j [Order D]]]. exists i, j. split; [exact Order|]. unfold operation.
+    eapply push_method; [exact L | exact U | exact Sx | exact K|].
+    destruct (push_result _ _ _ _ _ _) as [f|]; [intros; split; [reflexivity|exact D]|].
+    destruct D as [D|[d [f [_ D]]]]; discriminate.
 Qed.
 
 Theorem push_step : forall E t M n a V m c xs cap move p q x M1 V1,
@@ -293,22 +390,10 @@ Theorem push_step : forall E t M n a V m c xs cap move p q x M1 V1,
       (fun u f => memory u = V /\ same_allocation (Some e) (Some f)) (State V m))
     (State M n).
 Proof.
-  intros E t M n a V m c xs cap move p q x M1 V1 [C [[data H] [g L]]] B T U Sx A K operation.
-  cbn [memory] in H, L. pose proof (holds_size _ _ _ _ _ _ _ H) as N.
-  eapply wp_mono; [exact (pushed E t M n a data xs cap move p x M1 H B T Sx (A data H))| |].
-  - intros s v [R [-> [d D]]].
-    destruct (append_matches E t m _ _ _ _ q _ _ N C R) as [i [j [Z|[b [f [Bad _]]]]]]; [|discriminate].
-    exists i, j. unfold operation. eapply push_method; [exact L | exact U | exact Sx | exact K|]. rewrite <- Z.
-    intros k Bound. split; [reflexivity|]. split; [reflexivity|]. split; [exists g; split; [exact L|reflexivity]|].
-    unfold buffer_rep. cbn [memory]. split.
-    + cbn [held object_size frame_view] in Bound. destruct (Nat.max_spec cap (S (List.length xs))) as [[_ ->]|[_ ->]]; assumption.
-    + split; [now exists d|]. exists (S g). eapply lookup_update_same.
-      rewrite (proj1 (taken_keeps _ _ _ _ _ _ U K)). exact L.
-  - intros s e [R Hm]. split; [exact Hm|].
-    destruct (append_matches E t m _ _ _ _ q _ _ N C R) as [i [j D]]. exists i, j. unfold operation.
-    eapply push_method; [exact L | exact U | exact Sx | exact K|].
-    destruct (push_result _ _ _ _ _ _) as [f|]; [intros; split; [reflexivity|exact D]|].
-    destruct D as [D|[d [f [_ D]]]]; discriminate.
+  intros E t M n a V m c xs cap move p q x M1 V1 R B T U Sx A K operation.
+  eapply wp_mono; [exact (push_step_indexed E t M n a V m c xs cap move p q x M1 V1 R B T U Sx A K)| |].
+  - intros s v [i [j [_ W]]]. now exists i, j.
+  - intros s e [Hm [i [j [_ W]]]]. split; [exact Hm|now exists i, j].
 Qed.
 
 Lemma empty_buffer : forall E t M n a g V m c h,

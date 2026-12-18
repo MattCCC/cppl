@@ -95,11 +95,7 @@ Definition reserve_window E t width cap k start stop out : Prop :=
 Lemma wider_window : forall E t width k start stop out lo hi,
   slots_window E t width k start stop out -> lo <= start -> stop <= hi ->
   slots_window E t width k lo hi out.
-Proof.
-  intros E t width k start stop out lo hi. unfold slots_window.
-  destruct (max_frame width <? Z.of_nat k)%Z; [auto|].
-  intros [i [I R]] L H. exists i. split; [lia|exact R].
-Qed.
+Proof. exact slots_enclosed. Qed.
 
 Lemma reserve_window_result : forall E t width cap k start stop out,
   reserve_window E t width cap k start stop out -> reserve_result E t width cap k out.
@@ -187,6 +183,25 @@ Proof.
 Qed.
 
 (* push_back(const T&) and push_back(T&&) are append. *)
+Theorem frame_push_copy_indexed : forall refuse t width M n a data xs cap q x,
+  sizeof_ok width -> holds t width M a data xs cap -> below n M ->
+  fetch M q = Some x -> copying x <> CopyMoved -> settled kernel_layout t x ->
+  wp (frame_run refuse t width fb_push_copy [RLoc (at_cell a); RLoc q])
+     (fun s v => append_window refuse t width cap (S (List.length xs)) (RLoc q) x n (next s) None /\ v = RVal VUnit /\ n <= next s /\
+        (List.length xs < cap /\ memory s = stored t M a data (xs ++ [x]) cap \/
+         List.length xs = cap /\ (Z.of_nat (S (List.length xs)) <= max_frame width)%Z /\
+         exists b', n <= b' < next s /\ memory s = grown t M a data b' (xs ++ [x])))
+     (fun s e => append_window refuse t width cap (S (List.length xs)) (RLoc q) x n (next s) (Some e) /\ n <= next s /\ memory s = M /\ throws (RLoc q) x e) (State M n).
+Proof.
+  intros refuse t width M n a data xs cap q x W H B F C Sx.
+  destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
+  frame_enter fb_push_copy. cbn. go. member_call. cbn.
+  eapply wp_mono; [exact (frame_append_indexed refuse t width M n a data xs cap (RLoc q) x M W H B
+                            (conj F (conj C eq_refl)) Sx I) | |].
+  - intros s v [R [-> P]]. go. split; [exact R|]. split; [reflexivity | exact P].
+  - intros s e P. exact P.
+Qed.
+
 Theorem frame_push_copy_recorded : forall refuse t width M n a data xs cap q x,
   sizeof_ok width -> holds t width M a data xs cap -> below n M ->
   fetch M q = Some x -> copying x <> CopyMoved -> settled kernel_layout t x ->
@@ -197,13 +212,9 @@ Theorem frame_push_copy_recorded : forall refuse t width M n a data xs cap q x,
          exists b', n <= b' < next s /\ memory s = grown t M a data b' (xs ++ [x])))
      (fun s e => append_result refuse t width cap (S (List.length xs)) (RLoc q) x (Some e) /\ n <= next s /\ memory s = M /\ throws (RLoc q) x e) (State M n).
 Proof.
-  intros refuse t width M n a data xs cap q x W H B F C Sx.
-  destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
-  frame_enter fb_push_copy. cbn. go. member_call. cbn.
-  eapply wp_mono; [exact (frame_append_recorded refuse t width M n a data xs cap (RLoc q) x M W H B
-                            (conj F (conj C eq_refl)) Sx I) | |].
-  - intros s v [R [-> P]]. go. split; [exact R|]. split; [reflexivity | exact P].
-  - intros s e P. exact P.
+  intros E t width M n a data xs cap q x W H B F C Sx.
+  eapply wp_mono; [exact (frame_push_copy_indexed E t width M n a data xs cap q x W H B F C Sx)| |].
+  all: intros s v [R P]; split; [eapply append_window_result; exact R|exact P].
 Qed.
 Theorem frame_push_copy_spec : forall refuse t width M n a data xs cap q x,
   sizeof_ok width -> holds t width M a data xs cap -> below n M ->
@@ -220,6 +231,25 @@ Proof.
     intros s v [_ P]; exact P.
 Qed.
 
+Theorem frame_push_move_indexed : forall refuse t width M n a data xs cap q x M1,
+  sizeof_ok width -> holds t width M a data xs cap -> below n M ->
+  taken (RMove q) x M M1 -> settled kernel_layout t x -> keeps (RMove q) a data ->
+  wp (frame_run refuse t width fb_push_move [RLoc (at_cell a); RMove q])
+     (fun s v => append_window refuse t width cap (S (List.length xs)) (RMove q) x n (next s) None /\ v = RVal VUnit /\ n <= next s /\
+        (List.length xs < cap /\ memory s = stored t M1 a data (xs ++ [x]) cap \/
+         List.length xs = cap /\ (Z.of_nat (S (List.length xs)) <= max_frame width)%Z /\
+         exists b', n <= b' < next s /\ memory s = grown t M1 a data b' (xs ++ [x])))
+     (fun s e => append_window refuse t width cap (S (List.length xs)) (RMove q) x n (next s) (Some e) /\ n <= next s /\ memory s = M /\ throws (RMove q) x e) (State M n).
+Proof.
+  intros refuse t width M n a data xs cap q x M1 W H B T Sx K.
+  destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
+  frame_enter fb_push_move. cbn. go. member_call. cbn.
+  eapply wp_mono; [exact (frame_append_indexed refuse t width M n a data xs cap (RMove q) x M1 W H B T Sx K) | |].
+  - intros s v [R [-> P]]. go. split; [exact R|]. split; [reflexivity | exact P].
+  - intros s e P. exact P.
+Qed.
+
+
 Theorem frame_push_move_recorded : forall refuse t width M n a data xs cap q x M1,
   sizeof_ok width -> holds t width M a data xs cap -> below n M ->
   taken (RMove q) x M M1 -> settled kernel_layout t x -> keeps (RMove q) a data ->
@@ -230,14 +260,10 @@ Theorem frame_push_move_recorded : forall refuse t width M n a data xs cap q x M
          exists b', n <= b' < next s /\ memory s = grown t M1 a data b' (xs ++ [x])))
      (fun s e => append_result refuse t width cap (S (List.length xs)) (RMove q) x (Some e) /\ n <= next s /\ memory s = M /\ throws (RMove q) x e) (State M n).
 Proof.
-  intros refuse t width M n a data xs cap q x M1 W H B T Sx K.
-  destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
-  frame_enter fb_push_move. cbn. go. member_call. cbn.
-  eapply wp_mono; [exact (frame_append_recorded refuse t width M n a data xs cap (RMove q) x M1 W H B T Sx K) | |].
-  - intros s v [R [-> P]]. go. split; [exact R|]. split; [reflexivity | exact P].
-  - intros s e P. exact P.
+  intros E t width M n a data xs cap q x M1 W H B T Sx K.
+  eapply wp_mono; [exact (frame_push_move_indexed E t width M n a data xs cap q x M1 W H B T Sx K)| |].
+  all: intros s v [R P]; split; [eapply append_window_result; exact R|exact P].
 Qed.
-
 Theorem frame_push_move_spec : forall refuse t width M n a data xs cap q x M1,
   sizeof_ok width -> holds t width M a data xs cap -> below n M ->
   taken (RMove q) x M M1 -> settled kernel_layout t x -> keeps (RMove q) a data ->

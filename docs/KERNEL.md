@@ -1687,6 +1687,11 @@ the captured methods to the corresponding checker operations. For allocating
 steps the checker uses the decisions observed by that step. The relation
 preserves the exception kind and both stores on failure. An excessive array
 length can carry different diagnostic details in the two interpreters.
+For each push, `push_step_indexed` places both allocator decisions within
+the source call. If growth requires storage, the array request strictly
+precedes construction of the new element. A copy needing storage consumes
+its own counter even if it throws. A move consumes no copy counter. These
+bounds also hold on the exceptional path that releases the fresh array.
 
 `NativeKernelFrameBufferHistory.v` composes any finite sequence of
 `reserve` calls on one represented buffer. Each allocation uses a source
