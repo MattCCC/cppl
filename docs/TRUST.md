@@ -491,6 +491,15 @@ They do not yet establish those alias conditions for every call, a single
 allocation history across the check, or the validity of all live spans.
 The linked allocator and the adequacy of the lifetime model remain trusted.
 
+The OrderedTable step proofs relate a live tree to a map in a checker cell.
+`erase_history` checks the whole sequence from the initial key references,
+which must be outside the table. It preserves their values, the placement
+of surviving nodes and the relation between the two stores. The order must
+be pure, stable with depth and a strict weak order. The unsigned index
+instance discharges these requirements. The proofs still need to cover
+tables embedded in larger objects, the actual typed-term comparator and
+histories interleaving insertion, copying and erasure in the checker.
+
 The represented heaps and containers use mathematical tokens, ordered
 values and explicit lifetimes. The correspondence to the actual C++ object
 model, iterator/reference validity, allocations, STL and exceptions must

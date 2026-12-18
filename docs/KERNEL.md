@@ -1697,8 +1697,18 @@ owns storage for the row, the two child owners, a parent pointer and a
 height. Placing these members in disjoint allocation blocks bounds the row
 count below 2^62 and excludes sharing a node between two owning tables.
 The source-level specifications for insertion, erasure and copy assignment
-use those results. Relating the abstract map operations to an evolving heap
-throughout a checker execution remains separate.
+use those results.
+
+`NativeKernelOrderedTableSteps.v` relates an owning table and a checker
+map in separate cells. The in-order list assigns a row number to each
+node. The null iterator has exactly one number, the length of the list.
+Lookup, begin, end, comparison and dereference use this numbering.
+`NativeKernelOrderedTableHistory.v` composes calls to `erase(key)` with a
+single placement of the surviving nodes. Each successful erasure advances
+the map generation once and invalidates old row places. A miss changes
+neither store. The checker returns a count of zero or one and the source
+returns a Boolean. The proof records both results. The call in `linear.cpp`
+discards the result.
 
 `tools/formal/audit/obligations.tsv` records each link as an obligation.
 `NativeKernelCheckRefinement.v` supplies the proof of `check_holds` to
