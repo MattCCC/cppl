@@ -36,6 +36,15 @@ CPPL_TEST(a_contract_clause_on_a_pure_function_is_refused_rather_than_erased) {
     CPPL_CHECK(result.syntax.pure_markers.empty());
 }
 
+// SPEC: CLASS-012, WORD-015
+// An explicit constructor has no return type, so pure cannot name a type.
+CPPL_TEST(an_explicit_constructor_cannot_hide_a_pure_specifier) {
+    Recognized result;
+    recognize("struct Meter { pure explicit Meter(unsigned) {} };\n", result);
+    CPPL_CHECK(result.engine.has_errors());
+    CPPL_CHECK(result.syntax.pure_markers.empty());
+}
+
 // SPEC: WORD-008, WORD-007
 // Each name after a comma is another declarator, so `expects(11)` is a variable
 // initialized with 11, never a clause of the declarator before it. Read as a
