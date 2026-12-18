@@ -676,6 +676,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         function.location = presumed_location(clang_getCursorLocation(cursor));
         function.analysis_offset = physical_offset(cursor);
         if (function.external_linkage && !function.vague_linkage && !projected_expression && !result.has_errors) {
+            function.interface_type = detail::AbiSnapshot{}.interface_type(cursor);
             const auto definition = clang_getCursorDefinition(cursor);
             if (!clang_Cursor_isNull(definition))
                 function.abi_snapshot = detail::abi_snapshot(definition);

@@ -1662,7 +1662,7 @@ obligation generation and the trust closure, never by the kernel.
 | Constructor contracts and construction            | `PARTIAL`     |
 | Destructor contracts and scope-exit destruction   | `PARTIAL`     |
 | Base classes: multiple, virtual, downcasts        | `PARTIAL`     |
-| Contract reuse across translation units           | `PROTOTYPE`   |
+| Contract reuse across translation units           | `IMPLEMENTED` |
 
 For the admitted bodies, preconditions enter at the parameters' initial
 versions. Each return owes the postcondition at its own versions. Loops
@@ -1677,6 +1677,18 @@ still requires evidence checked by the kernel (TCB-PRODUCER-001).
 requirement and a claim about a stale field. `unit_automation_compositions_test`
 checks that no argument captures an eliminated variable. The limits on
 dispatch, construction, destruction and cross-unit reuse are listed separately.
+
+Both units also identify the canonical C++ signature (TUBOUND-004).
+The statement digest includes the adjusted parameter and result types,
+exception specification, calling convention, receiver and direct layout
+observations. Aliases, parameter names and top-level qualification of
+by-value arguments can differ. `negative_cross_tu` pairs those declarations
+with incompatible same-width results, C-linkage parameters, exception
+specifications and reordered fields in C++17, C++20 and C++23.
+`unit_abi_snapshot_test` compares the same observations across five
+targets. An unidentified concrete external definition is refused before
+it can escape the erasure comparison. The interface still relies on the
+producer and the provenance conditions below.
 
 A verified function declared in one translation unit and defined in another is
 verified where it is defined, and used where it is only declared through a

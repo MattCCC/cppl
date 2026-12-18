@@ -349,6 +349,7 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
         converted.range.begin = function->location;
         converted.external_linkage = function->external_linkage;
         converted.linkage_name = function->linkage_name;
+        converted.interface_type = function->interface_type;
         converted.constructed = function->constructed;
         // What the contract states of each member of the implicit object whose
         // type states a refinement of the whole (TRUST.md TCB-AGGREGATE-006).
@@ -665,6 +666,18 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                 }
                 converted.redeclared_contracts.push_back(std::move(*restated.contract));
             }
+        }
+
+        // TUBOUND-004, ERASE-010. Losing the crossing identity of a
+        // concrete external definition would also remove it from the
+        // driver's comparison with the erased ABI.
+        if (converted.contract && converted.external_linkage && function->has_body && !function->vague_linkage &&
+            !converted.interface_type) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, function->location,
+                   "the canonical C++ signature of verified definition '" + function->qualified_name +
+                       "' cannot be identified",
+                   "a concrete external definition needs a signature for the interface and erased ABI checks");
+            continue;
         }
 
         // The standard-library models the function rests on: those its body's

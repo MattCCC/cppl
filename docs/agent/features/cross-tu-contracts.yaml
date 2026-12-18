@@ -79,6 +79,7 @@ implementation:
   clang:
     - clang/include/cppl/clang/ast.hpp
     - clang/src/bridge.cpp
+    - clang/src/abi_snapshot.hpp
     - clang/src/calls.cpp
     - clang/src/collect.cpp
     - clang/src/formal.cpp
@@ -181,6 +182,8 @@ tests:
     - tests/unit/interface_test.cpp
     - tests/unit/dependencies_test.cpp
     - tests/unit/cross_unit_contracts_test.cpp
+    - tests/unit/abi_snapshot_test.cpp
+    - tests/unit/default_arguments_test.cpp
     - tests/unit/lsp_interfaces_test.cpp
     - tests/unit/lsp_compile_commands_test.cpp
   architecture:

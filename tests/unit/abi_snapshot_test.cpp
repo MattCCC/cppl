@@ -29,9 +29,21 @@ bool corresponding(std::string_view target, std::string_view before, std::string
     CPPL_CHECK(expected != nullptr);
     CPPL_CHECK(expected->abi_snapshot.has_value());
     CPPL_CHECK(!expected->usr.empty());
+    // SPEC: TUBOUND-004. Foreign declarations have to preserve the
+    // canonical signature even when no native symbol changes.
+    CPPL_CHECK(expected->interface_type.has_value());
+    request.content = std::string(after) + "\n" + std::string(declaration);
+    request.selection.offsets = {request.content->find("inspect(")};
+    const auto compared = cppl::clangbridge::parse(request);
+    CPPL_CHECK(compared.has_value());
+    CPPL_CHECK(!compared->has_errors);
+    const auto* other = compared->find_by_name("inspect");
+    CPPL_CHECK(other != nullptr);
+    CPPL_CHECK(other->interface_type.has_value());
+    CPPL_CHECK_EQ(other->usr, expected->usr);
+
     request.selection = {};
     request.abi_symbols = {expected->usr};
-    request.content = std::string(after) + "\n" + std::string(declaration);
     const auto erased = cppl::clangbridge::parse(request);
     CPPL_CHECK(erased.has_value());
     CPPL_CHECK(!erased->has_errors);
@@ -40,7 +52,9 @@ bool corresponding(std::string_view target, std::string_view before, std::string
     const auto& actual = erased->functions.front();
     CPPL_CHECK(actual.abi_snapshot);
     CPPL_CHECK_EQ(actual.linkage_name, expected->linkage_name);
-    return *expected->abi_snapshot == *actual.abi_snapshot;
+    const bool same = *expected->abi_snapshot == *actual.abi_snapshot;
+    CPPL_CHECK((expected->interface_type == other->interface_type) == same);
+    return same;
 }
 
 } // namespace

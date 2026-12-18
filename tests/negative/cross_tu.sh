@@ -72,6 +72,67 @@ both=(--cppl-import-interface=library.cppli --cppl-import-interface=middle.cppli
 # side by side (support/parallel.sh). A step that reads or edits what another
 # step wrote is in the same case, after it.
 cases_begin "$run/cases"
+# SPEC: TUBOUND-004, ABI-001, CXXTYPE-001. A C++ symbol can omit
+# the result type, and a C symbol can omit the argument types as well.
+# Exercise two distinct types with the same width on both LP64 and LLP64.
+native_signatures() {
+    cat > signature.cpp <<'CPP'
+using Word = unsigned long;
+verified Word amount() ensures(result == 12ul) { return 12ul; }
+extern "C" {
+verified unsigned get(Word n) ensures(result == 7u) { return 7u; }
+}
+struct Row { unsigned value, flag; };
+verified unsigned read(const Row&) ensures(result == 7u) { return 7u; }
+CPP
+    cat > equal.cpp <<'CPP'
+using WordAlias = unsigned long;
+verified unsigned long amount() ensures(result == 12ul);
+extern "C" {
+verified unsigned get(const WordAlias renamed) ensures(result == 7u);
+}
+struct Row { unsigned value, flag; };
+verified unsigned read(const Row& item) ensures(result == 7u);
+verified unsigned use(const Row& item) ensures(result == 7u) { return read(item); }
+CPP
+    cat > word.hpp <<'CPP'
+#if __SIZEOF_LONG__ == __SIZEOF_LONG_LONG__
+using Other = unsigned long long;
+#else
+using Other = unsigned;
+#endif
+static_assert(sizeof(Other) == sizeof(unsigned long));
+CPP
+    cat > other_result.cpp <<'CPP'
+#include "word.hpp"
+verified Other amount() ensures(result == static_cast<Other>(12u));
+CPP
+    cat > other_parameter.cpp <<'CPP'
+#include "word.hpp"
+extern "C" {
+verified unsigned get(Other n) ensures(result == 7u);
+}
+CPP
+    cat > other_layout.cpp <<'CPP'
+struct Row { unsigned flag, value; };
+verified unsigned read(const Row& r) ensures(result == 7u);
+CPP
+    cat > other_exception.cpp <<'CPP'
+verified unsigned long amount() noexcept ensures(result == 12ul);
+CPP
+    local mode test
+    for mode in c++17 c++20 c++23; do
+        accept native_producer "-std=$mode" signature.cpp --cppl-emit-interface=native.cppli
+        accept native_equal "-std=$mode" equal.cpp --cppl-import-interface=native.cppli
+        for test in other_result other_parameter other_layout other_exception; do
+            refuse "$test" "is not the one 'native.cppli' records as verified" \
+                "-std=$mode" "$test.cpp" --cppl-import-interface=native.cppli
+            grep -q 'canonical C++ signature' "$test.err"
+        done
+    done
+}
+case_run native_signatures
+
 case_run accept client client.cpp "${both[@]}"
 
 # SPEC: TUBOUND-003, TUBOUND-001 -- a declaration is not evidence.

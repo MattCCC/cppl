@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cppl/clang/resource_program.hpp"
+#include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/refinement_index.hpp"
 #include "cppl/source/representation.hpp"
@@ -848,6 +849,11 @@ struct Function {
     // empty and nothing is lowered.
     std::optional<ResourceProgram> resource_program;
     std::optional<ResourceRefusal> resource_refusal;
+    // The canonical native function type for a possible contract
+    // import or export, including types that have the same core model
+    // but different C++ identities (SPEC: TUBOUND-004).
+    std::optional<source::Digest> interface_type = std::nullopt;
+
     // Exact available ABI observations for a non-vague external definition.
     std::optional<std::vector<std::string>> abi_snapshot = std::nullopt;
 };

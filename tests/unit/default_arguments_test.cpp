@@ -20,6 +20,7 @@
 #include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/testing/test.hpp"
 
@@ -166,7 +167,8 @@ clangbridge::Expr parameter_reference(std::uint32_t index, std::string name, con
 // The diagnostics elaboration reports for `take` read back through a
 // postcondition probe Clang reported with `probe_parameters`, as the bridge
 // would have resolved the analysis text if the projector had written them.
-std::vector<diagnostics::Diagnostic> elaborated(const std::vector<clangbridge::Parameter>& probe_parameters) {
+std::vector<diagnostics::Diagnostic> elaborated(const std::vector<clangbridge::Parameter>& probe_parameters,
+                                                bool identifiable = true) {
     const auto unit = projected("# 1 \"main.cpp\"\n"
                                 "verified int take(int p = 50) ensures (result == p) { return p; }\n");
     CPPL_CHECK(!unit->recognition_errors);
@@ -188,6 +190,8 @@ std::vector<diagnostics::Diagnostic> elaborated(const std::vector<clangbridge::P
     take.has_body = true;
     take.analysis_offset = *offset;
     take.external_linkage = true;
+    if (identifiable)
+        take.interface_type = source::hash_bytes("int(int)");
     take.returned_value = parameter_reference(0, "p", at);
     resolved.functions.push_back(take);
 
@@ -226,6 +230,16 @@ CPPL_TEST(a_clause_is_read_from_a_probe_restating_the_parameters) {
     const std::vector<diagnostics::Diagnostic> diagnostics =
         elaborated({clangbridge::Parameter{"p", integer_type()}, clangbridge::Parameter{"result", integer_type()}});
     CPPL_CHECK(!reports(diagnostics, kNotRestated));
+}
+
+// SPEC: TUBOUND-004, ERASE-010. Agreeing with a probe is insufficient
+// if Clang could not identify the concrete definition's own type.
+CPPL_TEST(a_verified_definition_needs_its_own_canonical_signature) {
+    const std::vector<clangbridge::Parameter> parameters{{"p", integer_type()}, {"result", integer_type()}};
+    constexpr std::string_view missing =
+        "the canonical C++ signature of verified definition 'take' cannot be identified";
+    CPPL_CHECK(!reports(elaborated(parameters), missing));
+    CPPL_CHECK(reports(elaborated(parameters, false), missing));
 }
 
 CPPL_TEST(a_clause_whose_probe_lost_a_parameter_is_refused) {

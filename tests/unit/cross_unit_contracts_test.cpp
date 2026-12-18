@@ -111,6 +111,7 @@ v::Function function(std::uint32_t id, const std::string& symbol, std::optional<
     declared.parameters = {{stated.parameter, kUnsigned, stated.passing}};
     declared.result = kUnsigned;
     declared.external_linkage = true;
+    declared.interface_type = cppl::source::hash_bytes("unsigned(unsigned)");
     declared.contract = stated_contract(stated);
     declared.defined_elsewhere = !returns.has_value();
     declared.returned_value = std::move(returns);
@@ -194,6 +195,37 @@ bool refused_for_recursion(const cppl::diagnostics::Engine& engine) {
 }
 
 } // namespace
+
+// SPEC: TUBOUND-004. In the formal domain two distinct native types
+// can be identical. Their declarations may never share an import, even
+// when the native linker and the core see the same symbol and type.
+CPPL_TEST(a_crossing_statement_needs_the_same_resolved_native_type) {
+    const std::string symbol = "c:@F@read";
+    const auto imports = recording(symbol, statement_of({}), artifact::Correctness::Total);
+    auto declared = function(0, symbol, std::nullopt);
+    const auto matched = generate({declared}, imports);
+    CPPL_CHECK(!matched.engine.has_errors());
+    CPPL_CHECK(contract_of(matched.program, symbol) != nullptr);
+
+    declared.interface_type = cppl::source::hash_bytes("unsigned(unsigned long)");
+    const auto changed = generate({declared}, imports);
+    CPPL_CHECK(mentions(changed.engine, "is not the one"));
+    CPPL_CHECK(contract_of(changed.program, symbol) == nullptr);
+
+    declared.interface_type.reset();
+    const auto unknown = generate({declared}, imports);
+    CPPL_CHECK(mentions(unknown.engine, "cannot be identified here"));
+    CPPL_CHECK(contract_of(unknown.program, symbol) == nullptr);
+
+    auto body = function(0, symbol, literal(0));
+    body.interface_type.reset();
+    const auto local = generate({body});
+    CPPL_CHECK(!local.engine.has_errors());
+    const auto* plan = contract_of(local.program, symbol);
+    CPPL_CHECK(plan != nullptr);
+    CPPL_CHECK(plan->statement.has_value());
+    CPPL_CHECK(!plan->interface_statement.has_value());
+}
 
 // SPEC: TUBOUND-004
 CPPL_TEST(a_statement_is_identified_by_meaning_not_by_name) {

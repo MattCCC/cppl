@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
@@ -138,6 +139,10 @@ struct Function {
     // linked to, so a record another unit binds to a different one is not the
     // function this unit calls (SPEC.md BIND-003).
     std::string linkage_name;
+
+    // Clang's canonical signature identity at the interface boundary
+    // (SPEC: TUBOUND-004). Independent of proof parameter lowering.
+    std::optional<source::Digest> interface_type = std::nullopt;
 
     // The standard-library models its contract or body uses, each once, in
     // `RepresentationKind` order (SPEC.md STDMODEL-018, RFC 0020 §10). What a
