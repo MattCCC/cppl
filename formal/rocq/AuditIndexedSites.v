@@ -1,12 +1,12 @@
-From CppL Require Import NativeKernelIndexedRead NativeKernelIndexedSites.
-Print Assumptions inspect_here.
-Print Assumptions replay_readers.
-Print Assumptions vector_index_read.
-Print Assumptions move_index_read.
-Print Assumptions operands_base.
-Print Assumptions arguments_base.
-Print Assumptions indexed_counts.
-Print Assumptions normalize_indices.
-Print Assumptions float_indices.
-Print Assumptions type_indices.
-Print Assumptions stale_vector_is_not_a_base.
+From CppL Require NativeKernelIndexedRead NativeKernelIndexedSites.
+Print Assumptions NativeKernelIndexedRead.inspect_here.
+Print Assumptions NativeKernelIndexedRead.replay_readers.
+Print Assumptions NativeKernelIndexedRead.vector_index_read.
+Print Assumptions NativeKernelIndexedRead.move_index_read.
+Print Assumptions NativeKernelIndexedRead.operands_base.
+Print Assumptions NativeKernelIndexedRead.arguments_base.
+Print Assumptions NativeKernelIndexedSites.indexed_counts.
+Print Assumptions NativeKernelIndexedSites.normalize_indices.
+Print Assumptions NativeKernelIndexedSites.float_indices.
+Print Assumptions NativeKernelIndexedSites.type_indices.
+Print Assumptions NativeKernelIndexedSites.stale_vector_is_not_a_base.
