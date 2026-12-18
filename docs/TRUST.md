@@ -2155,6 +2155,13 @@ A payload read in a contract clause, a loop invariant or a refinement predicate 
 
 **[TCB-LIB-013]** The **state observations** extend the representation correspondence of §19.1: `has_value()` and the contextual conversion to `bool` of an optional or an expected are its state, `index()` is a variant's, and `std::holds_alternative<T>(v)` is `index(v) == i` for the one alternative `i` of type `T`. Each is recognized by Clang's resolved declaration in namespace `std` and the canonical type it operates on (`clang/src/sum_types.cpp`), never by a spelling. An alternative named by type is found by canonical type identity, and one whose type the alternatives repeat is refused rather than guessed. `valueless_by_exception()` is `index() == std::variant_npos`. A comparison is stated over the state and the payloads: with `std::nullopt` it reads the state alone; with a payload or a `std::unexpected(e)` it is true exactly where that payload is held and equal (`HoldsValue`); with another value of the type, exactly where both hold the same payload and it is equal, or neither holds one (`SameValue`); and `!=` is its negation. The comparison of a scalar payload uses built-in integer, Boolean or floating equality. Enumerations with a program comparison are refused. Only a state observation alone can avoid a payload dependency.
 
+The bridge also recognizes `optional::has_value()` and `optional::reset()`
+when the library exposes an inherited method. It checks the original
+receiver's canonical optional specialization before Clang's implicit base
+conversion and requires a system declaration in the library. It makes
+no assumption about the base's fields or their layout. The positive
+and negative `standard_library` suites exercise this path with libc++.
+
 For a floating payload, equality uses `FEq`. The two zeros compare equal and
 a NaN compares unequal even to itself. Copying continues to preserve the
 datum under TCB-LIB-012. A floating fallback in a clause is selected at the

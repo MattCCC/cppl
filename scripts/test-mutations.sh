@@ -1791,6 +1791,7 @@ float-bridge-bounds-negative-divisor	compiler/automation/src/float_bounds.cpp	va
 float-bridge-bounds-premise-side	compiler/automation/src/float_bounds.cpp	stated->arguments[below ? 1 : 0] != path.end) {	stated->arguments[below ? 0 : 1] != path.end) {	^e2e_floating_values$
 float-bridge-bounds-refine	compiler/automation/src/float_bounds.cpp	return premised(term, type, through_operands(term, type));	return through_operands(term, type).or_else([&] { return premised(term, type, std::nullopt); });	^e2e_floating_values$
 float-bridge-bounds-sign	compiler/automation/src/float_bounds.cpp	if (holds_le(origin, bounded.lower, type)) {	if (holds_le(bounded.lower, origin, type)) {	^e2e_floating_values$
+stdlib-optional-receiver	clang/src/sum_recognition.cpp	if (sum_kind(type) == K::Optional &&	if (false && sum_kind(type) == K::Optional &&	^e2e_standard_library$
 stdlib-native-width	compiler/obligations/src/computed_library.cpp	Term answer = Term::literal(out, run ? bits.width : 0);	Term answer = Term::literal(out, run ? bits.width : 1);	^e2e_standard_library$
 stdlib-signed-order	compiler/obligations/src/computed_library.cpp	return compare(PrimOp::Less);	return compare(PrimOp::Greater);	^e2e_standard_library$
 stdlib-unordered	compiler/obligations/src/computed_library.cpp	return compare(FloatOp::FUnord);	return compare(FloatOp::FEq);	^e2e_standard_library$

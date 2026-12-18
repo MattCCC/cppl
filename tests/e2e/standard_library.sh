@@ -37,7 +37,7 @@ exercise() {
 exercise owner_transfers c++17 5 unique_ptr shared_ptr weak_ptr
 exercise array_algorithms c++17 3 count equal is_sorted lexicographical_compare
 exercise library_predicates c++20 5 cmp_less in_range popcount bit_floor isunordered
-exercise sum_comparisons c++23 6 optional expected variant isnan
+exercise sum_comparisons c++23 7 optional expected variant isnan
 features=$(printf '#include <algorithm>\n' | "$CLANG" -std=c++23 -x c++ -E -dM -)
 if grep -q '^#define __cpp_lib_ranges_contains ' <<< "$features" &&
     grep -q '^#define __cpp_lib_ranges_starts_ends_with ' <<< "$features"; then
