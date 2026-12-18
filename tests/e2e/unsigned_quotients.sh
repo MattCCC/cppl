@@ -6,7 +6,7 @@ run=$(mktemp -d "$3/unsigned_quotients.XXXXXX")
 for standard in c++17 c++20 c++23; do
     "$1" "-std=$standard" "$2/unsigned_quotients.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    grep -Eq '^Function contracts proven: +6$' "$run/report"
+    grep -Eq '^Function contracts proven: +11$' "$run/report"
     grep -Eq '^Laws proven: +4$' "$run/report"
     grep -Eq '^Unresolved obligations: +0$' "$run/report"
     grep -Eq '^Trusted solvers: +0$' "$run/report"

@@ -45,6 +45,43 @@ verified int signed_reconstruct(int x, int d)
     return x / d * d + x % d;
 }
 
+// SPEC: ARITH-007, ARITH-009, DEFINEDBEHAVIOR-002
+verified unsigned group_size(unsigned total, unsigned width)
+    expects (width != 0u && total >= width)
+    ensures (result == total / (total / width))
+{
+    const unsigned count = total / width;
+    return total / count;
+}
+
+verified unsigned full_groups(unsigned total, unsigned width)
+    expects (width != 0u && total >= width)
+    ensures (result > 0u)
+{
+    return total / width;
+}
+
+verified int negative_groups(int total, int width)
+    expects (width > 0 && total <= -width)
+    ensures (result <= -1)
+{
+    return total / width;
+}
+
+verified int signed_rest(int total, int width)
+    expects (width > 0 && total <= -width)
+    ensures (result == 91 % (total / width))
+{
+    return 91 % (total / width);
+}
+
+verified int whole_remainder(int x, int d)
+    expects (d > 0 && x / d == 0)
+    ensures (result == x)
+{
+    return x % d;
+}
+
 law integer_reconstruct(@Z x, @Z d)
     expects (d != 0)
     proves (x / d * d + x % d == x);
@@ -63,6 +100,11 @@ law natural_divisors(@N x, @N d)
 
 int main() {
     constexpr unsigned top = std::numeric_limits<unsigned>::max();
+    if (group_size(9, 9) != 9 || group_size(top, 1) != 1 || full_groups(17, 8) != 2 ||
+        negative_groups(-17, 8) != -2 || negative_groups(-8, 8) != -1 || signed_rest(-17, 8) != 1 ||
+        whole_remainder(-7, 8) != -7 || whole_remainder(7, 8) != 7) {
+        return 2;
+    }
     return bounded(top, 1) == top && halved(top, 2) == top / 2 && !product_overflows(top, 7) &&
                    !scaled_overflows(top / 3, 3) && reconstruct(top, 7) == top && signed_reconstruct(-17, 3) == -17 &&
                    signed_reconstruct(17, -3) == 17 &&
