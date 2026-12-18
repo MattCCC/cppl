@@ -41,11 +41,18 @@ Print Assumptions NativeCxxOperandMoves.accepts_element_moves.
 Print Assumptions NativeCxxOperandMoves.rejects_other_element.
 Print Assumptions NativeCxxOperandMoves.rejects_index_past_end.
 Print Assumptions NativeCxxOperandMoves.rejects_reallocated_source.
+Print Assumptions NativeCxxOperandMoves.ordered_log.
+Print Assumptions NativeCxxOperandMoves.trial_does_not_commit.
+Print Assumptions NativeCxxOperandMoves.write_is_not_steady.
+Print Assumptions NativeCxxOperandMoves.move_keeps_interference_check.
 
 From CppL Require NativeCxxOperands.
 Print Assumptions NativeCxxOperands.heap_same_iff.
 
 From CppL Require NativeCxxOrder.
+Print Assumptions NativeCxxOrder.checked_sequence.
+Print Assumptions NativeCxxOrder.wp_sequence.
+Print Assumptions NativeCxxOrder.wp_attempt.
 Print Assumptions NativeCxxOrder.wp_tried.
 Print Assumptions NativeCxxOrder.wp_among.
 
@@ -67,6 +74,7 @@ Print Assumptions NativeCxxPlatform.slots_array_failure.
 Print Assumptions NativeCxxPlatform.object_request_result.
 
 From CppL Require NativeCxxProgramDepth.
+Print Assumptions NativeCxxProgramDepth.follows_attempt.
 Print Assumptions NativeCxxProgramDepth.syntax_follows.
 Print Assumptions NativeCxxProgramDepth.follows_run_function.
 Print Assumptions NativeCxxProgramDepth.follows_range_over.

@@ -2,7 +2,7 @@
    separate move source. Masking the whole optional would also hide a
    change to its discriminator. *)
 From Stdlib Require Import List String ZArith.
-From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxMachine NativeCxxOperands NativeCxxSemantics.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxMachine NativeCxxPlatform NativeCxxOperands NativeCxxSemantics.
 Import ListNotations.
 Local Open Scope string_scope.
 
@@ -73,3 +73,45 @@ Lemma rejects_reallocated_source :
     (State [(0, Cell 4 (VVec RAny [VStr "guard"; VMoved; VMoved]))] 1) = Some Undefined.
 Proof. reflexivity. Qed.
 End IndexedMove.
+
+(* The evaluation of an expression may write a log. The premise of
+   wp_among for the kernel still checks that no such write occurred. *)
+Section Effects.
+Local Open Scope exec_scope.
+Let initial := State [(0, Cell 0 (VBool false))] 1.
+Let final := State [(0, Cell 0 (VBool true))] 1.
+Let log_write := Operand Action (store false (at_cell 0) (VBool true) ;; ret (RVal VUnit)) [].
+Let log_read := Operand Action (x <- load (at_cell 0) ; ret (RVal x)) [].
+Let actions := [log_write; log_read].
+
+Lemma ordered_log : forall E d,
+  operands E true actions (@ret (list rv)) d initial =
+    Some (Returned final [RVal VUnit; RVal (VBool true)]).
+Proof.
+  intros E d. cbv beta iota zeta delta [operands interfere concerned changing kind spent actions
+    log_write log_read among tried].
+  destruct (turn E (next initial)); reflexivity.
+Qed.
+
+Lemma trial_does_not_commit : forall E d,
+  operands E false [log_read; log_write] (@ret (list rv)) d initial =
+    Some (Returned final [RVal (VBool false); RVal VUnit]).
+Proof.
+  intros E d. cbv beta iota zeta delta [operands interfere concerned changing kind spent actions
+    log_write log_read among tried].
+  destruct (turn E (next initial)) as [|[|n]]; reflexivity.
+Qed.
+
+Lemma write_is_not_steady : forall d,
+  in_turn true actions (@ret (list rv)) d initial = Some Undefined.
+Proof. reflexivity. Qed.
+
+Lemma move_keeps_interference_check : forall E d,
+  let move := Operand Name (ret (RMove (at_cell 0))) [ret (RLoc (at_cell 0))] in
+  operands E true [log_write; move] (@ret (list rv)) d initial = Some Undefined.
+Proof.
+  intros E d. cbv beta iota zeta delta [operands interfere concerned changing kind spent actions
+    log_write log_read among tried].
+  destruct (turn E (next initial)); reflexivity.
+Qed.
+End Effects.
