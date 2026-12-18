@@ -13,8 +13,8 @@
 #   - the warning budget fails a run past it;
 #   - the output is the same whatever order the sources are named in, and SARIF
 #     names its version and every rule;
-#   - a compiler that writes no results, a wrong command line, configuration or
-#     source never pass.
+#   - a compiler that writes no results, or whose exit status and results
+#     disagree, a wrong command line, configuration or source never pass.
 set -euo pipefail
 
 CPPL="$1"
@@ -169,6 +169,37 @@ grep -q '"uriBaseId": "PROJECTROOT"' out || fail "SARIF does not place results u
 exits 1 "$DEV" lint --cppl=/bin/false --format=json src/kept.cpp
 grep -q '"rule": "cppl.results.missing"' out || fail "missing results are not an error"
 grep -q '"complete": false' out || fail "a run without results is called complete"
+
+# The exit status and the document must tell the same story, or the unit has
+# no results: each compiler below runs the real one and changes only the
+# status of one command.
+stand_in() {
+    local name="$1" command="$2" status="$3"
+    printf '#!/bin/sh\nif [ "$1" = %s ]; then "%s" "$@"; exit %s; fi\nexec "%s" "$@"\n' \
+        "$command" "$CPPL" "$status" "$CPPL" > "$name"
+    chmod +x "$name"
+}
+stand_in fails-late check 1
+stand_in passes-anyway check 0
+stand_in exits-two check 2
+stand_in refuses-report trust-report 1
+# A unit that verifies, from a compiler that then fails.
+exits 1 "$DEV" lint --cppl="$PWD/fails-late" --format=json src/kept.cpp
+grep -q 'exited 1, and its document reports no error' out || fail "a failure after the document is not reported"
+grep -q '"complete": false' out || fail "a run whose compiler failed is called complete"
+# A refusal from a compiler that says it succeeded: not read, even for its error.
+exits 1 "$DEV" lint --cppl="$PWD/passes-anyway" --format=json src/refused.cpp
+grep -q 'exited 0, and its document reports an error' out || fail "a success over a refusal is believed"
+[ "$(count '"rule": "cppl.compiler.kernel-rejection"')" = 0 ] || fail "a document contradicting its status was read"
+# A status `check` never gives, even with a document that explains a refusal.
+exits 1 "$DEV" lint --cppl="$PWD/exits-two" --format=json src/refused.cpp
+grep -q 'exited 2' out || fail "an unknown exit status is not reported"
+[ "$(count '"rule": "cppl.results.missing"')" = 1 ] || fail "an unknown exit status gives no missing results"
+[ "$(count '"rule": "cppl.compiler.kernel-rejection"')" = 0 ] || fail "a document with an unknown exit status was read"
+# A trust report refused for a unit that verified.
+exits 1 "$DEV" lint --cppl="$PWD/refuses-report" --format=json src/trust_closure.cpp
+grep -q 'no trust report for this unit: .*trust-report.* exited 1' out || fail "a refused trust report is not reported"
+[ "$(count '"rule": "cppl.trust.unused"')" = 0 ] || fail "trust findings came without a trust report"
 
 # A wrong command line, format or source.
 exits 2 "$DEV" lint

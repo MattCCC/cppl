@@ -152,7 +152,7 @@ inputs give the same output byte for byte.
 | `cppl.law.unused` | note | A proven Law that no proof dependency of the linted units names. Units not linted may use it. |
 | `cppl.proof.unused` | note | A proven standalone proof that no proof dependency of the linted units names. |
 | `cppl.results.incomplete` | warning | The compiler reported an error that is not about an obligation, so claims may be missing. |
-| `cppl.results.missing` | error | A compile wrote no results, or a unit that verifies has no trust report: it did not finish, or wrote no document. |
+| `cppl.results.missing` | error | A compile wrote no results, or a unit that verifies has no trust report: it did not finish, wrote no document, or exited with a status its document contradicts. |
 | `cppl.lint.suppression-unused` | warning | A suppression that matched no finding. |
 | `cppl.lint.suppression-invalid` | error | A suppression comment that is malformed, names no rule, has no reason, or names a refusal. |
 
