@@ -8,15 +8,16 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes Derived FloatFacts IntFacts NativeKernelUnder
   NativeCxxPlatform NativeCxxOperands NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeKernelGuardSelection NativeKernelGuardProducts NativeKernelRecursiveFrame NativeKernelChildCases
-  NativeKernelFrameCalls NativeKernelChildDrive NativeKernelCheckCond.
+  NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelChildDrive NativeKernelCheckCond.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
-#[local] Ltac enter_seven ::= enter_open_frame.
-#[local] Ltac fgo ::= order_go.
+#[local] Opaque walk_target.
+#[local] Ltac enter_seven ::= enter_routed_frame.
+#[local] Ltac fgo ::= routed_go.
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
 #[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
   advance_frame IH VIH ds L H pl pa next_case.
@@ -122,10 +123,10 @@ Ltac fold_selected w s c t f :=
 (* Both branches use the same motive. Their bounds on the linear solver
    need only hold together from the larger of the two bounds onwards. *)
 
-Lemma open_frame_cond : forall pick refuse child float_target int_target j, child_cases child j ->
-  forall T0 c0 t0 f0 M0 e1 e2, native_evid_size (NECond T0 c0 t0 f0 M0 e1 e2) <= j -> frame_case (open_frame refuse pick child float_target int_target) (NECond T0 c0 t0 f0 M0 e1 e2).
+Lemma routed_frame_cond : forall pick refuse child float_target int_target traversal j, child_cases child j ->
+  forall T0 c0 t0 f0 M0 e1 e2, native_evid_size (NECond T0 c0 t0 f0 M0 e1 e2) <= j -> frame_case (routed_frame refuse pick child float_target int_target traversal) (NECond T0 c0 t0 f0 M0 e1 e2).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok.
-  intros pick refuse child float_target int_target j IH T0 c0 t0 f0 M0 e1 e2 Z. under_prefix.
+  intros pick refuse child float_target int_target traversal j IH T0 c0 t0 f0 M0 e1 e2 Z. under_prefix.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   all: destruct T0 as [w s | | | |]; cbn [form] in *; try discriminate.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
@@ -143,7 +144,7 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok.
     | Y : rooted _ _ _ _ |- _ =>
         let q := fresh "q" in let F := fresh "F" in let R := fresh "R" in destruct Y as (q & -> & F & R)
     | |- wp (bind_reference _ _ _ _ _) _ _ _ => fstep
-    | _ => first [selected_step | step | fstep]
+    | _ => first [routed_step | step | fstep]
     end.
   all: let check := constr:(child) in
     repeat (repeat (next_branch check); try (split_if; try (exfalso; congruence))); try solve [close_disturbed | close_rejected]. Optimize Proof.
@@ -181,6 +182,12 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok.
   use_decisions.
   close_framed; left; split; [eexists; reflexivity|].
   eapply (conditional_checks ds L G H w s c1 t f A u a e1 e2 kcond kfalse); assumption.
+Qed.
+
+Lemma open_frame_cond : forall pick refuse child float_target int_target j, child_cases child j ->
+  forall T0 c0 t0 f0 M0 e1 e2, native_evid_size (NECond T0 c0 t0 f0 M0 e1 e2) <= j -> frame_case (open_frame refuse pick child float_target int_target) (NECond T0 c0 t0 f0 M0 e1 e2).
+Proof using type_of_ok describe_kind_ok describe_in_context_ok.
+  intros pick refuse child float_target int_target. rewrite <- recover_open_frame. apply routed_frame_cond.
 Qed.
 
 Lemma frame_cond : forall pick refuse child j, child_cases child j ->
