@@ -1,0 +1,13 @@
+From CppL Require NativeKernelLiteralOrder NativeKernelDivisionOrder NativeKernelNumericSites NativeKernelNumericResults.
+
+Print Assumptions NativeKernelLiteralOrder.captured_fold.
+Print Assumptions NativeKernelLiteralOrder.selected_fold.
+Print Assumptions NativeKernelDivisionOrder.captured_division.
+Print Assumptions NativeKernelDivisionOrder.selected_divide.
+Print Assumptions NativeKernelDivisionOrder.selected_remainder.
+Print Assumptions NativeKernelNumericSites.numeric_sites.
+Print Assumptions NativeKernelNumericResults.normal_answer.
+Print Assumptions NativeKernelNumericResults.unique_answers.
+Print Assumptions NativeKernelNumericResults.fold_orders_agree.
+Print Assumptions NativeKernelNumericResults.divide_orders_agree.
+Print Assumptions NativeKernelNumericResults.remainder_orders_agree.
