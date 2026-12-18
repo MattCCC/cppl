@@ -181,6 +181,40 @@ CPPL_TEST(portable_evidence_binds_the_goal_and_its_transitive_definitions) {
     CPPL_CHECK(!artifact::read_portable(*text, context(9), goal()).has_value());
 }
 
+// SPEC: TRUSTED-002, TU-004. Identity covers the complete portable proof,
+// including a definition reached only by a premise, even across hash chunks.
+CPPL_TEST(checked_evidence_identity_matches_the_canonical_portable_document) {
+    const auto made = context();
+    artifact::EvidenceObligation item;
+    item.origin = "law";
+    item.subject = std::string(8192, 'x');
+    item.goal = goal();
+    item.proof = searched(made).proof;
+    const auto first = artifact::evidence_identity(made, item);
+    CPPL_CHECK(first && first->definitions == std::vector<std::string>({"base", "bound"}));
+    item.location = {"other.cpp", 44, 13};
+    item.strategy = "different display information";
+    const auto same = artifact::evidence_identity(context(10, 8), item);
+    CPPL_CHECK(first && same && first->digest == same->digest);
+    item.premises.push_back({"trusted", less(call(2), number(9))});
+    const auto relative = artifact::evidence_identity(made, item);
+    const auto canonical = artifact::write_portable(
+        made, item.goal, artifact::PortableEvidence{"", item.origin, item.subject, item.premises, "", *item.proof});
+    CPPL_CHECK(relative && canonical && relative->digest == cppl::source::hash_bytes(*canonical));
+    CPPL_CHECK(first && relative && first->digest != relative->digest);
+    CPPL_CHECK(relative && relative->definitions == std::vector<std::string>({"base", "bound", "other"}));
+    const auto changed = artifact::evidence_identity(context(10, 8), item);
+    CPPL_CHECK(relative && changed && changed->digest != relative->digest);
+    item.proof = k::ProofTerm::reflexivity();
+    const auto substituted = artifact::evidence_identity(made, item);
+    CPPL_CHECK(relative && substituted && substituted->digest != relative->digest);
+    item.premises.front().proposition = less(call(3), number(9));
+    CPPL_CHECK(!artifact::evidence_identity(made, item));
+    item.proof.reset();
+    item.premises.clear();
+    CPPL_CHECK(!artifact::evidence_identity(made, item));
+}
+
 // ---- keys -----------------------------------------------------------------
 
 CPPL_TEST(a_key_is_the_same_for_the_same_question_asked_twice) {

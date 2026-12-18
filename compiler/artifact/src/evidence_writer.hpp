@@ -6,6 +6,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/source/digest.hpp"
 #include "evidence_names.hpp"
 
 #include <cstddef>
@@ -31,6 +32,9 @@ using Numbers = std::map<std::uint32_t, std::uint32_t>;
 class Writer {
   public:
     std::string text;
+    // Hash-only output can be larger than an exportable document. Drain
+    // full chunks as we go. The caller hashes the final suffix.
+    source::Hasher* digest = nullptr;
     // A caller recording a bounded entry must reject the entire document
     // on overflow. Other writers retain their original unbounded output.
     std::size_t limit = std::numeric_limits<std::size_t>::max();
@@ -455,6 +459,10 @@ class Writer {
     std::set<std::uint32_t> met_;
 
     bool fits(std::size_t bytes) {
+        if (digest != nullptr && text.size() >= 4096) {
+            digest->update(text);
+            text.clear();
+        }
         overflow = overflow || bytes > limit - text.size();
         return !overflow;
     }
