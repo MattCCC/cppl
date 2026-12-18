@@ -907,6 +907,9 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
 - `cppl-lsp` refuses a rename that would change what any name means, answers semantic tokens
   for a range and as what changed, states goals on hover in the words of the source, and says
   which accesses a trusted memory law admits.
+- `cppl-lsp` offers a quick fix that adds the arms a `cases` or `induction` statement
+  lacks, from the states the compiler matched its arms to, so an arm spelled with
+  an alias still counts (`tools/cppl-lsp/README.md`).
 - `make ci-fast` and `make ci-affected` check a change against `dev` with the tests it can reach
   (`docs/CI.md`).
 - `cppl`, `cppl-format`, `cppl-lsp` and `cppl-recheck` answer `--help`, `-h`,

@@ -3,9 +3,12 @@
 #include "cppl/elaboration/elaborate.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/lsp/protocol.hpp"
+#include "cppl/source/location.hpp"
 
 #include <cstddef>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 // What an editor needs to know about one `cases`/`decompose` statement.
@@ -51,6 +54,39 @@ std::optional<CaseSite> enclosing_case_site(const frontend::Syntax&, std::vector
                                             std::size_t) = delete;
 std::optional<CaseSite> enclosing_case_site(frontend::Syntax&&, const std::vector<elaboration::SubjectStates>&,
                                             std::size_t) = delete;
+
+// The innermost `cases`/`decompose`/`induction` statement whose text, from its
+// keyword through the brace closing its arms, overlaps the bytes [from, to].
+// A diagnostic about a statement is reported at its keyword, outside the arm
+// block `enclosing_case_site` looks in, so this is the site the actions for
+// that diagnostic are asked about.
+[[nodiscard]] std::optional<CaseSite> case_site_overlapping(const frontend::Syntax& syntax,
+                                                            const std::vector<elaboration::SubjectStates>& recorded,
+                                                            std::size_t from, std::size_t to);
+std::optional<CaseSite> case_site_overlapping(const frontend::Syntax&, std::vector<elaboration::SubjectStates>&&,
+                                              std::size_t, std::size_t) = delete;
+std::optional<CaseSite> case_site_overlapping(frontend::Syntax&&, const std::vector<elaboration::SubjectStates>&,
+                                              std::size_t, std::size_t) = delete;
+
+// An edit that adds an arm for each state of a statement no arm or omission
+// covers: `replaced` is the empty span the arms are inserted at.
+struct MissingCasesFix {
+    std::string title;
+    source::ByteSpan replaced;
+    std::string text;
+};
+
+// The arms `site` still lacks, as an edit to `text`, the document the site was
+// recognized in.
+//
+// Which states are covered is the compiler's own answer, recorded when its
+// engine matched every arm (`SubjectStates::coverage_known`): an arm spelled
+// with an alias of a state's label covers that state, which no comparison of
+// spellings can see. When the compiler did not get that far there is no fix,
+// rather than one built on a guess. Each arm carries the provider's binder
+// names and an empty body, so the split becomes exhaustive and what is left is
+// each new arm's proof, which the compiler still reports.
+[[nodiscard]] std::optional<MissingCasesFix> missing_cases_fix(const CaseSite& site, std::string_view text);
 
 // The labels `site` still admits at `offset`: every state the provider listed,
 // minus the ones this statement already has an arm for.

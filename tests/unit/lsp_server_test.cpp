@@ -1,5 +1,6 @@
 // LSP server lifecycle tests
 
+#include "cppl/lsp/position.hpp"
 #include "cppl/lsp/protocol.hpp"
 #include "cppl/lsp/server.hpp"
 #include "cppl/testing/test.hpp"
@@ -459,4 +460,149 @@ CPPL_TEST(completion_on_an_unknown_document_is_empty) {
     id.uri = "file:///never-opened.cpp";
     CPPL_CHECK(server.text_document_completion(id, Position{0, 0}).items.empty());
     CPPL_CHECK(!server.text_document_hover(id, Position{0, 0}).has_value());
+}
+
+// --- adding the arms a split lacks -------------------------------------------
+//
+// These open real text, so the server compiles it and records which states
+// the compiler matched an arm to; the fix is built from that record alone.
+
+namespace {
+
+const std::string kTwoModes = "enum class Mode : unsigned { idle, busy };\n"
+                              "\n"
+                              "proof covered(Mode m)\n"
+                              "    proves (m == m)\n"
+                              "{\n"
+                              "    cases m {\n"
+                              "        Mode::idle => {\n"
+                              "            refl;\n"
+                              "        }\n"
+                              "    }\n"
+                              "}\n";
+
+// The `cases` keyword on line 5, where the diagnostic about the split is.
+constexpr Range kSplitKeyword{{5, 4}, {5, 9}};
+
+std::vector<CodeAction> missing_cases_actions(Server& server, const std::string& uri) {
+    std::vector<CodeAction> actions = server.text_document_code_actions(code_actions_at(uri, kSplitKeyword, {}));
+    std::erase_if(actions, [](const CodeAction& action) { return action.kind != kQuickFixKind; });
+    return actions;
+}
+
+// `text` with `edit` applied.
+std::string applied(const std::string& text, const TextEdit& edit) {
+    const PositionMapper mapper(text);
+    const std::size_t from = mapper.position_to_byte_offset(edit.range.start);
+    const std::size_t to = mapper.position_to_byte_offset(edit.range.end);
+    return text.substr(0, from) + edit.newText + text.substr(to);
+}
+
+bool mentions(const std::vector<Diagnostic>& diagnostics, std::string_view part) {
+    return std::ranges::any_of(
+        diagnostics, [&](const Diagnostic& diagnostic) { return diagnostic.message.find(part) != std::string::npos; });
+}
+
+} // namespace
+
+CPPL_TEST(a_split_missing_arms_is_offered_them_and_taking_the_fix_makes_it_exhaustive) {
+    Server server;
+    std::vector<Diagnostic> published;
+    server.set_diagnostic_publisher(
+        [&published](const std::string&, std::vector<Diagnostic> diagnostics) { published = std::move(diagnostics); });
+    TextDocumentItem item;
+    item.uri = "file:///modes.cpp";
+    item.text = kTwoModes;
+    item.version = 1;
+    server.text_document_did_open(item);
+    CPPL_CHECK(mentions(published, "non-exhaustive cases: 'Mode::busy' has no arm"));
+
+    const std::vector<CodeAction> actions = missing_cases_actions(server, item.uri);
+    CPPL_CHECK_EQ(actions.size(), std::size_t{1});
+    if (actions.size() == 1 && actions.front().edits.size() == 1) {
+        CPPL_CHECK_EQ(actions.front().title, std::string("Add the 2 missing cases"));
+        const std::string fixed = applied(item.text, actions.front().edits.front());
+        CPPL_CHECK_EQ(fixed, std::string("enum class Mode : unsigned { idle, busy };\n"
+                                         "\n"
+                                         "proof covered(Mode m)\n"
+                                         "    proves (m == m)\n"
+                                         "{\n"
+                                         "    cases m {\n"
+                                         "        Mode::idle => {\n"
+                                         "            refl;\n"
+                                         "        }\n"
+                                         "\n"
+                                         "        Mode::busy => {\n"
+                                         "        }\n"
+                                         "\n"
+                                         "        unnamed(value) => {\n"
+                                         "        }\n"
+                                         "    }\n"
+                                         "}\n"));
+
+        // The compiler takes the arms: the split is exhaustive, and what is
+        // left is the proof of each new arm.
+        server.text_document_did_change({item.uri, 2}, {TextDocumentContentChangeEvent{std::nullopt, fixed}});
+        CPPL_CHECK(!mentions(published, "non-exhaustive"));
+        CPPL_CHECK(!mentions(published, "duplicate case"));
+        CPPL_CHECK(mentions(published, "leaves a goal open"));
+        CPPL_CHECK(missing_cases_actions(server, item.uri).empty());
+    }
+}
+
+CPPL_TEST(an_arm_written_with_an_alias_is_not_offered_again) {
+    // `One::alias` names the state `One::one`: only the residual is missing,
+    // and adding `One::one` would be refused as a duplicate case.
+    Server server;
+    TextDocumentItem item;
+    item.uri = "file:///aliased.cpp";
+    item.text = "enum class One : unsigned { one = 1u, alias = one };\n"
+                "\n"
+                "proof covered(One m)\n"
+                "    proves (m == m)\n"
+                "{\n"
+                "    cases m {\n"
+                "        One::alias => {\n"
+                "            refl;\n"
+                "        }\n"
+                "    }\n"
+                "}\n";
+    item.version = 1;
+    server.text_document_did_open(item);
+
+    const std::vector<CodeAction> actions = missing_cases_actions(server, item.uri);
+    CPPL_CHECK_EQ(actions.size(), std::size_t{1});
+    if (actions.size() == 1 && actions.front().edits.size() == 1) {
+        CPPL_CHECK_EQ(actions.front().title, std::string("Add the missing case 'unnamed'"));
+        CPPL_CHECK(actions.front().edits.front().newText.find("One::one") == std::string::npos);
+    }
+}
+
+CPPL_TEST(no_arms_are_offered_from_a_compile_of_other_text) {
+    // The compiler's record describes the text it compiled. Until a compile
+    // of the current text is applied, nothing is offered from it.
+    Server server;
+    std::vector<CompileJob> pending;
+    server.set_compile_scheduler([&pending](CompileJob job, bool) { pending.push_back(std::move(job)); });
+    TextDocumentItem item;
+    item.uri = "file:///modes.cpp";
+    item.text = kTwoModes;
+    item.version = 1;
+    server.text_document_did_open(item);
+    CPPL_CHECK(missing_cases_actions(server, item.uri).empty());
+
+    CPPL_CHECK_EQ(pending.size(), std::size_t{1});
+    if (pending.size() == 1) {
+        server.apply_compile(compile(pending.front()));
+    }
+    CPPL_CHECK_EQ(missing_cases_actions(server, item.uri).size(), std::size_t{1});
+
+    // The author writes the `Mode::busy` arm, and the edit is not yet
+    // compiled. The split is where it was, so the record still matches it by
+    // location, and it says `Mode::busy` has no arm: offering it again would
+    // write a duplicate case.
+    server.text_document_did_change(
+        {item.uri, 2}, {TextDocumentContentChangeEvent{Range{{9, 0}, {9, 0}},
+                                                       "        Mode::busy => {\n            refl;\n        }\n"}});
+    CPPL_CHECK(missing_cases_actions(server, item.uri).empty());
 }

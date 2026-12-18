@@ -606,6 +606,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     cases.arms.push_back(std::move(converted));
                 }
 
+                record_coverage(statement, coverage, subject_states);
                 if (!exhaustive(sum, coverage, subject->type, statement.location, engine)) {
                     return std::nullopt;
                 }
@@ -769,6 +770,10 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                         induction.predecessor = arm.binders[0];
                     (zero ? induction.zero : induction.successor) = std::move(*nested);
                     (zero ? induction.zero_location : induction.successor_location) = arm.location;
+                }
+                // The principle's cases were recorded as `zero`, `successor`.
+                if (!induction.automatic) {
+                    record_coverage(statement, Coverage{{has_zero, has_successor}, false}, subject_states);
                 }
                 if (!induction.automatic && (!has_zero || !has_successor)) {
                     report(engine, diagnostics::Category::ProofFailure, statement.location,
