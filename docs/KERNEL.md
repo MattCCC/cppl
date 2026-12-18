@@ -1696,6 +1696,22 @@ the public check's guards. They pass five arguments to
 arguments in any order gives the same outcome, including the final
 state, for every environment and interpreter depth.
 
+`NativeKernelGuardParameters.v` extracts both lists of reference
+parameters and their continuations from the resolved function bodies.
+The final parameter receives the converted depth literal by value.
+`parameter_order` permits the value cell to be created before, between
+or after the reference bindings. A defined source outcome supplies the
+reference checks. The references may alias. Extending the store at its
+fresh counter preserves every successful lookup, and the continuation
+releases the value cell on return and on unwinding.
+
+`validation_bindings` and `evidence_bindings` recover the same defined
+outcome and store in every binding order. `published_parameters` uses
+the public execution to recover both starting states and the call that
+constructs the Acceptance. `dangling_binding` illustrates the need for
+the definedness premise. Creating a value cell early can make a lookup
+succeed at a place that was invalid on entry.
+
 `NativeKernelCallSites.v` enumerates direct calls with at least two
 explicit arguments in the resolved function bodies outside the heap
 interpreter. The enumeration includes lambda bodies and local

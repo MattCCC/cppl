@@ -444,9 +444,12 @@ depend on the incoming store and counter in each frame. It reorders
 argument evaluation at the seven-argument groups. The other functions
 called from a frame still execute in the interpreter. In particular,
 the result does not compare the allocation traces of two permutations.
-Additional expressions, parameter initialization, the remaining exception
-orders and the correspondence of abstract containers with heap executions
-remain open.
+For both public guards, `published_parameters` replays every order of
+reference bindings and depth initialization in the actual publication
+trace. This proof starts with the evaluated arguments. The interleaving
+of argument evaluation with binding, other parameter initializations,
+additional expressions, the remaining exception orders and the
+correspondence of abstract containers with heap executions remain open.
 
 An accepted proposition must remain exactly a checked proposition after
 publication. Copy assignment of an Acceptance is transactional, including
