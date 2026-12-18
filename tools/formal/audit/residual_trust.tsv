@@ -1,6 +1,6 @@
-# What the native statements rest on besides proofs, printed with every result of
-# verify_native_obligations.sh. Nothing here is an obligation that could be
-# discharged inside Rocq; an obligation that could is open in obligations.tsv.
+# Dependencies outside the registered statements. The checks print this list
+# even when all registered statements are closed. The remaining connections to
+# C++ execution are described in TRUST.md 5.5.
 #
 #name	what is trusted	what there is besides trust
 rocq-kernel	the Rocq kernel, with its vm_compute machine	the pinned toolchain of rocq-versions.sh; no unsafe flag, checked by unsafe.awk and Print Assumptions
@@ -8,10 +8,10 @@ rocq-printer	that Check and Print show the term they name, for the two locks	the
 text-transport	that NativeKernelText.v is the source, byte for byte	capture_native_sources.sh escapes and compares; the blobs are pinned by native-source.blobs
 parser-adequacy	that NativeCxxParser.v reads C++ as a compiler does	every probe and every rule verdict goes through the same parser and is compared with the compiler
 semantics-adequacy	that NativeCxxSemantics.v gives C++ its meaning	verify_native_semantics.sh, exhaustive within its bounds; forms no probe reaches are in residual.tsv
-library-primitives	that FrameBuffer and OrderedTable are the vector and the ordered map the semantics takes them for: their own code is not interpreted	the frame_* and table_* probes run the real headers; their proofs are over models of the code
+library-primitives	that the checker-level operations agree with FrameBuffer and OrderedTable on every reachable heap	NativeCxxHeap interprets their sources separately. Operation proofs and host probes cover these implementations. The checker still dispatches to abstract operations.
 standard-library	that libstdc++ meets the standard for the types the semantics has as primitives	the containers, ownership and lifetime probes on the host library
 reference	that tests/formal/semantics/reference states ISO C++ correctly	written from the clauses of primitives.tsv and compared with the compiler on every state
-evaluation-order	that the order the semantics evaluates arguments in stands for every order C++ permits	the kernel is compiled by one that uses another; both are recorded as within the choice
+evaluation-order	that operand trials followed by source order cover every order C++ permits	NativeCxxOrder checks isolated trials with other moves marked. Host comparisons exercise particular orders.
 sanitizers	that undefined behaviour of a probe is detected	states no sanitizer reports are recorded as silent and checked against the reference alone
 host-compiler	that the compiler translates the kernel as the standard says	the host probes and the native regressions; not a proof of the object code
 single-thread	that one check runs without another thread writing its arguments	TRUST.md 5.5 puts concurrent mutation outside the admitted domain

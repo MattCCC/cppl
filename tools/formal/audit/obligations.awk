@@ -1,4 +1,4 @@
-# awk -f obligations.awk [-v extra=MODULE] obligations.tsv
+# awk -f obligations.awk [-v extra=MODULE] [-v endpoints=DIR] obligations.tsv
 #
 # The registered obligations as a Rocq file: each theorem at the statement it
 # is registered with, an endpoint's premises with their witness, and that the
@@ -26,7 +26,17 @@ $2 !~ /^(endpoint|integrity|reachability|coverage|invariant)$/ || ($2 == "endpoi
         printf "Goal statement_%s.\nProof. unfold statement_%s. says_more.\nAbort.\n", name, name
         printf "Definition met_%s : satisfiable (%s) := %s.\nPrint Assumptions met_%s.\n", name, $4, $5, name
     }
-    if ($3 != "-") printf "Definition audit_%s : statement_%s := %s.\nPrint Assumptions audit_%s.\n", name, name, $3, name
+    if ($3 != "-") {
+        printf "Definition audit_%s : statement_%s := %s.\n", name, name, $3
+        # A single endpoint can traverse the entire checker. Give each
+        # traversal its own compiler budget. Mutants still use one file.
+        if (endpoints && $2 == "endpoint") {
+            file = endpoints "/AuditEndpoint_" name ".v"
+            print "From CppL Require Import AuditObligations." > file
+            print "Print Assumptions audit_" name "." > file
+            close(file)
+        } else print "Print Assumptions audit_" name "."
+    }
     print ""
 }
 END { if (failed || !count) exit 1 }
