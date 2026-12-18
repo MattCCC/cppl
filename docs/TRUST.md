@@ -506,10 +506,14 @@ allocated. `shared_history` covers interleavings on represented buffers
 with disjoint storage and distinct checker cells. `stacks_then_check`
 constructs the two stacks from a checker state with space for its elements
 and proves that a successful history can feed the captured `check_under`.
-The proof uses the existing vector semantics inside that call. Open work
-includes deriving the representation throughout recursive calls, tracking
-copies and moves from external arguments, sharing allocation decisions
-with tables and other objects, and accounting for all live spans.
+For a matching universal introduction, `enter_universal` relates the copy
+from the quantified binder to entry into the recursive checker. The two
+source stacks start with capacity equal to length and the caller provides
+live cells for the proposition and proof. The recursive call uses the
+existing vector semantics. Open work includes deriving the representation
+and actual capacities throughout recursive calls, covering other external
+arguments and moves, sharing allocation decisions with tables and other
+objects, and accounting for all live spans.
 The linked allocator and the adequacy of the lifetime model remain trusted.
 
 The OrderedTable step proofs relate a live tree to a map in a checker cell.
