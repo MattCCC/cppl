@@ -3862,6 +3862,20 @@ an erased form Clang refuses in a language that reads the header
 `tests/fixtures/shared_headers/` is a complete example, with its erased form,
 C and C++ callers and a C++L caller, built by `tests/e2e/erased_headers.sh`.
 
+For Objective-C and Objective-C++, see
+[`exported_caller.m`](../tests/fixtures/objective_cpp/c_linkage/exported_caller.m).
+The same method works in both languages. It includes `<exported.h>` from the
+generated include directory so a quoted include cannot pick up the original
+header beside the source. It checks that the argument is between 0 and 1000
+before calling `exported_twice` and returns `-1` for invalid input. The check
+belongs to the caller. Erasing a contract adds no runtime guard.
+
+Run the example from a build with an Objective-C runtime available.
+
+```sh
+ctest --test-dir build/dev -R '^e2e_objective_cpp_programs$' --output-on-failure
+```
+
 ## 16. Member contracts
 
 Use member lookup and `this`, not a second meaning for `self`.

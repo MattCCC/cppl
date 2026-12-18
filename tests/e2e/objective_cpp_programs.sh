@@ -170,5 +170,20 @@ for standard in c++17 c++20 c++23; do
         behaves "caller.$caller calling checked.$unit" '0 5 -1 42 42 layout same' "$linkage/$pairing" \
             "$linkage/$pairing-native"
     done
+
+    # RFC 0032 CLI-029, CLI-032. Compile both sides from the same API.
+    # The native callers see only its freshly generated C declaration.
+    "$CPPL" "-std=$standard" "--cppl-emit-erased-header=$linkage/exported.h" "$source_dir/exported.h"
+    "$CPPL" "-std=$standard" -c "$source_dir/exported.cpp" -o "$linkage/exported.o"
+    for language in objective-c objective-c++; do
+        mode=c11
+        if [ "$language" = objective-c++ ]; then
+            mode="$standard"
+        fi
+        "$CLANG" -x "$language" "-std=$mode" -Wall -Wextra -Werror -I "$linkage" \
+            -c "$source_dir/exported_caller.m" -o "$linkage/$language.o"
+        "$CLANG" "$linkage/$language.o" "$linkage/exported.o" "${OBJC_LIBRARIES[@]}" -o "$linkage/$language"
+        "$linkage/$language"
+    done
 done
 echo 'Objective-C++ programs compiled by cppl run as natively compiled'
