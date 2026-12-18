@@ -75,7 +75,7 @@ Definition restored E ds L G H pc pd pl pa V m cl ca s t :=
 
 Definition resume_calls E policy ds L G H pc pd pl pa V m ts cl ca s t :=
   wp (pops (pop_source E) (length ts))
-    (fun s' _ => next s' = next s /\
+    (fun s' _ => next s' = next s /\ objects_intact (memory s) (memory s') /\
       wp (pops (pop_checker policy pl) (length ts))
         (fun t' _ => next t' = next t /\
           restored E ds L G H pc pd pl pa V m (capacity_after ts G cl) ca s' t')
@@ -96,7 +96,7 @@ Proof.
   cbn [next memory] in LK, Other. unfold resume_calls.
   rewrite <- (length_rev ts).
   eapply wp_mono; [exact (return_binders E policy pl pa G H _ ca (rev ts) M n U k B New)| |auto].
-  intros s' _ [Eq [Bound Replay]]. split; [exact Eq|].
+  intros s' _ [Eq [Bound [Intact Replay]]]. split; [exact Eq|]. split; [exact Intact|].
   eapply wp_mono; [exact Replay| |auto].
   intros t' _ [Time [Outside Both]]. split; [exact Time|].
   pose proof (apart_trans _ _ _ _ _ Keep (apart_trans _ _ _ _ _ Other Outside)) as Full.
@@ -152,7 +152,7 @@ Proof.
   { cbn [away]. rewrite inner_root. exact AB. }
   eapply wp_mono; [exact (descend E pl pa ts H ca Q Types G cl M n V m p q B Live Object
     (proj1 AQ) (proj2 AQ) Parent Goal)| |auto].
-  intros s _ [Bound [Body [es [W [Trace [Keep [Read [Both Run]]]]]]]].
+  intros s _ [Bound [Body [_ [es [W [Trace [Keep [Read [Both Run]]]]]]]]].
   split; [exact Bound|]. split; [exact Body|]. exists es. split; [exact Trace|].
   eapply wp_mono; [exact (Run _ (prefix_covers _ _))| |auto].
   intros u _ ->. split; [reflexivity|]. split; [exact Both|].
