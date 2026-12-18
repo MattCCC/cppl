@@ -38,7 +38,7 @@
 // storage, named by the body as the caller names it, so its writes and the
 // aliasing they reach are the caller's. What it captured by copy is a member of
 // the closure, holding the value the variable had where the closure was made:
-// a place of its own that no write reaches, which the body's names find while
+// a place of its own that the body's names find while
 // it runs. `this`, captured, is the caller's implicit object, and the copy
 // `*this` makes of that object is such a copy, which the body's `this` finds.
 namespace cppl::clangbridge::detail {
@@ -143,16 +143,47 @@ bool holds(const Locals& locals, CXCursor declaration) {
         locals, [&](const Local& entry) { return clang_equalCursors(entry.declaration, declaration) != 0; });
 }
 
+// A direct local copy snapshots the current values of the source's scalar
+// members. Reference captures continue to name their original places.
+std::vector<CapturedCopy> value_members(const Captures& captures, CXCursor closure) {
+    std::vector<CapturedCopy> members = captures.copied;
+    for (const CXCursor variable : captures.initialized) {
+        if (!binds_reference(clang_getCursorType(variable))) {
+            members.push_back(CapturedCopy{variable, variable});
+        }
+    }
+    if (local_copy_operand(closure)) {
+        std::uint32_t slot = 0;
+        for (CapturedCopy& member : members) {
+            member.copy = closure;
+            member.field = slot++;
+        }
+    }
+    return members;
+}
+
+std::vector<PlaceStep> member_path(const CapturedCopy& member) {
+    if (member.field) {
+        return {PlaceStep{PlaceStep::Kind::Field, *member.field}};
+    }
+    return {};
+}
+
 // The names of the variables a lambda copies, and of its copies, exchange what
 // they mean: done once as its body comes into view, and once as it leaves.
 void exchange_copies(const std::vector<CapturedCopy>& copies, Locals& state) {
     for (Local& entry : state) {
         const auto held = std::ranges::find_if(copies, [&](const CapturedCopy& captured) {
+            const bool copy = clang_equalCursors(entry.declaration, captured.copy) != 0;
             return clang_equalCursors(entry.declaration, captured.name) != 0 ||
-                   clang_equalCursors(entry.declaration, captured.copy) != 0;
+                   (copy && (!captured.field || entry.path == member_path(captured)));
         });
         if (held != copies.end()) {
-            entry.declaration = clang_equalCursors(entry.declaration, held->name) != 0 ? held->copy : held->name;
+            const bool hide = clang_equalCursors(entry.declaration, held->name) != 0;
+            entry.declaration = hide ? held->copy : held->name;
+            if (held->field) {
+                entry.path = hide ? member_path(*held) : std::vector<PlaceStep>{};
+            }
         }
     }
 }
@@ -218,8 +249,8 @@ std::optional<Expr> BodyLowering::give_back(Expr value, const Locals& locals, CX
 // A closure local, `auto f = [x, &y](int v) { ... };` (C++
 // [expr.prim.lambda]). Creating it copies what it captures by copy, here,
 // and evaluates each init-capture's initializer, here; what it captures by
-// reference it only names. Every use of it must be a call of it, and no
-// unsafe block may name it.
+// reference it only names. Only calls and direct local copies may name
+// the closure, and no unsafe block may name it.
 std::optional<Expr> BodyLowering::lower_closure(const std::vector<CXCursor>& declared, std::size_t index,
                                                 const Continuation& next, const Locals& locals, unsigned depth) {
     const CXCursor declaration = declared[index];
@@ -238,8 +269,7 @@ std::optional<Expr> BodyLowering::lower_closure(const std::vector<CXCursor>& dec
                           "' is named inside the unsafe "
                           "block at line " +
                           std::to_string(presumed_location(clang_getCursorLocation(block)).line) +
-                          ", which may change what it holds; a closure is followed only where every use of it is a "
-                          "call (SPEC.md CONSTRUCT-078, UNSAFE-003)");
+                          ", which may change what it holds (SPEC.md CONSTRUCT-078, UNSAFE-003)");
         }
     }
     const std::expected<Captures, std::string> captures = captures_of(*lambda);
@@ -247,6 +277,31 @@ std::optional<Expr> BodyLowering::lower_closure(const std::vector<CXCursor>& dec
         return reject(captures.error());
     }
     Locals declaring = locals;
+    if (const auto operand = local_copy_operand(declaration)) {
+        forget(declaration, declaring);
+        const CXCursor source = clang_getCursorReferenced(*operand);
+        const auto members = value_members(*captures, source);
+        const auto destination = value_members(*captures, declaration);
+        for (std::size_t slot = 0; slot < members.size(); ++slot) {
+            const CapturedCopy& member = members[slot];
+            const auto held = find_local(locals, member.copy, member_path(member));
+            if (!held || !scalar(locals[*held].type) || !locals[*held].assigned || locals[*held].is_deref() ||
+                locals[*held].borrows || locals[*held].sequence || locals[*held].binder) {
+                return reject("copying closure '" + take(clang_getCursorSpelling(source)) +
+                              "' requires tracked scalar values for all its private captures (SPEC.md EXPR-029)");
+            }
+            const Local& original = locals[*held];
+            Local copy{.declaration = declaration,
+                       .version = original.version,
+                       .type = original.type,
+                       .path = member_path(destination[slot]),
+                       .spelling = original.spelling};
+            copy.captured = true;
+            copy.refinement_owed = copy.version;
+            declaring.push_back(std::move(copy));
+        }
+        return lower_declaration(declared, index + 1, next, declaring, depth);
+    }
     if (std::optional<std::string> refused = make_copies(*lambda, *captures, declaring)) {
         return reject(std::move(*refused));
     }
@@ -566,24 +621,36 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
         // writes, including writes through an alias, ordinary local storage
         // semantics. Leaving the call exchanges names, never versions.
         const bool writable = captures->may_write_copies(callee);
-        if (writable) {
-            for (Local& entry : inner) {
-                const auto names = [&](CXCursor name) {
-                    return clang_equalCursors(entry.declaration, name) != 0;
-                };
-                if (std::ranges::any_of(captures->initialized, names) ||
-                    std::ranges::any_of(captures->copied, [&](const CapturedCopy& copy) { return names(copy.copy); })) {
-                    entry.captured = false;
+        if (local_copy_operand(call->closure)) {
+            frame.copies = value_members(*captures, call->closure);
+            for (const CapturedCopy& member : frame.copies) {
+                const auto held = find_local(inner, member.copy, member_path(member));
+                if (!held) {
+                    return reject(called + " has no live copy of '" + spelled_name(member.name) + "'");
+                }
+                inner[*held].captured = !writable;
+            }
+        } else {
+            if (writable) {
+                for (Local& entry : inner) {
+                    const auto names = [&](CXCursor name) {
+                        return clang_equalCursors(entry.declaration, name) != 0;
+                    };
+                    if (std::ranges::any_of(captures->initialized, names) ||
+                        std::ranges::any_of(captures->copied,
+                                            [&](const CapturedCopy& copy) { return names(copy.copy); })) {
+                        entry.captured = false;
+                    }
                 }
             }
-        }
-        for (const CapturedCopy& captured : captures->copied) {
-            if (holds(inner, captured.copy)) {
-                frame.copies.push_back(captured);
-            } else if (writable || clang_getCursorKind(captured.name) != CXCursor_ParmDecl ||
-                       !signature.position_of(captured.name).has_value() || holds(inner, captured.name)) {
-                return reject(called + " captures '" + spelled_name(captured.name) +
-                              "' by copy, and its copy is not modeled here (SPEC.md CONSTRUCT-078)");
+            for (const CapturedCopy& captured : captures->copied) {
+                if (holds(inner, captured.copy)) {
+                    frame.copies.push_back(captured);
+                } else if (writable || clang_getCursorKind(captured.name) != CXCursor_ParmDecl ||
+                           !signature.position_of(captured.name).has_value() || holds(inner, captured.name)) {
+                    return reject(called + " captures '" + spelled_name(captured.name) +
+                                  "' by copy, and its copy is not modeled here (SPEC.md CONSTRUCT-078)");
+                }
             }
         }
         // A name in the body means what it meant where the lambda is written: a

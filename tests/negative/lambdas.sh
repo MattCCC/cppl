@@ -70,6 +70,14 @@ STANDARD=c++23 refuse lambda_static \
 
 # SPEC: EXPR-029, EXPR-002, TEMPLATE-003, REFINE-010, LOOP-001
 for standard in c++17 c++20 c++23; do
+    STANDARD="$standard" refuse lambda_copies \
+        "error [unsupported-semantics]: verified function 'copy_record' has a body this implementation cannot state as a value: copying closure 'read' requires tracked scalar values for all its private captures" \
+        "error [proof-failure]: verified function 'reset' does not satisfy its contract" \
+        "error [proof-failure]: verified function 'shared_state' does not satisfy its contract" \
+        "error [kernel-rejection]: return path 'lost_reference path 1' does not satisfy its contract" \
+        "error [kernel-rejection]: return path 'carried path 2' does not satisfy its contract" \
+        "error [unsupported-semantics]: verified function 'conflicting' has a body this implementation cannot state as a value: a side effect inside this expression writes storage the same expression also reads or writes" \
+        "error [unsupported-semantics]: verified function 'escapes' has a body this implementation cannot state as a value: closure 'other' is named inside the unsafe block"
     STANDARD="$standard" refuse lambda_choices \
         "error [kernel-rejection]: an operation in verified function 'bad_guard' is not shown to have defined behavior: division by zero" \
         "error [kernel-rejection]: return path 'bad_guard path 2' does not satisfy its contract" \
@@ -169,10 +177,10 @@ refuse lambda_false_claims \
 # specification among them: a clause and a `pure` function's definition.
 refuse lambda_refusals \
     "lambda_refusals.cpp:34:14: error [unsupported-semantics]: verified function 'mutable_lambda' has a body this implementation cannot state as a value: a side effect inside this expression writes storage the same expression also reads or writes" \
-    "lambda_refusals.cpp:47:14: error [unsupported-semantics]: verified function 'copied_closure' has a body this implementation cannot state as a value: closure 'same' is named at line 54 other than to call it: a closure copied, passed, returned or stored may be called where what it captured no longer exists, which is not modeled (SPEC.md CONSTRUCT-078)" \
-    "lambda_refusals.cpp:58:14: error [unsupported-semantics]: verified function 'passed_closure' has a body this implementation cannot state as a value: closure 'same' is named at line 65 other than to call it: a closure copied, passed, returned or stored may be called where what it captured no longer exists, which is not modeled (SPEC.md CONSTRUCT-078)" \
-    "lambda_refusals.cpp:68:14: error [unsupported-semantics]: verified function 'recursive_closure' has a body this implementation cannot state as a value: closure 'count' is named at line 75 other than to call it: a closure copied, passed, returned or stored may be called where what it captured no longer exists, which is not modeled (SPEC.md CONSTRUCT-078)" \
-    "lambda_refusals.cpp:79:14: error [unsupported-semantics]: verified function 'unsafe_call' has a body this implementation cannot state as a value: closure 'same' is named inside the unsafe block at line 87, which may change what it holds; a closure is followed only where every use of it is a call (SPEC.md CONSTRUCT-078, UNSAFE-003)" \
+    "lambda_refusals.cpp:47:14: error [unsupported-semantics]: verified function 'copied_closure' has a body this implementation cannot state as a value: closure 'same' is named at line 54 outside a call or local copy: an escaping closure may be called where what it captured no longer exists, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:58:14: error [unsupported-semantics]: verified function 'passed_closure' has a body this implementation cannot state as a value: closure 'same' is named at line 65 outside a call or local copy: an escaping closure may be called where what it captured no longer exists, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:68:14: error [unsupported-semantics]: verified function 'recursive_closure' has a body this implementation cannot state as a value: closure 'count' is named at line 75 outside a call or local copy: an escaping closure may be called where what it captured no longer exists, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:79:14: error [unsupported-semantics]: verified function 'unsafe_call' has a body this implementation cannot state as a value: closure 'same' is named inside the unsafe block at line 87, which may change what it holds (SPEC.md CONSTRUCT-078, UNSAFE-003)" \
     "lambda_refusals.cpp:94:14: error [unsupported-semantics]: verified function 'returned_closure' has a body this implementation cannot state as a value: the lambda at line 98 returns '" \
     "lambda_refusals.cpp:108:14: error [unsupported-semantics]: verified function 'reference_init_capture' has a body this implementation cannot state as a value: the lambda at line 113 binds its init-capture '&r' to something other than a variable, a member or an element at a constant index, which is not modeled; bind a reference local to it before the lambda and capture that (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:119:14: error [unsupported-semantics]: verified function 'acting_init_capture' has a body this implementation cannot state as a value: the lambda at line 123 initializes its init-capture 'n' with an expression that does more than compute a value, which is not modeled (SPEC.md CONSTRUCT-078)" \

@@ -42,7 +42,7 @@ verified int mutable_lambda(int x)
     return next() - next();
 }
 
-// A closure copied, passed, or passed to itself may be called where what it
+// A closure stored, passed, or passed to itself may be called where what it
 // captured no longer exists, or recursively.
 verified int copied_closure(int x)
     expects (x >= 0 && x < 100)
@@ -51,7 +51,7 @@ verified int copied_closure(int x)
     auto same = [x]() {
         return x;
     };
-    auto other = same;
+    static auto other = same;
     return other();
 }
 

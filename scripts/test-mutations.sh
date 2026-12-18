@@ -1532,6 +1532,12 @@ lambda-explicit-copy	clang/src/closures.cpp	if (reference) {	if (true || referen
 lambda-default-copy	clang/src/closures.cpp	if (default_copy == offset_of(clang_getCursorLocation(copy)) &&	if (false &&	^(e2e_lambdas|negative_lambdas)$
 lambda-escape-refused	clang/src/closures.cpp	state.escaped = cursor;	(void)cursor;	^negative_lambdas$
 lambda-escape-call-object	clang/src/closures.cpp	state.calls.push_back(strip_parens(clang_Cursor_getArgument(cursor, 0)));	(void)0;	^e2e_lambdas$
+lambda-local-copy	clang/src/closures.cpp	state.calls.push_back(*operand);	(void)operand;	^e2e_lambdas$
+lambda-copy-values	clang/src/closure_lowering.cpp	member.field = slot++;	member.field = slot;	^(e2e|negative)_lambdas$
+lambda-copy-source	clang/src/closure_lowering.cpp	const auto members = value_members(*captures, source);	const auto members = value_members(*captures, declaration);	^(e2e|negative)_lambdas$
+lambda-copy-call	clang/src/closure_lowering.cpp	if (local_copy_operand(call->closure)) {	if (false) {	^(e2e|negative)_lambdas$
+lambda-copy-loop	clang/src/write_scan.cpp	mark_storage(lambda->closure, {}, scan);	(void)lambda;	^negative_lambdas$
+lambda-copy-parameter	clang/src/write_scan.cpp	mark_storage(member.name, {}, scan);	(void)member;	^e2e_lambdas$
 lambda-written-parameter-copy-refused	clang/src/closure_lowering.cpp	forget(captured.copy, declaring);	if (clang_getCursorKind(captured.name) == CXCursor_ParmDecl) { continue; } forget(captured.copy, declaring);	^(e2e_lambdas|negative_lambdas)$
 lambda-written-parameter-copy-at-call	clang/src/closure_lowering.cpp	!signature.position_of(captured.name).has_value() || holds(inner, captured.name)) {	!signature.position_of(captured.name).has_value()) {	^negative_lambdas$
 lambda-unsafe-named-refused	clang/src/closure_lowering.cpp	if (named_declarations(block).contains(clang_hashCursor(declaration))) {	if (false) {	^negative_lambdas$

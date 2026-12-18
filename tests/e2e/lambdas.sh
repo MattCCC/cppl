@@ -38,6 +38,17 @@ grep -Fq '[](auto& value, auto step) static' "$run/static.cpp"
 "$run/static-erased"
 
 for standard in c++17 c++20 c++23; do
+    # Copies fork the current private state and retain reference bindings.
+    "$CPPL" "-std=$standard" "$FIXTURES/lambda_copies.cpp" -o "$run/copies" \
+        --cppl-trust-report "--cppl-emit-projection=$run/copies.cpp" > "$run/report"
+    expect '^Function contracts proven: +6$'
+    expect '^  assumption-free: +6$'
+    expect '^Unresolved obligations: +0$'
+    "$run/copies"
+    grep -Fq 'auto other = next;' "$run/copies.cpp"
+    "$CLANG" "-std=$standard" -O2 "$run/copies.cpp" -o "$run/copies-erased"
+    "$run/copies-erased"
+
     # SPEC: EXPR-015, EXPR-029. Only the chosen arm can run the call.
     "$CPPL" "-std=$standard" "$FIXTURES/lambda_choices.cpp" -o "$run/choices" \
         --cppl-trust-report "--cppl-emit-projection=$run/choices.cpp" > "$run/report"
