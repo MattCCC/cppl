@@ -15,6 +15,7 @@ Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
+#[local] Opaque premise_target.
 #[local] Ltac enter_seven ::= enter_routed_frame.
 #[local] Ltac fgo ::= routed_go.
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
