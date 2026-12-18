@@ -92,7 +92,34 @@ verified double selected_in_a_loop(double x)
     return last;
 }
 
+// SPEC: FLOAT-003, GHOST-001, GHOST-002. The second declarator
+// reads the selected version of the first, including its sign.
+verified unsigned ghost_choices(bool b, bool c)
+    ensures (result == 1u)
+{
+    ghost float selected_first = b ? 1.0f : -2.0f, selected_next = b ? selected_first : (c ? -selected_first : 1.0f);
+    ghost double selected_copy{b ? 1.0 : 2.0};
+    unsigned i = 0u;
+    while (i < 1u)
+        invariant (i <= 1u && selected_next > 0.0f && selected_copy >= 1.0)
+    {
+        ++i;
+    }
+    return i;
+}
+
+verified int ghost_reciprocal(double x)
+    ensures (result == 7)
+{
+    ghost double selected_inverse = x > 0.5 && x < 2.0 ? 1.0 / x : 0.0;
+    return 7;
+}
+
 int main() {
+    if (ghost_choices(true, false) != 1u || ghost_choices(false, true) != 1u ||
+        ghost_choices(false, false) != 1u || ghost_reciprocal(0.0) != 7 || ghost_reciprocal(1.0) != 7) {
+        return 1;
+    }
     std::printf("%.2f %.2f %.2f %.2f\n", branched(true), branched(false), chosen(true), chosen(false));
     std::printf("%.2f %.2f %.2f %.2f %.2f %.2f\n", static_cast<double>(mixed(true)), static_cast<double>(mixed(false)),
                 capped(3.0), capped(0.75), inverse(1.0), inverse(4.0));

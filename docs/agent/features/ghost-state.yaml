@@ -55,6 +55,8 @@ implementation:
     - clang/include/cppl/clang/ast.hpp
     - clang/src/bridge.cpp
     - clang/src/ghost.cpp
+    - clang/src/selections.cpp
+    - clang/src/statements.cpp
     - clang/src/lowering.cpp
   elaboration:
     - compiler/elaboration/src/elaborate.cpp
@@ -76,9 +78,12 @@ interactions:
 
 tests:
   positive:
+    - tests/fixtures/floating_selections.cpp
     - tests/fixtures/ghost_state.cpp
     - tests/fixtures/equivalence/ghost_state.cpp
   negative:
+    - tests/negative/floating_selections.sh
+    - tests/fixtures/negative/floating_selections.cpp
     - tests/negative/ghost_state.sh
     - tests/fixtures/negative/ghost_returned.cpp
     - tests/fixtures/negative/ghost_branch.cpp
@@ -111,6 +116,7 @@ tests:
     - tests/unit/formatter_test_clauses.cpp
     - tests/unit/formatter_test_proofs.cpp
   end_to_end:
+    - tests/e2e/floating_selections.sh
     - tests/e2e/ghost_state.sh
     - tests/e2e/erasure_equivalence.sh
 

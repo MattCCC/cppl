@@ -420,6 +420,15 @@ std::optional<CXCursor> whole_object(CXCursor statement, const std::vector<CXCur
 std::optional<SelectedValue> selected_reading(CXCursor statement, const std::vector<ChosenArm>& chosen) {
     std::optional<CXCursor> value;
     const CXCursorKind kind = clang_getCursorKind(statement);
+    // Ghost declarations arrive one declarator at a time. Only the
+    // initializer is evaluated, after any earlier declarators are bound.
+    if (kind == CXCursor_VarDecl) {
+        const CXCursor initializer = clang_Cursor_getVarDeclInitializer(statement);
+        if (clang_Cursor_isNull(initializer) != 0 ||
+            bridge::convert_type(clang_getCursorType(statement)).kind != TypeKind::Float)
+            return std::nullopt;
+        return first_reading(initializer, chosen, 0);
+    }
     const std::vector<CXCursor> parts = children_of(statement);
     if (const std::optional<CXCursor> object = whole_object(statement, parts)) {
         if (std::optional<SelectedValue> selected = selected_object(given_object(*object, chosen))) {

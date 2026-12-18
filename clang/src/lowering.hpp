@@ -430,8 +430,8 @@ struct BodyLowering {
                                              unsigned depth);
     std::optional<Expr> lower_returned(CXCursor value, CXCursor statement, const Locals& locals, unsigned depth);
     [[nodiscard]] std::optional<SelectedValue> selection_to_split(CXCursor statement) const;
-    std::optional<Expr> lower_selected_statement(CXCursor statement, const SelectedValue& selected,
-                                                 const Continuation& next, const Locals& locals, unsigned depth);
+    std::optional<Expr> lower_selection(const SelectedValue& selected, const Branch& replay, const Locals& locals,
+                                        unsigned depth);
     std::optional<Expr> lower_for(CXCursor statement, const Continuation& next, const Locals& locals, unsigned depth);
     // `if_condition`: the condition is an `if` statement's, which may be,
     // whole or under `!`, a call that writes, evaluated as a step of its own.

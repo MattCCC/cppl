@@ -22,6 +22,9 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- Floating ghost initializers can select values with `?:`. Each arm
+  owes the operations it evaluates, and both must be free of observable
+  effects before erasure (FLOAT-003, GHOST-001, GHOST-002).
 - A built-in bitvector solver can prove claims about up to eight input
   bits, including high and low fields of wider words. Its certificates
   replay in `cppl-recheck` (EQ-009, EQ-010).

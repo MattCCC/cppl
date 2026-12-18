@@ -1504,7 +1504,16 @@ operation between two such conversions, each owing its own condition
 `clang/src/writes.cpp`). The core has no selection between floating values, so a
 `?:` of them is read as two paths: the statement is lowered once for each arm
 under that arm's condition, or the operation reading it is taken on each arm,
-and each arm owes only what it evaluates (`clang/src/floating.cpp`). A named constant is the value Clang evaluates it to
+and each arm owes only what it evaluates (`clang/src/floating.cpp`).
+For a floating ghost, the bridge checks the entire initializer for effects
+before routing each declarator through the same selection logic as a runtime
+statement (`ghost.cpp`, `statements.cpp`, `selections.cpp`). It binds the
+selected value on each path before checking subsequent declarators. Dropping
+an arm could hide undefined behavior or a false invariant. This extends
+the cases handled by the trusted bridge under TCB-ERASE-005, with no new
+kernel rule, axiom or assumption (`float-ghost-selection`,
+`float-selection-other-arm`, `negative_floating_selections`).
+A named constant is the value Clang evaluates it to
 (`named_constant`), read only where its declaration is `const`, not `volatile`, and
 its initializer is declared `constexpr` or is a literal; Clang folds an overflow or
 an invalid operation where C++ leaves it undefined, so a constant with such a

@@ -50,3 +50,24 @@ verified double inverse(double x)
 {
     return x < 2.0 ? 1.0 / x : 0.0;
 }
+
+// SPEC: GHOST-001, FLOAT-003. The false arm still owes its division.
+verified int ghost_divisor(bool b)
+    ensures (result == 7)
+{
+    ghost double selected_inverse = b ? 1.0 : 1.0 / -0.0;
+    return 7;
+}
+
+verified unsigned ghost_choices(bool b)
+    ensures (result == 1u)
+{
+    ghost float selected_first = b ? 1.0f : -2.0f, selected_next = b ? selected_first : selected_first;
+    unsigned i = 0u;
+    while (i < 1u)
+        invariant (i <= 1u && selected_next > 0.0f)
+    {
+        ++i;
+    }
+    return i;
+}

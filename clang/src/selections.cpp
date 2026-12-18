@@ -1,5 +1,4 @@
 #include "aggregate_values.hpp"
-#include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
@@ -118,15 +117,15 @@ std::optional<SelectedValue> BodyLowering::selection_to_split(CXCursor statement
     return selected;
 }
 
-std::optional<Expr> BodyLowering::lower_selected_statement(CXCursor statement, const SelectedValue& selected,
-                                                           const Continuation& next, const Locals& locals,
-                                                           unsigned depth) {
+// A runtime statement and a proof-only declaration both continue once
+// per arm, each with its own bindings and definedness obligations.
+std::optional<Expr> BodyLowering::lower_selection(const SelectedValue& selected, const Branch& replay,
+                                                  const Locals& locals, unsigned depth) {
     const auto route = [&](std::optional<CXCursor> arm) -> Branch {
         return [&, arm](const Locals& state) {
             chosen_arms.push_back(
                 ChosenArm{selected.selection, arm, selected.constant, false, false, selected.sequenced});
-            std::optional<Expr> lowered =
-                forming(statement, [&] { return lower_statement_form(statement, next, state, depth + 1); });
+            std::optional<Expr> lowered = replay(state);
             chosen_arms.pop_back();
             return lowered;
         };

@@ -292,8 +292,12 @@ std::optional<Expr> BodyLowering::lower_statement_form(CXCursor statement, const
             return lower_statement_form(inner, next, locals, depth + 1);
         }
     }
-    if (const auto selected = selection_to_split(statement))
-        return lower_selected_statement(statement, *selected, next, locals, depth);
+    if (const auto selected = selection_to_split(statement)) {
+        const auto replay = [&](const Locals& state) {
+            return forming(statement, [&] { return lower_statement_form(statement, next, state, depth + 1); });
+        };
+        return lower_selection(*selected, replay, locals, depth);
+    }
     // Side effects inside the statement's expressions are lowered first, each
     // as a write of its own (nested_effects.cpp). A comma that is the whole
     // statement is two statements, below.

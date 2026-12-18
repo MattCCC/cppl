@@ -1754,6 +1754,7 @@ float-bridge-literal-subnormal	clang/src/floating.cpp	const auto shift = static_
 float-bridge-literal-sign	clang/src/floating.cpp	bits ^= std::uint64_t{1} << (type.width == 32 ? 31U : 63U);	bits ^= std::uint64_t{1} << (type.width == 32 ? 30U : 63U);	^e2e_floating_values$
 float-bridge-to-bool	clang/src/floating.cpp	return operation(at, target, FloatOperation::NotEqual, {	return operation(at, target, FloatOperation::Equal, {	^e2e_floating_forms$
 float-selection-other-arm	clang/src/floating.cpp	otherwise[index] = std::move(arms[2]);	otherwise[index] = operands[index];	^e2e_floating_selections$
+float-ghost-selection	clang/src/ghost.cpp	if (const auto selected = selection_to_split(declared[index])) {	if (const auto selected = std::optional<SelectedValue>{}) {	^(e2e|negative)_floating_selections$
 float-bridge-literal-range	clang/src/floating.cpp	if (not_finite(*encoded, type)) {	if (false && not_finite(*encoded, type)) {	^negative_floating_values$
 float-bridge-call-in-operation	compiler/obligations/src/walks.cpp	} else if (const auto* floating = std::get_if<vir::Floating>(&expression.node)) {	} else if (const auto* floating = std::get_if<vir::Floating>(&expression.node); false && floating != nullptr) {	^e2e_floating_values$|^negative_floating_values$
 float-bridge-rewrite-inside	compiler/obligations/src/generate_evidence.cpp	    if (const auto* floating = std::get_if<kernel::FloatPrim>(&term.node)) {	    if (const auto* floating = std::get_if<kernel::FloatPrim>(&term.node); false && floating != nullptr) {	^e2e_floating_values$
