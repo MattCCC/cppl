@@ -1058,18 +1058,18 @@ refusal, edge-table, generated-derivation and mutation tests.
 | Equality checking                    | `PROTOTYPE`   |
 | Substitution                         | `PROTOTYPE`   |
 | Dependent application of type families | `NOT STARTED` |
-| Universal introduction               | `PROTOTYPE`   |
-| Universal elimination                | `PROTOTYPE`   |
-| Implication introduction             | `PROTOTYPE`   |
-| Implication elimination              | `PROTOTYPE`   |
-| Hypothesis context                   | `PROTOTYPE`   |
+| Universal introduction               | `IMPLEMENTED` |
+| Universal elimination                | `IMPLEMENTED` |
+| Implication introduction             | `IMPLEMENTED` |
+| Implication elimination              | `IMPLEMENTED` |
+| Hypothesis context                   | `IMPLEMENTED` |
 | Equality substitution (rewriting)    | `PROTOTYPE`   |
 | Conditional elimination              | `PROTOTYPE`   |
 | Machine-arithmetic normal form       | `PROTOTYPE`   |
 | Linear arithmetic (certificates)     | `PROTOTYPE`   |
-| Conjunction introduction/elimination | `PROTOTYPE`   |
-| Disjunction introduction/elimination | `PROTOTYPE`   |
-| Falsity elimination                  | `PROTOTYPE`   |
+| Conjunction introduction/elimination | `IMPLEMENTED` |
+| Disjunction introduction/elimination | `IMPLEMENTED` |
+| Falsity elimination                  | `IMPLEMENTED` |
 | Existential introduction/elimination | `IMPLEMENTED` |
 | Induction checking                   | `IMPLEMENTED` |
 | Dedicated refinement kernel rules    | `NOT PLANNED` |
@@ -1111,6 +1111,18 @@ The kernel implements nineteen rules:
 18. Floating-point facts (a row of the float lemma table)
 19. Integer facts (a row of the integer lemma table)
 ```
+
+Rules 3–7 and 10–14 are implemented by the native checker. It checks
+the binder type, the substituted body, the shifted hypothesis and each
+premise, including both branches when eliminating a disjunction. The
+bounded search can specialize a universal in stages when later arguments
+depend on earlier ones. Either arm of a guard may suggest a value. The
+proof must establish that guard before it can use the conclusion, even
+when the conclusion is false. Coverage includes three successive
+specializations, altered hypotheses, replay and erasure
+(`kernel_check_test`, `kernel_adversarial_test`, `unit_arithmetic_test`,
+`e2e_disjunction`, FORALL-001, PROOF-002). The mechanized correspondence
+of the native implementation is tracked separately.
 
 The guarded form of rule 15 and the observation at a key (RFC 0036,
 core/kernel 0.15.0 to 0.17.0) are `PROTOTYPE`. Type families are no kernel type:

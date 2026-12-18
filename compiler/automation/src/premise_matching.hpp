@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -302,8 +303,10 @@ inline void ground_terms(const k::Proposition& proposition, std::vector<const k:
 // application in the goal need mention the middle value. The equality
 // suggests a specialization. The guard still has to be proved in full.
 // Record terms in introduction order so later binders cannot capture them.
-inline void guard_arguments(const k::Proposition& guard, std::vector<std::optional<k::Term>>& arguments,
-                            Budget& budget) {
+using Pins = std::vector<std::shared_ptr<const k::Term>>;
+using Alternatives = std::vector<Pins>;
+
+inline void guard_arguments(const k::Proposition& guard, Alternatives& arguments, Budget& budget) {
     if (!budget.visit())
         return;
     if (const auto* both = std::get_if<k::And>(&guard.node)) {
@@ -311,29 +314,55 @@ inline void guard_arguments(const k::Proposition& guard, std::vector<std::option
         guard_arguments(*both->right, arguments, budget);
         return;
     }
+    // Either arm can suggest an argument, even when the other arm
+    // names a different one. Keep the two sets of choices separate.
+    // The full instantiated disjunction still needs evidence.
+    if (const auto* either = std::get_if<k::Or>(&guard.node)) {
+        auto other = arguments;
+        guard_arguments(*either->left, arguments, budget);
+        guard_arguments(*either->right, other, budget);
+        for (auto& choice : other) {
+            if (arguments.size() >= kMaxTuples)
+                break;
+            const auto same = [&](const Pins& known) {
+                return std::ranges::equal(known, choice,
+                                          [](const auto& a, const auto& b) { return a && b ? *a == *b : !a && !b; });
+            };
+            if (std::ranges::none_of(arguments, same))
+                arguments.push_back(std::move(choice));
+        }
+        return;
+    }
     const auto* equality = std::get_if<k::Eq>(&guard.node);
     if (!equality)
         return;
     const auto suggest = [&](const k::Term& variable, const k::Term& value) {
         const auto* binder = std::get_if<k::Var>(&variable.node);
-        if (!binder || binder->index.value >= arguments.size())
+        const auto arity = arguments.front().size();
+        if (!binder || binder->index.value >= arity)
             return;
-        auto& candidate = arguments[arguments.size() - 1 - binder->index.value];
-        if (!candidate)
-            candidate = obligations::outside_binders(value, static_cast<std::uint32_t>(arguments.size()));
+        auto outer = obligations::outside_binders(value, static_cast<std::uint32_t>(arity));
+        if (!outer)
+            return;
+        auto candidate = std::make_shared<const k::Term>(std::move(*outer));
+        for (auto& pins : arguments) {
+            auto& pin = pins[arity - 1 - binder->index.value];
+            if (!pin)
+                pin = candidate;
+        }
     };
     suggest(equality->lhs, equality->rhs);
     suggest(equality->rhs, equality->lhs);
 }
 
-// Propose complete tuples in introduction order. First match applications
+// Propose argument tuples in introduction order. First match applications
 // against the terms in scope, then try filling any holes from guard equalities.
 inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& context, std::span<const k::Type> scope,
                                                          const k::Proposition& premise,
                                                          std::span<const k::Term* const> terms) {
     const k::Proposition* body = &premise;
     std::vector<k::Type> quantified;
-    std::vector<std::optional<k::Term>> pins;
+    Alternatives alternatives(1);
     Budget budget;
     // Keep the body immediately under the last quantifier. Applications
     // under earlier guards live in a different scope.
@@ -342,11 +371,12 @@ inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& conte
             if (quantified.size() >= kMaxQuantifiers)
                 return {};
             quantified.push_back(universal->binder);
-            pins.emplace_back();
+            for (auto& pins : alternatives)
+                pins.emplace_back();
             cursor = &*universal->body;
             body = cursor;
         } else if (const auto* guard = std::get_if<k::Implies>(&cursor->node)) {
-            guard_arguments(*guard->premise, pins, budget);
+            guard_arguments(*guard->premise, alternatives, budget);
             cursor = &*guard->conclusion;
         } else {
             break;
@@ -363,13 +393,16 @@ inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& conte
     const auto offer = [&](const Bindings& bindings) {
         std::vector<k::Term> arguments;
         for (std::size_t position = 0; position < quantified.size(); ++position) {
-            const k::Term& argument = *bindings[quantified.size() - 1 - position];
+            const auto* bound = bindings[quantified.size() - 1 - position];
+            if (!bound)
+                break;
+            const k::Term& argument = *bound;
             const auto type = k::type_of(context, scope, argument);
             if (!type || *type != quantified[position])
                 return;
             arguments.push_back(argument);
         }
-        if (!std::ranges::contains(found, arguments))
+        if (!arguments.empty() && !std::ranges::contains(found, arguments))
             found.push_back(std::move(arguments));
     };
     const auto combine = [&](const auto& self, std::size_t at, const Bindings& bindings) -> void {
@@ -388,11 +421,20 @@ inline std::vector<std::vector<k::Term>> argument_tuples(const k::Context& conte
         }
     };
     combine(combine, 0, Bindings(quantified.size(), nullptr));
-    if (found.size() < kMaxTuples && std::ranges::any_of(pins, [](const auto& pin) { return pin.has_value(); })) {
+    for (const auto& pins : alternatives) {
+        if (found.size() >= kMaxTuples)
+            break;
+        if (std::ranges::none_of(pins, [](const auto& pin) { return pin != nullptr; }))
+            continue;
         Bindings pinned;
         for (const auto& argument : std::views::reverse(pins))
-            pinned.push_back(argument ? &*argument : nullptr);
+            pinned.push_back(argument.get());
         combine(combine, 0, pinned);
+        // A later argument can depend on an earlier one. Eliminate
+        // just the known prefix and reconsider the remaining universal
+        // in the next round at its new binder depth.
+        if (found.size() < kMaxTuples && std::ranges::contains(pinned, nullptr))
+            offer(pinned);
     }
     return found;
 }

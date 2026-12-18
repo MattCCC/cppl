@@ -35,6 +35,21 @@ for standard in c++17 c++20 c++23; do
     "$run/projections"
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/projections.cpp" -o "$run/ordinary"
     "$run/ordinary"
+
+    # SPEC: FORALL-001, PROOF-002, VERIFIED-014, ERASE-003.
+    "$CPPL" "-std=$standard" "$FIXTURES/guarded_choices.cpp" -o "$run/choices" \
+        --cppl-trust-report "--cppl-emit-projection=$run/choices.cpp" > "$run/report"
+    grep -Eq '^Laws proven: +7$' "$run/report"
+    grep -Eq '^Function contracts proven: +1$' "$run/report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/report"
+    grep -Eq '^Trust-dependent claims: +0$' "$run/report"
+    grep -Eq '^Laws trusted: +0$' "$run/report"
+    if grep -Eq '\b(law|forall|expects|ensures|verified|alternative|assert|__builtin_trap)\b' "$run/choices.cpp"; then
+        exit 1
+    fi
+    "$run/choices"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/choices.cpp" -o "$run/choices-erased"
+    "$run/choices-erased"
 done
 
 reject() {
@@ -53,6 +68,28 @@ reject() {
     fi
     grep -q error "$run/$name.log"
 }
+
+# SPEC: FORALL-001, PROOF-002. Candidate values never justify their guards.
+reject neither_guard <<'CPP'
+law bad(unsigned a, unsigned b, unsigned c, unsigned x, unsigned y)
+    expects (forall (unsigned k) { ((k == y && a == 0u) || (x + 1u == k && b == 0u)) -> a <= c })
+    proves (a <= c);
+CPP
+reject dependent_guard <<'CPP'
+law bad(unsigned a, unsigned c, unsigned x)
+    expects (forall (unsigned k) { k == x + 1u -> forall (unsigned j) { (j == k + 1u && k < j) -> a <= c } })
+    proves (a <= c);
+CPP
+reject either_is_insufficient <<'CPP'
+law bad(unsigned a, unsigned b, unsigned c, unsigned x)
+    expects (forall (unsigned k) { k == x + 1u -> ((a <= k && k <= c) || (a <= b && b <= c)) })
+    proves (a <= b);
+CPP
+reject wrong_outer_scope <<'CPP'
+law bad(unsigned a, unsigned b, unsigned c, unsigned x)
+    expects (forall (unsigned k) { k == x + 1u -> (a <= k && k <= b && b <= c) })
+    proves (forall (unsigned i) { i <= b -> i <= a });
+CPP
 
 # SPEC: PROOFSRC-003, PROOFSRC-004, PROOF-007
 reject cannot_project_disjunct <<'CPP'

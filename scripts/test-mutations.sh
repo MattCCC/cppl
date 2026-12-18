@@ -1537,6 +1537,14 @@ contract-guard-left	compiler/automation/src/premise_matching.hpp	guard_arguments
 contract-guard-right	compiler/automation/src/premise_matching.hpp	guard_arguments(*both->right, arguments, budget);	(void)both;	^e2e_verified_calls$
 contract-guard-tuple	compiler/automation/src/premise_matching.hpp	combine(combine, 0, pinned);	(void)pinned;	^e2e_verified_calls$
 contract-guard-binder-order	compiler/automation/src/premise_matching.hpp	std::views::reverse(pins)	pins	^e2e_verified_calls$
+guard-choice-left	compiler/automation/src/premise_matching.hpp	guard_arguments(*either->left, arguments, budget);	(void)either;	^e2e_disjunction$
+guard-choice-right	compiler/automation/src/premise_matching.hpp	guard_arguments(*either->right, other, budget);	(void)other;	^e2e_disjunction$
+guard-choice-prefix	compiler/automation/src/premise_matching.hpp	offer(pinned);	(void)pinned;	^e2e_disjunction$
+guard-choice-left-evidence	compiler/automation/src/ground_instances.cpp	disjunction_introduction(std::move(*left), false);	disjunction_introduction(std::move(*left), true);	^e2e_disjunction$
+guard-choice-right-evidence	compiler/automation/src/ground_instances.cpp	disjunction_introduction(std::move(*right), true);	disjunction_introduction(std::move(*right), false);	^e2e_disjunction$
+guard-choice-keeps-universal	compiler/automation/src/ground_instances.cpp	std::holds_alternative<k::Forall>(instance.proposition.node) ||	false ||	^e2e_disjunction$
+guard-choice-keeps-disjunction	compiler/automation/src/ground_instances.cpp	std::holds_alternative<k::Or>(instance.proposition.node) ||	false ||	^e2e_disjunction$
+guard-choice-checks-falsity	compiler/automation/src/ground_instances.cpp	std::holds_alternative<k::Falsity>(instance.proposition.node));	false);	^unit_arithmetic_test$
 contract-guard-binder-independent	compiler/obligations/src/generate_inference.cpp	if (kernel::shift(lowered, 1) != term)	if (false && kernel::shift(lowered, 1) != term)	^unit_automation_compositions_test$
 conjunct-comparison-cases-given-back	compiler/automation/src/arithmetic.cpp	std::tie(boolean_budget_.splits, boolean_budget_.restated) = cases;	static_cast<void>(cases);	^e2e_allowance_verdicts$
 table-subject-bound	compiler/automation/src/tables.cpp	(!share_a_variable(mentioned, table->read) || (equation && equation->type.width > 1))) {	(true || (equation && equation->type.width > 1))) {	^e2e_trailing_zeros$

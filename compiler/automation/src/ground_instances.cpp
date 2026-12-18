@@ -54,6 +54,15 @@ std::optional<k::ProofTerm> Prover::discharged(const k::Proposition& guard) cons
     if (auto assumed = by_assumption(guard)) {
         return assumed;
     }
+    // SPEC: FORALL-001, PROOF-002. Introducing one side of the
+    // instantiated guard requires evidence for that entire side.
+    if (const auto* either = std::get_if<k::Or>(&guard.node)) {
+        if (auto left = discharged(*either->left))
+            return k::ProofTerm::disjunction_introduction(std::move(*left), false);
+        if (auto right = discharged(*either->right))
+            return k::ProofTerm::disjunction_introduction(std::move(*right), true);
+        return std::nullopt;
+    }
     const auto* conjunction = std::get_if<k::And>(&guard.node);
     if (conjunction == nullptr) {
         return by_arithmetic(guard);
@@ -99,7 +108,13 @@ std::optional<GroundInstance> Prover::instance_of(const k::Proposition& proposit
                                                                   std::move(*premise));
         instance.proposition = std::move(conclusion);
     }
-    if (used != arguments.size() || !states_equality(instance.proposition) || reflexive(instance.proposition)) {
+    // A quantified conclusion can be specialized in the next round.
+    // A disjunction is cut whole so both cases remain obligations.
+    const bool structured = used != 0 && (std::holds_alternative<k::Forall>(instance.proposition.node) ||
+                                          std::holds_alternative<k::Or>(instance.proposition.node) ||
+                                          std::holds_alternative<k::Falsity>(instance.proposition.node));
+    if (used != arguments.size() || (!structured && !states_equality(instance.proposition)) ||
+        reflexive(instance.proposition)) {
         return std::nullopt;
     }
     return instance;
