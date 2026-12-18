@@ -3,6 +3,7 @@ Print Assumptions NativeKernelAcceptance.acceptance_made.
 Print Assumptions NativeKernelAcceptance.argument_later.
 Print Assumptions NativeKernelAcceptance.body_replayed.
 Print Assumptions NativeKernelAcceptance.check_decides.
+Print Assumptions NativeKernelAcceptance.check_replayable.
 Print Assumptions NativeKernelAcceptance.checked_in_context.
 Print Assumptions NativeKernelAcceptance.evidence_entry.
 Print Assumptions NativeKernelAcceptance.pure_argument.
