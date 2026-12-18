@@ -390,6 +390,22 @@ builds, including in the shared cache. The formal container also receives
 `OCAMLRUNPARAM` when set. With the memory limit enabled, `OCAMLRUNPARAM=o=38`
 makes the OCaml collector reclaim unused space more frequently.
 
+For the M7 buffer proofs, the following settings kept the recursive
+`check_under` assumption walks within both limits in the pinned Linux
+image. Use the same settings for the source and obligations checks.
+
+```sh
+export CPPL_COQ_BOUNDED=1
+export CPPL_COQ_JOBS=1
+export OCAMLRUNPARAM=o=45
+```
+
+The `AuditBufferCheck`, `AuditBufferPop`, `AuditBufferScope` and
+`AuditBufferBinder` modules each walk a proof that depends on the full
+checker. Each process releases its proof data when it exits.
+`check.sh` counts each module's answers
+against its own `Print Assumptions` commands.
+
 `ci-native-kernel` (`tools/formal/verify_native_kernel.sh`) runs the full
 native-source fragment gate, including native ASan/UBSan regressions,
 deterministic capture, all eleven generated-input proof modules and their exact
