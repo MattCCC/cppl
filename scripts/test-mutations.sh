@@ -94,7 +94,7 @@ domains-exact-arithmetic	compiler/obligations/src/definedness.cpp	return type.is
 domains-no-implicit-conversion	clang/src/domains.cpp	} else if (const std::optional<std::int64_t> value = literal_value(argument)) {	} else if (!literal_value(argument)) { operands.push_back(build_expression(argument, signature, locals, depth + 1)); } else if (const std::optional<std::int64_t> value = literal_value(argument)) {	^(e2e|negative)_integer_domains$
 spend-dependency-proven	compiler/automation/src/composition.cpp	dependency.has_value() && !proven_.contains(*dependency)	false && (dependency.has_value() && !proven_.contains(*dependency))	^unit_contracts_test$
 erasure-span-blank	compiler/erasure/src/erase.cpp	spans_erased = false; // proof-only text left in the program	(void)spans_erased;	^unit_projection_test$
-erasure-lowering-canonical	compiler/erasure/src/erase.cpp	runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected	false && (runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected)	^unit_projection_test$
+erasure-lowering-canonical	compiler/erasure/src/erase.cpp	runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected	(false && (runtime.substr(runtime_offset, lowering.expected.size()) != lowering.expected))	^unit_projection_test$
 law-formal-namespace-hidden	compiler/frontend/src/projection_scopes.cpp	std::string text = "\nnamespace " + name_of(path) + " {";	std::string text = "\ninline namespace " + name_of(path) + " {";	^negative_erasure$
 proof-instantiation-refused	clang/src/bridge.cpp	if (!result.has_errors) {	if (false && !result.has_errors) {	^negative_proof_instantiation$
 proof-instantiation-ghost	compiler/frontend/src/projection.cpp	if (begin < end) {	if (false && begin < end) {	^(unit_projection_test|negative_proof_instantiation)$
@@ -291,7 +291,7 @@ base-list-destroyed-base	clang/src/declarations.cpp	convert_type(base, 0, Refere
 sum-payload-destroyed	clang/src/sum_types.cpp	if (destroys_program_object(payload_type(	if (false && destroys_program_object(payload_type(	^negative_sum_type_operations$
 parameter-destroyed	clang/src/body_entry.cpp	if (clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {	if (false && clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {	^negative_struct_values$
 destroyed-library-payload	clang/src/types.cpp	if (destroys_program_object(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(at)),	if (false && destroys_program_object(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(at)),	^negative_struct_values$
-destroyed-sequence-elements	clang/src/types.cpp	return sequence_refusal(type, declaration, kind).has_value();	return false;	^negative_struct_values$
+destroyed-sequence-elements	clang/src/library_destruction.cpp	return owning->allocator != at && runs(clang_Type_getTemplateArgumentAsType(type, at));	return owning->name != "vector" && owning->allocator != at && runs(clang_Type_getTemplateArgumentAsType(type, at));	^negative_struct_values$
 destroyed-provided	clang/src/types.cpp	if (has_user_provided_destructor(clang_getCursorDefinition(declaration))) {	if (false && has_user_provided_destructor(clang_getCursorDefinition(declaration))) {	^negative_struct_values$
 destroyed-parts	clang/src/types.cpp	std::ranges::any_of(parts, [&](CXType part) { return destroys_program_object(part, depth + 1); });	(false && std::ranges::any_of(parts, [&](CXType part) { return destroys_program_object(part, depth + 1); }));	^negative_struct_values$
 destroyed-parameter-followed	clang/src/body_entry.cpp	if (candidates[index].sequence.has_value() || lowering.scheduled(candidates[index].declaration)) {	if (candidates[index].sequence.has_value()) {	^e2e_passed_objects$
@@ -654,7 +654,7 @@ unread-thread-local-definition	clang/src/throwing_sites.cpp	    const CXCursor d
 destructor-postcondition-old-only	compiler/elaboration/src/elaborate_contracts.cpp	reads_parameter(*ensured, a_destroyed_member, Read::OutsideEntryState);	reads_parameter(*ensured, a_destroyed_member, Read::InEntryState);	^negative_verified_methods$
 destructor-override-checked	clang/src/bridge.cpp	        if ((clang_getCursorKind(cursor) == CXCursor_CXXMethod || clang_getCursorKind(cursor) == CXCursor_Destructor) &&	        if (clang_getCursorKind(cursor) == CXCursor_CXXMethod &&	^negative_virtual_functions$
 destructor-override-past-generated	clang/src/dispatch.cpp	        collect_overridden_destructors(base, depth + 1, found);	        (void)depth;	^negative_virtual_functions$
-destructor-generated-widens	clang/src/dispatch.cpp	!overridden_destructors(cursor).empty() && generated_destructor_widens(cursor)) {	false) {	^negative_virtual_functions$
+destructor-generated-widens	clang/src/dispatch.cpp	!overridden_destructors(cursor).empty() && generated_destructor_widens(cursor)) {	!overridden_destructors(cursor).empty() && generated_destructor_widens(cursor) && false) {	^negative_virtual_functions$
 destructor-abstract-call	clang/src/signature.cpp	if (std::optional<std::string> refused = destructor_refusal(cursor)) {	if (std::optional<std::string> refused; refused) {	^negative_virtual_functions$
 virtual-settled-receiver	clang/src/dispatch.cpp	if (!signature.own_dynamic_type || !signature.receiver.has_value() ||	if (!signature.receiver.has_value() ||	^negative_verified_methods$
 virtual-settled-object	clang/src/dispatch.cpp	if (!bridge::most_derived_object(origin) && !provided_construction(origin).has_value()) {	if (false) {	^negative_virtual_functions$
@@ -748,11 +748,12 @@ term-short-circuit-guard-sense	compiler/obligations/src/definedness.cpp	guards.e
 term-short-circuit-unguarded	compiler/obligations/src/definedness.cpp	binary != nullptr && (binary->op == vir::BinaryOp::And || binary->op == vir::BinaryOp::Or) &&	binary != nullptr && false && (binary->op == vir::BinaryOp::And || binary->op == vir::BinaryOp::Or) &&	^(e2e_term_short_circuits|negative_term_short_circuits)$
 term-short-circuit-second-unowed	compiler/obligations/src/definedness.cpp	collect(binary->operands[1], guards, sites, guarded);	static_cast<void>(sites);	^(e2e_term_short_circuits|negative_term_short_circuits)$
 specification-definedness	compiler/obligations/src/specification_connectives.cpp	return kernel::Proposition::conjunction(std::move(**defined), std::move(stated));	return stated;	^negative_signed_arithmetic$
+specification-discarded-value	compiler/obligations/src/definedness.cpp	std::is_same_v<Node, vir::Floating> || std::is_same_v<Node, vir::PlaceVersion>;	std::is_same_v<Node, vir::Floating>;	^negative_term_short_circuits$
 term-logical-value-arms	compiler/obligations/src/generate_terms.cpp	{*lhs, both ? *rhs : fixed, both ? fixed : *rhs});	{*lhs, both ? fixed : *rhs, both ? *rhs : fixed});	^(e2e_conditions|negative_conditions)$
 invariant-connective-kind	compiler/obligations/src/specification_connectives.cpp	combination = binary->op == vir::BinaryOp::And ? Combination::Conjunction : Combination::Disjunction;	combination = binary->op != vir::BinaryOp::And ? Combination::Conjunction : Combination::Disjunction;	^(e2e_conditions|negative_conditions|e2e_disjunction)$
 premise-disjunction-in-conjunction	compiler/automation/src/arithmetic_premises.cpp	} else if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {	} else if (const auto* conjunction = static_cast<const k::And*>(nullptr)) {	^e2e_conditions$
-first-order-split-offered	compiler/automation/src/decidable_sides.cpp	return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);	return decided_by_order(sides) || decided_by_enumeration(sides);	^e2e_conditions$
-first-order-split-only-orders	compiler/automation/src/decidable_sides.cpp	return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);	return decided_by_order(sides) || decided_by_enumeration(sides) || decide(*sides.front()).has_value();	^(e2e_disjunction|negative_conditions)$
+first-order-split-offered	compiler/automation/src/decidable_sides.cpp	return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);	return decided_by_order(sides) || decided_by_enumeration(sides) || (decided_by_first_order(sides) && false);	^(unit_arithmetic_test|e2e_conditions)$
+first-order-split-only-orders	compiler/automation/src/decidable_sides.cpp	return decided_by_order(sides) || decided_by_enumeration(sides) || decided_by_first_order(sides);	return decided_by_order(sides) || decided_by_enumeration(sides) || (decided_by_first_order(sides) && false) || decide(*sides.front()).has_value();	^(e2e_disjunction|negative_conditions)$
 selection-in-disjunctive-goal	compiler/automation/src/selections.cpp	return found ? found : selection_in(*disjunction->right, counting);	return std::nullopt;	^unit_arithmetic_test$
 premise-selection-split	compiler/automation/src/arithmetic.cpp	if (premises_[index - 1].selected || premises_[index - 1].restated) {	if (true) {	^e2e_conditions$
 implied-premise-proven	compiler/automation/src/arithmetic.cpp	premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });	premise = std::nullopt;	^e2e_conditions$
@@ -841,8 +842,10 @@ driver-language-reset-for-any-input	compiler/driver/src/arguments.cpp	std::range
 domain-protect-name	compiler/driver/src/domain_preprocessing.cpp	copy += marker;	if (text[offset + 1] != 'Z') copy += marker;	^negative_integer_domains$
 domain-discarded-argument	compiler/driver/src/domain_preprocessing.cpp	if (may_include) {	if (may_include && bytes(output).value_or("").contains('@')) {	^negative_integer_domains$
 domain-conditional-argument	compiler/frontend/src/lexer.cpp	kind.is_identifier("if") || kind.is_identifier("elif")	kind.is_identifier("elif")	^(unit_lexer_test|negative_integer_domains)$
+domain-trigraph-splice	compiler/frontend/src/lexer.cpp	if (trigraphs && current == '?'	if (false && trigraphs && current == '?'	^(unit_lexer_test|negative_integer_domains)$
 domain-splice	compiler/frontend/src/lexer.cpp	&& is_horizontal_space(text[end]))	&& false && is_horizontal_space(text[end]))	^(unit_lexer_test|negative_integer_domains)$
 domain-config	compiler/driver/src/target.cpp	if (!frontend::domain_offsets(definition).empty())	if (false && !frontend::domain_offsets(definition).empty())	^negative_integer_domains$
+domain-remapped-file	compiler/driver/src/target.cpp	arg.contains("vfsoverlay") || arg.contains("remap-file")	arg.contains("ignored-file-replacement")	^negative_integer_domains$
 domain-define-option	compiler/driver/src/domain_preprocessing.cpp	!flag.starts_with("--define-macro=")	!flag.starts_with("--not-a-define=")	^negative_integer_domains$
 domain-protect-includes	compiler/driver/src/domain_preprocessing.cpp	if (domains.files.size() != initial) {	if (false && domains.files.size() != initial) {	^e2e_integer_domains$
 driver-every-input-out-of-preprocessing	compiler/driver/src/arguments.cpp	if (index < is_input.size()) {	if (index < is_input.size() && std::ranges::any_of(options.inputs, [index](const Input& input) { return input.argument_index == index; })) {	^integration_driver_inputs$
@@ -869,7 +872,7 @@ msp-every-unit-scanned	compiler/driver/src/driver.cpp	if (summary.memory_safety.
 msp-claim-decided	compiler/driver/src/driver.cpp	if (summary.memory_safety.has_value() && !failed) {	if (false) {	^e2e_memory_safety_profile$
 msp-link-only-command-refused	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && options.inputs.empty() && !options.positional.empty()) {	if (false) {	^e2e_memory_safety_profile$
 msp-profile-never-dropped	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && (options.passthrough || !options.emit_erased_header.empty())) {	if (false) {	^e2e_memory_safety_profile$
-msp-closure-unread-options	compiler/driver/src/profile_domain.cpp	if (matches(argument, kUnreadPrefixes, kUnreadWords)) {	if (false) {	^e2e_memory_safety_profile$
+msp-closure-unread-options	compiler/driver/src/profile_domain.cpp	if (matches(argument, kUnreadPrefixes, kUnreadWords)) {	if (false && matches(argument, kUnreadPrefixes, kUnreadWords)) {	^e2e_memory_safety_profile$
 msp-scan-unread-language	compiler/driver/src/profile_domain.cpp	if (input.language == Language::Unsupported) {	if (false) {	^e2e_memory_safety_profile$
 msp-scan-header-unit	compiler/driver/src/profile_domain.cpp	if (input.is_header) {	if (false) {	^e2e_memory_safety_profile$
 msp-scan-argument-environment	compiler/driver/src/profile_domain.cpp	if (const std::optional<std::string> variable = argument_editing_environment()) {	if (const std::optional<std::string> variable = std::optional<std::string>{}) {	^e2e_memory_safety_profile$
@@ -877,8 +880,8 @@ msp-scan-configuration-files	compiler/driver/src/profile_domain.cpp	for (const s
 msp-rejected-claim-fails	compiler/driver/src/profile_domain.cpp	if (claim.outcome == Outcome::Rejected) {	if (false) {	^e2e_memory_safety_profile$
 msp-closure-link-inputs	compiler/driver/src/profile_domain.cpp	if (index >= compiled.size() || compiled[index]) {	if (true) {	^e2e_memory_safety_profile$
 msp-closure-response-file	compiler/driver/src/profile_domain.cpp	if (argument.starts_with('@')) {	if (false) {	^e2e_memory_safety_profile$
-msp-closure-emission-options	compiler/driver/src/profile_domain.cpp	if (matches(argument, kEmissionPrefixes, kEmissionWords)) {	if (false) {	^e2e_memory_safety_profile$
-msp-closure-link-options	compiler/driver/src/profile_domain.cpp	} else if (links && matches(argument, kLinkPrefixes, kLinkWords)) {	} else if (false) {	^e2e_memory_safety_profile$
+msp-closure-emission-options	compiler/driver/src/profile_domain.cpp	if (matches(argument, kEmissionPrefixes, kEmissionWords)) {	if (false && matches(argument, kEmissionPrefixes, kEmissionWords)) {	^e2e_memory_safety_profile$
+msp-closure-link-options	compiler/driver/src/profile_domain.cpp	} else if (links && matches(argument, kLinkPrefixes, kLinkWords)) {	} else if (false && links && matches(argument, kLinkPrefixes, kLinkWords)) {	^e2e_memory_safety_profile$
 msp-shared-library-open	compiler/driver/src/profile_domain.cpp	domain.scope = shared ? Scope::SharedLibrary : Scope::Executable;	domain.scope = shared ? Scope::Executable : Scope::Executable;	^e2e_memory_safety_profile$
 msp-unsafe-block-dependency	compiler/driver/src/profile_domain.cpp	definition.dependencies.push_back(Dependency{DependencyKind::UnsafeCode, {}, block});	(void)block;	^e2e_memory_safety_profile$
 msp-declared-unsafe-coverage	compiler/driver/src/profile_domain.cpp	definition.coverage = found.unsafe ? Coverage::DeclaredUnsafe : Coverage::NotModeled;	definition.coverage = Coverage::NotModeled;	^e2e_memory_safety_profile$
@@ -959,7 +962,7 @@ reference-object-leaves-external	clang/src/body_entry.cpp	member.external = true
 reference-object-post-state	clang/src/lowering.cpp	} else if (designated.has_value()) {	} else if (false) {	^negative_member_storage$|^negative_refused_twins$
 reference-object-refined-whole	clang/src/body_entry.cpp	                lowering.register_refined_object(parameters[index], parameter.type);	                lowering.register_refined_object(parameters[index], Type{});	^(negative_member_storage|negative_refined_references|negative_refined_objects)$
 receiver-std-array-refined-element	clang/src/signature.cpp	if (!stated || !stated->empty()) {	if (false) {	^negative_member_storage$
-nested-effect-unsequenced	clang/src/nested_effects.cpp	sequenced = separated(other.at, write.at) ||	sequenced = true ||	^negative_nested_effects$
+nested-effect-unsequenced	clang/src/nested_effects.cpp	sequenced = separated(other.at, write.at) ||	sequenced = separated(other.at, write.at) || true ||	^negative_nested_effects$
 nested-effect-postfix-value	clang/src/writes.cpp	return rest(settled, effect_of(statement) == Effect::Postfix	return rest(settled, false && effect_of(statement) == Effect::Postfix	^e2e_nested_effects$
 nested-effect-conditional	clang/src/nested_effects.cpp	        if (evaluation == Evaluation::Conditional) {	        if (false) {	^negative_nested_effects$
 nested-effect-reach	clang/src/nested_effects.cpp	        if ((reached || pointers_) && !confined(write)) {	        if (false && (reached || pointers_) && !confined(write)) {	^negative_nested_effects$
@@ -1010,7 +1013,7 @@ selected-element-refined-pointee	clang/src/refined_pointees.cpp	if (!object || !
 selected-element-first-object	clang/src/aliasing.cpp	if (member != (other.path.front().kind == PlaceStep::Kind::Field)) {	if (false && member != (other.path.front().kind == PlaceStep::Kind::Field)) {	^negative_selected_elements$
 array-element-update-type	clang/src/writes.cpp	const CXType updated_type = clang_getCanonicalType(clang_getCursorType(updated));	const CXType updated_type = clang_getCanonicalType(clang_getCursorType(clang_getCursorReferenced(updated)));	^e2e_compound_integer_types$
 update-bit-field-promoted-by-width	clang/src/conversions.cpp	const std::uint16_t bits = place.kind == TypeKind::Bool ? 1 : narrow ? place.bit_width : place.width;	const std::uint16_t bits = place.kind == TypeKind::Bool ? 1 : place.width;	^negative_compound_integer_types$
-proof-cache-recall-checked	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && kernel_accepts(context, goal, recalled->proof);	const bool holds = recallable(recalled->strategy);	^unit_proof_cache_test$|^e2e_proof_cache$
+proof-cache-recall-checked	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && kernel_accepts(context, goal, recalled->proof);	const bool holds = recallable(recalled->strategy) && (true || kernel_accepts(context, goal, recalled->proof));	^unit_proof_cache_test$|^e2e_proof_cache$
 proof-cache-recall-strategy	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && 	const bool holds = true && 	^unit_proof_cache_test$
 proof-cache-entry-rewritten	compiler/artifact/src/proof_cache.cpp	if (*expected != text) {	if (false) {	^unit_proof_cache_test$|^e2e_proof_cache$
 three-way-zero-first-swap	clang/src/three_way.cpp	: ThreeWayTest{*op, operands->second, operands->first};	: ThreeWayTest{*op, operands->first, operands->second};	^e2e_three_way$|^negative_three_way$
@@ -1141,7 +1144,7 @@ float-row-integer	kernel/src/float_facts.cpp	row == 15 && is_supported(n)	row ==
 float-row-count	kernel/include/cppl/kernel/floating.hpp	kFloatRows = 59;	kFloatRows = 58;	^kernel_float_test$
 float-row-mono-order	kernel/src/float_facts.cpp	body = implies(fle(f, var(2), var(1)), std::move(body));	body = implies(fle(f, var(1), var(2)), std::move(body));	^kernel_float_test$
 float-row-mono-premises	kernel/src/float_facts.cpp	body = implies(std::move(premise), std::move(body));	static_cast<void>(premise);	^kernel_float_test$
-float-row-mono-finite	kernel/src/float_facts.cpp	implies(fin(f, var(0)), std::move(body))	std::move(body)	^kernel_float_test$
+float-row-mono-finite	kernel/src/float_facts.cpp	body = implies(fin(f, var(0)), std::move(body));	static_cast<void>(body);	^kernel_float_test$
 float-row-negation-keeps	kernel/src/float_facts.cpp	f1(predicate, f, f1(FloatOp::FNeg, f, var(0)))	f1(predicate, f, var(0))	^kernel_float_test$
 float-row-finite-not-nan	kernel/src/float_facts.cpp	implies(fin(f, var(0)), is0(f1(FloatOp::IsNan	implies(fin(f, var(0)), is1(f1(FloatOp::IsNan	^kernel_float_test$
 float-row-finite-not-inf	kernel/src/float_facts.cpp	implies(fin(f, var(0)), is0(f1(FloatOp::IsInf	implies(fin(f, var(0)), is1(f1(FloatOp::IsInf	^kernel_float_test$
@@ -1291,7 +1294,7 @@ lambda-c-variadic-refused	clang/src/closures.cpp	if (clang_Cursor_isVariadic(cal
 lambda-body-statement-refused	clang/src/closures.cpp	if (std::optional<std::string> statement = unmodeled_statement_in(body, prefix, 0)) {	if (std::optional<std::string> statement = false ? unmodeled_statement_in(body, prefix, 0) : std::optional<std::string>{}) {	^negative_lambdas$
 lambda-star-this-refused	clang/src/closures.cpp	if (spelled.size() == 2 && spelled[0] == "*" && spelled[1] == "this") {	if (false) {	^negative_lambdas$
 lambda-pack-capture-refused	clang/src/closures.cpp	while (next < named.size() && (pack || next == first) &&	while (next < named.size() && next == first &&	^(e2e_lambda_captures|negative_lambdas)$
-lambda-reference-init-capture-refused	clang/src/closures.cpp	if (reference) {	if (false) {	^negative_lambdas$
+lambda-reference-init-capture-refused	clang/src/closures.cpp	if (reference) {	if (false && reference) {	^negative_lambdas$
 lambda-acting-init-capture-refused	clang/src/closures.cpp	if (acts(initializer, 0)) {	if (false && acts(initializer, 0)) {	^negative_lambdas$
 lambda-explicit-copy	clang/src/closures.cpp	if (reference) {	if (true || reference) {	^(e2e_lambdas|negative_lambdas)$
 lambda-default-copy	clang/src/closures.cpp	if (default_copy == offset_of(clang_getCursorLocation(copy)) &&	if (false &&	^(e2e_lambdas|negative_lambdas)$
@@ -1362,7 +1365,7 @@ decided-first-taken-arm	compiler/automation/src/decided_cases.cpp	return split_o
 decided-first-arm-refuted	compiler/automation/src/decided_cases.cpp	auto contradiction = search.arithmetic(k::Proposition::falsity());	auto contradiction = std::optional<k::ProofTerm>{k::ProofTerm::reflexivity()};	^e2e_decided_selections$
 directed-implied-bridging-only	compiler/automation/src/arithmetic.cpp	if (implication == nullptr || (decided_first_ && !bridges(proposition, goal)) ||	if (implication == nullptr ||	^e2e_called_implications$
 directed-implied-bridges-both-sides	compiler/automation/src/relevance.cpp	return equality != nullptr && named_by(goal, equality->lhs) && named_by(goal, equality->rhs);	return equality != nullptr && named_by(goal, equality->lhs);	^e2e_called_implications$
-directed-disjunction-reassociated	compiler/automation/src/disjunctions.cpp	return by_reassociation(*inner, *disjunction.right);	return std::nullopt;	^e2e_called_implications$
+directed-disjunction-reassociated	compiler/automation/src/disjunctions.cpp	return by_reassociation(*inner, *disjunction.right);	static_cast<void>(inner); return std::nullopt;	^e2e_called_implications$
 directed-disjunction-sides-by-arithmetic	compiler/automation/src/disjunctions.cpp	const bool enumerated = directed_ && can_decide(goal, true);	const bool enumerated = false;	^e2e_called_implications$
 directed-remaining-side-by-arithmetic	compiler/automation/src/disjunctions.cpp	if (auto evidence = directed_ ? search_.arithmetic(side) : search_.prove(side)) {	if (auto evidence = search_.prove(side)) {	^e2e_called_implications$
 directed-values-decided	compiler/automation/src/disjunctions.cpp	if (!can_decide(goal, directed_)) {	if (!can_decide(goal)) {	^e2e_called_implications$
@@ -1376,18 +1379,18 @@ directive-spliced-lines	compiler/frontend/src/lexer.cpp	while (!is_marker && cur
 format-directive-withheld	compiler/formatter/src/format.cpp	if (directive_spells_cppl(request.text.substr(directive.span.offset, directive.span.length))) {	if (false) {	^formatter_test$
 format-directive-clause-words	compiler/formatter/src/format_clauses.cpp	{"verified", "law", "proof", "proves", "expects", "ensures", "decreases", "invariant"}) {	std::initializer_list<std::string_view>{}) {	^formatter_test$
 format-linkage-block-unindented	compiler/formatter/src/format_clauses.cpp	tokens[brace - 2].is_identifier("extern");	tokens[brace - 2].is_identifier("extern") && false;	^formatter_test$
-format-linkage-block-counted	compiler/formatter/src/format_clauses.cpp	const bool counts = !opens_namespace_body(tokens, index) && !opens_linkage_block(tokens, index);	const bool counts = !opens_namespace_body(tokens, index);	^formatter_test$
+format-linkage-block-counted	compiler/formatter/src/format_clauses.cpp	const bool counts = !opens_namespace_body(tokens, index) && !opens_linkage_block(tokens, index);	const bool counts = !opens_namespace_body(tokens, index) && (true || !opens_linkage_block(tokens, index));	^formatter_test$
 format-macro-blanked	compiler/formatter/src/format_macros.cpp	out[offset] = ' ';	static_cast<void>(out[offset]);	^formatter_test$
-format-macro-recognized-only	compiler/formatter/src/format_macros.cpp	return !recognized.contains(declaration.keyword);	return false;	^formatter_test$
-format-macro-specifiers-not-blanked	compiler/formatter/src/format_macros.cpp	if (!is_ordinary_specifier(before)) {	if (true) {	^formatter_test$
+format-macro-recognized-only	compiler/formatter/src/format_macros.cpp	return !recognized.contains(declaration.keyword);	return false && !recognized.contains(declaration.keyword);	^formatter_test$
+format-macro-specifiers-not-blanked	compiler/formatter/src/format_macros.cpp	if (!is_ordinary_specifier(before)) {	if (true || !is_ordinary_specifier(before)) {	^formatter_test$
 format-macro-undefined-unseen	compiler/formatter/src/format_macros.cpp	return false; // undefined here, or defined in terms of itself	return true; // undefined here, or defined in terms of itself	^formatter_test$
 format-macro-replacement-probed	compiler/formatter/src/format_macros.cpp	return replacement.has_value() && replacement_read_past(*replacement);	return replacement.has_value();	^formatter_test$
 format-macro-braces-unseen	compiler/formatter/src/format_macros.cpp	if (token.is_punctuator("{") || token.is_punctuator("}")) {	if (false) {	^formatter_test$
 format-macro-function-like-unseen	compiler/formatter/src/format_macros.cpp	!declaration.function_like &&	true &&	^formatter_test$
 format-macro-template-header-kept	compiler/formatter/src/format_macros.cpp	led.header = tokens[*open - 1].span.offset;	static_cast<void>(open);	^formatter_test$
-format-macro-as-written-kept	compiler/formatter/src/format.cpp	return touches_as_written(reading, edit.span);	return false;	^formatter_test$
+format-macro-as-written-kept	compiler/formatter/src/format.cpp	return touches_as_written(reading, edit.span);	return false && touches_as_written(reading, edit.span);	^formatter_test$
 format-macro-as-written-withheld	compiler/formatter/src/format.cpp	cppl_spans.insert(cppl_spans.end(), reading.as_written.begin(), reading.as_written.end());	static_cast<void>(0);	^formatter_test$
-format-macro-declaration-start	compiler/formatter/src/format.cpp	region.declaration_offset = declaration_start(reading, region.declaration_offset);	static_cast<void>(0);	^formatter_test$
+format-macro-declaration-start	compiler/formatter/src/format.cpp	region.declaration_offset = declaration_start(reading, region.declaration_offset);	static_cast<void>(declaration_start(reading, region.declaration_offset));	^formatter_test$
 scope-found-renewed	compiler/automation/src/arithmetic_premises.cpp	if (scope_.available == nullptr || scope_.stamp != stamp || scope_.binders != binders_.size()) {	if (scope_.available == nullptr) {	^(unit_arithmetic_test|e2e_exponent_tables)$
 conjunct-comparison-cases-given-back	compiler/automation/src/arithmetic.cpp	std::tie(boolean_budget_.splits, boolean_budget_.restated) = cases;	static_cast<void>(cases);	^e2e_allowance_verdicts$
 table-subject-bound	compiler/automation/src/tables.cpp	(!share_a_variable(mentioned, table->read) || (equation && equation->type.width > 1))) {	(true || (equation && equation->type.width > 1))) {	^e2e_trailing_zeros$
@@ -1610,7 +1613,7 @@ library-summary-pin-taken	resource/models/src/container.cpp	made.pre.guarded.pus
 library-summary-fresh-region	resource/models/src/container.cpp	made.region = layout.fresh();	made.region = RegionVar{1};	^unit_resource_summaries_test$
 library-summary-read-half	resource/models/src/container.cpp	const Fraction permission = reads_only ? kHalf : Fraction::whole();	const Fraction permission = Fraction::whole();	^unit_resource_summaries_test$
 library-summary-begin-nonempty	resource/models/src/container.cpp	made.preconditions.push_back(below(integer(0), n)); // an empty vector may hold no storage	static_cast<void>(n);	^unit_resource_summaries_test$
-library-summary-string-characters	resource/models/src/container.cpp	if (string && addresses_characters(key.operation)) {	if (false) {	^unit_resource_summaries_test$
+library-summary-string-characters	resource/models/src/container.cpp	if (string && addresses_characters(key.operation)) {	if (false && string && addresses_characters(key.operation)) {	^unit_resource_summaries_test$
 library-summary-pop-back-keeps	resource/models/src/container.cpp	hold(made.normal.state, rest, Fraction::whole());	replace(rest.size);	^unit_resource_summaries_test$
 library-summary-unique-engaged	resource/models/src/owning.cpp	if ((key.operation == O::Dereference || key.operation == O::Arrow) && key.object != Holding::Engaged) {	if (false) {	^unit_resource_summaries_test$
 library-summary-unique-destroys	resource/models/src/owning.cpp	made.pre.guarded.push_back(owning(owned, region, layout.version()));	static_cast<void>(owning(owned, region, layout.version()));	^unit_resource_summaries_test$
@@ -1618,12 +1621,12 @@ library-summary-unique-throwing	resource/models/src/owning.cpp	if (exit == Exit:
 library-summary-iterator-live	resource/models/src/view.cpp	made.live.push_back(span_of(region, lo, hi));	static_cast<void>(span_of(region, lo, hi));	^unit_resource_summaries_test$
 library-summary-span-live	resource/models/src/view.cpp	made.live.push_back(range_of(view)); // the element is reached only while the view is alive	static_cast<void>(range_of(view));	^unit_resource_summaries_test$
 library-summary-array-leaves	resource/models/src/view.cpp	if (key.extent == 0 || key.object_leaves != key.extent) {	if (key.extent == 0) {	^unit_resource_summaries_test$
-library-summary-exit-unchanged	resource/models/src/build.cpp	return statement.on_exception == OnException::Unchanged ? Exit::Unchanged : Exit::Replaced;	return Exit::Replaced;	^unit_resource_summaries_test$
+library-summary-exit-unchanged	resource/models/src/build.cpp	return statement.on_exception == OnException::Unchanged ? Exit::Unchanged : Exit::Replaced;	return false && statement.on_exception == OnException::Unchanged ? Exit::Unchanged : Exit::Replaced;	^unit_resource_summaries_test$
 library-summary-namespace	resource/models/src/summaries.cpp	if (key.symbol.starts_with("c:@N@std@")) {	if (true) {	^unit_resource_summaries_test$
 library-summary-zero-leaves	resource/models/src/summaries.cpp	if (key.object_leaves == 0) {	if (false) {	^unit_resource_summaries_test$
 library-summary-exact-identity	resource/models/src/summaries.cpp	if (!written.has_value() || *written != implementation) {	if (!written.has_value()) {	^unit_resource_summaries_test$
 library-summary-catalog-configuration	resource/models/src/summaries.cpp	if (key.configuration != *configuration) {	if (false) {	^unit_resource_summaries_test$
-library-summary-catalog-component-once	resource/models/src/summaries.cpp	return count == 1 ? found : std::nullopt;	return found;	^unit_resource_summaries_test$
+library-summary-catalog-component-once	resource/models/src/summaries.cpp	return count == 1 ? found : std::nullopt;	return count == 1 || true ? found : std::nullopt;	^unit_resource_summaries_test$
 library-summary-guard-pointer	resource/models/src/summaries.cpp	return guard.provenance.pointer == guard.pointer && within(guard.provenance, scope) &&	return within(guard.provenance, scope) &&	^unit_resource_summaries_test$
 library-model-unit-configuration-read	compiler/driver/src/profile_domain.cpp	domain.libraries.push_back(library_models(options, input));	static_cast<void>(library_models(options, input));	^e2e_library_model_configuration$
 library-model-unit-refusal-reported	compiler/driver/src/profile_domain.cpp	bound.refusal = configuration.error();	static_cast<void>(configuration.error());	^e2e_library_model_configuration$

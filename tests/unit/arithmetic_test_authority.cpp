@@ -11,6 +11,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/testing/test.hpp"
+#include "decidable_sides.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -304,6 +305,24 @@ CPPL_TEST(case_analysis_still_requires_every_case_to_support_the_goal) {
 
 CPPL_TEST(a_decidable_split_does_not_prove_a_false_equality) {
     CPPL_CHECK(not_accepted_from_automation(equal(kU32, lit(kU32, 0), lit(kU32, 1))));
+}
+
+// SPEC: PROOF-002, ARITH-002
+CPPL_TEST(a_first_order_comparison_must_establish_the_whole_other_side) {
+    // Neither side holds alone. When x <= y fails, unsigned x exceeds
+    // both y and zero. The same split cannot establish x > 1 at (1, 0).
+    const auto x = var(1);
+    const auto y = var(0);
+    const auto goal = [&](std::int64_t lower) {
+        const auto rest = k::Proposition::conjunction(holds(k::PrimOp::Greater, kU32, x, y),
+                                                      holds(k::PrimOp::Greater, kU32, x, lit(kU32, lower)));
+        return k::Proposition::disjunction(holds(k::PrimOp::LessEqual, kU32, x, y), rest);
+    };
+    // Both goals admit the same split, even though only one can close.
+    CPPL_CHECK(cppl::automation::can_decide(goal(0)));
+    CPPL_CHECK(cppl::automation::can_decide(goal(1)));
+    CPPL_CHECK(proven(closed(kU32, 2, {}, goal(0))));
+    CPPL_CHECK(not_accepted_from_automation(closed(kU32, 2, {}, goal(1))));
 }
 
 // -----------------------------------------------------------------------------
