@@ -23,6 +23,7 @@
 #include "cppl/testing/test.hpp"
 #include "cppl/vir/ids.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -139,6 +140,11 @@ const j::Array& array(const j::Value& report, std::string_view key) {
     return member(report, key).as_array();
 }
 
+bool has_component(const j::Value& report, std::string_view layer, std::string_view name) {
+    const auto& layers = member(member(report, "trust_model"), "layers");
+    return std::ranges::any_of(array(layers, layer), [&](const auto& value) { return value.as_string() == name; });
+}
+
 // The claim of the document whose subject is `subject`.
 const j::Value& claim_named(const j::Value& report, std::string_view subject) {
     for (const j::Value& candidate : array(report, "claims")) {
@@ -188,6 +194,42 @@ CPPL_TEST(an_empty_summary_is_a_complete_document) {
     for (const auto& [key, value] : member(report, "counts").as_object()) {
         CPPL_CHECK(value.as_number() == 0.0);
     }
+}
+
+// SPEC: TRUSTED-001, STATUS-002. TRUST.md TCB-LAYERS-001, TCB-CORE-010.
+CPPL_TEST(the_kernel_has_no_primitive_axioms_or_external_proof_authorities) {
+    const auto report = document(d::TrustSummary{});
+    const auto& model = member(report, "trust_model");
+    CPPL_CHECK(member(model, "version").as_number() == 1);
+    CPPL_CHECK(member(model, "proof_authority").as_string() == "cppl_kernel");
+    CPPL_CHECK(array(model, "primitive_axioms").empty());
+    CPPL_CHECK(member(model, "layers").as_object().size() == 5);
+    CPPL_CHECK(has_component(report, "logical", "cppl_kernel"));
+    CPPL_CHECK(has_component(report, "logical", "arithmetic_certificates"));
+    CPPL_CHECK(has_component(report, "logical", "cxx_standard_library"));
+    CPPL_CHECK(has_component(report, "correspondence", "obligation_construction"));
+    CPPL_CHECK(has_component(report, "runtime", "abi_correspondence"));
+    CPPL_CHECK(has_component(report, "artifact_reuse", "claim_inventory"));
+    CPPL_CHECK(has_component(report, "reporting", "trust_closure"));
+    CPPL_CHECK(!has_component(report, "logical", "clang_semantics"));
+    CPPL_CHECK(!has_component(report, "logical", "resource_checker"));
+    CPPL_CHECK(!has_component(report, "correspondence", "resource_checker"));
+    CPPL_CHECK(!has_component(report, "correspondence", "library_models"));
+    CPPL_CHECK(!has_component(report, "runtime", "runtime_validation"));
+    CPPL_CHECK(!has_component(report, "artifact_reuse", "interface_reader"));
+}
+
+// SPEC: STATUS-002. The memory profile has a separate checker for
+// resource claims. It cannot grant a verdict for a logical proposition.
+CPPL_TEST(a_decided_profile_adds_a_separate_correspondence_dependency) {
+    d::TrustSummary summary;
+    summary.memory_safety.emplace();
+    CPPL_CHECK(!has_component(document(summary), "correspondence", "resource_checker"));
+    summary.memory_safety->decided = true;
+    const auto report = document(summary);
+    CPPL_CHECK(has_component(report, "correspondence", "resource_checker"));
+    CPPL_CHECK(has_component(report, "correspondence", "memory_profile_lowering"));
+    CPPL_CHECK(!has_component(report, "logical", "resource_checker"));
 }
 
 // SPEC: FFI-001, FFI-002. An incomplete AST traversal and an empty
@@ -281,7 +323,9 @@ CPPL_TEST(each_claim_says_whether_it_rests_on_anything) {
     CPPL_CHECK(member(imported, "entry").as_string() == cppl::source::hash_bytes("entry").to_hex());
     CPPL_CHECK(member(member(imported, "trusted_laws").as_array()[0], "name").as_string() == "calibrated");
     const j::Value& trusted_claim = claim_named(report, "trusted");
+    CPPL_CHECK(has_component(report, "correspondence", "library_models"));
     CPPL_CHECK(member(trusted_claim, "identity").as_string() == identity_of("trusted").digest.to_hex());
+    CPPL_CHECK(has_component(report, "runtime", "runtime_validation"));
     CPPL_CHECK(member(trusted_claim, "correctness").as_string() == "total");
 }
 
@@ -351,6 +395,7 @@ CPPL_TEST(trusted_laws_say_what_they_state_and_whether_they_are_used) {
         o::TrustedMemoryAssumption{"device_window", identity_of("device_window"), at(3), "readable(registers, count)"});
     const j::Value report = document(summary);
     const j::Array& laws = array(report, "trusted_laws");
+    CPPL_CHECK(array(member(report, "trust_model"), "primitive_axioms").empty());
     CPPL_CHECK(laws.size() == 3);
     CPPL_CHECK(member(laws[0], "status").as_string() == "TRUSTED");
     CPPL_CHECK(member(laws[0], "kind").as_string() == "proposition");
@@ -377,6 +422,7 @@ CPPL_TEST(unsafe_regions_and_runtime_sites_carry_their_own_status) {
     summary.runtime_sites.push_back(o::RuntimeCheck{at(4), "Positive", "value > 0", "admit", true});
     const j::Value report = document(summary);
     const j::Array& regions = array(report, "unsafe_regions");
+    CPPL_CHECK(has_component(report, "runtime", "runtime_validation"));
     CPPL_CHECK(regions.size() == 3);
     CPPL_CHECK(member(regions[0], "status").as_string() == "UNSAFE");
     CPPL_CHECK(member(regions[0], "kind").as_string() == "block");
@@ -402,6 +448,8 @@ CPPL_TEST(an_imported_interface_nothing_rests_on_is_still_unauthenticated) {
     CPPL_CHECK(member(report, "interface_provenance").as_string() == "unauthenticated");
     CPPL_CHECK(member(report, "implementation_binding").as_string() == "none_relied");
     CPPL_CHECK(array(report, "imported_contracts").empty());
+    CPPL_CHECK(has_component(report, "artifact_reuse", "interface_reader"));
+    CPPL_CHECK(!has_component(report, "artifact_reuse", "contract_provenance"));
 }
 
 // SPEC: TUBOUND-006 -- an imported contract carries every category its
@@ -427,6 +475,12 @@ CPPL_TEST(imported_contracts_carry_what_their_interface_recorded) {
     // SPEC: BIND-005 -- a compile cannot see what is linked, so what it
     // relies on is conditional, never established.
     CPPL_CHECK(member(report, "implementation_binding").as_string() == "conditional");
+    CPPL_CHECK(has_component(report, "artifact_reuse", "interface_reader"));
+    CPPL_CHECK(has_component(report, "artifact_reuse", "contract_provenance"));
+    CPPL_CHECK(has_component(report, "artifact_reuse", "implementation_binding"));
+    CPPL_CHECK(has_component(report, "runtime", "runtime_validation"));
+    CPPL_CHECK(has_component(report, "correspondence", "library_models"));
+    CPPL_CHECK(!has_component(report, "runtime", "loaded_library_identity"));
     const j::Value& imported = array(report, "imported_contracts")[0];
     CPPL_CHECK(imported.find("direct") == nullptr);
     CPPL_CHECK(member(imported, "correctness").as_string() == "total");
@@ -454,6 +508,9 @@ CPPL_TEST(a_validated_link_is_reported_with_what_it_assumes) {
     summary.link = d::LinkValidation{3, 2, 1};
     const j::Value report = document(summary);
     CPPL_CHECK(member(report, "implementation_binding").as_string() == "validated");
+    CPPL_CHECK(has_component(report, "runtime", "loaded_library_identity"));
+    summary.link->loaded = 0;
+    CPPL_CHECK(!has_component(document(summary), "runtime", "loaded_library_identity"));
     const j::Value& link = member(report, "link_binding");
     CPPL_CHECK(member(link, "records_bound").as_number() == 3.0);
     CPPL_CHECK(member(link, "records_relied_on").as_number() == 2.0);

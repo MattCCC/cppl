@@ -2570,6 +2570,18 @@ rests on, each kind apart:
   "boundary_scans": [...],
   "trusted_solvers": [],
   "directly_trusted_automation": [],
+  "trust_model": {
+    "version": 1,
+    "proof_authority": "cppl_kernel",
+    "primitive_axioms": [],
+    "layers": {
+      "logical": ["cppl_kernel", ...],
+      "correspondence": ["clang_semantics", ...],
+      "runtime": ["erasure_check", ...],
+      "artifact_reuse": ["evidence_encoding", ...],
+      "reporting": ["verdict", ...]
+    }
+  },
   "trusted_translation": {
     "verified": false,
     "components": ["clang_semantics", "bridge", "elaboration", "obligation_construction", "erasure_check"]
@@ -2578,6 +2590,15 @@ rests on, each kind apart:
   "interface_provenance": "none_imported"
 }
 ```
+
+`trust_model` identifies the core proof checker and groups dependencies
+by the assurances they affect (TCB-LAYERS-001). For example, an imported
+contract adds `contract_provenance` and `implementation_binding` to
+`artifact_reuse`. Check the separate `implementation_binding` field for
+the outcome of the link. The text report prints one `TCB` line per layer.
+User assumptions remain in `trusted_laws` even when
+`primitive_axioms` is empty. A report predating this optional object
+gives no layer inventory.
 
 `trusted_translation` states what every claim is also relative to: the
 translation from C++ to the core, which is trusted and not verified (`TRUST.md`

@@ -446,6 +446,21 @@ xtu-provenance-stated	compiler/driver/src/trust_report_text.cpp	if (summary.impo
 xtu-provenance-unused-interfaces	compiler/driver/src/trust_report.cpp	summary.imports.empty() && summary.interfaces_imported == 0 ? "none_imported"	summary.imports.empty() ? "none_imported"	^unit_trust_report_test$|^e2e_trust_report_json$
 xtu-provenance-interfaces-counted	compiler/driver/src/driver.cpp	summary.interfaces_imported = imported_interfaces.size();	(void)imported_interfaces;	^e2e_trust_report_json$
 trust-json-closure-flag	compiler/driver/src/trust_report.cpp	json.boolean(!obligations::rests_on_trusted_laws(claim));	json.boolean(true);	^unit_trust_report_test$|^e2e_trust_report_json$
+trust-layers-kernel	compiler/driver/src/trust_model.hpp	kProofAuthority = "cppl_kernel"	kProofAuthority = "automation"	^unit_trust_report_test$
+trust-layers-axioms	compiler/driver/src/trust_model.hpp	std::string_view, 0> kPrimitiveAxioms{}	std::string_view, 1> kPrimitiveAxioms{"hidden"}	^unit_trust_report_test$
+trust-layers-profile	compiler/driver/src/trust_model.hpp	summary.memory_safety && summary.memory_safety->decided	summary.memory_safety.has_value()	^unit_trust_report_test$
+trust-layers-profile-checker	compiler/driver/src/trust_model.hpp	correspondence.components.emplace_back("resource_checker");	logical.components.emplace_back("resource_checker");	^unit_trust_report_test$
+trust-layers-runtime-local	compiler/driver/src/trust_model.hpp	!summary.runtime_sites.empty() ||	false ||	^unit_trust_report_test$
+trust-layers-runtime-claims	compiler/driver/src/trust_model.hpp	std::ranges::any_of(summary.claims, obligations::rests_on_runtime_checks) ||	false ||	^unit_trust_report_test$
+trust-layers-runtime-import	compiler/driver/src/trust_model.hpp	return !record.runtime.empty();	return record.runtime.empty();	^unit_trust_report_test$
+trust-layers-model-local	compiler/driver/src/trust_model.hpp	std::ranges::any_of(summary.claims, obligations::rests_on_library_models) ||	false ||	^unit_trust_report_test$
+trust-layers-model-import	compiler/driver/src/trust_model.hpp	return !record.models.empty();	return record.models.empty();	^unit_trust_report_test$
+trust-layers-reader-present	compiler/driver/src/trust_model.hpp	summary.interfaces_imported != 0 || !summary.imports.empty()	!summary.imports.empty()	^unit_trust_report_test$
+trust-layers-reader-relied	compiler/driver/src/trust_model.hpp	summary.interfaces_imported != 0 || !summary.imports.empty()	summary.interfaces_imported != 0	^unit_trust_report_test$
+trust-layers-contracts	compiler/driver/src/trust_model.hpp	if (!summary.imports.empty()) {	if (summary.interfaces_imported != 0) {	^unit_trust_report_test$
+trust-layers-library-loaded	compiler/driver/src/trust_model.hpp	summary.link && summary.link->loaded != 0	summary.link.has_value()	^unit_trust_report_test$
+trust-layers-json	compiler/driver/src/trust_report.cpp	json.string(detail::kProofAuthority);	json.string("solver");	^unit_trust_report_test$
+trust-layers-text	compiler/driver/src/trust_report_text.cpp	<< kProofAuthority <<	<< "solver" <<	^e2e_trust_report_json$
 lsp-current-compile	src/lsp/src/server.cpp	pending == pending_compiles_.end() || pending->second != result.revision	pending == pending_compiles_.end()	^lsp_server_test$
 lsp-clear-verdict-on-edit	src/lsp/src/document.cpp	verified_version_.reset();	verified_version_ = version;	^lsp_document_test$
 diagnostic-trusted-premises	compiler/obligations/src/status.cpp	failure.offered_trusted_laws.push_back(premise.name);	failure.offered_trusted_laws.push_back(premise.name.substr(0, 0));	^negative_counterexamples$

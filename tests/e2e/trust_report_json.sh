@@ -135,6 +135,23 @@ PAIRS
     grep -q '^  "trusted_solvers": \[\],' "$json" || fail "unexpected solver authority"
     grep -q '^  "directly_trusted_automation": \[\]' "$json" || fail "unexpected automation authority"
     grep -Eq '^Trusted solvers: +0$' "$report" || fail "wrong trusted solver count"
+    # SPEC: TRUSTED-001, STATUS-002. TRUST.md TCB-LAYERS-001.
+    # The kernel's axiom inventory stays separate even when this build
+    # uses explicit assumptions. Compare the full lists in both renderings.
+    grep -Eq '^Core proof authority: +cppl_kernel$' "$report" || fail "unexpected proof authority"
+    grep -Eq '^Primitive kernel axioms: +0$' "$report" || fail "unexpected primitive axiom"
+    grep -q '^    "proof_authority": "cppl_kernel",$' "$json" || fail "unexpected JSON proof authority"
+    grep -q '^    "primitive_axioms": \[\],$' "$json" || fail "unexpected JSON primitive axioms"
+    awk '
+        /^    "layers": \{$/ { inside = 1; next }
+        inside && /^    \}/ { exit }
+        inside && /^      "[a-z_]+": \[$/ { gsub(/"/, "", $1); printf "TCB %s", $1; next }
+        inside && /^        "/ { gsub(/[",]/, "", $1); printf " %s", $1; next }
+        inside && /^      \]/ { print "" }
+    ' "$json" > "$run/layers.json.txt"
+    grep '^TCB ' "$report" > "$run/layers.text"
+    [ "$(wc -l < "$run/layers.text")" -eq 5 ] || fail "missing trust layer"
+    cmp "$run/layers.json.txt" "$run/layers.text" || fail "the trust layers differ"
 
     claims "$json" > "$run/claims"
     [ -s "$run/claims" ] || fail "$json lists no claim"

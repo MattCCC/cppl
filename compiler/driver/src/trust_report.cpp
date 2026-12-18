@@ -11,6 +11,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/ids.hpp"
 #include "report_json.hpp"
+#include "trust_model.hpp"
 
 #include <algorithm>
 #include <array>
@@ -49,6 +50,30 @@ std::string_view claim_kind(obligations::ClaimKind kind) {
             return "impossible_path";
     }
     return "unknown";
+}
+
+void trust_model(Writer& json, const TrustSummary& summary) {
+    json.begin_object();
+    json.key("version");
+    json.number(1);
+    json.key("proof_authority");
+    json.string(detail::kProofAuthority);
+    json.key("primitive_axioms");
+    json.begin_array();
+    for (const auto axiom : detail::kPrimitiveAxioms)
+        json.string(axiom);
+    json.end_array();
+    json.key("layers");
+    json.begin_object();
+    for (const auto& layer : detail::trust_layers(summary)) {
+        json.key(layer.name);
+        json.begin_array();
+        for (const auto component : layer.components)
+            json.string(component);
+        json.end_array();
+    }
+    json.end_object();
+    json.end_object();
 }
 
 void build_record(Writer& json, const BuildRecord& build) {
@@ -643,6 +668,8 @@ std::string render_trust_report(const TrustSummary& summary, const BuildRecord& 
     json.string("percent");
     json.key("build");
     build_record(json, build);
+    json.key("trust_model");
+    trust_model(json, summary);
     json.key("counts");
     counts(json, summary);
     json.key("claims");
