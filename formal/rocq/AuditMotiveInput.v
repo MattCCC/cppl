@@ -1,0 +1,7 @@
+From CppL Require NativeKernelMotiveInput.
+
+Print Assumptions NativeKernelMotiveInput.motive_nodes.
+Print Assumptions NativeKernelMotiveInput.enter_motive.
+Print Assumptions NativeKernelMotiveInput.input_motive.
+Print Assumptions NativeKernelMotiveInput.motive_missing_argument.
+Print Assumptions NativeKernelMotiveInput.retired_motive.
