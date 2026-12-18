@@ -15,7 +15,8 @@ summary: >
   value, signed or unsigned, since C++ leaves the value of one that does not to
   the implementation. Each is a place of its own. An unnamed bit-field is not a
   member. Extra padding does not change the declared value domain.
-  Updates compute at the promoted type. Refined fields, union members and
+  A refined field checks membership on its widened value. Updates use the
+  promoted type. Union members, volatile accesses and
   nonliteral bit-field default member initializers are refused. Literal
   defaults must fit the declared type and the field width.
 
@@ -44,6 +45,8 @@ rules:
   - CLASS-010
   - CONSTRUCT-112
   - EDGECASE-061
+  - REFINE-055
+  - REFINE-060
 
 depends_on:
   - machine-arithmetic
@@ -69,6 +72,7 @@ implementation:
     - compiler/elaboration/src/elaborate_expressions.cpp
   obligations:
     - compiler/obligations/src/definedness.cpp
+    - compiler/obligations/src/contracts_membership.cpp
 
 interactions:
   - integral promotions and conversions

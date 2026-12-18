@@ -185,7 +185,26 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
             }
             arguments.push_back(kernel::Term::literal(stated->parameters[index].integer_type(), exact));
         }
-        arguments.push_back(value);
+        // A narrow bit-field carries its storage type and names the same
+        // predicate as the declared member. State that predicate on the
+        // losslessly widened value, after the independent store obligation.
+        // SPEC: DECLCOVER-011, REFINE-055, REFINE-060.
+        const auto stored = core_type(type);
+        const auto& declared = stated->parameters.back();
+        if (!stored)
+            return std::unexpected(Failure{"refined storage has no core type", {}, {}});
+        if (*stored == declared) {
+            arguments.push_back(value);
+        } else {
+            if (!stored->is_integer() || !declared.is_integer() || !kernel::is_machine(stored->integer_type()) ||
+                !kernel::is_machine(declared.integer_type()) ||
+                stored->integer_type().signedness != declared.integer_type().signedness ||
+                stored->integer_type().width >= declared.integer_type().width) {
+                return std::unexpected(
+                    Failure{"storage does not match the base of refinement '" + refinement.name + "'", {}, {}});
+            }
+            arguments.push_back(kernel::Term::primitive(kernel::PrimOp::Convert, declared.integer_type(), {value}));
+        }
         if (stated->index_requirements)
             conjoin(specialize(*stated->index_requirements, stated->parameters, arguments));
         conjoin(specialize(stated->predicate, stated->parameters, arguments));

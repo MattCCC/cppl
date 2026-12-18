@@ -91,7 +91,8 @@ std::optional<vir::Type> convert_type(const clangbridge::Type& type) {
             if (type.bit_width != 0) {
                 vir::Type storage = vir::Type::integer(type.bit_width, type.is_signed);
                 storage.representation.name = type.spelling;
-                return storage;
+                converted = std::move(storage);
+                break;
             }
             converted = vir::Type::integer(type.width, type.is_signed);
             break;
@@ -125,6 +126,10 @@ std::optional<vir::Type> convert_type(const clangbridge::Type& type) {
     for (const clangbridge::Refinement& refinement : type.refinements) {
         converted->refinements.push_back(vir::Refinement{refinement.name, refinement.arguments, refinement.identity});
     }
+    // Bit-field storage carries the declared refinements, but only the
+    // widened read has the declared enumeration's representation.
+    if (type.bit_width != 0)
+        return converted;
     // What C++ representation the value stands for, when it is one a
     // decomposition provider may model. Nothing is inferred from a spelling:
     // this is the identity Clang resolved (SPEC.md 20.1, 20.4).

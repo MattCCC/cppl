@@ -43,9 +43,9 @@
 //
 // An unnamed bit-field is not a member and holds no value, so it is left out
 // of the members (`record_fields`). Extra bits beyond the declared type are padding.
-// What is refused: one whose declared type is a
-// refinement, whose predicate is stated of the declared type rather than of
-// the storage; one whose type is not an integer type, an enumeration or
+// A refined field keeps its predicates at the declared type. Membership
+// widens the stored value before substitution (REFINE-060).
+// What is refused: one whose type is not an integer type, an enumeration or
 // `bool`; one of a union, whose members share one storage, which is also
 // refused whole (`convert_type`); and a bit-field's nonliteral default
 // member initializer (`bit_field_literal`). A compound assignment, an
@@ -103,10 +103,6 @@ std::expected<Type, std::string> bit_field_type(CXCursor field, const Type& decl
     const std::string name = named(field);
     if (clang_getCursorKind(clang_getCursorSemanticParent(field)) == CXCursor_UnionDecl) {
         return std::unexpected(name + " is a member of a union, whose members share one storage");
-    }
-    if (!declared.refinements.empty()) {
-        return std::unexpected(name + " is declared with the refinement '" + declared.refinements.front().name +
-                               "', whose predicate is stated of its declared type rather than of its width");
     }
     if (declared.kind == TypeKind::Bool) {
         return declared;

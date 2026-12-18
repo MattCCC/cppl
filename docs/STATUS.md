@@ -3341,7 +3341,7 @@ never silently verified.
 | Standard container models      | `PARTIAL`     |
 | Memory verifier                | `PARTIAL`     |
 | Capabilities under a null test | `IMPLEMENTED` |
-| Bit-fields                     | `PARTIAL`     |
+| Bit-fields                     | `IMPLEMENTED` |
 | Resource calculus (RFC 0031)   | `PROTOTYPE`   |
 | Resource intrinsics (RFC 0031) | `SPECIFIED`   |
 | Profile and claim (RFC 0031)   | `PARTIAL`     |
@@ -3396,7 +3396,7 @@ replaced or moved, and a view is formed only over a container that outlives
 it. Lifetimes outside that subset are still refused or unmodeled.
 
 Bit-fields of the program's own structs and classes (CONSTRUCT-122,
-DECLCOVER-011) are `PARTIAL`. A bit-field of integer, `bool` or enumeration type
+DECLCOVER-011) are `IMPLEMENTED`. A bit-field of integer, `bool` or enumeration type
 narrower than its type is verified as an integer of its width, which the core
 has at every width from 1 to 64, so its storage needs no fact beside its type,
 and no kernel rule, axiom or assumption is added. It is a place of its own, as
@@ -3417,8 +3417,10 @@ passed over, as C++ does. A `const` reference to a bit-field binds a temporary
 holding its value. An increment, decrement or compound assignment computes at the type
 the bit-field promotes to by its width and owes that the width holds the result
 (ARITH-013). A C++20 literal default member initializer is checked against
-the storage range for both aggregates and constructors. A refined field,
-one of a union and nonliteral defaults are refused. Taking a bit-field's
+the storage range for both aggregates and constructors. A refined bit-field
+checks its predicate on the widened value at entry and on each write.
+A value must satisfy both its predicate and the field's width.
+Union storage, volatile access and nonliteral defaults are refused. Taking a bit-field's
 address and binding a non-const reference to one are ill-formed C++ that Clang
 refuses first (`TRUST.md` TCB-AGGREGATE-005, `e2e_bit_fields`,
 `negative_bit_fields`, a refused twin, `negative_signed_arithmetic`).
