@@ -1,5 +1,6 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
@@ -227,9 +228,8 @@ std::expected<std::vector<BodyLowering::ObjectLevel>, std::string> BodyLowering:
         std::size_t selected = into;
         for (std::size_t at = into; at < entry.path.size(); ++at) {
             const PlaceStep& step = entry.path[at];
-            const bool owed_there = entry.owed_at_element.has_value() &&
-                                    entry.owed_at_element->version == entry.version &&
-                                    prefix.size() >= entry.owed_at_element->steps;
+            const auto& owed = entry.owed_at_element;
+            const bool owed_there = owed && owed->version == entry.version && prefix.size() >= owed->steps;
             if (!level->refinements.empty() && !owed_there) {
                 if (selected > entry.index_value.size()) {
                     return std::unexpected("a written leaf of a refined object has no index to state it at: '" +
@@ -238,8 +238,8 @@ std::expected<std::vector<BodyLowering::ObjectLevel>, std::string> BodyLowering:
                 ObjectLevel owing{entry.declaration, prefix, *level,
                                   std::vector<Expr>(entry.index_value.begin(),
                                                     entry.index_value.begin() + static_cast<std::ptrdiff_t>(selected))};
-                if (entry.pointer.has_value()) {
-                    owing.pointee.emplace(*entry.pointer, entry.pointer_version);
+                if (const auto& pointer = entry.pointer) {
+                    owing.pointee.emplace(*pointer, entry.pointer_version);
                 }
                 const bool listed = std::ranges::any_of(levels, [&](const ObjectLevel& known) {
                     return clang_equalCursors(known.declaration, owing.declaration) != 0 && known.path == owing.path &&

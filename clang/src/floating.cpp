@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <bit>
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>

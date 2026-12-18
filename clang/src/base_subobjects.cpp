@@ -1,6 +1,5 @@
 #include "defaulted_members.hpp"
 #include "places.hpp"
-#include "types.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>

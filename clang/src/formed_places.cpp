@@ -6,7 +6,6 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
-#include "expressions.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "product_comparison.hpp"
@@ -165,11 +164,15 @@ std::optional<BodyLowering::PointeeBounds> BodyLowering::pointee_bounds(const Re
             return reject("this subscript has no index expression to bound");
         }
         if (step == 0 && access.indexes_region) {
-            Expr index;
-            index.type = stated.extent.front().type;
-            index.location = stated.extent.front().location;
-            index.node = IntLiteral{static_cast<std::int64_t>(taken.index)};
-            bounds.indices.push_back(at_term ? terms[term++] : std::move(index));
+            if (at_term) {
+                bounds.indices.push_back(terms[term++]);
+            } else {
+                Expr index;
+                index.type = stated.extent.front().type;
+                index.location = stated.extent.front().location;
+                index.node = IntLiteral{static_cast<std::int64_t>(taken.index)};
+                bounds.indices.push_back(std::move(index));
+            }
             bounds.extents.push_back(stated.extent.front());
             continue;
         }
@@ -759,12 +762,13 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
                 return std::nullopt;
             }
         }
-        std::optional<PointeeBounds> bounds;
+        PointeeBounds bounds;
         for (const Capability::Kind kind : required) {
-            bounds = reach_pointee(object->access, kind, terms);
-            if (!bounds) {
+            auto checked = reach_pointee(object->access, kind, terms);
+            if (!checked) {
                 return std::nullopt;
             }
+            bounds = std::move(*checked);
         }
         auto path = receiver_path(*object, leaf.path);
         if (!path) {
@@ -782,8 +786,8 @@ std::optional<bool> BodyLowering::form_pointee_receiver(CXCursor call, Locals& s
         entry.pointer = root->first;
         entry.pointer_version = root->second;
         entry.refinement_owed = entry.version;
-        entry.symbolic = !bounds->indices.empty();
-        entry.index_value = std::move(bounds->indices);
+        entry.symbolic = !bounds.indices.empty();
+        entry.index_value = std::move(bounds.indices);
         constexpr std::string_view implicit = "this->";
         entry.spelling = pointer + "->" +
                          (leaf.spelling.starts_with(implicit) ? leaf.spelling.substr(implicit.size()) : leaf.spelling);

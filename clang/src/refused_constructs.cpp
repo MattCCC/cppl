@@ -145,7 +145,7 @@ std::optional<std::string> refused_construct(CXCursor cursor) {
 }
 
 std::string unmodeled_local(CXCursor declaration, const std::string& name, const std::string& type) {
-    const std::string refused = "local '" + name + "' has type '" + type + "', which is not modeled";
+    std::string refused = "local '" + name + "' has type '" + type + "', which is not modeled";
     const CXType declared = clang_getCursorType(declaration);
     const bool function = designates_function(declared);
     if (clang_getCanonicalType(declared).kind != CXType_Pointer && !function) {

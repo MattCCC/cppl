@@ -7,6 +7,7 @@
 #include "signature.hpp"
 
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <optional>
 #include <set>
 #include <string>

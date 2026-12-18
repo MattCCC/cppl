@@ -6,6 +6,7 @@
 #include "closures.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
@@ -244,7 +245,10 @@ bool is_product_type(CXType type) {
 std::vector<CXType> component_types(CXType type) {
     const CXType canonical = object_type(type);
     std::vector<CXType> components;
-    for (int index = 0; index < clang_Type_getNumTemplateArguments(canonical); ++index) {
+    const int count = clang_Type_getNumTemplateArguments(canonical);
+    if (count > 0)
+        components.reserve(static_cast<std::size_t>(count));
+    for (int index = 0; index < count; ++index) {
         components.push_back(
             clang_getCanonicalType(clang_Type_getTemplateArgumentAsType(canonical, static_cast<unsigned>(index))));
     }
@@ -555,7 +559,9 @@ std::optional<std::string> BodyLowering::product_leaves(const Type& type, CXType
         // The component is copied or moved from the argument, by its class's
         // own constructor.
         if (const std::optional<std::string> copied = aggregates::user_provided_copy(components[index])) {
-            return "'" + spelled + "' is copied into '" + written + "', and " + *copied;
+            std::string reason = "'";
+            reason.append(spelled).append("' is copied into '").append(written).append("', and ").append(*copied);
+            return reason;
         }
         const CXCursor value = strip_parens(element);
         const bool bare = clang_getCursorKind(value) == CXCursor_InitListExpr &&
@@ -583,8 +589,8 @@ std::optional<std::string> BodyLowering::converted_leaves(const Type& type, CXCu
                                                           std::vector<AggregateLeaf>& leaves) {
     const CXType object = object_type(clang_getCursorType(strip_parens(source)));
     const Type held = convert_type(object, 0, ReferenceModel::Opaque, refinements);
-    const std::string refused = "'" + written + "' of type '" + type.spelling + "' is constructed from '" +
-                                held.spelling + "', a conversion that is not modeled";
+    std::string refused = "'" + written + "' of type '" + type.spelling + "' is constructed from '" + held.spelling +
+                          "', a conversion that is not modeled";
     if (!aggregates::structural(held) || !source::is_product(held.representation.kind) ||
         !converts_by_component(type, held, 0)) {
         return refused;

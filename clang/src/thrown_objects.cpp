@@ -2,10 +2,10 @@
 
 #include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
 #include "defaulted_members.hpp"
 #include "library_destruction.hpp"
 #include "places.hpp"
-#include "signature.hpp"
 #include "types.hpp"
 
 #include <algorithm>

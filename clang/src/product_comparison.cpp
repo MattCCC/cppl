@@ -14,6 +14,7 @@
 #include "types.hpp"
 
 #include <algorithm>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -291,11 +292,11 @@ Expr comparison_value(const ProductComparison& comparison, CXCursor cursor, cons
                                                            : type.representation.rejection));
     }
     Comparison made{signature, locals, cursor, {}, std::nullopt};
-    const Expr left = made.operand(comparison.left, type, object, depth + 1);
+    Expr left = made.operand(comparison.left, type, object, depth + 1);
     if (std::holds_alternative<Unsupported>(left.node)) {
         return left;
     }
-    const Expr right = made.operand(comparison.right, type, object, depth + 1);
+    Expr right = made.operand(comparison.right, type, object, depth + 1);
     if (std::holds_alternative<Unsupported>(right.node)) {
         return right;
     }
