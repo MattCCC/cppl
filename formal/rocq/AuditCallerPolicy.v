@@ -1,0 +1,3 @@
+From CppL Require NativeKernelCallerPolicy.
+Optimize Heap.
+Print Assumptions NativeKernelCallerPolicy.published_linear_policies.

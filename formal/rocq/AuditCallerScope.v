@@ -1,0 +1,12 @@
+From CppL Require NativeKernelCallerFinish.
+Print Assumptions NativeKernelCallerFinish.cleanup_result.
+Print Assumptions NativeKernelCallerFinish.cleanup_failure.
+Print Assumptions NativeKernelCallerFinish.finish_rows.
+From CppL Require NativeKernelCallerScope.
+Print Assumptions NativeKernelCallerScope.run_scoped_rows.
+Print Assumptions NativeKernelCallerScope.linear_at_caller.
+From CppL Require NativeKernelCallerEntry.
+Print Assumptions NativeKernelCallerEntry.local_result_spec.
+Print Assumptions NativeKernelCallerEntry.public_stacks.
+Print Assumptions NativeKernelCallerEntry.public_place.
+Print Assumptions NativeKernelCallerEntry.run_bound_linear.

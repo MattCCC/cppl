@@ -1,0 +1,27 @@
+From CppL Require NativeKernelFrameBuffer.
+Print Assumptions NativeKernelFrameBuffer.frame_destructor_counted.
+From CppL Require NativeKernelFactChecks.
+Print Assumptions NativeKernelFactChecks.refreshed_state.
+Print Assumptions NativeKernelFactChecks.fresh_read.
+Print Assumptions NativeKernelFactChecks.compose_frame.
+Print Assumptions NativeKernelFactChecks.compose_disturbed.
+Print Assumptions NativeKernelFactChecks.check_row_at.
+From CppL Require NativeKernelFactSystem.
+Print Assumptions NativeKernelFactSystem.run_system_at.
+From CppL Require NativeKernelCallerStorage.
+Print Assumptions NativeKernelCallerStorage.caller_extends.
+Print Assumptions NativeKernelCallerStorage.caller_holds.
+Print Assumptions NativeKernelCallerStorage.caller_below.
+Print Assumptions NativeKernelCallerStorage.caller_later.
+Print Assumptions NativeKernelCallerStorage.caller_store.
+Print Assumptions NativeKernelCallerStorage.caller_update.
+Print Assumptions NativeKernelCallerStorage.caller_updates.
+Print Assumptions NativeKernelCallerStorage.caller_changed.
+Print Assumptions NativeKernelCallerStorage.release_rows.
+From CppL Require NativeKernelCallerSteps.
+Print Assumptions NativeKernelCallerSteps.enter_rows.
+Print Assumptions NativeKernelCallerSteps.nested_checker.
+Print Assumptions NativeKernelCallerSteps.nested_changes.
+Print Assumptions NativeKernelCallerSteps.caller_copy.
+From CppL Require NativeKernelCallerLoop.
+Print Assumptions NativeKernelCallerLoop.caller_rows.
