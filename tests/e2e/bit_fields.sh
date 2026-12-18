@@ -17,14 +17,15 @@ expected='7 -8 -1 2 1 0 5 7 18 0 1 4000000000 7 3'
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/bit_fields.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    grep -Eq '^Function contracts proven: +17$' "$run/report"
-    grep -Eq '^Assumption-free claims: +17$' "$run/report"
+    grep -Eq '^Function contracts proven: +19$' "$run/report"
+    grep -Eq '^Assumption-free claims: +19$' "$run/report"
     grep -Eq '^Unresolved obligations: +0$' "$run/report"
     grep -Eq '^Laws trusted: +0$' "$run/report"
     grep -Eq '^Trusted external axioms: +0$' "$run/report"
     test "$("$run/program")" = "$expected"
     # The bit-fields are declared as written.
     grep -Fq 'unsigned count : 3;' "$run/runtime.cpp"
+    grep -Fq 'unsigned char code : 9;' "$run/runtime.cpp"
     grep -Fq 'Mode mode : 2;' "$run/runtime.cpp"
     grep -Fq 'unsigned : 0;' "$run/runtime.cpp"
     "$CLANG" "-std=$standard" -x c++-cpp-output "$run/runtime.cpp" -o "$run/erased"

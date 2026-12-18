@@ -14,9 +14,9 @@ summary: >
   the width as Clang records, and every store owes that the bit-field holds the
   value, signed or unsigned, since C++ leaves the value of one that does not to
   the implementation. Each is a place of its own. An unnamed bit-field is not a
-  member. A bit-field wider than its type, a refined one, one of a union, a
-  bit-field's default member initializer and an update computed in the promoted
-  type are refused by name.
+  member. Extra padding does not change the declared value domain.
+  Updates compute at the promoted type. Refined fields, union members and
+  bit-field default member initializers are refused.
 
 normative_sources:
   spec:
@@ -111,5 +111,5 @@ required_test_categories:
   - every store owing the width, a wrong claim of a store refused
   - a store leaving the bit-field beside it as it was
   - unnamed bit-fields passed over
-  - unmodeled bit-fields and updates refused by name
+  - padded fields, promoted updates and refusals for unsupported storage
   - the runtime program and its erasure agreeing with the contracts

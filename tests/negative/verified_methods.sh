@@ -180,7 +180,7 @@ refuse methods_pointer_receiver_alias \
 # place, and a body naming one is refused where it does.
 refuse methods_overlapping_members \
     "methods_overlapping_members.cpp:15:23: error [unsupported-semantics]: verified function 'Holder::through_reference' has a body this implementation cannot state as a value: 'other' is a reference member" \
-    "methods_overlapping_members.cpp:28:23: error [unsupported-semantics]: verified function 'Flags::read_low' has a body this implementation cannot state as a value: bit-field 'low' is 9 bits wide, wider than its type 'unsigned char' of 8 bits, whose extra bits are padding (SPEC.md DECLCOVER-011)" \
+    "return path 'Flags::read_low path 1' does not satisfy its contract" \
     "methods_overlapping_members.cpp:41:23: error [unsupported-semantics]: verified function 'Word::through_union' has a body this implementation cannot state as a value: 'alias' is a member of a union" \
     "methods_overlapping_members.cpp:56:23: error [unsupported-semantics]: verified function 'Split::through_anonymous_struct' has a body this implementation cannot state as a value: 'hi' is a member of an anonymous struct" \
     "methods_overlapping_members.cpp:67:19: error [unsupported-semantics]: verified function 'Device::clear' has a body this implementation cannot state as a value: 'status' is volatile"

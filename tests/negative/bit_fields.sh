@@ -6,7 +6,7 @@
 # store of a value it cannot hold, which C++ leaves the implementation to
 # choose, is refused as an obligation that does not hold; and a write to one
 # bit-field leaves the one beside it as it was. What this implementation does
-# not model is refused by name: a bit-field wider than its type, a refined one,
+# not model is refused by name: a refined one,
 # one of a union and one with a default member initializer. Clang refuses taking
 # a bit-field's address and binding a non-const reference to one. The accepted
 # programs, an unnamed bit-field among them, are in `fixtures/bit_fields.cpp`,
@@ -72,12 +72,11 @@ refuse bit_field_wrong_claims \
     "bit_field_wrong_claims.cpp:69:19: error [kernel-rejection]: return path 'pointed_count path 1' does not satisfy its contract" \
     "bit_field_wrong_claims.cpp:82:5: error [kernel-rejection]: an operation in verified function 'halted' is not shown to have defined behavior: unrepresentable bit-field store: '2' of type 'Mode' is not shown to be a value of the unsigned 1-bit bit-field it is stored into"
 
-# A bit-field wider than its type keeps padding bits no value of the type
-# holds, whatever the type, `bool` included.
+# Padding does not constrain a member's value.
 # SPEC: CONSTRUCT-122, DECLCOVER-011
 refuse bit_field_wider \
-    "bit_field_wider.cpp:16:19: error [unsupported-semantics]: verified function 'code_of' has a body this implementation cannot state as a value: bit-field 'code' is 9 bits wide, wider than its type 'unsigned char' of 8 bits, whose extra bits are padding (SPEC.md DECLCOVER-011)" \
-    "bit_field_wider.cpp:22:15: error [unsupported-semantics]: verified function 'set_of' has a body this implementation cannot state as a value: bit-field 'set' is 2 bits wide, wider than its type 'bool', which holds one bit (SPEC.md DECLCOVER-011)"
+    "verified function 'code_of' does not satisfy its contract" \
+    "verified function 'set_of' does not satisfy its contract"
 
 # A refinement's predicate is stated of the declared type, not of the width the
 # bit-field holds, through the implicit object or through a value of the class.

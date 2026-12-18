@@ -3,7 +3,6 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "decompositions.hpp"
-#include "enumerations.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
 #include "types.hpp"
@@ -43,8 +42,8 @@
 // signed type does (SPEC.md ARITH-008).
 //
 // An unnamed bit-field is not a member and holds no value, so it is left out
-// of the members (`record_fields`). What is refused: a bit-field wider than its
-// declared type, whose extra bits are padding; one whose declared type is a
+// of the members (`record_fields`). Extra bits beyond the declared type are padding.
+// What is refused: one whose declared type is a
 // refinement, whose predicate is stated of the declared type rather than of
 // the storage; one whose type is not an integer type, an enumeration or
 // `bool`; one of a union, whose members share one storage, which is also
@@ -110,27 +109,14 @@ std::expected<Type, std::string> bit_field_type(CXCursor field, const Type& decl
                                "', whose predicate is stated of its declared type rather than of its width");
     }
     if (declared.kind == TypeKind::Bool) {
-        if (width != 1) {
-            return std::unexpected(name + " is " + bits + " wide, wider than its type 'bool', which holds one bit");
-        }
         return declared;
     }
     if (declared.kind != TypeKind::Int || declared.width == 0) {
         return std::unexpected(name + " has type '" + declared.spelling + "', which is not modeled as a bit-field");
     }
-    // An unscoped enumeration without a fixed underlying type is modeled as
-    // the narrowest type holding its values, and a bit-field of it at least
-    // that wide holds every one of them ([class.bit]).
-    if (const CXType enumeration = clang_getCanonicalType(clang_getCursorType(field));
-        width > declared.width && enumeration.kind == CXType_Enum &&
-        fixed_underlying_type(clang_getTypeDeclaration(enumeration)) == std::optional<bool>{false}) {
-        return declared;
-    }
-    if (width > declared.width) {
-        return std::unexpected(name + " is " + bits + " wide, wider than its type '" + declared.spelling + "' of " +
-                               std::to_string(declared.width) + " bits, whose extra bits are padding");
-    }
-    if (width == declared.width) {
+    // Padding contributes no values ([class.bit]). This also covers an
+    // unfixed enumeration once its modeled range fits in the field.
+    if (width >= declared.width) {
         return declared;
     }
     Type storage = declared;

@@ -22,6 +22,8 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- Bit-fields may be wider than their declared type. Padding leaves the
+  value range unchanged through methods and structured bindings.
 - Floating ghost initializers can select values with `?:`. Each arm
   owes the operations it evaluates, and both must be free of observable
   effects before erasure (FLOAT-003, GHOST-001, GHOST-002).

@@ -1465,7 +1465,7 @@ TCB-OBJ-006, TCB-OBJ-007, TCB-OBJ-010.
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
-| bridge | Type a narrow bit-field's storage as its declared type with its width recorded (`Type::bit_width`) wherever the member is typed; refuse one wider than its type, a refined one, one of a union and one of another type; widen a read to the declared type; convert every store into the storage at the one write; bind a `const` reference to a temporary; leave unnamed bit-fields out of the members; refuse a bit-field's default member initializer. A name a structured binding binds to a bit-field is an access of it (`accessed_bit_field`, `bound_member`), read, stored and referenced as the member is, and refused by the bit-field's reason where the model does not cover it. | `clang/src/bit_fields.cpp`, `clang/src/decompositions.cpp`, `clang/src/types.cpp`, `clang/src/signature.cpp`, `clang/src/formed_places.cpp`, `clang/src/expressions.cpp`, `clang/src/lowering.cpp` (`bind`), `clang/src/call_objects.cpp` (`is_prvalue`), `clang/src/cursors.cpp` (`record_fields`), `clang/src/access.cpp`, `clang/src/value_initialization.cpp` |
+| bridge | Type a narrow bit-field's storage as its declared type with its width recorded (`Type::bit_width`) wherever the member is typed; keep the declared type for padding, refuse a refined one, one of a union and one of another type; widen a read to the declared type; convert every store into the storage at the one write; bind a `const` reference to a temporary; leave unnamed bit-fields out of the members; refuse a bit-field's default member initializer. A name a structured binding binds to a bit-field is an access of it (`accessed_bit_field`, `bound_member`), read, stored and referenced as the member is, and refused by the bit-field's reason where the model does not cover it. | `clang/src/bit_fields.cpp`, `clang/src/decompositions.cpp`, `clang/src/types.cpp`, `clang/src/signature.cpp`, `clang/src/formed_places.cpp`, `clang/src/expressions.cpp`, `clang/src/lowering.cpp` (`bind`), `clang/src/call_objects.cpp` (`is_prvalue`), `clang/src/cursors.cpp` (`record_fields`), `clang/src/access.cpp`, `clang/src/value_initialization.cpp` |
 | elaboration | State a marked storage as the integer of its width; refuse a binary operation stated at a bit-field's storage, which is an update in the promoted type. | `compiler/elaboration/src/elaborate_expressions.cpp` |
 | VIR | Mark a conversion that stores into a bit-field. | `vir/include/cppl/vir/expr.hpp` (`Conversion::stored`) |
 | obligations | Owe at every store that the storage holds the value, signed or unsigned. | `compiler/obligations/src/definedness.cpp` (`Definedness::BitField`, `store_needs_room`) |
@@ -1503,9 +1503,8 @@ tests/e2e/bit_field_bindings.sh              counts, runtime output and erasure 
 tests/negative/bit_field_bindings.sh         stores past the width, wrong claims, refusals by name
 ```
 
-Not built: an update computed in the promoted type, a refined bit-field, a
-bit-field of a union, one wider than its type and a bit-field's default member
-initializer; each is refused.
+Updates use the promoted type and check the stored result. Refined fields,
+union fields and default member initializers of bit-fields are refused.
 
 ---
 

@@ -955,8 +955,7 @@ bit-field-store-marked	clang/src/bit_fields.cpp	stored.node = Conversion{{std::m
 bit-field-store-bound	compiler/obligations/src/definedness.cpp	if (conversion->operands.size() == 1 && conversion->stored &&	if (false && conversion->operands.size() == 1 && conversion->stored &&	^negative_bit_fields$
 bit-field-bind-converts	clang/src/lowering.cpp	value = stored_in_bit_field(std::move(value), declared, at);	(void)at;	^(e2e|negative)_bit_fields$
 bit-field-update-read-widened	clang/src/writes.cpp	Expr current = widened_bit_field(previous, updated, signature.refinements);	Expr current = previous;	^e2e_compound_integer_types$
-bit-field-wider-refused	clang/src/bit_fields.cpp	if (width > declared.width) {	if (false) {	^(negative_bit_fields|negative_verified_methods)$
-bit-field-bool-width	clang/src/bit_fields.cpp	if (width != 1) {	if (false) {	^negative_bit_fields$
+bit-field-padding	clang/src/bit_fields.cpp	if (width >= declared.width) {	if (width == declared.width) {	^e2e_bit_fields$
 bit-field-refinement-refused	clang/src/bit_fields.cpp	if (!declared.refinements.empty()) {	if (false) {	^negative_bit_fields$
 bit-field-union-refused	clang/src/bit_fields.cpp	if (clang_getCursorKind(clang_getCursorSemanticParent(field)) == CXCursor_UnionDecl) {	if (false) {	^negative_bit_fields$
 bit-field-unnamed-skipped	clang/src/base_subobjects.cpp	if (clang_Cursor_isBitField(field) == 0 || !take(clang_getCursorSpelling(field)).empty()) {	if (true) {	^e2e_bit_fields$

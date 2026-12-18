@@ -1,7 +1,5 @@
 // SPEC: CONSTRUCT-122, DECLCOVER-011
-// A bit-field wider than its type, whose extra bits are padding, is not
-// modeled: neither a `bool` of more than one bit nor an `unsigned char` of
-// more than eight.
+// Padding cannot force a smaller value or flip a Boolean.
 
 struct Wide {
     unsigned char code : 9;
@@ -14,13 +12,13 @@ struct Flag {
 };
 
 verified unsigned code_of(Wide wide)
-    ensures (result <= 255u)
+    ensures (result < 255u)
 {
     return wide.code;
 }
 
 verified bool set_of(Flag flag)
-    ensures (result == flag.set)
+    ensures (result != flag.set)
 {
     return flag.set;
 }
