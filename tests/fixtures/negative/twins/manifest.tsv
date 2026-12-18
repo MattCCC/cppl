@@ -4,6 +4,7 @@ twin	conditional_contracts.cpp	negative/twins/conditional_contracts.cpp	error \[
 twin	quantified_contracts.cpp	negative/twins/quantified_contracts.cpp	error \[proof-failure\]: verified function 'chain' does not satisfy its contract	-	-
 twin	conditional_indices.cpp	negative/twins/conditional_indices.cpp	error \[kernel-rejection\]: law 'bound' is not proven	-	-
 twin	guarded_instantiation.cpp	negative/twins/guarded_instantiation.cpp	error \[kernel-rejection\]: proof 'instantiate_after_premise' does not establish what it claims	-	-
+twin	guarded_choices.cpp	negative/twins/guarded_choices.cpp	error \[kernel-rejection\]: law 'alternative' is not proven	-	-
 twin	proposition_projections.cpp	negative/twins/proposition_projections.cpp	error \[proof-failure\]: the conclusion of 'split' cannot be applied to what proof 'second' claims	-	-
 twin	pure_local_definitions.cpp	negative/twins/pure_local_definitions.cpp	error \[kernel-rejection\]: proof 'changed' does not establish law 'changed'	-	-
 twin	statement_binders.cpp	negative/twins/statement_binders.cpp	error \[proof-failure\]: the conclusion of 'fact' cannot be applied to what proof 'lifted' claims	-	-

@@ -602,6 +602,68 @@ CPPL_TEST(mixed_binder_type_confusion_is_rejected) {
     CPPL_CHECK(not_accepted_from_automation(goal));
 }
 
+// SPEC: FORALL-001, PROOF-002, CASE-014. A cut at the first
+// argument leaves a second binder under the shifted hypothesis.
+// A false conclusion can close any goal only after both guards.
+CPPL_TEST(contradiction_from_dependent_instances_checks_every_guard) {
+    const k::Context context;
+    for (const auto& t : {kU8, kU32, kI32}) {
+        const auto one = lit(t, 1);
+        const auto zero = lit(t, 0);
+        const auto impossible = equal(t, zero, one);
+        const auto successor = equal(t, var(0), add(t, var(1), one));
+        const auto first = k::Proposition::disjunction(k::Proposition::conjunction(impossible, successor), successor);
+        const auto claim = [&](const k::Proposition& guard) {
+            // Exercise a chain longer than the independent short
+            // specialization search. Every prefix holds even in the
+            // refused twin, where only the final guard is false.
+            std::vector<k::Proposition> guards{successor};
+            for (unsigned offset = 2; offset <= 13; ++offset) {
+                guards.push_back(equal(t, add(t, var(0), lit(t, offset - 1)), add(t, var(1), lit(t, offset))));
+            }
+            guards.push_back(guard);
+            const auto body = closed(t, 1, std::move(guards), k::Proposition::falsity());
+            return closed(t, 1, {closed(t, 1, {first}, body)}, impossible);
+        };
+        const auto valid = claim(successor);
+        const auto evidence = proposal(context, valid);
+        CPPL_CHECK(evidence.has_value());
+        CPPL_CHECK(accepted(context, valid, evidence->proof));
+        const auto absent = claim(k::Proposition::conjunction(successor, impossible));
+        CPPL_CHECK(!accepted(context, absent, evidence->proof));
+        CPPL_CHECK(not_accepted_from_automation(absent));
+    }
+}
+
+// SPEC: FORALL-001, PROOF-002. Both disjuncts must entail the same
+// conclusion. Replay against the opposite premise and a changed scope.
+CPPL_TEST(a_guarded_alternative_remains_a_disjunction_at_every_binder_depth) {
+    const k::Context context;
+    for (std::uint32_t depth = 1; depth <= 4; ++depth) {
+        const auto key = equal(kU8, var(0), add(kU8, var(1), lit(kU8, 1)));
+        const auto a = var(3);
+        const auto b = var(2);
+        const auto left = k::Proposition::conjunction(holds(k::PrimOp::LessEqual, kU8, a, var(0)),
+                                                      holds(k::PrimOp::LessEqual, kU8, var(0), b));
+        const auto right = holds(k::PrimOp::Less, kU8, a, b);
+        const auto goal = [&](bool reverse, bool changed) {
+            const auto other = changed ? holds(k::PrimOp::Less, kU8, b, a) : right;
+            const auto sides =
+                reverse ? k::Proposition::disjunction(other, left) : k::Proposition::disjunction(left, other);
+            const auto premise = closed(kU8, 1, {key}, sides);
+            const auto claim = holds(k::PrimOp::LessEqual, kU8, var(depth + 2), var(depth + 1));
+            return closed(kU8, 3, {premise}, closed(kU8, depth, {}, claim));
+        };
+        const auto evidence = proposal(context, goal(false, false));
+        CPPL_CHECK(evidence.has_value());
+        CPPL_CHECK(accepted(context, goal(false, false), evidence->proof));
+        CPPL_CHECK(!accepted(context, goal(true, false), evidence->proof));
+        CPPL_CHECK(proven(goal(true, false)));
+        CPPL_CHECK(!accepted(context, goal(false, true), evidence->proof));
+        CPPL_CHECK(not_accepted_from_automation(goal(false, true)));
+    }
+}
+
 CPPL_TEST(quantifier_order_is_semantically_significant) {
     const auto good = quantify({type(kU32), type(kI32)}, equal(kI32, var(0), var(0)));
     const auto bad = quantify({type(kI32), type(kU32)}, equal(kI32, var(0), var(0)));
