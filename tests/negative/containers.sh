@@ -45,16 +45,23 @@ refuse() {
         cat "$run/$name.log" >&2
         exit 1
     fi
-    if ! grep -qF "$diagnostic" "$run/$name.log"; then
-        echo "$name did not fail for the stated reason" >&2
-        cat "$run/$name.log" >&2
-        exit 1
-    fi
+    shift
+    for diagnostic in "$@"; do
+        if ! grep -qF "$diagnostic" "$run/$name.log"; then
+            echo "$name did not fail for the stated reason ($diagnostic)" >&2
+            cat "$run/$name.log" >&2
+            exit 1
+        fi
+    done
 }
 
 # --- Bounds are proved, whatever the container (STDMODEL-011, STDMODEL-012) --
 
 # SPEC: STDMODEL-011, STDOBL-014
+case_run refuse container_array_empty "a zero-extent std::array has no element" \
+    "zero-extent std::array needs a modeled scalar element type" \
+    "return path 'wrong path 1' does not satisfy its contract" \
+    "verified function 'skipped'"
 case_run refuse container_array_out_of_bounds "law 'array_unguarded element index' is not proven"
 # SPEC: STDMODEL-012
 case_run refuse container_vector_out_of_bounds "law 'vector_unguarded element index' is not proven"

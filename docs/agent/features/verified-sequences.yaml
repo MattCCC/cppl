@@ -126,6 +126,7 @@ interactions:
 tests:
   positive:
     - tests/fixtures/containers.cpp
+    - tests/fixtures/container_array_empty.cpp
     - tests/fixtures/equivalence/containers.cpp
     - tests/fixtures/equivalence/containers.reference.cpp
     - tests/fixtures/cross_tu/sequences.hpp
@@ -138,6 +139,7 @@ tests:
   negative:
     - tests/negative/containers.sh
     - tests/fixtures/negative/container_array_out_of_bounds.cpp
+    - tests/fixtures/negative/container_array_empty.cpp
     - tests/fixtures/negative/container_array_reference_parameter.cpp
     - tests/fixtures/negative/container_by_value_call.cpp
     - tests/fixtures/negative/container_custom_allocator.cpp

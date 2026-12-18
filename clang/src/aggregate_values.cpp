@@ -214,7 +214,8 @@ bool structural(const Type& type) {
     return type.kind == TypeKind::Value &&
            (source::has_fields(type.representation.kind) || type.representation.kind == K::Array ||
             type.representation.kind == K::StdArray) &&
-           type.representation.rejection.empty() && !type.representation.components.empty() &&
+           type.representation.rejection.empty() &&
+           (!type.representation.components.empty() || type.representation.kind == K::StdArray) &&
            type.projections.size() == type.representation.components.size();
 }
 

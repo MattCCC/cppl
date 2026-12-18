@@ -2050,6 +2050,14 @@ A summary is supposed at the call exactly as a verified callee's postcondition i
 
 **[TCB-LIB-007]** The **observations** are correspondence assumptions: that `size()` and `length()` return the length the summaries speak of, that `empty()` is `size() == 0`, that `std::array<T, N>::size()` is `N`, and that `operator[](i)` with `i < size()` designates a live element `i` of the storage the container owns or the span views, of the element type, with no other effect. The bound itself is proved by the kernel, never assumed (`TCB-CAP-007`).
 
+For `std::array<T, 0>` the bridge binds an empty product with no element
+places (STDMODEL-011). It checks the scalar element domain even when the
+component walk is empty. A call initializing the object is still evaluated.
+Two settled values of this type compare equal without an element comparison.
+These are trusted correspondences with the standard library. No kernel rule
+or assumption is added. Both `container_array_empty.cpp` fixtures exercise
+the boundary.
+
 **[TCB-LIB-008]** The **generation rules** of `SPEC.md` STDMODEL-015 are correspondence TCB, in `clang/src/aliasing.cpp`, `clang/src/access.cpp`, `clang/src/sequence_statements.cpp` and `clang/src/calls.cpp`: which operations establish a new storage generation, that an element place is matched only at the generation it was formed at, and that a span local or element reference used at another generation is refused. The model assumes, conservatively, that every mutator may reallocate: no capacity is modeled, and no operation is assumed to keep `data()` stable, small-string storage included. What it does assume is the C++ object model's disjointness of live objects: a write to a scalar element, local or referent never reaches a container object's own storage, so it leaves every container's length alone (RFC 0020 §3).
 
 **[TCB-LIB-009]** The capability a contract states over a span or pointer parameter includes, as a precondition the caller owes, that the storage it designates is not element storage of a sequence the function reaches by value or by mutable reference (`SPEC.md` STDMODEL-016). A verified caller discharges it structurally at the call; an unverified caller is trusted to meet it, as it is trusted to meet every other precondition. Reading an `expects` clause that conjoins capabilities with predicates apart, the capabilities on their channel and the predicates as preconditions, is correspondence TCB (`split_conjunction` in `clang/src/formal.cpp`, `elaborate_contract` in `compiler/elaboration/src/elaborate_contracts.cpp`); every other clause that conjoins them is refused whole.

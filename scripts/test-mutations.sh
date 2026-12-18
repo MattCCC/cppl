@@ -559,6 +559,10 @@ unsafe-block-new-generation	clang/src/unsafe.cpp	new_generation(state[index], "t
 container-span-capability	clang/src/formed_places.cpp	if (!region.parameter.has_value() || granted(*region.parameter, required)) {	if (true) {	^negative_containers$
 container-call-disjointness	clang/src/calls.cpp	if (other == root || may_alias(state[other], state[root])) {	if (false && (other == root || may_alias(state[other], state[root]))) {	^negative_containers$
 span-copy-hands-storage	clang/src/calls.cpp	return handed_storage(call->arguments.front(), state);	return std::nullopt;	^negative_sequence_boundaries$
+container-empty-element	clang/src/types.cpp	if (!array && count == 0 && !modeled_element(element)) {	if (false) {	^negative_containers$
+container-empty-subscript	clang/src/sequences.cpp	            if (extent == 0)	            if (false)	^negative_containers$
+container-empty-comparison	clang/src/product_comparison.cpp	return boolean_literal(comparison.equality, cursor);	return boolean_literal(!comparison.equality, cursor);	^e2e_containers$
+container-empty-initializer	clang/src/declarations.cpp	if (empty_product) {	if (empty_product || empty_array) {	^negative_containers$
 container-refined-writable-view	clang/src/calls.cpp	if (!state[root].sequence->element.refinements.empty()) {	if (false && !state[root].sequence->element.refinements.empty()) {	^negative_containers$
 container-mutable-call-aliases	clang/src/calls.cpp	!may_alias(state[target], state[other])) {	true) {	^negative_containers$|^negative_cross_feature$
 container-copy-refinement	clang/src/sequence_statements.cpp	if (auto gap = refinement_gap(root, declaring[*origin])) {	if (auto gap = refinement_gap(root, declaring[*origin]); false) {	^negative_containers$

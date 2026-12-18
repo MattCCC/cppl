@@ -481,6 +481,8 @@ Expr sequence_expression(const SequenceCall& call, CXCursor cursor, const Signat
             return literal(extent == 0 ? 1 : 0, resolved);
         }
         if (call.name == "operator[]" && call.arguments.size() == 1) {
+            if (extent == 0)
+                return unsupported_expression(cursor, "a zero-extent std::array has no element (SPEC.md STDMODEL-011)");
             // A tracked array's element is its own place; an array held as a
             // value is observed at the index (FOUNDATIONS.md 45).
             if (const auto element = tracked_place(cursor, locals, signature)) {

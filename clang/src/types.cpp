@@ -667,6 +667,12 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
                     model.rejection = "array extent is unavailable or exceeds the proof resource limit";
                     break;
                 }
+                // With zero elements the component walk cannot reject an
+                // unsupported element type (SPEC: STDMODEL-010).
+                if (!array && count == 0 && !modeled_element(element)) {
+                    model.rejection = "zero-extent std::array needs a modeled scalar element type";
+                    break;
+                }
                 // A refinement written as `std::array`'s element type is the
                 // base type in the specialization, and no content invariant is
                 // modeled for an array: reading one as the base type would

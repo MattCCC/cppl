@@ -201,7 +201,24 @@ three_units() {
     fi
 }
 
+# SPEC: STDMODEL-011, STDMODEL-018, STDOBL-014
+empty_arrays() {
+    local standard="$1" out="$run/empty-$1"
+    "$CPPL" "-std=$standard" "$FIXTURES/container_array_empty.cpp" --cppl-trust-report \
+        "--cppl-emit-projection=$out.cpp" -o "$out" > "$out.report"
+    grep -Eq '^Function contracts proven: +3$' "$out.report"
+    grep -Eq '^Library-model-dependent claims: +3$' "$out.report"
+    grep -Eq '^Assumption-free claims: +0$' "$out.report"
+    grep -Eq '^Unresolved obligations: +0$' "$out.report"
+    "$out"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$out.cpp" -o "$out.erased"
+    "$out.erased"
+}
+
 cases_begin "$run/cases"
+for mode in c++17 c++20 c++23; do
+    case_run empty_arrays "$mode"
+done
 case_run main_program
 case_run crossings
 for standard in c++20 c++23; do

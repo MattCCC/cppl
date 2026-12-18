@@ -723,11 +723,18 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         return reject("local '" + name + "' has type '" + type.spelling +
                       "', which is not modeled: " + type.representation.rejection);
     }
-    if (type.kind == TypeKind::Value && !reference && !sum &&
+    // SPEC: STDMODEL-011. An array of extent zero has one empty product
+    // value and no element places. Bind the value normally so a call that
+    // initializes it still executes, with its preconditions and effects.
+    const bool empty_array = !reference && type.representation.kind == source::RepresentationKind::StdArray &&
+                             aggregates::structural(type) && type.projections.empty();
+    if (empty_array)
+        library_models.insert(type.representation.kind);
+    if (type.kind == TypeKind::Value && !reference && !sum && !empty_array &&
         type.representation.kind != source::RepresentationKind::Pointer) {
         return lower_aggregate(declaration, name, type, declared, index, next, locals, depth);
     }
-    if (type.kind == TypeKind::Unsupported || (type.kind == TypeKind::Value && !sum)) {
+    if (type.kind == TypeKind::Unsupported || (type.kind == TypeKind::Value && !sum && !empty_array)) {
         return reject(unmodeled_local(declaration, name, type.spelling));
     }
     if (refinements != nullptr) {
@@ -737,7 +744,7 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         type.refinements = std::move(*resolved);
     }
     CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
-    if (clang_Cursor_isNull(initializer) != 0) {
+    if (!empty_array && clang_Cursor_isNull(initializer) != 0) {
         return lower_unassigned(declaration, name, type, locals, [&](const Locals& declaring) {
             return lower_declaration(declared, index + 1, next, declaring, depth);
         });
@@ -809,6 +816,9 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         }
     }
     const bool listed = clang_getCursorKind(initializer) == CXCursor_InitListExpr;
+    const bool empty_product =
+        empty_array && (default_initializes(declaration, initializer) || implicitly_value_initializes(initializer) ||
+                        (listed && children_of(initializer).empty()));
     if (listed) {
         // `T x{}` is the zero of its type, which the list itself evaluates to.
         const std::vector<CXCursor> elements = children_of(initializer);
@@ -820,7 +830,15 @@ std::optional<Expr> BodyLowering::lower_declaration(const std::vector<CXCursor>&
         }
     }
     std::vector<std::size_t> invalidated;
-    auto evaluated = evaluate(initializer, declaring, invalidated);
+    std::optional<Expr> evaluated;
+    if (empty_product) {
+        evaluated.emplace();
+        evaluated->type = type;
+        evaluated->location = bridge::presumed_location(clang_getCursorLocation(declaration));
+        evaluated->node = Aggregate{};
+    } else {
+        evaluated = evaluate(initializer, declaring, invalidated);
+    }
     if (!evaluated)
         return std::nullopt;
     Expr value = std::move(*evaluated);
