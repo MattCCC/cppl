@@ -10,7 +10,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeKernelFieldOrder NativeCxxMoveNames NativeCxxMoveOrder NativeKernelMoveOrder NativeKernelReturnOrder
   NativeKernelVariableClock NativeCxxTimedArguments NativeKernelVariableTiming NativeKernelCompletedOrder NativeKernelDepth
   NativeCxxFrames NativeKernelBoxes NativeKernelObserverTruth NativeKernelObserverBox NativeKernelObserverPlaces NativeKernelObserverOrder NativeKernelCallCoverage
-  NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface NativeKernelGuardOrder NativeKernelOrderScope NativeKernelWalkOrder.
+  NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface NativeKernelGuardOrder NativeKernelOrderScope NativeKernelWalkOrder NativeKernelPropositions NativeKernelTableSites.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -38,4 +38,20 @@ Definition nested_traversals := flat_map traversal_calls
 Example explicit_indices :
   (length nested_traversals, forallb (fun p => Nat.eqb (length (snd p)) 3) nested_traversals) =
   (31, true).
+Proof. vm_compute. reflexivity. Qed.
+
+Definition premise_constructors :=
+  [goal_function "induction_base" 0; goal_function "induction_step" 0;
+   goal_function "existential_premise" 0].
+
+Definition premise_orders_count :=
+  map (fun i => length (in_builder i)) premise_constructors.
+
+Example traversal_inventory :
+  (map (fun i => length (traversal_calls i)) premise_constructors,
+   length (filter (fun p => match walk_for never (fst p) with Some _ => true | None => false end)
+      direct_calls)) = ([1;2;1], 43).
+Proof. vm_compute. reflexivity. Qed.
+
+Example premise_groups : premise_orders_count = [0; 2; 1].
 Proof. vm_compute. reflexivity. Qed.
