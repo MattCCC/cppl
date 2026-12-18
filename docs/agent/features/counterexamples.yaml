@@ -1,0 +1,42 @@
+feature: counterexamples
+
+summary: >
+  Find and display assignments refuting failed obligations. Re-evaluate the
+  premises and conclusion with the modeled operations. Search limits and
+  candidate generation have no influence on proof acceptance.
+
+normative_sources:
+  spec:
+    - "Counterexamples"
+  trust:
+    - "Automation"
+
+rule_families:
+  - CEX
+
+rules:
+  - CEX-001
+  - CEX-002
+
+implementation:
+  automation:
+    - compiler/automation/src/counterexample.cpp
+    - compiler/automation/src/model.cpp
+    - compiler/automation/src/model_values.cpp
+    - compiler/automation/src/candidates.cpp
+  diagnostics:
+    - compiler/automation/src/evidence.cpp
+    - compiler/obligations/src/status.cpp
+
+tests:
+  unit:
+    - tests/unit/counterexample_test.cpp
+  positive:
+    - tests/e2e/counterexamples.sh
+  negative:
+    - tests/negative/counterexamples.sh
+
+must_not:
+  - give evidence or change a verdict
+  - treat an unknown premise as true or an unknown conclusion as false
+  - report a proposed value without evaluating the original obligation

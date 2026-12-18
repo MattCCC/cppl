@@ -93,6 +93,24 @@ states negative/counterexample_object_premise.cpp "$false_when bound = (1[0-9]|2
 states negative/counterexample_object_key.cpp \
     "$false_when contains\(cells, \{1, (-?[0-9]+)\}\) = 1, cell\.row = 1, cell\.column = \1, where no set or map holds another key"
 
+# SPEC: CEX-001, CEX-002, ARITH-006, ARITH-007. The three
+# scalar witnesses and the single pair are away from all literals.
+# Both the square Law and the signed multiplication fail at 1234.
+nonlinear=negative/counterexample_nonlinear.cpp
+states "$nonlinear" "$false_when x = 1234" "$false_when x = 1234567, y = 997" \
+    "$false_when d = 123456" "$false_when n = -123641" "to prove: x \\* 2000000 fits i32"
+[ "$(grep -c 'note: counterexample: .* x = 1234$' "$run/counterexample_nonlinear.err")" = 2 ] ||
+    fail "missing the overflow witness or the separate Law"
+"$CPPL" explain --cppl-json -std=c++20 "$nonlinear" > "$run/nonlinear.json" 2> "$run/nonlinear.err" &&
+    fail "witness changed a verdict"
+sed -n '/^  "diagnostics": \[$/,/^  \],$/p' "$run/nonlinear.json" > "$run/witnesses.json"
+for field in '"status": "UNRESOLVED"' '"counterexample_search": "found"' '"evaluation": "kernel_normalization"'; do
+    [ "$(grep -Fc "$field" "$run/witnesses.json")" = 5 ] || fail "lost a failure or its witness in JSON"
+done
+for value in -123641 1234 1234567 997 123456; do
+    grep -Fq "\"value\": \"$value\"" "$run/witnesses.json" || fail "missing value $value"
+done
+
 for command in check prove explain; do
     "$CPPL" "$command" --cppl-json -std=c++20 negative/counterexample_law_at_max.cpp \
         > "$run/rejected.json" 2> "$run/rejected.err" && fail "JSON changed the verdict"

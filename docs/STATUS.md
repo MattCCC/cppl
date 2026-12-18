@@ -4279,7 +4279,7 @@ status).
 | Z3 integration                   | `NOT STARTED` |
 | Proof certificates               | `IMPLEMENTED` |
 | Independent certificate checking | `IMPLEMENTED` |
-| Counterexample extraction        | `PARTIAL`     |
+| Counterexample extraction        | `IMPLEMENTED` |
 
 Automation must not weaken the meaning of `PROVEN`.
 
@@ -4474,9 +4474,9 @@ disjunction elimination, each side tried by arithmetic alone before its case,
 so that the search is linear in the sides
 (`compiler/automation/src/disjunctions.cpp`, `e2e_called_implications`).
 
-Counterexample extraction (`SPEC.md` CEX-001, CEX-002) is a bounded search, not
-a model from a solver, and it is `PARTIAL`. For an obligation that is not
-proven whose variables are at most 32 integers and floats, it tries for each the
+Counterexample extraction implements bounded search (CEX-001, CEX-002).
+For a failed obligation with at most 32 integer and floating variables,
+the search tries for each the
 values 0, 1, 2, -1, -2, the type's minimum and maximum and their neighbours, and
 every literal of the goal and its neighbours, at most 50,000 combinations. Where
 none refutes the goal, and for every other goal, it searches through what the
@@ -4504,8 +4504,12 @@ as the source names it: a parameter, a member (`l.high`), what a call returned
 (`e2e_counterexamples`, `negative_counterexamples`). It is a diagnostic
 and never evidence, and it changes no verdict (`TRUST.md` §6). The search
 can choose records and arrays for quantified variables and use object and
-floating keys. It can miss values in domains it cannot enumerate or split
-into regions, including products and quotients of unknowns.
+floating keys. It also tries values near an integer square root, a product
+limit and the endpoints of a truncating quotient interval. Every candidate
+is checked against the original operations, including wraparound
+(`unit_counterexample_test`, `negative_counterexamples`). This search is
+incomplete. It can miss assignments outside the sampled values or where
+the model cannot decide the premises or the conclusion.
 
 For a fact inside a conjunction, each elimination in its proof restates
 the conjunction selected at that level. The search and the obligation
@@ -4522,7 +4526,7 @@ proof.
 | AI-oriented proof workflow   | `SPECIFIED`   |
 | Structured proof goals       | `IMPLEMENTED` |
 | Machine-readable diagnostics | `IMPLEMENTED` |
-| Counterexample feedback      | `PARTIAL`     |
+| Counterexample feedback      | `IMPLEMENTED` |
 | AI patch loop                | `NOT STARTED` |
 | AI-generated proof checking  | `SPECIFIED`   |
 | AI as trusted authority      | `NOT PLANNED` |
@@ -4547,13 +4551,14 @@ lowering. A failure before a goal exists has only the applicable
 diagnostic fields. `negative_counterexamples`, `negative_diagnostic_categories`,
 `unit_counterexample_test` and `lsp_background_test` check these records.
 
-Counterexample feedback is `PARTIAL`: a counterexample the
-search finds (Automation status) is the note `counterexample: ...` on the
+Counterexample feedback distinguishes `found`, `none_found` and `not_run`.
+A counterexample the search finds appears as a `counterexample: ...` note on the
 failed obligation's diagnostic, a line of `cppl explain` and of editor hover,
 and in JSON a list that gives each variable's name, type and value. The
-model records when no set or map can hold additional keys. Search can
-return a witness, find none, or never run. Some goals that are not
-proven get no witness (Counterexample extraction).
+model records when no set or map can hold additional keys. All three
+search outcomes preserve the kernel verdict. The nonlinear cases in
+`negative_counterexamples` check five failures and their values in one
+unit, including an overflow in the body of a verified function.
 
 ---
 

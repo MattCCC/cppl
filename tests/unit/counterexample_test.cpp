@@ -78,6 +78,81 @@ std::optional<a::Counterexample> search(const k::Proposition& goal, const std::v
 
 } // namespace
 
+// SPEC: CEX-001, CEX-002, ARITH-006, ARITH-007. The narrow guided
+// search must find actual failing inputs away from enumerated literals.
+CPPL_TEST(product_and_quotient_candidates_require_a_definite_refutation) {
+    a::CounterexampleLimits limits;
+    limits.max_enumerated_binders = 0;
+    limits.max_solutions = 0;
+    const auto lookup = [&](k::IntType type, const k::Term& expression, k::Wide target, bool reversed = false) {
+        const auto premise =
+            reversed ? equal(type, lit(type, target), expression) : equal(type, expression, lit(type, target));
+        const auto failed = k::Proposition::implication(premise, k::Proposition::falsity());
+        return search(over(type, failed), {"x"}, limits);
+    };
+    for (const auto type : {kU32, kI32, kI64}) {
+        for (const bool reverse : {false, true}) {
+            const auto square = prim(k::PrimOp::MulWrap, type, {var(0), var(0)});
+            const auto root = lookup(type, square, 1522756, reverse);
+            CPPL_CHECK(root.has_value());
+            CPPL_CHECK(root->assignments[0].value == 1234);
+            // 2 mod 4 is never a square, including after wrapping.
+            CPPL_CHECK(!lookup(type, square, 1522758, reverse));
+            const auto factor = lit(type, 997);
+            const auto product = reverse ? prim(k::PrimOp::MulWrap, type, {factor, var(0)})
+                                         : prim(k::PrimOp::MulWrap, type, {var(0), factor});
+            const auto linear = lookup(type, product, 1230863299, reverse);
+            CPPL_CHECK(linear.has_value());
+            CPPL_CHECK(linear->assignments[0].value == 1234567);
+            const auto ratio = prim(k::PrimOp::Quotient, type, {lit(type, 1000000000), var(0)});
+            const auto divisor = lookup(type, ratio, 8100, reverse);
+            CPPL_CHECK(divisor.has_value());
+            CPPL_CHECK(divisor->assignments[0].value == 123456);
+        }
+    }
+
+    for (const k::Wide sign : {-1, 1}) {
+        const auto quotient = prim(k::PrimOp::Quotient, kI32, {var(0), lit(kI32, sign * 119)});
+        for (const int target : {-1039, 1039}) {
+            const auto dividend = lookup(kI32, quotient, target);
+            CPPL_CHECK(dividend.has_value());
+            CPPL_CHECK(dividend->assignments[0].value == target * sign * 119);
+        }
+    }
+    const k::IntType u64{64, k::Signedness::Unsigned};
+    const auto maximum = k::maximum_value(u64);
+    const auto by_max = prim(k::PrimOp::Quotient, u64, {var(0), lit(u64, maximum)});
+    CPPL_CHECK(!lookup(u64, by_max, maximum));
+    const auto by_zero = prim(k::PrimOp::Quotient, kI32, {var(0), lit(kI32, 0)});
+    CPPL_CHECK(!lookup(kI32, by_zero, 1));
+    limits.max_normalizations = 0;
+    CPPL_CHECK(!lookup(kI32, prim(k::PrimOp::MulWrap, kI32, {var(0), var(0)}), 1522756));
+}
+
+// SPEC: CEX-001, ARITH-006. The largest fitting square and its next
+// neighbour differ by one at every width, including 64 bits.
+CPPL_TEST(the_first_nonrepresentable_product_is_an_overflow_witness) {
+    a::CounterexampleLimits limits;
+    limits.max_enumerated_binders = 0;
+    limits.max_solutions = 0;
+    limits.max_candidates = 3;
+    for (const auto type : {kI32, kI64, kU32, k::IntType{64, k::Signedness::Unsigned}}) {
+        const auto square = over(type, holds(k::PrimOp::MulFits, type, var(0), var(0)));
+        const auto overflow = search(square, {"x"}, limits);
+        CPPL_CHECK(overflow.has_value());
+        const auto x = overflow->assignments[0].value;
+        const auto maximum = k::maximum_value(type);
+        CPPL_CHECK(x > 1);
+        CPPL_CHECK(x <= (k::Wide{1} << 32));
+        CPPL_CHECK(x * x > maximum);
+        CPPL_CHECK((x - 1) * (x - 1) <= maximum);
+        const auto scaled = over(type, holds(k::PrimOp::MulFits, type, var(0), lit(type, 997)));
+        const auto first = search(scaled, {"x"}, limits);
+        CPPL_CHECK(first.has_value());
+        CPPL_CHECK(first->assignments[0].value == k::divide(maximum, 997) + 1);
+    }
+}
+
 // SPEC: CEX-002
 CPPL_TEST(a_goal_true_at_every_value_has_no_counterexample) {
     const std::vector<k::Proposition> true_goals = {
