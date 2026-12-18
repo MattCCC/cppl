@@ -21,8 +21,18 @@ unsigned int twice(unsigned int n) {
     return n + n;
 }
 }
-unsigned long packet_size() { return sizeof(Packet); }
-unsigned long lane_offset() { return __builtin_offsetof(Packet, lane); }
-unsigned long payload_offset() { return __builtin_offsetof(Packet, payload); }
-Packet PACKET_CALL identity(Packet item) { return item; }
-unsigned call_lane(unsigned (*cb)(const Packet&), const Packet& p) { return cb(p); }
+unsigned long packet_size() {
+    return sizeof(Packet);
+}
+unsigned long lane_offset() {
+    return __builtin_offsetof(Packet, lane);
+}
+unsigned long payload_offset() {
+    return __builtin_offsetof(Packet, payload);
+}
+Packet PACKET_CALL identity(Packet item) {
+    return item;
+}
+unsigned call_lane(unsigned (*cb)(const Packet&), const Packet& p) {
+    return cb(p);
+}
