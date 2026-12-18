@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: EQ-010, CASE-015
+# SPEC: EQ-010, CASE-015, EXPR-012, EXPR-013
 # What substituting equalities cannot let through: three equalities fix `a` as
 # 4 times `d`, not one more, over unsigned or signed unknowns, and a path on
 # which only two of them hold leaves `4u * d - a` free to wrap. Each claim is
