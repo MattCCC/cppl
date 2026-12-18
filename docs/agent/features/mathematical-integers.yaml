@@ -67,10 +67,13 @@ implementation:
     - kernel/src/linear.cpp
   frontend:
     - compiler/frontend/src/domains.cpp
+    - compiler/frontend/src/lexer.cpp
     - compiler/frontend/src/projection.cpp
     - compiler/frontend/src/recognizer_statements.cpp
   driver:
     - compiler/driver/src/pipeline.cpp
+    - compiler/driver/src/domain_preprocessing.cpp
+    - compiler/driver/src/target.cpp
   clang:
     - clang/src/domains.cpp
     - clang/src/types.cpp
@@ -100,6 +103,9 @@ tests:
     - tests/fixtures/induction.cpp
     - tests/fixtures/induction_restated.cpp
     - tests/fixtures/integer_domains.cpp
+    - tests/fixtures/domain_argument.cpp
+    - tests/fixtures/include/domain_argument.hpp
+    - tests/fixtures/negative/twins/domain_argument.cpp
     - tests/fixtures/equivalence/integer_domains.cpp
     - tests/fixtures/collection_proofs.cpp
     - tests/fixtures/mathematical_collections.cpp

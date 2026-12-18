@@ -54,6 +54,43 @@ meaning() {
 
 # SPEC: CXXTYPE-008
 refuse domain_macro "law 'signed_is_not_natural' is not proven"
+mkdir -p "$run/twins"
+refuse twins/domain_argument "law 'domain_argument' is not proven" "law 'domain_branch' is not proven"
+cat > "$run/pick.hpp" <<'CPP'
+#define SECOND(first, second, ...) second
+#define PICK(argument) SECOND(argument, 0, 0)
+#define USE_Z PICK(@Z)
+CPP
+cat > "$run/pick.cpp" <<'CPP'
+law consumed() proves (USE_Z == 1);
+int main() { return 0; }
+CPP
+refuse_consumed() {
+    local name=$1 diagnostic=$2
+    shift 2
+    local status=0
+    "$CPPL" -std=c++20 --cppl-trust-report '-DZ=0,1' "$@" -o "$run/$name" > "$run/$name.log" 2>&1 || status=$?
+    if [ "$status" != 1 ] || [ -e "$run/$name" ] || grep -qE 'PROVEN|C\+\+L Trust Report' "$run/$name.log" ||
+       ! grep -Fq "$diagnostic" "$run/$name.log"; then
+        cat "$run/$name.log" >&2
+        exit 1
+    fi
+}
+bad="law 'consumed' is not proven"
+cat "$run/pick.hpp" "$run/pick.cpp" | refuse_consumed stream "$bad" -x c++ /dev/stdin
+{
+    printf '%s\n' '#define SECOND(a,b,...) b' '#define PICK(x) SECOND(x,0,0)'
+    printf '%s\n' 'law consumed() proves (PICK(@\  ' 'Z) == 1);' 'int main() { return 0; }'
+} > "$run/splice.cpp"
+refuse_consumed splice "$bad" "$run/splice.cpp"
+refuse_consumed forced "$bad" "--imacros=$run/pick.hpp" "$run/pick.cpp"
+options=('-DPICK(x)=SECOND(x,0,0)' '-DSECOND(a,b,...)=b' "$run/pick.cpp")
+refuse_consumed named "$bad" '--define-macro=USE_Z=PICK(@Z)' "${options[@]}"
+refuse_consumed forwarded "$bad" '-Wp,-DUSE_Z=PICK(@Z)' "${options[@]}"
+refuse_consumed separate "$bad" -Xpreprocessor -D -Xpreprocessor 'USE_Z=PICK(@Z)' "${options[@]}"
+printf '%s\n' '-DUSE_Z=PICK(@Z)' > "$run/hidden.cfg"
+refuse_consumed config 'a Clang configuration defines a macro containing a mathematical domain' \
+    "--config=$run/hidden.cfg" "${options[@]}"
 # One a macro puts together names whatever the macros make of it.
 refuse domain_assembled \
     "protecting mathematical domain tokens (SPEC.md CXXTYPE-008): the domain at " \

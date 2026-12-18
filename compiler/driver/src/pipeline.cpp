@@ -81,6 +81,10 @@ void report(diagnostics::Engine& engine, diagnostics::Category category, std::st
 // A file the preprocessor read, as it is on disk, so tokens can be given the
 // columns their author wrote them at rather than the preprocessor's.
 std::optional<std::string> written_text(const std::string& path) {
+    // Reading a pipe a second time can block and cannot recover its input.
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(path, error))
+        return std::nullopt;
     std::ifstream stream(path, std::ios::binary);
     if (!stream) {
         return std::nullopt;

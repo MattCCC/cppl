@@ -46,7 +46,7 @@ ProcessResult failure(std::string reason) {
 // Where `text`, what Clang preprocessed `input` to, holds a domain token
 // without `marker` before its name, if it does. A protected token keeps its
 // marker through every expansion, so this one was read from a source no pass
-// protected, such as a pipe, a precompiled header or an option handed to the
+// protected, such as a precompiled header or an option handed to the
 // preprocessor itself, or a macro put it together from an `@` and a name it was
 // given. Either way a macro may have chosen which domain it names.
 std::optional<std::string> unprotected_domain(std::string_view text, std::string_view marker,
@@ -110,14 +110,14 @@ struct Domains {
         return copy;
     }
 
-    bool protect(const std::string& path, std::string_view text) {
+    bool protect(const std::string& path, std::string_view text, bool stream = false) {
         if (text.contains(marker))
             return false;
         const auto copy = encode(text);
-        if (!copy)
+        if (!copy && !stream)
             return true;
         const auto destination = scratch / ("domain-" + std::to_string(files.size()));
-        if (!write_scratch_file(destination, *copy))
+        if (!write_scratch_file(destination, copy ? std::string_view(*copy) : text))
             return false;
         files.emplace(path, destination.string());
         return true;
@@ -132,10 +132,36 @@ struct Domains {
         if (!options || std::ranges::any_of(command, [&](const auto& word) { return word.contains(marker); }))
             return false;
         for (std::size_t i = 0; i < command.size(); ++i) {
-            if (options->option_value[i] || !command[i].starts_with("-D"))
+            if (options->option_value[i])
                 continue;
-            if (command[i] == "-D" && ++i == command.size())
-                return false;
+            const std::string_view flag = command[i];
+            if (flag == "-D" || flag == "--define-macro") {
+                ++i;
+                if (i == command.size())
+                    return false;
+            } else if (flag == "-Xpreprocessor" || flag == "-Xclang") {
+                if (i + 1 == command.size())
+                    return false;
+                ++i;
+                if (command[i] == "-D" && i + 2 < command.size() && command[i + 1] == flag) {
+                    i += 2;
+                } else if (!command[i].starts_with("-D")) {
+                    continue;
+                }
+            } else if (!flag.starts_with("-D") && !flag.starts_with("--define-macro=") && !flag.starts_with("-Wp,-D") &&
+                       !flag.starts_with("-Xclang=-D")) {
+                if (flag.starts_with("-Wp,") && !frontend::domain_offsets(flag).empty())
+                    return false;
+                continue;
+            }
+            // A comma separates preprocessor options in -Wp. A domain
+            // in a later option could belong to a filename or to another
+            // definition. Require a separate -D in that case.
+            if (flag.starts_with("-Wp,-D")) {
+                const auto next = flag.find(',', flag.starts_with("-Wp,-D,") ? 7 : 6);
+                if (next != std::string_view::npos && !frontend::domain_offsets(flag.substr(next)).empty())
+                    return false;
+            }
             if (auto encoded = encode(command[i])) {
                 command[i] = std::move(*encoded);
                 command_defines = true;
@@ -230,25 +256,25 @@ ProcessResult preprocess_domains(const std::string& clang, const std::vector<std
                                  const std::string& input, const std::filesystem::path& output, bool& restored) {
     restored = false;
     std::error_code error;
-    const auto written = std::filesystem::is_regular_file(input, error) ? bytes(input) : std::optional<std::string>{};
+    // A named pipe is consumed once. Clang must read the same bytes from
+    // the overlay for discovery, expansion and (via the .ii) compilation.
+    const auto status = std::filesystem::status(input, error);
+    const bool stream = std::filesystem::is_fifo(status) || std::filesystem::is_character_file(status);
+    const auto written = stream || std::filesystem::is_regular_file(status) ? bytes(input) : std::nullopt;
     if (!written) {
-        // Never consume a pipe ahead of Clang. Nothing protects what it holds,
-        // so the text it expands to may name no domain.
+        if (stream)
+            return failure("could not capture the input stream '" + input + "'");
+        // Preserve the driver's diagnostic for a missing or unreadable file.
         auto process = run(clang, arguments);
-        if (process.started && !process.signaled && process.exit_code == 0) {
-            const auto text = bytes(output);
-            if (!text)
-                return failure("could not read Clang's output for '" + input + "'");
-            if (auto unprotected = unprotected_domain(*text, {}, input))
-                return failure(std::move(*unprotected));
-        }
+        if (process.started && !process.signaled && process.exit_code == 0)
+            return failure("could not inspect the original source of '" + input + "'");
         return process;
     }
     const ScratchDirectory scratch;
     if (scratch.path().empty())
         return failure("could not create the source overlay directory");
     Domains domains{scratch.path(), "0cppl_" + source::hash_bytes(*written).to_hex() + "_", {}};
-    if (!domains.protect(input, *written))
+    if (!domains.protect(input, *written, stream))
         return failure("could not protect '" + input + "'");
     auto command = arguments;
     if (!domains.protect_defines(command))
@@ -267,38 +293,39 @@ ProcessResult preprocess_domains(const std::string& clang, const std::vector<std
     if (!process.started || process.signaled)
         return replay();
     const auto prefix = "@" + domains.marker;
-    std::optional<std::string> text;
-    bool discover = process.exit_code != 0;
-    if (!discover) {
-        text = bytes(output);
-        if (!text)
-            return failure("could not read Clang's output for '" + input + "'");
-        for (auto at = text->find('@'); at != std::string::npos; at = text->find('@', at + 1)) {
-            if (text->compare(at, prefix.size(), prefix) != 0) {
-                discover = true;
-                break;
-            }
-        }
-    }
+    // A macro can use a domain argument to select another argument and
+    // discard the entire spelling. No '@' need survive in Clang's output.
+    // Inspect inputs that can contain directives (including digraphs and
+    // trigraphs), as well as forced includes and preprocessor options.
+    const bool may_include =
+        written->find_first_of("#%?") != std::string::npos || std::ranges::any_of(command, [](const auto& arg) {
+            return arg.starts_with("-include") || arg.starts_with("-imacros") || arg == "--include" ||
+                   arg.starts_with("--include=") || arg == "--imacros" || arg.starts_with("--imacros=") ||
+                   arg.starts_with("-Wp,") || arg.starts_with("-Xclang=") || arg == "-Xclang" ||
+                   arg == "-Xpreprocessor" || arg.starts_with("--config") || arg.starts_with('@');
+        });
     const auto initial = domains.files.size();
-    if (discover) {
-        if (const auto reason = domains.protect_headers(clang, command, input))
-            return process.exit_code == 0 ? failure(*reason) : replay();
+    if (may_include) {
+        // Protecting a conditional can change which header Clang enters.
+        // Each additional pass must have protected a previously unseen file.
+        for (;;) {
+            const auto before = domains.files.size();
+            if (const auto reason = domains.protect_headers(clang, command, input))
+                return process.exit_code == 0 ? failure(*reason) : replay();
+            if (domains.files.size() == before)
+                break;
+        }
     }
     if (domains.files.size() != initial) {
         process = domains.expand(clang, command);
-        if (!process.started || process.signaled || process.exit_code != 0)
-            return process;
-        text = bytes(output);
-        if (!text)
-            return failure("could not read the protected preprocessing of '" + input + "'");
     } else {
         replay();
-        if (process.exit_code != 0)
-            return process;
     }
+    if (!process.started || process.signaled || process.exit_code != 0)
+        return process;
+    const auto text = bytes(output);
     if (!text)
-        return failure("missing preprocessed text for '" + input + "'");
+        return failure("could not read the preprocessed form of '" + input + "'");
     if (auto unprotected = unprotected_domain(*text, domains.marker, input))
         return failure(std::move(*unprotected));
     if (domains.files.empty() && !domains.command_defines)
@@ -318,6 +345,7 @@ ProcessResult preprocess_domains(const std::string& clang, const std::vector<std
     decoded.append(*text, next);
     if (decoded.contains(domains.marker))
         return failure("the preprocessor changed a protected spelling");
+    restored = restored || stream;
     if (restored && !write_scratch_file(output, decoded))
         return failure("could not restore the domain tokens of '" + input + "'");
     return process;
