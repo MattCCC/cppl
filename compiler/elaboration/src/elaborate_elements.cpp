@@ -3,6 +3,7 @@
 #include "cppl/source/representation.hpp"
 #include "elaborate_detail.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -80,6 +81,16 @@ class Selection {
             return std::nullopt;
         }
         --remaining_;
+        // Receiver array parameters are already projections. Select the
+        // parameter directly. Never discard evaluation of a sibling operand.
+        if (const auto* members = std::get_if<clangbridge::Aggregate>(&expr.node);
+            members && array_value(expr.type) && path.size() == 1 &&
+            members->operands.size() == expr.type.projections.size() && path.front() < members->operands.size() &&
+            std::ranges::all_of(members->operands, [](const Expr& member) {
+                return std::holds_alternative<clangbridge::ParameterRef>(member.node);
+            })) {
+            return members->operands[path.front()];
+        }
         Expr selected = expr;
         for (const std::uint32_t index : path) {
             if (index >= selected.type.projections.size()) {

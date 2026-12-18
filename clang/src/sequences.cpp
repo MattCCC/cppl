@@ -483,6 +483,32 @@ Expr sequence_expression(const SequenceCall& call, CXCursor cursor, const Signat
         if (call.name == "operator[]" && call.arguments.size() == 1) {
             if (extent == 0)
                 return unsupported_expression(cursor, "a zero-extent std::array has no element (SPEC.md STDMODEL-011)");
+            if (const auto access = resolve_access(cursor); signature.clause && access && access->receiver) {
+                if (access->symbolic_indices.empty())
+                    return read_receiver(*access, cursor, signature, locals);
+                // A receiver has one parameter per leaf. Supply these to
+                // the ordinary indexed read and its bound (STDMODEL-011,
+                // CLASS-008). The clause selects the entry or exit state.
+                if (access->symbolic_indices.size() != 1 || access->path.empty() ||
+                    access->path.back().kind != PlaceStep::Kind::SymbolicElement)
+                    return unsupported_expression(cursor, "nested symbolic receiver array selection is not modeled");
+                auto fixed = *access;
+                fixed.symbolic_indices.clear();
+                Aggregate elements;
+                for (std::size_t i = 0; i < object.projections.size(); ++i) {
+                    fixed.path.back() = PlaceStep{PlaceStep::Kind::Element, static_cast<std::uint32_t>(i)};
+                    Expr leaf = read_receiver(fixed, cursor, signature, locals);
+                    if (!std::holds_alternative<ParameterRef>(leaf.node) ||
+                        !same_modeled_value(leaf.type, object.projections[i]))
+                        return unsupported_expression(cursor, "this array member has no matching receiver leaf");
+                    elements.operands.push_back(std::move(leaf));
+                }
+                Expr array;
+                array.location = presumed_location(clang_getCursorLocation(cursor));
+                array.type = object;
+                array.node = std::move(elements);
+                return element_observation(std::move(array), call.arguments.front(), signature, locals, depth, cursor);
+            }
             // A tracked array's element is its own place; an array held as a
             // value is observed at the index (FOUNDATIONS.md 45).
             if (const auto element = tracked_place(cursor, locals, signature)) {

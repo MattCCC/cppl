@@ -62,6 +62,12 @@ case_run refuse container_array_empty "a zero-extent std::array has no element" 
     "zero-extent std::array needs a modeled scalar element type" \
     "return path 'wrong path 1' does not satisfy its contract" \
     "verified function 'skipped'"
+case_run refuse container_array_member "return path 'Slots::stale path 1' does not satisfy its contract" \
+    "return path 'Slots::unguarded path 2' does not satisfy its contract" \
+    "return path 'Slots::overwritten path 1' does not satisfy its contract" \
+    "return path 'Slots::other path 1' does not satisfy its contract" \
+    "verified function 'singleton' does not satisfy its contract" \
+    "array index is not shown to be within the extent"
 case_run refuse container_array_out_of_bounds "law 'array_unguarded element index' is not proven"
 # SPEC: STDMODEL-012
 case_run refuse container_vector_out_of_bounds "law 'vector_unguarded element index' is not proven"

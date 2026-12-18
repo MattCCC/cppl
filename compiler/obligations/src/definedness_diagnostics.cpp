@@ -155,6 +155,9 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                     "by an implementation-defined conversion; verification requires it to fit in those modes, and "
                     "C++20 defines it as the reduced value (SPEC.md ARITH-005, DEFINEDBEHAVIOR-005)",
                     "the shifted value must be in the range " + range_of(operation.type)};
+        case Definedness::ElementIndex:
+            return {"array index is not shown to be within the extent",
+                    "a subscript requires 0 <= index < extent wherever it is evaluated (SPEC.md STORAGE-005)"};
         case Definedness::FormalMembership:
             return {"formal equality operands are not shown to inhabit their declared verification type",
                     "both operands of Eq<R> must satisfy the membership of R (SPEC.md REFINE-003)"};

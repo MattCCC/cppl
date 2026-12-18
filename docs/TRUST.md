@@ -2058,6 +2058,18 @@ These are trusted correspondences with the standard library. No kernel rule
 or assumption is added. Both `container_array_empty.cpp` fixtures exercise
 the boundary.
 
+For a clause selecting an array member of the implicit object, the bridge
+maps each fixed position to the corresponding receiver parameter. A symbolic
+selection uses those parameters in position order. This extends the trusted
+correspondence between Clang places and logical values (CLASS-008). The
+entry rewrite visits both the index and its extent. An embedded subscript
+owes a kernel-checked bound on its evaluation path even when a singleton
+product projects to the same term for every index. No new axiom, library
+summary or kernel rule is used. The `container_array_member.cpp` fixtures
+exercise the mapping, guards and entry state. An earlier contract could
+omit an embedded bound. The verification semantics advances to
+`cppl-verification-16` to invalidate those interfaces and proof caches.
+
 **[TCB-LIB-008]** The **generation rules** of `SPEC.md` STDMODEL-015 are correspondence TCB, in `clang/src/aliasing.cpp`, `clang/src/access.cpp`, `clang/src/sequence_statements.cpp` and `clang/src/calls.cpp`: which operations establish a new storage generation, that an element place is matched only at the generation it was formed at, and that a span local or element reference used at another generation is refused. The model assumes, conservatively, that every mutator may reallocate: no capacity is modeled, and no operation is assumed to keep `data()` stable, small-string storage included. What it does assume is the C++ object model's disjointness of live objects: a write to a scalar element, local or referent never reaches a container object's own storage, so it leaves every container's length alone (RFC 0020 §3).
 
 **[TCB-LIB-009]** The capability a contract states over a span or pointer parameter includes, as a precondition the caller owes, that the storage it designates is not element storage of a sequence the function reaches by value or by mutable reference (`SPEC.md` STDMODEL-016). A verified caller discharges it structurally at the call; an unverified caller is trusted to meet it, as it is trusted to meet every other precondition. Reading an `expects` clause that conjoins capabilities with predicates apart, the capabilities on their channel and the predicates as preconditions, is correspondence TCB (`split_conjunction` in `clang/src/formal.cpp`, `elaborate_contract` in `compiler/elaboration/src/elaborate_contracts.cpp`); every other clause that conjoins them is refused whole.

@@ -5134,7 +5134,7 @@ includes one of them is left to its next compile.
 | Area                       | Status        |
 | -------------------------- | ------------- |
 | Primitive types            | `NOT STARTED` |
-| `std::array`               | `PARTIAL`     |
+| `std::array`               | `IMPLEMENTED` |
 | `std::span`                | `PARTIAL`     |
 | `std::optional`            | `PARTIAL`     |
 | `std::variant`             | `PARTIAL`     |
@@ -5145,9 +5145,14 @@ includes one of them is left to its next compile.
 | Standard algorithms        | `PARTIAL`     |
 | libc++ specification layer | `NOT STARTED` |
 
-`std::array`, `std::vector`, `std::string` and dynamic-extent `std::span` are
-`PARTIAL`: verified code uses them through the subset `SPEC.md` J.17 states
-(RFC 0020). Each is recognized by its resolved identity, a template of the
+The fixed product model for `std::array` covers the scalar element domain
+of STDMODEL-010 and STDMODEL-011, subject to the 256-element expansion
+limit. Reads and writes use the corresponding element place. A clause on
+an array member selects its entry or exit value and owes the index bound
+even when only one projection exists (`e2e_containers`, `negative_containers`).
+
+`std::vector`, `std::string` and dynamic-extent `std::span` are `PARTIAL`.
+Verified code uses these four types through the subset in RFC 0020. Each is recognized by its resolved identity, a template of the
 translation unit's `std` seen through inline namespaces and through the `extern
 "C++"` blocks a header such as libstdc++'s `<cmath>` first declares it in,
 whatever order the headers are included in; a namespace named `std` nested in
@@ -5262,11 +5267,10 @@ allocators, `std::vector<bool>`, element types other than integers, modeled floa
 and refined element types anywhere but a `vector` local (parameters, results,
 spans and `std::array`) are refused. A `std::array` a reference designates, or
 one a member of the implicit object holds, is its `N` element places, each
-caller storage, read and written at a term within its extent. A clause reads an
-element of one a reference parameter designates as the parameter's at the
-state the clause describes; an element of a `std::array` member of the
-implicit object is not read by a clause, even at a constant index, and such a
-clause is refused (a built-in member array's element is read). A contract
+caller storage, read and written at a term within its extent. A clause reads the
+element of a reference parameter or a member of the implicit object in the
+state the clause describes. A member subscript can be constant or a single
+symbolic index, including in `old`. Nested symbolic receiver paths are refused. A contract
 reads no element of a `vector`, `string` or `span`, so `ensures (v[result] ==
 key)` is refused by name: the model keeps of one only its length, and stating
 its contents would take library summaries of what each operation does to them,
@@ -6528,7 +6532,7 @@ mechanization record and M7 native refinement extend the kernel documentation
 without redefining the source language or its grammar.
 
 The verification semantics of 1.0.0 is `cppl-verification-9`, that of 1.1.0 is
-`cppl-verification-12` and that of 1.2.0 is `cppl-verification-15`. The compiler
+`cppl-verification-12` and that of 1.2.0 is `cppl-verification-16`. The compiler
 reads format 4 and rejects interfaces from builds with different verification
 semantics (`SPEC.md` TUBOUND-005, TUBOUND-013).
 

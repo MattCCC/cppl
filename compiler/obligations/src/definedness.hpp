@@ -87,6 +87,8 @@ enum class Definedness : std::uint8_t {
     // Formal equality at a restricted verification type requires both values
     // to inhabit that type; the core equality itself remains at the base.
     FormalMembership,
+    // A subscript embedded in a value or specification (STORAGE-005).
+    ElementIndex,
 };
 
 // One operation an expression evaluates whose behavior is defined only under a

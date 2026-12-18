@@ -48,7 +48,8 @@ constexpr bool kSpecification =
     std::is_same_v<Node, vir::Aggregate> || std::is_same_v<Node, vir::FormalEquality> ||
     std::is_same_v<Node, vir::Universal> || std::is_same_v<Node, vir::Existential> ||
     std::is_same_v<Node, vir::Implication> || std::is_same_v<Node, vir::Connective> ||
-    std::is_same_v<Node, vir::Conditional> || std::is_same_v<Node, vir::Floating>;
+    std::is_same_v<Node, vir::Conditional> || std::is_same_v<Node, vir::Floating> ||
+    std::is_same_v<Node, vir::ElementBound>;
 
 class Scoping {
   public:
@@ -111,6 +112,9 @@ class Scoping {
                     }
                     if constexpr (requires { node.operands; }) {
                         children(node.operands, entry, depth, failure);
+                    }
+                    if constexpr (requires { node.extent; }) {
+                        children(node.extent, entry, depth, failure);
                     }
                     if constexpr (requires { node.body; }) {
                         children(node.body, entry, depth, failure);
