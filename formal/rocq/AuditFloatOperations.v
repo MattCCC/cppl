@@ -1,0 +1,13 @@
+From CppL Require NativeKernelFloatNormalArithmetic.
+Print Assumptions NativeKernelFloatNormalArithmetic.normalize_sub.
+Print Assumptions NativeKernelFloatNormalArithmetic.normalize_div.
+
+From CppL Require NativeKernelFloatNormalCommutative.
+Print Assumptions NativeKernelFloatNormalCommutative.normalize_add.
+Print Assumptions NativeKernelFloatNormalCommutative.normalize_mul.
+
+From CppL Require NativeKernelFloatNormalComparison.
+Print Assumptions NativeKernelFloatNormalComparison.normalize_eq.
+Print Assumptions NativeKernelFloatNormalComparison.normalize_lt.
+Print Assumptions NativeKernelFloatNormalComparison.normalize_le.
+Print Assumptions NativeKernelFloatNormalComparison.normalize_unord.

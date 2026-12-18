@@ -1,0 +1,16 @@
+From CppL Require NativeKernelFloatNormalConversion.
+Print Assumptions NativeKernelFloatNormalConversion.normalize_convert.
+
+From CppL Require NativeKernelFloatNormalFromInt.
+Print Assumptions NativeKernelFloatNormalFromInt.of_int_open.
+Print Assumptions NativeKernelFloatNormalFromInt.normalize_of_int.
+
+From CppL Require NativeKernelFloatNormalTruncation.
+Print Assumptions NativeKernelFloatNormalTruncation.normalize_trunc.
+
+From CppL Require NativeKernelFloatNormalUnary.
+Print Assumptions NativeKernelFloatNormalUnary.normalize_neg.
+Print Assumptions NativeKernelFloatNormalUnary.normalize_is_nan.
+Print Assumptions NativeKernelFloatNormalUnary.normalize_is_inf.
+Print Assumptions NativeKernelFloatNormalUnary.normalize_is_finite.
+Print Assumptions NativeKernelFloatNormalUnary.normalize_signbit.

@@ -1,0 +1,60 @@
+From CppL Require NativeKernelFactSteps.
+Print Assumptions NativeKernelFactSteps.window_nth.
+Print Assumptions NativeKernelFactSteps.pure_spanned.
+Print Assumptions NativeKernelFactSteps.shows_extends.
+Print Assumptions NativeKernelFactSteps.wp_span_element.
+Print Assumptions NativeKernelFactSteps.fetch_window.
+Print Assumptions NativeKernelFactSteps.wp_obtain_once.
+Print Assumptions NativeKernelFactSteps.wp_initialize_known.
+Print Assumptions NativeKernelFactSteps.wp_initialize_vector.
+Print Assumptions NativeKernelFactSteps.wp_switch_hit.
+Print Assumptions NativeKernelFactSteps.wp_switch_miss.
+Print Assumptions NativeKernelFactSteps.wp_switch_default.
+Print Assumptions NativeKernelFactSteps.wp_switch_none.
+Print Assumptions NativeKernelFactSteps.label_int_hit.
+Print Assumptions NativeKernelFactSteps.label_int_miss.
+Print Assumptions NativeKernelFactSteps.nzero_fits.
+Print Assumptions NativeKernelFactSteps.one_fits.
+Print Assumptions NativeKernelFactSteps.min_fits.
+Print Assumptions NativeKernelFactSteps.machine_signed.
+Print Assumptions NativeKernelFactSteps.supported_signed.
+Print Assumptions NativeKernelFactSteps.term_literal_spec.
+Print Assumptions NativeKernelFactSteps.lowest_signed.
+
+From CppL Require NativeKernelFacts.
+Print Assumptions NativeKernelFacts.float_row_pair_other.
+Print Assumptions NativeKernelFacts.float_row_not_float.
+Print Assumptions NativeKernelFacts.float_row_pair.
+Print Assumptions NativeKernelFacts.float_row_long.
+Print Assumptions NativeKernelFacts.prec_range.
+Print Assumptions NativeKernelFacts.float_row_from_spec.
+Print Assumptions NativeKernelFacts.float_row_spec.
+Print Assumptions NativeKernelFacts.fitting_row_refines.
+Print Assumptions NativeKernelFacts.float_row_refines_proof.
+Print Assumptions NativeKernelFacts.int_row_refines_proof.
+
+From CppL Require NativeKernelIntFactTerms.
+Print Assumptions NativeKernelIntFactTerms.int_var_spec.
+Print Assumptions NativeKernelIntFactTerms.int_p2_spec.
+Print Assumptions NativeKernelIntFactTerms.int_is1_spec.
+Print Assumptions NativeKernelIntFactTerms.int_is0_spec.
+Print Assumptions NativeKernelIntFactTerms.int_implies_spec.
+Print Assumptions NativeKernelIntFactTerms.int_all2_spec.
+Print Assumptions NativeKernelIntFactTerms.int_all3_spec.
+Print Assumptions NativeKernelIntFactTerms.quotient_product_fits_spec.
+Print Assumptions NativeKernelIntFactTerms.toward_zero_spec.
+Print Assumptions NativeKernelIntFactTerms.antitone_spec.
+
+From CppL Require NativeKernelIntFacts.
+Print Assumptions NativeKernelIntFacts.int_row_unsupported.
+Print Assumptions NativeKernelIntFacts.int_unsigned.
+Print Assumptions NativeKernelIntFacts.int_row_spec.
+
+From CppL Require NativeKernelLiteral.
+Print Assumptions NativeKernelLiteral.term_literal_cases.
+
+From CppL Require NativeKernelUndecodedRows.
+Print Assumptions NativeKernelUndecodedRows.unsigned_machine.
+Print Assumptions NativeKernelUndecodedRows.float_row_from_undecoded.
+Print Assumptions NativeKernelUndecodedRows.float_rows_undecoded.
+Print Assumptions NativeKernelUndecodedRows.int_rows_undecoded.

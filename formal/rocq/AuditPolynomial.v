@@ -1,0 +1,130 @@
+From CppL Require NativeKernelPolynomial.
+Print Assumptions NativeKernelPolynomial.coefficient_residue.
+Print Assumptions NativeKernelPolynomial.distinct_keys.
+Print Assumptions NativeKernelPolynomial.read_polynomial_fits.
+Print Assumptions NativeKernelPolynomial.read_from_zero.
+Print Assumptions NativeKernelPolynomial.polynomial_refines_proof.
+
+From CppL Require NativeKernelPolynomialFinish.
+Print Assumptions NativeKernelPolynomialFinish.machine_width.
+Print Assumptions NativeKernelPolynomialFinish.negc_decided.
+Print Assumptions NativeKernelPolynomialFinish.addpos_next.
+Print Assumptions NativeKernelPolynomialFinish.subneg_next.
+Print Assumptions NativeKernelPolynomialFinish.finish_spec.
+Print Assumptions NativeKernelPolynomialFinish.pneg_negm.
+Print Assumptions NativeKernelPolynomialFinish.list_set_middle.
+Print Assumptions NativeKernelPolynomialFinish.set_coefficient.
+Print Assumptions NativeKernelPolynomialFinish.negate_range.
+Print Assumptions NativeKernelPolynomialFinish.negm_step.
+Print Assumptions NativeKernelPolynomialFinish.monomial_copies.
+Print Assumptions NativeKernelPolynomialFinish.polynomial_copies.
+Print Assumptions NativeKernelPolynomialFinish.negated_spec.
+
+From CppL Require NativeKernelPolynomials.
+Print Assumptions NativeKernelPolynomials.accumulate_ordered.
+Print Assumptions NativeKernelPolynomials.accumulate_with_factors.
+Print Assumptions NativeKernelPolynomials.coefficient_range_exact.
+Print Assumptions NativeKernelPolynomials.coefficient_range_mod.
+Print Assumptions NativeKernelPolynomials.coefficient_range_small.
+Print Assumptions NativeKernelPolynomials.coefficient_range_unbounded.
+Print Assumptions NativeKernelPolynomials.coefficient_range_wide.
+Print Assumptions NativeKernelPolynomials.flist_eqb_iff.
+Print Assumptions NativeKernelPolynomials.flt_asymmetric.
+Print Assumptions NativeKernelPolynomials.flt_irreflexive.
+Print Assumptions NativeKernelPolynomials.flt_total.
+Print Assumptions NativeKernelPolynomials.flt_trans.
+Print Assumptions NativeKernelPolynomials.fold_accumulate.
+Print Assumptions NativeKernelPolynomials.ins_at_slot.
+Print Assumptions NativeKernelPolynomials.ins_in.
+Print Assumptions NativeKernelPolynomials.ins_ordered.
+Print Assumptions NativeKernelPolynomials.ins_with_factors.
+Print Assumptions NativeKernelPolynomials.ordered_cons.
+Print Assumptions NativeKernelPolynomials.pprod_keeps.
+Print Assumptions NativeKernelPolynomials.psum_keeps.
+Print Assumptions NativeKernelPolynomials.read_keeps.
+Print Assumptions NativeKernelPolynomials.read_ordered.
+Print Assumptions NativeKernelPolynomials.read_with_factors.
+Print Assumptions NativeKernelPolynomials.slot_bound.
+Print Assumptions NativeKernelPolynomials.slot_found.
+Print Assumptions NativeKernelPolynomials.slot_spec.
+
+From CppL Require NativeKernelProduct.
+Print Assumptions NativeKernelProduct.place_current.
+Print Assumptions NativeKernelProduct.wp_merged.
+Print Assumptions NativeKernelProduct.wp_push_terms.
+Print Assumptions NativeKernelProduct.each_rows_zero.
+Print Assumptions NativeKernelProduct.each_rows_constant.
+Print Assumptions NativeKernelProduct.poly_fits_zero.
+Print Assumptions NativeKernelProduct.pprod_outer.
+Print Assumptions NativeKernelProduct.pair_rows_copy.
+Print Assumptions NativeKernelProduct.merged_fits.
+Print Assumptions NativeKernelProduct.member_fits.
+Print Assumptions NativeKernelProduct.product_spec.
+
+From CppL Require NativeKernelReading.
+Print Assumptions NativeKernelReading.scale_one.
+Print Assumptions NativeKernelReading.scale_minus_one.
+Print Assumptions NativeKernelReading.atom_fits.
+Print Assumptions NativeKernelReading.read_spec.
+
+From CppL Require NativeKernelRendering.
+Print Assumptions NativeKernelRendering.literal_zero_spec.
+Print Assumptions NativeKernelRendering.render_spec.
+
+From CppL Require NativeKernelRing.
+Print Assumptions NativeKernelRing.inlined_term_literal.
+Print Assumptions NativeKernelRing.inlined_term_primitive.
+Print Assumptions NativeKernelRing.inlined_is_arithmetic.
+Print Assumptions NativeKernelRing.inlined_arity.
+Print Assumptions NativeKernelRing.inlined_fail.
+Print Assumptions NativeKernelRing.inlined_overflow.
+Print Assumptions NativeKernelRing.supported_sign.
+Print Assumptions NativeKernelRing.unbounded_sign.
+Print Assumptions NativeKernelRing.machine_sign.
+Print Assumptions NativeKernelRing.supported_cases.
+Print Assumptions NativeKernelRing.machine_ok.
+Print Assumptions NativeKernelRing.power_bounds.
+Print Assumptions NativeKernelRing.half_bounds.
+Print Assumptions NativeKernelRing.wp_order_ints.
+Print Assumptions NativeKernelRing.wp_cast_enum.
+Print Assumptions NativeKernelRing.wp_initialize_braced.
+Print Assumptions NativeKernelRing.wp_subscript_at.
+Print Assumptions NativeKernelRing.word_divides.
+Print Assumptions NativeKernelRing.land_ones_mod.
+Print Assumptions NativeKernelRing.mod_word_sum.
+Print Assumptions NativeKernelRing.mod_word_product.
+Print Assumptions NativeKernelRing.mod_word_negate.
+Print Assumptions NativeKernelRing.residue_mask.
+Print Assumptions NativeKernelRing.tmod_machine.
+Print Assumptions NativeKernelRing.wrap_value.
+Print Assumptions NativeKernelRing.twrap_unbounded.
+Print Assumptions NativeKernelRing.wrapped_twrap.
+Print Assumptions NativeKernelRing.representable_machine.
+Print Assumptions NativeKernelRing.tin_range_wide.
+Print Assumptions NativeKernelRing.in_kind_outside.
+Print Assumptions NativeKernelRing.representable_unbounded.
+Print Assumptions NativeKernelRing.wrapped_wide.
+Print Assumptions NativeKernelRing.initialize_terms2.
+Print Assumptions NativeKernelRing.initialize_nodes2.
+Print Assumptions NativeKernelRing.mask_spec.
+Print Assumptions NativeKernelRing.half_spec.
+Print Assumptions NativeKernelRing.residue_spec.
+Print Assumptions NativeKernelRing.centered_small.
+Print Assumptions NativeKernelRing.rval_wide.
+Print Assumptions NativeKernelRing.ring_add_spec.
+Print Assumptions NativeKernelRing.ring_multiply_spec.
+Print Assumptions NativeKernelRing.ring_negate_spec.
+Print Assumptions NativeKernelRing.minus_one_spec.
+Print Assumptions NativeKernelRing.coefficient_of_spec.
+Print Assumptions NativeKernelRing.value_of_spec.
+Print Assumptions NativeKernelRing.integer_at_spec.
+Print Assumptions NativeKernelRing.literal_integer_spec.
+Print Assumptions NativeKernelRing.literal_of_spec.
+Print Assumptions NativeKernelRing.lowest_spec.
+Print Assumptions NativeKernelRing.highest_spec.
+
+From CppL Require NativeKernelWork.
+Print Assumptions NativeKernelWork.factors_copy.
+Print Assumptions NativeKernelWork.rows_copy.
+Print Assumptions NativeKernelWork.work_copies.
+Print Assumptions NativeKernelWork.readable_work.

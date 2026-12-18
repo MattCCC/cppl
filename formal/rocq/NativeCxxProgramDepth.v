@@ -753,6 +753,18 @@ Proof.
 Qed.
 End Program.
 
+(* Keep the loop body shared for all object and temporary forms of a range. *)
+Lemma follows_range_over : forall allowed near far r b b',
+  (forall p, follows allowed near far (b p) (b' p)) ->
+  follows allowed near far (range_over r b) (range_over r b').
+Proof.
+  intros allowed near far r b b' B.
+  assert (O : forall x, follows allowed near far (ps <- elements x ; for_each ps b) (ps <- elements x ; for_each ps b'))
+    by (intros x; apply follows_chain; [apply follows_elements | intros ps; apply follows_for_each, B]).
+  destruct r as [v|p|p]; [destruct v|..]; cbn [range_over];
+    first [apply O | apply follows_cell; intros q; apply O].
+Qed.
+
 (* Two runs of a piece of evaluated code, down to the calls they make. *)
 #[export] Hint Resolve follows_call_member follows_truth follows_dereference follows_arrow
   follows_field_access follows_index_any follows_map_method follows_library_method follows_construct follows_constructed
@@ -765,6 +777,7 @@ Ltac code_step :=
   | |- same_operand _ _ _ _ _ => unfold same_operand; cbn [kind act spent]; split; [reflexivity|split]
   | |- follows _ _ _ (bind_reference _ _ _ _ _) _ => apply follows_reference; [assumption | assumption | intros ?]
   | |- follows _ _ _ (then_ _ _) _ => apply follows_then
+  | |- follows _ _ _ (range_over _ _) _ => apply follows_range_over; intros ?
   | |- follows _ _ _ (for_each _ _) _ => apply follows_for_each; intros ?
   | |- follows _ _ _ (repeat _ _ _) _ => apply follows_repeat; [assumption | ..]
   | |- follows _ _ _ (destroying _ _) _ => apply follows_destroying

@@ -1,0 +1,2 @@
+From CppL Require NativeKernelCheckRefinement.
+Print Assumptions NativeKernelCheckRefinement.arithmetic_system_ok.

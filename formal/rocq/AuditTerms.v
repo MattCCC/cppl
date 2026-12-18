@@ -1,0 +1,225 @@
+From CppL Require NativeKernelComparison.
+Print Assumptions NativeKernelComparison.op_rank_number.
+Print Assumptions NativeKernelComparison.fop_rank_number.
+Print Assumptions NativeKernelComparison.fmt_rank_number.
+Print Assumptions NativeKernelComparison.sign_compare.
+Print Assumptions NativeKernelComparison.sign_compare_nat.
+Print Assumptions NativeKernelComparison.lex_eq_r.
+Print Assumptions NativeKernelComparison.tcmp_call.
+Print Assumptions NativeKernelComparison.tcmp_prim.
+Print Assumptions NativeKernelComparison.tcmp_lit.
+Print Assumptions NativeKernelComparison.tcmp_proj.
+Print Assumptions NativeKernelComparison.tcmp_elem.
+Print Assumptions NativeKernelComparison.tcmp_fprim.
+Print Assumptions NativeKernelComparison.tcmp_flit.
+Print Assumptions NativeKernelComparison.lcmp_skip.
+Print Assumptions NativeKernelComparison.lcmp_end.
+Print Assumptions NativeKernelComparison.skipn_nth.
+Print Assumptions NativeKernelComparison.lcmp_found.
+Print Assumptions NativeKernelComparison.lcmp_sizes.
+Print Assumptions NativeKernelComparison.prefix_next.
+Print Assumptions NativeKernelComparison.describe_spec.
+Print Assumptions NativeKernelComparison.compare_types_spec.
+Print Assumptions NativeKernelComparison.comparisons_spec.
+Print Assumptions NativeKernelComparison.compare_spec.
+Print Assumptions NativeKernelComparison.compare_lists_spec.
+Print Assumptions NativeKernelComparison.compare_refines_proof.
+Print Assumptions NativeKernelComparison.factor_order_spec.
+
+From CppL Require NativeKernelCondition.
+Print Assumptions NativeKernelCondition.inlined_literal.
+Print Assumptions NativeKernelCondition.strip_negated.
+Print Assumptions NativeKernelCondition.strip_plain.
+Print Assumptions NativeKernelCondition.statement_plain.
+Print Assumptions NativeKernelCondition.pred_statement.
+Print Assumptions NativeKernelCondition.predicate_spec.
+
+From CppL Require NativeKernelPropositions.
+Print Assumptions NativeKernelPropositions.natural_fact_fits.
+Print Assumptions NativeKernelPropositions.natural_guard_spec.
+Print Assumptions NativeKernelPropositions.strip_natural_guard_spec.
+Print Assumptions NativeKernelPropositions.strip_literal_index.
+Print Assumptions NativeKernelPropositions.strip_from_zero.
+Print Assumptions NativeKernelPropositions.induction_motive_spec.
+Print Assumptions NativeKernelPropositions.induction_base_spec.
+Print Assumptions NativeKernelPropositions.greatest_unsigned.
+Print Assumptions NativeKernelPropositions.greatest_unsigned_spec.
+Print Assumptions NativeKernelPropositions.induction_step_spec.
+Print Assumptions NativeKernelPropositions.existential_premise_spec.
+
+From CppL Require NativeKernelReader.
+Print Assumptions NativeKernelReader.accumulate_constant.
+Print Assumptions NativeKernelReader.accumulate_mod.
+Print Assumptions NativeKernelReader.accumulate_rows.
+Print Assumptions NativeKernelReader.accumulate_spec.
+Print Assumptions NativeKernelReader.accumulate_zero.
+Print Assumptions NativeKernelReader.add_mod_r.
+Print Assumptions NativeKernelReader.assign_coefficient.
+Print Assumptions NativeKernelReader.factor_keys_fit.
+Print Assumptions NativeKernelReader.factor_map_order.
+Print Assumptions NativeKernelReader.factor_rows_keys.
+Print Assumptions NativeKernelReader.ring_outcome.
+Print Assumptions NativeKernelReader.row_there.
+Print Assumptions NativeKernelReader.seat_slot.
+Print Assumptions NativeKernelReader.slot_cases.
+Print Assumptions NativeKernelReader.spend_spec.
+Print Assumptions NativeKernelReader.sum_spec.
+Print Assumptions NativeKernelReader.wp_each_place.
+
+From CppL Require NativeKernelSubstitution.
+Print Assumptions NativeKernelSubstitution.checked_index_add_spec.
+Print Assumptions NativeKernelSubstitution.checked_successor.
+Print Assumptions NativeKernelSubstitution.inlined_call.
+Print Assumptions NativeKernelSubstitution.inlined_primitive.
+Print Assumptions NativeKernelSubstitution.inlined_propositions.
+Print Assumptions NativeKernelSubstitution.inlined_rebuild.
+Print Assumptions NativeKernelSubstitution.inlined_variable.
+Print Assumptions NativeKernelSubstitution.instantiate_outermost.
+Print Assumptions NativeKernelSubstitution.instantiate_outermost_spec.
+Print Assumptions NativeKernelSubstitution.instantiate_proposition_spec.
+Print Assumptions NativeKernelSubstitution.instantiate_spec.
+Print Assumptions NativeKernelSubstitution.shift_from_zero.
+Print Assumptions NativeKernelSubstitution.shift_literal_cutoff.
+Print Assumptions NativeKernelSubstitution.shift_once.
+Print Assumptions NativeKernelSubstitution.shift_once_above.
+Print Assumptions NativeKernelSubstitution.shift_once_above_spec.
+Print Assumptions NativeKernelSubstitution.shift_once_spec.
+Print Assumptions NativeKernelSubstitution.shift_outermost.
+Print Assumptions NativeKernelSubstitution.shift_outermost_spec.
+Print Assumptions NativeKernelSubstitution.shift_proposition_spec.
+Print Assumptions NativeKernelSubstitution.shift_spec.
+
+From CppL Require NativeKernelTerms.
+Print Assumptions NativeKernelTerms.arity_spec.
+Print Assumptions NativeKernelTerms.float_arity_spec.
+Print Assumptions NativeKernelTerms.float_yields_boolean_spec.
+Print Assumptions NativeKernelTerms.is_arithmetic_spec.
+Print Assumptions NativeKernelTerms.is_comparison_spec.
+Print Assumptions NativeKernelTerms.is_representability_spec.
+Print Assumptions NativeKernelTerms.parameter_index_bound.
+Print Assumptions NativeKernelTerms.parameter_reference_spec.
+Print Assumptions NativeKernelTerms.yields_boolean_spec.
+
+From CppL Require NativeKernelTreeCopies.
+Print Assumptions NativeKernelTreeCopies.intact_vector.
+Print Assumptions NativeKernelTreeCopies.intact_type.
+Print Assumptions NativeKernelTreeCopies.intact_term.
+
+From CppL Require NativeKernelTrees.
+Print Assumptions NativeKernelTrees.any_type_compares.
+Print Assumptions NativeKernelTrees.boxed_statement_copies.
+Print Assumptions NativeKernelTrees.byte_fmt.
+Print Assumptions NativeKernelTrees.byte_fop.
+Print Assumptions NativeKernelTrees.byte_op.
+Print Assumptions NativeKernelTrees.byte_sign.
+Print Assumptions NativeKernelTrees.enc_prop_all.
+Print Assumptions NativeKernelTrees.enc_prop_and.
+Print Assumptions NativeKernelTrees.enc_prop_eq.
+Print Assumptions NativeKernelTrees.enc_prop_ex.
+Print Assumptions NativeKernelTrees.enc_prop_false.
+Print Assumptions NativeKernelTrees.enc_prop_imp.
+Print Assumptions NativeKernelTrees.enc_prop_or.
+Print Assumptions NativeKernelTrees.enc_term_call.
+Print Assumptions NativeKernelTrees.enc_term_elem.
+Print Assumptions NativeKernelTrees.enc_term_flit.
+Print Assumptions NativeKernelTrees.enc_term_fprim.
+Print Assumptions NativeKernelTrees.enc_term_lit.
+Print Assumptions NativeKernelTrees.enc_term_prim.
+Print Assumptions NativeKernelTrees.enc_term_proj.
+Print Assumptions NativeKernelTrees.enc_term_var.
+Print Assumptions NativeKernelTrees.enc_ty_float.
+Print Assumptions NativeKernelTrees.enc_ty_indexed.
+Print Assumptions NativeKernelTrees.enc_ty_int.
+Print Assumptions NativeKernelTrees.enc_ty_value.
+Print Assumptions NativeKernelTrees.every_map.
+Print Assumptions NativeKernelTrees.index_bound_exists.
+Print Assumptions NativeKernelTrees.index_bound_value.
+Print Assumptions NativeKernelTrees.native_prop_injective.
+Print Assumptions NativeKernelTrees.native_term_injective.
+Print Assumptions NativeKernelTrees.native_ty_injective.
+Print Assumptions NativeKernelTrees.prop_fits_iff.
+Print Assumptions NativeKernelTrees.statement_compares.
+Print Assumptions NativeKernelTrees.statement_copies.
+Print Assumptions NativeKernelTrees.term_fits_iff.
+Print Assumptions NativeKernelTrees.tree_compares.
+Print Assumptions NativeKernelTrees.tree_copies.
+Print Assumptions NativeKernelTrees.trees_copy.
+Print Assumptions NativeKernelTrees.ty_compares.
+Print Assumptions NativeKernelTrees.ty_compares_any.
+Print Assumptions NativeKernelTrees.ty_copies.
+Print Assumptions NativeKernelTrees.ty_fits_iff.
+Print Assumptions NativeKernelTrees.tys_copy.
+
+From CppL Require NativeKernelTypeOf.
+Print Assumptions NativeKernelTypeOf.type_of_holds.
+
+From CppL Require NativeKernelTypes.
+Print Assumptions NativeKernelTypes.divide_magnitudes_spec.
+Print Assumptions NativeKernelTypes.divide_spec.
+Print Assumptions NativeKernelTypes.integer_of_type_spec.
+Print Assumptions NativeKernelTypes.integer_type_spec.
+Print Assumptions NativeKernelTypes.is_float_spec.
+Print Assumptions NativeKernelTypes.is_float_type_spec.
+Print Assumptions NativeKernelTypes.is_indexed_spec.
+Print Assumptions NativeKernelTypes.is_indexed_type_spec.
+Print Assumptions NativeKernelTypes.is_integer_spec.
+Print Assumptions NativeKernelTypes.is_integer_type_spec.
+Print Assumptions NativeKernelTypes.is_machine_spec.
+Print Assumptions NativeKernelTypes.is_representable_spec.
+Print Assumptions NativeKernelTypes.is_supported_int_spec.
+Print Assumptions NativeKernelTypes.is_supported_type_spec.
+Print Assumptions NativeKernelTypes.is_supported_width_spec.
+Print Assumptions NativeKernelTypes.is_unbounded_spec.
+Print Assumptions NativeKernelTypes.is_value_spec.
+Print Assumptions NativeKernelTypes.is_value_type_spec.
+Print Assumptions NativeKernelTypes.long_division.
+Print Assumptions NativeKernelTypes.machine_facts.
+Print Assumptions NativeKernelTypes.magnitude_spec.
+Print Assumptions NativeKernelTypes.maximum_value_spec.
+Print Assumptions NativeKernelTypes.minimum_value_spec.
+Print Assumptions NativeKernelTypes.remainder_spec.
+Print Assumptions NativeKernelTypes.signed_quotient.
+Print Assumptions NativeKernelTypes.signed_remainder.
+Print Assumptions NativeKernelTypes.supported_int_decodes.
+Print Assumptions NativeKernelTypes.value_bounds.
+Print Assumptions NativeKernelTypes.wrap_into_spec.
+
+From CppL Require NativeKernelValues.
+Print Assumptions NativeKernelValues.certificate_copies.
+Print Assumptions NativeKernelValues.compares_list.
+Print Assumptions NativeKernelValues.copies_alternative.
+Print Assumptions NativeKernelValues.copies_box.
+Print Assumptions NativeKernelValues.copies_cons.
+Print Assumptions NativeKernelValues.copies_field.
+Print Assumptions NativeKernelValues.copies_nil.
+Print Assumptions NativeKernelValues.copies_object.
+Print Assumptions NativeKernelValues.copies_vector.
+Print Assumptions NativeKernelValues.copies_vector_all.
+Print Assumptions NativeKernelValues.copying_all_ok.
+Print Assumptions NativeKernelValues.copying_vector.
+Print Assumptions NativeKernelValues.decides_alternative.
+Print Assumptions NativeKernelValues.decides_bool.
+Print Assumptions NativeKernelValues.decides_box.
+Print Assumptions NativeKernelValues.decides_enum.
+Print Assumptions NativeKernelValues.decides_field.
+Print Assumptions NativeKernelValues.decides_iff.
+Print Assumptions NativeKernelValues.decides_int.
+Print Assumptions NativeKernelValues.decides_nat.
+Print Assumptions NativeKernelValues.decides_nil.
+Print Assumptions NativeKernelValues.decides_object.
+Print Assumptions NativeKernelValues.decides_other_alternative.
+Print Assumptions NativeKernelValues.decides_string.
+Print Assumptions NativeKernelValues.int_compares.
+Print Assumptions NativeKernelValues.int_copies.
+Print Assumptions NativeKernelValues.lists_compare.
+Print Assumptions NativeKernelValues.prop_compares.
+Print Assumptions NativeKernelValues.prop_copies.
+Print Assumptions NativeKernelValues.rows_copy.
+Print Assumptions NativeKernelValues.same_fields_nil.
+Print Assumptions NativeKernelValues.same_object.
+Print Assumptions NativeKernelValues.same_vector.
+Print Assumptions NativeKernelValues.term_compares.
+Print Assumptions NativeKernelValues.term_copies.
+Print Assumptions NativeKernelValues.terms_compare.
+Print Assumptions NativeKernelValues.type_compares.
+Print Assumptions NativeKernelValues.type_copies.

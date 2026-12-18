@@ -1,0 +1,5 @@
+From CppL Require NativeKernelLinearLevels.
+Print Assumptions NativeKernelLinearLevels.value_refines_at_every.
+Print Assumptions NativeKernelLinearLevels.variable_refines_at_every.
+Print Assumptions NativeKernelLinearLevels.define_conversion_refines_at_every.
+Print Assumptions NativeKernelLinearLevels.define_division_refines_at_every.

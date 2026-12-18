@@ -1,0 +1,29 @@
+From CppL Require NativeKernelFloatBinaryType.
+Print Assumptions NativeKernelFloatBinaryType.primitive_typed_two.
+
+From CppL Require NativeKernelFloatFold.
+Print Assumptions NativeKernelFloatFold.fold_spec.
+
+From CppL Require NativeKernelFloatNormal.
+Print Assumptions NativeKernelFloatNormal.fold1_open.
+Print Assumptions NativeKernelFloatNormal.nfprim_open.
+Print Assumptions NativeKernelFloatNormal.bit_wide.
+Print Assumptions NativeKernelFloatNormal.wp_annotation.
+Print Assumptions NativeKernelFloatNormal.normalize_arity.
+
+From CppL Require NativeKernelFloatTermSteps.
+Print Assumptions NativeKernelFloatTermSteps.label_enum_miss.
+Print Assumptions NativeKernelFloatTermSteps.wp_window_generation.
+Print Assumptions NativeKernelFloatTermSteps.fail_spec.
+Print Assumptions NativeKernelFloatTermSteps.is_format_spec.
+Print Assumptions NativeKernelFloatTermSteps.beyond_bound_spec.
+Print Assumptions NativeKernelFloatTermSteps.boolean_spec.
+Print Assumptions NativeKernelFloatTermSteps.literal_operand_spec.
+
+From CppL Require NativeKernelFloatTypes.
+Print Assumptions NativeKernelFloatTypes.float_literal_type_spec.
+Print Assumptions NativeKernelFloatTypes.primitive_typed_none.
+Print Assumptions NativeKernelFloatTypes.primitive_typed_one.
+Print Assumptions NativeKernelFloatTypes.primitive_typed_more.
+Print Assumptions NativeKernelFloatTypes.float_literal_type_refines_proof.
+Print Assumptions NativeKernelFloatTypes.float_primitive_type_refines_proof.

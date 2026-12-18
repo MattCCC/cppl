@@ -1,0 +1,42 @@
+From CppL Require NativeKernelPrimitiveArithmetic.
+Print Assumptions NativeKernelPrimitiveArithmetic.bind_temporary.
+Print Assumptions NativeKernelPrimitiveArithmetic.wp_read_temporary.
+Print Assumptions NativeKernelPrimitiveArithmetic.wp_render_temporary.
+Print Assumptions NativeKernelPrimitiveArithmetic.primitive_arithmetic.
+Print Assumptions NativeKernelPrimitiveArithmetic.negate_subtraction.
+
+From CppL Require NativeKernelPrimitiveDivision.
+Print Assumptions NativeKernelPrimitiveDivision.literal_is_wide.
+Print Assumptions NativeKernelPrimitiveDivision.division_wide.
+Print Assumptions NativeKernelPrimitiveDivision.primitive_division.
+
+From CppL Require NativeKernelPrimitiveEquality.
+Print Assumptions NativeKernelPrimitiveEquality.literal_flag.
+Print Assumptions NativeKernelPrimitiveEquality.primitive_equality.
+
+From CppL Require NativeKernelPrimitiveMoves.
+Print Assumptions NativeKernelPrimitiveMoves.wp_prepared.
+Print Assumptions NativeKernelPrimitiveMoves.moved_term.
+Print Assumptions NativeKernelPrimitiveMoves.prepared_term.
+Print Assumptions NativeKernelPrimitiveMoves.move_negate.
+Print Assumptions NativeKernelPrimitiveMoves.bound_int.
+Print Assumptions NativeKernelPrimitiveMoves.bound_op.
+Print Assumptions NativeKernelPrimitiveMoves.under_cell.
+Print Assumptions NativeKernelPrimitiveMoves.chain_pair.
+Print Assumptions NativeKernelPrimitiveMoves.move_conversion.
+Print Assumptions NativeKernelPrimitiveMoves.move_less.
+Print Assumptions NativeKernelPrimitiveMoves.move_repr.
+Print Assumptions NativeKernelPrimitiveMoves.primitive_not.
+Print Assumptions NativeKernelPrimitiveMoves.primitive_convert.
+Print Assumptions NativeKernelPrimitiveMoves.primitive_fits.
+Print Assumptions NativeKernelPrimitiveMoves.primitive_comparisons.
+
+From CppL Require NativeKernelPrimitiveSelect.
+Print Assumptions NativeKernelPrimitiveSelect.boolean_decided.
+Print Assumptions NativeKernelPrimitiveSelect.select_lit.
+Print Assumptions NativeKernelPrimitiveSelect.select_general.
+Print Assumptions NativeKernelPrimitiveSelect.select_other.
+Print Assumptions NativeKernelPrimitiveSelect.inverted_op.
+Print Assumptions NativeKernelPrimitiveSelect.select_unchanged.
+Print Assumptions NativeKernelPrimitiveSelect.select_prim.
+Print Assumptions NativeKernelPrimitiveSelect.primitive_select.
