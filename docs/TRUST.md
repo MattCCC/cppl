@@ -444,6 +444,16 @@ depend on the incoming store and counter in each frame. It reorders
 argument evaluation at the seven-argument groups. The other functions
 called from a frame still execute in the interpreter. In particular,
 the result does not compare the allocation traces of two permutations.
+
+The arithmetic table proofs also permit independent selections in
+`float_row_at`, `float_row_from` and `int_row`. Each operand group
+that uses the selection must have no moved source. Fixed groups retain
+the interpreter's sequencing. The dispatcher and the bodies of the
+other helpers retain the interpreter's order. `NativeKernelTableTruth`
+establishes the exact optional result on return and accounts for
+storage exceptions. It gives no equality of failure points across
+orders.
+
 For both public guards, `published_parameters` replays every order of
 reference bindings and depth initialization in the actual publication
 trace. This proof starts with the evaluated arguments. The interleaving
