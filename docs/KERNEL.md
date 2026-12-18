@@ -1693,6 +1693,16 @@ precedes construction of the new element. A copy needing storage consumes
 its own counter even if it throws. A move consumes no copy counter. These
 bounds also hold on the exceptional path that releases the fresh array.
 
+`NativeKernelFrameBufferAlias.v` executes the subscript and copy in
+`buffer.push_back(buffer[i])` on both sides. A successful push invalidates
+the old checker reference by advancing the generation. The original source
+slot still reads the same element if the push fits. On growth the slot
+disappears with the old array. A failed push preserves both references.
+`indexed_copy_pop` runs the following pop under the same allocation view.
+It restores the original elements and retains the capacity reached by the
+push. `singleton_copy` constructs both heaps for a full buffer and for one
+with room, under either allocator policy of `example_platform`.
+
 `NativeKernelFrameBufferHistory.v` composes any finite sequence of
 `reserve` calls on one represented buffer. Each allocation uses a source
 counter within its call. The counters increase strictly even across calls
