@@ -388,3 +388,172 @@ CPPL_TEST(the_split_is_found_from_the_keyword_a_diagnostic_points_at) {
     }
     CPPL_CHECK(!case_site_overlapping(syntax, recorded, 0, 3).has_value());
 }
+
+// --- the missing-cases quick fix --------------------------------------------
+//
+// These apply the edit the fix returns, and compare the whole document.
+
+namespace {
+
+SubjectStates record_of(std::uint32_t line, std::vector<SubjectStates::State> states, bool known) {
+    SubjectStates record;
+    record.location = location_at(line);
+    record.subject = "s";
+    record.representation = "One";
+    record.provider = "scoped enumeration";
+    record.states = std::move(states);
+    record.coverage_known = known;
+    return record;
+}
+
+std::string applied(const std::string& text, const MissingCasesFix& fix) {
+    return text.substr(0, fix.replaced.offset) + fix.text + text.substr(fix.replaced.end());
+}
+
+const std::string kAliased = "proof p(One s)\n"
+                             "    proves (s == s)\n"
+                             "{\n"
+                             "    cases s {\n"
+                             "        One::alias => {\n"
+                             "            refl;\n"
+                             "        }\n"
+                             "    }\n"
+                             "}\n";
+
+} // namespace
+
+CPPL_TEST(the_fix_adds_only_the_states_the_compiler_found_uncovered) {
+    // `One::alias` is spelled differently from the state's label `One::one`,
+    // and the compiler matched it to that state: only the residual is missing.
+    // A comparison of spellings would add `One::one` again, which the compiler
+    // refuses as a duplicate case.
+    const Syntax syntax = syntax_with({cases_in(kAliased, kAliased.find("cases"), {"One::alias"}, 4)});
+    const std::vector<SubjectStates> recorded{
+        record_of(4, {{"One::one", {}, false, true}, {"unnamed", {"value"}, true, false}}, true)};
+    const auto site = case_site_overlapping(syntax, recorded, kAliased.find("cases"), kAliased.find("cases"));
+    CPPL_CHECK(site.has_value());
+    const std::optional<MissingCasesFix> fix = missing_cases_fix(*site, kAliased);
+    CPPL_CHECK(fix.has_value());
+    if (fix.has_value()) {
+        CPPL_CHECK_EQ(fix->title, std::string("Add the missing case 'unnamed'"));
+        CPPL_CHECK_EQ(applied(kAliased, *fix), std::string("proof p(One s)\n"
+                                                           "    proves (s == s)\n"
+                                                           "{\n"
+                                                           "    cases s {\n"
+                                                           "        One::alias => {\n"
+                                                           "            refl;\n"
+                                                           "        }\n"
+                                                           "\n"
+                                                           "        unnamed(value) => {\n"
+                                                           "        }\n"
+                                                           "    }\n"
+                                                           "}\n"));
+    }
+}
+
+CPPL_TEST(the_fix_puts_the_arms_of_a_split_written_on_one_line_on_lines_of_their_own) {
+    // Missing states come in the provider's order, the residual last.
+    const std::string text = "proof p(Mode s)\n    proves (s == s)\n{\n    cases s { Mode::idle => { refl; } }\n}\n";
+    const Syntax syntax = syntax_with({cases_in(text, text.find("cases"), {"Mode::idle"}, 4)});
+    const std::vector<SubjectStates> recorded{record_of(
+        4, {{"Mode::idle", {}, false, true}, {"Mode::busy", {}, false, false}, {"unnamed", {"value"}, true, false}},
+        true)};
+    const auto site = case_site_overlapping(syntax, recorded, text.find("cases"), text.find("cases"));
+    CPPL_CHECK(site.has_value());
+    const std::optional<MissingCasesFix> fix = missing_cases_fix(*site, text);
+    CPPL_CHECK(fix.has_value());
+    if (fix.has_value()) {
+        CPPL_CHECK_EQ(fix->title, std::string("Add the 2 missing cases"));
+        CPPL_CHECK_EQ(applied(text, *fix), std::string("proof p(Mode s)\n    proves (s == s)\n{\n"
+                                                       "    cases s { Mode::idle => { refl; }\n"
+                                                       "        Mode::busy => {\n"
+                                                       "        }\n"
+                                                       "\n"
+                                                       "        unnamed(value) => {\n"
+                                                       "        }\n"
+                                                       "    }\n"
+                                                       "}\n"));
+    }
+
+    // A split with no arms is refused before the engine records coverage, so
+    // a record that says otherwise is not taken at its word.
+    const std::string bare = "proof p(Mode s)\n    proves (s == s)\n{\n    cases s {}\n}\n";
+    const Syntax bare_syntax = syntax_with({cases_in(bare, bare.find("cases"), {}, 4)});
+    const auto bare_site = case_site_overlapping(bare_syntax, recorded, bare.find("cases"), bare.find("cases"));
+    CPPL_CHECK(bare_site.has_value());
+    if (bare_site.has_value()) {
+        CPPL_CHECK(!missing_cases_fix(*bare_site, bare).has_value());
+    }
+}
+
+CPPL_TEST(there_is_no_fix_without_the_compilers_coverage) {
+    const Syntax syntax = syntax_with({cases_in(kAliased, kAliased.find("cases"), {"One::alias"}, 4)});
+    const std::size_t keyword = kAliased.find("cases");
+
+    // The compiler stopped before matching every arm: nothing says which
+    // states are covered, so nothing is offered, however the record reads.
+    const std::vector<SubjectStates> unknown{
+        record_of(4, {{"One::one", {}, false, false}, {"unnamed", {"value"}, true, false}}, false)};
+    const auto unknown_site = case_site_overlapping(syntax, unknown, keyword, keyword);
+    CPPL_CHECK(unknown_site.has_value());
+    if (unknown_site.has_value()) {
+        CPPL_CHECK(!missing_cases_fix(*unknown_site, kAliased).has_value());
+    }
+
+    // Every state covered: nothing is missing.
+    const std::vector<SubjectStates> covered{
+        record_of(4, {{"One::one", {}, false, true}, {"unnamed", {"value"}, true, true}}, true)};
+    const auto covered_site = case_site_overlapping(syntax, covered, keyword, keyword);
+    CPPL_CHECK(covered_site.has_value());
+    if (covered_site.has_value()) {
+        CPPL_CHECK(!missing_cases_fix(*covered_site, kAliased).has_value());
+    }
+
+    // No record at all.
+    const std::vector<SubjectStates> none;
+    const auto bare_site = case_site_overlapping(syntax, none, keyword, keyword);
+    CPPL_CHECK(bare_site.has_value());
+    if (bare_site.has_value()) {
+        CPPL_CHECK(!missing_cases_fix(*bare_site, kAliased).has_value());
+    }
+
+    // Text that no longer has the arm block where the statement says it is.
+    const std::vector<SubjectStates> recorded{
+        record_of(4, {{"One::one", {}, false, true}, {"unnamed", {"value"}, true, false}}, true)};
+    const auto site = case_site_overlapping(syntax, recorded, keyword, keyword);
+    CPPL_CHECK(site.has_value());
+    if (site.has_value()) {
+        CPPL_CHECK(!missing_cases_fix(*site, "proof p(One s)\n").has_value());
+    }
+}
+
+CPPL_TEST(the_fix_follows_the_indentation_of_the_written_arms) {
+    // Two spaces a level: the new arm lines up with the written one, not with
+    // a default four spaces in from the statement.
+    const std::string text = "proof p(Mode s)\n  proves (s == s)\n{\n"
+                             "  cases s {\n"
+                             "    Mode::idle => {\n"
+                             "      refl;\n"
+                             "    }\n"
+                             "  }\n"
+                             "}\n";
+    const Syntax syntax = syntax_with({cases_in(text, text.find("cases"), {"Mode::idle"}, 4)});
+    const std::vector<SubjectStates> recorded{
+        record_of(4, {{"Mode::idle", {}, false, true}, {"Mode::busy", {}, false, false}}, true)};
+    const auto site = case_site_overlapping(syntax, recorded, text.find("cases"), text.find("cases"));
+    CPPL_CHECK(site.has_value());
+    const std::optional<MissingCasesFix> fix = missing_cases_fix(*site, text);
+    CPPL_CHECK(fix.has_value());
+    if (fix.has_value()) {
+        CPPL_CHECK_EQ(applied(text, *fix), std::string("proof p(Mode s)\n  proves (s == s)\n{\n"
+                                                       "  cases s {\n"
+                                                       "    Mode::idle => {\n"
+                                                       "      refl;\n"
+                                                       "    }\n"
+                                                       "\n"
+                                                       "    Mode::busy => {\n"
+                                                       "    }\n"
+                                                       "  }\n"
+                                                       "}\n"));
+    }
+}
