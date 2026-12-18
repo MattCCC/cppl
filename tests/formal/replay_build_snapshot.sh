@@ -39,6 +39,7 @@ if [[ -n $evidence ]]; then
     printf 'evidence\n' > "$evidence"
     printf 'inventory\n' > "$evidence.inventory"
     printf 'projection\n' > "$evidence.erasure"
+    printf 'source\n' > "$evidence.source"
     printf 'interface\n' > "$interface"
     if [[ ${TEST_MUTATE_PLAN:-0} == 1 ]]; then
         printf 'changed\n' > "$TEST_ROOT/plan/units.list"
@@ -82,8 +83,8 @@ TOOL
 cat > "$work/bin/cppl-refinement-checker" <<'TOOL'
 #!/usr/bin/env bash
 set -euo pipefail
-[[ $1 == --erasure && $(cat "$2") == projection ]]
-echo ERASURE-MATCH
+[[ $1 == --erasure-program && $(cat "$2") == projection && $(cat "$4") == source ]]
+echo ERASURE-CERTIFIED
 TOOL
 chmod +x "$work/bin/"*
 tools=("$work/bin/compiler" "$work/bin/emitter" "$work/bin/checker")

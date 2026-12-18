@@ -33,8 +33,8 @@ receipt=$(CPPL_CAPTURE_REFINEMENT=1 "$run" capture "$plan" "$bundle" "$cppl" "$e
 verify() { "$run" verify "$plan" "$bundle" "$cppl" "$emitter" "$checker" "$receipt"; }
 verify > "$work/result"
 grep -q '^BUILD-REPLAY COMPLETE 3$' "$work/result"
-[[ $(grep -cx 'ERASURE-MATCH' "$work/result") == 3 ]]
-grep -qx 'CPPL-BUILD-REPLAY 4' "$bundle/manifest"
+[[ $(grep -cx 'ERASURE-CERTIFIED' "$work/result") == 3 ]]
+grep -qx 'CPPL-BUILD-REPLAY 5' "$bundle/manifest"
 grep -q '^PROVEN ' "$work/result"
 grep -q '^RELATIVE ' "$work/result"
 grep -q '^TRUSTED ' "$work/result"
@@ -79,12 +79,23 @@ change() {
     reject "$label"
     mv "$work/saved" "$file"
 }
-for kind in evidence evidence.inventory evidence.erasure interface object.o args; do change "$bundle/units/first/$kind" "$kind"; done
+for kind in evidence evidence.inventory evidence.erasure evidence.source interface object.o args; do change "$bundle/units/first/$kind" "$kind"; done
 mv "$bundle/units/first/evidence.erasure" "$work/saved-erasure"
 reject missing-erasure
 cp "$bundle/units/plain/evidence.erasure" "$bundle/units/first/evidence.erasure"
 reject swapped-erasure
 mv "$work/saved-erasure" "$bundle/units/first/evidence.erasure"
+# Extra trailing whitespace leaves the decoded syntax unchanged. Its bytes
+# are still a different source observation from the one sealed at capture.
+cp "$bundle/units/first/evidence.source" "$work/source-original"
+printf '\n' >> "$bundle/units/first/evidence.source"
+reject changed-source-encoding
+mv "$work/source-original" "$bundle/units/first/evidence.source"
+mv "$bundle/units/first/evidence.source" "$work/saved-source"
+reject missing-source-syntax
+cp "$bundle/units/plain/evidence.source" "$bundle/units/first/evidence.source"
+reject swapped-source-syntax
+mv "$work/saved-source" "$bundle/units/first/evidence.source"
 change "$plan/shared.hpp" header
 change "$plan/first.cpp" source
 change "$plan/first.args" plan-arguments

@@ -3218,12 +3218,14 @@ programs ([refinement workflow](../tools/formal/REFINEMENT.md)).
 The second parse runs only when both capture flags are enabled.
 
 For an explicit build plan, `replay-build.sh` uses the ordinary compiler to
-produce one evidence document, claim inventory, erasure observation,
-verification interface and object per planned unit, with optional linking
-through the existing interface binding path. The driver records the source
-and selected projection together with span and token data. The extracted
-`cppl-refinement-checker --erasure` independently reconstructs replacements
-before the wrapper releases a result. Manifest v4 binds both checkers,
+produce one evidence document, claim inventory, source syntax observation,
+erasure observation, verification interface and object per planned unit,
+with optional linking through the existing interface binding path.
+The driver freezes `evidence.source` immediately after recognition. After
+verification it reads back the selected projection for `evidence.erasure`.
+The extracted `cppl-refinement-checker --erasure-program` checks the later
+observation against the earlier syntax and reconstructs every replacement
+before the wrapper releases a result. Manifest v5 binds both checkers,
 the emitter, the compiler, the protocol, the plan and all unit artifacts.
 `cppl-coq-replay --describe-build-unit` reads the existing artifact formats
 and checks source, object and compiler bindings; its counts are metadata, not

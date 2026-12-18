@@ -93,6 +93,29 @@ Print Assumptions CompilationErasure.CompilationErasure.render_no_lowerings.
 Print Assumptions CompilationErasure.CompilationErasure.no_lowering_keeps_runtime_byte.
 Print Assumptions CompilationErasure.CompilationErasure.checked_snapshot_bytes.
 From CppL Require ErasureCorrespondence ErasureReplay.
+From CppL Require ErasureSource ErasureLayout ErasureSemantics.
+Print Assumptions ErasureSource.ErasureSource.span_eq_exact.
+Print Assumptions ErasureSource.ErasureSource.included_at.
+Print Assumptions ErasureSource.ErasureSource.matching_source.
+Print Assumptions ErasureSource.ErasureSource.check_program_exact.
+Print Assumptions ErasureLayout.ErasureLayout.silent_bound.
+Print Assumptions ErasureLayout.ErasureLayout.head_coverage.
+Print Assumptions ErasureLayout.ErasureLayout.preceding.
+Print Assumptions ErasureLayout.ErasureLayout.layout_zero.
+Print Assumptions ErasureLayout.ErasureLayout.layout_interval.
+Print Assumptions ErasureLayout.ErasureLayout.beyond.
+Print Assumptions ErasureLayout.ErasureLayout.syntax_layout.
+Print Assumptions ErasureLayout.ErasureLayout.read_program_order.
+Print Assumptions ErasureSemantics.ErasureSemantics.declaration_input.
+Print Assumptions ErasureSemantics.ErasureSemantics.interpret_splice.
+Print Assumptions ErasureSemantics.ErasureSemantics.language_erasure.
+Print Assumptions ErasureSemantics.ErasureSemantics.exact_declarations.
+Print Assumptions ErasureSemantics.ErasureSemantics.same_mask.
+Print Assumptions ErasureSemantics.ErasureSemantics.erasure_correct.
+Print Assumptions ErasureSemantics.ErasureSemantics.buffer_exact.
+Print Assumptions ErasureSemantics.ErasureSemantics.runtime_erasure.
+Print Assumptions ErasureSemantics.ErasureSemantics.program_inputs.
+Print Assumptions ErasureSemantics.ErasureSemantics.observable_erasure.
 From CppL Require ErasurePreservation.
 From CppL Require ErasedExecution.
 Print Assumptions CompilationErasure.CompilationErasure.classified_at.

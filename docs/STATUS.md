@@ -1341,7 +1341,7 @@ Kernel fuzzing                         test         tests/kernel/proof_fuzz_test
 | Formal typing rules             | `SPECIFIED`   |
 | Formal reduction rules          | `SPECIFIED`   |
 | Formal substitution rules       | `SPECIFIED`   |
-| Formal erasure theorem          | `PARTIAL`     |
+| Formal erasure theorem          | `IMPLEMENTED` |
 | Mechanized soundness model      | `PARTIAL`     |
 
 This table records the mathematical theory as written down in `FOUNDATIONS.md`,
@@ -1362,12 +1362,14 @@ arithmetic (`KERNEL.md` 17); `@N`'s membership and obligations and the
 conversions into and out of `@Z` are proven to mean what they state; the C++ kernel
 is not proven to implement the model.
 
-`formal/rocq` also contains models of the layers around the kernel and, in
-`Compilation*.v`, a checker that certifies the recorded observation of one unit
-in an admitted scalar fragment (`KERNEL.md` 17, `TRUST.md` 41,
-`tools/formal/REFINEMENT.md`). Both are `PROTOTYPE`. They are theorems about the
-models: neither shows that the C++ compiler, its erasure or the machine code
-implements the modeled semantics.
+The [formal erasure theorem](#proof-erasure-status) is mechanized in
+Rocq. `ErasureSemantics.runtime_erasure` establishes ERASE-005 for every
+ordered program with resolved contextual syntax under any fixed ordinary
+C++ observation relation. This theorem has no replay or scalar-fragment
+premise. The broader models around the kernel and the single-unit scalar
+refinement checker in `Compilation*.v` remain `PROTOTYPE` (`KERNEL.md` 17,
+`TRUST.md` 41, `tools/formal/REFINEMENT.md`). Correctness of the frontend,
+Clang and generated machine code remains outside the proof.
 
 **Reference checker (M5):** `PARTIAL`, with the executable and test
 integration implemented. `tools/formal/build-replay.sh` audits the existing
@@ -1402,9 +1404,10 @@ not claimed to be a rejected proof or an independently proven proposition.
 build-plan replay implemented. The evidence recorder checks result count,
 identity, goal and trust classification against the generated obligations.
 Every requested evidence publication compares a separate generated claim
-inventory to the round-tripped canonical document. Manifest v4 binds the
-inventory and the per-unit erasure record. Unrepresentable evidence still fails publication;
-private M5 transport does not change the public parser's stack and size limits.
+inventory to the round-tripped canonical document. Manifest v5 binds the
+inventory, contextual source syntax and erasure record of each unit.
+Unrepresentable evidence still fails publication.
+Private M5 transport does not change the public parser's stack and size limits.
 `tools/formal/replay-build.sh` captures the units named by a trusted ordered
 plan, emits evidence and existing verification interfaces alongside their
 objects, optionally links, and checks every listed proof with the extracted
@@ -1417,7 +1420,11 @@ must fail, even if its replacement contains valid proofs or no proofs at all.
 The manifest is not a signature and does not discover units missing from the
 trusted plan or obligations never generated from the source.
 
-**Erasure in M6 (ERASE-005, ERASE-010, ERASE-017).** The extracted
+**Erasure in M6 (ERASE-005, ERASE-010, ERASE-017).** Capture and verify
+require `--erasure-program` to return exactly `ERASURE-CERTIFIED` with
+successful exit for every planned unit, including a unit with no claims.
+`ErasureSource.check_program` compares the source recorded before
+projection with the selected runtime file and its plan. The extracted
 checker reconstructs replacements for refinement aliases, validation
 helpers and calls, dependent signatures and runtime-path proof splits.
 `ErasureCorrespondence.v` covers the complete byte streams, including
@@ -4372,18 +4379,30 @@ for them yet.
 | Runtime-equivalence tests        | `IMPLEMENTED` |
 | ABI-equivalence tests            | `IMPLEMENTED` |
 | Scalar erasure certificate       | `IMPLEMENTED` |
-| Formal erasure correctness proof | `PARTIAL`     |
+| Formal erasure correctness proof | `IMPLEMENTED` |
 | Erased shared headers            | `IMPLEMENTED` |
 
-The [scalar certificate](../tools/formal/REFINEMENT.md#checking-scalar-execution-after-erasure)
+The [ERASE-005 proof](../formal/rocq/ErasureSemantics.v) starts from
+preprocessed units with contextual roles resolved. The source reader
+walks the syntax in order. `ErasureLayout.syntax_layout` and
+`language_erasure` prove agreement with masking and replacing spans.
+`erasure_correct` connects this erasure to the actual bytes in each
+accepted M6 record. `observable_erasure` proves that every observation of
+the complete ordered program is possible before erasure exactly when it
+is possible after erasure, for the same C++ interpretation. This includes
+observations of lifetime, exceptions and divergence.
+
+The [trusted correspondence](TRUST.md) still includes preprocessing,
+contextual recognition, ghost and template admissibility, faithful capture,
+binding the recorded file to Clang's input and native execution. The
+theorem does not prove that the frontend always classifies raw source
+correctly or that Clang implements the chosen interpretation. M7 concerns
+the native proof kernel.
+
+The separate [scalar certificate](../tools/formal/REFINEMENT.md#checking-scalar-execution-after-erasure)
 checks the recorded analysis AST, VIR and a separate AST of the emitted
 C++ for the admitted integer and Boolean fragment, including calls and
-pure helpers. Rocq proves that the three evaluators agree. The general
-ERASE-005 proof remains partial. It still needs contextual recognition of
-all proof-only regions, correspondence between source bytes and Clang's
-resolved programs, and preservation of observable effects outside this
-fragment, including object lifetime and exceptional exits. M7 concerns
-execution of the native proof kernel.
+pure helpers. Rocq proves that the three evaluators agree.
 
 Erasure currently removes law and trusted-law declarations, proofs, contracts,
 loop invariants and measures, ghost declarations whole, the `verified`, `pure`
@@ -4396,8 +4415,9 @@ analysed program with every proof-only span blanked, keeping only its newlines,
 each runtime-bearing declaration replaced by the canonical C++ recomputed from
 that declaration, and nothing else changed, with line numbering unchanged
 (`TRUST.md` 29). The text Clang compiles is written only after that check, from
-the text checked. Equivalence is therefore established structurally for the
-constructs implemented, not proven in general.
+the text checked. Ordinary compilation runs this structural check.
+M6 build replay additionally runs the extracted Rocq checker on both
+records.
 
 A preprocessor directive inside a C++L construct -- a `#pragma`, a `_Pragma`
 operator's, a line marker after a long comment -- stays in the runtime program

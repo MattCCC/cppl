@@ -2145,7 +2145,7 @@ replay-certificate-budget	formal/rocq/ReplayLimits.v	Nat.leb (certificate_nodes 
 replay-fact-budget	formal/rocq/EvidenceReplay.v	Definition replay_max_facts : nat := 256.	Definition replay_max_facts : nat := 257.	^formal_coq_resource_limits$
 replay-build-manifest	tools/formal/replay-build.sh	cmp -s "$work/manifest" "$work/anchor" || fail	true || fail	^formal_coq_closure_protocol$
 replay-erasure-exit	tools/formal/replay-build.sh	|| fail "erasure refused: $id"	|| true	^formal_coq_closure_protocol$
-replay-erasure-result	tools/formal/replay-build.sh	printf 'ERASURE-MATCH\n' | cmp -s - "$work/erasure" || fail	true || fail	^formal_coq_closure_protocol$
+replay-erasure-result	tools/formal/replay-build.sh	printf 'ERASURE-CERTIFIED\n' | cmp -s - "$work/erasure" || fail	true || fail	^formal_coq_closure_protocol$
 replay-erasure-checker	tools/formal/replay-build.sh	[[ $(sed -n '9p' "$work/anchor") == "erasure-checker $(hash "$erasure_checker")" ]] || fail	true || fail	^formal_replay_build_snapshot$
 replay-erasure-unit	tools/formal/refinement_driver.ml	if not (ErasureUnit.check_unit (characters Sys.argv.(3)) data)	if false	^formal_coq_erasure$
 replay-erasure-arity	formal/rocq/ErasureUnit.v	if Nat.eqb n arity then Some [] else None	if Nat.eqb arity arity then Some [] else None	^formal_coq_erasure$
@@ -2156,6 +2156,10 @@ replay-erasure-declaration	formal/rocq/ErasureGrammar.v	ghost_head xs &&	true &&
 replay-erasure-evidence	formal/rocq/ErasureGrammar.v	| [Word n] | [Word n;Parens] => if named n then Some Contradiction else None	| _ :: _ => Some Contradiction	^formal_coq_erasure$
 replay-erasure-split	formal/rocq/ErasureGrammar.v	(matches w "cases" || matches w "decompose") && match rev rest with	true && match rev rest with	^formal_coq_erasure$
 replay-erasure-alias	formal/rocq/ErasureUnit.v	&& alias_syntax xs ds s n is_ bs ps	&& true	^formal_coq_erasure$
+replay-erasure-program	tools/formal/refinement_driver.ml	if not (ErasureSource.check_program (characters Sys.argv.(3)) source data)	if not (ErasureUnit.check_unit (characters Sys.argv.(3)) data)	^formal_coq_erasure$
+replay-erasure-ghost-source	compiler/driver/src/erasure_source.cpp	nodes.push_back({ghost.erased, "GhostDeclaration"});	if (ghost.erased.length == 0) nodes.push_back({ghost.erased, "GhostDeclaration"});	^formal_coq_erasure$
+replay-erasure-source-owner	compiler/driver/src/erasure_source.cpp	!type.validator.empty()	type.validator.empty()	^formal_coq_erasure$
+replay-erasure-source-seal	tools/formal/replay-build.sh	for file in args evidence interface object.o evidence.inventory evidence.erasure evidence.source;	for file in args evidence interface object.o evidence.inventory evidence.erasure;	^formal_coq_build_replay$
 replay-erasure-execution	tools/formal/refinement_driver.ml	(ErasedExecution.certify_erasure semantic_fuel data runtime)	(certify semantic_fuel data)	^formal_coq_refinement$
 replay-capture-accounting	tools/formal/check-capture.sh	(( observed == candidates+trusted+standalone+auxiliary && observed_trusted == trusted ))	(( 1 ))	^formal_coq_closure_protocol$
 replay-split-word	formal/rocq/ReplayLimits.v	Definition split_word (z : Z) := (- (2 ^ 63) <=? z) && (z <? 2 ^ 63).	Definition split_word (z : Z) := wide z.	^formal_coq_resource_limits$

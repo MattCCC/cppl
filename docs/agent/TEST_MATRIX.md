@@ -811,9 +811,9 @@ Rules: `EXISTS-001`, `EXISTS-003`–`EXISTS-005`, `PROOF-012`, `DEFINEDBEHAVIOR-
 | Tampered existential evidence | adversarial | covered — a witness whose instance is false, a witness at another type, and an opened existential that is not the premise assumed, each rejected by the rechecker's kernel; a different witness whose instance also holds rechecks, since the kernel judges the witness and not its spelling (`e2e/proof_evidence.sh` citing `EXISTS-004`, `EXISTS-005`) |
 | Mutation checks | mutation | covered — the thrown value's evaluation and the refusal of a body that owes nothing (`throw-value-evaluated`, `throw-nothing-proven`), the C++20 threshold and the floored signed right shift (`shift-mode-cxx20-threshold`, `shift-cxx20-floored`), an existential body's definedness as an equality and as a condition (`existential-equality-definedness`, `existential-condition-definedness`), the first disjunct's and the premise's definedness (`disjunct-left-definedness`, `premise-definedness`) and an assumption that lists premises (`recheck-assumption-without-premises`) |
 
-### erasure and ABI
+### erasure
 
-Rules: `ERASE-*`, `ERASEMATRIX-*`, `ABI-*` (see `FEATURE_INDEX.md`, Lowering).
+Rules: `ERASE-*`, `ERASEMATRIX-*`, `IRRELEVANCE-*`, `ABI-*` (see `FEATURE_INDEX.md`, Lowering).
 Every C++L fixture in `tests/fixtures/equivalence/` has a `.reference.cpp` twin,
 the same program erased by hand as SPEC.md Annex M prescribes, so a wrong span
 or a wrong lowering is caught even where the compiler's own erasure check
@@ -821,6 +821,7 @@ agrees with it.
 
 | Required case | Category | Status |
 | --- | --- | --- |
+| Whole-program erasure | formal, positive, negative, interaction, mutation | `formal_kernel_model` audits `runtime_erasure` and `observable_erasure`. `formal_coq_erasure` exercises unwinding, destruction and volatile access, and rejects substituted bytes and extra or missing contextual annotations. `formal_coq_build_replay` checks the independent source record even for a unit without claims (ERASE-003, ERASE-005, ERASE-016). |
 | Recorded proof boundaries | formal, erasure, adversarial, mutation | `formal_coq_erasure` checks source spelling, nested groups, alias syntax, `cases` and `decompose`, and rejects a mask covering an extra statement even with matching output (`ERASE-005`, `ERASE-011`, `ERASE-016`). |
 | Scalar execution after erasure | formal, positive, negative, interaction, mutation | `formal_coq_refinement` compares the certified unit and the separately parsed runtime AST. Changed bytes, arguments, branches, divisors, callees and specification-only helpers must fail (`ERASE-005`). |
 | Validator refuses a span left behind | erasure, adversarial | covered — each of the eight kinds of proof-only span restored in turn, one byte of one, a byte added inside a span, a byte changed outside every span, a claim's `;` removed, a newline joined, and three non-canonical lowerings; disabling either check is caught (`unit/projection_test_erasure.cpp` citing `ERASE-005`, `ERASE-007`, `ERASE-004`; `erasure-span-blank` and `erasure-lowering-canonical` in `scripts/test-mutations.sh`) |

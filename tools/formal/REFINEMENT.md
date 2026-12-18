@@ -114,14 +114,25 @@ certify object code.
 
 ## Checking the projection in a build bundle
 
-The build wrapper runs `cppl-refinement-checker --erasure <evidence.erasure>
-<absolute-source-path>` for each unit. Version 1 of the `ErasureUnit` record
-contains the path, preprocessed source, selected runtime bytes, proof spans,
-directive spans and a list of replacements described by source spans.
-The checker reconstructs the replacement bytes from the original text.
-It accepts only an exact projection and returns `ERASURE-MATCH`. For the
-bundle and executable bindings use `replay-build.sh verify` and the
-independently retained receipt.
+The build wrapper requires both records for every planned unit, including
+ordinary C++ units. With the formal tools in `bin`, run this check in the
+unit directory using the exact absolute source path from the build plan.
+
+```sh
+"$bin/cppl-refinement-checker" --erasure-program evidence.erasure "$source_path" evidence.source
+```
+
+`ErasureSource` version 1 records the preprocessed input, directives and
+contextual syntax at recognition. `ErasureUnit` version 1 records the path,
+input, selected runtime bytes, proof spans, directive spans and source
+intervals for each replacement. The checker reconstructs the replacements
+and requires agreement with the earlier syntax in both directions. It
+prints `ERASURE-CERTIFIED` on success. See the [theorem](../../docs/KERNEL.md)
+and [trust boundary](../../docs/TRUST.md). The separate `--erasure` mode
+reads only the unit record and path and reports `ERASURE-MATCH`. That
+result alone cannot satisfy build replay. For bundle and executable
+bindings use `replay-build.sh verify` with the independently retained
+manifest v5 receipt. Older bundles require recapture.
 
 ## What a passing mode judges
 

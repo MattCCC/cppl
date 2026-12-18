@@ -1,0 +1,122 @@
+feature: erasure
+
+summary: >
+  Preserve observable behavior when proof syntax leaves the program.
+  Compare the contextual source recorded before projection with the
+  actual runtime file, including canonical lowerings and validation.
+
+normative_sources:
+  spec:
+    - "§36 Erasure"
+    - "§55 Proof irrelevance at runtime"
+    - "Annex M Erasure matrix"
+  trust:
+    - "§8.1 Analysis text and runtime text"
+    - "§29 Erasure and lowering trust"
+
+rule_families:
+  - ERASE
+  - ERASEMATRIX
+  - IRRELEVANCE
+
+rules:
+  - ERASE-001
+  - ERASE-002
+  - ERASE-003
+  - ERASE-004
+  - ERASE-005
+  - ERASE-006
+  - ERASE-007
+  - ERASE-008
+  - ERASE-009
+  - ERASE-010
+  - ERASE-011
+  - ERASE-012
+  - ERASE-013
+  - ERASE-014
+  - ERASE-015
+  - ERASE-016
+  - ERASE-017
+  - ERASE-018
+  - ERASE-019
+  - ERASEMATRIX-001
+  - ERASEMATRIX-002
+  - ERASEMATRIX-003
+  - IRRELEVANCE-001
+
+depends_on:
+  - verification-ir
+
+implementation:
+  frontend:
+    - compiler/frontend/include/cppl/frontend/syntax.hpp
+    - compiler/frontend/src/projection.cpp
+    - compiler/frontend/src/projection_parameters.cpp
+  erasure:
+    - compiler/erasure/src/erase.cpp
+    - compiler/erasure/src/header.cpp
+  driver:
+    - compiler/driver/src/pipeline.cpp
+    - compiler/driver/src/pipeline.hpp
+    - compiler/driver/src/erasure_source.cpp
+    - compiler/driver/src/erasure_record.cpp
+    - compiler/driver/src/evidence_io.cpp
+    - compiler/driver/src/evidence_io.hpp
+    - compiler/driver/src/refinement_snapshot.hpp
+  formal:
+    - formal/rocq/CompilationErasure.v
+    - formal/rocq/ErasureGrammar.v
+    - formal/rocq/ErasureUnit.v
+    - formal/rocq/ErasureCorrespondence.v
+    - formal/rocq/ErasurePreservation.v
+    - formal/rocq/ErasureSource.v
+    - formal/rocq/ErasureLayout.v
+    - formal/rocq/ErasureSemantics.v
+    - formal/rocq/ErasedExecution.v
+    - formal/rocq/AuditCompilation.v
+    - tools/formal/ExtractRefinement.v
+    - tools/formal/refinement_driver.ml
+    - tools/formal/replay-build.sh
+
+interactions:
+  - contextual C++ recognition, preprocessing and templates
+  - ghost state, contracts, path claims and case analysis
+  - refinement types and runtime validation
+  - ABI and erased shared headers
+  - build replay and scalar execution certificates
+
+tests:
+  positive:
+    - tests/e2e/erased_headers.sh
+    - tests/e2e/ghost_state.sh
+    - tests/e2e/runtime_validation.sh
+  negative:
+    - tests/negative/erasure.sh
+    - tests/negative/ghost_state.sh
+  unit:
+    - tests/unit/projection_test_erasure.cpp
+    - tests/unit/header_erasure_test.cpp
+  erasure:
+    - tests/e2e/abi_equivalence.sh
+    - tests/e2e/erasure_equivalence.sh
+    - tests/e2e/erasure_directives.sh
+    - tests/e2e/erasure_positions.sh
+    - tests/e2e/erasure_source_mapping.sh
+  formal:
+    - tests/formal/erasure.sh
+    - tests/formal/refinement.sh
+    - tests/formal/build-replay.sh
+    - tests/formal/closure-protocol.sh
+    - tests/formal/replay_build_snapshot.sh
+
+required_test_categories:
+  - observable behavior and ABI against ordinary C++ twins
+  - runtime validation and side effects preserved exactly once
+  - proof irrelevance, contextual names and directives
+  - omitted, added or altered regions and wrong validator bindings
+  - substitution, replay failure and incomplete multi-unit captures
+
+completion_requires:
+  - ordinary C++ retains its meaning and proof text creates no runtime dependency
+  - replay checks every recorded unit against its pre-projection syntax
+  - the erasure theorems pass the Rocq assumption audit

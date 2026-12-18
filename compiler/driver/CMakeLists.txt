@@ -13,6 +13,7 @@ add_library(cppl_driver STATIC
     src/domain_preprocessing.cpp
     src/driver.cpp
     src/erasure_record.cpp
+    src/erasure_source.cpp
     src/evidence_io.cpp
     src/explain.cpp
     src/explain_states.cpp

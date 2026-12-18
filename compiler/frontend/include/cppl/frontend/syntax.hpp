@@ -722,6 +722,10 @@ enum class RecognitionMode : std::uint8_t { Compile, Edit, Draft };
 [[nodiscard]] Syntax recognize(const TokenStream& stream, diagnostics::Engine& engine,
                                RecognitionMode mode = RecognitionMode::Compile);
 
+// Source occurrences of symbolic families in executable signatures, before
+// any runtime spelling, padding or directive placement has been chosen.
+[[nodiscard]] std::vector<source::ByteSpan> dependent_type_spans(const TokenStream& stream, const Syntax& syntax);
+
 // Where `syntax` holds what only a draft keeps: a Law or a proof not written
 // whole, or a proof statement the recognizer could not read. Nothing, for a
 // syntax recognized to be compiled or formatted. A draft is where the author

@@ -130,6 +130,9 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         return outcome;
     }
 
+    if (!request.emit.evidence.empty() && replay_erasure_requested()) {
+        outcome.erasure_source = capture_erasure_source(request.original_path, stream, syntax);
+    }
     if (syntax.empty() && !frontend::writes_domain_tokens(stream)) {
         // Ordinary C++: nothing to verify (ARCHITECTURE.md 81).
         outcome.tokens = std::make_unique<frontend::TokenStream>(stream);

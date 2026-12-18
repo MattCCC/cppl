@@ -116,15 +116,15 @@ check_inputs() {
 
 # Seal each translation unit immediately after its own compile. Later
 # compilers and the linker must not replace an earlier unit before the
-# first full-bundle snapshot. All six artifacts are part of the seal.
+# first full-bundle snapshot. All seven artifacts are part of the seal.
 unit_snapshot() (
     local id=$1 target="$bundle/units/$1" file digest prefix="unit $1"
     local entries=()
     shopt -s nullglob dotglob
     [[ -d $bundle/units && ! -L $bundle/units ]] || fail 'missing unit directory'
     [[ -d $target && ! -L $target ]] || fail "missing unit: $id"
-    entries=("$target"/*); (( ${#entries[@]} == 6 )) || fail "unexpected files in unit $id"
-    for file in args evidence interface object.o evidence.inventory evidence.erasure; do
+    entries=("$target"/*); (( ${#entries[@]} == 7 )) || fail "unexpected files in unit $id"
+    for file in args evidence interface object.o evidence.inventory evidence.erasure evidence.source; do
         regular "$target/$file"
         digest=$(hash "$target/$file") || fail "cannot hash unit artifact: $id/$file"
         prefix+=" $digest"
@@ -225,12 +225,12 @@ compile_unit() {
     mkdir "$target"
     cp "$plan/$id.args" "$target/args"
     before=$(hash "$source_path")
-    # Manifest v4 requires the standalone ErasureUnit record even when the
+    # Manifest v5 requires the standalone ErasureUnit record even when the
     # caller has enabled the separate scalar refinement workflow.
     CPPL_CAPTURE_REFINEMENT=0 CPPL_REPLAY_BUILD_INVENTORY=1 CPPL_REPLAY_BUILD_ERASURE=1 "$compiler" "${command_flags[@]+${command_flags[@]}}" -c "$source_path" -o "$target/object.o" \
         "--cppl-emit-evidence=$target/evidence" "--cppl-emit-interface=$target/interface" >&2
     [[ $(hash "$source_path") == "$before" ]] || fail 'primary source changed during compilation'
-    for file in args object.o evidence evidence.inventory evidence.erasure interface; do regular "$target/$file"; done
+    for file in args object.o evidence evidence.inventory evidence.erasure evidence.source interface; do regular "$target/$file"; done
     compiled+=("$id")
 }
 
@@ -264,7 +264,7 @@ check_erasure() (
     ulimit -S -s "$stack" || exit 2
     output=$(ulimit -S -f) || exit 2
     if [[ $output == unlimited || $output -gt 4 ]]; then ulimit -S -f 4 || exit 2; fi
-    exec "$erasure_checker" --erasure "$1" "$2"
+    exec "$erasure_checker" --erasure-program "$1" "$2" "$3"
 )
 
 # Validate exact status sequence, count and successful completion. The
@@ -292,7 +292,7 @@ check_result() {
 manifest() {
     local id target meta counts sources tail compiler_hash emitter_hash checker_hash plan_hash args_hash object_hash prefix
     compiler_hash=$(hash "$compiler"); emitter_hash=$(hash "$emitter"); checker_hash=$(hash "$checker"); plan_hash=$(hash "$plan/units.list")
-    printf 'CPPL-BUILD-REPLAY 4\ncompiler %s\nemitter %s\nchecker %s\nplan %s\nunits %s\n' \
+    printf 'CPPL-BUILD-REPLAY 5\ncompiler %s\nemitter %s\nchecker %s\nplan %s\nunits %s\n' \
         "$compiler_hash" "$emitter_hash" "$checker_hash" "$plan_hash" "${#units[@]}"
     printf '%s\0' "$plan" > "$work/plan-path"
     local cwd_hash
@@ -320,8 +320,8 @@ manifest() {
             anchored_row=$(awk -v id="$id" '$1=="unit" && $2==id {n++; print} END {if(n!=1) exit 1}' "$work/anchor") || fail "unit missing or duplicated in trusted manifest: $id"
             [[ $anchored_row == "$prefix "* ]] || fail "artifact bytes differ: $id"
         fi
-        check_erasure "$target/evidence.erasure" "$source_path" > "$work/erasure" || fail "erasure refused: $id"
-        printf 'ERASURE-MATCH\n' | cmp -s - "$work/erasure" || fail "invalid erasure result: $id"
+        check_erasure "$target/evidence.erasure" "$source_path" "$target/evidence.source" > "$work/erasure" || fail "erasure refused: $id"
+        printf 'ERASURE-CERTIFIED\n' | cmp -s - "$work/erasure" || fail "invalid erasure result: $id"
         meta=$("$emitter" --describe-build-unit "$target/evidence" "$target/interface" "$target/object.o" "$source_path" "$compiler" "$target/evidence.inventory") || fail "invalid binding: $id"
         printf '%s\n' "$meta" > "$work/binding.$id"
         if [[ $mode == capture ]]; then
@@ -396,7 +396,7 @@ else
     [[ $7 =~ ^[0-9a-f]{64}$ && $(hash "$work/anchor") == "$7" ]] || fail 'manifest does not match trusted digest'
     # Authenticate tools against the trusted receipt before running them.
     compiler_hash=$(hash "$compiler"); emitter_hash=$(hash "$emitter"); checker_hash=$(hash "$checker")
-    [[ $(sed -n '1p' "$work/anchor") == 'CPPL-BUILD-REPLAY 4' &&
+    [[ $(sed -n '1p' "$work/anchor") == 'CPPL-BUILD-REPLAY 5' &&
        $(sed -n '2p' "$work/anchor") == "compiler $compiler_hash" &&
        $(sed -n '3p' "$work/anchor") == "emitter $emitter_hash" &&
        $(sed -n '4p' "$work/anchor") == "checker $checker_hash" ]] || fail 'tool identity differs'
