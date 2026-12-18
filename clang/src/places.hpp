@@ -84,6 +84,39 @@ struct Local {
     Type type;
     std::optional<std::size_t> referent = std::nullopt;
     bool external = false; // may alias another reference parameter
+    // Not a place: `index_value < extent`, owed of a place formed earlier by an
+    // access whose capability states another extent (SPEC.md VERIFIED-038).
+    bool bound_only = false;
+
+    // A closure's copy of a variable its lambda captured by copy, or of a
+    // scalar init-capture: a member of the closure, or a member of that one,
+    // holding what the variable held where the closure was created (C++
+    // [expr.prim.lambda.capture]), at that version. Nothing writes it. Its
+    // declaration is the expression that initializes the copy, which no name of
+    // the program finds, except while the lambda's body runs, where the
+    // variable's name means the copy and the two exchange declarations
+    // (closure_lowering.cpp, SPEC.md EXPR-029).
+    bool captured = false;
+
+    // Not storage: the values `index_value` the indices of the object reference
+    // `declaration` had where it was bound, in step order.
+    bool fixes_indices = false;
+
+    // A member of a local the constructor that initialized it left
+    // indeterminate, which is what a read of it is told (SPEC.md CONTRACT-011).
+    bool left_by_constructor = false;
+    // A place of a local whose destructor has run on this path, where its
+    // lifetime ended: no destructor runs on it again (SPEC.md CLASS-005).
+    bool destroyed = false;
+    // Complete-object lifetime token, independent of receiver leaves. Like
+    // an initialization flag, it is invisible to ordinary name and alias
+    // resolution. Established only on successful complete initialization.
+    bool lifetime_anchor = false;
+
+    // The entry `initialization` names: not storage, so no name finds it and
+    // no write but one to its local reaches it.
+    bool tracks_initialization = false;
+
     std::vector<PlaceStep> path;
     std::string spelling; // how this place is written, for diagnostics
 
@@ -105,31 +138,6 @@ struct Local {
     // from an ordinary element.
     bool symbolic = false;
 
-    // For a symbolic element place, the extent each index of `index_value` owes
-    // `index < extent` against, in the same order: a proposition about values,
-    // so it is proved by the kernel rather than tracked (RFC 0014 §10, §17 step
-    // 7). Empty where an earlier place of this path owed the same bounds.
-    //
-    // A term, not a count: `readable(p, n)` bounds a region by a value that is
-    // never a literal, and no enumeration of elements can recover it (SPEC.md
-    // 12.10, STORAGE-005).
-    std::vector<Expr> extent;
-
-    // The value of each index that is a term, in the order the path takes their
-    // steps, lowered where the place was formed so it denotes the versions
-    // current there. A pointee selected by a subscript on the pointer has that
-    // subscript's value first, a constant one included.
-    std::vector<Expr> index_value;
-
-    // Not a place: `index_value < extent`, owed of a place formed earlier by an
-    // access whose capability states another extent (SPEC.md VERIFIED-038).
-    bool bound_only = false;
-
-    // A binder of an arm of a case split on this path, rather than storage: a
-    // name for the value the arm's case exposes. It has no version, is never
-    // written, and a read of it is that value (SPEC.md CASE-017).
-    std::optional<CaseBinder> binder = std::nullopt;
-
     // Storage this body reads and never writes: a whole object a parameter
     // designates by reference. Its version follows what may have been written
     // to it -- through another reference, a member of the implicit object, a
@@ -147,21 +155,29 @@ struct Local {
     // A loop that may assign the local carries that entry as it carries the
     // local, and its invariants state what is known of it by reading the local.
     bool assigned = true;
-    std::optional<std::size_t> initialization = std::nullopt;
-    // A member of a local the constructor that initialized it left
-    // indeterminate, which is what a read of it is told (SPEC.md CONTRACT-011).
-    bool left_by_constructor = false;
-    // A place of a local whose destructor has run on this path, where its
-    // lifetime ended: no destructor runs on it again (SPEC.md CLASS-005).
-    bool destroyed = false;
-    // Complete-object lifetime token, independent of receiver leaves. Like
-    // an initialization flag, it is invisible to ordinary name and alias
-    // resolution. Established only on successful complete initialization.
-    bool lifetime_anchor = false;
 
-    // The entry `initialization` names: not storage, so no name finds it and
-    // no write but one to its local reaches it.
-    bool tracks_initialization = false;
+    // For a symbolic element place, the extent each index of `index_value` owes
+    // `index < extent` against, in the same order: a proposition about values,
+    // so it is proved by the kernel rather than tracked (RFC 0014 §10, §17 step
+    // 7). Empty where an earlier place of this path owed the same bounds.
+    //
+    // A term, not a count: `readable(p, n)` bounds a region by a value that is
+    // never a literal, and no enumeration of elements can recover it (SPEC.md
+    // 12.10, STORAGE-005).
+    std::vector<Expr> extent;
+
+    // The value of each index that is a term, in the order the path takes their
+    // steps, lowered where the place was formed so it denotes the versions
+    // current there. A pointee selected by a subscript on the pointer has that
+    // subscript's value first, a constant one included.
+    std::vector<Expr> index_value;
+
+    // A binder of an arm of a case split on this path, rather than storage: a
+    // name for the value the arm's case exposes. It has no version, is never
+    // written, and a read of it is that value (SPEC.md CASE-017).
+    std::optional<CaseBinder> binder = std::nullopt;
+
+    std::optional<std::size_t> initialization = std::nullopt;
 
     // The version of this place at which the refinement of each object
     // enclosing it that states one over the whole was last owed
@@ -219,20 +235,6 @@ struct Local {
     // storage formed at a generation, and using it at any other one is using
     // storage that may no longer exist, which is refused (STDMODEL-015).
     std::optional<Generation> borrows = std::nullopt;
-
-    // A closure's copy of a variable its lambda captured by copy, or of a
-    // scalar init-capture: a member of the closure, or a member of that one,
-    // holding what the variable held where the closure was created (C++
-    // [expr.prim.lambda.capture]), at that version. Nothing writes it. Its
-    // declaration is the expression that initializes the copy, which no name of
-    // the program finds, except while the lambda's body runs, where the
-    // variable's name means the copy and the two exchange declarations
-    // (closure_lowering.cpp, SPEC.md EXPR-029).
-    bool captured = false;
-
-    // Not storage: the values `index_value` the indices of the object reference
-    // `declaration` had where it was bound, in step order.
-    bool fixes_indices = false;
 
     // A reference to what a pointer designates: why the storage is not read
     // through it, where the body holds no capability to read it, and why
@@ -341,7 +343,7 @@ using Locals = std::vector<Local>;
 // The chain is walked outermost-first and the path is reversed at the end,
 // because `s.x.y` is a member access `y` whose object is a member access `x`.
 struct ResolvedAccess {
-    CXCursor object;
+    CXCursor object = clang_getNullCursor();
     std::vector<PlaceStep> path;
 
     // Whether the access goes through a dereference of `object`, which must

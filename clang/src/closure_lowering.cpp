@@ -23,6 +23,7 @@
 #include <expected>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <variant>
@@ -576,11 +577,11 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
         // A name in the body means what it meant where the lambda is written: a
         // copy of a lambda around it there, and otherwise the variable itself,
         // never the copy of a lambda this call merely stands in.
-        for (auto around = inlines.rbegin(); around != inlines.rend(); ++around) {
-            if ((*around)->in_view && !written_inside(call->lambda, (*around)->lambda)) {
-                exchange_copies((*around)->copies, inner);
-                (*around)->in_view = false;
-                frame.set_aside.push_back(*around);
+        for (InlineFrame* around : std::views::reverse(inlines)) {
+            if (around->in_view && !written_inside(call->lambda, around->lambda)) {
+                exchange_copies(around->copies, inner);
+                around->in_view = false;
+                frame.set_aside.push_back(around);
             }
         }
         exchange_copies(frame.copies, inner);
@@ -796,9 +797,9 @@ std::optional<Expr> BodyLowering::leave_closure(Expr value, const Locals& locals
     Locals after = locals;
     exchange_copies(frame.copies, after);
     end_body_of(frame, after);
-    for (auto around = frame.set_aside.rbegin(); around != frame.set_aside.rend(); ++around) {
-        exchange_copies((*around)->copies, after);
-        (*around)->in_view = true;
+    for (InlineFrame* around : std::views::reverse(frame.set_aside)) {
+        exchange_copies(around->copies, after);
+        around->in_view = true;
     }
     const bool valued = frame.result.kind != TypeKind::Void;
     const std::uint32_t version = next_version++;

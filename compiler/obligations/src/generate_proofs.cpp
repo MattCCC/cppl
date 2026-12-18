@@ -420,7 +420,7 @@ std::optional<std::optional<kernel::ProofTerm>> use_in_range(Body& body, const v
             }
             premises = read->premises;
             inferred = std::move(read->terms);
-            return *state;
+            return state;
         };
         const kernel::Proposition* target = opened.conclusion;
         std::optional<kernel::ProofTerm> required;
@@ -434,7 +434,7 @@ std::optional<std::optional<kernel::ProofTerm>> use_in_range(Body& body, const v
                 return std::nullopt;
             }
         }
-        if (!reached.has_value()) {
+        if (!reached.has_value() || !premises.has_value()) {
             return std::nullopt;
         }
         term =

@@ -120,6 +120,7 @@ std::optional<kernel::Term> Model::term_of(const Place& place) const {
 
 std::vector<Reading> Model::readings() const {
     std::vector<Reading> read;
+    read.reserve(values_.size() + aliases_.size());
     for (const auto& [at, value] : values_) {
         read.push_back(Reading{at, type_at(at), value, written(at)});
     }
