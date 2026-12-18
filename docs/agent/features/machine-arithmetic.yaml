@@ -106,6 +106,9 @@ depends_on:
   - termination
 
 implementation:
+  library:
+    - stdlib/include/cppl/integer.hpp
+    - stdlib/include/cppl/wrapping.hpp
   kernel:
     - kernel/include/cppl/kernel/term.hpp
     - kernel/src/term.cpp
@@ -189,6 +192,7 @@ tests:
     - tests/fixtures/linear_equalities.cpp
     - tests/fixtures/integer_divisibility.cpp
   negative:
+    - tests/negative/wrapping.sh
     - tests/negative/signed_arithmetic.sh
     - tests/negative/compound_integer_types.sh
     - tests/fixtures/negative/sequenced_calls.cpp
@@ -285,9 +289,11 @@ tests:
     - tests/unit/refutation_test.cpp
     - tests/unit/driver_options_test.cpp
   property:
+    - tests/property/integer_pairs.hpp
     - tests/property/arithmetic_oracle.cpp
     - tests/e2e/arithmetic_properties.sh
   end_to_end:
+    - tests/e2e/wrapping.sh
     - tests/e2e/signed_arithmetic.sh
     - tests/e2e/compound_integer_types.sh
     - tests/e2e/overflow_builtins.sh

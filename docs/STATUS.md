@@ -3623,7 +3623,7 @@ The exact formal memory calculus is not yet frozen.
 | Shifts, bitwise operators        | `IMPLEMENTED` |
 | Checked arithmetic               | `PARTIAL`     |
 | Checked arithmetic builtins      | `IMPLEMENTED` |
-| Wrapping arithmetic              | `SPECIFIED`   |
+| Wrapping arithmetic              | `IMPLEMENTED` |
 | Saturating arithmetic            | `SPECIFIED`   |
 | Big integer proof domain         | `IMPLEMENTED` |
 | Bitvector solver integration     | `NOT STARTED` |
@@ -3848,10 +3848,15 @@ in its initializer. Each read owes that evaluation is defined unless
 the language has already required a constant expression. A floating
 constant needs `constexpr`. A fold alone cannot justify an overflowing
 initializer or an undefined index (`negative_global_constants`,
-`e2e_constant_indices`, `e2e_memory_safety_profile`). `Wrapping arithmetic`
-above means the explicit `Wrapping<T>` facility of the roadmap, which is not the
-same as C++ unsigned arithmetic. Checked arithmetic is `PARTIAL`: only the
-builtins below are implemented.
+`e2e_constant_indices`, `e2e_memory_safety_profile`).
+
+`<cppl/wrapping.hpp>` supplies `cppl::Wrapping<T>::add`, `sub` and `mul`.
+Each pure definition reduces into the specified signed or unsigned integer
+type, including narrow integers and plain `char` (ARITH-015 to ARITH-017).
+Only instantiated members contribute definitions (TEMPLATE-001, PURE-005).
+`e2e_wrapping` checks symbolic cancellation, signed wrap and the erased
+program against wider arithmetic. `negative_wrapping` refuses an ordinary
+signed sum without a range proof and rejects unsupported types.
 
 Checked arithmetic builtins are `IMPLEMENTED` (RFC 0034, ARITH-015 to
 ARITH-017, `TRUST.md` TCB-EFFECT-008). The bridge checks Clang's declaration

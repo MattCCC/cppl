@@ -22,6 +22,9 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- `<cppl/wrapping.hpp>` provides `cppl::Wrapping<T>::add`, `sub` and `mul`
+  for explicit signed and unsigned wrapping. Static pure members of class
+  templates contribute definitions when instantiated (ARITH-015, TEMPLATE-001).
 - A local closure with references, scalars or records copied memberwise
   can be copied into another local. The copy keeps independent mutable
   values and shares the original reference bindings (EXPR-029, CONSTRUCT-078).

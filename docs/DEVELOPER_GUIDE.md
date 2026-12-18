@@ -3152,6 +3152,27 @@ A few things to know:
   quotient by an unknown divisor is left unknown; shifts, bitwise operators and
   `bool` conversions are refused.
 
+#### Choosing the result width
+
+Pass `-I<prefix>/include` to `cppl` for the installed C++L headers, or
+`-Istdlib/include` from the source tree. Choose the integer type explicitly.
+Arguments convert to that type at the call site under the usual C++ rules.
+
+```cpp
+#include <cppl/wrapping.hpp>
+
+verified unsigned advance(unsigned x, unsigned distance)
+    ensures (result == x + distance)
+{
+    return cppl::Wrapping<unsigned>::add(x, distance);
+}
+```
+
+`Wrapping<T>::add`, `sub` and `mul` compute the low bits of the exact result
+at the width of `T`. This works for signed types too. On an eight-bit byte
+`cppl::Wrapping<signed char>::mul(127, 2)` returns `-2`. An ordinary signed
+expression in a contract still needs a proof that its result fits.
+
 ### 13.4. Standard containers and views
 
 Verified code may use `std::array`, `std::vector`, `std::string` and

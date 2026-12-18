@@ -552,6 +552,7 @@ void Recognizer::read_declarations() {
                         marker.function_name = verified.function_name;
                         marker.function_location = verified.function_location;
                         marker.function_offset = verified.function_offset;
+                        marker.class_template_member = verified.class_template;
                         syntax.pure_markers.push_back(std::move(marker));
                     }
                     syntax.verified_functions.push_back(std::move(verified));
@@ -623,6 +624,7 @@ void Recognizer::read_declarations() {
                     marker.function_name = declarator_name_text(tokens, *name);
                     marker.function_location = stream.location_of(tokens[*name]);
                     marker.function_offset = tokens[*name].span.offset;
+                    marker.class_template_member = at_member_scope() && scope_templates.back();
                     syntax.pure_markers.push_back(std::move(marker));
                 }
             }

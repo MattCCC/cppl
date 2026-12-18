@@ -597,6 +597,7 @@ struct PureMarker {
     std::string function_name;
     source::SourceLocation function_location;
     std::size_t function_offset = 0;
+    bool class_template_member = false;
 };
 
 // An explicit instantiation definition of a function template,
