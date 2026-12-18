@@ -1,0 +1,8 @@
+From CppL Require NativeKernelPrimitiveTypes.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_individual.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_prim.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_impl_below.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_impl_spec.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_impl_rule.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_spec.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_refined.
