@@ -626,13 +626,15 @@ std::optional<kernel::ProofTerm> establish(Body& body, const vir::ProofStep& ste
                     at_members(body, candidates_of(body, let.arguments), *instantiated, states)) {
                 instantiated = std::move(member);
             }
-            // A let of a concrete equality may consume an implication only
-            // when its premises hold here. An explicitly written implication
-            // remains an implication, and is never silently strengthened.
-            if (std::holds_alternative<kernel::Eq>(written->node) && instantiated->proposition != *written) {
-                if (!detail::generation::discharge_named_premises(body.context, instantiated->proposition,
-                                                                  instantiated->term, body.binders,
-                                                                  standing_assumptions(body), body.automation)) {
+            // SPEC: PROOF-012, PROOF-016. Stop at the stated proposition,
+            // even if it is itself an implication. Every preceding premise
+            // must have evidence in the scope before this binding.
+            if (!states(instantiated->proposition) &&
+                std::holds_alternative<kernel::Implies>(instantiated->proposition.node)) {
+                const auto* target = std::holds_alternative<kernel::Eq>(written->node) ? nullptr : &*written;
+                if (!detail::generation::discharge_named_premises(
+                        body.context, instantiated->proposition, instantiated->term, body.binders,
+                        standing_assumptions(body), body.automation, target)) {
                     report(engine, diagnostics::Category::ProofFailure, step.location,
                            "'" + let.evidence->name + "' does not prove what '" + let.name + "' states",
                            "every application premise must be proven here");

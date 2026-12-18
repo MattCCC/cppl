@@ -111,19 +111,24 @@ std::optional<kernel::ProofTerm> scoped_evidence(const kernel::Context& context,
 
 bool discharge_named_premises(const kernel::Context& context, kernel::Proposition& proposition,
                               kernel::ProofTerm& evidence, const std::vector<kernel::Type>& binders,
-                              const std::vector<Standing>& standing, const CaseAutomation* automation) {
-    // This consumer expects an equality. Reject other terminal shapes before
-    // performing search. An implication or a theorem over a refinement does
-    // not by itself establish the consequent.
+                              const std::vector<Standing>& standing, const CaseAutomation* automation,
+                              const kernel::Proposition* target) {
+    // A contradiction requires an equality. A let may name a compound
+    // proposition, including an implication that must remain intact.
+    const auto matches = [&](const kernel::Proposition& stated) {
+        return target ? convertible(context, stated, *target) : std::holds_alternative<kernel::Eq>(stated.node);
+    };
     constexpr std::size_t max_premises = 32;
     const auto* tail = &proposition;
     std::size_t count = 0;
     while (const auto* implication = std::get_if<kernel::Implies>(&tail->node)) {
+        if (target && matches(*tail))
+            break;
         if (++count > max_premises)
             return false;
         tail = &*implication->conclusion;
     }
-    if (!std::holds_alternative<kernel::Eq>(tail->node))
+    if (!matches(*tail))
         return false;
     if (count == 0)
         return true;
@@ -143,7 +148,7 @@ bool discharge_named_premises(const kernel::Context& context, kernel::Propositio
         term = kernel::ProofTerm::implication_elimination(std::move(current), std::move(term), std::move(*premise));
         current = std::move(conclusion);
     }
-    if (!std::holds_alternative<kernel::Eq>(current.node))
+    if (!matches(current))
         return false;
     proposition = std::move(current);
     evidence = std::move(term);
@@ -726,7 +731,7 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine, const 
         }
         bool instantiated = true;
         for (std::size_t index = 0; index < claim.arguments.size() && instantiated; ++index) {
-            const auto* quantified = std::get_if<kernel::Forall>(&named.node);
+            const auto* quantified = next_quantifier(named);
             if (quantified == nullptr) {
                 refuse("proof '" + claim.evidence + "' is instantiated at more arguments than it quantifies over",
                        "at this argument it establishes " + kernel::describe(named) +
@@ -739,9 +744,7 @@ void discharge_path_claims(Program& program, diagnostics::Engine& engine, const 
                        "argument " + std::to_string(index + 1) + " of '" + claim.evidence + "'");
                 instantiated = false;
             } else {
-                kernel::Proposition eliminated = kernel::instantiate(*quantified->body, claim.arguments[index]);
-                term = kernel::ProofTerm::forall_elimination(std::move(named), std::move(term), claim.arguments[index]);
-                named = std::move(eliminated);
+                specialize_evidence(named, term, *quantified, claim.arguments[index]);
             }
         }
         if (!instantiated) {
