@@ -58,6 +58,9 @@ refuse() {
 # one bit-field does not reach the one beside it.
 # SPEC: CONSTRUCT-122, DECLCOVER-011, ARITH-008
 refuse bit_field_wrong_claims \
+    "bit_field_wrong_claims.cpp:35:5: note: the bit-field requires a value in the range 0 to 7" \
+    "bit_field_wrong_claims.cpp:49:5: note: the bit-field requires a value in the range -8 to 7" \
+    "bit_field_wrong_claims.cpp:82:5: note: the bit-field requires a value in the range 0 to 1" \
     "bit_field_wrong_claims.cpp:16:18: error [proof-failure]: verified function 'count_of' does not satisfy its contract" \
     "bit_field_wrong_claims.cpp:22:18: error [proof-failure]: verified function 'delta_of' does not satisfy its contract" \
     "bit_field_wrong_claims.cpp:28:12: error [kernel-rejection]: return path 'below path 1' does not satisfy its contract" \

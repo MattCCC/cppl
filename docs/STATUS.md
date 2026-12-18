@@ -3459,7 +3459,7 @@ The exact formal memory calculus is not yet frozen.
 | Saturating arithmetic            | `SPECIFIED`   |
 | Big integer proof domain         | `IMPLEMENTED` |
 | Bitvector solver integration     | `NOT STARTED` |
-| Overflow diagnostics             | `PROTOTYPE`   |
+| Overflow diagnostics             | `IMPLEMENTED` |
 | Floating point (binary32/64)     | `PARTIAL`     |
 
 Fixed-width integer semantics are `IMPLEMENTED` for the modeled widths
@@ -3467,6 +3467,16 @@ from 1 to 64 bits. Arithmetic, shifts, bitwise operations, conversions
 and comparisons use the promoted types Clang selects. An operation that
 C++ defines only under a condition owes that condition on each path where
 it is evaluated (RFC 0019, ARITH-001 to ARITH-017).
+
+A refused signed operation reports its promoted type and required numeric
+range. Division and remainder name the quotient limit. Narrowing and
+bit-field stores report the range at the destination. For a signed left
+shift the representability note follows the selected language mode.
+Coverage includes 8–64 bit destinations, a promoted unsigned short product,
+one-bit fields and the C++17/C++20 shift boundary (`negative_signed_arithmetic`,
+`negative_bit_fields`, `negative_enum_casts`, `negative_bit_operations`,
+ARITH-005 through ARITH-008). A counterexample, when available, accompanies
+the failed condition.
 
 Unsigned addition, subtraction and multiplication use the ring modulo
 `2^width` of the promoted common type (ARITH-003, EQ-002, EQ-009). Proofs

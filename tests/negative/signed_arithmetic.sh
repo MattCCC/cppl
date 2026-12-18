@@ -64,6 +64,7 @@ refuse arith_product_sign \
 # conversion back owes the bound. Each diagnostic names the operation, the
 # condition, the types and the rule.
 refuse arith_int32_max_plus_one \
+    "note: the exact result must be in the range -2147483648 to 2147483647" \
     "arith_int32_max_plus_one.cpp:10:12: error [kernel-rejection]: $(defined int_at_max_plus_one \
         "signed overflow: 'x + 1' on the signed type 'int' is not shown to stay within 'int'")" \
     "note: C++ leaves a signed addition undefined unless its exact result is a value of its type" \
@@ -74,11 +75,14 @@ refuse arith_int32_min_minus_one \
 refuse arith_int64_max_plus_one \
     "$(defined int64_at_max_plus_one "signed overflow: 'x + (long long)1' on the signed type 'long long'")"
 refuse arith_int64_min_minus_one \
+    "note: the exact result must be in the range -9223372036854775808 to 9223372036854775807" \
     "$(defined int64_at_min_minus_one "signed overflow: 'x - (long long)1' on the signed type 'long long'")"
 refuse arith_int8_sum_past_max \
+    "note: the destination requires a value in the range -128 to 127" \
     "$(defined int8_sum_past_max \
         "unrepresentable conversion: '(int)a + (int)b' of type 'int' is not shown to be a value of 'signed char'")"
 refuse arith_int16_sum_past_min \
+    "note: the destination requires a value in the range -32768 to 32767" \
     "$(defined int16_sum_past_min \
         "unrepresentable conversion: '(int)a + (int)b' of type 'int' is not shown to be a value of 'short'")"
 
@@ -91,6 +95,7 @@ refuse arith_int32_large_product \
 refuse arith_int64_large_product \
     "$(defined int64_doubled_too_far "signed overflow: 'x * (long long)2' on the signed type 'long long'")"
 refuse arith_int16_unsigned_product \
+    "note: the exact result must be in the range -2147483648 to 2147483647" \
     "$(defined unsigned_short_product "signed overflow: '(int)a * (int)b' on the signed type 'int'")"
 
 # SPEC: ARITH-003, ARITH-006
@@ -152,10 +157,12 @@ refuse arith_remainder_by_zero \
     "$(defined bucket_of_any_size \
         "division by zero: the divisor 'size' of 'hash % size' ('unsigned int') is not shown to be nonzero")"
 refuse arith_min_divided_by_minus_one \
+    "note: the quotient must be in the range -2147483648 to 2147483647" \
     "$(defined divided_by_nonzero \
         "signed division overflow: 'x / y' on the signed type 'int' is not shown to avoid the least value of 'int' divided by -1")" \
     "(SPEC.md ARITH-007, DEFINEDBEHAVIOR-003)"
 refuse arith_min_remainder_minus_one \
+    "note: the quotient must be in the range -2147483648 to 2147483647" \
     "$(defined remainder_by_nonzero \
         "signed division overflow: 'x % y' on the signed type 'int' is not shown to avoid the least value")"
 
