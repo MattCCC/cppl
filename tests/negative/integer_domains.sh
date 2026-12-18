@@ -91,6 +91,27 @@ refuse_consumed separate "$bad" -Xpreprocessor -D -Xpreprocessor 'USE_Z=PICK(@Z)
 printf '%s\n' '-DUSE_Z=PICK(@Z)' > "$run/hidden.cfg"
 refuse_consumed config 'a Clang configuration defines a macro containing a mathematical domain' \
     "--config=$run/hidden.cfg" "${options[@]}"
+# SPEC: CXXTYPE-008. The macro discards the entire argument, including
+# the domain sigil. The caller's preprocessing can change the input bytes.
+opaque="cannot check mathematical domain tokens with Clang option"
+cat > "$run/trigraph.cpp" <<'CPP'
+#define SECOND(first, second, ...) second
+#define PICK(argument) SECOND(argument, 0, 0)
+law consumed() proves (PICK(@??/
+Z) == 1);
+int main() { return 0; }
+CPP
+refuse_consumed trigraph "$bad" -trigraphs "$run/trigraph.cpp"
+refuse_consumed default_trigraph "$bad" -std=c++14 "$run/trigraph.cpp"
+printf '%s\n' '-Xclang -ftrigraphs' > "$run/trigraph.cfg"
+refuse_consumed config_trigraph "$bad" "--config=$run/trigraph.cfg" "$run/trigraph.cpp"
+printf '%s\n' 'int main() { return 0; }' > "$run/virtual.cpp"
+cat "$run/pick.hpp" "$run/pick.cpp" > "$run/actual.cpp"
+cat > "$run/overlay.json" <<JSON
+{"version":0,"roots":[{"type":"file","name":"$run/virtual.cpp","external-contents":"$run/actual.cpp"}]}
+JSON
+refuse_consumed overlay "$opaque" -vfsoverlay "$run/overlay.json" "$run/virtual.cpp"
+refuse_consumed remap "$opaque" -Xclang -remap-file -Xclang "$run/virtual.cpp;$run/actual.cpp" "$run/virtual.cpp"
 # One a macro puts together names whatever the macros make of it.
 refuse domain_assembled \
     "protecting mathematical domain tokens (SPEC.md CXXTYPE-008): the domain at " \

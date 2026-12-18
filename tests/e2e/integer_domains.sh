@@ -68,6 +68,36 @@ result=0
     --cppl-trust-report > "$run/forced.report"
 grep -Eq '^Laws proven: +1$' "$run/forced.report"
 "$run/forced"
+# SPEC: CXXTYPE-008. A trigraph can splice a domain before macro expansion.
+cat > "$run/trigraph.hpp" <<'CPP'
+#define SECOND(first, second, ...) second
+#define PICK(argument) SECOND(argument, 0, 0)
+law consumed() proves (PICK(@??/
+Z) == EXPECTED);
+CPP
+cat > "$run/trigraph.cpp" <<'CPP'
+#include "trigraph.hpp"
+int main() { return 0; }
+CPP
+check_trigraph() {
+    local expected=$1
+    shift
+    "$CPPL" "$@" '-DZ=0,1' "-DEXPECTED=$expected" "$run/trigraph.cpp" -o "$run/tri" \
+        --cppl-trust-report > "$run/tri.report"
+    grep -Eq '^Laws proven: +1$' "$run/tri.report"
+    "$run/tri"
+}
+check_trigraph 0 -std=c++14
+check_trigraph 0 -std=c++20 -trigraphs
+check_trigraph 1 -std=c++14 -fno-trigraphs
+# Clang's ordinary C++ inputs still admit caller-defined translations.
+printf '%s\n' 'int main() { return 1; }' > "$run/plain-source.cpp"
+printf '%s\n' 'int main() { ret??/' 'urn 0; }' > "$run/plain-actual.cpp"
+cat > "$run/plain.json" <<JSON
+{"version":0,"roots":[{"type":"file","name":"$run/plain-source.cpp","external-contents":"$run/plain-actual.cpp"}]}
+JSON
+"$CPPL" -std=c++20 -trigraphs -vfsoverlay "$run/plain.json" "$run/plain-source.cpp" -o "$run/overlaid"
+"$run/overlaid"
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" '-DEXACT=@Z' "$run/domain-macros.cpp" --cppl-trust-report -o "$run/macros" > "$run/macro.report"
     grep -Eq '^Laws proven: +4$' "$run/macro.report"

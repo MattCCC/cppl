@@ -84,6 +84,32 @@ std::optional<Options> split(const std::vector<std::string>& command) {
     return options;
 }
 
+// Queries must never overwrite the requested dependency and output files.
+std::optional<std::vector<std::string>> probe_arguments(const std::vector<std::string>& command,
+                                                        const std::filesystem::path* replacement = nullptr) {
+    const auto options = split(command);
+    if (!options || (replacement && options->positional.size() != 1))
+        return std::nullopt;
+    std::vector<std::string> probe;
+    for (std::size_t i = 0; i < command.size();) {
+        const auto& arg = command[i];
+        const auto end = i + option_span(*options, i);
+        if (replacement && i == options->positional.front()) {
+            probe.push_back(replacement->string());
+            i = end;
+            continue;
+        }
+        if (arg != "-o" && arg != "-P" && arg != "-M" && arg != "-MM" && arg != "-MD" && arg != "-MMD" &&
+            arg != "-MP" && arg != "-MG" && arg != "-MV" && !arg.starts_with("-MF") && !arg.starts_with("-MQ") &&
+            !arg.starts_with("-MT") && !arg.starts_with("-MJ")) {
+            for (auto j = i; j < end; ++j)
+                probe.push_back(command[j]);
+        }
+        i = end;
+    }
+    return probe;
+}
+
 // A pp-number cannot name a macro, including a parameter of the macro
 // currently being defined. Keep the @ as a token boundary. In particular,
 // the identifier before it can still expand. The marker is derived from the
@@ -93,10 +119,42 @@ struct Domains {
     std::string marker;
     std::map<std::string, std::string> files;
 
+    const std::string& driver;
+    const std::vector<std::string>& arguments;
+    const std::string& primary;
     bool command_defines = false;
+    std::optional<bool> trigraphs = std::nullopt;
+
+    // An implicit language default, a configuration file or an explicit
+    // option can enable trigraphs. Ask the actual preprocessor once, only
+    // when an input can contain both a trigraph and a domain. A translated
+    // hash starts a directive, an untranslated sequence does not.
+    bool prepare(std::string_view text) {
+        if (trigraphs.has_value() || !text.contains('@') || !text.contains("??"))
+            return true;
+        const auto source = scratch / ("probe" + std::filesystem::path(primary).extension().string());
+        const auto output = scratch / "mode.i";
+        auto probe = probe_arguments(arguments, &source);
+        const auto name = "_" + marker;
+        const auto code = "#undef " + name +
+                          "\n?"
+                          "?=define " +
+                          name + "\n#ifdef " + name + "\n" + marker + "on\n#else\n" + marker + "off\n#endif\n";
+        if (!probe || !write_scratch_file(source, code))
+            return false;
+        probe->insert(probe->end(), {"-o", output.string()});
+        const auto result = run_capturing_stderr(driver, *probe, scratch / "mode.err");
+        if (!result.started || result.signaled || result.exit_code != 0)
+            return false;
+        const auto answer = bytes(output);
+        if (!answer || answer->contains(marker + "on") == answer->contains(marker + "off"))
+            return false;
+        trigraphs = answer->contains(marker + "on");
+        return true;
+    }
 
     std::optional<std::string> encode(std::string_view text) const {
-        const auto offsets = frontend::domain_offsets(text);
+        const auto offsets = frontend::domain_offsets(text, trigraphs.value_or(false));
         if (offsets.empty())
             return std::nullopt;
         std::string copy;
@@ -111,7 +169,7 @@ struct Domains {
     }
 
     bool protect(const std::string& path, std::string_view text, bool stream = false) {
-        if (text.contains(marker))
+        if (text.contains(marker) || !prepare(text))
             return false;
         const auto copy = encode(text);
         if (!copy && !stream)
@@ -135,6 +193,8 @@ struct Domains {
             if (options->option_value[i])
                 continue;
             const std::string_view flag = command[i];
+            if (!prepare(flag))
+                return false;
             if (flag == "-D" || flag == "--define-macro") {
                 ++i;
                 if (i == command.size())
@@ -150,7 +210,7 @@ struct Domains {
                 }
             } else if (!flag.starts_with("-D") && !flag.starts_with("--define-macro=") && !flag.starts_with("-Wp,-D") &&
                        !flag.starts_with("-Xclang=-D")) {
-                if (flag.starts_with("-Wp,") && !frontend::domain_offsets(flag).empty())
+                if (flag.starts_with("-Wp,") && !frontend::domain_offsets(flag, trigraphs.value_or(false)).empty())
                     return false;
                 continue;
             }
@@ -159,9 +219,12 @@ struct Domains {
             // definition. Require a separate -D in that case.
             if (flag.starts_with("-Wp,-D")) {
                 const auto next = flag.find(',', flag.starts_with("-Wp,-D,") ? 7 : 6);
-                if (next != std::string_view::npos && !frontend::domain_offsets(flag.substr(next)).empty())
+                if (next != std::string_view::npos &&
+                    !frontend::domain_offsets(flag.substr(next), trigraphs.value_or(false)).empty())
                     return false;
             }
+            if (!prepare(command[i]))
+                return false;
             if (auto encoded = encode(command[i])) {
                 command[i] = std::move(*encoded);
                 command_defines = true;
@@ -192,21 +255,10 @@ struct Domains {
     // access to a path, and a binary resource of #embed is not source.
     std::optional<std::string> protect_headers(const std::string& clang, const std::vector<std::string>& command,
                                                const std::string& input) {
-        const auto options = split(command);
-        if (!options)
+        auto flags = probe_arguments(command);
+        if (!flags)
             return "could not identify the preprocessor options";
-        std::vector<std::string> probe;
-        for (std::size_t i = 0; i < command.size();) {
-            const auto& arg = command[i];
-            const auto end = i + option_span(*options, i);
-            if (arg != "-o" && arg != "-P" && arg != "-M" && arg != "-MM" && arg != "-MD" && arg != "-MMD" &&
-                arg != "-MP" && arg != "-MG" && arg != "-MV" && !arg.starts_with("-MF") && !arg.starts_with("-MQ") &&
-                !arg.starts_with("-MT") && !arg.starts_with("-MJ")) {
-                for (auto j = i; j < end; ++j)
-                    probe.push_back(command[j]);
-            }
-            i = end;
-        }
+        auto probe = std::move(*flags);
         const auto rule = scratch / "headers.d";
         const auto listing = scratch / "headers.i";
         probe.insert(probe.end(),
@@ -273,7 +325,8 @@ ProcessResult preprocess_domains(const std::string& clang, const std::vector<std
     const ScratchDirectory scratch;
     if (scratch.path().empty())
         return failure("could not create the source overlay directory");
-    Domains domains{scratch.path(), "0cppl_" + source::hash_bytes(*written).to_hex() + "_", {}};
+    Domains domains{scratch.path(), "0cppl_" + source::hash_bytes(*written).to_hex() + "_", {}, clang, arguments,
+                    input};
     if (!domains.protect(input, *written, stream))
         return failure("could not protect '" + input + "'");
     auto command = arguments;
