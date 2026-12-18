@@ -6,6 +6,9 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cxx=${CXX:-g++}
 source "$root/tools/formal/native_source_lib.sh"
+"$cxx" -std=c++23 -O1 -g -Wall -Wextra -Werror \
+    -I"$root/kernel/include" "$root/tests/formal/native_platform.cpp" -o "$work/native_platform"
+"$work/native_platform"
 native_pin "$root" kernel/include/cppl/kernel/box.hpp
 native_pin "$root" kernel/include/cppl/kernel/types.hpp
 native_pin "$root" kernel/include/cppl/kernel/term.hpp
