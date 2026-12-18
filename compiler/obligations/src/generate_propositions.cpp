@@ -4,6 +4,7 @@
 #include "bits.hpp"
 #include "contracts_conditions.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"

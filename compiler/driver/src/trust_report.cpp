@@ -7,7 +7,6 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/digest.hpp"
-#include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "report_json.hpp"
 

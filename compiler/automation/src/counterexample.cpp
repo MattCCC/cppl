@@ -560,14 +560,18 @@ std::string displayed(std::string name, const kernel::Type& type, const Reading&
         if (domain == source::MathDomain::Lookup) {
             std::size_t next = 0;
             const std::string key = displayed_key(record->projections.front(), reading.written[position], next);
-            name = read_by.empty() ? name + "[" + key + "]" : std::string(read_by) + "(" + name + ", " + key + ")";
+            if (read_by.empty()) {
+                name.append("[").append(key).append("]");
+            } else {
+                name.insert(0, "(").insert(0, read_by).append(", ").append(key).append(")");
+            }
             current = &record->projections.back();
             continue;
         }
         if (!source::is_math_collection(record->identity)) {
             name = obligations::observed(observations, name, *current, step);
         } else if (domain == source::MathDomain::Sequence && step == 0) {
-            name = "size(" + name + ")";
+            name.insert(0, "size(").append(")");
         } else {
             read_by = domain != source::MathDomain::Sequence && step == 0 ? "contains" : "at";
         }

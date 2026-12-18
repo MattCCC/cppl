@@ -288,8 +288,8 @@ std::optional<std::string> one_step_problem(const Options& options) {
     }
     if (option_where(options, asks_for_side_file).has_value()) {
         // The side files are named after the output, so it must be known.
-        if (const std::optional<std::string> problem = output_spelling_problem(options)) {
-            return *problem;
+        if (auto problem = output_spelling_problem(options)) {
+            return problem;
         }
     }
     return saved_objects_problem(options);

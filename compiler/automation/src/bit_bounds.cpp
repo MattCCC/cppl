@@ -465,6 +465,7 @@ std::optional<k::ProofTerm> generalized(Refuter& refuter, std::span<const k::Typ
             k::HypothesisIndex{static_cast<std::uint32_t>(premises.size() - 1 - position + inner)});
     };
     std::vector<k::ArithmeticFact> here;
+    here.reserve(premises.size());
     for (std::size_t position = 0; position < premises.size(); ++position) {
         here.push_back(k::ArithmeticFact{premises[position], k::Box<k::ProofTerm>{at(position, 0)}});
     }
@@ -508,6 +509,7 @@ std::optional<k::ProofTerm> generalized(Refuter& refuter, std::span<const k::Typ
     under.emplace_back(type);
     const auto supposing = static_cast<std::size_t>(!holding.empty());
     std::vector<k::ArithmeticFact> there;
+    there.reserve(premises.size());
     for (std::size_t position = 0; position < premises.size(); ++position) {
         there.push_back(
             k::ArithmeticFact{k::shift(premises[position], 1), k::Box<k::ProofTerm>{at(position, supposing)}});

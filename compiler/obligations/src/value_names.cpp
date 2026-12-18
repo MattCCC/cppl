@@ -216,11 +216,12 @@ Observations observations_of(const vir::Module& module) {
         if (function.returned_value.has_value()) {
             collector.add_expression(*function.returned_value);
         }
-        if (function.contract.has_value()) {
-            for (const vir::Expr& precondition : function.contract->preconditions) {
+        if (function.contract) {
+            const auto& contract = *function.contract;
+            for (const vir::Expr& precondition : contract.preconditions) {
                 collector.add_expression(precondition);
             }
-            collector.add_expression(function.contract->postcondition);
+            collector.add_expression(contract.postcondition);
         }
     }
     for (const vir::Law& law : module.laws) {

@@ -4,6 +4,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/proof_states.hpp"
 #include "cppl/obligations/readable.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/obligations/trust.hpp"
@@ -104,7 +105,7 @@ void explain(const ObligationRecord& record, const ClaimRecord* whole, const std
         << ": " << obligations::describe(record.status) << "\n";
     field(out, "claim", claim(record));
     // A law or a proof is the claim its own obligation states.
-    if (whole != nullptr && !(states_itself(*whole) && &records[whole->obligations.front()] == &record)) {
+    if (whole != nullptr && (!states_itself(*whole) || &records[whole->obligations.front()] != &record)) {
         field(out, "part of", named(*whole) + ": " + outcome(*whole, records));
     }
     field(out, "at", written_at(record.location));
@@ -269,12 +270,13 @@ void print_proof_status(const Results& results, std::ostream& out) {
                                       obligations::Status::Unverified,     obligations::Status::Unresolved};
     const std::vector<std::optional<std::size_t>> claims = claim_of_each(results);
     for (std::size_t index = 0; index < records.size(); ++index) {
-        if (!claims[index].has_value()) {
+        const auto& owner = claims[index];
+        if (!owner.has_value()) {
             print_status(records[index], "", out);
-        } else if (results.claims[*claims[index]].obligations.front() == index) {
+        } else if (results.claims[*owner].obligations.front() == index) {
             // Each claim stands where its first obligation does, its other
             // obligations with it.
-            print_claim(results.claims[*claims[index]], records, out);
+            print_claim(results.claims[*owner], records, out);
         }
     }
     for (const ClaimRecord& stated : results.claims) {
@@ -305,7 +307,8 @@ bool print_explanations(const Results& results, const std::string& selected, std
     const std::vector<ObligationRecord>& records = results.obligations;
     const std::vector<std::optional<std::size_t>> claims = claim_of_each(results);
     const auto whole = [&](std::size_t index) {
-        return claims[index].has_value() ? &results.claims[*claims[index]] : nullptr;
+        const auto& owner = claims[index];
+        return owner.has_value() ? &results.claims[*owner] : nullptr;
     };
     if (!selected.empty()) {
         const auto found = std::ranges::find(records, selected, report_identity);

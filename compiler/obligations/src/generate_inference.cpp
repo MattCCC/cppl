@@ -194,10 +194,13 @@ std::optional<InferredArguments> detail::generation::inferred_arguments(const Bo
             const auto found = std::move(reading).outermost_first();
             inferred.terms.clear();
             for (std::size_t position = 0; decided && position < found.size(); ++position) {
-                const auto type = kernel::type_of(body.context, body.binders, *found[position]);
+                const auto& argument = found[position];
+                if (!argument)
+                    break;
+                const auto type = kernel::type_of(body.context, body.binders, *argument);
                 if (!type || !(*type == variables[position]))
                     break;
-                inferred.terms.push_back(*found[position]);
+                inferred.terms.push_back(*argument);
             }
             if (inferred.terms.size() == variables.size()) {
                 const kernel::Proposition conclusion = concluded(available, inferred.terms, inferred.premises);

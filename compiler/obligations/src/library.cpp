@@ -278,7 +278,8 @@ bool one_integer_type(const LibrarySummary& summary) {
 
 // The result is one of `count` values, and none is below the least or above
 // the greatest of them: one case for each value, the disjunction of them all.
-kernel::Proposition selected(const SummaryTerms& terms, std::size_t count, const kernel::IntType& type, bool least) {
+std::optional<kernel::Proposition> selected(const SummaryTerms& terms, std::size_t count, const kernel::IntType& type,
+                                            bool least) {
     const kernel::PrimOp bounds = least ? kernel::PrimOp::LessEqual : kernel::PrimOp::GreaterEqual;
     std::optional<kernel::Proposition> cases;
     for (std::size_t chosen = count; chosen-- > 0;) {
@@ -292,7 +293,7 @@ kernel::Proposition selected(const SummaryTerms& terms, std::size_t count, const
         }
         cases = cases ? kernel::Proposition::disjunction(std::move(holds), std::move(*cases)) : std::move(holds);
     }
-    return std::move(*cases);
+    return cases;
 }
 
 // `middle` is half the sum of `from` and `to`, rounded towards `from`, in the
@@ -676,6 +677,8 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
                 return refuse("values of one integer type are compared, and one of them is returned");
             }
             summary.postcondition = selected(post, count, summary.result.integer_type(), least);
+            if (!summary.postcondition)
+                return refuse("no value can be selected from an empty list");
             break;
         }
         // `std::midpoint(a, b)` over one integer type: half the sum, without
@@ -706,7 +709,7 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
                                     kernel::Term::project(summary.parameters[0], projection, post.variable(0)));
                 given = same_payload(held->payload, post.variable(count), post.variable(1));
             }
-            if (!kept.has_value() || !given.has_value()) {
+            if (!held || !kept || !given) {
                 return refuse("a payload or a value given in its place is of the payload's own type");
             }
             summary.postcondition = kernel::Proposition::disjunction(
@@ -763,7 +766,7 @@ std::expected<LibrarySummary, Failure> library_summary(const vir::Call& call, co
                     same_payload(held->payload, kernel::Term::project(summary.result, projection, post.variable(count)),
                                  post.variable(1));
             }
-            if (!stored.has_value()) {
+            if (!held || !stored) {
                 return refuse("a payload is written with a value of its own type");
             }
             summary.preconditions.push_back(held_state(*held, summary.parameters[0], pre.variable(0)));
