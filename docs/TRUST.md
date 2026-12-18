@@ -406,6 +406,10 @@ permutation when all live cells lie below the caller's counter.
 `Box::operator*` and `Box::operator->`. The proof uses the captured
 overload tables and requires a normal return of the interpreter.
 An empty box can throw and a stale place can give undefined behavior.
+`permuted_return` extends the normal-return result to arithmetic with
+an integer literal on the right and to the captured nullary falsity
+factory. The result gives no permission to evaluate an invalid shift
+or overflowing signed addition.
 The [call inventory](KERNEL.md#source-bound-native-kernel-verification)
 counts syntactic occurrences. It establishes no reachability result.
 Additional expressions, parameter initialization, the remaining exception
