@@ -1860,27 +1860,27 @@ value of which only the callee's `ensures` is known, and each of its leaves is
 rebound to its own member of that value; every leaf must be tracked there, or
 the call is refused. Copy and move assignment are verified constructs of the
 subset (CONSTRUCT-144, CONSTRUCT-145). A reference local to a struct or an array
-is another name for the local, parameter, implicit object, or member or element
-of one at a constant position it is bound to, and one bound to a temporary names
-an object of its own (`TRUST.md` TCB-AGGREGATE-007; `e2e_object_references`,
+is another name for the object it designates. For an array element selected
+at a term the reference keeps the index at binding, even if the variable used
+as the index changes. Binding to a pointee requires a capability. A reference
+bound to a temporary keeps that object alive (`TRUST.md` TCB-AGGREGATE-007,
+`e2e_selected_references`, `negative_selected_references`, `e2e_object_references`,
 `negative_object_references`). A verified constructor may give a member its
 value through such a reference, as `Twice::Twice` does there. Binding the
 reference gives the member no value: a constructor that writes through it on one
 path only is refused, and so is a read of a member left without a value, through
 any name of the object (`negative_constructor_adversarial`). A reference to an element the array does not have,
 `pairs[2]` of two, is refused, since naming it is undefined even if nothing is read through it.
-Still refused: a conditional expression
-choosing between two structs; a reference local to a struct chosen by a
-condition, a term or a pointer, to a base subobject, or at a refinement the
-struct is not declared with; a struct-typed global; a constructor other than a copy, a
+A condition can select a struct value for initialization, assignment or
+return. Only the chosen arm is evaluated (`selected_objects.cpp` and its
+refused twin). A reference local cannot bind to a struct selected by a
+condition, a base subobject or a struct at a refinement the struct is not
+declared with. Other refusals include a struct-typed global, a constructor other than a copy, a
 move or a verified constructor initializing a local (see constructors below); a
 class with a base whose members it does not hold as its own (see base
 classes below), a union, an unmodeled member or a user-provided
 destructor, except a local whose destructor is verified (see destructors
-below); a library type such as `std::pair`, and a struct member of a
-`std::optional`, `std::variant` or `std::expected` type (a `std::array` member
-is modeled, and so is a local or parameter of those three types, as one place);
-assigning a struct while an element of it is
+below), assigning a struct while an element of it is
 selected at a term; `a.operator=(b)` spelled as a member call; and a `pure`
 function whose body assembles a struct value, which is not a definition a
 contract may unfold. `e2e_struct_values` runs each accepted flow and
@@ -1905,10 +1905,10 @@ to its declared type and promoted by its width, as a read of the member is; a
 write through it is a store into the bit-field that owes that the width holds
 the value, unsigned or signed; and a `const` reference given the name binds a
 temporary holding its value (`e2e_bit_field_bindings`,
-`negative_bit_field_bindings`). Refused by name: a
-class the standard library declares (`std::pair`, `std::tuple`, `std::array`)
-and any class in a program that specializes `std::tuple_size`, since either may
-be decomposed through `get`; a class with a base; a name bound to a bit-field
+`negative_bit_field_bindings`). A standard pair, tuple or array gives
+the names its components in order. Other library classes and programs
+specializing `std::tuple_size` are refused, since `get` need not designate
+those components. Also refused are a class with a base, a name bound to a bit-field
 the model does not cover (a refined one, one wider than its type); a name bound to a
 member that is an object of its own;
 a decomposition with static or
@@ -4603,6 +4603,15 @@ of the same container. `data()` is modeled only as such a capability argument,
 over the length; a capability over zero elements says nothing of its pointer,
 and `writable` of `const` elements is refused where it is stated.
 
+The model follows `std::pair` and `std::tuple` component by component
+(STDMODEL-001, CONSTRUCT-112). It covers construction, conversion, copying,
+return, reference arguments, structured bindings and reads and writes by
+`std::get` or pair member. Equality and inequality of two values of the
+same pair, tuple or array type compare their components, down to integers,
+Booleans and supported scoped enumerations. Reference components,
+`std::tie`, unmodeled comparisons and a `get` directly on a freshly made
+pair are refused (`e2e_library_values`, `negative_library_members`).
+
 `std::optional`, `std::variant` and `std::expected` are `PARTIAL`: verified
 code operates on them when every payload is a scalar (an integer, a floating value, `bool` or
 an enumeration), or a struct, an array or another value of these three types made of such
@@ -4639,11 +4648,21 @@ any other payload conversion, comparing floating or struct payloads, writing a p
 a payload (`**o = 5`), writing one member where the member or the whole states a refinement,
 `swap` where the program declares its own for a payload, monadic operations, a pointer
 payload, a payload copied by code of the
-program's, a reference into a payload and a struct member of these types; and in a contract,
-`value_or` and comparison of payloads that are not integers
-(`e2e_library_values`, `negative_refused_twins`, `negative_sum_type_operations`). Each claim that reads or establishes a
-payload is listed under `Library-model-dependent claims`; one that only
-observes a state is not, as before.
+program's and a reference into a payload. Contracts also refuse
+`value_or` and comparison of payloads other than integers.
+An optional, variant or expected member of a record is one place. A
+method can reset an optional member. A caller then needs evidence that
+it holds a value again before reading its payload. The same guard is
+required for an expected member, including through a reference. A
+constructor needing an unverified member constructor, a binding to the
+sum member itself, nested braces for a struct payload and a default
+member initializer calling an unmodeled function are refused
+(`e2e_library_values`, `negative_refused_twins`, `negative_sum_type_operations`,
+`negative_library_members`). A payload type written with a refinement
+that would disappear in the specialization is refused at the boundary
+(`negative_refined_payloads`). Each claim that reads or establishes a
+payload is listed under `Library-model-dependent claims`. Observing
+only the state does not require the payload model.
 
 Every claim resting on a function that uses a container, directly or through a
 call, is listed under `Library-model-dependent claims` and never counted

@@ -1159,6 +1159,16 @@ product the type cannot hold.
 
 ---
 
+## Library values in records
+
+STDMODEL-001, STDMODEL-003 to STDMODEL-005, CONSTRUCT-112, STDOBL-022
+and STDOBL-023 apply. The Clang bridge resolves products in
+`product_types.cpp` and `product_comparison.cpp`, and initializes sum
+members in `sum_members.cpp`. Structured bindings use the usual access
+resolver. A sum member remains one versioned place. Whole-record binding
+in `compiler/obligations/src/aggregates.cpp` requires the state and every
+payload projection. The library model follows the claim through calls.
+
 ## verified-sequences
 
 Manifest: `features/verified-sequences.yaml`

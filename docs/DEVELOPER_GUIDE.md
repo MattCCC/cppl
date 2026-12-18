@@ -1944,12 +1944,13 @@ established it, such as the value written or a verified callee's postcondition.
 
 The subject is any expression the body can read: a parameter, a local, a
 member such as `s.mode`, an element such as `modes[0]`, or an arm's binder. A
-local aggregate is tracked member by member and has no single value, so split
-on its members rather than on the whole object. Verified code cannot write a
-`std::optional`, `std::variant` or `std::expected`, and cannot reassign a
-pointer local, since those are calls or forms it does not model; splits over
-them read values that therefore do not change within the body. A split in a
-function template declares its binders once, so a template whose
+local aggregate can be split on a member such as `reply.status`. If
+you call `reply.status.reset()` on an optional, the old guard no longer
+justifies reading `*reply.status`. Check the state again after a write
+or use a postcondition that establishes it. The same rule applies to
+writes to a variant or an expected value, even through another name.
+You cannot reassign a pointer local in this subset.
+A split in a function template declares its binders once, so a template whose
 specializations bind values of different types is refused at the ones that do
 not match.
 
