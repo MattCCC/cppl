@@ -4975,3 +4975,8 @@ Print Assumptions NativeKernelPrimitiveDivision.division_wide.
 Print Assumptions NativeKernelPrimitiveDivision.primitive_division.
 From CppL Require NativeKernelPrimitive.
 Print Assumptions NativeKernelPrimitive.normalize_primitive_refines_proof.
+From CppL Require NativeKernelCheckRefinement.
+Print Assumptions NativeKernelCheckRefinement.source_refinement.
+Print Assumptions NativeKernelCheckRefinement.source_termination.
+Print Assumptions NativeKernelCheckRefinement.source_soundness.
+Print Assumptions NativeKernelCheckRefinement.source_consistency.

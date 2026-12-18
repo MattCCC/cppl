@@ -22,11 +22,11 @@
 checker-sound	endpoint	Linear.kernel_sound	checker_is_sound	NativeWitnesses.a_sound_acceptance	acceptance holds in every model of the context
 checker-consistent	endpoint	Linear.kernel_consistent	checker_is_consistent	NativeWitnesses.a_model_to_be_consistent_in	no evidence establishes falsity
 certificates-refute	endpoint	NativeWitnesses.accepted_certificates_refute	certificates_refute	NativeWitnesses.an_accepted_certificate	an accepted certificate leaves no integer solution
-refinement-suffices	coverage	NativeObligations.refinement_suffices	native_kernel_refinement -> native_kernel_soundness	-	the open refinement is strong enough for what the soundness claims
-refinement	endpoint	-	native_kernel_refinement	NativeWitnesses.a_call	every run of the pinned source of check ends as the model says: waits for the universal proof over NativeCxxSemantics.v
-termination	endpoint	-	native_kernel_terminates	NativeWitnesses.a_call	every call ends: waits for a bound on the interpreter's depth in the limits given
-native-sound	endpoint	-	native_kernel_soundness	NativeWitnesses.a_published_call	what the native kernel publishes holds: follows from refinement by refinement_suffices
-native-consistent	endpoint	-	native_kernel_consistent	NativeWitnesses.a_published_consistent_call	the native kernel never publishes falsity in a context with a model: follows from native-sound
+refinement-suffices	coverage	NativeObligations.refinement_suffices	native_kernel_refinement -> native_kernel_soundness	-	the refinement implies soundness of published results
+refinement	endpoint	NativeKernelCheckRefinement.source_refinement	native_kernel_refinement	NativeWitnesses.a_call	every defined run of the pinned check satisfies the model and preserves the caller's arguments
+termination	endpoint	NativeKernelCheckRefinement.source_termination	native_kernel_terminates	NativeWitnesses.a_call	every callable input has a depth at which execution ends and stays defined
+native-sound	endpoint	NativeKernelCheckRefinement.source_soundness	native_kernel_soundness	NativeWitnesses.a_published_call	what the native kernel publishes holds: follows from refinement by refinement_suffices
+native-consistent	endpoint	NativeKernelCheckRefinement.source_consistency	native_kernel_consistent	NativeWitnesses.a_published_consistent_call	the native kernel never publishes falsity in a context with a model: follows from native-sound
 acceptance-reached	reachability	NativeWitnesses.accepts_somewhere	acceptance_reachable	-	the source accepts, called with values
 acceptance-by-reference	reachability	NativeWitnesses.accepts_by_reference	acceptance_reachable_by_reference	-	and called with places, as C++ callers do
 rejection-reached	reachability	NativeWitnesses.refuses_somewhere	rejection_reachable	-	the source refuses
