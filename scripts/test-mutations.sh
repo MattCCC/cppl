@@ -1365,6 +1365,8 @@ bit-bounds-merge-weight	compiler/automation/src/bit_lemmas.cpp	return plus(type_
 bit-bounds-capacity	compiler/automation/src/bit_lemmas.cpp	return literal(power(length) - 1);	return literal(power(length) - 2);	^(e2e_bit_bounds|unit_bit_bounds_test)$
 signed-product-corners	compiler/automation/src/arithmetic_premises.cpp	factors(*term);	static_cast<void>(term);	^(unit_nonlinear_arithmetic_test|e2e_nonlinear_arithmetic)$
 signed-product-guard	compiler/automation/src/quotients.cpp	goal_uses.collect_products = true;	goal_uses.collect_products = false;	^unit_nonlinear_arithmetic_test$
+guarded-update-facts	compiler/automation/src/quotients.cpp	fact_uses.collect_products = true;	fact_uses.collect_products = false;	^e2e_compound_integer_types$
+guarded-update-quotients	compiler/automation/src/quotients.cpp	!row(rows::quot_rem, {number(*upper_), y_})	false	^e2e_compound_integer_types$
 signed-product-reconstruct	compiler/automation/src/quotients.cpp	!row(rows::quot_rem, {number(limit_), y_})	false	^unit_nonlinear_arithmetic_test$
 unsigned-product-limit	compiler/automation/src/quotients.cpp	k::divide(limit_, d), 2 * d - 1	limit_, 2 * d - 1	^e2e_unsigned_quotients$
 unsigned-product-order	compiler/automation/src/quotients.cpp	return finish(ordered->statement, ordered->proof, x_, quotient(y_));	return std::nullopt;	^e2e_unsigned_quotients$

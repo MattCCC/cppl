@@ -392,10 +392,11 @@ class Search {
 // a direct comparison with the product of the quotient and the divisor.
 class GuardedProduct {
   public:
-    GuardedProduct(Refuter& refuter, k::IntType type, k::Wide limit)
+    GuardedProduct(Refuter& refuter, k::IntType type, k::Wide limit, std::optional<k::Wide> upper = std::nullopt)
         : refuter_(refuter),
           type_(type),
           limit_(limit),
+          upper_(upper),
           lemmas_(refuter) {}
 
     [[nodiscard]] std::optional<k::ProofTerm> prove(std::span<const k::Type> binders,
@@ -463,6 +464,9 @@ class GuardedProduct {
         return {detail::at_most(type_, number(1), b), toward(number(edge_), a), toward(a, quotient(b))};
     }
     k::Proposition conclusion(const k::Term& a, const k::Term& b) const {
+        if (upper_) {
+            return detail::at_most(type_, a, k::Term::primitive(k::PrimOp::Quotient, type_, {number(*upper_), b}));
+        }
         if (!signed_machine(type_)) {
             return detail::at_most(type_, detail::times(type_, a, b), number(limit_));
         }
@@ -492,7 +496,7 @@ class GuardedProduct {
         }
         const auto d = k::Wide{1} << first;
         if (!signed_machine(type_)) {
-            auto result = leaf(d, false);
+            auto result = unsigned_interval(d);
             if (!result || !kept_.take(evidence_size(*result, kMaxKeptEvidence + 1))) {
                 return std::nullopt;
             }
@@ -523,6 +527,19 @@ class GuardedProduct {
             return std::nullopt;
         }
         return result;
+    }
+
+    std::optional<k::ProofTerm> unsigned_interval(k::Wide d) {
+        if (!upper_) {
+            return leaf(d, false);
+        }
+        // Compare two quotients with the same divisor. In the first
+        // branch the comparison is the hypothesis. In the second,
+        // upper/b + 1 <= a <= limit/b leads to a contradiction.
+        const auto condition = std::get<k::Eq>(conclusion(x_, y_).node).lhs;
+        return cases(
+            condition, [] { return std::optional{k::ProofTerm::hypothesis(k::HypothesisIndex{0})}; },
+            [&] { return leaf(d, false); });
     }
 
     std::optional<k::ProofTerm> leaf(k::Wide d, bool far) {
@@ -567,9 +584,24 @@ class GuardedProduct {
         // follows by monotonicity on that rectangle. Reconstruction
         // and 0 <= remainder <= limit give b*q <= limit.
         if (!signed_machine(type_)) {
+            if (upper_) {
+                if (auto closed = detail::linear(refuter_, local_, known, conclusion(x_, y_))) {
+                    return closed;
+                }
+                if (!row(rows::quot_rem, {number(*upper_), y_})) {
+                    return std::nullopt;
+                }
+            }
             const auto* ordered = lemmas_.ordered({type_, 0, k::divide(limit_, d), 2 * d - 1});
             if (!ordered) {
                 return std::nullopt;
+            }
+            if (upper_) {
+                // (upper/b + 1)*b exceeds upper, but cannot exceed
+                // (limit/b)*b. Both products fit on this interval.
+                const auto p = k::Term::primitive(k::PrimOp::Quotient, type_, {number(*upper_), y_});
+                const auto successor = k::Term::primitive(k::PrimOp::AddWrap, type_, {p, number(1)});
+                return finish(ordered->statement, ordered->proof, successor, quotient(y_));
             }
             return finish(ordered->statement, ordered->proof, x_, quotient(y_));
         }
@@ -586,6 +618,7 @@ class GuardedProduct {
     Refuter& refuter_;
     k::IntType type_;
     k::Wide limit_;
+    std::optional<k::Wide> upper_;
     k::Wide edge_ = 0;
     detail::Lemmas lemmas_;
     const k::Type local_[2] = {k::Type{type_}, k::Type{type_}};
@@ -608,7 +641,9 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
     Uses goal_uses;
     goal_uses.collect_products = true;
     Uses fact_uses;
+    fact_uses.collect_products = true;
     collect(refuter.context(), goal, quotients, goal_uses);
+    const auto goal_count = std::min(quotients.size(), kMaxQuotients);
     for (const k::ArithmeticFact& fact : facts) {
         collect(refuter.context(), fact.proposition, quotients, fact_uses);
     }
@@ -679,15 +714,22 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
     }
     // Linear arithmetic can establish q = 0 for an unknown divisor only
     // from a fact mentioning the quotient (or inconsistent premises).
-    if (!fact_uses.has_quotient) {
+    if (!fact_uses.has_quotient && goal_count < 2) {
         return std::nullopt;
     }
-    Search zeros(refuter, binders, facts);
-    for (const Quotient& q : quotients) {
-        if (zeros.zero_product(q)) {
-            if (auto closed = zeros.close(goal)) {
-                return closed;
+    if (fact_uses.has_quotient) {
+        Search zeros(refuter, binders, facts);
+        for (const Quotient& q : quotients) {
+            if (zeros.zero_product(q)) {
+                if (auto closed = zeros.close(goal)) {
+                    return closed;
+                }
             }
+        }
+    }
+    for (auto& term : fact_uses.products) {
+        if (!std::ranges::contains(goal_uses.products, term)) {
+            goal_uses.products.push_back(std::move(term));
         }
     }
     for (const Quotient& q : quotients) {
@@ -700,6 +742,8 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
                                    : limit < 1 || limit > k::maximum_value(q.type) / 2) {
             continue;
         }
+        // An earlier verified call can supply the product as a fact
+        // about its post-state. Its bounds use the same path evidence.
         for (const auto& term : goal_uses.products) {
             const auto& op = std::get<k::Prim>(term.node);
             if (op.type != q.type || !std::ranges::contains(op.arguments, q.divisor)) {
@@ -709,6 +753,22 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
             GuardedProduct guard(refuter, q.type, limit);
             if (auto closed = guard.prove(binders, facts, goal, other, q.divisor)) {
                 return closed;
+            }
+        }
+        if (!signed_machine(q.type)) {
+            for (const auto& target : std::span{quotients}.first(goal_count)) {
+                const auto* larger = std::get_if<k::Literal>(&target.dividend.node);
+                if (!larger || target.type != q.type || target.divisor != q.divisor) {
+                    continue;
+                }
+                const auto upper = k::literal_integer(*larger);
+                if (upper <= limit || upper > k::maximum_value(q.type) / 2) {
+                    continue;
+                }
+                GuardedProduct compare(refuter, q.type, limit, upper);
+                if (auto closed = compare.prove(binders, facts, goal, q.term, q.divisor)) {
+                    return closed;
+                }
             }
         }
     }

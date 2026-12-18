@@ -14,7 +14,11 @@ run=$(mktemp -d "$WORK/compound-integers.XXXXXX")
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/compound_integer_types.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
-    grep -Eq '^Function contracts proven: +19$' "$run/report"
+    grep -Eq '^Function contracts proven: +25$' "$run/report"
+    grep -Eq '^Call preconditions proven: +2$' "$run/report"
+    grep -qF 'amount *= stride;' "$run/runtime.cpp"
+    grep -qF 'scale_small(amount, stride);' "$run/runtime.cpp"
+    grep -qF '++amount;' "$run/runtime.cpp"
     grep -Eq '^Unresolved obligations: +0$' "$run/report"
     grep -Eq '^Laws trusted: +0$' "$run/report"
     grep -Eq '^Trusted external axioms: +0$' "$run/report"

@@ -172,6 +172,7 @@ interactions:
 tests:
   positive:
     - tests/fixtures/signed_arithmetic.cpp
+    - tests/fixtures/compound_integer_types.cpp
     - tests/fixtures/overflow_builtins.cpp
     - tests/fixtures/unsigned_quotients.cpp
     - tests/fixtures/specification_comma.cpp
@@ -187,6 +188,8 @@ tests:
     - tests/fixtures/integer_divisibility.cpp
   negative:
     - tests/negative/signed_arithmetic.sh
+    - tests/negative/compound_integer_types.sh
+    - tests/fixtures/negative/compound_integer_claims.cpp
     - tests/negative/overflow_builtins.sh
     - tests/negative/unsigned_quotients.sh
     - tests/fixtures/negative/unsigned_quotients.cpp
@@ -282,6 +285,7 @@ tests:
     - tests/e2e/arithmetic_properties.sh
   end_to_end:
     - tests/e2e/signed_arithmetic.sh
+    - tests/e2e/compound_integer_types.sh
     - tests/e2e/overflow_builtins.sh
     - tests/e2e/unsigned_quotients.sh
     - tests/e2e/term_short_circuits.sh
@@ -308,7 +312,7 @@ required_test_categories:
   - range-checked consequences of even scaling and all six comparisons after promotion of narrow operands
   - products of factors bounded by constants, bounded, squared and ordered, with each bound one past refused
   - unsigned narrow operands promoted to a signed int, owing and computing as int
-  - types whose promotion is not modeled (char16_t, char32_t, wchar_t), refused, and a bit-field promoting by its width (feature bit-fields)
+  - updates of char16_t, char32_t, wchar_t and a bit-field at the promotion Clang selects
   - no obligation discharged by its own result, a later guard or the postcondition
   - the ring value under a discharged obligation is the exact signed result, negative operands included
   - a modular identity never proving a signed claim whose exact result is out of range
@@ -319,6 +323,7 @@ required_test_categories:
   - truncation toward zero and the remainder's sign, in every sign combination
   - conversions that do not fit a signed target, implicit and cast
   - signed conversions of a product bounded by a quotient, at the limit and one beyond
+  - quotient bounds transferred to a verified call and a subsequent increment of its output
   - mixed signedness through the usual arithmetic conversions
   - arithmetic proven by a guard, a precondition, a refinement, an invariant, a callee
   - either arm of `?:` and the right of `&&` and `||`, each owing only on its route

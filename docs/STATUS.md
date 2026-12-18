@@ -3314,7 +3314,7 @@ The exact formal memory calculus is not yet frozen.
 | Capability                       | Status        |
 | -------------------------------- | ------------- |
 | Mathematical integer distinction | `SPECIFIED`   |
-| Fixed-width integer semantics    | `PARTIAL`     |
+| Fixed-width integer semantics    | `IMPLEMENTED` |
 | Unsigned `+` `-` `*` (modular)   | `IMPLEMENTED` |
 | Order reasoning (linear)         | `IMPLEMENTED` |
 | Signed `+` `-` `*` and unary `-` | `IMPLEMENTED` |
@@ -3330,11 +3330,11 @@ The exact formal memory calculus is not yet frozen.
 | Overflow diagnostics             | `PROTOTYPE`   |
 | Floating point (binary32/64)     | `PARTIAL`     |
 
-Fixed-width semantics are `PARTIAL`: `+`, `-`, `*` and unary `-` in an
-unsigned or a signed common type (the one the integral promotions and the usual
-arithmetic conversions select), `/` and `%`, integral conversions and all six
-comparisons are modeled exactly at every width from 1 to 64 bits, each operation C++
-defines only under a condition owing it where it is evaluated (RFC 0019).
+Fixed-width integer semantics are `IMPLEMENTED` for the modeled widths
+from 1 to 64 bits. Arithmetic, shifts, bitwise operations, conversions
+and comparisons use the promoted types Clang selects. An operation that
+C++ defines only under a condition owes that condition on each path where
+it is evaluated (RFC 0019, ARITH-001 to ARITH-017).
 
 Unsigned addition, subtraction and multiplication use the ring modulo
 `2^width` of the promoted common type (ARITH-003, EQ-002, EQ-009). Proofs
@@ -3413,11 +3413,20 @@ computes where C++ does (ARITH-013): at the type the operands convert to, a righ
 operand wider than the target among them, or at the target's promoted type for a shift,
 `++` and `--`, at the width of `int` the Clang driver reports. The result is converted
 back, each operation and the conversion owing its condition, through a pointer or an
-element as through a name (`PROTOTYPE`; `e2e_bit_operations`, `e2e_bool_integers`,
+element as through a name (`e2e_bit_operations`, `e2e_bool_integers`,
 `e2e_compound_integer_types`, `e2e_pointer_updates`, `negative_compound_integer_types`,
 `negative_pointer_updates`, `negative_bit_operations_adversarial`). The kernel
 checks `|=`, `&=` and `^=` on two unconstrained `bool` values by cases on
 their promoted values (`e2e_bit_bounds`, `negative_bit_bounds`).
+
+A caller can reserve room for an increment after a verified multiplication
+through a reference. For example, `count <= 32766u / stride` with positive
+`stride` suffices for a callee requiring `count <= 32767u / stride`. The
+caller then uses the product in the proven postcondition to justify the
+next conversion to `short`. Tests reject the reversed comparison and the
+increment when the first update can already reach 32767
+(`e2e_compound_integer_types`, `negative_compound_integer_types`).
+
 A bit-field promotes by its width as Clang records
 (`negative_signed_arithmetic`). An integer cast to an enumeration whose
 underlying type is fixed, scoped or written `: T`, is the integral conversion to
@@ -4118,7 +4127,7 @@ status).
 | `proof auto`                     | `SPECIFIED`   |
 | Simplification                   | `SPECIFIED`   |
 | Rewriting                        | `PROTOTYPE`   |
-| Arithmetic automation            | `PROTOTYPE`   |
+| Arithmetic automation            | `IMPLEMENTED` |
 | Contradiction solving            | `PROTOTYPE`   |
 | Induction tactic                 | `SPECIFIED`   |
 | cvc5 integration                 | `NOT STARTED` |
@@ -4129,11 +4138,16 @@ status).
 
 Automation must not weaken the meaning of `PROVEN`.
 
-Rewriting, arithmetic and contradiction solving are automatic evidence for
-contracts and for Laws without a written proof; there is no proof statement that
-invokes them yet. Proof certificates exist for linear arithmetic only: automation
-finds them by Fourier-Motzkin elimination, and the kernel checks them against a
-system it states itself. No external solver is involved or trusted.
+Arithmetic automation proposes evidence for contracts and Laws. Linear
+steps use Fourier-Motzkin certificates checked against constraints the
+kernel states. Products, quotients, modular equalities, shifts and bitwise
+bounds combine those steps with ordinary kernel proofs. For example, the
+search compares two unsigned quotients with the same positive divisor
+when their dividends are positive constants at most half the unsigned
+maximum. It splits the divisor into intervals and uses quotient
+reconstruction and product order to exclude the reversed strict inequality.
+The search is bounded. An exhausted budget leaves the obligation unresolved
+unless another checked proof succeeds. No external solver is trusted.
 
 The elimination substitutes each equality a system states for one of its
 unknowns before it combines every row that bounds an unknown from above with
