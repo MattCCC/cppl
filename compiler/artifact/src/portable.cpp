@@ -114,19 +114,29 @@ std::optional<Reached> reach(const kernel::Context& context, const kernel::Propo
 }
 
 std::string question_of(const Reached& reached, const kernel::Proposition& goal) {
-    return detail::portable_document(reached.order(), reached.numbers(), {{}, {}, {}, {}, {}, goal, {}, nullptr});
+    detail::Writer writer;
+    return detail::portable_document(writer, reached.order(), reached.numbers(),
+                                     {{}, {}, {}, {}, {}, goal, {}, nullptr});
 }
 
-std::optional<std::string> portable_text(const kernel::Context& context, const detail::ObligationView& entry) {
+std::optional<std::string> portable_text(const kernel::Context& context, const detail::ObligationView& entry,
+                                         std::size_t limit) {
     const auto reached = reach(context, entry.goal, entry.premises, entry.proof);
     if (!reached) {
         return std::nullopt;
     }
-    return detail::portable_document(reached->order(), reached->numbers(), entry);
+    detail::Writer writer;
+    writer.limit = std::min(limit, kMaxEvidenceBytes);
+    auto text = detail::portable_document(writer, reached->order(), reached->numbers(), entry);
+    if (writer.overflow) {
+        return std::nullopt;
+    }
+    return text;
 }
 
-std::optional<std::string> checked_text(const kernel::Context& context, const detail::ObligationView& entry) {
-    auto text = portable_text(context, entry);
+std::optional<std::string> checked_text(const kernel::Context& context, const detail::ObligationView& entry,
+                                        std::size_t limit = kMaxEvidenceBytes) {
+    auto text = portable_text(context, entry, limit);
     // A text past a bound of the format could only ever be refused.
     if (!text || !read_evidence(*text).has_value()) {
         return std::nullopt;
@@ -253,7 +263,14 @@ std::optional<std::string> write_portable(const kernel::Context& context, const 
 std::optional<std::string> write_portable_answer(const kernel::Context& context, const kernel::Proposition& goal,
                                                  std::string_view id, std::string_view origin,
                                                  std::string_view strategy, const kernel::ProofTerm& proof) {
-    return checked_text(context, {id, origin, {}, {}, strategy, goal, {}, &proof});
+    return write_portable_answer(context, goal, id, origin, strategy, proof, kMaxEvidenceBytes);
+}
+
+std::optional<std::string> write_portable_answer(const kernel::Context& context, const kernel::Proposition& goal,
+                                                 std::string_view id, std::string_view origin,
+                                                 std::string_view strategy, const kernel::ProofTerm& proof,
+                                                 std::size_t limit) {
+    return checked_text(context, {id, origin, {}, {}, strategy, goal, {}, &proof}, limit);
 }
 
 std::expected<PortableEvidence, std::string> read_portable(std::string_view text, const kernel::Context& context,
@@ -320,14 +337,16 @@ std::expected<PortableEvidence, std::string> read_portable(std::string_view text
     // written for this goal, under these definitions, for this kernel and core.
     // The bounded reader already accepted text. Equality below also
     // establishes that the reconstructed bytes pass those same bounds.
-    const std::optional<std::string> expected = portable_text(context, {evidence.id,
-                                                                        evidence.origin,
-                                                                        evidence.subject,
-                                                                        {},
-                                                                        evidence.strategy,
-                                                                        goal,
-                                                                        evidence.premises,
-                                                                        &evidence.proof});
+    const std::optional<std::string> expected = portable_text(context,
+                                                              {evidence.id,
+                                                               evidence.origin,
+                                                               evidence.subject,
+                                                               {},
+                                                               evidence.strategy,
+                                                               goal,
+                                                               evidence.premises,
+                                                               &evidence.proof},
+                                                              text.size());
     if (!expected.has_value() || *expected != text) {
         return std::unexpected(std::string(differs));
     }

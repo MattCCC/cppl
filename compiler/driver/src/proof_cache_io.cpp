@@ -402,20 +402,14 @@ bool CommandCache::store(const artifact::SearchEntry& entry) {
         if (directory_limit_ == 0) {
             return write_entry(path, entry.text);
         }
-        if (entry.text.size() > directory_limit_) {
-            return false;
-        }
         if (!budget_) {
             budget_.emplace(directory_, directory_limit_);
         }
         return budget_->publish(path, entry.text);
     }
-    // Bound serialized bytes and separately bound index overhead. Evict
-    // oldest insertions first. An oversized answer leaves the store intact.
+    // The writer already bounded this entry by limit_. Bound all retained
+    // bytes and separately bound index overhead. Evict oldest insertions first.
     constexpr std::size_t max_entries = 4096;
-    if (entry.text.size() > limit_) {
-        return false;
-    }
     if (const auto previous = entries_.find(key); previous != entries_.end()) {
         used_ -= previous->second.size();
         entries_.erase(previous);
@@ -439,7 +433,13 @@ void CommandCache::remember(const kernel::Context& context, const kernel::Propos
         ++counts_.unrecorded;
         return;
     }
-    const auto entry = artifact::make_search_entry(identity_, context, goal, evidence.proof, evidence.strategy);
+    // Skip the rest of the serialization and the round trip through the
+    // reader if even an empty store could not fit this answer.
+    std::size_t bytes = limit_ == 0 ? artifact::kMaxEvidenceBytes : limit_;
+    if (directory_limit_ != 0 && directory_limit_ < bytes) {
+        bytes = static_cast<std::size_t>(directory_limit_);
+    }
+    const auto entry = artifact::make_search_entry(identity_, context, goal, evidence.proof, evidence.strategy, bytes);
     if (!entry || !store(*entry)) {
         ++counts_.unrecorded;
         return;

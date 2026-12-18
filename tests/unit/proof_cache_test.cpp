@@ -349,6 +349,18 @@ CPPL_TEST(an_entry_reads_back_as_the_answer_written) {
     const std::string text = entry(made, evidence);
     const auto keyed = artifact::make_search_entry(identity(), made, goal(), evidence.proof, evidence.strategy);
     CPPL_CHECK(keyed && keyed->text == text && keyed->key.to_hex() == key(made));
+    const auto bounded = [&](std::size_t bytes) {
+        return artifact::make_search_entry(identity(), made, goal(), evidence.proof, evidence.strategy, bytes);
+    };
+    // Include the final newline and test every earlier token boundary.
+    for (std::size_t bytes = 0; bytes < text.size(); ++bytes) {
+        CPPL_CHECK(!bounded(bytes).has_value());
+    }
+    const auto exact = bounded(text.size());
+    CPPL_CHECK(exact && exact->text == text && exact->key.to_hex() == key(made));
+    CPPL_CHECK(
+        !artifact::make_search_entry(identity(), made, goal(), evidence.proof, std::string(4096, 'a'), text.size())
+             .has_value());
     const auto read = artifact::read_search_entry(text, identity(), made, goal());
     CPPL_CHECK(read.has_value());
     CPPL_CHECK(read.has_value() && read->proof == evidence.proof);

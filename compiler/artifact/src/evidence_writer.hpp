@@ -8,7 +8,9 @@
 #include "cppl/kernel/types.hpp"
 #include "evidence_names.hpp"
 
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <set>
 #include <string>
@@ -29,6 +31,10 @@ using Numbers = std::map<std::uint32_t, std::uint32_t>;
 class Writer {
   public:
     std::string text;
+    // A caller recording a bounded entry must reject the entire document
+    // on overflow. Other writers retain their original unbounded output.
+    std::size_t limit = std::numeric_limits<std::size_t>::max();
+    bool overflow = false;
     // When set, suppress text generation and collect the callee of every call written, each once in the
     // order first called, so the definitions a form depends on are found by the
     // same walk that writes every former.
@@ -56,22 +62,22 @@ class Writer {
             return;
         }
         separate();
-        text += '(';
-        text += tag;
+        emit('(');
+        emit(tag);
     }
 
     void close() {
         if (callees != nullptr) {
             return;
         }
-        text += ')';
+        emit(')');
     }
 
     void line() {
         if (callees != nullptr) {
             return;
         }
-        text += '\n';
+        emit('\n');
         line_start_ = true;
     }
 
@@ -80,17 +86,17 @@ class Writer {
             return;
         }
         separate();
-        text += name;
+        emit(name);
     }
 
     void number(kernel::Wide value) {
-        if (callees != nullptr) {
+        if (callees != nullptr || overflow) {
             return;
         }
         separate();
         auto magnitude = static_cast<kernel::WideUnsigned>(value);
         if (value < 0) {
-            text += '-';
+            emit('-');
             magnitude = ~magnitude + 1;
         }
         std::string digits;
@@ -98,7 +104,9 @@ class Writer {
             digits += static_cast<char>('0' + static_cast<int>(magnitude % 10));
             magnitude /= 10;
         } while (magnitude != 0);
-        text.append(digits.rbegin(), digits.rend());
+        if (fits(digits.size())) {
+            text.append(digits.rbegin(), digits.rend());
+        }
     }
 
     void string(std::string_view value) {
@@ -106,11 +114,14 @@ class Writer {
             return;
         }
         number(static_cast<kernel::Wide>(value.size()));
-        text += ':';
-        text += value;
+        emit(':');
+        emit(value);
     }
 
     void type(const kernel::Type& type) {
+        if (overflow) {
+            return;
+        }
         std::visit(Overloaded{
                        [&](const kernel::IntType& integer) {
                            open("int");
@@ -143,6 +154,9 @@ class Writer {
     }
 
     void term(const kernel::Term& term) {
+        if (overflow) {
+            return;
+        }
         std::visit(Overloaded{
                        [&](const kernel::Var& variable) {
                            open("var");
@@ -202,6 +216,9 @@ class Writer {
     }
 
     void proposition(const kernel::Proposition& proposition) {
+        if (overflow) {
+            return;
+        }
         std::visit(Overloaded{
                        [&](const kernel::Eq& equality) {
                            open("eq");
@@ -249,6 +266,9 @@ class Writer {
     }
 
     void certificate(const kernel::ArithmeticCertificate& certificate) {
+        if (overflow) {
+            return;
+        }
         std::visit(Overloaded{
                        [&](const kernel::FarkasSum& sum) {
                            open("farkas");
@@ -279,6 +299,9 @@ class Writer {
     }
 
     void proof(const kernel::ProofTerm& proof) {
+        if (overflow) {
+            return;
+        }
         std::visit(Overloaded{
                        [&](const kernel::Reflexivity&) {
                            open("refl");
@@ -340,6 +363,9 @@ class Writer {
                            open("linear");
                            certificate(arithmetic.certificate);
                            for (const kernel::ArithmeticFact& fact : arithmetic.facts) {
+                               if (overflow) {
+                                   return;
+                               }
                                open("fact");
                                proposition(fact.proposition);
                                this->proof(*fact.evidence);
@@ -428,9 +454,26 @@ class Writer {
     // The callees already in `callees`.
     std::set<std::uint32_t> met_;
 
+    bool fits(std::size_t bytes) {
+        overflow = overflow || bytes > limit - text.size();
+        return !overflow;
+    }
+
+    void emit(char byte) {
+        if (fits(1)) {
+            text += byte;
+        }
+    }
+
+    void emit(std::string_view bytes) {
+        if (fits(bytes.size())) {
+            text += bytes;
+        }
+    }
+
     void separate() {
         if (!line_start_) {
-            text += ' ';
+            emit(' ');
         }
         line_start_ = false;
     }
@@ -471,7 +514,7 @@ struct ObligationView {
 
 // The same canonical writer can borrow an ordered closure and its goal.
 // No proof tree or definition body is copied just to serialize a question.
-[[nodiscard]] std::string portable_document(const std::vector<const kernel::Definition*>& definitions,
+[[nodiscard]] std::string portable_document(Writer& writer, const std::vector<const kernel::Definition*>& definitions,
                                             const Numbers& numbers, const ObligationView& obligation);
 
 } // namespace cppl::artifact::detail

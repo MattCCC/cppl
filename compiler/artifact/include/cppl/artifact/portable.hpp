@@ -5,6 +5,7 @@
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -81,6 +82,10 @@ struct SearchQuestion {
                                                                const kernel::Proposition& goal, std::string_view id,
                                                                std::string_view origin, std::string_view strategy,
                                                                const kernel::ProofTerm& proof);
+[[nodiscard]] std::optional<std::string> write_portable_answer(const kernel::Context& context,
+                                                               const kernel::Proposition& goal, std::string_view id,
+                                                               std::string_view origin, std::string_view strategy,
+                                                               const kernel::ProofTerm& proof, std::size_t limit);
 
 // The evidence `text` holds for `goal` under `context`, its premises and proof
 // in the numbers `context` gives their definitions, or why it is not evidence

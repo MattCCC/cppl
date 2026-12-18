@@ -3294,6 +3294,13 @@ the requested byte count and the index by 4096 entries. An insertion
 evicts the oldest entries first. An oversized entry leaves the others in
 place. The store keeps neither context references nor kernel acceptances.
 
+For either store, the canonical writer stops emitting bytes when an
+answer exceeds the smaller of the entry format bound and the entire
+store budget. This avoids reading an oversized proof back into another
+tree. Only complete entries pass through the usual reader before storage.
+The portable reader also bounds reconstruction by the exact input length
+and refuses overflow before comparing bytes.
+
 With a directory, `--cppl-proof-cache-limit=<bytes>` bounds the sum of
 published regular `.evidence` file lengths. The first attempted write
 that fits alone takes a directory marker and scans metadata once. The

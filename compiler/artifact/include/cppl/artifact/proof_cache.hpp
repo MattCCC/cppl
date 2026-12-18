@@ -5,6 +5,7 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/source/digest.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -72,6 +73,14 @@ struct SearchEntry {
                                                            const kernel::Context& context,
                                                            const kernel::Proposition& goal,
                                                            const kernel::ProofTerm& proof, std::string_view strategy);
+
+// Stop serialization as soon as the entry cannot fit the store. A partial
+// document never reaches the reader or the cache.
+[[nodiscard]] std::optional<SearchEntry> make_search_entry(const SearchIdentity& identity,
+                                                           const kernel::Context& context,
+                                                           const kernel::Proposition& goal,
+                                                           const kernel::ProofTerm& proof, std::string_view strategy,
+                                                           std::size_t limit);
 
 // The definitions of `context` that `goal`, and `proof` when given, depend on:
 // each one either calls, and each one those call in turn, each after those it
