@@ -11,7 +11,6 @@
 #include <cstddef>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -750,7 +749,7 @@ bool try_proof(const TokenStream& stream, std::size_t index, diagnostics::Engine
     proof.body = tokens_span(tokens[body_open], tokens[body_close]);
     proof.end_line = tokens[body_close].line;
 
-    bool malformed = stream.spelling(proof.proposition).find_first_not_of(" \t\r\n") == std::string_view::npos;
+    bool malformed = proves_close == proves + 2;
     if (malformed) {
         report(engine, stream, tokens[proves], diagnostics::Category::CpplSyntax, "'proves' requires a proposition");
     }
