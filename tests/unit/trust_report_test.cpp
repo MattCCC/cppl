@@ -8,6 +8,7 @@
 // printable ASCII, which with the parse makes it RFC 8259 JSON.
 
 #include "cppl/artifact/interface.hpp"
+#include "cppl/clang/runtime_domain.hpp"
 #include "cppl/driver/scratch.hpp"
 #include "cppl/driver/trust_report.hpp"
 #include "cppl/json/json.hpp"
@@ -187,6 +188,28 @@ CPPL_TEST(an_empty_summary_is_a_complete_document) {
     for (const auto& [key, value] : member(report, "counts").as_object()) {
         CPPL_CHECK(value.as_number() == 0.0);
     }
+}
+
+// SPEC: FFI-001, FFI-002. An incomplete AST traversal and an empty
+// completed traversal carry different information even without any site.
+CPPL_TEST(a_partial_boundary_scan_keeps_its_observations_and_scope) {
+    d::TrustSummary summary;
+    summary.boundary_scans.push_back({"unavailable.cpp", false, {}});
+    summary.boundary_scans.push_back({"empty.cpp", true, {}});
+    summary.boundary_scans.push_back(
+        {"partial.cpp", false, {{cppl::clangbridge::BoundaryKind::ExternalCall, at(7), "read\nvalue", "usr"}}});
+    const auto report = document(summary);
+    const auto& scans = array(report, "boundary_scans");
+    CPPL_CHECK_EQ(scans.size(), std::size_t{3});
+    CPPL_CHECK(!member(scans.at(0), "complete").as_boolean());
+    CPPL_CHECK(member(scans.at(1), "complete").as_boolean());
+    CPPL_CHECK(!member(scans.at(2), "complete").as_boolean());
+    CPPL_CHECK(member(scans.at(2), "scope").as_string() == "non_system_runtime_syntax");
+    const auto& site = array(scans.at(2), "sites").at(0);
+    CPPL_CHECK(member(site, "status").as_string() == "UNVERIFIED");
+    CPPL_CHECK(member(site, "name").as_string() == "read%0Avalue");
+    CPPL_CHECK(member(site, "symbol").as_string() == "usr");
+    CPPL_CHECK(array(report, "claims").empty());
 }
 
 // TRUST.md Annex C.5 -- whether a PROVEN claim's trusted closure is empty is
