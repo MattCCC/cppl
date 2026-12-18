@@ -405,7 +405,10 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
     const std::vector<obligations::ObligationResult> results =
         automation::verify(program, engine, nullptr, &accepted, request.search_cache);
     if (!engine.has_errors()) {
-        auto recorded = record_evidence(program, results, accepted);
+        // Only law export and the refinement snapshot need the original
+        // vector after the compile gate. Transfer the trees in other builds.
+        auto recorded = record_evidence(
+            program, results, request.emit.laws || capture_refinement ? accepted : std::exchange(accepted, {}));
         if (!recorded) {
             report(engine, diagnostics::Category::Internal, "compile proof gate refused: " + recorded.error());
         } else if (auto replayed = recheck_recorded_evidence(*recorded); !replayed) {
