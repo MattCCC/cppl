@@ -257,6 +257,11 @@ From CppL Require AuditBufferCheck.
 From CppL Require AuditBufferPop.
 From CppL Require AuditBufferScope.
 From CppL Require AuditBufferBinder.
+From CppL Require AuditBufferLayers.
+From CppL Require AuditBufferNested.
+From CppL Require AuditBufferValidation.
+From CppL Require AuditBufferPublication.
+From CppL Require AuditBufferPasses.
 From CppL Require AuditContainers.
 From CppL Require AuditContexts.
 From CppL Require AuditExecution.
