@@ -4397,7 +4397,8 @@ indented line, ordinary C++ layout is delegated to `clang-format`, and a
 to `publishDiagnostics`. `codeActionProvider` serves the same engine's syntax
 migrations as quick fixes where their edits land, and canonical formatting as
 `source.fixAll.cppl`, computed only when asked for rather than as the cursor
-moves.
+moves. A split missing arms is offered them as a quick fix, from the coverage the
+compiler's case engine recorded for the current text.
 
 Every diagnostic carries a category, which the CLI prints in brackets and the
 editor shows as the diagnostic's code. Only Clang's own diagnostics are
