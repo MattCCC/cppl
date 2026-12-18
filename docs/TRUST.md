@@ -391,9 +391,10 @@ The checker proofs still establish the stronger store check. The lemmas
 `entry_argument_order` proves that every permutation of the argument
 expressions in the two calls guarding publication gives the same
 interpreter outcome. `read_call_order` covers direct calls with the
-supported reads. `single_call_returns` covers normal returns at a further
-set of calls with one potentially effectful argument. It does not equate
-exceptions with failed lookups. For calls using the fact tables' `var`
+supported reads. `isolated_call_order` covers normal returns at a further
+set of calls with one potentially effectful argument. A failed lookup
+can be preempted by an exception. Reference fields are excluded from
+the fixed operands. For calls using the fact tables' `var`
 helpers, `fact_argument_order` identifies the results of argument
 evaluation in every successful order. The proof allows storage failure
 at different requests. The [call inventory](KERNEL.md#source-bound-native-kernel-verification)
@@ -528,6 +529,11 @@ through normal pops and `clear`. These stores have designated cells for
 the arguments and two distinct stack objects. The proof does not identify
 them with every possible caller layout. A replay may encounter allocation
 failure even when the original interpreter call published a result.
+`published_history` extends the allocator schedule at the start of the
+evidence pass. It preserves all earlier entries and reproduces both
+sequences of pushes, including a throwing second pass. The validator
+between them ran on the earlier schedule. A proof that extending the
+schedule preserves its execution is still needed.
 The remaining recursive calls use vector primitives. Open work includes
 accounting for their capacity changes, other external arguments and moves,
 all live spans and one allocation history across the passes, tables and

@@ -1703,10 +1703,15 @@ initializers. It excludes member dispatch, default arguments and
 constructor initializer lists. `split_body` in `NativeKernelSparseCalls.v`
 partitions the occurrences without dropping or duplicating one.
 `read_call_order` gives equality of outcomes for the first group.
-`single_call_returns` gives equivalence of normal returns for the
-second group, where at most one argument can have an effect. If a
-name cannot be resolved, an exception can precede that failure in
-one order. Neither order can return normally in that case.
+`isolated_call_order` in `NativeKernelFieldOrder.v` extends the
+`single_call_returns` result to direct fields, including implicit
+member access. It excludes reference fields from the fixed operands
+because reading their targets can depend on the store. At most one
+argument can have an effect. All orders have the same normal returns.
+`sparse_failures` also proves equality of outcomes unless a fixed
+argument is invalid. In that case the result is either `Undefined` or
+an interruption by the one other computation. `preempted_lookup`
+shows how an allocation failure can precede an invalid name lookup.
 
 `NativeKernelVariableOrder.v` uses the proofs of the two `var` functions
 from the arithmetic fact tables. A call on a literal index produces the
@@ -1809,10 +1814,17 @@ then starts with capacity equal to the number of binders traversed.
 It reads the original goal and proof and restores the caller's context
 after a normal return, including a rejection.
 
-Each pass derives its own schedule for the prefix. The validation and
-checking calls below that prefix still use vector primitives. Capacity
-in the replay measures growth by the explicit pushes and excludes any
-additional array growth inside those calls.
+`published_history` in `NativeKernelFrameBufferJoined.v` joins the
+two sequences of pushes. At the counter returned by `clear` it extends
+the schedule with the evidence pass, preserving every earlier entry.
+The extended schedule replays the validation pushes to the same store
+and counter. `retained_slots` proves that every push in the second
+sequence has room, including a push whose element copy throws.
+The intervening validator runs on the initial schedule. Reproducing
+its entire execution on the extended schedule remains open. Both inner
+calls still use vector primitives. Capacity in the replay measures
+growth by the explicit pushes and excludes any additional array growth
+inside those calls.
 
 The heap interpreter runs range loops over element places. A loop reference
 denotes that element, while a value binding owns its local copy. When a table
