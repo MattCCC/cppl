@@ -30,6 +30,7 @@ using detail::elaborator::ExpressionElaborator;
 using detail::elaborator::match_arm;
 using detail::elaborator::MatchedArm;
 using detail::elaborator::product_arm;
+using detail::elaborator::record_coverage;
 using detail::elaborator::record_states;
 using detail::elaborator::report;
 
@@ -198,6 +199,32 @@ void record_states(const frontend::ProofStatement& statement, const vir::Type& s
     recorded->push_back(std::move(record));
 }
 
+// Like the states, coverage is only recorded: an editor reads it to offer the
+// arms a statement still lacks, and nothing reads it back into elaboration. A
+// record whose states do not line up with the coverage is left unknown rather
+// than guessed at.
+void record_coverage(const frontend::ProofStatement& statement, const Coverage& coverage,
+                     std::vector<SubjectStates>* recorded) {
+    if (recorded == nullptr) {
+        return;
+    }
+    const auto record = std::ranges::find_if(
+        *recorded, [&](const SubjectStates& entry) { return entry.location == statement.location; });
+    if (record == recorded->end()) {
+        return;
+    }
+    const auto named = static_cast<std::size_t>(
+        std::ranges::count_if(record->states, [](const SubjectStates::State& state) { return !state.residual; }));
+    if (named != coverage.named.size()) {
+        return;
+    }
+    std::size_t index = 0;
+    for (SubjectStates::State& state : record->states) {
+        state.covered = state.residual ? coverage.residual : coverage.named[index++];
+    }
+    record->coverage_known = true;
+}
+
 } // namespace detail::elaborator
 
 std::optional<vir::Expr> ExpressionElaborator::convert_split(const clangbridge::CaseSplit& split,
@@ -287,6 +314,7 @@ std::optional<vir::Expr> ExpressionElaborator::convert_split(const clangbridge::
                 }
             }
         }
+        record_coverage(*statement, coverage, states_);
         if (!exhaustive(sum, coverage, subject->type, statement->location, *engine_)) {
             return refused();
         }
