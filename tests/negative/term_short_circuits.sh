@@ -39,6 +39,25 @@ refuse() {
     done
 }
 
+# SPEC: EXPR-020, ARITH-010. Both operands must be defined even when
+# the first value goes unused. The second case loses the result of the
+# division on the outer comma, and the third uses it on the right.
+refuse discarded_quotient <<'CPP'
+verified unsigned identity(unsigned x) ensures ((1u / x, result) == x) { return x; }
+CPP
+
+refuse nested_discard <<'CPP'
+verified unsigned identity(unsigned x) ensures (((0u, 1u / x), result == x)) { return x; }
+CPP
+
+refuse right_quotient <<'CPP'
+verified unsigned identity(unsigned x) ensures ((x, 1u / x) == (x, 1u / x)) { return x; }
+CPP
+
+refuse discarded_signed_sum <<'CPP'
+verified int identity(int x) ensures ((x + 1, result == x)) { return x; }
+CPP
+
 # Each second operand compares a value with itself, so whatever value the core
 # gives an operation that overflows or divides by zero, only its definedness
 # makes the contract false.

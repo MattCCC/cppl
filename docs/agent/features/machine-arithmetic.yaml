@@ -76,6 +76,7 @@ rules:
   - EXPR-007
   - EXPR-008
   - EXPR-009
+  - EXPR-020
   - ADMISSIBLE-005
   - BOUNDARYEX-001
   - EDGECASE-029
@@ -149,6 +150,7 @@ interactions:
 tests:
   positive:
     - tests/fixtures/signed_arithmetic.cpp
+    - tests/fixtures/specification_comma.cpp
     - tests/fixtures/verified_arithmetic.cpp
     - tests/fixtures/nonlinear_arithmetic.cpp
     - tests/fixtures/bool_call_conditions.cpp
@@ -159,6 +161,8 @@ tests:
     - tests/fixtures/integer_divisibility.cpp
   negative:
     - tests/negative/signed_arithmetic.sh
+    - tests/negative/term_short_circuits.sh
+    - tests/fixtures/negative/twins/specification_comma.cpp
     - tests/negative/nonlinear_arithmetic.sh
     - tests/fixtures/negative/nonlinear_false_bound.cpp
     - tests/fixtures/negative/nonlinear_overflowing_product.cpp
@@ -242,6 +246,7 @@ tests:
     - tests/e2e/arithmetic_properties.sh
   end_to_end:
     - tests/e2e/signed_arithmetic.sh
+    - tests/e2e/term_short_circuits.sh
     - tests/e2e/verified_arithmetic.sh
     - tests/e2e/nonlinear_arithmetic.sh
     - tests/e2e/bool_call_conditions.sh
