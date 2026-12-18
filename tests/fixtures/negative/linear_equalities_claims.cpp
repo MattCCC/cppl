@@ -57,6 +57,20 @@ verified unsigned no_borrow_guard(unsigned x, unsigned y)
     return x - y;
 }
 
+// SPEC: EQ-009, ARITH-003. The high bit is lost for the even factor.
+verified unsigned upper_edge_included(unsigned x, unsigned y, unsigned end)
+    expects (x <= 2147483648u && y <= 2147483647u && 2000006u * x == 2000006u * y && y < end)
+    ensures (result <= end)
+{
+    return x + 1u;
+}
+
+verified bool promoted_as_byte(signed char x, unsigned char y)
+    ensures (result == (static_cast<unsigned char>(x) < y))
+{
+    return x < y;
+}
+
 int main() {
     return 0;
 }
