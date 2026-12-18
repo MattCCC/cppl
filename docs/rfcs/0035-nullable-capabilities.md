@@ -35,8 +35,8 @@ not null (VERIFIED-037), so the body's
 - A postcondition reading what was written through `p`, which a postcondition
   holding no capability cannot read (VERIFIED-038).
 - `if (p)`, the conversion of a pointer to `bool`, which stays refused.
-- A null pointer constant passed as an argument, which the bridge does not
-  model and still refuses where it is passed.
+- General pointer conversions. The implementation also handles a literal
+  `nullptr` argument under VERIFIED-046 (see `STATUS.md`).
 
 ## Semantics
 

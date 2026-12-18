@@ -70,6 +70,24 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
         }
         const std::string kind = vir::describe(required.kind);
         const vir::Expr& actual = call.arguments[position];
+        // SPEC: VERIFIED-046. A literal pointer argument carries no grant.
+        // For a guarded one-object requirement prove the guard inactive
+        // using the projection of this very argument. Other requirements
+        // of the same call still stand, including strict ones on this slot.
+        if (required.nullable && required.extent.empty() &&
+            actual.type.representation.kind == source::RepresentationKind::Pointer &&
+            std::holds_alternative<vir::Aggregate>(actual.node)) {
+            const auto domain = core_type(actual.type);
+            if (!domain || !domain->is_value() || *domain != callee.parameters[position])
+                return fail("the null argument has no matching pointer domain", location);
+            const auto& fields = std::get<kernel::ValueType>(domain->node).projections;
+            if (fields.size() != 1 || fields.front() != kernel::Type{kernel::kBoolean})
+                return fail("the null argument lacks a Boolean nullness projection", location);
+            emit(scope, Origin::CallPrecondition, function_.qualified_name + " -> " + call.callee_name,
+                 site.provenance.range,
+                 kernel::predicate(kernel::Term::project(*domain, 0, arguments[position]), true));
+            continue;
+        }
         const auto* passed = std::get_if<vir::ParameterRef>(&actual.node);
         // Storage the caller hands on without holding a stated capability
         // for it: a span of a container it tracks, a live span local, or a

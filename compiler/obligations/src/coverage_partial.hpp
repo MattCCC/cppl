@@ -319,6 +319,21 @@ class Auditor {
             if (required.place.root.kind != vir::PlaceRoot::Kind::Parameter || position >= args.size())
                 return false;
             const auto& actual = call.arguments[position];
+            // VERIFIED-046. Reconstruct the claim on this argument and
+            // independently check the literal's sole observation.
+            if (const auto* literal = std::get_if<vir::Aggregate>(&actual.node);
+                literal && actual.type.representation.kind == source::RepresentationKind::Pointer) {
+                if (!required.nullable || !required.extent.empty() || literal->operands.size() != 1 ||
+                    !literal->operands.front().type.is_boolean() || position >= contract.parameters.size())
+                    return false;
+                const auto* bit = std::get_if<vir::IntLiteral>(&literal->operands.front().node);
+                if (!bit || bit->value != 1 ||
+                    !claim(state, Origin::CallPrecondition, site.provenance.range,
+                           kernel::predicate(kernel::Term::project(contract.parameters[position], 0, args[position]),
+                                             true)))
+                    return false;
+                continue;
+            }
             const auto* passed = std::get_if<vir::ParameterRef>(&actual.node);
             bool certified = false;
             std::optional<kernel::Term> extent;

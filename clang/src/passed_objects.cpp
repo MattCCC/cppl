@@ -57,7 +57,23 @@ bool destroyed_as_passed(CXCursor parameter) {
 std::optional<Expr> passed_object(CXCursor callee, unsigned index, CXCursor argument, const Signature& signature,
                                   const Locals& locals) {
     const std::vector<CXCursor> parameters = parameters_of(callee);
-    if (signature.clause || index >= parameters.size() || !destroyed_as_passed(parameters[index])) {
+    if (signature.clause || index >= parameters.size()) {
+        return std::nullopt;
+    }
+    // SPEC: VERIFIED-046. Only the literal reaching a by-value pointer
+    // parameter through Clang's null pointer conversion has this value.
+    // Bind the existing pointer observation (is_null) under a fresh value
+    // exactly as for any other value assembled from projections.
+    const CXType parameter = clang_getCursorType(parameters[index]);
+    if (clang_getCanonicalType(parameter).kind == CXType_Pointer &&
+        clang_getCursorKind(strip_parens(argument)) == CXCursor_CXXNullPtrLiteralExpr) {
+        Expr value;
+        value.type = convert_type(parameter);
+        value.location = bridge::presumed_location(clang_getCursorLocation(argument));
+        value.node = Aggregate{{boolean_literal(true, argument)}};
+        return value;
+    }
+    if (!destroyed_as_passed(parameters[index])) {
         return std::nullopt;
     }
     // Only a verified function's body shows what the destructor is handed.

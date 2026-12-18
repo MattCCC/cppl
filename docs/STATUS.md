@@ -3089,7 +3089,7 @@ A theorem about C++ execution is not meaningful if undefined behavior or incorre
 | Division-by-zero reasoning            | `IMPLEMENTED` |
 | Shift validity                        | `IMPLEMENTED` |
 | Bounds checking                       | `IMPLEMENTED` |
-| Nullability reasoning                 | `PARTIAL`     |
+| Nullability reasoning                 | `IMPLEMENTED` |
 | Object lifetime model                 | `PARTIAL`     |
 | Reference validity                    | `PARTIAL`     |
 | Pointer arithmetic                    | `SPECIFIED`   |
@@ -3130,12 +3130,13 @@ the call at the value the callee's contract states (`VERIFIED-041`,
 `VERIFIED-033`; `TRUST.md` TCB-EFFECT-007; `e2e_out_parameters`,
 `negative_out_parameters`). A callee that reads the parameter first, assigns it
 on some paths or in an unsafe block, the local handed twice to one call, and a
-local whose address is taken are refused at the call. Nullability is the
-capabilities a precondition holds under a null test (RFC 0035, [Memory model
-status](#memory-model-status)). Unverified code is not
-analysed, the
-casts the lowering does not model are refused in verified bodies, and every
-other row stays `SPECIFIED`.
+local whose address is taken are refused at the call. Nullability reasoning
+covers the pointer's Boolean nullness observation, explicit comparisons
+to `nullptr`, guarded capabilities and literal null arguments in the
+verified subset (DEFINEDBEHAVIOR-008, RFC 0035, [Memory model
+status](#memory-model-status)). A comparison alone grants no access.
+Unverified code stays outside this analysis and an unmodeled cast is
+refused in a verified body.
 
 Unsupported behavior must eventually be:
 
@@ -3193,9 +3194,16 @@ the pointer to a callee stating it under the same test, and not to one owing it
 whatever the pointer is (`e2e_nullable_capabilities`,
 `negative_nullable_capabilities`). Refused by name: a write with no test, on
 the null route or after a test of another pointer, the sized form, a test of
-another pointer in the clause, and a trusted law admitting one. Not modeled: a
-postcondition reading through the pointer, `if (p)`, and passing `nullptr` from
-a verified body.
+another pointer in the clause, and a trusted law admitting one.
+
+For a literal `nullptr` passed by value, each guarded requirement generates
+a proof of the actual argument's nullness. The call's other preconditions
+still apply. `e2e_nullable_capabilities` checks the resulting eight call
+preconditions in `null_arguments.cpp`, the runtime calls and the erased
+program in three modes. `negative_verified_calls` rejects a null argument
+to a strict callee and an unmet requirement on another argument. Reading
+the pointee in a postcondition and converting a pointer implicitly in
+`if (p)` remain outside the modeled subset.
 
 The lifetime model is `PARTIAL`: the storage generations of the standard
 container subset (see [Standard library verification

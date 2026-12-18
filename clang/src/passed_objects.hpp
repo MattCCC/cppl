@@ -15,10 +15,9 @@ namespace cppl::clangbridge::detail {
 // whose destruction runs a destructor the program provides.
 [[nodiscard]] bool destroyed_as_passed(CXCursor parameter);
 
-// The value the argument at `index` of a call of `callee` initializes such a
-// parameter with, where it copies an object this body tracks, and why it is
-// not modeled where it is not. Nothing where the parameter is no such object
-// or the argument is no copy, which is then read as any argument is.
+// A nullptr literal converted to the pointer parameter's type, or a copy
+// of an object the body tracks whose destructor runs in the callee. Other
+// arguments follow normal expression lowering (VERIFIED-046, CLASS-020).
 [[nodiscard]] std::optional<Expr> passed_object(CXCursor callee, unsigned index, CXCursor argument,
                                                 const Signature& signature, const Locals& locals);
 
