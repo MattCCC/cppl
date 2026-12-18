@@ -82,6 +82,34 @@ CPPL_TEST(product_of_bounded_unsigned_values_is_bounded) {
     CPPL_CHECK(proven(over_two(kU32, both_within(kU32, 0, 99), le(kU32, mul(kU32, var(1), var(0)), lit(kU32, 9801)))));
 }
 
+// SPEC: ARITH-006, ARITH-007. The same coefficient may admit a zero
+// factor under the non-strict guard. Replaying a strict proof must fail.
+CPPL_TEST(quotient_guards_preserve_strict_and_weak_product_signs) {
+    const k::Context context;
+    for (const auto type : {kI8, kI32}) {
+        const auto zero = lit(type, 0);
+        for (const bool negative : {false, true}) {
+            const auto toward = [&](const k::Term& a, const k::Term& b) {
+                return negative ? le(type, b, a) : le(type, a, b);
+            };
+            const auto bound = lit(type, negative ? k::minimum_value(type) : k::maximum_value(type));
+            const auto q = k::Term::primitive(k::PrimOp::Quotient, type, {bound, var(0)});
+            const auto unit = lit(type, negative ? -1 : 1);
+            const auto claim = [&](const k::Term& edge, const k::Term& result) {
+                return over_two(type, {le(type, lit(type, 1), var(0)), toward(edge, var(1)), toward(var(1), q)},
+                                toward(result, mul(type, var(1), var(0))));
+            };
+            const auto strict = claim(unit, unit);
+            auto evidence = cppl::automation::propose(context, strict);
+            CPPL_CHECK(evidence.has_value());
+            CPPL_CHECK(k::check(context, strict, evidence->proof, k::CoreLimits{}).has_value());
+            CPPL_CHECK(!k::check(context, claim(zero, unit), evidence->proof, k::CoreLimits{}).has_value());
+            CPPL_CHECK(proven(claim(zero, zero)));
+            CPPL_CHECK(refused(claim(zero, unit)));
+        }
+    }
+}
+
 CPPL_TEST(bound_one_below_the_greatest_product_is_refused) {
     CPPL_CHECK(refused(over_two(kU32, both_within(kU32, 0, 99), le(kU32, mul(kU32, var(1), var(0)), lit(kU32, 9800)))));
 }

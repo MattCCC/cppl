@@ -51,6 +51,13 @@ defined() {
     echo "an operation in verified function '$1' is not shown to have defined behavior: $2"
 }
 
+# SPEC: ARITH-006, ARITH-007
+refuse arith_product_sign \
+    "arith_product_sign.cpp:9:12: error [kernel-rejection]: return path 'positive_product path 1' does not satisfy its contract" \
+    "arith_product_sign.cpp:9:12: note: counterexample: the goal is false when amount = 0, factor = 1" \
+    "arith_product_sign.cpp:16:12: error [kernel-rejection]: return path 'negative_product path 1' does not satisfy its contract" \
+    "arith_product_sign.cpp:16:12: note: counterexample: the goal is false when amount = 0, factor = 1"
+
 # SPEC: ARITH-006, ARITH-012, DEFINEDBEHAVIOR-001
 # Representability at the boundary of every width. A narrow type promotes to
 # `int`, which holds all its values and where the sum always fits, and the
