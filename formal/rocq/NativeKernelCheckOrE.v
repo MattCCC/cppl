@@ -48,7 +48,17 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok.
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
   Optimize Heap.
-  all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+  all: fgo; try solve [close_disturbed | close_rejected | use_decisions; close_passed]. Optimize Proof.
+  (* The right case is a tail call. Its result leaves the checker without
+     another operand read, so only rewrite the two restored frames. *)
+  all: under_ih IH ds L pl pa;
+    [ fstep; rewrite ?update_cons by lia;
+      rewrite ?update_frames, ?update_frames_premises, ?update_frames_locals, ?update_update by congruence
+    | exc_tac ].
+  all: lazymatch goal with V : checked_under _ _ _ _ _ _ ?r |- _ =>
+    destruct V as [[[? ?] (? & ? & ?)] | (? & ? & ?)]; subst r end.
+  Optimize Proof.
+  Optimize Heap.
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
 Qed.
 End Cases.

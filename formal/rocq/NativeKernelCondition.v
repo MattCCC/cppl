@@ -42,6 +42,10 @@ Definition statement_of (t : term) (p : bool) : prop :=
 Lemma statement_plain : forall o w s ts p, List.length ts <> 2 ->
   statement_of (Prim o w s ts) p = PEq u1 (Prim o w s ts) (Lit 1 false (if p then 1 else 0)%Z).
 Proof. intros o w s ts p H. destruct o; try reflexivity; destruct ts as [|? [|? [|? ?]]]; try reflexivity; contradiction H; reflexivity. Qed.
+Lemma statement_other : forall o w s ts p,
+  Z.of_nat (op_number o) <> 1%Z -> Z.of_nat (op_number o) <> 2%Z ->
+  statement_of (Prim o w s ts) p = PEq u1 (Prim o w s ts) (Lit 1 false (if p then 1 else 0)%Z).
+Proof. intros o w s ts p E N. destruct o; first [reflexivity | contradiction E; reflexivity | contradiction N; reflexivity]. Qed.
 Lemma pred_statement : forall c pos t p, strip_not c pos = strip_not t p -> negated t = None -> pred c pos = statement_of t p.
 Proof. intros c pos t p S N. unfold pred. rewrite S, (strip_plain t p N). reflexivity. Qed.
 
@@ -64,10 +68,16 @@ Proof.
     all: abstract (known_bounds; run_once;
       try (exfalso; cbn [List.length map] in *; lia);
       try (lazymatch type of o with op => idtac end;
-        destruct o; try discriminate; cbn [op_number] in *; try (exfalso; lia));
+        match goal with
+        | D : Z.of_nat (op_number ?oo) = 1%Z |- _ => assert (oo = OEq) by (destruct oo; first [reflexivity | discriminate]); subst oo
+        | D : Z.of_nat (op_number ?oo) = 2%Z |- _ => assert (oo = ONe) by (destruct oo; first [reflexivity | discriminate]); subst oo
+        | D : Z.of_nat (op_number ?oo) = 7%Z |- _ => assert (oo = ONot) by (destruct oo; first [reflexivity | discriminate]); subst oo
+        end;
+        cbn [op_number] in *; try (exfalso; lia));
       try (exfalso; destruct ts as [|? [|? ?]]; cbn [List.length] in *; first [discriminate | lia]);
       destruct pos'; cbn [negb] in *; try discriminate; run_once;
       leave; unfold states; rewrite (pred_statement _ _ _ _ S0 Nd), ?statement_plain by assumption;
+      try rewrite statement_other by lia;
       cbn [statement_of negb]; (split; [unfold enc_optional_prop; tree_tac | fits_tac])).
 Qed.
 Definition predicate_rule := rule predicate_spec.

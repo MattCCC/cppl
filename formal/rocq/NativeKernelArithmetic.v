@@ -46,11 +46,11 @@ Lemma representability_spec : forall refuse a b o w s x y M n,
     (yields (enc_of_term (Normalize.fits w s o x y))) only_allocation.
 Proof using describe_ok.
   intros refuse a b o w s x y M n B A1 A2 S W X Y O.
-  destruct (supported_cases w s S) as [[-> ->] | Wr];
-    [| assert (Nat.eqb w 0 = false) by (apply Nat.eqb_neq; lia); assert (int_ok w = true) by (apply machine_ok; lia)];
-    match goal with |- context [Normalize.fits ?w ?s _ _ _] =>
-      destruct (lit_value w s x) as [vx|] eqn:Lx; destruct (lit_value w s y) as [vy|] eqn:Ly end;
-    numerals; enter; repeat bind.
+  (* Only two literals ask the machine about the result's width. *)
+  destruct (lit_value w s x) as [vx|] eqn:Lx; destruct (lit_value w s y) as [vy|] eqn:Ly.
+  1: destruct (supported_cases w s S) as [[-> ->] | Wr];
+    [| assert (Nat.eqb w 0 = false) by (apply Nat.eqb_neq; lia); assert (int_ok w = true) by (apply machine_ok; lia)].
+  all: numerals; enter; repeat bind.
   all: go'.
   all: cbn [In] in O; destruct O as [<- | [<- | [<- | []]]]; cbn [op_number] in *.
   all: abstract (run'; repeat (stable_flag; run'); leave; unfold yields; unfold Normalize.fits;
