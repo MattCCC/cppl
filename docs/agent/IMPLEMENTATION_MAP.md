@@ -1101,6 +1101,11 @@ class with a virtual base, a repeated base, and pointer upcasts and downcasts.
 
 Manifest: `features/machine-arithmetic.yaml`
 
+`stdlib/include/cppl/checked.hpp` states the flag and residue using the
+pure overloads in `integer_operations.hpp` (ARITH-015, ERASE-019).
+`arithmetic_premises.cpp` uses `convert_equality` to transport the
+postcondition to a representability test that case analysis can use.
+
 `stdlib/include/cppl/wrapping.hpp` uses the ordinary checked builtins at
 the chosen width. The frontend records class template membership on pure
 markers. Elaboration admits definitions only for resolved specializations,

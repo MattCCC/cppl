@@ -10,6 +10,11 @@
 
 namespace cppl::automation {
 
+// An equality restated by normalization of a definition at this scope.
+// Search must supply evidence for the conversion of both endpoints.
+[[nodiscard]] std::optional<kernel::Proposition> normalized_definition(const kernel::Context& context,
+                                                                       const kernel::Eq& equality);
+
 // An equality whose checked definitions expose a conditional value. The
 // caller transports evidence between this form and the original endpoints.
 [[nodiscard]] std::optional<kernel::Proposition> normalized_selection(const kernel::Context& context,

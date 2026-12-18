@@ -184,6 +184,7 @@ class Prover {
 
     std::optional<k::ProofTerm> by_premise_selection(const k::Proposition& goal, bool latest_only = false);
     std::optional<k::ProofTerm> by_derived_selection(const k::Proposition& goal);
+    std::optional<k::ProofTerm> by_overflow_premise(const k::Proposition& goal);
 
     // Runs `body` with `premise` in scope, and wraps what it returns in the
     // introduction that puts the premise there. The premise is recorded at the
@@ -269,6 +270,7 @@ class Prover {
     // The counts whose selections are being taken cases on (selections.hpp).
     std::vector<k::Term> counting_;
     std::size_t selection_splits_ = 0;
+    std::size_t overflow_expansions_ = 0;
     std::size_t implied_premises_ = 0;
     std::size_t witness_attempts_ = 0;
     std::size_t cases_given_back_ = 0;

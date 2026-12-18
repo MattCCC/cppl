@@ -11,6 +11,7 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
+#include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
 #include "selections.hpp"
 
@@ -44,6 +45,31 @@ const k::Term kResult = var(0);
 const k::Term kX = var(1);
 
 } // namespace
+
+// SPEC: ARITH-015, EQ-007. The guard can be reached through a pure
+// definition and the promoted value of a verified call's return flag.
+CPPL_TEST(checked_call_flag_replays_only_with_the_same_definition_and_guard) {
+    const k::DefId id{1};
+    const auto definition = [&](int increment) {
+        const auto fits = binary(k::PrimOp::AddFits, kU32, var(0), lit(kU32, increment));
+        return unary_definition(id, "overflow", kU32, k::kBoolean,
+                                k::Term::primitive(k::PrimOp::Not, k::kBoolean, {fits}));
+    };
+    k::Context context;
+    k::Context changed;
+    CPPL_CHECK(context.define(definition(2)).has_value());
+    CPPL_CHECK(changed.define(definition(1)).has_value());
+    const auto flag = result_is(kResult, k::Term::call(id, {kX}));
+    const auto goal = [&](bool overflow) {
+        return over_result({flag, is(kResult, overflow)}, holds(k::PrimOp::AddFits, kU32, kX, lit(kU32, 2)));
+    };
+    const auto proof = proposal(context, goal(false));
+    CPPL_CHECK(proof.has_value());
+    CPPL_CHECK(accepted(context, goal(false), proof->proof));
+    CPPL_CHECK(!accepted(changed, goal(false), proof->proof));
+    CPPL_CHECK(!accepted(context, goal(true), proof->proof));
+    CPPL_CHECK(!proven(context, goal(true)));
+}
 
 // SPEC: ARITH-015. A flag is a value. Even when it can be decided
 // without cases, the proof must use exactly the range in scope.

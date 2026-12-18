@@ -22,6 +22,9 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- `cppl::Checked<T>` in `<cppl/checked.hpp>` returns the overflow flag
+  and writes the residue of addition, subtraction and multiplication.
+  The caller can use the flag to prove signed arithmetic safe (ARITH-015).
 - `<cppl/wrapping.hpp>` provides `cppl::Wrapping<T>::add`, `sub` and `mul`
   for explicit signed and unsigned wrapping. Static pure members of class
   templates contribute definitions when instantiated (ARITH-015, TEMPLATE-001).

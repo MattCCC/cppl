@@ -1,23 +1,8 @@
 #!/usr/bin/env bash
-# SPEC: ARITH-002, ARITH-015, ARITH-016
+# SPEC: ARITH-015, ARITH-016, ARITH-017, ERASE-003
 set -euo pipefail
-CPPL="$1"
-ROOT=$(cd "$2/../.." && pwd)
-WORK="$3"
-mkdir -p "$WORK"
-run=$(mktemp -d "$WORK/wrapping.XXXXXX")
-
-refuse() {
-    local reason=$1
-    local status=0
-    cat > "$run/client.cpp"
-    "$CPPL" -std=c++20 "-I$ROOT/stdlib/include" "$run/client.cpp" -c -o "$run/client.o" \
-        > "$run/report" 2>&1 || status=$?
-    if [[ $status != 1 || -e "$run/client.o" ]] || ! grep -Eq "$reason" "$run/report"; then
-        cat "$run/report" >&2
-        exit 1
-    fi
-}
+source "$(dirname "$0")/../support/integer_policies.sh"
+integer_client wrapping "$@"
 
 refuse 'postcondition|counterexample' <<'CPP'
 #include <cppl/wrapping.hpp>
@@ -51,9 +36,4 @@ verified int bad(int x)
 }
 CPP
 
-for invalid in bool 'const int' 'volatile int' float wchar_t __int128; do
-    refuse 'Wrapping requires an unqualified machine integer' <<CPP
-#include <cppl/wrapping.hpp>
-cppl::Wrapping<$invalid> invalid;
-CPP
-done
+reject_non_integers wrapping Wrapping
