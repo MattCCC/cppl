@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cppl/source/digest.hpp"
 #include "defaulted_members.hpp"
 #include "places.hpp"
 
@@ -15,11 +16,33 @@
 namespace cppl::clangbridge::detail {
 
 // A structural snapshot of the ABI observations available through libclang.
-// This is an erasure correspondence guard, not an ABI classifier or a proof
-// of the platform backend. Use full fields instead of a hash so an equality
-// decision never depends on collision resistance.
+// Erasure compares every field directly. Cross-unit statements bind a
+// digest of the canonical signature alongside the formal contract. Neither
+// check classifies the platform ABI or proves the backend.
 class AbiSnapshot {
   public:
+    // SPEC: TUBOUND-004. An ordinary function's USR need not include
+    // the return type. With C linkage it can omit the parameters too.
+    // Use the canonical prototype, including Clang's parameter adjustments.
+    // Declaration attributes, names of parameters and body text can differ
+    // across translation units. The native type and its layout must agree.
+    [[nodiscard]] std::optional<source::Digest> interface_type(CXCursor cursor) {
+        const auto callable = clang_getCanonicalType(clang_getCursorType(cursor));
+        if (callable.kind != CXType_FunctionProto || !type(callable, 0))
+            return std::nullopt;
+        const auto kind = clang_getCursorKind(cursor);
+        if (kind == CXCursor_CXXMethod || kind == CXCursor_ConversionFunction || kind == CXCursor_Constructor ||
+            kind == CXCursor_Destructor) {
+            if (!type(clang_getCursorType(clang_getCursorSemanticParent(cursor)), 0))
+                return std::nullopt;
+        }
+        source::Hasher hasher;
+        hasher.update_field("cppl-clang-signature-v1");
+        for (const auto& observed : fields_)
+            hasher.update_field(observed);
+        return hasher.finish();
+    }
+
     [[nodiscard]] std::optional<std::vector<std::string>> function(CXCursor cursor) {
         const auto kind = clang_getCursorKind(cursor);
         if (!field(std::to_string(static_cast<unsigned>(kind))) || !field(bridge::take(clang_getCursorUSR(cursor))) ||
@@ -203,7 +226,7 @@ class AbiSnapshot {
                                                                       : known;
     }
 
-    bool type(CXType written, unsigned depth) {
+    bool type(CXType written, unsigned depth, bool direct_argument = false) {
         if (depth > 32 || written.kind == CXType_Invalid)
             return false;
         const auto canonical = clang_getCanonicalType(written);
@@ -261,7 +284,7 @@ class AbiSnapshot {
             // walk handles inline subobjects, and recursive links keep
             // their ordinary pointer description. A forward declaration
             // remains an opaque handle on both sides.
-            if (depth == 0 && canonical.kind != CXType_MemberPointer &&
+            if ((depth == 0 || direct_argument) && canonical.kind != CXType_MemberPointer &&
                 (target.kind == CXType_Record || target.kind == CXType_Enum) &&
                 !clang_Cursor_isNull(clang_getCursorDefinition(declaration))) {
                 return field("complete-referent") && type(target, depth + 1);
@@ -279,7 +302,7 @@ class AbiSnapshot {
                 !field(std::to_string(clang_getExceptionSpecificationType(canonical))) ||
                 !field(std::to_string(clang_isFunctionTypeVariadic(canonical))) ||
                 !field(std::to_string(static_cast<unsigned>(clang_Type_getCXXRefQualifier(canonical)))) ||
-                !type(clang_getResultType(canonical), depth + 1))
+                !type(clang_getResultType(canonical), depth + 1, depth == 0))
                 return false;
             const int count = clang_getNumArgTypes(canonical);
             if (!field(std::to_string(count)) || count > 256)
@@ -287,7 +310,7 @@ class AbiSnapshot {
             if (canonical.kind == CXType_FunctionProto && count < 0)
                 return false;
             for (int i = 0; i < count; ++i)
-                if (!type(clang_getArgType(canonical, static_cast<unsigned>(i)), depth + 1))
+                if (!type(clang_getArgType(canonical, static_cast<unsigned>(i)), depth + 1, depth == 0))
                     return false;
             return true;
         }

@@ -185,8 +185,8 @@ std::expected<ContractVerification, Refusal> import_contract(const vir::Function
                                            "' is not the one '" + recorded->origin + "' records as verified",
                                        {"declared here: " + plan.description,
                                         "recorded there: " + artifact::displayed(recorded->entry.contract),
-                                        "each unit states a contract from its own declaration, and another unit's "
-                                        "proof is used only where the two agree (SPEC.md TUBOUND-004)"},
+                                        "compare the canonical C++ signature, calling convention and layouts as well "
+                                        "as the formal contract and definitions it uses (SPEC.md TUBOUND-004)"},
                                        location});
     }
     // The record is bound to the symbol the function is defined by where it was

@@ -2164,6 +2164,19 @@ TUBOUND-002 to TUBOUND-014, RFC 0017). For a function contract the importer
 relies on the producer's verification record and the implementation binding
 described below.
 
+For TUBOUND-004 the bridge and elaborator carry an additional
+correspondence obligation. Each side binds the Clang-resolved native
+prototype to the crossing statement. A shared formal integer domain and
+symbol can conceal different result types or C-linkage parameters.
+This check trusts libclang's canonical types, adjusted arguments, exception
+specification, calling convention and the bounded layout observations of
+`AbiSnapshot`, including the receiver and complete direct referents.
+An incomplete referent supplies only its opaque identity. The interface
+relies on collision resistance of the framed digest. The separate erasure
+check compares the full observations directly. Neither check authenticates
+an interface or proves whole-program agreement of C++ definitions.
+The kernel and its rules are unchanged.
+
 For an ordinary Law the importer supplies its own goal. The reader matches
 definitions by name and content and requires a canonical encoding. Each
 premise must match the proposition of a trusted Law in the receiving

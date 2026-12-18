@@ -266,8 +266,18 @@ std::expected<Statement, Failure> state_statement(const vir::Function& function,
     }
     source::Hasher hasher;
     CanonicalEncoder encoder(context, hasher, guarded);
-    hasher.update_field(measures == Measures::Stated ? "cppl-contract-statement-v1"
-                                                     : "cppl-contract-interface-statement-v1");
+    if (measures == Measures::Stated) {
+        hasher.update_field("cppl-contract-statement-v1");
+    } else {
+        // TUBOUND-004. Core integers identify their width and signedness.
+        // The C++ result and adjusted parameter types can differ at that
+        // same width, even for declarations with the same USR and symbol.
+        hasher.update_field("cppl-contract-interface-statement-v2");
+        if (!function.interface_type)
+            return std::unexpected(
+                Failure{"the C++ function type has no interface identity", function.range.begin, {}});
+        hasher.update_field(function.interface_type->to_hex());
+    }
     hasher.update_field(kernel::kFormalCoreVersion);
     hasher.update_field(kernel::kKernelVersion);
 
