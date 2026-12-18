@@ -1,0 +1,22 @@
+From CppL Require NativeKernelOrderedTableEnd.
+Print Assumptions NativeKernelOrderedTableEnd.iterator_clock.
+Print Assumptions NativeKernelOrderedTableEnd.end_clock.
+
+From CppL Require NativeKernelOrderedTableTraversal.
+Print Assumptions NativeKernelOrderedTableTraversal.traverse.
+
+From CppL Require NativeKernelOrderedTableCompared.
+Print Assumptions NativeKernelOrderedTableCompared.builder_steady.
+Print Assumptions NativeKernelOrderedTableCompared.compared_search.
+Print Assumptions NativeKernelOrderedTableCompared.compare_member.
+
+From CppL Require NativeKernelOrderedTableModel.
+Print Assumptions NativeKernelOrderedTableModel.rows_at_rank.
+Print Assumptions NativeKernelOrderedTableModel.compared_builder.
+
+From CppL Require NativeKernelOrderedTableComparedCases.
+Print Assumptions NativeKernelOrderedTableComparedCases.compared_hit.
+Print Assumptions NativeKernelOrderedTableComparedCases.compared_miss.
+Print Assumptions NativeKernelOrderedTableComparedCases.throwing_comparison.
+Print Assumptions NativeKernelOrderedTableComparedCases.projection_found.
+Print Assumptions NativeKernelOrderedTableComparedCases.throwing_member.
