@@ -25,9 +25,7 @@ Lemma collected_views : forall E fs k s u xs cap,
   collected E fs k s u xs cap -> fact_views E s u xs.
 Proof.
   intros E fs k [M n] [V m] xs cap [_ [_ [_ [_ R]]]].
-  eapply (matching_views E propositions 0 0 M n V m xs cap); [exact R|].
-  destruct R as [_ [[d H] _]]. destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
-  eexists. exact L.
+  exact (matching_views E propositions 0 0 M n V m xs cap R).
 Qed.
 
 Definition gathered E fs k n V m s :=

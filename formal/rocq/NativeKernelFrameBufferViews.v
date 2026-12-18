@@ -59,31 +59,33 @@ Proof.
     now apply nth_error_In in N.
 Qed.
 
-(* For a null data pointer the heap interpreter constructs a length-zero
-   span with root 0. Its range operation consults this root even though
-   it returns no places. Cell 0 is live in the stack and fact layouts. *)
+Lemma null_range : forall s, reads_range s (RVal null_span) [].
+Proof.
+  intros s. apply wp_ret. split; [reflexivity|]. split; [reflexivity|].
+  intros [|i] x N; discriminate.
+Qed.
+
 Definition source_view E t a :=
   frame_run E t (object_size E t) fb_span [RLoc (at_cell a)].
 Definition checker_view E c := into E kernel_layout RSpan (RLoc (at_cell c)).
 
 Lemma source_range : forall E t a M n d xs cap,
   holds t (object_size E t) M a d xs cap ->
-  (d = None -> exists c, lookup 0 M = Some c) ->
   wp (source_view E t a)
     (fun s r => s = State M n /\ reads_range s r xs /\
       exists p, r = RVal (VSpan p 0 (length xs)))
     (fun _ _ => False) (State M n).
 Proof.
-  intros E t a M n d xs cap H Root.
+  intros E t a M n d xs cap H.
   eapply wp_mono; [exact (frame_span_spec E t _ M n a d xs cap H)| |intros ? ? []].
   intros s r [-> ->]. split; [reflexivity|].
   pose proof (holds_storage _ _ _ _ _ _ _ H) as Data.
   destruct d as [b|].
   - split; [|eexists; reflexivity]. destruct Data as [_ [g L]]. eapply (prefix_range M n b None g t xs (List.repeat vacant (cap - length xs)));
       [exact L|reflexivity|exact (holds_elements _ _ _ _ _ _ _ H)].
-  - destruct (Root eq_refl) as [c L]. pose proof (holds_size _ _ _ _ _ _ _ H).
+  - pose proof (holds_size _ _ _ _ _ _ _ H).
     destruct xs as [|x xs]; [|cbn [length] in *; lia].
-    split; [|eexists; reflexivity]. eapply (range_at M n 0 None c []); [exact L|reflexivity|]. intros [|i] x N; discriminate.
+    split; [apply null_range|exists null_origin; reflexivity].
 Qed.
 
 Lemma checker_range : forall E t c V m g xs,
@@ -108,7 +110,6 @@ Qed.
 
 Theorem matching_views : forall E t a c M n V m xs cap,
   buffer_rep E t a c (State M n) (State V m) xs cap ->
-  (exists root, lookup 0 M = Some root) ->
   wp (source_view E t a)
     (fun s r => s = State M n /\ reads_range s r xs /\
       wp (checker_view E c)
@@ -116,8 +117,8 @@ Theorem matching_views : forall E t a c M n V m xs cap,
         (fun _ _ => False) (State V m))
     (fun _ _ => False) (State M n).
 Proof.
-  intros E t a c M n V m xs cap [_ [[d H] [g L]]] Root.
-  eapply wp_mono; [exact (source_range E t a M n d xs cap H (fun _ => Root))| |intros ? ? []].
+  intros E t a c M n V m xs cap [_ [[d H] [g L]]].
+  eapply wp_mono; [exact (source_range E t a M n d xs cap H)| |intros ? ? []].
   intros s r [-> [Read _]]. split; [reflexivity|]. split; [exact Read|].
   eapply wp_mono; [exact (checker_range E t c V m g xs L (holds_elements _ _ _ _ _ _ _ H))| |intros ? ? []].
   intros v y [-> [R [S _]]]. auto.

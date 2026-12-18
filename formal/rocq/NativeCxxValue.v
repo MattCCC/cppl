@@ -33,7 +33,8 @@ Inductive step : Type :=
 | PSome                   (* the value in an optional or expected *)
 | PError                    (* the error in an expected *)
 | POwn                    (* the object a unique_ptr owns *)
-| PRow (i : nat).         (* an entry of a map *)
+| PRow (i : nat)          (* an entry of a map *)
+| PNull.                  (* no backing object, never a valid projection *)
 
 (* Types after aliases and scopes are resolved. A template parameter, auto and
    everything else deduced from a value is RAny. *)
@@ -178,6 +179,10 @@ Definition assign (structural : bool) (m : list (nat * cell)) (p : place) (w : v
 
 Definition is_dynamic (st : step) : bool := match st with PField _ => false | _ => true end.
 Definition at_cell (a : nat) : place := Place a None [].
+(* An empty span constructed from nullptr has no storage identity.
+   The marker cannot be followed by step_get or written by step_set. *)
+Definition null_origin := Place 0 None [PNull].
+Definition null_span := VSpan null_origin 0 0.
 (* p.st, made when the cell of p has generation g. *)
 Definition extend (g : nat) (p : place) (st : step) : place :=
   Place (root p)
@@ -242,7 +247,7 @@ Definition same_place (p q : place) : bool :=
      | x :: a, y :: b => match x, y with
          | PField f, PField g => Pos.eqb f g
          | PAlt i, PAlt j | PIdx i, PIdx j | PRow i, PRow j => Nat.eqb i j
-         | PSome, PSome | PError, PError | POwn, POwn => true
+         | PSome, PSome | PError, PError | POwn, POwn | PNull, PNull => true
          | _, _ => false
          end && go a b
      | _, _ => false

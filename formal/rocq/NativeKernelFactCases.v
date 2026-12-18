@@ -132,13 +132,12 @@ Proof.
 Qed.
 Example empty_input_range : forall E,
   wp (source_view E propositions 0)
-    (fun s r => r = RVal (VSpan (at_cell 0) 0 0) /\ reads_range s r [])
+    (fun s r => r = RVal null_span /\ reads_range s r [])
     (fun _ _ => False) (State (source_locals [] empty_sum) 2).
 Proof.
   intros E. pose proof (frame_empty_holds propositions _ (source_locals [] empty_sum) 0 0
     (element_width E propositions) eq_refl) as H.
   eapply wp_mono; [exact (frame_span_spec E _ _ _ 2 0 _ _ _ H)| |intros ? ? []].
   intros s r [-> ->]. split; [reflexivity|].
-  eapply (range_at (source_locals [] empty_sum) 2 0 None (Cell 0 (frame None 0 0)) []); [reflexivity|reflexivity|].
-  intros [|i] x N; discriminate.
+  apply null_range.
 Qed.

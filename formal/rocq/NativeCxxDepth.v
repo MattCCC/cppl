@@ -263,7 +263,7 @@ Lemma follows_merge : forall less less' a b out, (forall a b, follows (less a b)
   follows (merge refuse less a b out) (merge refuse less' a b out).
 Proof. intros less less' a b out L. unfold merge. follow. apply follows_merged, L. Qed.
 Lemma follows_elements : forall r, follows (elements r) (elements r).
-Proof. intros. unfold elements. follow. Qed.
+Proof. intros. unfold elements, span_places. follow. Qed.
 Lemma follows_members_of : forall p, follows (members_of p) (members_of p).
 Proof. intros. unfold members_of. follow. Qed.
 Hint Resolve follows_elements follows_members_of : runs.

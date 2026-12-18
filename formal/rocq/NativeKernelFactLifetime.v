@@ -51,30 +51,35 @@ Qed.
 (* For nonempty facts the actual FrameBuffer array is a backing vector
    for the span consumed by arithmetic_system. The extra slots are outside
    the window. An unallocated empty buffer has no such backing object. *)
-Lemma source_span_input : forall E M n d xs cap,
-  holds propositions (object_size E propositions) M 0 d xs cap ->
-  wp (source_view E propositions 0)
+Lemma span_argument_at : forall E M n a d xs cap,
+  holds propositions (object_size E propositions) M a d xs cap ->
+  wp (source_view E propositions a)
     (fun s r => s = State M n /\ exists y, r = RVal y /\
       reads_range s r xs /\ fact_argument True M (RVal y) xs) (fun _ _ => False) (State M n).
 Proof.
-  intros E M n d xs cap H.
+  intros E M n a d xs cap H.
   pose proof (holds_storage _ _ _ _ _ _ _ H) as Storage.
   destruct d as [b|].
   2: {
     pose proof (holds_size _ _ _ _ _ _ _ H). destruct xs; [|cbn [length] in *; lia].
-    destruct (holds_object _ _ _ _ _ _ _ H) as [g L].
-    eapply wp_mono; [exact (frame_span_spec E propositions _ M n 0 _ [] cap H)| |intros ? ? []].
+    eapply wp_mono; [exact (frame_span_spec E propositions _ M n a _ [] cap H)| |intros ? ? []].
     intros s r [-> ->]. split; [reflexivity|]. eexists. split; [reflexivity|].
     split.
-    - eapply (range_at M n 0 None _ []); [exact L|reflexivity|]. intros [|i] x N; discriminate.
-    - right. split; [exact I|]. split; [reflexivity|]. split; [reflexivity|].
-      eexists. exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ L).
+    - apply null_range.
+    - right. now repeat split.
   }
   destruct Storage as [_ [g L]].
-  eapply wp_mono; [exact (frame_span_spec E propositions _ M n 0 _ xs cap H)| |intros ? ? []].
+  eapply wp_mono; [exact (frame_span_spec E propositions _ M n a _ xs cap H)| |intros ? ? []].
   intros s r [-> ->]. split; [reflexivity|]. eexists. split; [reflexivity|]. split.
   - eapply (prefix_range M n b None g propositions xs (List.repeat vacant (cap - length xs)));
       [exact L|reflexivity|exact (holds_elements _ _ _ _ _ _ _ H)].
   - left. right. exists (at_cell b), 0, propositions, [], (List.repeat vacant (cap - length xs)).
     split; [reflexivity|]. split; [reflexivity|]. exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ L).
 Qed.
+
+Lemma source_span_input : forall E M n d xs cap,
+  holds propositions (object_size E propositions) M 0 d xs cap ->
+  wp (source_view E propositions 0)
+    (fun s r => s = State M n /\ exists y, r = RVal y /\
+      reads_range s r xs /\ fact_argument True M (RVal y) xs) (fun _ _ => False) (State M n).
+Proof. intros. eapply span_argument_at; eassumption. Qed.
