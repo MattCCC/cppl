@@ -6,7 +6,7 @@ WORK="$3"
 CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/verified-storage.XXXXXX")
-# SPEC: REFINE-036
+# SPEC: REFINE-036, VERIFIED-034, VERIFIED-035
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/verified_storage.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"

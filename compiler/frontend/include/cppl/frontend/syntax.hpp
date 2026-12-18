@@ -56,9 +56,8 @@ enum class ClauseOwner : std::uint8_t {
 // that already has `written`, in the order the grammar has them: each kind at
 // most once, and `expects` before the conclusion (GRAMMAR.md 3, 4, 6), exactly
 // as the recognizer checks a declaration's clauses. A Law takes `expects` and
-// `proves`, a proof `proves`, a verified function `expects` and `ensures`:
-// `decreases` is refused there, since termination is not verified by this
-// implementation.
+// `proves`, a proof `proves`, a verified function `expects`, `ensures`
+// and finally `decreases`.
 [[nodiscard]] std::vector<ClauseKind> clauses_admitted(ClauseOwner owner, const std::vector<Clause>& written,
                                                        std::size_t at);
 

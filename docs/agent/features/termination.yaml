@@ -42,6 +42,7 @@ rule_families:
 # `cppl-spec-rules extract --feature` reads only the families above; extract
 # the others by ID.
 rules:
+  - CONTRACT-003
   - TERMINATION-001
   - TERMINATION-002
   - TERMINATION-003
@@ -57,6 +58,8 @@ rules:
   - CORRECT-005
   - CORRECT-006
   - LOOP-001
+  - LOOP-002
+  - LOOP-005
   - LOOP-003
   - LOOP-006
   - LOOP-007
@@ -71,6 +74,8 @@ implementation:
   frontend:
     - compiler/frontend/include/cppl/frontend/syntax.hpp
     - compiler/frontend/src/recognizer.cpp
+    - compiler/frontend/src/recognizer_state.hpp
+    - compiler/frontend/src/recognizer_functions.cpp
     - compiler/frontend/src/recognizer_statements.cpp
     - compiler/frontend/include/cppl/frontend/projection.hpp
     - compiler/frontend/src/projection_declarations.cpp
@@ -95,6 +100,7 @@ implementation:
     - compiler/obligations/src/trust.cpp
   automation:
     - compiler/automation/src/composition.cpp
+    - compiler/automation/src/arithmetic_rewriting.cpp
     - compiler/automation/src/evidence.cpp
   driver:
     - compiler/driver/src/pipeline.hpp
@@ -116,6 +122,7 @@ interactions:
 
 tests:
   positive:
+    - tests/fixtures/conditional_contracts.cpp
     - tests/fixtures/termination.cpp
     - tests/fixtures/equivalence/termination.cpp
     - tests/fixtures/partial_correctness.cpp
@@ -150,6 +157,7 @@ tests:
     - tests/unit/trust_closure_test.cpp
     - tests/unit/lsp_server_test.cpp
   end_to_end:
+    - tests/e2e/verified_calls.sh
     - tests/e2e/termination.sh
     - tests/e2e/partial_correctness.sh
     - tests/e2e/verified_loops.sh

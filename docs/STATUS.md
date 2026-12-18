@@ -142,14 +142,14 @@ refusal of it on a `bool` names the spelling of an implication. A loop invariant
 states a condition, or an implication, an equivalence, a conjunction or a
 disjunction of them (`invariant (i <= n && (found -> i < n))`), each lowered as a
 contract clause's connective is (`e2e_conditions`, `negative_conditions`).
-Quantifiers and formal equality in a loop invariant (`SPEC.md` LOOP-009) are
-`PROTOTYPE`: entry, head and preservation state the same proposition at the
+Quantifiers and formal equality in a loop invariant are `IMPLEMENTED`
+(LOOP-009). Entry, head and preservation state the same proposition at the
 versions current there (`fixtures/scoped_formal_invariants.cpp`). A memory
 capability in an invariant, and formal forms nested
 inside an ordinary C++ expression are refused; the refusal names the form.
 `!` before a formal equality, a quantifier, an implication or a connective of
 them negates it, in a law, a proof, a contract and a loop invariant
-(`PROTOTYPE`; `e2e_negated_propositions`). Such a negated proposition can be
+(`IMPLEMENTED`, `e2e_negated_propositions`). Such a negated proposition can be
 proven, used as a premise and owed by a caller: from `x <= y` and
 `!Eq<unsigned>(x, y)` follows `x < y`. A memory capability under `!` is refused
 (MEM-028). See `SPEC.md` 8, 8.1-8.2 and 9. `forall` and
@@ -340,6 +340,16 @@ below. Ordinary runtime calls remain unchanged. See `SPEC.md`
 12.5–12.8. Each return path additionally supposes its branch conditions. Calls in
 guards prove their preconditions before that guard can be used. The kernel
 combines the checked paths into the complete function theorem.
+
+Contract and loop measures come last (CONTRACT-003). The recognizer checks
+this order before it publishes a verified declaration or loop. An entry
+precondition, a checked call result, a branch fact or a loop invariant can
+equate a local version with a conditional value. Automation proves both
+arms after substitution and transports the evidence back to that version.
+An overwritten value needs fresh evidence. `e2e_verified_calls` checks
+these paths, including a measured loop with `continue` and propagation of
+partial correctness across a call. `negative_verified_calls` checks false
+summaries, stale versions, failed preservation and invalid clause order.
 
 Unsigned `+`, `-` and `*` are the ring of integers modulo `2^width`: every
 commutative-ring identity is definitional, comparisons are normalized only as
@@ -973,17 +983,17 @@ The project should not claim broad language implementation before the proof sema
 | `induction`                   | `IMPLEMENTED` |
 | well-founded recursion        | `IMPLEMENTED` |
 | termination checking          | `IMPLEMENTED` |
-| `expects` on functions        | `PROTOTYPE`   |
-| `ensures` on functions        | `PROTOTYPE`   |
+| `expects` on functions        | `IMPLEMENTED` |
+| `ensures` on functions        | `IMPLEMENTED` |
 | `old(e)` entry values         | `IMPLEMENTED` |
 | `pure`                        | `IMPLEMENTED` |
-| `verified`                    | `PROTOTYPE`   |
-| verified-call composition     | `PROTOTYPE`   |
-| path-sensitive `if`/`else`    | `PROTOTYPE`   |
+| `verified`                    | `IMPLEMENTED` |
+| verified-call composition     | `IMPLEMENTED` |
+| path-sensitive `if`/`else`    | `IMPLEMENTED` |
 | integer comparison predicates | `IMPLEMENTED` |
-| locals and assignments        | `PROTOTYPE`   |
-| `invariant` on loops          | `PROTOTYPE`   |
-| partial-correctness contracts | `PROTOTYPE`   |
+| locals and assignments        | `IMPLEMENTED` |
+| `invariant` on loops          | `IMPLEMENTED` |
+| partial-correctness contracts | `IMPLEMENTED` |
 | `ghost`                       | `IMPLEMENTED` |
 | `unsafe`                      | `IMPLEMENTED` |
 | `trusted`                     | `IMPLEMENTED` |

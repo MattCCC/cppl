@@ -66,7 +66,7 @@ refuse throwing_library_callee \
     "throwing_library_callee.cpp:52:27: error [kernel-rejection]: call-site precondition for 'Counter::Counter -> Lock::~Lock' is not proven" \
     "throwing_library_callee.cpp:67:9: error [kernel-rejection]: call-site precondition for 'Direct::Direct -> Lock::~Lock' is not proven"
 
-# SPEC: CLASS-005, EXCEPT-001
+# SPEC: CLASS-005, EXCEPT-001, CONTRACTCOMP-007, VERIFIED-029
 # Each destructor an exception runs owes its precondition at what its object
 # holds where the exception is thrown (Annex K.2): a lock held across a call
 # that may throw or at a `throw`, written by a callee that may throw before it

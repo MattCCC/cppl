@@ -251,6 +251,7 @@ LoopClauses try_loop_clauses(const TokenStream& stream, std::size_t index, std::
 
     next_index = cursor;
     LoopClauses outcome = LoopClauses::Recognized;
+    std::vector<Clause> ordered;
     for (const Written& clause : written) {
         const Token& keyword = tokens[clause.keyword];
         if (keyword.is_identifier("decreases")) {
@@ -281,6 +282,7 @@ LoopClauses try_loop_clauses(const TokenStream& stream, std::size_t index, std::
                 outcome = LoopClauses::Refused;
                 continue;
             }
+            ordered.push_back(decreases);
             loop.decreases = decreases;
             continue;
         }
@@ -296,11 +298,14 @@ LoopClauses try_loop_clauses(const TokenStream& stream, std::size_t index, std::
             outcome = LoopClauses::Refused;
             continue;
         }
+        ordered.push_back(invariant);
         loop.invariants.push_back(invariant);
         loop.expression_locations.push_back(stream.location_of(tokens[clause.keyword + 2]));
     }
 
-    check_clause_sequence(loop.invariants, engine);
+    if (!check_clause_sequence(ordered, engine)) {
+        return LoopClauses::Refused;
+    }
     loop.keyword = tokens[index].span;
     loop.keyword_location = stream.location_of(tokens[index]);
     loop.clause_region = source::ByteSpan{tokens[written.front().keyword].span.offset,

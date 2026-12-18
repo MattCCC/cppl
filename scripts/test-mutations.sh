@@ -277,6 +277,13 @@ where-after-operator-is-cpp	compiler/frontend/src/recognizer_laws.cpp	before.kin
 law-whole-declaration	compiler/frontend/src/recognizer_laws.cpp	engine.error_count() != before	false && engine.error_count() != before	^unit_recognizer_test$
 law-clause-has-tokens	compiler/frontend/src/recognizer_laws.cpp	clause_close == cursor + 2	clause_close < cursor + 2	^unit_recognizer_test$
 proof-has-proposition	compiler/frontend/src/recognizer_proofs.cpp	proves_close == proves + 2	proves_close < proves + 2	^unit_recognizer_test$
+contract-measure-last	compiler/frontend/src/recognizer.cpp	if (std::ranges::contains(seen, ClauseKind::Decreases)) {	if (false) {	^unit_recognizer_test$
+contract-valid-order	compiler/frontend/src/recognizer_state.hpp	if (!ordered && refuse_unsupported) {	if (false && !ordered && refuse_unsupported) {	^unit_recognizer_test$
+contract-clause-has-tokens	compiler/frontend/src/recognizer_functions.cpp	clause_close == cursor + 2	clause_close < cursor + 2	^unit_recognizer_test$
+contract-loop-clause-order	compiler/frontend/src/recognizer_statements.cpp	ordered.push_back(decreases);	(void)decreases;	^unit_recognizer_test$
+contract-loop-invalid	compiler/frontend/src/recognizer_statements.cpp	if (!check_clause_sequence(ordered, engine)) {	if (!check_clause_sequence(ordered, engine) && false) {	^unit_recognizer_test$
+contract-measure-admissible	compiler/frontend/src/recognizer.cpp	accepted = {ClauseKind::Expects, ClauseKind::Ensures, ClauseKind::Decreases};	accepted = {ClauseKind::Expects, ClauseKind::Ensures};	^unit_draft_recognition_test$
+contract-rewrite-conditional	compiler/automation/src/arithmetic_rewriting.cpp	proof = by_conditional(current);	proof = std::nullopt;	^e2e_verified_calls$
 ghost-warning-only-in-verified-body	compiler/frontend/src/recognizer_settle.cpp	if (!in_verified_body(written.keyword)) {	if (false && !in_verified_body(written.keyword)) {	^unit_recognizer_test$|^conformance_words_as_cpp$|^e2e_ghost_state$
 unsafe-warning-only-where-meant	compiler/frontend/src/recognizer_settle.cpp	if (in_verified_body(written.keyword) ||	if (true || in_verified_body(written.keyword) ||	^unit_recognizer_test$|^conformance_words_as_cpp$
 unsafe-warning-for-a-statement-block	compiler/frontend/src/recognizer_settle.cpp	holds_a_statement(tokens, written.keyword + 1, written.terminator)) {	(false && holds_a_statement(tokens, written.keyword + 1, written.terminator))) {	^unit_recognizer_test$

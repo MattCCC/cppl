@@ -280,7 +280,14 @@ CPPL_TEST(clauses_are_admitted_after_parameters_and_clauses_in_order) {
     CPPL_CHECK(contract.owner == ClauseOwner::VerifiedFunction);
     CPPL_CHECK(admits(contract, ClauseKind::Ensures));
     CPPL_CHECK(!admits(contract, ClauseKind::Expects));
-    CPPL_CHECK(!admits(contract, ClauseKind::Decreases));
+    CPPL_CHECK(admits(contract, ClauseKind::Decreases));
+    const auto measured =
+        admissible(*recognized("verified unsigned f(unsigned x) ensures (result == x) decreases (x) | { return x; }"));
+    CPPL_CHECK(measured.clauses.empty());
+    const auto before_measure =
+        admissible(*recognized("verified unsigned f(unsigned x) | decreases (x) { return x; }"));
+    CPPL_CHECK(admits(before_measure, ClauseKind::Ensures));
+    CPPL_CHECK(!admits(before_measure, ClauseKind::Decreases));
     // Inside the body, none.
     CPPL_CHECK(admissible(*recognized("verified int keep(int x)\n{\n    return x; |\n}\n")).clauses.empty());
 }

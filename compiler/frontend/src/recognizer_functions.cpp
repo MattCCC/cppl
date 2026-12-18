@@ -147,7 +147,7 @@ std::optional<std::size_t> scan_function_clauses(const TokenStream& stream, std:
         clause.location = stream.location_of(tokens[cursor]);
         clause.expression = source::ByteSpan{tokens[cursor + 1].span.end(),
                                              tokens[clause_close].span.offset - tokens[cursor + 1].span.end()};
-        if (stream.spelling(clause.expression).find_first_not_of(" \t\r\n") == std::string_view::npos) {
+        if (clause_close == cursor + 2) {
             report(engine, stream, tokens[cursor], diagnostics::Category::CpplSyntax,
                    "'" + std::string(tokens[cursor].text) + "' requires an expression");
             return std::nullopt;

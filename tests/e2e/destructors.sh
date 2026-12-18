@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPEC: CONTRACT-012, CLASS-005, COVERAGE-056, STMT-008, DEFINEDBEHAVIOR-010
-# SPEC: CONSTRUCT-141
+# SPEC: CONSTRUCT-141, VERIFIED-029
 #
 # Verified destructors (`fixtures/destructors.cpp`): each is verified against
 # its contract, and each local of its class is destroyed where its lifetime
