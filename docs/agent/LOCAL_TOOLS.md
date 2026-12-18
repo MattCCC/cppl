@@ -40,3 +40,23 @@ Use `make agent-build`, `make agent-test` and `make agent-lint` for abbreviated
 reports from the existing targets. Each invocation prints a unique full log
 under tmp/agent. The wrapper preserves the child status. Make itself returns
 its usual failure status. These targets do not replace check or full CI.
+
+## Reproducible payload comparison
+
+Run `bash scripts/measure-agent-context.sh [baseline-commit]` with the graph
+CLI and spec extractor available. The default revision predates routing.
+Column sizes are bytes. The last column estimates before/after tokens at four
+bytes per token. This is a fixed proxy, not a tokenizer or a billing report.
+The startup rows compare the original file and its observed 32 KiB prefix
+against the new entry point. They exclude rules loaded later by topic.
+The document rows compare whole current documents against termination queries
+on the same checkout. They illustrate the cost of accidental whole-file reads.
+The symbol row compares three raw graph queries against the local navigator.
+Results depend on the current index. Do not add these percentages together
+or extrapolate them to session costs. Track command traffic separately with
+`rtk gain --project`.
+
+The initial run measured 42,537 bytes on disk, 32,768 in the injected prefix
+and 4,016 after routing. The termination implementation section used 3,584
+bytes and the matrix section 5,829. The ambiguous main query returned 31,266
+bytes through both paths before optimizing graph output.
