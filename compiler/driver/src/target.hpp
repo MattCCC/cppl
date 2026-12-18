@@ -130,6 +130,10 @@ struct CompileTarget {
     clangbridge::FloatingTarget floating;
 };
 
+// The first output line is the release identity shared by verification
+// and the build record. Driver configuration lines follow it.
+[[nodiscard]] std::string first_line(std::string_view text);
+
 // Asks `clang` what it compiles for, and in which language mode, a unit of
 // `language` under `arguments`. Fails, saying why, when it cannot be asked or an answer is
 // missing or malformed. Arguments that

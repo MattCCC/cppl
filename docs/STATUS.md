@@ -1425,8 +1425,8 @@ producers are not established by differential tests or a manifest.
 
 | Capability                               | Status        |
 | ---------------------------------------- | ------------- |
-| Clang-based C++ semantic integration     | `PROTOTYPE`   |
-| Clang AST bridge                         | `PROTOTYPE`   |
+| Clang-based C++ semantic integration     | `IMPLEMENTED` |
+| Clang AST bridge                         | `IMPLEMENTED` |
 | Source mapping                           | `IMPLEMENTED` |
 | C++ name lookup reuse                    | `IMPLEMENTED` |
 | C++ overload-resolution reuse            | `IMPLEMENTED` |
@@ -1442,6 +1442,18 @@ producers are not established by differential tests or a manifest.
 | JNI interoperability                     | `SPECIFIED`   |
 | N-API interoperability                   | `SPECIFIED`   |
 | WASM target compatibility                | `SPECIFIED`   |
+
+The bridge records Clang's declaration identities, chosen overloads,
+specializations, conversions, layouts, locations and control flow for
+the verified subset. The selected driver's release must agree with the
+loaded libclang before verification can consult the proof cache. The
+driver's effective target and language mode still apply independently.
+`negative_analysis_target` checks a release mismatch after successful
+reuse, a missing release, a different effective target and configuration
+files. `conformance_target_standard_isolation`, `e2e_character_types`,
+`e2e_verified_templates` and `unit_abi_snapshot_test` cover target,
+instantiation and layout differences (CXXTYPE-001, ARITH-014,
+ARCH-CLANG-001 to ARCH-CLANG-004). The translation remains trusted.
 
 For supported declarations, refinement indices, proof arguments and
 contracts leave the native signature and object layout unchanged.
@@ -5513,12 +5525,12 @@ candidate of 1.2.0 exists yet. This table says where the work stands.
 | Group | State |
 | --- | --- |
 | Production readiness | Open. No release candidate has been chosen. |
-| Semantic completeness of the core | Induction over machine integers and mathematical naturals and the mathematical collection domains are `IMPLEMENTED` for the admitted subset. Other core rows remain below that level. The release review against the specification is open. |
+| Semantic completeness of the core | The [Core language](#core-language-status) table records 52 implemented capabilities for the admitted subset and two outside the plan (WORD-003). The proof system and mechanized correspondence have separate open items. The release review against the specification is open. |
 | M5 and M6 | `PARTIAL`; their [closure record](#mathematical-foundation-status) is open. |
 | M7 | `PARTIAL`. Rocq proves refinement for the source interpreter. The [remaining work](#native-kernel-refinement-m7) includes execution order, container heaps and release validation. |
 | Mechanical verification in Rocq | `PARTIAL`. The soundness of the calculus, its normalizer, arithmetic and replay, models of the surrounding layers and the certification of the scalar fragment are stated and audited as theorems about models. `formal_*` passes on the development tree (26 tests); the audit of the release commit is open. |
 | Regression and adversarial tests | Open. Earlier [test runs](#test-runs) cover development builds. A later full mutation run reported surviving mutations and build errors. Targeted reruns cover a subset of those failures. A clean full run is outstanding. |
-| Compatibility, ABI, interoperability | Erased declarations are compared with the analysed ones for each exported verified function (`TRUST.md` 30.1, `PROTOTYPE`). The [RFC 0032 matrix](#rfc-0032-acceptance-matrix) is shown on Linux except its macOS and iOS rows; the record for the release is open. |
+| Compatibility, ABI, interoperability | The compiler compares analysed and erased declarations of exported verified functions (TCB-ABI-001). The [RFC 0032 matrix](#rfc-0032-acceptance-matrix) still needs macOS and iOS execution for the release. |
 | Performance | Open. `CI.md` defines the method of a comparison with an earlier release. By the maintainer's decision it was not run; the compiler's own cost was [measured and its slowest searches were made faster](#compile-time-and-memory) instead, on the development tree. |
 | Diagnostics, reproducible release | Implemented as in earlier releases; the record for the release is open. |
 | Validation on real projects | One small external program is [recorded](#validation-on-an-external-project); larger ones are open. |

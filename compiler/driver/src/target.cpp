@@ -369,6 +369,15 @@ std::expected<LanguageMode, std::string> language_mode(const std::string& clang,
     return *mode;
 }
 
+std::string first_line(std::string_view text) {
+    const std::size_t end = text.find_first_of("\r\n");
+    std::string line(text.substr(0, end));
+    while (!line.empty() && line.back() == ' ') {
+        line.pop_back();
+    }
+    return line;
+}
+
 std::optional<std::string> ask_driver(const std::string& clang, const std::vector<std::string>& arguments,
                                       const std::filesystem::path& answer) {
     const ProcessResult result = run_capturing_stdout(clang, arguments, answer);
@@ -398,6 +407,17 @@ std::expected<CompileTarget, std::string> compile_target(const std::string& clan
         return std::unexpected("the Clang driver '" + clang +
                                "' could not be asked which target it compiles the program for");
     }
+    // ARCH-CLANG-004, SPEC: ARITH-014. A matching triple alone says
+    // nothing about whether both Clangs resolve the same C++ program.
+    // Compare the release before analysis and before any proof search.
+    const std::string driver = first_line(*version);
+    const std::string analysis = clangbridge::clang_version();
+    if (driver.empty())
+        return std::unexpected("the Clang driver '" + clang + "' did not report its release");
+    if (driver != analysis)
+        return std::unexpected("the Clang driver release '" + driver.substr(0, 256) +
+                               "' differs from the analysis release '" + analysis +
+                               "'. Select a driver matching the loaded libclang");
     const std::expected<std::string, std::string> macros = predefined_macros(clang, arguments, language);
     if (!macros.has_value()) {
         return std::unexpected(macros.error());
