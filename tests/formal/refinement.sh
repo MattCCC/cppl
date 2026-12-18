@@ -31,12 +31,29 @@ capture "$work/identity.cpp"
 # observation are provable, and the observation with their proofs is certified.
 certify() {
     local unit=$1 result
-    capture "$work/$unit.cpp"
+    CPPL_REPLAY_BUILD_ERASURE=1 capture "$work/$unit.cpp"
     "$checker" --goals "$work/$unit.refinement.wire" > "$work/$unit.goals"
     "$prover" "$work/$unit.refinement.wire" "$work/$unit.goals" "$work/$unit.certified.wire"
     result=$("$root/tools/formal/validate-refinement.sh" "$checker" --certify-scalar "$work/$unit.certified.wire")
     [[ $result == "SCALAR-FRAGMENT-CERTIFIED claims=$2 functions=$3" ]] || {
         echo "unexpected certificate of $unit: $result" >&2; exit 1; }
+    result=$("$root/tools/formal/validate-refinement.sh" "$checker" --certify-erasure \
+        "$work/$unit.certified.wire" "$work/$unit.erasure")
+    [[ $result == "SCALAR-ERASURE-CERTIFIED claims=$2 functions=$3" ]] || {
+        echo "unexpected erasure certificate of $unit: $result" >&2; exit 1; }
+}
+# SPEC: ERASE-005. Retain the accepted analysis and its proof. Only the
+# separate runtime observation changes, including in the callee cases.
+refuse_runtime() {
+    local unit=$1 status=0
+    sed "$3" "$work/$unit.erasure" > "$work/runtime.changed"
+    if cmp -s "$work/$unit.erasure" "$work/runtime.changed"; then
+        echo "missing runtime mutation site: $2" >&2; exit 1
+    fi
+    "$checker" --certify-erasure "$work/$unit.certified.wire" "$work/runtime.changed" \
+        > "$work/runtime.out" 2> "$work/runtime.err" || status=$?
+    [[ $status == 1 && ! -s "$work/runtime.out" && -s "$work/runtime.err" ]] || {
+        echo "accepted or crashed on altered runtime $2 (exit $status)" >&2; exit 1; }
 }
 # refuse_changed UNIT WHAT EDIT: the certified input, changed, has no certificate.
 refuse_changed() {
@@ -61,6 +78,10 @@ verified int bounded_identity(int x)
 }
 SOURCE
 certify bounded_identity 2 1
+refuse_runtime bounded_identity 'parameter index' 's/(R CParameterRef (N 0)/(R CParameterRef (N 1)/'
+refuse_runtime bounded_identity 'version' 's/ErasedExecution (N 1)/ErasedExecution (N 2)/'
+refuse_runtime bounded_identity 'proof bytes' "s/$(bytes_of 'expects (x > 0)')/$(bytes_of 'expects (x > 1)')/"
+refuse_runtime bounded_identity 'runtime bytes' "s/$(bytes_of 'return x;')/$(bytes_of 'return 1;')/2"
 refuse_changed bounded_identity 'the precondition Clang resolved' 's/(R CBinary (N 9) /(R CBinary (N 7) /'
 refuse_changed bounded_identity 'the precondition the VIR states' 's/(R VBinary (N 7) /(R VBinary (N 5) /'
 refuse_changed bounded_identity 'both statements of the precondition' \
@@ -94,6 +115,8 @@ verified int stepped(int x)
 SOURCE
 certify locals_and_calls 6 3
 floored=$(bytes_of 'c:@F@floored#I#') following=$(bytes_of 'c:@F@following#I#')
+refuse_runtime locals_and_calls 'callee' "s/(R CCall (B x$following)/(R CCall (B x$floored)/"
+refuse_runtime locals_and_calls 'body of callee' 's/(R CIntLiteral (I 1))/(R CIntLiteral (I 2))/'
 refuse_changed locals_and_calls 'the callee Clang resolved' "s/(R CCall (B x$following)/(R CCall (B x$floored)/"
 refuse_changed locals_and_calls 'the callee the VIR names' "s/(R VCall (B x$following)/(R VCall (B x$floored)/"
 refuse_changed locals_and_calls 'the callee on both sides' \
@@ -144,6 +167,8 @@ verified long halved(int x)
 }
 SOURCE
 certify branches_and_updates 8 4
+refuse_runtime branches_and_updates 'branch' 's/(R CBinary (N 7) /(R CBinary (N 9) /'
+refuse_runtime branches_and_updates 'divisor' 's/(R CIntLiteral (I 2))/(R CIntLiteral (I 0))/'
 refuse_changed branches_and_updates 'the branch Clang resolved' 's/(R CBinary (N 7) /(R CBinary (N 9) /'
 refuse_changed branches_and_updates 'the branch the VIR lowers' 's/(R VBinary (N 5) /(R VBinary (N 7) /'
 refuse_changed branches_and_updates 'the divisor Clang resolved' 's/(R CIntLiteral (I 2))/(R CIntLiteral (I 3))/'
@@ -222,6 +247,7 @@ proof unchanged_is_itself(unsigned x)
 }
 SOURCE
 certify stated_propositions 7 1
+refuse_runtime stated_propositions 'pure helper used only by specifications' 's/(R CIntLiteral (I 1))/(R CIntLiteral (I 2))/'
 refuse_changed stated_propositions 'the proposition Clang resolved' 's/(R CImplication /(R CConnective (N 1) /'
 refuse_changed stated_propositions 'the proposition the VIR states' 's/(R VImplication /(R VConnective (N 1) /'
 refuse_changed stated_propositions 'the proposition on both sides' \

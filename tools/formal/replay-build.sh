@@ -225,7 +225,9 @@ compile_unit() {
     mkdir "$target"
     cp "$plan/$id.args" "$target/args"
     before=$(hash "$source_path")
-    CPPL_REPLAY_BUILD_INVENTORY=1 CPPL_REPLAY_BUILD_ERASURE=1 "$compiler" "${command_flags[@]+${command_flags[@]}}" -c "$source_path" -o "$target/object.o" \
+    # Manifest v4 requires the standalone ErasureUnit record even when the
+    # caller has enabled the separate scalar refinement workflow.
+    CPPL_CAPTURE_REFINEMENT=0 CPPL_REPLAY_BUILD_INVENTORY=1 CPPL_REPLAY_BUILD_ERASURE=1 "$compiler" "${command_flags[@]+${command_flags[@]}}" -c "$source_path" -o "$target/object.o" \
         "--cppl-emit-evidence=$target/evidence" "--cppl-emit-interface=$target/interface" >&2
     [[ $(hash "$source_path") == "$before" ]] || fail 'primary source changed during compilation'
     for file in args object.o evidence evidence.inventory evidence.erasure interface; do regular "$target/$file"; done

@@ -1425,10 +1425,14 @@ variable-length replacements and directives. `ErasurePreservation.v`
 proves proof-byte noninterference at fixed layout and plan, and presence
 of each recorded validator and call in the output. `ErasureReplay.v`
 connects the observed projection, report and ABI checks to observation and
-scalar certification. These results depend on the recorded source
-classification. They leave the source and backend boundaries in
-[TRUST.md](TRUST.md) in place. `formal_coq_erasure` and
-`formal_coq_build_replay` exercise the two extracted checkers.
+scalar certification. `ErasureGrammar.v` checks the outer form of masked
+constructs against the preprocessed text. `ErasedExecution.v` compares a
+second Clang parse of the erased program with the certified scalar unit.
+The proof covers every argument list in the scalar model, including
+refusal, and carries certified postconditions to the erased evaluator.
+`formal_coq_erasure`, `formal_coq_refinement` and `formal_coq_build_replay`
+exercise these boundaries. See [Proof erasure status](#proof-erasure-status)
+and [TRUST.md](TRUST.md) for what remains open.
 
 **M5/M6 closure gates:** see [the reference checker tests](CI.md#reference-checker-tests).
 Record the exact revision and toolchain, a successful complete build, closed
@@ -4330,8 +4334,19 @@ for them yet.
 | Erasure implementation           | `IMPLEMENTED` |
 | Runtime-equivalence tests        | `IMPLEMENTED` |
 | ABI-equivalence tests            | `IMPLEMENTED` |
+| Scalar erasure certificate       | `IMPLEMENTED` |
 | Formal erasure correctness proof | `PARTIAL`     |
 | Erased shared headers            | `IMPLEMENTED` |
+
+The [scalar certificate](../tools/formal/REFINEMENT.md#checking-scalar-execution-after-erasure)
+checks the recorded analysis AST, VIR and a separate AST of the emitted
+C++ for the admitted integer and Boolean fragment, including calls and
+pure helpers. Rocq proves that the three evaluators agree. The general
+ERASE-005 proof remains partial. It still needs contextual recognition of
+all proof-only regions, correspondence between source bytes and Clang's
+resolved programs, and preservation of observable effects outside this
+fragment, including object lifetime and exceptional exits. M7 concerns
+execution of the native proof kernel.
 
 Erasure currently removes law and trusted-law declarations, proofs, contracts,
 loop invariants and measures, ghost declarations whole, the `verified`, `pure`
@@ -6229,8 +6244,9 @@ Evidence:
 
 The V1 guarantee relies on the native checker (G15). The
 [M6 erasure proofs](#mathematical-foundation-status) cover the recorded
-projection and preservation of validation. Correct source classification
-and compiled C++ behavior remain trust boundaries.
+projection, preservation of validation and, with the separate scalar
+certificate, execution in the recorded fragment. Contextual source
+classification and compiled C++ behavior remain trust boundaries.
 
 ## V1 closure: trust reporting (G12)
 

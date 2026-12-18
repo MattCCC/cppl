@@ -5,6 +5,7 @@
    remain observations of the compiler. *)
 From Stdlib Require Import List String Bool Arith NArith.
 From CppL Require Import RefinementWire CompilationErasure.
+From CppL Require Import ErasureGrammar.
 Import ListNotations RefinementWire CompilationErasure.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -100,28 +101,47 @@ Definition carrier_name xs ts arity :=
     else Some (spell xs prefix)
   end.
 
-Definition decode_recipe xs d : option (span * recipe) :=
+(* Every non-trivia byte must be accounted for. A sorted subsequence
+   of predicate tokens could otherwise drop a conjunct, with a matching
+   edit to the generated helper. Check the delimiters left by the fields. *)
+Definition outside_tokens xs ds s ts :=
+  filter (fun x => negb (ErasureGrammar.space x))
+    (erase_segment ts [] (start s) (syntax_bytes xs ds s)).
+Definition covers xs ds s ts := byte_equal (outside_tokens xs ds s ts) [].
+Definition alias_syntax xs ds s name indices base predicate :=
+  let rest := outside_tokens xs ds s (name :: indices ++ base ++ predicate) in
+  byte_equal rest (literal (if nonempty indices then "type()=where();" else "type=where();")) &&
+  match ErasureGrammar.parts (syntax_bytes xs ds s) with
+  | Some (ErasureGrammar.Word kw::ErasureGrammar.Word n::tail) =>
+    byte_equal kw (literal "type") && byte_equal n (original_chunk xs name) &&
+    match rev tail with
+    | ErasureGrammar.Punct 59%N :: ErasureGrammar.Parens :: ErasureGrammar.Word w :: _ =>
+      byte_equal w (literal "where")
+    | _ => false end
+  | _ => false end.
+Definition decode_recipe xs ds d : option (span * recipe) :=
   match d with
   | DRecord "Alias" [whole;name;indices;base;predicate] =>
     s <- decode_span whole ;; n <- decode_span name ;; is_ <- tokens s indices ;;
     bs <- tokens s base ;; ps <- tokens s predicate ;;
     if within (List.length xs) s && enclosed s n && nonempty bs && nonempty ps &&
-       ordered_from (start s) (n :: is_ ++ bs ++ ps)
+       ordered_from (start s) (n :: is_ ++ bs ++ ps) && alias_syntax xs ds s n is_ bs ps
     then Some (s, Alias (original_chunk xs n) (spell xs is_) (spell xs bs) (spell xs ps))
     else None
   | DRecord "Validate" [whole;fields] =>
     s <- decode_span whole ;; ts <- tokens s fields ;;
-    if within (List.length xs) s then
+    if within (List.length xs) s && covers xs ds s ts then
       name <- validation_name xs s ts ;; Some (s, Validate name)
     else None
   | DRecord "Carrier" [whole;fields;arity] =>
     s <- decode_span whole ;; ts <- tokens s fields ;; n <- natural arity ;;
-    if within (List.length xs) s && (0 <? n) && (n <=? 32) then
+    if within (List.length xs) s && (0 <? n) && (n <=? 32) && covers xs ds s ts then
       name <- carrier_name xs ts n ;; Some (s, Carrier name n)
     else None
   | DRecord "Split" [whole] =>
     s <- decode_span whole ;;
-    if within (List.length xs) s then Some (s, Split) else None
+    if within (List.length xs) s && ErasureGrammar.split (syntax_bytes xs ds s)
+    then Some (s, Split) else None
   | _ => None end.
 
 Definition validator name := literal "__cppl_v_" ++ name.
@@ -188,7 +208,7 @@ Definition inputs path file original actual proofs directives recipes :=
   es <- list_of decode_span proofs ;; ds <- list_of decode_span directives ;;
   if nonempty name && byte_equal name (encode_bytes path) &&
      forallb (within (List.length xs)) ds && ordered_from 0 ds then
-    rs <- list_of (decode_recipe xs) recipes ;;
+    rs <- list_of (decode_recipe xs ds) recipes ;;
     Some (xs,ys,es,ds,rs)
   else None.
 
@@ -205,6 +225,6 @@ Definition decode_unit path d :=
 
 Definition check_unit path d :=
   match decode_unit path d with
-  | Some (xs,ys,p,_) => check p xs ys
+  | Some (xs,ys,p,_) => checked_source p xs ys
   | None => false end.
 End ErasureUnit.

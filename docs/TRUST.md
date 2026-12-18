@@ -3389,12 +3389,27 @@ validator, indexed carrier and empty statement replacements from source
 token intervals, and compares the complete projection. Plain units supply
 the preprocessed text for both sides. For C++L units the recorder reads the
 selected runtime file back and compares its digest with the compiler's.
-The recorder, preprocessing, token and span classification, name resolution,
-the binding to the file Clang consumes, and object generation remain trusted.
+Rocq checks the outer syntax and boundaries of proposed proof spans,
+including the pairing of an inline proof with a Law. It checks the source
+spelling of a split and the gaps between recorded lowering tokens. The
+recorder, preprocessing, directive and token provenance, completeness of
+span selection, contextual C++ name resolution, the binding to the file
+Clang consumes and object generation remain trusted. In particular, a
+spelling such as `ghost` can be an ordinary C++ name.
 The additional replay boundary includes the recording code, the extracted
 checker transport and the wrapper's exact result check. This adds no kernel
 rule, axiom or trusted Law. `ERASURE-MATCH` cannot discharge a claim or
 promote a runtime validation to a proof.
+
+The optional `--certify-erasure` result additionally relies on the driver's
+selection of declarations by physical offset, the separate Clang parse of
+the checked runtime buffer, and faithful serialization of both ASTs.
+The checker compares the target, exported ABI, scalar bodies and calls
+against the certified unit. Its theorem concerns the two recorded scalar
+executions. It cannot establish that the captures came from those bytes,
+or that native code implements Clang's semantics. The ordinary build
+protocol continues to require `ERASURE-MATCH`. The additional parse grants
+no authority to accept evidence or change a verification status.
 
 TCB-RECHECK-004 still applies. Plan completeness and generation of every
 required source obligation are assumptions. The byte theorem in

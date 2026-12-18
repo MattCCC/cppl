@@ -291,7 +291,9 @@ The certification of the scalar fragment is separate from this gate.
 `tools/formal/cppl-rocq` certifies the recorded observation of one unit
 ([REFINEMENT.md](../tools/formal/REFINEMENT.md)); it says nothing about the
 native kernel, and no result of it closes M7. `make ci-formal` runs its
-regression test, `formal_coq_refinement`.
+regression test, `formal_coq_refinement`. This includes the second Clang
+parse for `--certify-erasure`, positive certificates and independent changes
+to runtime bodies, helper functions, call targets and source bytes.
 
 For checkpoint review retain the tested commit and dirty-state record,
 compiler/Coq versions, full host test logs, Coq module and generated

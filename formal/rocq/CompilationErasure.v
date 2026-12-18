@@ -5,6 +5,7 @@
    overlap either those spans or each other. *)
 From Stdlib Require Import List String Bool Arith NArith Lia.
 From CppL Require Import RefinementWire RefinementWireEquality CompilationKernelDecode CompilationSnapshotSchema.
+From CppL Require Import ErasureGrammar.
 Import ListNotations RefinementWire.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -179,11 +180,63 @@ Proof.
   rewrite (render_no_lowerings p source V N) in R. inversion R; subst runtime.
   eapply segment_preserves_at; eauto.
 Qed.
+(* Verify the source grammar before accepting a proof mask. A standalone
+   block is never a proof. Its start must be the exact end of a Law
+   header without a semicolon, and every such header requires its body. *)
+Definition syntax_bytes xs ds s :=
+  erase_segment (directives_within ds s) [] (start s) (original_chunk xs s).
+Definition role_of xs ds s := ErasureGrammar.classify (syntax_bytes xs ds s).
+Definition preceding_word xs s := match start s with
+  | 0 => false | S i => ErasureGrammar.word_char (nth i xs 32%N) end.
+Definition source_boundary xs ds es s :=
+  match role_of xs ds s with
+  | None => false
+  | Some ErasureGrammar.EmptyRegion => Nat.eqb (size s) 0
+  | Some ErasureGrammar.InlineBody => existsb (fun h => Nat.eqb (finish h) (start s) &&
+      match role_of xs ds h with Some ErasureGrammar.InlineLaw => true | _ => false end) es
+  | Some r =>
+    negb (preceding_word xs s) &&
+    match r with
+    | ErasureGrammar.InlineLaw => existsb (fun b => Nat.eqb (finish s) (start b) &&
+        match role_of xs ds b with Some ErasureGrammar.InlineBody => true | _ => false end) es
+    | ErasureGrammar.Modifier => negb (ErasureGrammar.word_char (nth (finish s) xs 32%N))
+    | ErasureGrammar.Contradiction => N.eqb (nth (finish s) xs 0%N) 59%N
+    | _ => true end
+  end.
+Definition classified p xs :=
+  forallb (source_boundary xs (directive_spans p) (proof_spans p)) (proof_spans p).
+Definition checked_source p xs ys := check p xs ys && classified p xs.
+Theorem classified_at : forall p xs ys i,
+  checked_source p xs ys = true -> in_spans (proof_spans p) i = true ->
+  exists s r, In s (proof_spans p) /\ contains s i = true /\
+    role_of xs (directive_spans p) s = Some r /\ r <> ErasureGrammar.EmptyRegion /\
+    source_boundary xs (directive_spans p) (proof_spans p) s = true.
+Proof.
+  intros p xs ys i E I. apply andb_true_iff in E as [_ A].
+  apply in_spans_exact in I as [s [H C]]. unfold classified in A.
+  apply forallb_forall with (x:=s) in A; [|exact H].
+  pose proof A as B. unfold source_boundary in B.
+  destruct (role_of xs (directive_spans p) s) as [r|] eqn:R in B; [|discriminate].
+  exists s,r. repeat split; try assumption. intros ->. apply Nat.eqb_eq in B.
+  apply contains_exact in C. unfold finish in C. lia.
+Qed.
+Theorem inline_body_bound : forall p xs s,
+  classified p xs = true -> In s (proof_spans p) ->
+  role_of xs (directive_spans p) s = Some ErasureGrammar.InlineBody ->
+  exists h, In h (proof_spans p) /\ finish h = start s /\
+    role_of xs (directive_spans p) h = Some ErasureGrammar.InlineLaw.
+Proof.
+  intros p xs s E I R. unfold classified in E.
+  apply forallb_forall with (x:=s) in E; [|exact I]. unfold source_boundary in E. rewrite R in E.
+  apply existsb_exists in E as [h [H T]]. apply andb_true_iff in T as [P Q]. apply Nat.eqb_eq in P.
+  exists h. split; [assumption|]. split; [assumption|].
+  destruct (role_of xs (directive_spans p) h) as [[]|]; first [reflexivity|discriminate].
+Qed.
 Definition check_snapshot snapshot :=
   match field "Compilation" WireField.Compilation.source snapshot, field "Compilation" WireField.Compilation.runtime snapshot, field "Compilation" WireField.Compilation.erasure_plan snapshot with
   | Some original,Some actual,Some metadata =>
     match raw_bytes original,raw_bytes actual,decode_plan metadata with
-    | Some source,Some runtime,Some p => check p source runtime | _,_,_ => false end
+    | Some source,Some runtime,Some p => checked_source p source runtime | _,_,_ => false end
   | _,_,_ => false end.
 Theorem checked_snapshot_bytes : forall snapshot,
   check_snapshot snapshot = true -> exists source runtime p,
@@ -196,7 +249,8 @@ Proof.
   destruct (field "Compilation" WireField.Compilation.runtime snapshot) as [b|] eqn:B; try discriminate.
   destruct (field "Compilation" WireField.Compilation.erasure_plan snapshot) as [c|] eqn:C; try discriminate.
   destruct (raw_bytes a) as [xs|] eqn:X; try discriminate. destruct (raw_bytes b) as [ys|] eqn:Y; try discriminate.
-  destruct (decode_plan c) as [p|] eqn:P; try discriminate. apply check_exact in E as [R _].
+  destruct (decode_plan c) as [p|] eqn:P; try discriminate.
+  apply andb_true_iff in E as [E _]. apply check_exact in E as [R _].
   exists xs,ys,p. repeat split; eauto.
 Qed.
 End CompilationErasure.

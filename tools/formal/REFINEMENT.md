@@ -86,6 +86,32 @@ function owes that its body is defined wherever its precondition holds, and
 that the value it returns satisfies its postcondition. Conditions equal to one
 already given are dropped from a goal, which the model proves changes nothing.
 
+## Checking scalar execution after erasure
+
+With the formal test tools built, request both observations in one compiler
+invocation. Run the following in a fresh directory, with `root` pointing
+to the checkout and `bin` to its formal build's executable directory.
+Use a source in the certified fragment, for example the `bounded_identity`
+unit in `tests/formal/refinement.sh`.
+
+```sh
+CPPL_CAPTURE_REFINEMENT=1 CPPL_REPLAY_BUILD_ERASURE=1 \
+  "$bin/cppl" -std=c++23 -fsyntax-only --cppl-emit-evidence=unit example.cpp
+checker="$bin/cppl-refinement-checker"
+"$root/tools/formal/validate-refinement.sh" "$checker" --goals unit.refinement.wire > unit.goals
+"$bin/cppl-formal-refinement-prover" unit.refinement.wire unit.goals unit.certified.wire
+"$root/tools/formal/validate-refinement.sh" "$checker" --certify-erasure unit.certified.wire unit.erasure
+```
+
+The version 1 `ErasedExecution` record adds the runtime Clang AST to the
+fields of the projection observation. The checker requires the same source
+path, bytes, plan, target and exported ABI. It checks the complete selected
+function inventory, including pure helpers. On success it prints
+`SCALAR-ERASURE-CERTIFIED claims=N functions=M`. The counts are those of
+the scalar certificate. A rejected or unsupported unit receives no such
+result. This mode checks the recorded scalar semantics and does not
+certify object code.
+
 ## Checking the projection in a build bundle
 
 The build wrapper runs `cppl-refinement-checker --erasure <evidence.erasure>

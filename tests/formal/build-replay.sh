@@ -27,7 +27,8 @@ printf 'first\nsecond\nplain\n' > "$plan/units.list"
 : > "$plan/link.args"
 for id in first second plain; do printf '%s\0' "$plan/$id.cpp" -std=c++20 > "$plan/$id.args"; done
 run="$root/tools/formal/replay-build.sh"
-receipt=$("$run" capture "$plan" "$bundle" "$cppl" "$emitter" "$checker")
+# A caller's scalar capture setting must not change the bundle format.
+receipt=$(CPPL_CAPTURE_REFINEMENT=1 "$run" capture "$plan" "$bundle" "$cppl" "$emitter" "$checker")
 [[ $receipt =~ ^[0-9a-f]{64}$ ]]
 verify() { "$run" verify "$plan" "$bundle" "$cppl" "$emitter" "$checker" "$receipt"; }
 verify > "$work/result"

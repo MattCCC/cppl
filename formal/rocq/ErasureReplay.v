@@ -16,7 +16,7 @@ Definition projection_record snapshot :=
     field "Compilation" F.runtime snapshot = Some actual /\ raw_bytes actual = Some ys /\
     field "Compilation" F.erasure_plan snapshot = Some metadata /\ decode_plan metadata = Some p /\
     field "Compilation" F.erasure snapshot = Some (CompilationDescriptions.report_of p xs) /\
-    plan_valid (List.length xs) p = true /\ line_count xs = line_count ys /\
+    classified p xs = true /\ plan_valid (List.length xs) p = true /\ line_count xs = line_count ys /\
     projects (proof_spans p) (directive_spans p) xs 0 0 0 xs (lowerings p) ys.
 
 Lemma checked_record : forall fuel snapshot,
@@ -29,6 +29,7 @@ Proof.
   unfold check_snapshot in E. rewrite S,M in E.
   destruct (field "Compilation" F.runtime snapshot) as [actual|] eqn:A; [|discriminate].
   rewrite X,P in E. destruct (raw_bytes actual) as [ys|] eqn:Y; [|discriminate].
+  apply andb_true_iff in E as [E Clauses].
   pose proof (checked_projection _ _ _ E) as G. apply check_exact in E as [_ [L V]].
   exists original,actual,metadata,xs,ys,p. repeat split; assumption.
 Qed.

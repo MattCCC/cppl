@@ -16,6 +16,7 @@
 
 #include "cppl/artifact/interface.hpp"
 #include "cppl/automation/search_cache.hpp"
+#include "cppl/clang/ast.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/buffer_compile.hpp"
 #include "cppl/driver/options.hpp"
@@ -168,6 +169,8 @@ struct PipelineOutcome {
     // The runtime program's scratch path, when one was produced (has_cppl
     // and not failed before erasure). Empty otherwise.
     std::string runtime_path;
+    // Independent runtime parse for paired formal captures only.
+    std::unique_ptr<clangbridge::TranslationUnit> erased_ast;
     // Content identity of the checked erased bytes, not of the source path.
     // The runtime-domain scan compares its actual input against this digest.
     std::string runtime_digest;
