@@ -683,3 +683,51 @@ Proof.
   rewrite Z.land_ones by lia. apply Z.mod_mod_divide. exists (2 ^ (b - w))%Z.
   rewrite <- Z.pow_add_r by lia. f_equal. lia.
 Qed.
+
+(* A write must resolve its path in the current generation. Assignment
+   cannot bring a dangling place back into existence. *)
+Lemma path_set_reads : forall q w v v', path_set q w v = Some v' -> exists u, path_get q v = Some u.
+Proof.
+  induction q as [|st q IH]; intros w v v' H; [exists v; reflexivity|]. cbn [path_set path_get] in *.
+  destruct (step_get st v) as [u|]; [|discriminate]. destruct (path_set q w u) eqn:E; [exact (IH _ _ _ E) | discriminate].
+Qed.
+Lemma assign_reads : forall b m p w m', assign b m p w = Some m' -> exists u, fetch m p = Some u.
+Proof.
+  unfold assign, fetch. intros b m p w m' H. destruct (lookup (root p) m); [|discriminate]. destruct (current p c); [|discriminate].
+  destruct (path_set (path p) w (contents c)) eqn:E; [exact (path_set_reads _ _ _ _ E) | discriminate].
+Qed.
+
+Lemma stale_store_undefined : forall b p v M n d,
+  fetch M p = None -> store b p v d (State M n) = Some Undefined.
+Proof.
+  intros b p v M n d F. unfold store. cbn [memory].
+  destruct (assign b M p v) eqn:E; [|reflexivity].
+  destruct (assign_reads _ _ _ _ _ E) as [u G]. congruence.
+Qed.
+
+(* A temporary vector bound to a span survives the call. Its cell is
+   released on both exits and cannot be written through afterwards. *)
+Lemma spanned_temporary : forall t xs M n d,
+  spanned (RVal (VVec t xs)) read d (State M n) = Some (Returned (State M (S n)) (VVec t xs)).
+Proof.
+  intros. cbv beta iota zeta delta [spanned with_cell read load fetch current version path path_get contents at_cell memory next root lookup release].
+  repeat (rewrite Nat.eqb_refl; cbv beta iota zeta); reflexivity.
+Qed.
+
+Lemma spanned_unwind : forall t xs M n d e,
+  spanned (RVal (VVec t xs)) (fun _ => @raise rv e) d (State M n) = Some (Raised (State M (S n)) e).
+Proof.
+  intros. cbv beta iota zeta delta [spanned with_cell raise memory next release]. repeat (rewrite Nat.eqb_refl; cbv beta iota zeta); reflexivity.
+Qed.
+
+Lemma spanned_released : forall t xs M n d,
+  below n M ->
+  spanned (RVal (VVec t xs)) (fun r => ret r) d (State M n) =
+    Some (Returned (State M (S n)) (RLoc (at_cell n))) /\
+  forall b v, store b (at_cell n) v d (State M (S n)) = Some Undefined.
+Proof.
+  intros t xs M n d B. split.
+  - cbv beta iota zeta delta [spanned with_cell ret memory next release]. repeat (rewrite Nat.eqb_refl; cbv beta iota zeta); reflexivity.
+  - intros b v. apply stale_store_undefined. unfold fetch. cbn [root at_cell].
+    destruct (lookup n M) eqn:E; [pose proof (B _ _ E); lia | reflexivity].
+Qed.

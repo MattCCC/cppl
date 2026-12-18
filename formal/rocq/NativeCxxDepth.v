@@ -124,6 +124,8 @@ Lemma follows_of_option : forall A (o : option A), follows (of_option o) (of_opt
 Proof. intros A o. unfold of_option. follow. Qed.
 Lemma follows_read : forall r, follows (read r) (read r).
 Proof. intros r. unfold read. follow. Qed.
+Lemma follows_spanned : forall A r (k k' : rv -> exec A), (forall r', follows (k r') (k' r')) -> follows (spanned r k) (spanned r k').
+Proof. intros A r k k' K. unfold spanned. destruct r as [w|p|p]; try apply K. destruct w; try apply K. apply follows_cell. intros p. apply K. Qed.
 Lemma follows_located : forall A r (k k' : place -> exec A), (forall p, follows (k p) (k' p)) -> follows (located r k) (located r k').
 Proof. intros A r k k' K. unfold located. destruct r; [apply follows_cell; exact K | apply K | apply K]. Qed.
 Hint Resolve follows_of_option follows_read : runs.

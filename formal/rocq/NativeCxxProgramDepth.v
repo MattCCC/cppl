@@ -183,7 +183,7 @@ Proof.
       (chain (into refuse layout u r0) (fun v => with_cell v (fun p => k ((x, BObj u p) :: env)%list)))
       (chain (into refuse layout u r0) (fun v => with_cell v (fun p => k' ((x, BObj u p) :: env')%list)))).
     { intros r0. apply follows_chain; [follow|]. intros v. apply follows_cell. intros p. apply K, same_plain; [exact I | exact H]. }
-    destruct u; try apply B. destruct r as [w|p|p]; try apply B. destruct w; try apply B. apply follows_cell. intros q. apply B.
+    destruct u; try apply B. apply follows_spanned. exact B.
 Qed.
 Lemma follows_bind_names : forall A xs ps env env' (k k' : environment -> exec A), same_names env env' -> continues k k' ->
   follows allowed near far (bind_names xs ps env k) (bind_names xs ps env' k').
