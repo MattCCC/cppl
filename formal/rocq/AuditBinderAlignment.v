@@ -1,0 +1,51 @@
+From CppL Require NativeKernelBinderIntervals.
+Print Assumptions NativeKernelBinderIntervals.intervals_start.
+Print Assumptions NativeKernelBinderIntervals.intervals_join.
+Print Assumptions NativeKernelBinderIntervals.intervals_time.
+Print Assumptions NativeKernelBinderIntervals.issued_intervals.
+
+From CppL Require NativeKernelBinderSlots.
+Print Assumptions NativeKernelBinderSlots.leaves_outside.
+Print Assumptions NativeKernelBinderSlots.placed.
+Print Assumptions NativeKernelBinderSlots.assigned_later.
+Print Assumptions NativeKernelBinderSlots.arrange_assigns.
+Print Assumptions NativeKernelBinderSlots.arrange_gap.
+Print Assumptions NativeKernelBinderSlots.sparse_earlier.
+
+From CppL Require NativeKernelBinderRequest.
+Print Assumptions NativeKernelBinderRequest.paired_wp.
+Print Assumptions NativeKernelBinderRequest.trace_length.
+Print Assumptions NativeKernelBinderRequest.plan_counter.
+
+From CppL Require NativeKernelBinderOutcome.
+Print Assumptions NativeKernelBinderOutcome.attach.
+Print Assumptions NativeKernelBinderOutcome.attach_push.
+Print Assumptions NativeKernelBinderOutcome.failed_push.
+Print Assumptions NativeKernelBinderOutcome.attach_pop.
+
+From CppL Require NativeKernelBinderAlignment.
+Print Assumptions NativeKernelBinderAlignment.align_intervals.
+
+From CppL Require NativeKernelBinderReuse.
+Print Assumptions NativeKernelBinderReuse.sparse_end.
+Print Assumptions NativeKernelBinderReuse.sparse_outside.
+Print Assumptions NativeKernelBinderReuse.combined_covers.
+Print Assumptions NativeKernelBinderReuse.unaffected.
+Print Assumptions NativeKernelBinderReuse.continue_at.
+
+From CppL Require NativeKernelBinderPasses.
+Print Assumptions NativeKernelBinderPasses.assign_validator.
+Print Assumptions NativeKernelBinderPasses.schedule_passes.
+
+From CppL Require NativeKernelPublicValidator.
+Print Assumptions NativeKernelPublicValidator.repeat_validator.
+
+From CppL Require NativeKernelPublicAlignment.
+Print Assumptions NativeKernelPublicAlignment.align_handoff.
+
+From CppL Require NativeKernelBinderSlotCases.
+Print Assumptions NativeKernelBinderSlotCases.two_disjoint.
+Print Assumptions NativeKernelBinderSlotCases.untouched_failure.
+Print Assumptions NativeKernelBinderSlotCases.no_overlap.
+Print Assumptions NativeKernelBinderSlotCases.no_overrun.
+Print Assumptions NativeKernelBinderSlotCases.cannot_replace_copy.
