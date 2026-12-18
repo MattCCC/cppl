@@ -3628,7 +3628,7 @@ The exact formal memory calculus is not yet frozen.
 | Big integer proof domain         | `IMPLEMENTED` |
 | Bitvector solver integration     | `IMPLEMENTED` |
 | Overflow diagnostics             | `IMPLEMENTED` |
-| Floating point (binary32/64)     | `PARTIAL`     |
+| Floating point (binary32/64)     | `IMPLEMENTED` |
 
 The built-in `bitvector-decision` strategy handles equalities and tests
 over small words, narrowing conversions, and low and high fields of
@@ -3923,8 +3923,9 @@ or not; two orderings compared with each other, or one with anything but
 literal 0; and `<=>` of pointers or of floating values where floating point is not modeled
 (`e2e_three_way`, `negative_three_way`).
 
-Floating point is `PARTIAL` (RFC 0030; `SPEC.md` FLOAT-001 to FLOAT-004,
-COVERAGE-012, CONSTRUCT-002; `TRUST.md` TCB-ARITH-007 to TCB-ARITH-010).
+Binary32 and binary64 arithmetic implement the model of RFC 0030
+(FLOAT-001 to FLOAT-004, COVERAGE-012, CONSTRUCT-002,
+`TRUST.md` TCB-ARITH-007 to TCB-ARITH-010).
 `float` and `double` are the kernel's binary32 and binary64 where the driver
 establishes, for the options and pragmas a unit is compiled with, IEC 559
 formats evaluated without excess precision or contraction: the target's
@@ -3948,9 +3949,9 @@ bounds), a product of factors of either sign is taken by cases on one's sign,
 and the kernel checks every step (`compiler/automation/src/float_bounds.cpp`).
 Where the bounds admit an overflow, a NaN, a zero divisor or a truncation the
 type does not hold, it stays unproven: a quotient by a divisor bounded below
-only by +0, which may be subnormal, among them. An operand converted from an
-integer or between the formats is bounded only by what a premise states of
-it, and a sum or a difference of unbounded unknowns stays
+only by +0, which may be subnormal, among them. Integer bounds carry
+through rounding by monotonicity. For conversions between formats, search
+can use stated bounds on the converted value. A sum or difference of unbounded unknowns stays
 unproven even where it is defined. `-x` is defined of every `x`. A comparison of
 unknowns is decided by following the orders in scope from one value to the other,
 however many lie between. One that holds excludes the one that reverses it, so a path
@@ -3982,11 +3983,16 @@ computed in the type C++ computes it in and converted back, as in `f += 0.1` of 
 `float` and `n *= 1.5` of an `int`, and owes that the result fits. A
 floating value converts to `bool` as `x != 0`, which is true of a NaN
 (`e2e_floating_forms`, `negative_floating_forms`). Branches may return different
-floating values. `?:` may choose between floating values in the declaration of one local, an
-assignment, an update, a call's argument, a `return` and an operand of a floating operation
-or comparison; what an arm evaluates is owed on that arm alone (`e2e_floating_selections`,
-`negative_floating_selections`). A `?:` of floating values anywhere else, such as the value
-of a ghost, or with more than 64 arms, and `<cmath>` and `<cfenv>` calls, are refused by name.
+floating values. `?:` can select an initializer of a local or a ghost, the
+value in an assignment or update, a call argument, a return value or an
+operand of a floating operation or comparison. Each arm owes only its own
+operations. Ghosts bind the selected value before the next declarator and
+erase in full. An effect in either arm prevents erasure
+(`e2e_floating_selections`, `negative_floating_selections`). The bridge
+refuses unsupported selection sites and operations reading more than 64
+arms. The library models cover selected numeric functions separately.
+Calls such as `std::sqrt`, `std::fma` and floating environment access
+remain outside RFC 0030.
 
 ---
 

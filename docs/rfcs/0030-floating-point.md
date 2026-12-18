@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted. `STATUS.md`: `PARTIAL` (Machine arithmetic status, "Floating point (binary32/64)"). Its rules are `SPEC.md` 30 (FLOAT-001 to FLOAT-004) as 1.1.0 froze
+Accepted. [Machine arithmetic status](../STATUS.md#machine-arithmetic-status)
+records the implementation. Its rules are `SPEC.md` FLOAT-001 to FLOAT-004 as 1.1.0 froze
 them. The model this RFC rests on is written and checked:
 `formal/rocq/FloatRound.v`, `formal/rocq/FloatOps.v`, `formal/rocq/FloatEncode.v`
 (the kernel's literal encoding), `formal/rocq/FloatCell.v` and
@@ -24,10 +25,11 @@ the kernel's evaluation, and one on symbolic operands is proven from the rows
 of `float_fact` where literal bounds in scope make it defined, and left
 unproven otherwise.
 `SPEC.md` 30, COVERAGE-012 and Annex X.2 (CONSTRUCT-002) are met
-(`e2e_floating_values`, `negative_floating_values`); `<=>` of floating values
-and `?:` selecting one stay refused by name
-(`tests/fixtures/negative/three_way_floating.cpp`,
-`tests/fixtures/negative/floating_constructs.cpp`).
+(`e2e_floating_values`, `negative_floating_values`). The bridge also
+handles floating selections by checking the two paths separately, including
+in ghost initializers (`e2e_floating_selections`, `negative_floating_selections`).
+The supported comparisons of a three-way result are covered separately
+by `e2e_floating_forms` and `negative_three_way`.
 
 ## Summary
 

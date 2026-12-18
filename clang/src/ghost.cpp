@@ -317,6 +317,15 @@ std::optional<Expr> BodyLowering::lower_ghost_declaration(const std::vector<CXCu
     if (index == declared.size()) {
         return lower_statements(next, locals, depth + 1);
     }
+    // SPEC: GHOST-001, GHOST-002, FLOAT-003. GhostScan has checked the
+    // whole declaration for effects. Split a floating initializer before
+    // forming its reads, keeping the selected value only in this proof path.
+    if (const auto selected = selection_to_split(declared[index])) {
+        const auto replay = [&](const Locals& state) {
+            return lower_ghost_declaration(declared, index, next, state, depth + 1);
+        };
+        return lower_selection(*selected, replay, locals, depth);
+    }
     // The places one declarator reads are bound around it and what follows, as
     // a statement's are.
     return forming(declared[index], [&] {

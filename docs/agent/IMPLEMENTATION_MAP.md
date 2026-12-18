@@ -511,6 +511,11 @@ A proof that the generated propositions describe concrete finite collections rem
 
 Manifest: `features/ghost-state.yaml`
 
+For a floating initializer, `ghost.cpp` uses the routes in `selections.cpp`
+after checking the whole declaration for effects. Bind each chosen value
+before the next declarator and keep its obligations on that path
+(GHOST-001, GHOST-002, FLOAT-003).
+
 Normative sources: `GHOST-001`, `GHOST-002` (SPEC §25), `ERASE-011` (SPEC
 §36.4), Annex M; GRAMMAR §21; `TRUST.md` §29 (TCB-ERASE-005).
 
