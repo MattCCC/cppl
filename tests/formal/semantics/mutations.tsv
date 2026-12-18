@@ -30,21 +30,21 @@ remainder-of-minimum	formal	NativeCxxInteger	arithmetic	arithmetic_i32_i32	match
 shift-by-width	formal	NativeCxxInteger	arithmetic	arithmetic_u32_u32	(0 <=? n) && (n <? b)	(0 <=? n) && (n <=? b)
 narrow-promotion	formal	NativeCxxInteger	arithmetic	arithmetic_u8_u8	| KU b => Some (if b <? 32 then KI 32 else k)	| KU b => Some k
 complement-of-signed	formal	NativeCxxInteger	arithmetic	unary_i32	| Some a => represent a (Z.lnot x)	| Some a => represent a (- x)
-allocation-never-fails	formal	NativeCxxMachine	language	vector_copy_refused	if refuse (next s) then Some (Raised t AllocationFailure)	if refuse (next s) && false then Some (Raised t AllocationFailure)
+allocation-never-fails	formal	NativeCxxMachine	language	vector_copy_refused	match serve refuse (next s) 0 ds with Some e => Some (Raised t e)	match serve refuse (next s) 0 ds with Some _ => Some (Returned t tt)
 uninitialized-is-zero	formal	NativeCxxMachine	language	uninitialized_read	| RInt k => Some (VUninit k)\n      | RClass	| RInt k => Some (VInt k 0)\n      | RClass
 stale-element-readable	formal	NativeCxxValue	language	span_after_growth	(if is_dynamic st then match version p with None => Some g | v => v end else version p)	(match g with O => None | S _ => None end)
 local-outlives-block	formal	NativeCxxMachine	language	dangling_local	if Nat.eqb a b then Some (State m (next s)) else None	if Nat.eqb a b then Some (State (memory s) (next s)) else None
-noexcept-lets-through	formal	NativeCxxMachine	language	noexcept_terminates	match m s with Some (Raised _ _) => Some Terminated | r => r end.	match m s with Some (Raised t e) => Some (Raised t e) | r => r end.
+noexcept-lets-through	formal	NativeCxxMachine	language	noexcept_terminates	match m d s with Some (Raised _ _) => Some Terminated | r => r end.	match m d s with Some (Raised t e) => Some (Raised t e) | r => r end.
 no-destruction-on-unwind	formal	NativeCxxMachine	language	unwinding_order	| Some (Returned u _) => Some (Raised u e)	| Some (Returned _ _) => Some (Raised t e)
 no-destruction-on-return	formal	NativeCxxMachine	language	destruction_order	| Some (Returned u _) => Some (Returned u x)	| Some (Returned _ _) => Some (Returned t x)
-copy-without-allocation	formal	NativeCxxMachine	language	vector_copy_refused	CopyOk => if owns_storage v then allocate ;; ret v else ret v	CopyOk => if owns_storage v && false then allocate ;; ret v else ret v
+copy-without-allocation	formal	NativeCxxMachine	language	vector_copy_refused	CopyOk => if owns_storage v then acquire (copy_needs v) ;; ret v else ret v	CopyOk => if owns_storage v && false then acquire (copy_needs v) ;; ret v else ret v
 map-admits-duplicates	formal	NativeCxxMachine	language	map_script	else after <- less key k ; ret (i, negb after)	else after <- less key k ; ret (i, andb after false)
 wrong-alternative-undefined	formal	NativeCxxMachine	language	variant_wrong_alternative	else raise BadVariantAccess	else undefined
-swap-duplicates	formal	NativeCxxMachine	language	library_swap	store false p y ;; store false q x ;;	store false p y ;; store false q y ;;
+swap-duplicates	formal	NativeCxxMachine	language	library_swap	store (negb (is_scalar x)) q x ;; ret (RVal VUnit)	store (negb (is_scalar x)) q y ;; ret (RVal VUnit)
 span-too-short	formal	NativeCxxMachine	language	span_bounds	(version q) (path p)) 0 (List.length xs))	(version q) (path p)) 0 (Nat.pred (List.length xs)))
 shared-without-identity	formal	NativeCxxMachine	language	shared_identity	(VShared (Some (next s)))	(VShared (Some 0))
 maximum-off-by-one	formal	NativeCxxMachine	language	library_limits	ret (VInt (KU b) (2 ^ b - 1)%Z)	ret (VInt (KU b) (2 ^ b - 2)%Z)
-continue-skips-step	formal	NativeCxxMachine	language	loop_jumps	| CNext | CContinue => _ <- step ; repeat fuel condition body step	| CContinue => ret CNext | CNext => _ <- step ; repeat fuel condition body step
+continue-skips-step	formal	NativeCxxMachine	language	loop_jumps	| CNext | CContinue => _ <- step ; repeat_at turns condition body step	| CContinue => ret CNext | CNext => _ <- step ; repeat_at turns condition body step
 no-fallthrough	formal	NativeCxxMachine	language	switch_groups	match c with CNext => run_groups gs | CBreak	match c with CNext => ret CNext | CBreak
 or-evaluates-both	formal	NativeCxxSemantics	language	logical_short_circuit	if x then ret (RVal (VBool true)) else	if x then _ <- eval sc env b ; ret (RVal (VBool true)) else
 conditional-evaluates-both	formal	NativeCxxSemantics	language	conditional_one_arm	if x then take_arm (arm_rule_of a ta tb) (arm_copy_of ta tb ca cb) (eval sc env a)	if x then _ <- eval sc env b ; take_arm (arm_rule_of a ta tb) (arm_copy_of ta tb ca cb) (eval sc env a)
@@ -52,3 +52,4 @@ conditional-keeps-arm-type	formal	NativeCxxSemantics	language	conditional_common
 conditional-keeps-lvalue	formal	NativeCxxSemantics	language	conditional_makes_value	| _, Some Prvalue => CopyValue	| _, Some Prvalue => CopyNone
 assignment-left-first	formal	NativeCxxSemantics	language	assignment_order	r <- eval sc env b ; q <- eval sc env a ;\n      match q with RLoc p => assign_from	q <- eval sc env a ; r <- eval sc env b ;\n      match q with RLoc p => assign_from
 rethrow-changes-exception	formal	NativeCxxSemantics	language	rethrown_exception	SThrow None => match current with Some e => raise e	SThrow None => match current with Some _ => raise OtherException
+braced-effects-refused	formal	NativeCxxOperands	language	braced_order	(in_turn moves us k)	(in_turn true us k)
