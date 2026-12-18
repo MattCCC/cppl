@@ -1101,6 +1101,9 @@ class with a virtual base, a repeated base, and pointer upcasts and downcasts.
 
 Manifest: `features/machine-arithmetic.yaml`
 
+`stdlib/include/cppl/saturating.hpp` selects the lower or upper limit
+using the sign of the exact result on an overflow path (ARITH-015).
+
 `stdlib/include/cppl/checked.hpp` states the flag and residue using the
 pure overloads in `integer_operations.hpp` (ARITH-015, ERASE-019).
 `arithmetic_premises.cpp` uses `convert_equality` to transport the

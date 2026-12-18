@@ -578,6 +578,11 @@ Rules: `ARITH-005`, `ARITH-009`–`ARITH-011`, `ARITH-013`, `DEFINEDBEHAVIOR-004
 
 ### checked arithmetic builtins
 
+`e2e_saturating` and `negative_saturating` check saturation at both
+endpoints, products with either sign, unsigned borrow and the result
+inside the range. `integration_installed_package` checks all three
+headers together and replays the emitted evidence.
+
 `e2e_checked` and `negative_checked` cover checked operations across a
 call, the overflow flag in both directions, a reused destination and
 the low bits on overflow. `unit_arithmetic_test` replays the proof at

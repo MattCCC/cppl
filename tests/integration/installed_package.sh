@@ -101,6 +101,31 @@ EOF
 clean "$prefix/bin/cppl" -std=c++20 hello.cpp -o hello || fail "the installed cppl did not compile ordinary C++"
 [ "$(clean ./hello)" = hello ] || fail "the ordinary program the installed cppl compiled does not run as written"
 
+# Machine arithmetic headers travel with the installed compiler.
+cat > "$run/project/policies.cpp" << 'EOF'
+#include <cppl/checked.hpp>
+#include <cppl/saturating.hpp>
+#include <cppl/wrapping.hpp>
+
+verified unsigned clamp_sum(unsigned a, unsigned b)
+    ensures (result >= a)
+{
+    return cppl::Saturating<unsigned>::add(a, b);
+}
+
+int main() {
+    unsigned residue = 0;
+    using Check = cppl::Checked<unsigned>;
+    return Check::add(~0u, 1u, residue) && residue == cppl::Wrapping<unsigned>::add(~0u, 1u) &&
+           Check::sub(0u, 1u, residue) && residue == ~0u && Check::mul(~0u, 2u, residue) &&
+           clamp_sum(~0u, 1u) == ~0u ? 0 : 1;
+}
+EOF
+clean "$prefix/bin/cppl" -std=c++20 "-I$prefix/include" policies.cpp -o policies --cppl-emit-evidence=policies.evidence ||
+    fail "the installed arithmetic headers did not verify"
+clean "$prefix/bin/cppl-recheck" policies.evidence || fail "the installed arithmetic evidence failed replay"
+clean ./policies || fail "the installed arithmetic headers computed the wrong result"
+
 # Verified C++L.
 cat > "$run/project/verified.cpp" << 'EOF'
 #include <iostream>

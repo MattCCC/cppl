@@ -107,6 +107,7 @@ depends_on:
 
 implementation:
   library:
+    - stdlib/include/cppl/saturating.hpp
     - stdlib/include/cppl/checked.hpp
     - stdlib/include/cppl/integer_operations.hpp
     - stdlib/include/cppl/integer.hpp
@@ -194,6 +195,7 @@ tests:
     - tests/fixtures/linear_equalities.cpp
     - tests/fixtures/integer_divisibility.cpp
   negative:
+    - tests/negative/saturating.sh
     - tests/negative/checked.sh
     - tests/negative/wrapping.sh
     - tests/negative/signed_arithmetic.sh
@@ -296,6 +298,7 @@ tests:
     - tests/property/arithmetic_oracle.cpp
     - tests/e2e/arithmetic_properties.sh
   end_to_end:
+    - tests/e2e/saturating.sh
     - tests/e2e/checked.sh
     - tests/e2e/wrapping.sh
     - tests/e2e/signed_arithmetic.sh
