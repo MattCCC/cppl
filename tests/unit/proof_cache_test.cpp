@@ -398,6 +398,11 @@ CPPL_TEST(an_entry_that_is_not_exactly_one_is_refused) {
     std::string other_kernel = text;
     other_kernel.replace(other_kernel.find("cppl-kernel-"), 12, "cppl-kerneX-");
     CPPL_CHECK(refused(other_kernel));
+    auto other_core = *artifact::read_evidence(text);
+    other_core.core = "cppl-core-0.16.0";
+    CPPL_CHECK(refused(artifact::write_evidence(other_core)));
+    const std::string old_format = "(cppl-evidence 0" + text.substr(text.find('\n'));
+    CPPL_CHECK(refused(old_format));
     // The document of a search asked under other definitions.
     CPPL_CHECK(refused(entry(context(9), searched(context(9)))));
     // An explicit assumption is no answer.
@@ -449,6 +454,40 @@ CPPL_TEST(a_found_answer_is_remembered_and_then_reused_after_the_kernel_accepts_
     // The same answer as a search without a cache.
     const automation::Evidence uncached = searched(made);
     CPPL_CHECK(second.has_value() && second->proof == uncached.proof && second->strategy == uncached.strategy);
+}
+
+// TCB-CACHE-003, TCB-CACHE-007. Keep the claim and premise name fixed.
+// The proposition of the trusted premise is part of the checked question.
+CPPL_TEST(a_weaker_trusted_premise_cannot_reuse_the_original_answer) {
+    const k::Context made = context();
+    const auto x = k::Term::variable(k::VarIndex{0});
+    const auto asked = [&](const k::Term& bound) {
+        const artifact::EvidenceObligation claim{
+            "id", "contract", "claim", {}, {}, less(x, number(11)), {{"limit", less(x, bound)}}, std::nullopt};
+        return k::Proposition::for_all(u32(), artifact::checked_proposition(claim));
+    };
+    const auto before = asked(call(1));
+    const auto after = asked(number(12));
+    CPPL_CHECK(before == goal());
+    CPPL_CHECK(key(made, before) != key(made, after));
+    MemoryCache cache;
+    const auto original = automation::propose(made, before, &cache);
+    CPPL_CHECK(original.has_value());
+    if (original) {
+        CPPL_CHECK(accepted(made, before, original->proof));
+        CPPL_CHECK(!accepted(made, after, original->proof));
+    }
+    CPPL_CHECK_EQ(cache.remembered, std::size_t{1});
+    const auto candidate = automation::propose(made, after, &cache);
+    if (candidate) {
+        CPPL_CHECK(!candidate->acceptance);
+        CPPL_CHECK(!accepted(made, after, candidate->proof));
+    }
+    CPPL_CHECK_EQ(cache.reused, std::size_t{0});
+    CPPL_CHECK_EQ(cache.remembered, std::size_t{1});
+    CPPL_CHECK(!cache.entries.contains(key(made, after)));
+    CPPL_CHECK(automation::propose(made, before, &cache).has_value());
+    CPPL_CHECK_EQ(cache.reused, std::size_t{1});
 }
 
 CPPL_TEST(a_goal_the_first_strategy_closes_never_consults_the_cache) {
