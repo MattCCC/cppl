@@ -4795,14 +4795,14 @@ proof fact of it (`e2e_concurrency`).
 
 # Proof caching status
 
-| Capability                            | Status        |
-| ------------------------------------- | ------------- |
-| Incremental verification architecture | `PROTOTYPE`   |
-| Proof dependency graph                | `PROTOTYPE`   |
-| Content-addressed proof cache         | `PROTOTYPE`   |
-| Semantic invalidation                 | `PROTOTYPE`   |
-| Deterministic proof artifacts         | `IMPLEMENTED` |
-| Cross-build proof reuse               | `PROTOTYPE`   |
+| Capability | Status | Scope |
+| --- | --- | --- |
+| Incremental verification architecture | `PARTIAL` | Proof search can be reused. Elaboration, obligation generation and kernel checks still run. |
+| Proof dependency graph | `PARTIAL` | Transitive kernel definitions and claim dependencies. Dependencies between source entities, VIR and translation units remain open. |
+| Content-addressed proof cache | `IMPLEMENTED` | Canonical proof-search entries in a directory or in memory for one command. |
+| Semantic invalidation | `IMPLEMENTED` | Search questions, their dependencies and verifier identity (TCB-CACHE-007). |
+| Deterministic proof artifacts | `IMPLEMENTED` | Canonical evidence for the proof selected. |
+| Cross-build proof reuse | `IMPLEMENTED` | Local directory shared across compatible builds, with each candidate rechecked. |
 
 `--cppl-proof-cache=<dir>` keeps what automation's proof search found, keyed
 by the goal and everything its answer depends on, and offers it to a later
@@ -4830,28 +4830,27 @@ The directory can also take a byte limit with `--cppl-proof-cache-limit`.
 It counts pre-existing evidence and skips writes that would exceed the
 budget. Neither mode skips the kernel checks or persists a verdict.
 
-The rows are `PROTOTYPE` for what they do not yet do:
+The key includes transitive definitions by name and content and their
+relative admission order. An unrelated declaration can renumber a
+definition without invalidating the proof. A changed premise, a changed
+dependency, a different admission order or a template argument that
+changes the question prevents reuse. `unit_proof_cache_test` tests these
+boundaries, including a weaker assumption under the same name and
+incompatible evidence, kernel and core versions.
 
-- Incremental verification architecture: only the search is reused. Every
-  obligation is still generated and every proof still checked by every
-  compile, so the time a hit saves is the search's alone, small beside Clang's
-  and elaboration's.
-- Proof dependency graph: the dependencies of a search are the closure of the
-  kernel definitions its goal calls, and the trust report names the proven
-  claims each claim's proof uses (`TRUST.md` 36.2). There is no graph over
-  source entities, VIR or units.
-- Content-addressed proof cache and semantic invalidation. The key uses the
-  transitive definitions by name and content and includes their relative
-  admission order. An unrelated declaration can renumber a definition
-  without invalidating the proof. A change to a dependency, the order in
-  which called definitions were admitted or a template argument that changes
-  the question prevents reuse (`unit_proof_cache_test`, `e2e_proof_cache`).
-- Cross-build proof reuse: a directory may be shared by builds and by
-  concurrent compiles, and is used by those of one compiler version and
-  verifier semantics digest. The directory limit requires cooperating
-  writers. There is no remote cache. A cache someone else filled can hold a proof the kernel
-  accepts for a goal this compiler's search does not prove, so such a build is
-  reproduced only with that cache (`TRUST.md` TCB-CACHE-009).
+On the development tree with the cache implementation of `a1359bb5`,
+all three `e2e_proof_cache_corpus_*` groups passed. The 238 root, 128
+subset and 914 negative cases compare three compilations each, without
+a cache, while filling one and on reuse. `e2e_proof_cache` also tests
+corruption, stale entries, concurrent publication and both byte budgets.
+The directory limit requires cooperating writers. A third party can
+supply a valid proof the local search would miss. Reproducing such a
+build can require the same cache (`TRUST.md` TCB-CACHE-009).
+
+The dependency information in the trust report (`TRUST.md` 36.2) and
+the closure used for search keys do not yet support incremental checking
+of a whole project. There is no remote cache. The wider goals remain in
+[Scalable Verification](ROADMAP.md#180---scalable-verification).
 
 ---
 
@@ -5139,11 +5138,11 @@ candidate of 1.2.0 exists yet. This table says where the work stands.
 | Group | State |
 | --- | --- |
 | Production readiness | Open. No release candidate has been chosen. |
-| Semantic completeness of the core | Implemented as `PROTOTYPE` or `PARTIAL` in the sections above; validation is open. |
+| Semantic completeness of the core | Induction over machine integers and mathematical naturals and the mathematical collection domains are `IMPLEMENTED` for the admitted subset. Other core rows remain below that level. The release review against the specification is open. |
 | M5 and M6 | `PARTIAL`; their [closure record](#mathematical-foundation-status) is open. |
 | M7 | `PARTIAL`. Rocq proves refinement for the source interpreter. The [remaining work](#native-kernel-refinement-m7) includes execution order, container heaps and release validation. |
 | Mechanical verification in Rocq | `PARTIAL`. The soundness of the calculus, its normalizer, arithmetic and replay, models of the surrounding layers and the certification of the scalar fragment are stated and audited as theorems about models. `formal_*` passes on the development tree (26 tests); the audit of the release commit is open. |
-| Regression and adversarial tests | Open. The full suite, the sanitizers, the fuzz searches and the mutations of the code changed last [pass](#test-runs) on the development tree; the complete mutation suite was not run. |
+| Regression and adversarial tests | Open. Earlier [test runs](#test-runs) cover development builds. A later full mutation run reported surviving mutations and build errors. Targeted reruns cover a subset of those failures. A clean full run is outstanding. |
 | Compatibility, ABI, interoperability | Erased declarations are compared with the analysed ones for each exported verified function (`TRUST.md` 30.1, `PROTOTYPE`). The [RFC 0032 matrix](#rfc-0032-acceptance-matrix) is shown on Linux except its macOS and iOS rows; the record for the release is open. |
 | Performance | Open. `CI.md` defines the method of a comparison with an earlier release. By the maintainer's decision it was not run; the compiler's own cost was [measured and its slowest searches were made faster](#compile-time-and-memory) instead, on the development tree. |
 | Diagnostics, reproducible release | Implemented as in earlier releases; the record for the release is open. |
@@ -5153,6 +5152,19 @@ candidate of 1.2.0 exists yet. This table says where the work stands.
 
 Recorded on the development tree, not on a release candidate, so no box of the roadmap
 is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal image.
+
+### Native proof checkpoint
+
+Between `63ae4988` and `1e5e633c` the statement inventory grew from 3790
+to 5895 audited theorems. The four open endpoints now have proofs. A new
+obligation exhibits a length failure, bringing the register from 19 of 23
+to 24 of 24. The audit checks 771 definitions of the specification.
+The source and semantics checks and `verify_native_obligations.sh --complete`
+passed on the native tree of `1e5e633c`. `Print Assumptions` reported
+`Closed under the global context` for refinement, termination, soundness
+and consistency of the captured checker in the interpreter.
+The gate still lists 13 trusted dependencies. The [M7 record](#native-kernel-refinement-m7)
+distinguishes these results from the remaining correspondence work.
 
 ### Test runs
 
