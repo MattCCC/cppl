@@ -509,11 +509,19 @@ and proves that a successful history can feed the captured `check_under`.
 For a matching universal introduction, `enter_universal` relates the copy
 from the quantified binder to entry into the recursive checker. The two
 source stacks start with capacity equal to length and the caller provides
-live cells for the proposition and proof. The recursive call uses the
-existing vector semantics. Open work includes deriving the representation
-and actual capacities throughout recursive calls, covering other external
-arguments and moves, sharing allocation decisions with tables and other
-objects, and accounting for all live spans.
+live cells for the proposition and proof.
+
+`published_stacks` derives the matching universal prefix and its inner
+proof context from a publication of the captured checker. It constructs
+fresh stores for a replay of the two passes, including capacity retained
+through normal pops and `clear`. These stores have designated cells for
+the arguments and two distinct stack objects. The proof does not identify
+them with every possible caller layout. A replay may encounter allocation
+failure even when the original interpreter call published a result.
+The remaining recursive calls use vector primitives. Open work includes
+accounting for their capacity changes, other external arguments and moves,
+all live spans and one allocation history across the passes, tables and
+other objects.
 The linked allocator and the adequacy of the lifetime model remain trusted.
 
 The OrderedTable step proofs relate a live tree to a map in a checker cell.
