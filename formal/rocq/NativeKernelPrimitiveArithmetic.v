@@ -61,6 +61,35 @@ Ltac arithmetic_failure :=
   first [solve [arithmetic_after; assumption]
         | solve [arithmetic_after; right; eexists; split; [reflexivity|]; do 2 eexists; split; [eassumption|reflexivity]]].
 
+(* Reader::read, finish and render have the same continuation for the
+   moved vector and the list constructed in the division by -1 case. *)
+Ltac polynomial_execution refuse w s L Ok W Lf o x y q z Z done :=
+  let E := fresh "Em" in let Dk := fresh "Dk" in let Lj := fresh "Lj" in let Ll := fresh "Ll" in
+  let M := fresh "M" in let Pf := fresh "Pf" in let v := fresh "v" in
+  eapply wp_read_temporary with (t:=Prim o w s [x; y]); apply wp_cell; cbv beta;
+  apply (wp_alike _ _ _ _ _ _ _ (read_from_zero refuse _ _));
+  eapply wp_mono;
+    [eapply (read_spec refuse w s L Ok W Lf (Prim o w s [x; y]) 0 _ q _ _ z);
+      [ below_tac | cbn [memory]; own_fetch | cbn [memory]; own_fetch | cbn [memory]; own_fetch
+      | apply binary_fits; assumption | lookup_tac | exact Z
+      | cbn [root at_cell]; lia | cbn [root at_cell]; lia | cbn [root at_cell]; lia | lia ]
+    | intros [M k] result ((z1 & Z1 & E & Dk) & [(row & -> & Pf & ->) | (err & -> & ke & se & Ke & ->)])
+    | intros [M k] e ((z1 & Z1 & E & Dk) & Xe) ];
+    cbn [memory next] in E, Dk; subst M; repeat rewrite update_cons by lia;
+  (* Share the same rows across finish and render, even on allocation failure. *)
+  remember (Normalize.read w s (Prim o w s [x; y])) as v in *; primitive_run;
+  try solve [done];
+  eapply wp_mono;
+    [eapply (finish_spec refuse _ w s v); [below_tac | cbn [memory]; own_fetch | exact Pf | exact Ok]
+    | intros [M j] result (E & Lj & ->)
+    | intros [M j] e (E & Lj & Xe) ];
+    cbn [memory next] in E, Lj; subst M; primitive_run; try solve [done];
+  apply wp_render_temporary, wp_cell; cbv beta; eapply wp_mono;
+    [eapply (render_spec refuse _ w s v); [below_tac | cbn [memory]; own_fetch | exact Pf | exact Ok]
+    | intros [M l] result (E & Ll & ->)
+    | intros [M l] e (E & Ll & Xe) ];
+    cbn [memory next] in E, Ll; subst M; primitive_run; try solve [done].
+
 Lemma primitive_arithmetic : forall o w s x y, int_ty_ok w s = true ->
   In o [AddWrap; SubWrap; MulWrap] -> primitive_case o w s [x; y].
 Proof.
@@ -72,31 +101,42 @@ Proof.
     repeat first [progress rewrite Ar | progress rewrite Op | primitive_step | split_if; try excluded]; try solve [primitive_raise].
   all: enter; primitive_run; try solve [primitive_raise].
 
-  all: eapply wp_read_temporary with (t:=Prim o w s [x; y]); apply wp_cell; cbv beta.
-  all: apply (wp_alike _ _ _ _ _ _ _ (read_from_zero refuse _ _)).
-  all: eapply wp_mono;
-    [eapply (read_spec refuse w s L Ok W Lf (Prim o w s [x; y]) 0 _ q _ _ z);
-      [ below_tac | cbn [memory]; own_fetch | cbn [memory]; own_fetch | cbn [memory]; own_fetch
-      | apply binary_fits; assumption | lookup_tac | exact Z
-      | cbn [root at_cell]; lia | cbn [root at_cell]; lia | cbn [root at_cell]; lia | lia ]
-    | intros [M k] result ((z1 & Z1 & E & Dk) & [(row & -> & Pf & ->) | (err & -> & ke & se & Ke & ->)])
-    | intros [M k] e ((z1 & Z1 & E & Dk) & Xe) ];
-    cbn [memory next] in E, Dk; subst M; repeat rewrite update_cons by lia.
-  (* Share the same rows across finish and render, even on allocation failure. *)
-  all: remember (Normalize.read w s (Prim o w s [x; y])) as v in *; primitive_run.
-
-  all: try solve [arithmetic_failure].
-  all: eapply wp_mono;
-    [eapply (finish_spec refuse _ w s v); [below_tac | cbn [memory]; own_fetch | exact Pf | exact Ok]
-    | intros [M j] result (E & Lj & ->)
-    | intros [M j] e (E & Lj & Xe) ];
-    cbn [memory next] in E, Lj; subst M; primitive_run; try solve [arithmetic_failure].
-
-  all: apply wp_render_temporary, wp_cell; cbv beta; eapply wp_mono;
-    [eapply (render_spec refuse _ w s v); [below_tac | cbn [memory]; own_fetch | exact Pf | exact Ok]
-    | intros [M l] result (E & Ll & ->)
-    | intros [M l] e (E & Ll & Xe) ];
-    cbn [memory next] in E, Ll; subst M; primitive_run; try solve [arithmetic_failure].
+  all: polynomial_execution refuse w s L Ok W Lf o x y q z Z ltac:(arithmetic_failure).
   all: arithmetic_after; left; exists (render w s v); split; [reflexivity|];
     split; [apply render_fits; assumption|]; subst v; unfold nprim; rewrite Ok; destruct H as [<-|[<-|[<-|[]]]]; reflexivity.
+Qed.
+
+(* The call from the quotient of a symbolic term by -1 passes an
+   initializer list. Copying its elements can fail before Reader::read. *)
+#[local] Hint Resolve inlined_arity inlined_is_arithmetic inlined_overflow inlined_fail : inlined_functions.
+
+Ltac subtraction_after :=
+  split; [eexists; split; [|split; [reflexivity |cbn [next];lia]]; assumption |].
+Ltac subtraction_failure :=
+  first [solve [subtraction_after; assumption]
+        | solve [subtraction_after; right; eexists; split; [reflexivity|]; do 2 eexists; split; [eassumption|reflexivity]]].
+
+Ltac before_reader z Z Q :=
+  split; [exists z; split; [exact Z|]; split; [cbn [memory]; symmetry; apply update_self; exact Q |cbn [next];lia] | assumption].
+
+Lemma negate_subtraction : forall refuse pt w s x pl L q z N n,
+  below n N -> fetch N pt = Some (V_int w s) -> fetch N pl = Some (enc_limits L) ->
+  int_ty_ok w s = true -> fits_width w -> term_fits x -> limits_fit L ->
+  lookup q N = Some (Cell 0 (VInt (KU 64) z)) -> fits_word z -> root pl <> q ->
+  wp (kernel refuse (arithmetic_function "normalize_primitive" 0)
+     [RVal (VEnum E_PrimOp (Z.of_nat (op_number SubWrap))); RLoc pt;
+      RVal (VInit [enc_of_term (Lit w s 0); enc_of_term x]); RLoc pl; RLoc (at_cell q)])
+    (fun t r => stepped q N n t /\ expects (RClass C_Term) enc_of_term
+      (fun v => term_fits v /\ v = render w s (Normalize.read w s (Prim SubWrap w s [Lit w s 0; x]))) r)
+    (fun u e => stepped q N n u /\ only_allocation e) (State N n).
+Proof.
+  intros refuse pt w s x pl L q z N n B T D Ok W X Lf Q Z Rq.
+  pose proof (B _ _ Q) as Qn. pose proof (fetch_root _ _ _ _ D B) as Rn.
+  assert (Zero : term_fits (Lit w s 0)) by (split; [exact W | unfold fits_wide; lia]).
+  numerals. enter. inline_terms. primitive_run.
+  all: try solve [before_reader z Z Q].
+  all: enter; primitive_run.
+  all: try solve [before_reader z Z Q].
+  all: polynomial_execution refuse w s L Ok W Lf SubWrap (Lit w s 0) x q z Z ltac:(subtraction_failure).
+  all: subtraction_after; left; eexists; split; [reflexivity|]; split; [apply render_fits; assumption|]; reflexivity.
 Qed.
