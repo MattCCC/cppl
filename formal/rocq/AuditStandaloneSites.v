@@ -7,3 +7,6 @@ Print Assumptions NativeKernelStandaloneSites.standalone_partition.
 Print Assumptions NativeKernelStandaloneSites.independent_inventory.
 Print Assumptions NativeKernelStandaloneSites.indexed_inventory.
 Print Assumptions NativeKernelStandaloneSites.further_inventory.
+Print Assumptions NativeKernelStandaloneSites.branch_partition.
+Print Assumptions NativeKernelStandaloneSites.branch_inventory.
+Print Assumptions NativeKernelStandaloneSites.predicate_callers.
