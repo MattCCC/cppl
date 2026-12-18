@@ -110,7 +110,7 @@ Proof.
   destruct (select (fun x => f x y) xs) as [x|] eqn:S; [|discriminate]. exists x. now apply select_sound in S.
 Qed.
 Definition declaration_coverage fuel module_ program : bool :=
-  match get_list "VModule" WireField.VModule.laws module_,get_list "VModule" WireField.VModule.proofs module_,get_list "OProgram" WireField.OProgram.obligations program,get_list "OProgram" WireField.OProgram.proofs program with
+  match get_list "VModule" WireField.VModule.laws module_,get_list "VModule" WireField.VModule.proofs module_,CompilationSnapshotSchema.program_list WireField.OProgram.obligations program,CompilationSnapshotSchema.program_list WireField.OProgram.proofs program with
   | Some laws,Some proofs,Some goals,Some written =>
       ids_unique fuel "VLaw" WireField.VLaw.id_value laws && ids_unique fuel "VProof" WireField.VProof.id_value proofs && ids_unique fuel "OWrittenProof" WireField.OWrittenProof.id_value written &&
       identities_name_claims fuel goals &&
@@ -178,7 +178,7 @@ Definition local_body f := match field "VFunction" WireField.VFunction.contract 
 Definition local_contract c := match field "OContract" WireField.OContract.imported c,field "OContract" WireField.OContract.f_abstract c with
   | Some DNone,Some (DBool false) => true | _,_ => false end.
 Definition contract_coverage fuel module_ program :=
-  match get_list "VModule" WireField.VModule.functions module_,get_list "OProgram" WireField.OProgram.obligations program,get_list "OProgram" WireField.OProgram.contracts program with
+  match get_list "VModule" WireField.VModule.functions module_,CompilationSnapshotSchema.program_list WireField.OProgram.obligations program,CompilationSnapshotSchema.program_list WireField.OProgram.contracts program with
   | Some functions,Some goals,Some contracts =>
       ids_unique fuel "VFunction" WireField.VFunction.id_value functions && ids_unique fuel "OContract" WireField.OContract.symbol contracts &&
       bijective_match (local_contract_match fuel) (filter local_body functions) (filter local_contract contracts) &&
@@ -195,8 +195,8 @@ Proof.
   destruct (nth_error goals i) as [g|] eqn:G; [|discriminate]. exists i,g. auto.
 Qed.
 Theorem coverage_contract_has_body : forall fuel module_ program functions goals contracts c,
-  get_list "VModule" WireField.VModule.functions module_ = Some functions -> get_list "OProgram" WireField.OProgram.obligations program = Some goals ->
-  get_list "OProgram" WireField.OProgram.contracts program = Some contracts -> contract_coverage fuel module_ program = true ->
+  get_list "VModule" WireField.VModule.functions module_ = Some functions -> CompilationSnapshotSchema.program_list WireField.OProgram.obligations program = Some goals ->
+  CompilationSnapshotSchema.program_list WireField.OProgram.contracts program = Some contracts -> contract_coverage fuel module_ program = true ->
   In c contracts -> local_contract c = true -> exists f, In f functions /\ local_body f = true /\ local_contract_match fuel f c = true.
 Proof.
   intros fuel m p fs gs cs c F G C E I L. unfold contract_coverage in E. rewrite F,G,C in E.

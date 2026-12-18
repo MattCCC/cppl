@@ -19,7 +19,9 @@ Definition VExprNode_tags : list string := [
   "VAggregate"; "VExceptionalExit"; "VExceptionalEdge"; "VExistential";
   "VInitializedRead"; "VEntryValue"; "VFloating"].
 Definition VRefNode_tags : list string := [
-  "VProofRef"; "VHypothesisRef"; "VTrustedLawRef"].
+  "VProofRef"; "VHypothesisRef"; "VTrustedLawRef"; "VLawRef"].
+Definition OUse_tags : list string := ["OProofUse"; "OLawUse"].
+Definition OProgramNode_tags : list string := ["OProgram"; "OProgramWithRecordedLaws"].
 Definition VStepNode_tags : list string := [
   "VReflStep"; "VExactStep"; "VApplyStep"; "VAssumeStep";
   "VRewriteStep"; "VContradictionStep"; "VCasesStep"; "VProductStep";
@@ -207,6 +209,7 @@ Definition compilation_schema : schema := fun tag =>
   | "VProofRef" => Some [SNat]
   | "VHypothesisRef" => Some [SNat]
   | "VTrustedLawRef" => Some [SNat]
+  | "VLawRef" => Some [SNat]
   | "VReference" => Some [(SChoice VRefNode_tags); SBytes]
   | "VReflStep" => Some []
   | "VExactStep" => Some [(SRecord "VReference"); (SList (SRecord "VExpr"))]
@@ -293,17 +296,19 @@ Definition compilation_schema : schema := fun tag =>
       SNat; SBytes; SBytes; (SRecord "Location");
       (SRecord "KProp"); SBool]
   | "OProofUse" => Some [SBytes; (SRecord "Location")]
+  | "OLawUse" => Some [SBytes; (SRecord "Location")]
+  | "ORecordedLaw" => Some [SNat; SBytes; (SList (SRecord "OPremise")); (SRecord "KProof")]
   | "OObligation" => Some [
       SBytes; SNat; SBytes; (SOption SNat);
       (SOption SNat); SBool; (SRecord "KProp"); (SRecord "Range");
-      (SOption (SRecord "KProof")); (SList (SRecord "OPremise")); (SList (SRecord "OProofUse")); (SOption SBytes);
+      (SOption (SRecord "KProof")); (SList (SRecord "OPremise")); (SList (SChoice OUse_tags)); (SOption SBytes);
       (SList SBytes); (SList SBytes)]
   | "OPathClaim" => Some [
       SNat; (SOption SNat); SBytes; (SList (SRecord "KTerm"));
       (SList (SRecord "KType")); (SRecord "Location")]
   | "OWrittenProof" => Some [
       SNat; SBytes; (SOption SNat); (SRecord "KProp");
-      SBool; (SList (SRecord "OPremise")); (SList (SRecord "OProofUse")); (SRecord "KProof");
+      SBool; (SList (SRecord "OPremise")); (SList (SChoice OUse_tags)); (SRecord "KProof");
       (SRecord "Range")]
   | "ORefinement" => Some [
       SBytes; (SList (SRecord "KType")); (SRecord "KProp"); SBytes;
@@ -362,6 +367,12 @@ Definition compilation_schema : schema := fun tag =>
       (SList (SRecord "OCharacterization")); (SList (SRecord "OGuarded")); (SList (SRecord "StringPair")); (SList (SRecord "OMemoryAssumption"));
       (SList (SRecord "OWrittenProof")); (SList (SRecord "OContract")); (SList (SRecord "ORefinement")); (SList (SRecord "OLibrary"));
       (SList (SRecord "OPathClaim")); (SList SNat); (SList (SRecord "OObservedWritten")); (SList (SRecord "OObservedAuxiliary"))]
+  | "OProgramWithRecordedLaws" => Some [
+      (SList (SRecord "KDefinition")); (SList (SRecord "OObligation")); (SList (SRecord "OGuarded")); (SList SBytes);
+      (SList (SRecord "OCharacterization")); (SList (SRecord "OGuarded")); (SList (SRecord "StringPair")); (SList (SRecord "OMemoryAssumption"));
+      (SList (SRecord "OWrittenProof")); (SList (SRecord "OContract")); (SList (SRecord "ORefinement")); (SList (SRecord "OLibrary"));
+      (SList (SRecord "OPathClaim")); (SList SNat); (SList (SRecord "OObservedWritten")); (SList (SRecord "OObservedAuxiliary"));
+      (SList (SRecord "ORecordedLaw"))]
   | "OVerdict" => Some [SNat; SBytes; (SList (SRecord "OPremise"))]
   | "OResult" => Some [(SRecord "OObligation"); (SRecord "OVerdict"); SBytes; SBytes]
   | "OUnsafeDependency" => Some [(SRecord "Location"); SBool]
@@ -396,7 +407,7 @@ Definition compilation_schema : schema := fun tag =>
   | "Compilation" => Some [
       SNat; SBytes; SBytes; (SList SBytes);
       SBytes; SBytes; SBytes; (SRecord "VModule");
-      (SRecord "OProgram"); (SList (SRecord "OResult")); (SList (SOption (SRecord "KProof"))); (SRecord "OTrustClosure");
+      (SChoice OProgramNode_tags); (SList (SRecord "OResult")); (SList (SOption (SRecord "KProof"))); (SRecord "OTrustClosure");
       (SList (SRecord "AEntry")); (SList (SRecord "AbiPair")); (SRecord "ErasureReport"); SBytes;
       SBytes; SBytes; SBytes; SBytes; (SList SBytes); SNat; SNat; (SRecord "ErasurePlan"); (SRecord "CTranslationUnit");
       (SList (SList SBytes)); (SList (SList SBytes)); (SList (SList SBytes))]
@@ -1020,6 +1031,9 @@ End VHypothesisRef.
 Module VTrustedLawRef.
 Definition law_value : nat := 0.
 End VTrustedLawRef.
+Module VLawRef.
+Definition law_value : nat := 0.
+End VLawRef.
 Module VReference.
 Definition node : nat := 0.
 Definition name : nat := 1.
@@ -1320,6 +1334,16 @@ Module OProofUse.
 Definition name : nat := 0.
 Definition location : nat := 1.
 End OProofUse.
+Module OLawUse.
+Definition name : nat := 0.
+Definition location : nat := 1.
+End OLawUse.
+Module ORecordedLaw.
+Definition law_value : nat := 0.
+Definition source : nat := 1.
+Definition assumptions : nat := 2.
+Definition term : nat := 3.
+End ORecordedLaw.
 Module OObligation.
 Definition id_digest : nat := 0.
 Definition origin : nat := 1.
@@ -1553,6 +1577,25 @@ Definition refused_proofs : nat := 13.
 Definition replay_written_checks : nat := 14.
 Definition replay_auxiliary_checks : nat := 15.
 End OProgram.
+Module OProgramWithRecordedLaws.
+Definition context_definitions : nat := 0.
+Definition obligations : nat := 1.
+Definition guarded : nat := 2.
+Definition shaped : nat := 3.
+Definition characterized : nat := 4.
+Definition characterized_preconditions : nat := 5.
+Definition uncharacterized : nat := 6.
+Definition memory_assumptions : nat := 7.
+Definition proofs : nat := 8.
+Definition contracts : nat := 9.
+Definition refinements : nat := 10.
+Definition library : nat := 11.
+Definition path_claims : nat := 12.
+Definition refused_proofs : nat := 13.
+Definition replay_written_checks : nat := 14.
+Definition replay_auxiliary_checks : nat := 15.
+Definition recorded_laws : nat := 16.
+End OProgramWithRecordedLaws.
 Module OVerdict.
 Definition status : nat := 0.
 Definition reason : nat := 1.
@@ -1679,4 +1722,27 @@ Definition law_probes : nat := 26.
 Definition proof_probes : nat := 27.
 End Compilation.
 End Field.
+
+(* The writer selects the long form exactly when it has recorded evidence.
+   Keep the common fields and the evidence together when opening it. *)
+Definition program_parts (d : datum) : option (datum * list datum) :=
+  match d with
+  | DRecord "OProgram" fs =>
+      if Nat.eqb (List.length fs) Field.OProgramWithRecordedLaws.recorded_laws
+      then Some (d, []) else None
+  | DRecord "OProgramWithRecordedLaws" fs =>
+      let n := Field.OProgramWithRecordedLaws.recorded_laws in
+      match skipn n fs with
+      | [DList (r :: rs)] => Some (DRecord "OProgram" (firstn n fs), r :: rs)
+      | _ => None
+      end
+  | _ => None
+  end.
+
+Definition program_list (i : nat) (d : datum) : option (list datum) :=
+  match program_parts d with
+  | Some (common, _) =>
+      match field "OProgram" i common with Some x => sequence x | None => None end
+  | None => None
+  end.
 End CompilationSnapshotSchema.

@@ -167,8 +167,8 @@ Definition check_records fuel snapshot :=
   match field "Compilation" WireField.Compilation.f_module snapshot,field "Compilation" WireField.Compilation.program snapshot,
         field "Compilation" WireField.Compilation.closure snapshot,get_list "Compilation" WireField.Compilation.exports snapshot with
   | Some module_,Some program,Some closure,Some exports =>
-    match get_list "VModule" WireField.VModule.functions module_,get_list "OProgram" WireField.OProgram.obligations program,
-          get_list "OProgram" WireField.OProgram.contracts program,get_list "OTrustClosure" WireField.OTrustClosure.claims closure with
+    match get_list "VModule" WireField.VModule.functions module_,CompilationSnapshotSchema.program_list WireField.OProgram.obligations program,
+          CompilationSnapshotSchema.program_list WireField.OProgram.contracts program,get_list "OTrustClosure" WireField.OTrustClosure.claims closure with
     | Some functions,Some goals,Some contracts,Some claims =>
         forallb (contract_described fuel functions (contract_names contracts) goals) contracts &&
         forallb (claim_described fuel contracts) claims && forallb (entry_described fuel contracts) exports
@@ -182,8 +182,8 @@ Theorem check_descriptions_exact : forall fuel snapshot, check_descriptions fuel
   field "Compilation" WireField.Compilation.closure snapshot = Some closure /\
   get_list "Compilation" WireField.Compilation.exports snapshot = Some exports /\
   get_list "VModule" WireField.VModule.functions module_ = Some functions /\
-  get_list "OProgram" WireField.OProgram.obligations program = Some goals /\
-  get_list "OProgram" WireField.OProgram.contracts program = Some contracts /\
+  CompilationSnapshotSchema.program_list WireField.OProgram.obligations program = Some goals /\
+  CompilationSnapshotSchema.program_list WireField.OProgram.contracts program = Some contracts /\
   get_list "OTrustClosure" WireField.OTrustClosure.claims closure = Some claims /\
   forallb (contract_described fuel functions (contract_names contracts) goals) contracts = true /\
   forallb (claim_described fuel contracts) claims = true /\ forallb (entry_described fuel contracts) exports = true.
@@ -194,8 +194,8 @@ Proof.
   destruct (field "Compilation" WireField.Compilation.closure snapshot) as [c|]; [|discriminate].
   destruct (get_list "Compilation" WireField.Compilation.exports snapshot) as [es|]; [|discriminate].
   destruct (get_list "VModule" WireField.VModule.functions m) as [fs|] eqn:F; [|discriminate].
-  destruct (get_list "OProgram" WireField.OProgram.obligations p) as [gs|] eqn:G; [|discriminate].
-  destruct (get_list "OProgram" WireField.OProgram.contracts p) as [cs|] eqn:C; [|discriminate].
+  destruct (CompilationSnapshotSchema.program_list WireField.OProgram.obligations p) as [gs|] eqn:G; [|discriminate].
+  destruct (CompilationSnapshotSchema.program_list WireField.OProgram.contracts p) as [cs|] eqn:C; [|discriminate].
   destruct (get_list "OTrustClosure" WireField.OTrustClosure.claims c) as [ts|] eqn:T; [|discriminate].
   apply andb_true_iff in E as [E Entries]. apply andb_true_iff in E as [Contracts Claims].
   exists m,p,c,fs,gs,cs,ts,es. repeat split; assumption.

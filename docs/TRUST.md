@@ -2593,6 +2593,13 @@ term ordering can differ. Investigate every disagreement.
 
 The reported premises and assumptions retain the distinctions of
 TCB-RECHECK-003. Replay adds no axiom and changes no native verdict.
+For a compilation snapshot, `CompilationReplay` checks each recorded Law
+against a unique ordinary Law obligation in the receiving unit. A local
+proof or refusal blocks that import. The source must match the recorded
+strategy and the proof must match the accepted evidence. Each premise
+must match a local trusted declaration and the reported premise list.
+The source string does not authenticate a file. Replay checks the evidence
+against the receiving claim and preserves its assumptions.
 Whole-suite observation is a differential test, not a new verification
 judgment. It accounts for every obligation reaching `automation::verify` and
 records the actual direct written, induction and composed-contract judgments.

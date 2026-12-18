@@ -8,6 +8,7 @@ root=$1 compiler=$2 schema=$3 cursors=$4 checker=$5 model=$6 prover=$7 work=$8
 mkdir -p "$work"
 "$schema" > "$work/schema.written"
 awk -f "$root/tests/formal/refinement_schema.awk" "$work/schema.written" "$root/formal/rocq/CompilationSnapshotSchema.v"
+bash "$root/tests/formal/refinement_laws.sh" "$root" "$compiler" "$checker" "$work/laws"
 
 capture() {
     local unit
