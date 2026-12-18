@@ -1,0 +1,10 @@
+From CppL Require NativeKernelMemberOrder NativeKernelBoundOrder NativeKernelOutsideOrder NativeKernelExactFitOrder NativeKernelSymbolicFitOrder NativeKernelRepresentOrder.
+
+Print Assumptions NativeKernelMemberOrder.original_member.
+Print Assumptions NativeKernelMemberOrder.captured_constraints.
+Print Assumptions NativeKernelBoundOrder.selected_bound.
+Print Assumptions NativeKernelOutsideOrder.selected_outside.
+Print Assumptions NativeKernelExactFitOrder.selected_exact_fit.
+Print Assumptions NativeKernelSymbolicFitOrder.selected_symbolic_fit.
+Print Assumptions NativeKernelRepresentOrder.selected_representability.
+Print Assumptions NativeKernelRepresentOrder.represent_orders_agree.
