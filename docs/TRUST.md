@@ -465,6 +465,16 @@ three forwarding functions. Both can depend on the incoming state.
 Other callees keep the interpreter order. No equality of allocation
 traces across orders is assumed.
 
+The standalone order proofs in `KERNEL.md` compare results under the
+input conditions of the individual functions. For example, the indexed
+reads in `fold` use the arity and the representation of the operand
+vector. An index expression in a different environment could insert
+into an ordered table. `agrees_on_return` requires each run to terminate
+with its caller heap restored, and compares values when both return.
+It allows storage failures at different requests. The Builder members
+instead preserve the postconditions on their mutable state. These
+results do not extend the public dispatch in `nested_publication`.
+
 `routed_publication` additionally permits selected argument orders
 in `induction_base`, `induction_step`, `existential_premise` and
 the four substitution overloads. `traversal_inventory` counts all
