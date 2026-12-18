@@ -383,6 +383,11 @@ limits the number of simultaneous `coqc` processes; use a smaller value on
 machines short of memory. Direct calls to `check.sh` honor `CPPL_COQ_JOBS`
 (or `CPPL_FORMAL_JOBS`), with a default of at most eight processes.
 
+On Linux, set `CPPL_COQ_BOUNDED=1` for a run with a 60 second time limit
+and 2,000,000 KiB of virtual memory per compiler process. This mode needs
+GNU `timeout`. The scheduler keeps its objects separate from unrestricted
+builds, including in the shared cache.
+
 `ci-native-kernel` (`tools/formal/verify_native_kernel.sh`) runs the full
 native-source fragment gate, including native ASan/UBSan regressions,
 deterministic capture, all eleven generated-input proof modules and their exact

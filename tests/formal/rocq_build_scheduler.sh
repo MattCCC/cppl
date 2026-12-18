@@ -57,7 +57,7 @@ if [[ ${TEST_DEP_WARN:-0} == 1 ]]; then echo 'missing library warning' >&2; fi
 MOCK
 chmod +x "$work/bin/coqc" "$work/bin/coqdep"
 export COQC="$work/bin/coqc" COQDEP="$work/bin/coqdep" CPPL_COQ_JOBS=2
-export CPPL_COQ_CACHE_DIR="$work/cache" CPPL_COQ_CLEAN=0 CPPL_COQ_PROFILE=0 CPPL_COQ_KEEP_GOING=0
+export CPPL_COQ_CACHE_DIR="$work/cache" CPPL_COQ_CLEAN=0 CPPL_COQ_PROFILE=0 CPPL_COQ_KEEP_GOING=0 CPPL_COQ_BOUNDED=0
 unset COQPATH COQLIB COQCORELIB COQINIT ROCQPATH ROCQLIB ROCQCORELIB ROCQINIT OCAMLPATH LD_LIBRARY_PATH DYLD_LIBRARY_PATH CAML_LD_LIBRARY_PATH XDG_DATA_HOME XDG_DATA_DIRS
 cd "$work/one"
 printf 'slow\n' > Slow.v
@@ -164,6 +164,12 @@ MOCK
     cd "$work/rocq-build"
     build; expect_count compiled 4
     build; expect_count local 4
+    reject env CPPL_COQ_BOUNDED=invalid "$COQC" -q -Q . CppL Leaf.v
+    if [[ $(uname -s) == Linux ]]; then
+        CPPL_COQ_BOUNDED=1 build; expect_count compiled 4
+        CPPL_COQ_BOUNDED=1 build; expect_count local 4
+        build; expect_count shared 4
+    fi
     printf '# replaced runtime binary\n' >> "$ROCQ"
     build; expect_count compiled 4
     printf 'changed plugin\n' >> "$prefix/lib/rocq-runtime/Plugin.cmxs"
@@ -271,9 +277,11 @@ grep -q '^build .*--target rocq-model ' "$TEST_DOCKER_LOG"
 grep -q 'build/formal/coq-command-timing.tsv' "$TEST_DOCKER_LOG"
 grep -q ':/coq-profile' "$TEST_DOCKER_LOG"
 if grep -q 'CPPL_COQ_CACHE_DIR=/coq-cache' "$TEST_DOCKER_LOG"; then echo "unexpected persistent cache mount" >&2; exit 1; fi
-CPPL_FORMAL_CACHE=1 docker_frontend m7 8
+CPPL_FORMAL_CACHE=1 CPPL_COQ_BOUNDED=1 docker_frontend native-kernel 8
 grep -q '^build .*--target ci .*CPPL_FORMAL=1' "$TEST_DOCKER_LOG"
-grep -q 'CPPL_FORMAL_ACTION=m7' "$TEST_DOCKER_LOG"
+grep -q 'CPPL_FORMAL_ACTION=native-kernel' "$TEST_DOCKER_LOG"
+grep -q 'CPPL_COQ_BOUNDED=1' "$TEST_DOCKER_LOG"
+grep -q 'bash tools/formal/verify_native_kernel.sh' "$TEST_DOCKER_LOG"
 echo 'Docker frontend dispatch test double: PASS'
 if [[ -n $real_rocq ]]; then
     mkdir "$work/real"

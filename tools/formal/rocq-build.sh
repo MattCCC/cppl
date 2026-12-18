@@ -127,6 +127,7 @@ fi
         printf 'rocqworker %s ' "$rocq_worker"; coq_hash_file "$rocq_worker"
     fi
     printf 'coqc '; coq_hash_file "$coqbin"
+    printf 'bounded=%s\n' "${CPPL_COQ_BOUNDED:-0}"
     printf 'coqdep '; coq_hash_file "$depbin"
     printf 'worker '; coq_hash_file "$CPPL_COQ_BUILD_WORKER"
     printf 'driver '; coq_hash_file "$here/rocq-build.sh"
