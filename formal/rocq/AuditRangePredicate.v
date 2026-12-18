@@ -1,0 +1,6 @@
+From CppL Require NativeKernelRangePredicate.
+
+Print Assumptions NativeKernelRangePredicate.target_predicate.
+Print Assumptions NativeKernelRangePredicate.captured_natural.
+Print Assumptions NativeKernelRangePredicate.ordered_natural_fact.
+Print Assumptions NativeKernelRangePredicate.natural_arity.
