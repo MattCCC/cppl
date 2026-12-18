@@ -1751,6 +1751,13 @@ initial state in every permutation. `covered_returns` combines this
 result with `completed_returns`. `coverage_partition` accounts for every
 occurrence in the inventory.
 
+`permuted_return` in `NativeKernelGuardOrder.v` also covers calls with
+arithmetic on a literal right operand, including `depth + 1`, and the
+nullary `Proposition::falsity()` factory. The proof follows the captured
+factory body. An arithmetic expression must return normally for its
+value to be reused. `validator_return` applies this result to every
+direct multi-argument call to `validate_proposition` in the inventory.
+
 The buffer relation in `NativeKernelFrameBufferSteps.v` pairs a concrete
 allocation and its live elements with a checker vector and a capacity bound.
 The empty, size, reserve, push by copy or move, pop and clear proofs relate
