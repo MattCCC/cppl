@@ -2887,9 +2887,11 @@ refused, and both domains erase completely (`e2e_integer_domains`,
 kernel represents integers of magnitude at most `2^127 - 1` and rejects a proof
 that needs more (CXXTYPE-014). The integer domain suites cover protection
 of all five domain names in ordinary files and included headers (CXXTYPE-008),
-including a macro that consumes the entire token. They also cover line
-splicing, a pipe, command-line definitions and a configuration file that
-tries to define a domain outside the source overlay.
+including a macro that consumes the entire token. They cover line splicing
+with trigraphs enabled and disabled, a pipe, command-line definitions and
+a configuration file that tries to define a domain outside the source
+overlay. Verified units refuse caller-provided file remappings and explicit
+precompiled inputs.
 
 The mathematical collections `@Seq<T>`, `@Set<T>` and `@Map<K, V>` are `IMPLEMENTED`
 for the observations and equality in RFC 0036 and `SPEC.md` CXXTYPE-005, CXXTYPE-006,
