@@ -1,0 +1,3 @@
+From CppL Require NativeKernelFrameBufferPolicy.
+Optimize Heap.
+Print Assumptions NativeKernelFrameBufferPolicy.published_policy.
