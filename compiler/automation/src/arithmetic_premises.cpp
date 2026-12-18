@@ -496,6 +496,26 @@ std::optional<k::ProofTerm> Prover::by_conditional(const k::Proposition& goal) {
     }
     const auto selection = selection_in(goal, counting_);
     if (!selection) {
+        // SPEC: EQ-007, PROOF-002. A different disjunct may hold
+        // in each branch. Transport the entire goal through a single
+        // checked unfolding, then prove both branches in that context.
+        if (std::holds_alternative<k::Or>(goal.node)) {
+            auto endpoint = alternative_selection(context_, goal);
+            if (!endpoint)
+                return std::nullopt;
+            auto motive = obligations::rewrite_context(goal, endpoint->lhs);
+            if (!motive || !can_instantiate(*motive, endpoint->rhs))
+                return std::nullopt;
+            auto expanded = k::instantiate(*motive, endpoint->rhs);
+            if (!selection_in(expanded, counting_))
+                return std::nullopt;
+            auto cases = by_conditional(expanded);
+            if (!cases)
+                return std::nullopt;
+            return k::ProofTerm::equality_elimination(endpoint->type, std::move(endpoint->lhs),
+                                                      std::move(endpoint->rhs), std::move(*motive),
+                                                      k::ProofTerm::reflexivity(), std::move(*cases));
+        }
         // SPEC: EQ-001, EQ-005, EQ-007. A definition can hide the selection
         // that determines this comparison. Split the exposed term only if
         // the ordinary case rule applies, then transport back to the exact

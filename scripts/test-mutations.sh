@@ -1427,6 +1427,14 @@ pure-local-by-value	compiler/elaboration/src/elaborate.cpp	parameter.passing == 
 pure-local-contract	compiler/elaboration/src/elaborate.cpp	return candidate.contract == nullptr &&	return true &&	^negative_characterized_applications$
 pure-selection-unfolded	compiler/automation/src/arithmetic_premises.cpp	if (auto proof = by_conditional(exposed))	if (auto proof = by_conditional(exposed); false && proof)	^e2e_verified_pure_applications$
 pure-selection-transport	compiler/automation/src/arithmetic_premises.cpp	return obligations::convert_equality(std::get<k::Eq>(exposed.node), *eq, std::move(*proof));	return proof;	^e2e_verified_pure_applications$
+alternative-unfold	compiler/automation/src/arithmetic_premises.cpp	if (!endpoint)	if (true || !endpoint)	^unit_arithmetic_test$
+alternative-replay	compiler/automation/src/arithmetic_premises.cpp	k::ProofTerm::reflexivity(), std::move(*cases));	k::ProofTerm::hypothesis(k::HypothesisIndex{999}), std::move(*cases));	^unit_arithmetic_test$
+alternative-rebuild	compiler/automation/src/arithmetic_premises.cpp	if (!selection_in(expanded, counting_))	if (selection_in(expanded, counting_))	^unit_arithmetic_test$
+alternative-lhs	compiler/automation/src/selections.cpp	if (holds_selection(exposed.lhs)	if (false && holds_selection(exposed.lhs)	^unit_arithmetic_test$
+alternative-rhs	compiler/automation/src/selections.cpp	if (holds_selection(exposed.rhs)	if (false && holds_selection(exposed.rhs)	^unit_arithmetic_test$
+alternative-conjunction	compiler/automation/src/selections.cpp	return found ? found : selection_in(*both->right, counting);	return found && false ? found : std::nullopt;	^unit_arithmetic_test$
+alternative-second-arm	compiler/automation/src/selections.cpp	return left ? left : self(self, *either->right);	return left;	^unit_arithmetic_test$
+alternative-leaf-budget	compiler/automation/src/selections.cpp	if (remaining == 0)	if (remaining == 1)	^unit_arithmetic_test$
 base-decomposed-upcast-positions	clang/src/base_upcasts.cpp	        member_value.node = Projection{static_cast<std::uint32_t>(position), {derived}};	        member_value.node = Projection{static_cast<std::uint32_t>(member), {derived}};	^e2e_multiple_inheritance$|^negative_multiple_inheritance$
 base-decomposed-virtual-first	clang/src/base_subobjects.cpp	    for (const CXType shared : walk.virtual_bases) {	    for (const CXType shared : std::vector<CXType>{}) {	^e2e_multiple_inheritance$
 base-decomposed-access-position	clang/src/access.cpp	    return static_cast<std::uint32_t>((*positions)[*own]);	    return own;	^e2e_multiple_inheritance$
