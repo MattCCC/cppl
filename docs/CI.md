@@ -479,6 +479,13 @@ make ci-formal JOBS=8
 make ci-formal-full JOBS=8 FORMAL_SHARDS=34
 ```
 
+For a memory-constrained machine, set `CPPL_CI_MEMORY_MIB` to a positive
+integer. For example, `CPPL_CI_MEMORY_MIB=10240 make ci-formal-full JOBS=2`
+requests a 10 GiB limit and no additional swap for the Linux test
+container. The container daemon may run it outside the shell's memory
+cgroup. The option leaves the image build and the host unchanged. Without
+it, the container runtime's defaults apply.
+
 `ci-formal` builds the extracted checker and runs the formal model, architecture,
 known-answer, boundary, differential, stress and build-replay tests registered
 in CTest. `ci-formal-full` additionally builds all test executables, runs the

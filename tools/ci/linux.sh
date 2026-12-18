@@ -123,6 +123,16 @@ else
     set --
 fi
 
+# The daemon can put the test container outside the calling shell's
+# memory cgroup. Pass the limit to that container explicitly. Setting
+# memory and memory-plus-swap equal prevents extra swap use.
+if [ -n "${CPPL_CI_MEMORY_MIB:-}" ]; then
+    case "$CPPL_CI_MEMORY_MIB" in
+        0*|*[!0-9]*) echo 'CPPL_CI_MEMORY_MIB must be a positive integer' >&2; exit 2 ;;
+    esac
+    set -- "$@" --memory "${CPPL_CI_MEMORY_MIB}m" --memory-swap "${CPPL_CI_MEMORY_MIB}m"
+fi
+
 DOCKER_BUILDKIT=1 docker build \
     --file docker/ci/Dockerfile \
     --target "$build_target" \
