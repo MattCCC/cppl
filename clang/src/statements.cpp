@@ -1,6 +1,7 @@
 #include "statements.hpp"
 
 #include "aggregate_values.hpp"
+#include "closures.hpp"
 #include "cppl/clang/ast.hpp"
 #include "places.hpp"
 
@@ -436,8 +437,23 @@ std::optional<SelectedValue> selected_reading(CXCursor statement, const std::vec
         }
     } else if (kind == CXCursor_CallExpr) {
         value = statement;
-    } else if (kind == CXCursor_ReturnStmt && parts.size() == 1 && !selected_value(parts.front()).has_value()) {
+    } else if (kind == CXCursor_ReturnStmt && parts.size() == 1) {
         value = parts.front();
+    }
+    // A whole scalar initializer, right operand or return value admits a
+    // split before its effects. A selection nested beside other operands
+    // cannot move ahead of them merely because an arm calls a lambda.
+    if (value) {
+        if (auto selected = selected_value(*value)) {
+            if (chosen_for(chosen, selected->selection) == nullptr &&
+                selects_closure(selected->when_true, selected->when_false)) {
+                selected->sequenced = true;
+                return selected;
+            }
+            if (kind == CXCursor_ReturnStmt) {
+                return std::nullopt;
+            }
+        }
     }
     return value ? first_reading(*value, chosen, 0) : std::nullopt;
 }

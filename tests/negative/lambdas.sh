@@ -70,6 +70,16 @@ STANDARD=c++23 refuse lambda_static \
 
 # SPEC: EXPR-029, EXPR-002, TEMPLATE-003, REFINE-010, LOOP-001
 for standard in c++17 c++20 c++23; do
+    STANDARD="$standard" refuse lambda_choices \
+        "error [kernel-rejection]: an operation in verified function 'bad_guard' is not shown to have defined behavior: division by zero" \
+        "error [kernel-rejection]: return path 'bad_guard path 2' does not satisfy its contract" \
+        "error [kernel-rejection]: return path 'lost_effect path 2' does not satisfy its contract" \
+        "error [kernel-rejection]: return path 'wrong_arm path 2' does not satisfy its contract" \
+        "error [proof-failure]: return path 'double_call path 2' does not satisfy its contract" \
+        "error [proof-failure]: verified function 'double_call' does not satisfy its contract" \
+        "error [proof-failure]: return path 'stale_condition path 1' does not satisfy its contract" \
+        "error [proof-failure]: return path 'stale_condition path 2' does not satisfy its contract" \
+        "error [proof-failure]: verified function 'stale_condition' does not satisfy its contract"
     STANDARD="$standard" refuse lambda_state \
         "error [proof-failure]: verified function 'forgotten' does not satisfy its contract" \
         "error [proof-failure]: verified function 'stale_init' does not satisfy its contract" \

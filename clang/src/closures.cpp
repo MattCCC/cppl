@@ -477,6 +477,24 @@ std::optional<ClosureCall> closure_call(CXCursor call) {
     return found;
 }
 
+bool selects_closure(std::optional<CXCursor> when_true, std::optional<CXCursor> when_false) {
+    bool found = false;
+    for (const auto& arm : {when_true, when_false}) {
+        if (!arm) {
+            continue;
+        }
+        if (const auto call = closure_call(strip_parens(*arm))) {
+            if (std::ranges::any_of(call->arguments, [](CXCursor argument) { return acts(argument, 0); })) {
+                return false;
+            }
+            found = true;
+        } else if (acts(*arm, 0)) {
+            return false;
+        }
+    }
+    return found;
+}
+
 // How a lambda captures each variable it captures by copy (C++
 // [expr.prim.lambda.capture]). Clang lists the variables a capture names and
 // the initializer of each copy it makes; a copy the `=` default makes stands

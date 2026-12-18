@@ -22,6 +22,8 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- Direct lambda calls in scalar `&&`, `||` and `?:` initializers, assignments
+  and returns are checked on the paths where they run (EXPR-015, EXPR-029).
 - C++23 static lambdas can be called directly or through a local, including
   generic operators that write through a reference (EXPR-029, CLASS-012).
 - An immediately invoked lambda can initialize its captures. A `mutable`

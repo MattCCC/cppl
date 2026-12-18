@@ -253,9 +253,13 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
             return;
         }
         const std::optional<CXCursor> arm = chosen->arm;
-        for (const CXCursor child : children) {
-            if (!arm || clang_equalCursors(child, *arm) == 0) {
-                visit(child, Use::Other, Evaluation::Conditional, true, depth + 1);
+        // A whole selection whose condition ran with its own effects
+        // has only the chosen operand left. The other arm never runs.
+        if (!chosen->sequenced) {
+            for (const CXCursor child : children) {
+                if (!arm || clang_equalCursors(child, *arm) == 0) {
+                    visit(child, Use::Other, Evaluation::Conditional, true, depth + 1);
+                }
             }
         }
         if (arm) {

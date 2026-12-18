@@ -325,7 +325,7 @@ verified int missing_return(int x)
     return pick(x);
 }
 
-// A call in an operand C++ evaluates on some paths only.
+// The conditional call is nested beside another operand.
 verified bool conditional_operand(int x)
     expects (x >= 0 && x < 100)
     ensures (result)
@@ -333,7 +333,7 @@ verified bool conditional_operand(int x)
     auto small = [](int v) {
         return v < 100;
     };
-    return x >= 0 && small(x);
+    return (x >= 0 && small(x)) == (x >= 0);
 }
 
 // A call whose write an unsequenced read of the same expression meets.

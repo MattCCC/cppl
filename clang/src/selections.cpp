@@ -37,6 +37,10 @@ std::optional<Expr> BodyLowering::lower_returned(CXCursor value, CXCursor statem
                                                  unsigned depth) {
     value = given_object(value, chosen_arms);
     if (const auto selected = signature.clause ? std::nullopt : selected_value(value)) {
+        if (const ChosenArm* taken = chosen_for(chosen_arms, selected->selection); taken && taken->sequenced) {
+            return taken->arm ? lower_returned(*taken->arm, statement, locals, depth + 1)
+                              : give_back(taken->constant, locals, statement);
+        }
         const auto arm = [&](std::optional<CXCursor> part) -> Branch {
             return [&, part](const Locals& state) -> std::optional<Expr> {
                 return part ? lower_returned(*part, statement, state, depth + 1)
@@ -119,15 +123,16 @@ std::optional<Expr> BodyLowering::lower_selected_statement(CXCursor statement, c
                                                            unsigned depth) {
     const auto route = [&](std::optional<CXCursor> arm) -> Branch {
         return [&, arm](const Locals& state) {
-            chosen_arms.push_back(ChosenArm{selected.selection, arm, selected.constant, false, false});
+            chosen_arms.push_back(
+                ChosenArm{selected.selection, arm, selected.constant, false, false, selected.sequenced});
             std::optional<Expr> lowered =
                 forming(statement, [&] { return lower_statement_form(statement, next, state, depth + 1); });
             chosen_arms.pop_back();
             return lowered;
         };
     };
-    return lower_condition(selected.condition, route(selected.when_true), route(selected.when_false), locals,
-                           depth + 1);
+    return lower_condition(selected.condition, route(selected.when_true), route(selected.when_false), locals, depth + 1,
+                           false, selected.sequenced);
 }
 
 } // namespace cppl::clangbridge::detail
