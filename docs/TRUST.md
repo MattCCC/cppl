@@ -549,7 +549,12 @@ The OrderedTable step proofs relate a live tree to a map in a checker cell.
 which must be outside the table. It preserves their values, the placement
 of surviving nodes and the relation between the two stores. The order must
 be pure, stable with depth and a strict weak order. The unsigned index
-instance discharges these requirements. The proofs still need to cover
+instance discharges these requirements. For keys borrowed from a second
+table, `erase_borrowed` derives the separation of the keys from the
+receiver's writes. It requires distinct roots, distinct checker cells
+and a joint placement of both tables' nodes. `shared_owner_excluded`
+shows why separate checks on each table alone would allow a shared node.
+The proofs still need to cover
 tables embedded in larger objects, the actual typed-term comparator and
 histories interleaving insertion, copying and erasure in the checker.
 
