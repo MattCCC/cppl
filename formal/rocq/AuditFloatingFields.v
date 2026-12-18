@@ -1,0 +1,31 @@
+From CppL Require NativeKernelFloatingCells.
+Print Assumptions NativeKernelFloatingCells.evaluator_spec.
+Print Assumptions NativeKernelFloatingCells.failed_spec.
+Print Assumptions NativeKernelFloatingCells.rne_j_spec.
+Print Assumptions NativeKernelFloatingCells.log2_cell_spec.
+Print Assumptions NativeKernelFloatingCells.round_cell_spec.
+Print Assumptions NativeKernelFloatingCells.norm_spec.
+Print Assumptions NativeKernelFloatingCells.exact_cell_spec.
+Print Assumptions NativeKernelFloatingCells.sticky_cell_spec.
+Print Assumptions NativeKernelFloatingCells.finish_spec.
+Print Assumptions NativeKernelFloatingCells.finish_members_spec.
+
+From CppL Require NativeKernelFloatingFields.
+Print Assumptions NativeKernelFloatingFields.log2_spec.
+Print Assumptions NativeKernelFloatingFields.pow2_spec.
+Print Assumptions NativeKernelFloatingFields.shifted_down_spec.
+Print Assumptions NativeKernelFloatingFields.low_bits_spec.
+Print Assumptions NativeKernelFloatingFields.format_of_spec.
+Print Assumptions NativeKernelFloatingFields.hp_spec.
+Print Assumptions NativeKernelFloatingFields.top_spec.
+Print Assumptions NativeKernelFloatingFields.span_spec.
+Print Assumptions NativeKernelFloatingFields.sbit_spec.
+Print Assumptions NativeKernelFloatingFields.fsign_spec.
+Print Assumptions NativeKernelFloatingFields.fexp_spec.
+Print Assumptions NativeKernelFloatingFields.ffrac_spec.
+Print Assumptions NativeKernelFloatingFields.kfin_m_spec.
+Print Assumptions NativeKernelFloatingFields.kfin_q_spec.
+Print Assumptions NativeKernelFloatingFields.classify_spec.
+Print Assumptions NativeKernelFloatingFields.knan_spec.
+Print Assumptions NativeKernelFloatingFields.kinf_spec.
+Print Assumptions NativeKernelFloatingFields.canonicalb_spec.
