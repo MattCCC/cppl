@@ -1,0 +1,46 @@
+From CppL Require NativeKernelFactFrames.
+Print Assumptions NativeKernelFactFrames.shared_row_state.
+Print Assumptions NativeKernelFactFrames.update_top.
+Print Assumptions NativeKernelFactFrames.top_normal.
+Print Assumptions NativeKernelFactFrames.top_exception.
+Print Assumptions NativeKernelFactFrames.stacked_input.
+Print Assumptions NativeKernelFactFrames.fact_parts.
+Print Assumptions NativeKernelFactFrames.eq_node_correct.
+From CppL Require NativeKernelFactChecks.
+Print Assumptions NativeKernelFactChecks.validate_and_check.
+From CppL Require NativeKernelFactPush.
+Print Assumptions NativeKernelFactPush.reserved_next.
+Print Assumptions NativeKernelFactPush.push_under_stacks.
+From CppL Require NativeKernelFactLoop.
+Print Assumptions NativeKernelFactLoop.next_statement.
+Print Assumptions NativeKernelFactLoop.run_verified_rows.
+From CppL Require NativeKernelFactRun.
+Print Assumptions NativeKernelFactRun.drop_stacks.
+Print Assumptions NativeKernelFactRun.run_checked_range.
+From CppL Require NativeKernelFactBranch.
+Print Assumptions NativeKernelFactBranch.linear_goal_test.
+Print Assumptions NativeKernelFactBranch.free_reserved.
+Print Assumptions NativeKernelFactBranch.free_prefix.
+Print Assumptions NativeKernelFactBranch.finish_rows.
+Print Assumptions NativeKernelFactBranch.empty_release.
+Print Assumptions NativeKernelFactBranch.run_linear_body.
+From CppL Require NativeKernelFactValidation.
+Print Assumptions NativeKernelFactValidation.top_context.
+Print Assumptions NativeKernelFactValidation.validate_native_goal.
+From CppL Require NativeKernelFactRoot.
+Print Assumptions NativeKernelFactRoot.root_decision.
+Print Assumptions NativeKernelFactRoot.root_scope.
+From CppL Require NativeKernelFactBranchCases.
+Print Assumptions NativeKernelFactBranchCases.checked_copy_refutes.
+Print Assumptions NativeKernelFactBranchCases.absent_hypothesis.
+Print Assumptions NativeKernelFactBranchCases.empty_certificate.
+From CppL Require NativeKernelFactComparisons.
+Print Assumptions NativeKernelFactComparisons.first_row_accepted.
+Print Assumptions NativeKernelFactComparisons.refused_missing_premise.
+Print Assumptions NativeKernelFactComparisons.two_checked_rows.
+Print Assumptions NativeKernelFactComparisons.refused_second_proof.
+Print Assumptions NativeKernelFactComparisons.refused_second_row.
+Print Assumptions NativeKernelFactComparisons.refused_bad_sum.
+Print Assumptions NativeKernelFactComparisons.refused_fact_limit.
+Print Assumptions NativeKernelFactComparisons.refused_at_child_depth.
+Print Assumptions NativeKernelFactComparisons.no_fact_slots.
