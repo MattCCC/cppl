@@ -617,9 +617,12 @@ one lemma relating `a & b`, `a | b` and `a ^ b`, as the core states them, to
 `a` and `b`, from lemmas over a few unknowns -- the McCormick inequalities of
 two bits, the halving of a value, the merge of two blocks of bit positions --
 each checked by the kernel, and the kernel checks the whole lemma when it is
-built and again inside every proof that uses it. The lemma is kept for each
-thread once built: it is closed, mentions no definition, and whether the
-kernel accepts it does not depend on the context it was checked in. The case
+built and again inside every proof that uses it. Each thread retains up
+to four closed lemmas, keyed by type and the number of bits that may be
+set. A fresh search in an empty context builds each one independently of
+the caller. The two sides of a conjunction can use a common lemma through
+implication elimination. Each side still needs its own derivation, and
+the kernel checks the resulting conjunction. The case
 analysis on a shift's count (`compiler/automation/src/selections.cpp`) builds
 nothing the existing conditional elimination does not, and closes a case only
 by a refutation the kernel checks.

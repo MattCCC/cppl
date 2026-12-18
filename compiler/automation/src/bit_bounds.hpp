@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
@@ -56,9 +57,9 @@ namespace cppl::automation {
 //
 // Every wrap these involve is decided inside a lemma over a few unknowns, so
 // the goal's own step relates the same terms and decides none. The whole is one
-// lemma for each type, and each `s` met, `forall a b`, built and checked once
-// for each thread, whose evidence every goal that uses it carries; within it,
-// and at its use, the lemmas and facts used more than once are supposed as
+// lemma for each type, and each `s` met, `forall a b`, kept in a bounded
+// per-thread cache. Every goal that uses it carries its evidence. Within
+// the proof, the lemmas and facts used more than once are supposed as
 // hypotheses and discharged once, so that no evidence is copied into each step
 // that uses it.
 //
@@ -67,5 +68,10 @@ namespace cppl::automation {
 [[nodiscard]] std::optional<kernel::ProofTerm> bitwise_evidence(Refuter& refuter, std::span<const kernel::Type> binders,
                                                                 std::span<const kernel::ArithmeticFact> facts,
                                                                 const kernel::Proposition& goal);
+
+// Two bounds of the same expression can share the quantified lemma.
+[[nodiscard]] std::optional<kernel::ProofTerm> bitwise_conjunction(const kernel::Context& context,
+                                                                   std::span<const kernel::Type> binders,
+                                                                   const kernel::Proposition& goal);
 
 } // namespace cppl::automation

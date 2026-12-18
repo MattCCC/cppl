@@ -4167,8 +4167,10 @@ This leaves the verification semantics at `cppl-verification-13`.
 Bounds of `&`, `|` and `^` of two unknowns are `PROTOTYPE` too, with no kernel
 change. The core states `x & y` as the sum of `2^i` times the product of the
 two operands' bits `i`, which the linear translation reads as unknowns
-unrelated to `x` and `y`. For each unsigned type the automation builds one
-lemma, `forall a b`, once for each thread, and the kernel checks it when it is
+unrelated to `x` and `y`. The automation builds closed lemmas, `forall a b`,
+for the unsigned type and the bound on its set bits. Each thread keeps
+up to four lemmas. Two comparisons of the same expression can share
+one lemma in a conjunction. The kernel checks each lemma when it is
 built and again inside every proof that uses it
 (`compiler/automation/src/bit_bounds.cpp`). It rests on an invariant of a block
 of bit positions: the sum of the products is at most the sum of each operand's

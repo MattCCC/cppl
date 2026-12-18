@@ -1,6 +1,7 @@
 #include "arithmetic.hpp"
 
 #include "arithmetic_prover.hpp"
+#include "bit_bounds.hpp"
 #include "boolean_cases.hpp"
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
@@ -107,6 +108,11 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
         return k::ProofTerm::implication_introduction(*implication->premise, std::move(*body));
     }
     if (const auto* conjunction = std::get_if<k::And>(&goal.node)) {
+        if (searching_ == 0 && !induction_at_ && premises_.empty()) {
+            if (auto shared = bitwise_conjunction(refuter_.context(), binders_, goal)) {
+                return shared;
+            }
+        }
         if (searching_ == 0) {
             if (auto fact = restating()) {
                 auto body = under_premise(fact->proposition, [&] { return prove(goal); }, true);

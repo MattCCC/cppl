@@ -7,17 +7,23 @@
 // an operand may itself be such an operator. A bound one past what holds gets
 // no evidence the kernel accepts (SPEC.md ARITH-005, ARITH-006; KERNEL.md 12).
 
+#include "bit_bounds_detail.hpp"
 #include "bits.hpp"
 #include "cppl/automation/evidence.hpp"
+#include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
+#include "nonlinear_detail.hpp"
 
 #include <cstdint>
+#include <memory>
 #include <utility>
+#include <variant>
 
 namespace {
 
@@ -86,6 +92,49 @@ CPPL_TEST(conjunction_is_at_most_each_operand) {
         const k::Term both = operation(bits::BitOperation::And, type);
         CPPL_CHECK(proven(over_two(type, at_most(type, both, var(1)))));
         CPPL_CHECK(proven(over_two(type, at_most(type, both, var(0)))));
+    }
+}
+
+CPPL_TEST(shared_bit_bounds_still_require_the_second_comparison) {
+    const auto both = operation(bits::BitOperation::And, kU32);
+    const auto left = at_most(kU32, both, var(1));
+    const auto goal = over_two(kU32, k::Proposition::conjunction(left, at_most(kU32, both, var(0))));
+    const k::Context context;
+    const auto evidence = cppl::automation::propose(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    if (evidence) {
+        CPPL_CHECK(k::check(context, goal, evidence->proof, k::CoreLimits{}).has_value());
+        const auto* first = std::get_if<k::ForallIntroduction>(&evidence->proof.node);
+        const auto* second = first == nullptr ? nullptr : std::get_if<k::ForallIntroduction>(&first->body->node);
+        CPPL_CHECK(second != nullptr);
+        if (second != nullptr) {
+            CPPL_CHECK(std::holds_alternative<k::ImplicationElimination>(second->body->node));
+        }
+    }
+    const auto wrong = over_two(kU32, k::Proposition::conjunction(left, at_most(kU32, var(0), both)));
+    CPPL_CHECK(!proven(wrong));
+}
+
+CPPL_TEST(evicting_bit_lemmas_preserves_their_evidence) {
+    using cppl::automation::detail::bit_bounds::bounds_lemma;
+    auto first = bounds_lemma(kU8, 8);
+    CPPL_CHECK(first != nullptr);
+    if (!first) {
+        return;
+    }
+    const cppl::automation::detail::Lemma expected = *first;
+    std::weak_ptr lifetime(first);
+    first.reset();
+    CPPL_CHECK(!lifetime.expired());
+    for (std::uint16_t set = 1; set <= 7; ++set) {
+        CPPL_CHECK(bounds_lemma(kU8, set) != nullptr);
+    }
+    CPPL_CHECK(lifetime.expired());
+    const auto rebuilt = bounds_lemma(kU8, 8);
+    CPPL_CHECK(rebuilt != nullptr);
+    if (rebuilt) {
+        CPPL_CHECK(rebuilt->statement == expected.statement);
+        CPPL_CHECK(rebuilt->proof == expected.proof);
     }
 }
 

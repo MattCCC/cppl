@@ -6,11 +6,11 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "nonlinear_detail.hpp"
-#include "refuter.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -159,6 +159,8 @@ inline std::optional<Known> exactly(const k::Proposition& statement, k::ProofTer
     return Known{std::move(current), std::move(proof)};
 }
 
-[[nodiscard]] const Lemma* bounds_lemma(Refuter& refuter, const k::IntType& type, std::uint16_t set);
+// A caller may still be discharging a premise when another request
+// replaces its cache entry. Retain the immutable lemma until then.
+[[nodiscard]] std::shared_ptr<const Lemma> bounds_lemma(const k::IntType& type, std::uint16_t set);
 
 } // namespace cppl::automation::detail::bit_bounds
