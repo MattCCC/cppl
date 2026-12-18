@@ -59,7 +59,7 @@ Definition independently_owed fuel snapshot : option obligations :=
     ps <- decode_list (build_proof (CompilationAstVir.callees fuel ast m) fuel rows laws) proofs ;; Some (Obligations bs (ls++ps))
   | _ => None end.
 Definition compatible_proof goal row := match row with
-  | ReplayObligation _ [] p (Some e) => if prop_eqb p goal then Some e else None
+  | ReplayObligation _ [] p (ReplayProof e) => if prop_eqb p goal then Some e else None
   | _ => None end.
 Fixpoint existing_proof goal rows := match rows with
   | [] => None

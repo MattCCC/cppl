@@ -63,7 +63,7 @@ else
     bytes=$(od -An -v -tx1 "$1" | tr -d ' \n')
     doc="(ReplayDocument x$bytes x (L) (L"
     count=$(awk '/^COMPLETE /{print $2}' "$1")
-    for ((i=0;i<count;i++)); do doc+=" (ReplayObligation x$(printf '%02x' "$i") (L) PFalse None)"; done
+    for ((i=0;i<count;i++)); do doc+=" (ReplayObligation x$(printf '%02x' "$i") (L) PFalse (Assumption x74))"; done
     doc+='))'
     if (( bound )); then printf '(ReplayInventoryDocument %s\n%s\n)\n' "$doc" "$doc"
     else printf '%s\n' "$doc"; fi
@@ -220,9 +220,11 @@ mv "$work/saved" "$record/batch-0.wire"
 # The mock checker ignores row identities: these all retain the same verdicts.
 sed 's/ReplayObligation x00 /ReplayObligation xff /' "$work/fixture.wire" > "$record/batch-0.wire"
 refuse equal-verdict-identity-substitution
-sed 's/ReplayObligation x00 (L) PFalse None/ReplayObligation x00 (L) PFalse (Some ERefl)/' "$work/fixture.wire" > "$record/batch-0.wire"
+sed 's/Assumption x74/Assumption x75/' "$work/fixture.wire" > "$record/batch-0.wire"
+refuse equal-verdict-subject-substitution
+sed 's/ReplayObligation x00 (L) PFalse (Assumption x74)/ReplayObligation x00 (L) PFalse (Some ERefl)/' "$work/fixture.wire" > "$record/batch-0.wire"
 refuse equal-verdict-evidence-substitution
-sed 's/ReplayObligation x00 (L) PFalse None/ReplayObligation x00 (L) (PAll (TInt 8 false) PFalse) None/' "$work/fixture.wire" > "$record/batch-0.wire"
+sed 's/ReplayObligation x00 (L) PFalse (Assumption x74)/ReplayObligation x00 (L) (PAll (TInt 8 false) PFalse) (Assumption x74)/' "$work/fixture.wire" > "$record/batch-0.wire"
 refuse equal-verdict-goal-substitution
 sed 's/ReplayObligation x00 (L)/ReplayObligation x00 (L (Pair x01 PFalse))/' "$work/fixture.wire" > "$record/batch-0.wire"
 refuse equal-verdict-premise-substitution

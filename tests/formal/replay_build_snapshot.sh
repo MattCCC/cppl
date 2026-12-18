@@ -55,7 +55,7 @@ if [[ $1 == --describe-build-unit ]]; then
 else
     doc='(ReplayDocument x x (L) (L'
     for ((i=0;i<${TEST_WIRE_COUNT:-1};i++)); do
-        doc+=' (ReplayObligation x (L) PFalse None)'
+        doc+=' (ReplayObligation x (L) PFalse (Assumption x74))'
     done
     doc+='))'
     if [[ $1 == --with-inventory ]]; then

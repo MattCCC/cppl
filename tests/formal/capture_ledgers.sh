@@ -10,7 +10,7 @@ refuse() { if "$@"; then echo "unexpected ledger acceptance: $*" >&2; exit 1; fi
 ctx='(ReplayDocument x6b x63 (L) (L'
 ctx2='(ReplayDocument x6b x64 (L) (L'
 a='(ReplayObligation x61 (L) PFalse (Some ERefl))'
-b='(ReplayObligation x62 (L) PFalse None)'
+b='(ReplayObligation x62 (L) PFalse (Assumption x74))'
 c='(ReplayObligation x63 (L) PFalse (Some (EHyp 0)))'
 printf '%s %s))\n%s %s))\n%s %s))\n' "$ctx" "$a" "$ctx" "$b" "$ctx2" "$c" > "$work/wires"
 printf 'C %s\nO %s\nO %s\nC %s\nO %s\n' "$ctx" "$a" "$b" "$ctx2" "$c" > "$work/expected"

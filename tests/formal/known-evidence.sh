@@ -12,8 +12,9 @@ core=$(sed -n 's/.*kFormalCoreVersion = "\([^"]*\)".*/\1/p' "$root/kernel/includ
 [[ -n $kernel && -n $core ]]
 header() { printf '(cppl-evidence 1\n(kernel %d:%s)\n(core %d:%s)\n' "${#kernel}" "$kernel" "${#core}" "$core"; }
 obligation() {
-    local id=$1 goal=$2 proof=$3 premises=${4:-'(premises)'}
-    printf '(obligation %d:%s 1:t 1:t (at 1:t 1 1) 1:t %s %s %s)' "${#id}" "$id" "$goal" "$premises" "$proof"
+    local id=$1 goal=$2 proof=$3 premises=${4:-'(premises)'} subject=${5-t}
+    printf '(obligation %d:%s 1:t %d:%s (at 1:t 1 1) 1:t %s %s %s)' \
+        "${#id}" "$id" "${#subject}" "$subject" "$goal" "$premises" "$proof"
 }
 # Run the differential adapter and independently assert the complete ordered
 # status stream, plus its exit code. This also catches common-mode defects.
@@ -32,7 +33,7 @@ start() { header > "$work/$1.evidence"; printf '(definitions%s)\n(obligations' "
 add() {
     local name=$1 id=$2 verdict=$3 goal=$4 proof=$5 premises=${6:-'(premises)'}
     printf '\n' >> "$work/$name.evidence"
-    obligation "$id" "$goal" "$proof" "$premises" >> "$work/$name.evidence"
+    obligation "$id" "$goal" "$proof" "$premises" "${7-t}" >> "$work/$name.evidence"
     printf '%s %d\n' "$verdict" "$count" >> "$work/$name.expected"
     count=$((count+1)); if [[ $verdict == REJECTED ]]; then rejected=1; fi
 }
@@ -123,6 +124,11 @@ add mixed trust-premise REJECTED "$p" '(trusted)' "(premises (premise 1:x $p))"
 add mixed swapped REJECTED "$f" "(proof (implies_intro $f (implies_intro $p (hyp 0))))" "(premises (premise 1:x $f) (premise 1:y $p))"
 add mixed ordered RELATIVE "$f" "(proof (implies_intro $f (implies_intro $p (hyp 1))))" "(premises (premise 1:x $f) (premise 1:y $p))"
 add mixed p2 PROVEN "$p" '(proof (refl))'
+# SPEC: TRUSTED-001, TRUSTED-005. A named, closed false statement can
+# remain an assumption. Its identity must still pass the kernel.
+add mixed open REJECTED '(eq (int 8 u) (var 0) (var 0))' '(trusted)'
+add mixed untyped REJECTED '(eq (int 8 u) (lit 32 u 0) (lit 32 u 0))' '(trusted)'
+add mixed unnamed REJECTED "$p" '(trusted)' '(premises)' ''
 finish mixed
 status=0
 sh "$root/tools/formal/replay.sh" "$work/mixed.evidence" "$emitter" "$checker" > "$work/named" || status=$?

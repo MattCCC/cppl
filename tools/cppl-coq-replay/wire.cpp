@@ -375,7 +375,9 @@ std::string document_obligation(const artifact::EvidenceObligation& o) {
         append_wire(out, proof(*o.proof));
         append_wire(out, ")");
     } else {
-        append_wire(out, " None");
+        append_wire(out, " (Assumption ");
+        append_wire(out, bytes(o.subject));
+        append_wire(out, ")");
     }
     append_wire(out, ")");
     return out;

@@ -12,9 +12,12 @@ Definition replay_kernel_version : string := "cppl-kernel-0.17.0"%string.
 
 Inductive replay_definition : Type :=
 | ReplayDefinition : nat -> list ty -> ty -> term -> replay_definition.
+Inductive replay_payload : Type :=
+| ReplayProof : evid certificate -> replay_payload
+| ReplayAssumption : string -> replay_payload.
 Inductive replay_obligation : Type :=
 | ReplayObligation : string -> list (string * prop) -> prop ->
-    option (evid certificate) -> replay_obligation.
+    replay_payload -> replay_obligation.
 Inductive replay_document : Type :=
 | ReplayDocument : string -> string -> list replay_definition ->
     list replay_obligation -> replay_document.
@@ -92,11 +95,19 @@ Definition replay_check ds P e : bool :=
 (* Reason about classification independently of the concrete recursion
    budgets. Unfolding the checker here expands the entire budget tree. *)
 Local Opaque replay_check.
+(* TRUSTED-001, TRUSTED-005. As in native recheck, checking the identity
+   validates a closed, well-typed statement without establishing P. *)
+Definition replay_assumption_checked (decide : prop -> evid certificate -> bool) name P :=
+  negb (String.eqb name EmptyString) &&
+  decide (PImp P P) (EImpI P (EHyp 0)).
 Definition replay_one_with (decide : prop -> evid certificate -> bool) (o : replay_obligation) : replay_status :=
   match o with
-  | ReplayObligation _ ps P None =>
-      match ps with [] => ReplayTrusted | _ => ReplayRejected end
-  | ReplayObligation _ ps P (Some e) =>
+  | ReplayObligation _ ps P (ReplayAssumption name) =>
+      match ps with
+      | [] => if replay_assumption_checked decide name P then ReplayTrusted else ReplayRejected
+      | _ => ReplayRejected
+      end
+  | ReplayObligation _ ps P (ReplayProof e) =>
       if replay_named ps && decide (replay_goal ps P) e then
         match ps with [] => ReplayProven | _ => ReplayRelative end
       else ReplayRejected
@@ -208,25 +219,26 @@ Qed.
 
 Theorem replay_proven_exact : forall ds id ps P e,
   replay_one ds (ReplayObligation id ps P e) = ReplayProven ->
-  ps = [] /\ exists p, e = Some p /\ replay_check ds P p = true.
+  ps = [] /\ exists p, e = ReplayProof p /\ replay_check ds P p = true.
 Proof.
-  intros ds id ps P [p|] H; destruct ps as [|a ps].
+  intros ds id ps P [p|name] H; destruct ps as [|a ps].
   - change ((if replay_check ds P p then ReplayProven else ReplayRejected) = ReplayProven) in H.
     destruct (replay_check ds P p) eqn:K; [|discriminate].
     split; [reflexivity|]. exists p. auto.
   - change ((if replay_named (a :: ps) && replay_check ds (replay_goal (a :: ps) P) p
              then ReplayRelative else ReplayRejected) = ReplayProven) in H.
     destruct (replay_named (a :: ps) && replay_check ds (replay_goal (a :: ps) P) p); discriminate.
-  - discriminate.
+  - unfold replay_one, replay_one_with in H.
+    destruct (replay_assumption_checked (replay_check ds) name P); discriminate.
   - discriminate.
 Qed.
 
 Theorem replay_relative_exact : forall ds id ps P e,
   replay_one ds (ReplayObligation id ps P e) = ReplayRelative ->
   ps <> [] /\ replay_named ps = true /\
-  exists p, e = Some p /\ replay_check ds (replay_goal ps P) p = true.
+  exists p, e = ReplayProof p /\ replay_check ds (replay_goal ps P) p = true.
 Proof.
-  intros ds id ps P [p|] H; destruct ps as [|a ps].
+  intros ds id ps P [p|name] H; destruct ps as [|a ps].
   - change ((if replay_check ds P p then ReplayProven else ReplayRejected) = ReplayRelative) in H.
     destruct (replay_check ds P p); discriminate.
   - change ((if replay_named (a :: ps) && replay_check ds (replay_goal (a :: ps) P) p
@@ -234,23 +246,29 @@ Proof.
     destruct (replay_named (a :: ps) && replay_check ds (replay_goal (a :: ps) P) p) eqn:E;
       [|discriminate]. apply andb_true_iff in E as [N C].
     split; [discriminate|]. split; [exact N|]. exists p. auto.
-  - discriminate.
+  - unfold replay_one, replay_one_with in H.
+    destruct (replay_assumption_checked (replay_check ds) name P); discriminate.
   - discriminate.
 Qed.
 
-Theorem replay_trusted_exact : forall ds id ps P e,
-  replay_one ds (ReplayObligation id ps P e) = ReplayTrusted <-> ps = [] /\ e = None.
+Lemma replay_one_with_trusted_exact : forall decide id ps P e,
+  replay_one_with decide (ReplayObligation id ps P e) = ReplayTrusted <->
+  ps = [] /\ exists name, e = ReplayAssumption name /\ replay_assumption_checked decide name P = true.
 Proof.
-  intros ds id ps P [p|]; destruct ps as [|a ps].
-  - change ((if replay_check ds P p then ReplayProven else ReplayRejected) = ReplayTrusted <-> (@nil (string * prop)) = [] /\ Some p = None).
-    destruct (replay_check ds P p); split; intros H; try discriminate; destruct H as [_ H]; discriminate.
-  - change ((if replay_named (a :: ps) && replay_check ds (replay_goal (a :: ps) P) p
-             then ReplayRelative else ReplayRejected) = ReplayTrusted <-> (a :: ps) = [] /\ Some p = None).
-    destruct (replay_named (a :: ps) && replay_check ds (replay_goal (a :: ps) P) p);
-      split; intros H; try discriminate; destruct H as [H _]; discriminate.
-  - split; intros H; auto.
-  - split; intros H; [discriminate|destruct H as [H _]; discriminate].
+  intros decide id ps P [p|name]; unfold replay_one_with.
+  - destruct (replay_named ps && decide (replay_goal ps P) p); destruct ps.
+    all: split; [discriminate|intros [_ [n [H _]]]; discriminate].
+  - destruct ps.
+    + destruct (replay_assumption_checked decide name P) eqn:E.
+      * split; [intros _; split; [reflexivity|exists name; auto]|reflexivity].
+      * split; [discriminate|]. intros [_ [n [H K]]]. inversion H; subst. congruence.
+    + split; [discriminate|intros [H _]; discriminate].
 Qed.
+
+Theorem replay_trusted_exact : forall ds id ps P e,
+  replay_one ds (ReplayObligation id ps P e) = ReplayTrusted <->
+  ps = [] /\ exists name, e = ReplayAssumption name /\ replay_assumption_checked (replay_check ds) name P = true.
+Proof. intros. apply replay_one_with_trusted_exact. Qed.
 
 Theorem replay_run_checked : forall k c ds os results,
   replay_run (ReplayDocument k c ds os) = Some results ->
@@ -268,7 +286,7 @@ Qed.
 (* Total classification of the four possible results, in both directions. *)
 Theorem replay_proven_iff : forall ds id ps P e,
   replay_one ds (ReplayObligation id ps P e) = ReplayProven <->
-  ps = [] /\ exists p, e = Some p /\ replay_check ds P p = true.
+  ps = [] /\ exists p, e = ReplayProof p /\ replay_check ds P p = true.
 Proof.
   intros ds id ps P e. split; [apply replay_proven_exact|].
   intros [E [p [F C]]]. subst ps e.
@@ -279,7 +297,7 @@ Qed.
 Theorem replay_relative_iff : forall ds id ps P e,
   replay_one ds (ReplayObligation id ps P e) = ReplayRelative <->
   ps <> [] /\ replay_named ps = true /\
-  exists p, e = Some p /\ replay_check ds (replay_goal ps P) p = true.
+  exists p, e = ReplayProof p /\ replay_check ds (replay_goal ps P) p = true.
 Proof.
   intros ds id ps P e. split; [apply replay_relative_exact|].
   intros [N [Names [p [E C]]]]. subst e. destruct ps as [|a rest].
@@ -292,11 +310,11 @@ Qed.
 Theorem replay_rejected_iff : forall ds id ps P e,
   replay_one ds (ReplayObligation id ps P e) = ReplayRejected <->
   match e with
-  | None => ps <> []
-  | Some p => replay_named ps && replay_check ds (replay_goal ps P) p = false
+  | ReplayAssumption name => ps <> [] \/ replay_assumption_checked (replay_check ds) name P = false
+  | ReplayProof p => replay_named ps && replay_check ds (replay_goal ps P) p = false
   end.
 Proof.
-  intros ds id ps P [p|]; destruct ps as [|a rest].
+  intros ds id ps P [p|name]; destruct ps as [|a rest].
   - change ((if replay_check ds P p then ReplayProven else ReplayRejected) = ReplayRejected
              <-> replay_check ds P p = false).
     destruct (replay_check ds P p); split; intro H; try discriminate; reflexivity.
@@ -305,8 +323,11 @@ Proof.
              replay_named (a :: rest) && replay_check ds (replay_goal (a :: rest) P) p = false).
     destruct (replay_named (a :: rest) && replay_check ds (replay_goal (a :: rest) P) p);
       split; intro H; try discriminate; reflexivity.
-  - split; intro H; [discriminate|exfalso; apply H; reflexivity].
-  - split; intro H; [intro E; discriminate E|reflexivity].
+  - unfold replay_one, replay_one_with.
+    destruct (replay_assumption_checked (replay_check ds) name P).
+    + split; [discriminate|intros [H|H]; [contradiction|discriminate]].
+    + split; auto.
+  - split; [left; discriminate|reflexivity].
 Qed.
 
 (* Completeness here is about the document supplied, not whether a compiler
@@ -440,7 +461,7 @@ Definition replay_result_valid (o : replay_obligation) (r : replay_status) : Pro
     | ReplayProven => ps = [] /\ holds Abs I [] P
     | ReplayRelative => ps <> [] /\ replay_named ps = true /\
         (Forall (fun p => holds Abs I [] (snd p)) ps -> holds Abs I [] P)
-    | ReplayTrusted => ps = [] /\ e = None
+    | ReplayTrusted => ps = [] /\ exists name, e = ReplayAssumption name /\ name <> EmptyString
     | ReplayRejected => True
     end
   end.
@@ -455,7 +476,9 @@ Proof.
   - pose proof R as E. apply replay_relative_exact in E as [N [Names _]].
     split; [exact N|]. split; [exact Names|].
     eapply replay_relative_entails. exact R.
-  - apply replay_trusted_exact in R. exact R.
+  - apply replay_trusted_exact in R as [-> [name [-> A]]].
+    split; [reflexivity|]. exists name. split; [reflexivity|].
+    intro E. subst name. discriminate.
   - constructor.
 Qed.
 

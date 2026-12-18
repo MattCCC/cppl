@@ -2098,6 +2098,8 @@ MUTATIONS
 # until Coq refuses to build it would give a build error, not a caught mutant.
 replay_mutations=$(cat <<'REPLAY'
 replay-assumption	tools/formal/replay_driver.ml	ReplayTrusted -> "TRUSTED"	ReplayTrusted -> "PROVEN"	^formal_coq_known_rules$
+replay-assumption-statement	formal/rocq/EvidenceReplay.v	decide (PImp P P) (EImpI P (EHyp 0))	let _ : prop := P in true	^formal_coq_known_rules$
+replay-assumption-name	tools/formal/replay_driver.ml	ReplayAssumption (bytes name)	ReplayAssumption "fixed"	^formal_coq_known_rules$
 replay-relative	tools/formal/replay_driver.ml	ReplayRelative -> "RELATIVE"	ReplayRelative -> "PROVEN"	^formal_coq_known_rules$
 replay-premise-names	tools/formal/replay_driver.ml	" %S" name) premises	" %S" name) []	^formal_coq_known_rules$
 replay-obligation	tools/formal/replay_driver.ml	try replay_execution_one admitted entry	try ReplayProven	^formal_coq_known_rules$
