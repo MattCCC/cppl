@@ -1051,7 +1051,7 @@ refusal, edge-table, generated-derivation and mutation tests.
 | ------------------------------------ | ------------- |
 | Core proof calculus                  | `SPECIFIED`   |
 | Propositions-as-types model          | `SPECIFIED`   |
-| Trusted proof kernel architecture    | `PROTOTYPE`   |
+| Trusted proof kernel architecture    | `IMPLEMENTED` |
 | Kernel implementation                | `PROTOTYPE`   |
 | Proof-term representation            | `IMPLEMENTED` |
 | Proof-term binary/serialized format  | `IMPLEMENTED` |
@@ -1082,6 +1082,17 @@ refusal, edge-table, generated-derivation and mutation tests.
 | Kernel rejection tests               | `PROTOTYPE`   |
 | Mechanized core calculus             | `PARTIAL`     |
 | Meta-theory / soundness proofs       | `PARTIAL`     |
+
+The native checker is the sole authority for core proof acceptance.
+The kernel target links no other C++L component. Its toolchain and
+C++ standard library remain dependencies of the logical checker.
+The compiler rechecks accepted evidence before publishing it. The
+standalone rechecker also checks evidence without linking the proof
+producer (`architecture_dependency_boundaries`,
+`architecture_recheck_boundary`, `unit_evidence_authority_test`).
+The architecture row covers this separation of authority. The maturity
+of individual kernel rules and the formal correspondence of the native
+implementation are tracked separately.
 
 The kernel implements nineteen rules:
 
@@ -5249,14 +5260,26 @@ the cache saves proof search only. There is no remote cache. The wider goals rem
 
 | Capability                  | Status        |
 | --------------------------- | ------------- |
-| Explicit TCB model          | `PROTOTYPE`   |
-| Small-kernel architecture   | `PROTOTYPE`   |
+| Explicit TCB model          | `IMPLEMENTED` |
+| Small-kernel architecture   | `IMPLEMENTED` |
 | Hidden axioms forbidden     | `IMPLEMENTED` |
 | Trust transitivity          | `IMPLEMENTED` |
 | Solver trust reporting      | `IMPLEMENTED` |
 | FFI trust reporting         | `IMPLEMENTED` |
 | Per-Law assumption closure  | `IMPLEMENTED` |
 | Trust-report implementation | `IMPLEMENTED` |
+
+The JSON `trust_model` object and the five `TCB` lines of the text
+report distinguish logical, correspondence, runtime, artifact reuse
+and reporting dependencies (TCB-LAYERS-001). The reports identify the
+kernel, list its primitive axioms separately from explicit assumptions,
+and distinguish an interface read from a contract relied on through it.
+The active dependencies include models, validation sites, the memory
+profile checker and loaded libraries where applicable.
+`unit_trust_report_test`, `e2e_trust_report_json` and
+`e2e_memory_safety_profile` cover these distinctions. The small-kernel
+architecture refers to the dependency and authority boundaries in
+[Proof system status](#proof-system-status).
 
 No solver or automation is trusted directly. The text count and JSON
 inventories record that policy. The FFI inventory reports potential calls

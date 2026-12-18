@@ -103,6 +103,8 @@ implementation:
     - compiler/driver/src/driver.cpp
     - compiler/driver/include/cppl/driver/trust_report.hpp
     - compiler/driver/src/trust_report.cpp
+    - compiler/driver/src/trust_model.hpp
+    - compiler/driver/src/trust_report_text.cpp
 
 interactions:
   - written proofs using proofs that rest on trusted laws
@@ -149,6 +151,7 @@ tests:
   end_to_end:
     - tests/e2e/trust_closure.sh
     - tests/e2e/trust_report_json.sh
+    - tests/e2e/memory_safety_profile.sh
     - tests/e2e/provenance_matrix.sh
     - tests/e2e/trusted_assumptions.sh
     - tests/e2e/omitted_case.sh

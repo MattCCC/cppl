@@ -99,8 +99,11 @@ for standard in c++17 c++20 c++23; do
         expect_line "$report" '^  runtime-bearing definitions: 0 \(0 checked, 0 conditional, 0 unchecked, 0 rejected\)$'
         expect_line "$report" '^  baseline: +version 1$'
         expect_line "$report" '^    resource-checker: '
+        expect_line "$report" '^TCB correspondence: .* memory_profile_lowering resource_checker( |$)'
         json="$out/no_runtime.$profile.json"
         [ "$(json_member "$json" 'd["version"]')" = 2 ] || fail "a profile report is not version 2 ($standard)"
+        [ "$(json_member "$json" '"resource_checker" in d["trust_model"]["layers"]["correspondence"]')" = true ] ||
+            fail "the profile omits the resource checker dependency"
         [ "$(json_member "$json" 'd["memory_safety"]["policy"]')" = "\"$profile\"" ] || fail "the policy is not recorded"
         [ "$(json_member "$json" 'd["memory_safety"]["claim"]')" = '"checked"' ] || fail "the claim is not recorded"
         [ "$(json_member "$json" 'd["memory_safety"]["scope"]')" = '"modular"' ] || fail "the scope is not recorded"
@@ -113,6 +116,8 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" -c "$FIXTURES/no_runtime.cpp" -o "$out/no_runtime.o" --cppl-trust-report \
         --cppl-emit-trust-report="$out/ordinary.json" > "$out/ordinary.report"
     [ "$(json_member "$out/ordinary.json" 'd["version"]')" = 1 ] || fail "an ordinary report is not version 1"
+    [ "$(json_member "$out/ordinary.json" '"resource_checker" in d["trust_model"]["layers"]["correspondence"]')" = false ] ||
+        fail "an ordinary report introduced the profile checker"
     [ "$(json_member "$out/ordinary.json" '"memory_safety" in d')" = false ] ||
         fail "an ordinary report has a memory_safety member"
     refuse_line "$out/ordinary.report" 'Memory safety'

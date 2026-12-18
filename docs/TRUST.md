@@ -197,6 +197,27 @@ A conforming implementation MUST classify assurance dependencies into the follow
 
 **[TCB-LAYERS-001]** These layers MUST be distinguished in trust documentation and machine-readable reports.
 
+In the compiler reports the versioned `trust_model` object names the
+proof authority, enumerates primitive axioms and records the five layers.
+The text rendering lists the same components. The layers classify
+dependencies of each kind of assurance. They do not assert that a
+particular invocation linked or ran a program. A memory profile adds its
+lowering and resource checker to the correspondence dependencies of the
+profile claim. Resource acceptance confers no authority over a core
+proposition. The artifact layer distinguishes parsing an interface from
+relying on a contract. Provenance, implementation binding and the actual
+claim closures remain separate fields. A loaded implementation introduces
+a runtime dependency on library identity.
+
+The logical boundary includes the native checker, its toolchain and
+the C++ standard library it uses. `architecture_dependency_boundaries`
+guards the standalone kernel target and `architecture_recheck_boundary`
+checks the dependencies of independent replay. The report lists
+responsibilities rather than binary sizes or an inventory of individual
+library symbols. The shared layer selection and its renderers are
+reporting TCB (TCB-REPORT-006). This classification gives no component
+additional authority.
+
 **[TCB-LAYERS-002]** Moving functionality out of the logical kernel does not remove it from the end-to-end TCB when its failure can still make a source-level claim unsound.
 
 **[TCB-LAYERS-003]** A component MAY be removed from a trust layer only when another independently trusted mechanism checks all properties that previously required trusting that component.

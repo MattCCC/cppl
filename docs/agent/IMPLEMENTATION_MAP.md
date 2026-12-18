@@ -329,6 +329,7 @@ Normative sources: `TRUSTED-001`–`TRUSTED-009` (SPEC §27), `PROOFSRC-005`,
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
+| trust model | Classify checker, correspondence, runtime, artifact reuse and reporting dependencies once for both reports (TCB-LAYERS-001). | `compiler/driver/src/trust_model.hpp`, `compiler/driver/src/trust_report.cpp`, `compiler/driver/src/trust_report_text.cpp` |
 | report | Link claims by inventory position to checked evidence, unit-local VIR IDs and reachable definitions. List possible external runtime boundaries with the scan scope and completion state. | `compiler/driver/src/claims.cpp`, `compiler/artifact/src/portable.cpp`, `clang/src/runtime_domain.cpp`, `compiler/driver/src/trust_report.cpp` |
 | elaboration | Resolve an evidence name to a premise first, then an unambiguous proof or Law. Resolve class members in their own class. | `compiler/elaboration/src/elaborate_statements.cpp`, `compiler/elaboration/src/elaborate_contracts.cpp` |
 | vir | Distinguish an ordinary `LawRef`, a `TrustedLawRef` and a proof reference. | `vir/include/cppl/vir/module.hpp` |

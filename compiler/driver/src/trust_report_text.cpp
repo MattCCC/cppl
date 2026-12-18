@@ -14,6 +14,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/verifier_semantics.hpp"
 #include "memory_safety_report.hpp"
+#include "trust_model.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -467,6 +468,16 @@ void print_trust_report(const Options& options, const TrustSummary& summary) {
         }
     }
     std::cout << "Trusted solvers:             0\n";
+    std::cout << "Core proof authority:        " << kProofAuthority << "\n";
+    std::cout << "Primitive kernel axioms:     " << kPrimitiveAxioms.size() << "\n";
+    for (const auto axiom : kPrimitiveAxioms)
+        std::cout << "  " << axiom << "\n";
+    for (const auto& layer : trust_layers(summary)) {
+        std::cout << "TCB " << layer.name << ":";
+        for (const auto component : layer.components)
+            std::cout << " " << component;
+        std::cout << "\n";
+    }
     std::cout << "Trusted external axioms:     " << trusted_laws << "\n";
     // Every claim above is also relative to the translation from C++ to the
     // core, which is trusted and not verified (TRUST.md 7 to 17, 29).
