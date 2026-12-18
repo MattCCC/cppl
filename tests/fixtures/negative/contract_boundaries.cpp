@@ -20,6 +20,39 @@ verified void undefined_exit(unsigned& n)
     n = 0u;
 }
 
+// SPEC: CONTRACT-016. At exit k = 1 refutes the invariant even though
+// the returned value is zero. Capturing k in the result slot hides it.
+verified unsigned bound(unsigned& x)
+    invariant (forall (unsigned k) { k <= x -> k == 0u })
+    ensures (result == 0u)
+{
+    x = 1u;
+    return 0u;
+}
+
+verified void can_throw(unsigned& x, bool stop)
+    invariant (x <= 8u)
+{
+    if (stop) {
+        x = 9u;
+        throw 1;
+    }
+}
+
+// SPEC: CONTRACT-016, EXCEPT-001. A catch handler cannot import the
+// normal-return invariant after the callee wrote through a reference.
+verified unsigned handler()
+    ensures (result <= 8u)
+{
+    unsigned v = 0u;
+    try {
+        can_throw(v, true);
+    } catch (...) {
+        return v;
+    }
+    return 0u;
+}
+
 verified void broken(unsigned& x, bool ok)
     invariant (x <= 8u)
 {

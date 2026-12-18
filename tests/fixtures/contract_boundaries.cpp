@@ -238,6 +238,12 @@ verified unsigned intermediate()
 int main() {
     unsigned data = 1u;
     unsigned invariant = 6u;
+    // SPEC: CONTRACT-006, CONTRACT-016. This ordinary C++ call has no
+    // verified entry obligation and must not acquire a runtime check.
+    unsigned unchecked = 99u;
+    preserve(unchecked, true);
+    if (unchecked != 0u)
+        return 4;
     if (specialized() != 8u)
         return 2;
     unsigned escaped = 0u;

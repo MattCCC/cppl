@@ -821,6 +821,7 @@ agrees with it.
 
 | Required case | Category | Status |
 | --- | --- | --- |
+| Whole-program erasure | formal, positive, negative, interaction, mutation | `formal_kernel_model` audits `runtime_erasure` and `observable_erasure`. `formal_coq_erasure` exercises unwinding, destruction and volatile access, and rejects substituted bytes and extra or missing contextual annotations. `formal_coq_build_replay` checks the independent source record even for a unit without claims (ERASE-003, ERASE-005, ERASE-016). |
 | Recorded proof boundaries | formal, erasure, adversarial, mutation | `formal_coq_erasure` checks source spelling, nested groups, alias syntax, `cases` and `decompose`, and rejects a mask covering an extra statement even with matching output (`ERASE-005`, `ERASE-011`, `ERASE-016`). |
 | Scalar execution after erasure | formal, positive, negative, interaction, mutation | `formal_coq_refinement` compares the certified unit and the separately parsed runtime AST. Changed bytes, arguments, branches, divisors, callees and specification-only helpers must fail (`ERASE-005`). |
 | Validator refuses a span left behind | erasure, adversarial | covered — each of the eight kinds of proof-only span restored in turn, one byte of one, a byte added inside a span, a byte changed outside every span, a claim's `;` removed, a newline joined, and three non-canonical lowerings; disabling either check is caught (`unit/projection_test_erasure.cpp` citing `ERASE-005`, `ERASE-007`, `ERASE-004`; `erasure-span-blank` and `erasure-lowering-canonical` in `scripts/test-mutations.sh`) |
@@ -885,6 +886,7 @@ Status here describes test coverage, not implementation maturity.
 | CONTRACT-003, CONTRACT-016 | syntax, negative | `draft_recognition_test`, `function_invariant_order.cpp` |
 | CONTRACT-005, CONTRACT-016, TUBOUND-003 | positive, negative, interaction | `contract_boundaries.cpp` and `invariant_units` compare both forms and refuse mismatches |
 | CONTRACT-011, CONTRACT-012, CONTRACT-016 | adversarial | `function_invariant_lifetime.cpp` checks both object lifetimes and capability refusal |
+| CONTRACT-006, CONTRACT-016 | interaction, adversarial | `function_invariant_bindings.cpp` refuses postcondition binders. The contract boundary tests cover an ordinary caller, quantifier capture and exceptional exit |
 | VERIFIED-009, VERIFIED-010, ERASE-002 | positive, negative, erasure | `e2e_contract_boundaries` and `negative_contract_boundaries` check versions, paths and erased C++ |
 
 ## Adversarial baseline
