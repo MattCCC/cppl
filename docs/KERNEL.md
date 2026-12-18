@@ -1758,6 +1758,27 @@ factory body. An arithmetic expression must return normally for its
 value to be reused. `validator_return` applies this result to every
 direct multi-argument call to `validate_proposition` in the inventory.
 
+Three recursive calls to `check_under` construct a proposition while
+evaluating their arguments. They use `induction_base`, `induction_step`
+and `existential_premise`. The construction can allocate or fail during
+substitution. `NativeCxxOperandProducts.v` proves that each argument is
+safe to evaluate first and at any later counter in the same store. Only
+then does `feed` combine the values that the evaluations can return.
+This keeps a throw in one argument from concealing an undefined operation
+in another. `every_selection` realizes each permutation by selecting
+positions, including when two arguments have identical expressions.
+
+`original_guard` in `NativeKernelGuardSelection.v` recovers the captured
+`check_under` body by definitional equality. `reordered_guard` lets the
+incoming store and counter select a permutation for each unsequenced
+seven-argument call in that body. Deeper frames use the interpreter.
+`premise_orders` proves the checker postcondition under these choices
+for induction and existential elimination. `ordered_publication` starts
+at the public `check` with either form of evidence. A return preserves
+the caller's objects and either refuses the evidence or publishes the
+original goal with its revision and a proof of `sound_goal`. A propagated
+exception is a storage failure and also preserves the caller's objects.
+
 The buffer relation in `NativeKernelFrameBufferSteps.v` pairs a concrete
 allocation and its live elements with a checker vector and a capacity bound.
 The empty, size, reserve, push by copy or move, pop and clear proofs relate
