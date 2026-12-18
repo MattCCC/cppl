@@ -1,0 +1,7 @@
+From CppL Require NativeKernelRoutedEvidence.
+Print Assumptions NativeKernelRoutedEvidence.no_routed_frame.
+Print Assumptions NativeKernelRoutedEvidence.routed_next.
+Print Assumptions NativeKernelRoutedEvidence.every_routed_frame.
+From CppL Require NativeKernelRoutedPublication.
+Print Assumptions NativeKernelRoutedPublication.routed_zero.
+Print Assumptions NativeKernelRoutedPublication.routed_root.

@@ -1,0 +1,10 @@
+From CppL Require NativeKernelRecursiveUniversal.
+Print Assumptions NativeKernelRecursiveUniversal.routed_frame_all_elim.
+From CppL Require NativeKernelRecursiveHypothesis.
+Print Assumptions NativeKernelRecursiveHypothesis.routed_frame_hyp.
+From CppL Require NativeKernelRecursiveTransport.
+Print Assumptions NativeKernelRecursiveTransport.routed_frame_equality_elim.
+From CppL Require NativeKernelRecursiveWitness.
+Print Assumptions NativeKernelRecursiveWitness.routed_frame_exists_intro.
+From CppL Require NativeKernelRecursiveCond.
+Print Assumptions NativeKernelRecursiveCond.routed_frame_cond.

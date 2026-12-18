@@ -1,0 +1,23 @@
+From CppL Require NativeKernelWalkOrder.
+Print Assumptions NativeKernelWalkOrder.walk_source.
+Print Assumptions NativeKernelWalkOrder.short_walk.
+From CppL Require NativeKernelTermShiftOrder.
+Print Assumptions NativeKernelTermShiftOrder.ordered_shift.
+Print Assumptions NativeKernelTermShiftOrder.ordered_cutoff.
+From CppL Require NativeKernelPropShiftOrder.
+Print Assumptions NativeKernelPropShiftOrder.ordered_shift_proposition.
+From CppL Require NativeKernelTermInstOrder.
+Print Assumptions NativeKernelTermInstOrder.ordered_instantiate.
+From CppL Require NativeKernelInstEquality.
+Print Assumptions NativeKernelInstEquality.ordered_instantiate_equality.
+From CppL Require NativeKernelPropInstOrder.
+Print Assumptions NativeKernelPropInstOrder.ordered_instantiate_proposition.
+From CppL Require NativeKernelSelectedWalks.
+Print Assumptions NativeKernelSelectedWalks.selected_shift.
+Print Assumptions NativeKernelSelectedWalks.selected_shift_proposition.
+Print Assumptions NativeKernelSelectedWalks.selected_instantiate.
+Print Assumptions NativeKernelSelectedWalks.selected_instantiate_proposition.
+From CppL Require NativeKernelWalkSites.
+Print Assumptions NativeKernelWalkSites.substitution_sites.
+Print Assumptions NativeKernelWalkSites.substitution_caller_covered.
+Print Assumptions NativeKernelWalkSites.exhausted_walk.

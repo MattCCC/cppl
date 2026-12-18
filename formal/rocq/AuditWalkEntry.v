@@ -1,0 +1,25 @@
+From CppL Require NativeKernelWalkInputs.
+Print Assumptions NativeKernelWalkInputs.children_nodes.
+Print Assumptions NativeKernelWalkInputs.term_nodes.
+Print Assumptions NativeKernelWalkInputs.proposition_nodes.
+Print Assumptions NativeKernelWalkInputs.given_nodes.
+Print Assumptions NativeKernelWalkInputs.inputs_suffice.
+From CppL Require NativeKernelWalkEntry.
+Print Assumptions NativeKernelWalkEntry.default_index.
+Print Assumptions NativeKernelWalkEntry.default_walk_source.
+Print Assumptions NativeKernelWalkEntry.missing_walk_input.
+Print Assumptions NativeKernelWalkEntry.input_shift.
+Print Assumptions NativeKernelWalkEntry.input_shift_default.
+Print Assumptions NativeKernelWalkEntry.input_shift_proposition.
+Print Assumptions NativeKernelWalkEntry.input_shift_proposition_default.
+Print Assumptions NativeKernelWalkEntry.input_instantiate.
+Print Assumptions NativeKernelWalkEntry.input_instantiate_default.
+Print Assumptions NativeKernelWalkEntry.input_instantiate_proposition.
+Print Assumptions NativeKernelWalkEntry.input_instantiate_proposition_default.
+From CppL Require NativeKernelFrameWalks.
+Print Assumptions NativeKernelFrameWalks.target_shift.
+Print Assumptions NativeKernelFrameWalks.target_instantiate.
+Print Assumptions NativeKernelFrameWalks.recover_open_frame.
+From CppL Require NativeKernelTraversalSites.
+Print Assumptions NativeKernelTraversalSites.checker_traversals.
+Print Assumptions NativeKernelTraversalSites.explicit_indices.
