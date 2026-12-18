@@ -6,6 +6,7 @@
 #include <array>
 #include <charconv>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -520,6 +521,18 @@ Options parse(int argc, const char* const* argv) {
                 } else {
                     options.import_interfaces.push_back(path);
                 }
+            } else if (argument.starts_with("--cppl-proof-cache-limit=")) {
+                constexpr std::string_view prefix = "--cppl-proof-cache-limit=";
+                const std::string_view value = std::string_view(argument).substr(prefix.size());
+                std::uintmax_t bytes = 0;
+                const auto parsed = std::from_chars(value.data(), value.data() + value.size(), bytes);
+                if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size() || bytes == 0) {
+                    options.errors.emplace_back("'--cppl-proof-cache-limit' needs a positive byte count");
+                } else if (options.proof_cache_limit != 0) {
+                    options.errors.emplace_back("'--cppl-proof-cache-limit' is given more than once");
+                } else {
+                    options.proof_cache_limit = bytes;
+                }
             } else if (argument.starts_with("--cppl-proof-cache-memory=")) {
                 constexpr std::string_view prefix = "--cppl-proof-cache-memory=";
                 const std::string_view value = std::string_view(argument).substr(prefix.size());
@@ -650,6 +663,9 @@ Options parse(int argc, const char* const* argv) {
         options.errors.push_back("'--cppl-emit-evidence' records the proof evidence of one translation unit, and "
                                  "this command compiles " +
                                  (options.passthrough ? std::string("none") : std::to_string(options.inputs.size())));
+    }
+    if (options.proof_cache_limit != 0 && options.proof_cache.empty()) {
+        options.errors.emplace_back("'--cppl-proof-cache-limit' needs a directory named by '--cppl-proof-cache'");
     }
     if (options.proof_cache_memory != 0 && !options.proof_cache.empty()) {
         options.errors.emplace_back("'--cppl-proof-cache-memory' and '--cppl-proof-cache' select different stores");

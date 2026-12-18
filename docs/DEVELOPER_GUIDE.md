@@ -4669,6 +4669,22 @@ Add `--cppl-proof-cache-stats=build/proof-stats.txt` to see how many answers
 were reused, refused or too large to record. The statistics file is
 optional. Without either cache option the compiler searches as usual.
 
+For a persistent cache with a 256 MiB budget, use both directory options.
+
+```sh
+cppl check -std=c++20 first.cpp --cppl-proof-cache=build/proofs --cppl-proof-cache-limit=268435456
+```
+
+Use the same limit for every writer. The compiler counts regular
+`.evidence` files already present. It skips a write that would exceed
+the budget, keeps earlier entries and reports skipped writes under
+`unrecorded`. The limit excludes temporary files and filesystem overhead.
+Only one limited writer publishes at a time. Others continue reading.
+If a killed compiler leaves an empty `.cppl-proof-cache-writing` directory,
+the cache stays readable. Remove that empty marker only after confirming
+no writer is running. A directory with more than 65536 entries including
+the marker also stays read-only for limited writers.
+
 `cppl prove` prints one line per obligation, then a count:
 
 ```text

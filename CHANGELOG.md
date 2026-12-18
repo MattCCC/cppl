@@ -869,7 +869,9 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
 ### Tools
 
 - `--cppl-proof-cache-memory=<bytes>` reuses search results across translation
-  units in one command without a cache directory. Both cache modes skip
+  units in one command without a cache directory. For a persistent directory,
+  `--cppl-proof-cache-limit=<bytes>` limits published entries without
+  removing old proofs. Both cache modes skip
   redundant dependency walks and recheck every recalled proof against
   the current goal.
 

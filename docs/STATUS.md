@@ -4825,8 +4825,10 @@ canonical answers between translation units of a single invocation.
 `e2e_proof_cache` checks reuse at the exact byte budget, FIFO eviction
 one byte below it, an entry larger than the budget, cold starts, changed
 contracts and refusal of a false postcondition. The budget limits retained
-entry bytes. The index has a separate limit of 4096 entries. Neither mode
-skips the kernel checks or persists a verdict.
+entry bytes. The index has a separate limit of 4096 entries.
+The directory can also take a byte limit with `--cppl-proof-cache-limit`.
+It counts pre-existing evidence and skips writes that would exceed the
+budget. Neither mode skips the kernel checks or persists a verdict.
 
 The rows are `PROTOTYPE` for what they do not yet do:
 
@@ -4846,8 +4848,8 @@ The rows are `PROTOTYPE` for what they do not yet do:
   the question prevents reuse (`unit_proof_cache_test`, `e2e_proof_cache`).
 - Cross-build proof reuse: a directory may be shared by builds and by
   concurrent compiles, and is used by those of one compiler version and
-  verifier semantics digest. There is no remote cache and no bound on the
-  directory's size, and a cache someone else filled can hold a proof the kernel
+  verifier semantics digest. The directory limit requires cooperating
+  writers. There is no remote cache. A cache someone else filled can hold a proof the kernel
   accepts for a goal this compiler's search does not prove, so such a build is
   reproduced only with that cache (`TRUST.md` TCB-CACHE-009).
 

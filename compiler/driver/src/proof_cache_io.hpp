@@ -22,11 +22,13 @@
 #include "cppl/kernel/proposition.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <filesystem>
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace cppl::driver::detail {
 
@@ -62,12 +64,34 @@ class CommandCache final : public automation::SearchCache {
     }
 
   private:
+    // A single scan, on the first write. Other limited writers may
+    // still read the directory while this command owns its budget.
+    class DirectoryBudget {
+      public:
+        DirectoryBudget(const std::filesystem::path& directory, std::uintmax_t limit);
+        ~DirectoryBudget();
+        DirectoryBudget(const DirectoryBudget&) = delete;
+        DirectoryBudget& operator=(const DirectoryBudget&) = delete;
+        DirectoryBudget(DirectoryBudget&&) = delete;
+        DirectoryBudget& operator=(DirectoryBudget&&) = delete;
+        bool publish(const std::filesystem::path& path, std::string_view text);
+
+      private:
+        std::filesystem::path marker_;
+        std::uintmax_t limit_;
+        std::uintmax_t used_ = 0;
+        bool owned_ = false;
+        bool ready_ = false;
+    };
+
     bool store(const artifact::SearchEntry& entry);
     std::size_t limit_;
     std::size_t used_ = 0;
     std::map<std::string, std::string> entries_;
     std::deque<std::string> order_;
     std::filesystem::path directory_;
+    std::uintmax_t directory_limit_;
+    std::optional<DirectoryBudget> budget_;
     artifact::SearchIdentity identity_;
     bool usable_ = false;
     ProofCacheCounts counts_;

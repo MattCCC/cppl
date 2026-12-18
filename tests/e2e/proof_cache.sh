@@ -114,6 +114,12 @@ refused_option "no '--cppl-proof-cache' names one" --cppl-proof-cache-stats="$ru
 for invalid in '' 0 -1 +1 4M 67108865 18446744073709551616; do
     refused_option 'needs a byte count' --cppl-proof-cache-memory="$invalid"
 done
+for invalid in '' 0 -1 +1 4M 18446744073709551616; do
+    refused_option 'needs a positive byte count' --cppl-proof-cache="$run/a" --cppl-proof-cache-limit="$invalid"
+done
+refused_option 'needs a directory' --cppl-proof-cache-limit=1024
+refused_option 'needs a directory' --cppl-proof-cache-memory=512 --cppl-proof-cache-limit=1024
+refused_option 'given more than once' --cppl-proof-cache="$run/a" --cppl-proof-cache-limit=512 --cppl-proof-cache-limit=512
 refused_option 'select different stores' --cppl-proof-cache-memory=512 --cppl-proof-cache="$run/a"
 refused_option 'select different stores' --cppl-proof-cache="$run/a" --cppl-proof-cache-memory=512
 refused_option 'given more than once' --cppl-proof-cache-memory=512 --cppl-proof-cache-memory=512
@@ -141,9 +147,55 @@ done
 with_cache "$run/v1.cpp" "$run/again" "$run/cache-again"
 diff -r "$run/cache" "$run/cache-again" > /dev/null || fail "two caches filled by one compile differ"
 
-# ---- bounded memory, shared by units of one command only -------------------
+# ---- bounded directory, including pre-existing entries ---------------------
 
 bytes=$(cat "$run/cache"/*.evidence | wc -c)
+limited() {
+    local name="$1" dir="$2" limit="$3"
+    compile "$run/v1.cpp" "$run/$name" --cppl-proof-cache-limit="$limit" --cppl-proof-cache="$dir" \
+        --cppl-proof-cache-stats="$run/$name.stats"
+    same "$run/plain" "$run/$name" "a directory budget ($name)"
+}
+limited short "$run/limited" "$((bytes - 1))"
+expect "$run/short.stats" recorded=5 unrecorded=1
+limited still-short "$run/limited" "$((bytes - 1))"
+expect "$run/still-short.stats" reused=5 recorded=0 unrecorded=1
+limited filled "$run/limited" "$bytes"
+expect "$run/filled.stats" reused=5 recorded=1 unrecorded=0
+limited reduced "$run/limited" 1
+expect "$run/reduced.stats" reused=6 recorded=0
+diff -r "$run/cache" "$run/limited" || fail "a smaller budget modified existing entries"
+# Corrupt the contents of one file while keeping its exact size.
+entry=$(entries "$run/limited" | sed -n '1p')
+LC_ALL=C tr 'a-z' 'A-Z' < "$run/cache/$entry" > "$run/limited/$entry"
+limited repaired "$run/limited" "$bytes"
+expect "$run/repaired.stats" reused=5 refused=1 recorded=1 unrecorded=0
+diff -r "$run/cache" "$run/limited" || fail "an equal-size replacement was not published"
+# Another writer owns the limit. Reads continue, no marker is stolen.
+mkdir -p "$run/busy/.cppl-proof-cache-writing"
+cp "$run/cache/$entry" "$run/busy/"
+limited busy "$run/busy" "$bytes"
+expect "$run/busy.stats" reused=1 unrecorded=5 recorded=0
+[[ -d "$run/busy/.cppl-proof-cache-writing" ]] || fail "the other writer lost its marker"
+mkdir "$run/over"
+cp "$run/cache/$entry" "$run/over/"
+cat "$run/cache"/*.evidence > "$run/over/existing.evidence"
+limited overfull "$run/over" "$bytes"
+expect "$run/overfull.stats" reused=1 recorded=0 unrecorded=5
+[[ -s "$run/over/existing.evidence" ]] || fail "an oversized directory was pruned"
+[[ ! -e "$run/over/.cppl-proof-cache-writing" ]] || fail "an overfull directory stayed locked"
+mkdir "$run/no-follow"
+ln -s "$run/over/existing.evidence" "$run/no-follow/link.evidence"
+mkfifo "$run/no-follow/pipe.evidence"
+limited special "$run/no-follow" "$bytes"
+expect "$run/special.stats" reused=0 recorded=6 unrecorded=0
+[[ -L "$run/no-follow/link.evidence" && -p "$run/no-follow/pipe.evidence" ]] || fail "a non-entry was changed"
+limited oversized "$run/busy-small" 1
+expect "$run/oversized.stats" recorded=0 unrecorded=6
+[[ ! -e "$run/busy-small/.cppl-proof-cache-writing" ]] || fail "the writer left a marker"
+
+# ---- bounded memory, shared by units of one command only -------------------
+
 cp "$run/v1.cpp" "$run/again.cpp"
 memory_pair() {
     local budget="$1" second="$2" name="$3"
@@ -329,6 +381,21 @@ status=0
     fail "a changed false contract did not fail verification after a memory hit: $(cat "$run/memory-false.report")"
 
 # ---- compiles sharing a cache at once --------------------------------------
+
+# A pair of commands publishing different answers cannot each spend
+# the full budget. Either one may win, and both must still verify.
+pids=()
+for unit in v1 contract; do
+    "$CPPL" -std=c++20 -fsyntax-only "$run/$unit.cpp" --cppl-proof-cache="$run/race" \
+        --cppl-proof-cache-limit="$bytes" > "$run/race-$unit.out" 2>&1 &
+    pids+=("$!")
+done
+for pid in "${pids[@]}"; do
+    wait "$pid"
+done
+published=$(cat "$run/race"/*.evidence | wc -c)
+[[ $published -gt 0 && $published -le $bytes ]] || fail "limited writers published $published bytes with budget $bytes"
+[[ ! -e "$run/race/.cppl-proof-cache-writing" ]] || fail "concurrent writers left a marker"
 
 containers="$FIXTURES/containers.cpp"
 compile "$containers" "$run/containers-plain"
