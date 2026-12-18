@@ -5510,7 +5510,7 @@ See [TRUST.md](./TRUST.md).
 | Parser fuzzing                                       | `PROTOTYPE`   |
 | Proof-certificate fuzzing                            | `PROTOTYPE`   |
 | Erasure fuzzing                                      | `PROTOTYPE`   |
-| Reproducible release metadata                        | `PARTIAL`     |
+| Reproducible release metadata                        | `IMPLEMENTED` |
 
 See [SECURITY.md](../SECURITY.md).
 
@@ -5554,9 +5554,12 @@ driver selects for the arguments given. It names no path and no time, and a
 driver that cannot be asked makes it fail
 (`tests/integration/release_metadata.sh`). Release archives carry a SHA-256
 file each, checked by `integration_installed_package` and `tools/release.sh`.
-It is `PARTIAL`: the archive's own bytes are not reproducible, since it records
-file times, and nothing signs an archive outside GitHub's attestation step,
-which has not been run here.
+CPack fixes the timestamps of Linux release archives.
+`integration_installed_package` packages the same build with different
+staging paths, input timestamps and time zones, then compares both archives
+and their checksum records byte for byte. This check covers the same
+toolchain, ownership and file modes. The tagged release build and GitHub
+attestation remain separate release checks. No attestation was made here.
 
 ---
 

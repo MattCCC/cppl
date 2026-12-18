@@ -638,6 +638,7 @@ else()
         CPACK_GENERATOR
         "TGZ"
     )
+    set(CPACK_PROJECT_CONFIG_FILE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ReleaseArchive.cmake")
 endif()
 
 include(CPack)

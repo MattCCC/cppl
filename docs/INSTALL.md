@@ -112,16 +112,20 @@ The archive is stripped and holds exactly what `cmake --install` installs.
 `tools/release.sh --verify-only <version>` runs the release workflow from a
 clean checkout of `main` and checks the record and every checksum.
 
-The archive's bytes are not reproducible, since an archive records file times.
-What is reproducible is the release record below.
+Packaging the same Linux build with the same tools, file modes and owner
+produces the same `.tar.gz` and checksum bytes. CPack fixes archive times
+to the Unix epoch and, from CPack 4.3, the numeric owner and group to zero.
+This covers repackaging identical files. Independent builds can differ in
+their binaries and toolchain dependencies.
 
 `integration_installed_package` (`tests/integration/installed_package.sh`) is
 the check of all of this: it installs the build to a fresh prefix, moves it,
 and from an environment with nothing but a minimal `PATH` prints the record,
 compiles ordinary C++ and verified C++L, has a false Law refused, formats a
 file, and drives the language server through `initialize`, a refused document,
-`shutdown` and `exit`; then it checks the archive against its checksum and the
-install.
+`shutdown` and `exit`. It packages the build twice with different staging
+paths, time zones and input timestamps, compares both archives and checksum
+files byte for byte, and checks the contents against the install.
 
 ## Verifying a downloaded release
 
