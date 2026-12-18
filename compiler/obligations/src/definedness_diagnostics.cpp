@@ -14,6 +14,16 @@ namespace cppl::obligations::detail {
 
 namespace {
 
+// SPEC: ARITH-006, ARITH-007, ARITH-008. The range is that of
+// the promoted operation, or the destination of a conversion.
+// The spelling alone does not determine it, especially for fields.
+std::string range_of(const vir::Type& type) {
+    if (!type.is_integer() || type.is_domain() || type.integer_type().width > 64)
+        return "its values";
+    const auto& integer = type.integer_type();
+    return kernel::describe(least(integer)) + " to " + kernel::describe(greatest(integer));
+}
+
 std::string operation_name(const vir::Expr& expression) {
     if (const auto* binary = std::get_if<vir::Binary>(&expression.node)) {
         switch (binary->op) {
@@ -45,7 +55,8 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                         "' is not shown to stay within '" + type + "'",
                     "C++ leaves a signed " + operation_name(operation) +
                         " undefined unless its exact result is a value of its type, so every evaluation owes that "
-                        "it is (SPEC.md ARITH-006, DEFINEDBEHAVIOR-001)"};
+                        "it is (SPEC.md ARITH-006, DEFINEDBEHAVIOR-001)",
+                    "the exact result must be in the range " + range_of(operation.type)};
         case Definedness::ZeroDivisor: {
             const auto* binary = std::get_if<vir::Binary>(&operation.node);
             const std::string divisor =
@@ -59,7 +70,8 @@ std::vector<std::string> explain(const DefinednessSite& site) {
             return {"signed division overflow: '" + written(operation) + "' on the signed type '" + type +
                         "' is not shown to avoid the least value of '" + type + "' divided by -1",
                     "that quotient is not a value of the type, and C++ leaves both '/' and '%' of the pair "
-                    "undefined (SPEC.md ARITH-007, DEFINEDBEHAVIOR-003)"};
+                    "undefined (SPEC.md ARITH-007, DEFINEDBEHAVIOR-003)",
+                    "the quotient must be in the range " + range_of(operation.type)};
         case Definedness::Natural: {
             const auto* conversion = std::get_if<vir::Conversion>(&operation.node);
             if (conversion != nullptr && conversion->operands.size() == 1) {
@@ -81,7 +93,8 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                         "' is not shown to be a value of '" + type + "', to which it is " +
                         (conversion != nullptr && conversion->written ? "cast" : "implicitly converted"),
                     "a value converted to a signed type that cannot hold it is implementation-defined before "
-                    "C++20 and reduced since; verification requires it to fit in every mode (SPEC.md ARITH-008)"};
+                    "C++20 and reduced since; verification requires it to fit in every mode (SPEC.md ARITH-008)",
+                    "the destination requires a value in the range " + range_of(operation.type)};
         }
         case Definedness::BitField: {
             const auto* conversion = std::get_if<vir::Conversion>(&operation.node);
@@ -98,16 +111,14 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                         "' is not shown to be a value of the " + bits + " bit-field it is stored into",
                     "a bit-field given a value it cannot represent holds an implementation-defined value "
                     "(C++20 [expr.ass], [dcl.init]), signed or not; verification requires the value to fit in "
-                    "every mode (SPEC.md ARITH-008, DECLCOVER-011)"};
+                    "every mode (SPEC.md ARITH-008, DECLCOVER-011)",
+                    "the bit-field requires a value in the range " + range_of(operation.type)};
         }
         case Definedness::Enumeration: {
             const auto* conversion = std::get_if<vir::Conversion>(&operation.node);
             const vir::Expr* operand =
                 conversion != nullptr && conversion->operands.size() == 1 ? &conversion->operands[0] : nullptr;
-            const std::string values = operation.type.is_integer()
-                                           ? kernel::describe(least(operation.type.integer_type())) + " to " +
-                                                 kernel::describe(greatest(operation.type.integer_type()))
-                                           : "its values";
+            const std::string values = range_of(operation.type);
             return {"unrepresentable enumeration value: '" +
                         (operand != nullptr ? written(*operand) : written(operation)) + "' of type '" +
                         (operand != nullptr ? vir::spelled(operand->type) : type) +
@@ -142,7 +153,8 @@ std::vector<std::string> explain(const DefinednessSite& site) {
                         "' is not shown to stay within '" + type + "'",
                     "before C++20 a signed left shift whose result the type cannot hold is undefined or reduced "
                     "by an implementation-defined conversion; verification requires it to fit in those modes, and "
-                    "C++20 defines it as the reduced value (SPEC.md ARITH-005, DEFINEDBEHAVIOR-005)"};
+                    "C++20 defines it as the reduced value (SPEC.md ARITH-005, DEFINEDBEHAVIOR-005)",
+                    "the shifted value must be in the range " + range_of(operation.type)};
         case Definedness::FormalMembership:
             return {"formal equality operands are not shown to inhabit their declared verification type",
                     "both operands of Eq<R> must satisfy the membership of R (SPEC.md REFINE-003)"};

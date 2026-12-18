@@ -111,6 +111,7 @@ refuse bits_negative_right \
     "bits_negative_right.cpp:6:12: error [kernel-rejection]: $(defined halved \
         "negative shift operand: 'x' of 'x >> 1' on the signed type 'int' is not shown to be nonnegative")"
 refuse bits_overflow_left \
+    "bits_overflow_left.cpp:7:12: note: the shifted value must be in the range -2147483648 to 2147483647" \
     "bits_overflow_left.cpp:7:12: error [kernel-rejection]: $(defined scaled \
         "signed left shift overflow: 'x << 2' on the signed type 'int' is not shown to stay within 'int'")"
 refuse bits_wrong_floor \

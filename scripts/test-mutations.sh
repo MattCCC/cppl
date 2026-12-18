@@ -418,6 +418,12 @@ lsp-current-compile	src/lsp/src/server.cpp	pending == pending_compiles_.end() ||
 lsp-clear-verdict-on-edit	src/lsp/src/document.cpp	verified_version_.reset();	verified_version_ = version;	^lsp_document_test$
 diagnostic-trusted-premises	compiler/obligations/src/status.cpp	failure.offered_trusted_laws.push_back(premise.name);	failure.offered_trusted_laws.push_back(premise.name.substr(0, 0));	^negative_counterexamples$
 diagnostic-closed-collections	compiler/automation/src/evidence.cpp	search->closed_collections = refuted->closed;	search->closed_collections = false;	^negative_counterexamples$
+diagnostic-range-least	compiler/obligations/src/definedness_diagnostics.cpp	kernel::describe(least(integer))	kernel::describe(greatest(integer))	^negative_signed_arithmetic$
+diagnostic-range-greatest	compiler/obligations/src/definedness_diagnostics.cpp	kernel::describe(greatest(integer))	kernel::describe(least(integer))	^negative_bit_fields$
+diagnostic-range-promotion	compiler/obligations/src/definedness_diagnostics.cpp	the exact result must be in the range	the result must be in the range	^negative_signed_arithmetic$
+diagnostic-range-quotient	compiler/obligations/src/definedness_diagnostics.cpp	the quotient must be in the range	the result must be in the range	^negative_signed_arithmetic$
+diagnostic-range-conversion	compiler/obligations/src/definedness_diagnostics.cpp	the destination requires a value in the range	the operand requires a value in the range	^negative_enum_casts$
+diagnostic-range-shift	compiler/obligations/src/definedness_diagnostics.cpp	the shifted value must be in the range	the result must be in the range	^negative_bit_operations$
 diagnostic-goal-status	compiler/obligations/src/status.cpp	failure.status = describe(Status::Unresolved);	failure.status = describe(Status::Proven);	^(unit_counterexample_test|lsp_background_test)$
 trust-contract-evidence	compiler/obligations/src/trust.cpp	closure.claims.back().evidence_indices = std::move(contract_evidence[index]);	closure.claims.back().evidence_indices.clear();	^e2e_trust_report_json$
 trust-boundary-scan	compiler/driver/src/profile_domain.cpp	request.observe_boundaries = boundaries != nullptr;	request.observe_boundaries = false;	^e2e_trust_report_json$
