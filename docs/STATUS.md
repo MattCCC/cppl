@@ -2299,12 +2299,13 @@ have distinct state. A loop carries the places a call can change.
 `lambda_state.cpp` and its negative twin check these cases, orders of
 evaluation, overflow and the distinction between the source and its copy.
 
-Direct local closure copying is `IMPLEMENTED` for scalar and reference
-captures (EXPR-029, CONSTRUCT-078). Each copy starts with the current
-values of the source and retains its reference bindings. This includes
-generic operators, mutable counters and chains of local copies. Copies
-into static storage and copies of closures with private class values
-remain unsupported. Both `lambda_copies.cpp` fixtures exercise the boundary.
+Direct local closure copying is `IMPLEMENTED` for references, scalars and
+objects copied memberwise with tracked scalar leaves (EXPR-029,
+CONSTRUCT-078). Each copy starts with the current values of the source
+and retains its reference bindings. Both `lambda_copies.cpp` fixtures
+cover generic operators, mutable counters, nested records, `[*this]`,
+refined writes and chains of local copies. Copies into static storage
+and copies requiring user-defined copy operations remain unsupported.
 
 C++23 static lambda calls in operator notation are `IMPLEMENTED` for
 local and immediately invoked lambdas (CLASS-012, CLASS-015). The two

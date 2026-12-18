@@ -71,7 +71,11 @@ STANDARD=c++23 refuse lambda_static \
 # SPEC: EXPR-029, EXPR-002, TEMPLATE-003, REFINE-010, LOOP-001
 for standard in c++17 c++20 c++23; do
     STANDARD="$standard" refuse lambda_copies \
-        "error [unsupported-semantics]: verified function 'copy_record' has a body this implementation cannot state as a value: copying closure 'read' requires tracked scalar values for all its private captures" \
+        "error [proof-failure]: verified function 'copy_record' does not satisfy its contract" \
+        "error [proof-failure]: verified function 'wrong_snapshot' does not satisfy its contract" \
+        "error [kernel-rejection]: return path 'Receiver::wrong_receiver path 1' does not satisfy its contract" \
+        "lambda_copies.cpp:129:9: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Ordered'" \
+        "lambda_copies.cpp:140:45: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Ordered'" \
         "error [proof-failure]: verified function 'reset' does not satisfy its contract" \
         "error [proof-failure]: verified function 'shared_state' does not satisfy its contract" \
         "error [kernel-rejection]: return path 'lost_reference path 1' does not satisfy its contract" \

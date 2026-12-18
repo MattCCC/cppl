@@ -1102,9 +1102,14 @@ LOOP-005).
 For a direct copy into another local, `local_copy_operand` checks the
 Clang-selected copy constructor, canonical type and automatic storage
 of both objects. Every source must lead back to a lambda expression.
-`value_members` gives the copy one logical field per private scalar,
-initialized from the source's current version. These indices do not
-describe the native layout. References still designate the same places.
+`value_members` gives the copy one logical field per private capture.
+For an object copied memberwise, `aggregates::leaf_paths` enumerates
+every required leaf. The bridge reads each source version at the time
+of copying and prefixes its member path with the capture's field.
+Entering the call removes just that prefix, so writes inside a nested
+record reach the same member and owe the same refinements as in the
+original closure (REFINE-055). These indices do not describe the native
+layout. References still designate the same places.
 `closure_escape` checks the new local independently. A later call can
 change its copies without changing the source's. Loop discovery includes
 the new root (`lambda_copies.cpp`, EXPR-029, CONSTRUCT-078).

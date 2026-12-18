@@ -1538,6 +1538,8 @@ lambda-copy-source	clang/src/closure_lowering.cpp	const auto members = value_mem
 lambda-copy-call	clang/src/closure_lowering.cpp	if (local_copy_operand(call->closure)) {	if (false) {	^(e2e|negative)_lambdas$
 lambda-copy-loop	clang/src/write_scan.cpp	mark_storage(lambda->closure, {}, scan);	(void)lambda;	^negative_lambdas$
 lambda-copy-parameter	clang/src/write_scan.cpp	mark_storage(member.name, {}, scan);	(void)member;	^e2e_lambdas$
+lambda-copy-record-leaves	clang/src/closure_lowering.cpp	!aggregates::leaf_paths(type, {}, paths) ||	true ||	^(e2e|negative)_lambdas$
+lambda-copy-record-suffix	clang/src/closure_lowering.cpp	entry.path.erase(entry.path.begin());	entry.path.clear();	^(e2e|negative)_lambdas$
 lambda-written-parameter-copy-refused	clang/src/closure_lowering.cpp	forget(captured.copy, declaring);	if (clang_getCursorKind(captured.name) == CXCursor_ParmDecl) { continue; } forget(captured.copy, declaring);	^(e2e_lambdas|negative_lambdas)$
 lambda-written-parameter-copy-at-call	clang/src/closure_lowering.cpp	!signature.position_of(captured.name).has_value() || holds(inner, captured.name)) {	!signature.position_of(captured.name).has_value()) {	^negative_lambdas$
 lambda-unsafe-named-refused	clang/src/closure_lowering.cpp	if (named_declarations(block).contains(clang_hashCursor(declaration))) {	if (false) {	^negative_lambdas$

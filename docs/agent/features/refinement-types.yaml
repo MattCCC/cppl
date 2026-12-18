@@ -137,6 +137,8 @@ tests:
     - tests/fixtures/refined_objects.cpp
     - tests/fixtures/lambda_initializers.cpp
     - tests/fixtures/negative/lambda_initializers.cpp
+    - tests/fixtures/lambda_copies.cpp
+    - tests/fixtures/negative/lambda_copies.cpp
     - tests/fixtures/verified_storage.cpp
     - tests/fixtures/memory_capabilities.cpp
     - tests/fixtures/braced_arguments.cpp
