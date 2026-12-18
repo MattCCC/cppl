@@ -550,12 +550,16 @@ checker level. It does not cover the heap interpreter's cleanup handlers.
 generations used by the interpreted public call. `published_capacity`
 derives the maximum binder storage needed across the validated formula
 and relates a reconstructed array of that capacity to the original
-`check_under` frame. The [kernel proof description](KERNEL.md#source-bound-native-kernel-verification)
-distinguishes this replay from the one that starts with fresh stores.
-The remaining recursive calls use vector primitives. Open work includes
-relating each capacity change to an actual source allocation, other
-external arguments and moves, all live spans and one allocation history
-across the passes, tables and other objects.
+`check_under` frame. In `published_buffers`, the captured methods
+execute the goal's full sequence of binder pushes and pops on a
+separate source heap. On success the same array survives `clear`
+and supplies the evidence prefix at that frame. The
+[kernel proof description](KERNEL.md#source-bound-native-kernel-verification)
+describes the scope of this replay. The recursive calls still use
+vector primitives. Open work includes other external arguments and
+moves, all live spans and a common allocation history interleaving
+the stack operations with the rest of the two passes, including
+tables and other objects.
 The linked allocator and the adequacy of the lifetime model remain trusted.
 
 The OrderedTable step proofs relate a live tree to a map in a checker cell.

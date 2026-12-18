@@ -1870,10 +1870,19 @@ quantifier and takes the maximum of the two branches of each binary
 connective. The source array reconstructed at the entry to
 `check_under` has that many slots. The proof relates it to the original
 checker frame and replays the matching universal introductions without
-growth, including a possible failure while copying an element. It
-does not yet reconstruct the allocation history that produced the
-array through all recursive calls. Those calls still use vector
-primitives.
+growth, including a possible failure while copying an element.
+
+`published_buffers` in `NativeKernelBinderPublication.v` uses the full
+sequence of binder operations derived from the formula. Each push
+copies a binder from a path in the boxed goal. Nested quantifiers
+require distinct slots. Siblings can reuse a slot after a pop.
+`closed_bounds` proves that a traversal starting empty ends empty
+with exactly `binder_peak` slots. The captured methods run on one
+heap, through the first exception or through the final pop and
+`clear` into the matching evidence prefix. The replay records the
+allocation decisions for both array growth and element copies.
+It isolates the stack operations. Relating their schedule to the
+other allocations inside the recursive calls remains open.
 
 The heap interpreter runs range loops over element places. A loop reference
 denotes that element, while a value binding owns its local copy. When a table
