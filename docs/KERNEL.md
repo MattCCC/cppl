@@ -1966,6 +1966,25 @@ heap. Each side uses a single allocator schedule. The proof checks that
 the other arrays remain separate when one grows and preserves checker
 cells outside the set of receivers.
 
+`mixed_history` combines these buffer operations with batches of
+erasures in one table using keys borrowed from a second table.
+The source heap contains the buffers, their arrays, the two owners
+and their nodes. The checker heap holds the corresponding vectors and
+maps. `separate_kinds` derives separation of the two kinds of source
+storage from their live cell contents. `separate_models` establishes
+the analogous result for checker cells. These lemmas let the proof
+restore the table representations after a buffer edit and the buffer
+representations after an erasure.
+
+`container_replay` constructs one schedule for the executed operations.
+The receiver's generation increases by the number of removed rows.
+The lender keeps its tree, generation and key references. If an edit
+throws, `fault_at` identifies the same operation on both heaps and
+records matching replies for the whole earlier prefix. The exceptional
+state still represents the buffers and tables at that prefix.
+`erase_grow_erase` and `erase_then_denied` exercise the two outcomes
+of a reservation between erasures of the same borrowed key.
+
 `NativeKernelFrameBufferContext.v` constructs separate arrays for the
 binders and premises of a checker state whose elements fit in storage.
 `stacks_then_check` reestablishes the input conditions for the captured

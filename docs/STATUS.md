@@ -5711,7 +5711,7 @@ is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal ima
 The source check, including the native kernel regressions under ASan and
 UBSan, passed on `b22d9f25`. The semantics checks and
 `verify_native_obligations.sh --complete` passed on the native tree of
-`d9814d2b` with 6821 audited theorems, 24 of
+`a3124129` with 6847 audited theorems, 24 of
 24 registered obligations and 771 specification definitions.
 `Print Assumptions` reported `Closed under the global context` for
 refinement, termination, soundness and consistency of the captured checker
@@ -6320,6 +6320,7 @@ M6 have separate release checks. See
 | `native-sound`, `native-consistent` | `PROVEN` in the same semantics (`source_soundness`, `source_consistency`) |
 | Storage on return and unwinding | `PROVEN` for the four caller arguments (`source_preserves_storage`) |
 | Interleaved buffers | `PROVEN` for the operations and disjoint storage described by `shared_history` |
+| Shared container heaps | `PROVEN` in `container_replay` for sequences of buffer edits and borrowed-key erasures on two represented tables with a steady strict weak comparator. `fault_at` identifies the same first failing edit and matching earlier replies. |
 | Scope changes before checking evidence | `PROVEN` for the two pops in `pop_then_check` and the matching introduction in `enter_universal`, under their representation and input conditions |
 | Matching universal prefixes | `PROVEN` in `published_stacks` for the two buffer passes constructed from a published goal and its evidence |
 | Binder storage | `PROVEN` in `published_capacity` for the bound from the actual validator and in `published_buffers` for the full sequence of binder edits replayed through the evidence prefix |
