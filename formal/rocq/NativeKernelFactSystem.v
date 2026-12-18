@@ -18,9 +18,9 @@ Local Open Scope list_scope.
 
 (* Invoke both captured functions with the span obtained from the
    checker and the certificate still in the original evidence object. *)
-Definition with_facts E ds rev L G P span :=
+Definition with_native_facts E ds rev L G goal span :=
   translated <- kernel E (linear_function "arithmetic_system" 0)
-    [RVal (enc_context ds rev); RVal span; RVal (enc_of_prop P);
+    [RVal (enc_context ds rev); RVal span; RVal (enc_prop goal);
      RVal (enc_limits L); RVal (locals_value G)] ;
   match translated with
   | RVal (VExp _ _ true v) =>
@@ -34,6 +34,8 @@ Definition with_facts E ds rev L G P span :=
   | RVal (VExp _ _ false _) => ret false
   | _ => undefined
   end.
+
+Definition with_facts E ds rev L G P := with_native_facts E ds rev L G (native_of_prop P).
 
 Definition linear_inputs ds L G H P fs k :=
   context_fits ds /\ limits_fit L /\ fits_size (length G) /\ every ty_fits G /\
@@ -57,7 +59,7 @@ Proof.
   assert (D : limits_at V (RVal (enc_limits L)) L) by (now split).
   assert (Loc : locals_at V (RVal (locals_value G)) G).
   { split; [exact Len|]. split; [exact Types|]. left. exists (RClass C_Type). reflexivity. }
-  unfold with_facts, pure. apply wp_chain. eapply wp_pure;
+  unfold with_facts, with_native_facts, pure. apply wp_chain. eapply wp_pure;
     [exact (System E _ _ (RVal (enc_of_prop P)) _ _ ds Fs P L G V m B C View eq_refl
       D Loc Num Fits FitP)| |].
   - intros n r Later [(s & v & -> & Object & Bounds & l & Translation)|(v & -> & Error)].
