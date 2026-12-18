@@ -3411,13 +3411,13 @@ or unsigned: C++ leaves the value of one
 that does not to the implementation in every mode (C++20 [expr.ass],
 [dcl.init]), and that is never relied on (ARITH-008). So a verified body may not
 store 9 in a 3-bit bit-field and claim it holds 1, or 9; ordinary code may, and
-the e2e test prints the 1 Clang stores. A full-width bit-field and a `bool` of
-one bit are their declared type. An unnamed bit-field is not a member and is
+the e2e test prints the 1 Clang stores. A full-width or padded field holds the values of its declared
+type, including both values of a `bool` with padding. An unnamed bit-field is not a member and is
 passed over, as C++ does. A `const` reference to a bit-field binds a temporary
 holding its value. An increment, decrement or compound assignment computes at the type
 the bit-field promotes to by its width and owes that the width holds the result
-(ARITH-013). Refused by name: a bit-field wider than its type, a refined
-one, one of a union, and a bit-field's default member initializer, which libclang
+(ARITH-013). The bridge refuses a refined
+field, one of a union, and a bit-field's default member initializer, which libclang
 does not expose (it shows the width in its place). Taking a bit-field's
 address and binding a non-const reference to one are ill-formed C++ that Clang
 refuses first (`TRUST.md` TCB-AGGREGATE-005, `e2e_bit_fields`,

@@ -168,6 +168,29 @@ struct Counter {
     }
 };
 
+// Padding changes neither the value domain nor a neighbouring member.
+struct Padded {
+    unsigned char code : 9;
+    bool enabled : 2;
+    signed char delta : 10;
+
+    verified unsigned read() const
+        ensures (result <= 255u)
+    {
+        return code;
+    }
+};
+
+verified int padded(Padded value)
+    ensures (result == -128)
+{
+    auto& [code, enabled, delta] = value;
+    code = 255;
+    enabled = true;
+    delta = -128;
+    return enabled && code == 255 ? delta : 0;
+}
+
 // Ordinary code stores what C++ leaves to the implementation, which Clang
 // reduces to the width; a verified body may not rely on it.
 void overflow(Flags& flags, unsigned value) {
@@ -175,6 +198,9 @@ void overflow(Flags& flags, unsigned value) {
 }
 
 int main() {
+    Padded wide{255, false, 0};
+    if (padded(wide) != -128 || wide.read() != 255u)
+        return 1;
     Flags flags = make(6u);
     set_delta(flags, -8);
     advance(flags);

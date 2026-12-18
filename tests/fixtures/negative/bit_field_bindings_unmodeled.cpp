@@ -1,6 +1,5 @@
 // SPEC: CONSTRUCT-112, CONSTRUCT-122, DECLCOVER-011
-// Refused by name: a name bound to a bit-field the model does not cover -- one
-// declared with a refinement, one wider than its type.
+// A refined field is refused. Padding does not reduce a value's range.
 // The accepted counterpart is fixtures/bit_field_bindings.cpp.
 
 type Small = unsigned where (self < 4u);
@@ -21,7 +20,7 @@ verified unsigned level_of(Gauge gauge)
 }
 
 verified unsigned code_of(Wide wide)
-    ensures (result < 256u)
+    ensures (result < 255u)
 {
     const auto& [code] = wide;
     return code;
