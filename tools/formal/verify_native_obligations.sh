@@ -88,7 +88,7 @@ obligation_prove "$model" module_AuditStatements AuditStatements > "$out/stateme
     { tail -n 25 "$out/statements.log" >&2; fail 'an audited theorem cannot be read'; exit 1; }
 answers="$model/AuditStatements.out"
 grep -E '^(premise|conclusion) ' "$answers" > "$out/premises"
-obligation_digests "$answers" "$out" > "$out/statements"
+obligation_digests "$answers" > "$out/statements"
 [[ $(wc -l < "$out/statements") == "$(wc -l < "$out/audited")" ]] || fail 'an audited theorem was not read'
 
 # The definitions the registered statements mean what they mean by, down to
@@ -102,7 +102,7 @@ done
 obligation_printer "$out/specified" > "$model/AuditSpecification.v"
 obligation_prove "$model" module_AuditSpecification AuditObligations AuditSpecification > "$out/specification.log" 2>&1 ||
     { tail -n 25 "$out/specification.log" >&2; fail 'the specification cannot be read'; exit 1; }
-obligation_digests "$model/AuditSpecification.out" "$out" > "$out/specification"
+obligation_digests "$model/AuditSpecification.out" > "$out/specification"
 
 # Changed and removed entries fail; a new one is open until it has been
 # reviewed into the lock.

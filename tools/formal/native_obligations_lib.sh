@@ -63,17 +63,40 @@ obligation_printer() {
     awk '{printf "Goal True. Proof. idtac \"@@\" \"%s\". Abort.\nPrint %s.\n", $1, $1}' "$1"
 }
 
-# obligation_digests OUTPUT WORK: name and digest of every answer, sorted.
-obligation_digests() {
-    local work
-    work=$(mktemp -d "$2/blocks.XXXXXX")
-    awk -v work="$work" '
-        /^@@ / { if (path) close(path); path = sprintf("%s/%06d", work, ++n); print $2 > (work "/names"); printf "" > path; next }
+# obligation_digests OUTPUT: name and digest of every answer, sorted.
+# Feed each answer directly to sha256sum. The answer name is emitted
+# before the child writes its digest. Neither the name nor the contents
+# of the answer are ever interpreted as a shell command.
+obligation_digests() (
+    set -o pipefail
+    awk '
+        function finish() {
+            if (started) {
+                started = 0
+                if (close(hash) != 0) exit 1
+            }
+        }
+        BEGIN { hash = "exec sha256sum" }
+        /^@@([[:space:]]|$)/ {
+            finish()
+            if (NF != 2 || seen[$2]++) exit 1
+            printf "%s ", $2
+            fflush()
+            printf "" | hash
+            started = 1
+            next
+        }
         /^(premise|conclusion) / { next }
-        path { print > path }
-    ' "$1"
-    (cd "$work" && find . -name '[0-9]*' | sort | xargs sha256sum | cut -d' ' -f1 | paste -d' ' names -) | sort -u
-}
+        started { print | hash }
+        END {
+            if (!started) exit 1
+            finish()
+        }
+    ' "$1" | awk '
+        NF != 3 || length($2) != 64 || $2 !~ /^[0-9a-f]+$/ || $3 != "-" { exit 1 }
+        { print $1, $2 }
+    ' | sort
+)
 
 # obligation_lock LOCK CURRENT: writes CURRENT.changed, .removed and .added;
 # fails when something locked changed or is gone.
