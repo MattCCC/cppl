@@ -1461,6 +1461,14 @@ initializer; each is refused.
 
 Manifest: `features/verified-pure.yaml`
 
+For standalone pure helpers, `local_definition` in
+`compiler/elaboration/src/body_walks.cpp` checks scalar local versions,
+branches and calls. Definition admission checks all operations, including
+unused initializers. `compiler/automation/src/arithmetic_premises.cpp` can
+split the normalized selection and `convert_equality` in
+`compiler/obligations/src/generate_evidence.cpp` supplies evidence at the
+original endpoints (PURE-005, PURE-007, ARITH-011, EQ-005, EQ-007).
+
 Normative sources: `PURE-005`, `PURE-007`, `PURE-008` (SPEC §13),
 `SPECEXPR-003` (§14.3), `ARITH-010`, `ARITH-011` (§29.6), `TERMINATION-002`,
 `TERMINATION-005` (§22), `RUNTIMECHECK-020` (§28), `TUBOUND-004`; `TRUST.md` §13

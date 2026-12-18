@@ -31,6 +31,11 @@ void collect_models(const vir::Expr& expr, std::set<source::RepresentationKind>&
 // Whether a body passes through an unsafe block anywhere.
 [[nodiscard]] bool contains_unsafe_region(const vir::Expr& expr);
 
+// Whether a pure helper with branches or assignments computes a scalar
+// using only its by-value arguments and its own unrefined local versions.
+// Admission still checks totality, the callees and every operation.
+[[nodiscard]] bool local_definition(const vir::Expr& expr);
+
 // The value a member function with an implicit object returns, read from its
 // leaf parameters, where its body binds each leaf's entry version to the leaf
 // and hands every leaf back at that version: the object comes back as it was

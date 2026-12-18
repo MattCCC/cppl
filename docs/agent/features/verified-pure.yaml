@@ -8,6 +8,8 @@
 feature: verified-pure
 
 summary: >
+  A standalone pure helper may compute a scalar through local versions and
+  branches when every operation is total and every call is a definition.
   A `verified pure` function is a definition the formal core unfolds wherever a
   specification applies it: at namespace scope, as a static member, as a member
   reading its implicit object, which it hands back unchanged, and as a member
@@ -41,6 +43,16 @@ rule_families:
 # `cppl-spec-rules extract --feature` reads only the families above; extract
 # the others by ID.
 rules:
+  - PURE-001
+  - PURE-002
+  - PURE-003
+  - PURE-004
+  - PURE-006
+  - EQ-001
+  - EQ-002
+  - EQ-004
+  - EQ-005
+  - EQ-007
   - PURE-005
   - PURE-007
   - PURE-008
@@ -72,6 +84,8 @@ implementation:
   vir:
     - vir/include/cppl/vir/module.hpp
   obligations:
+    - compiler/obligations/src/generate_evidence.cpp
+    - compiler/obligations/include/cppl/obligations/conversion.hpp
     - compiler/obligations/include/cppl/obligations/obligation.hpp
     - compiler/obligations/src/generate.cpp
     - compiler/obligations/src/generate_terms.cpp
@@ -80,6 +94,9 @@ implementation:
     - compiler/obligations/src/contracts.cpp
     - compiler/obligations/src/contracts_conditions.cpp
     - compiler/obligations/src/interface.cpp
+
+  automation:
+    - compiler/automation/src/arithmetic_premises.cpp
 
 interactions:
   - postconditions, preconditions, laws, loop invariants and refinement predicates
@@ -93,12 +110,18 @@ interactions:
   - interface identity across translation units
 
 tests:
+  unit:
+    - tests/unit/pure_definitions_test.cpp
+    - tests/unit/formal_equality_test.cpp
   positive:
+    - tests/fixtures/pure_local_definitions.cpp
     - tests/fixtures/verified_pure_applications.cpp
     - tests/fixtures/verified_pure_explicit_object.cpp
     - tests/fixtures/cross_tu/guarded.cpp
     - tests/fixtures/cross_tu/guarded_client.cpp
   negative:
+    - tests/negative/verified_locals.sh
+    - tests/negative/verified_paths.sh
     - tests/negative/verified_pure_applications.sh
     - tests/negative/cross_tu.sh
     - tests/fixtures/negative/twins/verified_pure_applications.cpp

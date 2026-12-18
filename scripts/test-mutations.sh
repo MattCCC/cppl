@@ -141,8 +141,8 @@ specialize-path	compiler/obligations/src/generate_cases.cpp	const auto* quantifi
 specialize-parameter	compiler/elaboration/src/elaborate_statements.cpp	implication && implication->operands.size() == 2) {	false && implication && implication->operands.size() == 2) {	^e2e_applied_proofs$
 specialize-tail	compiler/obligations/src/generate_cases.cpp	if (target && matches(*tail))	if (false && target && matches(*tail))	^e2e_applied_proofs$
 specialize-compound	compiler/obligations/src/generate_cases.cpp	return target ? convertible(context, stated, *target)	return target ? false	^e2e_applied_proofs$
-convert-shifts-the-goal-side	compiler/obligations/src/generate_evidence.cpp	kernel::Proposition::equality(to->type, hole, kernel::shift(to->rhs, 1)),	kernel::Proposition::equality(to->type, hole, to->rhs),	^(e2e_written_proof|e2e_conditional_proof)$
-convert-keeps-the-premise-side	compiler/obligations/src/generate_evidence.cpp	kernel::Proposition::equality(to->type, kernel::shift(from->lhs, 1), hole),	kernel::Proposition::equality(to->type, from->lhs, hole),	^e2e_written_proof$
+convert-shifts-the-goal-side	compiler/obligations/src/generate_evidence.cpp	kernel::Proposition::equality(to.type, hole, kernel::shift(to.rhs, 1)),	kernel::Proposition::equality(to.type, hole, to.rhs),	^(e2e_written_proof|e2e_conditional_proof)$
+convert-keeps-the-premise-side	compiler/obligations/src/generate_evidence.cpp	kernel::Proposition::equality(to.type, kernel::shift(from.lhs, 1), hole),	kernel::Proposition::equality(to.type, from.lhs, hole),	^e2e_written_proof$
 symmetry-shifts-the-kept-side	compiler/obligations/src/status.cpp	kernel::Proposition::equality(equality->type, kernel::shift(equality->rhs, 1),	kernel::Proposition::equality(equality->type, equality->rhs,	^unit_automation_compositions_test$
 definitional-takes-the-side-it-names	compiler/obligations/src/status.cpp	const kernel::Proposition& side = prefer_right ? *disjunction->right : *disjunction->left;	const kernel::Proposition& side = prefer_right ? *disjunction->left : *disjunction->right;	^unit_automation_compositions_test$
 rewrite-context-restates-the-goal-beneath-the-hole	compiler/obligations/src/generate_evidence.cpp	abstract_occurrences(kernel::shift(goal, 1), kernel::shift(target, 1), 0, found);	abstract_occurrences(goal, kernel::shift(target, 1), 0, found);	^unit_automation_compositions_test$
@@ -1316,6 +1316,22 @@ pure-guard-unvalidatable	compiler/obligations/src/generate.cpp	if (const auto si
 pure-guard-identity	compiler/obligations/src/interface.cpp	proposition(guard->precondition);	(void)guard;	^negative_cross_tu$
 clause-member-by-value-only	clang/src/call_objects.cpp	passing_of(clang_getCursorType(object.declaration)) != source::ParameterPassing::Value) {	false) {	^negative_verified_pure_applications$
 pure-member-unchanged-object	compiler/elaboration/src/body_walks.cpp	if (returned == nullptr || returned->operands.size() < 2) {	if (true) {	^e2e_verified_pure_applications$
+pure-local-read	compiler/elaboration/src/body_walks.cpp	return node.place.root.kind == vir::PlaceRoot::Kind::Local && node.place.path.empty();	return true;	^unit_pure_definitions_test$
+pure-local-write	compiler/elaboration/src/body_walks.cpp	return node.place.root.kind == vir::PlaceRoot::Kind::Local && node.place.path.empty() &&	return true &&	^unit_pure_definitions_test$
+pure-local-write-shape	compiler/elaboration/src/body_walks.cpp	node.operands.size() == 2 && !node.declared.is_refined()	node.operands.size() >= 1 && !node.declared.is_refined()	^unit_pure_definitions_test$
+pure-local-refinement	compiler/elaboration/src/body_walks.cpp	!node.declared.is_refined() &&	true &&	^unit_pure_definitions_test$
+pure-local-type	compiler/elaboration/src/body_walks.cpp	node.declared == node.operands.front().type &&	true &&	^unit_pure_definitions_test$
+pure-local-representation	compiler/elaboration/src/body_walks.cpp	expr.type.representation.kind != source::RepresentationKind::None	false	^unit_pure_definitions_test$
+pure-local-value	compiler/elaboration/src/body_walks.cpp	expr.type.is_domain() || expr.type.is_refined() ||	expr.type.is_domain() ||	^unit_pure_definitions_test$
+pure-local-effect	compiler/elaboration/src/body_walks.cpp	node.effects.empty() && node.dispatch.empty() &&	true &&	^unit_pure_definitions_test$
+pure-local-modeled	compiler/elaboration/src/body_walks.cpp	!node.library && !node.validation &&	true &&	^unit_pure_definitions_test$
+pure-local-predicate	compiler/elaboration/src/body_walks.cpp	!node.formal_membership && !node.dependent_equality &&	true &&	^unit_pure_definitions_test$
+pure-local-argument	compiler/elaboration/src/body_walks.cpp	std::ranges::all_of(node.arguments, local_definition);	true;	^unit_pure_definitions_test$
+pure-local-operands	compiler/elaboration/src/body_walks.cpp	return std::ranges::all_of(node.operands, local_definition);	return true;	^unit_pure_definitions_test$
+pure-local-by-value	compiler/elaboration/src/elaborate.cpp	parameter.passing == source::ParameterPassing::Value	parameter.passing != source::ParameterPassing::Value	^e2e_verified_pure_applications$
+pure-local-contract	compiler/elaboration/src/elaborate.cpp	return candidate.contract == nullptr &&	return true &&	^negative_characterized_applications$
+pure-selection-unfolded	compiler/automation/src/arithmetic_premises.cpp	if (auto proof = by_conditional(exposed))	if (auto proof = by_conditional(exposed); false && proof)	^e2e_verified_pure_applications$
+pure-selection-transport	compiler/automation/src/arithmetic_premises.cpp	return obligations::convert_equality(std::get<k::Eq>(exposed.node), *eq, std::move(*proof));	return proof;	^e2e_verified_pure_applications$
 base-decomposed-upcast-positions	clang/src/base_upcasts.cpp	        member_value.node = Projection{static_cast<std::uint32_t>(position), {derived}};	        member_value.node = Projection{static_cast<std::uint32_t>(member), {derived}};	^e2e_multiple_inheritance$|^negative_multiple_inheritance$
 base-decomposed-virtual-first	clang/src/base_subobjects.cpp	    for (const CXType shared : walk.virtual_bases) {	    for (const CXType shared : std::vector<CXType>{}) {	^e2e_multiple_inheritance$
 base-decomposed-access-position	clang/src/access.cpp	    return static_cast<std::uint32_t>((*positions)[*own]);	    return own;	^e2e_multiple_inheritance$

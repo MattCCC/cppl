@@ -7,6 +7,7 @@
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
+#include "cppl/source/storage.hpp"
 #include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
@@ -600,17 +601,29 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
                                !std::holds_alternative<vir::CaseSplit>(value.node) &&
                                !std::holds_alternative<vir::UnsafeRegion>(value.node);
                     };
-                    if (single(*converted.returned_value)) {
+                    // SPEC: PURE-007, SPECEXPR-006. Keep verified paths
+                    // characterized by their contracts. A standalone helper
+                    // must instead have a total definition on all inputs.
+                    const auto local = [&] {
+                        return candidate.contract == nullptr &&
+                               std::ranges::all_of(converted.parameters,
+                                                   [](const vir::Parameter& parameter) {
+                                                       return parameter.passing == source::ParameterPassing::Value;
+                                                   }) &&
+                               detail::local_definition(*converted.returned_value);
+                    };
+                    if (single(*converted.returned_value) || local()) {
                         converted.purity = vir::Purity::Pure;
                     } else if (std::optional<vir::Expr> unchanged = unchanged_object_value(*converted.returned_value);
                                unchanged.has_value() && single(*unchanged)) {
                         converted.purity = vir::Purity::Pure;
                         converted.definition = std::move(*unchanged);
                     } else if (candidate.contract == nullptr) {
-                        rejection = "pure specification helpers require a single return expression";
+                        rejection = "pure specification helpers require a single return expression or a total "
+                                    "scalar computation over by-value parameters and unrefined locals";
                     }
                 } else if (candidate.pure && candidate.contract == nullptr) {
-                    rejection = "pure specification helpers require a single return expression";
+                    rejection = "a pure specification helper may call only pure definitions";
                 }
             }
         }

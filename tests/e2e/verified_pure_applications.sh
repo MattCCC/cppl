@@ -67,6 +67,13 @@ check() {
 # 9, metered of 7 = 14 + 70, counted_twice(6) = 12, small_half(9) = 4 and the
 # advanced 7 = 15.
 for standard in c++17 c++20 c++23; do
+    # SPEC: PURE-001, PURE-005, PURE-007, ARITH-011, EQ-002, EQ-005, EQ-007
+    check pure_local_definitions.cpp "$standard" 1 11 '3 13 1 3 7 4 1 0' \
+        'if \(x <= 10u\)' 'y = y \+ 3u;' 'local = shifted\(local\);' 'return composed\(x\);'
+    grep -Eq '^Proof declarations proven: +1$' "$run/report"
+    if grep -Eq '\b(pure|law|proof|verified|transport|exact_cap)\b' "$run/runtime.cpp"; then
+        exit 1
+    fi
     check verified_pure_applications.cpp "$standard" 15 5 '42 20 8 105 6 0 9 84 12 4 15' \
         ' unsigned twice\(unsigned x\)$' ' unsigned quadruple\(unsigned x\)$' 'return twice\(twice\(x\)\);' \
         ' static unsigned scaled\(unsigned x\)$' ' unsigned doubled\(\) const$' '^using Small = unsigned; *$'
