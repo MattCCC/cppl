@@ -207,6 +207,7 @@ CPPL_TEST(clauses_are_offered_after_a_declarations_parameters) {
                                                           "}\n");
     CPPL_CHECK(offers(contract, "ensures"));
     CPPL_CHECK(offers(contract, "expects"));
+    CPPL_CHECK(offers(contract, "invariant"));
 }
 
 CPPL_TEST(a_word_being_typed_is_completed_where_the_compiler_places_it) {
@@ -377,7 +378,7 @@ CPPL_TEST(every_snippet_is_what_the_compiler_reads_it_as) {
             compiled("verified int keep(int x)\n    " + instantiated(item.insertText, "") + "\n{\n    return x;\n}\n"),
             item.label));
     }
-    CPPL_CHECK_EQ(checked, std::size_t{2});
+    CPPL_CHECK_EQ(checked, std::size_t{3});
 }
 
 CPPL_TEST(completion_in_an_unknown_document_is_empty) {

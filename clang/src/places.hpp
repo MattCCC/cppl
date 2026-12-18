@@ -427,6 +427,11 @@ std::optional<CXCursor> downcast_operand(CXCursor cast);
 CXCursor beneath_upcasts(CXCursor operand);
 CXCursor handed_object(CXCursor argument);
 bool most_derived_object(CXCursor origin);
+// The original pointer parameter of a field access through a checked
+// sequence of base conversions. This supplies no dereference capability.
+std::optional<CXCursor> base_pointer_origin(CXCursor cursor);
+// A comparison of the dynamic classes of two known complete objects.
+std::optional<bool> type_identity_comparison(CXCursor cursor);
 std::optional<CXCursor> downcast_origin(CXCursor cast);
 CXCursor strip_parens(CXCursor cursor);
 std::string parameter_spelling(CXCursor parameter);

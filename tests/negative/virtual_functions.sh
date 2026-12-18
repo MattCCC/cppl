@@ -122,8 +122,7 @@ refuse virtual_effects \
     "virtual_effects.cpp:155:2: error [kernel-rejection]: return path 'settled path 1' does not satisfy its contract" \
     "virtual_effects.cpp:111:2: error [kernel-rejection]: return path 'bumped path 1' does not satisfy its contract" \
     "virtual_effects.cpp:118:31: error [kernel-rejection]: recursive call 'Stuck::stuck -> Stuck::stuck' is not shown to be made at a smaller measure than its caller was entered with" \
-    "virtual_effects.cpp:88:9: error [unsupported-semantics]: a memory capability in the contract of virtual function 'Reader::read' is not verified by this implementation" \
-    "virtual_effects.cpp:88:9: note: an override's precondition must be implied by the overridden function's, and this implementation does not compare capabilities between them (SPEC.md CONTRACT-014, CLASS-018)"
+    "verified function 'ExtendedRead::read' $unchecked 'Reader::read', which it overrides: the base contract does not supply the override's memory capability"
 
 # SPEC: CLASS-018, CLASS-021, TERMINATION-007
 refuse virtual_dispatch_recursion \

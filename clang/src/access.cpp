@@ -65,6 +65,8 @@ CXType object_class_type(CXType type) {
 // (SPEC.md CLASS-015). Clang may convert the object, or the pointer to it, to
 // the base beneath the access, so the object is read beneath that conversion.
 std::optional<std::uint32_t> field_index_of(CXCursor field, CXCursor object) {
+    if (auto pointer = bridge::base_pointer_origin(object))
+        object = *pointer;
     const std::optional<std::uint32_t> own = field_index_of(field);
     if (!own.has_value()) {
         return std::nullopt;
@@ -280,6 +282,8 @@ std::optional<CXCursor> implicit_object_class(CXCursor at, CXCursor member) {
 }
 
 CXCursor original_base_object(CXCursor cursor) {
+    if (auto pointer = bridge::base_pointer_origin(cursor))
+        return *pointer;
     cursor = strip_parens(cursor);
     for (unsigned depth = 0; depth < kMaxPlaceDepth; ++depth) {
         if (clang_getCursorKind(cursor) != CXCursor_UnexposedExpr)

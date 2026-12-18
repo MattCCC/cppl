@@ -1205,6 +1205,7 @@ cppl_add_script_test(e2e_selected_references e2e/selected_references.sh)
 cppl_add_script_test(e2e_range_elements e2e/range_elements.sh)
 cppl_add_script_test(e2e_refined_references e2e/refined_references.sh)
 cppl_add_script_test(e2e_downcasts e2e/downcasts.sh)
+cppl_add_script_test(e2e_contract_boundaries e2e/contract_boundaries.sh)
 # Whole struct values initialized, passed, returned and assigned
 # (TRUST.md TCB-AGGREGATE-001).
 cppl_add_script_test(e2e_struct_values e2e/struct_values.sh)
@@ -1367,6 +1368,7 @@ cppl_add_script_test(negative_selected_references negative/selected_references.s
 cppl_add_script_test(negative_range_elements negative/range_elements.sh)
 cppl_add_script_test(negative_refined_references negative/refined_references.sh)
 cppl_add_script_test(negative_downcasts negative/downcasts.sh)
+cppl_add_script_test(negative_contract_boundaries negative/contract_boundaries.sh)
 cppl_add_script_test(negative_struct_values negative/struct_values.sh)
 cppl_add_script_test(negative_member_storage negative/member_storage.sh)
 # A signed index proven only below the extent, in every subscript form (TRUST.md 36.4).

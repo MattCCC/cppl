@@ -88,7 +88,13 @@ runtime validation
 
 Put a contract after the complete C++ declarator. Each clause has parentheses,
 one space before `(` in canonical formatting, and its own continuation line.
-The order is `expects`, `ensures`, `decreases`, with at most one of each.
+The order is `expects`, `invariant`, `ensures`, `decreases`, with at most one of each.
+
+Use `invariant (value <= 8u)` on a function when the caller must establish
+the bound and the function must preserve it on every normal return. A
+reference parameter observes the value at each of those two boundaries.
+The function can temporarily exceed the bound. A value-returning function
+still needs its ordinary result specification. See CONTRACT-016.
 
 Whitespace between a clause keyword and `(` is not semantically significant.
 The formatter canonicalizes both `ensures(...)` and `ensures (...)` to:
@@ -2518,7 +2524,7 @@ rests on, each kind apart:
   "string_encoding": "percent",
   "build": {
     "compiler": "1.2.0",
-    "verification_semantics": "cppl-verification-19",
+    "verification_semantics": "cppl-verification-20",
     "kernel": "cppl-kernel-0.17.0",
     "formal_core": "cppl-core-0.17.0",
     "target": "x86_64-unknown-linux-gnu",
@@ -4384,9 +4390,11 @@ may write only what the overridden function may write, so a write to a member th
 does not have is refused. Where the base states `decreases`, each override states a
 measure with as many components that is at most the base's (CLASS-021).
 
-A memory capability in the contract of a virtual function, `pure` on one, and a
-virtual destructor are refused. `STATUS.md`, "Function contracts status", lists every
-restriction.
+Each memory capability required by an override must be supplied by the
+base contract on the corresponding parameter, including the null guard
+and extent. Virtual destructors are checked at modeled scope exits.
+`pure` on a virtual function and destruction through `delete` remain
+unsupported. See `STATUS.md`, "Contracts status".
 
 ### 16.2. Constructors and destructors are lifetime boundaries
 

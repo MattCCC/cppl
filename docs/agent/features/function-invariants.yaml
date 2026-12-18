@@ -1,0 +1,58 @@
+feature: function-invariants
+summary: >
+  A predicate owed by each verified caller and preserved on every normal
+  return using the versions of an ordinary contract.
+normative_sources:
+  spec:
+    - "Function contract clauses"
+  grammar:
+    - "Function specification clauses"
+  rfc:
+    - "docs/rfcs/0037-function-invariants.md"
+rule_families:
+  - CONTRACT
+rules:
+  - CONTRACT-001
+  - CONTRACT-002
+  - CONTRACT-003
+  - CONTRACT-009
+  - CONTRACT-011
+  - CONTRACT-012
+  - CONTRACT-014
+  - CONTRACT-016
+  - VERIFIED-009
+  - VERIFIED-010
+  - VERIFIED-011
+  - ERASE-002
+depends_on:
+  - verified-functions
+  - verified-methods
+  - verified-call-composition
+implementation:
+  frontend:
+    - compiler/frontend/src/recognizer.cpp
+    - compiler/frontend/src/recognizer_functions.cpp
+    - compiler/frontend/src/projection_declarations.cpp
+  elaboration:
+    - compiler/elaboration/src/elaborate_contracts.cpp
+  obligations:
+    - compiler/obligations/src/contracts_build.cpp
+    - compiler/obligations/src/contracts_conditions.cpp
+interactions:
+  - parameter versions, receiver lifetime, quantification, dispatch and erasure
+tests:
+  positive:
+    - tests/fixtures/contract_boundaries.cpp
+  negative:
+    - tests/fixtures/negative/contract_boundaries.cpp
+    - tests/fixtures/negative/function_invariant_lifetime.cpp
+    - tests/fixtures/negative/function_invariant_order.cpp
+    - tests/negative/contract_boundaries.sh
+  end_to_end:
+    - tests/e2e/contract_boundaries.sh
+required_test_categories:
+  - entry, preservation, calls, refused unproved boundaries and erasure
+completion_requires:
+  - each call owes the predicate on entry
+  - every normal return owes the predicate on its final versions
+  - failed obligations produce no native output

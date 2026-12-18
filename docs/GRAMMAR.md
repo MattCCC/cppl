@@ -229,13 +229,15 @@ to implication introduction and elimination and adds no rule (SPEC
 ```ebnf
 cppl-function-declaration ::= cpp-prefix-specifiers ["verified"] ["pure"]
                               cpp-function-declarator
-                              [expects-clause] [ensures-clause] [decreases-clause]
+                              [expects-clause] [invariant-clause] [ensures-clause] [decreases-clause]
                               cpp-function-body-or-semicolon
 expects-clause ::= "expects" "(" specification-expression ")"
 ensures-clause ::= "ensures" "(" specification-expression ")"
 ```
 
-Each kind occurs at most once and in the displayed order. A verified function
+Each kind occurs at most once and in the displayed order. The function
+`invariant-clause` uses the same syntax as on a loop and requires a verified
+function (CONTRACT-016). A verified function
 that returns a value states it with `ensures`, or returns a refinement type
 whose predicate it owes; an expects-only verified function is therefore `void`.
 It still incurs body safety obligations. No postcondition means no additional

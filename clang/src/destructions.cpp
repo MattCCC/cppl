@@ -242,10 +242,11 @@ std::expected<std::vector<BodyLowering::DestructionStep>, std::string> BodyLower
                 auto virtuals = virtual_order(current);
                 if (!virtuals)
                     return std::unexpected(virtuals.error());
-                // The verified destructor's normal return includes its
-                // complete-object cleanup. A base invocation has a different
-                // cleanup variant. Never substitute one for the other.
-                if (!virtuals->empty())
+                // A base invocation skips virtual cleanup. It has the same
+                // observable calls only if every skipped destructor is
+                // trivial in the program model. The disjoint-leaf check
+                // below also rules out a second reader of shared state.
+                if (std::ranges::any_of(*virtuals, requires_program_destruction))
                     return std::unexpected(
                         "a provided intermediate destructor requires a distinct base-object contract");
             }
@@ -338,11 +339,11 @@ std::expected<std::vector<BodyLowering::DestructionStep>, std::string> BodyLower
             auto virtuals = virtual_order(current);
             if (!virtuals)
                 return std::unexpected(virtuals.error());
-            if (depth == 0)
-                declared_part = clang_getNullCursor();
             for (const CXType shared : std::ranges::reverse_view(*virtuals)) {
                 if (!requires_program_destruction(shared))
                     continue;
+                if (depth == 0)
+                    declared_part = clang_getCanonicalCursor(clang_getTypeDeclaration(shared));
                 auto next = walk(walk, shared, owner, prefix, true, depth + 1);
                 if (!next)
                     return next;

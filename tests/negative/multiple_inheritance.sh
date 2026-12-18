@@ -92,7 +92,7 @@ refuse multiple_inheritance_claims \
 refused=multiple_inheritance_refused.cpp
 refuse multiple_inheritance_refused \
     "$refused:24:19: error [unsupported-semantics]: verified function 'mixed' $body: 'const Mixed' $undecomposed: its base 'Root' is a base subobject of it more than once, so a member of it names no one member (SPEC.md CLASS-015)" \
-    "$refused:46:23: error [unsupported-semantics]: verified constructor 'Started::Started' is not verified by this implementation: it initializes virtual base 'Left' in its mem-initializers, and the construction of a virtual base is not modeled (SPEC.md CONTRACT-011, CLASS-015)" \
+    "$refused:46:23: error [unsupported-semantics]: verified constructor 'Started::Started' is not verified by this implementation: it initializes virtual base 'Left' in a non-final class whose initializer can be skipped in a derived object (SPEC.md CONTRACT-011, CLASS-015)" \
     "$refused:60:5: error [kernel-rejection]: return path 'written path 1' does not satisfy its contract" \
     "$refused:69:19: error [unsupported-semantics]: verified function 'dispatched' $body: 'const Dispatched' $undecomposed: it has a virtual base and a virtual function, and the lifetime of such an object is not modeled (SPEC.md CLASS-015)" \
     "$refused:79:5: error [kernel-rejection]: return path 'sliced path 1' does not satisfy its contract"

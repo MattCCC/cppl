@@ -5,8 +5,8 @@
 // another length, `Raised` one that is larger and `Unmeasured` none, so each is
 // refused where it is declared. `bumped` and `settled` claim of a dispatched
 // call what its contract does not say, and `stuck` recurses at the measure it
-// was entered with. Which storage an override requires is not compared, so a virtual
-// function whose contract states a memory capability is refused.
+// was entered with. ExtendedRead asks for two objects through a pointer
+// for which the base contract supplies just one.
 namespace {
 
 struct Counter {
@@ -155,6 +155,16 @@ verified void settled(Level& level)
 }
 
 } // namespace
+
+// A caller through Reader supplies a single object, never a second.
+struct ExtendedRead final : Reader {
+    verified unsigned read(const unsigned* p) const override
+        expects (readable(p, 2u))
+        ensures (result == 0u)
+    {
+        return 0u;
+    }
+};
 
 int main() {
     return 0;

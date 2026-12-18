@@ -435,6 +435,14 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
     if (unsafe_marker_of(cursor, *scan.prefix).has_value()) {
         return CXChildVisit_Continue;
     }
+    if (bridge::type_identity_comparison(cursor).has_value())
+        return CXChildVisit_Continue;
+    if (clang_getCursorKind(cursor) == CXCursor_MemberRefExpr &&
+        clang_getCursorKind(clang_getCursorReferenced(cursor)) == CXCursor_FieldDecl) {
+        const auto children = bridge::children_of(cursor);
+        if (children.size() == 1 && bridge::base_pointer_origin(children.front()))
+            return CXChildVisit_Continue;
+    }
     if (std::optional<std::string> refusal = refusal_of(cursor)) {
         scan.refusal = std::move(refusal);
         return CXChildVisit_Break;

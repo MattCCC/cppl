@@ -1836,6 +1836,25 @@ refinement is partial   no passing finite suite or Audit.v entry is a
                         completion certificate for M7
 ```
 
+## function-invariants
+
+CONTRACT-003, CONTRACT-005, CONTRACT-016, VERIFIED-009, VERIFIED-010.
+
+### Components
+
+The frontend orders the contextual clause and projects its predicate with
+the entry parameters. Elaboration produces fresh expressions for the two
+occurrences and reserves the result slot in the exit occurrence. The
+obligation builder, override checks and interface encoder consume the
+ordinary normalized contract. Erasure removes the clause.
+
+### Required behavior
+
+Append each predicate after the corresponding explicit clause, preserving
+definedness and versions. Refuse missing evidence on either boundary,
+unavailable members and capability grants. Match an explicit expansion
+under parameter renaming and refuse a different expansion across units.
+
 ## Adding a feature to this map
 
 1. Add the feature to `FEATURE_INDEX.md`.

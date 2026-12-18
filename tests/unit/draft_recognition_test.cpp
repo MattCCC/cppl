@@ -278,6 +278,12 @@ CPPL_TEST(clauses_are_admitted_after_parameters_and_clauses_in_order) {
     const Admissible contract =
         admissible(*recognized("verified int keep(int x)\n    expects (x > 0)\n    |\n{\n    return x;\n}\n"));
     CPPL_CHECK(contract.owner == ClauseOwner::VerifiedFunction);
+    CPPL_CHECK(admits(contract, ClauseKind::Invariant));
+    const auto preserved = admissible(*recognized("verified void f(int& x) invariant (x > 0) | { }"));
+    CPPL_CHECK(!admits(preserved, ClauseKind::Expects));
+    CPPL_CHECK(!admits(preserved, ClauseKind::Invariant));
+    CPPL_CHECK(admits(preserved, ClauseKind::Ensures));
+    CPPL_CHECK(!admits(admissible(*recognized("verified void f() ensures (true) | { }")), ClauseKind::Invariant));
     CPPL_CHECK(admits(contract, ClauseKind::Ensures));
     CPPL_CHECK(!admits(contract, ClauseKind::Expects));
     CPPL_CHECK(admits(contract, ClauseKind::Decreases));

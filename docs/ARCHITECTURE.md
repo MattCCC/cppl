@@ -2303,6 +2303,22 @@ component decides which C++ operation owes what.
 
 # 52. Logical obligations versus structural obligations
 
+For contracts, the obligation builder computes weakest preconditions over
+typed SSA paths. A resolved assignment substitutes its value for the bound
+result. Fresh versions and call results are universally quantified. A guard
+or an established postcondition restricts the continuation by implication.
+`weakest_precondition` in `contracts_build.cpp` folds these steps backwards
+in binder order for both composed calls and the stateful path walker.
+Each safety or entry obligation uses only the preceding prefix. All paths
+must succeed. Loops use their invariant as a cutpoint and owe separate
+entry and preservation goals. Termination remains a separate obligation.
+
+Function invariants enter this process through ordinary contracts
+(CONTRACT-016). Elaboration appends the same resolved predicate to each
+boundary before declaration comparison and interface hashing. Resource
+requirements stay on their own channel. Override substitution checks each
+demand against the mapped base parameter before composing dispatch evidence.
+
 The architecture distinguishes at least:
 
 ```text

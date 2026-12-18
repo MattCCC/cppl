@@ -406,6 +406,10 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
                "type whose predicate it owes");
         return;
     }
+    const auto invariant =
+        std::ranges::find(declaration.clauses, frontend::ClauseKind::Invariant, &frontend::Clause::kind);
+    // The implicit true probe of a void function is emitted at the
+    // declaration, even when an invariant also contributes an exit goal.
     const auto postcondition_location =
         postcondition != nullptr ? postcondition->location : declaration.function_location;
     // For a specialization, the contract to read back is the instantiation of
@@ -498,6 +502,46 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         return;
     }
 
+    // CONTRACT-016. Reuse the resolved entry probe so 'result' cannot
+    // capture a name. Give the exit occurrence fresh expression identities
+    // and reserve the postcondition result slot even for a non-void function.
+    // Both lifetime checks below must see the expanded postcondition.
+    const auto conjoin = [&](vir::Expr left, vir::Expr right) {
+        vir::Expr both;
+        both.id = vir::ExprId{next_expression_id++};
+        both.type = vir::Type::proposition();
+        both.provenance = right.provenance;
+        both.node = vir::Connective{vir::Connective::Kind::Conjunction, {std::move(left), std::move(right)}};
+        return both;
+    };
+    if (invariant != declaration.clauses.end()) {
+        const auto found = std::ranges::find(written_preconditions, &*invariant);
+        const auto slot = static_cast<std::size_t>(found - written_preconditions.begin());
+        if (found == written_preconditions.end() || slot >= projected.precondition_names.size()) {
+            report(engine, diagnostics::Category::Elaboration, invariant->location,
+                   "the function invariant has no entry predicate");
+            return;
+        }
+        const auto& name = projected.precondition_names[slot];
+        const auto* probe = proposition_function(request, name, invariant->location, arguments);
+        if (probe && !probe->capabilities.empty()) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, invariant->location,
+                   "a function invariant cannot grant a memory capability (SPEC.md CONTRACT-016)");
+            return;
+        }
+        auto exit = convert_projected(request, name, invariant->location, next_expression_id,
+                                      "the invariant of verified function '" + function.qualified_name + "'", engine,
+                                      arguments);
+        if (!exit)
+            return;
+        if (!leave_result_position(*exit, static_cast<std::uint32_t>(function.parameters.size()), 0)) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, invariant->location,
+                   "the function invariant nests more deeply than this implementation follows");
+            return;
+        }
+        *ensured = postcondition ? conjoin(std::move(*ensured), std::move(*exit)) : std::move(*exit);
+    }
+
     // A destructor's object is dead where it returns, so its postcondition
     // reads a member only as `old(...)`, the value it held on entry (SPEC.md
     // CONTRACT-012, CLASS-005).
@@ -553,7 +597,8 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
 
     vir::Contract contract;
     contract.postcondition = std::move(*ensured);
-    contract.range.begin = postcondition_location;
+    contract.range.begin =
+        !postcondition && invariant != declaration.clauses.end() ? invariant->location : postcondition_location;
     if (!projected.dependent_result.name.empty()) {
         if (converted.result.is_void() ||
             !restates_parameters(projected.dependent_result.name, projected.dependent_result.location,
@@ -575,13 +620,7 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
             return;
         }
         self->name = "result"; // the probe binds the value under a generated name
-        vir::Expr both;
-        both.id = vir::ExprId{next_expression_id++};
-        both.type = vir::Type::proposition();
-        both.provenance = contract.postcondition.provenance;
-        both.node = vir::Connective{vir::Connective::Kind::Conjunction,
-                                    {std::move(*membership), std::move(contract.postcondition)}};
-        contract.postcondition = std::move(both);
+        contract.postcondition = conjoin(std::move(*membership), std::move(contract.postcondition));
     }
     for (const auto& [name, location] : projected.dependent_parameters) {
         if (!restates_parameters(name, location, Restated::UpToOne, "dependent parameter membership"))
@@ -592,6 +631,7 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
     if (!dependent_inputs)
         return;
     contract.preconditions = std::move(*dependent_inputs);
+    const auto memberships = contract.preconditions.size();
 
     const std::vector<const frontend::Clause*> preconditions = declaration.preconditions();
     if (preconditions.size() != projected.precondition_names.size()) {
@@ -613,16 +653,8 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         if (!capabilities.has_value()) {
             return;
         }
-        // What an override may require of storage is not compared with what
-        // the function it overrides requires, so neither may state any.
-        if (!capabilities->empty() && converted.dispatch.has_value()) {
-            report(engine, diagnostics::Category::UnsupportedSemantics, preconditions[index]->location,
-                   "a memory capability in the contract of virtual function '" + function.qualified_name +
-                       "' is not verified by this implementation",
-                   "an override's precondition must be implied by the overridden function's, and this "
-                   "implementation does not compare capabilities between them (SPEC.md CONTRACT-014, CLASS-018)");
-            return;
-        }
+        // Override substitution compares the separate resource channel
+        // after Clang's receiver embedding has been validated (CLASS-018).
         if (!capabilities->empty()) {
             contract.capabilities.insert(contract.capabilities.end(), std::make_move_iterator(capabilities->begin()),
                                          std::make_move_iterator(capabilities->end()));
@@ -655,7 +687,16 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
                    "valid in that entry state: its parameters (SPEC.md CONTRACT-011)");
             return;
         }
-        contract.preconditions.push_back(std::move(*expected));
+        // Keep dependent memberships separate. The ordinary entry
+        // predicate must have precisely the shape of an explicit P && I
+        // for guarded definedness and declaration matching (CONTRACT-016).
+        if (preconditions[index]->kind == frontend::ClauseKind::Invariant &&
+            contract.preconditions.size() > memberships) {
+            auto& ordinary = contract.preconditions.back();
+            ordinary = conjoin(std::move(ordinary), std::move(*expected));
+        } else {
+            contract.preconditions.push_back(std::move(*expected));
+        }
     }
 
     // A `decreases` clause asks that the function terminate (SPEC.md
