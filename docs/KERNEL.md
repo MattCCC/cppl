@@ -1750,6 +1750,30 @@ with the captured recursive call on the two bodies. It starts with the
 two stacks at their current lengths and checks the successor depth even
 when the parent is at the configured limit.
 
+`published_stacks` in `NativeKernelFrameBufferPasses.v` starts with a
+completed publication by the captured `check`. The depth guard, validation
+result and checked evidence come from `check_replayable`. The function
+`peel` selects consecutive universal goals whose evidence introduces the
+same supported types, stopping at the first mismatch or the depth bound.
+The inner evidence checks under exactly those binders. The outer goal
+holds in every model of the caller's context.
+
+The replay of this prefix starts with two empty buffers. Each binder
+comes from a subobject of the original goal. At each push the proof
+records the source allocation window, including any requests from
+copying the binder. A failed push stops the traversal at that binder.
+A normal return from validation pops the binders in reverse order.
+On successful validation, `clear` retains the array and the checker
+advances the generation of its empty locals vector. The evidence pass
+then starts with capacity equal to the number of binders traversed.
+It reads the original goal and proof and restores the caller's context
+after a normal return, including a rejection.
+
+Each pass derives its own schedule for the prefix. The validation and
+checking calls below that prefix still use vector primitives. Capacity
+in the replay measures growth by the explicit pushes and excludes any
+additional array growth inside those calls.
+
 The heap interpreter runs range loops over element places. A loop reference
 denotes that element, while a value binding owns its local copy. When a table
 node constructs a key and the mapped constructor throws, unwinding destroys
