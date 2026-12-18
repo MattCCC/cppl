@@ -2,10 +2,8 @@
 # Claims that follow from several equalities among the same unknowns, verified
 # and run (SPEC.md EQ-010, ARITH-002; KERNEL.md 13).
 #
-# Every function in fixtures/linear_equalities.cpp is proven by refuting its
-# negation, which the search finds only by substituting each equality for one
-# of its unknowns: combining every pair of rows passes its bound on rows. The
-# kernel checks each certificate. The program then runs and checks the values
+# The search substitutes unknowns and scales equations in the machine ring.
+# The kernel checks each certificate. The program then runs and checks the values
 # its functions compute; the erased program, compiled by Clang alone, runs the
 # same. Each claim one step past is refused by negative/linear_equalities.sh.
 set -euo pipefail
@@ -28,14 +26,15 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/linear_equalities.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: EQ-010, ARITH-002, ARITH-006
-    expect '^Function contracts proven: +10$'
+    expect '^Function contracts proven: +15$'
     expect '^Unresolved obligations: +0$'
     expect '^Trusted solvers: +0$'
     expect '^Trusted external axioms: +0$'
     "$run/program"
 
     # SPEC: ERASE-003
-    for written in 'return a;' 'return 4u * d - a;' 'return 0u;' 'return 1000003u * x == 1000003u * y;'; do
+    for written in 'return a;' 'return 4u * d - a;' 'return 0u;' 'return 1000003u * x == 1000003u * y;' \
+        'return x + 1u;' 'return 4000012ull * x == 4000012ull * y;' 'return x == y;' 'return x != y;'; do
         if ! grep -Fq -e "$written" "$run/runtime.cpp"; then
             echo "the runtime program lost: $written" >&2
             exit 1

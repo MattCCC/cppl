@@ -92,6 +92,41 @@ verified unsigned long long cancel_offset(unsigned long long x, unsigned long lo
     return x;
 }
 
+// SPEC: EQ-009, ARITH-003, ARITH-008. The range excludes collisions
+// after scaling by the remaining power of two.
+verified unsigned next_below(unsigned x, unsigned y, unsigned end)
+    expects (x <= 2147483647u && y <= 2147483647u && 2000006u * x == 2000006u * y && y < end)
+    ensures (result <= end)
+{
+    return x + 1u;
+}
+
+verified bool equal_low_bits(unsigned x, unsigned y)
+    ensures (result == (x % 2147483648u == y % 2147483648u))
+{
+    return 2000006u * x == 2000006u * y;
+}
+
+verified bool scaled_pair(unsigned long long x, unsigned long long y)
+    expects (x < 4611686018427387904ull && y < 4611686018427387904ull)
+    ensures (result == (x == y))
+{
+    return 4000012ull * x == 4000012ull * y;
+}
+
+// Both operands promote to int before comparison.
+verified bool equal_promoted(signed char x, unsigned char y)
+    ensures (result == (x <= y && x >= y))
+{
+    return x == y;
+}
+
+verified bool different_promoted(signed char x, unsigned char y)
+    ensures (result == (x < y || x > y))
+{
+    return x != y;
+}
+
 int main() {
     if (scaled(4u, 4u, 7u, 1u) != 4u || scaled(40u, 40u, 70u, 10u) != 40u) {
         return 1;
@@ -109,6 +144,20 @@ int main() {
     if (cancel_odd(~0u, ~0u) != ~0u || !product_same(~0u, ~0u) || product_same(0, 0x80000000u) ||
         !sum_same(1u, 1u, ~0u) || sum_same(0, 1, ~0u) || cancel_offset(~0ull, ~0ull) != ~0ull) {
         return 5;
+    }
+    if (next_below(2147483647u, 2147483647u, 2147483648u) != 2147483648u || !equal_low_bits(0, 2147483648u) ||
+        equal_low_bits(1, 2147483648u) || !scaled_pair(4611686018427387903ull, 4611686018427387903ull) ||
+        scaled_pair(0, 1)) {
+        return 6;
+    }
+    for (int i = -128; i <= 127; ++i) {
+        for (int j = 0; j <= 255; ++j) {
+            const auto x = static_cast<signed char>(i);
+            const auto y = static_cast<unsigned char>(j);
+            if (equal_promoted(x, y) != (i == j) || different_promoted(x, y) != (i != j)) {
+                return 7;
+            }
+        }
     }
     return 0;
 }

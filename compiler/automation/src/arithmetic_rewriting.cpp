@@ -36,7 +36,7 @@ namespace {
 // The goals of one search whose floating premises are decided. A cost threshold.
 constexpr std::size_t kMaxDecidedPremises = 64;
 
-// An odd coefficient under an optional common offset. This only chooses
+// The odd part of a coefficient under an optional offset. This only chooses
 // a multiplier to try, never an equality to accept (SPEC: ARITH-003).
 std::optional<k::Wide> odd_factor(const k::Term& side, const k::IntType& type, unsigned depth) {
     const auto* op = std::get_if<k::Prim>(&side.node);
@@ -46,9 +46,17 @@ std::optional<k::Wide> odd_factor(const k::Term& side, const k::IntType& type, u
     for (const auto& operand : op->arguments) {
         if (op->op == k::PrimOp::MulWrap) {
             const auto* literal = std::get_if<k::Literal>(&operand.node);
-            if (literal && literal->type == type && literal->value > 1 && literal->value % 2 == 1 &&
-                k::is_representable(type, literal->value)) {
-                return literal->value;
+            if (literal && literal->type == type && literal->value > 1 && k::is_representable(type, literal->value)) {
+                // Multiplying by the inverse of the odd part leaves every
+                // factor of two in the equality. Any further cancellation
+                // requires a separate range proof in this width.
+                auto odd = literal->value;
+                while (odd % 2 == 0) {
+                    odd /= 2;
+                }
+                if (odd > 1) {
+                    return odd;
+                }
             }
         } else if (depth && (op->op == k::PrimOp::AddWrap || op->op == k::PrimOp::SubWrap)) {
             if (auto factor = odd_factor(operand, type, depth - 1)) {

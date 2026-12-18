@@ -78,6 +78,29 @@ CPPL_TEST(odd_multiplication_cancels_only_at_the_proved_width_and_coefficient) {
     CPPL_CHECK(not_accepted_from_automation(closed(kU32, 2, {collide}, equal(kU32, var(1), var(0)))));
 }
 
+// SPEC: EQ-009, ARITH-003. The reduced equation alone permits
+// collisions. Including one more value in the range gives a false goal.
+CPPL_TEST(even_multiplication_preserves_order_information_only_with_range_evidence) {
+    const k::Context context;
+    for (unsigned lost = 1; lost <= 3; ++lost) {
+        const auto factor = lit(kU32, 1000003U << lost);
+        const auto end = 1U << (32 - lost);
+        const auto same = equal(kU32, mul(kU32, var(0), factor), mul(kU32, var(1), factor));
+        const auto claim = [&](unsigned upper) {
+            return closed(kU32, 3,
+                          {same, holds(k::PrimOp::Less, kU32, var(0), lit(kU32, upper)),
+                           holds(k::PrimOp::Less, kU32, var(1), lit(kU32, end)),
+                           holds(k::PrimOp::Less, kU32, var(1), var(2))},
+                          holds(k::PrimOp::LessEqual, kU32, add(kU32, var(0), lit(kU32, 1)), var(2)));
+        };
+        auto evidence = proposal(context, claim(end));
+        CPPL_CHECK(evidence.has_value());
+        CPPL_CHECK(accepted(context, claim(end), evidence->proof));
+        CPPL_CHECK(!accepted(context, claim(end + 1), evidence->proof));
+        CPPL_CHECK(not_accepted_from_automation(claim(end + 1)));
+    }
+}
+
 // SPEC: ARITH-007, DEFINEDBEHAVIOR-002
 CPPL_TEST(a_nonzero_quotient_requires_an_entire_divisor) {
     const k::Context context;

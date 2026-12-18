@@ -942,7 +942,7 @@ The project should not claim broad language implementation before the proof sema
 | `verified`                    | `PROTOTYPE`   |
 | verified-call composition     | `PROTOTYPE`   |
 | path-sensitive `if`/`else`    | `PROTOTYPE`   |
-| integer comparison predicates | `PROTOTYPE`   |
+| integer comparison predicates | `IMPLEMENTED` |
 | locals and assignments        | `PROTOTYPE`   |
 | `invariant` on loops          | `PROTOTYPE`   |
 | partial-correctness contracts | `PROTOTYPE`   |
@@ -3316,7 +3316,7 @@ The exact formal memory calculus is not yet frozen.
 | Mathematical integer distinction | `SPECIFIED`   |
 | Fixed-width integer semantics    | `PARTIAL`     |
 | Unsigned `+` `-` `*` (modular)   | `IMPLEMENTED` |
-| Order reasoning (linear)         | `PROTOTYPE`   |
+| Order reasoning (linear)         | `IMPLEMENTED` |
 | Signed `+` `-` `*` and unary `-` | `IMPLEMENTED` |
 | Division, remainder              | `IMPLEMENTED` |
 | Integral conversions             | `PARTIAL`     |
@@ -3346,6 +3346,18 @@ to the same value. Tests reject cancellation in that case, replay with
 a different coefficient and order claims that ignore a possible wrap
 (`unit_arithmetic_test`, `e2e_linear_equalities`, `negative_linear_equalities`,
 `e2e_arithmetic_properties`).
+
+The six built-in integer comparisons use the promoted types Clang
+selects, both as propositions and as Boolean results (EXPR-012,
+EXPR-013). Linear order proofs account for possible wraps (EQ-009).
+When an unsigned coefficient is even, scaling by the inverse of its odd
+part leaves a power of two in the equation. For example, from
+`2000006u * x == 2000006u * y` at 32 bits the search derives equality
+modulo `2^31`. With both operands below `2^31` and `y < end`, it proves
+`x + 1 <= end`. Admitting `x == 2^31` defeats the implication at `y == 0`,
+`end == 1`. Tests check this boundary, proof replay with a weaker premise
+and comparisons over all 65,536 pairs of signed and unsigned bytes
+(`unit_arithmetic_test`, `e2e_linear_equalities`, `negative_linear_equalities`).
 
 Division and remainder implement truncation toward zero at the promoted
 type. Both owe a nonzero divisor and both exclude the signed minimum over

@@ -60,6 +60,10 @@ for standard in c++17 c++20 c++23; do
         "linear_equalities_claims.cpp:51:12: error [proof-failure]: verified function 'no_carry_guard' does not satisfy its contract" \
         "linear_equalities_claims.cpp:51:12: note: counterexample: the goal is false when x = 1, y = 4294967295" \
         "linear_equalities_claims.cpp:57:12: error [proof-failure]: verified function 'no_borrow_guard' does not satisfy its contract" \
-        "linear_equalities_claims.cpp:57:12: note: counterexample: the goal is false when x = 0, y = 1"
+        "linear_equalities_claims.cpp:57:12: note: counterexample: the goal is false when x = 0, y = 1" \
+        "linear_equalities_claims.cpp:65:12: error [proof-failure]: verified function 'upper_edge_included' does not satisfy its contract" \
+        "linear_equalities_claims.cpp:65:12: note: counterexample: the goal is false when x = 2147483648, y = 0, end = 1" \
+        "linear_equalities_claims.cpp:71:12: error [proof-failure]: verified function 'promoted_as_byte' does not satisfy its contract" \
+        "linear_equalities_claims.cpp:71:12: note: counterexample: the goal is false when x = -1, y = 0"
 done
 echo 'claims one step past what several equalities establish refused, each with its counterexample'
