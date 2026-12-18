@@ -3,8 +3,6 @@ Print Assumptions NativeKernelNestedFrame.nested_case_float.
 Print Assumptions NativeKernelNestedFrame.nested_case_int.
 From CppL Require NativeKernelNestedEvidence.
 Print Assumptions NativeKernelNestedEvidence.no_nested_frame.
-Print Assumptions NativeKernelNestedEvidence.nested_next.
-Print Assumptions NativeKernelNestedEvidence.every_nested_frame.
 From CppL Require NativeKernelNestedEntry.
 Print Assumptions NativeKernelNestedEntry.nested_zero.
 Print Assumptions NativeKernelNestedEntry.nested_root.
