@@ -26,18 +26,21 @@ Ltac unwrap :=
   repeat match goal with |- context [((?z + 170141183460469231731687303715884105728) mod 340282366920938463463374607431768211456
                                        - 170141183460469231731687303715884105728)%Z] =>
     rewrite (wide_wrap z) by (first [match goal with H : in_kind (KI 128) z = true |- _ => exact (proj1 (wide_in_kind z) H) end
-                                     | unfold fits_wide in *; lia]) end.
-Ltac sign_steps :=
-  repeat (first [apply wp_steady_here; [cbn [memory]; unwrap; reflexivity | cbv beta iota]
+                                     | assumption | unfold fits_wide in *; lia]) end.
+Ltac wide_steps select :=
+  repeat (first [select tt
+                | apply wp_steady_here; [cbn [memory]; unwrap; reflexivity | cbv beta iota]
                 | progress (repeat (lazymatch goal with |- wp (overflowing _ _ _ _) _ _ _ => fail | _ => step end))
                 | match goal with H : (0 <= ?c)%Z |- context [(0 <=? ?c)%Z] => rewrite (proj2 (Z.leb_le _ _) H)
                                 | H : (?c < 0)%Z |- context [(0 <=? ?c)%Z] => rewrite (proj2 (Z.leb_gt _ _) H) end]).
-Ltac overflow_split :=
-  sign_steps;
+Ltac sign_steps := wide_steps ltac:(fun _ => fail).
+Ltac split_overflow :=
   lazymatch goal with |- wp (overflowing _ _ _ _) _ _ _ => idtac end;
   unwrap; unfold overflowing; do 4 step; unwrap;
   match goal with |- context [convert (KI 128) ?z] =>
     let Fit := fresh "Fit" in destruct (in_kind (KI 128) z) eqn:Fit; [rewrite (convert_in_kind _ _ Fit), ?Fit | rewrite ?Fit] end.
+
+Ltac overflow_split := sign_steps; split_overflow.
 
 Section Ranges.
 Variables (ds : list definition) (L : core_limits) (G : list ty).
@@ -223,6 +226,37 @@ Definition static_range_wide_refines_at (refuse : platform) : Prop := forall N n
     | None => Linear.static_range St e = None \/ (2 ^ 127 <= Z.abs k + magnitude St rows)%Z
     end).
 
+Lemma static_overflow : forall St rows i t a b lo hi k,
+  nth_error rows i = Some t -> term_range St t = Some (a, b) ->
+  sum_ranges St (firstn i rows) = Some (lo, hi) ->
+  in_kind (KI 128) a = false \/ in_kind (KI 128) b = false \/
+  in_kind (KI 128) (k + lo + a) = false \/ in_kind (KI 128) (k + hi + b) = false ->
+  (2 ^ 127 <= Z.abs k + magnitude St rows)%Z.
+Proof.
+  intros St rows i t a b lo hi k E TR Sr Bad.
+  pose proof (term_range_size _ _ _ _ TR) as [S1 S2]. pose proof (magnitude_prefix St rows i _ E) as Mp.
+  pose proof (sum_ranges_size _ _ _ _ Sr) as [S3 S4]. pose proof (magnitude_nonneg St (firstn i rows)) as Mn.
+  destruct Bad as [B | [B | [B | B]]]; apply Bool.not_true_iff_false in B; rewrite wide_in_kind in B;
+    unfold fits_wide in B; lia.
+Qed.
+
+(* Select the location first. Each of the two wide operands is still
+   fetched from its own live cell, with one continuation for either sign. *)
+Local Ltac select_bound :=
+  lazymatch goal with
+  | |- wp (if ?b then ret ?u else ret ?v) ?Q _ ?s =>
+      enough (Q s (if b then u else v)) by (destruct b; apply wp_ret; assumption)
+  | TR : term_range _ _ = Some ((?c * ?x)%Z, (?c * ?y)%Z) |-
+      wp (obtain _ (if ?b then _ else _)) _ _ (State ?M _) =>
+      let choose z :=
+        eapply (wp_obtain_scalar M _ _ (V_wide z));
+        [destruct b; gives_tac | cbn [memory]; extends_tac | reflexivity | reflexivity | cbv beta iota] in
+      first [choose x | choose y]
+  end.
+
+Local Ltac range_steps := wide_steps ltac:(fun _ => select_bound).
+Local Ltac range_overflow := range_steps; split_overflow.
+
 Lemma static_range_wide : forall refuse, static_range_wide_refines_at refuse.
 Proof using ds L G.
   intros refuse N n c0 r St a rows k e B Lc Bu A Ap Es RF K.
@@ -275,8 +309,6 @@ Proof using ds L G.
     all: pose proof (proj1 (every_nth _ _ _ _ _ (proj1 (proj2 Sf)) Ev)) as Wx.
     all: assert (Ft : forall M', extends N M' -> fetch M' (member qv 100%positive) = Some (enc_int (aw x) (sign_number (asg x))))
       by (intros M' XM; eapply fetch_extends; [eapply fetch_member; [exact Fqv | reflexivity] | exact XM]).
-    all: let unb := (eapply wp_pure; [eapply is_unbounded_spec; [below_tac | cbn [gives]; apply Ft; cbn [memory]; extends_tac | exact Wx]
-      | result_tac; shapes | cbv beta; intros; try match goal with H : nothing _ |- _ => destruct H end]) in idtac.
     all: eapply wp_pure; [eapply is_unbounded_spec; [below_tac | cbn [gives]; apply Ft; cbn [memory]; extends_tac | exact Wx]
       | result_tac; shapes | cbv beta; intros; try match goal with H : nothing _ |- _ => destruct H end].
     all: destruct (unbounded (aw x) (sign_number (asg x))) eqn:U.
@@ -307,20 +339,20 @@ Proof using ds L G.
     all: match goal with VR : var_range _ _ _ = Some ?r |- _ =>
            assert (TR : term_range St (v, c) = Some (c * (if (0 <=? c)%Z then fst r else snd r), c * (if (0 <=? c)%Z then snd r else fst r))%Z)
              by (unfold term_range; cbn [fst snd]; rewrite Ev, Ro, VR; reflexivity) end.
-    all: destruct (Z.leb_spec 0 c) as [Cp|Cn]; [try rewrite (proj2 (Z.leb_le _ _) Cp) in TR | try rewrite (proj2 (Z.leb_gt _ _) Cn) in TR];
-      cbn [fst snd] in TR.
-    all: pose proof (term_range_size _ _ _ _ TR) as [S1 S2]; pose proof (magnitude_prefix St rows i _ E) as Mp;
-      pose proof (sum_ranges_size _ _ _ _ Sr) as [S3 S4]; pose proof (magnitude_nonneg St (firstn i rows)) as Mn.
+    all: cbn [fst snd] in TR.
+    all: match type of TR with term_range _ _ = Some ((?coeff * ?x)%Z, (?coeff * ?y)%Z) =>
+      assert (Bfirst : fits_wide x) by (destruct (0 <=? c)%Z; assumption);
+      assert (Bsecond : fits_wide y) by (destruct (0 <=? c)%Z; assumption) end.
     all: abstract (
-      overflow_split;
-      try (lazymatch goal with H : in_kind (KI 128) _ = false |- _ => idtac | _ => overflow_split end);
-      try (lazymatch goal with H : in_kind (KI 128) _ = false |- _ => idtac | _ => overflow_split end);
-      try (lazymatch goal with H : in_kind (KI 128) _ = false |- _ => idtac | _ => overflow_split end);
+      range_overflow;
+      try (lazymatch goal with H : in_kind (KI 128) _ = false |- _ => idtac | _ => range_overflow end);
+      try (lazymatch goal with H : in_kind (KI 128) _ = false |- _ => idtac | _ => range_overflow end);
+      try (lazymatch goal with H : in_kind (KI 128) _ = false |- _ => idtac | _ => range_overflow end);
       try (lazymatch goal with H : in_kind (KI 128) ?z = false |- _ =>
-      sign_steps; go; leave; exists None; split; [reflexivity|]; right;
-      assert (~ fits_wide z) by (rewrite <- wide_in_kind; congruence);
-      unfold fits_wide in *; numerals; lia end);
-      sign_steps; go;
+      range_steps; go; leave; exists None; split; [reflexivity|]; right;
+      eapply (static_overflow _ _ _ _ _ _ _ _ k E TR Sr); solve [left; assumption | right; left; assumption |
+        right; right; left; assumption | right; right; right; assumption] end);
+      range_steps; go;
       match goal with TR : term_range _ _ = Some (?a, ?b) |- _ => exists (lo + a)%Z, (hi + b)%Z end; eexists;
       rewrite (firstn_snoc _ _ _ _ E), sum_ranges_snoc, Sr, TR; split; [reflexivity|]; rewrite !Z.add_assoc;
       split; [apply (proj1 (wide_in_kind _)); assumption|];

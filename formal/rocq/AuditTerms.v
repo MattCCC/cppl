@@ -31,6 +31,7 @@ Print Assumptions NativeKernelCondition.inlined_literal.
 Print Assumptions NativeKernelCondition.strip_negated.
 Print Assumptions NativeKernelCondition.strip_plain.
 Print Assumptions NativeKernelCondition.statement_plain.
+Print Assumptions NativeKernelCondition.statement_other.
 Print Assumptions NativeKernelCondition.pred_statement.
 Print Assumptions NativeKernelCondition.predicate_spec.
 

@@ -223,6 +223,7 @@ Print Assumptions NativeKernelLinearRemainder.unknown_remainder_at.
 
 From CppL Require NativeKernelLinearStatic.
 Print Assumptions NativeKernelLinearStatic.static_range_wide.
+Print Assumptions NativeKernelLinearStatic.static_overflow.
 Print Assumptions NativeKernelLinearStatic.found_range.
 Print Assumptions NativeKernelLinearStatic.index_of_nat.
 Print Assumptions NativeKernelLinearStatic.machine_bounds_wide.
