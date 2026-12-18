@@ -1,0 +1,12 @@
+From CppL Require NativeKernelNestedMoves.
+Print Assumptions NativeKernelNestedMoves.nested_implies_moved.
+Print Assumptions NativeKernelNestedMoves.nested_all3_moved.
+Print Assumptions NativeKernelNestedMoves.nested_implies_both.
+From CppL Require NativeKernelNestedComparisonMove.
+Print Assumptions NativeKernelNestedComparisonMove.nested_fle_moved.
+From CppL Require NativeKernelNestedMono0.
+Print Assumptions NativeKernelNestedMono0.nested_mono0.
+From CppL Require NativeKernelNestedMono1.
+Print Assumptions NativeKernelNestedMono1.nested_mono1.
+From CppL Require NativeKernelNestedMono2.
+Print Assumptions NativeKernelNestedMono2.nested_mono2.

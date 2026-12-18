@@ -1,0 +1,3 @@
+From CppL Require NativeKernelNestedPublication.
+Optimize Heap.
+Print Assumptions NativeKernelNestedPublication.nested_publication.

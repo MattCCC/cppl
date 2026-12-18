@@ -1,0 +1,12 @@
+From CppL Require NativeKernelRecursiveDischarge.
+Print Assumptions NativeKernelRecursiveDischarge.open_frame_imp_intro.
+From CppL Require NativeKernelRecursiveEliminations.
+Print Assumptions NativeKernelRecursiveEliminations.open_frame_and_elim.
+From CppL Require NativeKernelRecursiveIntroductions.
+Print Assumptions NativeKernelRecursiveIntroductions.open_frame_and_intro.
+From CppL Require NativeKernelRecursiveImplication.
+Print Assumptions NativeKernelRecursiveImplication.open_frame_imp_elim.
+From CppL Require NativeKernelRecursiveWitness.
+Print Assumptions NativeKernelRecursiveWitness.open_frame_exists_intro.
+From CppL Require NativeKernelRecursiveUniversal.
+Print Assumptions NativeKernelRecursiveUniversal.open_frame_all_elim.
