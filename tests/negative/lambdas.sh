@@ -7,7 +7,7 @@
 # lambda is called, and each is refused for that reason at its own line.
 # `lambda_refusals` uses, one function each, every form of lambda this
 # implementation does not model, and each is refused by name: a closure that
-# escapes, a mutable lambda, recursion through a closure, the captures, the
+# escapes, a mutable closure with copies, recursion through a closure, the captures, the
 # parameters, the results and the statements of a body that are not modeled, a
 # call where C++ evaluates it on some paths only or in an order it does not
 # fix, a destructor around a call or in its body, and the standard library's
@@ -60,6 +60,17 @@ refuse() {
         exit 1
     fi
 }
+
+# SPEC: EXPR-029, EXPR-002, TEMPLATE-003, REFINE-010, LOOP-001
+for standard in c++17 c++20 c++23; do
+    STANDARD="$standard" refuse lambda_initializers \
+        "error [unsupported-semantics]: verified function 'unordered' has a body this implementation cannot state as a value: a side effect inside this expression writes storage the same expression also reads or writes" \
+        "error [kernel-rejection]: return path 'stale path 1' does not satisfy its contract" \
+        "error [kernel-rejection]: return path 'stale_copy path 1' does not satisfy its contract" \
+        "error [kernel-rejection]: an operation in verified function 'shift_once' is not shown to have defined behavior: signed overflow" \
+        "error [kernel-rejection]: this value is not shown to satisfy refinement type 'Small'" \
+        "error [kernel-rejection]: loop invariant 'carried loop at line 52 invariant 1' is not preserved by an iteration"
+done
 
 # SPEC: CONSTRUCT-078, EXPR-029, COVERAGE-071, COVERAGE-072, REFINEOBL-002
 # One false claim for each accepted function: a copy claimed to see a later
@@ -152,7 +163,7 @@ refuse lambda_refusals \
     "lambda_refusals.cpp:246:14: error [unsupported-semantics]: verified function 'jumping_body' has a body this implementation cannot state as a value: the lambda at line 250 has a 'goto' or a label in its body, which is not modeled where a lambda is called (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:258:14: error [unsupported-semantics]: verified function 'unsafe_body' has a body this implementation cannot state as a value: the lambda at line 262 has a ghost declaration, an unsafe block or a path marker in its body, which is not modeled where a lambda is called (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:272:14: error [unsupported-semantics]: verified function 'c_variadic' has a body this implementation cannot state as a value: the lambda at line 276 takes a C variadic argument list, which is not modeled (SPEC.md CONSTRUCT-078)" \
-    "lambda_refusals.cpp:284:14: error [unsupported-semantics]: verified function 'invoked_init_capture' has a body this implementation cannot state as a value: the lambda at line 288 is called where it is written and declares an init-capture, which is not modeled (SPEC.md CONSTRUCT-078)" \
+    "lambda_refusals.cpp:284:14: error [unsupported-semantics]: verified function 'invoked_init_capture' has a body this implementation cannot state as a value: the lambda at line 288 is 'mutable': what a call writes to its copies is kept for the next call, which is not modeled (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:293:14: error [unsupported-semantics]: verified function 'invoked_writing_argument' has a body this implementation cannot state as a value: an argument of a lambda called where it is written has a side effect, which is not modeled; write it as a statement of its own (SPEC.md CONSTRUCT-078)" \
     "lambda_refusals.cpp:305:14: error [unsupported-semantics]: verified function 'unbounded_beside_call' has a body this implementation cannot state as a value: a lambda whose body calls a function or reaches storage through a pointer or 'this' is called in an expression that also calls one or reaches storage such a body may reach, in an order C++ does not fix; call it in a statement of its own (SPEC.md EXPR-002, CONSTRUCT-078)" \
     "lambda_refusals.cpp:316:14: error [unsupported-semantics]: verified function 'missing_return' has a body this implementation cannot state as a value: the lambda called at line 325 reaches the end of its body without returning a value, which is undefined behavior (C++ [stmt.return])" \

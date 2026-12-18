@@ -279,13 +279,13 @@ verified int c_variadic(int x)
     return first(x, 1);
 }
 
-// A lambda called where it is written with an init-capture, or with an
+// A mutable lambda with a private init-capture, or a call with an
 // argument that writes.
 verified int invoked_init_capture(int x)
     expects (x >= 0 && x < 100)
     ensures (result == x)
 {
-    return [n = x]() {
+    return [n = x]() mutable {
         return n;
     }();
 }

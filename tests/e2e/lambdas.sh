@@ -26,6 +26,19 @@ expect() {
 }
 
 for standard in c++17 c++20 c++23; do
+    # SPEC: EXPR-029, CONSTRUCT-078, TEMPLATE-001, TEMPLATE-003, REFINE-010
+    "$CPPL" "-std=$standard" "$FIXTURES/lambda_initializers.cpp" -o "$run/initializers" \
+        --cppl-trust-report "--cppl-emit-projection=$run/initializers.cpp" > "$run/report"
+    expect '^Function contracts proven: +8$'
+    expect '^  assumption-free: +8$'
+    expect '^Loop measures proven: +1$'
+    expect '^Unresolved obligations: +0$'
+    "$run/initializers"
+    grep -Fq '[n = x, &x]' "$run/initializers.cpp"
+    grep -Fq '[&r = i]() mutable' "$run/initializers.cpp"
+    "$CLANG" "-std=$standard" -O2 "$run/initializers.cpp" -o "$run/initializers-erased"
+    "$run/initializers-erased"
+
     "$CPPL" "-std=$standard" "$FIXTURES/lambdas.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: CONSTRUCT-078, COVERAGE-071, COVERAGE-072, TEMPLATE-001

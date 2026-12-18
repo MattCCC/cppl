@@ -114,6 +114,7 @@ tests:
     - tests/e2e/dependent_signature_scopes.sh
     - tests/e2e/refined_objects.sh
     - tests/e2e/verified_templates.sh
+    - tests/e2e/lambdas.sh
     - tests/e2e/memory_capabilities.sh
     - tests/e2e/braced_arguments.sh
     - tests/e2e/indexed_calls.sh
@@ -123,6 +124,7 @@ tests:
     - tests/negative/refinement_types.sh
     - tests/negative/dependent_signatures.sh
     - tests/negative/refined_objects.sh
+    - tests/negative/lambdas.sh
     - tests/negative/verified_storage.sh
     - tests/negative/memory_capabilities.sh
     - tests/negative/braced_arguments.sh
@@ -133,6 +135,8 @@ tests:
     - tests/fixtures/refinement_types.cpp
     - tests/fixtures/conditional_indices.cpp
     - tests/fixtures/refined_objects.cpp
+    - tests/fixtures/lambda_initializers.cpp
+    - tests/fixtures/negative/lambda_initializers.cpp
     - tests/fixtures/verified_storage.cpp
     - tests/fixtures/memory_capabilities.cpp
     - tests/fixtures/braced_arguments.cpp

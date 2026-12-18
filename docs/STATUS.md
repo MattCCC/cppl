@@ -2238,14 +2238,19 @@ including by an earlier parameter. A declaration and definition can stand
 apart (`template_members.cpp`, `abbreviated_templates.cpp`,
 `abbreviated_definitions.cpp` and their refused twins).
 
-Verified function templates are `PROTOTYPE`. An explicit specialization declared
+Contract checking per instantiated function template is `IMPLEMENTED`
+(TEMPLATE-001 to TEMPLATE-004). `e2e_verified_templates`, the positive and
+negative `fold_expressions` and `cross_tu` suites and the generic lambda
+cases in `lambda_initializers.cpp` check independent instantiations. In
+particular, a safe unsigned specialization cannot justify a signed
+addition in another specialization. An explicit specialization declared
 with its own contract crosses translation units through a verification interface
 like any function (TUBOUND-004); `f<4>`'s record never serves `f<5>`, even when
 the two state the same contract. A specialization of a template a unit only
 declares is not instantiated there, so its contract cannot be stated to compare
 with a record, and it is refused rather than guessed.
 
-Lambdas in verified bodies are `PROTOTYPE` (`SPEC.md` B.23 EXPR-029, F.13,
+Lambda support in verified bodies is `PARTIAL` (`SPEC.md` B.23 EXPR-029, F.13,
 COVERAGE-071, COVERAGE-072, CONSTRUCT-078; `TRUST.md` "Lambdas, as
 implemented"). A call of a lambda is a member call whose callee, the lambda's
 body, carries no contract, so the body is verified where each call stands, as
@@ -2270,7 +2275,15 @@ receiver, `[&r = x]` binds the original storage and a captured pack gives
 one capture per element. A loop owes its invariants and measure anew at
 each call. A return inside a loop or switch exits the lambda. A closure
 cannot escape, be named in unsafe code or be called recursively.
-Other refusals include a `mutable` lambda, a capture with unmodeled
+Immediate init-captures are `IMPLEMENTED` for the same value and reference
+initializers supported on a local closure. The expression walk includes
+their reads where the closure is created. Mutable lambdas without captured
+copies are `IMPLEMENTED`, including generic call operators and repeated
+calls through a reference capture. The two `lambda_initializers.cpp`
+fixtures check aliases, a refined destination, a loop and an unordered
+sibling write in C++17, C++20 and C++23.
+
+Other refusals include a `mutable` lambda holding a captured copy, a capture with unmodeled
 effects, a body with `goto`, `throw`, `try`, inline assembly, ghost or
 unsafe code, a C variadic call operator, a call
 in an operand C++ evaluates on some paths only, or whose body calls a function
