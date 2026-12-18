@@ -36,6 +36,7 @@ echo 'ok: context extraction, budget, path rejection and failure status'
     bash scripts/measure-agent-context.sh HEAD | grep -Fx 'Skipping optional graph benchmark'
 )
 echo 'ok: navigation, diagnostics and measurements without RTK or graph'
+bash scripts/test-rocq-context.sh
 
 # Advisory prompts. File names alone cannot determine review sufficiency.
 paths=$(git diff --name-only --no-renames HEAD --)
