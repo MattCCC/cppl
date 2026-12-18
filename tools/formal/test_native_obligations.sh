@@ -22,7 +22,9 @@ fi
 work="$out/mutants"
 model="$work/model"
 mkdir -p "$model"
-cp -a --reflink=auto "$out/model/." "$model"
+# Mutants import compiled modules. The original source, printouts and
+# dependency records can stay in the audit directory.
+cp -a --reflink=auto "$out/model/"*.vo "$model/"
 failed=0
 ran=0
 result() {
@@ -105,7 +107,7 @@ while IFS=$'\t' read -r id module definition anchor replacement; do
     [[ -n $id && $id != \#* ]] || continue
     copy="$work/$id"
     mkdir -p "$copy"
-    cp -a --reflink=auto "$model/." "$copy"
+    cp -a --reflink=auto "$out/model/"*.vo "$copy/"
     awk -f "$root/tools/formal/mutate.awk" -v anchor="$anchor" -v replacement="$replacement" "$audit/$module.v" |
         awk '/^(Theorem|Lemma) / {proof = 1} !proof {print} /Qed\.$/ {proof = 0}' > "$copy/$module.v" ||
         { result "specification-$id" no 'the anchor does not fit'; continue; }
