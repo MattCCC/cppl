@@ -97,6 +97,7 @@ implementation:
     - compiler/automation/src/evidence.cpp
     - compiler/automation/src/composition.cpp
   driver:
+    - compiler/driver/src/evidence_io.cpp
     - compiler/driver/src/pipeline.hpp
     - compiler/driver/src/pipeline.cpp
     - compiler/driver/src/driver.cpp
@@ -144,6 +145,7 @@ tests:
     - tests/unit/trust_closure_test.cpp
     - tests/unit/trust_report_test.cpp
     - tests/unit/verdict_test.cpp
+    - tests/unit/evidence_authority_test.cpp
   end_to_end:
     - tests/e2e/trust_closure.sh
     - tests/e2e/trust_report_json.sh

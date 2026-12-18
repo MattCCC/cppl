@@ -60,7 +60,7 @@ struct Builder {
         obligation.goal = fact(1000 + law);
         obligation.range.begin = cppl::source::SourceLocation{"unit.cpp", law + 1, 1};
         program.obligations.push_back(obligation);
-        results.push_back(o::ObligationResult{obligation, o::Verdict::trusted("unit.cpp"), {}});
+        results.push_back(o::ObligationResult{obligation, o::Verdict::trusted(obligation), {}});
         return o::TrustedPremise{*obligation.law,        obligation.subject, obligation.id,
                                  obligation.range.begin, obligation.goal,    false};
     }
@@ -163,6 +163,20 @@ bool faulted(const o::TrustClosure& closure, const std::string& fragment) {
 }
 
 } // namespace
+
+// SPEC: TRUSTED-004, TRUSTED-005. Recheck the declaration even if a
+// verdict produced for the original law travels with the changed record.
+CPPL_TEST(the_report_refuses_an_assumption_with_proof_dependencies) {
+    Builder unit;
+    unit.trusted(0);
+    CPPL_CHECK(unit.close().faults.empty());
+    auto& changed = unit.program.obligations.front();
+    changed.uses.push_back({"hidden_proof", {}, false});
+    unit.results.front().obligation = changed;
+    const auto invalid = unit.close();
+    CPPL_CHECK(faulted(invalid, "malformed trusted law"));
+    CPPL_CHECK(invalid.assumptions.empty());
+}
 
 // SPEC: TRUSTED-002, PROOFSRC-005
 CPPL_TEST(a_law_proven_relative_to_a_trusted_law_names_it) {

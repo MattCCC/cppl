@@ -213,11 +213,19 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
 #endif
                 continue;
             }
-            results.push_back(obligations::ObligationResult{
-                obligation,
-                obligations::Verdict::trusted(obligation.range.begin.file + ":" +
-                                              std::to_string(obligation.range.begin.line)),
-                "explicit trusted assumption"});
+            auto verdict = obligations::Verdict::trusted(obligation);
+            if (!verdict.is_trusted()) {
+                diagnostics::Diagnostic diagnostic;
+                diagnostic.location = obligation.range.begin;
+                diagnostic.message = "invalid trusted declaration '" + obligation.subject + "': " + verdict.reason();
+                engine.report(std::move(diagnostic));
+                results.push_back({obligation, std::move(verdict), {}});
+#ifdef CPPL_CAPTURE_REPLAY
+                replay_capture.no_candidate(obligation);
+#endif
+                continue;
+            }
+            results.push_back({obligation, std::move(verdict), "explicit trusted assumption"});
 #ifdef CPPL_CAPTURE_REPLAY
             replay_capture.trusted(obligation);
 #endif

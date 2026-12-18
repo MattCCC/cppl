@@ -1742,6 +1742,16 @@ Concurrency creates behaviors not captured by purely sequential reasoning.
 
 `trusted law` is the production trusted proposition-admission surface defined by `SPEC.md`.
 
+The native verdict constructor for a logical assumption takes the
+generated obligation. It requires the explicit trust flag, a Law ID and a
+name and rejects a proof, refusal or proof dependency. The trust closure
+and both evidence inventories check the same condition again to detect
+substitution after the verdict was issued. This check is part of the
+existing obligation and reporting TCB. It relies on the frontend and
+elaborator to preserve the declaration the author actually wrote. The
+kernel receives the assumption only as an explicit premise of a
+relative claim. No new axiom, kernel rule or source syntax is introduced.
+
 **[TCB-TRUST-001]** A trusted Law MUST be explicit in source or in an equivalently explicit imported trusted interface artifact.
 
 **[TCB-TRUST-002]** A trusted Law MUST be reported as `TRUSTED`, never as independently `PROVEN`.

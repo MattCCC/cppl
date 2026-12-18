@@ -75,8 +75,8 @@ class TrustedDeclarations {
         for (const auto& obligation : program.obligations) {
             if (!obligation.trusted)
                 continue;
-            if (obligation.origin != obligations::Origin::LawProposition || !obligation.law ||
-                !laws_.emplace(*obligation.law, &obligation).second)
+            const auto law = obligations::explicit_assumption(obligation);
+            if (!law || !laws_.emplace(*law, &obligation).second)
                 valid_ = false;
         }
     }

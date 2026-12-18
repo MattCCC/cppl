@@ -55,6 +55,22 @@ hypothesis-scope	kernel/src/check.cpp	if (assumed->index.value >= assumptions.si
 substitution-capture	kernel/src/substitution.cpp	return shift(argument, depth, 0);	return argument;	^kernel_
 hypothesis-binder-shift	kernel/src/check.cpp	static_cast<std::uint32_t>(locals.size() - assumption.binders)	0u	^kernel_
 verdict-goal-identity	compiler/obligations/src/status.cpp	!(acceptance.proposition() == relative_to(premises, obligation.goal))	false && (!(acceptance.proposition() == relative_to(premises, obligation.goal)))	^unit_verdict_test$
+verdict-authority-trusted-as-proven	compiler/obligations/src/status.cpp	if (obligation.trusted)	if (false)	^unit_verdict_test$
+verdict-authority-refusal-as-proven	compiler/obligations/src/status.cpp	if (obligation.refusal)	if (false)	^unit_verdict_test$
+verdict-authority-explicit	compiler/obligations/src/status.cpp	!declaration.trusted ||	false ||	^unit_verdict_test$
+verdict-authority-origin	compiler/obligations/src/status.cpp	declaration.origin != Origin::LawProposition ||	false ||	^unit_verdict_test$
+verdict-authority-named	compiler/obligations/src/status.cpp	declaration.subject.empty() ||	false ||	^unit_verdict_test$
+verdict-authority-identified	compiler/obligations/src/status.cpp	return declaration.law;	return declaration.law.value_or(vir::LawId{0});	^unit_verdict_test$
+verdict-authority-proof	compiler/obligations/src/status.cpp	declaration.proof ||	false ||	^unit_verdict_test$
+verdict-authority-owner	compiler/obligations/src/status.cpp	declaration.written_in ||	false ||	^unit_verdict_test$
+verdict-authority-evidence	compiler/obligations/src/status.cpp	declaration.evidence ||	false ||	^unit_verdict_test$
+verdict-authority-refusal	compiler/obligations/src/status.cpp	declaration.refusal ||	false ||	^unit_verdict_test$
+verdict-authority-premises	compiler/obligations/src/status.cpp	!declaration.assumptions.empty() ||	false ||	^unit_verdict_test$
+verdict-authority-uses	compiler/obligations/src/status.cpp	!declaration.uses.empty())	false)	^unit_verdict_test$
+verdict-authority-validated	compiler/obligations/src/status.cpp	if (!explicit_assumption(declaration))	if (false)	^unit_verdict_test$
+verdict-authority-automation	compiler/automation/src/evidence.cpp	if (!verdict.is_trusted()) {	if (false) {	^unit_evidence_authority_test$
+verdict-authority-closure	compiler/obligations/src/trust.cpp	const auto law = explicit_assumption(obligation);	const auto law = obligation.law;	^unit_trust_closure_test$
+verdict-authority-inventory	compiler/driver/src/evidence_io.cpp	const auto law = obligations::explicit_assumption(obligation);	const auto law = obligation.law;	^unit_evidence_authority_test$
 conjunction-side-identity	kernel/src/check.cpp	!(side == proposition)	false && (!(side == proposition))	^kernel_
 conjunction-shape	kernel/src/check.cpp	const auto* conjunction = std::get_if<And>(&taken->conjunction->node);	const auto* conjunction = std::get_if<And>(&taken->conjunction->node); if (conjunction == nullptr) { return {}; }	^kernel_
 disjunction-shape	kernel/src/check.cpp	const auto* disjunction = std::get_if<Or>(&cases->disjunction->node);	const auto* disjunction = std::get_if<Or>(&cases->disjunction->node); if (disjunction == nullptr) { return {}; }	^kernel_

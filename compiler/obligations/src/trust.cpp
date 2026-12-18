@@ -124,13 +124,13 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
         if (!obligation.trusted) {
             continue;
         }
-        if (!obligation.law || obligation.origin != Origin::LawProposition ||
-            !declared.emplace(*obligation.law, &obligation).second) {
+        const auto law = explicit_assumption(obligation);
+        if (!law || !declared.emplace(*law, &obligation).second) {
             closure.faults.emplace_back("ambiguous or malformed trusted law declaration");
             continue;
         }
-        closure.assumptions.push_back(TrustedPremise{*obligation.law, obligation.subject, obligation.id,
-                                                     obligation.range.begin, obligation.goal});
+        closure.assumptions.push_back(
+            TrustedPremise{*law, obligation.subject, obligation.id, obligation.range.begin, obligation.goal});
     }
     std::ranges::sort(closure.assumptions, {}, &TrustedPremise::law);
 

@@ -1,6 +1,8 @@
 // Exercise the real driver publication boundary, not a second implementation.
 #include "../../compiler/driver/src/evidence_io.hpp"
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/automation/evidence.hpp"
+#include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -42,7 +44,7 @@ struct Fixture {
         law.range.begin = {"test.cpp", 1, 1};
         law.goal = k::Proposition::falsity();
         program.obligations.push_back(law);
-        results.push_back({law, o::Verdict::trusted("test.cpp"), "trusted"});
+        results.push_back({law, o::Verdict::trusted(law), "trusted"});
         accepted.emplace_back(std::nullopt);
         return {*law.law, law.subject, law.id, law.range.begin, law.goal, true};
     }
@@ -88,6 +90,29 @@ CPPL_TEST(transferring_proofs_keeps_the_same_claims_and_trust) {
         CPPL_CHECK(cppl::artifact::write_evidence(*copied) == cppl::artifact::write_evidence(*transferred));
         CPPL_CHECK(d::recheck_recorded_evidence(*transferred).has_value());
     }
+}
+
+// SPEC: TRUSTED-004, TRUSTED-005. A valid verdict from before a
+// substitution cannot authorize the altered inventory or evidence.
+CPPL_TEST(a_trusted_declaration_cannot_hide_a_proof_dependency) {
+    Fixture unit;
+    unit.declare();
+    unit.require_both(true);
+    cppl::diagnostics::Engine original;
+    const auto accepted = cppl::automation::verify(unit.program, original);
+    CPPL_CHECK(!original.has_errors());
+    CPPL_CHECK(accepted.size() == 1);
+    CPPL_CHECK(accepted.front().verdict.is_trusted());
+    auto& assumption = unit.program.obligations.front();
+    assumption.uses.push_back({"undeclared", {}, false});
+    unit.results.front().obligation = assumption;
+    unit.require_both(false);
+    cppl::diagnostics::Engine invalid;
+    const auto refused = cppl::automation::verify(unit.program, invalid);
+    CPPL_CHECK(invalid.has_errors());
+    CPPL_CHECK(refused.size() == 1);
+    CPPL_CHECK(refused.front().verdict.status() == o::Status::Unresolved);
+    CPPL_CHECK(refused.front().strategy.empty());
 }
 
 CPPL_TEST(publication_rechecks_the_exact_serialized_proof) {
