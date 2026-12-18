@@ -341,9 +341,10 @@ class Auditor {
             if (const auto* handed = std::get_if<vir::Call>(&actual.node);
                 handed && handed->library && handed->arguments.size() == 1) {
                 const auto& container = handed->arguments.front();
-                if (handed->library->operation == source::LibraryOperation::ViewOf)
-                    certified = true;
-                else if (handed->library->operation == source::LibraryOperation::DataOf) {
+                if (handed->library->operation == source::LibraryOperation::ViewOf) {
+                    passed = std::get_if<vir::ParameterRef>(&container.node);
+                    certified = std::holds_alternative<vir::PlaceRef>(container.node);
+                } else if (handed->library->operation == source::LibraryOperation::DataOf) {
                     passed = std::get_if<vir::ParameterRef>(&container.node);
                     certified = !passed;
                     auto domain = core_type(container.type);

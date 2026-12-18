@@ -82,10 +82,12 @@ implementation:
     - compiler/frontend/src/formal_projection.cpp
   clang:
     - clang/include/cppl/clang/ast.hpp
+    - clang/src/abi_snapshot.hpp
     - clang/src/access.cpp
     - clang/src/aliasing.cpp
     - clang/src/bridge.cpp
     - clang/src/calls.cpp
+    - clang/src/expressions.cpp
     - clang/src/formal.cpp
     - clang/src/formed_places.cpp
     - clang/src/lowering.cpp
@@ -106,6 +108,7 @@ implementation:
     - compiler/obligations/src/library.hpp
     - compiler/obligations/src/library.cpp
     - compiler/obligations/src/contracts_evaluation.cpp
+    - compiler/obligations/src/coverage_partial.hpp
     - compiler/obligations/src/coverage_values.hpp
     - compiler/obligations/src/definedness.cpp
     - compiler/obligations/src/definedness.hpp
@@ -130,10 +133,15 @@ interactions:
   - erasure
 
 tests:
+  unit:
+    - tests/unit/abi_snapshot_test.cpp
   positive:
     - tests/fixtures/containers.cpp
+    - tests/fixtures/container_crossings.cpp
     - tests/fixtures/container_array_empty.cpp
     - tests/fixtures/container_array_member.cpp
+    - tests/fixtures/container_results.cpp
+    - tests/fixtures/container_views.cpp
     - tests/fixtures/equivalence/containers.cpp
     - tests/fixtures/equivalence/containers.reference.cpp
     - tests/fixtures/cross_tu/sequences.hpp
@@ -148,6 +156,8 @@ tests:
     - tests/fixtures/negative/container_array_out_of_bounds.cpp
     - tests/fixtures/negative/container_array_empty.cpp
     - tests/fixtures/negative/container_array_member.cpp
+    - tests/fixtures/negative/container_results.cpp
+    - tests/fixtures/negative/container_views.cpp
     - tests/fixtures/negative/container_array_reference_parameter.cpp
     - tests/fixtures/negative/container_by_value_call.cpp
     - tests/fixtures/negative/container_custom_allocator.cpp

@@ -106,3 +106,38 @@ CPPL_TEST(an_opaque_handle_does_not_need_a_definition) {
             corresponding(target, "struct Handle;", "struct Handle;", "unsigned inspect(Handle*) { return 1; }"));
     }
 }
+
+// SPEC: TUBOUND-004, STDMODEL-018, ABI-001
+// A caller that constructs a sequence can force the exception specification
+// of a storage constructor that the other unit never instantiates.
+CPPL_TEST(sequence_interface_binds_the_storage_constructor_pattern) {
+    const auto observe = [](std::string_view condition, std::string_view field, std::string_view use) {
+        cppl::clangbridge::ParseRequest request;
+        request.path = "abi.cpp";
+        request.arguments = {"-x", "c++", "-std=c++20", "-nostdinc++"};
+        request.content = R"cpp(# 1 "vector" 1 3
+namespace std {
+template<class T> struct Base {
+    struct Storage {
+        Storage() noexcept()cpp" +
+                          std::string(condition) + ") {}\n" + std::string(field) + R"cpp( data;
+    } storage;
+};
+template<class T> struct vector : Base<T> {};
+}
+# 1 "abi.cpp" 2
+void inspect(std::vector<int>& v) { v.storage.data = 1; }
+)cpp" + std::string(use);
+        request.selection.offsets = {request.content->find("inspect(")};
+        const auto parsed = cppl::clangbridge::parse(request);
+        CPPL_CHECK(parsed.has_value());
+        CPPL_CHECK(!parsed->has_errors);
+        const auto* function = parsed->find_by_name("inspect");
+        CPPL_CHECK(function && function->interface_type.has_value());
+        return *function->interface_type;
+    };
+    const auto declaration = observe("sizeof(T) > 1", "int", "");
+    CPPL_CHECK(declaration == observe("sizeof(T) > 1", "int", "std::vector<int> v;"));
+    CPPL_CHECK(declaration != observe("sizeof(T) == 1", "int", ""));
+    CPPL_CHECK(declaration != observe("sizeof(T) > 1", "unsigned", ""));
+}

@@ -1,4 +1,5 @@
 #include "access.hpp"
+#include "call_objects.hpp"
 #include "continuation.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
@@ -129,6 +130,12 @@ std::optional<Expr> BodyLowering::lower_sequence_statement(const SequenceCall& c
             return reject("'" + name + "' is assigned by moving from '" + state[*source].spelling +
                           "', which is caller storage; only a container this body owns is moved from");
         }
+        // SPEC: STDMODEL-021. Different names can still designate the same
+        // caller storage. Assignment requires distinct owners.
+        if (may_alias(state[*root], state[*source])) {
+            return reject("assigning '" + state[*source].spelling + "' to '" + name +
+                          "' may assign a sequence to itself (SPEC.md STDMODEL-021)");
+        }
     }
 
     std::optional<Expr> pushed;
@@ -229,8 +236,8 @@ Expr BodyLowering::read_root(const Locals& state, std::size_t root, CXCursor at)
 }
 
 // A vector, a string or a span local (RFC 0020 §3, §6): the root of a
-// modeled sequence, established by one of the modeled constructors as a
-// trusted library summary whose one fact is the length.
+// modeled sequence, established by a constructor summary or the result
+// of a verified call.
 //
 // A value the construction puts into an element is a refinement crossing
 // into the element type, owed where it enters (SPEC.md 17.2): a listed
@@ -251,10 +258,20 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
     if (clang_Cursor_isNull(written_initializer) != 0) {
         return reject("local '" + name + "' is declared without an initializer, so it holds no modeled value");
     }
-    const std::optional<SequenceCall> constructed = sequence_call(strip_parens(written_initializer));
-    if (!constructed || !constructed->constructor) {
+    const CXCursor initializer = strip_parens(written_initializer);
+    const std::optional<SequenceCall> constructed = sequence_call(initializer);
+    if (constructed && !constructed->constructor) {
+        return reject("'" + library_name(constructed->family, constructed->name) +
+                      "' is not a modeled sequence initializer (SPEC.md STDMODEL-019)");
+    }
+    if (!constructed &&
+        (family == K::Span || clang_getCursorKind(initializer) != CXCursor_CallExpr || !is_prvalue(initializer))) {
         return reject("local '" + name + "' of type '" + type.spelling +
                       "' is not initialized by a modeled constructor (SPEC.md STDMODEL-013)");
+    }
+    if (!constructed && declared_in_std(clang_getCursorReferenced(initializer))) {
+        return reject("'std::" + bridge::take(clang_getCursorSpelling(clang_getCursorReferenced(initializer))) +
+                      "' is not a modeled sequence initializer (SPEC.md STDMODEL-019)");
     }
     const Type& length = type.projections.front();
     const auto count_literal = [&](std::int64_t value) {
@@ -264,7 +281,7 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
         literal.node = IntLiteral{value};
         return literal;
     };
-    const std::vector<CXCursor> formals = parameters_of(constructed->method);
+    const auto formals = constructed ? parameters_of(constructed->method) : std::vector<CXCursor>{};
     const auto formal = [&](std::size_t position) {
         return position < formals.size() ? clang_getCanonicalType(clang_getCursorType(formals[position]))
                                          : CXType{CXType_Invalid, {nullptr, nullptr}};
@@ -287,13 +304,14 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
     std::vector<std::pair<Expr, Type>> charged;
     std::vector<Expr> listed;
     std::vector<std::size_t> invalidated;
-    const std::size_t count = constructed->arguments.size();
+    const std::size_t count = constructed ? constructed->arguments.size() : 0;
+    std::optional<Expr> returned;
 
     if (family == K::Span) {
         // A span local views a whole vector or string this body tracks, and
         // is usable while that storage's generation stands (STDMODEL-015).
         const std::optional<std::size_t> viewed =
-            count == 1 ? owning_root(constructed->arguments.front(), declaring) : std::nullopt;
+            constructed && count == 1 ? owning_root(constructed->arguments.front(), declaring) : std::nullopt;
         const std::optional<Local::Sequence>* viewed_sequence =
             viewed.has_value() ? &declaring[*viewed].sequence : nullptr;
         if (!viewed || viewed_sequence == nullptr || !viewed_sequence->has_value()) {
@@ -327,7 +345,20 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
         held.element = std::move(*element);
         const Type& element_type = held.element;
         const CXType first = formal(0);
-        if (count == 0) {
+        if (!constructed) {
+            // SPEC: STDMODEL-023, STDMODEL-027. A returned sequence owns
+            // fresh storage. Its postcondition may describe the length,
+            // but establishes no content invariant for a refined local.
+            if (!element_type.refinements.empty())
+                return reject("the result initializing '" + name + "' does not establish the element refinement '" +
+                              element_type.refinements.front().name + "' (SPEC.md STDMODEL-027)");
+            returned = evaluate(initializer, declaring, invalidated);
+            if (!returned)
+                return std::nullopt;
+            const auto* call = std::get_if<Call>(&returned->node);
+            if (!call || call->library || !same_modeled_value(type, returned->type))
+                return reject("local '" + name + "' requires a call returning its own sequence type");
+        } else if (count == 0) {
             arguments.push_back(count_literal(0));
         } else if (count == 1 && is_standard_template(first, "initializer_list")) {
             CXCursor list = constructed->arguments.front();
@@ -364,7 +395,8 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
             }
             arguments.push_back(count_literal(static_cast<std::int64_t>(listed.size())));
         } else if ((count == 1 || count == 2) && convert_type(first).kind == TypeKind::Int &&
-                   (count != 2 || family != K::String)) {
+                   (family != K::String ||
+                    (count == 2 && (formal(1).kind == CXType_Char_S || formal(1).kind == CXType_Char_U)))) {
             // `S v(n)` holds `n` value-initialized elements; `S v(n, x)` holds
             // `n` copies of `x`. Either value enters the element type.
             if (!materialize(constructed->arguments[0], declaring)) {
@@ -451,10 +483,15 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
         charged_versions.push_back(next_version++);
     }
     // The root: the constructed value, stated by the summary.
-    Expr constructed_value =
-        library_call({family, operation}, type, library_name(family, std::string(source::describe(operation))),
-                     std::move(arguments), type, written_initializer);
-    std::get<Call>(constructed_value.node).effects = std::move(effects);
+    Expr constructed_value;
+    if (returned) {
+        constructed_value = std::move(*returned);
+    } else {
+        constructed_value =
+            library_call({family, operation}, type, library_name(family, std::string(source::describe(operation))),
+                         std::move(arguments), type, written_initializer);
+        std::get<Call>(constructed_value.node).effects = std::move(effects);
+    }
     root.version = next_version++;
     const std::size_t root_index = declaring.size();
     declaring.push_back(root);

@@ -69,6 +69,22 @@ case_run refuse container_array_member "return path 'Slots::stale path 1' does n
     "verified function 'singleton' does not satisfy its contract" \
     "array index is not shown to be within the extent"
 case_run refuse container_array_out_of_bounds "law 'array_unguarded element index' is not proven"
+# SPEC: STDMODEL-013, STDMODEL-016, STDMODEL-023, STDMODEL-025, STDMODEL-027
+case_run refuse container_results \
+    "a type written as 'decltype(make_positive())', which may name a refinement" \
+    "the result initializing 'data' does not establish the element refinement 'Positive'" \
+    "call-site precondition for 'bad_call -> get_data' is not proven" \
+    "law 'past_result element index' is not proven" \
+    "return path 'wrong_fill path 1' does not satisfy its contract" \
+    "division by zero: the divisor" \
+    "assigning 'from' to 'to' may assign a sequence to itself" \
+    "assigning 'other' to 'dest' may assign a sequence to itself"
+case_run refuse container_views \
+    "calling 'inspect' requires 'readable(in)', which is not established" \
+    "calling 'inspect' requires 'readable(b)', which is not established" \
+    "'view' views the storage of 'v', which may have been reallocated or ended by 'std::vector::push_back'" \
+    "span data requires a named view with a known capability" \
+    "'saved' views the storage of 'v', which may have been reallocated or ended by passing it by mutable reference to 'clear_and_return'"
 # SPEC: STDMODEL-012
 case_run refuse container_vector_out_of_bounds "law 'vector_unguarded element index' is not proven"
 case_run refuse container_string_out_of_bounds "law 'string_unguarded element index' is not proven"

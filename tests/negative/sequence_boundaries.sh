@@ -1186,7 +1186,7 @@ verified unsigned n_max_size()
 }
 
 CPP
-refused n_substr "local 't' of type 'std::basic_string<char>' is not initialized by a modeled constructor" <<'CPP'
+refused n_substr "'std::basic_string<char>::substr' is not a modeled sequence initializer (SPEC.md STDMODEL-019)" <<'CPP'
 verified unsigned n_substr()
     ensures (result == result)
 {
@@ -1225,7 +1225,7 @@ verified unsigned n_string_insert()
 }
 
 CPP
-refused n_string_plus "local 't' of type 'std::basic_string<char>' is not initialized by a modeled constructor" <<'CPP'
+refused n_string_plus "'std::operator+' is not a modeled sequence initializer (SPEC.md STDMODEL-019)" <<'CPP'
 verified unsigned n_string_plus()
     ensures (result == result)
 {
@@ -1325,7 +1325,7 @@ verified unsigned n_span_assigned()
 }
 
 CPP
-refused n_span_subspan "local 't' of type 'std::span<unsigned int>' is not initialized by a modeled constructor" <<'CPP'
+refused n_span_subspan "'std::span::subspan' is not a modeled sequence initializer (SPEC.md STDMODEL-019)" <<'CPP'
 verified unsigned n_span_subspan()
     ensures (result == result)
 {

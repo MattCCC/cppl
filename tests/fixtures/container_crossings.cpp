@@ -59,7 +59,10 @@ verified unsigned element_and_other_span()
     return touch(v[0], w);
 }
 
-verified std::size_t count(const std::vector<unsigned>& v)
+// SPEC: STDMODEL-012, REFINE-019. Exercise libc++'s size type declaration
+// even on a standard library using a plain integer typedef.
+using Size = decltype(sizeof(int));
+verified Size count(const std::vector<unsigned>& v)
     ensures (result == v.size())
 {
     return v.size();

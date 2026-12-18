@@ -292,6 +292,7 @@ marker-quote-delimiter	compiler/source/src/location.cpp	if (character == '\\' ||
 marker-path-digit	compiler/source/src/location.cpp	{6, 3, 0}	{3, 0}	^unit_lexer_test$
 marker-no-trigraph	compiler/source/src/location.cpp	byte >= 127 || character == '?'	byte >= 127	^unit_lexer_test$
 marker-location	compiler/source/src/location.cpp	std::to_string(line) +	std::to_string(line + 1) +	^e2e_erasure_source_mapping$
+abi-storage-exception-pattern	clang/src/abi_snapshot.hpp	field(signature);	field("constructor");	^unit_abi_snapshot_test$
 abi-referent-layout	clang/src/abi_snapshot.hpp	return field("complete-referent") && type(target, depth + 1);	return field("complete-referent");	^unit_abi_snapshot_test$
 abi-referent-enum	clang/src/abi_snapshot.hpp	target.kind == CXType_Record || target.kind == CXType_Enum	target.kind == CXType_Record	^unit_abi_snapshot_test$
 abi-referent-links	clang/src/abi_snapshot.hpp	(depth == 0 || direct_argument) && canonical.kind != CXType_MemberPointer	(static_cast<void>(direct_argument), true) && canonical.kind != CXType_MemberPointer	^unit_abi_snapshot_test$
@@ -490,6 +491,12 @@ xtu-unsafe-imported	compiler/obligations/src/contracts.cpp	recorded->entry.unsaf
 library-model-closure-through-calls	compiler/obligations/src/trust.cpp	changed = models[index].emplace(model, LibraryDependency{model, false}).second || changed;	changed = (models[index].contains(model) && false) || changed;	^e2e_containers$
 container-stale-view	clang/src/storage_reads.cpp	root.version == entry.borrows->version	true	^negative_containers$|^negative_integration_ledger$|^negative_cross_feature$|^negative_sequence_attacks$
 container-element-generation	clang/src/storage_reads.cpp	root.version == generation.version	true	^negative_containers$|^negative_sequence_attacks$
+container-result-refinement	clang/src/sequence_statements.cpp	if (!element_type.refinements.empty())	if (false)	^negative_containers$
+container-size-decltype	clang/src/refinements.cpp	clang_getCursorKind(children.front()) == CXCursor_UnaryExpr	true	^negative_containers$
+container-assignment-alias	clang/src/sequence_statements.cpp	if (may_alias(state[*root], state[*source])) {	if (false) {	^negative_containers$
+container-string-fill-evaluated	clang/src/sequence_statements.cpp	if (count == 2) {	if (count == 2 && family != K::String) {	^negative_containers$
+container-view-grant	compiler/obligations/src/contracts_evaluation.cpp	certified = std::holds_alternative<vir::PlaceRef>(container.node);	certified = true;	^negative_containers$
+container-temporary-data	clang/src/expressions.cpp	if (data->family == source::RepresentationKind::Span &&	if (false && data->family == source::RepresentationKind::Span &&	^negative_containers$
 sequence-mutator-new-generation	clang/src/sequence_statements.cpp	effects.push_back(new_generation(state[*root], where));	(void)where;	^negative_containers$|^negative_sequence_attacks$
 call-two-writable-views	clang/src/calls.cpp	for (const std::size_t other : written_roots) {	for (const std::size_t other : std::vector<std::size_t>{}) {	^negative_sequence_boundaries$
 call-span-parameter-written-twice	clang/src/calls.cpp	if (writes && std::ranges::any_of(written_span_parameters, [&](CXCursor written_parameter) {	if (false && writes && std::ranges::any_of(written_span_parameters, [&](CXCursor written_parameter) {	^negative_sequence_boundaries$

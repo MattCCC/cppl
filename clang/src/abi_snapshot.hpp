@@ -1,10 +1,13 @@
 #pragma once
 
 #include "cppl/source/digest.hpp"
+#include "cppl/source/representation.hpp"
 #include "defaulted_members.hpp"
 #include "places.hpp"
+#include "types.hpp"
 
 #include <algorithm>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/CXString.h>
 #include <clang-c/Index.h>
 #include <cstddef>
@@ -27,6 +30,7 @@ class AbiSnapshot {
     // Declaration attributes, names of parameters and body text can differ
     // across translation units. The native type and its layout must agree.
     [[nodiscard]] std::optional<source::Digest> interface_type(CXCursor cursor) {
+        crossing_ = true;
         const auto callable = clang_getCanonicalType(clang_getCursorType(cursor));
         if (callable.kind != CXType_FunctionProto || !type(callable, 0))
             return std::nullopt;
@@ -130,6 +134,7 @@ class AbiSnapshot {
     static constexpr std::size_t kMaxBytes = std::size_t{2} * 1024 * 1024;
     std::vector<std::string> fields_;
     std::size_t bytes_ = 0;
+    bool crossing_ = false;
 
     bool field(std::string value) {
         if (fields_.size() >= kMaxFields || value.size() > kMaxBytes - bytes_)
@@ -226,7 +231,33 @@ class AbiSnapshot {
                                                                       : known;
     }
 
-    bool type(CXType written, unsigned depth, bool direct_argument = false) {
+    // A use in just one unit can instantiate a storage constructor's
+    // dependent noexcept. Bind that constructor to its template declaration
+    // in both units. Only a nullary constructor inside a library sequence
+    // qualifies. The actual boundary prototype and the erasure comparison
+    // always retain their full resolved observations (TUBOUND-004).
+    bool special_type(CXCursor member, bool sequence_storage) {
+        const int exception = clang_getCursorExceptionSpecificationType(member);
+        if (sequence_storage && clang_getCursorKind(member) == CXCursor_Constructor &&
+            clang_Cursor_getNumArguments(member) == 0 && !clang_Cursor_isVariadic(member) &&
+            (exception == CXCursor_ExceptionSpecificationKind_Uninstantiated ||
+             exception == CXCursor_ExceptionSpecificationKind_ComputedNoexcept)) {
+            const auto pattern = clang_getSpecializedCursorTemplate(member);
+            if (clang_getCursorKind(pattern) == CXCursor_Constructor &&
+                clang_Location_isInSystemHeader(clang_getCursorLocation(pattern)) &&
+                clang_getCursorExceptionSpecificationType(pattern) ==
+                    CXCursor_ExceptionSpecificationKind_ComputedNoexcept) {
+                const auto origin = identity_of(pattern);
+                const auto signature = bridge::take(clang_getTypeSpelling(clang_getCursorType(pattern)));
+                return !origin.empty() && !signature.empty() && field("storage-constructor") && field(origin) &&
+                       field(signature);
+            }
+        }
+        return field(bridge::take(clang_getTypeSpelling(clang_getCanonicalType(clang_getCursorType(member))))) &&
+               field(std::to_string(exception));
+    }
+
+    bool type(CXType written, unsigned depth, bool direct_argument = false, bool storage = false) {
         if (depth > 32 || written.kind == CXType_Invalid)
             return false;
         const auto canonical = clang_getCanonicalType(written);
@@ -347,13 +378,17 @@ class AbiSnapshot {
             !field(std::to_string(clang_CXXRecord_isAbstract(definition))) ||
             !field(std::to_string(clang_isPODType(canonical))) || !attributes(definition))
             return false;
+        const bool sequence_storage = crossing_ &&
+                                      clang_Location_isInSystemHeader(clang_getCursorLocation(definition)) &&
+                                      (storage || source::is_sequence(library_kind(declaration)));
         struct Visit {
             AbiSnapshot* self = nullptr;
             unsigned depth = 0;
+            bool storage = false;
             bool ok = true;
             std::size_t count = 0;
         };
-        Visit members{this, depth};
+        Visit members{this, depth, sequence_storage};
         // Include direct fields in layout order; unlike record_fields(), this
         // includes unmodeled, mutable and bit-field members. Never substitute
         // the proof-model's leaf numbering for target offsets.
@@ -371,7 +406,8 @@ class AbiSnapshot {
                        v.self->field(std::to_string(offset)) &&
                        v.self->field(std::to_string(clang_Cursor_isBitField(member))) &&
                        v.self->field(std::to_string(clang_getFieldDeclBitWidth(member))) &&
-                       v.self->attributes(member) && v.self->type(clang_getCursorType(member), v.depth + 1);
+                       v.self->attributes(member) &&
+                       v.self->type(clang_getCursorType(member), v.depth + 1, false, v.storage);
                 return v.ok ? CXVisit_Continue : CXVisit_Break;
             },
             &members);
@@ -381,10 +417,11 @@ class AbiSnapshot {
             AbiSnapshot* self = nullptr;
             CXCursor parent = clang_getNullCursor();
             unsigned depth = 0;
+            bool storage = false;
             bool ok = true;
             std::size_t count = 0;
         };
-        BaseVisit bases{this, definition, depth};
+        BaseVisit bases{this, definition, depth, sequence_storage};
         clang_visitCXXBaseClasses(
             canonical,
             [](CXCursor base, CXClientData data) {
@@ -395,7 +432,8 @@ class AbiSnapshot {
                 v.ok = offset >= 0 && v.self->field("base") &&
                        v.self->field(std::to_string(clang_isVirtualBase(base))) &&
                        v.self->field(std::to_string(static_cast<unsigned>(clang_getCXXAccessSpecifier(base)))) &&
-                       v.self->field(std::to_string(offset)) && v.self->type(clang_getCursorType(base), v.depth + 1);
+                       v.self->field(std::to_string(offset)) &&
+                       v.self->type(clang_getCursorType(base), v.depth + 1, false, v.storage);
                 return v.ok ? CXVisit_Continue : CXVisit_Break;
             },
             &bases);
@@ -413,8 +451,7 @@ class AbiSnapshot {
                 (kind != CXCursor_CXXMethod || spelling != "operator="))
                 continue;
             if (++specials > 256 || !field("special-member") || !field(std::to_string(static_cast<unsigned>(kind))) ||
-                !field(identity_of(clang_getCanonicalCursor(member))) ||
-                !field(bridge::take(clang_getTypeSpelling(clang_getCanonicalType(clang_getCursorType(member))))) ||
+                !field(identity_of(clang_getCanonicalCursor(member))) || !special_type(member, sequence_storage) ||
                 !field(std::to_string(clang_CXXMethod_isDefaulted(member))) ||
                 !field(std::to_string(clang_CXXMethod_isDeleted(member))) ||
                 !field(std::to_string(first_defaulted(member))) ||
@@ -422,7 +459,6 @@ class AbiSnapshot {
                 !field(std::to_string(static_cast<unsigned>(clang_getCXXAccessSpecifier(member)))) ||
                 !field(std::to_string(static_cast<unsigned>(clang_getCursorAvailability(member)))) ||
                 !field(std::to_string(static_cast<unsigned>(clang_getCursorLinkage(member)))) ||
-                !field(std::to_string(clang_getCursorExceptionSpecificationType(member))) ||
                 !field(std::to_string(
                     static_cast<unsigned>(clang_getFunctionTypeCallingConv(clang_getCursorType(member))))) ||
                 !attributes(member))

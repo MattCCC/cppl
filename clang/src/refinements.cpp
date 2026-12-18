@@ -436,6 +436,19 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
                             "dependent refinement alias substitution is not resolved by the Clang bridge");
             return found;
         }
+        // A direct decltype of a built-in size or alignment query has
+        // the compiler's unsigned size type, independent of the operand.
+        // libc++ declares size_t this way. Do not follow a call, cast or
+        // name returning the same native type through a refinement.
+        if (underlying.kind == CXType_Unexposed && take(clang_getTypeSpelling(underlying)).starts_with("decltype(")) {
+            const auto children = children_of(declaration);
+            const auto canonical = clang_getCanonicalType(underlying);
+            if (children.size() == 1 && clang_getCursorKind(children.front()) == CXCursor_UnaryExpr &&
+                (canonical.kind == CXType_UInt || canonical.kind == CXType_ULong ||
+                 canonical.kind == CXType_ULongLong) &&
+                clang_equalTypes(canonical, clang_getCanonicalType(clang_getCursorType(children.front()))))
+                return found;
+        }
         written = underlying;
         // Read a fresh application of the inner alias. For a dependent alias
         // template, substitute only its actual bound parameter declarations;

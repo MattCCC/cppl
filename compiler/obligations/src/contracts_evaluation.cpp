@@ -103,7 +103,10 @@ std::expected<void, Failure> Conditions::owe_capabilities(const vir::Call& call,
             handed != nullptr && handed->library.has_value() && handed->arguments.size() == 1) {
             const vir::Expr& container = handed->arguments.front();
             if (handed->library->operation == source::LibraryOperation::ViewOf) {
-                certified = true;
+                // A qualification conversion preserves a parameter's
+                // original grant. Only a tracked local supplies its own.
+                passed = std::get_if<vir::ParameterRef>(&container.node);
+                certified = std::holds_alternative<vir::PlaceRef>(container.node);
             } else if (handed->library->operation == source::LibraryOperation::DataOf) {
                 // A span parameter's data is under the capability the
                 // caller holds for that span; a tracked container's is the
