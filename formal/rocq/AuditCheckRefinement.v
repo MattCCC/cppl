@@ -1,0 +1,7 @@
+From CppL Require NativeKernelCheckRefinement.
+Print Assumptions NativeKernelCheckRefinement.describe_kind_holds.
+Print Assumptions NativeKernelCheckRefinement.describe_in_context_holds.
+Print Assumptions NativeKernelCheckRefinement.undecoded_from.
+Print Assumptions NativeKernelCheckRefinement.type_of_ok.
+Print Assumptions NativeKernelCheckRefinement.float_undecoded_ok.
+Print Assumptions NativeKernelCheckRefinement.int_undecoded_ok.

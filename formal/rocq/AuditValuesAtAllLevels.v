@@ -1,0 +1,3 @@
+From CppL Require NativeKernelCheckRefinement.
+Print Assumptions NativeKernelCheckRefinement.values_at_all_levels.
+Print Assumptions NativeKernelCheckRefinement.truth_holds.

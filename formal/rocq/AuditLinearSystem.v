@@ -1,0 +1,43 @@
+From CppL Require NativeKernelLinearSystem.
+Print Assumptions NativeKernelLinearSystem.admit_at.
+Print Assumptions NativeKernelLinearSystem.fact_at.
+Print Assumptions NativeKernelLinearSystem.locals_span_at.
+Print Assumptions NativeKernelLinearSystem.match_not_lit.
+Print Assumptions NativeKernelLinearSystem.supported_int_sign.
+
+From CppL Require NativeKernelLinearSystemMain.
+Print Assumptions NativeKernelLinearSystemMain.arithmetic_system_holds.
+Print Assumptions NativeKernelLinearSystemMain.builder_at_new.
+Print Assumptions NativeKernelLinearSystemMain.builder_of_empty.
+Print Assumptions NativeKernelLinearSystemMain.eventually_facts_step.
+Print Assumptions NativeKernelLinearSystemMain.eventually_system.
+Print Assumptions NativeKernelLinearSystemMain.every_firstn_S.
+Print Assumptions NativeKernelLinearSystemMain.facts_snoc.
+Print Assumptions NativeKernelLinearSystemMain.fetch_window.
+Print Assumptions NativeKernelLinearSystemMain.initialize_object.
+Print Assumptions NativeKernelLinearSystemMain.lookup_of_fetch.
+Print Assumptions NativeKernelLinearSystemMain.path_get_app.
+Print Assumptions NativeKernelLinearSystemMain.pure_cell_at.
+Print Assumptions NativeKernelLinearSystemMain.pure_declare_ref.
+Print Assumptions NativeKernelLinearSystemMain.pure_declare_span.
+Print Assumptions NativeKernelLinearSystemMain.pure_into_span.
+Print Assumptions NativeKernelLinearSystemMain.pure_params.
+Print Assumptions NativeKernelLinearSystemMain.shown_shows.
+Print Assumptions NativeKernelLinearSystemMain.shows_extends.
+Print Assumptions NativeKernelLinearSystemMain.take_fits.
+Print Assumptions NativeKernelLinearSystemMain.take_object.
+Print Assumptions NativeKernelLinearSystemMain.wp_initialize_known.
+Print Assumptions NativeKernelLinearSystemMain.wp_initialize_vector.
+Print Assumptions NativeKernelLinearSystemMain.wp_into_span.
+Print Assumptions NativeKernelLinearSystemMain.wp_part_known.
+Print Assumptions NativeKernelLinearSystemMain.wp_span_each.
+
+From CppL Require NativeKernelLinearSystemRefuted.
+Print Assumptions NativeKernelLinearSystemRefuted.fact_refines_holds.
+Print Assumptions NativeKernelLinearSystemRefuted.refuted_at.
+Print Assumptions NativeKernelLinearSystemRefuted.refuted_refines_holds.
+
+From CppL Require NativeKernelLinearTranslation.
+Print Assumptions NativeKernelLinearTranslation.coeff_perm.
+Print Assumptions NativeKernelLinearTranslation.normal_at.
+Print Assumptions NativeKernelLinearTranslation.same_equiv.

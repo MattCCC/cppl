@@ -1,0 +1,46 @@
+From CppL Require NativeKernelFloatBasicRows.
+Print Assumptions NativeKernelFloatBasicRows.float_row_arithmetic.
+
+From CppL Require NativeKernelFloatMonotoneRows.
+Print Assumptions NativeKernelFloatMonotoneRows.float_row_monotone.
+
+From CppL Require NativeKernelFloatFactCases.
+Print Assumptions NativeKernelFloatFactCases.float_row_predicates.
+Print Assumptions NativeKernelFloatFactCases.float_row_at_low.
+
+From CppL Require NativeKernelFloatFactRows.
+Print Assumptions NativeKernelFloatFactRows.float_row_relations.
+Print Assumptions NativeKernelFloatFactRows.float_row_at_high.
+Print Assumptions NativeKernelFloatFactRows.float_row_at_spec.
+
+From CppL Require NativeKernelFloatFactTerms.
+Print Assumptions NativeKernelFloatFactTerms.float_var_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_f1_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_f2_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_is1_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_is0_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_implies_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_all1_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_all2_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_all3_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_fin_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_fle_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_flt_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_zero_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_negative_zero_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_one_spec.
+Print Assumptions NativeKernelFloatFactTerms.float_precision_spec.
+Print Assumptions NativeKernelFloatFactTerms.implies_moved.
+Print Assumptions NativeKernelFloatFactTerms.all3_moved.
+Print Assumptions NativeKernelFloatFactTerms.implies_both.
+Print Assumptions NativeKernelFloatFactTerms.negation_keeps_spec.
+Print Assumptions NativeKernelFloatFactTerms.nan_operand_spec.
+Print Assumptions NativeKernelFloatFactTerms.finite_not_nan_spec.
+
+From CppL Require NativeKernelFloatMonotonicity.
+Print Assumptions NativeKernelFloatMonotonicity.float_mono0_spec.
+Print Assumptions NativeKernelFloatMonotonicity.float_mono1_spec.
+Print Assumptions NativeKernelFloatMonotonicity.float_mono2_spec.
+
+From CppL Require NativeKernelFloatOrderRows.
+Print Assumptions NativeKernelFloatOrderRows.float_row_at_comparisons.

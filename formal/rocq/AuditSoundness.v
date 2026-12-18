@@ -1,0 +1,17 @@
+From CppL Require NativeKernelSoundness.
+Print Assumptions NativeKernelSoundness.argument_kept.
+Print Assumptions NativeKernelSoundness.verdict_accepted.
+Print Assumptions NativeKernelSoundness.lies_representable.
+Print Assumptions NativeKernelSoundness.serve_failure.
+Print Assumptions NativeKernelSoundness.failure_caused.
+Print Assumptions NativeKernelSoundness.run_ends.
+Print Assumptions NativeKernelSoundness.kernel_refines.
+Print Assumptions NativeKernelSoundness.kernel_terminates.
+Print Assumptions NativeKernelSoundness.kernel_sound.
+Print Assumptions NativeKernelSoundness.enc_prop_false.
+Print Assumptions NativeKernelSoundness.native_false.
+Print Assumptions NativeKernelSoundness.kernel_consistent.
+Print Assumptions NativeKernelSoundness.completed_run.
+Print Assumptions NativeKernelSoundness.argument_retained.
+Print Assumptions NativeKernelSoundness.retained_all.
+Print Assumptions NativeKernelSoundness.storage_kept.

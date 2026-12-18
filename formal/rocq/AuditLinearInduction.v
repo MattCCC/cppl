@@ -1,0 +1,8 @@
+From CppL Require NativeKernelLinearLevels.
+Print Assumptions NativeKernelLinearLevels.literal_integer_refines_holds.
+Print Assumptions NativeKernelLinearLevels.value_of_refines_holds.
+Print Assumptions NativeKernelLinearLevels.every_level.
+Print Assumptions NativeKernelLinearLevels.value_at.
+Print Assumptions NativeKernelLinearLevels.variable_at.
+Print Assumptions NativeKernelLinearLevels.conversion_at.
+Print Assumptions NativeKernelLinearLevels.division_at.

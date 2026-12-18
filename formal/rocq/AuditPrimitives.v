@@ -1,0 +1,57 @@
+From CppL Require NativeKernelPrimitive.
+Print Assumptions NativeKernelPrimitive.normalize_primitive_refines_proof.
+
+From CppL Require NativeKernelPrimitiveCases.
+Print Assumptions NativeKernelPrimitiveCases.typed_args.
+Print Assumptions NativeKernelPrimitiveCases.classified_small.
+Print Assumptions NativeKernelPrimitiveCases.primitive_arity_small.
+Print Assumptions NativeKernelPrimitiveCases.encode_int_eq.
+Print Assumptions NativeKernelPrimitiveCases.prim_typed.
+Print Assumptions NativeKernelPrimitiveCases.convert_typed.
+Print Assumptions NativeKernelPrimitiveCases.int_type_compares.
+Print Assumptions NativeKernelPrimitiveCases.bool_type_compares.
+Print Assumptions NativeKernelPrimitiveCases.describe_int_type_spec.
+Print Assumptions NativeKernelPrimitiveCases.describe_bool_type_spec.
+Print Assumptions NativeKernelPrimitiveCases.arithmetic_excludes_predicates.
+Print Assumptions NativeKernelPrimitiveCases.comparison_excludes_tests.
+Print Assumptions NativeKernelPrimitiveCases.type_of_classified.
+
+From CppL Require NativeKernelPrimitiveResults.
+Print Assumptions NativeKernelPrimitiveResults.negm_nonzero.
+Print Assumptions NativeKernelPrimitiveResults.pneg_fits.
+Print Assumptions NativeKernelPrimitiveResults.unary_fits.
+Print Assumptions NativeKernelPrimitiveResults.binary_fits.
+Print Assumptions NativeKernelPrimitiveResults.width_bound.
+Print Assumptions NativeKernelPrimitiveResults.width_fits.
+Print Assumptions NativeKernelPrimitiveResults.litw_fits.
+Print Assumptions NativeKernelPrimitiveResults.scaled_fits.
+Print Assumptions NativeKernelPrimitiveResults.render_fold.
+Print Assumptions NativeKernelPrimitiveResults.render_fits.
+Print Assumptions NativeKernelPrimitiveResults.flag_fits.
+Print Assumptions NativeKernelPrimitiveResults.negate_fits.
+Print Assumptions NativeKernelPrimitiveResults.convert_fits.
+Print Assumptions NativeKernelPrimitiveResults.representability_fits.
+Print Assumptions NativeKernelPrimitiveResults.less_fits.
+
+From CppL Require NativeKernelPrimitiveStart.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_fields.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_object.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_vector.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_alt.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_box.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_list.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_type.
+Print Assumptions NativeKernelPrimitiveStart.no_limits_term.
+Print Assumptions NativeKernelPrimitiveStart.separate_limits.
+Print Assumptions NativeKernelPrimitiveStart.op_arity.
+Print Assumptions NativeKernelPrimitiveStart.wrong_arity.
+Print Assumptions NativeKernelPrimitiveStart.unsupported.
+
+From CppL Require NativeKernelPrimitiveTypes.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_individual.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_prim.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_impl_below.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_impl_spec.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_impl_rule.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_spec.
+Print Assumptions NativeKernelPrimitiveTypes.type_of_refined.

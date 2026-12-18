@@ -1,0 +1,3 @@
+From CppL Require NativeKernelFloatTerms.
+Print Assumptions NativeKernelFloatTerms.normalize_float_primitive_spec.
+Print Assumptions NativeKernelFloatTerms.normalize_float_primitive_refines_proof.
