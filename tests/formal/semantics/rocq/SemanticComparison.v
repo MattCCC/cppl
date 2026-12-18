@@ -9,7 +9,7 @@
 
    Nothing here knows a program: `run` is the interpreter of one. *)
 From Stdlib Require Import List ZArith Bool.
-From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeCxxMachine.
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine.
 Import ListNotations.
 
 Inductive claim : Type :=
@@ -20,16 +20,47 @@ Inductive claim : Type :=
 
 Record row : Type := Row { first : Z; second : Z; third : Z; permitted : list claim; compiled : list claim }.
 
-(* A runner is told which allocations are refused, by position and size. *)
+(* A runner is told which allocations are refused, by operation and request number. *)
 Definition runner : Type := (nat -> nat -> bool) -> list rv -> exec rv.
 
+(* The reference can deny each allocation in turn. Keep the limits and
+   layout fixed while selecting the operation and its request number. *)
+Definition probe_platform (refuse : nat -> nat -> bool) : platform :=
+  let p := plain_platform in
+  {| object_size := object_size p;
+     object_alignment := object_alignment p;
+     row_size := row_size p;
+     row_alignment := row_alignment p;
+     shared_size := shared_size p;
+     shared_alignment := shared_alignment p;
+     max_size := max_size p;
+     text_limit := text_limit p;
+     inline_text := inline_text p;
+     spare := spare p;
+     grown := grown p;
+     buffer := buffer p;
+     refuses := fun op i _ => refuse op i;
+     turn := turn p;
+     object_positive := object_positive p;
+     object_aligned := object_aligned p;
+     object_multiple := object_multiple p;
+     row_positive := row_positive p;
+     row_aligned := row_aligned p;
+     row_holds := row_holds p;
+     shared_positive := shared_positive p;
+     shared_aligned := shared_aligned p;
+     object_bounded := object_bounded p;
+     max_size_bytes := max_size_bytes p;
+     max_size_distance := max_size_distance p;
+     max_size_largest := max_size_largest p;
+     text_limit_bytes := text_limit_bytes p;
+     inline_text_fits := inline_text_fits p;
+     spare_natural := spare_natural p |}.
+
+Definition exception_eq_dec (a b : exception_kind) : {a = b} + {a <> b}.
+Proof. repeat decide equality. Defined.
 Definition exception_eqb (a b : exception_kind) : bool :=
-  match a, b with
-  | AllocationFailure, AllocationFailure | CopyFailure, CopyFailure
-  | SubstitutionFailure, SubstitutionFailure | BadVariantAccess, BadVariantAccess
-  | OtherException, OtherException | InvalidBoxFailure, InvalidBoxFailure => true
-  | _, _ => false
-  end.
+  if exception_eq_dec a b then true else false.
 Definition claim_eqb (a b : claim) : bool :=
   match a, b with
   | CValue x, CValue y => Z.eqb x y
@@ -41,7 +72,7 @@ Lemma claim_eqb_sound : forall a b, claim_eqb a b = true -> a = b.
 Proof.
   destruct a, b; simpl; intro H; try discriminate; try reflexivity.
   - apply Z.eqb_eq in H; now subst.
-  - destruct e, e0; try discriminate; reflexivity.
+  - unfold exception_eqb in H. destruct (exception_eq_dec e e0); congruence.
 Qed.
 Definition among (c : claim) (l : list claim) : bool := existsb (claim_eqb c) l.
 Lemma among_sound : forall c l, among c l = true -> In c l.
@@ -68,6 +99,27 @@ Definition observe (o : option (outcome state rv)) : option (claim * nat) :=
   end.
 Definition nothing_refused : nat -> nat -> bool := fun _ _ => false.
 Definition only_refused (k : nat) : nat -> nat -> bool := fun n _ => Nat.eqb k n.
+(* An acquire updates its operation counter once and publishes no
+   intermediate state. If denying any request of that operation raises
+   bad_alloc, the sweep gets exactly that result at its first request.
+   An invalid length or a request that needs no storage is not a denial. *)
+Lemma denial_at_first_request : forall refuse k ds,
+  serve (probe_platform refuse) k 0 ds = Some AllocationFailure ->
+  serve (probe_platform (only_refused k)) k 0 ds = Some AllocationFailure.
+Proof.
+  intros refuse k ds. induction ds as [|d ds IH]; [discriminate|].
+  cbn [serve].
+  replace (demand_of (probe_platform (only_refused k)) k d)
+    with (demand_of (probe_platform refuse) k d) by reflexivity.
+  destruct (demand_of (probe_platform refuse) k d) as [z l| |r].
+  - destruct d; discriminate.
+  - exact IH.
+  - destruct (difference_max <? bytes r)%Z; [discriminate|].
+    assert (D : refuses (probe_platform (only_refused k)) k 0 r = true)
+      by exact (Nat.eqb_refl k).
+    now rewrite D.
+Qed.
+
 Definition probe_depth : nat := Z.to_nat 10000.
 Definition start : state := State [] 0.
 Definition plain (run : runner) (r : row) : option (claim * nat) := observe (run nothing_refused (arguments r) probe_depth start).
@@ -89,7 +141,7 @@ Definition exact_row (run : runner) (r : row) : bool :=
 Definition refused_row (run : runner) (r : row) : bool :=
   match plain run r with Some (c, _) => refused_claim r c | None => false end.
 
-(* Every allocation refused in turn: each run permitted, and each permitted
+(* Every operation refused in turn: each run permitted, and each permitted
    outcome had by one of them. How many there are is the library's choice, so
    the two sides are compared through the reference. *)
 Fixpoint sweep (run : runner) (r : row) (count k : nat) : option (list claim) :=
@@ -103,8 +155,8 @@ Fixpoint sweep (run : runner) (r : row) (count k : nat) : option (list claim) :=
   end.
 Definition swept_outcomes (run : runner) (r : row) : option (list claim) :=
   match plain run r with
-  | Some (c, allocations) =>
-      match sweep run r allocations 0 with Some l => Some (c :: l) | None => None end
+  | Some (c, operations) =>
+      match sweep run r operations 0 with Some l => Some (c :: l) | None => None end
   | None => None
   end.
 Definition swept_row (run : runner) (r : row) : bool :=
@@ -159,3 +211,7 @@ Definition disagreements (good : row -> bool) (run : runner) (rows : list row)
   let bad := filter (fun r => negb (good r)) rows in
   (length bad,
    map (fun r => (first r, second r, third r, permitted r, compiled r, option_map fst (plain run r))) (firstn 3 bad)).
+
+Print Assumptions denial_at_first_request.
+Print Assumptions exactly_sound.
+Print Assumptions undefined_is_undefined.

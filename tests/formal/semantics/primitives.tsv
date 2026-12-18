@@ -95,7 +95,7 @@ language	decimal_string	containers	string.conversions	value	exact	-
 language	reversed_string	containers	string.iterators	value	exact	-
 language	box_script	copying	unique.ptr box.hpp	value	conservative	-
 language	box_copies_deeply	copying	box.hpp	value	exact	-
-language	direct_copy	copying	dcl.init.general	value	refused	-
+language	direct_copy	copying	dcl.init.general	value	exact	-
 language	optional_script	lifetime	optional.assign optional.observe	value,undefined	exact	detected
 language	optional_comparison	containers	optional.relops optional.comp.with.t	value	exact	-
 language	expected_access	lifetime	expected.object.obs	value,undefined	exact	detected

@@ -50,8 +50,8 @@ if [[ $mode == host ]]; then exit 0; fi
 source "$root/tools/formal/rocq-env.sh"
 model="$out/model"
 sh "$root/tools/formal/check.sh" "$model" --module NativeKernelEncoding
-cp "$semantics"/rocq/*.v "$root"/tools/formal/audit/{KernelEntry,FactRows}.v "$model"
-modules=(KernelEntry FactRows SemanticComparison SemanticCoverage SemanticVerdicts SemanticFacts SemanticAccounting)
+cp "$semantics"/rocq/*.v "$root"/tools/formal/audit/FactRows.v "$model"
+modules=(FactRows SemanticComparison SemanticCoverage SemanticVerdicts SemanticFacts SemanticAccounting)
 rows=()
 for suite in "${semantic_suites[@]}"; do
     semantic_program "$out" "$root" "$semantics" "$suite" "$model"
@@ -83,7 +83,7 @@ fi
 audited=0
 formal=0
 verdicts=0
-for module in "${rows[@]}" SemanticAccounting SemanticFacts; do
+for module in "${rows[@]}" SemanticAccounting SemanticFacts SemanticComparison; do
     expected=$(grep -c '^Print Assumptions ' "$model/$module.v" || true)
     closed=$(grep -c '^Closed under the global context$' "$model/$module.out" || true)
     [[ $expected == "$closed" ]] || { semantic_error "$module rests on an assumption: $model/$module.out"; exit 1; }

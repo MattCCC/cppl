@@ -31,7 +31,11 @@ same text of a probe, and three answers are compared for every state:
 2. The **trace** records the compiled probe. Every state runs in a worker
    process under the sanitizers. For enumerated states, the run is repeated with
    each of its allocations refused in turn.
-3. The **interpreter** is evaluated in theorems checked by Rocq's kernel.
+3. Rocq evaluates the **interpreter** on the same inputs. Its allocation sweep
+   rejects the first request of each library operation in turn. No intermediate
+   state of an operation escapes. `denial_at_first_request` proves that a
+   refusal later in the same operation yields the same allocation failure.
+   Length errors remain separate.
 
 States are enumerated exhaustively within the bounds given in the reference.
 Outside them they are sampled reproducibly: `CPPL_SEMANTICS_SEED` sets the seed
@@ -50,6 +54,13 @@ standard it tests, its possible outcomes, and the status of the Rocq semantics:
 | `refused` | `Undefined` on every state | exactly that |
 | `defect` | an outcome C++ does not permit | the difference is present |
 | `unmodeled` | not evaluated by the semantics | nothing |
+
+All five probes in `ownership.cpp` run on the host. Their translation unit
+uses in-place construction of an element with a user-defined constructor,
+outside the fragment of `std::vector::emplace_back` the interpreter handles.
+`unsupported_ownership` checks the exact elaboration refusal. The other
+translation units must elaborate and each evaluated probe must resolve to
+its own definition.
 
 `conservative` and `refused` can make a true theorem unprovable, but not a false
 one provable. `defect` can do both. The gate fails when a status does not match
