@@ -102,13 +102,31 @@ for command in check prove explain; do
     grep -Fq '"name": "x"' "$run/rejected.json"
     grep -Fq '"hypotheses":' "$run/rejected.json"
     grep -Fq '"conclusion":' "$run/rejected.json"
+    sed -n '/^  "diagnostics": \[$/,/^  \],$/p' "$run/rejected.json" > "$run/proof.json"
+    grep -Eq '"obligation_digest": "[0-9a-f]{64}"' "$run/proof.json"
+    grep -Fq '"origin": "law proposition"' "$run/proof.json"
+    grep -Fq '"subject": "successor_is_larger"' "$run/proof.json"
+    grep -Fq '"to_prove": "successor(x) > x"' "$run/proof.json"
+    grep -Fq '"x <= 4294967295"' "$run/proof.json"
+    grep -Fq '"counterexample_search": "found"' "$run/proof.json"
+    grep -Fq '"closed_collections": false' "$run/proof.json"
+    grep -Fq '"evaluation": "kernel_normalization"' "$run/proof.json"
 done
+"$CPPL" explain --cppl-json -std=c++20 negative/counterexample_set.cpp \
+    > "$run/closed.json" 2> "$run/closed.err" && fail "closed model changed the verdict"
+[ "$(grep -c '"closed_collections": true' "$run/closed.json")" = 2 ] || fail "lost closed collection restriction"
+"$CPPL" prove --cppl-json -std=c++20 negative/trusted_premise_still_owed.cpp \
+    > "$run/relative.json" 2> "$run/relative.err" && fail "trusted premise bypassed"
+grep -A1 '"offered_trusted_laws": \[' "$run/relative.json" | grep -Fq '"device_bound"'
 "$CPPL" explain --cppl-json -std=c++20 negative/counterexample_none_for_a_true_law.cpp \
     > "$run/unknown.json" 2> "$run/unknown.err" && fail "missing witness changed the verdict"
 grep -Fq '"counterexample": null' "$run/unknown.json"
+grep -Fq '"counterexample_search": "none_found"' "$run/unknown.json"
+grep -Fq '"counterexample_model": null' "$run/unknown.json"
 "$CPPL" prove --cppl-json -std=c++20 counterexamples.cpp > "$run/accepted.json"
 grep -Fq '"status": "PROVEN"' "$run/accepted.json"
 grep -Fq '"selection_found": true' "$run/accepted.json"
+grep -Fq '"counterexample_search": "not_run"' "$run/accepted.json"
 
 # unresolved_id <file>: the identity the diagnostic in <file> gives its one
 # unresolved obligation.

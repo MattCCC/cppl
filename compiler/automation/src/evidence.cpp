@@ -11,7 +11,6 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
-#include "cppl/obligations/readable.hpp"
 #include "cppl/obligations/status.hpp"
 #include "refuter.hpp"
 #include "selections.hpp"
@@ -296,6 +295,7 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
         obligations::Verdict verdict = obligations::Verdict::unresolved(failure);
         std::string strategy;
         std::string counterexample;
+        std::optional<diagnostics::CounterexampleSearch> search;
 
 #ifdef CPPL_CAPTURE_REPLAY
         if (!evidence.has_value())
@@ -393,33 +393,31 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
             for (std::size_t line = headline ? 1 : 0; line < obligation.explanation.size(); ++line) {
                 diagnostic.notes.push_back(diagnostics::Note{obligation.explanation[line], location});
             }
-            auto& detail = diagnostic.proof.emplace();
-            detail.obligation = obligation.id.text();
-            detail.status = obligations::describe(verdict.status());
-            detail.goal = kernel::describe(obligation.goal);
-            detail.reason = verdict.reason();
+            auto& detail = diagnostic.proof.emplace(obligations::rejected_goal(
+                program, obligation.id, obligations::describe(obligation.origin), obligation.subject, obligation.goal,
+                obligation.binder_names, premises, verdict.reason()));
             diagnostic.notes.push_back(diagnostics::Note{"goal: " + detail.goal, location});
-            const auto stated =
-                obligations::readable(program.context, obligation.goal, obligation.binder_names, program.observations);
             // What was supposed last is what bears on the claim; `cppl explain`
             // writes out every premise.
             const std::size_t omitted =
-                stated.assumptions.size() > kMaxAssumptions ? stated.assumptions.size() - kMaxAssumptions : 0;
+                detail.assumptions.size() > kMaxAssumptions ? detail.assumptions.size() - kMaxAssumptions : 0;
             if (omitted != 0) {
                 diagnostic.notes.push_back(diagnostics::Note{
                     "assuming: " + std::to_string(omitted) + " earlier facts, which 'cppl explain' lists", location});
             }
-            for (std::size_t assumption = omitted; assumption < stated.assumptions.size(); ++assumption) {
-                diagnostic.notes.push_back(diagnostics::Note{"assuming: " + stated.assumptions[assumption], location});
+            for (std::size_t assumption = omitted; assumption < detail.assumptions.size(); ++assumption) {
+                diagnostic.notes.push_back(diagnostics::Note{"assuming: " + detail.assumptions[assumption], location});
             }
-            diagnostic.notes.push_back(diagnostics::Note{"to prove: " + stated.claim, location});
+            diagnostic.notes.push_back(diagnostics::Note{"to prove: " + detail.to_prove, location});
             // Values that make the goal false, when a bounded search finds
             // them. A diagnostic only: the verdict above is already decided,
             // and finding none establishes nothing (SPEC.md CEX-001, CEX-002).
+            search.emplace();
             if (const std::optional<Counterexample> refuted = find_counterexample(
                     program.context, obligation.goal, obligation.binder_names, {}, program.observations)) {
                 counterexample = describe(*refuted);
-                auto& values = detail.counterexample.emplace();
+                search->closed_collections = refuted->closed;
+                auto& values = search->assignments.emplace();
                 for (const auto& assignment : refuted->assignments) {
                     values.push_back(
                         {assignment.name, kernel::describe(assignment.type), assignment.displayed_value()});
@@ -431,11 +429,12 @@ std::vector<obligations::ObligationResult> verify(const obligations::Program& pr
             diagnostic.notes.push_back(diagnostics::Note{"obligation " + obligation.id.text() + ", status " +
                                                              obligations::describe(verdict.status()),
                                                          location});
+            detail.search = search;
             engine.report(std::move(diagnostic));
         }
 
         results.push_back(obligations::ObligationResult{obligation, std::move(verdict), std::move(strategy),
-                                                        std::move(counterexample)});
+                                                        std::move(counterexample), std::move(search)});
     }
 
     if (transitions != nullptr) {

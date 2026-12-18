@@ -4835,11 +4835,27 @@ that did not verify.
 
 `cppl explain --cppl-json file.cpp` writes one `cppl-diagnostics-1` document
 to standard output. It includes the diagnostic category, location, notes
-and, for a failed proof, the obligation ID, goal, status and reason. A
-counterexample is an array of assignments in binder order. Values are
-strings to preserve large integers and exact floating encodings. An empty
-array refutes a closed goal. A null value means no witness was found.
-The same proof details accompany editor diagnostics in `data`.
+and, for a rejected goal, the obligation ID, full `obligation_digest`,
+`origin`, `subject`, goal, status and reason. Read `binders`, `assumptions`
+and `to_prove` for the source form, even when the text diagnostic limits
+the number of notes. `offered_trusted_laws` lists the premises of the
+attempted proof. A failed attempt establishes no trusted dependency
+closure. The same proof details accompany editor diagnostics in `data`.
+
+The `counterexample_search` field has three outcomes.
+
+| Value | Meaning |
+| --- | --- |
+| `not_run` | No search ran, for example when a written proof was rejected during lowering. |
+| `none_found` | Bounded search returned no witness. The obligation remains unresolved. |
+| `found` | `counterexample` lists the assignments and `counterexample_model` describes their interpretation. |
+
+Assignments keep their types and string values to preserve large
+integers and exact floating encodings. A false closed goal can have an
+empty assignment array. With `closed_collections: true`, every set and
+map in the model contains only the keys reported for it. Values are
+evaluated by kernel normalization. When the search returns no witness
+or does not run, the array and model are null.
 
 The `claims` array lists every law, proof and contract with its `status`, its
 `identity` as the trust report names it, for a contract whether it states

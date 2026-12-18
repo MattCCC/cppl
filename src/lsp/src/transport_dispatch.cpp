@@ -2,6 +2,7 @@
 // synchronization, and the diagnostics it publishes.
 
 #include "cppl/clang/editor.hpp"
+#include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/json/json.hpp"
 #include "cppl/lsp/protocol.hpp"
 #include "cppl/lsp/semantic_tokens.hpp"
@@ -58,12 +59,39 @@ json::Value diagnostic_to_json(const Diagnostic& diagnostic) {
         const auto& proof = *diagnostic.proof;
         auto data = json::Value::object();
         data.set("obligation", json::Value(proof.obligation));
+        data.set("obligation_digest", json::Value(proof.obligation_digest));
+        data.set("origin", json::Value(proof.origin));
+        data.set("subject", json::Value(proof.subject));
         data.set("status", json::Value(proof.status));
         data.set("goal", json::Value(proof.goal));
         data.set("reason", json::Value(proof.reason));
-        if (proof.counterexample) {
+        data.set("to_prove", json::Value(proof.to_prove));
+        const auto strings = [](const std::vector<std::string>& items) {
+            auto array = json::Value::array();
+            for (const auto& item : items)
+                array.push_back(json::Value(item));
+            return array;
+        };
+        data.set("offered_trusted_laws", strings(proof.offered_trusted_laws));
+        data.set("assumptions", strings(proof.assumptions));
+        auto binders = json::Value::array();
+        for (const diagnostics::GoalBinder& binder : proof.binders) {
+            auto item = json::Value::object();
+            item.set("name", json::Value(binder.name));
+            item.set("type", json::Value(binder.type));
+            binders.push_back(std::move(item));
+        }
+        data.set("binders", std::move(binders));
+        data.set("counterexample_search", json::Value(!proof.search               ? "not_run"
+                                                      : proof.search->assignments ? "found"
+                                                                                  : "none_found"));
+        if (proof.search && proof.search->assignments) {
+            auto model = json::Value::object();
+            model.set("evaluation", json::Value("kernel_normalization"));
+            model.set("closed_collections", json::Value(proof.search->closed_collections));
+            data.set("counterexample_model", std::move(model));
             auto values = json::Value::array();
-            for (const auto& assignment : *proof.counterexample) {
+            for (const auto& assignment : *proof.search->assignments) {
                 auto item = json::Value::object();
                 item.set("name", json::Value(assignment.name));
                 item.set("type", json::Value(assignment.type));
@@ -71,6 +99,9 @@ json::Value diagnostic_to_json(const Diagnostic& diagnostic) {
                 values.push_back(std::move(item));
             }
             data.set("counterexample", std::move(values));
+        } else {
+            data.set("counterexample_model", json::Value{});
+            data.set("counterexample", json::Value{});
         }
         out.set("data", std::move(data));
     }

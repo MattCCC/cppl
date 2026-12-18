@@ -5,6 +5,7 @@
 // and contract syntax, with the names the source gives. Description only: it
 // is never part of an obligation's identity, and nothing reads it back.
 
+#include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
@@ -41,6 +42,7 @@ using Observations = std::map<std::string, std::vector<Observation>>;
 struct ReadableGoal {
     std::vector<std::string> assumptions;
     std::string claim;
+    std::vector<diagnostics::GoalBinder> binders = {};
 };
 
 [[nodiscard]] ReadableGoal readable(const kernel::Context& context, const kernel::Proposition& goal,

@@ -8,6 +8,7 @@
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/proof_states.hpp"
+#include "cppl/obligations/status.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
@@ -327,8 +328,20 @@ void detail::generation::lower_proofs(const vir::Module& module, const elaborati
                     diagnostic.category = diagnostics::Category::KernelRejection;
                     diagnostic.message = "proof '" + proof.name + "' does not establish what it claims";
                     diagnostic.location = proof.range.begin;
+                    // A specific instance must never inherit the identity
+                    // or parameter names of the general law.
+                    const auto id = written.law ? detail::identify_goal(program.context, "proof:" + written.name,
+                                                                        relative_to(written.assumptions, written.goal))
+                                                : obligation.id;
+                    std::vector<std::string> names;
+                    names.reserve(proof.parameters.size());
+                    for (const auto& parameter : proof.parameters)
+                        names.push_back(parameter.name);
+                    diagnostic.proof =
+                        rejected_goal(program, id, written.law ? "law instance" : describe(obligation.origin),
+                                      written.name, written.goal, names, written.assumptions, checked.error().detail);
                     diagnostic.notes.push_back(
-                        diagnostics::Note{"claim: " + kernel::describe(written.goal), proof.range.begin});
+                        diagnostics::Note{"claim: " + diagnostic.proof->goal, proof.range.begin});
                     diagnostic.notes.push_back(diagnostics::Note{
                         "the kernel did not accept the evidence: " + checked.error().detail, proof.range.begin});
                     engine.report(std::move(diagnostic));

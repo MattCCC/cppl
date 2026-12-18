@@ -77,6 +77,12 @@ A contract proven for partial correctness only is a `Warning` with the code
 `cppl.partial.correctness`, at the function, naming every loop without a
 `decreases`, unsafe block and partial callee that keeps it from being total.
 
+For a rejected verification goal, read the diagnostic's `data` for the
+full obligation digest, subject, binders, assumptions, source conclusion
+and offered trusted laws. The counterexample search outcome and model
+have the same meaning as in the
+[CLI JSON results](../../docs/DEVELOPER_GUIDE.md#reading-verification-results-as-json).
+
 Code actions come from that engine too. Each syntax migration it knows — a Law
 `ensures` that is now `proves`, a `case` that is now `cases` — is offered as a
 `quickfix` where its edit would land, not everywhere in the file. Canonical

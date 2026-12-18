@@ -722,9 +722,24 @@ CPPL_TEST(a_counterexample_is_a_note_and_never_a_verdict) {
     const auto& detail = engine.diagnostics().front().proof;
     CPPL_CHECK(detail.has_value());
     CPPL_CHECK_EQ(detail->status, std::string("UNRESOLVED"));
-    CPPL_CHECK(detail->counterexample.has_value());
-    CPPL_CHECK_EQ(detail->counterexample->size(), std::size_t{1});
-    CPPL_CHECK_EQ(detail->counterexample->front().value, std::string("2147483647"));
+    const auto check_witness = [](const std::optional<cppl::diagnostics::CounterexampleSearch>& search) {
+        CPPL_CHECK(search.has_value());
+        if (!search)
+            return;
+        CPPL_CHECK(!search->closed_collections);
+        CPPL_CHECK(search->assignments.has_value());
+        if (!search->assignments)
+            return;
+        CPPL_CHECK_EQ(search->assignments->size(), std::size_t{1});
+        if (!search->assignments->empty())
+            CPPL_CHECK_EQ(search->assignments->front().value, std::string("2147483647"));
+    };
+    check_witness(detail->search);
+    check_witness(results[0].search);
+    CPPL_CHECK(!results[1].search);
+    CPPL_CHECK_EQ(detail->binders.size(), std::size_t{1});
+    CPPL_CHECK_EQ(detail->binders.front().name, std::string("x"));
+    CPPL_CHECK(!detail->to_prove.empty());
     bool noted = false;
     for (const cppl::diagnostics::Note& note : engine.diagnostics().front().notes) {
         noted = noted || note.message == "counterexample: the goal is false when x = 2147483647";

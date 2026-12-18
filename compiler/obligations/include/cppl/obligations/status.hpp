@@ -1,9 +1,12 @@
 #pragma once
 
+#include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/kernel/check.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "cppl/obligations/obligation.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,6 +25,15 @@ enum class Status : std::uint8_t {
 };
 
 std::string describe(Status status);
+
+// Both early checks of written proofs and ordinary obligation checks
+// report the goal they actually checked, including the offered premises.
+[[nodiscard]] diagnostics::ProofFailure rejected_goal(const Program& program, const ObligationId& id,
+                                                      std::string origin, const std::string& subject,
+                                                      const kernel::Proposition& goal,
+                                                      const std::vector<std::string>& names,
+                                                      const std::vector<TrustedPremise>& premises,
+                                                      const std::string& reason);
 
 // The outcome of one obligation.
 //
@@ -112,6 +124,7 @@ struct ObligationResult {
     // for reporting only: nothing reads it back, and it changes no verdict
     // (SPEC.md CEX-001, CEX-002).
     std::string counterexample = {};
+    std::optional<diagnostics::CounterexampleSearch> search = std::nullopt;
 };
 
 } // namespace cppl::obligations
