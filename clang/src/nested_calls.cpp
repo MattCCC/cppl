@@ -40,6 +40,14 @@ void Walk::lambda_call(const ClosureCall& call, Evaluation evaluation, bool earl
     const std::size_t id = effects_++;
     const std::size_t before = events.size();
     here_.effects.push_back(id);
+    const bool written_here = clang_Cursor_isNull(call.closure) != 0;
+    if (written_here) {
+        // A capture initializer reads its operands when the closure is
+        // formed. Include those reads in the full-expression's order check.
+        for (const CXCursor variable : captures->initialized) {
+            visit(clang_Cursor_getVarDeclInitializer(variable), Use::Value, Evaluation::Always, early, depth + 1);
+        }
+    }
     for (std::size_t index = 0; index < call.arguments.size(); ++index) {
         const CXTypeKind passing =
             clang_getCanonicalType(
@@ -51,14 +59,20 @@ void Walk::lambda_call(const ClosureCall& call, Evaluation evaluation, bool earl
         visit(reference ? call.arguments[index] : aggregates::copied_value(call.arguments[index]),
               reference ? Use::Other : Use::Value, Evaluation::Always, early, depth + 1);
     }
-    const bool written_here = clang_Cursor_isNull(call.closure) != 0;
     if (written_here && events.size() != before) {
         refuse("an argument of a lambda called where it is written has a side effect, which is not modeled; write "
                "it as a statement of its own (SPEC.md CONSTRUCT-078)");
         return;
     }
     const auto touch = [&](CXCursor variable, std::optional<std::size_t> write) {
-        const std::optional<Target> storage = storage_of(variable);
+        // An immediate reference capture has no local entry yet. Resolve
+        // its initializer with the same target walk as a reference argument.
+        const bool bound_here =
+            written_here && std::ranges::any_of(captures->initialized, [&](CXCursor captured) {
+                return clang_equalCursors(clang_getCanonicalCursor(captured), clang_getCanonicalCursor(variable)) != 0;
+            });
+        const std::optional<Target> storage =
+            bound_here ? target_of(clang_Cursor_getVarDeclInitializer(variable), 0) : storage_of(variable);
         if (!storage || !storage->key) {
             unresolved_ = true;
             return;

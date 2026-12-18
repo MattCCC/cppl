@@ -505,17 +505,17 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
                       "', whose destructor this body runs, is alive, which is not modeled (SPEC.md CLASS-005, "
                       "CONSTRUCT-078)");
     }
-    if (std::optional<std::string> refused = unmodeled_lambda(callee, invariant_prefix)) {
+    const std::expected<Captures, std::string> captures = captures_of(call->lambda);
+    if (!captures) {
+        return reject(captures.error());
+    }
+    if (std::optional<std::string> refused = unmodeled_lambda(callee, *captures, invariant_prefix)) {
         return reject(std::move(*refused));
     }
     if (const std::optional<CXCursor> destroyed = destroyed_local(body_of(callee), *this, 0)) {
         return reject(called + " declares local '" + take(clang_getCursorSpelling(*destroyed)) +
                       "', whose destructor would run where its body ends, which is not modeled where a lambda is "
                       "called (SPEC.md CLASS-005, CONSTRUCT-078)");
-    }
-    const std::expected<Captures, std::string> captures = captures_of(call->lambda);
-    if (!captures) {
-        return reject(captures.error());
     }
     Type result = convert_type(clang_getCursorResultType(callee), 0, ReferenceModel::Opaque, refinements);
     if (binds_reference(clang_getCursorResultType(callee)) || returns_closure(callee) ||
@@ -537,11 +537,8 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
     // A lambda called where it is written is created here, so its copies are
     // the values here.
     Locals created = locals;
-    if (clang_Cursor_isNull(call->closure) != 0) {
-        if (!captures->initialized.empty()) {
-            return reject(called + " is called where it is written and declares an init-capture, which is not modeled "
-                                   "(SPEC.md CONSTRUCT-078)");
-        }
+    const bool immediate = clang_Cursor_isNull(call->closure) != 0;
+    if (immediate) {
         if (std::optional<std::string> refused = make_copies(call->lambda, *captures, created)) {
             return reject(std::move(*refused));
         }
@@ -602,7 +599,15 @@ std::optional<Expr> BodyLowering::lower_closure_call(CXCursor cursor, const Loca
         }
         return lowered;
     };
-    return bind_arguments(*call, 0, created, run, depth);
+    // A named closure already holds its initializers. An immediate one
+    // introduces them once, in the scope of this call (EXPR-029).
+    const Branch invoke = [&](const Locals& made) {
+        return bind_arguments(*call, 0, made, run, depth);
+    };
+    if (immediate && !captures->initialized.empty()) {
+        return make_initialized(call->lambda, captures->initialized, 0, created, invoke, depth);
+    }
+    return invoke(created);
 }
 
 // The parameters of the lambda `call` runs from `position` on, each bound to

@@ -22,6 +22,9 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- An immediately invoked lambda can initialize its captures. A `mutable`
+  lambda can operate on reference captures when it keeps no captured
+  values of its own. Writes use the caller's storage model (EXPR-029).
 - Arithmetic automation orders bounded products with a nonpositive common
   factor and compares quotients against positive literal divisors found in
   the conclusion (ARITH-006, ARITH-007).

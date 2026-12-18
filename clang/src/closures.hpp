@@ -69,7 +69,8 @@ struct Captures {
 
 // Why the body of `call_operator`, a lambda's, is not lowered where it is
 // called, if it is not.
-[[nodiscard]] std::optional<std::string> unmodeled_lambda(CXCursor call_operator, const std::string& prefix);
+[[nodiscard]] std::optional<std::string> unmodeled_lambda(CXCursor call_operator, const Captures& captures,
+                                                          const std::string& prefix);
 
 // Whether a reference parameter bound to `argument` binds a temporary: an
 // object, or a value, made where the call stands.

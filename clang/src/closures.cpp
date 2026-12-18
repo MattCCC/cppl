@@ -616,9 +616,13 @@ std::expected<Captures, std::string> captures_of(CXCursor lambda) {
 // of its own, entered from the state that call runs in, so its invariants are
 // owed of every call. A mutable lambda's copies keep what one call wrote for
 // the next, which is state a call of it does not follow.
-std::optional<std::string> unmodeled_lambda(CXCursor call_operator, const std::string& prefix) {
+std::optional<std::string> unmodeled_lambda(CXCursor call_operator, const Captures& captures,
+                                            const std::string& prefix) {
     const std::string lambda_at = "the lambda at " + line_of(call_operator);
-    if (clang_CXXMethod_isConst(call_operator) == 0) {
+    // SPEC: EXPR-029. A reference-only closure has no private value whose
+    // mutation must survive the call. Each reference names the caller's place.
+    const bool owns_values = !captures.copied.empty() || !std::ranges::all_of(captures.initialized, is_reference);
+    if (clang_CXXMethod_isConst(call_operator) == 0 && owns_values) {
         return lambda_at +
                " is 'mutable': what a call writes to its copies is kept for the next call, which is not modeled "
                "(SPEC.md CONSTRUCT-078)";
