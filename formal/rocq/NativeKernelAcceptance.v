@@ -114,11 +114,20 @@ Ltac forget_unused :=
   repeat match goal with K : state -> control -> Prop, HK : forall t c, _ -> ?K t c |- _ =>
     lazymatch goal with |- context [K] => fail | _ => idtac end; clear HK K end.
 
-Lemma check_decides : forall refuse a b c d ds revision P e L M n,
+(* Keep the validation result, depth guard and exact checked evidence
+   available to proofs of the storage used by both passes. *)
+Definition replayable ds revision L P e (r : rv) : Prop :=
+  (exists v Q k, r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) true v) /\
+     accepted Q revision v /\ P = native_of_prop Q /\
+     evid_of_native e = Some k /\ valid (signature_of ds) [] Q = true /\
+     checks ds L [] [] Q k /\ (Z.of_nat (max_term_depth L) < 4294967295)%Z) \/
+  (exists v, r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) false v)).
+
+Lemma check_replayable : forall refuse a b c d ds revision P e L M n,
   below n M -> context_fits ds -> fits_prop P -> fits_evid e -> limits_fit L ->
   argument_is (State M n) (enc_context ds revision) a -> argument_is (State M n) (enc_prop P) b ->
   argument_is (State M n) (enc_evid e) c -> argument_is (State M n) (enc_limits L) d ->
-  pure (kernel refuse entry_point [a; b; c; d]) M n (decided ds revision L P e) only_allocation.
+  pure (kernel refuse entry_point [a; b; c; d]) M n (replayable ds revision L P e) only_allocation.
 Proof.
   intros refuse a b c d ds revision P e L M n B Fds FP Fe FL Ga Gb Gc Gd. unfold entry_point. enter.
   eapply pure_argument; [exact B | exact Ga | reflexivity | right; reflexivity |]. intros M0 p0 n0 B0 L0 X0 F0.
@@ -155,6 +164,20 @@ Proof.
   intros [M' m''] r [EM [Lm2 Hr]]. cbn [memory next] in EM, Lm2. subst M'. rewrite Hr. fgo; try solve [uncaught_storage; leave; reflexivity]. leave. left.
   exists (VObj C_Acceptance [(F_proposition_, enc_of_prop Q); (F_revision, VShared revision); (F_valid, VBool true)]), Q, k.
   split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|].
+  exact (conj Ek (conj VQ (conj Ck Dmax))).
+Qed.
+
+Lemma check_decides : forall refuse a b c d ds revision P e L M n,
+  below n M -> context_fits ds -> fits_prop P -> fits_evid e -> limits_fit L ->
+  argument_is (State M n) (enc_context ds revision) a -> argument_is (State M n) (enc_prop P) b ->
+  argument_is (State M n) (enc_evid e) c -> argument_is (State M n) (enc_limits L) d ->
+  pure (kernel refuse entry_point [a; b; c; d]) M n (decided ds revision L P e) only_allocation.
+Proof.
+  intros refuse a b c d ds revision P e L M n B Fds FP Fe FL Ga Gb Gc Gd.
+  eapply pure_weaken; [exact (check_replayable refuse a b c d ds revision P e L M n
+    B Fds FP Fe FL Ga Gb Gc Gd)| |auto].
+  intros r [(v & Q & k & R & A & Goal & Ek & VQ & Ck & _)|Reject]; [|now right].
+  left. exists v, Q, k. split; [exact R|]. split; [exact A|]. split; [exact Goal|].
   split; [rewrite <- evidence_entry; symmetry; apply encoded_evid; exact Ek | exact (checked_in_context ds L Q k VQ Ck)].
 Qed.
 End Public.
