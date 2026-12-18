@@ -230,11 +230,27 @@ std::optional<k::ProofTerm> Prover::by_product_sign(const k::Proposition& goal) 
         return std::nullopt;
     }
     std::vector<std::pair<k::IntType, k::Term>> operands;
-    if (product->op == k::PrimOp::MulFits && product->arguments.size() == 2 && k::is_machine(product->type) &&
-        product->type.signedness == k::Signedness::Signed) {
-        for (const k::Term& factor : product->arguments) {
+    const auto factors = [&](const k::Prim& operation) {
+        if (operation.arguments.size() != 2 || !k::is_machine(operation.type) ||
+            operation.type.signedness != k::Signedness::Signed) {
+            return;
+        }
+        for (const k::Term& factor : operation.arguments) {
             if (!std::holds_alternative<k::Literal>(factor.node)) {
-                operands.emplace_back(product->type, factor);
+                operands.emplace_back(operation.type, factor);
+            }
+        }
+    };
+    if (product->op == k::PrimOp::MulFits) {
+        factors(*product);
+    } else if (k::is_comparison(product->op)) {
+        // SPEC: ARITH-006. Each corner product can fit even when translating
+        // a whole interval across zero to start at zero would overflow.
+        // Prove the comparison in each half with its own tighter bounds.
+        for (const auto& operand : product->arguments) {
+            const auto* term = std::get_if<k::Prim>(&operand.node);
+            if (term && term->op == k::PrimOp::MulWrap) {
+                factors(*term);
             }
         }
     }

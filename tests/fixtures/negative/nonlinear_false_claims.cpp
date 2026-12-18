@@ -81,6 +81,21 @@ verified unsigned bucket_below_nine(unsigned x, unsigned y)
     return x % y;
 }
 
+// SPEC: ARITH-006. The extreme products are reachable.
+verified int past_lower_corner(int x, int y)
+    expects (x >= -46340 && x <= 46340 && y >= -46340 && y <= 46340)
+    ensures (result > -2147395600)
+{
+    return x * y;
+}
+
+verified long long past_upper_corner(long long a, long long b)
+    expects (a >= -3037000499LL && a <= 3037000499LL && b >= -3037000499LL && b <= 3037000499LL)
+    ensures (result < 9223372030926249001LL)
+{
+    return b * a;
+}
+
 int main() {
     return 0;
 }

@@ -79,9 +79,18 @@ verified long long wide_product(long long x, long long y)
 // signs bounds the product by the corner its ranges give.
 verified int widest_product(int x, int y)
     expects (x >= -46340 && x <= 46340 && y >= -46340 && y <= 46340)
-    ensures (result == x * y)
+    ensures (result == x * y && result >= -2147395600 && result <= 2147395600)
 {
     return x * y;
+}
+
+// SPEC: ARITH-006. Each corner fits, even though twice this range times
+// an endpoint would overflow the signed type.
+verified long long wide_corners(long long a, long long b)
+    expects (a >= -3037000499LL && a <= 3037000499LL && b >= -3037000499LL && b <= 3037000499LL)
+    ensures (-9223372030926249001LL <= result && 9223372030926249001LL >= result)
+{
+    return b * a;
 }
 
 // ---- squares and products of three -----------------------------------------
@@ -212,6 +221,10 @@ int main() {
     check(opposite_signs(-100, 100) == -10000);
     check(wide_product(-1000000000LL, 1000000000LL) == -1000000000000000000LL);
     check(widest_product(-46340, 46340) == -2147395600);
+    check(widest_product(-46340, -46340) == 2147395600);
+    check(widest_product(46340, 0) == 0);
+    check(wide_corners(3037000499LL, 3037000499LL) == 9223372030926249001LL);
+    check(wide_corners(3037000499LL, -3037000499LL) == -9223372030926249001LL);
     check(square(-1000) == 1000000);
     check(square_unsigned(65535u) == 4294836225u);
     check(cube(100u) == 1000000u);

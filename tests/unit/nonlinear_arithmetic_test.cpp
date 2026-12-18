@@ -121,6 +121,17 @@ CPPL_TEST(signed_product_bounded_below_by_the_least_corner) {
         refused(over_two(kI32, both_within(kI32, -100, 100), le(kI32, lit(kI32, -9999), mul(kI32, var(1), var(0))))));
 }
 
+// SPEC: ARITH-006. 46340 squared fits in int, but translating either
+// entire interval to start at zero doubles the greatest product.
+CPPL_TEST(signed_product_corners_hold_when_a_translated_range_would_overflow) {
+    const auto product = mul(kI32, var(1), var(0));
+    const auto guards = both_within(kI32, -46340, 46340);
+    CPPL_CHECK(proven(over_two(kI32, guards, le(kI32, product, lit(kI32, 2147395600)))));
+    CPPL_CHECK(proven(over_two(kI32, guards, le(kI32, lit(kI32, -2147395600), product))));
+    CPPL_CHECK(refused(over_two(kI32, guards, le(kI32, product, lit(kI32, 2147395599)))));
+    CPPL_CHECK(refused(over_two(kI32, guards, le(kI32, lit(kI32, -2147395599), product))));
+}
+
 CPPL_TEST(square_of_either_sign_is_not_negative) {
     const k::Proposition goal = k::Proposition::for_all(
         k::Type{kI32},

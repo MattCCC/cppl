@@ -1363,6 +1363,7 @@ bit-bounds-hook	compiler/automation/src/nonlinear.cpp	if (auto bits = bitwise_ev
 bit-bounds-sum-fits	compiler/automation/src/bit_bounds.cpp	known.push_back(std::move(*fitted));	static_cast<void>(fitted);	^(e2e_bit_bounds|unit_bit_bounds_test)$
 bit-bounds-merge-weight	compiler/automation/src/bit_lemmas.cpp	return plus(type_, lower, detail::times(type_, literal(power(length)), upper));	return plus(type_, lower, detail::times(type_, literal(power(length) / 2), upper));	^(e2e_bit_bounds|unit_bit_bounds_test)$
 bit-bounds-capacity	compiler/automation/src/bit_lemmas.cpp	return literal(power(length) - 1);	return literal(power(length) - 2);	^(e2e_bit_bounds|unit_bit_bounds_test)$
+signed-product-corners	compiler/automation/src/arithmetic_premises.cpp	factors(*term);	static_cast<void>(term);	^(unit_nonlinear_arithmetic_test|e2e_nonlinear_arithmetic)$
 signed-product-guard	compiler/automation/src/quotients.cpp	goal_uses.collect_products = true;	goal_uses.collect_products = false;	^unit_nonlinear_arithmetic_test$
 signed-product-reconstruct	compiler/automation/src/quotients.cpp	!row(rows::quot_rem, {number(limit_), y_})	false	^unit_nonlinear_arithmetic_test$
 signed-product-zero	compiler/automation/src/quotients.cpp	edge_ = unit;	edge_ = 0;	^unit_nonlinear_arithmetic_test$

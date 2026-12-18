@@ -76,4 +76,8 @@ refuse nonlinear_false_claims \
     "nonlinear_false_claims.cpp:49:16: note: counterexample: the goal is false when x = 999, y = 999" \
     "nonlinear_false_claims.cpp:59:5: error [kernel-rejection]: loop invariant 'last_square_too_tightly loop at line 59 invariant 4' is not preserved by an iteration" \
     "nonlinear_false_claims.cpp:74:12: error [kernel-rejection]: return path 'halved_exactly path 1' does not satisfy its contract" \
-    "nonlinear_false_claims.cpp:81:12: error [kernel-rejection]: return path 'bucket_below_nine path 1' does not satisfy its contract"
+    "nonlinear_false_claims.cpp:81:12: error [kernel-rejection]: return path 'bucket_below_nine path 1' does not satisfy its contract" \
+    "nonlinear_false_claims.cpp:89:12: error [kernel-rejection]: return path 'past_lower_corner path 1' does not satisfy its contract" \
+    "nonlinear_false_claims.cpp:89:12: note: counterexample: the goal is false when x = -46340, y = 46340" \
+    "nonlinear_false_claims.cpp:96:12: error [kernel-rejection]: return path 'past_upper_corner path 1' does not satisfy its contract" \
+    "nonlinear_false_claims.cpp:96:12: note: counterexample: the goal is false when a = -3037000499, b = -3037000499"
