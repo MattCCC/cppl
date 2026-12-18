@@ -646,9 +646,10 @@ The compatibility contract covers ordinary source/header extensions including:
 .cxx  .CXX
 .c++  .C++
 .C
-.h
+.h    .H
 .hpp
 .hh
+.hxx
 ```
 
 where the selected platform/toolchain treats the extension as C++. Every source

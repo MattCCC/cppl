@@ -108,6 +108,9 @@ emitted() {
     local base="$run/emitted.$standard"
     mkdir -p "$base"
     emit "$base/half.h" "$FIXTURES/half.h" "-std=$standard" -DHALF_EXTRAS=2
+    cp "$FIXTURES/half.h" "$base/shared.H"
+    emit "$base/uppercase.h" "$base/shared.H" "-std=$standard" -DHALF_EXTRAS=2 -I"$FIXTURES"
+    cmp "$base/half.h" "$base/uppercase.h" || fail "header suffix changed erasure ($standard)"
     cmp "$FIXTURES/half.erased.h" "$base/half.h" ||
         fail "the erased form of half.h ($standard) is not half.erased.h"
     emit "$base/again.h" "$FIXTURES/half.h" "-std=$standard" -DHALF_EXTRAS=2

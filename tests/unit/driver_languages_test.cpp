@@ -49,10 +49,13 @@ CPPL_TEST(a_name_selects_cpp_or_objective_cpp) {
         CPPL_CHECK_EQ(only(objective).type, std::string("objective-c++"));
         CPPL_CHECK(!only(objective).is_header);
     }
-    const Options header = read({"unit.h"});
-    CPPL_CHECK(only(header).language == Language::Cpp);
-    CPPL_CHECK(only(header).is_header);
-    CPPL_CHECK_EQ(only(header).type, std::string("c++-header"));
+    for (const std::string name : {"unit.h", "unit.H", "unit.hh", "unit.hpp", "unit.hxx"}) {
+        const Options header = read({name});
+        CPPL_CHECK(only(header).language == Language::Cpp);
+        CPPL_CHECK(only(header).is_header);
+        CPPL_CHECK_EQ(only(header).type, std::string("c++-header"));
+    }
+    CPPL_CHECK(read({"unit.H.o"}).inputs.empty());
     // Objective-C and C are the native compiler's alone.
     CPPL_CHECK(read({"unit.m"}).inputs.empty());
     CPPL_CHECK(read({"unit.c"}).inputs.empty());
