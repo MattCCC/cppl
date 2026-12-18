@@ -1708,6 +1708,18 @@ second group, where at most one argument can have an effect. If a
 name cannot be resolved, an exception can precede that failure in
 one order. Neither order can return normally in that case.
 
+`NativeKernelVariableOrder.v` uses the proofs of the two `var` functions
+from the arithmetic fact tables. A call on a literal index produces the
+encoded variable or raises a storage failure, including when evaluated
+after another argument has requested storage. `fact_argument_order` in
+`NativeKernelFactOrder.v` applies this result to a further group of calls.
+If an argument is invalid in every state, no order can return a complete
+list of values. Otherwise the interpreter and every permutation satisfy
+the same argument contract. A normal return supplies the same values at
+the same positions. A storage exception leaves the caller's store intact.
+This proof ends before parameter initialization and permits different
+allocation outcomes in different orders.
+
 The buffer relation in `NativeKernelFrameBufferSteps.v` pairs a concrete
 allocation and its live elements with a checker vector and a capacity bound.
 The empty, size, reserve, push by copy or move, pop and clear proofs relate
