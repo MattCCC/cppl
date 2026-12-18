@@ -141,6 +141,16 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             }
         }
         if (marked.empty()) {
+            // SPEC: TEMPLATE-001, PURE-005. A class specialization does
+            // not instantiate every static helper. An unused member adds
+            // no pure symbol or definition. A verified member still owes
+            // its contract independently in the loop below.
+            if (marker.class_template_member && offset.has_value() &&
+                std::ranges::none_of(request.unit.functions, [&](const clangbridge::Function& function) {
+                    return function.analysis_offset == *offset;
+                })) {
+                continue;
+            }
             report(engine, diagnostics::Category::Elaboration, marker.function_location,
                    "the declaration of '" + marker.function_name + "' marked pure was not resolved",
                    "Clang did not report a function declaration at this location");

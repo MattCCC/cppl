@@ -1101,6 +1101,11 @@ class with a virtual base, a repeated base, and pointer upcasts and downcasts.
 
 Manifest: `features/machine-arithmetic.yaml`
 
+`stdlib/include/cppl/wrapping.hpp` uses the ordinary checked builtins at
+the chosen width. The frontend records class template membership on pure
+markers. Elaboration admits definitions only for resolved specializations,
+so unused static members contribute no facts (TEMPLATE-001, PURE-005).
+
 `bit_bounds.cpp` and `bit_lemmas.cpp` build evidence for nested operands
 and common bounds. The Clang bridge checks constant evaluation and
 identifies numeric library calls. `numeric_library.cpp` states the

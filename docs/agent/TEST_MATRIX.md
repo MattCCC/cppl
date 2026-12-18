@@ -578,6 +578,11 @@ Rules: `ARITH-005`, `ARITH-009`–`ARITH-011`, `ARITH-013`, `DEFINEDBEHAVIOR-004
 
 ### checked arithmetic builtins
 
+`e2e_wrapping` and `negative_wrapping` check typed wrapping, unused and
+instantiated pure members, and refusal of signed overflow in a contract.
+`tests/property/integer_pairs.hpp` compares the program and its erasure
+with wider arithmetic on all byte pairs and wider boundary pairs.
+
 Rules: `ARITH-015`–`ARITH-017` (`SPEC.md` 29.8; RFC 0034; `TRUST.md` TCB-EFFECT-008).
 
 | Required case | Category | Status |
