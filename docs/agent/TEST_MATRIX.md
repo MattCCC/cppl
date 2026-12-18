@@ -141,6 +141,7 @@ Manifest: `features/refinement-types.yaml`
 
 | Required case | Category | Status |
 | --- | --- | --- |
+| Conditional indices | proof, negative, ABI | covered — dependent binders and results use bounds computed by a pure function or a conditional. Tests reject capture, unchecked membership, a lost parent predicate and a wrong bit mask. The erased program accepts ordinary base values with no implicit checks (`e2e/dependent_signatures.sh`, `negative/dependent_signatures.sh`, `fixtures/conditional_indices.cpp`, DEP-006, REFINE-027). |
 | Local initialization | positive, negative | covered — a local owes its predicate at initialization and inside a loop, and one declared without an initializer is read only where its path assigned it, while a refined one is refused (`negative/refinement_types.sh` citing `REFINE-008`, `REFINE-010`, `REFINEOBL-002`, `e2e/refinement_flow.sh`, `negative/verified_locals.sh`, `e2e/uninitialized_locals.sh` and `negative/uninitialized_locals.sh` citing `DEFINEDBEHAVIOR-010`) |
 | Parameter crossing | positive, negative | covered — a refined parameter is an entry fact, and a plain argument crosses into one at the call only where the caller's precondition proves the predicate (`e2e/refinement_flow.sh`) |
 | Return crossing | positive, negative | covered — a refined result must hold on the returning path, and an ordinary function's return cannot establish one (`e2e/refinement_flow.sh`, `negative/refinement_types.sh`) |

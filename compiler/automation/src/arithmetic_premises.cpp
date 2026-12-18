@@ -1,6 +1,5 @@
 #include "arithmetic_prover.hpp"
 #include "cppl/kernel/box.hpp"
-#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -28,12 +27,6 @@
 namespace cppl::automation::detail {
 
 namespace {
-
-bool applies_definition(const k::Term& term) {
-    if (const auto* op = std::get_if<k::Prim>(&term.node))
-        return std::ranges::any_of(op->arguments, applies_definition);
-    return std::holds_alternative<k::Call>(term.node);
-}
 
 // Whether `scope[index]` was reached through an implication. A side of a
 // written conjunction is not: its premise is already taken apart where it is.
@@ -508,16 +501,10 @@ std::optional<k::ProofTerm> Prover::by_conditional(const k::Proposition& goal) {
         // the ordinary case rule applies, then transport back to the exact
         // written endpoints. Both transports require kernel-checked refl.
         const auto* eq = std::get_if<k::Eq>(&goal.node);
-        if (!eq || (!applies_definition(eq->lhs) && !applies_definition(eq->rhs)))
+        const auto normal = eq ? normalized_selection(context_, *eq) : std::nullopt;
+        if (!normal || !selection_in(*normal, counting_))
             return std::nullopt;
-        auto lhs = k::normalize(context_, eq->lhs);
-        auto rhs = k::normalize(context_, eq->rhs);
-        if (!lhs || !rhs)
-            return std::nullopt;
-        const auto exposed = k::Proposition::equality(eq->type, std::move(*lhs), std::move(*rhs));
-        constexpr std::size_t max_nodes = 16384;
-        if (proposition_size(exposed, max_nodes) >= max_nodes || !selection_in(exposed, counting_))
-            return std::nullopt;
+        const auto& exposed = *normal;
         if (auto proof = by_conditional(exposed))
             return obligations::convert_equality(std::get<k::Eq>(exposed.node), *eq, std::move(*proof));
         return std::nullopt;

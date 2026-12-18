@@ -11,6 +11,7 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/conversion.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "evidence_size.hpp"
 #include "float_lemmas.hpp"
@@ -475,8 +476,9 @@ std::optional<k::ProofTerm> Prover::by_arithmetic_alone(const k::Proposition& go
 // Attempted only where nothing else closed the goal, so a proof that needs
 // no such split is found exactly as before. A failed attempt gives back
 // the case splits its branches spent.
-std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& goal) {
-    for (std::size_t index = premises_.size(); index > 0; --index) {
+std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& goal, bool latest_only) {
+    const std::size_t stop = latest_only && !premises_.empty() ? premises_.size() - 1 : 0;
+    for (std::size_t index = premises_.size(); index > stop; --index) {
         if (premises_[index - 1].selected || premises_[index - 1].restated) {
             continue;
         }
@@ -516,6 +518,38 @@ std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& g
         return k::ProofTerm::implication_elimination(
             k::Proposition::implication(premise, goal), std::move(cases),
             k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - index)}));
+    }
+    if (latest_only || selection_splits_ >= kMaxSelectionSplits)
+        return std::nullopt;
+
+    // SPEC: DEP-006, DEP-007, REFINE-007. A membership may be a conjunct
+    // of a checked result, with a choice inside its symbolic index. Restate
+    // one equality at the current binder depth, using the evidence that
+    // actually reached it. The cut is discharged outside the two branches.
+    const auto known = facts();
+    std::optional<std::vector<k::Proposition>> standing;
+    for (const auto& fact : *known) {
+        if (selection_splits_ >= kMaxSelectionSplits || refuter_.given_up())
+            break;
+        const auto* eq = std::get_if<k::Eq>(&fact.proposition.node);
+        if (!eq)
+            continue;
+        const bool direct = concludes_with_selection(fact.proposition);
+        auto exposed = direct ? std::optional{fact.proposition} : normalized_selection(context_, *eq);
+        if (!exposed)
+            continue;
+        if (!standing)
+            standing = premises_in_scope();
+        if (std::ranges::contains(*standing, *exposed))
+            continue;
+        auto cases = under_premise(*exposed, [&] { return by_premise_selection(goal, true); });
+        if (!cases)
+            continue;
+        auto evidence = *fact.evidence;
+        if (!direct)
+            evidence = obligations::convert_equality(*eq, std::get<k::Eq>(exposed->node), std::move(evidence));
+        return k::ProofTerm::implication_elimination(k::Proposition::implication(std::move(*exposed), goal),
+                                                     std::move(*cases), std::move(evidence));
     }
     return std::nullopt;
 }

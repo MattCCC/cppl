@@ -75,7 +75,9 @@ implementation:
   analysis:
     - compiler/analysis/src/analyze.cpp
   automation:
+    - compiler/automation/src/arithmetic.cpp
     - compiler/automation/src/evidence.cpp
+    - compiler/automation/src/selections.cpp
   erasure:
     - compiler/erasure/src/erase.cpp
   diagnostics:
@@ -108,6 +110,8 @@ tests:
   e2e:
     - tests/e2e/refinement_types.sh
     - tests/e2e/refinement_flow.sh
+    - tests/e2e/dependent_signatures.sh
+    - tests/e2e/dependent_signature_scopes.sh
     - tests/e2e/refined_objects.sh
     - tests/e2e/verified_templates.sh
     - tests/e2e/memory_capabilities.sh
@@ -116,6 +120,7 @@ tests:
     - tests/e2e/out_parameters.sh
   negative:
     - tests/negative/refinement_types.sh
+    - tests/negative/dependent_signatures.sh
     - tests/negative/refined_objects.sh
     - tests/negative/verified_storage.sh
     - tests/negative/memory_capabilities.sh
@@ -124,6 +129,7 @@ tests:
     - tests/negative/out_parameters.sh
   fixtures:
     - tests/fixtures/refinement_types.cpp
+    - tests/fixtures/conditional_indices.cpp
     - tests/fixtures/refined_objects.cpp
     - tests/fixtures/verified_storage.cpp
     - tests/fixtures/memory_capabilities.cpp
