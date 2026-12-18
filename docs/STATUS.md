@@ -5561,6 +5561,14 @@ and their checksum records byte for byte. This check covers the same
 toolchain, ownership and file modes. The tagged release build and GitHub
 attestation remain separate release checks. No attestation was made here.
 
+Two clean checkouts of the untagged commit `59f5d4bc` in different
+directories built all six installed tools independently on Linux x86_64
+with the `release` preset, Clang 22.1.8, CPack 4.5.1 and ccache disabled.
+Both passed `integration_release_metadata`, `integration_installed_package`,
+`e2e_containers` and `negative_containers`. Their compiler records, archives
+and checksum files matched byte for byte. The SHA-256 of both archives was
+`1f6b996297b12f0b00b3ab74b03a66e3f9dbcb2c1f31943baaf88375ea7bb22f`.
+
 ---
 
 # Documentation status
