@@ -1595,13 +1595,14 @@ verified unsigned keep(unsigned x)
 }
 ```
 
-A ghost may also be computed from other ghosts and from `pure` functions, and a
-claim's evidence may take one as an argument. Its initializer is read like a
-specification expression, so it may have no effect: no assignment, increment,
-allocation or volatile read, and no call to anything but a `pure` function. It
-is an integer or a Boolean value, declared with a value, directly in a block
-and outside every unsafe block; a class, pointer, reference or array ghost could
-construct, destroy or alias runtime objects, and is refused.
+Declare a ghost directly in a block of verified code, outside any unsafe
+block. For example, `ghost Reading entry = reading;` records the members
+of a modeled object before a write. You can also record a scalar, an
+enumeration, an array or an optional. A scalar declared without an
+initializer has no value you can read. A ghost can read another ghost,
+call a pure function or observe a modeled value such as a vector's size.
+Its construction and destruction must be free of observable effects.
+Record the length or an element of a container instead of copying it.
 
 Runtime values may be observed symbolically; proof-only values cannot flow back
 into runtime behavior.
@@ -4135,11 +4136,14 @@ put the claim in a verified function the definition calls
 
 A static member function has no implicit object and is verified as a function
 is; one marked `pure` is a definition a contract may use, as a pure function
-at namespace scope is (CLASS-012). Member function templates, members of class
-templates, volatile member functions, member functions of a union or of a
-class with a base, and a member function called through a pointer to member
-are refused rather than verified (CLASS-015). So is a call on a temporary that no
-verified constructor makes: this implementation forms no place for that object yet.
+at namespace scope is (CLASS-012). You can verify a member function template
+or a member of a class template. The compiler checks the contract for each
+specialization the unit instantiates. If you declare an `auto` parameter
+and define the function separately, keep the same constraints on both.
+For a non-template function, a deduced return type gives `result` the
+type Clang inferred from the definition. A template still needs a stated
+return type. Volatile member functions, union members and calls through
+a pointer to member are outside the verified subset (CLASS-015).
 
 A constructor has no return-value `result`; its postcondition describes the
 initialized object.
@@ -5311,8 +5315,14 @@ p->f()
 static pure
     a definition contracts may use
 
-virtual, volatile, constructors, destructors, member templates
-    refused by this implementation
+member templates and class template members
+    checked at each instantiated specialization
+
+constructors and destructors
+    describe the object before use and at the end of its lifetime
+
+volatile member functions
+    outside the verified subset
 ```
 
 ### Laws

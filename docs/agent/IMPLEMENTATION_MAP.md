@@ -489,8 +489,8 @@ a reference to a ghost    stands only in another ghost's initializer or a
                           specification expression; anywhere else it is an
                           error where it stands, reached or not
 a ghost initializer       has no effect and calls only pure functions
-a ghost                   is an integer or Boolean local with a value, never
-                          written after it is declared
+a ghost                   records a modeled value without effects, may be
+                          uninitialized, never written after declaration
 a unit using `ghost` as   keeps every such declaration ordinary C++
 a name
 ```
@@ -726,10 +726,10 @@ for the member forms; `ARCHITECTURE.md` §43 (`ARCH-OBJ-002`); `TRUST.md` §21,
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
-| recognizer | Read `verified` on a member function declared in a class at namespace scope or nested in one, and `pure` on a static one, a virtual one and its pure-specifier included; refuse a member template, a qualified out-of-line declarator and a class local to a body where written. | `compiler/frontend/src/recognizer_functions.cpp` (`try_verified`, `refused_member`), `compiler/frontend/include/cppl/frontend/syntax.hpp` |
+| recognizer | Read `verified` on a member function declared in a class at namespace scope or nested in one, and `pure` on a static one, a virtual one and its pure-specifier included; associate a member template with its instantiated probes and reject classes local to a body. | `compiler/frontend/src/recognizer_functions.cpp` (`try_verified`, `refused_member`), `compiler/frontend/include/cppl/frontend/syntax.hpp` |
 | projection | Emit a member function's clause probes as `const` members of its class, so `this` and member names resolve in a clause as in the body. | `compiler/frontend/src/projector.hpp` (`implicit_object`, `probe_qualifier`) |
 | bridge | Lower the receiver to its scalar places and their binding from constness (`receiver_of`); resolve `this->x`, `(*this).x` and `x` to one place rooted in the class (`resolve_access`), and refuse a member with no place where it is named (`unmodeled_member`); track the places as external storage from entry; pass the places of the object a call names -- storage, an xvalue of it (`designated_object`), or what a pointer parameter designates, formed under its capability (`form_pointee_receiver`) -- and give a post-call version to each place the callee may write or that may be one it writes (`call_object`, `receiver_argument`, `evaluate`); keep refinement validity by version and charge a return only for an uncharged one (`valid_versions`, `completed`); refuse volatile functions, virtual functions that may write their object, class-template members, unions and classes with a virtual base or a base with data members (`member_standing`, `base_storage`). | `clang/src/signature.cpp` (`receiver_of`, `unmodeled_member`, `member_standing`), `clang/src/access.cpp` (`resolve_access`), `clang/src/call_objects.cpp` (`designated_object`, `call_object`, `receiver_argument`), `clang/src/lowering.cpp` (`completed`), `clang/src/formed_places.cpp` (`form_pointee_receiver`), `clang/src/calls.cpp` (`evaluate`), `clang/src/bridge.cpp`, `clang/include/cppl/clang/ast.hpp` |
-| member forms | Record the ordinary decl-specifiers written after `verified` apart from the return type, and refuse `pure` or `unsafe` after one; record a trailing return type, after the qualifiers too, as the type of `result`; record an explicit object parameter's `this` and refuse a deduced one. Give `result` the type without the specifiers, and emit an explicit object member's probes as static members taking the parameters without `this`. Give an explicit object member no receiver, so a call hands its object to the first parameter; read a static operator written on an object with its arguments after the object; drop the object of a static member's call only where evaluating it does nothing, and refuse any other. | `compiler/frontend/src/recognizer_functions.cpp` (`declaration_specifiers_among`, `deduced_explicit_object`, `trailing_return_type`), `compiler/frontend/src/recognizer_state.hpp` (`try_verified`), `compiler/frontend/src/projection_declarations.cpp` (`result_type`, `project_contracts`), `clang/src/signature.cpp` (`explicit_object_member`, `has_implicit_object`, `member_standing`), `clang/src/call_objects.cpp` (`static_operator_form`, `inert_object`, `static_call_refusal`, `call_argument`), `clang/src/unsafe.cpp` (`may_rebind`) |
+| member forms | Record the ordinary decl-specifiers written after `verified` apart from the return type, and refuse `pure` or `unsafe` after one; record a trailing return type, after the qualifiers too, as the type of `result`; record an explicit object parameter's `this` and check a deduced one at instantiation. Give `result` the type without the specifiers, and emit an explicit object member's probes as static members taking the parameters without `this`. Give an explicit object member no receiver, so a call hands its object to the first parameter; read a static operator written on an object with its arguments after the object; drop the object of a static member's call only where evaluating it does nothing, and refuse any other. | `compiler/frontend/src/recognizer_functions.cpp` (`declaration_specifiers_among`, `deduced_explicit_object`, `trailing_return_type`), `compiler/frontend/src/recognizer_state.hpp` (`try_verified`), `compiler/frontend/src/projection_declarations.cpp` (`result_type`, `project_contracts`), `clang/src/signature.cpp` (`explicit_object_member`, `has_implicit_object`, `member_standing`), `clang/src/call_objects.cpp` (`static_operator_form`, `inert_object`, `static_call_refusal`, `call_argument`), `clang/src/unsafe.cpp` (`may_rebind`) |
 | elaboration | Report a refused member function by name where it is declared. | `compiler/elaboration/src/elaborate.cpp` |
 | obligations | A return owes the stated postcondition; callers suppose it with the validity of every refined place received by reference (`owed_at_return`). | `compiler/obligations/src/contracts_build.cpp` |
 | kernel, erasure | Unchanged: the implicit object's places are reference parameters. | — |
@@ -782,14 +782,13 @@ tests/e2e/member_forms.sh                     both, proven, run and erased
 tests/negative/member_forms.sh                each false claim and unmodeled member form, refused by name
 ```
 
-Not built: calls in contracts to member functions with an implicit
-object, destructors other than verified ones (see destructors), member templates,
-members of class templates, member functions of unions and of classes with
-a virtual base or a base with data members, volatile member functions, a call through a pointer that is not a parameter, loop clauses in an
-out-of-line member definition, a static member called through an object whose
-evaluation does something, a variadic static operator, an explicit object
-parameter of deduced type, and an explicit object given as a temporary or a
-cast; each is refused.
+The projection and bridge match template members to their instantiated
+definitions and probes (`projection_parameters.cpp`, `instantiations.cpp`).
+The elaborator checks the result type of a deduced definition in
+`elaborate_contracts.cpp`. A pure method in a clause must have a supported
+receiver. Unsupported forms include unions, volatile member functions,
+calls with unmodeled receiver effects and explicit object arguments
+given as temporaries or casts.
 
 ---
 

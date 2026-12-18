@@ -758,19 +758,22 @@ that does not change within the body. A split's binders are declared once for th
 statement as written, so in a function template whose specializations bind
 values of different types, the specializations that disagree are refused.
 
-A verified body may declare ghost state (`SPEC.md` 25): `ghost T name = value;`,
-a local of integer, floating or Boolean type that records a value for the proof. Runtime
-values may be copied into it; loop clauses, a claim's evidence and another
-ghost's initializer may read it. Its initializer is read like a specification
-expression, so it may have no effect and call only a `pure` function. Nothing
+A verified body may declare ghost state (GHOST-001). A ghost can record a
+scalar, enumeration, array, modeled object or optional for later use in a
+proof. A declaration without an initializer follows C++ initialization
+rules. An uninitialized scalar supplies no value. Loop clauses, evidence and
+another ghost's initializer may read an initialized ghost. Initializers,
+including implicit member initializers and temporary cleanup, must have no
+observable effect.
 that runs may use it: a returned value, a branch, an index, an argument, an
 initializer, a write, a loop bound or a lambda capture naming a ghost is refused
 where it stands, reached or not (GHOST-002). The whole declaration then leaves
 the program (ERASE-011), which compiles to the same code as the program written
 without it (`fixtures/equivalence/ghost_state.cpp`). A ghost is declared only
-directly in a block of a verified body, outside every unsafe block; a class,
-pointer, reference, array or volatile ghost, a static one, one without a value,
-a global and a member are refused by name (`negative_ghost_state`). Where the
+directly in a block of a verified body, outside every unsafe block.
+Pointers, references, volatile and static ghosts, containers, views,
+objects with program-defined destruction, globals and members are refused
+(`ghost_objects.cpp`, `negative_ghost_state`). Where the
 unit uses `ghost` for anything else, a declaration led by it is ordinary C++,
 with a warning only in a verified body (`WORD-018`). In any unit
 with C++L syntax, a name beginning with `__cppl_`, the prefix of every
@@ -1997,8 +2000,12 @@ condition. An element of an expanded parameter pack is named as C++26 indexes a
 pack, `values...[1]`, in diagnostics and counterexamples
 (`e2e_fold_expressions`, `negative_fold_expressions`; RFC 0022 rows
 CONSTRUCT-079 and CONSTRUCT-081). This is part of
-`cppl-verification-12`. Still refused: a member function of a class template,
-variadic or not (CLASS-015), and C++26 pack indexing, `values...[0]`, by name.
+`cppl-verification-12`. C++26 pack indexing, `values...[0]`, is refused.
+A verified member template or member of a class template is checked for
+each instantiated specialization. Abbreviated parameters can be constrained,
+including by an earlier parameter. A declaration and definition can stand
+apart (`template_members.cpp`, `abbreviated_templates.cpp`,
+`abbreviated_definitions.cpp` and their refused twins).
 
 Verified function templates are `PROTOTYPE`. An explicit specialization declared
 with its own contract crosses translation units through a verification interface
@@ -2026,15 +2033,15 @@ What a called body writes is carried by any loop around the call, including a
 call in the loop's condition or increment, and a call in an expression writes,
 for the expression's sequencing, every local its body names by reference. A
 lambda is followed where the body creates it as a local, `const` or not, and
-only calls it, or calls it where it is written. Refused by name: a closure named other than to
-call it -- copied, passed, returned or stored -- or named in an unsafe block,
-since it may be called where what it captured no longer exists, which also
-closes recursion through a closure; a `mutable` lambda; a capture of `*this` or
-of a pack, an init-capture by reference and one whose initializer does more
-than compute a value; copies, parameters and results other than integers,
-floating values, `bool` and enumerations (or references to them, for parameters); a body with a
-loop, a `switch`, a `goto`, a `throw` or `try`, inline assembly or a C++L
-clause, ghost, unsafe block or path marker; a C variadic call operator; a call
+only calls it, or calls it where it is written. Modeled class values can
+be copied into the closure, passed and returned. `[*this]` copies the
+receiver, `[&r = x]` binds the original storage and a captured pack gives
+one capture per element. A loop owes its invariants and measure anew at
+each call. A return inside a loop or switch exits the lambda. A closure
+cannot escape, be named in unsafe code or be called recursively.
+Other refusals include a `mutable` lambda, a capture with unmodeled
+effects, a body with `goto`, `throw`, `try`, inline assembly, ghost or
+unsafe code, a C variadic call operator, a call
 in an operand C++ evaluates on some paths only, or whose body calls a function
 or reaches storage through a pointer or `this` beside anything else of its
 expression that may reach storage; a call while a local whose destructor the
@@ -2044,7 +2051,8 @@ lambda's call operator; a copy of a variable not yet assigned; and the
 standard library's algorithms and `std::function`. `e2e_lambdas` proves the
 accepted forms at C++17, C++20 and C++23 and runs the program and its erased
 text, and `negative_lambdas` refuses each false claim at its line and each
-unmodeled form by name. Before, every lambda was refused.
+unmodeled form by name. `e2e_lambda_statements`, `e2e_lambda_objects`
+and `e2e_lambda_captures` check control flow, object values and captures.
 A lambda spelled to resemble the text a capability probe is projected to grants
 no capability either, because a capability comes from the recognized
 `readable`/`writable` form and never from what the projection happens to emit.
@@ -2132,12 +2140,13 @@ they do not decide whether `verified` is a specifier (WORD-015), they stay on
 the declaration as written, and `result` has the type without them. A C++L
 modifier after one of them is refused by name: `pure` follows `verified`
 directly (`GRAMMAR.md` 6, 7) and `unsafe` is never combined with it
-(UNSAFE-002); a return type deduced from `auto` is refused wherever among the
-specifiers the `auto` stands. A trailing return type, after the parameter list
-or after its qualifiers, `verified auto get() const -> unsigned`, is the type of
-`result` (`GRAMMAR.md` 43); before, the contract's probes declared `result` as
-`auto`, a raw C++ error in C++17 and an unresolved postcondition after it, and
-one after qualifiers was refused as deduced. A static member function named through an object,
+(UNSAFE-002). For a non-template definition with a deduced result
+(`auto` or `decltype(auto)`), the probe must agree with the type Clang
+deduces, including its width. A void function has no `result`. An
+unnameable type and deduction of a verified template's return type are
+refused (`deduced_results.cpp`, `negative_deduced_results`,
+`negative_refused_declarations`). An explicit trailing return type
+after qualifiers gives `result` that type. A static member function named through an object,
 `o.f(x)`, is the call its class names: C++ evaluates the object and discards
 it, so the object must be one whose evaluation does nothing -- a variable that
 is not thread-local, a parameter, a member of one named with `.`, the implicit
@@ -2154,9 +2163,9 @@ parameter of the class's own type, `this C& self`, `this const C& self` or
 hands `o` to that parameter as any argument is handed to its parameter, and its
 contract reads the object through the parameter's name (CLASS-003); an object
 written as a temporary or a cast, `C{v}.f()`, is refused as such an argument
-is, and one whose explicit object's type is deduced, `this auto&& self`, or
-names a template parameter is a member template and refused by name. `fixtures/
-member_specifiers.cpp` (in every supported standard) and `fixtures/
+is. A deduced explicit object such as `this auto& self` is checked at
+instantiation when Clang can resolve the object and the probes pass the
+erasure checks. `fixtures/member_specifiers.cpp` (in every supported standard) and `fixtures/
 member_forms_cxx23.cpp` (C++23) are proven by `e2e_member_forms`, which runs
 the program and its erased text against each other, and `negative_member_forms`
 and `negative_operator_calls` refuse each false claim and each unmodeled form
