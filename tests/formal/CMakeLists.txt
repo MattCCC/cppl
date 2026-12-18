@@ -59,9 +59,9 @@ endif()
 if(CPPL_BUILD_COQ_REPLAY)
     add_executable(cppl-formal-fact-rows fact-rows.cpp)
     target_link_libraries(cppl-formal-fact-rows PRIVATE cppl_artifact cppl_project_options)
-    # Compile native tools alongside extraction, with one explicit target for
-    # building just what the replay suite needs.
-    add_custom_target(coq-replay-tests DEPENDS cppl cppl-recheck cppl-coq-replay
+    # Both formal modes run the same tests. The full build must also pull in
+    # their EXCLUDE_FROM_ALL dependencies, including cppl_clang_snapshot.
+    add_custom_target(coq-replay-tests ALL DEPENDS cppl cppl-recheck cppl-coq-replay
         cppl-formal-samples cppl-formal-fact-rows cppl-coq-checker-build)
     add_test(NAME formal_coq_fact_rows
         COMMAND ${CPPL_BOUNDED_PREFIX} bash "${CMAKE_CURRENT_SOURCE_DIR}/run-fact-rows.sh"

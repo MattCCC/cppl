@@ -1457,11 +1457,15 @@ set_tests_properties(formal_capture_ledgers PROPERTIES
 find_program(CPPL_ROCQ_EXECUTABLE NAMES rocq)
 if(CPPL_ROCQ_EXECUTABLE)
     set(model_dir "${CPPL_TEST_WORK}/formal")
+    set(model_environment "ROCQ=${CPPL_ROCQ_EXECUTABLE}")
     if(CPPL_BUILD_COQ_REPLAY)
         set(model_dir "${CPPL_REPLAY_MODEL_DIR}")
+        # rocq -config reports OCAMLFIND. Use the same tool path as both
+        # extractions so revalidation checks the objects they actually used.
+        list(APPEND model_environment "OCAMLFIND=${CPPL_ROCQ_OCAMLFIND}")
     endif()
     add_test(NAME formal_kernel_model
-             COMMAND ${CPPL_BOUNDED_PREFIX} ${CMAKE_COMMAND} -E env "ROCQ=${CPPL_ROCQ_EXECUTABLE}"
+             COMMAND ${CPPL_BOUNDED_PREFIX} ${CMAKE_COMMAND} -E env ${model_environment}
                      sh "${CMAKE_SOURCE_DIR}/tools/formal/check.sh" "${model_dir}")
     set_tests_properties(formal_kernel_model PROPERTIES
         LABELS "formal;kernel"
