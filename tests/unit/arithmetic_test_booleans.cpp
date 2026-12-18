@@ -7,6 +7,8 @@
 // arithmetic_test.cpp states the trust invariant under test.
 
 #include "arithmetic_test_support.hpp"
+#include "cppl/automation/evidence.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/testing/test.hpp"
@@ -42,6 +44,28 @@ const k::Term kResult = var(0);
 const k::Term kX = var(1);
 
 } // namespace
+
+// SPEC: ARITH-015. A flag is a value. Even when it can be decided
+// without cases, the proof must use exactly the range in scope.
+CPPL_TEST(checked_product_flag_requires_the_proved_bounds) {
+    const auto flag = binary(k::PrimOp::MulFits, kI8, var(1), var(0));
+    const auto fits = equal(kI32, promoted(flag), lit(kI32, 1));
+    const auto bounded = [&](int upper) {
+        return closed(kI8, 2,
+                      {holds(k::PrimOp::GreaterEqual, kI8, var(1), lit(kI8, 0)),
+                       holds(k::PrimOp::LessEqual, kI8, var(1), lit(kI8, 8)),
+                       holds(k::PrimOp::GreaterEqual, kI8, var(0), lit(kI8, 0)),
+                       holds(k::PrimOp::LessEqual, kI8, var(0), lit(kI8, upper))},
+                      fits);
+    };
+    const k::Context context;
+    const auto evidence = proposal(context, bounded(15));
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(accepted(context, bounded(15), evidence->proof));
+    CPPL_CHECK(!accepted(context, bounded(16), evidence->proof));
+    CPPL_CHECK(not_accepted_from_automation(bounded(16)));
+    CPPL_CHECK(not_accepted_from_automation(closed(kI8, 2, {}, fits)));
+}
 
 CPPL_TEST(promoted_boolean_result_true_gives_its_comparison) {
     CPPL_CHECK(

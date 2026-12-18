@@ -319,7 +319,8 @@ std::optional<k::ProofTerm> Prover::by_boolean_values(const k::Proposition& goal
         return std::nullopt;
     }
     // The goal where a premise in scope states that `unknown` is `holds`.
-    const auto valued = [&](bool holds) -> std::optional<k::ProofTerm> {
+    const auto valued = [&](bool holds,
+                            std::optional<k::ProofTerm> stated = std::nullopt) -> std::optional<k::ProofTerm> {
         const auto value = k::Term::literal(k::kBoolean, holds ? 1 : 0);
         auto settled = by_boolean_values(k::instantiate(*motive, value));
         if (!settled && rewriting_ && is_float_test(unknown)) {
@@ -329,7 +330,9 @@ std::optional<k::ProofTerm> Prover::by_boolean_values(const k::Proposition& goal
             return std::nullopt;
         }
         const auto states = k::Proposition::equality(boolean, unknown, value);
-        auto stated = by_assumption(states);
+        if (!stated) {
+            stated = by_assumption(states);
+        }
         if (!stated) {
             stated = by_arithmetic(states);
         }
@@ -343,6 +346,26 @@ std::optional<k::ProofTerm> Prover::by_boolean_values(const k::Proposition& goal
     for (const bool holds : {true, false}) {
         if (std::ranges::contains(premises, k::predicate(unknown, holds))) {
             return valued(holds);
+        }
+    }
+    // A checked operation's flag may already be determined by the path.
+    // Prove the bit before replacing it, including after a rewrite has
+    // exposed a constant factor. The opposite bit need not satisfy the goal.
+    if (const auto* operation = std::get_if<k::Prim>(&unknown.node);
+        operation && k::is_representability(operation->op)) {
+        for (const bool holds : {true, false}) {
+            const auto test = k::predicate(unknown, holds);
+            auto stated = by_arithmetic(test);
+            if (!stated && holds && !induction_at_ && operation->op == k::PrimOp::MulFits) {
+                const auto known = facts();
+                stated = nonlinear_evidence(refuter_, binders_, *known, test);
+                if (!stated) {
+                    stated = quotient_evidence(refuter_, binders_, *known, test);
+                }
+            }
+            if (stated) {
+                return valued(holds, std::move(stated));
+            }
         }
     }
     auto when_true = under_premise(k::predicate(unknown, true), [&] { return valued(true); });

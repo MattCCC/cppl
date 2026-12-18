@@ -3321,7 +3321,7 @@ The exact formal memory calculus is not yet frozen.
 | Integral conversions             | `PARTIAL`     |
 | Shifts, bitwise operators        | `PROTOTYPE`   |
 | Checked arithmetic               | `PARTIAL`     |
-| Checked arithmetic builtins      | `PROTOTYPE`   |
+| Checked arithmetic builtins      | `IMPLEMENTED` |
 | Wrapping arithmetic              | `SPECIFIED`   |
 | Saturating arithmetic            | `SPECIFIED`   |
 | Big integer proof domain         | `IMPLEMENTED` |
@@ -3452,9 +3452,9 @@ above means the explicit `Wrapping<T>` facility of the roadmap, which is not the
 same as C++ unsigned arithmetic. Checked arithmetic is `PARTIAL`: only the
 builtins below are implemented.
 
-Checked arithmetic builtins are `PROTOTYPE` (RFC 0034; `SPEC.md` 29.8,
-ARITH-015 to ARITH-017; `TRUST.md` TCB-EFFECT-008; implemented, awaiting
-exhaustive validation; no kernel change). `__builtin_add_overflow(a, b, &x)`,
+Checked arithmetic builtins are `IMPLEMENTED` (RFC 0034, ARITH-015 to
+ARITH-017, `TRUST.md` TCB-EFFECT-008). The bridge checks Clang's declaration
+before modeling a call. `__builtin_add_overflow(a, b, &x)`,
 `__builtin_sub_overflow` and `__builtin_mul_overflow` store the core's wrapping
 operation at the type of `x` and return the negation of its representability
 test, where `x` is a local or a parameter of a standard integer type, a
@@ -3464,7 +3464,13 @@ C++ evaluates it with the full-expression -- returned, negated, in an
 initializer, as a statement -- and as an operand of an `if` condition's `&&` or
 `||`, which is lowered on the route that evaluates it; a loop carries the write
 as it carries an assignment. Proof search splits cases on a representability
-test as on a comparison. A contract reading the stored value where the flag is
+test as on a comparison. When a contract uses the flag as a value, a linear
+step, product bounds or a quotient guard can establish that bit before
+substitution. The kernel checks the evidence, including each bound.
+`e2e_overflow_builtins` compares both outputs against exact integer arithmetic
+for every pair of signed bytes and every pair of unsigned bytes for all three
+operations, before and after erasure, in C++17, C++20 and C++23. A contract
+reading the stored value where the flag is
 false is proven, and one reading it where the flag may be true is refused with
 its counterexample (`e2e_overflow_builtins`, `negative_overflow_builtins`).
 Refused by name: the builtin in an arm of `?:` or on some paths of `&&` or `||`

@@ -103,7 +103,13 @@ for standard in c++17 c++20 c++23; do
         "$claims:103:12: note: counterexample: the goal is false when a = 1, b = 9223372036854775807" \
         "$claims:116:20: error [kernel-rejection]: return path 'checked_total path 1' does not satisfy its contract" \
         "$claims:127:5: error [kernel-rejection]: return path 'overflow_cause path 1' does not satisfy its contract" \
-        "$claims:127:5: note: counterexample: the goal is false when left = -1, right = -9223372036854775808, sum = 0"
+        "$claims:127:5: note: counterexample: the goal is false when left = -1, right = -9223372036854775808, sum = 0" \
+        "$claims:135:5: error [kernel-rejection]: return path 'signed_byte_past path 1' does not satisfy its contract" \
+        "$claims:135:5: note: counterexample: the goal is false when a = 8, b = 16, v = 0" \
+        "$claims:142:5: error [kernel-rejection]: return path 'unsigned_byte_past path 1' does not satisfy its contract" \
+        "$claims:142:5: note: counterexample: the goal is false when a = 16, b = 16, v = 0" \
+        "$claims:149:5: error [kernel-rejection]: return path 'oversized path 1' does not satisfy its contract" \
+        "$claims:149:5: note: counterexample: the goal is false when a = 2, b = 4294967295, v = 0"
 done
 
 # SPEC: ARITH-016, ARITH-017, CONSTRUCT-022, EXPR-002, EXPR-015

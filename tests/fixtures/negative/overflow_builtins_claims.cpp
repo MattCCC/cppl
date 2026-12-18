@@ -127,6 +127,28 @@ verified bool overflow_cause(std::int64_t left, std::int64_t right, std::int64_t
     return __builtin_add_overflow(left, right, &sum);
 }
 
+// SPEC: ARITH-015. The last product outside each proven bound still wraps.
+verified bool signed_byte_past(signed char a, signed char b, signed char& v)
+    expects (a == 8 && b == 16)
+    ensures (result == false)
+{
+    return __builtin_mul_overflow(a, b, &v);
+}
+
+verified bool unsigned_byte_past(unsigned char a, unsigned char b, unsigned char& v)
+    expects (a == 16 && b == 16)
+    ensures (v == 255)
+{
+    return __builtin_mul_overflow(a, b, &v);
+}
+
+verified bool oversized(unsigned a, unsigned b, unsigned& v)
+    expects (b > 1u && a <= 4294967295u / b + 1u)
+    ensures (result == false)
+{
+    return __builtin_mul_overflow(a, b, &v);
+}
+
 int main() {
     return 0;
 }
