@@ -5,8 +5,8 @@
 #id	module	definition	anchor	replacement
 undefined-allowed	NativeObligations	NativeObligations.ends_well	| Some Undefined => False	| Some Undefined => True
 publishes-unchecked	NativeObligations	NativeObligations.ends_well	published = enc_prop (goal c) /\\ exists P, model_accepts c P	published = enc_prop (goal c)
-exhaustion-unexplained	NativeObligations	NativeObligations.ends_well	=> exists n, refused c n = true	=> True
-only-model-goals	NativeObligations	NativeObligations.callable	fits_prop (goal c) /\\ fits_evid	(exists P, goal c = native_of_prop P) /\\ fits_evid
-no-refusals	NativeObligations	NativeObligations.run	kernel (refused c) (depth c)	kernel (fun _ => false) (depth c)
+exhaustion-unexplained	NativeObligations	NativeObligations.ends_well	=> memory after = memory (before c) /\\ failure_of (machine c) e	=> memory after = memory (before c)
+only-model-goals	NativeObligations	NativeObligations.callable	lies c (enc_prop (goal c)) /\\	lies c (enc_prop (goal c)) /\\ (exists P, goal c = native_of_prop P) /\\
+no-refusals	NativeObligations	NativeObligations.run	kernel (machine c) entry_point\n    [context_argument c;	let E := machine c in kernel (Platform (object_size E) (object_alignment E) (row_size E) (row_alignment E) (shared_size E) (shared_alignment E) (max_size E) (text_limit E) (inline_text E) (spare E) (grown E) (buffer E) (fun _ _ _ => false) (turn E) (object_positive E) (object_aligned E) (object_multiple E) (row_positive E) (row_aligned E) (row_holds E) (shared_positive E) (shared_aligned E) (object_bounded E) (max_size_bytes E) (max_size_distance E) (max_size_largest E) (text_limit_bytes E) (inline_text_fits E) (spare_natural E)) entry_point\n    [context_argument c;
 wrong-entry	KernelEntry	KernelEntry.entry_point	"kernel/src/check.cpp" "check" 0.	"kernel/src/check.cpp" "check" 1.
 refusal-read-as-publication	KernelEntry	KernelEntry.verdict_of	| None => NoVerdict\n      end\n  | RVal (VExp _ _ false _) => Refuses	| None => NoVerdict\n      end\n  | RVal (VExp _ _ false v) => Publishes v

@@ -386,7 +386,9 @@ machines short of memory. Direct calls to `check.sh` honor `CPPL_COQ_JOBS`
 On Linux, set `CPPL_COQ_BOUNDED=1` for a run with a 60 second time limit
 and 2,000,000 KiB of virtual memory per compiler process. This mode needs
 GNU `timeout`. The scheduler keeps its objects separate from unrestricted
-builds, including in the shared cache.
+builds, including in the shared cache. The formal container also receives
+`OCAMLRUNPARAM` when set. With the memory limit enabled, `OCAMLRUNPARAM=o=38`
+makes the OCaml collector reclaim unused space more frequently.
 
 `ci-native-kernel` (`tools/formal/verify_native_kernel.sh`) runs the full
 native-source fragment gate, including native ASan/UBSan regressions,
