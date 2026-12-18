@@ -29,6 +29,7 @@ Proof.
 Qed.
 
 #[export] Hint Resolve nested_quotient_product_fits : kernel_specs.
+Optimize Heap.
 
 Definition link_toward_zero : linked toward_zero_body :=
   ltac:(link_to [leaf int_implies_body; leaf int_is1_body; branch link_int_all3]).
@@ -45,6 +46,7 @@ Proof.
 Qed.
 
 #[export] Hint Resolve nested_toward_zero : kernel_specs.
+Optimize Heap.
 
 Definition link_antitone : linked antitone_body :=
   ltac:(link_to [leaf int_implies_body; leaf int_is1_body; branch link_int_all3]).
