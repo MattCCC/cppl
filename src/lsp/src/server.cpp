@@ -632,6 +632,20 @@ std::vector<CodeAction> Server::text_document_code_actions(const CodeActionReque
                 actions.push_back({fix.title, std::string(kQuickFixKind), to_text_edits(format.text, fix.edits)});
             }
         }
+        // The arms a split lacks, from what the compiler recorded of it. The
+        // record is stored with the verification of the same compile, and an
+        // edit is offered only while it describes this very text: a stale one
+        // could say a state is uncovered that the buffer now covers.
+        if (const frontend::Syntax* syntax = doc->syntax();
+            syntax != nullptr && doc->verified_version() == doc->version()) {
+            if (const std::optional<CaseSite> site = case_site_overlapping(*syntax, doc->subject_states(), from, to)) {
+                if (std::optional<MissingCasesFix> fix = missing_cases_fix(*site, doc->text())) {
+                    actions.push_back({std::move(fix->title),
+                                       std::string(kQuickFixKind),
+                                       {TextEdit{mapper.byte_span_to_range(fix->replaced), std::move(fix->text)}}});
+                }
+            }
+        }
     }
     const bool fix_all_asked = request.only.empty() ? !request.automatic : asks_for(request.only, kFixAllKind);
     if (fix_all_asked) {

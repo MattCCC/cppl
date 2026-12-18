@@ -99,6 +99,16 @@ editor can run on save. Formatting runs `clang-format`, so it is computed only
 when asked for by kind or by the user invoking code actions, never on the
 automatic requests an editor sends as the cursor moves.
 
+A `cases` or `induction` statement that has no arm for some of its subject's
+states is offered a `quickfix` that adds one for each, in the order the
+provider lists them, each with the provider's binder names and an empty body.
+Which states are missing is the compiler's answer, recorded when its case engine
+matched every arm to a state (`SubjectStates::State::covered`): an arm spelled
+with an alias of a state's label covers that state, which comparing spellings
+cannot tell. When the compiler stopped before matching every arm, or its record is
+of an earlier version of the buffer, nothing is offered. The added arms make the
+split exhaustive; each still needs its proof, which the compiler reports.
+
 Completion and hover follow the same rule, and it is the important one: they
 answer from the states the compiler's own case engine recorded while
 elaborating this buffer (`elaboration::SubjectStates`), never from a

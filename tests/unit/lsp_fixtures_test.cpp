@@ -12,6 +12,7 @@
 
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/driver/buffer_compile.hpp"
+#include "cppl/elaboration/elaborate.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/testing/test.hpp"
@@ -570,4 +571,159 @@ CPPL_TEST(a_document_named_for_another_language_is_never_checked_as_cpp) {
                                                 "' contains C++L constructs and is named as a file C++L does not read, "
                                                 "which Clang compiles in the language its name selects");
     }
+}
+
+// --- which states a split's arms cover, as the compiler matched them ---------
+//
+// The missing-cases quick fix reads this record. Coverage is the engine's own
+// match of each arm to a state, so these compile real text and read it back.
+
+namespace {
+
+// The record for the split written on `line` (1-based) of the document.
+const elaboration::SubjectStates* record_on(const driver::BufferCompileOutcome& outcome, std::uint32_t line) {
+    const auto found = std::ranges::find_if(outcome.subject_states, [line](const elaboration::SubjectStates& record) {
+        return record.location.line == line;
+    });
+    return found == outcome.subject_states.end() ? nullptr : &*found;
+}
+
+// The labels of the states the record says no arm covers.
+std::vector<std::string> uncovered(const elaboration::SubjectStates& record) {
+    std::vector<std::string> labels;
+    for (const elaboration::SubjectStates::State& state : record.states) {
+        if (!state.covered) {
+            labels.push_back(state.label);
+        }
+    }
+    return labels;
+}
+
+const std::string kModes = "enum class Mode : unsigned { idle, busy };\n"
+                           "\n"
+                           "proof covered(Mode m)\n"
+                           "    proves (m == m)\n"
+                           "{\n"
+                           "    cases m {\n";
+
+} // namespace
+
+CPPL_TEST(an_arm_spelled_with_an_alias_covers_the_state_it_denotes) {
+    // enum_cases.cpp covers `One`'s state `One::one` with an arm spelled
+    // `One::alias`. Every split there is exhaustive, so no state is uncovered.
+    diagnostics::Engine engine;
+    const auto outcome = compile_fixture("enum_cases.cpp", engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK(!outcome.subject_states.empty());
+    const elaboration::SubjectStates* aliased = record_on(outcome, 12);
+    CPPL_CHECK(aliased != nullptr);
+    if (aliased != nullptr) {
+        CPPL_CHECK(aliased->coverage_known);
+        CPPL_CHECK(std::ranges::any_of(
+            aliased->states, [](const elaboration::SubjectStates::State& state) { return state.label == "One::one"; }));
+    }
+    for (const elaboration::SubjectStates& record : outcome.subject_states) {
+        CPPL_CHECK(record.coverage_known);
+        CPPL_CHECK(uncovered(record).empty());
+    }
+}
+
+CPPL_TEST(a_split_missing_arms_records_which_states_have_none) {
+    diagnostics::Engine engine;
+    const auto outcome = compile_as("/virtual/modes.cpp",
+                                    kModes + "        Mode::idle => {\n"
+                                             "            refl;\n"
+                                             "        }\n"
+                                             "    }\n"
+                                             "}\n",
+                                    engine, {"-std=c++20"});
+    CPPL_CHECK(std::ranges::any_of(engine.diagnostics(), [](const diagnostics::Diagnostic& diagnostic) {
+        return diagnostic.message == "non-exhaustive cases: 'Mode::busy' has no arm";
+    }));
+    const elaboration::SubjectStates* record = record_on(outcome, 6);
+    CPPL_CHECK(record != nullptr);
+    if (record != nullptr) {
+        CPPL_CHECK(record->coverage_known);
+        // The compiler reports the first missing state; the record has all.
+        CPPL_CHECK_EQ(uncovered(*record), (std::vector<std::string>{"Mode::busy", "unnamed"}));
+    }
+}
+
+CPPL_TEST(a_split_the_compiler_did_not_finish_matching_has_no_coverage) {
+    // An arm whose label names a case of another type stops the engine before
+    // it checks exhaustiveness, so the record says nothing about which states
+    // are covered.
+    diagnostics::Engine engine;
+    const auto outcome = compile_as("/virtual/modes.cpp",
+                                    "enum class Other : unsigned { idle };\n" + kModes +
+                                        "        Mode::idle => {\n"
+                                        "            refl;\n"
+                                        "        }\n"
+                                        "\n"
+                                        "        Other::idle => {\n"
+                                        "            refl;\n"
+                                        "        }\n"
+                                        "    }\n"
+                                        "}\n",
+                                    engine, {"-std=c++20"});
+    CPPL_CHECK_EQ(only_message(engine), std::string("this label does not name a case of 'Mode'"));
+    const elaboration::SubjectStates* record = record_on(outcome, 7);
+    CPPL_CHECK(record != nullptr);
+    if (record != nullptr) {
+        CPPL_CHECK(!record->coverage_known);
+    }
+}
+
+// SPEC: INDUCT-005
+CPPL_TEST(an_induction_with_one_arm_records_the_case_it_lacks) {
+    diagnostics::Engine engine;
+    const auto outcome = compile_as("/virtual/induction.cpp",
+                                    "pure unsigned add(unsigned x, unsigned y) {\n"
+                                    "    return x + y;\n"
+                                    "}\n"
+                                    "\n"
+                                    "law zero_add(unsigned x)\n"
+                                    "    proves (add(0u, x) == x);\n"
+                                    "\n"
+                                    "proof zero_add_by_induction(unsigned x)\n"
+                                    "    proves (zero_add(x))\n"
+                                    "{\n"
+                                    "    induction x {\n"
+                                    "        zero => {\n"
+                                    "            refl;\n"
+                                    "        }\n"
+                                    "    }\n"
+                                    "}\n",
+                                    engine, {"-std=c++20"});
+    CPPL_CHECK(std::ranges::any_of(engine.diagnostics(), [](const diagnostics::Diagnostic& diagnostic) {
+        return diagnostic.message == "non-exhaustive induction: 'successor' has no arm";
+    }));
+    const elaboration::SubjectStates* record = record_on(outcome, 11);
+    CPPL_CHECK(record != nullptr);
+    if (record != nullptr) {
+        CPPL_CHECK(record->induction);
+        CPPL_CHECK(record->coverage_known);
+        CPPL_CHECK_EQ(uncovered(*record), std::vector<std::string>{"successor"});
+    }
+}
+
+CPPL_TEST(a_split_on_a_runtime_path_records_its_coverage) {
+    // case_split.cpp's splits in verified bodies account for each state by an
+    // arm or by an omission; an omission covers its state as an arm does. Its
+    // `decompose` statements are products, which have no states to miss.
+    diagnostics::Engine engine;
+    const auto outcome = compile_fixture("case_split.cpp", engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK(!outcome.subject_states.empty());
+    std::size_t products = 0;
+    for (const elaboration::SubjectStates& record : outcome.subject_states) {
+        if (record.product) {
+            ++products;
+            CPPL_CHECK(!record.coverage_known);
+            continue;
+        }
+        CPPL_CHECK(record.coverage_known);
+        CPPL_CHECK(uncovered(record).empty());
+    }
+    CPPL_CHECK(products != 0);
 }

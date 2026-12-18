@@ -78,6 +78,12 @@ bool product_arm(const frontend::ProofStatement& statement, const decomposition:
 void record_states(const frontend::ProofStatement& statement, const vir::Type& subject,
                    const decomposition::Decomposition& decomposed, std::vector<SubjectStates>* recorded);
 
+// Records which states the arms of `statement` cover, once every arm has been
+// matched and before exhaustiveness is checked. The coverage is the engine's
+// own, in the order `record_states` listed the states, residual last.
+void record_coverage(const frontend::ProofStatement& statement, const Coverage& coverage,
+                     std::vector<SubjectStates>* recorded);
+
 // Converts resolved Clang expressions into VIR.
 //
 // Every expression C++L cannot represent stops the conversion with a reason at
