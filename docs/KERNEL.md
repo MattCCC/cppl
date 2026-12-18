@@ -1861,6 +1861,15 @@ neither store. The checker returns a count of zero or one and the source
 returns a Boolean. The proof records both results. The call in `linear.cpp`
 discards the result.
 
+`NativeKernelOrderedTableBorrow.v` covers the erasures in a traversal of
+another table. `borrowed_keys` pairs the place of each row's first member
+with its key. `paired_tables` places both owners' nodes together in
+disjoint storage. For any selection of those keys, including repeats,
+`erase_borrowed` preserves the donor, every key reference and the joint
+placement of surviving nodes. It relates each Boolean to its count and
+counts the rows removed. The subtraction loop in `linear.cpp` also uses
+subscript, insertion and arithmetic. Their composition remains open.
+
 `tools/formal/audit/obligations.tsv` records each link as an obligation.
 `NativeKernelCheckRefinement.v` supplies the proof of `check_holds` to
 the four results of `NativeKernelSoundness.v`. The registry checks the
