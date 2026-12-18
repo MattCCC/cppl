@@ -352,8 +352,8 @@ bool is_source_path(std::string_view path) {
 }
 
 bool is_header_path(std::string_view path) {
-    return has_extension(path, ".h") || has_extension(path, ".hpp") || has_extension(path, ".hh") ||
-           has_extension(path, ".hxx");
+    return has_extension(path, ".h") || has_extension(path, ".H") || has_extension(path, ".hpp") ||
+           has_extension(path, ".hh") || has_extension(path, ".hxx");
 }
 
 bool is_objective_cpp_path(std::string_view path) {
