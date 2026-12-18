@@ -1,0 +1,11 @@
+From CppL Require NativeKernelNaturalOrder NativeKernelRoundOrder NativeKernelListOrder.
+
+Print Assumptions NativeKernelNaturalOrder.captured_natural_guard.
+Print Assumptions NativeKernelNaturalOrder.selected_natural_guard.
+Print Assumptions NativeKernelRoundOrder.captured_round_cell.
+Print Assumptions NativeKernelRoundOrder.selected_round_cell.
+Print Assumptions NativeKernelRoundOrder.round_orders_agree.
+Print Assumptions NativeKernelListOrder.captured_list_comparison.
+Print Assumptions NativeKernelListOrder.captured_representability.
+Print Assumptions NativeKernelListOrder.selected_list_compare.
+Print Assumptions NativeKernelListOrder.compare_orders_agree.
