@@ -407,19 +407,52 @@ CXCursor capture_initializer(CXCursor capture, CXCursor lambda) {
                : clang_getNullCursor();
 }
 
-std::optional<CXCursor> closure_lambda(CXCursor declaration) {
-    if (clang_getCursorKind(declaration) != CXCursor_VarDecl) {
+std::optional<CXCursor> local_copy_operand(CXCursor declaration) {
+    if (clang_getCursorKind(declaration) != CXCursor_VarDecl ||
+        clang_Cursor_hasVarDeclGlobalStorage(declaration) != 0) {
         return std::nullopt;
     }
-    // `const auto f = ...` holds the closure as `auto f` does; its calls run
-    // the same body.
-    const CXType type = clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(declaration)));
     const CXCursor initializer = strip_parens(clang_Cursor_getVarDeclInitializer(declaration));
-    if (type.kind != CXType_Record || clang_getCursorKind(initializer) != CXCursor_LambdaExpr ||
-        clang_equalTypes(type, clang_getCanonicalType(clang_getCursorType(initializer))) == 0) {
+    const CXCursor constructor = clang_getCursorReferenced(initializer);
+    if (clang_getCursorKind(initializer) != CXCursor_CallExpr || clang_Cursor_getNumArguments(initializer) != 1 ||
+        clang_getCursorKind(constructor) != CXCursor_Constructor ||
+        clang_CXXConstructor_isCopyConstructor(constructor) == 0) {
         return std::nullopt;
     }
-    return initializer;
+    const CXCursor operand = strip_parens(clang_Cursor_getArgument(initializer, 0));
+    const CXCursor source = clang_getCursorReferenced(operand);
+    const auto type = [](CXCursor variable) {
+        return clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(variable)));
+    };
+    if (clang_getCursorKind(operand) != CXCursor_DeclRefExpr || clang_getCursorKind(source) != CXCursor_VarDecl ||
+        clang_Cursor_hasVarDeclGlobalStorage(source) != 0 || type(declaration).kind != CXType_Record ||
+        clang_equalTypes(type(declaration), type(source)) == 0) {
+        return std::nullopt;
+    }
+    return operand;
+}
+
+std::optional<CXCursor> closure_lambda(CXCursor declaration) {
+    for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
+        if (clang_getCursorKind(declaration) != CXCursor_VarDecl) {
+            break;
+        }
+        const CXType type = clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(declaration)));
+        if (type.kind != CXType_Record) {
+            break;
+        }
+        const CXCursor initializer = strip_parens(clang_Cursor_getVarDeclInitializer(declaration));
+        if (clang_getCursorKind(initializer) == CXCursor_LambdaExpr &&
+            clang_equalTypes(type, clang_getCanonicalType(clang_getCursorType(initializer))) != 0) {
+            return initializer;
+        }
+        const std::optional<CXCursor> operand = local_copy_operand(declaration);
+        if (!operand) {
+            break;
+        }
+        declaration = clang_getCursorReferenced(*operand);
+    }
+    return std::nullopt;
 }
 
 CXCursor body_of(CXCursor function) {
@@ -736,9 +769,10 @@ std::vector<std::pair<unsigned, unsigned>> bound_parameters(CXCursor root) {
     return bound;
 }
 
-// A closure local is followed only where its every use is a call of it: a
-// closure copied, passed, returned or stored could be called where what it
-// captured by reference no longer exists, and its calls would no longer stand
+// A closure local is followed only where its every use is a call or
+// construction of another tracked local. One passed, returned or stored
+// elsewhere could be called where what it captured by reference no longer
+// exists, and its calls would no longer stand
 // where its body is lowered (SPEC.md CONSTRUCT-078). In a generic lambda's
 // body, a call that names it with an argument of a dependent type is a call
 // of it all the same.
@@ -761,6 +795,10 @@ std::optional<std::string> closure_escape(CXCursor scope, CXCursor closure) {
                 return clang_getCursorKind(candidate) == CXCursor_DeclRefExpr &&
                        same_declaration(clang_getCursorReferenced(candidate), state.closure);
             };
+            if (const auto operand = local_copy_operand(cursor);
+                operand && names_closure(*operand) && closure_lambda(cursor).has_value()) {
+                state.calls.push_back(*operand);
+            }
             if (clang_getCursorKind(cursor) == CXCursor_CallExpr) {
                 const CXCursor callee = clang_getCursorReferenced(cursor);
                 const std::vector<CXCursor> children = children_of(cursor);
@@ -789,7 +827,7 @@ std::optional<std::string> closure_escape(CXCursor scope, CXCursor closure) {
         return std::nullopt;
     }
     return "closure '" + take(clang_getCursorSpelling(closure)) + "' is named at " + line_of(*scan.escaped) +
-           " other than to call it: a closure copied, passed, returned or stored may be called where what it "
+           " outside a call or local copy: an escaping closure may be called where what it "
            "captured no longer exists, which is not modeled (SPEC.md CONSTRUCT-078)";
 }
 

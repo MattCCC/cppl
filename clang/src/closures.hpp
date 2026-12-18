@@ -1,6 +1,7 @@
 #pragma once
 
 #include <clang-c/Index.h>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
@@ -38,6 +39,10 @@ struct ClosureCall {
 // The lambda expression a local is initialized with, if it is a closure local.
 [[nodiscard]] std::optional<CXCursor> closure_lambda(CXCursor declaration);
 
+// The expression naming a local copied by a same-type local declaration.
+// The caller still checks that this type is a lambda's closure class.
+[[nodiscard]] std::optional<CXCursor> local_copy_operand(CXCursor declaration);
+
 // The body of a function, its last compound statement.
 [[nodiscard]] CXCursor body_of(CXCursor function);
 
@@ -49,6 +54,9 @@ struct ClosureCall {
 struct CapturedCopy {
     CXCursor name = clang_getNullCursor();
     CXCursor copy = clang_getNullCursor();
+    // In a copied closure the local roots each captured value. The field
+    // is its logical projection, independent of the closure's ABI layout.
+    std::optional<std::uint32_t> field = std::nullopt;
 };
 
 // What a lambda captures by copy: variables named in its capture, or captured
@@ -104,8 +112,8 @@ struct ClosureReach {
 // bound to lies in, both by the hash of their declarations.
 [[nodiscard]] std::vector<std::pair<unsigned, unsigned>> bound_parameters(CXCursor root);
 
-// Why closure local `closure` is named, within `scope`, other than as the
-// object of a call of it, if it is.
+// Why closure local `closure` is named, within `scope`, outside a call
+// or the construction of another local closure, if it is.
 [[nodiscard]] std::optional<std::string> closure_escape(CXCursor scope, CXCursor closure);
 
 // The bodies of the specializations of generic lambdas' call operators that

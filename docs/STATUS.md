@@ -2269,7 +2269,7 @@ What a called body writes is carried by any loop around the call, including a
 call in the loop's condition or increment, and a call in an expression writes,
 for the expression's sequencing, every local its body names by reference. A
 lambda is followed where the body creates it as a local, `const` or not, and
-only calls it, or calls it where it is written. Modeled class values can
+calls or locally copies it, or calls it where it is written. Modeled class values can
 be copied into the closure, passed and returned. `[*this]` copies the
 receiver, `[&r = x]` binds the original storage and a captured pack gives
 one capture per element. A loop owes its invariants and measure anew at
@@ -2289,6 +2289,13 @@ including calls of different generic specializations. Distinct closures
 have distinct state. A loop carries the places a call can change.
 `lambda_state.cpp` and its negative twin check these cases, orders of
 evaluation, overflow and the distinction between the source and its copy.
+
+Direct local closure copying is `IMPLEMENTED` for scalar and reference
+captures (EXPR-029, CONSTRUCT-078). Each copy starts with the current
+values of the source and retains its reference bindings. This includes
+generic operators, mutable counters and chains of local copies. Copies
+into static storage and copies of closures with private class values
+remain unsupported. Both `lambda_copies.cpp` fixtures exercise the boundary.
 
 C++23 static lambda calls in operator notation are `IMPLEMENTED` for
 local and immediately invoked lambdas (CLASS-012, CLASS-015). The two

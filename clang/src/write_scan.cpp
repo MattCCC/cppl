@@ -131,6 +131,17 @@ void mark_writes_in(CXCursor root, const WriteScan& scan, unsigned nesting) {
 
 void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
     const CXCursorKind kind = clang_getCursorKind(cursor);
+    // At body entry keep the scalar parameters whose values a later
+    // closure copy needs, even when the original closure only reads them.
+    if (kind == CXCursor_VarDecl && local_copy_operand(cursor)) {
+        if (const auto lambda = closure_lambda(cursor)) {
+            if (const auto captures = captures_of(*lambda)) {
+                for (const CapturedCopy& member : captures->copied) {
+                    mark_storage(member.name, {}, scan);
+                }
+            }
+        }
+    }
     // A call of a lambda this body follows runs the lambda's body where the
     // call stands, so what that body writes is written here (SPEC.md
     // CONSTRUCT-078). A lambda cannot name itself, so this ends; the bound
@@ -142,6 +153,9 @@ void mark_write(CXCursor cursor, const WriteScan& scan, unsigned nesting) {
         // including a call nested in a different closure (EXPR-029, LOOP-005).
         if (const auto captures = captures_of(lambda->lambda);
             captures && captures->may_write_copies(lambda->call_operator)) {
+            if (local_copy_operand(lambda->closure)) {
+                mark_storage(lambda->closure, {}, scan);
+            }
             for (const CapturedCopy& copy : captures->copied) {
                 // At function entry the copy has not been made. Keep the
                 // source parameter as a place from which to create it.
