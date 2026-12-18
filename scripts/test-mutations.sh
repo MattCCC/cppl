@@ -257,6 +257,15 @@ header-erasure-case-split-refused	compiler/erasure/src/header.cpp	for (const fro
 header-erasure-unchecked-clauses-refused	compiler/erasure/src/header.cpp	for (const frontend::VerifiedFunction& layout : reading.syntax.unchecked_clauses) {	for (const frontend::VerifiedFunction& layout : std::vector<frontend::VerifiedFunction>{}) {	^(unit_header_erasure_test|negative_erased_headers)$
 header-erasure-mixed-file	compiler/erasure/src/header.cpp	if (elsewhere) {	if (false && elsewhere) {	^unit_header_erasure_test$
 header-erasure-macro-spelled	compiler/erasure/src/header.cpp	if (opening == kUnmapped || closing == kUnmapped) {	if (false && (opening == kUnmapped || closing == kUnmapped)) {	^(unit_header_erasure_test|negative_erased_headers)$
+header-inner-construct	compiler/erasure/src/header.cpp	reading.written[token] == kUnmapped &&	false && reading.written[token] == kUnmapped &&	^unit_header_erasure_test$
+header-inner-domain	compiler/erasure/src/header.cpp	|| writes_domain(tokens, token)	|| false	^unit_header_erasure_test$
+header-directive-lines	compiler/erasure/src/header.cpp	while (line < last)	while (false && line < last)	^unit_header_erasure_test$
+header-line-expression	compiler/erasure/src/header.cpp	!directive.line_marker && tokens.front().is_identifier("line")	false && tokens.front().is_identifier("line")	^unit_header_erasure_test$
+header-trusted-word	compiler/erasure/src/header.cpp	"proves", "trusted", "type",	"proves", "type",	^unit_header_erasure_test$
+header-type-word	compiler/erasure/src/header.cpp	"trusted", "type", "verified"	"trusted", "verified"	^unit_header_erasure_test$
+header-directive-digraph	compiler/frontend/src/lexer.cpp	directive.substr(hash).starts_with("%:") ? 2 : 1	false ? 2 : 1	^unit_lexer_test$
+header-directive-join	compiler/frontend/src/lexer.cpp	return joined_lines(directive.substr(start), false, nullptr);	return std::string(directive.substr(start));	^unit_lexer_test$
+header-directive-space	compiler/frontend/src/lexer.cpp	while (end > offset_ && is_horizontal_space(text_[end - 1]))	while (false && end > offset_ && is_horizontal_space(text_[end - 1]))	^unit_lexer_test$
 header-erasure-unread-enclosed	compiler/erasure/src/header.cpp	if (written.tokens_on(line) != nullptr && !reading.lines.contains(line)) {	if (false && written.tokens_on(line) != nullptr && !reading.lines.contains(line)) {	^(unit_header_erasure_test|negative_erased_headers)$
 header-erasure-directive-kept	compiler/erasure/src/header.cpp	        if (written.directive(line)) {	        if (false && written.directive(line)) {	^(unit_header_erasure_test|e2e_erased_headers|negative_erased_headers)$
 header-erasure-unread-word	compiler/erasure/src/header.cpp	if (begins_construct(words[index]) || writes_domain(words, index)) {	if (false && (begins_construct(words[index]) || writes_domain(words, index))) {	^(unit_header_erasure_test|negative_erased_headers)$

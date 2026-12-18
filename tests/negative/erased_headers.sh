@@ -82,6 +82,12 @@ headers() {
     }
     refused_header macro_clause "$NEGATIVE/macro_clause.h" \
         "this C++L construct is spelled by a macro's expansion"
+    printf '%s\n' 'verified int f(int n) expects (n > 0) POST (result > 0);' > "$run/inner.$s.h"
+    refused_header inner_clause "$run/inner.$s.h" "macro's expansion at 'ensures'" -DPOST=ensures
+    printf '%s\n' '%:define HIDDEN ens\' 'ures (result > 0)' 'int f(int n);' > "$run/hidden.$s.h"
+    refused_header spliced_definition "$run/hidden.$s.h" "the macro 'HIDDEN' expands to 'ensures'"
+    printf '%s\n' '#line NEXT' 'int f(int n);' > "$run/line.$s.h"
+    refused_header macro_line "$run/line.$s.h" "a shared header cannot be erased past a line directive" -DNEXT=10
     refused_header unread_branch "$NEGATIVE/unread_branch.h" \
         "line 5 writes 'verified', and no language mode reads it in this configuration"
     erase "unread_branch_selected.$s" "$NEGATIVE/unread_branch.h" "-std=$s" -DHALF_STRICT

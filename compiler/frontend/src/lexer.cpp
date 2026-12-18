@@ -239,10 +239,13 @@ class Lexer {
         // phase 2 joins them before any directive is read (a `#define` written
         // over several lines).
         const bool is_marker = has_line;
+        const auto continued = [&](std::size_t end) {
+            while (end > offset_ && is_horizontal_space(text_[end - 1]))
+                --end;
+            return end > offset_ && text_[end - 1] == '\\';
+        };
         std::uint32_t spliced = 0;
-        while (!is_marker && cursor < text_.size() && cursor > offset_ &&
-               (text_[cursor - 1] == '\\' ||
-                (text_[cursor - 1] == '\r' && cursor >= offset_ + 2 && text_[cursor - 2] == '\\'))) {
+        while (!is_marker && cursor < text_.size() && cursor > offset_ && continued(cursor)) {
             ++cursor;
             ++spliced;
             while (cursor < text_.size() && text_[cursor] != '\n') {
@@ -479,45 +482,64 @@ source::SourceLocation TokenStream::location_of(const Token& token) const {
     return location;
 }
 
+namespace {
+
+// Translation phases 1 and 2 precede tokenization. A domain marker also
+// needs the physical offset of each byte in the resulting logical text.
+std::string joined_lines(std::string_view text, bool trigraphs, std::vector<std::size_t>* positions) {
+    std::string joined;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const auto physical = i;
+        char current = text[i];
+        if (trigraphs && current == '?' && i + 2 < text.size() && text[i + 1] == '?') {
+            constexpr std::string_view kEnd = "=/'()!<>-";
+            constexpr std::string_view kDecoded = "#\\^[]|{}~";
+            const auto index = kEnd.find(text[i + 2]);
+            if (index != std::string_view::npos) {
+                current = kDecoded[index];
+                i += 2;
+            }
+        }
+        // C++23 permits horizontal whitespace before the newline.
+        // Clang also splices these lines in earlier language modes.
+        if (current == '\\') {
+            auto end = i + 1;
+            while (end < text.size() && text[end] != '\r' && is_horizontal_space(text[end]))
+                ++end;
+            if (end < text.size() && (text[end] == '\r' || text[end] == '\n')) {
+                i = end;
+                if (text[end] == '\r' && text.substr(end + 1).starts_with('\n'))
+                    ++i;
+                continue;
+            }
+        }
+        if (positions)
+            positions->push_back(physical);
+        joined.push_back(current == '\r' ? '\n' : current);
+        if (current == '\r' && text.substr(i + 1).starts_with('\n'))
+            ++i;
+    }
+    return joined;
+}
+
+} // namespace
+
+std::string directive_body(std::string_view directive) {
+    const auto hash = directive.find_first_of("#%");
+    if (hash == std::string_view::npos)
+        return {};
+    const auto start = hash + (directive.substr(hash).starts_with("%:") ? 2 : 1);
+    return joined_lines(directive.substr(start), false, nullptr);
+}
+
 std::vector<std::size_t> domain_offsets(std::string_view text, bool trigraphs) {
     std::vector<std::size_t> offsets;
     if (!text.contains('@'))
         return offsets;
-    // Translation phases 1 and 2 precede tokenization. Retain the original byte
-    // positions so inserting a marker never changes a physical line break.
     std::string joined;
     std::vector<std::size_t> positions;
     if (text.contains('\\') || text.contains('\r') || (trigraphs && text.contains("??"))) {
-        for (std::size_t i = 0; i < text.size(); ++i) {
-            const auto physical = i;
-            char current = text[i];
-            if (trigraphs && current == '?' && i + 2 < text.size() && text[i + 1] == '?') {
-                constexpr std::string_view kEnd = "=/'()!<>-";
-                constexpr std::string_view kDecoded = "#\\^[]|{}~";
-                const auto index = kEnd.find(text[i + 2]);
-                if (index != std::string_view::npos) {
-                    current = kDecoded[index];
-                    i += 2;
-                }
-            }
-            // C++23 permits horizontal whitespace before the newline.
-            // Clang also splices these lines in earlier language modes.
-            if (current == '\\') {
-                auto end = i + 1;
-                while (end < text.size() && text[end] != '\r' && is_horizontal_space(text[end]))
-                    ++end;
-                if (end < text.size() && (text[end] == '\r' || text[end] == '\n')) {
-                    i = end;
-                    if (text[end] == '\r' && text.substr(end + 1).starts_with('\n'))
-                        ++i;
-                    continue;
-                }
-            }
-            positions.push_back(physical);
-            joined.push_back(current == '\r' ? '\n' : current);
-            if (current == '\r' && text.substr(i + 1).starts_with('\n'))
-                ++i;
-        }
+        joined = joined_lines(text, trigraphs, &positions);
         text = joined;
     }
     const auto scan = [&](const TokenStream& stream, std::size_t start, std::string_view directive) {

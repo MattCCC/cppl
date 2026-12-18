@@ -1,5 +1,6 @@
 #include "cppl/erasure/header.hpp"
 
+#include "boundaries.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/erasure/erase.hpp"
 #include "cppl/frontend/syntax.hpp"
@@ -35,12 +36,8 @@ constexpr std::size_t kUnmapped = static_cast<std::size_t>(-1);
 // ordinary identifier wherever it begins no construct, so only a reading tells
 // which it is (SPEC.md TU-008).
 constexpr auto kConstructWords = std::to_array<std::string_view>(
-    {"law", "proof", "proves", "verified", "pure", "unsafe", "ghost", "expects", "ensures", "invariant", "decreases",
-     "where", "validate", "contradiction", "cases", "decompose"});
-
-// The mathematical domains `@` writes, which ordinary C++ cannot spell (SPEC.md
-// 19.1, WORD-004).
-constexpr auto kDomains = std::to_array<std::string_view>({"N", "Z", "Seq", "Set", "Map"});
+    {"law", "proof", "proves", "trusted", "type", "verified", "pure", "unsafe", "ghost", "expects", "ensures",
+     "invariant", "decreases", "where", "validate", "contradiction", "cases", "decompose"});
 
 void refuse(diagnostics::Engine& engine, source::SourceLocation location, std::string message, std::string note) {
     diagnostics::Diagnostic diagnostic;
@@ -62,7 +59,7 @@ bool begins_construct(const Token& token) {
 bool writes_domain(const std::vector<Token>& tokens, std::size_t index) {
     return index + 1 < tokens.size() && tokens[index].is_punctuator("@") &&
            tokens[index + 1].is(TokenKind::Identifier) && tokens[index].span.end() == tokens[index + 1].span.offset &&
-           std::ranges::find(kDomains, tokens[index + 1].text) != kDomains.end();
+           frontend::domain_name(tokens[index + 1].text);
 }
 
 // The header as written, line by line, lines counted from 1 as Clang counts
@@ -84,11 +81,11 @@ class WrittenHeader {
         for (const frontend::Directive& directive : stream_.directives()) {
             std::uint32_t line = line_of(directive.span.offset);
             directive_[line] = true;
-            // A directive goes on past each line that ends in a backslash.
-            while (continues(line) && line + 1 < starts_.size()) {
-                ++line;
-                directive_[line] = true;
-            }
+            // The lexer already accounted for line splicing, including
+            // horizontal whitespace between a backslash and a newline.
+            const auto last = line_of(directive.span.end());
+            while (line < last)
+                directive_[++line] = true;
         }
         const std::vector<Token>& tokens = stream_.tokens();
         for (std::size_t index = 0; index < tokens.size(); ++index) {
@@ -137,46 +134,7 @@ class WrittenHeader {
         return source::SourceLocation{std::string(path_), line, static_cast<std::uint32_t>(offset - starts_[line] + 1)};
     }
 
-    // The text of a `#define` from just after the word through its last
-    // continuation line, or nothing for any other directive.
-    [[nodiscard]] std::optional<std::string_view> definition(const frontend::Directive& directive) const {
-        std::size_t cursor = directive.span.offset;
-        const auto skip_space = [&] {
-            while (cursor < text_.size() && (text_[cursor] == ' ' || text_[cursor] == '\t')) {
-                ++cursor;
-            }
-        };
-        skip_space();
-        if (cursor >= text_.size() || text_[cursor] != '#') {
-            return std::nullopt;
-        }
-        ++cursor;
-        skip_space();
-        constexpr std::string_view kDefine = "define";
-        if (text_.compare(cursor, kDefine.size(), kDefine) != 0) {
-            return std::nullopt;
-        }
-        cursor += kDefine.size();
-        if (cursor < text_.size() && text_[cursor] != ' ' && text_[cursor] != '\t') {
-            return std::nullopt; // `#defined`, or a word that only begins with it
-        }
-        std::uint32_t last = line_of(directive.span.offset);
-        while (continues(last) && last + 1 < starts_.size()) {
-            ++last;
-        }
-        return text_.substr(cursor, end(last) - cursor);
-    }
-
   private:
-    // Whether the line ends in a backslash, which splices the next onto it.
-    [[nodiscard]] bool continues(std::uint32_t line) const {
-        std::size_t last = end(line);
-        while (last > start(line) && (text_[last - 1] == '\n' || text_[last - 1] == '\r')) {
-            --last;
-        }
-        return last > start(line) && text_[last - 1] == '\\';
-    }
-
     std::string_view text_;
     std::string_view path_;
     TokenStream stream_;
@@ -199,6 +157,15 @@ struct Reading {
 Reading read(const HeaderReading& given, std::string_view path, diagnostics::Engine& engine) {
     Reading reading{given.mode, frontend::lex(given.preprocessed, path, given.dialect), {}, std::nullopt, {}, {}};
     reading.syntax = frontend::recognize(reading.stream, engine);
+    if (!engine.has_errors() && !detail::checked_boundaries(reading.stream, reading.syntax)) {
+        diagnostics::Diagnostic diagnostic;
+        diagnostic.severity = diagnostics::Severity::Error;
+        diagnostic.category = diagnostics::Category::Internal;
+        diagnostic.location = source::SourceLocation{std::string(path), 1, 1};
+        diagnostic.message = "header erasure boundaries disagree with the tokens in this reading";
+        engine.report(std::move(diagnostic));
+        return reading;
+    }
     const std::vector<std::string>& files = reading.stream.files();
     for (std::size_t index = 0; index < files.size(); ++index) {
         if (files[index] == path) {
@@ -364,6 +331,18 @@ void mark_construct(const Reading& reading, const WrittenHeader& written, source
                "erasure never changes a macro; write the construct in the header itself (SPEC.md TU-006)");
         return;
     }
+    // SPEC: TU-006. The first and last token can both be written while
+    // a macro supplies an inner clause, a proof keyword or a domain.
+    // Ordinary values in the expression can still come from configuration.
+    for (std::size_t i = 1; i + 1 < own.size(); ++i) {
+        const auto token = own[i];
+        if (reading.written[token] == kUnmapped && (begins_construct(tokens[token]) || writes_domain(tokens, token))) {
+            refuse(engine, reading.stream.location_of(tokens[token]),
+                   "this C++L construct is spelled by a macro's expansion at '" + std::string(tokens[token].text) + "'",
+                   "write the construct directly in the shared header (SPEC.md TU-006)");
+            return;
+        }
+    }
     const std::vector<Token>& words = written.stream().tokens();
     const std::size_t begin = words[opening].span.offset;
     const std::size_t end = words[closing].span.end();
@@ -420,19 +399,26 @@ bool refuse_unread(const WrittenHeader& written, const std::set<std::uint32_t>& 
         }
     }
     for (const frontend::Directive& directive : written.stream().directives()) {
-        const std::optional<std::string_view> definition = written.definition(directive);
-        if (!definition.has_value()) {
-            continue;
-        }
-        const TokenStream macro = frontend::lex(*definition, "");
+        const std::string body_text = frontend::directive_body(written.stream().spelling(directive.span));
+        const TokenStream macro = frontend::lex(body_text, "");
         const std::vector<Token>& tokens = macro.tokens();
-        if (tokens.empty() || !tokens.front().is(TokenKind::Identifier)) {
+        if (tokens.empty())
+            continue;
+        // A macro may supply the line number. No numeric marker need
+        // appear in the raw text for this to change source locations.
+        if (!directive.line_marker && tokens.front().is_identifier("line")) {
+            refuse(engine, written.location(directive.span.offset),
+                   "a shared header cannot be erased past a line directive",
+                   "line directives can change the locations of header declarations (SPEC.md TU-006)");
+            held = false;
             continue;
         }
+        if (!tokens.front().is_identifier("define") || tokens.size() < 2 || !tokens[1].is(TokenKind::Identifier))
+            continue;
         // The name, and a function-like macro's parameters, are not expanded.
-        std::size_t body = 1;
+        std::size_t body = 2;
         if (body < tokens.size() && tokens[body].is_punctuator("(") &&
-            tokens[0].span.end() == tokens[body].span.offset) {
+            tokens[1].span.end() == tokens[body].span.offset) {
             while (body < tokens.size() && !tokens[body].is_punctuator(")") && !tokens[body].is(TokenKind::EndOfFile)) {
                 ++body;
             }
@@ -441,7 +427,7 @@ bool refuse_unread(const WrittenHeader& written, const std::set<std::uint32_t>& 
         for (std::size_t index = body; index < tokens.size(); ++index) {
             if (begins_construct(tokens[index]) || writes_domain(tokens, index)) {
                 refuse(engine, written.location(directive.span.offset),
-                       "the macro '" + std::string(tokens.front().text) + "' expands to '" +
+                       "the macro '" + std::string(tokens[1].text) + "' expands to '" +
                            std::string(tokens[index].text) + "'",
                        "erasure never changes a macro, and a native consumer that expands this one would read "
                        "C++L; a header writing C++L only through macros a native build defines empty is used "

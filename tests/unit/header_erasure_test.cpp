@@ -135,6 +135,50 @@ CPPL_TEST(a_construct_a_macro_spells_is_refused) {
     refused(written, {HeaderReading{"C++", read}}, "spelled by a macro's expansion");
 }
 
+// SPEC: TU-005, TU-006, WORD-009. The ends of a contract match even
+// when a command-line definition supplies a clause in the middle.
+CPPL_TEST(a_macro_cannot_supply_an_inner_construct) {
+    const std::string written = "verified int f(int n) expects (n > 0) POST (result > 0);\n";
+    const std::string read = "# 1 \"half.h\"\nverified int f(int n) expects (n > 0) ensures (result > 0);\n";
+    refused(written, {HeaderReading{"C++", read}}, "macro's expansion at 'ensures'");
+    const std::string law = "law same(DOMAIN n) proves (n == n);\n";
+    const std::string domain = "# 1 \"half.h\"\nlaw same(@N n) proves (n == n);\n";
+    refused(law, {HeaderReading{"C++", domain}}, "macro's expansion at '@'");
+}
+
+// SPEC: TU-005, TU-006, TU-010. Ordinary values supplied by the
+// configuration stay usable. The declaration keeps its storage class.
+CPPL_TEST(a_configuration_value_can_appear_in_a_written_clause) {
+    const std::string written = "static verified int f(int n) expects (n < LIMIT) ensures (result < n);\n";
+    const std::string read = "# 1 \"half.h\"\nstatic verified int f(int n) expects (n < 10) ensures (result < n);\n";
+    cppl::diagnostics::Engine engine;
+    const auto result = erased(written, {HeaderReading{"C++", read}}, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK(result == blanked(written, {"verified", "expects (n < LIMIT) ensures (result < n)"}));
+}
+
+// SPEC: TU-006, TU-008. Digraphs, comments and line splicing are resolved
+// before deciding whether a replacement list contains a construct word.
+CPPL_TEST(header_directives_are_checked_as_logical_lines) {
+    const std::string read = "# 1 \"half.h\"\n\n\nint f();\n";
+    for (const auto* directive : {"%:define BODY ensures", "#/**/define/**/BODY ensures", "#def\\\nine BODY ensures",
+                                  "#define BODY ens\\\r\nures", "#define BODY ens\\ \t\nures"}) {
+        refused(std::string(directive) + "\nint f();\n", {HeaderReading{"C++", read}},
+                "the macro 'BODY' expands to 'ensures'");
+    }
+    for (const auto* word : {"type", "trusted", "verified", "ghost", "proof", "law", "@Seq"}) {
+        refused(std::string("#define BODY ") + word + "\nint f();\n", {HeaderReading{"C++", read}},
+                "the macro 'BODY' expands to");
+    }
+    refused("#line NEXT\nint f();\n", {HeaderReading{"C++", read}}, "past a line directive");
+    refused("%:/**/line 3\nint f();\n", {HeaderReading{"C++", read}}, "past a line directive");
+
+    const std::string ordinary = "%:define WORD \"verified\" /* proof */\n#define ID(x) (x)\nint f();\n";
+    cppl::diagnostics::Engine engine;
+    CPPL_CHECK(erased(ordinary, {HeaderReading{"C++", read}}, engine) == ordinary);
+    CPPL_CHECK(!engine.has_errors());
+}
+
 // The same, the macro continued by a backslash onto a line of its own: it is
 // still the macro's expansion that spells the clause.
 // SPEC: TU-006
@@ -345,6 +389,12 @@ CPPL_TEST(an_erasure_that_changes_more_than_cpp_l_is_refused) {
     const std::string directive_lost = blanked(kHalfErased, {"#endif"});
     CPPL_CHECK(!cppl::erasure::erased_by_deletion(kHalf, directive_lost, "half.h", engine));
     CPPL_CHECK(engine.has_errors());
+
+    const std::string continued = "%:define LIMIT \\"
+                                  " \t\r\n100\nint f();\n";
+    cppl::diagnostics::Engine continued_engine;
+    CPPL_CHECK(!cppl::erasure::erased_by_deletion(continued, blanked(continued, {"100"}), "half.h", continued_engine));
+    CPPL_CHECK(continued_engine.has_errors());
 
     // A byte altered rather than blanked.
     std::string altered = kHalfErased;

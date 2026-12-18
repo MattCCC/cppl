@@ -102,6 +102,18 @@ CPPL_TEST(line_markers_give_tokens_their_user_visible_position) {
     CPPL_CHECK_EQ(stream.location_of(*second).line, 10u);
 }
 
+// SPEC: TU-006, WORD-009
+CPPL_TEST(a_logical_directive_keeps_the_physical_source_positions) {
+    const std::string text = "%:def\\ \t\r\nine NAME en\\\nsures\nint after;\n";
+    const auto stream = cppl::frontend::lex(text, "lines.h");
+    CPPL_CHECK_EQ(stream.directives().size(), std::size_t{1});
+    const auto spelling = stream.spelling(stream.directives().at(0).span);
+    CPPL_CHECK_EQ(cppl::frontend::directive_body(spelling), std::string("define NAME ensures"));
+    const auto* after = find(stream, "after");
+    CPPL_CHECK(after != nullptr);
+    CPPL_CHECK_EQ(stream.location_of(*after).line, 4u);
+}
+
 // Source an editor holds is not yet preprocessed: a `#define` continued by a
 // backslash is one directive over all its lines, as translation phase 2 splices
 // them, and what follows it is code on the line it is written at.
