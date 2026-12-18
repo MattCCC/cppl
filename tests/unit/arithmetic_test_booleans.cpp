@@ -71,7 +71,11 @@ CPPL_TEST(a_disjunction_can_select_on_its_right_operand_alone) {
     const auto value = select(kU32, positive, one, zero);
     const auto goal = k::Proposition::disjunction(is_zero, equal(kU32, value, one));
     const auto selected = cppl::automation::selection_in(goal, {});
-    CPPL_CHECK(selected.has_value() && selected->term == value && !selected->count.has_value());
+    CPPL_CHECK(selected.has_value());
+    if (selected) {
+        CPPL_CHECK(selected->term == value);
+        CPPL_CHECK(!selected->count.has_value());
+    }
     CPPL_CHECK(proven(closed(kU32, 1, {}, goal)));
     const auto wrong = k::Proposition::disjunction(is_zero, equal(kU32, value, zero));
     CPPL_CHECK(not_accepted_from_automation(closed(kU32, 1, {}, wrong)));
