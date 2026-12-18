@@ -269,7 +269,112 @@ Ltac decl_ref v := lazymatch goal with |- pure (@declare ?N ?l ?rf ?A ?sc ?t ?x 
   refine (pure_declare_ref N l rf A sc t x r env k u v M n P X _ _ _ _ _ _ _); [vm_compute; reflexivity | vm_compute; reflexivity | ..] end end.
 Ltac decl_span vs := lazymatch goal with |- pure (@declare ?N ?l ?rf ?A ?sc ?t ?x ?r ?env ?k) ?M ?n ?P ?X =>
   refine (pure_declare_span N l rf A sc t x r env k vs M n P X _ _ _ _ _); [vm_compute; reflexivity | vm_compute; reflexivity | ..] end.
-(* The five parameters of arithmetic_system: a reference, a span, two references, a span. *)
+(* An empty FrameBuffer converts to the null span, with no array of
+   elements. The interpreter consults the live root of its empty range
+   but never projects an element from that object. Keep the existing
+   vector-backed interface as the specialization with allow = False. *)
+Definition fact_argument (allow : Prop) M r vs :=
+  shows M r vs \/ (allow /\ vs = [] /\ r = RVal (VSpan (at_cell 0) 0 0) /\
+    exists v, fetch M (at_cell 0) = Some v).
+
+Lemma fact_argument_extends : forall allow M M' r vs,
+  fact_argument allow M r vs -> extends M M' -> fact_argument allow M' r vs.
+Proof.
+  intros allow M M' r vs [Sh|[Ok [-> [-> [v F]]]]] X.
+  - left. eapply shows_extends; eauto.
+  - right. split; [exact Ok|]. split; [reflexivity|]. split; [reflexivity|].
+    exists v. eapply fetch_extends; eauto.
+Qed.
+
+Definition fact_window (allow : Prop) v u before vs after :=
+  v = VVec u (window before vs after) \/ (allow /\ vs = []).
+
+Lemma pure_declare_facts : forall allow N layout refuse A sc t x r env (k : environment -> exec A) vs M n P X,
+  resolved N sc t = Some RSpan -> is_reference t = false -> below n M -> fact_argument allow M r vs ->
+  (forall M' n' sp u before after v, below n' M' -> n <= n' -> extends M M' ->
+     fetch M' sp = Some v -> fact_window allow v u before vs after ->
+     pure (k ((x, BObj RSpan (at_cell n')) :: env))
+       ((n', Cell 0 (VSpan sp (List.length before) (List.length vs))) :: M') (S n') P X) ->
+  pure (@declare N layout refuse A sc t x r env k) M n P X.
+Proof.
+  intros allow N layout refuse A sc t x r env k vs M n P X R I B [Sh|[Ok [-> [-> [v F]]]]] K.
+  - eapply pure_declare_span; [exact R|exact I|exact B|exact Sh|].
+    intros M' n' sp f u before after Bound Later Ext Read <-.
+    eapply K; [exact Bound|exact Later|exact Ext|exact Read|now left].
+  - unfold declare. rewrite R, I. unfold pure.
+    apply wp_chain_ret.
+    apply pure_cell_at. exact (K M n (at_cell 0) RUnit [] [] v B (le_n _) (extends_refl _) F
+      (or_intror (conj Ok eq_refl))).
+Qed.
+
+Lemma wp_fact_each : forall (I : nat -> state -> Prop) M0 c g sp t before vs after v body Q E s,
+  lookup c (memory s) = Some (Cell g (VSpan sp (List.length before) (List.length vs))) ->
+  fetch M0 sp = Some v -> fact_window True v t before vs after -> extends M0 (memory s) -> I 0 s ->
+  (forall i x q s', nth_error vs i = Some x -> fetch M0 q = Some x -> root q = root sp -> I i s' ->
+     wp (body q) (fun u (k : control) => match k with
+       | CBreak => Q u CNext | CReturn r => Q u (CReturn r) | CNext | CContinue => I (S i) u end) E s') ->
+  (forall s', I (List.length vs) s' -> Q s' CNext) ->
+  wp (ps <- elements (RLoc (at_cell c)); for_each ps body) Q E s.
+Proof.
+  intros I M0 c g sp t before vs after v body Q E s L F [->|[_ ->]] X Start Step Done.
+  - eapply wp_span_each; eassumption.
+  - apply wp_chain. unfold elements. apply wp_chain.
+    eapply wp_load; [exact (fetch_cell _ _ _ _ L)|reflexivity|]. apply wp_chain.
+    eapply wp_part_at; [exact L|reflexivity|]. apply wp_chain.
+    eapply wp_part_known; [exact F|exact X|]. intros. apply wp_ret, wp_ret, Done, Start.
+Qed.
+
+(* The five parameters of arithmetic_system are a reference, a span,
+   two references and another span. *)
+Lemma pure_fact_params : forall allow N l rf A sc t1 x1 t2 x2 t3 x3 t4 x4 t5 x5 a b c d e (K : environment -> exec A)
+    u1 u3 u4 v1 vs2 v3 v4 vs5 M n P X,
+  resolved N sc t1 = Some u1 -> is_reference t1 = true -> resolved N sc t2 = Some RSpan -> is_reference t2 = false ->
+  resolved N sc t3 = Some u3 -> is_reference t3 = true -> resolved N sc t4 = Some u4 -> is_reference t4 = true ->
+  resolved N sc t5 = Some RSpan -> is_reference t5 = false ->
+  below n M -> gives M a v1 -> initialize rf l u1 v1 = ret v1 -> has_type u1 v1 = true -> fact_argument allow M b vs2 ->
+  gives M c v3 -> initialize rf l u3 v3 = ret v3 -> has_type u3 v3 = true ->
+  gives M d v4 -> initialize rf l u4 v4 = ret v4 -> has_type u4 v4 = true -> shows M e vs5 ->
+  (forall M' pa nb pF tF bF aF vf pc pd ne pG tG bG aG, below ne M' -> n <= nb -> nb < ne -> extends M M' ->
+     fetch M' pa = Some v1 -> fetch M' (at_cell nb) = Some (VSpan pF (List.length bF) (List.length vs2)) ->
+     fetch M' pF = Some vf -> fact_window allow vf tF bF vs2 aF ->
+     fetch M' pc = Some v3 -> fetch M' pd = Some v4 ->
+     fetch M' pG = Some (VVec tG (window bG vs5 aG)) ->
+     pure (K [(x5, BObj RSpan (at_cell ne)); (x4, BRef u4 pd); (x3, BRef u3 pc); (x2, BObj RSpan (at_cell nb)); (x1, BRef u1 pa)])
+       ((ne, Cell 0 (VSpan pG (List.length bG) (List.length vs5))) :: M') (S ne) P X) ->
+  pure (@declare N l rf A sc t1 x1 a [] (fun e1 => @declare N l rf A sc t2 x2 b e1 (fun e2 =>
+        @declare N l rf A sc t3 x3 c e2 (fun e3 => @declare N l rf A sc t4 x4 d e3 (fun e4 =>
+        @declare N l rf A sc t5 x5 e e4 (fun e5 => K e5)))))) M n P X.
+Proof.
+  intros allow N l rf A sc t1 x1 t2 x2 t3 x3 t4 x4 t5 x5 a b c d e K u1 u3 u4 v1 vs2 v3 v4 vs5 M n P X
+    R1 I1 R2 I2 R3 I3 R4 I4 R5 I5 B Ga In1 T1 Sb Gc In3 T3 Gd In4 T4 Se H.
+  eapply pure_declare_ref; [exact R1 | exact I1 | exact B | exact Ga | exact In1 | exact T1 |].
+  intros M1 pa n1 B1 L1 X1 Fa.
+  eapply pure_declare_facts; [exact R2 | exact I2 | exact B1 | eapply fact_argument_extends; [exact Sb | exact X1] |].
+  intros M2 nb pF tF bF aF vf B2 L2 X2 FF Win.
+  set (C := (nb, Cell 0 (VSpan pF (List.length bF) (List.length vs2)))).
+  assert (B2' : below (S nb) (C :: M2)) by (apply below_cons; [eapply below_later; [exact B2 | lia] | lia]).
+  assert (X2' : extends M2 (C :: M2)) by (eapply extends_cons; [apply extends_refl | exact B2 | lia]).
+  assert (X0 : extends M (C :: M2)) by (eapply extends_trans; [exact X1|]; eapply extends_trans; [exact X2 | exact X2']).
+  eapply pure_declare_ref; [exact R3 | exact I3 | exact B2' | eapply gives_extends; [exact Gc | exact X0] | exact In3 | exact T3 |].
+  intros M3 pc n3 B3 L3 X3 Fc.
+  eapply pure_declare_ref; [exact R4 | exact I4 | exact B3 | eapply gives_extends; [exact Gd | eapply extends_trans; [exact X0 | exact X3]] | exact In4 | exact T4 |].
+  intros M4 pd n4 B4 L4 X4 Fd.
+  eapply pure_declare_span; [exact R5 | exact I5 | exact B4 | eapply shows_extends; [exact Se | eapply extends_trans; [exact X0|]; eapply extends_trans; [exact X3 | exact X4]] |].
+  intros M5 ne pG fG tG bG aG B5 L5 X5 FG LG. subst fG.
+  assert (X35 : extends M3 M5) by (eapply extends_trans; [exact X4 | exact X5]).
+  assert (XC5 : extends (C :: M2) M5) by (eapply extends_trans; [exact X3 | exact X35]).
+  assert (Fb : fetch M5 (at_cell nb) = Some (VSpan pF (List.length bF) (List.length vs2)))
+    by (eapply fetch_extends; [|exact XC5]; unfold C, at_cell; rewrite fetch_here; reflexivity).
+  pose proof (fetch_root_below _ _ _ _ B5 Fb) as Rb. cbn [root at_cell] in Rb.
+  assert (X05 : extends M M5) by (eapply extends_trans; [exact X0 | exact XC5]).
+  assert (Fa5 : fetch M5 pa = Some v1)
+    by (eapply fetch_extends; [exact Fa|]; eapply extends_trans; [exact X2|]; eapply extends_trans; [exact X2' | exact XC5]).
+  assert (FF5 : fetch M5 pF = Some vf)
+    by (eapply fetch_extends; [|exact XC5]; eapply fetch_extends; [exact FF | exact X2']).
+  assert (Fc5 : fetch M5 pc = Some v3) by (eapply fetch_extends; [exact Fc | exact X35]).
+  assert (Fd5 : fetch M5 pd = Some v4) by (eapply fetch_extends; [exact Fd | exact X5]).
+  apply (H M5 pa nb pF tF bF aF vf pc pd ne pG tG bG aG); first [assumption | lia].
+Qed.
 Lemma pure_params : forall N l rf A sc t1 x1 t2 x2 t3 x3 t4 x4 t5 x5 a b c d e (K : environment -> exec A)
     u1 u3 u4 v1 vs2 v3 v4 vs5 M n P X,
   resolved N sc t1 = Some u1 -> is_reference t1 = true -> resolved N sc t2 = Some RSpan -> is_reference t2 = false ->
@@ -290,34 +395,12 @@ Lemma pure_params : forall N l rf A sc t1 x1 t2 x2 t3 x3 t4 x4 t5 x5 a b c d e (
 Proof.
   intros N l rf A sc t1 x1 t2 x2 t3 x3 t4 x4 t5 x5 a b c d e K u1 u3 u4 v1 vs2 v3 v4 vs5 M n P X
     R1 I1 R2 I2 R3 I3 R4 I4 R5 I5 B Ga In1 T1 Sb Gc In3 T3 Gd In4 T4 Se H.
-  eapply pure_declare_ref; [exact R1 | exact I1 | exact B | exact Ga | exact In1 | exact T1 |].
-  intros M1 pa n1 B1 L1 X1 Fa.
-  eapply pure_declare_span; [exact R2 | exact I2 | exact B1 | eapply shows_extends; [exact Sb | exact X1] |].
-  intros M2 nb pF fF tF bF aF B2 L2 X2 FF LF. subst fF.
-  set (C := (nb, Cell 0 (VSpan pF (List.length bF) (List.length vs2)))).
-  assert (B2' : below (S nb) (C :: M2)) by (apply below_cons; [eapply below_later; [exact B2 | lia] | lia]).
-  assert (X2' : extends M2 (C :: M2)) by (eapply extends_cons; [apply extends_refl | exact B2 | lia]).
-  assert (X0 : extends M (C :: M2)) by (eapply extends_trans; [exact X1|]; eapply extends_trans; [exact X2 | exact X2']).
-  eapply pure_declare_ref; [exact R3 | exact I3 | exact B2' | eapply gives_extends; [exact Gc | exact X0] | exact In3 | exact T3 |].
-  intros M3 pc n3 B3 L3 X3 Fc.
-  eapply pure_declare_ref; [exact R4 | exact I4 | exact B3 | eapply gives_extends; [exact Gd | eapply extends_trans; [exact X0 | exact X3]] | exact In4 | exact T4 |].
-  intros M4 pd n4 B4 L4 X4 Fd.
-  eapply pure_declare_span; [exact R5 | exact I5 | exact B4 | eapply shows_extends; [exact Se | eapply extends_trans; [exact X0|]; eapply extends_trans; [exact X3 | exact X4]] |].
-  intros M5 ne pG fG tG bG aG B5 L5 X5 FG LG. subst fG.
-  assert (X35 : extends M3 M5) by (eapply extends_trans; [exact X4 | exact X5]).
-  assert (XC5 : extends (C :: M2) M5) by (eapply extends_trans; [exact X3 | exact X35]).
-  assert (Fb : fetch M5 (at_cell nb) = Some (VSpan pF (List.length bF) (List.length vs2)))
-    by (eapply fetch_extends; [|exact XC5]; unfold C, at_cell; rewrite fetch_here; reflexivity).
-  pose proof (fetch_root_below _ _ _ _ B5 Fb) as Rb. cbn [root at_cell] in Rb.
-  assert (X05 : extends M M5) by (eapply extends_trans; [exact X0 | exact XC5]).
-  assert (Fa5 : fetch M5 pa = Some v1)
-    by (eapply fetch_extends; [exact Fa|]; eapply extends_trans; [exact X2|]; eapply extends_trans; [exact X2' | exact XC5]).
-  assert (FF5 : fetch M5 pF = Some (VVec tF (window bF vs2 aF)))
-    by (eapply fetch_extends; [|exact XC5]; eapply fetch_extends; [exact FF | exact X2']).
-  assert (Fc5 : fetch M5 pc = Some v3) by (eapply fetch_extends; [exact Fc | exact X35]).
-  assert (Fd5 : fetch M5 pd = Some v4) by (eapply fetch_extends; [exact Fd | exact X5]).
-  apply (H M5 pa nb pF tF bF aF pc pd ne pG tG bG aG); first [assumption | lia].
+  eapply (pure_fact_params False N l rf A sc t1 x1 t2 x2 t3 x3 t4 x4 t5 x5 a b c d e K
+    u1 u3 u4 v1 vs2 v3 v4 vs5 M n P X); try assumption; [now left|].
+  intros M' pa nb pF tF bF aF v pc pd ne pG tG bG aG B' L R X' Fa Fb FF [->|[Bad _]] Fc Fd FG;
+    [eapply H; eassumption|contradiction].
 Qed.
+
 Ltac enter_arguments v1 vs2 v3 v4 vs5 := lazymatch goal with
   |- pure (@declare ?N ?l ?rf ?A ?sc ?t1 ?x1 ?a [] (fun e1 => @declare _ _ _ _ _ ?t2 ?x2 ?b e1 (fun e2 =>
         @declare _ _ _ _ _ ?t3 ?x3 ?c e2 (fun e3 => @declare _ _ _ _ _ ?t4 ?x4 ?d e3 (fun e4 =>
@@ -325,16 +408,23 @@ Ltac enter_arguments v1 vs2 v3 v4 vs5 := lazymatch goal with
   let o1 := eval vm_compute in (resolved N sc t1) in let o3 := eval vm_compute in (resolved N sc t3) in
   let o4 := eval vm_compute in (resolved N sc t4) in
   lazymatch o1 with Some ?u1 => lazymatch o3 with Some ?u3 => lazymatch o4 with Some ?u4 =>
-  refine (pure_params N l rf A sc t1 x1 t2 x2 t3 x3 t4 x4 t5 x5 a b c d e K u1 u3 u4 v1 vs2 v3 v4 vs5 M n P X
+  refine (pure_fact_params True N l rf A sc t1 x1 t2 x2 t3 x3 t4 x4 t5 x5 a b c d e K u1 u3 u4 v1 vs2 v3 v4 vs5 M n P X
     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _);
   [vm_compute; reflexivity .. | | | | | | | | | | | | | ] end end end end.
+(* The only direct shows premise in arithmetic_system_refines concerns
+   the facts. All other premises and the result are unchanged. *)
+Definition arithmetic_with_empty : Prop :=
+  ltac:(let T := eval unfold arithmetic_system_refines in arithmetic_system_refines in
+        let F := eval pattern shows in T in
+        lazymatch F with ?P _ => exact (P (fact_argument True)) end).
+
 Section Main.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis normal_ok : normalize_refines.
 Hypothesis value_ok : forall ds L G refuse r, value_at_level ds L G refuse r.
 Hypothesis truth_ok : forall ds L G, truth_refines ds L G.
 
-Lemma arithmetic_system_holds : arithmetic_system_refines.
+Lemma arithmetic_system_ranges : arithmetic_with_empty.
 Proof.
   intros refuse a b c d e ds Fs P L G M0 n0 B0 Ca Sb Pc Ld Le FsS FsF PF.
   destruct Ca as (Cf & rv & Ga). destruct Ld as (Lf & Gd). destruct Le as (Gs & Gf & Se).
@@ -343,7 +433,7 @@ Proof.
     [exact B0 | exact Ga | apply initialize_object | cbn; first [reflexivity | apply Pos.eqb_refl] | exact Sb
     | exact Pc | unfold enc_of_prop, enc_prop; apply initialize_object | unfold enc_of_prop, enc_prop; cbn; first [reflexivity | apply Pos.eqb_refl]
     | exact Gd | apply initialize_object | cbn; first [reflexivity | apply Pos.eqb_refl] | exact Se | ].
-  intros M pa nb pF tF bF aF pc pd n pG tG bG aG B Lnb Rb X0 Fa Fb FF Pc' Fd FG. cbv beta.
+  intros M pa nb pF tF bF aF vf pc pd n pG tG bG aG B Lnb Rb X0 Fa Fb FF Win Pc' Fd FG. cbv beta.
   clear Pc Ga Gd Sb Se. rename Pc' into Pc. destruct (lookup_of_fetch _ _ _ Fb) as (gb & Lkb).
   pose proof (fetch_root_below _ _ _ _ B Fa). pose proof (fetch_root_below _ _ _ _ B Fd).
   pose proof (fetch_root_below _ _ _ _ B Pc). pose proof (fetch_root_below _ _ _ _ B FF). pose proof (fetch_root_below _ _ _ _ B FG).
@@ -367,8 +457,8 @@ Proof.
   all: goes.
   all: try ends.
   all: lazymatch goal with |- wp (ps <- elements (RLoc (at_cell ?c)); for_each ps _) _ _ (State ?Ms ?ns) =>
-    eapply (wp_span_each (fun i u => memory u = Ms /\ ns <= next u /\ every admitted (firstn i Fs)) M c _ pF tF bF (map enc_of_prop Fs) aF);
-    [ cbn [memory]; rewrite length_map; repeat (apply lookup_there; [|lia]); exact Lkb | exact FF | cbn [memory]; extends_tac | cbn [memory next]; split; [reflexivity | split; [lia | exact Logic.I]]
+    eapply (wp_fact_each (fun i u => memory u = Ms /\ ns <= next u /\ every admitted (firstn i Fs)) M c _ pF tF bF (map enc_of_prop Fs) aF vf);
+    [ cbn [memory]; rewrite length_map; repeat (apply lookup_there; [|lia]); exact Lkb | exact FF | exact Win | cbn [memory]; extends_tac | cbn [memory next]; split; [reflexivity | split; [lia | exact Logic.I]]
     | intros ?i ?x ?q [?Mu ?nu] ?Nx ?Fq ?Rq (?EM & ?Ln & ?Ad); cbn [memory next] in *; subst
     | intros [?Mu ?nu] (?EM & ?Ln & ?Ad); cbn [memory next] in *; subst ] end.
   all: try match goal with Nx : nth_error (map enc_of_prop ?Fs0) ?i = Some ?x |- _ =>
@@ -417,12 +507,12 @@ Proof.
       by (eapply builder_at_new; [cbn [lookup]; rewrite Nat.eqb_refl; reflexivity | ..];
           first [cbn [root]; lia | repeat rewrite fetch_there by (cbn [root]; lia); eassumption | eassumption | reflexivity
                 | unfold window in FG; repeat rewrite fetch_there by (cbn [root]; lia); exact FG]);
-    eapply (wp_span_each (fun i u => exists cell St, memory u = (c0, cell) :: Mb /\ ns <= next u /\
+    eapply (wp_fact_each (fun i u => exists cell St, memory u = (c0, cell) :: Mb /\ ns <= next u /\
               builder_at (memory u) c0 ds L G fuel_bound St /\
               eventually (fun l => Linear.facts (signature_of ds) (body_of ds) G (S (max_term_depth L)) l Linear.empty (firstn i Fs)) St)
-              M c _ pF tF bF (map enc_of_prop Fs) aF);
+              M c _ pF tF bF (map enc_of_prop Fs) aF vf);
     [ cbn [memory]; rewrite length_map; repeat (apply lookup_there; [|lia]); first [cbn [lookup]; rewrite Nat.eqb_refl; reflexivity | exact Lkb]
-    | exact FF | cbn [memory]; extends_tac
+    | exact FF | exact Win | cbn [memory]; extends_tac
     | cbn [memory next]; do 2 eexists; split; [reflexivity|]; split; [lia|]; split; [exact BA0 | exists 0; intros; reflexivity]
     | intros ?i ?x ?q [?Mu ?nu] ?Nx ?Fq ?Rq (?cell & ?St & ?EM & ?Ln & ?BAi & ?Evi); cbn [memory next] in *; subst
     | intros [?Mu ?nu] (?cell & ?St & ?EM & ?Ln & ?BAi & ?Evi); cbn [memory next] in *; subst ] end.
@@ -486,5 +576,11 @@ Proof.
   all: cbv beta iota.
   all: goes.
   all: try ends.
+Qed.
+
+Lemma arithmetic_system_holds : arithmetic_system_refines.
+Proof.
+  intros refuse a b c d e ds Fs P L G M n B C F A D E S T U.
+  exact (arithmetic_system_ranges refuse a b c d e ds Fs P L G M n B C (or_introl F) A D E S T U).
 Qed.
 End Main.
