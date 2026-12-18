@@ -4949,3 +4949,9 @@ Print Assumptions NativeKernelPrimitiveArithmetic.bind_temporary.
 Print Assumptions NativeKernelPrimitiveArithmetic.wp_read_temporary.
 Print Assumptions NativeKernelPrimitiveArithmetic.wp_render_temporary.
 Print Assumptions NativeKernelPrimitiveArithmetic.primitive_arithmetic.
+From CppL Require NativeCxxOperandMoves.
+Print Assumptions NativeCxxOperandMoves.names_selected_elements.
+Print Assumptions NativeCxxOperandMoves.accepts_element_moves.
+Print Assumptions NativeCxxOperandMoves.rejects_other_element.
+Print Assumptions NativeCxxOperandMoves.rejects_index_past_end.
+Print Assumptions NativeCxxOperandMoves.rejects_reallocated_source.

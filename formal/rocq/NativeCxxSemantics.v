@@ -638,9 +638,14 @@ Definition role_of (e : expr) : role :=
   end.
 (* Dereferencing a named optional, expected or pointer can also designate
    the source of a move. Keep the dereference an Action for the interference
-   check, and mask only its payload, leaving the owner and its tag visible. *)
+   check, and mask only its payload, leaving the owner and its tag visible.
+   For a literal subscript, mask just that element. Resolving the index
+   uses the usual bounds and generation checks and cannot insert a map key. *)
 Definition move_source (e : expr) : bool :=
-  match e with EUn UDeref a => names_object a | _ => names_object e end.
+  match e with
+  | EUn UDeref a | EIndex a (EInt _ _) => names_object a
+  | _ => names_object e
+  end.
 
 Fixpoint moved_names (e : expr) : list expr :=
   let all := fix all (es : list expr) : list expr := match es with [] => [] | e :: es => moved_names e ++ all es end%list in
@@ -657,6 +662,7 @@ Fixpoint object_named (sc : scope) (env : environment) (e : expr) : exec rv :=
   match e with
   | EId x _ => variable_named sc env x
   | EUn UDeref a => r <- object_named sc env a ; p <- pointee r ; ret (RLoc p)
+  | EIndex a (EInt z s) => r <- object_named sc env a ; i <- of_option (literal_value z s) ; subscript r i
   | EMember a f =>
       r <- object_named sc env a ;
       match intern f with Some s => field_access (member_of f (reference_fields T)) s r | None => undefined end
