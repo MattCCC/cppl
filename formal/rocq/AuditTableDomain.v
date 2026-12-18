@@ -1,0 +1,15 @@
+From CppL Require NativeKernelDispatchOrder.
+Print Assumptions NativeKernelDispatchOrder.original_dispatch_groups.
+Print Assumptions NativeKernelDispatchOrder.selected_float_row.
+
+From CppL Require NativeKernelTableDomain.
+Print Assumptions NativeKernelTableDomain.unsupported_conversion.
+Print Assumptions NativeKernelTableDomain.float_order_undecoded.
+Print Assumptions NativeKernelTableDomain.int_order_undecoded.
+
+From CppL Require NativeKernelSelectedRows.
+Print Assumptions NativeKernelSelectedRows.dispatch_order_sound.
+Print Assumptions NativeKernelSelectedRows.float_result.
+Print Assumptions NativeKernelSelectedRows.float_missing.
+Print Assumptions NativeKernelSelectedRows.int_result.
+Print Assumptions NativeKernelSelectedRows.int_missing.

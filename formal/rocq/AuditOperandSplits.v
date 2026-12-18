@@ -1,0 +1,13 @@
+From CppL Require NativeCxxOperandSplits.
+Print Assumptions NativeCxxOperandSplits.split_holds.
+Print Assumptions NativeCxxOperandSplits.run_branch.
+Print Assumptions NativeCxxOperandSplits.selected_branches.
+Print Assumptions NativeCxxOperandSplits.selected_single.
+
+From CppL Require NativeCxxOperandSplitCases.
+Print Assumptions NativeCxxOperandSplitCases.invalidated_read.
+Print Assumptions NativeCxxOperandSplitCases.failure_keeps_prefix.
+Print Assumptions NativeCxxOperandSplitCases.reject_unsafe_branch.
+
+From CppL Require NativeCxxOperandPair.
+Print Assumptions NativeCxxOperandPair.insert_first.

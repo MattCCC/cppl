@@ -1,0 +1,3 @@
+From CppL Require NativeKernelTablePublication.
+Optimize Heap.
+Print Assumptions NativeKernelTablePublication.table_publication.
