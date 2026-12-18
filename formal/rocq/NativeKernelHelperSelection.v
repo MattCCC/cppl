@@ -5,7 +5,7 @@ From CppL Require Import Syntax Semantics Typing FloatFacts IntFacts NativeTypeA
   NativeKernelTypes NativeKernelInterface NativeKernelBoxes NativeKernelFactSteps NativeKernelFloatFactTerms NativeKernelFloatMonotonicity
   NativeCxxPlatform NativeCxxOperands NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeKernelFloatBasicRows NativeKernelIntFactTerms NativeKernelRowOrder
-  NativeCxxSingleAction NativeCxxOperandPositions NativeCxxOperandSplits.
+  NativeCxxSingleAction NativeCxxOperandPositions NativeCxxOperandSplits NativeCxxOperandPair.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -102,3 +102,11 @@ Ltac run_helpers := repeat (repeat helper_step; try (split_if; try excluded)).
 Ltac run_moving_helpers :=
   repeat (repeat first [move_body | move_premise | quantify_step | helper_step];
           try (split_if; try excluded)).
+
+Ltac paired_step :=
+  lazymatch goal with
+  | |- wp (selected _ [Operand _ (NativeCxxMachine.ret _) _; _; _] _) _ _ _ =>
+      apply insert_first
+  | _ => helper_step
+  end.
+Ltac run_pairs := repeat (repeat paired_step; try (split_if; try excluded)).
