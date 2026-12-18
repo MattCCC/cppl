@@ -18,6 +18,7 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/conversion.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/testing/kernel_generator.hpp"
 #include "cppl/testing/test.hpp"
@@ -57,6 +58,16 @@ k::Proposition equal(k::Term a, k::Term b) {
 
 k::Proposition for_word(k::Proposition body) {
     return k::Proposition::for_all(k::Type{kWord}, std::move(body));
+}
+
+// SPEC: FORALL-001. A term inferred from a nested guard must survive
+// removal of every local binder, including binders inside compound terms.
+CPPL_TEST(guard_arguments_are_independent_of_all_eliminated_binders) {
+    CPPL_CHECK(o::outside_binders(add(var(2), var(4)), 2) == add(var(0), var(2)));
+    CPPL_CHECK(o::outside_binders(var(0), 0) == var(0));
+    CPPL_CHECK(!o::outside_binders(add(var(2), var(0)), 2));
+    CPPL_CHECK(!o::outside_binders(add(var(2), var(1)), 2));
+    CPPL_CHECK(!o::outside_binders(var(2), 3));
 }
 
 bool accepts(const k::Context& context, const k::Proposition& goal, const k::ProofTerm& proof) {

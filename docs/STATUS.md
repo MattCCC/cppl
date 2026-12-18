@@ -1551,23 +1551,37 @@ obligation generation and the trust closure, never by the kernel.
 
 | Capability                                        | Status        |
 | ------------------------------------------------- | ------------- |
-| Preconditions (supported fragment)                | `PROTOTYPE`   |
-| Postconditions (supported fragment)               | `PROTOTYPE`   |
+| Preconditions (supported fragment)                | `IMPLEMENTED` |
+| Postconditions (supported fragment)               | `IMPLEMENTED` |
 | Function invariants                               | `SPECIFIED`   |
-| Loop invariants                                   | `PROTOTYPE`   |
+| Loop invariants                                   | `IMPLEMENTED` |
 | Loop termination (`decreases`)                    | `IMPLEMENTED` |
 | Function termination and recursion (`decreases`)  | `IMPLEMENTED` |
-| Verification-condition generation (returns/paths) | `PROTOTYPE`   |
-| Verification-condition generation (loops)         | `PROTOTYPE`   |
-| Local versioning (declarations/assignments)       | `PROTOTYPE`   |
+| Verification-condition generation (returns/paths) | `IMPLEMENTED` |
+| Verification-condition generation (loops)         | `IMPLEMENTED` |
+| Local versioning (declarations/assignments)       | `IMPLEMENTED` |
 | Weakest-precondition engine                       | `NOT STARTED` |
-| Contract composition                              | `PROTOTYPE`   |
-| Member-function contracts (non-virtual)           | `PROTOTYPE`   |
+| Contract composition                              | `IMPLEMENTED` |
+| Member-function contracts (non-virtual)           | `IMPLEMENTED` |
 | Virtual-function contracts and overrides          | `PARTIAL`     |
 | Constructor contracts and construction            | `PARTIAL`     |
 | Destructor contracts and scope-exit destruction   | `PARTIAL`     |
 | Base classes: multiple, virtual, downcasts        | `PARTIAL`     |
 | Contract reuse across translation units           | `PROTOTYPE`   |
+
+For the admitted bodies, preconditions enter at the parameters' initial
+versions. Each return owes the postcondition at its own versions. Loops
+owe their invariant on entry and every back edge, including a `continue`.
+A call must establish the callee's preconditions before its post-state
+can contribute facts. For a method these include the receiver's current
+members. `e2e_verified_calls` exercises all four together, including
+a quantified postcondition after a receiver write. Equalities in guards
+can suggest arguments to `forall`. Every guard and every elimination
+still requires evidence checked by the kernel (TCB-PRODUCER-001).
+`negative_verified_calls` rejects a missing guard, a stronger call
+requirement and a claim about a stale field. `unit_automation_compositions_test`
+checks that no argument captures an eliminated variable. The limits on
+dispatch, construction, destruction and cross-unit reuse are listed separately.
 
 A verified function declared in one translation unit and defined in another is
 verified where it is defined, and used where it is only declared through a

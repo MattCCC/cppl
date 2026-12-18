@@ -1506,6 +1506,13 @@ format-macro-as-written-kept	compiler/formatter/src/format.cpp	return touches_as
 format-macro-as-written-withheld	compiler/formatter/src/format.cpp	cppl_spans.insert(cppl_spans.end(), reading.as_written.begin(), reading.as_written.end());	static_cast<void>(0);	^formatter_test$
 format-macro-declaration-start	compiler/formatter/src/format.cpp	region.declaration_offset = declaration_start(reading, region.declaration_offset);	static_cast<void>(declaration_start(reading, region.declaration_offset));	^formatter_test$
 scope-found-renewed	compiler/automation/src/arithmetic_premises.cpp	if (scope_.available == nullptr || scope_.stamp != stamp || scope_.binders != binders_.size()) {	if (scope_.available == nullptr) {	^(unit_arithmetic_test|e2e_exponent_tables)$
+contract-quantified-lhs	compiler/automation/src/premise_matching.hpp	suggest(equality->lhs, equality->rhs);	(void)equality;	^e2e_verified_calls$
+contract-quantified-rhs	compiler/automation/src/premise_matching.hpp	suggest(equality->rhs, equality->lhs);	(void)equality;	^e2e_verified_calls$
+contract-guard-left	compiler/automation/src/premise_matching.hpp	guard_arguments(*both->left, arguments, budget);	(void)both;	^e2e_verified_calls$
+contract-guard-right	compiler/automation/src/premise_matching.hpp	guard_arguments(*both->right, arguments, budget);	(void)both;	^e2e_verified_calls$
+contract-guard-tuple	compiler/automation/src/premise_matching.hpp	combine(combine, 0, pinned);	(void)pinned;	^e2e_verified_calls$
+contract-guard-binder-order	compiler/automation/src/premise_matching.hpp	std::views::reverse(pins)	pins	^e2e_verified_calls$
+contract-guard-binder-independent	compiler/obligations/src/generate_inference.cpp	if (kernel::shift(lowered, 1) != term)	if (false && kernel::shift(lowered, 1) != term)	^unit_automation_compositions_test$
 conjunct-comparison-cases-given-back	compiler/automation/src/arithmetic.cpp	std::tie(boolean_budget_.splits, boolean_budget_.restated) = cases;	static_cast<void>(cases);	^e2e_allowance_verdicts$
 table-subject-bound	compiler/automation/src/tables.cpp	(!share_a_variable(mentioned, table->read) || (equation && equation->type.width > 1))) {	(true || (equation && equation->type.width > 1))) {	^e2e_trailing_zeros$
 table-literal-goal	compiler/automation/src/tables.cpp	(!share_a_variable(mentioned, table->read) || (equation && equation->type.width > 1))) {	(!share_a_variable(mentioned, table->read) || (false && equation && equation->type.width > 1))) {	^unit_table_cases_test$

@@ -47,5 +47,23 @@ for standard in c++17 c++20 c++23; do
     "$run/conditional"
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/conditional.cpp" -o "$run/native"
     "$run/native"
+
+    # SPEC: FORALL-001, CLASS-008, CONTRACT-009, VERIFIED-014, LOOP-005.
+    "$CPPL" "-std=$standard" "$FIXTURES/quantified_contracts.cpp" -o "$run/quantified" \
+        --cppl-trust-report "--cppl-emit-projection=$run/quantified.cpp" > "$run/report"
+    grep -Eq '^Function contracts proven: +11$' "$run/report"
+    grep -Eq '^Call preconditions proven: +5$' "$run/report"
+    grep -Eq '^Loop invariants proven: +3$' "$run/report"
+    grep -Eq '^Loop measures proven: +2$' "$run/report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/report"
+    grep -Eq '^Trust-dependent claims: +0$' "$run/report"
+    grep -Fq 'reset(x);' "$run/quantified.cpp"
+    grep -Fq 'return check(v, c);' "$run/quantified.cpp"
+    if grep -Eq '\b(verified|forall|expects|ensures|decreases|invariant|assert)\b' "$run/quantified.cpp"; then
+        exit 1
+    fi
+    "$run/quantified"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/quantified.cpp" -o "$run/plain"
+    "$run/plain"
 done
 echo 'verified calls compose contracts while preserving native calls'

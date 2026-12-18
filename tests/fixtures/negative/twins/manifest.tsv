@@ -1,6 +1,7 @@
 # A refused twin for every accepted fixture (tests/negative/refused_twins.sh).
 # kind	fixture	refused counterpart	diagnostic, script or reason	imports	flags
 twin	conditional_contracts.cpp	negative/twins/conditional_contracts.cpp	error \[proof-failure\]: verified function 'caller' does not satisfy its contract	-	-
+twin	quantified_contracts.cpp	negative/twins/quantified_contracts.cpp	error \[proof-failure\]: verified function 'chain' does not satisfy its contract	-	-
 twin	conditional_indices.cpp	negative/twins/conditional_indices.cpp	error \[kernel-rejection\]: law 'bound' is not proven	-	-
 twin	guarded_instantiation.cpp	negative/twins/guarded_instantiation.cpp	error \[kernel-rejection\]: proof 'instantiate_after_premise' does not establish what it claims	-	-
 twin	proposition_projections.cpp	negative/twins/proposition_projections.cpp	error \[proof-failure\]: the conclusion of 'split' cannot be applied to what proof 'second' claims	-	-
