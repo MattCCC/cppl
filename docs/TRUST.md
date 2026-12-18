@@ -651,8 +651,10 @@ describes the scope of this replay.
 
 `published_facts` covers the storage operations of a linear step at
 the root or below matching universal introductions. The fresh heaps
-place the local buffer and the proof in cells 0 and 1. The empty-span
-representation consults a live root in cell 0 and yields no elements.
+place the local buffer and the proof in cells 0 and 1. A span constructed
+from a null pointer and a zero size needs no backing cell. The marker
+for this case cannot designate a readable or writable object. Even an
+empty view of a retired array still fails the lifetime check.
 The two consumers use the same list of facts and certificate. Their
 translation and refutation calls can fail independently. The proof
 establishes the model judgment for each successful refutation.
@@ -666,6 +668,16 @@ and nested checker calls still use checker primitives. The projection
 retains a boolean decision, omits diagnostic construction and starts
 with its own allocator counter. Equality of its decisions, exception
 order and allocation requests with the public run remains open.
+
+`linear_public_sound` runs the projection with the caller's argument
+bindings and initial counter. On every exit it restores the caller's
+storage. The captured fact buffer can coexist with both checker stacks,
+and the goal and the proof may share a root. For a publication,
+`published_linear_policies` connects the projection to the actual state
+at the public call to `check_under`, including under rescheduling when
+the public entry returns. It leaves open equality of the two decisions,
+diagnostic effects and first failure within the branch. This proof
+introduces no kernel rule or axiom.
 
 Open work includes the first exception across the whole run, other
 evidence paths, external arguments and moves, spans across mutations

@@ -2107,7 +2107,10 @@ On success, `live_consumers` passes each view to the captured
 `arithmetic_system` and, on successful translation, uses the original
 certificate in `refutes`. A successful refutation implies the model's
 linear judgment on the same facts. An unallocated empty buffer converts
-to a null span. Both passes over it visit zero elements. The proof of
+to a null span. Its `PNull` marker cannot be read or assigned. Both
+passes visit zero elements even if the heap has no cell zero. A span
+over an array still checks the backing cell and generation at length
+zero. `NativeKernelViewCases.v` covers both cases. The proof of
 `arithmetic_system_ranges` handles this case separately and retains
 `arithmetic_system_holds` for the vector-backed interface.
 
@@ -2144,6 +2147,34 @@ exceptions all leave just the input proof on this heap.
 `NativeKernelFactComparisons.v` compares the projection and
 the captured public entry on nine concrete inputs, including a
 second fact with an unavailable hypothesis and a zero fact limit.
+
+`linear_public_sound` starts instead at the four arguments of any
+callable linear root. It uses the original heap, counter and argument
+bindings. A reference can point into an existing object. A temporary
+occupies a new cell for the duration of its binding. The projected
+entry validates the goal, releases the validation result, clears the
+locals and creates the assumptions stack. The projection uses the
+checker representation for these stacks and runs the captured
+`FrameBuffer<Proposition>` methods for the facts.
+
+`caller_rows` reads each proposition and boxed proof from the caller's
+vector. It preserves the checked prefix through recursive calls that
+can change both stack generations. `run_scoped_rows` destroys the array
+and releases the header on success, refusal and exceptional exits. The
+destructor preserves the counter. Binding cleanup restores the caller's
+heap, including on an allocation failure. A true decision implies
+model acceptance and semantic truth without assuming a publication.
+
+For a published linear proof, `published_linear_policies` identifies
+the exact state at entry to the captured `check_under`. It includes
+the counter and generations after validation and clearing the locals.
+Every rescheduling of storage that returns from the public call
+reaches those same argument places and that same state. The proof
+relates the outcome of the projection to its own execution from
+there. The two executions may still make different storage requests
+inside the branch. `NativeKernelCallerCases.v` compares concrete runs
+with gaps in the heap, nonzero generations, a goal borrowed from the
+proof and both accepting and refusing certificates.
 
 The projections allow time to advance between edits. They do not
 reconstruct the intervening control flow of the whole heap interpreter.
