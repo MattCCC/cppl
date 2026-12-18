@@ -1857,7 +1857,21 @@ Native ABI does not carry all proof metadata. Sound modular verification therefo
 
 ## 31.1 Verification interfaces as implemented
 
-This implementation carries contracts across translation units through a verification interface each unit may write (`--cppl-emit-interface`) and others may import (`--cppl-import-interface`), as `SPEC.md` Annex L.2.1 (TUBOUND-002 to TUBOUND-014) and RFC 0017 define. No evidence crosses: an interface records *that* a unit proved a contract, not a proof term to re-check. The trust this adds is therefore artifact and reuse TCB (2.5), stated here in full.
+Verification interfaces carry contracts and can also carry Law evidence
+across translation units (`--cppl-emit-interface`, `--cppl-import-interface`,
+TUBOUND-002 to TUBOUND-014, RFC 0017). For a function contract the importer
+relies on the producer's verification record and the implementation binding
+described below.
+
+For an ordinary Law the importer supplies its own goal. The reader matches
+definitions by name and content and requires a canonical encoding. Each
+premise must match the proposition of a trusted Law in the receiving
+unit. The importer adjusts hypothesis indices to the local declaration
+order, closes the proof over those premises and calls `kernel::check`.
+The claim and its users retain that local trust closure. A name, a digest
+or a local Law still awaiting proof cannot establish a premise. The
+producer and proof search gain no authority over the receiving kernel
+(`e2e_law_exchange`, `e2e_named_laws`, `negative_named_laws`).
 
 Every kind of thing a claim across units can rest on is its own category, and none is recorded, carried or reported as another (`SPEC.md` TUBOUND-002):
 
@@ -1986,7 +2000,14 @@ What it does believe, and so what joins the artifact and reuse TCB:
 
 **[TCB-BIND-005]** That the archiver or linker a library build runs built the library from the inputs validation read. A static library is read back member by member after it is written, and each member must be one of those inputs, so an archive is checked against them; a shared library is not, since what it was linked from is not kept in it, and its digest binds what the linker wrote. Which functions a shared library exports is read from its dynamic symbols; the record of one it does not export is kept, marked so, and its binding rests on the library's own link (`SPEC.md` BIND-002), as the library's internal calls to it do.
 
-Not yet built: frameworks, XCFrameworks and DLLs with their import libraries; a command that compiles and links in one step with imported interfaces is not validated, and its compile reports its reliance as conditional. Each is refused or reported conditional, never relied on unchecked.
+A command with imported interfaces that compiles and links in one step
+runs the same validation on its compiled objects, in the original input
+order. It must link the files it validated. Response files, colliding
+saved objects and unsupported side-file options are refused before linking.
+The driver and its mapping of source inputs to link inputs are part of
+the existing implementation-binding boundary (`e2e_one_step_link`,
+`negative_one_step_link`). Frameworks, XCFrameworks and DLL import
+libraries remain outside the supported link formats.
 
 TCB delta of this feature: no kernel rule, no axiom, no change to what the kernel accepts, and no claim newly established. The artifact and reuse TCB gains the binding check and the assumptions TCB-BIND-001 to TCB-BIND-005, and loses the unchecked correspondence between the object linked and the interface imported, for every link cppl drives.
 
@@ -2068,7 +2089,15 @@ TCB delta of this feature (Annex D.6): TCB unchanged for every claim a compile r
 
 **[TCB-CACHE-006]** The proof-search cache is outside the TCB, as TCB-CACHE-002 allows. A recalled proof is used only when the kernel accepts it for exactly the goal now asked, under the definitions this compile admitted, and only when it names a strategy the search runs after its first (`recallable`); otherwise it is discarded and the search runs as though nothing had been recalled. A proof used is then checked by the kernel again, as part of verifying the obligation, exactly as a proof the search found. The worst a stale, corrupt or forged cache can do is therefore cost a search, or supply a proof the kernel accepts for the goal asked. No verdict rests on the cache, the key, the reader or the directory.
 
-**[TCB-CACHE-007]** A search is keyed by everything its answer depends on: SHA-256 over the entry format and its version; the compiler that searched, by its version, its declared verification semantics and its verifier semantics digest (TCB-XTU-008), which covers the search's sources; the kernel and formal-core versions; and the canonical evidence text (32.3) of the goal and of every definition it calls, directly or through another definition, with its name, type and body. That is TCB-CACHE-003's list as it reaches a search. The search sees nothing but the goal and the definitions: the source, its C++ entities, the called contracts and effect summaries, trusted premises, the language mode and the target reach it only as the proposition and the definitions the compile generates from them again, so a change to any of them that could change the answer is a change to the key. VIR is not hashed for the same reason. Because the kernel decides every recalled proof, the key is not trusted for soundness: a dependency it left out could at worst recall a proof the kernel refuses.
+**[TCB-CACHE-007]** The SHA-256 search key covers the entry format and
+version, compiler version, declared verification semantics, verifier
+semantics digest (TCB-XTU-008), kernel and core versions, the goal and
+all definitions it calls transitively. Portable numbering identifies
+definitions by name, type and body. Their relative order of admission
+is included because it can affect search order. Unrelated context
+numbers are omitted. Source, language mode, target, effects and trusted
+premises reach a search through the generated question and definitions.
+The current kernel checks every answer, including a cache hit.
 
 **[TCB-CACHE-008]** The reader is trusted only to reject. An entry is a proof evidence document of exactly one obligation, read with the evidence reader's bounds (TCB-RECHECK-002) from a regular file at most `kMaxEvidenceBytes` long, opened without following a link and without waiting on a pipe. It is used only when writing it again, from the goal asked, the definitions this compile admitted, this compiler's identity and the answer the entry holds, gives the entry byte for byte (`read_search_entry`). An entry of another goal, of a definition since changed, of another compiler, kernel or core, or one that is truncated, extended or rewritten, is refused and costs a search. A goal or proof calling a definition this compile does not have has no key and no entry (TCB-CACHE-004).
 

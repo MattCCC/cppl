@@ -289,8 +289,8 @@ Normative sources: `TRUSTED-001`–`TRUSTED-009` (SPEC §27), `PROOFSRC-005`,
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
-| elaboration | Resolve an evidence name to a premise first, then a proof or a trusted law; refuse a name that denotes more than one proof or trusted law. | `compiler/elaboration/src/elaborate_statements.cpp`, `compiler/elaboration/src/elaborate_contracts.cpp` |
-| vir | Carry a trusted law named as evidence as `TrustedLawRef`, distinct from a proof reference. | `vir/include/cppl/vir/module.hpp` |
+| elaboration | Resolve an evidence name to a premise first, then an unambiguous proof or Law. Resolve class members in their own class. | `compiler/elaboration/src/elaborate_statements.cpp`, `compiler/elaboration/src/elaborate_contracts.cpp` |
+| vir | Distinguish an ordinary `LawRef`, a `TrustedLawRef` and a proof reference. | `vir/include/cppl/vir/module.hpp` |
 | obligations | Collect the trusted laws a proof names and those of every proof it uses; lower each use to the hypothesis for its law; close the evidence over them; discharge a used proof's premises with the user's own hypotheses; close an omission's evidence over its proof's premises, and a runtime path claim's over those of the proof it names; refuse a law with no stated proposition. | `compiler/obligations/src/generate.cpp`, `compiler/obligations/src/generate_evidence.cpp`, `compiler/obligations/include/cppl/obligations/obligation.hpp` |
 | status | Accept an acceptance only for the goal under exactly the premises the verdict names, and keep them. | `compiler/obligations/include/cppl/obligations/status.hpp`, `compiler/obligations/src/status.cpp` |
 | automation | Check written evidence relative to its premises; never suppose a trusted law in a strategy. Accept a partial contract's condition relative to its premises, since its evidence is never composed into another's, and a stage only outright. | `compiler/automation/src/evidence.cpp`, `compiler/automation/src/composition.cpp` |
@@ -300,6 +300,9 @@ Normative sources: `TRUSTED-001`–`TRUSTED-009` (SPEC §27), `PROOFSRC-005`,
 ### Required behavior
 
 ```text
+a Law in a proposition           states its claim and owes its requirements
+an ordinary Law used as evidence needs an established proof with all its premises
+a recorded Law                    requires local trusted premises and a kernel recheck
 a trusted law named as evidence   makes the proof relative to it; the kernel
                                   checks the claim under exactly its premises
 a verdict                         never names fewer premises than its evidence
@@ -696,15 +699,18 @@ tests/negative/link_binding.sh            every refusal, with the intact link ac
 tests/negative/link_binding_formats.sh    ELF, Mach-O and COFF objects bound and validated on any host
 tests/e2e/library_binding.sh              ELF archives and shared libraries built, bound and linked
 tests/negative/library_binding.sh         every library refusal, with the intact build and link accepted
+tests/e2e/one_step_link.sh               validate compiled objects and named inputs together
+tests/negative/one_step_link.sh          stale, ambiguous and unbound inputs refused
 tests/negative/verified_functions.sh      asserting attributes refused (fixtures/negative/asserting_attributes.cpp)
 tests/negative/interface_fields.sh        the binding fields edited and resealed
 tests/unit/interface_test.cpp             the binding lines read strictly
 tests/unit/archive_test.cpp               GNU, BSD and COFF archives read, and malformed ones refused
 ```
 
-Not built: frameworks, XCFrameworks and DLLs with their import libraries,
-libraries built or linked on a host that is not ELF, and validation of a
-command that compiles and links in one step.
+For a compile and link in one command, `compiler/driver/src/one_step_link.cpp`
+preserves the input order and passes the resulting objects through link validation.
+Frameworks, XCFrameworks, DLL import libraries and library bindings outside
+ELF remain unsupported.
 
 ## verified-methods
 
