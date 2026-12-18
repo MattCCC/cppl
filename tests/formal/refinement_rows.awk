@@ -1,6 +1,12 @@
 # Reads the snapshot writers (compiler/driver/src/refinement_snapshot_*.cpp) and
 # states in C++, for each record: its C++ type and tag, the sort of every value
-# written, and that the values name every member of the type.
+# written and the members accounted for by its projection. The few members
+# outside the projection are checked by name and type.
+function auxiliary(name, sort) {
+    check = check "        static_assert(std::same_as<decltype(x." name "), " sort ">);\n"
+    check = check "        static_assert(std::same_as<decltype(m_" name "), const " sort ">);\n"
+    return ", m_" name
+}
 function finish(    s, n, i, c, depth, part, field, types, name, names, member, members, seen, accessors) {
     s = text
     sub(/^[^(]*\(/, "", s); sub(/\);[[:space:]]*$/, "", s)
@@ -12,7 +18,10 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
     }
     field[++n] = part
     for (i = 1; i <= n; i++) gsub(/^[[:space:]]+|[[:space:]]+$/, "", field[i])
-    tags = tags "template <> struct Tag<" type "> { static constexpr std::string_view value = " field[1] "; };\n"
+    if (type == "obligations::ProofUse" || type == "obligations::Program") {
+        if (!(type in alternatives)) ordered[++count] = type
+        alternatives[type] = alternatives[type] " " field[1]
+    } else tags = tags "template <> struct Tag<" type "> { static constexpr std::string_view value = " field[1] "; };\n"
     for (i = 2; i <= n; i++) {
         types = types (i > 2 ? ", " : "") "decltype((" field[i] "))"
         name = field[i]
@@ -23,16 +32,67 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
         gsub(/[()]/, "", name); sub(/\.has_value$/, "", name); gsub(/\./, "_", name)
         names = names (i > 2 ? ", " : "") "\"" name "\""
     }
+    check = ""
+    if (type == "obligations::ProofUse") members = members auxiliary("law", "bool")
+    if (type == "vir::InductionStep") members = members auxiliary("predecessor", "std::string")
+    if (type == "obligations::Obligation") members = members auxiliary("written_in", "std::optional<vir::ProofId>")
+    if (type == "clangbridge::TranslationUnit") members = members auxiliary("deduced_results", "std::vector<clangbridge::DeducedResult>")
+    if (type == "obligations::Program") {
+        sub(/m_obligations/, "&" auxiliary("observations", "obligations::Observations"), members)
+        sub(/m_guarded/, "&" auxiliary("law_statements", "std::vector<obligations::LawStatement>"), members)
+        # The extended form writes recorded_laws last, after the common prefix.
+        if (field[1] != "\"OProgram\"" && !sub(/, m_recorded_laws$/, "", members)) exit 1
+        sub(/m_proofs/, "&" auxiliary("recorded_laws", "std::vector<obligations::RecordedLaw>"), members)
+    }
     rows = rows "    print(" field[1] ", {" names "}, +[]([[maybe_unused]] const " type "& x) {\n"
     # A type read through accessors shows no members to count.
     if (members == "") rows = rows "        static_assert(std::is_empty_v<" type ">);\n"
     else if (!accessors) rows = rows "        [[maybe_unused]] const auto& [" members "] = x;\n"
-    rows = rows "        return Row<" types ">();\n    });\n"
+    rows = rows check "        return Row<" types ">();\n    });\n"
 }
 /^void Writer::write\(const / { type = $0; sub(/^void Writer::write\(const /, "", type); sub(/&.*$/, "", type); next }
-/^    record\(/ { text = ""; open = 1 }
-open { text = text " " $0; if ($0 ~ /;[[:space:]]*$/) { open = 0; finish() } }
+# Expand the two choices made by the production writers. The strings and
+# expressions come from the calls themselves, including the variadic suffix.
+/^    record\(x\.law \? / {
+    text = $0
+    if (!sub(/x\.law \? "[A-Za-z]+" : /, "", text)) exit 1
+    finish()
+    text = $0
+    sub(/x\.law \? /, "", text)
+    if (!sub(/ : "[A-Za-z]+"/, "", text)) exit 1
+    finish()
+    next
+}
+/^        program\("/ && type == "obligations::Program" {
+    if (!prefix) exit 1
+    text = $0
+    sub(/^ *program\(/, "record(", text)
+    split(text, parts, "\"")
+    text = "record(\"" parts[2] "\", " prefix parts[3]
+    finish()
+    next
+}
+/^    record\(/ || /^        record\(tag,/ { text = ""; open = 1 }
+open {
+    text = text " " $0
+    if ($0 ~ /;[[:space:]]*$/) {
+        open = 0
+        if (type == "obligations::Program") {
+            prefix = text
+            if (!sub(/^ *record\(tag, */, "", prefix) || !sub(/, *recorded\.\.\.\); *$/, "", prefix)) exit 1
+        } else finish()
+    }
+}
 END {
     if (open || tags == "") exit 1
+    if (count != 2) exit 1
+    for (i = 1; i <= count; i++) {
+        t = ordered[i]
+        n = split(substr(alternatives[t], 2), choices, " ")
+        if (n != 2) exit 1
+        gsub(/"/, "", choices[1]); gsub(/"/, "", choices[2])
+        tags = tags "template <> struct Sort<" t "> { static std::string text() { return \"(SChoice " \
+            (choices[1] < choices[2] ? choices[1] " " choices[2] : choices[2] " " choices[1]) ")\"; } };\n"
+    }
     printf "%s\nvoid rows() {\n%s}\n", tags, rows
 }

@@ -437,10 +437,15 @@ Inductive data_VTrustedLawRef : Type :=
 | make_VTrustedLawRef : N -> data_VTrustedLawRef
 .
 
+Inductive data_VLawRef : Type :=
+| make_VLawRef : N -> data_VLawRef
+.
+
 Inductive data_VRefNode : Type :=
 | choose_VProofRef : data_VProofRef -> data_VRefNode
 | choose_VHypothesisRef : data_VHypothesisRef -> data_VRefNode
 | choose_VTrustedLawRef : data_VTrustedLawRef -> data_VRefNode
+| choose_VLawRef : data_VLawRef -> data_VRefNode
 .
 
 Inductive data_VReference : Type :=
@@ -698,8 +703,21 @@ Inductive data_OProofUse : Type :=
 | make_OProofUse : string -> data_Location -> data_OProofUse
 .
 
+Inductive data_OLawUse : Type :=
+| make_OLawUse : string -> data_Location -> data_OLawUse
+.
+
+Inductive data_OUse : Type :=
+| choose_OProofUse : data_OProofUse -> data_OUse
+| choose_OLawUse : data_OLawUse -> data_OUse
+.
+
+Inductive data_ORecordedLaw : Type :=
+| make_ORecordedLaw : N -> string -> list data_OPremise -> data_KProof -> data_ORecordedLaw
+.
+
 Inductive data_OObligation : Type :=
-| make_OObligation : string -> N -> string -> (option N) -> (option N) -> bool -> data_KProp -> data_Range -> (option data_KProof) -> (list data_OPremise) -> (list data_OProofUse) -> (option string) -> (list string) -> (list string) -> data_OObligation
+| make_OObligation : string -> N -> string -> (option N) -> (option N) -> bool -> data_KProp -> data_Range -> (option data_KProof) -> (list data_OPremise) -> (list data_OUse) -> (option string) -> (list string) -> (list string) -> data_OObligation
 .
 
 Inductive data_OPathClaim : Type :=
@@ -707,7 +725,7 @@ Inductive data_OPathClaim : Type :=
 .
 
 Inductive data_OWrittenProof : Type :=
-| make_OWrittenProof : N -> string -> (option N) -> data_KProp -> bool -> (list data_OPremise) -> (list data_OProofUse) -> data_KProof -> data_Range -> data_OWrittenProof
+| make_OWrittenProof : N -> string -> (option N) -> data_KProp -> bool -> (list data_OPremise) -> (list data_OUse) -> data_KProof -> data_Range -> data_OWrittenProof
 .
 
 Inductive data_ORefinement : Type :=
@@ -810,6 +828,17 @@ Inductive data_OProgram : Type :=
 | make_OProgram : (list data_KDefinition) -> (list data_OObligation) -> (list data_OGuarded) -> (list string) -> (list data_OCharacterization) -> (list data_OGuarded) -> (list data_StringPair) -> (list data_OMemoryAssumption) -> (list data_OWrittenProof) -> (list data_OContract) -> (list data_ORefinement) -> (list data_OLibrary) -> (list data_OPathClaim) -> (list N) -> (list data_OObservedWritten) -> (list data_OObservedAuxiliary) -> data_OProgram
 .
 
+(* The 16 shared fields keep their ordinary typed representation. *)
+Inductive data_OProgramWithRecordedLaws : Type :=
+| make_OProgramWithRecordedLaws : data_OProgram -> data_ORecordedLaw -> list data_ORecordedLaw ->
+    data_OProgramWithRecordedLaws
+.
+
+Inductive data_OProgramNode : Type :=
+| choose_OProgram : data_OProgram -> data_OProgramNode
+| choose_OProgramWithRecordedLaws : data_OProgramWithRecordedLaws -> data_OProgramNode
+.
+
 Inductive data_OVerdict : Type :=
 | make_OVerdict : N -> string -> (list data_OPremise) -> data_OVerdict
 .
@@ -863,7 +892,7 @@ Inductive data_ErasurePlan : Type :=
 .
 
 Inductive data_Compilation : Type :=
-| make_Compilation : N -> string -> string -> (list string) -> string -> string -> string -> data_VModule -> data_OProgram -> (list data_OResult) -> (list (option data_KProof)) -> data_OTrustClosure -> (list data_AEntry) -> (list data_AbiPair) -> data_ErasureReport -> string -> string -> string -> string -> string -> (list string) -> N -> N -> data_ErasurePlan -> data_CTranslationUnit -> (list (list string)) -> (list (list string)) -> (list (list string)) -> data_Compilation
+| make_Compilation : N -> string -> string -> (list string) -> string -> string -> string -> data_VModule -> data_OProgramNode -> (list data_OResult) -> (list (option data_KProof)) -> data_OTrustClosure -> (list data_AEntry) -> (list data_AbiPair) -> data_ErasureReport -> string -> string -> string -> string -> string -> (list string) -> N -> N -> data_ErasurePlan -> data_CTranslationUnit -> (list (list string)) -> (list (list string)) -> (list (list string)) -> data_Compilation
 .
 
 Definition CRefinement_name (x : data_CRefinement) : string :=
@@ -1744,6 +1773,9 @@ Definition VHypothesisRef_assumption (x : data_VHypothesisRef) : N :=
 Definition VTrustedLawRef_law_value (x : data_VTrustedLawRef) : N :=
   match x with make_VTrustedLawRef f_law_value => f_law_value end.
 
+Definition VLawRef_law_value (x : data_VLawRef) : N :=
+  match x with make_VLawRef f_law_value => f_law_value end.
+
 Definition VReference_node (x : data_VReference) : data_VRefNode :=
   match x with make_VReference f_node _ => f_node end.
 Definition VReference_name (x : data_VReference) : string :=
@@ -2158,6 +2190,20 @@ Definition OProofUse_name (x : data_OProofUse) : string :=
 Definition OProofUse_location (x : data_OProofUse) : data_Location :=
   match x with make_OProofUse _ f_location => f_location end.
 
+Definition OLawUse_name (x : data_OLawUse) : string :=
+  match x with make_OLawUse f_name _ => f_name end.
+Definition OLawUse_location (x : data_OLawUse) : data_Location :=
+  match x with make_OLawUse _ f_location => f_location end.
+
+Definition ORecordedLaw_law_value (x : data_ORecordedLaw) : N :=
+  match x with make_ORecordedLaw law _ _ _ => law end.
+Definition ORecordedLaw_source (x : data_ORecordedLaw) : string :=
+  match x with make_ORecordedLaw _ source _ _ => source end.
+Definition ORecordedLaw_assumptions (x : data_ORecordedLaw) : list data_OPremise :=
+  match x with make_ORecordedLaw _ _ assumptions _ => assumptions end.
+Definition ORecordedLaw_term (x : data_ORecordedLaw) : data_KProof :=
+  match x with make_ORecordedLaw _ _ _ term => term end.
+
 Definition OObligation_id_digest (x : data_OObligation) : string :=
   match x with make_OObligation f_id_digest _ _ _ _ _ _ _ _ _ _ _ _ _ => f_id_digest end.
 Definition OObligation_origin (x : data_OObligation) : N :=
@@ -2178,7 +2224,7 @@ Definition OObligation_evidence (x : data_OObligation) : (option data_KProof) :=
   match x with make_OObligation _ _ _ _ _ _ _ _ f_evidence _ _ _ _ _ => f_evidence end.
 Definition OObligation_assumptions (x : data_OObligation) : (list data_OPremise) :=
   match x with make_OObligation _ _ _ _ _ _ _ _ _ f_assumptions _ _ _ _ => f_assumptions end.
-Definition OObligation_uses (x : data_OObligation) : (list data_OProofUse) :=
+Definition OObligation_uses (x : data_OObligation) : (list data_OUse) :=
   match x with make_OObligation _ _ _ _ _ _ _ _ _ _ f_uses _ _ _ => f_uses end.
 Definition OObligation_refusal (x : data_OObligation) : (option string) :=
   match x with make_OObligation _ _ _ _ _ _ _ _ _ _ _ f_refusal _ _ => f_refusal end.
@@ -2212,7 +2258,7 @@ Definition OWrittenProof_closes_law (x : data_OWrittenProof) : bool :=
   match x with make_OWrittenProof _ _ _ _ f_closes_law _ _ _ _ => f_closes_law end.
 Definition OWrittenProof_assumptions (x : data_OWrittenProof) : (list data_OPremise) :=
   match x with make_OWrittenProof _ _ _ _ _ f_assumptions _ _ _ => f_assumptions end.
-Definition OWrittenProof_uses (x : data_OWrittenProof) : (list data_OProofUse) :=
+Definition OWrittenProof_uses (x : data_OWrittenProof) : (list data_OUse) :=
   match x with make_OWrittenProof _ _ _ _ _ _ f_uses _ _ => f_uses end.
 Definition OWrittenProof_term (x : data_OWrittenProof) : data_KProof :=
   match x with make_OWrittenProof _ _ _ _ _ _ _ f_term _ => f_term end.
@@ -2543,6 +2589,11 @@ Definition OProgram_replay_written_checks (x : data_OProgram) : (list data_OObse
 Definition OProgram_replay_auxiliary_checks (x : data_OProgram) : (list data_OObservedAuxiliary) :=
   match x with make_OProgram _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f_replay_auxiliary_checks => f_replay_auxiliary_checks end.
 
+Definition OProgramWithRecordedLaws_program (x : data_OProgramWithRecordedLaws) : data_OProgram :=
+  match x with make_OProgramWithRecordedLaws p _ _ => p end.
+Definition OProgramWithRecordedLaws_recorded_laws (x : data_OProgramWithRecordedLaws) : list data_ORecordedLaw :=
+  match x with make_OProgramWithRecordedLaws _ r rs => r :: rs end.
+
 Definition OVerdict_status (x : data_OVerdict) : N :=
   match x with make_OVerdict f_status _ _ => f_status end.
 Definition OVerdict_reason (x : data_OVerdict) : string :=
@@ -2722,7 +2773,7 @@ Definition Compilation_runtime (x : data_Compilation) : string :=
   match x with make_Compilation _ _ _ _ _ _ f_runtime _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_runtime end.
 Definition Compilation_f_module (x : data_Compilation) : data_VModule :=
   match x with make_Compilation _ _ _ _ _ _ _ f_f_module _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_f_module end.
-Definition Compilation_program (x : data_Compilation) : data_OProgram :=
+Definition Compilation_program (x : data_Compilation) : data_OProgramNode :=
   match x with make_Compilation _ _ _ _ _ _ _ _ f_program _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_program end.
 Definition Compilation_results (x : data_Compilation) : (list data_OResult) :=
   match x with make_Compilation _ _ _ _ _ _ _ _ _ f_results _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f_results end.

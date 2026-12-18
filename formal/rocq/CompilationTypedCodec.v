@@ -5,7 +5,7 @@ From Stdlib Require Import List String Bool Arith NArith ZArith.
 From CppL Require Import RefinementWire RefinementWireEquality.
 Import ListNotations RefinementWire.
 Local Open Scope string_scope.
-From CppL Require Import CompilationTypedData.
+From CppL Require Import CompilationTypedData CompilationSnapshotSchema.
 Import CompilationTypedData.
 Module CompilationTypedCodec.
 Local Notation "x <- a ;; b" := (RefinementWire.bind a (fun x => b))
@@ -3487,6 +3487,31 @@ Fixpoint encode_VTrustedLawRef (fuel : nat) (x : data_VTrustedLawRef) {struct fu
   end
 .
 
+Fixpoint decode_VLawRef (fuel : nat) (d : datum) {struct fuel} : option data_VLawRef :=
+  match fuel with
+  | O => None
+  | S k =>
+    match d with
+    | DRecord "VLawRef" [d0] =>
+        f_law_value <- decode_N d0 ;;
+        Some (make_VLawRef f_law_value)
+    | _ => None
+    end
+  end
+.
+
+Fixpoint encode_VLawRef (fuel : nat) (x : data_VLawRef) {struct fuel} : option datum :=
+  match fuel with
+  | O => None
+  | S k =>
+    match x with
+    | make_VLawRef f_law_value =>
+        d0 <- encode_N f_law_value ;;
+        Some (DRecord "VLawRef" [d0])
+    end
+  end
+.
+
 Fixpoint decode_VRefNode (fuel : nat) (d : datum) {struct fuel} : option data_VRefNode :=
   match fuel with
   | O => None
@@ -3495,6 +3520,7 @@ Fixpoint decode_VRefNode (fuel : nat) (d : datum) {struct fuel} : option data_VR
     | DRecord "VProofRef" _ => option_map choose_VProofRef (decode_VProofRef k d)
     | DRecord "VHypothesisRef" _ => option_map choose_VHypothesisRef (decode_VHypothesisRef k d)
     | DRecord "VTrustedLawRef" _ => option_map choose_VTrustedLawRef (decode_VTrustedLawRef k d)
+    | DRecord "VLawRef" _ => option_map choose_VLawRef (decode_VLawRef k d)
     | _ => None
     end
   end
@@ -3508,6 +3534,7 @@ Fixpoint encode_VRefNode (fuel : nat) (x : data_VRefNode) {struct fuel} : option
     | choose_VProofRef a => encode_VProofRef k a
     | choose_VHypothesisRef a => encode_VHypothesisRef k a
     | choose_VTrustedLawRef a => encode_VTrustedLawRef k a
+    | choose_VLawRef a => encode_VLawRef k a
     end
   end
 .
@@ -5457,6 +5484,68 @@ Fixpoint encode_OProofUse (fuel : nat) (x : data_OProofUse) {struct fuel} : opti
   end
 .
 
+Fixpoint decode_OLawUse (fuel : nat) (d : datum) {struct fuel} : option data_OLawUse :=
+  match fuel with
+  | O => None
+  | S k =>
+    match d with
+    | DRecord "OLawUse" [d0; d1] =>
+        f_name <- bytes d0 ;;
+        f_location <- (decode_Location k) d1 ;;
+        Some (make_OLawUse f_name f_location)
+    | _ => None
+    end
+  end
+.
+
+Fixpoint encode_OLawUse (fuel : nat) (x : data_OLawUse) {struct fuel} : option datum :=
+  match fuel with
+  | O => None
+  | S k =>
+    match x with
+    | make_OLawUse f_name f_location =>
+        d0 <- encode_string f_name ;;
+        d1 <- (encode_Location k) f_location ;;
+        Some (DRecord "OLawUse" [d0; d1])
+    end
+  end
+.
+
+Definition decode_OUse (fuel : nat) (d : datum) : option data_OUse :=
+  match d with
+  | DRecord "OProofUse" _ => option_map choose_OProofUse (decode_OProofUse fuel d)
+  | DRecord "OLawUse" _ => option_map choose_OLawUse (decode_OLawUse fuel d)
+  | _ => None
+  end.
+
+Definition encode_OUse (fuel : nat) (x : data_OUse) : option datum :=
+  match x with
+  | choose_OProofUse a => encode_OProofUse fuel a
+  | choose_OLawUse a => encode_OLawUse fuel a
+  end.
+
+Definition decode_ORecordedLaw (fuel : nat) (d : datum) : option data_ORecordedLaw :=
+  match fuel, d with
+  | S k, DRecord "ORecordedLaw" [d0; d1; d2; d3] =>
+      law <- decode_N d0 ;;
+      source <- bytes d1 ;;
+      assumptions <- list_of (decode_OPremise k) d2 ;;
+      term <- decode_KProof k d3 ;;
+      Some (make_ORecordedLaw law source assumptions term)
+  | _, _ => None
+  end.
+
+Definition encode_ORecordedLaw (fuel : nat) (x : data_ORecordedLaw) : option datum :=
+  match fuel, x with
+  | S k, make_ORecordedLaw law source assumptions term =>
+      d0 <- encode_N law ;;
+      d1 <- encode_string source ;;
+      d2 <- encode_sequence (encode_OPremise k) assumptions ;;
+      d3 <- encode_KProof k term ;;
+      Some (DRecord "ORecordedLaw" [d0; d1; d2; d3])
+  | O, _ => None
+  end.
+
 Fixpoint decode_OObligation (fuel : nat) (d : datum) {struct fuel} : option data_OObligation :=
   match fuel with
   | O => None
@@ -5473,7 +5562,7 @@ Fixpoint decode_OObligation (fuel : nat) (d : datum) {struct fuel} : option data
         f_range <- (decode_Range k) d7 ;;
         f_evidence <- (optional (decode_KProof k)) d8 ;;
         f_assumptions <- (list_of (decode_OPremise k)) d9 ;;
-        f_uses <- (list_of (decode_OProofUse k)) d10 ;;
+        f_uses <- (list_of (decode_OUse k)) d10 ;;
         f_refusal <- (optional bytes) d11 ;;
         f_explanation <- (list_of bytes) d12 ;;
         f_binder_names <- (list_of bytes) d13 ;;
@@ -5499,7 +5588,7 @@ Fixpoint encode_OObligation (fuel : nat) (x : data_OObligation) {struct fuel} : 
         d7 <- (encode_Range k) f_range ;;
         d8 <- (encode_optional (encode_KProof k)) f_evidence ;;
         d9 <- (encode_sequence (encode_OPremise k)) f_assumptions ;;
-        d10 <- (encode_sequence (encode_OProofUse k)) f_uses ;;
+        d10 <- (encode_sequence (encode_OUse k)) f_uses ;;
         d11 <- (encode_optional encode_string) f_refusal ;;
         d12 <- (encode_sequence encode_string) f_explanation ;;
         d13 <- (encode_sequence encode_string) f_binder_names ;;
@@ -5555,7 +5644,7 @@ Fixpoint decode_OWrittenProof (fuel : nat) (d : datum) {struct fuel} : option da
         f_goal <- (decode_KProp k) d3 ;;
         f_closes_law <- boolean d4 ;;
         f_assumptions <- (list_of (decode_OPremise k)) d5 ;;
-        f_uses <- (list_of (decode_OProofUse k)) d6 ;;
+        f_uses <- (list_of (decode_OUse k)) d6 ;;
         f_term <- (decode_KProof k) d7 ;;
         f_range <- (decode_Range k) d8 ;;
         Some (make_OWrittenProof f_id_value f_name f_law f_goal f_closes_law f_assumptions f_uses f_term f_range)
@@ -5576,7 +5665,7 @@ Fixpoint encode_OWrittenProof (fuel : nat) (x : data_OWrittenProof) {struct fuel
         d3 <- (encode_KProp k) f_goal ;;
         d4 <- encode_bool f_closes_law ;;
         d5 <- (encode_sequence (encode_OPremise k)) f_assumptions ;;
-        d6 <- (encode_sequence (encode_OProofUse k)) f_uses ;;
+        d6 <- (encode_sequence (encode_OUse k)) f_uses ;;
         d7 <- (encode_KProof k) f_term ;;
         d8 <- (encode_Range k) f_range ;;
         Some (DRecord "OWrittenProof" [d0; d1; d2; d3; d4; d5; d6; d7; d8])
@@ -6463,6 +6552,42 @@ Fixpoint encode_OProgram (fuel : nat) (x : data_OProgram) {struct fuel} : option
   end
 .
 
+Definition decode_OProgramWithRecordedLaws (fuel : nat) (d : datum) : option data_OProgramWithRecordedLaws :=
+  match fuel, CompilationSnapshotSchema.program_parts d with
+  | S k, Some (common, r :: rs) =>
+      program <- decode_OProgram fuel common ;;
+      first <- decode_ORecordedLaw k r ;;
+      rest <- decode_list (decode_ORecordedLaw k) rs ;;
+      Some (make_OProgramWithRecordedLaws program first rest)
+  | _, _ => None
+  end.
+
+Definition encode_OProgramWithRecordedLaws (fuel : nat) (x : data_OProgramWithRecordedLaws) : option datum :=
+  match fuel, x with
+  | S k, make_OProgramWithRecordedLaws program r rs =>
+      common <- encode_OProgram fuel program ;;
+      laws <- encode_sequence (encode_ORecordedLaw k) (r :: rs) ;;
+      match common with
+      | DRecord "OProgram" fs => Some (DRecord "OProgramWithRecordedLaws" (fs ++ [laws])%list)
+      | _ => None
+      end
+  | O, _ => None
+  end.
+
+Definition decode_OProgramNode (fuel : nat) (d : datum) : option data_OProgramNode :=
+  match d with
+  | DRecord "OProgram" _ => option_map choose_OProgram (decode_OProgram fuel d)
+  | DRecord "OProgramWithRecordedLaws" _ =>
+      option_map choose_OProgramWithRecordedLaws (decode_OProgramWithRecordedLaws fuel d)
+  | _ => None
+  end.
+
+Definition encode_OProgramNode (fuel : nat) (x : data_OProgramNode) : option datum :=
+  match x with
+  | choose_OProgram p => encode_OProgram fuel p
+  | choose_OProgramWithRecordedLaws p => encode_OProgramWithRecordedLaws fuel p
+  end.
+
 Fixpoint decode_OVerdict (fuel : nat) (d : datum) {struct fuel} : option data_OVerdict :=
   match fuel with
   | O => None
@@ -6916,7 +7041,7 @@ Fixpoint decode_Compilation (fuel : nat) (d : datum) {struct fuel} : option data
         f_analysis <- bytes d5 ;;
         f_runtime <- bytes d6 ;;
         f_f_module <- (decode_VModule k) d7 ;;
-        f_program <- (decode_OProgram k) d8 ;;
+        f_program <- (decode_OProgramNode k) d8 ;;
         f_results <- (list_of (decode_OResult k)) d9 ;;
         f_accepted <- (list_of (optional (decode_KProof k))) d10 ;;
         f_closure <- (decode_OTrustClosure k) d11 ;;
@@ -6956,7 +7081,7 @@ Fixpoint encode_Compilation (fuel : nat) (x : data_Compilation) {struct fuel} : 
         d5 <- encode_string f_analysis ;;
         d6 <- encode_string f_runtime ;;
         d7 <- (encode_VModule k) f_f_module ;;
-        d8 <- (encode_OProgram k) f_program ;;
+        d8 <- (encode_OProgramNode k) f_program ;;
         d9 <- (encode_sequence (encode_OResult k)) f_results ;;
         d10 <- (encode_sequence (encode_optional (encode_KProof k))) f_accepted ;;
         d11 <- (encode_OTrustClosure k) f_closure ;;

@@ -133,7 +133,12 @@ structured proof data, without raising any transport or checker budget.
 `formal_coq_refinement` ([refinement.sh](../../tests/formal/refinement.sh)) runs
 with the formal preset. It derives the wire schema from the C++ types the
 writers record and compares it with `CompilationSnapshotSchema`: field names,
-sorts, order, and every data member. It then
+sorts and order. The schema test counts aggregate members and checks the
+names and types of members outside the wire projection. These include
+diagnostic and elaboration data and the discriminator for a Law use.
+The writer adds recorded Laws only when the list is nonempty. The typed
+reader preserves that distinction and rejects an empty extended record.
+The test then
 
 - certifies a one-function unit with hand-written proofs, in the extracted
   checker and in Rocq, and refuses each drifted or tampered copy of it
@@ -145,6 +150,9 @@ sorts, order, and every data member. It then
   what the VIR states, and to both alike;
 - requires that a unit with a loop and one with a bitwise operator have no
   goals;
+- replays imported proofs with and without trusted premises. It checks the
+  receiving unit's counts of proven, relative and trusted claims and refuses
+  changes to the Law identity, source, proof, premise or reference shape;
 - replays every recorded claim of thirteen fixture units, the largest an
   observation of nine million nodes.
 

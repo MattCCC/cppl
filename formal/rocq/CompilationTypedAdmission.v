@@ -362,6 +362,12 @@ Definition admit_VHypothesisRef := checked_decode decode_VHypothesisRef encode_V
 
 Definition admit_VTrustedLawRef := checked_decode decode_VTrustedLawRef encode_VTrustedLawRef.
 
+Definition admit_VLawRef := checked_decode decode_VLawRef encode_VLawRef.
+Theorem admitted_VLawRef_exact : forall fuel d x,
+  admit_VLawRef fuel d = Some x ->
+  decode_VLawRef fuel d = Some x /\ encode_VLawRef fuel x = Some d.
+Proof. exact (checked_decode_exact data_VLawRef decode_VLawRef encode_VLawRef). Qed.
+
 Definition admit_VReference := checked_decode decode_VReference encode_VReference.
 
 Definition admit_VReflStep := checked_decode decode_VReflStep encode_VReflStep.
@@ -585,6 +591,24 @@ Definition admit_OPremise := checked_decode decode_OPremise encode_OPremise.
 
 Definition admit_OProofUse := checked_decode decode_OProofUse encode_OProofUse.
 
+Definition admit_OLawUse := checked_decode decode_OLawUse encode_OLawUse.
+Theorem admitted_OLawUse_exact : forall fuel d x,
+  admit_OLawUse fuel d = Some x ->
+  decode_OLawUse fuel d = Some x /\ encode_OLawUse fuel x = Some d.
+Proof. exact (checked_decode_exact data_OLawUse decode_OLawUse encode_OLawUse). Qed.
+
+Definition admit_OUse := checked_decode decode_OUse encode_OUse.
+Theorem admitted_OUse_exact : forall fuel d x,
+  admit_OUse fuel d = Some x ->
+  decode_OUse fuel d = Some x /\ encode_OUse fuel x = Some d.
+Proof. exact (checked_decode_exact data_OUse decode_OUse encode_OUse). Qed.
+
+Definition admit_ORecordedLaw := checked_decode decode_ORecordedLaw encode_ORecordedLaw.
+Theorem admitted_ORecordedLaw_exact : forall fuel d x,
+  admit_ORecordedLaw fuel d = Some x ->
+  decode_ORecordedLaw fuel d = Some x /\ encode_ORecordedLaw fuel x = Some d.
+Proof. exact (checked_decode_exact data_ORecordedLaw decode_ORecordedLaw encode_ORecordedLaw). Qed.
+
 Definition admit_OObligation := checked_decode decode_OObligation encode_OObligation.
 Theorem admitted_OObligation_exact : forall fuel d x,
   admit_OObligation fuel d = Some x ->
@@ -690,6 +714,18 @@ Proof.
     destruct v eqn:?; try discriminate R end.
   inversion R; subst. eexists. split; reflexivity.
 Qed.
+
+Definition admit_OProgramWithRecordedLaws := checked_decode decode_OProgramWithRecordedLaws encode_OProgramWithRecordedLaws.
+Theorem admitted_OProgramWithRecordedLaws_exact : forall fuel d x,
+  admit_OProgramWithRecordedLaws fuel d = Some x ->
+  decode_OProgramWithRecordedLaws fuel d = Some x /\ encode_OProgramWithRecordedLaws fuel x = Some d.
+Proof. exact (checked_decode_exact data_OProgramWithRecordedLaws decode_OProgramWithRecordedLaws encode_OProgramWithRecordedLaws). Qed.
+
+Definition admit_OProgramNode := checked_decode decode_OProgramNode encode_OProgramNode.
+Theorem admitted_OProgramNode_exact : forall fuel d x,
+  admit_OProgramNode fuel d = Some x ->
+  decode_OProgramNode fuel d = Some x /\ encode_OProgramNode fuel x = Some d.
+Proof. exact (checked_decode_exact data_OProgramNode decode_OProgramNode encode_OProgramNode). Qed.
 
 Definition admit_OVerdict := checked_decode decode_OVerdict encode_OVerdict.
 

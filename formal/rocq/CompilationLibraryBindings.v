@@ -68,7 +68,7 @@ Definition bind_site fuel summaries site :=
   option_map (BoundLibrary site) (CompilationReplay.select (matches_summary fuel site) summaries).
 Definition library_bindings fuel snapshot : option (list bound_library) :=
   m <- field "Compilation" WireField.Compilation.f_module snapshot ;; p <- field "Compilation" WireField.Compilation.program snapshot ;;
-  ss <- CompilationCoverage.get_list "OProgram" WireField.OProgram.library p ;;
+  ss <- CompilationSnapshotSchema.program_list WireField.OProgram.library p ;;
   let fix go sites := match sites with
     | [] => Some []
     | s::rest => b <- bind_site fuel ss s ;; bs <- go rest ;; Some (b::bs) end in
