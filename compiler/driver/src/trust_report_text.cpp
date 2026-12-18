@@ -440,6 +440,21 @@ void print_trust_report(const Options& options, const TrustSummary& summary) {
                   << "\n";
     }
     std::cout << "Unverified FFI boundaries:   not analysed\n\n";
+    if (!summary.proof_graph.empty()) {
+        std::cout << "Checked evidence (SHA-256):\n";
+        for (std::size_t index = 0; index < summary.proof_graph.size(); ++index) {
+            const auto& node = summary.proof_graph[index];
+            if (node.evidence)
+                std::cout << "    [" << index << "] " << node.evidence->to_hex() << " " << node.origin << " "
+                          << artifact::displayed(node.subject) << " " << written_at(node.location) << "\n";
+        }
+        for (const auto& claim : summary.claims) {
+            std::cout << "  " << claim.identity.digest.to_hex() << " " << artifact::displayed(claim.subject);
+            for (const auto index : claim.evidence_indices)
+                std::cout << " [" << index << "]";
+            std::cout << "\n";
+        }
+    }
     std::cout << "Trusted solvers:             0\n";
     std::cout << "Trusted external axioms:     " << trusted_laws << "\n";
     // Every claim above is also relative to the translation from C++ to the

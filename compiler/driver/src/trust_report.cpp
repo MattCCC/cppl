@@ -8,6 +8,7 @@
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/representation.hpp"
+#include "cppl/vir/ids.hpp"
 #include "report_json.hpp"
 
 #include <algorithm>
@@ -234,6 +235,11 @@ void claim_record(Writer& json, const obligations::ClaimClosure& claim) {
     json.string(claim.subject);
     json.key("symbol");
     optional_string(json, claim.symbol);
+    json.key("vir_function");
+    if (claim.function)
+        json.number(claim.function->value);
+    else
+        json.null();
     json.key("location");
     location(json, claim.location);
     json.key("identity");
@@ -342,8 +348,63 @@ void claim_record(Writer& json, const obligations::ClaimClosure& claim) {
         json.string(claim_kind(use.kind));
         json.key("name");
         json.string(use.name);
+        json.key("symbol");
+        optional_string(json, use.symbol);
         json.key("location");
         location(json, use.location);
+        json.end_object();
+    }
+    json.end_array();
+    json.key("evidence_indices");
+    json.begin_array();
+    for (const auto index : claim.evidence_indices)
+        json.number(index);
+    json.end_array();
+    json.end_object();
+}
+
+void proof_graph(Writer& json, const TrustSummary& summary) {
+    json.begin_object();
+    json.key("version");
+    json.number(1);
+    json.key("nodes");
+    json.begin_array();
+    for (const auto& node : summary.proof_graph) {
+        json.begin_object();
+        json.key("unit");
+        json.string(node.unit);
+        json.key("origin");
+        json.string(node.origin);
+        json.key("subject");
+        json.string(node.subject);
+        json.key("location");
+        location(json, node.location);
+        json.key("vir_law");
+        if (node.law)
+            json.number(*node.law);
+        else
+            json.null();
+        json.key("vir_proof");
+        if (node.proof)
+            json.number(*node.proof);
+        else
+            json.null();
+        json.key("written_proof");
+        optional_string(json, node.written);
+        json.key("imported_law");
+        optional_string(json, node.imported);
+        json.key("status");
+        json.string(node.evidence ? "PROVEN" : "TRUSTED");
+        json.key("evidence_identity");
+        if (node.evidence)
+            json.string(node.evidence->to_hex());
+        else
+            json.null();
+        json.key("definitions");
+        json.begin_array();
+        for (const auto& name : node.definitions)
+            json.string(name);
+        json.end_array();
         json.end_object();
     }
     json.end_array();
@@ -591,6 +652,8 @@ std::string render_trust_report(const TrustSummary& summary, const BuildRecord& 
     json.end_array();
     json.key("trusted_laws");
     trusted_laws(json, summary);
+    json.key("proof_graph");
+    proof_graph(json, summary);
     json.key("imported_contracts");
     json.begin_array();
     for (const obligations::ImportedDependency& imported : summary.imports) {

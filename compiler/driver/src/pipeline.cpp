@@ -424,9 +424,18 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
             } else if (artifact::replay_inventory(*recorded) != *expected) {
                 report(engine, diagnostics::Category::Internal,
                        "compile claim inventory does not match the independently generated claims");
-            } else if (!request.emit.evidence.empty()) {
-                inventory = std::move(*expected);
-                evidence = artifact::write_evidence(*recorded);
+            } else {
+                if (request.record_dependencies) {
+                    if (auto graph = proof_graph(request.original_path, program, *recorded))
+                        outcome.proof_graph = std::move(*graph);
+                    else
+                        report(engine, diagnostics::Category::Internal,
+                               "cannot identify the checked proof dependencies");
+                }
+                if (!request.emit.evidence.empty()) {
+                    inventory = std::move(*expected);
+                    evidence = artifact::write_evidence(*recorded);
+                }
             }
         }
     }

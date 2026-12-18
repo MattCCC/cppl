@@ -128,6 +128,13 @@ Unsafe regions:|unsafe_regions
 Runtime validation sites:|runtime_validation_sites
 PAIRS
 
+    sed -n 's/^        "evidence_identity": "\([a-f0-9]\{64\}\)".*/\1/p' "$json" > "$run/json.ids"
+    sed -n 's/^    \[[0-9]*\] \([a-f0-9]\{64\}\) .*/\1/p' "$report" > "$run/text.ids"
+    cmp "$run/json.ids" "$run/text.ids" || fail "the checked evidence identities differ"
+    grep -q '^  "trusted_solvers": \[\],' "$json" || fail "unexpected solver authority"
+    grep -q '^  "directly_trusted_automation": \[\]' "$json" || fail "unexpected automation authority"
+    grep -Eq '^Trusted solvers: +0$' "$report" || fail "wrong trusted solver count"
+
     claims "$json" > "$run/claims"
     [ -s "$run/claims" ] || fail "$json lists no claim"
     [ "$(listed "$report" 'Assumption-free claims:' 'Unused trusted laws:')" = \
@@ -185,6 +192,21 @@ grep -q '^Trusted translation: *not verified: ' "$run/trusted.report" ||
 [ "$(uses "$run/trusted.json" never_seven)" = "proof counter_is_one" ] ||
     fail "a contract does not name the proof its impossible path names"
 [ -z "$(uses "$run/trusted.json" first_link)" ] || fail "a proof that names no proof lists one"
+grep -q '"evidence_identity": null' "$run/trusted.json" || fail "an assumption received a proof digest"
+test -s "$run/json.ids" || fail "missing checked proof digests"
+
+# Two independent translation units both have a local first obligation.
+# The indices in the joint report refer to the merged inventory.
+cat > "$run/first.cpp" <<'CPP'
+verified unsigned keep(unsigned x) ensures (result == x) { return x; }
+CPP
+cat > "$run/second.cpp" <<'CPP'
+verified unsigned discard(unsigned x) ensures (result == 0u) { return 0u; }
+CPP
+compile two -std=c++20 -fsyntax-only "$run/first.cpp" "$run/second.cpp"
+grep -q '"vir_function": [0-9]' "$run/two.json" || fail "no VIR contract owner"
+grep -Eq ' keep \[0\]$' "$run/two.report" || fail "missing first contract evidence"
+grep -Eq ' discard \[1\]$' "$run/two.report" || fail "missing or misbound second contract evidence"
 
 compile unsafe -std=c++20 "$FIXTURES/unsafe_boundary.cpp" -o "$run/unsafe"
 [ "$(json_count "$run/unsafe.json" unsafe_dependent_claims)" -gt 0 ] || fail "unsafe_boundary.cpp rests on no unsafe code"
