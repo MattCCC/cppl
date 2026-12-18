@@ -25,6 +25,17 @@ expect() {
 }
 
 for standard in c++17 c++20 c++23; do
+    # SPEC: ARITH-006, ARITH-007. Reverse a product order and compare
+    # quantities divided by a literal that occurs only in the conclusion.
+    "$CPPL" "-std=$standard" "$FIXTURES/ordered_arithmetic.cpp" -o "$run/ordered" \
+        --cppl-trust-report "--cppl-emit-projection=$run/ordered.cpp" > "$run/report"
+    expect '^Function contracts proven: +5$'
+    expect '^  assumption-free: +5$'
+    expect '^Unresolved obligations: +0$'
+    "$run/ordered"
+    "$CLANG" "-std=$standard" -O2 "$run/ordered.cpp" -o "$run/ordered-erased"
+    "$run/ordered-erased"
+
     "$CPPL" "-std=$standard" "$FIXTURES/nonlinear_arithmetic.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: ARITH-003, ARITH-006, ARITH-007

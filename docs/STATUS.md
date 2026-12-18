@@ -4535,7 +4535,7 @@ implication whose premise is in scope as stated, `m != 0 -> (cases)`, that
 conclusion is supposed and taken apart first (`e2e_trailing_zeros`,
 `negative_trailing_zeros`).
 
-Products of unknowns are `PROTOTYPE`, with no kernel change. The linear
+Bounded products of unknowns are `IMPLEMENTED` (ARITH-003, ARITH-006). The linear
 translation reads `x * y` as a value of its type unrelated to `x` and `y`
 (`KERNEL.md` 12), so automation proves lemmas relating them and the kernel
 checks each lemma when it is built and every use of it
@@ -4543,7 +4543,10 @@ checks each lemma when it is built and every use of it
 of a product over a bounded range, by unsigned induction on the factor; from it
 the bounds of a product of two ranges and the four McCormick inequalities, the
 bounds of a square by a split on its sign, and the order of two products with a
-common factor that is not negative. A signed product's representability is
+common factor of known sign. For a nonpositive common factor, automation
+reverses the order by negating both factors in each product. It requires the
+negated ranges to fit and the kernel checks the resulting lemma. A signed
+product's representability is
 rewritten, by equalities proven from the operands' ranges, to the product of
 the operands converted through the narrowest types holding those ranges, which
 the kernel's representability rule decides. Each range is guessed by bound
@@ -4556,7 +4559,7 @@ the corners of its ranges (`e2e_nonlinear_arithmetic`,
 `negative_nonlinear_arithmetic`, `unit_nonlinear_arithmetic_test`). This moved the verification semantics to
 `cppl-verification-12`.
 
-Bounds through a quotient by an unknown divisor are `PROTOTYPE`, on the
+Bounds through a quotient by an unknown divisor are `IMPLEMENTED`, on the
 kernel's rule 19 (RFC 0033, `KERNEL.md` 11). The ten rows proved in
 `formal/rocq/IntFacts.v` include product bounds for signed and unsigned
 machine integers. The product of a quotient and its divisor fits unless
@@ -4572,7 +4575,12 @@ goal and its facts mention, each premise a linear step: a product guarded by
 case is shown within `int64`, as are a quotient times a factor between zero and
 its divisor, and `x / d + 1` and `x / d - 1` where `d >= 2`, by cases on the
 sign of `x` where it is unknown. Two quotients of one dividend by unknown
-divisors of known order are ordered by the dividend's sign. `compiler/automation/src/tables.cpp` takes cases
+divisors of known order are ordered by the dividend's sign. The search also
+uses positive literal divisors that occur only in the conclusion. For example,
+`d >= 7u` establishes `x / d <= x / 5u` for unsigned operands. The
+`ordered_arithmetic.cpp` fixtures check both orderings, including false
+claims with weaker sign or divisor premises (ARITH-007).
+`compiler/automation/src/tables.cpp` takes cases
 on `x <= c` for each value `c` a table of implications in scope, `(x == c) ->
 P`, is premised on, such as a loop invariant stating `power` for each step,
 using each implication where a linear step proves its premise; tables of 2 to

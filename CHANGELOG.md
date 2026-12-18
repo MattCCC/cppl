@@ -22,6 +22,9 @@ name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
+- Arithmetic automation orders bounded products with a nonpositive common
+  factor and compares quotients against positive literal divisors found in
+  the conclusion (ARITH-006, ARITH-007).
 - From C++17 the verifier evaluates a writing call on the right of an
   assignment before selecting the destination or reading it for a compound
   update. In `a[i] = replace(i)`, the bound now uses the index left by

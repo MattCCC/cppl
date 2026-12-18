@@ -259,8 +259,7 @@ class Leaf {
         }
     }
 
-    // Supposes `f*g <= f*h` for two products with a common factor `f` that is
-    // not negative, where `g <= h` is shown.
+    // Order products sharing a factor whose sign is established.
     void order(const std::vector<Product>& products) {
         std::size_t attempts = 0;
         for (std::size_t first = 0; first < products.size(); ++first) {
@@ -516,7 +515,7 @@ class Leaf {
             return;
         }
         const auto factor = range(common, type);
-        if (!factor || factor->low < 0) {
+        if (!factor || (factor->low < 0 && factor->high > 0)) {
             return;
         }
         for (const bool reversed : {false, true}) {
@@ -528,6 +527,23 @@ class Leaf {
             const auto below = range(lower, type);
             const auto above = range(upper, type);
             if (!below || !above) {
+                return;
+            }
+            // SPEC: ARITH-006. For f <= 0, order (-f)*(-upper) and
+            // (-f)*(-lower). Both products normalize to the originals.
+            // Each negated argument must lie in the lemma's machine range.
+            if (factor->low < 0) {
+                if (factor->low == k::minimum_value(type) || below->low == k::minimum_value(type)) {
+                    return;
+                }
+                const auto* reversed_order =
+                    lemmas_.ordered(detail::Monotone{type, -above->high, -below->low, -factor->low});
+                if (reversed_order) {
+                    const auto zero = detail::literal(type, 0);
+                    const k::Term arguments[] = {detail::minus(type, zero, common), detail::minus(type, zero, upper),
+                                                 detail::minus(type, zero, lower)};
+                    suppose(reversed_order->statement, reversed_order->proof, arguments);
+                }
                 return;
             }
             const detail::Lemma* lemma = lemmas_.ordered(detail::Monotone{type, below->low, above->high, factor->high});
