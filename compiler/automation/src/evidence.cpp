@@ -34,6 +34,7 @@ namespace {
 constexpr std::string_view kRewriting = "premise-and-definitional-equality";
 constexpr std::string_view kArithmetic = "linear-arithmetic";
 constexpr std::string_view kRewritingArithmetic = "rewriting-and-linear-arithmetic";
+constexpr std::string_view kBitvectors = "bitvector-decision";
 
 // Premises a diagnostic writes out, at most.
 constexpr std::size_t kMaxAssumptions = 12;
@@ -119,6 +120,12 @@ std::optional<Evidence> search(const kernel::Context& context, const kernel::Pro
             }
         }
     }
+    if (!refuter.given_up()) {
+        if (auto words = bitvector_evidence(refuter, goal)) {
+            if (auto found = accepted(context, goal, std::move(*words), kBitvectors))
+                return found;
+        }
+    }
     if (auto induction = inductive_evidence(refuter, goal)) {
         return accepted(context, goal, std::move(*induction), "automatic-induction");
     }
@@ -129,7 +136,7 @@ std::optional<Evidence> search(const kernel::Context& context, const kernel::Pro
 
 bool recallable(std::string_view strategy) {
     return strategy == kRewriting || strategy == kArithmetic || strategy == kRewritingArithmetic ||
-           strategy == "automatic-induction" || strategy == "automatic-unsigned-induction";
+           strategy == kBitvectors || strategy == "automatic-induction" || strategy == "automatic-unsigned-induction";
 }
 
 // Strategies are tried in a fixed order and each candidate is put to the

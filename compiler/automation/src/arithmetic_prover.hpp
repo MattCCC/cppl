@@ -9,11 +9,13 @@
 #include "decided_cases.hpp"
 #include "evidence_size.hpp"
 #include "float_rows.hpp"
+#include "nonlinear.hpp"
 #include "refuter.hpp"
 #include "scope.hpp"
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -120,6 +122,8 @@ class Prover {
 
     std::optional<k::ProofTerm> prove(const k::Proposition& goal);
 
+    std::optional<k::ProofTerm> solve_bitvectors(const k::Proposition& goal);
+
   private:
     std::optional<k::ProofTerm> search(const k::Proposition& goal);
 
@@ -143,6 +147,13 @@ class Prover {
     std::optional<k::ProofTerm> by_ground_instances(const k::Proposition& goal);
 
     std::optional<k::ProofTerm> by_operand_cases(const k::Proposition& goal);
+
+    using Branch = std::function<std::optional<k::ProofTerm>()>;
+    std::optional<k::ProofTerm> branches(const k::Proposition& goal, const k::Term& condition, const Branch& yes,
+                                         const Branch& no);
+    std::optional<k::ProofTerm> by_interval(const k::Proposition& goal, const OperandRange& range, EvidenceBudget& kept,
+                                            std::size_t max_branches);
+    std::optional<k::ProofTerm> by_bitvectors(const k::Proposition& goal);
 
     std::optional<k::ProofTerm> by_fixed_count(const k::Proposition& goal, const k::Term& count);
 
@@ -249,6 +260,7 @@ class Prover {
     std::size_t product_splits_ = 0;
     std::size_t product_open_ = 0;
     std::size_t operand_branches_ = 0;
+    bool bitvector_search_ = false;
     std::size_t operand_depth_ = 0;
     std::size_t quantified_attempts_ = 0;
     std::size_t quantified_open_ = 0;

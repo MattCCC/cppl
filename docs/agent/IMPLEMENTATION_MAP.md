@@ -1101,6 +1101,11 @@ class with a virtual base, a repeated base, and pointer upcasts and downcasts.
 
 Manifest: `features/machine-arithmetic.yaml`
 
+`compiler/automation/src/bitvectors.cpp` identifies finite word inputs
+and unsigned slices. `operand_cases.cpp` constructs the proof shared by
+interval and bitvector search. `evidence.cpp` checks every candidate
+against the original goal, including cache hits (EQ-009, EQ-010).
+
 `stdlib/include/cppl/saturating.hpp` selects the lower or upper limit
 using the sign of the exact result on an overflow path (ARITH-015).
 

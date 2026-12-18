@@ -146,6 +146,64 @@ std::optional<k::ProofTerm> Prover::by_fixed_count(const k::Proposition& goal, c
     return std::nullopt;
 }
 
+std::optional<k::ProofTerm> Prover::branches(const k::Proposition& goal, const k::Term& condition, const Branch& yes,
+                                             const Branch& no) {
+    auto left = under_premise(k::predicate(condition, true), yes);
+    if (!left) {
+        return std::nullopt;
+    }
+    auto right = under_premise(k::predicate(condition, false), no);
+    if (!right) {
+        return std::nullopt;
+    }
+    return k::ProofTerm::conditional_elimination(k::Type{k::kBoolean}, condition, k::Term::literal(k::kBoolean, 1),
+                                                 k::Term::literal(k::kBoolean, 0), k::shift(goal, 1), std::move(*left),
+                                                 std::move(*right));
+}
+
+// An interval is a search hint. The end cases include everything outside
+// it, so each leaf must prove the exact substitution it uses (EQ-007).
+std::optional<k::ProofTerm> Prover::by_interval(const k::Proposition& goal, const OperandRange& range,
+                                                EvidenceBudget& kept, std::size_t max_branches) {
+    const auto motive = obligations::rewrite_context(goal, range.term);
+    if (!motive) {
+        return std::nullopt;
+    }
+    const auto divide = [&](auto&& self, Wide low, Wide high) -> std::optional<k::ProofTerm> {
+        if (++operand_branches_ > max_branches) {
+            return std::nullopt;
+        }
+        if (low != high) {
+            const Wide mid = low + k::divide(high - low, 2);
+            const auto condition =
+                k::Term::primitive(k::PrimOp::LessEqual, range.type, {range.term, k::Term::literal(range.type, mid)});
+            return branches(
+                goal, condition, [&] { return self(self, low, mid); }, [&] { return self(self, mid + 1, high); });
+        }
+        const auto value = k::Term::literal(range.type, low);
+        const k::Type type{range.type};
+        auto equal = by_arithmetic(k::Proposition::equality(type, range.term, value));
+        if (!equal || !can_instantiate(*motive, value)) {
+            return std::nullopt;
+        }
+        const auto concrete = k::instantiate(*motive, value);
+        auto proof = definitional(concrete) ? std::optional{k::ProofTerm::reflexivity()} : by_arithmetic(concrete);
+        if (!proof) {
+            proof = bitvector_search_ ? by_bitvectors(concrete) : by_operand_cases(concrete);
+        }
+        if (!proof) {
+            return std::nullopt;
+        }
+        auto leaf =
+            k::ProofTerm::equality_elimination(type, range.term, value, *motive, std::move(*equal), std::move(*proof));
+        if (!kept.take(evidence_size(leaf, kMaxKeptEvidence))) {
+            return std::nullopt;
+        }
+        return leaf;
+    };
+    return divide(divide, range.low, range.high);
+}
+
 // SPEC: ARITH-006, ARITH-007, CXXTYPE-011. A small range is a search
 // hint, not an exhaustive list supplied to the checker. Split on <= at
 // each midpoint. The outer leaves include everything outside the guessed
@@ -169,64 +227,13 @@ std::optional<k::ProofTerm> Prover::by_operand_cases(const k::Proposition& goal)
         }
     } leave{operand_depth_};
 
-    const auto branches = [&](const k::Term& condition, const auto& yes,
-                              const auto& no) -> std::optional<k::ProofTerm> {
-        auto left = under_premise(k::predicate(condition, true), yes);
-        if (!left) {
-            return std::nullopt;
-        }
-        auto right = under_premise(k::predicate(condition, false), no);
-        if (!right) {
-            return std::nullopt;
-        }
-        return k::ProofTerm::conditional_elimination(k::Type{k::kBoolean}, condition, k::Term::literal(k::kBoolean, 1),
-                                                     k::Term::literal(k::kBoolean, 0), k::shift(goal, 1),
-                                                     std::move(*left), std::move(*right));
-    };
-
     EvidenceBudget kept{kMaxKeptEvidence};
     for (const auto& range : operand_ranges(refuter_, binders_, *facts(), candidates.values)) {
         Wide width = 0;
         if (__builtin_sub_overflow(range.high, range.low, &width) || width >= 32) {
             continue;
         }
-        const auto motive = obligations::rewrite_context(goal, range.term);
-        if (!motive) {
-            continue;
-        }
-        const auto divide = [&](auto&& self, Wide low, Wide high) -> std::optional<k::ProofTerm> {
-            if (++operand_branches_ > max_branches) {
-                return std::nullopt;
-            }
-            if (low != high) {
-                const Wide mid = low + k::divide(high - low, 2);
-                const auto condition = k::Term::primitive(k::PrimOp::LessEqual, range.type,
-                                                          {range.term, k::Term::literal(range.type, mid)});
-                return branches(
-                    condition, [&] { return self(self, low, mid); }, [&] { return self(self, mid + 1, high); });
-            }
-            const auto value = k::Term::literal(range.type, low);
-            const k::Type type{range.type};
-            auto equal = by_arithmetic(k::Proposition::equality(type, range.term, value));
-            if (!equal || !can_instantiate(*motive, value)) {
-                return std::nullopt;
-            }
-            const auto concrete = k::instantiate(*motive, value);
-            auto proof = definitional(concrete) ? std::optional{k::ProofTerm::reflexivity()} : by_arithmetic(concrete);
-            if (!proof) {
-                proof = by_operand_cases(concrete);
-            }
-            if (!proof) {
-                return std::nullopt;
-            }
-            auto leaf = k::ProofTerm::equality_elimination(type, range.term, value, *motive, std::move(*equal),
-                                                           std::move(*proof));
-            if (!kept.take(evidence_size(leaf, kMaxKeptEvidence))) {
-                return std::nullopt;
-            }
-            return leaf;
-        };
-        if (auto proof = divide(divide, range.low, range.high)) {
+        if (auto proof = by_interval(goal, range, kept, max_branches)) {
             return proof;
         }
     }
@@ -251,7 +258,7 @@ std::optional<k::ProofTerm> Prover::by_operand_cases(const k::Proposition& goal)
             }
             return quotient_evidence(refuter_, binders_, *facts(), goal);
         };
-        if (auto proof = branches(is_zero, arm, arm)) {
+        if (auto proof = branches(goal, is_zero, arm, arm)) {
             return proof;
         }
     }
@@ -271,7 +278,7 @@ std::optional<k::ProofTerm> Prover::by_operand_cases(const k::Proposition& goal)
             auto proof = nonlinear_evidence(refuter_, binders_, *facts(), goal);
             return proof ? std::move(proof) : by_operand_cases(goal);
         };
-        if (auto proof = branches(sign, arm, arm)) {
+        if (auto proof = branches(goal, sign, arm, arm)) {
             return proof;
         }
     }

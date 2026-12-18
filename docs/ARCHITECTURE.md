@@ -2454,6 +2454,15 @@ goal past the bound is left unproven.
 
 # 55. Solver isolation
 
+The in-process bitvector solver (`compiler/automation/src/bitvectors.cpp`)
+consumes the same typed core terms as arithmetic search. It finds a finite
+set of input words and slices, then uses the interval proof builder in
+`operand_cases.cpp` to branch on each successive bit. At a leaf, a linear
+certificate establishes the exact input value before equality elimination
+substitutes it. The original proposition and every case remain in the
+evidence. The normal kernel check applies on the first search and on cache
+reuse (EQ-009, EQ-010, TCB-SOLVER-001).
+
 External solvers should be isolated behind narrow adapters.
 
 Preferred shape:

@@ -146,6 +146,8 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
             return std::nullopt;
         return k::ProofTerm::conjunction_introduction(std::move(*left), std::move(*right));
     }
+    if (bitvector_search_)
+        return by_bitvectors(goal);
     ++searching_;
     auto searched = search(goal);
     --searching_;

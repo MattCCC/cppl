@@ -24,4 +24,8 @@ namespace cppl::automation {
 // A successful candidate is an ordinary proof term, independently checked.
 [[nodiscard]] std::optional<kernel::ProofTerm> inductive_evidence(Refuter& refuter, const kernel::Proposition& goal);
 
+// Decide finite word expressions by splitting their input bits. Every
+// specialization and the result at every leaf are part of the proof.
+[[nodiscard]] std::optional<kernel::ProofTerm> bitvector_evidence(Refuter& refuter, const kernel::Proposition& goal);
+
 } // namespace cppl::automation

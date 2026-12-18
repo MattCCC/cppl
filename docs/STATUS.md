@@ -3626,9 +3626,19 @@ The exact formal memory calculus is not yet frozen.
 | Wrapping arithmetic              | `IMPLEMENTED` |
 | Saturating arithmetic            | `IMPLEMENTED` |
 | Big integer proof domain         | `IMPLEMENTED` |
-| Bitvector solver integration     | `NOT STARTED` |
+| Bitvector solver integration     | `IMPLEMENTED` |
 | Overflow diagnostics             | `IMPLEMENTED` |
 | Floating point (binary32/64)     | `PARTIAL`     |
+
+The built-in `bitvector-decision` strategy handles equalities and tests
+over small words, narrowing conversions, and low and high fields of
+unsigned words up to 64 bits. Its search budget allows eight independent
+input bits in total and fewer than 4096 proposition nodes. It keeps
+the computation width and signedness of every intermediate operation.
+It proves each split and substitution and submits the whole tree to
+the kernel. Running out of search or evidence budget yields no candidate
+(EQ-009, EQ-010, `unit_arithmetic_test`, `e2e_bitvectors`,
+`negative_bitvectors`). External solver integrations are tracked separately.
 
 Explicit lifts into `@Z` and `@N` preserve the value of the machine
 expression at the lift (ARITH-001, ARITH-003, CXXTYPE-007). The
