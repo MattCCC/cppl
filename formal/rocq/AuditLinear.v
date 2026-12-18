@@ -1,0 +1,475 @@
+From CppL Require NativeKernelLinear.
+Print Assumptions NativeKernelLinear.below_count_le.
+Print Assumptions NativeKernelLinear.below_keys.
+Print Assumptions NativeKernelLinear.below_zero.
+Print Assumptions NativeKernelLinear.builder_class.
+Print Assumptions NativeKernelLinear.canonical_fits.
+Print Assumptions NativeKernelLinear.centered_machine.
+Print Assumptions NativeKernelLinear.centered_spec.
+Print Assumptions NativeKernelLinear.coeff_esub.
+Print Assumptions NativeKernelLinear.coeff_subtract_row.
+Print Assumptions NativeKernelLinear.coeff_subtract_rows.
+Print Assumptions NativeKernelLinear.comparison_number_op.
+Print Assumptions NativeKernelLinear.difference_canonical.
+Print Assumptions NativeKernelLinear.every_concat.
+Print Assumptions NativeKernelLinear.every_filter.
+Print Assumptions NativeKernelLinear.every_firstn.
+Print Assumptions NativeKernelLinear.every_insert.
+Print Assumptions NativeKernelLinear.every_map_key.
+Print Assumptions NativeKernelLinear.every_remove.
+Print Assumptions NativeKernelLinear.every_replace.
+Print Assumptions NativeKernelLinear.every_skipn.
+Print Assumptions NativeKernelLinear.expression_copies.
+Print Assumptions NativeKernelLinear.finish_spec.
+Print Assumptions NativeKernelLinear.firstn_snoc.
+Print Assumptions NativeKernelLinear.floor_divide_spec.
+Print Assumptions NativeKernelLinear.floor_of_quot.
+Print Assumptions NativeKernelLinear.found_row.
+Print Assumptions NativeKernelLinear.half_modulus.
+Print Assumptions NativeKernelLinear.has_class_extends.
+Print Assumptions NativeKernelLinear.has_class_there.
+Print Assumptions NativeKernelLinear.has_keys.
+Print Assumptions NativeKernelLinear.highest_spec.
+Print Assumptions NativeKernelLinear.in_firstn.
+Print Assumptions NativeKernelLinear.in_skipn.
+Print Assumptions NativeKernelLinear.increasing_before.
+Print Assumptions NativeKernelLinear.increasing_length.
+Print Assumptions NativeKernelLinear.increasing_scale.
+Print Assumptions NativeKernelLinear.increasing_subtract_row.
+Print Assumptions NativeKernelLinear.increasing_subtract_rows.
+Print Assumptions NativeKernelLinear.inlined_add.
+Print Assumptions NativeKernelLinear.inlined_fail.
+Print Assumptions NativeKernelLinear.inlined_multiply.
+Print Assumptions NativeKernelLinear.inlined_subtract_wide.
+Print Assumptions NativeKernelLinear.insert_at_terms.
+Print Assumptions NativeKernelLinear.insert_missing.
+Print Assumptions NativeKernelLinear.insert_terms.
+Print Assumptions NativeKernelLinear.keys_above.
+Print Assumptions NativeKernelLinear.keys_missing.
+Print Assumptions NativeKernelLinear.keys_replace.
+Print Assumptions NativeKernelLinear.land_mask.
+Print Assumptions NativeKernelLinear.length_terms.
+Print Assumptions NativeKernelLinear.linear_refines_holds.
+Print Assumptions NativeKernelLinear.linear_spec.
+Print Assumptions NativeKernelLinear.lowest_spec.
+Print Assumptions NativeKernelLinear.machine_powers.
+Print Assumptions NativeKernelLinear.machine_type.
+Print Assumptions NativeKernelLinear.mask_spec.
+Print Assumptions NativeKernelLinear.modulus_spec.
+Print Assumptions NativeKernelLinear.negated_spec.
+Print Assumptions NativeKernelLinear.nth_terms.
+Print Assumptions NativeKernelLinear.pow_divides.
+Print Assumptions NativeKernelLinear.remove_terms.
+Print Assumptions NativeKernelLinear.replace_terms.
+Print Assumptions NativeKernelLinear.representability_number_op.
+Print Assumptions NativeKernelLinear.scaled_spec.
+Print Assumptions NativeKernelLinear.sorted_keys.
+Print Assumptions NativeKernelLinear.subtract_row_found.
+Print Assumptions NativeKernelLinear.subtract_row_keys.
+Print Assumptions NativeKernelLinear.subtract_row_missing.
+Print Assumptions NativeKernelLinear.subtract_rows_snoc.
+Print Assumptions NativeKernelLinear.subtract_spec.
+Print Assumptions NativeKernelLinear.wide_in_kind.
+Print Assumptions NativeKernelLinear.wp_initialize_brace.
+Print Assumptions NativeKernelLinear.wp_position_after.
+Print Assumptions NativeKernelLinear.wp_position_increasing.
+
+From CppL Require NativeKernelLinearConstraints.
+Print Assumptions NativeKernelLinearConstraints.before_at.
+Print Assumptions NativeKernelLinearConstraints.before_refines_holds.
+Print Assumptions NativeKernelLinearConstraints.bound_at.
+Print Assumptions NativeKernelLinearConstraints.bound_refines_holds.
+Print Assumptions NativeKernelLinearConstraints.bounds_wide.
+Print Assumptions NativeKernelLinearConstraints.builder_at_cons.
+Print Assumptions NativeKernelLinearConstraints.builder_at_disj.
+Print Assumptions NativeKernelLinearConstraints.builder_at_extends.
+Print Assumptions NativeKernelLinearConstraints.builder_at_open.
+Print Assumptions NativeKernelLinearConstraints.builder_at_pop.
+Print Assumptions NativeKernelLinearConstraints.builder_level.
+Print Assumptions NativeKernelLinearConstraints.builder_state_fits.
+Print Assumptions NativeKernelLinearConstraints.coeff_scaled.
+Print Assumptions NativeKernelLinearConstraints.constrain_at.
+Print Assumptions NativeKernelLinearConstraints.constrain_refines_holds.
+Print Assumptions NativeKernelLinearConstraints.differ_at.
+Print Assumptions NativeKernelLinearConstraints.differ_refines_holds.
+Print Assumptions NativeKernelLinearConstraints.enc_builder_cons.
+Print Assumptions NativeKernelLinearConstraints.enc_builder_disj.
+Print Assumptions NativeKernelLinearConstraints.equal_at.
+Print Assumptions NativeKernelLinearConstraints.equal_refines_holds.
+Print Assumptions NativeKernelLinearConstraints.equiv_finish.
+Print Assumptions NativeKernelLinearConstraints.equiv_negated.
+Print Assumptions NativeKernelLinearConstraints.equiv_none.
+Print Assumptions NativeKernelLinearConstraints.equiv_subtract.
+Print Assumptions NativeKernelLinearConstraints.fetch_root_below.
+Print Assumptions NativeKernelLinearConstraints.fetch_update_away.
+Print Assumptions NativeKernelLinearConstraints.level_of_cell.
+Print Assumptions NativeKernelLinearConstraints.level_there.
+Print Assumptions NativeKernelLinearConstraints.outside_at.
+Print Assumptions NativeKernelLinearConstraints.outside_refines_holds.
+Print Assumptions NativeKernelLinearConstraints.state_fits_cons.
+Print Assumptions NativeKernelLinearConstraints.state_fits_disj.
+Print Assumptions NativeKernelLinearConstraints.type_machine.
+Print Assumptions NativeKernelLinearConstraints.type_width.
+Print Assumptions NativeKernelLinearConstraints.wide_wrap.
+Print Assumptions NativeKernelLinearConstraints.wp_member.
+
+From CppL Require NativeKernelLinearConversion.
+Print Assumptions NativeKernelLinearConversion.conversion_level.
+Print Assumptions NativeKernelLinearConversion.conversion_model.
+Print Assumptions NativeKernelLinearConversion.converted_exact.
+Print Assumptions NativeKernelLinearConversion.converted_lifted.
+Print Assumptions NativeKernelLinearConversion.converted_within.
+Print Assumptions NativeKernelLinearConversion.converted_wrapped.
+Print Assumptions NativeKernelLinearConversion.inlined_term_primitive.
+Print Assumptions NativeKernelLinearConversion.member_number.
+Print Assumptions NativeKernelLinearConversion.type_at.
+
+From CppL Require NativeKernelLinearDivision.
+Print Assumptions NativeKernelLinearDivision.inlined_term_primitive.
+Print Assumptions NativeKernelLinearDivision.division_level.
+
+From CppL Require NativeKernelLinearDivisionModel.
+Print Assumptions NativeKernelLinearDivisionModel.division_unfolded.
+Print Assumptions NativeKernelLinearDivisionModel.division_variables.
+Print Assumptions NativeKernelLinearDivisionModel.division_known.
+Print Assumptions NativeKernelLinearDivisionModel.division_unknown.
+Print Assumptions NativeKernelLinearDivisionModel.identity_same.
+
+From CppL Require NativeKernelLinearFactors.
+Print Assumptions NativeKernelLinearFactors.render_factors_refines_holds.
+
+From CppL Require NativeKernelLinearLevels.
+Print Assumptions NativeKernelLinearLevels.literal_integer_refines_holds.
+Print Assumptions NativeKernelLinearLevels.value_of_refines_holds.
+Print Assumptions NativeKernelLinearLevels.every_level.
+Print Assumptions NativeKernelLinearLevels.value_at.
+Print Assumptions NativeKernelLinearLevels.variable_at.
+Print Assumptions NativeKernelLinearLevels.conversion_at.
+Print Assumptions NativeKernelLinearLevels.division_at.
+Print Assumptions NativeKernelLinearLevels.value_refines_at_every.
+Print Assumptions NativeKernelLinearLevels.variable_refines_at_every.
+Print Assumptions NativeKernelLinearLevels.define_conversion_refines_at_every.
+Print Assumptions NativeKernelLinearLevels.define_division_refines_at_every.
+
+From CppL Require NativeKernelLinearMembers.
+Print Assumptions NativeKernelLinearMembers.away_cons.
+Print Assumptions NativeKernelLinearMembers.away_extends.
+Print Assumptions NativeKernelLinearMembers.away_refl.
+Print Assumptions NativeKernelLinearMembers.away_trans.
+Print Assumptions NativeKernelLinearMembers.away_update.
+Print Assumptions NativeKernelLinearMembers.builder_cell.
+Print Assumptions NativeKernelLinearMembers.changed_level.
+Print Assumptions NativeKernelLinearMembers.coerce_term.
+Print Assumptions NativeKernelLinearMembers.coerce_vector.
+Print Assumptions NativeKernelLinearMembers.convert_index.
+Print Assumptions NativeKernelLinearMembers.enc_first_row.
+Print Assumptions NativeKernelLinearMembers.ends_error.
+Print Assumptions NativeKernelLinearMembers.ends_good.
+Print Assumptions NativeKernelLinearMembers.ends_raised.
+Print Assumptions NativeKernelLinearMembers.field_get_set.
+Print Assumptions NativeKernelLinearMembers.gives_away.
+Print Assumptions NativeKernelLinearMembers.gives_terms_away.
+Print Assumptions NativeKernelLinearMembers.initialize_terms.
+Print Assumptions NativeKernelLinearMembers.later_badly.
+Print Assumptions NativeKernelLinearMembers.later_well.
+Print Assumptions NativeKernelLinearMembers.level_assigned.
+Print Assumptions NativeKernelLinearMembers.member_call_ends.
+Print Assumptions NativeKernelLinearMembers.member_reference.
+Print Assumptions NativeKernelLinearMembers.member_scope.
+Print Assumptions NativeKernelLinearMembers.member_terms.
+Print Assumptions NativeKernelLinearMembers.moved_refl.
+Print Assumptions NativeKernelLinearMembers.moved_step.
+Print Assumptions NativeKernelLinearMembers.path_get_set.
+Print Assumptions NativeKernelLinearMembers.popped_badly.
+Print Assumptions NativeKernelLinearMembers.popped_well.
+Print Assumptions NativeKernelLinearMembers.popping_mono.
+Print Assumptions NativeKernelLinearMembers.refuses_text.
+Print Assumptions NativeKernelLinearMembers.state_index_fits.
+Print Assumptions NativeKernelLinearMembers.step_get_set.
+
+From CppL Require NativeKernelLinearOperands.
+Print Assumptions NativeKernelLinearOperands.equiv_scaled.
+Print Assumptions NativeKernelLinearOperands.operands_both.
+Print Assumptions NativeKernelLinearOperands.unbounded_from_width.
+Print Assumptions NativeKernelLinearOperands.unbounded_at.
+
+From CppL Require NativeKernelLinearProduct.
+Print Assumptions NativeKernelLinearProduct.product_always_fits_at.
+
+From CppL Require NativeKernelLinearProductModel.
+Print Assumptions NativeKernelLinearProductModel.twrap_narrow.
+Print Assumptions NativeKernelLinearProductModel.var_range_narrow.
+Print Assumptions NativeKernelLinearProductModel.operand_agrees.
+Print Assumptions NativeKernelLinearProductModel.product_fits_some.
+Print Assumptions NativeKernelLinearProductModel.product_fits_left.
+Print Assumptions NativeKernelLinearProductModel.product_fits_right.
+Print Assumptions NativeKernelLinearProductModel.product_fits_unbounded.
+Print Assumptions NativeKernelLinearProductModel.product_unfit.
+
+From CppL Require NativeKernelLinearRanges.
+Print Assumptions NativeKernelLinearRanges.assign_below.
+Print Assumptions NativeKernelLinearRanges.assign_fetched.
+Print Assumptions NativeKernelLinearRanges.assign_member.
+Print Assumptions NativeKernelLinearRanges.builder_fuel.
+Print Assumptions NativeKernelLinearRanges.builder_fuel_set.
+Print Assumptions NativeKernelLinearRanges.fetch_update_other.
+Print Assumptions NativeKernelLinearRanges.field_set_found.
+Print Assumptions NativeKernelLinearRanges.fuel_symbols.
+Print Assumptions NativeKernelLinearRanges.leaving_builder.
+Print Assumptions NativeKernelLinearRanges.leaving_fuel.
+Print Assumptions NativeKernelLinearRanges.path_set_found.
+Print Assumptions NativeKernelLinearRanges.scope_bool_spec.
+Print Assumptions NativeKernelLinearRanges.scope_enter_spec.
+Print Assumptions NativeKernelLinearRanges.scope_leave_spec.
+Print Assumptions NativeKernelLinearRanges.wp_builder_frame.
+Print Assumptions NativeKernelLinearRanges.wp_fuel_frame.
+Print Assumptions NativeKernelLinearRanges.wp_into_scope.
+Print Assumptions NativeKernelLinearRanges.wp_leave_body.
+Print Assumptions NativeKernelLinearRanges.wp_leave_frame.
+Print Assumptions NativeKernelLinearRanges.wp_leave_then.
+
+From CppL Require NativeKernelLinearRemainder.
+Print Assumptions NativeKernelLinearRemainder.either_at.
+Print Assumptions NativeKernelLinearRemainder.same_sign_at.
+Print Assumptions NativeKernelLinearRemainder.known_remainder_at.
+Print Assumptions NativeKernelLinearRemainder.unknown_remainder_at.
+
+From CppL Require NativeKernelLinearStatic.
+Print Assumptions NativeKernelLinearStatic.static_range_wide.
+Print Assumptions NativeKernelLinearStatic.found_range.
+Print Assumptions NativeKernelLinearStatic.index_of_nat.
+Print Assumptions NativeKernelLinearStatic.machine_bounds_wide.
+Print Assumptions NativeKernelLinearStatic.magnitude_app.
+Print Assumptions NativeKernelLinearStatic.magnitude_nonneg.
+Print Assumptions NativeKernelLinearStatic.magnitude_prefix.
+Print Assumptions NativeKernelLinearStatic.nth_combine.
+Print Assumptions NativeKernelLinearStatic.range_found_model.
+Print Assumptions NativeKernelLinearStatic.range_missing_model.
+Print Assumptions NativeKernelLinearStatic.range_terms_sum.
+Print Assumptions NativeKernelLinearStatic.ranges_above.
+Print Assumptions NativeKernelLinearStatic.static_range_missing.
+Print Assumptions NativeKernelLinearStatic.static_range_sum.
+Print Assumptions NativeKernelLinearStatic.sum_ranges_missing.
+Print Assumptions NativeKernelLinearStatic.sum_ranges_perm.
+Print Assumptions NativeKernelLinearStatic.sum_ranges_size.
+Print Assumptions NativeKernelLinearStatic.sum_ranges_snoc.
+Print Assumptions NativeKernelLinearStatic.term_range_size.
+Print Assumptions NativeKernelLinearStatic.term_size_nonneg.
+Print Assumptions NativeKernelLinearStatic.wide_wrap.
+Print Assumptions NativeKernelLinearStatic.wp_position_range.
+
+From CppL Require NativeKernelLinearSteps.
+Print Assumptions NativeKernelLinearSteps.builder_limits.
+Print Assumptions NativeKernelLinearSteps.centered_wide.
+Print Assumptions NativeKernelLinearSteps.convert_wide.
+Print Assumptions NativeKernelLinearSteps.extends_cell.
+Print Assumptions NativeKernelLinearSteps.index_mod.
+Print Assumptions NativeKernelLinearSteps.insert_last.
+Print Assumptions NativeKernelLinearSteps.kept_builder.
+Print Assumptions NativeKernelLinearSteps.machine_not_zero.
+Print Assumptions NativeKernelLinearSteps.residue_wide.
+Print Assumptions NativeKernelLinearSteps.rows_beyond.
+Print Assumptions NativeKernelLinearSteps.same_bounded.
+Print Assumptions NativeKernelLinearSteps.same_plus.
+Print Assumptions NativeKernelLinearSteps.twrap_wide.
+Print Assumptions NativeKernelLinearSteps.type_kind.
+Print Assumptions NativeKernelLinearSteps.unbounded_width.
+Print Assumptions NativeKernelLinearSteps.variable_fits.
+Print Assumptions NativeKernelLinearSteps.wp_tested.
+Print Assumptions NativeKernelLinearSteps.wrapped_wide.
+
+From CppL Require NativeKernelLinearSystem.
+Print Assumptions NativeKernelLinearSystem.admit_at.
+Print Assumptions NativeKernelLinearSystem.fact_at.
+Print Assumptions NativeKernelLinearSystem.locals_span_at.
+Print Assumptions NativeKernelLinearSystem.match_not_lit.
+Print Assumptions NativeKernelLinearSystem.supported_int_sign.
+
+From CppL Require NativeKernelLinearSystemMain.
+Print Assumptions NativeKernelLinearSystemMain.arithmetic_system_holds.
+Print Assumptions NativeKernelLinearSystemMain.builder_at_new.
+Print Assumptions NativeKernelLinearSystemMain.builder_of_empty.
+Print Assumptions NativeKernelLinearSystemMain.eventually_facts_step.
+Print Assumptions NativeKernelLinearSystemMain.eventually_system.
+Print Assumptions NativeKernelLinearSystemMain.every_firstn_S.
+Print Assumptions NativeKernelLinearSystemMain.facts_snoc.
+Print Assumptions NativeKernelLinearSystemMain.fetch_window.
+Print Assumptions NativeKernelLinearSystemMain.initialize_object.
+Print Assumptions NativeKernelLinearSystemMain.lookup_of_fetch.
+Print Assumptions NativeKernelLinearSystemMain.path_get_app.
+Print Assumptions NativeKernelLinearSystemMain.pure_cell_at.
+Print Assumptions NativeKernelLinearSystemMain.pure_declare_ref.
+Print Assumptions NativeKernelLinearSystemMain.pure_declare_span.
+Print Assumptions NativeKernelLinearSystemMain.pure_into_span.
+Print Assumptions NativeKernelLinearSystemMain.pure_params.
+Print Assumptions NativeKernelLinearSystemMain.shown_shows.
+Print Assumptions NativeKernelLinearSystemMain.shows_extends.
+Print Assumptions NativeKernelLinearSystemMain.take_fits.
+Print Assumptions NativeKernelLinearSystemMain.take_object.
+Print Assumptions NativeKernelLinearSystemMain.wp_initialize_known.
+Print Assumptions NativeKernelLinearSystemMain.wp_initialize_vector.
+Print Assumptions NativeKernelLinearSystemMain.wp_into_span.
+Print Assumptions NativeKernelLinearSystemMain.wp_part_known.
+Print Assumptions NativeKernelLinearSystemMain.wp_span_each.
+
+From CppL Require NativeKernelLinearSystemRefuted.
+Print Assumptions NativeKernelLinearSystemRefuted.fact_refines_holds.
+Print Assumptions NativeKernelLinearSystemRefuted.refuted_at.
+Print Assumptions NativeKernelLinearSystemRefuted.refuted_refines_holds.
+
+From CppL Require NativeKernelLinearTranslation.
+Print Assumptions NativeKernelLinearTranslation.coeff_perm.
+Print Assumptions NativeKernelLinearTranslation.normal_at.
+Print Assumptions NativeKernelLinearTranslation.same_equiv.
+
+From CppL Require NativeKernelLinearTruth.
+Print Assumptions NativeKernelLinearTruth.wrapped_range.
+Print Assumptions NativeKernelLinearTruth.described_range.
+Print Assumptions NativeKernelLinearTruth.operands_repeated.
+Print Assumptions NativeKernelLinearTruth.truth_fits_step.
+Print Assumptions NativeKernelLinearTruth.truth_literal.
+Print Assumptions NativeKernelLinearTruth.truth_not.
+Print Assumptions NativeKernelLinearTruth.truth_comparison.
+Print Assumptions NativeKernelLinearTruth.truth_representable.
+Print Assumptions NativeKernelLinearTruth.truth_other.
+Print Assumptions NativeKernelLinearTruth.truth_ordinary_primitive.
+Print Assumptions NativeKernelLinearTruth.truth_terms.
+Print Assumptions NativeKernelLinearTruth.truth_at.
+
+From CppL Require NativeKernelLinearValue.
+Print Assumptions NativeKernelLinearValue.inlined_arithmetic_fail.
+Print Assumptions NativeKernelLinearValue.parts_recorded.
+Print Assumptions NativeKernelLinearValue.polynomial_at.
+Print Assumptions NativeKernelLinearValue.polynomial_refuses.
+Print Assumptions NativeKernelLinearValue.value_level.
+Print Assumptions NativeKernelLinearValue.value_row_fits.
+
+From CppL Require NativeKernelLinearValueModel.
+Print Assumptions NativeKernelLinearValueModel.Forall2_nth.
+Print Assumptions NativeKernelLinearValueModel.atom_with_factors.
+Print Assumptions NativeKernelLinearValueModel.constant_with_factors.
+Print Assumptions NativeKernelLinearValueModel.each_var_snoc.
+Print Assumptions NativeKernelLinearValueModel.firstn_next.
+Print Assumptions NativeKernelLinearValueModel.gathered_bound.
+Print Assumptions NativeKernelLinearValueModel.gathered_exact.
+Print Assumptions NativeKernelLinearValueModel.gathered_keeps.
+Print Assumptions NativeKernelLinearValueModel.gathered_next.
+Print Assumptions NativeKernelLinearValueModel.gathered_none.
+Print Assumptions NativeKernelLinearValueModel.gathered_wrapped.
+Print Assumptions NativeKernelLinearValueModel.pneg_with_factors.
+Print Assumptions NativeKernelLinearValueModel.pprod_with_factors.
+Print Assumptions NativeKernelLinearValueModel.psum_with_factors.
+Print Assumptions NativeKernelLinearValueModel.read_monomial.
+Print Assumptions NativeKernelLinearValueModel.single_shape.
+Print Assumptions NativeKernelLinearValueModel.value_constant_model.
+Print Assumptions NativeKernelLinearValueModel.value_described.
+Print Assumptions NativeKernelLinearValueModel.value_exact_model.
+Print Assumptions NativeKernelLinearValueModel.value_single_model.
+Print Assumptions NativeKernelLinearValueModel.value_unfolded.
+Print Assumptions NativeKernelLinearValueModel.value_wrapped_model.
+
+From CppL Require NativeKernelLinearValues.
+Print Assumptions NativeKernelLinearValues.builder_at_parts.
+Print Assumptions NativeKernelLinearValues.coerce_avar.
+Print Assumptions NativeKernelLinearValues.coerce_avar_object.
+Print Assumptions NativeKernelLinearValues.combine_snoc.
+Print Assumptions NativeKernelLinearValues.compare_rule.
+Print Assumptions NativeKernelLinearValues.division_keys_fit.
+Print Assumptions NativeKernelLinearValues.division_rows_keys.
+Print Assumptions NativeKernelLinearValues.division_rows_sorted.
+Print Assumptions NativeKernelLinearValues.division_table_found.
+Print Assumptions NativeKernelLinearValues.division_table_insert.
+Print Assumptions NativeKernelLinearValues.division_table_missing.
+Print Assumptions NativeKernelLinearValues.enc_vars_length.
+Print Assumptions NativeKernelLinearValues.enc_vars_snoc.
+Print Assumptions NativeKernelLinearValues.every_insert_at.
+Print Assumptions NativeKernelLinearValues.every_of_map.
+Print Assumptions NativeKernelLinearValues.every_weaken.
+Print Assumptions NativeKernelLinearValues.find_range_app.
+Print Assumptions NativeKernelLinearValues.find_value_app.
+Print Assumptions NativeKernelLinearValues.find_var_app.
+Print Assumptions NativeKernelLinearValues.index_above_absent.
+Print Assumptions NativeKernelLinearValues.index_above_none.
+Print Assumptions NativeKernelLinearValues.index_at.
+Print Assumptions NativeKernelLinearValues.inlined_scope.
+Print Assumptions NativeKernelLinearValues.insert_index_sorted.
+Print Assumptions NativeKernelLinearValues.insert_keys.
+Print Assumptions NativeKernelLinearValues.insert_rows_sorted.
+Print Assumptions NativeKernelLinearValues.int_ty_ok_width.
+Print Assumptions NativeKernelLinearValues.key_eqb_same.
+Print Assumptions NativeKernelLinearValues.key_in_of.
+Print Assumptions NativeKernelLinearValues.key_lt_asym.
+Print Assumptions NativeKernelLinearValues.key_lt_irrefl.
+Print Assumptions NativeKernelLinearValues.key_lt_total.
+Print Assumptions NativeKernelLinearValues.key_lt_trans.
+Print Assumptions NativeKernelLinearValues.key_ltb_false.
+Print Assumptions NativeKernelLinearValues.key_ltb_lt.
+Print Assumptions NativeKernelLinearValues.key_not_below.
+Print Assumptions NativeKernelLinearValues.keys_above_le.
+Print Assumptions NativeKernelLinearValues.keys_above_none.
+Print Assumptions NativeKernelLinearValues.mem_div_app.
+Print Assumptions NativeKernelLinearValues.narrow_wide.
+Print Assumptions NativeKernelLinearValues.parts_div.
+Print Assumptions NativeKernelLinearValues.parts_fuel.
+Print Assumptions NativeKernelLinearValues.parts_range.
+Print Assumptions NativeKernelLinearValues.parts_range_kept.
+Print Assumptions NativeKernelLinearValues.parts_value.
+Print Assumptions NativeKernelLinearValues.parts_value_kept.
+Print Assumptions NativeKernelLinearValues.parts_var.
+Print Assumptions NativeKernelLinearValues.parts_varmap.
+Print Assumptions NativeKernelLinearValues.parts_varmap_kept.
+Print Assumptions NativeKernelLinearValues.range_rows_index.
+Print Assumptions NativeKernelLinearValues.range_table_found.
+Print Assumptions NativeKernelLinearValues.range_table_insert.
+Print Assumptions NativeKernelLinearValues.range_table_kept.
+Print Assumptions NativeKernelLinearValues.range_table_missing.
+Print Assumptions NativeKernelLinearValues.same_key_eq.
+Print Assumptions NativeKernelLinearValues.same_key_gt.
+Print Assumptions NativeKernelLinearValues.same_key_lt.
+Print Assumptions NativeKernelLinearValues.same_key_refl.
+Print Assumptions NativeKernelLinearValues.sorted_insert_key.
+Print Assumptions NativeKernelLinearValues.sorted_key_at.
+Print Assumptions NativeKernelLinearValues.sorted_map_of.
+Print Assumptions NativeKernelLinearValues.sorted_rows.
+Print Assumptions NativeKernelLinearValues.state_fits_change.
+Print Assumptions NativeKernelLinearValues.supported_range.
+Print Assumptions NativeKernelLinearValues.supported_value.
+Print Assumptions NativeKernelLinearValues.typed_map_order.
+Print Assumptions NativeKernelLinearValues.typed_order_spec.
+Print Assumptions NativeKernelLinearValues.value_keys_fit.
+Print Assumptions NativeKernelLinearValues.value_rows_keys.
+Print Assumptions NativeKernelLinearValues.value_table_found.
+Print Assumptions NativeKernelLinearValues.value_table_insert.
+Print Assumptions NativeKernelLinearValues.value_table_kept.
+Print Assumptions NativeKernelLinearValues.value_table_missing.
+Print Assumptions NativeKernelLinearValues.var_keys_fit.
+Print Assumptions NativeKernelLinearValues.var_row_index_fits.
+Print Assumptions NativeKernelLinearValues.var_rows_keys.
+Print Assumptions NativeKernelLinearValues.var_table_found.
+Print Assumptions NativeKernelLinearValues.var_table_insert.
+Print Assumptions NativeKernelLinearValues.var_table_kept.
+Print Assumptions NativeKernelLinearValues.var_table_missing.
+Print Assumptions NativeKernelLinearValues.variable_found_model.
+Print Assumptions NativeKernelLinearValues.wp_less_enums.
+Print Assumptions NativeKernelLinearValues.wp_position_index.
+Print Assumptions NativeKernelLinearValues.wp_position_keys.
+
+From CppL Require NativeKernelLinearVariable.
+Print Assumptions NativeKernelLinearVariable.evar_rows_fit.
+Print Assumptions NativeKernelLinearVariable.evar_same.
+Print Assumptions NativeKernelLinearVariable.sign_number_same.
+Print Assumptions NativeKernelLinearVariable.variable_level.
+Print Assumptions NativeKernelLinearVariable.variable_new_model.
+
+From CppL Require NativeKernelLinearWrap.
+Print Assumptions NativeKernelLinearWrap.admitted_bounds.
+Print Assumptions NativeKernelLinearWrap.admitted_cases.
+Print Assumptions NativeKernelLinearWrap.highest_admitted_spec.
+Print Assumptions NativeKernelLinearWrap.highest_unbounded_spec.
+Print Assumptions NativeKernelLinearWrap.lowest_admitted_spec.
+Print Assumptions NativeKernelLinearWrap.lowest_unbounded_spec.
+Print Assumptions NativeKernelLinearWrap.machine_value_bounds.
+Print Assumptions NativeKernelLinearWrap.modulus_unbounded_spec.
+Print Assumptions NativeKernelLinearWrap.quotient_small.
+Print Assumptions NativeKernelLinearWrap.wrap_range_at.
+Print Assumptions NativeKernelLinearWrap.wrap_range_refines_holds.

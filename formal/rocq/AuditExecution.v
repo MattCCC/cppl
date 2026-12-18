@@ -1,0 +1,86 @@
+From CppL Require NativeCxxDepth.
+Print Assumptions NativeCxxDepth.follows_same_pointer.
+Print Assumptions NativeCxxDepth.follows_spanned.
+
+From CppL Require NativeCxxHeap.
+Print Assumptions NativeCxxHeap.heap_range_reverse_reference.
+
+From CppL Require NativeCxxHeapDepth.
+Print Assumptions NativeCxxHeapDepth.follows_helement.
+Print Assumptions NativeCxxHeapDepth.follows_hrange.
+Print Assumptions NativeCxxHeapDepth.heap_execution_follows.
+Print Assumptions NativeCxxHeapDepth.follows_unwinding.
+Print Assumptions NativeCxxHeapDepth.heap_evaluation_follows.
+Print Assumptions NativeCxxHeapDepth.follows_hrun.
+Print Assumptions NativeCxxHeapDepth.heap_deeper.
+Print Assumptions NativeCxxHeapDepth.heap_ends.
+
+From CppL Require NativeCxxHeapLogic.
+Print Assumptions NativeCxxHeapLogic.wp_deleting_plain.
+Print Assumptions NativeCxxHeapLogic.wp_unwinding.
+
+From CppL Require NativeCxxLogic.
+Print Assumptions NativeCxxLogic.swap_vector_objects.
+Print Assumptions NativeCxxLogic.swap_distinct_objects.
+Print Assumptions NativeCxxLogic.swap_vector_scalars.
+Print Assumptions NativeCxxLogic.path_set_reads.
+Print Assumptions NativeCxxLogic.assign_reads.
+Print Assumptions NativeCxxLogic.stale_store_undefined.
+Print Assumptions NativeCxxLogic.spanned_temporary.
+Print Assumptions NativeCxxLogic.spanned_unwind.
+Print Assumptions NativeCxxLogic.spanned_released.
+
+From CppL Require NativeCxxOperandMoves.
+Print Assumptions NativeCxxOperandMoves.names_payload_and_term.
+Print Assumptions NativeCxxOperandMoves.accepts_payload_move.
+Print Assumptions NativeCxxOperandMoves.rejects_disengagement.
+Print Assumptions NativeCxxOperandMoves.rejects_unlisted_move.
+Print Assumptions NativeCxxOperandMoves.rejects_missing_payload.
+Print Assumptions NativeCxxOperandMoves.names_selected_elements.
+Print Assumptions NativeCxxOperandMoves.accepts_element_moves.
+Print Assumptions NativeCxxOperandMoves.rejects_other_element.
+Print Assumptions NativeCxxOperandMoves.rejects_index_past_end.
+Print Assumptions NativeCxxOperandMoves.rejects_reallocated_source.
+
+From CppL Require NativeCxxOperands.
+Print Assumptions NativeCxxOperands.heap_same_iff.
+
+From CppL Require NativeCxxOrder.
+Print Assumptions NativeCxxOrder.wp_tried.
+Print Assumptions NativeCxxOrder.wp_among.
+
+From CppL Require NativeCxxPlatform.
+Print Assumptions NativeCxxPlatform.size_computation_exact.
+Print Assumptions NativeCxxPlatform.demand_sized.
+Print Assumptions NativeCxxPlatform.demand_invalid.
+Print Assumptions NativeCxxPlatform.serve_justified.
+Print Assumptions NativeCxxPlatform.serve_held.
+Print Assumptions NativeCxxPlatform.existing_length.
+Print Assumptions NativeCxxPlatform.existing_length_of.
+Print Assumptions NativeCxxPlatform.existing_copy.
+Print Assumptions NativeCxxPlatform.existing_reserve.
+Print Assumptions NativeCxxPlatform.existing_sum.
+Print Assumptions NativeCxxPlatform.existing_distance.
+Print Assumptions NativeCxxPlatform.reserve_over_limit.
+Print Assumptions NativeCxxPlatform.reserve_length_failure.
+Print Assumptions NativeCxxPlatform.slots_array_failure.
+Print Assumptions NativeCxxPlatform.object_request_result.
+
+From CppL Require NativeCxxProgramDepth.
+Print Assumptions NativeCxxProgramDepth.syntax_follows.
+Print Assumptions NativeCxxProgramDepth.follows_run_function.
+
+From CppL Require NativeCxxRepresentation.
+Print Assumptions NativeCxxRepresentation.spells_in_kind.
+Print Assumptions NativeCxxRepresentation.disjoint_total.
+Print Assumptions NativeCxxRepresentation.disjoint_extent.
+Print Assumptions NativeCxxRepresentation.value_settles.
+Print Assumptions NativeCxxRepresentation.native_representable.
+Print Assumptions NativeCxxRepresentation.spells_exists.
+Print Assumptions NativeCxxRepresentation.laid_out_native.
+Print Assumptions NativeCxxRepresentation.held_sequence.
+Print Assumptions NativeCxxRepresentation.representable_copy_held.
+Print Assumptions NativeCxxRepresentation.native_copy_held.
+Print Assumptions NativeCxxRepresentation.native_copy_length.
+Print Assumptions NativeCxxRepresentation.representable_stored_held.
+Print Assumptions NativeCxxRepresentation.native_stored_held.

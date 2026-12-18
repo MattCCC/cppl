@@ -6,7 +6,12 @@
 # on relations that are themselves discharged and never on itself.
 function fail(text) { print "premise audit: " text > "/dev/stderr"; errors++ }
 function bare(name) { sub(/^@/, "", name); sub(/^.*\./, "", name); return name }
-function refining(name) { return name ~ /(refines|refine|refinement|simulation|corresponds|correspondence|contract)(_at)?$/ }
+function refining(name) {
+    # The native recursions also state their induction hypotheses at a
+    # particular size, builder level, platform or certificate.
+    return name ~ /(refines|refine|refinement|simulation|corresponds|correspondence|contract)(_at)?$/ ||
+           name ~ /^(value_at_level|check_under_at|check_at|impl_promise|norm_promise|subst_promise)$/
+}
 # The relations a discharge depends on, depth first; a cycle is circular.
 function walk(relation, path,    count, i, premise) {
     if (state[relation] == 2) return

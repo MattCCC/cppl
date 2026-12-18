@@ -473,17 +473,25 @@ if [ "$mode" = --module ]; then
     exit 0
 fi
 
-cp Audit.out audit.txt
-# Keep every Print Assumptions response for audit, but do not stream thousands
-# of identical success lines to the terminal.
-
-theorems=$(grep -c '^Print Assumptions' Audit.v)
-closed=$(grep -c '^Closed under the global context$' audit.txt || true)
-if [ "${closed}" != "${theorems}" ]; then
-    echo "error: ${theorems} theorems are audited and ${closed} rest on nothing but Coq's kernel; see $out/audit.txt" >&2
-    sed -n '1,60p' audit.txt >&2
-    exit 1
-fi
+# Audit.v requires every part. Count each separately so extra answers from
+# one module cannot compensate for a missing answer in another. Enumerate
+# the sources in the checkout, never stale files from the build directory.
+theorems=0
+closed=0
+: > audit.txt.tmp
+for source in "$root"/formal/rocq/Audit*.v; do
+    part=$(basename "$source" .v)
+    expected=$(grep -c '^Print Assumptions ' "$part.v")
+    actual=$(grep -c '^Closed under the global context$' "$part.out" || true)
+    if [ "$actual" != "$expected" ] || grep -q '^Axioms:' "$part.out"; then
+        echo "error: $part has $actual of $expected closed theorems, see $out/$part.out" >&2
+        exit 1
+    fi
+    theorems=$((theorems + expected))
+    closed=$((closed + actual))
+    cat "$part.out" >> audit.txt.tmp
+done
+mv audit.txt.tmp audit.txt
 echo "Rocq assumption audit: ${closed}/${theorems} closed; details: $out/audit.txt"
 
 # No proof may be left unfinished, the edge tables' generated examples included.

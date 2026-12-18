@@ -1,0 +1,194 @@
+From CppL Require NativeKernelAcceptance.
+Print Assumptions NativeKernelAcceptance.acceptance_made.
+Print Assumptions NativeKernelAcceptance.argument_later.
+Print Assumptions NativeKernelAcceptance.body_replayed.
+Print Assumptions NativeKernelAcceptance.check_decides.
+Print Assumptions NativeKernelAcceptance.checked_in_context.
+Print Assumptions NativeKernelAcceptance.evidence_entry.
+Print Assumptions NativeKernelAcceptance.pure_argument.
+Print Assumptions NativeKernelAcceptance.replayed.
+Print Assumptions NativeKernelAcceptance.signature_replayed.
+Print Assumptions NativeKernelAcceptance.under_from_zero.
+Print Assumptions NativeKernelAcceptance.validate_from_zero.
+
+From CppL Require NativeKernelCheckCond.
+Print Assumptions NativeKernelCheckCond.select_fits.
+Print Assumptions NativeKernelCheckCond.fetch_cons_transfer.
+Print Assumptions NativeKernelCheckCond.select_decodes.
+Print Assumptions NativeKernelCheckCond.conditional_checks.
+Print Assumptions NativeKernelCheckCond.under_cond.
+
+From CppL Require NativeKernelCheckDischarge.
+Print Assumptions NativeKernelCheckDischarge.under_imp_intro.
+
+From CppL Require NativeKernelCheckDisjunction.
+Print Assumptions NativeKernelCheckDisjunction.under_or_intro.
+
+From CppL Require NativeKernelCheckEliminations.
+Print Assumptions NativeKernelCheckEliminations.under_and_elim.
+
+From CppL Require NativeKernelCheckExistential.
+Print Assumptions NativeKernelCheckExistential.under_exists_elim.
+
+From CppL Require NativeKernelCheckFalsity.
+Print Assumptions NativeKernelCheckFalsity.under_false_elim.
+
+From CppL Require NativeKernelCheckFloat.
+Print Assumptions NativeKernelCheckFloat.under_float.
+
+From CppL Require NativeKernelCheckGeneralization.
+Print Assumptions NativeKernelCheckGeneralization.under_all_intro.
+
+From CppL Require NativeKernelCheckHypothesis.
+Print Assumptions NativeKernelCheckHypothesis.under_hyp.
+
+From CppL Require NativeKernelCheckImplication.
+Print Assumptions NativeKernelCheckImplication.under_imp_elim.
+
+From CppL Require NativeKernelCheckInduction.
+Print Assumptions NativeKernelCheckInduction.integer_type_rooted.
+Print Assumptions NativeKernelCheckInduction.induction_kinds.
+Print Assumptions NativeKernelCheckInduction.induction_checks.
+Print Assumptions NativeKernelCheckInduction.under_induction.
+
+From CppL Require NativeKernelCheckInteger.
+Print Assumptions NativeKernelCheckInteger.under_int.
+
+From CppL Require NativeKernelCheckIntroductions.
+Print Assumptions NativeKernelCheckIntroductions.under_and_intro.
+
+From CppL Require NativeKernelCheckLin.
+Print Assumptions NativeKernelCheckLin.lin_part_known.
+Print Assumptions NativeKernelCheckLin.lin_path_get_app.
+Print Assumptions NativeKernelCheckLin.lin_fetch_elem.
+Print Assumptions NativeKernelCheckLin.wp_vec_each.
+Print Assumptions NativeKernelCheckLin.evid_of_lin.
+Print Assumptions NativeKernelCheckLin.chk_lin.
+Print Assumptions NativeKernelCheckLin.facts_ok.
+Print Assumptions NativeKernelCheckLin.lin_checks.
+Print Assumptions NativeKernelCheckLin.lin_fact_size.
+Print Assumptions NativeKernelCheckLin.lin_firstn.
+Print Assumptions NativeKernelCheckLin.under_lin.
+
+From CppL Require NativeKernelCheckOrE.
+Print Assumptions NativeKernelCheckOrE.under_or_elim.
+
+From CppL Require NativeKernelCheckRefinement.
+Print Assumptions NativeKernelCheckRefinement.describe_kind_holds.
+Print Assumptions NativeKernelCheckRefinement.describe_in_context_holds.
+Print Assumptions NativeKernelCheckRefinement.undecoded_from.
+Print Assumptions NativeKernelCheckRefinement.type_of_ok.
+Print Assumptions NativeKernelCheckRefinement.normalizer.
+Print Assumptions NativeKernelCheckRefinement.values_at_all_levels.
+Print Assumptions NativeKernelCheckRefinement.truth_holds.
+Print Assumptions NativeKernelCheckRefinement.arithmetic_system_ok.
+Print Assumptions NativeKernelCheckRefinement.float_undecoded_ok.
+Print Assumptions NativeKernelCheckRefinement.int_undecoded_ok.
+Print Assumptions NativeKernelCheckRefinement.check_under_holds.
+Print Assumptions NativeKernelCheckRefinement.check_holds.
+Print Assumptions NativeKernelCheckRefinement.source_refinement.
+Print Assumptions NativeKernelCheckRefinement.source_termination.
+Print Assumptions NativeKernelCheckRefinement.source_soundness.
+Print Assumptions NativeKernelCheckRefinement.source_consistency.
+Print Assumptions NativeKernelCheckRefinement.source_preserves_storage.
+
+From CppL Require NativeKernelCheckReflexivity.
+Print Assumptions NativeKernelCheckReflexivity.under_refl.
+
+From CppL Require NativeKernelCheckTransport.
+Print Assumptions NativeKernelCheckTransport.fetch_cons_transfer.
+Print Assumptions NativeKernelCheckTransport.under_equality_elim.
+
+From CppL Require NativeKernelCheckUnder.
+Print Assumptions NativeKernelCheckUnder.under_next.
+Print Assumptions NativeKernelCheckUnder.under_every.
+Print Assumptions NativeKernelCheckUnder.check_under_spec.
+
+From CppL Require NativeKernelCheckUniversal.
+Print Assumptions NativeKernelCheckUniversal.under_all_elim.
+
+From CppL Require NativeKernelCheckWitness.
+Print Assumptions NativeKernelCheckWitness.under_exists_intro.
+
+From CppL Require NativeKernelChecker.
+Print Assumptions NativeKernelChecker.admitted_raw_type.
+Print Assumptions NativeKernelChecker.bound_place.
+Print Assumptions NativeKernelChecker.box_get_rooted.
+Print Assumptions NativeKernelChecker.box_star_rooted.
+Print Assumptions NativeKernelChecker.call_under.
+Print Assumptions NativeKernelChecker.call_validate.
+Print Assumptions NativeKernelChecker.disturbed_locals.
+Print Assumptions NativeKernelChecker.disturbed_premises.
+Print Assumptions NativeKernelChecker.disturbed_self.
+Print Assumptions NativeKernelChecker.fetch_update_away.
+Print Assumptions NativeKernelChecker.framed_cell.
+Print Assumptions NativeKernelChecker.framed_locals.
+Print Assumptions NativeKernelChecker.framed_premises.
+Print Assumptions NativeKernelChecker.framed_reference.
+Print Assumptions NativeKernelChecker.framed_self.
+Print Assumptions NativeKernelChecker.gives_update_away.
+Print Assumptions NativeKernelChecker.locals_here.
+Print Assumptions NativeKernelChecker.locals_last.
+Print Assumptions NativeKernelChecker.locals_push.
+Print Assumptions NativeKernelChecker.lookup_framed.
+Print Assumptions NativeKernelChecker.lookup_update_away.
+Print Assumptions NativeKernelChecker.lookup_update_here.
+Print Assumptions NativeKernelChecker.premises_last.
+Print Assumptions NativeKernelChecker.premises_push.
+Print Assumptions NativeKernelChecker.reject_spec.
+Print Assumptions NativeKernelChecker.ty_type_compares.
+Print Assumptions NativeKernelChecker.update_frames.
+Print Assumptions NativeKernelChecker.update_frames_locals.
+Print Assumptions NativeKernelChecker.update_frames_premises.
+Print Assumptions NativeKernelChecker.validate_and.
+Print Assumptions NativeKernelChecker.validate_equality.
+Print Assumptions NativeKernelChecker.validate_exists.
+Print Assumptions NativeKernelChecker.validate_falsity.
+Print Assumptions NativeKernelChecker.validate_forall.
+Print Assumptions NativeKernelChecker.validate_implies.
+Print Assumptions NativeKernelChecker.validate_or.
+Print Assumptions NativeKernelChecker.validate_spec.
+Print Assumptions NativeKernelChecker.wp_pop_last.
+Print Assumptions NativeKernelChecker.wp_pop_locals.
+Print Assumptions NativeKernelChecker.wp_pop_premises.
+
+From CppL Require NativeKernelSoundness.
+Print Assumptions NativeKernelSoundness.argument_kept.
+Print Assumptions NativeKernelSoundness.verdict_accepted.
+Print Assumptions NativeKernelSoundness.lies_representable.
+Print Assumptions NativeKernelSoundness.serve_failure.
+Print Assumptions NativeKernelSoundness.failure_caused.
+Print Assumptions NativeKernelSoundness.run_ends.
+Print Assumptions NativeKernelSoundness.kernel_refines.
+Print Assumptions NativeKernelSoundness.kernel_terminates.
+Print Assumptions NativeKernelSoundness.kernel_sound.
+Print Assumptions NativeKernelSoundness.enc_prop_false.
+Print Assumptions NativeKernelSoundness.native_false.
+Print Assumptions NativeKernelSoundness.kernel_consistent.
+Print Assumptions NativeKernelSoundness.completed_run.
+Print Assumptions NativeKernelSoundness.argument_retained.
+Print Assumptions NativeKernelSoundness.retained_all.
+Print Assumptions NativeKernelSoundness.storage_kept.
+
+From CppL Require NativeKernelUnder.
+Print Assumptions NativeKernelUnder.box_arrow_pointed.
+Print Assumptions NativeKernelUnder.call_under_below.
+Print Assumptions NativeKernelUnder.decoded_types.
+Print Assumptions NativeKernelUnder.every_nth.
+Print Assumptions NativeKernelUnder.every_types_fit.
+Print Assumptions NativeKernelUnder.fetch_reframed.
+Print Assumptions NativeKernelUnder.fits_size_types.
+Print Assumptions NativeKernelUnder.index_value_unsigned.
+Print Assumptions NativeKernelUnder.inlined_equality.
+Print Assumptions NativeKernelUnder.inlined_exists.
+Print Assumptions NativeKernelUnder.inlined_falsity.
+Print Assumptions NativeKernelUnder.inlined_implication.
+Print Assumptions NativeKernelUnder.model_prop_compares.
+Print Assumptions NativeKernelUnder.model_prop_copies.
+Print Assumptions NativeKernelUnder.model_term_copies.
+Print Assumptions NativeKernelUnder.native_prop_compares.
+Print Assumptions NativeKernelUnder.native_prop_compares_left.
+Print Assumptions NativeKernelUnder.shows_types.
+Print Assumptions NativeKernelUnder.shows_vector.
+Print Assumptions NativeKernelUnder.types_decode.
+Print Assumptions NativeKernelUnder.validate_at_below.
