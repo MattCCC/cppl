@@ -3416,9 +3416,9 @@ type, including both values of a `bool` with padding. An unnamed bit-field is no
 passed over, as C++ does. A `const` reference to a bit-field binds a temporary
 holding its value. An increment, decrement or compound assignment computes at the type
 the bit-field promotes to by its width and owes that the width holds the result
-(ARITH-013). The bridge refuses a refined
-field, one of a union, and a bit-field's default member initializer, which libclang
-does not expose (it shows the width in its place). Taking a bit-field's
+(ARITH-013). A C++20 literal default member initializer is checked against
+the storage range for both aggregates and constructors. A refined field,
+one of a union and nonliteral defaults are refused. Taking a bit-field's
 address and binding a non-const reference to one are ill-formed C++ that Clang
 refuses first (`TRUST.md` TCB-AGGREGATE-005, `e2e_bit_fields`,
 `negative_bit_fields`, a refused twin, `negative_signed_arithmetic`).

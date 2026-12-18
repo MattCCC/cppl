@@ -955,12 +955,13 @@ bit-field-store-marked	clang/src/bit_fields.cpp	stored.node = Conversion{{std::m
 bit-field-store-bound	compiler/obligations/src/definedness.cpp	if (conversion->operands.size() == 1 && conversion->stored &&	if (false && conversion->operands.size() == 1 && conversion->stored &&	^negative_bit_fields$
 bit-field-bind-converts	clang/src/lowering.cpp	value = stored_in_bit_field(std::move(value), declared, at);	(void)at;	^(e2e|negative)_bit_fields$
 bit-field-update-read-widened	clang/src/writes.cpp	Expr current = widened_bit_field(previous, updated, signature.refinements);	Expr current = previous;	^e2e_compound_integer_types$
-bit-field-padding	clang/src/bit_fields.cpp	if (width >= declared.width) {	if (width == declared.width) {	^e2e_bit_fields$
+bit-field-padding	clang/src/bit_fields.cpp	if (width >= declared.width) {	if (width == declared.width) {	^negative_bit_fields$
 bit-field-refinement-refused	clang/src/bit_fields.cpp	if (!declared.refinements.empty()) {	if (false) {	^negative_bit_fields$
 bit-field-union-refused	clang/src/bit_fields.cpp	if (clang_getCursorKind(clang_getCursorSemanticParent(field)) == CXCursor_UnionDecl) {	if (false) {	^negative_bit_fields$
 bit-field-unnamed-skipped	clang/src/base_subobjects.cpp	if (clang_Cursor_isBitField(field) == 0 || !take(clang_getCursorSpelling(field)).empty()) {	if (true) {	^e2e_bit_fields$
 bit-field-const-reference-temporary	clang/src/call_objects.cpp	if (accessed_bit_field(outer).has_value()) {	if (false) {	^e2e_bit_fields$
-bit-field-default-initializer-refused	clang/src/value_initialization.cpp	if (clang_Cursor_isBitField(*next.field) != 0) {	if (false) {	^negative_bit_fields$
+bit-field-default-initializer	clang/src/value_initialization.cpp	return bit_field_literal(field, model);	return bit_field_literal(field, model) ? std::optional<std::int64_t>{clang_getFieldDeclBitWidth(field)} : std::nullopt;	^negative_bit_fields$
+bit-field-default-range	clang/src/value_initialization.cpp	return fitting_integer(value, model, clang_getFieldDeclBitWidth(field));	return fitting_integer(value, model, model.width);	^negative_bit_fields$
 pointer-call-havocs-aliases	clang/src/calls.cpp	for (const std::size_t reached : invalidate_pointee_aliases(state, handed, invalidated)) {	for (const std::size_t reached : (false ? invalidate_pointee_aliases(state, handed, invalidated) : std::vector<std::size_t>{})) {	^negative_verified_storage$
 pointer-call-havoc-without-reference-writes	clang/src/calls.cpp	        havoc_pointees({});	        (void)0;	^negative_verified_storage$
 pointer-call-havoc-beside-reference-writes	clang/src/calls.cpp	    havoc_pointees(targets);	    (void)targets;	^negative_verified_storage$
