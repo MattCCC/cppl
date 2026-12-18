@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Local read-only navigator. Never selects which CI gates may be skipped.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export LC_ALL=C
+docs=docs/agent
+spec=${CPPL_SPEC_RULES:-build/dev/bin/cppl-spec-rules}
+mode=${1:-help}
+shift || :
+case $mode in
+    changed) name='' ;;
+    feature|symbol|tests|implementation|trust|status) name=${1:?missing topic}; shift ;;
+    *) echo 'cppl-context feature|symbol|implementation|tests|status|trust TOPIC or changed [--rules|--tests|--review] [--budget BYTES]' >&2; exit 2 ;;
+esac
+view=summary
+budget=0
+while (($#)); do
+    case $1 in
+        --rules|--tests|--review) view=${1#--} ;;
+        --budget) shift; budget=${1:?missing byte limit}; [[ $budget =~ ^[1-9][0-9]{0,8}$ ]] || exit 2 ;;
+        *) echo "Unknown option $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+# Manifest paths and IDs are unquoted block-list items.
+items() {
+    awk -v key="$1:" '/^[a-z_]+:/ {active=($1==key)}
+        active && $1=="-" {if(NF!=2) exit 2; print $2}' "$2"
+}
+
+section() {
+    awk -v level="$1" -v topic="$name" '
+        $1==level || (level=="###" && $1=="##") {
+            if (show) exit
+            title=substr($0,length(level)+2)
+            show=$1==level && (title==topic)
+            if(show) found=1
+        }
+        show {print}
+        END {if(!found) exit 1}' "$2"
+}
+
+detail() {
+    local file=$docs/features/$1.yaml ids families
+    echo "FEATURE $1"
+    case $view in
+        summary)
+            items rules "$file" | awk 'BEGIN{printf "Rules:"} {printf " %s",$0} END{print ""}'
+            echo "Families: $(items rule_families "$file" | paste -sd ' ' -)"
+            echo "Depends on: $(items depends_on "$file" | paste -sd ' ' -)"
+            echo "Implementation and tests: $file"
+            ;;
+        tests) items tests "$file" ;;
+        review) awk '/^completion_requires:/{p=1;next} /^[a-z_]+:/{p=0} p' "$file" ;;
+        rules)
+            families=$("$spec" extract --feature="$1")
+            ids=$(items rules "$file")
+            # Include cross-family rules without repeating the family text.
+            printf '%s\n' "$families"
+            while read -r id; do
+                if [[ -n $id ]] && ! grep -Fxq "## $id" <<<"$families"; then
+                    "$spec" extract "$id"
+                fi
+            done <<<"$ids"
+            ;;
+    esac
+}
+
+generate() {
+    case $mode in
+        changed)
+            git diff --name-only --no-renames HEAD -- >"$work/paths"
+            git ls-files --others --exclude-standard >>"$work/paths"
+            awk -v unmatched="$work/unmapped" 'FILENAME==ARGV[1] {paths[$0]=1;next}
+                 FNR==1 {active=0}
+                 /^feature:/ {feature=$2; if(FILENAME in paths) {hit[feature]=1; seen[FILENAME]=1}}
+                 /^[a-z_]+:/ {active=$1=="implementation:" || $1=="tests:"}
+                 active && $1=="-" && ($2 in paths) {hit[feature]=1; seen[$2]=1}
+                 END {for(f in hit) print f
+                      for(p in paths) if(!(p in seen)) print p > unmatched}' \
+                "$work/paths" "$docs"/features/*.yaml | sort -u >"$work/features"
+            if [[ -s $work/unmapped ]]; then
+                echo 'Outside manifest path lists. Review separately.'
+                sort "$work/unmapped"
+            fi
+            while read -r feature; do detail "$feature"; done <"$work/features"
+            ;;
+        symbol)
+            code-review-graph query callers_of "$name"
+            code-review-graph query callees_of "$name"
+            code-review-graph query tests_for "$name" ;;
+        status|trust)
+            file=docs/STATUS.md
+            if [[ $mode == trust ]]; then file=docs/TRUST.md; fi
+            awk -v q="$name" '/^#+ / {
+                if(on && length($1)<=depth) on=0
+                if(!on && index(tolower($0),tolower(q))) {on=1; depth=length($1); found=1}
+            } on {print} END{if(!found)exit 1}' "$file" ;;
+        *)
+            [[ $name =~ ^[a-z0-9-]+$ && -f $docs/features/$name.yaml ]] || { echo "Unknown feature $name" >&2; exit 2; }
+            case $mode in
+                feature) detail "$name" ;;
+                implementation) section '##' "$docs/IMPLEMENTATION_MAP.md" ;;
+                tests) section '###' "$docs/TEST_MATRIX.md" || {
+                    echo 'No exact matrix heading. Showing manifest paths only.'
+                    items tests "$docs/features/$name.yaml"
+                } ;;
+            esac ;;
+    esac
+}
+
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+generate >"$work/output"
+size=$(wc -c <"$work/output")
+if ((budget && size > budget)); then
+    echo "Context requires $size bytes, budget $budget. Narrow the query or raise the limit." >&2
+    exit 3
+fi
+cat "$work/output"

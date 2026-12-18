@@ -37,6 +37,9 @@ soundness checks.
 
 ## Tool routing
 
+Start feature work with `bash scripts/cppl-context feature NAME`. See
+[local tools](docs/agent/LOCAL_TOOLS.md) for rule, diff and test queries.
+
 Use code-review-graph MCP first for code exploration, callers, tests and impact.
 If unavailable use `code-review-graph query file_summary PATH` or
 `code-review-graph query callers_of SYMBOL`. For semantic search use
