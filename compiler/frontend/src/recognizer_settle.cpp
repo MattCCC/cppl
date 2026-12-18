@@ -250,6 +250,8 @@ void Recognizer::settle_ghosts() {
             const auto body = std::ranges::find_if(verified_bodies, [&written](const VerifiedBody& candidate) {
                 return candidate.open < written.keyword && written.keyword < candidate.close;
             });
+            if (refused_prefix(written.keyword, "a ghost declaration"))
+                continue;
             if (!written.in_block) {
                 report(engine, stream, keyword, diagnostics::Category::CpplSyntax,
                        "ghost state is declared only as a local of a verified body",

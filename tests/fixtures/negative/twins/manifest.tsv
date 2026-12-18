@@ -221,6 +221,7 @@ exempt	link_binding/impostor.cpp	-	ordinary C++ with no C++L in it: an object a 
 exempt	link_binding/interposer.cpp	-	ordinary C++ with no C++L in it: a second, weak definition of a bound symbol	-	-
 exempt	contextual_identifiers.cpp	-	ordinary C++ using C++L words as its own names; it states no claim	-	-
 exempt	words_as_cpp/declarator_lists.cpp	-	ordinary C++ using C++L words as its own names; it states no claim	-	-
+exempt	words_as_cpp/declarator_suffixes.cpp	-	ordinary C++ with attributes, assembler labels and C linkage states no verification claim	-	-
 exempt	words_as_cpp/loop_bodies.cpp	-	ordinary C++ using C++L words as its own names; it states no claim	-	-
 exempt	words_as_cpp/member_initializers.cpp	-	ordinary C++ using C++L words as its own names; it states no claim	-	-
 exempt	words_as_cpp/modules/main.cpp	-	ordinary C++ using a module's entities named after C++L words; it states no claim	-	-
