@@ -4980,3 +4980,13 @@ Print Assumptions NativeKernelCheckRefinement.source_refinement.
 Print Assumptions NativeKernelCheckRefinement.source_termination.
 Print Assumptions NativeKernelCheckRefinement.source_soundness.
 Print Assumptions NativeKernelCheckRefinement.source_consistency.
+From CppL Require NativeCxxRepresentation.
+Print Assumptions NativeCxxRepresentation.representable_stored_held.
+Print Assumptions NativeCxxRepresentation.native_stored_held.
+From CppL Require NativeKernelSoundness.
+Print Assumptions NativeKernelSoundness.completed_run.
+Print Assumptions NativeKernelSoundness.argument_retained.
+Print Assumptions NativeKernelSoundness.retained_all.
+Print Assumptions NativeKernelSoundness.storage_kept.
+From CppL Require NativeKernelCheckRefinement.
+Print Assumptions NativeKernelCheckRefinement.source_preserves_storage.

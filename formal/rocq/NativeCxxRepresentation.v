@@ -307,6 +307,37 @@ Proof.
   constructor; [apply value_settles; [exact Wv | exact Fv | lia] | apply IH; [exact Ws | exact Fs | lia]].
 Qed.
 
+
+(* Storage of the whole value, including everything after an empty box.
+   The list of requests made by a copy can be a strict prefix of this list. *)
+Lemma representable_stored_held : forall v, representable v -> Forall (held E) (stored v).
+Proof.
+  apply (value_parts (fun v => representable v -> Forall (held E) (stored v))).
+  - intros c fs H. induction H as [|[f v] fs Hv _ IH]; intros R; [constructor|].
+    destruct R as [Rv Rs]. cbn [stored]. apply Forall_app. split; [apply Hv, Rv | apply IH, Rs].
+  - intros t vs H [L R]. cbn [stored]. constructor; [exact L|].
+    clear L. induction H as [|v vs Hv _ IH]; [constructor|]. destruct R as [Rv Rs].
+    cbn. apply Forall_app. split; [apply Hv, Rv | apply IH, Rs].
+  - intros t v H. exact H.
+  - intros t e g v H. exact H.
+  - intros i v H. exact H.
+  - intros v H R. constructor; [exact Logic.I | apply H, R].
+  - intros o k w rs H [_ R]. cbn [stored]. induction H as [|[a b] rs [Ha Hb] _ IH]; [constructor|].
+    destruct R as [A [B Rs]]. constructor; [exact Logic.I|].
+    apply Forall_app. split; [apply Ha, A|]. apply Forall_app. split; [apply Hb, B | apply IH, Rs].
+  - intros vs [].
+  - intros v [].
+  - intros [k z|e z|s| | |t [v|]| | | |[v|]|o| |p|p|p f c|p i|c| | | |k]; try exact Logic.I;
+      intros R; constructor; [exact R | constructor].
+Qed.
+
+Theorem native_stored_held : forall vs, native vs ->
+  Forall (held E) (flat_map stored vs).
+Proof.
+  intros vs H. apply native_representable in H. induction H; [constructor|].
+  cbn [flat_map]. apply Forall_app. split; [apply representable_stored_held; assumption | assumption].
+Qed.
+
 (* A copy may stop at an empty box. Every request it reaches is for
    storage of a size the source object already has. *)
 Lemma held_sequence : forall a b : list need * bool,
