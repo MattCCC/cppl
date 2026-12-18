@@ -909,6 +909,15 @@ that produced it.
 **[ARCH-VIR-002]** Information may be omitted from VIR only when it cannot affect
 any verification claim made from that VIR.
 
+`vir::check_structure` traverses the in-memory module before the obligation
+generator collects observations or definitions. It checks the local shape of
+expressions and declarations, including type widths, call effects, both
+continuations of branches, loop components, clauses on redeclarations and
+expressions inside proof steps. The first structural error stops the module
+and carries the source position of the offending node when available.
+The path walk still checks versions, scope, coverage, matching declarations
+and the obligations of each access in context.
+
 ---
 
 # 18. Values, places, regions, capabilities and versions

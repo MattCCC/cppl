@@ -1546,25 +1546,41 @@ standard libraries and ABI guarantees have separate status.
 
 | Capability                     | Status        |
 | ------------------------------ | ------------- |
-| Verification IR architecture   | `PROTOTYPE`   |
-| VIR type representation        | `PROTOTYPE`   |
-| VIR expression representation  | `PROTOTYPE`   |
-| VIR provenance                 | `PROTOTYPE`   |
-| VIR proposition representation | `PROTOTYPE`   |
-| VIR control-flow model         | `PROTOTYPE`   |
-| VIR state model                | `PROTOTYPE`   |
-| VIR contract model             | `PROTOTYPE`   |
-| VIR proof obligations          | `PROTOTYPE`   |
-| VIR unsafe/trust annotations   | `PROTOTYPE`   |
+| Verification IR architecture   | `IMPLEMENTED` |
+| VIR type representation        | `IMPLEMENTED` |
+| VIR expression representation  | `IMPLEMENTED` |
+| VIR provenance                 | `IMPLEMENTED` |
+| VIR proposition representation | `IMPLEMENTED` |
+| VIR control-flow model         | `IMPLEMENTED` |
+| VIR state model                | `IMPLEMENTED` |
+| VIR contract model             | `IMPLEMENTED` |
+| VIR proof obligations          | `IMPLEMENTED` |
+| VIR unsafe/trust annotations   | `IMPLEMENTED` |
 | VIR serialization              | `NOT STARTED` |
 | VIR deterministic hashing      | `NOT STARTED` |
+
+The implemented boundary is the in-memory VIR for the verified C++ subset.
+Before collecting observations or definitions, the generator checks the
+structure of the entire module, including unused bodies, redeclarations
+and nested proof steps. It reports the source position of an invalid node
+and leaves the module without obligations. Tests cover invalid widths,
+missing operands, a malformed continuation after a valid declaration,
+duplicate identities, a call effect with no corresponding argument and a
+contract capability with conflicting provenance (`unit_vir_test`,
+`unit_contracts_test`, TCB-VIR-004, VERIFIED-001, VERIFIED-003).
 
 Propositions (`Universal`, `Implication`, `Connective`, `FormalEquality`),
 control flow (`Conditional`, `Loop`, `Iterate`, `CaseSplit`,
 `PathContradiction`) and the storage state model (`PlaceVersion`, `PlaceRef`,
 `UnknownVersion`, `InitializedRead`, `ReturnState`, call effects) are VIR nodes
-(`vir/include/cppl/vir/expr.hpp`) that obligation generation consumes; they are
-`PROTOTYPE` because the constructs they cover are the verified subset's.
+(`vir/include/cppl/vir/expr.hpp`) that obligation generation consumes.
+The scoped checks still establish binder visibility, version validity,
+path coverage and the preconditions of each call. Cross-unit tests compare
+contracts by meaning. The cache and independent replay tests exercise
+changes to these obligations (`unit_cross_unit_contracts_test`,
+`unit_quantified_propositions_test`, `unit_proof_cache_test`,
+`e2e_proof_evidence`). Additional C++ constructs and formal correspondence
+have their own open entries.
 Obligation identities are content-derived today, but they are computed from the
 core representation rather than from VIR, so VIR hashing has no consumer yet and
 is not implemented. The proof-search cache is not one either: it keys a search

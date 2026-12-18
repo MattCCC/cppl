@@ -192,6 +192,17 @@ cases x erasure                          ERASE-*
 
 ---
 
+## verification-ir
+
+See `features/verification-ir.yaml` for the rules and tests.
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| Structure | Check local type and operand shapes, distinct Law and proof IDs, nested statement arguments, contract capabilities and both continuations before generation (ARCH-VIR-001). | `vir/src/structure.cpp` |
+| Lowering | Diagnose the original position, reject the complete malformed module and preserve the existing checks at each use of a value, effect, path or premise (VERIFIED-001, VERIFIED-003). | `compiler/obligations/src/generate.cpp`, `compiler/obligations/src/contracts_conditions.cpp` |
+
+---
+
 ## counterexamples
 
 See `features/counterexamples.yaml` for the rules and tests.
