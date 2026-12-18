@@ -1458,8 +1458,8 @@ producers are not established by differential tests or a manifest.
 | C++ exceptions model                     | `PARTIAL`     |
 | C++ RTTI model                           | `SPECIFIED`   |
 | C++ ABI preservation                     | `IMPLEMENTED` |
-| libc++ interoperability                  | `SPECIFIED`   |
-| Existing native library interoperability | `SPECIFIED`   |
+| libc++ interoperability                  | `IMPLEMENTED` |
+| Existing native library interoperability | `IMPLEMENTED` |
 | C interoperability                       | `IMPLEMENTED` |
 | Objective-C++ interoperability           | `PROTOTYPE`   |
 | JNI interoperability                     | `SPECIFIED`   |
@@ -1489,6 +1489,15 @@ headers in `e2e_abi_equivalence` and `e2e_erased_headers`. An external
 declaration alone supplies no verified contract (ABI-001 to ABI-005,
 TCB-ABI-001). The tested targets and execution coverage are recorded
 under [Proof erasure](#proof-erasure-status).
+
+Native interoperability covers the ordinary Clang ABI with matching
+target and standard library settings. `e2e_native_interop` links a C17
+caller, a C++L unit and a separately built native archive containing C
+and C++ objects. A vector returned by the library crosses the C++ ABI.
+The verified length query uses the public library model. The program and
+its projection compiled separately by Clang run in C++17, C++20 and C++23
+with the default library and with `-stdlib=libc++`. The two sides of each
+link use the same library. Cross-library ABI compatibility is untested.
 
 Source mapping follows Clang's presumed file and line. The lexer decodes
 the preprocessor's byte escapes once and the analysis projection restores
@@ -4198,7 +4207,7 @@ compile of the unit recognized it.
 
 | Boundary                     | Status        |
 | ---------------------------- | ------------- |
-| C                            | `SPECIFIED`   |
+| C                            | `IMPLEMENTED` |
 | Objective-C++                | `PROTOTYPE`   |
 | JNI                          | `SPECIFIED`   |
 | N-API                        | `SPECIFIED`   |
@@ -4209,6 +4218,15 @@ compile of the unit recognized it.
 | FFI contract checker         | `NOT STARTED` |
 
 Foreign code must not automatically count as verified.
+
+The C boundary uses ordinary C linkage (FFI-001 to FFI-003).
+`e2e_objective_cpp_c_linkage` and `e2e_erased_headers` cover C clients,
+layout and exported symbols. In `e2e_native_interop` a checked export
+calls a wrapper that reads a C function through an unsafe block. Its
+bound follows from the branch after the block. The report retains the
+unsafe dependency on both contracts. The suite rejects an unwrapped
+foreign call, a bound claimed without the branch and an unguarded index.
+The foreign implementation and the C caller remain unchecked.
 
 Objective-C++ is experimental Objective-C++ compilation with checked C++
 regions (RFC 0032; `SPEC.md` 35.1, FFI-004 to FFI-012), not Objective-C

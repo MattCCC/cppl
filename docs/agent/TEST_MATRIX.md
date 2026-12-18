@@ -311,6 +311,7 @@ Manifest: `features/unsafe-boundary.yaml`
 | Required case | Category | Status |
 | --- | --- | --- |
 | A block's result has no facts | positive, negative | covered — the bound comes from a runtime check after the block, and the same claim without it is refused (`fixtures/unsafe_boundary.cpp`, `negative/unsafe_boundary.sh` citing `BOUNDARYEX-010`, `UNSAFE-005`) |
+| C and native C++ libraries | positive, negative, interaction, ABI, erasure | FFI-001 to FFI-003. `e2e/native_interop.sh` links C17 and native C++ objects with C++L, checks an unsafe dependency through a C export and a vector crossing the native ABI, and runs the emitted projection with the default library and libc++. |
 | False postcondition, smuggled refinement | adversarial | covered — a block that does add one, and a refined local assigned out of range inside a block, are both refused by the kernel; removing the havoc is mutation-checked (`negative/unsafe_boundary.sh` citing `UNSAFE-003`; `unsafe-block-havoc` in `scripts/test-mutations.sh`) |
 | Stale alias facts | adversarial | covered — an address kept by one block and written by a later block that never names the local, and storage a reference parameter designates; not widening what a block names is mutation-checked (`negative/unsafe_boundary.sh` citing `UNSAFE-005`; `unsafe-names-escape`) |
 | Loop invariants across a block | positive, adversarial | covered — a counter the block never names keeps its invariant, one it writes does not (`fixtures/unsafe_boundary.cpp`, `negative/unsafe_boundary.sh` citing `INTERACT-018`) |
