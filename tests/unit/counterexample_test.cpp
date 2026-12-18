@@ -3,6 +3,7 @@
 // edge, and anything the search cannot evaluate gets nothing. Whatever it
 // reports, the verdict is the kernel's (SPEC.md CEX-001, CEX-002).
 
+#include "candidates.hpp"
 #include "counterexample.hpp"
 #include "cppl/automation/evidence.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
@@ -13,6 +14,7 @@
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/status.hpp"
 #include "cppl/testing/test.hpp"
+#include "model.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -271,6 +273,44 @@ CPPL_TEST(what_the_search_cannot_evaluate_is_never_reported_false) {
     CPPL_CHECK(!search(some(kI32, holds(k::PrimOp::Equal, kI32, prim(k::PrimOp::MulWrap, kI32, {var(0), lit(kI32, 3)}),
                                         lit(kI32, 123456789))))
                     .has_value());
+}
+
+// CEX-001. A search may split premises before it asks the evaluator.
+// Check the evaluator directly, including the case where a binder is
+// still unassigned and only the other side of a conjunction is known.
+CPPL_TEST(an_unobserved_conjunct_is_not_true) {
+    const k::Context context;
+    const k::Type type{kI32};
+    const std::vector<const k::Type*> binders{&type};
+    const a::Literals literals;
+    const a::CounterexampleLimits limits;
+    a::Model model(context, binders, literals, limits);
+    const auto unseen = equal(kI32, var(0), lit(kI32, 1));
+    const auto yes = equal(kI32, lit(kI32, 1), lit(kI32, 1));
+    const auto no = equal(kI32, lit(kI32, 0), lit(kI32, 1));
+    CPPL_CHECK(model.evaluate(k::Proposition::conjunction(unseen, yes), 1) == a::Truth::Unknown);
+    CPPL_CHECK(model.evaluate(k::Proposition::conjunction(unseen, no), 1) == a::Truth::False);
+    CPPL_CHECK(model.assign(model.variable(0), 1));
+    CPPL_CHECK(model.evaluate(k::Proposition::conjunction(unseen, yes), 1) == a::Truth::True);
+}
+
+// More split points than the evaluator can cover. A sampled witness
+// can settle one direction, but exhaustion is unavailable in the other.
+CPPL_TEST(truncated_quantifier_samples_never_count_as_exhaustion) {
+    const k::Context context;
+    const std::vector<const k::Type*> binders;
+    a::Literals literals;
+    for (int i = 0; i < 80; ++i) {
+        literals.integers.push_back(k::Literal{kI32, i});
+    }
+    const a::CounterexampleLimits limits;
+    a::Model model(context, binders, literals, limits);
+    const auto yes = equal(kI32, lit(kI32, 1), lit(kI32, 1));
+    const auto no = equal(kI32, lit(kI32, 0), lit(kI32, 1));
+    CPPL_CHECK(model.evaluate(over(kI32, yes), 0) == a::Truth::Unknown);
+    CPPL_CHECK(model.evaluate(some(kI32, no), 0) == a::Truth::Unknown);
+    CPPL_CHECK(model.evaluate(over(kI32, no), 0) == a::Truth::False);
+    CPPL_CHECK(model.evaluate(some(kI32, yes), 0) == a::Truth::True);
 }
 
 // A quantifier beneath a premise or inside the conclusion is evaluated at each
