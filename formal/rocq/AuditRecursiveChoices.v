@@ -1,0 +1,12 @@
+From CppL Require NativeKernelRecursiveCond.
+Print Assumptions NativeKernelRecursiveCond.frame_cond.
+From CppL Require NativeKernelRecursiveIntroductions.
+Print Assumptions NativeKernelRecursiveIntroductions.frame_and_intro.
+From CppL Require NativeKernelRecursiveEliminations.
+Print Assumptions NativeKernelRecursiveEliminations.frame_and_elim.
+From CppL Require NativeKernelRecursiveDisjunction.
+Print Assumptions NativeKernelRecursiveDisjunction.frame_or_intro.
+From CppL Require NativeKernelRecursiveOrE.
+Print Assumptions NativeKernelRecursiveOrE.frame_or_elim.
+From CppL Require NativeKernelRecursiveFalsity.
+Print Assumptions NativeKernelRecursiveFalsity.frame_false_elim.

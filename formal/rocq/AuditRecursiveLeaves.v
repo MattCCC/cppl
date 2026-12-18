@@ -1,0 +1,12 @@
+From CppL Require NativeKernelRecursiveReflexivity.
+Print Assumptions NativeKernelRecursiveReflexivity.frame_refl.
+From CppL Require NativeKernelRecursiveHypothesis.
+Print Assumptions NativeKernelRecursiveHypothesis.frame_hyp.
+From CppL Require NativeKernelRecursiveTransport.
+Print Assumptions NativeKernelRecursiveTransport.frame_equality_elim.
+From CppL Require NativeKernelRecursiveLin.
+Print Assumptions NativeKernelRecursiveLin.frame_lin.
+From CppL Require NativeKernelRecursiveFloat.
+Print Assumptions NativeKernelRecursiveFloat.frame_float.
+From CppL Require NativeKernelRecursiveInteger.
+Print Assumptions NativeKernelRecursiveInteger.frame_int.
