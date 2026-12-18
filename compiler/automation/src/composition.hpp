@@ -17,10 +17,15 @@
 
 namespace cppl::automation {
 
+namespace detail {
+class ReplayCapture;
+}
+
 class Composition {
   public:
     // `cache` is offered to every search composing evidence asks for (propose).
-    explicit Composition(const obligations::Program& program, SearchCache* cache = nullptr);
+    explicit Composition(const obligations::Program& program, SearchCache* cache = nullptr,
+                         detail::ReplayCapture* capture = nullptr);
     [[nodiscard]] bool owns(std::size_t obligation) const;
     [[nodiscard]] std::expected<Evidence, std::string> propose(std::size_t obligation) const;
     [[nodiscard]] std::expected<void, std::string> accept(std::size_t obligation, const kernel::ProofTerm& proof,
@@ -72,9 +77,13 @@ class Composition {
 
     const obligations::Program& program_;
     SearchCache* cache_;
+    [[maybe_unused]] detail::ReplayCapture* capture_;
     std::map<std::size_t, Stage> stages_;
     std::map<std::size_t, Condition> conditions_;
+    std::set<std::size_t> proven_conditions_;
     std::map<std::size_t, kernel::ProofTerm> proven_;
+    std::set<std::uint32_t> called_;
+    std::set<std::uint32_t> exported_;
     std::map<std::uint32_t, Theorem> callees_;
     std::set<std::size_t> partial_established_;
     // Mutable because proposing evidence is logically a query: it answers what

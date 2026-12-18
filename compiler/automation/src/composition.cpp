@@ -10,6 +10,10 @@
 #include "cppl/obligations/obligation.hpp"
 #ifdef CPPL_CAPTURE_REPLAY
 #include "cppl/obligations/replay_observation.hpp"
+#include "cppl/source/location.hpp"
+#include "replay_capture.hpp"
+
+#include <string_view>
 #endif
 
 #include <algorithm>
@@ -26,6 +30,18 @@
 
 namespace cppl::automation {
 namespace {
+
+#ifdef CPPL_CAPTURE_REPLAY
+void observe_composition(detail::ReplayCapture* capture, const obligations::Program& program, std::string_view origin,
+                         const kernel::Proposition& goal, const kernel::ProofTerm& proof,
+                         const source::SourceLocation& location, bool accepted) {
+    if (capture != nullptr) {
+        capture->composed(origin, goal, proof, location, accepted);
+    } else {
+        obligations::observe_auxiliary_check(program, origin, program.context, goal, proof, location, accepted);
+    }
+}
+#endif
 
 struct Step {
     kernel::Proposition goal;
@@ -251,9 +267,10 @@ std::expected<void, std::string> Composition::spend(std::optional<std::size_t> d
     return {};
 }
 
-Composition::Composition(const obligations::Program& program, SearchCache* cache)
+Composition::Composition(const obligations::Program& program, SearchCache* cache, detail::ReplayCapture* capture)
     : program_(program),
       cache_(cache),
+      capture_(capture),
       budget_(budget_for(program)) {
     for (std::size_t index = 0; index < program.contracts.size(); ++index) {
         const auto& function = program.contracts[index];
@@ -266,6 +283,7 @@ Composition::Composition(const obligations::Program& program, SearchCache* cache
         for (const auto& path : function.paths) {
             for (std::size_t prefix = 0; prefix < path.calls.size(); ++prefix) {
                 const auto& call = path.calls[prefix];
+                called_.insert(call.callee.value);
                 for (const auto& precondition : call.preconditions) {
                     stages_.emplace(precondition.obligation, Stage{&function, &path, prefix, call.conditions,
                                                                    &precondition.reasoning_goal, false});
@@ -304,7 +322,7 @@ bool Composition::established(std::size_t contract) const {
     if (function.abstract && function.conditions.empty()) {
         return true;
     }
-    return function.partial ? partial_established_.contains(contract) : callees_.contains(function.function.value);
+    return function.partial ? partial_established_.contains(contract) : exported_.contains(function.function.value);
 }
 
 // A condition supposes the postconditions of the contracts its path calls, so
@@ -386,9 +404,8 @@ std::expected<Evidence, std::string> Composition::propose(std::size_t obligation
                                             ? kernel::CheckResult{std::move(*candidate->acceptance)}
                                             : kernel::check(program_.context, *stage.reasoning, candidate->proof, {});
 #ifdef CPPL_CAPTURE_REPLAY
-    obligations::observe_auxiliary_check(program_, "contract-only reasoning", program_.context, *stage.reasoning,
-                                         candidate->proof, source::SourceLocation{"<contract-only reasoning>", 1, 1},
-                                         checked.has_value());
+    observe_composition(capture_, program_, "contract-only reasoning", *stage.reasoning, candidate->proof,
+                        source::SourceLocation{"<contract-only reasoning>", 1, 1}, checked.has_value());
 #endif
     if (!checked) {
         return std::unexpected("contract-only goal: " + kernel::describe(*stage.reasoning) + "; " +
@@ -467,11 +484,12 @@ std::expected<void, std::string> Composition::accept(std::size_t obligation, con
         if (!(acceptance.proposition() == obligations::relative_to(stated.assumptions, stated.goal))) {
             return std::unexpected("the kernel accepted a different contract obligation");
         }
-        proven_.emplace(obligation, proof);
+        proven_conditions_.insert(obligation);
         const auto proven_whole = [this](std::size_t index) {
-            return std::ranges::all_of(
-                program_.contracts[index].conditions,
-                [this](const obligations::VerificationCondition& each) { return proven_.contains(each.obligation); });
+            return std::ranges::all_of(program_.contracts[index].conditions,
+                                       [this](const obligations::VerificationCondition& each) {
+                                           return proven_conditions_.contains(each.obligation);
+                                       });
         };
         const std::vector<std::size_t>& group = program_.contracts[condition->second.contract].recursion;
         if (group.empty()) {
@@ -504,16 +522,23 @@ std::expected<void, std::string> Composition::accept(std::size_t obligation, con
                                 kernel::ProofTerm::reflexivity(), std::move(body->proof)));
         const auto checked = kernel::check(program_.context, function.theorem, exported, {});
 #ifdef CPPL_CAPTURE_REPLAY
-        obligations::observe_auxiliary_check(program_, "callee contract linkage", program_.context, function.theorem,
-                                             exported, program_.obligations[obligation].range.begin,
-                                             checked.has_value());
+        observe_composition(capture_, program_, "callee contract linkage", function.theorem, exported,
+                            program_.obligations[obligation].range.begin, checked.has_value());
 #endif
         if (!checked) {
             return std::unexpected("callee contract linkage failed: " + checked.error().detail);
         }
-        callees_.emplace(function.function.value, Theorem{function.theorem, std::move(exported)});
+        // Only a call in a total contract instantiates this proof tree.
+        // Partial contracts still require the successful export above.
+        exported_.insert(function.function.value);
+        if (called_.contains(function.function.value)) {
+            callees_.emplace(function.function.value, Theorem{function.theorem, std::move(exported)});
+        }
+    } else {
+        // A precondition or a path is consumed by a later stage. The
+        // completed function is consumed only through its export.
+        proven_.emplace(obligation, proof);
     }
-    proven_.emplace(obligation, proof);
     return {};
 }
 

@@ -1000,6 +1000,8 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
 
 ### Reference checker and re-checkable evidence (M5, M6)
 
+- Large formal test captures reuse the encoded context across judgments.
+  Composition retains proof trees only for checks that still need them.
 - The Rocq checker is extracted to OCaml and linked with Zarith
   (`tools/formal/build-replay.sh`, `ReplayAudit.v`, `ReplayExecution.v`).
   `cppl-coq-replay` translates canonical evidence for it and

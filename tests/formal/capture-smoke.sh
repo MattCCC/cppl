@@ -47,6 +47,34 @@ done
 
 "$compiler" -std=c++20 -fsyntax-only "$root/tests/fixtures/induction.cpp"
 "$compiler" -std=c++20 -fsyntax-only "$root/tests/fixtures/verified_calls.cpp"
+# Force more than one batch of composition checks on a single context.
+# Every return path and exported theorem must still reach the replay ledger.
+mkdir "$work/many"
+for ((i = 0; i < 40; ++i)); do
+    printf 'verified unsigned next%d(unsigned x) ensures (result == x + %du) { return x + %du; }\n' "$i" "$i" "$i"
+done > "$work/many.cpp"
+CPPL_REPLAY_CAPTURE_DIR="$work/many" "$compiler" -std=c++20 -fsyntax-only "$work/many.cpp"
+for record in "$work"/many/verify-*; do
+    read -r _ _ _ _ _ auxiliary batches < "$record/complete"
+    [[ $auxiliary == 80 && $batches -lt $auxiliary ]]
+    [[ $(grep -c '^C ' "$record/inputs") == 1 ]]
+    [[ $(grep -c '^AUXILIARY ' "$record/observations") == 80 ]]
+    mv "$record" "$work/records/"
+done
+# A bitwise operation expands to an explicit term for every bit. Its
+# composition checks exercise the large private transport and must agree
+# with the extracted checker just like the smaller evidence batches.
+mkdir "$work/large"
+cat > "$work/large.cpp" <<'SOURCE'
+verified unsigned long long common(unsigned long long x, unsigned long long y)
+    ensures (result <= x && result <= y) { return x & y; }
+SOURCE
+CPPL_REPLAY_CAPTURE_DIR="$work/large" "$compiler" -std=c++20 -fsyntax-only "$work/large.cpp"
+for record in "$work"/large/verify-*; do
+    [[ $(grep -c '^AUXILIARY ' "$record/observations") == 2 ]]
+    grep -Fq '(ReplayDocument ' "$record"/*.wire
+    mv "$record" "$work/records/"
+done
 laws="$root/tests/fixtures/law_exchange"
 "$compiler" -std=c++23 -c "$laws/relative.cpp" -o "$work/relative.o" "--cppl-emit-interface=$work/laws.cppli"
 "$compiler" -std=c++23 -c "$laws/relative_trusting.cpp" -o "$work/user.o" "--cppl-import-interface=$work/laws.cppli"

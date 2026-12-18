@@ -2758,6 +2758,12 @@ strategy and the proof must match the accepted evidence. Each premise
 must match a local trusted declaration and the reported premise list.
 The source string does not authenticate a file. Replay checks the evidence
 against the receiving claim and preserves its assumptions.
+For large contexts and proofs the M5 observer can use its bounded private
+typed transport directly. The context is encoded once per verification
+and included in each such group. The input ledger still records every
+claim, in order, and the extracted checker still checks each candidate.
+This changes neither M6 publication nor the proof cache.
+
 Whole-suite observation is a differential test, not a new verification
 judgment. It accounts for every obligation reaching `automation::verify` and
 records the direct written, induction, imported Law and composed-contract
