@@ -36,6 +36,22 @@ for standard in c++17 c++20 c++23; do
     fi
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/runtime.cpp" -o "$run/erased"
     test "$("$run/erased")" = "$expected"
+
+    # SPEC: DEP-003, DEP-005, DEP-006, DEP-007, REFINE-015, REFINE-017
+    "$CPPL" "-std=$standard" "$FIXTURES/conditional_indices.cpp" -o "$run/conditional" \
+        --cppl-trust-report "--cppl-emit-projection=$run/conditional.cpp" > "$run/report"
+    grep -Eq '^Laws proven: +8$' "$run/report"
+    grep -Eq '^Function contracts proven: +12$' "$run/report"
+    grep -Eq '^Call preconditions proven: +1$' "$run/report"
+    grep -Eq '^Trust-dependent claims: +0$' "$run/report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/report"
+    if grep -Eq '__cppl_|\b(law|proves|verified|expects|ensures|where|witness|over_two)\b|capped\(n\)>' "$run/conditional.cpp"; then
+        exit 1
+    fi
+    grep -Fq 'return x & ~1u;' "$run/conditional.cpp"
+    "$run/conditional"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/conditional.cpp" -o "$run/scalar"
+    "$run/scalar"
 done
 
 # SPEC: ERASE-003

@@ -78,6 +78,42 @@ refuse another_parameter "verified function 'other' does not satisfy its contrac
 verified unsigned other(const unsigned n, const Index<n> i, const unsigned m) ensures (result < m) { return i + 0u * n; }
 CPP
 
+# SPEC: DEP-003, DEP-006, DEP-007, REFINE-003, REFINE-011, REFINE-015.
+# Neither branch may strengthen the bound. The universal and the equality
+# keep their own binder even when the index reads an outer one.
+refuse conditional_bound "law 'wrong' is not proven" <<'CPP'
+pure unsigned cap(unsigned x) { if (x <= 10u) return x; return 10u; }
+type Bound(unsigned n) = unsigned where (self <= n);
+law wrong(unsigned n, Bound<cap(n)> i) proves (i < 10u);
+CPP
+refuse conditional_capture "law 'wrong' is not proven" <<'CPP'
+pure unsigned cap(unsigned x) { if (x <= 10u) return x; return 10u; }
+law wrong(unsigned n) proves (forall (unsigned m) { forall (Index<cap(m)> i) { i < n } });
+CPP
+refuse index_requires_membership "law 'wrong' is not proven" <<'CPP'
+type Small = unsigned where (self <= 10u);
+type Bound(Small n) = unsigned where (self <= n);
+law wrong(unsigned n) proves (Eq<Bound<n>>(0u, 0u));
+CPP
+refuse conditional_result "verified function 'wrong' does not satisfy its contract" <<'CPP'
+pure unsigned cap(unsigned x) { if (x <= 10u) return x; return 10u; }
+verified auto wrong(const unsigned n) -> Index<cap(n)> { return cap(n); }
+CPP
+refuse lost_parent "verified function 'wrong' does not satisfy its contract" <<'CPP'
+type Low = unsigned where (self < 10u);
+type Both = Low where (self > 0u);
+verified Both wrong() { return 12u; }
+CPP
+refuse parity_mask "verified function 'wrong' does not satisfy its contract" <<'CPP'
+type Even = unsigned where ((self & 1u) == 0u);
+verified Even wrong(unsigned x) { return x & ~2u; }
+CPP
+refuse unchecked_subtype "verified function 'wrong' does not satisfy its contract" <<'CPP'
+pure unsigned cap(unsigned x) { if (x <= 10u) return x; return 10u; }
+type Upper = unsigned where (self <= 100u);
+type Stable = unsigned where (cap(self) == self);
+verified Stable wrong(Upper x) { return x; }
+CPP
 # SPEC: DEP-006, DEP-007
 # A caller owes each membership for the arguments it passes.
 refuse suffix_caller "call-site precondition for 'outside -> held' is not proven" <<'CPP'

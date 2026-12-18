@@ -207,7 +207,7 @@ defined (`SPEC.md` DEP-002, DEP-006). In a verified function the index reads onl
 it may have a default argument, whose value owes the membership at each call that relies
 on it; families of equal spelling are told apart by the scope that declares each; and an
 index names what stands before its binder, so a name a later parameter hides is the one
-it hides. This is `PROTOTYPE` (`e2e_dependent_signatures`,
+it hides. Tests cover these rules (`e2e_dependent_signatures`,
 `e2e_dependent_signature_scopes`, `negative_dependent_signatures`).
 Until this was so, a binder ranged over the whole base type, so a quantified
 premise was stronger than written and a trusted law over a refined parameter
@@ -679,7 +679,7 @@ erase with the rest of the contract; no counter or runtime check is added
 (`fixtures/equivalence/termination.cpp`). Loops and recursion add no kernel
 rule; the loop and recursion rules are correspondence trust (`TRUST.md` 12.1).
 
-Refinement types are `PROTOTYPE`: `type R = T where (P);` and its indexed form
+Refinement types are `IMPLEMENTED`. `type R = T where (P);` and its indexed form
 declare a verification-level type over an ordinary C++ base type, lower to the
 alias the program keeps, and make membership an obligation at every site a value
 enters the type. Refined parameters supply their predicate to the body and refined
@@ -970,9 +970,9 @@ The project should not claim broad language implementation before the proof sema
 | logical equivalence           | `IMPLEMENTED` |
 | disjunction                   | `IMPLEMENTED` |
 | existential quantification    | `IMPLEMENTED` |
-| dependent types               | `PROTOTYPE`   |
-| symbolic refinement indices   | `PROTOTYPE`   |
-| refinement types              | `PROTOTYPE`   |
+| dependent types               | `IMPLEMENTED` |
+| symbolic refinement indices   | `IMPLEMENTED` |
+| refinement types              | `IMPLEMENTED` |
 | algebraic data types          | `NOT PLANNED` |
 | runtime pattern matching      | `NOT PLANNED` |
 | impossible-state elimination  | `IMPLEMENTED` |
@@ -1682,15 +1682,25 @@ pure (`e2e_default_arguments`, `negative_default_arguments`,
 
 | Capability                              | Status        |
 | --------------------------------------- | ------------- |
-| Predicate refinements                   | `PROTOTYPE`   |
-| Static refinement construction          | `PROTOTYPE`   |
+| Predicate refinements                   | `IMPLEMENTED` |
+| Static refinement construction          | `IMPLEMENTED` |
 | Runtime checked refinement construction | `IMPLEMENTED` |
-| Refinement elimination                  | `PROTOTYPE`   |
-| Refinement subtyping                    | `PROTOTYPE`   |
-| Indexed refinements                     | `PROTOTYPE`   |
-| Arithmetic refinement solving           | `NOT STARTED` |
-| Bitvector refinements                   | `NOT STARTED` |
-| User-defined refinement predicates      | `SPECIFIED`   |
+| Refinement elimination                  | `IMPLEMENTED` |
+| Refinement subtyping                    | `IMPLEMENTED` |
+| Indexed refinements                     | `IMPLEMENTED` |
+| Arithmetic refinement solving           | `IMPLEMENTED` |
+| Bitvector refinements                   | `IMPLEMENTED` |
+| User-defined refinement predicates      | `IMPLEMENTED` |
+
+For symbolic bounds, the prover can split on a conditional in a membership
+fact, including a conjunct of a postcondition or a branch of a pure definition.
+Both branches must prove the goal. The kernel checks the evidence exposing
+the bound and the split. `fixtures/conditional_indices.cpp` exercises this
+under binders, from verified calls and across layered refinements. It also
+checks a user predicate `capped(self) == self` and an unsigned bit mask
+`(self & 1u) == 0u`. Arithmetic and bitvector reasoning use the supported
+machine operations and proof budgets. An inconclusive search leaves the
+crossing unproven (`negative/dependent_signatures.sh`, `negative/bit_bounds.sh`).
 
 A refinement declaration lowers to the alias it means and adds no runtime
 representation. Membership is an obligation at every modeled flow into the type - a

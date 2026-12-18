@@ -182,7 +182,7 @@ class Prover {
     std::optional<k::ProofTerm> by_arithmetic_alone(const k::Proposition& goal,
                                                     const std::vector<k::ArithmeticFact>& known) const;
 
-    std::optional<k::ProofTerm> by_premise_selection(const k::Proposition& goal);
+    std::optional<k::ProofTerm> by_premise_selection(const k::Proposition& goal, bool latest_only = false);
 
     // Runs `body` with `premise` in scope, and wraps what it returns in the
     // introduction that puts the premise there. The premise is recorded at the

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 
@@ -8,6 +9,11 @@
 #include <vector>
 
 namespace cppl::automation {
+
+// An equality whose checked definitions expose a conditional value. The
+// caller transports evidence between this form and the original endpoints.
+[[nodiscard]] std::optional<kernel::Proposition> normalized_selection(const kernel::Context& context,
+                                                                      const kernel::Eq& equality);
 
 // The leftmost selection occurring in an equality, innermost first, if any.
 // Its branches are what a case analysis puts in its place.

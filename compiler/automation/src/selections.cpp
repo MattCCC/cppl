@@ -1,9 +1,12 @@
 #include "selections.hpp"
 
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
+#include "evidence_size.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <utility>
@@ -15,6 +18,12 @@ namespace cppl::automation {
 namespace {
 
 namespace k = kernel;
+
+bool applies_definition(const k::Term& term) {
+    if (const auto* op = std::get_if<k::Prim>(&term.node))
+        return std::ranges::any_of(op->arguments, applies_definition);
+    return std::holds_alternative<k::Call>(term.node);
+}
 
 const k::Prim* selection_of(const k::Term& term) {
     const auto* primitive = std::get_if<k::Prim>(&term.node);
@@ -166,6 +175,20 @@ std::optional<Selection> selection_of_equality(const k::Eq& equality, std::span<
 }
 
 } // namespace
+
+std::optional<k::Proposition> normalized_selection(const k::Context& context, const k::Eq& equality) {
+    if (!applies_definition(equality.lhs) && !applies_definition(equality.rhs))
+        return std::nullopt;
+    auto lhs = k::normalize(context, equality.lhs);
+    auto rhs = k::normalize(context, equality.rhs);
+    if (!lhs || !rhs)
+        return std::nullopt;
+    auto exposed = k::Proposition::equality(equality.type, std::move(*lhs), std::move(*rhs));
+    constexpr std::size_t max_nodes = 16384;
+    if (proposition_size(exposed, max_nodes) >= max_nodes || !concludes_with_selection(exposed))
+        return std::nullopt;
+    return exposed;
+}
 
 std::optional<k::Term> first_selection(const k::Eq& equality) {
     std::optional<k::Term> found;
