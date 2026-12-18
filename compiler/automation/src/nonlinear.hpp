@@ -16,9 +16,9 @@ namespace cppl::automation {
 // the proof must establish the exact value before it can substitute it.
 struct OperandRange {
     kernel::Term term;
-    kernel::IntType type;
-    kernel::Wide low;
-    kernel::Wide high;
+    kernel::IntType type{};
+    kernel::Wide low{};
+    kernel::Wide high{};
 };
 
 [[nodiscard]] std::vector<OperandRange> operand_ranges(Refuter& refuter, std::span<const kernel::Type> binders,

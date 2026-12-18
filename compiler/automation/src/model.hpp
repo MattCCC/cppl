@@ -7,7 +7,6 @@
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 
-#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <map>

@@ -11,7 +11,6 @@
 #include "report_json.hpp"
 
 #include <ostream>
-#include <string_view>
 #include <vector>
 
 namespace cppl::driver::detail {

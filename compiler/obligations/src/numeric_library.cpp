@@ -13,7 +13,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 
 // The summaries of the standard library's numeric functions (SPEC.md FLOAT-001,
@@ -130,7 +129,7 @@ kernel::Proposition floating_magnitude(const kernel::Type& type, const kernel::T
 // The result is the first of the least of `count` values, or of the greatest:
 // one case for each, in which it comes before every value after it and
 // strictly before every value ahead of it.
-kernel::Proposition first_of(const Values& values, std::size_t count, bool least) {
+std::optional<kernel::Proposition> first_of(const Values& values, std::size_t count, bool least) {
     const std::size_t binders = count + 1;
     const kernel::Term result = variable(binders, count);
     std::optional<kernel::Proposition> cases;
@@ -149,7 +148,7 @@ kernel::Proposition first_of(const Values& values, std::size_t count, bool least
         }
         cases = cases ? either(std::move(holds), std::move(*cases)) : std::move(holds);
     }
-    return std::move(*cases);
+    return cases;
 }
 
 } // namespace
@@ -253,6 +252,8 @@ std::optional<std::string> numeric_summary(LibrarySummary& summary) {
                     values.ordered(variable(count, next == 0 ? 0 : next - 1), variable(count, next)));
             }
             summary.postcondition = first_of(values, count, least);
+            if (!summary.postcondition)
+                return "no value can be selected from an empty list";
             return std::nullopt;
         }
         case Op::Clamp: {

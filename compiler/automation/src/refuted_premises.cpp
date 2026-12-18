@@ -4,6 +4,7 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "scope.hpp"
 
 #include <algorithm>
 #include <optional>

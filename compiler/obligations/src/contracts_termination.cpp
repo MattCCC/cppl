@@ -81,7 +81,7 @@ namespace {
 // TERMINATION-005, CLASS-021. A smaller prefix settles either comparison.
 // Only after every earlier component is equal can an override tie the
 // interface on the last component. Each operand has its component's type.
-enum class Ranking { Descent, Override };
+enum class Ranking : std::uint8_t { Descent, Override };
 
 kernel::Proposition compare_ranks(const std::vector<kernel::Term>& next, const std::vector<kernel::Term>& here,
                                   const std::vector<kernel::IntType>& types, Ranking use) {

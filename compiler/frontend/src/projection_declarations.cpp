@@ -284,10 +284,19 @@ void Projector::project_proofs(const FormalScopes& formal) {
                         // Inside a class the probe's deduced type is known only
                         // once the class is complete, which it is in the body of
                         // a member declared after it.
-                        replacement += "[[maybe_unused]] static bool " + options.generated_prefix + "completed_" +
-                                       suffix + "_" + std::to_string(projected.case_names.size()) + "() { return " +
-                                       completion_helper + "<decltype(&" + proof.owner->name + "::" + subject_probe +
-                                       ")>::value; }\n";
+                        replacement += "[[maybe_unused]] static bool ";
+                        replacement += options.generated_prefix;
+                        replacement += "completed_";
+                        replacement += suffix;
+                        replacement += "_";
+                        replacement += std::to_string(projected.case_names.size());
+                        replacement += "() { return ";
+                        replacement += completion_helper;
+                        replacement += "<decltype(&";
+                        replacement += proof.owner->name;
+                        replacement += "::";
+                        replacement += subject_probe;
+                        replacement += ")>::value; }\n";
                     } else {
                         replacement += "static_assert(";
                         replacement += completion_helper;
@@ -397,7 +406,8 @@ std::string Projector::forced_probes(const VerifiedFunction& verified, const std
     forced += line_directive(at.line, at.file);
     const std::string scope = verified.member ? verified.class_name + "::" : std::string();
     for (const std::string& probe : probes) {
-        forced += "[[maybe_unused]] auto " + options.generated_prefix + "force_" + probe + " = &" + scope;
+        forced.append("[[maybe_unused]] auto ").append(options.generated_prefix).append("force_");
+        forced.append(probe).append(" = &").append(scope);
         if (templated()) {
             forced += verified.member ? "template " : "";
             forced += probe + "<" + arguments.value_or(std::string()) + ">";
@@ -715,7 +725,7 @@ void Projector::project_contracts() {
                         declared += header.declared;
                         declared += " ";
                         declared += result;
-                        declared += " " + name + "(" + list + "); ";
+                        declared.append(" ").append(name).append("(").append(list).append("); ");
                     };
                     declare("bool", projected.postcondition_name, result_parameter.text);
                     for (const std::string& precondition : projected.precondition_names) {

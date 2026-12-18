@@ -11,6 +11,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/proof_states.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
