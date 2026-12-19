@@ -739,6 +739,21 @@ std::optional<kernel::ProofTerm> establish(Body& body, const vir::ProofStep& ste
 
 namespace {
 
+// SPEC: PROOF-011, DEP-007. When the equality needs no argument or
+// membership from the quantified goal, keep the entire proposition,
+// including its guards, available to the following proof statement.
+std::optional<kernel::ProofTerm> rewrite_in_scope(Body& body, const vir::ProofStep& step,
+                                                  const vir::RewriteStep& rewritten, const kernel::Proposition& goal,
+                                                  diagnostics::Engine& engine) {
+    if (body.depth >= body.source_parameters && std::holds_alternative<kernel::Forall>(goal.node)) {
+        if (auto equality = outer_equality(body, step, rewritten))
+            return transport(body, step, rewritten, goal, engine, std::move(equality));
+    }
+    return with_ranges(body, goal, [&](const kernel::Proposition& stated) {
+        return transport(body, step, rewritten, stated, engine);
+    });
+}
+
 // Evidence for `goal` from the body's next statement, and from those that close
 // what it leaves.
 std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Proposition& goal, diagnostics::Engine& engine) {
@@ -796,17 +811,24 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
     }
 
     if (const auto* rewritten = std::get_if<vir::RewriteStep>(&step.node)) {
-        // SPEC: PROOF-011, DEP-007. When the equality needs no argument
-        // or membership from the quantified goal, transport the entire
-        // proposition so a following exact can supply that proposition,
-        // including its index guards, without naming an anonymous binder.
-        if (body.depth >= body.source_parameters && std::holds_alternative<kernel::Forall>(goal.node)) {
-            if (auto equality = outer_equality(body, step, *rewritten))
-                return transport(body, step, *rewritten, goal, engine, std::move(equality));
+        // A first statement can mention source parameters even when the
+        // written conclusion begins with quantifiers of its own.
+        std::vector<kernel::Type> parameters;
+        const auto* written = &goal;
+        while (body.depth + parameters.size() < body.source_parameters) {
+            const auto* parameter = std::get_if<kernel::Forall>(&written->node);
+            if (!parameter)
+                break;
+            parameters.push_back(parameter->binder);
+            written = &*parameter->body;
         }
-        return with_ranges(body, goal, [&](const kernel::Proposition& stated) {
-            return transport(body, step, *rewritten, stated, engine);
-        });
+        if (parameters.empty() || !std::holds_alternative<kernel::Forall>(written->node))
+            return rewrite_in_scope(body, step, *rewritten, goal, engine);
+        const Underneath introduced(body, parameters);
+        auto term = rewrite_in_scope(body, step, *rewritten, *written, engine);
+        if (!term)
+            return std::nullopt;
+        return quantify(parameters, std::move(*term));
     }
 
     if (const auto* contradiction = std::get_if<vir::ContradictionStep>(&step.node)) {

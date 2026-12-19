@@ -15,19 +15,19 @@ for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/foundation_judgments.cpp" -o "$dir/program" \
         --cppl-trust-report "--cppl-emit-evidence=$dir/proofs" \
         "--cppl-emit-projection=$dir/runtime.ii" > "$dir/report"
-    grep -Eq '^Proof declarations proven: +6$' "$dir/report"
+    grep -Eq '^Proof declarations proven: +9$' "$dir/report"
     grep -Eq '^Function contracts proven: +2$' "$dir/report"
     grep -Eq '^Call preconditions proven: +2$' "$dir/report"
     grep -Eq '^Loop invariants proven: +4$' "$dir/report"
     grep -Eq '^Loop measures proven: +1$' "$dir/report"
     grep -Eq '^Unresolved obligations: +0$' "$dir/report"
     "$CPPL_TOOL" "$dir/proofs" > "$dir/replay"
-    grep -q '^cppl-recheck: 15 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 15 obligations' "$dir/replay"
+    grep -q '^cppl-recheck: 18 proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of 18 obligations' "$dir/replay"
     # Indexed aliases retain their ordinary C++ carrier. Every symbolic
     # index disappears and only the inert template argument remains.
     grep -Eq 'using Slot *= *unsigned;' "$dir/runtime.ii"
     test "$(grep -o 'Slot<0>' "$dir/runtime.ii" | wc -l)" -eq 4
-    if grep -Eq 'Slot<n>|\b(proof|where|verified|expects|ensures|invariant|decreases|induction|transport_slots|transport_by_proof|lift_bound|guarded_application|unsigned_chain|natural_chain|__builtin_trap)\b' "$dir/runtime.ii"; then
+    if grep -Eq 'Slot<n>|\b(proof|where|verified|expects|ensures|invariant|decreases|induction|zero_plus|all_slots|first_rewrite|transport_slots|transport_by_proof|lift_bound|guarded_application|unsigned_chain|natural_chain|__builtin_trap)\b' "$dir/runtime.ii"; then
         exit 1
     fi
     "$dir/program"
