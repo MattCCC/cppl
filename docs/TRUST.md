@@ -520,12 +520,25 @@ including the proofs of linear facts. All nine evidence branches that
 invoke validation can select the order of its type queries independently
 of public validation. `validate_among_premises` preserves the premise
 stack and its generation even on allocation failure. These guarantees
-apply at completion of the selected execution. The linear system's three
-direct type queries retain interpreter order. The two normalizers have
+apply at completion of the selected execution. The separate proofs
+`queried_system` and `selected_conversion_query` permit order choices
+at the three direct type queries in the linear system. The public
+checker still uses interpreter order there. The two normalizers have
 separate results for integer comparisons and floating addition and
 multiplication. Other helper
 bodies and parameter initialization outside the public guards remain
 open.
+
+`image_execution` uses observations of integer fields, live blocks and
+argument paths together with a history of caller operations. It derives
+the entry counter bound and argument representations and excludes
+`Undefined` and `Terminated` for the covered outcomes.
+`image_acceptance` connects a captured publication to mathematical
+soundness in every compatible context. `trace_publication` covers any
+publication in a finite history of these calls. The history starts
+with empty modeled storage. The origin of the images, the validity of
+the paths and the coverage of actual C++ executions are still external
+to these theorems.
 
 `routed_publication` additionally permits selected argument orders
 in `induction_base`, `induction_step`, `existential_premise` and
@@ -784,10 +797,14 @@ Builder result allows an independent allocation failure in the replay.
 the resolved error call and return conversion and allows string
 construction to throw before the local copy is destroyed. The checker
 replays the text request without changing the earlier row decisions.
-The address proposals and the projection of terms and constants still
-need a connection to actual storage, including other live objects and
-the original left operand. The full allocation history and execution
-through enclosing callers remain open.
+`copy_automatic` places fresh constructor cells against the donor and
+reserved blocks. Subsequent requests search the gaps between live
+blocks. The search is complete for the modeled node layout. A successful
+abstract copy with no room for its nodes has no corresponding placement
+under those reservations. Whether the host allocator can produce each
+success or failure still needs proof. The projection of terms and
+constants, reservations for other objects including the original left
+operand, and execution through enclosing callers remain open.
 
 For the three typed maps in a Builder, `builder_lookups_at` relates the
 checker member lookup and tree search by row number. `compared_builder`

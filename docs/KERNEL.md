@@ -2042,8 +2042,36 @@ runs in this model. `live_publication` identifies
 the exact Acceptance, recovers the evidence and proves mathematical replay
 and truth in every compatible context. More callers now reach the same
 typing sites. `sites_with_typing` still counts 14 of 39. Twenty of
-the other 25 are in helpers and five in the two normalizers. The three
-direct typing calls in the linear system still use the interpreter order.
+the other 25 are in helpers and five in the two normalizers.
+
+The three direct queries in `linear.cpp` have separate order proofs.
+`ordered_admission` checks the left side first and can return before
+typing the right side. `queried_system` uses that gate for every
+fact and the goal. `selected_conversion_query` covers both finite
+and unbounded conversions. It lets the type query and the member
+arguments use different selections. Connecting these choices through
+recursive value translation to the public entry remains open.
+
+`decode_exact` relates the integer decoder to the byte representation
+in either byte order. `image_exact` checks those fields and the actual
+storage blocks in ownership order. Blocks need not occur in address
+order. The check allows spare capacity and tests disjointness, alignment,
+extent and the platform's string limit. `inputs_exact` relates these
+observations to the four arguments. References can share storage.
+Each reference checks its cell generation and can project from an
+initialized subobject inside a partially initialized object.
+
+`image_execution` derives termination in the interpreter and preservation
+of the input store from a caller history and these observations.
+It covers every completed depth of the captured call and the eventual
+outcome of each selection in `live_check`. `image_acceptance` recovers
+the exact proposition, the replayed evidence and truth in every model
+of each compatible context. `observed_exits` extends the guarantees to
+finite sequences of calls interleaved with caller actions.
+`trace_preserves_expiry` rules out reading or writing through an expired
+reference after such a sequence. The image contains the integer fields
+and storage blocks of the model. Relating them and the caller history
+to every reachable host execution remains open.
 
 `input_motive` derives a bound for the recursive guard from the
 second argument at the time of the call. The count follows the
@@ -2523,10 +2551,21 @@ destroyed on unwind. `subtract_reported` uses one allocator policy for
 the checker row requests and that string. `exit_frame` preserves the
 original answers outside those operations.
 
-This comparison projects the terms and scalar fields separately. The
-enclosing Expression layout, placement against other live objects
-including the original left operand, the host allocator history and
-the complete call from the public entry remain open.
+`copy_automatic` uses the cells returned by the copy constructor.
+`packing_exact` proves that choosing the earliest aligned gap for
+each equally sized node succeeds exactly when a placement exists.
+The search considers zero and the aligned ends of existing blocks.
+If the constructor returns but no placement exists, the proof rules
+out a physical layout under those reservations. It does not infer a
+constructor exception from that discrepancy.
+
+`managed_rows` computes the next address from the live tables at each
+iteration. `charged_steps` checks each grant against both tables and
+the supplied reservations. `last_refusal` separates platform refusal
+from exhaustion of the available gaps. The comparison still projects
+terms and constants separately. Deriving all reservations, including
+the original left operand, from the enclosing Expression layout and
+relating the allocator history to the complete call remain open.
 
 `NativeKernelOrderedTableBuilder.v` derives lookup for `variables_`,
 `values_` and `divisions_` from the Builder state. The tree comparison
