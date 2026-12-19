@@ -1,0 +1,12 @@
+From CppL Require NativeCxxOrderedReads NativeKernelTypingFrame.
+
+Print Assumptions NativeCxxOrderedReads.all_reads_end.
+Print Assumptions NativeCxxOrderedReads.select_reads.
+Print Assumptions NativeCxxOrderedReads.fed_reads.
+Print Assumptions NativeCxxOrderedReads.read_orders.
+Print Assumptions NativeCxxOrderedReads.reads_reject_undefined.
+Print Assumptions NativeKernelTypingFrame.dispatch_typing.
+Print Assumptions NativeKernelTypingFrame.typing_reads.
+Print Assumptions NativeKernelTypingFrame.captured_typing.
+Print Assumptions NativeKernelTypingFrame.missing_depth.
+Print Assumptions NativeKernelTypingFrame.no_typing_budget.
