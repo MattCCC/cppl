@@ -1,0 +1,8 @@
+From CppL Require NativeKernelSharedExpression.
+Print Assumptions NativeKernelSharedExpression.one_image.
+Print Assumptions NativeKernelSharedExpression.stale_second_reference.
+Print Assumptions NativeKernelSharedExpression.duplicate_storage_refused.
+Print Assumptions NativeKernelSharedExpression.truncated_constant.
+Print Assumptions NativeKernelSharedExpression.swapped_byte_order.
+Print Assumptions NativeKernelSharedExpression.distinct_cells_need_both.
+Print Assumptions NativeKernelSharedExpression.self_subtraction.
