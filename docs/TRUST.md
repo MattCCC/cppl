@@ -507,7 +507,13 @@ in `check_under` use the selected recursive typing frames.
 `query_publication` includes the same five indexed calls during
 validation of the public goal. Its validation and typing bounds come
 from the input objects. These bounds do not override the depth
-checks in the captured functions. The proof leaves nested validation
+checks in the captured functions. `scheduled_exit` retains mathematical
+replay for every context with the given definitions and proves truth
+in every model of each such context. `mixed_publications` proves equality
+of the published objects when both this execution and the captured
+entry publish. It permits different allocation failures. Only the
+captured entry has the accompanying `reachable_public_exit` proof for
+every completed interpreter depth. The proof leaves nested validation
 inside evidence and the linear system's type queries in interpreter
 order. The two normalizers have separate results for integer
 comparisons and floating addition and multiplication. Other helper
@@ -748,9 +754,29 @@ shows why separate checks on each table alone would allow a shared node.
 It preserves the donor and relates the two returned references by
 their row and contents. Insertion invalidates old checker references,
 including an old reference whose index now denotes a different row.
-The proof allows the checker to refuse its row allocation after the
-tree operation succeeded. It does not derive placement for a new
-node or a shared schedule for the two allocation requests.
+With independent schedules the checker may refuse a row after the tree
+operation succeeds. `borrowed_replay` derives a schedule for that one
+operation from the source grant. It routes the checker request to the
+exact source request and leaves unrelated counters unchanged.
+`subscript_write` proves agreement of both stores for a supplied value.
+`paired_write` preserves the block assignment. After insertion the
+assignment can be extended given a disjoint block large enough for the
+members. For a represented pair of maps and a given right operand,
+`paired_subtract` derives the stored value and overflow result from
+`subtract_wide`. Given the zero row and its borrowed key, `erase_zero`
+proves its removal.
+
+`copy_then_subtract` now runs the copy constructor and checks candidate
+addresses for its new cells. For the two tables, `grant_iff` proves the
+exact byte and alignment conditions under which the allocator preserves
+a platform grant. `subtract_composed` derives the operands from the
+represented rows and replays the loop, zero removal, both overflow
+exits and allocation unwinding. Agreement with a successful captured
+Builder result allows an independent allocation failure in the replay.
+The address proposals and the projection of terms and constants still
+need a connection to actual storage, including other live objects and
+the original left operand. Construction of errors, the full allocation
+history and execution through enclosing callers remain open.
 
 For the three typed maps in a Builder, `builder_lookups_at` relates the
 checker member lookup and tree search by row number. `compared_builder`
