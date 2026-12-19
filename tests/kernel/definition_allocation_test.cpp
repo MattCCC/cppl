@@ -19,35 +19,46 @@ namespace k = cppl::kernel;
 using T = k::Term;
 using P = k::Proposition;
 
-std::size_t budget = 0;
-std::size_t live = 0;
-bool active = false;
+struct AllocationState {
+    std::size_t budget = 0;
+    std::size_t live = 0;
+    bool active = false;
+};
+AllocationState& state() noexcept {
+    static thread_local AllocationState current;
+    return current;
+}
 struct Inject {
     explicit Inject(std::size_t n) {
-        budget = n;
-        active = true;
+        state().budget = n;
+        state().active = true;
     }
     ~Inject() {
-        active = false;
+        state().active = false;
     }
     Inject(const Inject&) = delete;
     Inject& operator=(const Inject&) = delete;
 };
 void* allocate(std::size_t n) {
-    if (active) {
-        if (budget == 0)
+    if (state().active) {
+        if (state().budget == 0)
             throw std::bad_alloc{};
-        --budget;
+        --state().budget;
     }
+    // The replacement new cannot allocate via itself. The corresponding
+    // delete overloads all return this block to the C allocator in release.
+    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
     auto* p = std::malloc(n == 0 ? 1 : n);
     if (!p)
         throw std::bad_alloc{};
-    ++live;
+    ++state().live;
     return p;
 }
 void release(void* p) noexcept {
     if (p) {
-        --live;
+        --state().live;
+        // Paired with allocate in this single-threaded test executable.
+        // NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
         std::free(p);
     }
 }
@@ -92,19 +103,20 @@ CPPL_TEST(derived_builders_unwind_at_each_allocation) {
     const auto sweep = [&](auto build, std::size_t added) {
         for (std::size_t n = 0; n < 4096; ++n) {
             k::Context trial = original;
-            const auto prior = live;
+            const auto prior = state().live;
             bool success = false;
             try {
                 const Inject inject(n);
                 success = build(trial);
             } catch (const std::bad_alloc&) {
-                CPPL_CHECK(live == prior);
+                CPPL_CHECK(state().live == prior);
                 CPPL_CHECK(trial.definition_count() == 1);
                 CPPL_CHECK(accepted->matches_context(trial));
                 CPPL_CHECK(k::check(trial, goal, proof, {}).has_value());
                 continue;
             }
-            CPPL_CHECK(success && n > 0);
+            CPPL_CHECK(success);
+            CPPL_CHECK(n > 0);
             CPPL_CHECK(trial.definition_count() == 1 + added);
             CPPL_CHECK(accepted->matches_context(trial) == (added == 0));
             return;
