@@ -1,5 +1,10 @@
 From CppL Require NativeKernelBranchOrder NativeKernelRecursiveCond NativeKernelRecursiveInduction
-  NativeKernelBranchEvidence NativeKernelBranchSites.
+  NativeKernelBranchEvidence NativeKernelBranchSites NativeKernelRecursiveUniversal NativeKernelRecursiveWitness.
+
+Print Assumptions NativeKernelBranchOrder.target_type.
+Print Assumptions NativeKernelBranchOrder.missing_type_limits.
+Print Assumptions NativeKernelRecursiveUniversal.branch_case_all_elim.
+Print Assumptions NativeKernelRecursiveWitness.branch_case_exists_intro.
 
 Print Assumptions NativeKernelBranchOrder.branch_product.
 Print Assumptions NativeKernelBranchOrder.original_branch.

@@ -15,7 +15,7 @@ Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
-#[local] Opaque walk_target NativeKernelRangePredicate.predicate_target.
+#[local] Opaque walk_target NativeKernelRangePredicate.predicate_target type_target.
 #[local] Ltac enter_seven ::= enter_branch.
 #[local] Ltac fgo ::= branch_go.
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
