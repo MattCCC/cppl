@@ -38,7 +38,7 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
     if (type == "obligations::Obligation") members = members auxiliary("written_in", "std::optional<vir::ProofId>")
     if (type == "clangbridge::TranslationUnit") members = members auxiliary("deduced_results", "std::vector<clangbridge::DeducedResult>")
     # Interface signature digests, diagnostic searches and the trust report's
-    # navigation links are outside the v3 observation. Check their position
+    # navigation links are outside the v4 observation. Check their position
     # and type just like the unprojected elaboration data above.
     if (type == "clangbridge::Function")
         sub(/m_resource_refusal/, "&" auxiliary("interface_type", "std::optional<source::Digest>"), members)

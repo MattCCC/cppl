@@ -91,6 +91,16 @@ CPPL_TEST(unknown_memory_permission_is_not_reported_as_writable) {
     CPPL_CHECK_EQ(valid.memory_assumptions.size(), std::size_t{1});
     CPPL_CHECK(valid.obligations.empty());
 
+    // SPEC: DEP-006, TRUSTED-005. A value expression in place of
+    // the membership probe must never silently erase a restriction.
+    auto malformed = elaborated;
+    malformed.module.memory_assumptions.front().dependent_parameters.push_back(parameter(0));
+    cppl::diagnostics::Engine malformed_engine;
+    const auto rejected = o::generate(malformed.module, malformed, malformed_engine);
+    CPPL_CHECK(malformed_engine.has_errors());
+    CPPL_CHECK(rejected.memory_assumptions.empty());
+    CPPL_CHECK(rejected.obligations.empty());
+
     elaborated.module.memory_assumptions.front().capabilities.front().kind =
         std::bit_cast<v::CapabilityKind>(std::uint8_t{255});
     auto invalid = o::generate(elaborated.module, elaborated, engine);

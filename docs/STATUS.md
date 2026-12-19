@@ -4223,7 +4223,14 @@ laws with that reason. A proof statement naming one, and a proof or an ordinary
 law whose own claim is a memory proposition, are refused by name
 (`negative_trusted_dependencies`). No construct of this implementation consumes
 a trusted capability; one would need a statement that names capability
-evidence, which `SPEC.md` does not yet define.
+evidence, which `SPEC.md` does not yet define. [RFC 0038](rfcs/0038-trusted-memory-use.md)
+proposes such a statement for review. It is outside 1.2.0.
+
+An indexed parameter restricts the declaration's domain. Its index must
+be defined even without a premise or explicit count. Membership conditions
+appear in the trust report and participate in the assumption identity.
+A global evidence name shared with a proof, a trusted logical Law or
+another trusted memory Law is ambiguous (TRUSTED-009).
 
 Every proven claim is listed in the trust report with the content identity of
 what it states (`TRUST.md` 36.1): under `Trust-dependent claims` with each

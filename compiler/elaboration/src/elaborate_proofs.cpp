@@ -15,7 +15,6 @@
 #include <cstdint>
 #include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <variant>
@@ -166,7 +165,7 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
         (law.trusted ? laws.trusted : laws.ordinary)[law.name].push_back(&law);
     }
     for (const vir::MemoryAssumption& assumption : result.module.memory_assumptions) {
-        laws.memory.insert(assumption.name);
+        ++laws.memory[assumption.name];
     }
 
     for (const frontend::ProofFunction& projected : request.projection.proof_functions) {

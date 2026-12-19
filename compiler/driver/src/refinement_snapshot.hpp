@@ -49,7 +49,7 @@
 
 namespace cppl::driver::detail::refinement_snapshot {
 
-inline constexpr std::uint32_t kWireVersion = 3;
+inline constexpr std::uint32_t kWireVersion = 4;
 
 // Read-only capture of the actual objects traversed by the production
 // pipeline. The emitted wire data is not a certificate and is never read back

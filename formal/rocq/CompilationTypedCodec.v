@@ -3384,13 +3384,14 @@ Fixpoint decode_VMemoryAssumption (fuel : nat) (d : datum) {struct fuel} : optio
   | O => None
   | S k =>
     match d with
-    | DRecord "VMemoryAssumption" [d0; d1; d2; d3; d4] =>
+    | DRecord "VMemoryAssumption" [d0; d1; d2; d3; d4; d5] =>
         f_name <- bytes d0 ;;
         f_parameters <- (list_of (decode_VParameter k)) d1 ;;
         f_premise <- (optional (decode_VExpr k)) d2 ;;
         f_capabilities <- (list_of (decode_VCapability k)) d3 ;;
         f_range <- (decode_Range k) d4 ;;
-        Some (make_VMemoryAssumption f_name f_parameters f_premise f_capabilities f_range)
+        f_dependent_parameters <- (list_of (decode_VExpr k)) d5 ;;
+        Some (make_VMemoryAssumption f_name f_parameters f_premise f_capabilities f_range f_dependent_parameters)
     | _ => None
     end
   end
@@ -3401,13 +3402,14 @@ Fixpoint encode_VMemoryAssumption (fuel : nat) (x : data_VMemoryAssumption) {str
   | O => None
   | S k =>
     match x with
-    | make_VMemoryAssumption f_name f_parameters f_premise f_capabilities f_range =>
+    | make_VMemoryAssumption f_name f_parameters f_premise f_capabilities f_range f_dependent_parameters =>
         d0 <- encode_string f_name ;;
         d1 <- (encode_sequence (encode_VParameter k)) f_parameters ;;
         d2 <- (encode_optional (encode_VExpr k)) f_premise ;;
         d3 <- (encode_sequence (encode_VCapability k)) f_capabilities ;;
         d4 <- (encode_Range k) f_range ;;
-        Some (DRecord "VMemoryAssumption" [d0; d1; d2; d3; d4])
+        d5 <- (encode_sequence (encode_VExpr k)) f_dependent_parameters ;;
+        Some (DRecord "VMemoryAssumption" [d0; d1; d2; d3; d4; d5])
     end
   end
 .

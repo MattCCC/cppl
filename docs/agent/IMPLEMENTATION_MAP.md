@@ -394,7 +394,11 @@ A trusted law admitting a memory proposition (`TRUSTED-003`) is elaborated
 apart from laws (`vir::MemoryAssumption`), since it has no kernel proposition;
 the obligation layer gives it an identity (`TrustedMemoryAssumption`), the trust
 closure carries it, and the driver reports it TRUSTED and unused. Nothing can
-consume one: no statement names capability evidence.
+consume one in 1.2.0. `convert_dependent_parameters` retains ordered
+membership applications. In `generate.cpp`, `range_dependent_parameters`
+checks their indices and restricts the premise and extent obligations.
+Evidence lookup counts memory Laws alongside proofs and other trusted Laws
+before deciding whether the unique global candidate is usable.
 
 Not built: carrying a closure across translation units through proof artifacts.
 

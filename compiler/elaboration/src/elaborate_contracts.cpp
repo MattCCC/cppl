@@ -759,6 +759,11 @@ void elaborate_memory_assumption(const Request& request, const frontend::Specifi
     vir::MemoryAssumption assumption;
     assumption.name = declaration.name;
     assumption.parameters = *parameters;
+    auto dependent = convert_dependent_parameters(request, specification.dependent_parameters, *parameters,
+                                                  next_expression_id, engine);
+    if (!dependent)
+        return;
+    assumption.dependent_parameters = std::move(*dependent);
     assumption.range = declaration.range;
     if (const frontend::Clause* written = declaration.premise(); written != nullptr) {
         std::optional<vir::Expr> premise =

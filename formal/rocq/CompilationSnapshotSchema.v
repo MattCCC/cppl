@@ -205,7 +205,7 @@ Definition compilation_schema : schema := fun tag =>
       SBool; (SList (SRecord "VExpr"))]
   | "VMemoryAssumption" => Some [
       SBytes; (SList (SRecord "VParameter")); (SOption (SRecord "VExpr")); (SList (SRecord "VCapability"));
-      (SRecord "Range")]
+      (SRecord "Range"); (SList (SRecord "VExpr"))]
   | "VProofRef" => Some [SNat]
   | "VHypothesisRef" => Some [SNat]
   | "VTrustedLawRef" => Some [SNat]
@@ -413,7 +413,7 @@ Definition compilation_schema : schema := fun tag =>
       (SList (SList SBytes)); (SList (SList SBytes)); (SList (SList SBytes))]
   | _ => None end.
 (* Version of the transport, independent of the kernel and formal core versions. *)
-Definition wire_version : N := 3%N.
+Definition wire_version : N := 4%N.
 Definition snapshot_shape := SRecord "Compilation".
 Definition valid_snapshot fuel d := check_shape compilation_schema fuel snapshot_shape d.
 Theorem valid_snapshot_sound : forall fuel d,
@@ -1021,6 +1021,7 @@ Definition parameters : nat := 1.
 Definition premise : nat := 2.
 Definition capabilities : nat := 3.
 Definition range : nat := 4.
+Definition dependent_parameters : nat := 5.
 End VMemoryAssumption.
 Module VProofRef.
 Definition proof_value : nat := 0.

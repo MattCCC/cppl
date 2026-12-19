@@ -603,12 +603,20 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
                    "trusted memory law '" + assumption.name + "' exceeds the representation metadata limit");
             continue;
         }
-        // Even a count-free unconditional capability has a typed domain.
-        // Validate that telescope and bind its complete membership semantics
-        // to the report. Never use the resulting proposition as a premise.
+        // Close every value obligation under the same ordered domain as a
+        // logical Law. Index requirements precede the corresponding guard.
+        const auto close_memory = [&](kernel::Proposition body,
+                                      std::string& reason) -> std::optional<kernel::Proposition> {
+            auto ranged = detail::generation::range_dependent_parameters(
+                program, definitions, assumption.parameters, assumption.dependent_parameters, std::move(body));
+            if (!ranged) {
+                reason = ranged.error().reason;
+                return std::nullopt;
+            }
+            return quantify_over(program, assumption.parameters, std::move(*ranged), reason);
+        };
         std::string unrepresented_domain;
-        auto closed_domain = quantify_over(
-            program, assumption.parameters,
+        auto closed_domain = close_memory(
             kernel::Proposition::implication(kernel::Proposition::falsity(), kernel::Proposition::falsity()),
             unrepresented_domain);
         if (!closed_domain) {
@@ -617,11 +625,36 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
             continue;
         }
         hasher.update_field(identify(program.context, "trusted-memory-domain", *closed_domain).digest.to_hex());
+        std::vector<Obligation> extent_obligations;
+        std::string conditions;
+        if (!assumption.dependent_parameters.empty()) {
+            // Even an unconditional, count-free grant owes defined indices.
+            // The body is a tautology. Only the domain contributes requirements.
+            Obligation domain;
+            domain.origin = Origin::DefinedBehavior;
+            domain.subject = "trusted memory law " + assumption.name + " parameter domain";
+            domain.range = assumption.range;
+            domain.goal = std::move(*closed_domain);
+            domain.id = identify(program.context, domain.subject, domain.goal);
+            for (const auto& parameter : assumption.parameters)
+                domain.binder_names.push_back(parameter.name);
+            extent_obligations.push_back(std::move(domain));
+            hasher.update_field("indexed-domain");
+            hasher.update_field(std::to_string(assumption.dependent_parameters.size()));
+            for (const auto& membership : assumption.dependent_parameters) {
+                // close_memory checked each application and its declaration.
+                const auto& call = std::get<vir::Call>(membership.node);
+                hasher.update_field(*call.formal_membership);
+                const auto description = vir::describe(membership);
+                hasher.update_field(description);
+                conditions += (conditions.empty() ? "" : " && ") + description;
+            }
+        }
         hasher.update_field(assumption.premise.has_value() ? "premise" : "unconditional");
         hasher.update_field(assumption.premise.has_value() ? vir::describe(*assumption.premise) : std::string{});
         std::optional<kernel::Proposition> premise;
-        std::vector<Obligation> extent_obligations;
         if (assumption.premise) {
+            conditions += (conditions.empty() ? "" : " && ") + vir::describe(*assumption.premise);
             auto resolved =
                 detail::lower_predicate(*assumption.premise, program, definitions, assumption.parameters.size());
             if (!resolved) {
@@ -631,7 +664,7 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
                 continue;
             }
             std::string unrepresented;
-            auto closed = quantify_over(program, assumption.parameters, *resolved, unrepresented);
+            auto closed = close_memory(*resolved, unrepresented);
             if (!closed) {
                 report(engine, diagnostics::Category::UnsupportedSemantics, assumption.range.begin,
                        "trusted memory law '" + assumption.name +
@@ -649,7 +682,7 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
                 continue;
             }
             if (*required) {
-                auto total = quantify_over(program, assumption.parameters, std::move(**required), unrepresented);
+                auto total = close_memory(std::move(**required), unrepresented);
                 if (!total) {
                     report(engine, diagnostics::Category::UnsupportedSemantics, assumption.range.begin,
                            "trusted memory law '" + assumption.name +
@@ -728,8 +761,7 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
                 hasher.update_field("resolved-core-term");
                 std::string identity_failure;
                 auto identity_goal =
-                    quantify_over(program, assumption.parameters,
-                                  kernel::Proposition::equality(*type, *lowered, *lowered), identity_failure);
+                    close_memory(kernel::Proposition::equality(*type, *lowered, *lowered), identity_failure);
                 if (!identity_goal) {
                     resolved_extents = false;
                     break;
@@ -751,7 +783,7 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
                 if (premise)
                     valid = kernel::Proposition::implication(*premise, std::move(valid));
                 std::string unrepresented;
-                auto closed = quantify_over(program, assumption.parameters, std::move(valid), unrepresented);
+                auto closed = close_memory(std::move(valid), unrepresented);
                 if (!closed) {
                     resolved_extents = false;
                     break;
@@ -775,8 +807,8 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
                    "trusted memory law '" + assumption.name + "' has an extent that cannot be represented");
             continue;
         }
-        if (assumption.premise.has_value()) {
-            statement.insert(0, "(" + vir::describe(*assumption.premise) + ") -> (");
+        if (!conditions.empty()) {
+            statement.insert(0, "(" + conditions + ") -> (");
             statement += ")";
         }
         // Publish these obligations only once every capability in the law is

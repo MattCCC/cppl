@@ -386,6 +386,10 @@ call-capability-kind	compiler/obligations/src/contracts_evaluation.cpp	return ca
 call-capability-pointer	compiler/obligations/src/contracts_evaluation.cpp	candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable) &&	(true || candidate.place.root.id == passed->parameter) && (!candidate.nullable || required.nullable) &&	^negative_memory_capabilities$
 call-capability-extent	compiler/obligations/src/contracts_evaluation.cpp	if (!required.extent.empty()) {	if (false && !required.extent.empty()) {	^negative_memory_capabilities$
 memory-assumption-trusted-only	compiler/elaboration/src/elaborate_contracts.cpp	    if (!declaration.trusted) {	    if (false && !declaration.trusted) {	^negative_trusted_dependencies$
+memory-law-evidence-name	compiler/elaboration/src/elaborate_statements.cpp	if (!evidence && memory != laws.memory.end() &&	if (false && !evidence && memory != laws.memory.end() &&	^negative_trusted_dependencies$
+memory-law-overload-count	compiler/elaboration/src/elaborate_proofs.cpp	++laws.memory[assumption.name];	laws.memory[assumption.name] = 1;	^negative_trusted_dependencies$
+memory-law-index-domain	compiler/obligations/src/generate.cpp	program, definitions, assumption.parameters, assumption.dependent_parameters, std::move(body));	program, definitions, assumption.parameters, {}, std::move(body));	^e2e_trusted_assumptions$
+memory-law-index-defined	compiler/obligations/src/generate.cpp	extent_obligations.push_back(std::move(domain));	static_cast<void>(domain);	^e2e_trusted_assumptions$
 verified-specifier-span	compiler/frontend/src/recognizer_state.hpp	verified.keyword = tokens[index].span;	verified.keyword = source::ByteSpan{tokens[specifiers_start(tokens, index)].span.offset, tokens[index].span.end() - tokens[specifiers_start(tokens, index)].span.offset};	^e2e_erasure_equivalence$
 unsafe-block-havoc	clang/src/unsafe.cpp	const std::vector<std::size_t> reached = unsafe_reach(state);	const std::vector<std::size_t> reached;	^negative_unsafe_boundary$
 unsafe-names-escape	clang/src/body_entry.cpp	lowering.escaped.insert(named);	(void)named;	^negative_unsafe_boundary$
