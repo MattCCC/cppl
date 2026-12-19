@@ -12,7 +12,9 @@
 # genuine test failure counts as catching a mutation.
 #
 # Usage: scripts/test-mutations.sh [--only <name>]... [--jobs <n>] [--list]
-#                                   [--reuse <run directory>] [--check-anchors] [--coq-replay]
+#                                   [--reuse <run directory>] [--check-anchors] [--coq-replay | --proof-system]
+# --proof-system selects all native kernel mutations (including multiline
+# replacements) and requires each one to be caught, without exemptions.
 #
 # --only selects entries; the control run before them then runs only the tests
 # they name, rather than the whole suite.
@@ -2582,6 +2584,7 @@ ctest_timeout=120
 list_only=0
 check_only=0
 replay=OFF
+proof_system=0
 reuse=""
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -2590,6 +2593,7 @@ while [ $# -gt 0 ]; do
         --list) list_only=1; shift ;;
         --check-anchors) check_only=1; shift ;;
         --coq-replay) replay=ON; shift ;;
+        --proof-system) proof_system=1; shift ;;
         --reuse) reuse="$2"; shift 2 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
@@ -2606,6 +2610,24 @@ all_names() {
     printf '%s\n' "$mutations" | cut -f1
     if [ "$replay" = OFF ]; then printf '%s\n' "${multiline_names[@]}"; fi
 }
+
+if [ "$proof_system" -eq 1 ]; then
+    if [ "$replay" = ON ] || [ ${#only[@]} -ne 0 ]; then
+        echo "--proof-system cannot be combined with --only or --coq-replay" >&2
+        exit 2
+    fi
+    while IFS= read -r entry; do
+        [ -n "$entry" ] && only+=("$entry")
+    done < <(printf '%s\n' "$mutations" | awk -F'\t' '$2 ~ /^kernel\// {print $1}')
+    for entry in "${multiline_names[@]}"; do
+        case "$(multiline_file "$entry")" in kernel/*) only+=("$entry") ;; esac
+    done
+    [ ${#only[@]} -gt 0 ] || exit 2
+    if [ "$list_only" -eq 1 ]; then
+        printf '%s\n' "${only[@]}"
+        exit 0
+    fi
+fi
 
 if [ "$list_only" -eq 1 ]; then
     all_names
@@ -2784,7 +2806,32 @@ cmake -S "$source_copy" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
       "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG" \
       -DCPPL_WARNINGS_AS_ERRORS=ON ${LLVM_ROOT:+"-DLibClang_ROOT=$LLVM_ROOT"} > "$run/configure.log" 2>&1 ||
     { echo "Control configure failed; see $run/configure.log" >&2; exit 1; }
+# Rebuild every executable selected by CTest. A new suite must declare
+# its build target here before it can count towards kernel coverage.
+build_proof_targets() {
+    local expression=$1 test_name
+    local targets=()
+    local listing
+    listing=$(ctest --test-dir "$build" -N -R "$expression") || return 1
+    while IFS= read -r test_name; do
+        case "$test_name" in
+            kernel_*|unit_*) targets+=("$test_name") ;;
+            negative_signed_arithmetic) targets+=(cppl) ;;
+            *) echo "Unknown kernel mutation test $test_name" >&2; return 1 ;;
+        esac
+    done < <(sed -n 's/^ *Test *#[0-9][0-9]*: //p' <<< "$listing")
+    [ ${#targets[@]} -gt 0 ] || return 1
+    cmake --build "$build" -j "$jobs" --target "${targets[@]}"
+}
+proof_tests=""
+if [ "$proof_system" -eq 1 ]; then
+    proof_tests=$(while IFS= read -r entry; do spec_tests "$entry"; done <<< "$names" | sort -u | paste -sd '|' -)
+fi
 build_mutation() {
+    if [ "$proof_system" -eq 1 ]; then
+        build_proof_targets "${1:-$proof_tests}"
+        return
+    fi
     if [ "$replay" = ON ]; then
         cmake --build "$build" -j "$jobs" --target coq-replay-tests
     else
@@ -2947,7 +2994,7 @@ while IFS= read -r name <&3; do
     # stdin is redirected away from these because the loop reads the remaining
     # mutation names from it, and a child that consumes it ends the run early.
     outcome="unknown"
-    if ! build_mutation > "$log_dir/build.log" 2>&1 < /dev/null; then
+    if ! build_mutation "$(spec_tests "$name")" > "$log_dir/build.log" 2>&1 < /dev/null; then
         outcome="build-error"
     else
         status=0
@@ -3000,6 +3047,10 @@ build_mutation > "$run/restored-build.log" 2>&1 ||
     { echo "Restoring the unmutated build failed; see $run/restored-build.log" >&2; exit 1; }
 
 echo "$caught/$total mutations caught"
+if [ "$proof_system" -eq 1 ] && [ "$caught" -ne "$total" ]; then
+    echo "Uncaught kernel mutations:$survivors$equivalents" >&2
+    exit 1
+fi
 if [ -n "$equivalents" ]; then
     echo "equivalent (justified at equivalent_justification):$equivalents"
 fi
