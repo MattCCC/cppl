@@ -15,18 +15,19 @@ Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
-#[local] Opaque walk_target.
+#[local] Opaque walk_target NativeKernelRangePredicate.predicate_target.
 #[local] Ltac enter_seven ::= enter_branch.
 #[local] Ltac fgo ::= branch_go.
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
 #[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
   advance_frame IH VIH ds L H pl pa next_case.
 #[local] Ltac lia ::=
+  first [frame_order |
   lazymatch goal with
   | |- ~ _ => first [assumption | apply not_eq_sym; assumption | idtac]
   | |- _ => idtac
   end;
-  repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker.
+  repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker].
 #[local] Unset Lia Cache.
 
 Section Cases.
