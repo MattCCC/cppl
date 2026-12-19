@@ -305,6 +305,24 @@ CPPL_TEST(lint_refuses_a_configuration_it_cannot_look_at) {
     }
 }
 
+CPPL_TEST(lint_refuses_a_summary_longer_than_a_reply_carries) {
+    // The summary counts the claims by the compiler's own status words, so a
+    // compiler that writes thousands of them gives a summary no reply carries.
+    std::string claims;
+    for (std::size_t index = 0; index < 8000; ++index) {
+        claims += std::string(index == 0 ? "" : ",") + R"({"kind":"contract","subject":"f","location":)" +
+                  R"({"file":"/project/src/a.cpp","line":1,"column":1},"status":"STATUS-)" + std::to_string(index) +
+                  std::string(30, 'x') + R"(","identity":null,"correctness":null,"vacuous":null,"obligations":[]})";
+    }
+    std::string results = refusal(1);
+    results.replace(results.find(R"("claims":[])"), std::string_view(R"("claims":[])").size(),
+                    R"("claims":[)" + claims + "]");
+    Session session(false, results);
+    session.open();
+    CPPL_CHECK_EQ(session.call("cppl_lint", R"({"path":"src/a.cpp"})"),
+                  "failed: the lint document is longer than a reply carries, even without its findings");
+}
+
 CPPL_TEST(the_documents_are_searched_when_they_are_given) {
     Session session(true);
     session.open();

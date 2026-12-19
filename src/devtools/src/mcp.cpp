@@ -329,7 +329,14 @@ Value McpServer::lint_source(const Value& arguments) const {
     // judged here, and the reply names those rules.
     const lint::Outcome outcome = lint::lint(units, config, workspace_, lint::read_source, lint::Scope::Sources);
     std::size_t left_out = 0;
-    Value out = object({{"lint", within_reply(lint::render_json(outcome, workspace_), left_out)}});
+    Value document = within_reply(lint::render_json(outcome, workspace_), left_out);
+    // What is left without findings is the summary, whose claim statuses are
+    // the compiler's own words: a compiler that writes too many is refused
+    // rather than answered past the limit.
+    if (document.dump().size() > kMaxDocument) {
+        throw Failure("the lint document is longer than a reply carries, even without its findings");
+    }
+    Value out = object({{"lint", std::move(document)}});
     if (left_out > 0) {
         out.set("findings_left_out", static_cast<double>(left_out));
     }
