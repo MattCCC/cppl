@@ -5,6 +5,7 @@
 // run the compiler on the files of one workspace and pass on what it says.
 
 #include "cppl/devtools/compiler.hpp"
+#include "cppl/devtools/lint.hpp"
 #include "cppl/json/json.hpp"
 
 #include <cstddef>
@@ -45,6 +46,8 @@ class McpServer {
 
     [[nodiscard]] std::filesystem::path source(const json::Value& arguments, bool header) const;
     [[nodiscard]] json::Value trust_report(const json::Value& arguments) const;
+    [[nodiscard]] lint::Config lint_config() const;
+    [[nodiscard]] json::Value lint_source(const json::Value& arguments) const;
     [[nodiscard]] json::Value capabilities() const;
     [[nodiscard]] json::Value search(const json::Value& arguments) const;
 
