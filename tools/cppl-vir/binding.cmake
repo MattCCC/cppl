@@ -1,4 +1,5 @@
 # SPEC: BIND-001, BIND-003, BIND-005, TUBOUND-005, PROOF-002
+cmake_minimum_required(VERSION 3.25)
 file(MAKE_DIRECTORY "${OUT}")
 set(examples "${CMAKE_CURRENT_LIST_DIR}/examples")
 file(READ "${examples}/minimum.json" contracts)
