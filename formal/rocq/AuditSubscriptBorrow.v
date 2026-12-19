@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSubscriptBorrow.
+
+Print Assumptions NativeKernelSubscriptBorrow.donor_after_subscript.
+Print Assumptions NativeKernelSubscriptBorrow.donor_lookup.
+Print Assumptions NativeKernelSubscriptBorrow.subscript_borrowed.
