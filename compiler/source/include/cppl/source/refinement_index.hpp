@@ -2,18 +2,49 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace cppl::source {
 
-// DEP-006. A collection component can depend on an earlier integral
-// binder. The position is absolute in the enclosing source telescope.
-// The slot is in the index list, whose other entries are constants.
+// DEP-006. Keep the typed operations Clang resolved in a proof-only
+// collection component. Every leaf retains its absolute source binder
+// position or its literal. The slot names the enclosing index argument.
+// Operation numbers are also checked in CompilationTypedCodec.v.
+enum class IndexOperation : std::uint8_t {
+    Parameter,
+    Literal,
+    Convert,
+    Cast,
+    Minus,
+    Negate,
+    Select,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+    Equal,
+    NotEqual,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+    And,
+    Or,
+    BitAnd,
+    BitOr,
+    BitXor
+};
+
 struct BoundIndex {
     std::uint32_t slot;
     std::uint32_t parameter;
     std::uint16_t width;
     bool is_signed;
     bool boolean;
+    IndexOperation operation = IndexOperation::Parameter;
+    std::int64_t literal = 0;
+    std::vector<BoundIndex> operands = {};
 
     friend bool operator==(const BoundIndex&, const BoundIndex&) = default;
 };

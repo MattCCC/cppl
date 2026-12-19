@@ -56,25 +56,45 @@ Proof.
   - destruct (enc x) as [v|] eqn:V; [|discriminate]. inversion E; subst. simpl. now rewrite (H _ _ V).
   - inversion E; reflexivity.
 Qed.
-Definition decode_BoundIndex d :=
-  match d with
-  | DRecord "BoundIndex" [DNat i; DNat p; DNat w; DBool s; DBool b] =>
-      if ((i <? 32) && (p <=? 4294967295) && (0 <? w) && (w <=? 64) &&
-          (negb b || (N.eqb w 1 && negb s)))%N
-      then Some (make_BoundIndex i p w s b) else None
-  | _ => None
+(* DEP-006. Each node uses the enclosing slot. A variable names a
+   parameter, never a literal, and every operator has its exact arity.
+   Integer definedness is still owed by the generated obligation. *)
+Definition bound_shape (i p w : N) (s b : bool) (op : N) (v : Z) (args : list data_BoundIndex) :=
+  let arity := if (op <? 2)%N then 0%nat else if (op <? 6)%N then 1%nat
+               else if N.eqb op 6 then 3%nat else 2%nat in
+  ((i <? 32) && (p <=? 4294967295) && (0 <? w) && (w <=? 64) &&
+   (negb b || (N.eqb w 1 && negb s)) && (op <=? 22) &&
+   (N.eqb op 0 || N.eqb p 0) && (N.eqb op 1 || Z.eqb v 0) &&
+   (negb (N.eqb op 2 || N.eqb op 3) || negb b) &&
+   (-9223372036854775808 <=? v)%Z && (v <=? 9223372036854775807)%Z &&
+   Nat.eqb (List.length args) arity &&
+   forallb (fun a => match a with make_BoundIndex j _ _ _ _ _ _ _ => N.eqb i j end) args)%N.
+
+Fixpoint decode_bound_term (fuel : nat) (d : datum) : option data_BoundIndex :=
+  match fuel, d with
+  | S k, DRecord "BoundIndex" [DNat i; DNat p; DNat w; DBool s; DBool b; DNat op; DInt v; children] =>
+      args <- list_of (decode_bound_term k) children ;;
+      if bound_shape i p w s b op v args
+      then Some (make_BoundIndex i p w s b op v args) else None
+  | _, _ => None
   end.
 
-Definition encode_BoundIndex x :=
-  match x with
-  | make_BoundIndex i p w s b =>
-      Some (DRecord "BoundIndex" [DNat i; DNat p; DNat w; DBool s; DBool b])
+Fixpoint encode_bound_term (fuel : nat) (x : data_BoundIndex) : option datum :=
+  match fuel, x with
+  | S k, make_BoundIndex i p w s b op v args =>
+      children <- encode_sequence (encode_bound_term k) args ;;
+      Some (DRecord "BoundIndex" [DNat i; DNat p; DNat w; DBool s; DBool b; DNat op; DInt v; children])
+  | _, _ => None
   end.
+
+Definition decode_BoundIndex := decode_bound_term 128.
+Definition encode_BoundIndex := encode_bound_term 128.
+
 
 Fixpoint ordered_slots (start count : N) (bs : list data_BoundIndex) :=
   match bs with
   | [] => true
-  | make_BoundIndex i _ _ _ _ :: rest =>
+  | make_BoundIndex i _ _ _ _ _ _ _ :: rest =>
       ((start <=? i) && (i <? count) && ordered_slots (N.succ i) count rest)%N
   end.
 

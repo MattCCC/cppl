@@ -316,14 +316,14 @@ LoopClauses try_loop_clauses(const TokenStream& stream, std::size_t index, std::
     return outcome;
 }
 
-// Where a `contradiction` statement beginning at `index` ends: the index of its
+// Where a `contradiction` statement beginning at `keyword` ends: the keyword of its
 // `;`, when the tokens have the statement's one shape, `contradiction name;` or
 // `contradiction name(arguments);` (GRAMMAR.md 5.6).
-std::optional<std::size_t> contradiction_statement_end(const std::vector<Token>& tokens, std::size_t index) {
-    if (names_a_scope(tokens, index)) {
+std::optional<std::size_t> contradiction_statement_end(const std::vector<Token>& tokens, std::size_t keyword) {
+    if (names_a_scope(tokens, keyword)) {
         return std::nullopt;
     }
-    const auto name = evidence_identifier(tokens, index + 1, tokens.size());
+    const auto name = evidence_identifier(tokens, keyword + 1, tokens.size());
     if (!name || *name + 1 >= tokens.size()) {
         return std::nullopt;
     }

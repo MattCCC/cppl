@@ -56,7 +56,7 @@ Definition CExprNode_tags : list string := [
 
 Definition compilation_schema : schema := fun tag =>
   match tag with
-  | "BoundIndex" => Some [SNat; SNat; SNat; SBool; SBool]
+  | "BoundIndex" => Some [SNat; SNat; SNat; SBool; SBool; SNat; SInt; (SList (SRecord "BoundIndex"))]
   | "CRefinement" => Some [SBytes; (SList SInt); SBytes; (SList (SRecord "BoundIndex"))]
   | "CEnumerator" => Some [SBytes; SInt]
   | "CRepresentation" => Some [SBytes; SBytes; (SList (SRecord "CEnumerator")); SNat; (SList (SRecord "Component"));
@@ -428,6 +428,9 @@ Definition parameter : nat := 1.
 Definition width : nat := 2.
 Definition is_signed : nat := 3.
 Definition boolean : nat := 4.
+Definition operation : nat := 5.
+Definition literal : nat := 6.
+Definition operands : nat := 7.
 End BoundIndex.
 Module CRefinement.
 Definition name : nat := 0.

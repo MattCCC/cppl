@@ -310,6 +310,8 @@ std::expected<kernel::Term, Failure> TermLowering::lower(const vir::Expr& expr) 
     const std::optional<kernel::Type> type = lower_type(expr.type);
 
     if (const auto* parameter = std::get_if<vir::ParameterRef>(&expr.node)) {
+        if (indices_ != nullptr)
+            return (*indices_)(expr);
         if (parameter->parameter >= parameter_count_) {
             return fail("parameter reference is outside the declaration's parameter list", location);
         }

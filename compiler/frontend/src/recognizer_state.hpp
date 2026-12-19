@@ -463,7 +463,7 @@ bool holds_a_statement(const std::vector<Token>& tokens, std::size_t open, std::
 LoopClauses try_loop_clauses(const TokenStream& stream, std::size_t index, std::size_t clause_start,
                              diagnostics::Engine& engine, LoopSpecification& loop, std::size_t& next_index);
 
-std::optional<std::size_t> contradiction_statement_end(const std::vector<Token>& tokens, std::size_t index);
+std::optional<std::size_t> contradiction_statement_end(const std::vector<Token>& tokens, std::size_t keyword);
 
 std::optional<std::size_t> ghost_declaration_end(const std::vector<Token>& tokens, std::size_t index);
 

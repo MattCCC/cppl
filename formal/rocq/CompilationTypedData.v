@@ -7,7 +7,7 @@ Import ListNotations RefinementWire.
 Local Open Scope string_scope.
 Module CompilationTypedData.
 Inductive data_BoundIndex : Type :=
-| make_BoundIndex : N -> N -> N -> bool -> bool -> data_BoundIndex.
+| make_BoundIndex : N -> N -> N -> bool -> bool -> N -> Z -> list data_BoundIndex -> data_BoundIndex.
 
 Inductive data_CRefinement : Type :=
 | make_CRefinement : string -> (list Z) -> string -> list data_BoundIndex -> data_CRefinement

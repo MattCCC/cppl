@@ -5,10 +5,26 @@ Import ListNotations RefinementWire CompilationTypedData CompilationTypedAdmissi
 Local Open Scope string_scope.
 Local Open Scope list_scope.
 Module CompilationValidationExamples.
-Definition bound_index := DRecord "BoundIndex" [DNat 0; DNat 2; DNat 32; DBool false; DBool false].
+Definition bound_index :=
+  DRecord "BoundIndex" [DNat 0; DNat 2; DNat 32; DBool false; DBool false; DNat 0; DInt 0; DList []].
+Definition computed_index op args :=
+  DRecord "BoundIndex" [DNat 0; DNat 0; DNat 32; DBool false; DBool false; DNat op; DInt 0; DList args].
+Definition index_admission index :=
+  admit_VRefinement 32 (DRecord "VRefinement" [DBytes []; DList []; DBytes []; DList [index]]).
+Example computed_index_roundtrip :
+  index_admission (computed_index 7 [bound_index;bound_index]) =
+  Some (make_VRefinement EmptyString [] EmptyString
+    [make_BoundIndex 0 0 32 false false 7 0
+       [make_BoundIndex 0 2 32 false false 0 0 [];make_BoundIndex 0 2 32 false false 0 0 []]]).
+Proof. reflexivity. Qed.
+Example computed_index_missing_operand : index_admission (computed_index 7 [bound_index]) = None.
+Proof. reflexivity. Qed.
+Example computed_index_unknown_operation :
+  index_admission (computed_index 23 [bound_index;bound_index]) = None.
+Proof. reflexivity. Qed.
 Example indexed_component_roundtrip :
   admit_VRefinement 32 (DRecord "VRefinement" [DBytes []; DList []; DBytes []; DList [bound_index]]) =
-  Some (make_VRefinement EmptyString [] EmptyString [make_BoundIndex 0 2 32 false false]).
+  Some (make_VRefinement EmptyString [] EmptyString [make_BoundIndex 0 2 32 false false 0 0 []]).
 Proof. reflexivity. Qed.
 Example repeated_index_slot_refused :
   admit_CRefinement 32 (DRecord "CRefinement" [DBytes []; DList []; DBytes []; DList [bound_index;bound_index]]) = None.

@@ -14,6 +14,7 @@
 #include "cppl/obligations/proof_states.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/vir/capability.hpp"
 #include "cppl/vir/expr.hpp"
@@ -591,13 +592,20 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
                 if (!refinement.bindings.empty()) {
                     hasher.update_field("bound-indices");
                     hasher.update_field(std::to_string(refinement.bindings.size()));
-                    for (const auto& binding : refinement.bindings) {
+                    const auto write_index = [&](const auto& self, const source::BoundIndex& binding) -> void {
                         hasher.update_field(std::to_string(binding.slot));
                         hasher.update_field(std::to_string(binding.parameter));
                         hasher.update_field(std::to_string(binding.width));
                         hasher.update_field(binding.is_signed ? "signed" : "unsigned");
                         hasher.update_field(binding.boolean ? "boolean" : "integer");
-                    }
+                        hasher.update_field(std::to_string(static_cast<unsigned>(binding.operation)));
+                        hasher.update_field(std::to_string(binding.literal));
+                        hasher.update_field(std::to_string(binding.operands.size()));
+                        for (const auto& operand : binding.operands)
+                            self(self, operand);
+                    };
+                    for (const auto& binding : refinement.bindings)
+                        write_index(write_index, binding);
                 }
             }
             hasher.update_field(std::to_string(type.representation.enumerators.size()));
