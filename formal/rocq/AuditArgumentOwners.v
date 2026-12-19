@@ -1,0 +1,27 @@
+From CppL Require NativeKernelCallerHistory.
+Print Assumptions NativeKernelCallerHistory.progress_after.
+Print Assumptions NativeKernelCallerHistory.tracks_read.
+Print Assumptions NativeKernelCallerHistory.tracks_write.
+Print Assumptions NativeKernelCallerHistory.tracks_request.
+Print Assumptions NativeKernelCallerHistory.tracks_chain.
+Print Assumptions NativeKernelCallerHistory.tracks_handler.
+Print Assumptions NativeKernelCallerHistory.tracks_destructor.
+Print Assumptions NativeKernelCallerHistory.tracks_scope.
+Print Assumptions NativeKernelCallerHistory.edit_progress.
+Print Assumptions NativeKernelCallerHistory.history_progress.
+Print Assumptions NativeKernelCallerHistory.caller_clock.
+Print Assumptions NativeKernelCallerHistory.no_revived_borrow.
+Print Assumptions NativeKernelCallerHistory.no_reused_root.
+
+From CppL Require NativeKernelArgumentOwners.
+Print Assumptions NativeKernelArgumentOwners.borrow_fetch.
+Print Assumptions NativeKernelArgumentOwners.borrow_valid.
+Print Assumptions NativeKernelArgumentOwners.borrow_extends.
+Print Assumptions NativeKernelArgumentOwners.borrow_native.
+Print Assumptions NativeKernelArgumentOwners.exposed_native.
+Print Assumptions NativeKernelArgumentOwners.read_borrow.
+Print Assumptions NativeKernelArgumentOwners.read_exposed.
+Print Assumptions NativeKernelArgumentOwners.split_call.
+Print Assumptions NativeKernelArgumentOwners.from_owners.
+Print Assumptions NativeKernelArgumentOwners.enter_from_history.
+Print Assumptions NativeKernelArgumentOwners.retain_supplied.
