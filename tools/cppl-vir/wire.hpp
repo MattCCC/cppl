@@ -48,6 +48,7 @@ struct Submission {
 [[nodiscard]] std::expected<Submission, Error> decode(std::string_view input,
                                                       std::span<const std::string> packages = {});
 [[nodiscard]] json::Value semantics();
+[[nodiscard]] std::string verifier_digest();
 [[nodiscard]] std::string fingerprint(const json::Value& value);
 [[nodiscard]] json::Value location(const source::SourceLocation& at);
 

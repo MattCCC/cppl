@@ -25,6 +25,11 @@ namespace cppl::interchange {
 
 using json::Value;
 
+std::string verifier_digest() {
+    const auto core = source::Digest{driver::kVerifierSemanticsDigest}.to_hex();
+    return source::hash_bytes("cppl-vir-verifier-v1\n" + core + "\n" CPPL_VIR_PROFILE_DIGEST).to_hex();
+}
+
 Value semantics() {
     return json::Object{{"abnormalExit", "none"},
                         {"effects", "none"},
@@ -147,7 +152,7 @@ static Package unpack(const std::string& text) {
     require(field(object, "format").as_string() == "cppl-vir-package-1" &&
                 field(object, "kernel").as_string() == kernel::kKernelVersion &&
                 field(object, "core").as_string() == kernel::kFormalCoreVersion &&
-                field(object, "verifier").as_string() == source::Digest{driver::kVerifierSemanticsDigest}.to_hex(),
+                field(object, "verifier").as_string() == verifier_digest(),
             "incompatible package version or verifier semantics");
     json::Object payload;
     for (const auto& member : object.as_object())
