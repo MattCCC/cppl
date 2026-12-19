@@ -478,9 +478,11 @@ The separate `branch_publication` proof covers argument permutations
 at the four direct sites in conditional elimination and induction as
 well as the orders in `combined_publication`. It uses the evidence tag
 in the caller's store to choose where to permute expressions. The tag
-never supplies the result of a check. This leaves argument evaluation
-inside the called helpers and their parameter initialization to be
-connected to the same execution.
+never supplies the result of a check. The same proof covers the
+recursive natural guard and the predicate reached from both conditional
+branches and the two induction ranges. The bound for stripping the
+guard comes from the live input object. Other helper bodies and
+parameter initialization outside the public guards remain open.
 
 `routed_publication` additionally permits selected argument orders
 in `induction_base`, `induction_step`, `existential_premise` and
@@ -1873,7 +1875,15 @@ Templates are ordinary C++ mechanisms whose instantiated semantics are resolved 
 What the implementation does (`STATUS.md`, "C++ exceptions model"): a `throw`
 statement on a verified path ends that path, which owes no postcondition
 (TCB-EXCEPT-001), while evaluating a modeled thrown value owes what any
-evaluation owes. A `throw` inside an expression is refused in a verified body.
+evaluation owes. The same continuation handles a `throw` selected inside an
+expression. The bridge checks the condition once and evaluates the chosen
+operand on its own path. It sequences earlier comma operands, and checks an
+independent arithmetic sibling even on a route that throws, since C++ may
+evaluate the sibling first. When a sibling could interfere, or cleanup
+cannot be modeled, it refuses the expression. A normal call used as the
+thrown operand supplies both the value and the storage versions it leaves.
+An exception from the call itself carries neither its result nor its
+normal postcondition.
 Unwinding runs the destructor of each alive local whose class's destructor is
 verified, the latest declared first, so a statement that may end by an
 exception while one is alive, or inside a `try` block, has an exceptional
@@ -1886,6 +1896,18 @@ part of the bridge: an object of a standard exception class of
 [std.exceptions] built from one string literal is thrown without a model of
 its constructor, because that constructor has no precondition but a valid
 string and touches no storage a claim states.
+
+The exception analysis uses Clang's canonical function type for computed
+`noexcept` specifications in C++17 and later. A declaration with an
+unresolved specification supplies no non-throwing guarantee to callers.
+The analysis recognizes a caught scalar throw by cursor identity, using
+the same type comparison as handler dispatch. The protected region ends
+before its handlers. Calls in the operand, rethrows and a nested lambda's
+body require their own analysis. Treating an escaping site as caught would
+omit an exceptional continuation. This extends the trusted Clang lowering
+and invalidates earlier interfaces and caches (`cppl-verification-21`).
+The kernel, its rules and its assumptions are unchanged. Regressions include
+`e2e_exceptions`, `negative_exceptions` and `negative_noexcept_bodies`.
 
 **[TCB-EXCEPT-005]** The Clang bridge routes an exception thrown where a
 `try` block of a verified body is open to that statement's handlers (`unwind`,
