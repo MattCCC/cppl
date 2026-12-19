@@ -27,7 +27,27 @@ The goal is simple:
 
 A C++L program can say not only **what to execute**, but also **what must be true**, **why it is true**, **which assumptions it depends on**, and **where guarantees stop**.
 
----
+## Mathematical assurance. Native performance.
+
+C++L brings machine-checked mathematical reasoning to the world's established systems programming ecosystem.
+
+- _7,363 formally audited theorems_ in Rocq.
+- _19 fundamental proof rules_, with mechanized mathematical soundness and no kernel-added axioms.
+- _771 formal specification definitions._
+- _2,157,408 native execution comparison states._
+- _79,976 Rocq comparison states._
+- _24/24 registered native verification obligations passed._
+- _26/26 formal tests passed._
+
+A small proof calculus. Extensive mechanized verification. Native C++ execution without a mandatory runtime proof checker.
+
+C++L does not merely verify programs. It formally investigates the correctness of its own verification infrastructure.
+
+Its mathematical proof calculus is mechanized in Rocq, with soundness, consistency, termination and refinement established for the captured checker model.
+
+Unlike approaches that introduce a separate systems programming ecosystem, C++L builds on existing C++ standards, native toolchains and established libraries.
+
+### Our objective is not to replace decades of systems software. It is to make that software mathematically verifiable no matter the language you use.
 
 ## Status
 
