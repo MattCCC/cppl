@@ -37,13 +37,13 @@ Definition checker_loop E F c d h :=
   | _ => undefined
   end.
 
-Theorem subtract_loop_schedules : forall E address f a c b d g h t u M n V m R D,
+Theorem managed_loop : forall E address f a c b d g h t u M n V m R D,
   term_pair E f a c b d g h t u (State M n) (State V m) ->
   below m V -> rows t = enc_terms R -> increasing R -> rows_fit R ->
   rows u = enc_terms D -> rows_fit D ->
   exists steps s w how,
     intervals m n steps /\ bounded_log m n (next w) (next s) steps /\
-    (exists k, n <= k /\ sourced E address a c b d h u 0 (State M k) (State V m) steps) /\
+    (exists k, n <= k /\ managed E address a c b d h u 0 (State M k) (State V m) steps) /\
     ends (source_loop E a b steps) (State M n) (exit_at s how) /\
     (forall F, Forall (routed F) steps -> ends (checker_loop E F c d h) (State V m) (exit_at w how)) /\
     walk_result E a c b d h u R D steps s w how.
@@ -57,7 +57,7 @@ Proof.
   destruct (end_clock E (RInt (KU 32)) (RInt (KI 128)) _ index_steady M n1 b)
     as [[[M2 n2] r| | |] [End Post]]; try contradiction.
   destruct Post as [Mem [Later ->]]. cbn [memory next] in Mem, Later. subst M2.
-  destruct (rows_walk D E address f a c b d g h t u M n2 V m 0 R
+  destruct (managed_rows D E address f a c b d g h t u M n2 V m 0 R
     (later_pair _ _ _ _ _ _ _ _ _ _ _ _ _ n2 Pair ltac:(lia)) BV Rows Inc Fit Donor Good)
     as (steps & s & w & how & Times & Bounds & Src & Left & Right & Result).
   assert (Range : intervals m n steps).
@@ -72,6 +72,18 @@ Proof.
     { exists 0. intros k _. unfold load. cbn [memory]. rewrite (fetch_cell _ _ _ _ Lookup). reflexivity. }
     eapply completed_chain; [exact Read|]. cbv beta iota. rewrite Donor, length_terms. exact (Right _ Route).
 Qed.
+
+Theorem subtract_loop_schedules : forall E address f a c b d g h t u M n V m R D,
+  term_pair E f a c b d g h t u (State M n) (State V m) ->
+  below m V -> rows t = enc_terms R -> increasing R -> rows_fit R ->
+  rows u = enc_terms D -> rows_fit D ->
+  exists steps s w how,
+    intervals m n steps /\ bounded_log m n (next w) (next s) steps /\
+    (exists k, n <= k /\ sourced E address a c b d h u 0 (State M k) (State V m) steps) /\
+    ends (source_loop E a b steps) (State M n) (exit_at s how) /\
+    (forall F, Forall (routed F) steps -> ends (checker_loop E F c d h) (State V m) (exit_at w how)) /\
+    walk_result E a c b d h u R D steps s w how.
+Proof. intros E address. exact (managed_loop E (prior_strategy address)). Qed.
 
 Theorem subtract_loop : forall E address f a c b d g h t u M n V m R D,
   term_pair E f a c b d g h t u (State M n) (State V m) ->

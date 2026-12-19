@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSubtractTraversal.
+Print Assumptions NativeKernelSubtractTraversal.managed_rows.
+From CppL Require NativeKernelSubtractLoop.
+Print Assumptions NativeKernelSubtractLoop.managed_loop.
+From CppL Require NativeKernelSubtractOutcome.
+Print Assumptions NativeKernelSubtractOutcome.managed_report.
