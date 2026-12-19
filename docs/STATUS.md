@@ -126,6 +126,10 @@ It cannot select an assumed premise or a Law. Reopened scopes share their
 proof names. The scope tests cover nested references, earlier hidden
 declarations, equal names, ambiguity and erasure (`e2e_written_proof`,
 `negative_named_laws`, SCOPE-001 to SCOPE-003, TRUSTED-009).
+The same tests cover the active C++ standard's keyword set in proof
+names and local evidence bindings, including the change to `concept` in
+C++20. A contextual command followed by `::` belongs to a qualified name
+(WORD-006, WORD-014).
 A proof or Law in a named non-template class can refer to earlier Laws
 there and to its object. Lookup stays within the class. An unnamed class,
 a primary class template and a trusted member Law are refused
@@ -979,6 +983,8 @@ The project should not claim broad language implementation before the proof sema
 | rejection of Law `ensures`    | `IMPLEMENTED` |
 | `proves` clauses              | `IMPLEMENTED` |
 | proof declarations            | `IMPLEMENTED` |
+| scoped proof references       | `IMPLEMENTED` |
+| proof identifier keywords     | `IMPLEMENTED` |
 | `refl` / `exact` / `apply`    | `IMPLEMENTED` |
 | proof instantiation `q(t)`    | `IMPLEMENTED` |
 | `expects` clauses on laws     | `IMPLEMENTED` |
@@ -1000,6 +1006,7 @@ The project should not claim broad language implementation before the proof sema
 | existential quantification    | `IMPLEMENTED` |
 | dependent types               | `IMPLEMENTED` |
 | symbolic refinement indices   | `IMPLEMENTED` |
+| indexed collection membership | `IMPLEMENTED` |
 | refinement types              | `IMPLEMENTED` |
 | algebraic data types          | `NOT PLANNED` |
 | runtime pattern matching      | `NOT PLANNED` |
@@ -3339,9 +3346,21 @@ owed before assuming collection membership, even for an empty collection.
 `negative_integer_domains_adversarial` checks invalid index domains under
 implications and equality, a false bound, narrowing, a mutable global and
 a reference inside a collection. Clang resolves integral casts, braced
-construction and unary promotion of an earlier binder. The bridge checks every intermediate conversion for
-value preservation. Other nonconstant computed indices remain unsupported
-in collection components.
+construction and unary promotion of an earlier binder. The bridge checks
+every intermediate conversion before treating a cast chain as an unchanged
+binder.
+
+Computed bounds such as `@Seq<Below<n + 1u>>` retain the resolved
+integer operations, conversions and source binder positions. Arithmetic,
+comparisons, Boolean operators, bitwise `&`, `|`, `^` and conditional
+expressions use the ordinary VIR lowering and definedness checks.
+The index must be defined before membership is assumed. The regressions
+cover signed overflow, division by zero, guarded division, wrapping,
+shadowing, proof substitution and an empty sequence in `Eq`.
+The snapshot records every operation and operand. The typed replay reader
+checks the tag, arity, width and enclosing slot. Nonconstant calls, shifts
+and narrowing cast chains on a bare binder remain unsupported in collection
+indices.
 
 A sequence binder supplies a nonnegative length and the membership of each element
 in bounds. A set or map binder supplies a finite enumeration that covers every present
