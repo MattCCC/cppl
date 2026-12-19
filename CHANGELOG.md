@@ -12,7 +12,7 @@ It extends 1.1.0's verified subset and its proof system, and amends the language
 specification and the kernel calculus through the RFCs below. The specification
 and grammar remain open to changes until release. The
 kernel is `cppl-kernel-0.17.0`, the formal core `cppl-core-0.17.0` and the verification
-semantics `cppl-verification-21`. The compiler rejects older interfaces and
+semantics `cppl-verification-22`. The compiler rejects older interfaces and
 ignores older proof-cache entries.
 
 [RFC 0039](docs/rfcs/0039-specification-consistency.md) clarifies function invariants,
