@@ -21,6 +21,12 @@ function address(s,    i, n, h) {
 BEGIN {
     name[1] = "coefficient_code"
     name[2] = "constant_code"
+    # After the table copy, up to and including the root test and JE.
+    name[3] = "copy_code"
+    start[3] = 44
+    size[3] = 45
+    expected[1] = expected[2] = 7
+    expected[3] = 8
     start[1] = 117
     start[2] = 212
     size[1] = 30
@@ -43,10 +49,11 @@ $2 == "<" symbol ">:" {
 /^;/ { line = 0; next }
 $1 ~ /^[0-9a-f]+:$/ && found {
     off = address($1) - base
-    for (site = 1; site <= 2; ++site) {
+    for (site = 1; site <= 3; ++site) {
         if (off < start[site] || off >= start[site] + size[site]) continue
         if (off != start[site] + count[site]) refuse("gap, duplicate or relocation")
-        if (copies != site || line != (++rows[site] == 7 ? branch[site] : 49))
+        ++rows[site]
+        if (site <= 2 && (copies != site || line != (rows[site] == 7 ? branch[site] : 49)))
             refuse("unexpected inline location")
         row = ""
         for (i = 2; i <= NF && $i ~ /^[0-9a-f][0-9a-f]$/; ++i) {
@@ -64,8 +71,8 @@ END {
     print "From Stdlib Require Import List ZArith."
     print "Import ListNotations."
     print "Local Open Scope Z_scope."
-    for (site = 1; site <= 2; ++site) {
-        if (count[site] != size[site] || rows[site] != 7) refuse("incomplete block")
+    for (site = 1; site <= 3; ++site) {
+        if (count[site] != size[site] || rows[site] != expected[site]) refuse("incomplete block")
         print "\nDefinition " name[site] " : list Z :="
         print "  [ " data[site] " ]."
     }
