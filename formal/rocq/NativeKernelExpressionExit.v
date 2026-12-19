@@ -45,16 +45,16 @@ Proof.
   exact (kernel_deeper _ _ _ _ _ _ _ Le Done).
 Qed.
 
-Theorem subtraction_execution : forall start V m E lhs rhs R D x y,
-  history (State [] start) (State V m) ->
+Theorem live_subtraction : forall V m E lhs rhs R D x y,
+  live (State V m) ->
   inspect_expression V lhs = Some (R,x) -> inspect_expression V rhs = Some (D,y) ->
   rows_fit R -> increasing R -> fits_wide x -> rows_fit D -> increasing D -> fits_wide y ->
   exists o, ends (builder_subtract E lhs rhs) (State V m) o /\
     (forall depth z, builder_subtract E lhs rhs depth (State V m) = Some z -> z = o) /\
     subtraction_exit E lhs rhs R D x y (State V m) o.
 Proof.
-  intros start V m E lhs rhs R D x y Hist L H FR I X FD J Y.
-  apply inspect_expression_exact in L, H. destruct (caller_clock _ _ Hist) as [Live [B _]].
+  intros V m E lhs rhs R D x y Live L H FR I X FD J Y.
+  apply inspect_expression_exact in L, H. pose proof (stacked_below V m Live) as B.
   destruct (subtract_spec E lhs rhs R x D y V m B L H FR I X FD J Y)
     as [o [[k Finish] Post]].
   exists o. split; [exists k; exact Finish|]. split.
@@ -69,6 +69,18 @@ Proof.
     + destruct Post as [Keep [Clock Bad]]. split.
       * exact (keep_arguments _ _ _ _ _ _ _ _ Live L H Keep Clock).
       * split; [exact Bad|]. exact (kernel_refused _ _ _ _ _ _ _ (Finish k (le_n k)) Bad).
+Qed.
+
+Theorem subtraction_execution : forall start V m E lhs rhs R D x y,
+  history (State [] start) (State V m) ->
+  inspect_expression V lhs = Some (R,x) -> inspect_expression V rhs = Some (D,y) ->
+  rows_fit R -> increasing R -> fits_wide x -> rows_fit D -> increasing D -> fits_wide y ->
+  exists o, ends (builder_subtract E lhs rhs) (State V m) o /\
+    (forall depth z, builder_subtract E lhs rhs depth (State V m) = Some z -> z = o) /\
+    subtraction_exit E lhs rhs R D x y (State V m) o.
+Proof.
+  intros start V m E lhs rhs R D x y H.
+  exact (live_subtraction V m E lhs rhs R D x y (proj1 (caller_clock _ _ H))).
 Qed.
 
 Theorem overflow_forbids_success : forall E lhs rhs R D x y s t v,
