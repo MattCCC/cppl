@@ -1,0 +1,6 @@
+From CppL Require NativeKernelSubscriptCases.
+
+Print Assumptions NativeKernelSubscriptCases.lookup_needs_no_row.
+Print Assumptions NativeKernelSubscriptCases.refused_row_keeps_reference.
+Print Assumptions NativeKernelSubscriptCases.insert_invalidates_shifted_reference.
+Print Assumptions NativeKernelSubscriptCases.borrow_entry.
