@@ -552,11 +552,14 @@ Arithmetic, comparisons, Boolean and bitwise operators, shifts, conversions
 and conditional expressions use the ordinary VIR definedness checks.
 Explicit narrowing preserves the intermediate value. Implicit loss at the
 index boundary is refused. Replay checks operation tags, operands, widths
-and binder positions. **Open** — nonconstant calls in collection indices.
+and binder positions. A nonconstant call can use an earlier standalone
+`pure` definition over scalar index operations. Calls requiring preconditions
+or a contract-only interpretation remain open.
 
 | Collection index operation | Status | Regression |
 | --- | --- | --- |
 | Explicit integral conversions, promotions and shifts | `IMPLEMENTED` | `e2e_integer_domains`, `negative_integer_domains_adversarial` |
+| Standalone pure expressions over scalar index operations | `IMPLEMENTED` | `collection_bound_calls.cpp`, `negative_integer_domains_adversarial` |
 | Quantifier positions in postconditions, function invariants and entry snapshots | `IMPLEMENTED` | `e2e_integer_domains`, `negative_quantified_propositions` |
 | Predecessor and zero-arm positions in induction | `IMPLEMENTED` | `e2e_integer_domains`, `negative_quantified_propositions` |
 

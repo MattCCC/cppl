@@ -1,0 +1,4 @@
+type Below(unsigned n) = unsigned where (self < n);
+pure unsigned take(unsigned a, unsigned b) { return b; }
+law eager(unsigned n, @Seq<Below<take(1u / n, n)>> s)
+    proves (size(s) == size(s));

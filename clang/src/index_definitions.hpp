@@ -1,0 +1,155 @@
+#pragma once
+
+// DEP-006, DEP-009, PURE-005 to PURE-009, ARITH-011. A collection index
+// carries typed scalar operations. Resolve calls against the same lowered
+// definitions that elaboration must independently admit as total and pure.
+// A contract, including one on another declaration, must never be bypassed.
+
+#include "collect.hpp"
+#include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
+#include "cppl/source/refinement_index.hpp"
+#include "cppl/source/storage.hpp"
+#include "places.hpp"
+#include "refinements.hpp"
+#include "signature.hpp"
+
+#include <algorithm>
+#include <clang-c/Index.h>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+namespace cppl::clangbridge::detail {
+
+struct IndexDefinitions {
+    TranslationUnit& unit;
+    std::unordered_map<std::string, std::size_t> definitions;
+
+    IndexDefinitions(const Collector& collector, TranslationUnit& resolved) : unit(resolved) {
+        const auto& selection = *collector.selection;
+        if (selection.pure_offsets.empty())
+            return;
+        std::unordered_set<std::string> contracted;
+        for (const auto cursor : collector.selected) {
+            const auto offset = physical_offset(cursor);
+            if (std::ranges::contains(selection.verified_offsets, offset))
+                contracted.insert(bridge::take(clang_getCursorUSR(cursor)));
+            if (clang_getCursorKind(cursor) == CXCursor_FunctionDecl && clang_isCursorDefinition(cursor) &&
+                std::ranges::contains(selection.pure_offsets, offset))
+                definitions.emplace(bridge::take(clang_getCursorUSR(cursor)), offset);
+        }
+        for (const auto& usr : contracted)
+            definitions.erase(usr);
+    }
+
+    const Function* resolve(const Call& call) const {
+        if (call.callee_usr.empty() || !call.effects.empty() || call.library || call.validation ||
+            call.formal_membership || !call.dispatch.empty())
+            return nullptr;
+        const auto found = definitions.find(call.callee_usr);
+        if (found == definitions.end())
+            return nullptr;
+        const auto* function = unit.find_at_offset(found->second);
+        if (!function || function->usr != call.callee_usr || !function->primary_usr.empty() || !function->has_body ||
+            function->body_rejection || function->hidden_state || function->written_effect || function->dispatch ||
+            function->parameters.size() != call.arguments.size())
+            return nullptr;
+        // A pure marker selects a candidate only. The definition builder
+        // checks purity, acyclicity and unconditional definedness separately.
+        unit.required_index_definitions.try_emplace(function->usr, function->location);
+        return function;
+    }
+};
+
+// A definition's parameter positions are local to its declaration. Bind
+// actuals in the caller first, then substitute their fully scoped trees.
+// The membership lowerer already checks at most 4096 nodes per type. Charge
+// copies here too so nested duplicating functions cannot grow unboundedly
+// before reaching that check.
+struct IndexExpansion {
+    using Term = source::BoundIndex;
+    using Op = source::IndexOperation;
+    using Arguments = std::vector<Term>;
+
+    std::size_t remaining = 4096;
+    bool unfolded = false;
+
+    bool charge(const Term& term, unsigned depth) {
+        if (depth >= kMaxExpressionDepth || remaining == 0)
+            return false;
+        --remaining;
+        return std::ranges::all_of(term.operands, [&](const Term& child) { return charge(child, depth + 1); });
+    }
+
+    static bool matches(const Type& type, const Term& term) {
+        if (!type.refinements.empty() || !type.representation.rejection.empty() || type.bit_width != 0)
+            return false;
+        if (type.kind == TypeKind::Bool)
+            return term.boolean;
+        return type.kind == TypeKind::Int && !term.boolean && type.width == term.width &&
+               type.is_signed == term.is_signed;
+    }
+
+    std::optional<Term> substitute(const Arguments& arguments, std::uint32_t position, const Type& type,
+                                   unsigned depth) {
+        if (position >= arguments.size() || !matches(type, arguments[position]) || !charge(arguments[position], depth))
+            return std::nullopt;
+        return arguments[position];
+    }
+
+    std::optional<Term> apply(const Call& call, const Signature& scope, const Term& target,
+                              std::optional<std::uint32_t> self, const Arguments* outer, unsigned depth,
+                              const auto& read) {
+        const auto* function = scope.index_definitions ? scope.index_definitions->resolve(call) : nullptr;
+        if (!function || !function->returned_value || !matches(function->result, target) || remaining == 0)
+            return std::nullopt;
+        --remaining;
+        Arguments actuals;
+        for (std::size_t i = 0; i < call.arguments.size(); ++i) {
+            const auto& parameter = function->parameters[i];
+            if (parameter.passing != source::ParameterPassing::Value)
+                return std::nullopt;
+            auto actual = read(call.arguments[i], scope, target.slot, self, *this, outer, depth + 1);
+            if (!actual || !matches(parameter.type, *actual))
+                return std::nullopt;
+            actuals.push_back(std::move(*actual));
+        }
+        auto body = read(*function->returned_value, scope, target.slot, self, *this, &actuals, depth + 1);
+        if (!body || !matches(function->result, *body))
+            return std::nullopt;
+        // A by-value call evaluates even an unused argument. For a computed
+        // actual, retain its definedness before the body, even if the body
+        // mentions it only on a short-circuited path. Machine integers and
+        // bool are reflexive wherever defined. No fresh premise is assumed.
+        for (auto& actual : actuals) {
+            if (actual.operation == Op::Parameter || actual.operation == Op::Literal)
+                continue;
+            if (remaining < 3 || depth + 2 >= kMaxExpressionDepth)
+                return std::nullopt;
+            remaining -= 3;
+            if (!charge(actual, depth + 2))
+                return std::nullopt;
+            ++depth;
+            Term test{target.slot, 0, 1, false, true, Op::Equal};
+            test.operands.push_back(actual);
+            test.operands.push_back(std::move(actual));
+            Term result = target;
+            result.operation = Op::Select;
+            result.operands.push_back(std::move(test));
+            result.operands.push_back(std::move(*body));
+            result.operands.push_back(target);
+            result.operands.back().operation = Op::Literal;
+            body = std::move(result);
+        }
+        unfolded = true;
+        return body;
+    }
+};
+
+} // namespace cppl::clangbridge::detail

@@ -1627,6 +1627,19 @@ producer removes the synthetic key binders and checks that shifting back
 restores the original domain before charging it outside element membership
 (`collection-index-domain`, `collection-index-lookup`).
 
+**Calls in collection indices (DEP-009, PURE-005, ARITH-011).** A call
+can expand into the existing typed operations of a bound. Clang identifies
+the selected definition by its USR and physical declaration. The bridge
+binds the actual arguments before entering the definition's parameter
+scope. Even an ignored or conditionally used computed argument must be
+defined at the call. A reflexive comparison of that argument guards the
+result so that ordinary definedness checking sees it before either arm.
+Every expanded definition must independently enter the kernel's unguarded
+definition table before the compiler checks any claim. A pure marker
+alone supplies no such authority. The tests remove this requirement and
+the argument check independently (`index-definition-admitted`,
+`index-definition-required`, `index-definition-forwarded`, `index-call-eager`).
+
 **Collection index scope (DEP-009, CONTRACT-009, CONTRACT-019).**
 Explicit narrowing keeps the converted value even after a later widening.
 A position inside a type denotes the same parameter as an expression

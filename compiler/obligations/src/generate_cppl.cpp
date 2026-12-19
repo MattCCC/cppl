@@ -16,8 +16,10 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
     refusals.reserve(elaborated.rejected_functions.size());
     for (const auto& entry : elaborated.rejected_functions)
         refusals.push_back({entry.symbol, entry.name, entry.reason, entry.shape});
-    return generate_from_vir(module, {elaborated.law_symbols, elaborated.laws_with_refused_proofs, refusals}, engine,
-                             imports, automation, traces);
+    return generate_from_vir(
+        module,
+        {elaborated.law_symbols, elaborated.laws_with_refused_proofs, refusals, &elaborated.required_index_definitions},
+        engine, imports, automation, traces);
 }
 
 } // namespace cppl::obligations

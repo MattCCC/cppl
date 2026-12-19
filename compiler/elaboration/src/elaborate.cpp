@@ -86,6 +86,7 @@ const FunctionRejection* Result::rejection(const vir::SymbolId& symbol) const {
 
 Result elaborate(const Request& request, diagnostics::Engine& engine) {
     Result result;
+    result.required_index_definitions = request.unit.required_index_definitions;
     if (!detail::elaborator::valid_proof_names(request, engine)) {
         return result;
     }

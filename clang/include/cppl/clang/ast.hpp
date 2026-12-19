@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -920,6 +921,9 @@ struct TranslationUnit {
     // For the declarations `Selection::deduced_offsets` names, whether or not
     // Clang accepted the rest of the unit.
     std::vector<DeducedResult> deduced_results = {};
+    // USRs expanded into typed collection bounds. Every such definition
+    // must independently enter the unguarded definition table (ARITH-011).
+    std::map<std::string, source::SourceLocation> required_index_definitions = {};
 
     [[nodiscard]] const Function* find_by_usr(std::string_view usr) const;
     [[nodiscard]] const Function* find_by_name(std::string_view name) const;

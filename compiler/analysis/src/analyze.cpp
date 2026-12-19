@@ -28,6 +28,7 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
     request.validation_lookups.clear();
     request.selection.offsets.clear();
     request.selection.verified_offsets.clear();
+    request.selection.pure_offsets.clear();
     request.selection.deduced_offsets.clear();
     request.selection.proposition_probes.clear();
     request.selection.refinements.clear();
@@ -64,6 +65,10 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
     }
     for (const auto& declaration : projection.declaration_offsets)
         request.selection.offsets.push_back(declaration.analysis);
+    for (const auto& marker : syntax.pure_markers) {
+        if (const auto offset = projection.declaration_offset(marker.function_offset))
+            request.selection.pure_offsets.push_back(*offset);
+    }
     for (const auto& function : syntax.verified_functions) {
         if (const auto offset = projection.declaration_offset(function.function_offset)) {
             request.selection.verified_offsets.push_back(*offset);

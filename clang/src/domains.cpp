@@ -26,6 +26,7 @@
 #include "cppl/source/math_domain.hpp"
 #include "cppl/source/refinement_index.hpp"
 #include "expressions.hpp"
+#include "index_definitions.hpp"
 #include "places.hpp"
 #include "refinement_indices.hpp"
 #include "refinements.hpp"
@@ -476,7 +477,8 @@ std::optional<CXCursor> bound_parameter(CXCursor cursor, refinement_indices::Int
 // across translation units. C++ promotions and usual arithmetic conversions
 // are already explicit in build_expression's result.
 std::optional<source::BoundIndex> index_term(const Expr& expr, const Signature& scope, std::uint32_t slot,
-                                             std::optional<std::uint32_t> self, unsigned depth = 0) {
+                                             std::optional<std::uint32_t> self, IndexExpansion& expansion,
+                                             const IndexExpansion::Arguments* arguments = nullptr, unsigned depth = 0) {
     using Op = source::IndexOperation;
     const auto& type = expr.type;
     const bool boolean = type.kind == TypeKind::Bool;
@@ -487,6 +489,8 @@ std::optional<source::BoundIndex> index_term(const Expr& expr, const Signature& 
     source::BoundIndex result{slot, 0, static_cast<std::uint16_t>(boolean ? 1 : type.width), !boolean && type.is_signed,
                               boolean};
     if (const auto* ref = std::get_if<ParameterRef>(&expr.node)) {
+        if (arguments)
+            return expansion.substitute(*arguments, ref->index, type, depth);
         if (ref->index < scope.leaves() || (self && ref->index >= *self) ||
             ref->index - scope.leaves() >= scope.parameters.size())
             return std::nullopt;
@@ -504,6 +508,8 @@ std::optional<source::BoundIndex> index_term(const Expr& expr, const Signature& 
         result.literal = literal->value;
         return result;
     }
+    if (const auto* call = std::get_if<Call>(&expr.node))
+        return expansion.apply(*call, scope, result, self, arguments, depth, index_term);
     std::span<const Expr> operands;
     if (const auto* binary = std::get_if<Binary>(&expr.node)) {
         operands = binary->operands;
@@ -583,7 +589,7 @@ std::optional<source::BoundIndex> index_term(const Expr& expr, const Signature& 
         return std::nullopt;
     }
     for (const auto& operand : operands) {
-        auto child = index_term(operand, scope, slot, self, depth + 1);
+        auto child = index_term(operand, scope, slot, self, expansion, arguments, depth + 1);
         if (!child)
             return std::nullopt;
         result.operands.push_back(std::move(*child));
@@ -660,8 +666,9 @@ std::optional<Refinement> bound_component(CXCursor application, CXType component
             const auto actual = refinement_indices::type(written_argument);
             if (!actual || !refinement_indices::embeds(*actual, *expected))
                 return std::nullopt;
-            auto tree =
-                index_term(build_expression(written_argument, scope, {}, 0), scope, i, scope.position_of(owner));
+            IndexExpansion expansion;
+            auto tree = index_term(build_expression(written_argument, scope, {}, 0), scope, i, scope.position_of(owner),
+                                   expansion);
             if (!tree || tree->width != actual->width || tree->is_signed != actual->signedness ||
                 tree->boolean != actual->boolean)
                 return std::nullopt;
@@ -683,8 +690,9 @@ std::optional<Refinement> bound_component(CXCursor application, CXType component
                     implicit_loss = true;
                 base = &operand;
             }
-            if ((base->operation == source::IndexOperation::Parameter && (!written_cast || implicit_loss)) ||
-                base->operation == source::IndexOperation::Literal)
+            if ((base->operation == source::IndexOperation::Parameter &&
+                 ((!written_cast && !expansion.unfolded) || implicit_loss)) ||
+                (base->operation == source::IndexOperation::Literal && !expansion.unfolded))
                 return std::nullopt;
             result.bindings.push_back(std::move(*tree));
         }
@@ -779,9 +787,11 @@ std::optional<Type> collection_model(CXType written, unsigned depth, const std::
             take(clang_getTypeSpelling(argument)).starts_with("decltype(::$math::$indexed(")) {
             const auto bound = scope ? bound_component(applications.front(), argument, owner, *scope) : std::nullopt;
             if (!bound)
-                return refused("a collection index must resolve to a representable constant, a defined integer "
-                               "expression over earlier binders, or an earlier integral binder with a "
-                               "value-preserving conversion (SPEC.md DEP-006, CXXTYPE-015)");
+                return refused(
+                    "a collection index must resolve to a representable constant, a defined integer "
+                    "expression over earlier binders, or an earlier integral binder with a "
+                    "value-preserving conversion (SPEC.md DEP-006, CXXTYPE-015). A nonconstant call "
+                    "requires an earlier total pure expression over scalar values (SPEC.md DEP-009, PURE-008)");
             applications = applications.subspan(1);
             Type resolved = convert_type(clang_getCanonicalType(argument), depth + 1, ReferenceModel::Opaque, known);
             if ((resolved.kind != TypeKind::Int && resolved.kind != TypeKind::Bool &&

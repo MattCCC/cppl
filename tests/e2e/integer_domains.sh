@@ -225,6 +225,18 @@ for standard in c++17 c++20 c++23; do
     fi
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/indexed.ii" -o "$run/indexed.erased"
     "$run/indexed.erased"
+    # SPEC: DEP-006, DEP-007, DEP-009, PURE-005, PURE-007, CXXTYPE-015.
+    "$CPPL" "-std=$standard" "$FIXTURES/collection_bound_calls.cpp" -o "$run/limits" \
+        --cppl-trust-report "--cppl-emit-projection=$run/limits.ii" > "$run/limits.report"
+    grep -Eq '^Laws proven: +8$' "$run/limits.report"
+    grep -Eq '^  assumption-free: +8$' "$run/limits.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/limits.report"
+    "$run/limits"
+    if grep -Eq '@Seq|[$]indexed|__cppl_' "$run/limits.ii"; then
+        exit 1
+    fi
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/limits.ii" -o "$run/limits.erased"
+    "$run/limits.erased"
     # SPEC: PROOF-008, PROOF-011, PROOF-016, PROOFSRC-005
     # Written proofs over the same parameters.
     "$CPPL" "-std=$standard" "$FIXTURES/collection_proofs.cpp" -o "$run/written" \

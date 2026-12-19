@@ -7,6 +7,7 @@
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/proof_states.hpp"
+#include "cppl/source/location.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
 
@@ -48,6 +49,8 @@ struct GenerationInputs {
     const std::map<std::string, vir::LawId>& law_symbols;
     std::span<const vir::LawId> laws_with_refused_proofs = {};
     std::span<const DefinitionRefusal> rejected_functions = {};
+    // Source-level applications expanded to primitive index operations.
+    const std::map<std::string, source::SourceLocation>* required_index_definitions = nullptr;
 };
 
 // Turns VIR and the Laws stated over it into explicit proof obligations, and

@@ -1655,6 +1655,12 @@ collection-index-lookup	compiler/obligations/src/contracts_membership.cpp	if (ke
 collection-index-conversion	clang/src/domains.cpp	!refinement_indices::embeds(*actual, target)	false	^negative_integer_domains_adversarial$
 collection-index-shift-mode	clang/src/bridge.cpp	scope.cxx20_or_later = year >= 2020;	scope.cxx20_or_later = year >= 2017;	^negative_integer_domains_adversarial$
 collection-index-shift-direction	clang/src/domains.cpp	Op::ShiftLeftCxx20 : Op::ShiftLeft;	Op::ShiftRightCxx20 : Op::ShiftRight;	^e2e_integer_domains$|^negative_integer_domains_adversarial$
+index-definition-admitted	compiler/obligations/src/generate.cpp	if (!definitions.contains(usr)) {	if (usr.empty()) {	^negative_integer_domains_adversarial$
+index-definition-required	clang/src/index_definitions.hpp	unit.required_index_definitions.try_emplace(function->usr, function->location);	(void)function;	^negative_integer_domains_adversarial$
+index-definition-forwarded	compiler/obligations/src/generate_cppl.cpp	&elaborated.required_index_definitions	nullptr	^negative_integer_domains_adversarial$
+index-call-eager	clang/src/index_definitions.hpp	actual.operation == Op::Parameter || actual.operation == Op::Literal	actual.width != 0	^negative_integer_domains_adversarial$
+index-call-parameter	clang/src/index_definitions.hpp	return arguments[position];	return arguments.front();	^e2e_integer_domains$
+index-call-requires-body	clang/src/index_definitions.hpp	const auto found = definitions.find(call.callee_usr);	const auto found = definitions.end();	^e2e_integer_domains$
 collection-index-right-mode	compiler/obligations/src/contracts_membership.cpp	term.operation == Op::ShiftLeftCxx20 || term.operation == Op::ShiftRightCxx20	term.operation == Op::ShiftLeftCxx20	^negative_integer_domains_adversarial$
 dependent-family-farthest	compiler/frontend/src/namespaces.cpp	for (std::size_t around = path.size() + 1; around > 0; --around) {	for (std::size_t around = 1; around > 0; --around) {	^e2e_dependent_signature_scopes$|^negative_dependent_signatures$
 dependent-family-transparent	compiler/frontend/src/namespaces.cpp	} else if (!step.transparent) {	} else if (true) {	^e2e_dependent_signature_scopes$

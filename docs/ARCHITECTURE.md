@@ -1670,6 +1670,15 @@ records the argument slot, the enclosing parameter position and its
 integral type. Membership lowering resolves that parameter in the current
 scope and shifts it under any additional lookup quantifiers.
 
+The bridge can expand a call in an index using a previously lowered
+standalone pure expression. It substitutes typed argument trees for the
+definition's parameters and retains the definedness of computed arguments
+even when the body ignores them. The source adapter forwards the Clang
+USRs of all expanded definitions to obligation generation. After building
+the definition table and before checking any claim, the generator requires
+each of those symbols to have an admitted unconditional definition
+(DEP-009, PURE-005, ARITH-011).
+
 ---
 
 # 32. `old` and snapshots
