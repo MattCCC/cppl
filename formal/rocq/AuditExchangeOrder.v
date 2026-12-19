@@ -1,0 +1,8 @@
+From CppL Require NativeKernelExchangeOrder.
+
+Print Assumptions NativeKernelExchangeOrder.comparison_site.
+Print Assumptions NativeKernelExchangeOrder.captured_float_normal.
+Print Assumptions NativeKernelExchangeOrder.original_float_normal.
+Print Assumptions NativeKernelExchangeOrder.selected_add_order.
+Print Assumptions NativeKernelExchangeOrder.selected_mul_order.
+Print Assumptions NativeKernelExchangeOrder.exchange_without_operands.
