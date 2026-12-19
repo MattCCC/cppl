@@ -86,7 +86,8 @@ Output export_goals(const std::string& module, std::string_view bytes) {
             Array{entry.location.file, std::to_string(entry.location.line), std::to_string(entry.location.column)};
         static_cast<void>(detail::position(at));
         auto question = artifact::portable_question(checked.context, entry.goal);
-        require(question && question->size() <= remaining, "unavailable or excessive portable definitions");
+        if (!question || question->size() > remaining)
+            return refusal({"unavailable or excessive portable definitions"});
         remaining -= question->size();
         portable_text(*question);
         goals.emplace_back(Object{{"name", name}, {"at", at}, {"question", std::move(*question)}, {"by", nullptr}});
@@ -142,7 +143,8 @@ Output prove_goals(const Value& request, std::span<const std::string> proofs) {
         auto encoded =
             artifact::write_portable(formation.context, pending.goal,
                                      artifact::PortableEvidence{identity, "law", name, {}, {}, std::move(*proof)});
-        require(encoded && encoded->size() <= remaining, "portable evidence exceeds output budget");
+        if (!encoded || encoded->size() > remaining)
+            return refusal({"unavailable or excessive portable evidence", at});
         portable_text(*encoded);
         remaining -= encoded->size();
         auto replay = artifact::read_evidence(*encoded);

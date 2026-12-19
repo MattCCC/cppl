@@ -8,9 +8,9 @@
 #include "native_files.hpp"
 #include "wire.hpp"
 
-#include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <ios>
 #include <set>
 #include <span>
 #include <string>

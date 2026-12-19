@@ -10,7 +10,6 @@
 #include "wire.hpp"
 
 #include <algorithm>
-#include <cstddef>
 #include <map>
 #include <set>
 #include <span>

@@ -51,6 +51,7 @@ sed 's/ 1 / 9 /' "$work/module.vir" | refuse 'digest mismatch' inspect-archive
 "$tool" capabilities > "$work/info"
 cmake "-DVIR=$tool" "-DOUT=$work" -P "$examples/kernel-goals.cmake"
 "$(dirname "$1")/cppl-recheck" "$work/pair.proof"
+"$(dirname "$1")/cppl-recheck" "$work/indexed.proof"
 "$(dirname "$1")/cppl-recheck" "$work/consumer.proof"
 refuse 'kernel rejected portable proof' prove-goals --proof "$work/forged.proof" < "$work/forged-goal.json"
 refuse 'unused portable evidence' prove-goals --proof "$work/pair.proof" < "$work/goals.json"
@@ -211,10 +212,11 @@ grep -Fq '"counterexample":[{' "$work/error"
 
 if [[ ${4:-} == --standalone ]]; then
     grep -Fq '"sourceAdapters":[]' "$work/info"
+    refuse 'unknown command' bind-c a.c spec.json model.json proof a.o < "$examples/minimum.c"
     refuse 'unknown command' lower-cppl original.cpp test < "$examples/algebra.cpp"
     exit 0
 fi
-grep -Fq '"sourceAdapters":["lower-c","lower-cpp","lower-cppl","archive-cppl"]' "$work/info"
+grep -Fq '"sourceAdapters":["lower-c","lower-cpp","lower-cppl","archive-cppl","bind-c","bind-cpp","bind-cppl"]' "$work/info"
 # The C++L source adapter still rejects this combination of loop and written proof.
 sed -n '1,15p' "$2/verified_loops.cpp" > "$work/loop.cpp"
 sed -n '6,21p' "$2/written_proof.cpp" >> "$work/loop.cpp"
