@@ -124,3 +124,35 @@ Example predicate_callers :
    occurrence_counts [check_function "check_under" 0; natural_id;
      goal_function "induction_step" 0] predicate_sites) = (4, [2;1;1]).
 Proof. vm_compute. reflexivity. Qed.
+
+(* The five indexed calls in the recursive typing implementation
+   are reached from several clients. Count those clients separately
+   so a selection in check_under cannot stand for a Builder call. *)
+Definition type_query_sites :=
+  flat_map (fun fn =>
+    map (fun p => (fst fn, p))
+      (filter (calling (context_function "type_of" 0)) (body_sites (snd fn))))
+    kernel_functions.
+
+Example type_query_callers :
+  (length type_query_sites, occurrence_counts
+    [check_function "check_under" 0; check_function "validate_proposition" 0;
+     builder_id "Builder::define_conversion"; linear_function "admit_arithmetic_equality" 0]
+    type_query_sites) = (7, [3;1;1;2]).
+Proof. vm_compute. reflexivity. Qed.
+
+Definition with_typing := context_function "type_of_impl" 0 :: branch_bodies.
+
+Lemma partition_with_typing :
+  let reached := fun p : positive * site => existsb (Pos.eqb (fst p)) with_typing in
+  Permutation standalone_sites
+    (filter reached standalone_sites ++ filter (fun p => negb (reached p)) standalone_sites).
+Proof. apply classify_occurrences. Qed.
+
+Example sites_with_typing :
+  let reached := fun p : positive * site => existsb (Pos.eqb (fst p)) with_typing in
+  let rest := filter (fun p => negb (reached p)) standalone_sites in
+  (length (filter reached standalone_sites), occurrence_counts with_typing standalone_sites,
+   length rest, length (filter from_local_body rest), length (filter from_indexed_body rest)) =
+    (14, [5;4;2;3], 25, 20, 5).
+Proof. vm_compute. reflexivity. Qed.
