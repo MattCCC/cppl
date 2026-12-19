@@ -1,0 +1,6 @@
+From CppL Require NativeKernelImageNodes.
+Print Assumptions NativeKernelImageNodes.accommodates_exact.
+Print Assumptions NativeKernelImageNodes.short_node_rejected.
+Print Assumptions NativeKernelImageNodes.unaligned_node_rejected.
+Print Assumptions NativeKernelImageNodes.recover_blocks.
+Print Assumptions NativeKernelImageNodes.donor_resident.
