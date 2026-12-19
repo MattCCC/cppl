@@ -330,6 +330,15 @@ other_semantics_case() {
         client.cpp --cppl-import-interface=other_semantics.cppli --cppl-import-interface=middle.cppli
 }
 case_run other_semantics_case
+# SPEC: TUBOUND-005, TUBOUND-013. Keep the current source digest and
+# change only the declared version. Earlier builds could accept a false
+# postcondition involving a dependent bound or an unsigned conversion.
+previous_semantics_case() {
+    reseal library.cppli previous_semantics.cppli 's/^semantics .*/semantics cppl-verification-21/'
+    refuse previous_semantics "it was verified under other verification semantics: it records 'cppl-verification-21'" \
+        client.cpp --cppl-import-interface=previous_semantics.cppli --cppl-import-interface=middle.cppli
+}
+case_run previous_semantics_case
 other_verifier_case() {
     reseal library.cppli other_verifier.cppli 's/^verifier .*/verifier 0000000000000000000000000000000000000000000000000000000000000000/'
     refuse other_verifier "cannot use verification interface 'other_verifier.cppli': it was produced by a verifier built from other semantic sources" \

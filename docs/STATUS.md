@@ -966,7 +966,7 @@ versioning requirements of `KERNEL.md` 18.
 
 The current calculus versions are `cppl-kernel-0.17.0` and
 `cppl-core-0.17.0`. The compiler reads interface format 4 and checks
-`cppl-verification-21` (TUBOUND-005, TUBOUND-013).
+`cppl-verification-22` (TUBOUND-005, TUBOUND-013).
 The [release checks](CI.md) require the specification and grammar
 digests here when a version is frozen.
 
