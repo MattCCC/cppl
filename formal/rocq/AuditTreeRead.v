@@ -1,0 +1,7 @@
+From CppL Require NativeKernelTreeRead.
+Print Assumptions NativeKernelTreeRead.follow_sound.
+Print Assumptions NativeKernelTreeRead.follow_complete.
+Print Assumptions NativeKernelTreeRead.depth_within_size.
+Print Assumptions NativeKernelTreeRead.read_tree_exact.
+Print Assumptions NativeKernelTreeRead.tree_unique.
+Print Assumptions NativeKernelTreeRead.wrong_count.
