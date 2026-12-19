@@ -156,7 +156,7 @@ Output verify_unit(const Value& input) {
     require(field(input, "format").as_string() == "cppl-vir-unit-1", "unknown unit version");
     const auto& archive = field(input, "bundle");
     const auto& digest = field(archive, "digest").as_string();
-    const auto proof = replay_bundle(archive, digest, false);
+    auto proof = replay_bundle(archive, digest, false);
     if (!proof.success)
         return proof;
     const auto logical = json::parse(proof.text);

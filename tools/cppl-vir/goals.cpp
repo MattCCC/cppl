@@ -128,14 +128,15 @@ Output export_goals(const std::string& module, std::string_view bytes) {
     const auto checked = artifact::recheck(*input);
     require(checked.passed(), "Law evidence failed kernel replay");
     Array goals;
+    const auto prefix = module + "/";
     std::set<std::string> names;
     std::size_t remaining = package_limit;
     for (const auto& entry : input->obligations) {
         const bool portable = entry.origin == "law";
         require((entry.origin == "law proposition" || portable) && entry.proof && entry.premises.empty(),
                 "only closed Law propositions can be projected");
-        const auto name = detail::identifier(
-            entry.subject.starts_with(module + "/") ? entry.subject.substr(module.size() + 1) : entry.subject);
+        const auto name =
+            detail::identifier(entry.subject.starts_with(prefix) ? entry.subject.substr(prefix.size()) : entry.subject);
         require(names.insert(name).second, "duplicate Law name");
         Value at =
             Array{entry.location.file, std::to_string(entry.location.line), std::to_string(entry.location.column)};
@@ -143,7 +144,7 @@ Output export_goals(const std::string& module, std::string_view bytes) {
         if (!question || question->size() > remaining)
             return refusal({"unavailable or excessive portable definitions"});
         if (portable) {
-            require(input->obligations.size() == 1 && entry.subject == module + "/" + name &&
+            require(input->obligations.size() == 1 && entry.subject == prefix + name &&
                         entry.id == source::hash_bytes(*question).to_hex() && entry.strategy.empty() &&
                         entry.location.file.empty() && entry.location.line == 0 && entry.location.column == 0 &&
                         artifact::read_portable(bytes, checked.context, entry.goal).has_value(),
