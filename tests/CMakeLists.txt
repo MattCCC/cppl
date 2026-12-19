@@ -200,6 +200,8 @@ target_link_libraries(kernel_substitution_property_test PRIVATE cppl_kernel)
 
 cppl_add_unit_test(kernel_definitions_test kernel/definitions_test.cpp)
 target_link_libraries(kernel_definitions_test PRIVATE cppl_kernel_derived)
+cppl_add_unit_test(kernel_definition_allocation_test kernel/definition_allocation_test.cpp)
+target_link_libraries(kernel_definition_allocation_test PRIVATE cppl_kernel_derived)
 
 cppl_add_unit_test(kernel_evidence_regression_test kernel/evidence_regression_test.cpp)
 target_link_libraries(kernel_evidence_regression_test PRIVATE cppl_kernel)
