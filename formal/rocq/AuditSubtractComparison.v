@@ -1,0 +1,3 @@
+From CppL Require NativeKernelSubtractComparison.
+Print Assumptions NativeKernelSubtractComparison.fitting_walk.
+Print Assumptions NativeKernelSubtractComparison.managed_comparison.
