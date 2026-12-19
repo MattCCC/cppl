@@ -72,7 +72,17 @@ A proposition may also state explicit universal quantification,
 places. The binders are ordinary C++ parameters Clang resolves, and they name the
 innermost variables: a binder that shadows a parameter denotes the binder. A
 statement written under such a binder means what it would anywhere else, so
-`assume` and `rewrite` reach a goal however deeply it quantifies. An unnamed binder cannot be spelled as an argument.
+`assume` and `rewrite` reach a goal however deeply it quantifies. An unnamed
+binder cannot be spelled as an argument.
+
+An equality available in the current scope can rewrite a whole `forall`,
+including the index in a refinement guard. For example, given `n = m`,
+`rewrite` can turn a goal over `Slot<n>` into one over `Slot<m>`. A following
+`exact` can supply that universal proposition directly. The compiler checks
+a named proof's arguments and premises before using its equality. If the
+evidence needs a local binder, the compiler resolves it under that binder.
+See the [checked derivations and regression cases](foundations.md).
+
 `apply` can infer arguments by matching the conclusion against the goal.
 An argument occurring only in a premise still needs an explicit value. `forall` and `exists` are formal only in that complete form,
 and an `->` outside all brackets is implication, so a program that spells its own

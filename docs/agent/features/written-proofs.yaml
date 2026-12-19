@@ -48,21 +48,30 @@ implementation:
     - compiler/obligations/src/generate_propositions.cpp
   kernel:
     - kernel/src/check.cpp
+  formal:
+    - formal/rocq/ProofJudgments.v
+    - formal/rocq/Hoare.v
+    - formal/rocq/FoundationExamples.v
+    - formal/rocq/AuditFoundations.v
   erasure:
     - compiler/erasure/src/erase.cpp
 
 tests:
   positive:
+    - tests/fixtures/foundation_judgments.cpp
     - tests/fixtures/guarded_instantiation.cpp
     - tests/fixtures/statement_binders.cpp
     - tests/fixtures/proposition_projections.cpp
     - tests/fixtures/quantified_propositions.cpp
   negative:
+    - tests/fixtures/negative/foundation_transport.cpp
+    - tests/fixtures/negative/foundation_contracts.cpp
     - tests/negative/quantified_propositions.sh
     - tests/negative/written_proofs.sh
     - tests/negative/named_laws.sh
     - tests/negative/proof_let.sh
   end_to_end:
+    - tests/e2e/foundation_judgments.sh
     - tests/e2e/applied_proofs.sh
     - tests/e2e/converted_propositions.sh
     - tests/e2e/disjunction.sh
@@ -75,6 +84,7 @@ tests:
 completion_requires:
   - Each specialization preserves all prior premises and checks argument type and definedness.
   - Statement binders are distinct from the anonymous binders in the goal.
+  - An established equality can rewrite a quantified conclusion including its guards without opening its binders.
   - Application may use either conjunct and retains all premises leading to it. A disjunction requires both cases.
   - Every statement contributes checked evidence including unused local bindings.
   - Every omitted or refused premise leaves its claim unproven.
