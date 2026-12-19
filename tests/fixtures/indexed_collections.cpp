@@ -147,6 +147,19 @@ proof expression_reuse(unsigned a, unsigned b, @Seq<Below<a + b + 1u>> s)
     exact expression_identity(a + b, s);
 }
 
+// SPEC: PROP-001, CXXTYPE-009, CXXTYPE-010. A relation between a
+// runtime object and a mathematical sequence is a proof premise. The
+// record's length alone supplies no facts about an unrelated sequence.
+struct Header {
+    unsigned length;
+};
+law modeled_header(Header header, @Seq<unsigned> values)
+    expects (@N(header.length) == size(values) && size(values) > 0)
+    proves (header.length > 0u);
+law modeled_read(Header header, @Seq<unsigned> values, @N i)
+    expects (@N(header.length) == size(values) && i < @N(header.length))
+    proves (at(values, i) == at(values, i));
+
 int main() {
     return 0;
 }

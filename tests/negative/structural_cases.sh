@@ -25,6 +25,16 @@ reject() {
     fi
 }
 
+# SPEC: WORD-003, CXXTYPE-002. The ordinary C++ meanings of the same
+# names are exercised by words_as_cpp/declarator_suffixes.cpp.
+reject algebraic_type "has no 'data' declaration.*WORD-003, CXXTYPE-002" <<'CPP'
+data Maybe = some(int) | none;
+law reflexive(unsigned x) proves (x == x);
+CPP
+reject runtime_match "has no runtime 'match' statement.*WORD-003, CXXTYPE-002" <<'CPP'
+verified int classify(int x) { match x { some(i) => return i; none => return 0; } }
+CPP
+
 # 13. Exhaustiveness is provider-driven: an omitted alternative is named, and no
 # arm is treated as an implicit catch-all for the rest.
 # SPEC: CASE-004, WORD-005. Equal literal values denote one provider state.

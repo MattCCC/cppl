@@ -765,8 +765,9 @@ std::optional<Type> collection_model(CXType written, unsigned depth, const std::
             take(clang_getTypeSpelling(argument)).starts_with("decltype(::$math::$indexed(")) {
             const auto bound = scope ? bound_component(applications.front(), argument, owner, *scope) : std::nullopt;
             if (!bound)
-                return refused("a collection index must resolve to a representable constant or an earlier integral "
-                               "binder with a value-preserving conversion (SPEC.md DEP-006, CXXTYPE-015)");
+                return refused("a collection index must resolve to a representable constant, a defined integer "
+                               "expression over earlier binders, or an earlier integral binder with a "
+                               "value-preserving conversion (SPEC.md DEP-006, CXXTYPE-015)");
             applications = applications.subspan(1);
             Type resolved = convert_type(clang_getCanonicalType(argument), depth + 1, ReferenceModel::Opaque, known);
             if ((resolved.kind != TypeKind::Int && resolved.kind != TypeKind::Bool &&
