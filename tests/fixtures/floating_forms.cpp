@@ -3,7 +3,7 @@
 // compiled with `-ffp-contract=off`: a member an initializer leaves out is +0
 // and one with a default member initializer takes it; a constructor, a braced
 // initializer, a named constant, a `static` constant, a thread-local variable, a
-// lambda's captures, a handler's parameter, an optional's payload, a vector's
+// lambda's captures, a thrown object, an optional's payload, a vector's
 // elements, a range-based for and a ghost hold the value they are given. An
 // update is computed in the type C++ computes it in and converted back: a
 // `float` updated by a `double` in `double`, an `int` by a `double` in `double`
@@ -144,15 +144,17 @@ verified bool captured(double x)
     return above(1.0);
 }
 
+// SPEC: EXCEPTCONCUR-008. Matching a double does not read the parameter.
 verified double handled(double x)
     ensures (!(result <= 0.0))
 {
+    const double replacement = 0.5;
     try {
         if (x <= 0.0) {
-            throw 0.5;
+            throw replacement;
         }
-    } catch (double thrown) {
-        return thrown;
+    } catch (double) {
+        return replacement;
     }
     return x;
 }
@@ -245,6 +247,14 @@ verified bool differing(double a, double b)
 #endif
 
 int main() {
+    // The verified-body restriction leaves ordinary C++ unchanged.
+    try {
+        throw 0.5;
+    } catch (double thrown) {
+        if (thrown != 0.5) {
+            return 1;
+        }
+    }
     std::printf("%.2f %d %.2f %.2f %d %.2f\n", omitted(), constructed(), constants(), kept_constant(), remembered(0.5),
                 assigned_later());
     std::printf("%d %d %d %d\n", nonzero(0.5), nonzero(-0.0), classified(2.0f), classified(0.0f));

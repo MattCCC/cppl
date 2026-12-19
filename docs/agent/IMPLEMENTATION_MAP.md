@@ -1777,6 +1777,16 @@ not evidence                  no verdict rests on a program until a checked
                               certificate does (MSP-055)
 ```
 
+## exceptions
+
+Manifest: `features/exceptions.yaml`
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| Expression lowering | Select the evaluated operand, preserve sequencing and transfer to the statement's continuation (EXCEPT-001, EXCEPTCONCUR-001, CONSTRUCT-103). | `clang/src/throw_expressions.cpp`, `clang/src/exceptions.cpp` |
+| Unwinding | Invalidate possible writes on a failing call, run cleanup, dispatch and rethrow (EXCEPTCONCUR-003, EXCEPTCONCUR-004, EXCEPTCONCUR-007 to EXCEPTCONCUR-009). | `clang/src/unwinding.cpp`, `clang/src/handlers.cpp` |
+| Exception freedom | Check declarations, protected sites and the fixed point over verified bodies independently of postconditions (EXCEPT-002, EXCEPTCONCUR-002, EXCEPTCONCUR-005, EXCEPTCONCUR-006). | `clang/src/noexcept_bodies.cpp`, `clang/src/throwing_sites.cpp`, `compiler/elaboration/src/throwing.cpp` |
+
 ## erasure
 
 For `ERASE-*`, `ERASEMATRIX-*` and `IRRELEVANCE-*`, use the contextual

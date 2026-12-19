@@ -1,0 +1,88 @@
+feature: exceptions
+summary: >
+  Track exceptional continuations separately from normal returns.
+  Evaluate the thrown operand, unwind live objects and route the exception
+  into the first matching handler or out of the verified body.
+normative_sources:
+  spec:
+    - "Exceptions"
+    - "Annex K.1–K.4"
+    - "Annex X.101–X.103"
+  trust:
+    - "Exceptions and abnormal exits"
+rule_families:
+  - EXCEPT
+  - EXCEPTCONCUR
+rules:
+  - EXCEPT-001
+  - EXCEPT-002
+  - EXCEPTCONCUR-001
+  - EXCEPTCONCUR-002
+  - EXCEPTCONCUR-003
+  - EXCEPTCONCUR-004
+  - EXCEPTCONCUR-005
+  - EXCEPTCONCUR-006
+  - EXCEPTCONCUR-007
+  - EXCEPTCONCUR-008
+  - EXCEPTCONCUR-009
+  - CONSTRUCT-101
+  - CONSTRUCT-102
+  - CONSTRUCT-103
+  - DEFINEDBEHAVIOR-026
+  - EXPR-015
+  - EXPR-020
+  - CONTRACT-006
+  - CONTRACT-016
+  - ERASE-005
+depends_on:
+  - constructors
+  - destructors
+  - function-invariants
+implementation:
+  clang:
+    - clang/src/control.cpp
+    - clang/src/effect_steps.cpp
+    - clang/src/exceptions.cpp
+    - clang/src/handlers.cpp
+    - clang/src/noexcept_bodies.cpp
+    - clang/src/switches.cpp
+    - clang/src/throw_expressions.cpp
+    - clang/src/throwing_sites.cpp
+    - clang/src/thrown_objects.cpp
+    - clang/src/unwinding.cpp
+  elaboration:
+    - compiler/elaboration/src/throwing.cpp
+  obligations:
+    - compiler/obligations/src/contracts_conditions.cpp
+interactions:
+  - assignment and call effects before a throw
+  - short circuiting, loops, switch and evaluation order
+  - constructor and destructor cleanup, handler scope and rethrow
+  - unsafe blocks and declarations with computed exception specifications
+tests:
+  positive:
+    - tests/e2e/exceptions.sh
+    - tests/e2e/exception_handlers.sh
+    - tests/e2e/exceptional_flow.sh
+    - tests/e2e/floating_forms.sh
+    - tests/fixtures/throw_expressions.cpp
+  negative:
+    - tests/negative/exceptions.sh
+    - tests/negative/exception_handlers.sh
+    - tests/negative/exceptional_flow.sh
+    - tests/negative/floating_forms.sh
+    - tests/negative/noexcept_bodies.sh
+    - tests/negative/constructors.sh
+    - tests/fixtures/negative/noexcept_member.cpp
+    - tests/fixtures/negative/throws_in_expression.cpp
+  erasure:
+    - tests/e2e/exceptions.sh
+required_test_categories:
+  - correct results and refusals on every route
+  - definedness, side effects, cleanup, handler ordering and rethrow
+  - computed exception specifications and independent checks of escape
+  - native and projected programs in every supported standard mode
+completion_requires:
+  - normal postconditions are available only after normal completion
+  - every relevant exceptional continuation is checked or refused explicitly
+  - no proof rule or implicit trust is added by control flow

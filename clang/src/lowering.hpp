@@ -472,6 +472,8 @@ struct BodyLowering {
 
     // `throw` on the path (exceptions.cpp).
     std::optional<Expr> lower_throw(CXCursor thrown, const Continuation& next, const Locals& locals, unsigned depth);
+    std::optional<Expr> route_throws(CXCursor value, const Continuation& next, const Locals& locals, unsigned depth,
+                                     const Branch& normal);
 
     // A claim that a path cannot occur, and a case split on it (path_markers.cpp).
     [[nodiscard]] std::optional<std::string> contradiction_marker(CXCursor statement) const;
@@ -778,7 +780,7 @@ struct BodyLowering {
                                         const std::function<std::optional<Expr>()>& normal,
                                         const Continuation* completes = nullptr);
     // The condition of an `if` or a loop, with the exception it may end by.
-    using Decide = std::function<std::optional<Expr>(const Branch&, const Branch&)>;
+    using Decide = std::function<std::optional<Expr>(const Branch&, const Branch&, const Locals&)>;
     std::optional<Expr> lower_deciding(CXCursor condition, const Continuation& next, const Locals& locals,
                                        unsigned depth, const Branch& when_true, const Branch& when_false,
                                        const Decide& decide);

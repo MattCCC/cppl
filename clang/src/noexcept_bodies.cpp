@@ -32,23 +32,45 @@ using bridge::take;
 
 namespace {
 
-// Whether `function` is declared not to throw: `noexcept`, `noexcept(true)`,
-// `throw()` or the `nothrow` of a declaration Clang knows. A computed
-// specification is taken to be non-throwing for the function whose body is
-// checked, which refuses more, and to be potentially throwing for a callee,
-// which also refuses more.
-bool declared_non_throwing(CXCursor function, bool computed) {
-    switch (clang_getCursorExceptionSpecificationType(function)) {
+bool non_throwing_specification(int specification) {
+    switch (specification) {
         case CXCursor_ExceptionSpecificationKind_BasicNoexcept:
         case CXCursor_ExceptionSpecificationKind_DynamicNone:
         case CXCursor_ExceptionSpecificationKind_NoThrow:
             return true;
-        case CXCursor_ExceptionSpecificationKind_ComputedNoexcept:
-            return computed;
         default:
             return false;
     }
 }
+
+// In C++17 and later Clang's canonical function type contains the
+// instantiated exception specification, even when the declaration still
+// says ComputedNoexcept. Never evaluate the source tokens ourselves.
+int canonical_specification(CXCursor function) {
+    return clang_getExceptionSpecificationType(clang_getCanonicalType(clang_getCursorType(function)));
+}
+
+} // namespace
+
+bool declared_non_throwing(CXCursor function) {
+    const int written = clang_getCursorExceptionSpecificationType(function);
+    return non_throwing_specification(written) || (written == CXCursor_ExceptionSpecificationKind_ComputedNoexcept &&
+                                                   non_throwing_specification(canonical_specification(function)));
+}
+
+bool ends_the_program(CXCursor function, bool exception_in_type) {
+    if (clang_getCursorExceptionSpecificationType(function) == CXCursor_ExceptionSpecificationKind_ComputedNoexcept) {
+        return !exception_in_type || canonical_specification(function) != CXCursor_ExceptionSpecificationKind_None;
+    }
+    return declared_non_throwing(function);
+}
+
+bool caught_throw(CXCursor cursor, const std::vector<CXCursor>& caught) {
+    return clang_getCursorKind(cursor) == CXCursor_CXXThrowExpr &&
+           std::ranges::any_of(caught, [&](CXCursor other) { return clang_equalCursors(cursor, other) != 0; });
+}
+
+namespace {
 
 bool is_function(CXCursorKind kind) {
     return kind == CXCursor_FunctionDecl || kind == CXCursor_CXXMethod || kind == CXCursor_Constructor ||
@@ -60,6 +82,7 @@ struct Scan {
     const std::vector<std::size_t>* verified = nullptr;
     CXCursor declaration = clang_getNullCursor();
     std::string function;
+    std::vector<CXCursor> caught;
     std::optional<std::string> refusal;
 };
 
@@ -87,14 +110,14 @@ CXChildVisitResult visit(CXCursor cursor, CXCursor /*parent*/, CXClientData data
     const std::string ends = "' is declared not to throw: an exception reaching its end would end the program "
                              "through std::terminate, which is not an exit any path models (SPEC.md "
                              "DEFINEDBEHAVIOR-026, EXCEPTCONCUR-002)";
-    if (kind == CXCursor_CXXThrowExpr) {
+    if (kind == CXCursor_CXXThrowExpr && !caught_throw(cursor, scan.caught)) {
         scan.refusal = "it throws at line " + line_of(cursor) + ", and '" + scan.function + ends;
         return CXChildVisit_Break;
     }
     if (kind == CXCursor_CallExpr) {
         const CXCursor callee = clang_getCursorReferenced(cursor);
         if (clang_Cursor_isNull(callee) == 0 && is_function(clang_getCursorKind(callee)) &&
-            !declared_non_throwing(callee, false) && !value_call(cursor).has_value() &&
+            !declared_non_throwing(callee) && !value_call(cursor).has_value() &&
             (scan.verified == nullptr ||
              !std::ranges::contains(*scan.verified, physical_offset(clang_getCanonicalCursor(callee))))) {
             scan.refusal = "it calls '" + take(clang_getCursorSpelling(callee)) + "' at line " + line_of(cursor) +
@@ -163,14 +186,15 @@ std::vector<CXCursor> uncaught_unsafe_blocks(CXCursor function, CXCursor body, c
 }
 
 std::optional<std::string> noexcept_escape(CXCursor function, CXCursor body, const std::string& prefix,
-                                           const std::vector<std::size_t>* verified) {
-    if (!declared_non_throwing(function, true)) {
+                                           const std::vector<std::size_t>* verified, bool exception_in_type) {
+    if (!ends_the_program(function, exception_in_type)) {
         return std::nullopt;
     }
     Scan scan{.prefix = &prefix,
               .verified = verified,
               .declaration = function,
-              .function = take(clang_getCursorSpelling(function))};
+              .function = take(clang_getCursorSpelling(function)),
+              .caught = caught_scalar_throws(function, body)};
     clang_visitChildren(body, visit, &scan);
     return std::move(scan.refusal);
 }

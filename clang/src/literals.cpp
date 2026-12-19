@@ -50,7 +50,7 @@ std::string unmodeled_expression(CXCursor cursor, CXCursorKind kind) {
         case CXCursor_StringLiteral:
             return refused_construct(cursor).value_or("this construct") + "; it has no value here";
         case CXCursor_CXXThrowExpr:
-            return "a 'throw' inside an expression is not modeled: a 'throw' is modeled as a statement of its own";
+            return "a 'throw' in this operand cannot be routed to its exceptional continuation (SPEC.md EXCEPT-001)";
         default:
             return "'" + take(clang_getCursorKindSpelling(kind)) + "' is not modeled";
     }

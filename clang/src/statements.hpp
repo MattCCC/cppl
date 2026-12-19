@@ -111,6 +111,9 @@ struct SelectedValue {
 
 [[nodiscard]] std::optional<SelectedValue> selected_value(CXCursor value);
 
+// The expression evaluated before any other part of this statement.
+[[nodiscard]] std::optional<CXCursor> throwing_value(CXCursor statement, bool ordered_assignment);
+
 // The arm a route evaluates in place of `selection`: a cursor, or else the
 // constant no expression of the program writes. `lowered` marks a value an
 // effect lowered before the statement yielded, which nothing in it remains to

@@ -1479,7 +1479,7 @@ producers are not established by differential tests or a manifest.
 | C++ overload-resolution reuse            | `IMPLEMENTED` |
 | C++ template interoperability            | `IMPLEMENTED` |
 | C++ `constexpr` interoperability         | `IMPLEMENTED` |
-| C++ exceptions model                     | `PARTIAL`     |
+| C++ exceptions model                     | `IMPLEMENTED` |
 | C++ RTTI model                           | `SPECIFIED`   |
 | C++ ABI preservation                     | `IMPLEMENTED` |
 | libc++ interoperability                  | `IMPLEMENTED` |
@@ -1546,11 +1546,21 @@ each instantiated contract, including an instantiation where it fails.
 `constexpr` follows Clang in the selected mode. A call in a specification
 still needs its formal interpretation.
 
-A `throw` statement on a verified path ends that path (`SPEC.md` 33,
-EXCEPT-001, Annex K.1): it owes no postcondition, because `ensures` describes
-normal return only, while every returning path still owes it, a loop path that
-continues still owes the invariant, and evaluating a modeled thrown value owes
-its definedness obligations. A standard exception can be thrown without
+A `throw` on a verified path transfers control to a handler or out of the
+function (EXCEPT-001, EXCEPTCONCUR-001). Every normal return, including
+one in a handler, owes the postcondition. A loop path that continues still
+owes the invariant. The verifier checks the definedness of the thrown value.
+For a conditional, a short-circuit expression or a comma expression it
+tracks the order and effects of the operands that run. It checks an
+independent arithmetic operand that C++ may evaluate before the throw even
+on the throwing path. It rejects interfering operands with unspecified
+order and temporary cleanup it cannot model. `throw_expressions.cpp` and
+`negative/throws_in_expression.cpp` exercise initializers, assignments,
+arguments, returns, control conditions and rethrows. A call that returns
+the thrown value passes its writes to the handler. If the call itself throws,
+the handler receives no facts from its normal postcondition.
+
+A standard exception can be thrown without
 modeling its payload. Building its message can itself throw, for example
 `std::bad_alloc`. Handlers must cover the possible routes even when the
 intended exception is more specific (`thrown_objects.cpp` and its twin).
@@ -1568,9 +1578,9 @@ the handler names the type thrown, and a `return`, `break` or `continue` in a
 handler goes where it would outside the `try` statement. Refused in a verified
 body: a rethrow outside a handler, a class object caught by value, a handler's
 parameter read through a reference or of a type other than an unrefined
-integer, floating value or `bool`, more than 64 routes into
-the handlers of one `try` statement, a `throw` inside an
-expression, an exception object whose construction is not modeled, a body
+integer or `bool`, more than 64 routes into the handlers of one `try`
+statement, an exception object whose construction or destruction is
+not modeled, a body
 none of whose paths returns normally and that evaluates nothing owing an
 obligation, whose contract would be claimed with nothing proven of it, and a
 `pure` body that throws, which is never unfolded as a definition. A body
@@ -1585,16 +1595,22 @@ that the path cannot be reached; a `contradiction` written on that path
 proves it, and the body is then listed. Annex X CONSTRUCT-101 to CONSTRUCT-103 are verified in the
 subset matrix. Driven by `e2e_exceptions`, `negative_exceptions`, `e2e_exception_handlers`,
 `negative_exception_handlers` and `e2e_safety_subset`. Unwinding out of a verified body through the
-destructors of its locals is modeled (K.2, `e2e_exceptional_flow`). A function declared not to throw
-may throw and call what may inside a `try` block with a `catch (...)`. Outside one it
-may call a function declared not to throw, or a verified function of the unit whose own body
-shows that no exception leaves it; a verified function that may throw, and any other function
-not declared not to throw, are refused there (`negative_noexcept_bodies`).
+destructors of its locals is modeled (EXCEPTCONCUR-004, `e2e_exceptional_flow`).
+
+The verifier checks whether an exception can escape independently of
+the normal postcondition (EXCEPT-002, EXCEPTCONCUR-002, EXCEPTCONCUR-005,
+EXCEPTCONCUR-006). Callers use the non-throwing declaration resolved by
+Clang, including computed `noexcept` in C++17 and later, or a fixed-point
+analysis of verified bodies in the unit. A matching typed handler can
+catch an explicit scalar throw. The operand, the handler's own body and
+any rethrow have separate checks. A `catch (...)` can also handle an
+exception of unknown type. A possible escape from a verified `noexcept`
+body is refused, including from implicit member construction
+(`negative_noexcept_bodies`, `negative_constructors`, `noexcept_member.cpp`).
 Function-try-blocks include constructors and destructors. Their handlers
 run after cleanup and rethrow on reaching the end. A destructor handler
 can return explicitly. A constructor handler cannot complete construction
 (`function_try_blocks.cpp`, `special_member_try_blocks.cpp` and twins).
-Exception-freedom claims remain outside the model (EXCEPTCONCUR-002).
 
 ---
 
@@ -2676,7 +2692,7 @@ class that erases what it owns, and a program's allocator or deleter
 
 Refused by
 name: a destructor that may throw, or that calls a function which is neither declared not to
-throw nor a verified one shown not to, outside a `try` block whose `catch (...)` catches it,
+throw nor a verified one shown not to, unless a handler catches the exception,
 since a destructor is declared not to throw (DEFINEDBEHAVIOR-026); a local of such a class declared by an
 init-statement or a condition, of static storage, a temporary, a local copied from
 another, a whole object reached through a reference parameter, and an explicit
@@ -4033,12 +4049,14 @@ fact, and travels through calls and verification interfaces
 (`e2e_floating_values`, `negative_floating_values`, `e2e_safety_subset`, the
 `float-bridge-*` mutation entries).
 
-A floating value may stand wherever a scalar is held: a member left out of an
+A floating value may be stored in a scalar object. A member left out of an
 initializer is +0, one with a literal as its default value holds it, and
 verified constructors, braced initializers, `thread_local` variables, lambda captures
-and parameters, a handler's parameter by value, ghosts, range-based `for`, the
+and parameters, ghosts, range-based `for`, the
 elements of `std::vector`, `std::span` and `std::array` and the payloads of
-`std::optional`, `std::variant` and `std::expected` take one. A named constant, at
+`std::optional`, `std::variant` and `std::expected` take one. A verified handler
+can catch a floating value by type but cannot read its parameter
+(EXCEPTCONCUR-008). A named constant, at
 namespace scope or `static`, is the value Clang computes for it where it is declared
 `constexpr` or initialized by a literal; one whose initializer overflows, is
 invalid or writes a literal outside its type's range is refused. An update is
@@ -4090,9 +4108,10 @@ RFC.
 The rest of the test fixtures are held to the same standard. Every fixture the
 compiler accepts has a refused twin, the same program with one thing false,
 listed in `tests/fixtures/negative/twins/manifest.tsv` and checked by
-`negative_refused_twins`: 86 are written out there and compiled beside their
-fixture, units they import included; 107 are refused fixtures written out before
-and run by the negative script that owns them; 18 fixtures are exempt, each
+`negative_refused_twins`. It compiles 178 twins beside their fixtures,
+including any imported units. Another 180 fixtures have counterparts
+checked by their own scripts. Twelve fixtures are themselves the refused
+half of a pair and 24 fixtures are exempt, each
 with its reason, because they state no claim (ordinary C++ clients, among them
 programs using C++L words as their own names, tampered erasures, a C++ type
 error). A fixture added without a row fails the test.
@@ -6697,7 +6716,7 @@ without redefining the source language or its grammar.
 
 RFC 0037 adds function invariants to the upcoming 1.2.0 language and grammar.
 The verification semantics of 1.0.0 is `cppl-verification-9`, that of 1.1.0 is
-`cppl-verification-12` and that of 1.2.0 is `cppl-verification-20`. The compiler
+`cppl-verification-12` and that of 1.2.0 is `cppl-verification-21`. The compiler
 reads format 4 and rejects interfaces from builds with different verification
 semantics (`SPEC.md` TUBOUND-005, TUBOUND-013).
 

@@ -224,8 +224,12 @@ std::optional<Expr> BodyLowering::lower_deciding(CXCursor condition, const Conti
     if (excepting(next, locals)) {
         sites = declarator_throwing_sites(condition);
     }
+    const auto evaluate_condition = [&](const Branch& yes, const Branch& no) {
+        return route_throws(condition, next, locals, depth,
+                            [&](const Locals& state) { return decide(yes, no, state); });
+    };
     if (sites.empty()) {
-        return decide(when_true, when_false);
+        return evaluate_condition(when_true, when_false);
     }
     const Continuation decided; // where the condition is evaluated; nothing is lowered from it
     const auto past = [&](const Branch& branch) -> Branch {
@@ -237,7 +241,8 @@ std::optional<Expr> BodyLowering::lower_deciding(CXCursor condition, const Conti
     };
     const Branch taken = past(when_true);
     const Branch untaken = past(when_false);
-    return lower_excepting(condition, next, locals, sites, depth, [&] { return decide(taken, untaken); }, &decided);
+    return lower_excepting(
+        condition, next, locals, sites, depth, [&] { return evaluate_condition(taken, untaken); }, &decided);
 }
 
 // The exposed sites no exceptional continuation models: a site of a

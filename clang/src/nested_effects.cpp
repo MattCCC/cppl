@@ -249,7 +249,7 @@ void Walk::visit(CXCursor cursor, Use use, Evaluation evaluation, bool early, un
     // evaluated before the statement, so what it reads it read before every
     // effect here. An effect or a comma already lowered is the value it yielded.
     if (const ChosenArm* chosen = chosen_for(chosen_, cursor)) {
-        if (chosen->lowered || effect_of(cursor) != Effect::None || is_comma(cursor)) {
+        if (chosen->lowered || effect_of(cursor) != Effect::None || (is_comma(cursor) && !chosen->sequenced)) {
             return;
         }
         const std::optional<CXCursor> arm = chosen->arm;
@@ -637,7 +637,7 @@ using effects::Use;
 using effects::Walk;
 
 std::optional<std::vector<EffectEvent>> BodyLowering::nested_effects(CXCursor statement, const Locals& locals) {
-    Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment, unsafe_effects);
+    Walk walk(locals, chosen_arms, escaped, unconfined, signature.cxx17_or_later, unsafe_effects);
     walk.verified = signature.verified;
     const CXCursorKind kind = clang_getCursorKind(statement);
     const std::vector<CXCursor> parts = children_of(statement);
@@ -686,6 +686,7 @@ std::optional<std::vector<EffectEvent>> BodyLowering::nested_effects(CXCursor st
         // The value thrown initializes the exception object ([except.throw]).
         for (const CXCursor operand : children_of(unwrapped(statement))) {
             if (clang_isExpression(clang_getCursorKind(operand)) != 0) {
+                walk.whole = unwrapped(operand);
                 walk.visit(operand, Use::Value, Evaluation::Always, false, 0);
             }
         }
@@ -725,7 +726,7 @@ std::optional<std::vector<EffectEvent>> BodyLowering::value_effects(CXCursor val
     if (clang_Cursor_isNull(value) != 0 || clang_isExpression(clang_getCursorKind(value)) == 0) {
         return std::vector<EffectEvent>{};
     }
-    Walk walk(locals, chosen_arms, escaped, unconfined, signature.ordered_assignment, unsafe_effects);
+    Walk walk(locals, chosen_arms, escaped, unconfined, signature.cxx17_or_later, unsafe_effects);
     walk.verified = signature.verified;
     walk.whole = unwrapped(whole);
     walk.visit(value, Use::Value, Evaluation::Always, false, 0);

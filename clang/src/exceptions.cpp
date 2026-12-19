@@ -1,12 +1,13 @@
 #include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
-#include "expressions.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
 #include "thrown_objects.hpp"
+#include "types.hpp"
 
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -48,11 +49,35 @@ std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuatio
     ExceptionalExit exit;
     const std::optional<UnstatedObject> unstated = unstated_object(operand.front(), refinements);
     if (!unstated.has_value()) {
-        Expr value = build_expression(operand.front(), signature, locals, 0);
-        if (const auto* unsupported = std::get_if<Unsupported>(&value.node)) {
+        if (requires_program_destruction(clang_getCursorType(operand.front()))) {
+            return reject("the value this 'throw' throws is not modeled: the exception object's destructor runs "
+                          "program code (SPEC.md EXCEPTCONCUR-001)");
+        }
+        Locals state = locals;
+        std::vector<std::size_t> invalidated;
+        auto value = evaluate(operand.front(), state, invalidated);
+        if (!value) {
+            return std::nullopt;
+        }
+        if (const auto* unsupported = std::get_if<Unsupported>(&value->node)) {
             return reject("the value this 'throw' throws is not modeled: " + unsupported->reason);
         }
-        exit.operands.push_back(std::move(value));
+        // A call can write before returning the value to throw. Its own
+        // exceptional edge must forget those writes, whereas a successful
+        // return carries the updated versions into cleanup and the handler.
+        const auto* call = std::get_if<Call>(&value->node);
+        if (!invalidated.empty() || (call && !call->effects.empty())) {
+            Paused paused;
+            observe(nullptr, state, paused);
+            return sequence_evaluated(thrown, std::move(*value), anonymous_place("the thrown value"), state,
+                                      invalidated, [&](const Locals& after, Expr read) {
+                                          Thrown object;
+                                          object.type = clang_getCursorType(operand.front());
+                                          object.value.push_back(std::move(read));
+                                          return unwind(after, thrown, &next, object, depth);
+                                      });
+        }
+        exit.operands.push_back(std::move(*value));
     }
     if (excepting(next, locals) || unwinding.refusal.has_value()) {
         Thrown object;

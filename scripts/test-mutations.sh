@@ -758,7 +758,7 @@ constructor-entry-member	compiler/elaboration/src/elaborate_contracts.cpp	where 
 constructor-entry-unrefined	compiler/obligations/src/contracts_build.cpp	for (std::size_t index = function.constructed.value_or(0); index < function.parameters.size(); ++index) {	for (std::size_t index = 0; index < function.parameters.size(); ++index) {	^e2e_constructors$|^negative_constructors$
 constructor-exception-destroys	clang/src/construction_unwinding.cpp	run_destruction(destroyed.subobjects, 0, object, locals, at,	run_destruction({}, 0, object, locals, at,	^negative_constructors$
 constructor-initializer-unwinds	clang/src/construction_unwinding.cpp	return part.after <= step;	return false && part.after <= step;	^negative_constructors$
-constructor-noexcept-initializer	clang/src/throwing_sites.cpp	if (ends_the_program(function)) {	if (false) {	^negative_constructors$
+constructor-noexcept-initializer	clang/src/throwing_sites.cpp	if (ends_the_program(function, signature.cxx17_or_later)) {	if (false) {	^negative_constructors$
 constructor-abstract-call	clang/src/constructors.cpp	if (!object.has_value() || (object->receiver && object->path.empty())) {	if (false) {	^negative_constructors$
 constructor-abstract-this	clang/src/constructors.cpp	    if (kind == CXCursor_CXXThisExpr) {	    if (false) {	^negative_virtual_functions$
 constructor-self-reference	clang/src/constructed_objects.cpp	        if (names(argument, declaration)) {	        if (false && names(argument, declaration)) {	^negative_constructors$
@@ -795,6 +795,7 @@ handlers-match-other-scalar	clang/src/handlers.cpp	        return Match::No;	   
 handlers-parameter-bound	clang/src/handlers.cpp	if (!thrown.value.empty() && matches(parts->parameter, thrown) == Match::Yes) {	if (false) {	^e2e_exception_handlers$
 handlers-parameter-by-value	clang/src/handlers.cpp	    if (clang_getCanonicalType(written).kind == CXType_Record) {	    if (false) {	^negative_exception_handlers$
 handlers-parameter-read	clang/src/handlers.cpp	    if (!modeled) {	    if (!modeled && false) {	^negative_exception_handlers$
+handlers-floating-read	clang/src/handlers.cpp	(type.kind == TypeKind::Int || type.kind == TypeKind::Bool)	(type.kind == TypeKind::Int || type.kind == TypeKind::Bool || type.kind == TypeKind::Float)	^negative_floating_forms$
 handlers-exposed-in-try	clang/src/throwing_sites.cpp	    const TryFrame* tried = catching(&next);	    const TryFrame* tried = (static_cast<void>(next), nullptr);	^negative_exception_handlers$
 handlers-edge-in-try	clang/src/handlers.cpp	    return (!destructions.empty() && alive_destroyed(locals).has_value()) || catching(&next) != nullptr;	    return static_cast<void>(next), !destructions.empty() && alive_destroyed(locals).has_value();	^e2e_exception_handlers$
 handlers-frames-outside	clang/src/handlers.cpp	    frames.resize(std::min(frames.size(), frame.loops));	    frames.resize(frames.size());	^e2e_exception_handlers$
@@ -804,7 +805,16 @@ handlers-route-bound	clang/src/handlers.cpp	    if (++frame.entered > kMaxHandle
 function-try-special-member	compiler/frontend/src/recognizer_state.hpp	const bool block = verified.function_try && (constructor || destructor);	const bool block = false;	^(negative_constructors|negative_destructors)$
 function-try-body-written	compiler/frontend/src/projection_declarations.cpp	if (verified.function_try && !verified.constructor && !verified.destructor) {	if (false) {	^(e2e_exception_handlers|unit_projection)$
 function-try-handlers-delimited	compiler/frontend/src/recognizer_functions.cpp	        close = block_end(matching_parenthesis(tokens, close + 2) + 1);	        return block_end(matching_parenthesis(tokens, close + 2) + 1);	^(e2e_exception_handlers|unit_projection)$
-noexcept-verified-callee-shown	clang/src/throwing_sites.cpp	return ends_the_program(function) ? body_throwing_sites(root)	return false ? body_throwing_sites(root)	^negative_noexcept_bodies$
+throw-arm-taken	clang/src/throw_expressions.cpp	return lower_statement(raised->expression, next, locals, depth + 1);	static_cast<void>(raised); return normal(locals);	^e2e_exceptions$
+throw-order-sibling	clang/src/throw_expressions.cpp	return ReadBefore{parts[sibling]};	return next_route(parts[1 - sibling], chosen, depth + 1);	^negative_exceptions$
+throw-sequence-write	clang/src/exceptions.cpp	return unwind(after, thrown, &next, object, depth);	static_cast<void>(after); return unwind(locals, thrown, &next, object, depth);	^e2e_exceptions$
+throw-type-matches	clang/src/handlers.cpp	return matches(parameter, thrown) == Match::Yes;	return !clang_Cursor_isNull(parameter);	^negative_exceptions$
+throw-handler-scope	clang/src/handlers.cpp	search.parameters.resize(outer);	static_cast<void>(outer);	^negative_exceptions$
+throw-computed-spec	clang/src/noexcept_bodies.cpp	return !exception_in_type || canonical_specification(function) != CXCursor_ExceptionSpecificationKind_None;	return !exception_in_type;	^negative_exceptions$
+throw-computed-call	clang/src/noexcept_bodies.cpp	non_throwing_specification(canonical_specification(function)));	true);	^negative_exceptions$
+throw-exception-object	clang/src/passed_objects.cpp	unstated_object(children.front(), &routing->refinements).has_value()) {	false) {	^e2e_exceptions$
+throw-temporary-destruction	clang/src/throw_expressions.cpp	if (!temporaries_destroy_silently(value, &signature)) {	if (false) {	^negative_exceptions$
+noexcept-verified-callee-shown	clang/src/throwing_sites.cpp	return ends_the_program(function, signature.cxx17_or_later) ? body_throwing_sites(root)	return false ? body_throwing_sites(root)	^negative_noexcept_bodies$
 noexcept-catch-all-only	clang/src/noexcept_bodies.cpp	    const std::vector<CXCursor> last = children_of(parts.back());	    const std::vector<CXCursor> last{children_of(parts.back()).back()};	^negative_noexcept_bodies$
 noexcept-handlers-scanned	clang/src/noexcept_bodies.cpp	        clang_visitChildren(parts[index], visitor, data);	        static_cast<void>(parts[index]);	^negative_noexcept_bodies$
 throwing-caught-call	compiler/elaboration/src/throwing.cpp	                return site.callee_usr == call->callee_usr && site.location == node.location;	                return false && site.location == node.location;	^negative_noexcept_bodies$
@@ -1360,7 +1370,7 @@ indexed-call-ordered	clang/src/nested_calls.cpp	    if (!ordered_assignment_ || 
 indexed-call-object-written	clang/src/nested_calls.cpp	            if (touches_[written].call.has_value() && touches_[written].key == touches_[read].key) {	            if (false) {	^negative_indexed_calls$
 indexed-call-step	clang/src/nested_calls.cpp	    events.push_back(EffectEvent{EffectEvent::Kind::Index, computed});	    static_cast<void>(computed);	^e2e_indexed_calls$
 indexed-call-writes-kept	clang/src/effect_steps.cpp	        *rest = unknown(state, changed, std::move(*rest), at);	        static_cast<void>(changed);	^e2e_(indexed|sequenced)_calls$
-assignment-call-ordered	clang/src/writes.cpp	    if (!signature.ordered_assignment) {	    if (false) {	^negative_sequenced_calls$
+assignment-call-ordered	clang/src/writes.cpp	    if (!signature.cxx17_or_later) {	    if (false) {	^negative_sequenced_calls$
 compound-call-before-read	clang/src/nested_effects.cpp	events.size() == right && !compound_call	events.size() == right && (!compound_call || true)	^e2e_sequenced_calls$
 braced-call-last	clang/src/nested_effects.cpp	                last = index + 1;	                last = index;	^e2e_sequenced_calls$
 sequenced-call-siblings	clang/src/nested_effects.cpp	            separated(call_sites_[own].at, call_sites_[site].at)) {	            true) {	^negative_nested_effects$

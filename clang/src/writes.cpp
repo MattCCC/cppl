@@ -317,7 +317,7 @@ std::optional<Expr> BodyLowering::assignment_operand(CXCursor given, const Local
     // SPEC: VERIFIED-032, VERIFIED-040, STORAGE-010. The call may
     // change the very index the target uses. Form the left operand in
     // the scope of the call result, its writes and all invalidations.
-    if (!signature.ordered_assignment) {
+    if (!signature.cxx17_or_later) {
         return reject(
             "a writing call on the right of an assignment requires C++17 assignment ordering (SPEC.md EXPR-002)");
     }

@@ -86,6 +86,7 @@ add_library(cppl_clang STATIC
     src/payload_lifetimes.cpp
     src/payload_writes.cpp
     src/exceptions.cpp
+    src/throw_expressions.cpp
     src/thrown_objects.cpp
     src/product_comparison.cpp
     src/product_types.cpp

@@ -2,7 +2,7 @@
 # What `throw` on a verified path cannot let through (SPEC.md 33, EXCEPT-001,
 # Annex K). A path that throws owes no postcondition, but every other path
 # still does, the thrown value's evaluation owes its own obligations, and
-# whatever is not modeled -- handlers, rethrows, throws inside expressions,
+# whatever is not modeled -- unbound rethrows, unordered operands,
 # unmodeled exception objects, a pure body that throws -- is refused. The
 # accepted twin is `fixtures/exceptions.cpp`, driven by `e2e/exceptions.sh`.
 set -euo pipefail
@@ -79,8 +79,22 @@ refuse throws_in_try \
 # What is not modeled is refused where it is written.
 refuse throws_rethrow \
     "throws_rethrow.cpp:4:14: $(body rethrown "a rethrow 'throw;' is not modeled")"
+# SPEC: EXCEPT-001, EXCEPT-002, EXCEPTCONCUR-001, EXCEPTCONCUR-008, CONSTRUCT-103
 refuse throws_in_expression \
-    "throws_in_expression.cpp:3:14: $(body checked "a 'throw' inside an expression is not modeled: a 'throw' is modeled as a statement of its own")"
+    "return path 'checked path" \
+    "an operation in verified function 'overflow' is not shown to have defined behavior: signed overflow" \
+    "return path 'wrong_handler path" \
+    "call-site precondition for 'still_held -> Lock::~Lock' is not proven" \
+    "an operation in verified function 'sibling' is not shown to have defined behavior" \
+    "an operation in verified function 'discarded' is not shown to have defined behavior" \
+    "return path 'reenter path" \
+    "return path 'allocating path" \
+    "return path 'calls_escaping path" \
+    "$(body lifetime "a throwing expression requires unmodeled temporary destruction")" \
+    "$(body unordered "a 'throw' inside this expression cannot be sequenced")" \
+    "$(body wrong_type "it throws at line")" \
+    "$(body thrown_by_handler "it throws at line")" \
+    "$(body wrong_specification "it throws at line")"
 refuse throws_unmodeled_object \
     "throws_unmodeled_object.cpp:9:14: $(body checked "the value this 'throw' throws is not modeled")"
 
