@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSubtractDecision.
+Print Assumptions NativeKernelSubtractDecision.difference_decision.
+Print Assumptions NativeKernelSubtractDecision.diagnostic_iff_overflow.
+Print Assumptions NativeKernelSubtractDecision.no_diagnostic_when_fitting.
+Print Assumptions NativeKernelSubtractDecision.captured_result.
