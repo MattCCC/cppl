@@ -250,6 +250,7 @@ verified unsigned held(const unsigned n, const Index<n> i) ensures (true) { retu
 CPP
 
 # SPEC: DEP-006, CLASS-008
+# SPEC: DEP-008
 # A member function's object may change under its body, so no index reads it.
 by_object="a dependent signature index must read a by-value parameter the body cannot modify, never the object"
 refuse member_index "$by_object" <<'CPP'

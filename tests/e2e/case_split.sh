@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPEC: CASE-021, CASE-022. Check continuation obligations, then compare erased execution.
 # Case splits on a runtime path (SPEC.md 20.7): verified in every standard mode,
 # erased to empty statements, and the program the same as the one written
 # without them.

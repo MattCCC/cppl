@@ -90,6 +90,7 @@ CPP
 
 # SPEC: PROP-001, CXXTYPE-009, CXXTYPE-010. No implicit model rule
 # establishes correspondence or discharges a lookup's definedness.
+# SPEC: CXXTYPE-017. The absence of a correspondence premise must prevent the read.
 refuse unproved_model "law 'implicit_length' is not proven" "law 'implicit_read' is not proven" <<'CPP'
 struct Header { unsigned length; };
 law implicit_length(Header header, @Seq<unsigned> values)
@@ -101,6 +102,7 @@ CPP
 
 # SPEC: DEP-006, DEP-007, ARITH-006, ARITH-007. A binder owes
 # definedness before the Law's own expects clause or membership premise.
+# SPEC: DEP-009. The body's later assumptions cannot make the bound defined.
 refuse computed_domain "law 'division' is not proven" "law 'signed_overflow' is not proven" \
     "law 'wrong_add' is not proven" "law 'empty_divisor' is not proven" \
     "law 'wrapped_difference' is not proven" "law 'captured' is not proven" <<'CPP'

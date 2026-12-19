@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # SPEC: 12.9, 12.10, 17.3, REFINEOBL-002, REFINE-019, REFINE-055, REFINE-060, REFINE-061, VERIFIED-038
 #
+# SPEC: REFINE-064, REFINE-065. Both the unestablished pointee and
+# an element invalidated by an alias must lose unproved membership.
 # What a write of part of a refined object cannot hide behind a reference, a
 # pointer, an index or a loop variable: each owes the refinement where it
 # stands, even where the next write restores it. The accepted half is driven by

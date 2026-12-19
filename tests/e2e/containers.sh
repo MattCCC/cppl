@@ -71,6 +71,7 @@ main_program() {
     fi
 }
 
+# SPEC: VERIFIED-048. A span capability follows its extent through the view.
 # SPEC: STDMODEL-016, STDMODEL-017, STDMODEL-020, VERIFIED-036
 # The accepted twins of the crossings `negative/containers.sh` refuses: an
 # element read beside a writable view, written beside a read-only one, a
