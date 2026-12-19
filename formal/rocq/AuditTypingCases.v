@@ -1,0 +1,15 @@
+From CppL Require NativeKernelContext NativeKernelPrimitiveCases NativeKernelPrimitiveTypes.
+
+Print Assumptions NativeKernelContext.frame_type_of_var.
+Print Assumptions NativeKernelContext.frame_type_of_literal.
+Print Assumptions NativeKernelContext.frame_type_of_call.
+Print Assumptions NativeKernelContext.frame_type_of_projection.
+Print Assumptions NativeKernelContext.frame_type_of_element.
+Print Assumptions NativeKernelContext.frame_type_of_float_literal.
+Print Assumptions NativeKernelContext.frame_type_of_float_prim.
+Print Assumptions NativeKernelPrimitiveCases.frame_type_of_classified.
+Print Assumptions NativeKernelPrimitiveTypes.frame_type_of_individual.
+Print Assumptions NativeKernelPrimitiveTypes.frame_type_of_prim.
+Print Assumptions NativeKernelContext.original_typing_case.
+Print Assumptions NativeKernelPrimitiveTypes.typing_step.
+Print Assumptions NativeKernelPrimitiveTypes.typing_below.

@@ -4,7 +4,8 @@ From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser
   NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
-  NativeKernelInterface NativeKernelTerms NativeKernelDescriptions NativeKernelContext NativeKernelSizes.
+  NativeKernelInterface NativeKernelTerms NativeKernelDescriptions NativeKernelContext NativeKernelSizes
+  NativeCxxOperands NativeCxxOrderedReads NativeKernelTypingFrame.
 Import ListNotations.
 Unset Lia Cache.
 Local Open Scope string_scope.
@@ -262,13 +263,20 @@ Ltac check_argument :=
   abstract (prim_element; prun; try (leave; errors);
                  try (exfalso; rewrite ?length_map in *; lia); prim_invariant).
 
-Lemma type_of_classified : forall refuse jb o w s ts, impl_promise refuse jb -> native_term_size (NPrim o w s ts) <= jb ->
-  classified o = true -> impl_case refuse (NPrim o w s ts).
+Lemma frame_type_of_classified : forall refuse order child jb o w s ts, typing_promise child jb -> native_term_size (NPrim o w s ts) <= jb ->
+  classified o = true -> typing_case (typing_frame refuse order child) (NPrim o w s ts).
 Proof.
-  intros refuse jb o w s ts IHt Hsize Group. unfold impl_promise in IHt. start_impl.
+  intros refuse order child jb o w s ts IHt Hsize Group. unfold typing_promise in IHt. start_impl.
   destruct (admit_native_type (RawInt w s)) as [U|] eqn:A; [|crun; try too_deep; leave; errors].
   destruct (admitted_int _ _ _ A) as (bs & Sg & -> & Ok & Ee).
   run_primitive.
   Optimize Proof. Optimize Heap.
   all: check_argument.
+Qed.
+
+Lemma type_of_classified : forall refuse jb o w s ts, impl_promise refuse jb -> native_term_size (NPrim o w s ts) <= jb ->
+  classified o = true -> impl_case refuse (NPrim o w s ts).
+Proof.
+  intros refuse jb o w s ts IH Size Group. apply original_typing_case.
+  eapply frame_type_of_classified; eauto.
 Qed.
