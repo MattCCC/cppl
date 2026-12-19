@@ -7,6 +7,7 @@
 // name it by, so it is made to stand here instead. Nothing is supposed that the
 // goal does not already suppose, and the kernel checks every introduction.
 
+#include "contracts_conditions.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
@@ -15,11 +16,11 @@
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
 #include "generate_detail.hpp"
-#include "lowering.hpp"
 #include "math_collections.hpp"
 
 #include <algorithm>
 #include <cstddef>
+#include <expected>
 #include <functional>
 #include <optional>
 #include <type_traits>
@@ -128,6 +129,22 @@ const vir::Type* membership_stated(const Body& body, const kernel::Proposition& 
     if (body.ranged == nullptr) {
         return nullptr;
     }
+    // Candidates start with the binders in declaration order. For an
+    // instantiation they also include the arguments in application order.
+    // Recognize only the exact instantiated premise. Its proof is still
+    // required separately at the use site.
+    const auto match = [&](const vir::Type& type, const kernel::Term& subject, std::size_t first) {
+        const contracts::IndexLowerer lower = [&](const vir::Expr& term) -> std::expected<kernel::Term, Failure> {
+            const auto* ref = std::get_if<vir::ParameterRef>(&term.node);
+            if (!ref || first > candidates.size() || ref->parameter >= candidates.size() - first ||
+                lower_type(term.type) != candidates[first + ref->parameter].type)
+                return std::unexpected(Failure{"missing collection index argument (SPEC.md DEP-006)", {}, {}});
+            return candidates[first + ref->parameter].term;
+        };
+        std::optional<kernel::Proposition> domains;
+        const auto member = contracts::membership(body.program, type, subject, &lower, &domains);
+        return member && *member && **member == premise;
+    };
     for (const vir::Type& type : *body.ranged) {
         const std::optional<kernel::Type> domain = lower_type(type);
         if (!domain.has_value()) {
@@ -137,8 +154,8 @@ const vir::Type* membership_stated(const Body& body, const kernel::Proposition& 
             if (!(candidate.type == *domain)) {
                 continue;
             }
-            const auto member = refinement_membership(body.program, type, candidate.term);
-            if (member.has_value() && member->has_value() && **member == premise) {
+            if (match(type, candidate.term, 0) || (!body.binders.empty() && candidates.size() > body.binders.size() &&
+                                                   match(type, candidate.term, body.binders.size()))) {
                 return &type;
             }
         }

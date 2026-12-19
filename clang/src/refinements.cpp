@@ -16,7 +16,9 @@
 #include <cstddef>
 #include <expected>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -167,7 +169,55 @@ struct ExactIndexApplication {
     std::optional<std::vector<source::RefinementIndex>> arguments;
 };
 
-ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_template, const IndexBindings& outer) {
+// REFINE-015. For an alias template whose carrier is a record or enum,
+// clang_getTypeDeclaration may return the carrier's declaration, even
+// though the written type still has the alias's template arguments.
+// Recover the actual TemplateRef from the type's owner. Spelling only
+// filters out references to other templates (including nested arguments).
+// Identity, the argument list and the alias chain are checked as usual.
+std::optional<CXCursor> written_family(CXCursor owner, CXType written, CXCursor declaration,
+                                       std::optional<CXCursor> occurrence) {
+    if (written.kind != CXType_Unexposed || clang_Type_getNumTemplateArguments(written) < 0 ||
+        !clang_isDeclaration(clang_getCursorKind(declaration)) ||
+        clang_getCursorKind(declaration) == CXCursor_TypeAliasTemplateDecl)
+        return declaration;
+    const auto spelling = take(clang_getTypeSpelling(written));
+    std::string_view head(spelling);
+    const auto open = head.find('<');
+    if (open == std::string_view::npos)
+        return declaration;
+    head = head.substr(0, open);
+    const auto last = head.find_last_of(" :");
+    if (last != std::string_view::npos)
+        head.remove_prefix(last + 1);
+    std::optional<CXCursor> selected;
+    if (!clang_Cursor_isNull(owner)) {
+        for (const auto child : children_of(owner)) {
+            if (clang_getCursorKind(child) != CXCursor_TemplateRef || take(clang_getCursorSpelling(child)) != head)
+                continue;
+            const auto target = clang_getCursorReferenced(child);
+            // Distinct namespaces may use the same short name for two
+            // families in one map. Only this argument's alias can match.
+            if (occurrence && clang_getCursorKind(target) == CXCursor_TypeAliasTemplateDecl &&
+                !clang_equalLocations(clang_getCursorLocation(child), clang_getCursorLocation(*occurrence)))
+                continue;
+            if (clang_Cursor_isNull(target) || (selected && !clang_equalCursors(*selected, target)))
+                return std::nullopt;
+            selected = target;
+        }
+    }
+    if (selected && clang_getCursorKind(*selected) == CXCursor_TypeAliasTemplateDecl)
+        return selected;
+    // A real class specialization names its own template. Never silently
+    // use a different underlying record if the alias reference is missing.
+    if (head != take(clang_getCursorSpelling(declaration)) ||
+        clang_Type_getNumTemplateArguments(clang_getCanonicalType(written)) < 0)
+        return std::nullopt;
+    return declaration;
+}
+
+ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_template, const IndexBindings& outer,
+                                              std::optional<CXCursor> occurrence) {
     if (clang_getCursorKind(alias_template) != CXCursor_TypeAliasTemplateDecl)
         return {};
     const auto identity = clang_getCanonicalCursor(alias_template);
@@ -178,6 +228,8 @@ ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_tem
             continue;
         const auto named = clang_getCanonicalCursor(clang_getCursorReferenced(child));
         if (!clang_equalCursors(named, identity))
+            continue;
+        if (occurrence && !clang_equalLocations(clang_getCursorLocation(child), clang_getCursorLocation(*occurrence)))
             continue;
         if (reference)
             return {true, std::nullopt}; // indistinguishable applications, not a guessed position
@@ -338,19 +390,30 @@ std::vector<source::RefinementIndex> refinement_arguments(CXCursor declared, con
 // leading children, after the reference to the alias template, where Clang has
 // already evaluated them.
 std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
-    CXCursor declared, CXType written, const std::vector<Selection::Refinement>& known) {
+    CXCursor declared, CXType written, const std::vector<Selection::Refinement>& known,
+    std::span<const CXCursor>* applications) {
     const auto fail = [](Category category, std::string message) {
         return std::unexpected(RefinementFailure{category, std::move(message)});
     };
     std::vector<Refinement> found;
     if (known.empty())
         return found;
-    auto arguments = refinement_arguments(declared);
+    // Never use an enclosing collection's other index expressions as
+    // arguments of this component. Each requires its own resolved reference.
+    auto arguments = applications ? std::vector<source::RefinementIndex>{} : refinement_arguments(declared);
     CXCursor argument_owner = declared;
     IndexBindings outer_bindings;
     std::vector<CXCursor> visited;
     for (unsigned step = 0; step < kMaxExpressionDepth; ++step) {
-        CXCursor declaration = clang_getTypeDeclaration(written);
+        std::optional<CXCursor> occurrence;
+        if (applications && step == 0 && !applications->empty())
+            occurrence = applications->front();
+        const auto resolved_declaration =
+            written_family(argument_owner, written, clang_getTypeDeclaration(written), occurrence);
+        if (!resolved_declaration)
+            return fail(Category::UnsupportedSemantics,
+                        "an indexed type application has no unique resolved declaration (SPEC.md REFINE-015, DEP-006)");
+        CXCursor declaration = *resolved_declaration;
         CXCursor alias_template = clang_getNullCursor();
         if (clang_getCursorKind(declaration) == CXCursor_TypeAliasTemplateDecl) {
             alias_template = declaration;
@@ -364,11 +427,21 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
             alias_template = owning_alias_template(declaration);
         }
         if (!clang_Cursor_isNull(alias_template)) {
-            auto exact = exact_index_application(argument_owner, alias_template, outer_bindings);
+            if (applications && step == 0) {
+                if (!occurrence)
+                    return fail(Category::UnsupportedSemantics,
+                                "missing collection argument reference (SPEC.md CXXTYPE-015, REFINE-015)");
+                *applications = applications->subspan(1);
+            }
+            auto exact = exact_index_application(argument_owner, alias_template, outer_bindings, occurrence);
+            if (occurrence && !exact.resolved_reference)
+                return fail(Category::UnsupportedSemantics,
+                            "collection argument does not resolve to its alias (SPEC.md CXXTYPE-015, REFINE-015)");
             if (exact.resolved_reference) {
                 if (!exact.arguments)
                     return fail(Category::Elaboration,
-                                "an indexed type application has incomplete or ambiguous argument metadata");
+                                "an indexed type application has incomplete or ambiguous argument metadata "
+                                "(SPEC.md REFINE-015, DEP-002)");
                 arguments = std::move(*exact.arguments);
             }
         }
@@ -421,8 +494,9 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
                 }
                 const auto resolved = index_bindings(alias_template, arguments);
                 if (arity == 0 || arguments.size() != arity || resolved.size() != arity)
-                    return fail(Category::Elaboration,
-                                "refinement '" + entry->name + "' has unresolved or ill-typed index arguments");
+                    return fail(Category::Elaboration, "refinement '" + entry->name +
+                                                           "' has unresolved or ill-typed index arguments "
+                                                           "(SPEC.md REFINE-015, DEP-002)");
             } else if (!arguments.empty() || !clang_Cursor_isNull(alias_template)) {
                 return fail(Category::Elaboration,
                             "unindexed refinement '" + entry->name + "' has unexpected template arguments");

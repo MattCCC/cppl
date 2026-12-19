@@ -34,7 +34,7 @@ void Writer::write(const vir::ValueType& x) {
 }
 
 void Writer::write(const vir::Refinement& x) {
-    record("VRefinement", x.name, x.arguments, x.identity);
+    record("VRefinement", x.name, x.arguments, x.identity, x.bindings);
 }
 
 void Writer::write(const vir::Enumerator& x) {

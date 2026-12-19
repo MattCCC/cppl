@@ -1605,6 +1605,12 @@ The architecture must support indexed refinements in:
 
 Erasure identity and verification identity are deliberately separate.
 
+Inside a mathematical collection, Clang and VIR keep each constant index
+and each `source::BoundIndex` in the refinement application. A binding
+records the argument slot, the enclosing parameter position and its
+integral type. Membership lowering resolves that parameter in the current
+scope and shifts it under any additional lookup quantifiers.
+
 ---
 
 # 32. `old` and snapshots

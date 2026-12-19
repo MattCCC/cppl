@@ -24,9 +24,10 @@ Definition map_optional (f : datum -> option datum) d := x <- optional f d ;; So
 Definition name_or spelling name := match name with DBytes [] => spelling | _ => name end.
 Definition normalized_index d := match d with DInt _ => Some d | _ => None end.
 Definition refinement_of from d := match d with
-  | DRecord tag [name;DList indices;id] =>
+  | DRecord tag [name;DList indices;id;DList bindings] =>
       if String.eqb tag from then
-        xs <- decode_list normalized_index indices ;; Some (DRecord "Refinement" [name;DList xs;id])
+        xs <- decode_list normalized_index indices ;;
+        Some (DRecord "Refinement" [name;DList xs;id;DList bindings])
       else None
   | _ => None end.
 Definition enumeration_of from d := match d with

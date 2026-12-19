@@ -1,8 +1,10 @@
 #pragma once
 
+#include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/refinement_index.hpp"
 #include "places.hpp"
+#include "statements.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -14,6 +16,7 @@
 #include <expected>
 #include <limits>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -39,6 +42,12 @@ inline std::optional<Integer> type(CXCursor cursor) {
         !model.representation.rejection.empty())
         return std::nullopt;
     return Integer{model.width, model.is_signed, false};
+}
+
+inline bool embeds(Integer actual, Integer expected) {
+    return actual.boolean ||
+           (!expected.boolean && ((actual.signedness == expected.signedness && actual.width <= expected.width) ||
+                                  (!actual.signedness && expected.signedness && actual.width < expected.width)));
 }
 
 inline std::uint64_t mask(Integer t) {
@@ -352,25 +361,6 @@ inline bool scalar_local(CXCursor declaration, bool writable) {
     return type(declaration).has_value();
 }
 
-// A compound assignment has a computation type in addition to the type of
-// its lvalue. libclang does not always expose the former. Admit the case in
-// which no integral promotion of the left operand is needed and the right
-// operand has its resolved type; otherwise refuse rather than perform the
-// computation at the storage width. Shift counts need no common type.
-inline bool unpromoted_integer(CXCursor declaration) {
-    switch (clang_getCanonicalType(clang_getCursorType(declaration)).kind) {
-        case CXType_Int:
-        case CXType_UInt:
-        case CXType_Long:
-        case CXType_ULong:
-        case CXType_LongLong:
-        case CXType_ULongLong:
-            return true;
-        default:
-            return false;
-    }
-}
-
 inline std::optional<CXBinaryOperatorKind> compound_operation(CXBinaryOperatorKind op) {
     switch (op) {
         case CXBinaryOperator_MulAssign:
@@ -426,20 +416,35 @@ inline bool mutate(CXCursor statement, Bindings& bindings, Budget& budget, unsig
         value = evaluate(children[1], bindings, budget, depth + 1);
         if (value)
             value = convert(*model, *value);
-    } else if (kind == CXCursor_CompoundAssignOperator && children.size() == 2 && !model->boolean &&
-               unpromoted_integer(identity)) {
+    } else if (kind == CXCursor_CompoundAssignOperator && children.size() == 2) {
         const auto operation = compound_operation(clang_getCursorBinaryOperatorKind(statement));
         const auto right_type = type(children[1]);
-        if (!operation || !right_type)
+        const auto computed = clang_getCanonicalType(clang_getCursorType(children[1]));
+        if (!operation || !right_type || promoted_before_arithmetic(computed))
             return false;
+        // ARITH-003, ARITH-005, REFINE-015. As in updated_value, Clang
+        // converts the right operand to the common computation type except
+        // on a shift. A shift promotes the left independently. The index
+        // evaluator has no target int width unless the count exposes it.
         const bool shift = *operation == CXBinaryOperator_Shl || *operation == CXBinaryOperator_Shr;
-        if (!shift && !clang_equalTypes(clang_getCanonicalType(clang_getCursorType(identity)),
-                                        clang_getCanonicalType(clang_getCursorType(children[1]))))
-            return false;
+        Integer computation = *right_type;
+        if (shift) {
+            const auto written = clang_getCursorType(identity);
+            const std::uint16_t int_width = computed.kind == CXType_Int || computed.kind == CXType_UInt
+                                                ? static_cast<std::uint16_t>(right_type->width)
+                                                : std::uint16_t{0};
+            const auto promoted = promoted_type(convert_type(written), written, int_width);
+            if (!promoted || !integral(*promoted))
+                return false;
+            computation = Integer{promoted->width, promoted->is_signed, false};
+        }
+        const auto left = convert(computation, at->second);
         const auto right = evaluate(children[1], bindings, budget, depth + 1);
-        if (!right)
+        if (!left || !right)
             return false;
-        value = binary(*operation, *model, *model, at->second, *right);
+        const auto updated = binary(*operation, computation, computation, *left, *right);
+        if (updated)
+            value = convert(*model, *updated);
     } else if (kind == CXCursor_UnaryOperator && children.size() == 1 && !model->boolean) {
         const auto operation = clang_getCursorUnaryOperatorKind(statement);
         const bool increment = operation == CXUnaryOperator_PreInc || operation == CXUnaryOperator_PostInc;
@@ -590,10 +595,12 @@ inline StatementResult execute(CXCursor statement, Bindings& bindings, Budget& b
             return std::unexpected(false);
         return Flow{Transfer::Return, value};
     }
-    if (kind == CXCursor_DeclStmt) {
-        if (children.empty())
+    if (kind == CXCursor_DeclStmt || kind == CXCursor_VarDecl) {
+        const auto declarations =
+            kind == CXCursor_DeclStmt ? std::span<const CXCursor>(children) : std::span<const CXCursor>(&statement, 1);
+        if (declarations.empty())
             return std::unexpected(false);
-        for (const auto declaration : children) {
+        for (const auto declaration : declarations) {
             if (!budget.take(depth + 1) || clang_getCursorKind(declaration) != CXCursor_VarDecl ||
                 !scalar_local(declaration, false))
                 return std::unexpected(false);
@@ -615,36 +622,55 @@ inline StatementResult execute(CXCursor statement, Bindings& bindings, Budget& b
         }
         return Flow{};
     }
-    if (kind == CXCursor_IfStmt) {
-        // No init-statement, condition variable or if consteval. Keep the
-        // distinct statement-arm shape so libclang cannot hide a header slot.
-        if ((children.size() != 2 && children.size() != 3) ||
-            !clang_isExpression(clang_getCursorKind(children.front())) ||
-            clang_isExpression(clang_getCursorKind(children[1])) ||
-            (children.size() == 3 && clang_isExpression(clang_getCursorKind(children[2]))))
-            return std::unexpected(false);
-        const auto condition = evaluate(children[0], bindings, budget, depth + 1);
-        if (!condition)
-            return std::unexpected(false);
-        if (!truth(*condition) && children.size() == 2)
-            return Flow{};
-        return scoped(children[truth(*condition) ? 1u : 2u], loops);
-    }
     if (kind == CXCursor_BreakStmt || kind == CXCursor_ContinueStmt) {
         if (!children.empty() || (kind == CXCursor_ContinueStmt ? loops == 0 : loops == 0 && switches == 0))
             return std::unexpected(false);
         return Flow{kind == CXCursor_BreakStmt ? Transfer::Break : Transfer::Continue, std::nullopt};
     }
-    if (kind == CXCursor_SwitchStmt) {
-        // Only a resolved promoted scalar condition and compound body; no
-        // hidden init-statement, declaration condition or nonlocal jump.
-        if (children.size() != 2 || !unpromoted_integer(children[0]))
+    const auto initialize = [&](CXCursor declaration) {
+        auto flow = execute(declaration, bindings, budget, depth + 1, loops, switches);
+        return flow && flow->transfer == Transfer::Normal;
+    };
+    if (kind == CXCursor_IfStmt || kind == CXCursor_SwitchStmt) {
+        // Use the same physical header boundaries as body lowering. Two
+        // leading expressions can be an initializer and a condition just
+        // as easily as a condition and the first arm.
+        BindingScope header_scope{bindings};
+        const auto head = selection_head(statement);
+        if (!head || head->immediate || children.empty() ||
+            !stands_at(start_of(children.front()), head->file, head->first))
             return std::unexpected(false);
-        const auto promoted = type(children[0]);
-        const auto selected = evaluate(children[0], bindings, budget, depth + 1);
-        if (!promoted || !selected || promoted->boolean)
+        std::size_t test = 0;
+        if (head->separator && before(start_of(children.front()), head->file, *head->separator)) {
+            if (!initialize(children.front()))
+                return std::unexpected(false);
+            ++test;
+        }
+        if (test < children.size() && clang_getCursorKind(children[test]) == CXCursor_VarDecl) {
+            if (!initialize(children[test]))
+                return std::unexpected(false);
+            ++test;
+        }
+        if (test + 1 >= children.size() || !clang_isExpression(clang_getCursorKind(children[test])) ||
+            !before(start_of(children[test]), head->file, head->close) ||
+            before(start_of(children[test + 1]), head->file, head->close))
             return std::unexpected(false);
-        auto plan = switch_plan(children[1], *promoted, budget, depth + 1);
+        const auto selected = evaluate(children[test], bindings, budget, depth + 1);
+        if (!selected)
+            return std::unexpected(false);
+        const auto arms = std::span(children).subspan(test + 1);
+        if (kind == CXCursor_IfStmt) {
+            if (arms.size() > 2)
+                return std::unexpected(false);
+            if (!truth(*selected) && arms.size() == 1)
+                return Flow{};
+            return scoped(arms[truth(*selected) ? 0u : 1u], loops);
+        }
+        const auto promoted = type(children[test]);
+        if (arms.size() != 1 || !promoted || promoted->boolean ||
+            promoted_before_arithmetic(clang_getCursorType(children[test])))
+            return std::unexpected(false);
+        auto plan = switch_plan(arms.front(), *promoted, budget, depth + 1);
         if (!plan)
             return std::unexpected(false);
         std::optional<std::size_t> first, fallback;
@@ -678,41 +704,42 @@ inline StatementResult execute(CXCursor statement, Bindings& bindings, Budget& b
     if (kind == CXCursor_WhileStmt || kind == CXCursor_DoStmt || kind == CXCursor_ForStmt) {
         BindingScope scope{bindings};
         CXCursor condition = clang_getNullCursor();
+        std::optional<CXCursor> variable;
         CXCursor body = clang_getNullCursor();
         CXCursor step = clang_getNullCursor();
         const bool post_test = kind == CXCursor_DoStmt;
         if (kind == CXCursor_ForStmt) {
-            // Admit only the four resolved slots: local declaration,
-            // scalar condition, update expression and body. Missing or
-            // declaration conditions cannot masquerade as an expression.
-            if (children.size() != 4 ||
-                (clang_getCursorKind(children[0]) != CXCursor_DeclStmt &&
-                 !clang_isExpression(clang_getCursorKind(children[0])) &&
-                 clang_getCursorKind(children[0]) != CXCursor_NullStmt) ||
-                !clang_isExpression(clang_getCursorKind(children[1])) ||
-                !clang_isExpression(clang_getCursorKind(children[2])))
+            const auto parts = for_parts(statement);
+            if (!parts || (parts->variable && !parts->condition) ||
+                (parts->initialization && !initialize(*parts->initialization)))
                 return std::unexpected(false);
-            auto initial = execute(children[0], bindings, budget, depth + 1, loops, switches);
-            if (!initial || initial->transfer != Transfer::Normal)
-                return std::unexpected(false);
-            condition = children[1];
-            step = children[2];
-            body = children[3];
+            variable = parts->variable;
+            condition = parts->condition.value_or(clang_getNullCursor());
+            step = parts->increment.value_or(clang_getNullCursor());
+            body = parts->body;
         } else {
-            if (children.size() != 2)
+            if (!post_test && children.size() == 3 && clang_getCursorKind(children[0]) == CXCursor_VarDecl)
+                variable = children[0];
+            else if (children.size() != 2)
                 return std::unexpected(false);
-            condition = children[post_test ? 1 : 0];
-            body = children[post_test ? 0 : 1];
-            if (!clang_isExpression(clang_getCursorKind(condition)))
-                return std::unexpected(false);
+            condition = children[post_test || variable ? 1 : 0];
+            body = post_test ? children.front() : children.back();
         }
+        if ((!clang_Cursor_isNull(condition) && !clang_isExpression(clang_getCursorKind(condition))) ||
+            (!clang_Cursor_isNull(step) && !clang_isExpression(clang_getCursorKind(step))))
+            return std::unexpected(false);
         bool first = true;
         for (;;) {
             // Each iteration spends from the same budget as recursion. A
             // loop which never returns cannot produce an index value.
             if (!budget.take(depth))
                 return std::unexpected(false);
-            if (!post_test || !first) {
+            // The condition declaration lives through the increment and
+            // is initialized afresh even on a continue edge.
+            BindingScope iteration{bindings};
+            if (variable && !initialize(*variable))
+                return std::unexpected(false);
+            if ((!post_test || !first) && !clang_Cursor_isNull(condition)) {
                 auto test = evaluate(condition, bindings, budget, depth + 1);
                 if (!test)
                     return std::unexpected(false);
@@ -745,6 +772,16 @@ template <class Operand> std::optional<Index> operation(CXCursor cursor, Integer
     const auto read = [&](std::size_t i) {
         return value_of(children[i]);
     };
+    // Both substituted indices and ordinary scalar constants use the
+    // initializer's resolved conversion ([dcl.init.list]).
+    if (kind == CXCursor_InitListExpr) {
+        if (children.empty())
+            return Index{};
+        if (children.size() != 1)
+            return std::nullopt;
+        const auto value = read(0);
+        return value ? convert(result, *value) : std::nullopt;
+    }
     if (kind == CXCursor_ParenExpr || kind == CXCursor_UnexposedExpr || kind == CXCursor_CXXStaticCastExpr ||
         kind == CXCursor_CStyleCastExpr || kind == CXCursor_CXXFunctionalCastExpr) {
         // In Slot<N>{value} Clang visits the type's template arguments as

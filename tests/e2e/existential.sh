@@ -58,6 +58,29 @@ for standard in c++17 c++20 c++23; do
         echo "an existential or a proof construct survived into the erased translation unit ($standard)" >&2
         exit 1
     fi
+
+    "$CPPL" "-std=$standard" "$FIXTURES/quantified_witnesses.cpp" -o "$base.nested" --cppl-trust-report \
+        "--cppl-emit-projection=$base.nested.ii" > "$base.nested.report"
+    expect '^Laws proven: +7$' "$base.nested.report"
+    expect '^Function contracts proven: +3$' "$base.nested.report"
+    expect '^  partial correctness only: +0$' "$base.nested.report"
+    expect '^Recursive call measures proven: +1$' "$base.nested.report"
+    expect '^Call preconditions proven: +8$' "$base.nested.report"
+    expect '^Loop invariants proven: +2$' "$base.nested.report"
+    expect '^Loop measures proven: +1$' "$base.nested.report"
+    expect '^Unresolved obligations: +0$' "$base.nested.report"
+    expect '^Trust-dependent claims: +0$' "$base.nested.report"
+    "$base.nested"
+    if program=$(grep -v '^#' "$base.nested.ii") &&
+        grep -Eq 'exists *\(|forall *\(|invariant *\(|decreases *\(|old *\(|__cppl_' <<< "$program"; then
+        exit 1
+    fi
+    if "$CPPL" "-std=$standard" "$FIXTURES/negative/quantified_witnesses.cpp" -o "$base.invalid" \
+        > "$base.invalid.log" 2>&1; then
+        exit 1
+    fi
+    expect "law 'missing_base' is not proven" "$base.invalid.log"
+    test ! -e "$base.invalid"
 done
 
 echo 'existentials are established by kernel-checked witnesses, opened without escaping, and erase completely'

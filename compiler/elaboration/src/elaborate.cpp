@@ -20,7 +20,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <iterator>
 #include <map>
 #include <optional>
 #include <set>
@@ -253,21 +252,26 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
     for (const frontend::PathContradictionMarker& marker : request.projection.path_contradictions) {
         const frontend::PathContradiction& written = request.syntax.path_contradictions[marker.claim_index];
         ResolvedClaim resolved{std::nullopt, written.statement.reference, written.omitted};
-        const auto declared = std::ranges::find_if(request.syntax.proofs, [&](const frontend::ProofDeclaration& proof) {
-            return proof.name == written.statement.reference;
-        });
-        if (declared == request.syntax.proofs.end()) {
+        const auto visible = frontend::evidence_candidates(request.syntax, written.statement, std::nullopt);
+        const auto& proofs = visible.proofs;
+        if (proofs.size() > 1 || (!proofs.empty() && std::ranges::any_of(visible.laws, [&](std::size_t i) {
+                return request.syntax.laws[i].trusted;
+            }))) {
+            report(engine, diagnostics::Category::Elaboration, written.statement.location,
+                   "'" + written.statement.reference + "' names more than one proof or trusted law");
+        } else if (proofs.empty() && !visible.foreign_member) {
             report(engine, diagnostics::Category::Elaboration, written.statement.location,
                    "no proof named '" + written.statement.reference + "' is in scope here",
                    "a claim that a path cannot occur names a proof declaration as its evidence");
-        } else if (declared->owner.has_value()) {
+        } else if (proofs.empty()) {
+            const auto* declared = &request.syntax.proofs[*visible.foreign_member];
             report(engine, diagnostics::Category::UnsupportedSemantics, written.statement.location,
                    "proof '" + declared->name + "' is stated of an object of class '" + declared->owner->name +
                        "', and a claim that a path cannot occur names none",
                    "declare the proof at namespace scope over the values the path holds (SPEC.md LAW-006)");
         } else {
-            resolved.proof =
-                vir::ProofId{static_cast<std::uint32_t>(std::distance(request.syntax.proofs.begin(), declared))};
+            const auto* declared = &request.syntax.proofs[proofs.front()];
+            resolved.proof = vir::ProofId{static_cast<std::uint32_t>(proofs.front())};
             if (written.statement.reference_location.is_valid()) {
                 result.names.push_back(ResolvedName{ResolvedName::Kind::Proof, written.statement.reference,
                                                     written.statement.reference_location, declared->name_location});

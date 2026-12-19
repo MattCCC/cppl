@@ -144,6 +144,53 @@ std::optional<IndexedBinder> indexed_type(const TokenStream& stream, std::size_t
                          constant + written_name(tokens, first, open) + "<" + zeros + ">"};
 }
 
+// A dependent application in a collection cannot be a C++ non-type
+// template argument. Keep the written alias marker and real arguments
+// together, unevaluated, at their lexical position (DEP-006). The bridge
+// checks the alias against the resolved predicate before using the indices.
+std::vector<CollectionArgument> collection_arguments(const TokenStream& stream, source::ByteSpan written,
+                                                     const FormulaContext& context) {
+    std::vector<CollectionArgument> result;
+    if (!context.syntax || context.syntax->refinement_types.empty() || !stream.spelling(written).contains('@'))
+        return result;
+    const auto& tokens = stream.tokens();
+    const auto [first, last] = token_range(stream, written);
+    std::vector<std::size_t> starts;
+    for (auto i = first; i < last; ++i) {
+        const auto text = tokens[i].text;
+        if (text == "(" || text == "[" || text == "{") {
+            i = matching(tokens, i, last);
+        } else if (text == "<") {
+            const bool collection =
+                i >= first + 2 && tokens[i - 2].text == "@" &&
+                (tokens[i - 1].text == "Seq" || tokens[i - 1].text == "Map" || tokens[i - 1].text == "Set");
+            if (starts.size() >= 32)
+                return {};
+            starts.push_back(collection ? i + 1 : last);
+        } else if (text == "," && !starts.empty() && starts.back() != last) {
+            starts.back() = i + 1;
+        } else if (text == ">" || text == ">>") {
+            for (unsigned j = 0; j < text.size() && !starts.empty(); ++j) {
+                starts.pop_back();
+                if (starts.empty() || starts.back() == last || j != 0)
+                    continue;
+                const auto begin = starts.back();
+                auto family = indexed_type(stream, begin, i, {}, context);
+                if (!family)
+                    continue;
+                const auto offset = tokens[begin].span.offset;
+                const auto end = tokens[i].span.offset + 1;
+                if (end > written.end() || (!result.empty() && offset < result.back().span.end()))
+                    return {};
+                result.push_back({{offset, end - offset},
+                                  "decltype(::$math::$indexed(static_cast<" + family->marker_type + " *>(nullptr), &" +
+                                      family->predicate_probe + ", " + family->arguments + "))"});
+            }
+        }
+    }
+    return result;
+}
+
 std::optional<IndexedBinder> indexed_binder(const TokenStream& stream, std::size_t first, std::size_t last,
                                             const FormulaContext& context) {
     const auto& tokens = stream.tokens();

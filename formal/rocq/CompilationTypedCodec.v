@@ -56,16 +56,44 @@ Proof.
   - destruct (enc x) as [v|] eqn:V; [|discriminate]. inversion E; subst. simpl. now rewrite (H _ _ V).
   - inversion E; reflexivity.
 Qed.
+Definition decode_BoundIndex d :=
+  match d with
+  | DRecord "BoundIndex" [DNat i; DNat p; DNat w; DBool s; DBool b] =>
+      if ((i <? 32) && (p <=? 4294967295) && (0 <? w) && (w <=? 64) &&
+          (negb b || (N.eqb w 1 && negb s)))%N
+      then Some (make_BoundIndex i p w s b) else None
+  | _ => None
+  end.
+
+Definition encode_BoundIndex x :=
+  match x with
+  | make_BoundIndex i p w s b =>
+      Some (DRecord "BoundIndex" [DNat i; DNat p; DNat w; DBool s; DBool b])
+  end.
+
+Fixpoint ordered_slots (start count : N) (bs : list data_BoundIndex) :=
+  match bs with
+  | [] => true
+  | make_BoundIndex i _ _ _ _ :: rest =>
+      ((start <=? i) && (i <? count) && ordered_slots (N.succ i) count rest)%N
+  end.
+
+Definition decode_bindings (args : list Z) d :=
+  bs <- list_of decode_BoundIndex d ;;
+  let count := N.of_nat (List.length args + List.length bs) in
+  if ordered_slots 0 count bs then Some bs else None.
+
 Fixpoint decode_CRefinement (fuel : nat) (d : datum) {struct fuel} : option data_CRefinement :=
   match fuel with
   | O => None
   | S k =>
     match d with
-    | DRecord "CRefinement" [d0; d1; d2] =>
+    | DRecord "CRefinement" [d0; d1; d2; d3] =>
         f_name <- bytes d0 ;;
         f_arguments <- (list_of integer) d1 ;;
         f_identity <- bytes d2 ;;
-        Some (make_CRefinement f_name f_arguments f_identity)
+        bindings <- decode_bindings f_arguments d3 ;;
+        Some (make_CRefinement f_name f_arguments f_identity bindings)
     | _ => None
     end
   end
@@ -76,11 +104,12 @@ Fixpoint encode_CRefinement (fuel : nat) (x : data_CRefinement) {struct fuel} : 
   | O => None
   | S k =>
     match x with
-    | make_CRefinement f_name f_arguments f_identity =>
+    | make_CRefinement f_name f_arguments f_identity bindings =>
         d0 <- encode_string f_name ;;
         d1 <- (encode_sequence encode_Z) f_arguments ;;
         d2 <- encode_string f_identity ;;
-        Some (DRecord "CRefinement" [d0; d1; d2])
+        d3 <- encode_sequence encode_BoundIndex bindings ;;
+        Some (DRecord "CRefinement" [d0; d1; d2; d3])
     end
   end
 .
@@ -1978,11 +2007,12 @@ Fixpoint decode_VRefinement (fuel : nat) (d : datum) {struct fuel} : option data
   | O => None
   | S k =>
     match d with
-    | DRecord "VRefinement" [d0; d1; d2] =>
+    | DRecord "VRefinement" [d0; d1; d2; d3] =>
         f_name <- bytes d0 ;;
         f_arguments <- (list_of integer) d1 ;;
         f_f_identity <- bytes d2 ;;
-        Some (make_VRefinement f_name f_arguments f_f_identity)
+        bindings <- decode_bindings f_arguments d3 ;;
+        Some (make_VRefinement f_name f_arguments f_f_identity bindings)
     | _ => None
     end
   end
@@ -1993,11 +2023,12 @@ Fixpoint encode_VRefinement (fuel : nat) (x : data_VRefinement) {struct fuel} : 
   | O => None
   | S k =>
     match x with
-    | make_VRefinement f_name f_arguments f_f_identity =>
+    | make_VRefinement f_name f_arguments f_f_identity bindings =>
         d0 <- encode_string f_name ;;
         d1 <- (encode_sequence encode_Z) f_arguments ;;
         d2 <- encode_string f_f_identity ;;
-        Some (DRecord "VRefinement" [d0; d1; d2])
+        d3 <- encode_sequence encode_BoundIndex bindings ;;
+        Some (DRecord "VRefinement" [d0; d1; d2; d3])
     end
   end
 .

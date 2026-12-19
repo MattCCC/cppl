@@ -16,6 +16,7 @@
 #include "arithmetic_test_support.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
@@ -336,4 +337,60 @@ CPPL_TEST(not_false_normalizes_to_true) {
     const auto value = normalized_literal(unary(k::PrimOp::Not, k::kBoolean, lit(k::kBoolean, 0)));
     CPPL_CHECK(value.has_value());
     CPPL_CHECK_EQ(*value, 1);
+}
+
+// SPEC: EXISTS-003, EXISTS-004, DEP-007. The outer witness is not a
+// subterm of either equation. A later universal must remain independent.
+CPPL_TEST(existential_equations_under_binders_keep_their_scope) {
+    const auto t = type(kU32);
+    const auto linked = equal(kU32, add(kU32, var(1), lit(kU32, 37)), var(0));
+    const auto target = equal(kU32, var(0), var(2));
+    const auto joint = k::Proposition::exists(t, k::Proposition::conjunction(linked, target));
+    CPPL_CHECK(proven(quantify({t}, k::Proposition::exists(t, joint))));
+    const auto after = equal(kU32, add(kU32, var(1), lit(kU32, 37)), var(2));
+    CPPL_CHECK(proven(quantify({t}, k::Proposition::exists(t, quantify({t}, after)))));
+    CPPL_CHECK(not_accepted_from_automation(quantify({t}, k::Proposition::exists(t, quantify({t}, linked)))));
+}
+
+// SPEC: EXISTS-004, EQ-009, ARITH-007. Quotient and remainder constrain
+// one dividend, including for negative quotients and truncation toward zero.
+CPPL_TEST(existential_quotient_and_remainder_are_checked_together) {
+    const auto claim = [](const k::IntType& integer, int quotient, int remainder) {
+        const auto dividend = add(integer, var(0), lit(integer, 9));
+        const auto part = [&](k::PrimOp op, int expected) {
+            return equal(integer, binary(op, integer, dividend, lit(integer, 11)), lit(integer, expected));
+        };
+        return k::Proposition::exists(type(integer), k::Proposition::conjunction(part(k::PrimOp::Remainder, remainder),
+                                                                                 part(k::PrimOp::Quotient, quotient)));
+    };
+    for (const auto& integer : {kI32, k::kMathInteger}) {
+        CPPL_CHECK(proven(claim(integer, -17, -4)));
+        CPPL_CHECK(not_accepted_from_automation(claim(integer, -17, 4)));
+        CPPL_CHECK(not_accepted_from_automation(claim(integer, 17, 11)));
+    }
+}
+
+// SPEC: INDUCT-001, INDUCT-005, EXISTS-004. After choosing the witness
+// the universal still requires both the zero and successor cases.
+CPPL_TEST(induction_in_a_witness_body_checks_the_whole_instance) {
+    const auto z = k::kMathInteger;
+    const auto lookup = k::Type::value("cppl:math:lookup", {type(z), type(k::kBoolean)});
+    const auto at = [](std::uint32_t channel, k::Term index, const k::Type& table) {
+        return k::predicate(k::Term::element(table, var(channel), std::move(index)), true);
+    };
+    const auto natural = holds(k::PrimOp::LessEqual, z, lit(z, 0), var(0));
+    const auto base = at(0, lit(z, 0), lookup);
+    const auto step = closed(z, 1, {natural, at(1, var(0), lookup)}, at(1, add(z, var(0), lit(z, 1)), lookup));
+    const auto all = closed(z, 1, {natural}, at(2, var(0), lookup));
+    const auto claim = k::Proposition::exists(type(z), k::Proposition::conjunction(equal(z, var(0), lit(z, 7)), all));
+    const k::Context context;
+    const auto goal = quantify({lookup}, imply_all({base, step}, claim));
+    const auto evidence = proposal(context, goal);
+    CPPL_CHECK(evidence.has_value());
+    CPPL_CHECK(accepted(context, goal, evidence->proof));
+    for (const auto& premise : {base, step}) {
+        const auto weakened = quantify({lookup}, imply_all({premise}, claim));
+        CPPL_CHECK(!accepted(context, weakened, evidence->proof));
+        CPPL_CHECK(not_accepted_from_automation(context, weakened));
+    }
 }

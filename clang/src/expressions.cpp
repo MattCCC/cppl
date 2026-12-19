@@ -502,7 +502,8 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             Expr expr;
             expr.type = convert_type(clang_getCursorType(cursor), 0, ReferenceModel::Opaque, nullptr,
                                      observed ? DestructorModel::Scoped : DestructorModel::Refused);
-            if (auto collection = collection_type(clang_getCursorType(referenced), 0, &signature.refinements))
+            if (auto collection =
+                    collection_type(clang_getCursorType(referenced), 0, &signature.refinements, referenced, &signature))
                 expr.type = std::move(*collection);
             expr.location = presumed_location(clang_getCursorLocation(cursor));
             expr.node = ParameterRef{*position, bridge::parameter_spelling(referenced)};

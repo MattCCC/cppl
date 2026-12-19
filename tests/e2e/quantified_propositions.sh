@@ -15,4 +15,18 @@ for standard in c++17 c++20 c++23; do
     grep -Eq '^Laws trusted: +0$' "$run/$standard.log"
     grep -Eq '^Unresolved obligations: +0$' "$run/$standard.log"
     test "$("$run/$standard")" = '40 1 3 2'
+
+    "$CPPL" "-std=$standard" "$FIXTURES/quantified_records.cpp" -o "$run/records-$standard" \
+        --cppl-trust-report > "$run/records-$standard.log"
+    grep -Eq '^Laws proven: +6$' "$run/records-$standard.log"
+    grep -Eq '^  assumption-free: +6$' "$run/records-$standard.log"
+    grep -Eq '^Function contracts proven: +1$' "$run/records-$standard.log"
+    grep -Eq '^Unresolved obligations: +0$' "$run/records-$standard.log"
+    "$run/records-$standard"
+    if "$CPPL" "-std=$standard" "$FIXTURES/negative/quantified_records.cpp" -o "$run/false-$standard" \
+        > "$run/false-$standard.log" 2>&1; then
+        exit 1
+    fi
+    grep -Fq "law 'fabricated' is not proven" "$run/false-$standard.log"
+    test ! -e "$run/false-$standard"
 done

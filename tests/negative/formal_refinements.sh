@@ -152,13 +152,12 @@ verified unsigned passed()
 CPP
 
 # SPEC: REFINE-003, EDGECASE-039
-# An existential is established only by a witness: a value its predicate holds
-# of is still refused where nothing supplies one, with the kernel's reason, and
-# not with an error about the lambda the projection made.
-refuse existential "c++17 c++20" "$(contract even_four)" \
+# The witness for even_four now succeeds in e2e/formal_refinements.sh.
+# Both solutions of h+h == 2000 violate the required bound h < 1000.
+refuse existential "c++17 c++20 c++23" "$(contract even_outside)" \
     "an existential goal is established only by a witness" <<'CPP'
-verified Even even_four() {
-    return 4u;
+verified Even even_outside() {
+    return 2000u;
 }
 CPP
 

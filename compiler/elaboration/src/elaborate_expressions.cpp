@@ -12,7 +12,6 @@
 #include "elaborate_detail.hpp"
 
 #include <algorithm>
-#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -124,7 +123,8 @@ std::optional<vir::Type> convert_type(const clangbridge::Type& type) {
     // about it (SPEC.md 17). Both are carried, so verification can tell
     // `Percentage` from `int` while code generation cannot.
     for (const clangbridge::Refinement& refinement : type.refinements) {
-        converted->refinements.push_back(vir::Refinement{refinement.name, refinement.arguments, refinement.identity});
+        converted->refinements.push_back(
+            vir::Refinement{refinement.name, refinement.arguments, refinement.identity, refinement.bindings});
     }
     // Bit-field storage carries the declared refinements, but only the
     // widened read has the declared enumeration's representation.
@@ -206,19 +206,20 @@ vir::BinaryOp convert_operator(clangbridge::BinaryOp op) {
 
 namespace {
 
-// FORALL-001. A record with a complete product model ranges over its
+// FORALL-001, EXISTS-001. A record with a complete product model ranges over its
 // components. A refused representation or a missing component cannot
-// stand for a record, even when the body reads just one field.
-bool universal_record(const vir::Type& type) {
+// stand for a record, even when the body reads just one field. Membership
+// recursively restricts each component and then the record itself.
+bool quantified_record(const vir::Type& type) {
     if (!type.is_value() || type.representation.kind != source::RepresentationKind::Record ||
-        !type.representation.rejection.empty() || !type.refinements.empty()) {
+        !type.representation.rejection.empty()) {
         return false;
     }
     const auto& fields = std::get<vir::ValueType>(type.node).projections;
     return !fields.empty() && fields.size() == type.representation.components.size() &&
            std::ranges::all_of(fields, [](const vir::Type& field) {
-               return field.refinements.empty() && field.representation.rejection.empty() &&
-                      (field.is_integer() || field.is_boolean() || universal_record(field));
+               return field.representation.rejection.empty() &&
+                      (field.is_integer() || field.is_boolean() || quantified_record(field));
            });
 }
 
@@ -306,11 +307,14 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         Converted converted;
         for (const auto& binder : quantified.binders) {
             auto binder_type = convert_type(binder);
-            // Existential witnesses still require a modeled introduction.
+            // An existing value or a projection can witness a product. As
+            // for scalars the witness must satisfy the entire membership.
             if (!binder_type || binder_type->is_proposition() ||
                 (binder_type->is_value() && !source::is_math_collection(binder_type->representation.identity) &&
-                 !(std::same_as<Converted, vir::Universal> && universal_record(*binder_type)))) {
-                failure_ = Failure{"quantifier binder type '" + binder.spelling + "' is not modeled", expr.location};
+                 !quantified_record(*binder_type))) {
+                failure_ = Failure{"quantifier binder type '" + binder.spelling +
+                                       "' is not modeled (SPEC.md FORALL-001, EXISTS-001)",
+                                   expr.location};
                 return false;
             }
             converted.binders.push_back(*binder_type);

@@ -17,7 +17,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -80,9 +79,8 @@ const clangbridge::Call* first_unmodeled_call(const clangbridge::Expr& expr,
 // alone decides what each one denotes.
 std::optional<std::vector<vir::ProofStep>> convert_statements(
     const Request& request, const frontend::ProofDeclaration& declaration, const frontend::ProofFunction& projected,
-    const std::map<std::string, std::size_t>& declared, const NamedLaws& laws,
-    const std::vector<vir::Parameter>& parameters, std::uint32_t& next_expression_id, diagnostics::Engine& engine,
-    std::vector<SubjectStates>* subject_states, std::vector<ResolvedName>* names) {
+    const NamedLaws& laws, const std::vector<vir::Parameter>& parameters, std::uint32_t& next_expression_id,
+    diagnostics::Engine& engine, std::vector<SubjectStates>* subject_states, std::vector<ResolvedName>* names) {
     const std::size_t parameter_count = parameters.size();
     std::vector<std::string> value_names;
     value_names.reserve(parameters.size());
@@ -286,7 +284,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
         // its first arguments, written by no one (SPEC.md LAW-006).
         std::vector<vir::Expr> object;
         for (std::size_t position = assumed.size(); position > 0; --position) {
-            if (assumed[position - 1] == statement.reference) {
+            if (statement.evidence_scope.empty() && assumed[position - 1] == statement.reference) {
                 expected_arguments = assumed_types[position - 1];
                 evidence =
                     vir::Reference{vir::HypothesisRef{static_cast<std::uint32_t>(position - 1)}, statement.reference};
@@ -318,76 +316,73 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             expected_arguments.insert(expected_arguments.end(), quantified.begin(), quantified.end());
         };
 
-        // A trusted law is named like a proof but has no evidence: naming it
-        // makes this proof relative to it (SPEC.md TRUSTED-006).
-        const auto trusted = laws.trusted.find(statement.reference);
-        const auto ordinary = laws.ordinary.find(statement.reference);
-        const auto memory = laws.memory.find(statement.reference);
-        if (!evidence && memory != laws.memory.end() &&
-            (memory->second > 1 || trusted != laws.trusted.end() || declared.contains(statement.reference))) {
-            ambiguous("proof or trusted law");
+        const auto candidates = evidence ? frontend::EvidenceCandidates{}
+                                         : frontend::evidence_candidates(request.syntax, statement, declaration.owner);
+        const auto& proofs = candidates.proofs;
+        const vir::Law* ordinary = nullptr;
+        const vir::Law* trusted = nullptr;
+        std::size_t memory = 0;
+        for (const auto index : candidates.laws) {
+            const auto& written = request.syntax.laws[index];
+            const auto law = std::ranges::find(laws.module.laws, written.range, &vir::Law::range);
+            if (law == laws.module.laws.end()) {
+                if (std::ranges::find(laws.module.memory_assumptions, written.range, &vir::MemoryAssumption::range) ==
+                    laws.module.memory_assumptions.end()) {
+                    report(engine, diagnostics::Category::Elaboration, statement.location,
+                           "law '" + statement.reference + "' was not given formal meaning");
+                    return std::nullopt;
+                }
+                ++memory;
+            } else if (law->trusted) {
+                trusted = &*law;
+            } else {
+                ordinary = &*law;
+            }
+        }
+        if (proofs.size() > 1 || candidates.laws.size() > 1 || (!proofs.empty() && (trusted || memory != 0))) {
+            ambiguous(ordinary ? "proof or law" : "proof or trusted law");
             return std::nullopt;
         }
-        if (!evidence.has_value() && trusted != laws.trusted.end()) {
-            if (declared.contains(statement.reference) || trusted->second.size() != 1) {
-                ambiguous("proof or trusted law");
-                return std::nullopt;
-            }
-            if (ordinary != laws.ordinary.end()) {
-                ambiguous("proof or law");
-                return std::nullopt;
-            }
-            const vir::Law& law = *trusted->second.front();
-            evidence = vir::Reference{vir::TrustedLawRef{law.id}, statement.reference};
-            name_law(law, ResolvedName::Kind::TrustedLaw);
+        if (memory != 0) {
+            report(engine, diagnostics::Category::Elaboration, statement.location,
+                   "trusted law '" + statement.reference +
+                       "' admits a memory proposition, which no proof statement can use",
+                   "'readable' and 'writable' are not propositions the kernel checks, so no goal is one and "
+                   "no premise can be supposed for one");
+            return std::nullopt;
         }
-
-        // An ordinary law is named for the evidence it has in this unit, which
-        // is looked for where the statement is lowered (SPEC.md LAW-003,
-        // PROOFSRC-005). One proved where it is declared is a proof of its own
-        // name, found below.
-        if (!evidence.has_value() && ordinary != laws.ordinary.end() && !declared.contains(statement.reference)) {
-            if (ordinary->second.size() != 1 || memory != laws.memory.end()) {
-                ambiguous("proof or law");
-                return std::nullopt;
-            }
-            const vir::Law& law = *ordinary->second.front();
-            evidence = vir::Reference{vir::LawRef{law.id}, statement.reference};
-            name_law(law, ResolvedName::Kind::Law);
+        if (trusted) {
+            evidence = vir::Reference{vir::TrustedLawRef{trusted->id}, statement.reference};
+            name_law(*trusted, ResolvedName::Kind::TrustedLaw);
+        } else if (ordinary && proofs.empty()) {
+            evidence = vir::Reference{vir::LawRef{ordinary->id}, statement.reference};
+            name_law(*ordinary, ResolvedName::Kind::Law);
         }
 
         if (!evidence.has_value()) {
-            const auto target = declared.find(statement.reference);
-            // A trusted law admitting a memory proposition is an explicit
-            // assumption, but a capability is not a proposition any proof
-            // goal can be, so no statement can use it (SPEC.md TRUSTED-003,
-            // TRUSTED-008, RFC 0014 §10).
-            if (target == declared.end() && memory != laws.memory.end()) {
-                report(engine, diagnostics::Category::Elaboration, statement.location,
-                       "trusted law '" + statement.reference +
-                           "' admits a memory proposition, which no proof statement can use",
-                       "'readable' and 'writable' are not propositions the kernel checks, so no goal is one and "
-                       "no premise can be supposed for one");
+            if (proofs.empty() && candidates.hidden_laws > 1) {
+                ambiguous("proof or law outside this scope");
                 return std::nullopt;
             }
-            if (target == declared.end()) {
+            if (proofs.empty() && !candidates.foreign_member) {
                 report(engine, diagnostics::Category::Elaboration, statement.location,
                        "no proof or assumed premise named '" + statement.reference + "' is in scope here",
                        "'" + describe(statement.kind) +
                            "' names a proof declaration, a law or a name bound by 'assume' or 'let'");
                 return std::nullopt;
             }
-            if (statement.reference == declaration.name) {
+            const auto target = proofs.empty() ? *candidates.foreign_member : proofs.front();
+            if (target == projected.proof_index) {
                 report(engine, diagnostics::Category::ProofFailure, statement.location,
                        "proof '" + declaration.name + "' uses itself as its own evidence",
                        "a proof never obtains an induction hypothesis by naming itself; 'induction' supplies "
                        "one from its principle (SPEC.md 21.4)");
                 return std::nullopt;
             }
-            evidence = vir::Reference{vir::ProofRef{vir::ProofId{static_cast<std::uint32_t>(target->second)}},
-                                      statement.reference};
-            note_resolution(ResolvedName::Kind::Proof, statement, request.syntax.proofs[target->second].name_location);
-            if (const std::optional<frontend::ClassScope>& owner = request.syntax.proofs[target->second].owner) {
+            evidence =
+                vir::Reference{vir::ProofRef{vir::ProofId{static_cast<std::uint32_t>(target)}}, statement.reference};
+            note_resolution(ResolvedName::Kind::Proof, statement, request.syntax.proofs[target].name_location);
+            if (const std::optional<frontend::ClassScope>& owner = request.syntax.proofs[target].owner) {
                 const clangbridge::Function* receiver =
                     declaration.owner.has_value() && declaration.owner->body == owner->body
                         ? find_projected(request.unit, projected.object_probe, declaration.keyword_location)
@@ -423,12 +418,12 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             }
             // A law may share the name only of a proof that claims it: the two
             // are then evidence of one law, and of nothing else.
-            bool claims_the_law = request.syntax.proofs[target->second].inline_law.has_value();
+            bool claims_the_law = request.syntax.proofs[target].inline_law.has_value();
             const auto projected_target =
                 std::ranges::find_if(request.projection.proof_functions,
-                                     [&](const auto& candidate) { return candidate.proof_index == target->second; });
+                                     [&](const auto& candidate) { return candidate.proof_index == target; });
             if (projected_target != request.projection.proof_functions.end()) {
-                const auto& target_declaration = request.syntax.proofs[target->second];
+                const auto& target_declaration = request.syntax.proofs[target];
                 const auto* function =
                     proposition_function(request, projected_target->name, target_declaration.keyword_location);
                 if (function) {
@@ -439,10 +434,10 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                         ExpressionElaborator reader(next_expression_id, request.cplusplus);
                         if (auto proposition = reader.convert(*function->returned_value)) {
                             if (const auto* claim = std::get_if<vir::Call>(&proposition->node);
-                                claim != nullptr && ordinary != laws.ordinary.end()) {
+                                claim != nullptr && ordinary != nullptr) {
                                 const auto claimed = laws.symbols.find(claim->callee.usr);
-                                claims_the_law = claims_the_law || (claimed != laws.symbols.end() &&
-                                                                    claimed->second == ordinary->second.front()->id);
+                                claims_the_law = claims_the_law ||
+                                                 (claimed != laws.symbols.end() && claimed->second == ordinary->id);
                             }
                             auto quantified = quantified_types(*proposition);
                             expected_arguments.insert(expected_arguments.end(), quantified.begin(), quantified.end());
@@ -450,7 +445,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     }
                 }
             }
-            if (ordinary != laws.ordinary.end() && (!claims_the_law || ordinary->second.size() != 1)) {
+            if (ordinary != nullptr && !claims_the_law) {
                 ambiguous("proof or law");
                 return std::nullopt;
             }
@@ -833,6 +828,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     frontend::ProofStatement cited;
                     cited.kind = frontend::ProofStatementKind::Let;
                     cited.reference = statement.evidence;
+                    cited.evidence_scope = statement.evidence_scope;
                     cited.reference_location = statement.evidence_location;
                     cited.reference_span = statement.evidence_span;
                     cited.location = statement.evidence_location;

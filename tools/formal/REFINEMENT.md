@@ -170,7 +170,13 @@ The producer has compile-time checks for the numeric tags of the central
 semantic enumerations; a reorder must trigger review of the wire decoder.
 Changes to the C++ schema must update its typed codecs and admission tests.
 
-Wire version 4 appends the ordered list of indexed parameter memberships
+Wire version 5 records the bound indices of each Clang and VIR refinement.
+Each entry identifies the index slot, enclosing parameter position, width,
+signedness and Boolean type. Constant arguments fill the other slots in order.
+The comparison preserves both lists. A version 4 observation lacks these
+bindings and cannot be replayed as version 5.
+
+Wire version 4 appended the ordered list of indexed parameter memberships
 to `VMemoryAssumption`. The decoder rejects a missing field even when the
 list would be empty. Structural admission gives no authority to use a
 memory permission. The language version and the kernel format are unchanged.

@@ -5,11 +5,15 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/obligations/obligation.hpp"
 #include "cppl/source/math_domain.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/testing/test.hpp"
+#include "cppl/vir/expr.hpp"
 #include "cppl/vir/types.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -83,6 +87,50 @@ P exact_support(const k::Type& collection) {
     return P::exists(support, P::conjunction(natural(length(0)), P::conjunction(covers, exact)));
 }
 } // namespace
+
+CPPL_TEST(collection_index_requires_its_slot_scope_and_exact_conversion) {
+    const k::Type word{k::IntType{32, k::Signedness::Unsigned}};
+    cppl::obligations::Program program;
+    program.refinements.push_back({"Same", {word, word, word}, P::equality(word, variable(2), variable(0))});
+    auto element = v::Type::integer(32, false);
+    element.refinements.push_back({"Same", {}, {}, {{0, 0, 32, false, false}, {1, 1, 32, false, false}}});
+    const auto n = v::Type::integer(0, false);
+    const auto sequence = [&] {
+        return carrier(source::kMathSequence, {n, carrier(source::kMathLookup, {n, element})});
+    };
+    const cppl::obligations::detail::contracts::IndexLowerer lower = [](const v::Expr&) {
+        return variable(2);
+    };
+    const auto generate = [&] {
+        return membership(program, sequence(), variable(0), &lower);
+    };
+    CPPL_CHECK(generate().has_value());
+    CPPL_CHECK(!membership(program, sequence(), variable(0)));
+    auto& binding = element.refinements.front().bindings.back();
+    binding.slot = 0;
+    CPPL_CHECK(!generate());
+    binding.slot = 1;
+    binding.is_signed = true;
+    CPPL_CHECK(!generate());
+    binding.is_signed = false;
+    binding.width = 64;
+    CPPL_CHECK(!generate());
+    binding.width = 0;
+    CPPL_CHECK(!generate());
+    binding.width = 32;
+    auto& requirements = program.refinements.front().index_requirements;
+    requirements = P::equality(word, variable(2), variable(1));
+    std::optional<P> domains;
+    const auto member = membership(program, sequence(), variable(0), &lower, &domains);
+    CPPL_CHECK(member && *member);
+    CPPL_CHECK(domains == P::equality(word, variable(2), variable(2)));
+    const auto charged = generate();
+    CPPL_CHECK(charged && domains && member && *member && *charged == P::conjunction(*domains, **member));
+    // A forged requirement reading the selected element cannot move
+    // outside the lookup binder.
+    requirements = P::equality(word, variable(1), variable(0));
+    CPPL_CHECK(!generate());
+}
 
 CPPL_TEST(natural_keys_have_exact_finite_support_and_present_values_have_their_declared_type) {
     const auto n = v::Type::integer(0, false);

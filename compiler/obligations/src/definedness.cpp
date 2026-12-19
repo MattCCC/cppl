@@ -1,6 +1,7 @@
 #include "definedness.hpp"
 
 #include "bits.hpp"
+#include "contracts_conditions.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -472,11 +473,12 @@ std::expected<kernel::Proposition, Failure> payload_held(const vir::Expr& operat
 // silently discharge a refinement condition.
 std::expected<std::optional<kernel::Proposition>, Failure> member_at(const Program* program, const vir::Type& type,
                                                                      const kernel::Term& term,
-                                                                     const vir::Expr& operation) {
+                                                                     const vir::Expr& operation,
+                                                                     const TermLowerer& lower) {
     if (!math_collections::requires_membership(type))
         return std::optional<kernel::Proposition>{};
     if (program != nullptr)
-        return refinement_membership(*program, type, term);
+        return contracts::membership(*program, type, term, &lower);
     if (math_collections::natural(type) && !type.is_refined())
         return std::optional<kernel::Proposition>{math_collections::nonnegative(term)};
     return std::unexpected(Failure{
@@ -495,7 +497,7 @@ std::expected<kernel::Proposition, Failure> formal_membership(const vir::Expr& o
         auto term = lower(operand);
         if (!term)
             return std::unexpected(term.error());
-        auto member = member_at(program, equality->operand_type, *term, operation);
+        auto member = member_at(program, equality->operand_type, *term, operation, lower);
         if (!member)
             return std::unexpected(member.error());
         required = conjoined(std::move(required), std::move(*member));
@@ -527,7 +529,7 @@ std::expected<kernel::Proposition, Failure> collection_access(const vir::Expr& o
     auto key = lower(*access->key);
     if (!subject || !key)
         return std::unexpected(!subject ? subject.error() : key.error());
-    auto key_member = member_at(program, *access->key_type, *key, operation);
+    auto key_member = member_at(program, *access->key_type, *key, operation, lower);
     if (!key_member)
         return std::unexpected(key_member.error());
     std::optional<kernel::Proposition> condition = std::move(*key_member);
@@ -541,7 +543,7 @@ std::expected<kernel::Proposition, Failure> collection_access(const vir::Expr& o
         auto observed = lower(operation);
         if (!observed)
             return std::unexpected(observed.error());
-        auto member = member_at(program, *access->result_type, *observed, operation);
+        auto member = member_at(program, *access->result_type, *observed, operation, lower);
         if (!member)
             return std::unexpected(member.error());
         condition = conjoined(std::move(condition), std::move(*member));

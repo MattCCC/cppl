@@ -350,7 +350,8 @@ std::optional<Expr> BodyLowering::lower_ghost_variable(CXCursor declaration, con
         return reject("ghost '" + name + "' was not resolved");
     }
     const CXType written = clang_getCursorType(declaration);
-    Type type = convert_type(written, 0, ReferenceModel::Opaque, refinements);
+    auto domain = collection_type(written, 0, refinements, declaration);
+    Type type = domain ? std::move(*domain) : convert_type(written, 0, ReferenceModel::Opaque, refinements);
     const bool collection = type.kind == TypeKind::Value && source::is_math_collection(type.representation.identity);
     const bool sum = source::is_sum(type.representation.kind) && type.representation.rejection.empty();
     if (type.kind == TypeKind::Value && !collection && !sum) {

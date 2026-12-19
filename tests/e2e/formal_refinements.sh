@@ -5,7 +5,7 @@
 # an implication, a biconditional and a quantifier may each restrict a
 # refinement, a refinement may refine one, and a member may have one. Every
 # value entering one is proven to satisfy its predicate, every use of one rests
-# on what the predicate states, and an existential one is only taken in. The
+# on what the predicate states, and existential results require witnesses. The
 # erased program declares each as its base type and computes the same values.
 # The refused counterparts are `negative/formal_refinements.sh`.
 set -euo pipefail
@@ -84,8 +84,12 @@ verified Below below_fifty() {
     return 50u;
 }
 
-// A value of a refinement whose predicate is existential is only taken in: no
-// value enters it without a witness.
+// The witness for the unchanged even_four claim is now constructed by
+// inversion of the repeated sum. Its bound is checked in the same proof.
+verified Even even_four() {
+    return 4u;
+}
+
 verified unsigned from_even(Even e)
     ensures (result == e)
 {
@@ -112,7 +116,7 @@ verified unsigned holder_four()
 int main() {
     std::printf("%u %u %u %d %d %d %d %u %u %u\n", four(), through_four(), small_four(), five(), thirty(),
                 from_gap(thirty()), from_iff(one()), below_fifty(), from_even(6u), holder_four());
-    return 0;
+    return even_four() == 4u ? 0 : 1;
 }
 CPP
 
@@ -124,7 +128,7 @@ for standard in c++17 c++20 c++23; do
         fail "the formal refinements were refused in $standard" "$run/verify.$standard.log"
 
     # SPEC: REFINE-003, REFINE-020
-    for line in '^Function contracts proven: +13$' '^Call preconditions proven: +2$' '^Unresolved obligations: +0$' \
+    for line in '^Function contracts proven: +14$' '^Call preconditions proven: +2$' '^Unresolved obligations: +0$' \
         '^Trusted solvers: +0$' '^Trusted external axioms: +0$'; do
         grep -Eq "$line" "$report" || fail "the $standard report does not state: $line" "$report"
     done

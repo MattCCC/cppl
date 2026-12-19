@@ -8,7 +8,9 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/math_domain.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/source/representation.hpp"
+#include "cppl/vir/expr.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
 #include "library.hpp"
@@ -33,8 +35,34 @@ using contracts::specialize;
 
 namespace contracts {
 
+static std::expected<kernel::Term, Failure> bound_argument(const source::BoundIndex& binding,
+                                                           const kernel::Type& target, const IndexLowerer* lower,
+                                                           unsigned keys) {
+    if (!lower || !target.is_integer() || !kernel::is_machine(target.integer_type()) || binding.width == 0 ||
+        binding.width > 64 || (binding.boolean && (binding.width != 1 || binding.is_signed)))
+        return std::unexpected(Failure{"unresolved collection index (SPEC.md DEP-006)", {}, {}});
+    const auto to = target.integer_type();
+    const bool signed_to = to.signedness == kernel::Signedness::Signed;
+    if (binding.width > to.width || (binding.is_signed && !signed_to) ||
+        (!binding.is_signed && signed_to && binding.width == to.width))
+        return std::unexpected(Failure{"lossy collection index conversion (SPEC.md DEP-006)", {}, {}});
+    vir::Expr expression;
+    expression.type = binding.boolean ? vir::Type::boolean() : vir::Type::integer(binding.width, binding.is_signed);
+    expression.node = vir::ParameterRef{binding.parameter, {}};
+    auto parameter = (*lower)(expression);
+    if (!parameter)
+        return parameter;
+    // The lowerer reads the surrounding scope. Each synthetic lookup
+    // binder pushed since then is younger than the index parameter.
+    auto term = kernel::shift(*parameter, keys);
+    if (binding.width != to.width || binding.is_signed != signed_to)
+        return kernel::Term::primitive(kernel::PrimOp::Convert, to, {std::move(term)});
+    return term;
+}
+
 static std::expected<std::optional<kernel::Proposition>, Failure> membership_impl(
-    const Program& program, const vir::Type& type, const kernel::Term& value, std::size_t& remaining, unsigned depth) {
+    const Program& program, const vir::Type& type, const kernel::Term& value, std::size_t& remaining, unsigned depth,
+    const IndexLowerer* lower, unsigned keys, std::optional<kernel::Proposition>& domains) {
     // One shared budget bounds nested collection/aggregate membership. Do not
     // silently discard any predicate once the budget is exhausted.
     if (depth > 32 || remaining == 0)
@@ -72,7 +100,8 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
             // Generate the exact declared key membership once, under a
             // single key binder. Support and congruence relocate this same
             // predicate, rather than inventing unrelated admission rules.
-            auto membership = membership_impl(program, (*signature)[0], key, remaining, depth + 1);
+            auto membership =
+                membership_impl(program, (*signature)[0], key, remaining, depth + 1, lower, keys + 1, domains);
             if (!membership)
                 return membership;
             key_member = std::move(*membership);
@@ -112,7 +141,8 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
             auto selected = math_collections::lookup(*collection, subject, key, collection->slot);
             if (!selected)
                 return std::unexpected(Failure{"malformed mathematical collection value channel", {}, {}});
-            auto value_member = membership_impl(program, (*signature)[1], *selected, remaining, depth + 1);
+            auto value_member =
+                membership_impl(program, (*signature)[1], *selected, remaining, depth + 1, lower, keys + 1, domains);
             if (!value_member)
                 return value_member;
             members = conjoined(std::move(members), std::move(*value_member));
@@ -135,7 +165,7 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
             if (!active)
                 return std::unexpected(Failure{"sum payload has no resolved state", {}, {}});
             auto inner = membership_impl(program, components[i], kernel::Term::project(*domain, at, value), remaining,
-                                         depth + 1);
+                                         depth + 1, lower, keys, domains);
             if (!inner)
                 return inner;
             if (*inner)
@@ -152,7 +182,7 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
             }
             auto inner = membership_impl(program, projections[index],
                                          kernel::Term::project(*domain, static_cast<std::uint32_t>(index), value),
-                                         remaining, depth + 1);
+                                         remaining, depth + 1, lower, keys, domains);
             if (!inner) {
                 return inner;
             }
@@ -168,14 +198,25 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
             return std::unexpected(Failure{"refinement '" + refinement.name + "' has no resolved predicate", {}, {}});
         }
         // Indices first, then the value: the order the predicate binds them in.
-        if (refinement.arguments.size() + 1 != stated->parameters.size()) {
+        if (refinement.arguments.size() >= stated->parameters.size() ||
+            refinement.bindings.size() != stated->parameters.size() - 1 - refinement.arguments.size()) {
             return std::unexpected(
                 Failure{"refinement '" + refinement.name + "' has unresolved or mismatched indices", {}, {}});
         }
         std::vector<kernel::Term> arguments;
         arguments.reserve(stated->parameters.size());
-        for (std::size_t index = 0; index < refinement.arguments.size(); ++index) {
-            const auto& argument = refinement.arguments[index];
+        std::size_t bound = 0;
+        for (std::size_t index = 0; index + 1 < stated->parameters.size(); ++index) {
+            if (bound < refinement.bindings.size() && refinement.bindings[bound].slot == index) {
+                auto term = bound_argument(refinement.bindings[bound++], stated->parameters[index], lower, keys);
+                if (!term)
+                    return std::unexpected(term.error());
+                arguments.push_back(std::move(*term));
+                continue;
+            }
+            if (index - bound >= refinement.arguments.size())
+                return std::unexpected(Failure{"invalid collection index order (SPEC.md DEP-006)", {}, {}});
+            const auto& argument = refinement.arguments[index - bound];
             const auto magnitude = static_cast<kernel::Wide>(argument.magnitude());
             const auto exact = argument.negative() ? -magnitude : magnitude;
             if (!stated->parameters[index].is_integer() ||
@@ -205,17 +246,42 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
             }
             arguments.push_back(kernel::Term::primitive(kernel::PrimOp::Convert, declared.integer_type(), {value}));
         }
-        if (stated->index_requirements)
-            conjoin(specialize(*stated->index_requirements, stated->parameters, arguments));
+        if (stated->index_requirements) {
+            auto domain = specialize(*stated->index_requirements, stated->parameters, arguments);
+            if (keys == 0) {
+                conjoin(std::move(domain));
+            } else {
+                // DEP-006. The index must be valid in the enclosing scope,
+                // even if no key is present. Verify that removing the lookup
+                // binders is reversible before moving this obligation out.
+                auto outer = domain;
+                for (unsigned i = 0; i < keys; ++i)
+                    outer = kernel::instantiate(outer, kernel::Term::variable(kernel::VarIndex{0}));
+                if (kernel::shift(outer, keys) != domain)
+                    return std::unexpected(
+                        Failure{"a collection index domain depends on a lookup (SPEC.md DEP-006)", {}, {}});
+                domains = conjoined(std::move(domains), std::move(outer));
+            }
+        }
         conjoin(specialize(stated->predicate, stated->parameters, arguments));
     }
     return required;
 }
 
 std::expected<std::optional<kernel::Proposition>, Failure> membership(const Program& program, const vir::Type& type,
-                                                                      const kernel::Term& value) {
+                                                                      const kernel::Term& value,
+                                                                      const IndexLowerer* lower,
+                                                                      std::optional<kernel::Proposition>* domains) {
     std::size_t remaining = 4096;
-    return membership_impl(program, type, value, remaining, 0);
+    std::optional<kernel::Proposition> required;
+    auto member = membership_impl(program, type, value, remaining, 0, lower, 0, required);
+    if (!member)
+        return member;
+    if (domains) {
+        *domains = std::move(required);
+        return member;
+    }
+    return conjoined(std::move(required), std::move(*member));
 }
 
 } // namespace contracts

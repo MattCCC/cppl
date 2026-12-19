@@ -200,6 +200,18 @@ for standard in c++17 c++20 c++23; do
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror \
         "$run/membership.cpp" -o "$run/membership.erased"
     "$run/membership.erased"
+    "$CPPL" "-std=$standard" "$FIXTURES/indexed_collections.cpp" -o "$run/indexed" \
+        --cppl-trust-report "--cppl-emit-projection=$run/indexed.ii" > "$run/indexed.report"
+    grep -Eq '^Laws proven: +27$' "$run/indexed.report"
+    grep -Eq '^  assumption-free: +27$' "$run/indexed.report"
+    grep -Eq '^Proof declarations proven: +4$' "$run/indexed.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/indexed.report"
+    "$run/indexed"
+    if program=$(grep -v '^#' "$run/indexed.ii") && grep -Eq '@|\$math|\$Seq|\$Set|\$Map|__cppl_' <<< "$program"; then
+        exit 1
+    fi
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/indexed.ii" -o "$run/indexed.erased"
+    "$run/indexed.erased"
     # SPEC: PROOF-008, PROOF-011, PROOF-016, PROOFSRC-005
     # Written proofs over the same parameters.
     "$CPPL" "-std=$standard" "$FIXTURES/collection_proofs.cpp" -o "$run/written" \

@@ -37,6 +37,14 @@ for standard in c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/written_proof.cpp" -o "$run/written_proof_$standard" \
         --cppl-trust-report > "$run/report_$standard"
     grep -Eq "^ +by a written proof: +5$" "$run/report_$standard"
+    # SPEC: SCOPE-001, SCOPE-002, SCOPE-003, VERIFIED-045. The proof
+    # references disappear with their containing statements.
+    "$CPPL" "-std=$standard" "$FIXTURES/evidence_scopes.cpp" -o "$run/scopes_$standard" \
+        --cppl-trust-report > "$run/scopes_$standard.report"
+    grep -Eq '^Proof declarations proven: +6$' "$run/scopes_$standard.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/scopes_$standard.report"
+    grep -Eq '^Laws trusted: +0$' "$run/scopes_$standard.report"
+    "$run/scopes_$standard"
     "$run/written_proof_$standard" > /dev/null
 done
 

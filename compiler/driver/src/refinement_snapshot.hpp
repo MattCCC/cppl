@@ -49,7 +49,7 @@
 
 namespace cppl::driver::detail::refinement_snapshot {
 
-inline constexpr std::uint32_t kWireVersion = 4;
+inline constexpr std::uint32_t kWireVersion = 5;
 
 // Read-only capture of the actual objects traversed by the production
 // pipeline. The emitted wire data is not a certificate and is never read back
@@ -197,6 +197,7 @@ class Writer {
     void write(kernel::Wide value) {
         signed_decimal(kernel::describe(value));
     }
+    void write(const source::BoundIndex& x);
     void write(const source::RefinementIndex& value) {
         signed_decimal(value.text());
     }

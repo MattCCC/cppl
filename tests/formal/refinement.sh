@@ -263,13 +263,25 @@ refuse_changed stated_propositions 'a withheld association of a Law' \
 
 # Units that together write most kinds of record. Every claim is replayed.
 for unit in refined_evidence_consumers unsafe_exits_adversarial entry_values trust_closure disjunction \
-    mathematical_collections integer_domains feature_interactions uninitialized_locals ghost_state \
+    mathematical_collections indexed_collections integer_domains feature_interactions uninitialized_locals ghost_state \
     signed_arithmetic nonlinear_arithmetic dependent_signatures; do
     capture "$root/tests/fixtures/$unit.cpp"
     result=$("$root/tools/formal/validate-refinement.sh" "$checker" --observe "$work/$unit.refinement.wire") || {
         echo "observation refused: $unit" >&2; exit 1; }
     printf '%s: %s\n' "$unit" "$result"
 done
+
+# A malformed binder is not a constant and must not disappear on admission.
+sed -E 's/(R BoundIndex \(N [0-9]+\) \(N [0-9]+\) \(N )[0-9]+/\10/' \
+    "$work/indexed_collections.refinement.wire" > "$work/invalid-index.wire"
+if cmp -s "$work/indexed_collections.refinement.wire" "$work/invalid-index.wire"; then
+    echo 'missing collection index in the observation' >&2
+    exit 1
+fi
+status=0
+"$checker" --observe "$work/invalid-index.wire" > "$work/index.out" 2> "$work/index.err" || status=$?
+[[ $status == 1 && ! -s "$work/index.out" && -s "$work/index.err" ]] || {
+    echo "accepted or crashed on a zero-width collection index (exit $status)" >&2; exit 1; }
 
 # The same certification, evaluated by Rocq instead of the extracted program.
 . "$root/tools/formal/rocq-env.sh"

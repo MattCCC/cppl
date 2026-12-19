@@ -95,6 +95,25 @@ struct Reach {
     const detail::OpaqueBindings* opaque = nullptr;
 };
 
+bool relocate_indices(vir::Type& type, std::size_t parameters, std::size_t extra, std::size_t quantified,
+                      unsigned depth = 0) {
+    if (depth > 32)
+        return false;
+    for (auto& refinement : type.refinements) {
+        for (auto& binding : refinement.bindings) {
+            if (binding.parameter >= parameters + quantified)
+                return false;
+            if (binding.parameter >= parameters)
+                binding.parameter += static_cast<std::uint32_t>(extra);
+        }
+    }
+    if (auto* product = std::get_if<vir::ValueType>(&type.node))
+        for (auto& child : product->projections)
+            if (!relocate_indices(child, parameters, extra, quantified, depth + 1))
+                return false;
+    return true;
+}
+
 // Move only references to source quantifier binders past additional logical
 // path binders. Never shift function parameter positions, opaque loop-head
 // versions, call bindings or replayed values. The latter already have absolute
@@ -105,6 +124,11 @@ bool relocate_quantifiers(vir::Expr& expression, std::size_t parameters, std::si
                           unsigned depth = 0) {
     if (depth > 128 || parameters > 65536 || quantified > 65536 || extra > 65536 ||
         parameters + quantified + extra > 65536)
+        return false;
+    if (!relocate_indices(expression.type, parameters, extra, quantified))
+        return false;
+    if (auto* equality = std::get_if<vir::FormalEquality>(&expression.node);
+        equality && !relocate_indices(equality->operand_type, parameters, extra, quantified))
         return false;
     if (auto* ref = std::get_if<vir::ParameterRef>(&expression.node)) {
         if (ref->parameter >= parameters + quantified)
@@ -123,8 +147,12 @@ bool relocate_quantifiers(vir::Expr& expression, std::size_t parameters, std::si
                 return true;
             };
             if constexpr (std::is_same_v<Node, vir::Universal> || std::is_same_v<Node, vir::Existential>) {
-                return node.body.size() == 1 && !node.binders.empty() && node.binders.size() <= 65536 - quantified &&
-                       all(node.body, quantified + node.binders.size());
+                if (node.body.size() != 1 || node.binders.empty() || node.binders.size() > 65536 - quantified)
+                    return false;
+                for (std::size_t i = 0; i < node.binders.size(); ++i)
+                    if (!relocate_indices(node.binders[i], parameters, extra, quantified + i))
+                        return false;
+                return all(node.body, quantified + node.binders.size());
             } else if constexpr (requires { node.operands; }) {
                 return all(node.operands, quantified);
             } else if constexpr (requires { node.arguments; }) {
@@ -148,6 +176,19 @@ detail::TermLowerer specification_terms(const DefinitionMap& definitions, std::s
     };
 }
 
+std::expected<std::optional<kernel::Proposition>, Failure> binder_membership(
+    const Program& program, const vir::Type& binder, std::size_t count, std::size_t position,
+    std::optional<kernel::Proposition>& domains) {
+    const detail::contracts::IndexLowerer lower = [=](const vir::Expr& term) -> std::expected<kernel::Term, Failure> {
+        const auto* ref = std::get_if<vir::ParameterRef>(&term.node);
+        if (!ref || ref->parameter >= position)
+            return fail("a collection index must precede its binder (SPEC.md DEP-006)", {});
+        return kernel::Term::variable(kernel::parameter_reference(count, ref->parameter));
+    };
+    return detail::contracts::membership(
+        program, binder, kernel::Term::variable(kernel::parameter_reference(count, position)), &lower, &domains);
+}
+
 // Supposes of each binder of a group, outermost first, that it is a value of its
 // type (SPEC.md FORALL-001, 8.1). A binder of a refinement type ranges over the
 // values of its base type that satisfy the refinement's predicate, so that
@@ -162,11 +203,12 @@ std::expected<kernel::Proposition, Failure> suppose_membership(const Program& pr
                                                                const std::vector<vir::Type>& binders,
                                                                kernel::Proposition body,
                                                                const source::SourceLocation& location,
-                                                               const vir::Type** unstated = nullptr) {
+                                                               std::size_t outer, const vir::Type** unstated = nullptr,
+                                                               bool* needs_domain = nullptr) {
     for (std::size_t index = binders.size(); index > 0; --index) {
         const vir::Type& binder = binders[index - 1];
-        const auto member = detail::refinement_membership(
-            program, binder, kernel::Term::variable(kernel::parameter_reference(binders.size(), index - 1)));
+        std::optional<kernel::Proposition> domains;
+        const auto member = binder_membership(program, binder, outer + binders.size(), outer + index - 1, domains);
         if (!member) {
             if (unstated != nullptr)
                 *unstated = &binder;
@@ -176,6 +218,11 @@ std::expected<kernel::Proposition, Failure> suppose_membership(const Program& pr
         }
         if (member->has_value())
             body = kernel::Proposition::implication(**member, std::move(body));
+        if (domains) {
+            if (needs_domain)
+                *needs_domain = true;
+            body = kernel::Proposition::conjunction(std::move(*domains), std::move(body));
+        }
     }
     return body;
 }
@@ -188,17 +235,22 @@ std::expected<kernel::Proposition, Failure> suppose_membership(const Program& pr
 std::expected<kernel::Proposition, Failure> state_membership(const Program& program,
                                                              const std::vector<vir::Type>& binders,
                                                              kernel::Proposition body,
-                                                             const source::SourceLocation& location) {
+                                                             const source::SourceLocation& location, std::size_t outer,
+                                                             bool& needs_domain) {
     for (std::size_t index = binders.size(); index > 0; --index) {
         const vir::Type& binder = binders[index - 1];
-        const auto member = detail::refinement_membership(
-            program, binder, kernel::Term::variable(kernel::parameter_reference(binders.size(), index - 1)));
+        std::optional<kernel::Proposition> domains;
+        const auto member = binder_membership(program, binder, outer + binders.size(), outer + index - 1, domains);
         if (!member)
             return fail("a binder of type '" + vir::describe(binder) +
                             "' has no stated range of values: " + member.error().reason,
                         location);
         if (member->has_value())
             body = kernel::Proposition::conjunction(**member, std::move(body));
+        if (domains) {
+            needs_domain = true;
+            body = kernel::Proposition::conjunction(std::move(*domains), std::move(body));
+        }
     }
     return body;
 }
@@ -422,8 +474,10 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
             lowered(quantified->body[0], program, definitions, parameter_count + quantified->binders.size(), reach);
         if (!body)
             return body;
+        bool needs_domain = false;
         const auto quantify = [&](kernel::Proposition stated) -> std::expected<kernel::Proposition, Failure> {
-            auto supposed = suppose_membership(program, quantified->binders, std::move(stated), location);
+            auto supposed = suppose_membership(program, quantified->binders, std::move(stated), location,
+                                               parameter_count, nullptr, &needs_domain);
             if (!supposed)
                 return supposed;
             for (const auto& binder : std::views::reverse(quantified->binders)) {
@@ -438,6 +492,10 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
         if (!stated)
             return std::unexpected(stated.error());
         std::optional<kernel::Proposition> required;
+        // A type argument can require a proof even when the body is total.
+        // Quantify that requirement before any use as a premise.
+        if (needs_domain && !body->required)
+            body->required = kernel::predicate(kernel::Term::literal(kernel::kBoolean, 1), true);
         if (body->required.has_value()) {
             auto every = quantify(std::move(*body->required));
             if (!every)
@@ -467,8 +525,10 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
             lowered(existential->body[0], program, definitions, parameter_count + existential->binders.size(), reach);
         if (!body)
             return body;
+        bool needs_domain = false;
         const auto quantify = [&](kernel::Proposition stated) -> std::expected<kernel::Proposition, Failure> {
-            auto witnessed = state_membership(program, existential->binders, std::move(stated), location);
+            auto witnessed = state_membership(program, existential->binders, std::move(stated), location,
+                                              parameter_count, needs_domain);
             if (!witnessed)
                 return witnessed;
             for (const auto& binder : std::views::reverse(existential->binders)) {
@@ -483,6 +543,8 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
         if (!stated)
             return std::unexpected(stated.error());
         std::optional<kernel::Proposition> required;
+        if (needs_domain && !body->required)
+            body->required = kernel::predicate(kernel::Term::literal(kernel::kBoolean, 1), true);
         if (body->required.has_value()) {
             auto some = quantify(std::move(*body->required));
             if (!some)
@@ -752,7 +814,7 @@ std::optional<kernel::Proposition> quantify_over(const Program& program, const s
     for (const auto& parameter : parameters)
         types.push_back(parameter.type);
     const vir::Type* unstated = nullptr;
-    auto ranged = suppose_membership(program, types, std::move(body), {}, &unstated);
+    auto ranged = suppose_membership(program, types, std::move(body), {}, 0, &unstated);
     if (!ranged) {
         unrepresented = unstated != nullptr ? vir::describe(*unstated) : ranged.error().reason;
         return std::nullopt;

@@ -14,6 +14,7 @@
 #include "cppl/source/storage.hpp"
 #include "deduced_results.hpp"
 #include "dispatch.hpp"
+#include "domains.hpp"
 #include "formal.hpp"
 #include "instantiations.hpp"
 #include "library_arguments.hpp"
@@ -33,6 +34,7 @@
 #include <clang-c/CXDiagnostic.h>
 #include <clang-c/CXErrorCode.h>
 #include <clang-c/CXFile.h>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -234,6 +236,27 @@ bool cxx17_or_later(const std::vector<std::string>& arguments) {
     return false;
 }
 
+// An application outside the projected dependent forms reaches Clang as
+// an ordinary template argument. Explain the limit beside its error, only
+// inside a proof projection. This hint never changes a verdict or category.
+bool collection_index_context(const ParseRequest& request, CXSourceLocation location) {
+    if (!request.content || !clang_Location_isFromMainFile(location))
+        return false;
+    unsigned offset = 0;
+    clang_getFileLocation(location, nullptr, nullptr, nullptr, &offset);
+    const auto& spans = request.selection.proof_only;
+    const auto next = std::ranges::upper_bound(spans, offset, {}, &source::ByteSpan::offset);
+    if (next == spans.begin() || offset >= std::prev(next)->end() || offset >= request.content->size())
+        return false;
+    const auto start = std::prev(next)->offset;
+    const auto prefix = std::string_view(*request.content).substr(start, offset - start);
+    if (!prefix.contains("$Seq") && !prefix.contains("$Set") && !prefix.contains("$Map"))
+        return false;
+    return std::ranges::any_of(request.selection.refinements, [&](const Selection::Refinement& entry) {
+        return entry.index_count != 0 && prefix.contains(entry.name);
+    });
+}
+
 } // namespace
 
 std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
@@ -294,7 +317,13 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         converted.severity = convert_severity(clang_getDiagnosticSeverity(diagnostic));
         converted.category = Category::CppSemantic;
         converted.message = take(clang_getDiagnosticSpelling(diagnostic));
-        converted.location = presumed_location(clang_getDiagnosticLocation(diagnostic));
+        const auto location = clang_getDiagnosticLocation(diagnostic);
+        converted.location = presumed_location(location);
+        if (converted.message == "non-type template argument is not a constant expression" &&
+            collection_index_context(request, location))
+            converted.message += ". Use a representable constant or an earlier integral binder as the refinement "
+                                 "index inside @Seq, @Set or @Map "
+                                 "(SPEC.md DEP-006, CXXTYPE-015)";
         clang_disposeDiagnostic(diagnostic);
 
         if (converted.severity == Severity::Error || converted.severity == Severity::Fatal) {
@@ -839,6 +868,8 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         }
 
         const std::vector<CXCursor> parameter_cursors = parameters_of(cursor);
+        const detail::Signature parameter_scope{parameter_cursors, standing.receiver, true,
+                                                request.selection.refinements};
         for (const CXCursor& parameter : parameter_cursors) {
             // A proof binder is projected as a reference parameter so Clang
             // resolves it without requiring a copy, a move, a default
@@ -854,8 +885,11 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                                       ? detail::DestructorModel::ProofBinder
                                   : destroyed ? detail::DestructorModel::Scoped
                                               : detail::DestructorModel::Refused;
-            Type parameter_type =
-                convert_type(written, 0, ReferenceModel::Referent, &request.selection.refinements, lifetime);
+            auto collection =
+                detail::collection_type(written, 0, &request.selection.refinements, parameter, &parameter_scope);
+            Type parameter_type = collection ? std::move(*collection)
+                                             : convert_type(written, 0, ReferenceModel::Referent,
+                                                            &request.selection.refinements, lifetime);
             attach_refinements(parameter_type, parameter,
                                source::aliases_storage(passing) ? reference_value_type(written) : written);
             function.parameters.push_back(

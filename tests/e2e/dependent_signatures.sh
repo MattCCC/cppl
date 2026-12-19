@@ -17,6 +17,30 @@ run=$(mktemp -d "$WORK/dependent-signatures.XXXXXX")
 
 expected=$'2 5 7 4\n11 5 3\n8 254'
 
+# SPEC: DEP-006, DEP-007, TUBOUND-004, ABI-004. The object file contains
+# ordinary Item values. Its interface binds both occurrences of the index.
+cat > "$run/api.hpp" <<'CPP'
+struct Item { unsigned value; };
+type Within(unsigned n) = Item where (self.value < n);
+verified auto carry(const unsigned n, const Within<n> item) -> Within<n>
+    ensures (result.value == item.value);
+CPP
+cat > "$run/library.cpp" <<'CPP'
+#include "api.hpp"
+Item carry(const unsigned, const Item item) { return item; }
+CPP
+cat > "$run/client.cpp" <<'CPP'
+#include "api.hpp"
+verified unsigned call() ensures (result == 3u) {
+    Item i{3u};
+    Item out = carry(4u, i);
+    return out.value;
+}
+int main() { return call() == 3u ? 0 : 1; }
+CPP
+sed 's/Within<n> item/Within<n + 1u> item/' "$run/api.hpp" > "$run/changed.hpp"
+sed 's/api.hpp/changed.hpp/' "$run/client.cpp" > "$run/mismatch.cpp"
+
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/dependent_signatures.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
@@ -52,6 +76,36 @@ for standard in c++17 c++20 c++23; do
     "$run/conditional"
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/conditional.cpp" -o "$run/scalar"
     "$run/scalar"
+
+    "$CPPL" "-std=$standard" "$FIXTURES/dependent_records.cpp" -o "$run/records" \
+        --cppl-trust-report "--cppl-emit-projection=$run/records.ii" > "$run/report"
+    grep -Eq '^Laws proven: +6$' "$run/report"
+    grep -Eq '^Function contracts proven: +4$' "$run/report"
+    grep -Eq '^Call preconditions proven: +3$' "$run/report"
+    grep -Eq '^Trust-dependent claims: +0$' "$run/report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/report"
+    if grep -Eq '__cppl_|\b(law|proves|verified|expects|ensures|where|forall|exists)\b' "$run/records.ii"; then
+        exit 1
+    fi
+    "$run/records"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/records.ii" -o "$run/record-native"
+    "$run/record-native"
+
+    "$CPPL" "-std=$standard" -c "$run/library.cpp" -o "$run/library.o" "--cppl-emit-interface=$run/api.cppli"
+    "$CPPL" "-std=$standard" -c "$run/client.cpp" -o "$run/client.o" \
+        "--cppl-import-interface=$run/api.cppli" --cppl-trust-report > "$run/client.report"
+    grep -Eq '^Function contracts imported: +1$' "$run/client.report"
+    grep -Eq '^  relying on imported contracts: +1$' "$run/client.report"
+    grep -Eq '^Call preconditions proven: +1$' "$run/client.report"
+    "$CLANG" "$run/library.o" "$run/client.o" -o "$run/linked"
+    "$run/linked"
+    if "$CPPL" "-std=$standard" -c "$run/mismatch.cpp" -o "$run/mismatch.o" \
+        "--cppl-import-interface=$run/api.cppli" > "$run/mismatch.log" 2>&1; then
+        exit 1
+    fi
+    grep -Fq "the contract this translation unit declares for 'carry' is not the one" "$run/mismatch.log"
+    grep -Fq 'TUBOUND-004' "$run/mismatch.log"
+    test ! -e "$run/mismatch.o"
 done
 
 # SPEC: ERASE-003

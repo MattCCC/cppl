@@ -45,6 +45,23 @@ law wrong(unsigned x) proves (exists (unsigned y) { Eq<unsigned>(y + 1u, y) });
 CPP
 grep -q 'status UNRESOLVED' "$run/no_witness.log"
 
+# SPEC: DEP-007, EXISTS-003, EXISTS-004, ARITH-007, ARITH-008.
+reject later_binder 'law .capture. is not proven' <<'CPP'
+law capture(unsigned n)
+    proves (exists (unsigned x) { forall (unsigned n) { x + 37u == n } });
+CPP
+reject empty_bound 'law .outside. is not proven' <<'CPP'
+type Below(unsigned n) = unsigned where (self < n);
+law outside(unsigned n)
+    proves (exists (Below<n> x) { forall (unsigned j) { x + 1u == n && j <= j } });
+CPP
+reject wrong_sign 'law .wrong_sign. is not proven' <<'CPP'
+law wrong_sign() proves (exists (@Z z) { z / 11 == -17 && z % 11 == 4 });
+CPP
+reject truncated 'law .truncated. is not proven' <<'CPP'
+law truncated() proves (exists (unsigned char x) { static_cast<unsigned>(x) + 52u == 308u });
+CPP
+
 # True, since the Gray code `y ^ (y >> 1)` is a bijection, but its witness is no
 # literal or term in scope: the search does not find it, and not finding it
 # proves nothing either way.
@@ -96,6 +113,32 @@ reject in_an_invariant 'does not hold on entry' <<'CPP'
 verified unsigned wrong(unsigned x) ensures (result == x) {
     while (x == 1u) invariant (exists (unsigned y) { Eq<unsigned>(y, y + 1u) }) { }
     return x;
+}
+CPP
+
+# A witness about the loop-carried version cannot identify it with the
+# entry snapshot. Keep the two dependent calls and all their obligations.
+reject stale_snapshot "return path 'drain path 1' does not satisfy its contract" <<'CPP'
+type Below(unsigned n) = unsigned where (self < n);
+verified auto down(const unsigned n, const Below<n> i) -> Below<n>
+    ensures (result == 0u)
+    decreases (@N(i))
+{
+    if (i == 0u)
+        return i;
+    return down(n, i - 1u);
+}
+verified void drain(const unsigned n, unsigned& i)
+    expects (i < n)
+    ensures (i == 0u && i == old(i))
+    decreases (@N(i))
+{
+    while (i > 0u)
+        invariant (i < n && exists (unsigned x, unsigned y) { x + 37u == y && y == i })
+        decreases (@N(i))
+    {
+        i = down(n, down(n, i - 1u));
+    }
 }
 CPP
 

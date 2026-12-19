@@ -22,6 +22,14 @@ run=$(mktemp -d "$WORK/constructors.XXXXXX")
 expected=$'40 63\n7 4\n11 42\n12\n7 19\n10'
 
 for standard in c++17 c++20 c++23; do
+    "$CPPL" "-std=$standard" "$FIXTURES/constructor_measure.cpp" -o "$run/measure" \
+        --cppl-trust-report "--cppl-emit-projection=$run/measure.ii" > "$run/measure.report"
+    grep -Eq '^Function contracts proven: +5$' "$run/measure.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/measure.report"
+    grep -Eq '^Trust-dependent claims: +0$' "$run/measure.report"
+    "$run/measure"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$run/measure.ii" -o "$run/measure-erased"
+    "$run/measure-erased"
     "$CPPL" "-std=$standard" "$FIXTURES/constructor_subobjects.cpp" -o "$run/parts" \
         --cppl-trust-report "--cppl-emit-projection=$run/parts.cpp" > "$run/parts.report"
     grep -Eq '^Unresolved obligations: +0$' "$run/parts.report"

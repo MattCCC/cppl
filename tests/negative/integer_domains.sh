@@ -224,6 +224,11 @@ refuse domain_sequence_unchecked_at "not proven"
 refuse domain_map_unchecked_at "not proven"
 refuse domain_collection_runtime "has no runtime representation"
 refuse domain_refined_key "law 'bad' is not proven"
+refuse indexed_collections "law 'wrong_key' is not proven" "law 'wrong_value' is not proven" \
+    "law 'wrong_set' is not proven" "law 'outside' is not proven" "law 'wrong_eq' is not proven" \
+    "law 'wrong_nested' is not proven" "law 'wrong_quantified' is not proven" "law 'wrong_exists' is not proven" \
+    "law 'wrong_namespace' is not proven" "law 'wrong_bound_key' is not proven" "law 'wrong_bound_value' is not proven" \
+    "law 'wrong_bound_eq' is not proven" "law 'shadowed' is not proven" "law 'wrong_bound_exists' is not proven"
 # SPEC: CXXTYPE-016
 # Containment one way, equality of a prefix and equality of the keys alone are
 # not equality, and a sequence is read at another index.

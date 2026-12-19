@@ -1,5 +1,6 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/source/representation.hpp"
 #include "refinement_snapshot.hpp"
 
@@ -28,8 +29,12 @@ void Writer::write(const source::LibraryCall& x) {
     record("LibraryCall", x.container, x.operation, x.projection);
 }
 
+void Writer::write(const source::BoundIndex& x) {
+    record("BoundIndex", x.slot, x.parameter, x.width, x.is_signed, x.boolean);
+}
+
 void Writer::write(const clangbridge::Refinement& x) {
-    record("CRefinement", x.name, x.arguments, x.identity);
+    record("CRefinement", x.name, x.arguments, x.identity, x.bindings);
 }
 
 void Writer::write(const clangbridge::Enumerator& x) {
