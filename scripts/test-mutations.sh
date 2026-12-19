@@ -1196,6 +1196,7 @@ statement-parameter	compiler/obligations/src/generate_cases.cpp	--at_zero.source
 statement-conversion	compiler/obligations/src/generate_proofs.cpp	states(shifted) || convertible(body.context, shifted, *written)	states(shifted)	^e2e_converted_propositions$
 statement-premise-once	compiler/obligations/src/generate_proofs.cpp	stated ? position : kConverted	stated ? position : kRange	^e2e_converted_propositions$
 statement-rewrite	compiler/obligations/src/generate_rewrites.cpp	rewrite_arguments(*node.body, terms, remaining, depth + 1, binders + 1);	return;	^e2e_converted_propositions$
+quantified-rewrite-scope	compiler/obligations/src/generate_proofs.cpp	goal, engine, std::move(equality));	goal, engine);	^unit_quantified_propositions_test$|^e2e_foundation_judgments$
 induction-consumes-the-predecessor	compiler/elaboration/src/elaborate_statements.cpp	if (index < frame.enclosing && mentions(mentions, aliases[index], frame.subject))	if (false && index < frame.enclosing && mentions(mentions, aliases[index], frame.subject))	^negative_induction$
 induction-predecessor-again	compiler/elaboration/src/elaborate_statements.cpp	return frame.subject == position && frame.enclosing >= bound;	return false && frame.subject == position && frame.enclosing >= bound;	^negative_induction$
 mathematical-observation-instantiates-nothing	clang/src/proof_instantiation.cpp	|| mathematical_namespace(declaration)) {	|| (false && mathematical_namespace(declaration))) {	^e2e_integer_domains$

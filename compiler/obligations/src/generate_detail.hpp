@@ -372,8 +372,12 @@ class Underneath {
     std::vector<std::pair<std::uint32_t, kernel::Proposition>> assumptions_;
 };
 
+std::optional<Instantiation> outer_equality(const Body& body, const vir::ProofStep& step,
+                                            const vir::RewriteStep& named);
+
 std::optional<kernel::ProofTerm> transport(Body& body, const vir::ProofStep& step, const vir::RewriteStep& named,
-                                           const kernel::Proposition& goal, diagnostics::Engine& engine);
+                                           const kernel::Proposition& goal, diagnostics::Engine& engine,
+                                           std::optional<Instantiation> instantiated = std::nullopt);
 
 std::optional<kernel::ProofTerm> prove(Body& body, const kernel::Proposition& goal, diagnostics::Engine& engine);
 

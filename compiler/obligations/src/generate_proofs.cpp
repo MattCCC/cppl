@@ -56,6 +56,7 @@ using detail::generation::lower_truth;
 using detail::generation::named_evidence;
 using detail::generation::open_ranges;
 using detail::generation::Opened;
+using detail::generation::outer_equality;
 using detail::generation::owes_definedness;
 using detail::generation::premises_before_the_goal;
 using detail::generation::prove;
@@ -795,6 +796,14 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
     }
 
     if (const auto* rewritten = std::get_if<vir::RewriteStep>(&step.node)) {
+        // SPEC: PROOF-011, DEP-007. When the equality needs no argument
+        // or membership from the quantified goal, transport the entire
+        // proposition so a following exact can supply that proposition,
+        // including its index guards, without naming an anonymous binder.
+        if (body.depth >= body.source_parameters && std::holds_alternative<kernel::Forall>(goal.node)) {
+            if (auto equality = outer_equality(body, step, *rewritten))
+                return transport(body, step, *rewritten, goal, engine, std::move(equality));
+        }
         return with_ranges(body, goal, [&](const kernel::Proposition& stated) {
             return transport(body, step, *rewritten, stated, engine);
         });
@@ -839,6 +848,7 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
     // for is settled by comparing propositions, never by searching.
     std::string reason;
     std::optional<std::size_t> discharge;
+    std::optional<kernel::Proposition> outer_statement;
     if (binders.empty()) {
         discharge = premises_before_the_goal(body.context, instantiated->proposition, goal, exact != nullptr, reason);
     } else if (!instantiated->open) {
@@ -852,6 +862,8 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
         discharge = premises_before_the_goal(body.context, outer->proposition, goal, exact != nullptr, reason);
         if (discharge)
             instantiated = std::move(outer);
+        else
+            outer_statement = std::move(outer->proposition);
     }
     if (discharge.has_value()) {
         binders.clear();
@@ -899,14 +911,18 @@ std::optional<kernel::ProofTerm> prove_next(Body& body, const kernel::Propositio
         if (auto ranged = use_in_range(body, step, reference, arguments, exact != nullptr, goal, reason, engine)) {
             return std::move(*ranged);
         }
-        std::string note = "it establishes " + kernel::describe(instantiated->proposition);
+        // Compare both formulas at one depth. A shift across the target's
+        // own binders can otherwise make two different indices look equal.
+        const auto& stated = outer_statement ? *outer_statement : instantiated->proposition;
+        const auto& target = outer_statement ? goal : *inner;
+        std::string note = "it establishes " + kernel::describe(stated);
         // A binder a proposition writes for itself has no name a statement can
         // use, so evidence left quantified over one cannot be instantiated here.
-        if (std::holds_alternative<kernel::Forall>(instantiated->proposition.node) &&
-            !std::holds_alternative<kernel::Forall>(inner->node)) {
+        if (std::holds_alternative<kernel::Forall>(stated.node) &&
+            !std::holds_alternative<kernel::Forall>(target.node)) {
             note += ", which stays quantified over a variable no statement here can name";
         }
-        note += ", and the goal is " + kernel::describe(goal);
+        note += ", and the goal is " + kernel::describe(target);
         report(engine, diagnostics::Category::ProofFailure, step.location,
                exact != nullptr ? "'" + reference.name + "' does not prove what proof '" + proof.name + "' claims"
                                 : "the conclusion of '" + reference.name + "' cannot be applied to what proof '" +
