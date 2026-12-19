@@ -1,0 +1,75 @@
+(* OrderedTable traversal, checked subtraction, allocation and cleanup. *)
+From CppL Require NativeKernelOrderedTable.
+Print Assumptions NativeKernelOrderedTable.table_first_clock.
+
+From CppL Require NativeKernelOrderedTableEmplace.
+Print Assumptions NativeKernelOrderedTableEmplace.insert_error_kind.
+Print Assumptions NativeKernelOrderedTableEmplace.table_subscript_trace.
+
+From CppL Require NativeKernelOrderedTableEnd.
+Print Assumptions NativeKernelOrderedTableEnd.begin_clock.
+
+From CppL Require NativeKernelOrderedTableInsert.
+Print Assumptions NativeKernelOrderedTableInsert.acquire_node_at.
+Print Assumptions NativeKernelOrderedTableInsert.into_key.
+Print Assumptions NativeKernelOrderedTableInsert.node_ctor_precise.
+Print Assumptions NativeKernelOrderedTableInsert.wp_node_precise.
+
+From CppL Require NativeKernelOrderedTableRemoveSuccessor.
+Print Assumptions NativeKernelOrderedTableRemoveSuccessor.successor_clock.
+
+From CppL Require NativeKernelSubscriptAllocation.
+Print Assumptions NativeKernelSubscriptAllocation.lay_between.
+Print Assumptions NativeKernelSubscriptAllocation.available_fits.
+Print Assumptions NativeKernelSubscriptAllocation.allocated_node.
+
+From CppL Require NativeKernelSubscriptOperands.
+Print Assumptions NativeKernelSubscriptOperands.reprice_pair.
+Print Assumptions NativeKernelSubscriptOperands.restore_pair.
+Print Assumptions NativeKernelSubscriptOperands.scalar_key.
+Print Assumptions NativeKernelSubscriptOperands.term_position.
+Print Assumptions NativeKernelSubscriptOperands.same_end.
+Print Assumptions NativeKernelSubscriptOperands.combine_outcomes.
+Print Assumptions NativeKernelSubscriptOperands.index_failure.
+Print Assumptions NativeKernelSubscriptOperands.old_entry.
+Print Assumptions NativeKernelSubscriptOperands.checker_opened.
+Print Assumptions NativeKernelSubscriptOperands.open_entry.
+
+From CppL Require NativeKernelSubtractEntry.
+Print Assumptions NativeKernelSubtractEntry.completed_chain.
+Print Assumptions NativeKernelSubtractEntry.loaded_wide.
+Print Assumptions NativeKernelSubtractEntry.changed.
+Print Assumptions NativeKernelSubtractEntry.keep_delta.
+Print Assumptions NativeKernelSubtractEntry.remove_delta.
+Print Assumptions NativeKernelSubtractEntry.replace_middle.
+Print Assumptions NativeKernelSubtractEntry.donor_reads.
+Print Assumptions NativeKernelSubtractEntry.erase_bound.
+Print Assumptions NativeKernelSubtractEntry.opened_fit.
+Print Assumptions NativeKernelSubtractEntry.subtract_entry.
+
+From CppL Require NativeKernelSubtractSchedule.
+Print Assumptions NativeKernelSubtractSchedule.earlier_intervals.
+Print Assumptions NativeKernelSubtractSchedule.untouched_requests.
+Print Assumptions NativeKernelSubtractSchedule.one_policy.
+Print Assumptions NativeKernelSubtractSchedule.replay_row.
+Print Assumptions NativeKernelSubtractSchedule.load_index.
+Print Assumptions NativeKernelSubtractSchedule.interrupted_chain.
+Print Assumptions NativeKernelSubtractSchedule.run_entry.
+
+From CppL Require NativeKernelSubtractTraversal.
+Print Assumptions NativeKernelSubtractTraversal.later_pair.
+Print Assumptions NativeKernelSubtractTraversal.extend_walk.
+Print Assumptions NativeKernelSubtractTraversal.advance_intervals.
+Print Assumptions NativeKernelSubtractTraversal.rows_walk.
+
+From CppL Require NativeKernelSubtractLoop.
+Print Assumptions NativeKernelSubtractLoop.subtract_loop.
+Print Assumptions NativeKernelSubtractLoop.clean_exit.
+Print Assumptions NativeKernelSubtractLoop.release_pair.
+Print Assumptions NativeKernelSubtractLoop.failed_pair.
+
+From CppL Require NativeKernelSubtractExits.
+Print Assumptions NativeKernelSubtractExits.last_difference_exact.
+Print Assumptions NativeKernelSubtractExits.final_field.
+Print Assumptions NativeKernelSubtractExits.kept_result.
+Print Assumptions NativeKernelSubtractExits.subtract_exits.
