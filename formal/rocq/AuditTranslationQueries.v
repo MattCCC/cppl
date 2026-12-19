@@ -1,0 +1,2 @@
+From CppL Require NativeKernelTranslationQueries.
+Print Assumptions NativeKernelTranslationQueries.queried_translation.

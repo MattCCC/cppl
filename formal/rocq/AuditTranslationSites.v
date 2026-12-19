@@ -1,0 +1,4 @@
+From CppL Require NativeKernelTranslationSites.
+Print Assumptions NativeKernelTranslationSites.translation_partition.
+Print Assumptions NativeKernelTranslationSites.translation_inventory.
+Print Assumptions NativeKernelTranslationSites.other_linear_sites.
