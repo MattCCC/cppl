@@ -1,18 +1,25 @@
 #pragma once
 
 #include "cppl/diagnostics/diagnostic.hpp"
-#include "cppl/elaboration/elaborate.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/obligations/interface.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/obligations/proof_states.hpp"
+#include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
 
 #include <functional>
+#include <map>
 #include <optional>
+#include <span>
+#include <string>
 #include <vector>
+
+namespace cppl::elaboration {
+struct Result;
+}
 
 namespace cppl::obligations {
 
@@ -25,6 +32,23 @@ namespace cppl::obligations {
 // claim before it is used, and the whole proof is checked again with it.
 using CaseAutomation =
     std::function<std::optional<kernel::ProofTerm>(const kernel::Context&, const kernel::Proposition&)>;
+
+// Resolved names and refusals borrowed for one generation. Only a source
+// adapter can supply diagnostics for definitions or proofs lost in lowering.
+// The external wire decoder requires complete definitions and supplies no
+// shape exceptions or refused proofs.
+struct DefinitionRefusal {
+    const vir::SymbolId& symbol;
+    const std::string& name;
+    const std::string& reason;
+    bool shape;
+};
+
+struct GenerationInputs {
+    const std::map<std::string, vir::LawId>& law_symbols;
+    std::span<const vir::LawId> laws_with_refused_proofs = {};
+    std::span<const DefinitionRefusal> rejected_functions = {};
+};
 
 // Turns VIR and the Laws stated over it into explicit proof obligations, and
 // admits the definitions the kernel is allowed to unfold while checking them
@@ -44,6 +68,12 @@ using CaseAutomation =
 // Given `traces`, what each written proof has left to prove before each of its
 // statements is described there, refused proofs included. The program generated
 // is the same with and without it.
+[[nodiscard]] Program generate_from_vir(const vir::Module& module, const GenerationInputs& inputs,
+                                        diagnostics::Engine& engine, const Imports& imports = {},
+                                        const CaseAutomation& automation = {},
+                                        std::vector<ProofTrace>* traces = nullptr);
+
+// Compatibility entry point for the C++L compiler.
 [[nodiscard]] Program generate(const vir::Module& module, const elaboration::Result& elaborated,
                                diagnostics::Engine& engine, const Imports& imports = {},
                                const CaseAutomation& automation = {}, std::vector<ProofTrace>* traces = nullptr);

@@ -3,7 +3,6 @@
 #include "cppl/artifact/replay_inventory.hpp"
 #include "cppl/automation/evidence.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
-#include "cppl/elaboration/elaborate.hpp"
 #include "cppl/json/json.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
@@ -17,6 +16,7 @@
 #include "cppl/source/digest.hpp"
 #include "cppl/verifier_semantics.hpp"
 #include "cppl/vir/archive.hpp"
+#include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
 #include "decode.hpp"
 #include "evidence_io.hpp"
@@ -294,15 +294,15 @@ Output verify(Submission submission, Mode mode, const std::optional<std::string>
         originals = original_proofs(*evidence, submission);
     }
     diagnostics::Engine engine;
-    elaboration::Result input;
-    input.module = std::move(submission.module);
-    for (const auto& law : input.module.laws)
-        input.law_symbols.emplace(law.name, law.id);
-    auto program = o::generate(input.module, input, engine);
+    const auto& module = submission.module;
+    std::map<std::string, vir::LawId> symbols;
+    for (const auto& law : module.laws)
+        if (!symbols.emplace(law.name, law.id).second)
+            return refusal({"duplicate resolved Law identity"});
+    auto program = o::generate_from_vir(module, {symbols}, engine);
     if (engine.has_errors())
         return {false, report(false, messages(engine)).dump()};
-    if (program.proofs.size() != input.module.proofs.size() ||
-        program.contracts.size() != input.module.functions.size())
+    if (program.proofs.size() != module.proofs.size() || program.contracts.size() != module.functions.size())
         return refusal({"incomplete declaration coverage"});
     if (auto problem = bind_proofs(submission, program, originals))
         return refusal(*problem);
@@ -313,7 +313,7 @@ Output verify(Submission submission, Mode mode, const std::optional<std::string>
     output.set("module", detail::field(submission.document, "module"));
     output.set("frontend", detail::field(submission.document, "frontend"));
     output.set("digest", fingerprint(submission.document));
-    const auto vir_digest = vir::module_digest(input.module);
+    const auto vir_digest = vir::module_digest(module);
     if (!vir_digest)
         return refusal({vir_digest.error()});
     output.set("virDigest", vir_digest->to_hex());
@@ -340,7 +340,7 @@ Output verify(Submission submission, Mode mode, const std::optional<std::string>
     const auto closure = o::close_trust(program, results);
     if (!closure.faults.empty())
         return refusal({closure.faults.front()});
-    if (closure.claims.size() + closure.assumptions.size() != input.module.laws.size() + input.module.functions.size())
+    if (closure.claims.size() + closure.assumptions.size() != module.laws.size() + module.functions.size())
         return refusal({"missing verified claim or assumption"});
     if (mode == Mode::Pack)
         return package(submission, program, *recorded, evidence);

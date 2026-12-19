@@ -35,11 +35,9 @@ struct ExprId {
     friend auto operator<=>(const ExprId&, const ExprId&) = default;
 };
 
-// The stable semantic identity of a C++ entity, as computed by Clang.
-//
-// This is Clang's Unified Symbol Resolution string: it survives reparsing,
-// distinguishes overloads and template specializations, and is the same in
-// every process. It is opaque to C++L: never parsed, only compared.
+// Opaque stable identity resolved by the producer. The C++ adapter supplies
+// a Clang USR (including overloads and specializations). Interchange uses
+// module-qualified names. The historical field name is kept for compatibility.
 struct SymbolId {
     std::string usr;
 
