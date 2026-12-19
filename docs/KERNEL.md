@@ -2656,6 +2656,24 @@ requires represented source trees, matching rows and a checker map.
 Deriving a complete image and its link to each live object from the
 enclosing call and relating the allocator history to the host remain open.
 
+`observed_subtraction` starts with caller history, two live expression
+reads and a storage image. It derives the local checker map from the
+donor rows. Every completed interpreter depth agrees on the result.
+Returning or unwinding preserves the caller store. An exception has a
+failed storage request in the platform model. On success the expression
+evaluates to the difference for every valuation. `difference_decision`
+characterizes the final coefficient and constant bounds when the
+traversal has no allocation failure.
+
+`placed_subtraction` checks the aligned space after the last block
+using the original row count. With enough space and checked donor
+nodes, a successful copy has a layout. Its two post-copy traversals
+agree on the rows or stop at the same refused request. The captured
+method and the replay may still differ on allocation. Failure of the
+suffix check leaves open the possibility of using gaps. If the total
+occupied bytes plus the new nodes exceed the address space,
+`capacity_exhausted` rules out even a fragmented placement.
+
 `NativeKernelOrderedTableBuilder.v` derives lookup for `variables_`,
 `values_` and `divisions_` from the Builder state. The tree comparison
 uses the finite set of row keys and the query, with equality checked on
