@@ -1,0 +1,29 @@
+(* Propositions as types of checked evidence and their derived rules. *)
+From CppL Require ProofJudgments.
+Print Assumptions ProofJudgments.inst_rebind.
+Print Assumptions ProofJudgments.pinst_rebind.
+Print Assumptions ProofJudgments.check_evidence_exact.
+Print Assumptions ProofJudgments.recheck.
+Print Assumptions ProofJudgments.proof_meaning.
+Print Assumptions ProofJudgments.false_empty.
+Print Assumptions ProofJudgments.hypothesis.
+Print Assumptions ProofJudgments.abstract_premise.
+Print Assumptions ProofJudgments.apply_premise.
+Print Assumptions ProofJudgments.pair.
+Print Assumptions ProofJudgments.project.
+Print Assumptions ProofJudgments.inject.
+Print Assumptions ProofJudgments.cases.
+Print Assumptions ProofJudgments.explode.
+Print Assumptions ProofJudgments.abstract_index.
+Print Assumptions ProofJudgments.apply_index.
+Print Assumptions ProofJudgments.apply_refined.
+Print Assumptions ProofJudgments.witness.
+Print Assumptions ProofJudgments.unpack.
+Print Assumptions ProofJudgments.reflexive.
+Print Assumptions ProofJudgments.transport.
+Print Assumptions ProofJudgments.symmetry.
+Print Assumptions ProofJudgments.congruence.
+Print Assumptions ProofJudgments.transitivity.
+Print Assumptions ProofJudgments.unsigned_induction.
+Print Assumptions ProofJudgments.natural_induction.
+Print Assumptions ProofJudgments.pack_member.
