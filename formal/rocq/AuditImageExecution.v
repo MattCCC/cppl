@@ -1,0 +1,4 @@
+From CppL Require NativeKernelImageExecution.
+Print Assumptions NativeKernelImageExecution.local_donor.
+Print Assumptions NativeKernelImageExecution.compare_copy.
+Print Assumptions NativeKernelImageExecution.successful_image_subtraction.
