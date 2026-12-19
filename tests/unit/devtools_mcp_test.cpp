@@ -240,6 +240,17 @@ CPPL_TEST(lint_applies_the_workspaces_configuration) {
     fs::create_symlink(session.directory.path() / "outside.json", config);
     CPPL_CHECK_EQ(session.call("cppl_lint", R"({"path":"src/a.cpp"})"),
                   "failed: the workspace's cppl-lint.json is not a file of the workspace");
+    // One elsewhere in the workspace is, and a link to a directory is not.
+    fs::remove(config);
+    const fs::path kept = session.directory.path() / "workspace" / "config";
+    fs::create_directories(kept);
+    write_new(kept / "cppl-lint.json", R"({"format":"cppl-lint-config","version":1,"max_warnings":7})");
+    fs::create_symlink(kept / "cppl-lint.json", config);
+    CPPL_CHECK(session.call("cppl_lint", R"({"path":"src/a.cpp"})").contains(R"("max_warnings":7)"));
+    fs::remove(config);
+    fs::create_directory_symlink(kept, config);
+    CPPL_CHECK_EQ(session.call("cppl_lint", R"({"path":"src/a.cpp"})"),
+                  "failed: the workspace's cppl-lint.json is not a file of the workspace");
 }
 
 CPPL_TEST(lint_leaves_out_findings_past_what_a_reply_carries) {
