@@ -152,12 +152,19 @@ substitution into lookup keys under binders. For each of the nineteen
 rules the seeded run requires both accepted evidence and rejection of
 deliberately damaged evidence. A traversal reuses each quantifier's
 domain, refreshes the outer variables at every visit and charges the
-same term budget for every assignment. A regression checks that an
-evaluation one term short of discovering a witness returns `Unknown`.
+same term budget for every assignment. When the body never reads the
+binder, the evaluator repeats the cost of the first evaluation for each
+identical assignment that fits. It evaluates a final incomplete assignment
+normally. Tests compare this with explicit enumeration at each budget
+boundary, including an evaluation one term short of a witness, and
+exercise zero cost and counter exhaustion at the uint64 limit.
 The finite oracle can find counterexamples.
 It cannot prove universal claims over wide or infinite domains.
 `kernel_definitions_test` also compares all 65,536 byte pairs for a
-wrapping family and checks boundaries at 16, 32 and 64 bits.
+wrapping family and checks boundaries at 16, 32 and 64 bits. It checks
+nested observations, different nominal carriers, signed wraparound,
+all 32 parameter slots at rank 128, the last representable definition
+ID and rollback on a collision at each position in a four-row expansion.
 
 Universal elimination instantiates quantified evidence at a term. The kernel
 checks the evidence against the proposition it is eliminated from, derives the

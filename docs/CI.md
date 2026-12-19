@@ -1030,6 +1030,25 @@ and every certificate shape at every width, including the endpoint values
 of both the addend and multiplier. `fuzz_replay_contract` checks the runner's
 exit codes and diagnostics with valid and invalid corpus directories.
 
+For a quick check of the proof generator, model and derived definitions,
+build just their targets in a configured development tree. The replay
+includes the saved slow quantifier cases.
+
+```sh
+cmake --build build/dev --target kernel_model_oracle_test kernel_definitions_test fuzz_kernel_proof
+ctest --test-dir build/dev -R '^(kernel_model_oracle_test|kernel_definitions_test|fuzz_kernel_proof_replay)$' --output-on-failure
+```
+
+For a short local search in a configured fuzz tree, use a separate
+working corpus. This leaves the CI run count and corpus unchanged.
+
+```sh
+cmake --build build/ci/fuzz --target fuzz_kernel_proof fuzz_kernel_proof_replay
+ctest --test-dir build/ci/fuzz -R '^fuzz_kernel_proof_replay$' --output-on-failure
+cmake -E make_directory build/ci/fuzz/proof-smoke
+bash tests/support/bounded.sh build/ci/fuzz/bin/fuzz_kernel_proof -seed=1 -runs=4096 -max_len=1024 -timeout=10 -rss_limit_mb=2048 -artifact_prefix=build/ci/fuzz/proof-smoke/ build/ci/fuzz/proof-smoke tests/fuzz/corpus/kernel_proof
+```
+
 When a search fails, libFuzzer writes the input under
 `build/ci/fuzz/tests/fuzz/<name>/artifacts/`. Run it with
 `build/ci/fuzz/bin/fuzz_<name> <file>`, shrink it with `-minimize_crash=1`,
