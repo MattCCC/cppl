@@ -8,15 +8,22 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Line
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes Derived FloatFacts IntFacts NativeKernelUnder
   NativeCxxPlatform NativeCxxOperands NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeKernelGuardSelection NativeKernelGuardProducts NativeKernelRecursiveFrame NativeKernelChildCases
-  NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelChildDrive NativeKernelCheckLin NativeKernelBranchOrder NativeKernelEvidenceQueries NativeKernelQueryFrame.
+  NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelChildDrive NativeKernelCheckLin NativeKernelBranchOrder NativeKernelEvidenceQueries NativeKernelQueryFrame
+  NativeKernelSystemFrame.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
-#[local] Opaque validation_target.
-#[local] Ltac enter_seven ::= enter_query_frame.
+#[local] Opaque validation_target system_target.
+#[local] Ltac enter_seven ::=
+  lazymatch goal with
+  | |- wp (system_frame ?E ?pick ?child ?fp ?ip ?t ?orders ?queries ?order ?args) ?Q ?X ?s =>
+    let term := eval lazy beta iota zeta delta [system_frame system_body branch_group]
+      in (system_frame E pick child fp ip t orders queries order args) in
+    lazymatch term with context [system_target E order _] => change (wp term Q X s) end
+  end.
 #[local] Ltac validate_ih IH ds L H pl pa ::= query_ih IH ds L H pl pa.
 #[local] Ltac fgo ::= branch_go.
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
@@ -87,10 +94,11 @@ Ltac lin_loop ds L G H fs pl pa :=
         [ eapply fetch_member; [exact F | reflexivity] | cbn [memory]; extends_tac | | | ] end
   end.
 
-Lemma query_case_lin : forall pick refuse child float_target int_target traversal orders queries j, child_cases child j ->
-  forall fs k, native_evid_size (NELin fs k) <= j -> frame_case (query_frame refuse pick child float_target int_target traversal orders queries) (NELin fs k).
+Lemma system_case_lin : forall pick refuse child float_target int_target traversal orders queries order j, child_cases child j ->
+  forall fs k, native_evid_size (NELin fs k) <= j ->
+  frame_case (system_frame refuse pick child float_target int_target traversal orders queries order) (NELin fs k).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok arithmetic_system_ok refutes_ok.
-  intros pick refuse child float_target int_target traversal orders queries j IH fs k Z. under_prefix. Optimize Proof.
+  intros pick refuse child float_target int_target traversal orders queries order j IH fs k Z. under_prefix. Optimize Proof.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   all: try (unfold limits_fit, fits_index, fits_word in *; lia).
   all: lin_loop ds L G H fs pl pa. Optimize Proof. Optimize Heap.
@@ -131,9 +139,9 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok arithmetic_system
   Optimize Heap.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   all: rebase.
-  all: lazymatch goal with |- wp (kernel _ _ [_; _; ?b; _; _]) _ _ _ => let X := value_at b in let X := prop_of_value X in
+  all: lazymatch goal with |- wp (system_target _ _ [_; _; ?b; _; _]) _ _ _ => let X := value_at b in let X := prop_of_value X in
     eapply wp_pure;
-    [ eapply (arithmetic_system_ok refuse _ _ _ _ _ ds Fs X L G);
+    [ eapply (target_system arithmetic_system_ok refuse order _ _ _ _ _ ds Fs X L G);
       [ below_tac | split; [assumption | eexists; gives_tac] | eapply shows_vector; gives_tac | gives_tac
       | split; [assumption|gives_tac] | eapply locals_here; [lookup_tac | assumption | assumption]
       | rewrite Li; assumption | exact PFs | first [prop_fits_tac | fits_tac]]
@@ -149,6 +157,13 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok arithmetic_system
   all: close_framed; left; split; [eexists; reflexivity|];
     eapply (lin_checks ds L G H _ fs k Fs); [exact OKs | exact MF | reflexivity | ];
     exists lSys; intros l' Hl; unfold linear_at, lin_ok_at_normal; rewrite (ADefs l' Hl); apply check_certificate_canonical, Ck.
+Qed.
+
+Lemma query_case_lin : forall pick refuse child float_target int_target traversal orders queries j, child_cases child j ->
+  forall fs k, native_evid_size (NELin fs k) <= j -> frame_case (query_frame refuse pick child float_target int_target traversal orders queries) (NELin fs k).
+Proof using type_of_ok describe_kind_ok describe_in_context_ok arithmetic_system_ok refutes_ok.
+  intros pick refuse child float_target int_target traversal orders queries.
+  rewrite <- original_system_frame. apply system_case_lin.
 Qed.
 
 Lemma routed_frame_lin : forall pick refuse child float_target int_target traversal j, child_cases child j ->
