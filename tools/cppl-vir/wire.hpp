@@ -20,6 +20,7 @@ namespace cppl::interchange {
 inline constexpr std::size_t module_limit = std::size_t{128} * 1024;
 inline constexpr std::size_t package_limit = std::size_t{2} * 1024 * 1024;
 inline constexpr std::size_t dependency_limit = 8;
+inline constexpr std::size_t bundle_limit = std::size_t{64} * 1024 * 1024;
 
 struct Error {
     std::string message;
@@ -67,6 +68,10 @@ struct Output {
 [[nodiscard]] Output select_exports(const Submission& unit, std::span<const std::string> packages,
                                     std::span<const std::string> selected);
 [[nodiscard]] Output dependency_graph(const Submission& unit);
+[[nodiscard]] Output bundle(const Submission& unit, std::span<const std::string> packages);
+[[nodiscard]] Output verify_archive(const Submission& unit, std::string_view bytes,
+                                    const std::optional<std::string>& evidence);
+[[nodiscard]] Output replay_bundle(const json::Value& record, std::string_view pin, bool extract);
 [[nodiscard]] Output export_goals(const std::string& module, std::string_view bytes);
 [[nodiscard]] Output prove_goals(const json::Value& request, std::span<const std::string> proofs);
 [[nodiscard]] Output resources(std::string_view bytes, std::string_view evidence);
