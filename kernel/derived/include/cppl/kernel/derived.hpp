@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -34,15 +35,16 @@ struct AppliedFamily {
                                                                       std::span<const Term> arguments);
 
 namespace lowering {
-// For lowering inside open scopes, where the producer owns argument typing
-// and the enclosing binders are still being built. Check the declaration
-// and expand the whole telescope (including self). This only constructs a
-// proposed formula. Its enclosing obligation must still go through check().
-[[nodiscard]] std::expected<Proposition, CoreError> open_membership(const Context& context,
-                                                                    std::span<const Type> parameters,
-                                                                    const Proposition& body,
-                                                                    std::span<const Term> arguments);
-
+// When enclosing binders are still being built, retain type checks for
+// all open actuals in the proposed member. Index requirements are separate
+// because a collection must satisfy them even when it contains no keys.
+struct OpenMembership {
+    Proposition member;
+    std::optional<Proposition> domain;
+};
+[[nodiscard]] std::expected<OpenMembership, CoreError> open_membership(
+    const Context& context, std::span<const Type> parameters, const Proposition& body, std::span<const Term> arguments,
+    const std::optional<Proposition>& domain = std::nullopt);
 } // namespace lowering
 
 // Primitive recursion on a natural rank. base is under parameters alone.

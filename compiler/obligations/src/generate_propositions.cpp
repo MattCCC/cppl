@@ -391,27 +391,21 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
             right = std::move(arguments.back());
             arguments.pop_back();
         }
-        const auto expand = [&](const kernel::Proposition& body) {
-            return kernel::lowering::open_membership(program.context, predicate->parameters, body, arguments);
-        };
-        if (predicate->index_requirements) {
-            auto domain = expand(*predicate->index_requirements);
-            if (!domain)
-                return fail(domain.error().detail, location);
-            required = detail::conjoined(std::move(required), std::move(*domain));
-        }
-        auto member = expand(predicate->predicate);
+        auto member = kernel::lowering::open_membership(program.context, predicate->parameters, predicate->predicate,
+                                                        arguments, predicate->index_requirements);
         if (!member)
             return fail(member.error().detail, location);
-        auto truth = std::move(*member);
+        required = detail::conjoined(std::move(required), std::move(member->domain));
+        auto truth = std::move(member->member);
         if (right) {
             const auto left = arguments.back();
             required = detail::conjoined(std::move(required), std::move(truth));
             arguments.back() = *right;
-            auto other = expand(predicate->predicate);
+            auto other = kernel::lowering::open_membership(program.context, predicate->parameters, predicate->predicate,
+                                                           arguments);
             if (!other)
                 return fail(other.error().detail, location);
-            required = detail::conjoined(std::move(required), std::move(*other));
+            required = detail::conjoined(std::move(required), std::move(other->member));
             if (!predicate->verification_carrier)
                 return fail("dependent equality has no verification carrier metadata", location);
             const auto carrier = lower_type(*predicate->verification_carrier);

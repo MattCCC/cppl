@@ -382,12 +382,12 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
             }
             arguments.push_back(kernel::Term::primitive(kernel::PrimOp::Convert, declared.integer_type(), {value}));
         }
-        if (stated->index_requirements) {
-            auto expanded = kernel::lowering::open_membership(program.context, stated->parameters,
-                                                              *stated->index_requirements, arguments);
-            if (!expanded)
-                return std::unexpected(Failure{expanded.error().detail, {}, {}});
-            auto domain = std::move(*expanded);
+        auto expanded = kernel::lowering::open_membership(program.context, stated->parameters, stated->predicate,
+                                                          arguments, stated->index_requirements);
+        if (!expanded)
+            return std::unexpected(Failure{expanded.error().detail, {}, {}});
+        if (expanded->domain) {
+            auto domain = std::move(*expanded->domain);
             if (keys == 0) {
                 conjoin(std::move(domain));
             } else {
@@ -403,11 +403,7 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
                 domains = conjoined(std::move(domains), std::move(outer));
             }
         }
-        auto member =
-            kernel::lowering::open_membership(program.context, stated->parameters, stated->predicate, arguments);
-        if (!member)
-            return std::unexpected(Failure{member.error().detail, {}, {}});
-        conjoin(std::move(*member));
+        conjoin(std::move(expanded->member));
     }
     return required;
 }
