@@ -10,14 +10,17 @@
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/derived.hpp"
 #include "cppl/kernel/integer_facts.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -323,6 +326,33 @@ CPPL_TEST(an_unknown_or_malformed_former_is_refused) {
                               "range of a 128-bit integer"));
     CPPL_CHECK(
         refused_saying(replaced(text, "(lit 32 u 5)", "(lit 32 u " + std::string(4096, '0') + "5)"), "more digits"));
+}
+
+// SPEC: DEP-007 TERMINATION-002 SOUND-001
+CPPL_TEST(recursive_family_evidence_rechecks_from_ordinary_definitions) {
+    kernel::Context context;
+    const auto self = Term::variable(kernel::VarIndex{0});
+    const auto index = Term::variable(kernel::VarIndex{1});
+    const auto step = Term::primitive(kernel::PrimOp::AddWrap, kU32, {self, number(3)});
+    const auto specialized = kernel::define_recursive(context, kernel::DefId{10}, {{}, u32(), number(1), step}, 9);
+    CPPL_CHECK(specialized.has_value());
+    const auto family =
+        kernel::apply_family(context, {}, std::array{u32(), u32()}, Proposition::equality(u32(), self, index),
+                             std::array{Term::call(*specialized, {})});
+    CPPL_CHECK(family.has_value());
+    auto document = accepted();
+    document.definitions = context.definitions();
+    document.obligations.clear();
+    document.obligations.push_back(
+        obligation("0000000000000001", kernel::instantiate(family->membership, number(28)), ProofTerm::reflexivity()));
+    const auto original = recheck_text(artifact::write_evidence(document));
+    CPPL_CHECK(original.passed());
+    CPPL_CHECK(original.obligations.at(0).status == artifact::RecheckStatus::Proven);
+    document.definitions.at(1).body = number(2);
+    const auto changed = recheck_text(artifact::write_evidence(document));
+    CPPL_CHECK(changed.obligations.at(0).status == artifact::RecheckStatus::Rejected);
+    document.definitions.at(1).body = Term::call(*specialized, {});
+    CPPL_CHECK(recheck_text(artifact::write_evidence(document)).refused.has_value());
 }
 
 CPPL_TEST(accepted_evidence_rechecks) {

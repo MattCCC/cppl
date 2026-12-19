@@ -45,6 +45,15 @@ SITES
 if [[ $sites != "$expected" ]]; then
     printf 'Unreviewed native checking sites:\n%s\n' "$sites" >&2; exit 1
 fi
+# The derived library has exactly one formation check. It discards the
+# acceptance of the universally closed identity A -> A. Only the enclosing
+# membership obligation gets a verdict and evidence (kernel_definitions_test).
+derived=$(cd "$root" && grep -R -hE --include='*.cpp' --include='*.hpp' \
+    '(^|[^[:alnum:]_])check[[:space:]]*\(' kernel/derived | grep -vE '^[[:space:]]*//')
+if [[ $derived != *'check(context, Proposition::implication(closed, closed), identity, {})'* ||
+      $derived == *$'\n'* ]]; then
+    printf 'Unreviewed derived checking sites:\n%s\n' "$derived" >&2; exit 1
+fi
 grep -Fq 'replay_capture.candidate(' "$root/compiler/automation/src/evidence.cpp"
 grep -Fq 'replay_written_checks.push_back(' "$root/compiler/obligations/src/generate_written_proofs.cpp"
 grep -Fq 'observe_auxiliary_check(' "$root/compiler/obligations/src/generate_cases.cpp"
