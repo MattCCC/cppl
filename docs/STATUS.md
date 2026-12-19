@@ -80,8 +80,8 @@ Until implementation reaches the appropriate status, C++L does **not** claim:
 - that the native kernel, the compiler or the machine code refines a mechanized
   model: the Rocq results are about the models they name (M7, `TRUST.md` 5.5, 41)
 - verified C++ compatibility
-- a completed proof kernel
-- a completed dependent type checker
+- a completed release audit of the [implemented proof kernel](#proof-system-status)
+- general dependent type checking beyond fixed-carrier indexed refinements
 - completed theorem proving
 - completed refinement solving
 - sound C++ pointer verification
@@ -188,15 +188,15 @@ These checks establish traceability. Semantic completeness remains open.
 
 | Capability                           | Status        |
 | ------------------------------------ | ------------- |
-| Core proof calculus                  | `SPECIFIED`   |
-| Propositions-as-types model          | `SPECIFIED`   |
+| Core proof calculus                  | `IMPLEMENTED` |
+| Propositions-as-types model          | `IMPLEMENTED` |
 | Trusted proof kernel architecture    | `IMPLEMENTED` |
-| Kernel implementation                | `PROTOTYPE`   |
+| Kernel implementation                | `IMPLEMENTED` |
 | Proof-term representation            | `IMPLEMENTED` |
 | Proof-term binary/serialized format  | `IMPLEMENTED` |
 | Equality checking                    | `IMPLEMENTED` |
 | Substitution                         | `IMPLEMENTED` |
-| Dependent application of type families | `NOT STARTED` |
+| Dependent application of type families | `IMPLEMENTED` |
 | Universal introduction               | `IMPLEMENTED` |
 | Universal elimination                | `IMPLEMENTED` |
 | Implication introduction             | `IMPLEMENTED` |
@@ -213,18 +213,25 @@ These checks establish traceability. Semantic completeness remains open.
 | Induction checking                   | `IMPLEMENTED` |
 | Dedicated refinement kernel rules    | `NOT PLANNED` |
 | Normalization engine                 | `IMPLEMENTED` |
-| Kernel termination checker (recursive kernel definitions) | `NOT STARTED` |
+| Kernel termination checker (recursive kernel definitions) | `IMPLEMENTED` |
 | Serialized proof certificate format  | `IMPLEMENTED` |
 | Kernel fuzzing (in-suite, structural) | `IMPLEMENTED` |
 | Kernel fuzzing (persistent fuzz target) | `IMPLEMENTED` |
-| Kernel property testing              | `PARTIAL`     |
-| Kernel rejection tests               | `PROTOTYPE`   |
-| Mechanized core calculus             | `PARTIAL`     |
-| Meta-theory / soundness proofs       | `PARTIAL`     |
+| Kernel property testing              | `IMPLEMENTED` |
+| Kernel rejection tests               | `IMPLEMENTED` |
+| Mechanized core calculus             | `IMPLEMENTED` |
+| Meta-theory / soundness proofs       | `IMPLEMENTED` |
 
-The native kernel alone accepts evidence. Source refinement applications
-lower to propositions. Recursive source functions and dependent indices
-do not require recursive definitions or type families in the kernel.
+These rows cover the nineteen-rule calculus of `cppl-core-0.17.0`.
+The native kernel checks a proof term against its proposition. The
+[derived operations](KERNEL.md#derived-definitions) apply fixed-carrier
+families at constant or symbolic indices and check primitive recursion
+at concrete ranks 0 through 128 by expansion into acyclic definitions.
+Recursive C++ functions still require separate descent obligations.
+
+Rocq proves checker soundness in every model and constructs a model
+for every ordered admission. The [native correspondence](#native-kernel-refinement-m7)
+and release gates remain open.
 See [kernel rules and rechecking](evidence/kernel.md) and
 [case analysis and induction](#case-analysis-and-induction-status).
 
@@ -251,7 +258,7 @@ cover proof parameters and supported reads from storage.
 | Formal reduction rules          | `SPECIFIED`   |
 | Formal substitution rules       | `SPECIFIED`   |
 | Formal erasure theorem          | `IMPLEMENTED` |
-| Mechanized soundness model      | `PARTIAL`     |
+| Mechanized soundness model      | `IMPLEMENTED` |
 
 These rows describe the theory in [FOUNDATIONS.md](FOUNDATIONS.md) and
 [KERNEL.md](KERNEL.md). Source [induction](#case-analysis-and-induction-status)

@@ -72,47 +72,47 @@ specializations, altered hypotheses, replay and erasure
 `e2e_disjunction`, FORALL-001, PROOF-002). The mechanized correspondence
 of the native implementation is tracked separately.
 
-The guarded form of rule 15 and the observation at a key (RFC 0036,
-core/kernel 0.15.0 to 0.17.0) are `PROTOTYPE`. Type families are no kernel type:
-an indexed refinement, its symbolic indices included, reaches the kernel as the
-predicate of its instance, which is why "Dependent application of type families"
-stays `NOT STARTED`.
+Guarded natural induction and keyed observations (RFC 0036) are exercised
+by `kernel_induction_test`, `kernel_integer_domain_test` and the model
+oracle. [RFC 0040](../rfcs/0040-derived-kernel-definitions.md) describes the
+two derived operations. `apply_family` checks the declaration and actual
+index types. The obligation generator expands membership in an open
+scope with `expand_membership`, preserving the separate domain conditions
+and the two membership checks for equality. It still owes a proof of
+the resulting closed goal. `kernel_definitions_test` checks capture under
+mixed binders, mistyped unused arguments and malformed predicates.
 
-`KERNEL.md` states each rule with its side conditions exactly, and how far they
-are mechanized. The two mechanization rows are `PARTIAL`: a Coq model of the
-checking judgment (`formal/rocq`, KERNEL.md 17) proves that whatever evidence it
-accepts establishes a true proposition, relative to two stated premises,
-normalization preserving meaning and the arithmetic translation being exact;
-discharges both for models of the kernel's normalization, its arithmetic
-translation and its certificate checker (`check_sound_closed`), leaving only
-conditions on the interpretation and the definitions; and proves, with no
-premise, that rules 2 to 8 and 10 to 15 cannot establish `False`. It covers
-the mathematical integers `@Z` of `cppl-core-0.11.0`, exact where a machine
-type wraps, with no new premise (`z_exact`, `z_typing`), and states `@N` and
-the conversions between the machine integers and `@Z` as obligations lower
-them (`Domains.v`), and the compositions of rules proof statements elaborate
-to as derived rules, each accepted exactly when its parts are (`Derived.v`).
-It rests on no axiom.
-The C++ kernel is not proven to implement the model, so it stays in the logical
-TCB (`TRUST.md` 41).
+`define_recursive` checks the base and successor even at rank zero.
+Its predecessor result is the only recursive reference. The kernel
+admits the generated definitions in ascending rank order. Tests compare
+every rank through 128 with independent iteration and check atomic
+failure on a late ID collision. `unit_evidence_test` rechecks a family
+indexed by a recursive result after serialization and rejects an altered
+base and a cycle. The checker uses its existing nineteen rules throughout.
+
+The [Rocq model](../KERNEL.md#17-mechanization-plan) proves soundness for
+all nineteen rules, including normalization and arithmetic. For any
+successful ordered admission, `OrderedModel.v` constructs a model and
+proves that neither the full checker nor bounded replay accepts evidence
+for `False`. It also proves that an accepted equality of integer literals
+requires identical values. Every result in a replayed document has
+the prescribed meaning in the same model. No position can report
+`PROVEN` for `False`. `DerivedDefinitions.v` proves formation,
+substitution semantics, soundness of accepted instances, parameter
+order and agreement of the admitted rows with direct iteration of
+the base and step bodies. All seventeen entries in
+`AuditOrderedModel.v` are closed under the global context. The C++ checker
+remains in the logical TCB pending [native correspondence](../STATUS.md#native-kernel-refinement-m7).
 
 ## Equality and written proofs
 
-The rules act over propositions built from equality, universal quantification,
-implication, conjunction, disjunction and `False`. `False` has no introduction
-rule (`TRUST.md` TCB-CORE-017): evidence for it comes from a hypothesis, from an
-elimination, or from linear arithmetic refuting its facts with no goal taking
-part (core/kernel 0.8.0). The kernel's terms are variables,
-machine-integer literals, applications of admitted definitions, observations of
-an abstract value (at a constant position, at an index that is itself a
-term, or at a key of the type a lookup names), and primitives: wrapping addition, subtraction and multiplication, the
-six comparisons, boolean negation and selection, and those of RFC 0019:
-representability of an exact sum, difference or product, truncating quotient
-and remainder, and integer conversion. It admits no recursion, which
-is why it needs no termination checker of its own yet (`SPEC.md` 22.2, 22.4): a
-recursive verified function terminates by its measure's descent obligations,
-which the kernel decides as ordinary propositions, and is never admitted as a
-definition it could unfold.
+The propositions are equality, universal and existential quantification,
+implication, conjunction, disjunction and `False`. Falsity has no
+introduction rule (TCB-CORE-017). The kernel checks evidence from a
+hypothesis, an elimination or an arithmetic refutation of the facts alone.
+[Terms and primitives](../KERNEL.md#4-terms-and-primitives) cover integers,
+floating point, observations and admitted calls. Source recursion
+requires descent proofs and never unfolds as a cyclic definition.
 
 Reflexivity decides definitional equality by normalization, which puts machine
 arithmetic in polynomial normal form modulo `2^width` and comparisons in
@@ -130,9 +130,14 @@ values of wide ones; and normalization, substitution and shifting, each checked
 to keep a term's value. The generator exercises guarded induction and
 substitution into lookup keys under binders. For each of the nineteen
 rules the seeded run requires both accepted evidence and rejection of
-deliberately damaged evidence. It is `PARTIAL` because the model's carriers are finite
-and wide types are sampled, so a finding is a defect while its absence proves
-nothing.
+deliberately damaged evidence. A traversal reuses each quantifier's
+domain, refreshes the outer variables at every visit and charges the
+same term budget for every assignment. A regression checks that an
+evaluation one term short of discovering a witness returns `Unknown`.
+The finite oracle can find counterexamples.
+It cannot prove universal claims over wide or infinite domains.
+`kernel_definitions_test` also compares all 65,536 byte pairs for a
+wrapping family and checks boundaries at 16, 32 and 64 bits.
 
 Universal elimination instantiates quantified evidence at a term. The kernel
 checks the evidence against the proposition it is eliminated from, derives the
@@ -210,21 +215,18 @@ kernel rules from the source language features built on them.
 
 ```text
 row here                               layer        where the capability itself is
-Dependent application of type families kernel       source applications lower to ordinary
-                                                    predicate instances at constant or
-                                                    symbolic indices. See Refinement
-                                                    status and DEP-001 to DEP-007.
+Dependent application of type families kernel       fixed-carrier predicate instances at
+                                                    constant or symbolic indices
+                                                    (DEP-001 through DEP-009)
 Dedicated refinement kernel rules      kernel       refinement introduction and
                                                     elimination are ordinary propositions
                                                     the kernel checks, with no rule of
                                                     their own (RFC 0012: zero kernel
                                                     rules); see Refinement status
-Kernel termination checker             kernel       the kernel admits no recursive
-                                                    definition, so it has none to check;
-                                                    verified functions' termination is
-                                                    checked by descent obligations the
-                                                    kernel decides (Termination status,
-                                                    IMPLEMENTED)
+Kernel termination checker             kernel       structural recursion by expansion
+                                                    at a concrete rank (RFC 0040).
+                                                    Source recursion uses descent
+                                                    obligations (Termination status).
 Serialized proof certificate format    artifact     a certificate is written and read as
                                                     part of the proof term it belongs to,
                                                     in the proof evidence below
@@ -232,11 +234,10 @@ Kernel fuzzing                         test         tests/kernel/proof_fuzz_test
                                                     fuzzes every proof constructor from
                                                     a fixed seed inside the suite; the
                                                     libFuzzer targets kernel_proof,
-                                                    kernel_arithmetic, kernel_terms and
-                                                    kernel_certificate (tests/fuzz) put
-                                                    the same model oracle to inputs no
-                                                    one chose, replayed over their
-                                                    corpora in every build
+                                                    kernel_arithmetic, kernel_terms,
+                                                    kernel_certificate and
+                                                    kernel_definitions have separate
+                                                    oracles and replay corpora
 ```
 
 ## Mathematical model
@@ -251,13 +252,9 @@ typing, substitution and shifting, normalization, rules, arithmetic translation
 and certificate checking exactly, `@Z` among the types. The `@Seq`, `@Set` and
 `@Map` domains are no types of that core: their values are opaque, and the
 obligation generator states their finiteness, membership and equality as
-propositions over observations (RFC 0036). The mechanized soundness model
-is `PARTIAL`: the checking judgment, normalization, the arithmetic translation
-and certificate checking are mechanized, at the machine integer types and at
-`@Z`, and the checker is proven sound with no premise about normalization or
-arithmetic (`KERNEL.md` 17); `@N`'s membership and obligations and the
-conversions into and out of `@Z` are proven to mean what they state; the C++ kernel
-is not proven to implement the model.
+propositions over observations (RFC 0036). The mechanized soundness
+model covers all nineteen rules of that calculus. The model construction
+and native correspondence boundary are described above.
 
 The [formal erasure theorem](../STATUS.md#proof-erasure-status) is mechanized in
 Rocq. `ErasureSemantics.runtime_erasure` establishes ERASE-005 for every
