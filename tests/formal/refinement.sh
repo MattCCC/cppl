@@ -296,6 +296,21 @@ status=0
 [[ $status == 1 && ! -s "$work/operation.out" && -s "$work/operation.err" ]] || {
     echo "accepted or crashed on an unknown index operation (exit $status)" >&2; exit 1; }
 
+# DEP-009, ARITH-005. The observation was compiled in C++23. Require
+# both directions with the newer operand rules. Retag a two-argument
+# shift as a unary minus and require rejection by the typed reader.
+for op in 26 27; do
+    pattern="R BoundIndex \\(N [0-9]+\\) \\(N 0\\) \\(N 32\\) false false \\(N $op\\)"
+    grep -Eq "$pattern" "$work/indexed_collections.refinement.wire" || {
+        echo "missing C++20 shift operation $op" >&2; exit 1; }
+    sed -E "s/($pattern)/R BoundIndex (N 0) (N 0) (N 32) false false (N 4)/" \
+        "$work/indexed_collections.refinement.wire" > "$work/shift-arity.wire"
+    status=0
+    "$checker" --observe "$work/shift-arity.wire" > "$work/shift.out" 2> "$work/shift.err" || status=$?
+    [[ $status == 1 && ! -s "$work/shift.out" && -s "$work/shift.err" ]] || {
+        echo "malformed shift $op was not rejected (exit $status)" >&2; exit 1; }
+done
+
 # The same certification, evaluated by Rocq instead of the extracted program.
 . "$root/tools/formal/rocq-env.sh"
 "$root/tools/formal/validate-refinement.sh" "$checker" --rocq-scalar "$work/certified.wire" > "$work/Observed.v"

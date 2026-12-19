@@ -1234,7 +1234,7 @@ loop-variable-writes	clang/src/loops.cpp	        mark_writes(header.variable, lo
 loop-variable-clause	clang/src/loops.cpp	    if (clang_Cursor_isNull(header.variable) != 0 ||	    if (true ||	^negative_loop_variables$
 nested-effect-ordered-statement	clang/src/nested_effects.cpp	    const bool ordered = ordered_assignment_ && assigns(effect) && operands.size() == 2;	    const bool ordered = false;	^e2e_nested_effects$
 nested-effect-ordered-sides	clang/src/nested_effects.cpp	    here_.commas.back().second = 0;	    here_.commas.back().second = 1;	^e2e_nested_effects$
-nested-effect-ordered-mode	clang/src/bridge.cpp	            return std::ranges::contains(later, std::string_view(*standard).substr(prefix.size()));	            return !later.empty();	^negative_nested_effects$
+nested-effect-ordered-mode	clang/src/bridge.cpp	scope.cxx17_or_later = year >= 2017;	scope.cxx17_or_later = true;	^negative_nested_effects$
 reference-cast-read	clang/src/refused_casts.cpp	    return reference ? Written::Reference : written;	    return reference ? Written::Value : written;	^negative_casts$
 reference-cast-unread-name	clang/src/refused_casts.cpp	                const Written read = name == names.end() ? Written::Unread : name->second;	                const Written read = name == names.end() ? Written::Value : name->second;	^negative_casts$
 reference-cast-qualifier	clang/src/refused_casts.cpp	    const bool dropping = drops_qualifier(source, target);	    const bool dropping = drops_qualifier(source, target) && false;	^negative_casts$
@@ -1511,6 +1511,9 @@ collection-index-definedness	compiler/obligations/src/contracts_membership.cpp	d
 collection-index-addition	compiler/obligations/src/contracts_membership.cpp	binary = vir::BinaryOp::Add;	binary = vir::BinaryOp::Sub;	^e2e_integer_domains$
 collection-index-lookup	compiler/obligations/src/contracts_membership.cpp	if (kernel::shift(outer, keys) != domain)	if (false && kernel::shift(outer, keys) != domain)	^unit_collection_membership_test$
 collection-index-conversion	clang/src/domains.cpp	!refinement_indices::embeds(*actual, target)	false	^negative_integer_domains_adversarial$
+collection-index-shift-mode	clang/src/bridge.cpp	scope.cxx20_or_later = year >= 2020;	scope.cxx20_or_later = year >= 2017;	^negative_integer_domains_adversarial$
+collection-index-shift-direction	clang/src/domains.cpp	Op::ShiftLeftCxx20 : Op::ShiftLeft;	Op::ShiftRightCxx20 : Op::ShiftRight;	^e2e_integer_domains$|^negative_integer_domains_adversarial$
+collection-index-right-mode	compiler/obligations/src/contracts_membership.cpp	term.operation == Op::ShiftLeftCxx20 || term.operation == Op::ShiftRightCxx20	term.operation == Op::ShiftLeftCxx20	^negative_integer_domains_adversarial$
 dependent-family-farthest	compiler/frontend/src/namespaces.cpp	for (std::size_t around = path.size() + 1; around > 0; --around) {	for (std::size_t around = 1; around > 0; --around) {	^e2e_dependent_signature_scopes$|^negative_dependent_signatures$
 dependent-family-transparent	compiler/frontend/src/namespaces.cpp	} else if (!step.transparent) {	} else if (true) {	^e2e_dependent_signature_scopes$
 dependent-default-delimited	compiler/frontend/src/projection_parameters.cpp	binder_groups(tokens, first, last, defaults.spans)	binder_groups(tokens, first, last)	^e2e_dependent_signature_scopes$

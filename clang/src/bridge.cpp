@@ -212,10 +212,9 @@ std::vector<const Function*> TranslationUnit::find_specializations_at_offset(std
 
 namespace {
 
-// Whether the language mode the unit is compiled in, its last `-std=`,
-// has C++17 sequencing and includes noexcept in function types. A mode not named, or named in a form not listed here,
-// is taken to be earlier, which only refuses more.
-bool cxx17_or_later(const std::vector<std::string>& arguments) {
+// The driver appends the resolved language mode last. Keep the earlier
+// sequencing and shift obligations if the mode cannot be established.
+unsigned language_year(const std::vector<std::string>& arguments) {
     std::optional<std::string> standard;
     for (const std::string& argument : arguments) {
         for (const std::string_view flag : {std::string_view("-std="), std::string_view("--std=")}) {
@@ -224,16 +223,25 @@ bool cxx17_or_later(const std::vector<std::string>& arguments) {
             }
         }
     }
-    if (!standard) {
-        return false;
-    }
-    static constexpr std::array<std::string_view, 9> later{"17", "1z", "20", "2a", "23", "2b", "26", "2c", "latest"};
+    if (!standard)
+        return 0;
+    static constexpr std::array<std::string_view, 7> later{"20", "2a", "23", "2b", "26", "2c", "latest"};
     for (const std::string_view prefix : {std::string_view("c++"), std::string_view("gnu++")}) {
         if (standard->starts_with(prefix)) {
-            return std::ranges::contains(later, std::string_view(*standard).substr(prefix.size()));
+            const auto version = std::string_view(*standard).substr(prefix.size());
+            if (version == "17" || version == "1z")
+                return 2017;
+            return std::ranges::contains(later, version) ? 2020 : 0;
         }
     }
-    return false;
+    return 0;
+}
+
+Signature in_language(Signature scope, const ParseRequest& request) {
+    const unsigned year = language_year(request.arguments);
+    scope.cxx17_or_later = year >= 2017;
+    scope.cxx20_or_later = year >= 2020;
+    return scope;
 }
 
 // An application outside the projected dependent forms reaches Clang as
@@ -635,7 +643,8 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             MemberStanding standing = member_standing(at, request.selection.refinements);
             extract_formal(
                 resolved, stating,
-                Signature{parameters_of(stating), std::move(standing.receiver), true, request.selection.refinements},
+                in_language({parameters_of(stating), std::move(standing.receiver), true, request.selection.refinements},
+                            request),
                 probe.shape);
             if (resolved.capabilities.empty()) {
                 continue;
@@ -877,8 +886,8 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         }
 
         const std::vector<CXCursor> parameter_cursors = parameters_of(cursor);
-        const detail::Signature parameter_scope{parameter_cursors, standing.receiver, true,
-                                                request.selection.refinements};
+        const auto parameter_scope =
+            in_language({parameter_cursors, standing.receiver, true, request.selection.refinements}, request);
         for (const CXCursor& parameter : parameter_cursors) {
             // A proof binder is projected as a reference parameter so Clang
             // resolves it without requiring a copy, a move, a default
@@ -918,7 +927,8 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             const CXCursor stating = clang_Cursor_isNull(defined) != 0 ? cursor : defined;
             extract_formal(
                 function, stating,
-                Signature{parameters_of(stating), std::move(standing.receiver), true, request.selection.refinements},
+                in_language({parameters_of(stating), std::move(standing.receiver), true, request.selection.refinements},
+                            request),
                 probe->shape);
         } else {
             // Clang owns declaration/definition identity, including overloads
@@ -935,11 +945,11 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             // else selected here is a clause or a definition the formal core
             // may use, which reads a member of the implicit object as the
             // parameter it is.
-            Signature lowered{parameters_of(body_cursor), std::move(standing.receiver), !executable,
-                              request.selection.refinements, executable ? &unsafe_effects : nullptr};
+            Signature lowered = in_language({parameters_of(body_cursor), std::move(standing.receiver), !executable,
+                                             request.selection.refinements, executable ? &unsafe_effects : nullptr},
+                                            request);
             lowered.dispatch = executable ? &dispatch_index : nullptr;
             lowered.own_dynamic_type = constructor || function.destructed.has_value();
-            lowered.cxx17_or_later = cxx17_or_later(request.arguments);
             lowered.int_width = request.int_width;
             lowered.verified = executable ? &request.selection.verified_offsets : nullptr;
             extract_body(function, body_cursor, lowered,

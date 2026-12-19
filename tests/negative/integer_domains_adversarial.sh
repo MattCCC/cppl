@@ -126,6 +126,42 @@ law captured(unsigned n, @Seq<Below<n + 2u>> s)
     proves (forall (unsigned n, @N i) { i < size(s) -> at(s, i) < n + 2u });
 CPP
 
+# SPEC: DEP-009, ARITH-005, EXPR-010. A count must be in range when
+# the component type is formed, before any lookup or later precondition.
+refuse index_shift "law 'left_count' is not proven" "law 'right_count' is not proven" \
+    "law 'wrong_direction' is not proven" <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+law left_count(unsigned n, @Seq<Below<(1u << n)>> s)
+    expects (n < 32u)
+    proves (size(s) == size(s));
+law right_count(int n, @Map<unsigned, Below<(8u >> n)>> m)
+    proves (contains(m, 0u) == contains(m, 0u));
+law wrong_direction(unsigned n, @Seq<Below<(n << 1)>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) < (n >> 1));
+CPP
+
+# C++17 must check the left operand, even for an empty sequence.
+# C++20 and C++23 allow every signed operand for these counts.
+cat > "$run/signed_shift.cpp" <<'CPP'
+type Below(int limit) = int where (self < limit);
+law left_shift(int n, @Seq<Below<(n << 1)>> s)
+    proves (size(s) == size(s));
+law right_shift(int n, @Seq<Below<(n >> 1)>> s)
+    proves (size(s) == size(s));
+CPP
+if "$CPPL" -std=c++17 -fsyntax-only "$run/signed_shift.cpp" > "$run/signed_shift.log" 2>&1; then
+    fail 'C++17 signed shifts lacked operand obligations'
+fi
+for law in left_shift right_shift; do
+    grep -Fq "law '$law' is not proven" "$run/signed_shift.log" || fail "$law" "$run/signed_shift.log"
+done
+for mode in c++20 c++23; do
+    "$CPPL" "-std=$mode" -fsyntax-only --cppl-trust-report "$run/signed_shift.cpp" > "$run/signed_shift.report"
+    grep -Eq '^Laws proven: +2$' "$run/signed_shift.report"
+    grep -Eq '^  assumption-free: +2$' "$run/signed_shift.report"
+done
+
 # SPEC: DEP-006. Neither absence of a lookup nor an undefined binder
 # in an implication can discharge a refinement on the index itself.
 refuse index_domain "law 'missing' is not proven" "law 'too_large' is not proven" \

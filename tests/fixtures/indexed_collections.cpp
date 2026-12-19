@@ -127,6 +127,16 @@ law nested_product(unsigned a, unsigned b, @Map<unsigned, @Seq<Below<a * b>>> m)
     proves (at(at(m, 0u), 0) < a * b);
 law guarded_division(unsigned n, @Seq<Below<n == 0u ? 3u : 7u / n>> s)
     proves (size(s) == size(s));
+// SPEC: DEP-009, ARITH-005, EXPR-010. The count has its own promoted
+// type. Parentheses distinguish the operator from the closing brackets.
+law doubled_bound(unsigned n, @Seq<Below<(n << 1)>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) < (n << 1));
+law halved_bound(unsigned n, @Map<unsigned, Below<(n >> 1u)>> m)
+    expects (contains(m, 0u))
+    proves (at(m, 0u) < (n >> 1u));
+law quantified_shift(unsigned n)
+    proves (forall (@Seq<Below<(n >> 2)>> s) { size(s) > 0 -> at(s, 0) < (n >> 2) });
 law computed_eq(unsigned n, @Seq<Below<n + 3u>> s)
     proves (Eq<@Seq<Below<n + 3u>>>(s, s));
 law computed_quantifier(unsigned a)

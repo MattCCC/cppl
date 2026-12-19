@@ -129,6 +129,8 @@ struct Signature {
     // includes the exception specification in the canonical function type.
     // Unknown modes retain the conservative treatment of both.
     bool cxx17_or_later = false;
+    // DEP-009, ARITH-005. A collection index can contain a signed shift.
+    bool cxx20_or_later = false;
     // The width of `int` on the target, or 0 where nothing establishes it
     // (ParseRequest::int_width).
     std::uint16_t int_width = 0;

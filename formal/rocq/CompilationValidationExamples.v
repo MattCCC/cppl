@@ -1,4 +1,4 @@
-From Stdlib Require Import List String Bool Arith NArith ZArith.
+From Stdlib Require Import List String Bool Arith NArith ZArith Lia.
 From CppL Require Import RefinementWire CompilationTypedData CompilationTypedAdmission
   CompilationValidationEntry CompilationGoalEncoding Syntax.
 Import ListNotations RefinementWire CompilationTypedData CompilationTypedAdmission.
@@ -21,6 +21,22 @@ Example computed_index_missing_operand : index_admission (computed_index 7 [boun
 Proof. reflexivity. Qed.
 Example computed_index_unknown_operation :
   index_admission (computed_index 23 [bound_index;bound_index]) = None.
+Proof. reflexivity. Qed.
+Example shift_index_modes :
+  forall op, (24 <= op <= 27)%N ->
+  index_admission (computed_index op [bound_index;bound_index]) =
+  Some (make_VRefinement EmptyString [] EmptyString
+    [make_BoundIndex 0 0 32 false false op 0
+       [make_BoundIndex 0 2 32 false false 0 0 [];make_BoundIndex 0 2 32 false false 0 0 []]]).
+Proof.
+  intros op H.
+  assert (op = 24 \/ op = 25 \/ op = 26 \/ op = 27)%N as [-> | [-> | [-> | ->]]] by lia;
+    reflexivity.
+Qed.
+Example shift_index_missing_count : index_admission (computed_index 24 [bound_index]) = None.
+Proof. reflexivity. Qed.
+Example shift_index_unknown_mode :
+  index_admission (computed_index 28 [bound_index;bound_index]) = None.
 Proof. reflexivity. Qed.
 Example indexed_component_roundtrip :
   admit_VRefinement 32 (DRecord "VRefinement" [DBytes []; DList []; DBytes []; DList [bound_index]]) =

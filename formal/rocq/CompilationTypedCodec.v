@@ -63,7 +63,8 @@ Definition bound_shape (i p w : N) (s b : bool) (op : N) (v : Z) (args : list da
   let arity := if (op <? 2)%N then 0%nat else if (op <? 6)%N then 1%nat
                else if N.eqb op 6 then 3%nat else 2%nat in
   ((i <? 32) && (p <=? 4294967295) && (0 <? w) && (w <=? 64) &&
-   (negb b || (N.eqb w 1 && negb s)) && (op <=? 22) &&
+   (negb b || (N.eqb w 1 && negb s)) &&
+   ((op <=? 22) || ((24 <=? op) && (op <=? 27) && negb b)) &&
    (N.eqb op 0 || N.eqb p 0) && (N.eqb op 1 || Z.eqb v 0) &&
    (negb (N.eqb op 2 || N.eqb op 3) || negb b) &&
    (-9223372036854775808 <=? v)%Z && (v <=? 9223372036854775807)%Z &&
