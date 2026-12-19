@@ -1,0 +1,4 @@
+From CppL Require NativeKernelImageSubtract.
+Print Assumptions NativeKernelImageSubtract.image_table.
+Print Assumptions NativeKernelImageSubtract.image_space.
+Print Assumptions NativeKernelImageSubtract.subtract_image.
