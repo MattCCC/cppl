@@ -1,0 +1,9 @@
+law identity(unsigned x)
+#pragma pack(push, 1)
+    proves (x == x);
+struct Record { char c; unsigned n; };
+#pragma pack(pop)
+proof same(unsigned x) proves (x == x) {
+# 10 "generated.hpp"
+    refl;
+}

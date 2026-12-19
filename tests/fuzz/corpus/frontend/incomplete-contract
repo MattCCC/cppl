@@ -1,0 +1,1 @@
+verified unsigned incomplete(unsigned x) ensures (result == x
