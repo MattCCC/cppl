@@ -69,6 +69,9 @@ rules:
   - ARITH-015
   - ARITH-016
   - ARITH-017
+  - ARITH-018
+  - SPECEXPR-007
+  - SPECEXPR-008
   - EQ-002
   - EQ-003
   - EQ-009

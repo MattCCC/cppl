@@ -115,44 +115,44 @@ struct Rule {
 // Matches [FAMILY-NNN] where FAMILY is uppercase alphanumeric with optional
 // hyphenated parts, e.g. [REFINE-001] or [REFINE-WRITE-001].
 std::optional<std::pair<std::string, int>> find_rule_id(std::string_view text) {
-    for (std::size_t i = 0; i + 1 < text.size(); ++i) {
-        if (text[i] != '[') {
-            continue;
-        }
-        const auto close = text.find(']', i);
-        if (close == std::string_view::npos) {
-            continue;
-        }
-        const std::string_view inner = text.substr(i + 1, close - i - 1);
-        if (inner.size() < 5 || inner[0] < 'A' || inner[0] > 'Z') {
-            continue;
-        }
-        const auto dash = inner.rfind('-');
-        if (dash == std::string_view::npos || dash + 4 != inner.size()) {
-            continue;
-        }
-        const std::string_view digits = inner.substr(dash + 1);
-        if (!std::all_of(digits.begin(), digits.end(),
-                         [](char c) { return std::isdigit(static_cast<unsigned char>(c)); })) {
-            continue;
-        }
-        const std::string_view family = inner.substr(0, dash);
-        const bool valid = std::all_of(family.begin(), family.end(), [](char c) {
-            return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-';
-        });
-        if (!valid) {
-            continue;
-        }
-        return std::make_pair(std::string(family), std::stoi(std::string(digits)));
+    // Only an anchor at the start defines a rule. Inline references are citations.
+    if (text.starts_with("- ") || text.starts_with("* ")) {
+        text.remove_prefix(2);
     }
-    return std::nullopt;
+    const auto close = text.find(']');
+    if (!text.starts_with('[') || close == std::string_view::npos || close < 6) {
+        return std::nullopt;
+    }
+    const std::string_view inner = text.substr(1, close - 1);
+    const auto dash = inner.rfind('-');
+    if (inner.front() < 'A' || inner.front() > 'Z' || dash != inner.size() - 4) {
+        return std::nullopt;
+    }
+    const auto family = inner.substr(0, dash);
+    const auto digits = inner.substr(dash + 1);
+    if (family.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-") != std::string_view::npos ||
+        digits.find_first_not_of("0123456789") != std::string_view::npos) {
+        return std::nullopt;
+    }
+    return std::make_pair(std::string(family), std::stoi(std::string(digits)));
 }
 
-bool is_known_family(std::string_view family) {
-    const auto chapter_match = std::any_of(kChapterFamilies.begin(), kChapterFamilies.end(),
-                                           [&](const FamilyEntry& e) { return e.family == family; });
-    return chapter_match || std::any_of(kAnnexFamilies.begin(), kAnnexFamilies.end(),
-                                        [&](const AnnexEntry& e) { return e.family == family; });
+using Families = std::set<std::string_view>;
+
+// The assignment tables give one default per chapter or annex. Several
+// families can share that location. Keep recognizing a removed default too.
+Families citation_families(const std::vector<Rule>& rules) {
+    Families families{"BIND"}; // Annex L also contains TUBOUND.
+    for (const auto& entry : kChapterFamilies) {
+        families.insert(entry.family);
+    }
+    for (const auto& entry : kAnnexFamilies) {
+        families.insert(entry.family);
+    }
+    for (const Rule& rule : rules) {
+        families.insert(rule.family);
+    }
+    return families;
 }
 
 // Finds every rule citation on a line, in either form: the bracketed anchor
@@ -160,7 +160,7 @@ bool is_known_family(std::string_view family) {
 // tests cite after `SPEC:`. Only the latter appears in a test comment, so
 // scanning for brackets alone would report no coverage at all. The family must
 // be a known one, so that identifiers like SHA-256 are not read as citations.
-std::vector<std::string> find_citations(std::string_view text) {
+std::vector<std::string> find_citations(std::string_view text, const Families& families) {
     std::vector<std::string> found;
     for (std::size_t i = 0; i < text.size();) {
         const char c = text[i];
@@ -186,7 +186,7 @@ std::vector<std::string> find_citations(std::string_view text) {
             continue;
         }
         const std::string_view family = token.substr(0, dash);
-        if (!is_known_family(family)) {
+        if (!families.contains(family)) {
             continue;
         }
         found.emplace_back(token);
@@ -327,6 +327,10 @@ std::vector<Block> collect_blocks(const std::vector<std::string>& lines) {
             continue;
         }
 
+        // Consecutive labelled paragraphs and bullets need no blank separator.
+        if (buffer_start.has_value() && find_rule_id(stripped)) {
+            flush(i - 1);
+        }
         if (!buffer_start.has_value()) {
             buffer_start = i;
         }
@@ -454,8 +458,24 @@ std::vector<Rule> parse_rules(const std::vector<std::string>& lines) {
             rule.chapter = block.chapter;
             rule.section = block.section;
             rule.section_title = block.section_title;
-            rule.text = text;
             rules.push_back(std::move(rule));
+        }
+    }
+    // Preserve the full rule, including lists, tables and examples after
+    // blank lines. Never attach a following rule or section to its text.
+    for (std::size_t i = 0; i < rules.size(); ++i) {
+        Rule& rule = rules[i];
+        const auto end = i + 1 == rules.size() ? lines.size() : rules[i + 1].line - 1;
+        bool fenced = false;
+        for (auto line = rule.line - 1; line < end; ++line) {
+            const auto stripped = trim(lines[line]);
+            if (stripped.starts_with("```")) {
+                fenced = !fenced;
+            }
+            if (!fenced && (stripped == "---" || stripped.starts_with("#"))) {
+                break;
+            }
+            rule.text += lines[line] + '\n';
         }
     }
     return rules;
@@ -560,9 +580,11 @@ int command_assign(const std::string& spec_path, bool dry_run) {
 }
 
 // Collects `[RULE-NNN]` citations from implementation, tests and the agent layer.
-std::map<std::string, std::vector<std::string>> collect_citations(const std::filesystem::path& repo) {
+std::map<std::string, std::vector<std::string>> collect_citations(const std::filesystem::path& repo,
+                                                                  const Families& families) {
     std::map<std::string, std::vector<std::string>> citations;
-    const std::array<std::string_view, 5> roots{"compiler", "tests", "kernel", "vir", "docs/agent"};
+    const std::array<std::string_view, 9> roots{"compiler", "tests",    "kernel", "vir",   "docs/agent",
+                                                "clang",    "resource", "src",    "stdlib"};
     // Negative tests in this repository are shell scripts, so .sh citations
     // count toward coverage exactly as C++ ones do.
     const std::array<std::string_view, 7> extensions{".cpp", ".hpp", ".h", ".md", ".yaml", ".yml", ".sh"};
@@ -586,10 +608,10 @@ std::map<std::string, std::vector<std::string>> collect_citations(const std::fil
             if (!stream) {
                 continue;
             }
-            const std::string relative = std::filesystem::relative(it->path(), repo).string();
+            const std::string relative = std::filesystem::relative(it->path(), repo).generic_string();
             std::string line;
             while (std::getline(stream, line)) {
-                for (const std::string& id : find_citations(line)) {
+                for (const std::string& id : find_citations(line, families)) {
                     auto& where = citations[id];
                     if (std::find(where.begin(), where.end(), relative) == where.end()) {
                         where.push_back(relative);
@@ -609,7 +631,9 @@ int command_check(const std::string& spec_path, const std::filesystem::path& rep
     }
     const std::vector<Rule> rules = parse_rules(*lines_opt);
     std::vector<std::string> errors;
-
+    if (rules.empty()) {
+        errors.emplace_back("no rule IDs in " + spec_path);
+    }
     std::map<std::string, const Rule*> seen;
     for (const Rule& rule : rules) {
         const auto [it, inserted] = seen.emplace(rule.id, &rule);
@@ -650,7 +674,28 @@ int command_check(const std::string& spec_path, const std::filesystem::path& rep
         }
     }
 
-    for (const auto& [id, where] : collect_citations(repo)) {
+    const auto families = citation_families(rules);
+    const auto check_document = [&](const std::vector<std::string>& lines, const std::string& path) {
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            for (const auto& id : find_citations(lines[i], families)) {
+                if (!seen.contains(id)) {
+                    std::ostringstream error;
+                    error << "orphan citation " << id << " in " << path << ':' << i + 1;
+                    errors.push_back(error.str());
+                }
+            }
+        }
+    };
+    check_document(*lines_opt, spec_path);
+    const auto grammar = repo / "docs" / "GRAMMAR.md";
+    if (std::filesystem::exists(grammar)) {
+        if (const auto lines = read_lines(grammar.string())) {
+            check_document(*lines, grammar.string());
+        } else {
+            errors.push_back("could not read " + grammar.string());
+        }
+    }
+    for (const auto& [id, where] : collect_citations(repo, families)) {
         if (!seen.contains(id)) {
             errors.push_back("orphan citation " + id + " in " + where.front() + " (no such rule in SPEC.md)");
         }
@@ -675,7 +720,7 @@ int command_report(const std::string& spec_path, const std::filesystem::path& re
         return 1;
     }
     const std::vector<Rule> rules = parse_rules(*lines_opt);
-    const auto citations = collect_citations(repo);
+    const auto citations = collect_citations(repo, citation_families(rules));
 
     std::size_t with_impl = 0;
     std::size_t with_tests = 0;
@@ -686,10 +731,10 @@ int command_report(const std::string& spec_path, const std::filesystem::path& re
         std::size_t tests = 0;
         if (const auto it = citations.find(rule.id); it != citations.end()) {
             for (const std::string& where : it->second) {
-                if (starts_with(where, "compiler/") || starts_with(where, "kernel/") || starts_with(where, "vir/")) {
-                    ++impl;
-                } else if (starts_with(where, "tests/")) {
+                if (starts_with(where, "tests/")) {
                     ++tests;
+                } else if (!starts_with(where, "docs/")) {
+                    ++impl;
                 }
             }
         }
@@ -805,7 +850,7 @@ int command_extract(const std::string& spec_path, const std::filesystem::path& r
 }
 
 void print_usage() {
-    std::cerr << "usage: cppl-spec-rules [--spec PATH] [--repo PATH] <command> [options]\n"
+    std::cerr << "usage: cppl-spec-rules [--spec=PATH] [--repo=PATH] <command> [options]\n"
                  "\n"
                  "commands:\n"
                  "  assign [--dry-run]      insert IDs into unlabelled normative statements\n"

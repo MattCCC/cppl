@@ -782,7 +782,7 @@ ELF remain unsupported.
 
 Manifest: `features/verified-methods.yaml`
 
-Normative sources: `CLASS-008`–`CLASS-015` (SPEC Annex F.5.1, F.10),
+Normative sources: `CLASS-008`–`CLASS-015`, `CLASS-022`–`CLASS-042` (SPEC Annex F.5.1, F.10),
 `CONTRACT-005`, `CONTRACT-008`–`CONTRACT-010`, `CONTRACT-014` (SPEC §11.9,
 §11.11), `REFINE-060`–`REFINE-062`, `VERIFIED-038`, `CLASS-003` and `WORD-015`
 for the member forms; `ARCHITECTURE.md` §43 (`ARCH-OBJ-002`); `TRUST.md` §21,
@@ -1119,6 +1119,11 @@ class with a virtual base, a repeated base, and pointer upcasts and downcasts.
 ## machine-arithmetic
 
 Manifest: `features/machine-arithmetic.yaml`
+
+For SPECEXPR-007, SPECEXPR-008 and ARITH-010, the proposition builder
+(`compiler/obligations/src/generate_propositions.cpp`) combines truth and
+definedness through `definedness.cpp`. Retain the first operand's requirements
+even when the second would decide the result.
 
 `compiler/automation/src/bitvectors.cpp` identifies finite word inputs
 and unsigned slices. `operand_cases.cpp` constructs the proof shared by
@@ -1878,7 +1883,8 @@ refinement is partial   no passing finite suite or Audit.v entry is a
 
 ## function-invariants
 
-CONTRACT-003, CONTRACT-005, CONTRACT-016, VERIFIED-009, VERIFIED-010.
+CONTRACT-003, CONTRACT-005, CONTRACT-016 through CONTRACT-023,
+VERIFIED-001, VERIFIED-007 through VERIFIED-010, CLASS-043 and CONTRACTCOMP-002.
 
 ### Components
 

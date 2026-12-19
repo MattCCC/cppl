@@ -732,6 +732,13 @@ cppl_add_script_test(conformance_words_as_cpp conformance/words_as_cpp.sh)
 cppl_add_script_test(conformance_target_standard_isolation conformance/target_standard_isolation.sh)
 
 # The documented examples are compiled by the compiler they document.
+add_test(NAME conformance_spec_examples
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/conformance_spec_examples"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/conformance/spec_examples.sh"
+                 "$<TARGET_FILE:cppl>" "${CMAKE_SOURCE_DIR}/docs/SPEC.md" "${CPPL_TEST_WORK}/conformance_spec_examples")
+set_tests_properties(conformance_spec_examples PROPERTIES
+    LABELS "conformance;script;grammar"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
 add_test(NAME conformance_readme_examples
          COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/conformance_readme_examples"
                  bash "${CMAKE_CURRENT_SOURCE_DIR}/conformance/readme_examples.sh"
@@ -1381,6 +1388,14 @@ cppl_add_script_test(integration_parallel_verification integration/parallel_veri
 cppl_add_script_test(integration_signalled_compiler integration/signalled_compiler.sh)
 cppl_add_script_test(integration_report_streams integration/report_streams.sh)
 cppl_add_script_test(integration_driver_inputs integration/driver_inputs.sh)
+
+add_test(NAME architecture_spec_rules
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/architecture_spec_rules"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/spec_rules.sh"
+                 "$<TARGET_FILE:cppl-spec-rules>" "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}/architecture_spec_rules")
+set_tests_properties(architecture_spec_rules PROPERTIES
+    LABELS "architecture;script;grammar"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
 
 add_test(NAME architecture_grammar_coverage
          COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/architecture_grammar_coverage"

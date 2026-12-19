@@ -51,14 +51,14 @@ refuse() {
 refuse methods_false_postcondition \
     "methods_false_postcondition.cpp:10:9: error [kernel-rejection]: return path 'Counter::get path 1' does not satisfy its contract"
 
-# SPEC: CLASS-011
+# SPEC: CLASS-011, CLASS-036, CLASS-037
 # A call on the object leaves only what the callee's contract states.
 refuse methods_stale_member_after_call \
     "methods_stale_member_after_call.cpp:20:9: error [kernel-rejection]: return path 'Counter::after_reset path 1' does not satisfy its contract"
 refuse methods_mutating_call_forgets \
     "methods_mutating_call_forgets.cpp:23:14: error [kernel-rejection]: return path 'mutating_call path 1' does not satisfy its contract"
 
-# SPEC: CLASS-010, CONTRACT-010
+# SPEC: CLASS-010, CLASS-029, CLASS-033, CLASS-038, CONTRACT-010
 # A reference parameter may designate the object or one of its members.
 refuse methods_reference_alias_member \
     "methods_reference_alias_member.cpp:15:9: error [kernel-rejection]: return path 'Counter::through_alias path 1' does not satisfy its contract"
@@ -67,16 +67,16 @@ refuse methods_reference_object_stale \
 refuse methods_const_call_through_alias \
     "methods_const_call_through_alias.cpp:22:14: error [kernel-rejection]: return path 'const_call_through_alias path 1' does not satisfy its contract"
 
-# SPEC: CONTRACT-010, CLASS-009, EDGECASE-058
+# SPEC: CONTRACT-010, CLASS-009, CLASS-027, EDGECASE-058
 # `const` does not stop a member function writing a `mutable` member.
 refuse methods_mutable_member \
     "methods_mutable_member.cpp:24:18: error [kernel-rejection]: return path 'cached path 1' does not satisfy its contract"
 
-# SPEC: CLASS-010, REFINEOBL-007
+# SPEC: CLASS-010, CLASS-031, CLASS-034, REFINEOBL-007
 refuse methods_refined_member_write \
     "methods_refined_member_write.cpp:13:17: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Small'"
 
-# SPEC: TERMINATION-007
+# SPEC: TERMINATION-007, CLASS-039
 refuse methods_nondecreasing_recursion \
     "methods_nondecreasing_recursion.cpp:16:9: error [kernel-rejection]: recursive call 'Tank::drain -> Tank::drain' is not shown to be made at a smaller measure than its caller was entered with"
 
