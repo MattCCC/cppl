@@ -62,6 +62,8 @@ for standard in c++17 c++20 c++23; do
     test "$("$run/erased")" = "$expected"
 
     # SPEC: DEP-003, DEP-005, DEP-006, DEP-007, REFINE-015, REFINE-017
+    # SPEC: REFINE-004, REFINE-027, REFINE-028, REFINE-038. Membership
+    # is established in the proof. Only ordinary parameters reach the native call.
     "$CPPL" "-std=$standard" "$FIXTURES/conditional_indices.cpp" -o "$run/conditional" \
         --cppl-trust-report "--cppl-emit-projection=$run/conditional.cpp" > "$run/report"
     grep -Eq '^Laws proven: +8$' "$run/report"

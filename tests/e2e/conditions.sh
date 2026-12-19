@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SPEC: VERIFIED-021, EXPR-014, EXPR-015, EXPR-016, SPECEXPR-002, STDMODEL-012, LOOP-004
+# SPEC: BOOL-001. The same bool expression serves as a path condition and a claim.
 # Conditions and logical values in verified bodies (C++ [expr.log.and],
 # [expr.log.or], [expr.cond]).
 #
