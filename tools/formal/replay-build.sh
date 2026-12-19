@@ -152,6 +152,12 @@ seal_compiled_unit() {
     cmp -s "$work/seal.$id" "$work/seal.current" || fail "compiled unit changed: $id"
 }
 
+# Unit IDs are opaque strings. Prefix both operands to prevent awk from
+# comparing numeric-looking identifiers as numbers (1, 01 and 1e0).
+anchored_unit() {
+    awk -v id="$1" '$1=="unit" && ("@" $2)==("@" id) {n++; print} END {if(n!=1) exit 1}' "$work/anchor"
+}
+
 # Reject unplanned root artifacts as well as unplanned units/files. In
 # verify mode authenticate all unit and link bytes before invoking the
 # emitter or checker, including the final unit of a multi-unit bundle.
@@ -174,7 +180,7 @@ snapshot_bundle() (
             printf '%s\n' "$prefix" | cmp -s - "$work/seal.$id" || fail "compiled unit changed: $id"
         fi
         if [[ $mode == verify ]]; then
-            row=$(awk -v id="$id" '$1=="unit" && $2==id {n++; print} END {if(n!=1) exit 1}' "$work/anchor") || fail "unit missing or duplicated in trusted manifest: $id"
+            row=$(anchored_unit "$id") || fail "unit missing or duplicated in trusted manifest: $id"
             [[ $row == "$prefix "* ]] || fail "artifact bytes differ: $id"
         fi
         printf '%s\n' "$prefix"
@@ -318,7 +324,7 @@ manifest() {
         prefix=$(unit_snapshot "$id") || fail "cannot snapshot unit: $id"
         if [[ $mode == verify ]]; then
             local anchored_row
-            anchored_row=$(awk -v id="$id" '$1=="unit" && $2==id {n++; print} END {if(n!=1) exit 1}' "$work/anchor") || fail "unit missing or duplicated in trusted manifest: $id"
+            anchored_row=$(anchored_unit "$id") || fail "unit missing or duplicated in trusted manifest: $id"
             [[ $anchored_row == "$prefix "* ]] || fail "artifact bytes differ: $id"
         fi
         check_erasure "$target/evidence.erasure" "$source_path" "$target/evidence.source" > "$work/erasure" || fail "erasure refused: $id"

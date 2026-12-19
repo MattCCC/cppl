@@ -2361,6 +2361,7 @@ replay-report-count	tests/formal/compare-evidence.sh	if ($0 != summary) bad=1	if
 replay-certificate-budget	formal/rocq/ReplayLimits.v	Nat.leb (certificate_nodes k) (Z.to_nat 16384)	Nat.leb (certificate_nodes k) (Z.to_nat 16385)	^formal_coq_resource_limits$
 replay-fact-budget	formal/rocq/EvidenceReplay.v	Definition replay_max_facts : nat := 256.	Definition replay_max_facts : nat := 257.	^formal_coq_resource_limits$
 replay-build-manifest	tools/formal/replay-build.sh	cmp -s "$work/manifest" "$work/anchor" || fail	true || fail	^formal_coq_closure_protocol$
+replay-build-unit-id	tools/formal/replay-build.sh	("@" $2)==("@" id)	$2==id	^formal_replay_build_snapshot$
 replay-erasure-exit	tools/formal/replay-build.sh	|| fail "erasure refused: $id"	|| true	^formal_coq_closure_protocol$
 replay-erasure-result	tools/formal/replay-build.sh	printf 'ERASURE-CERTIFIED\n' | cmp -s - "$work/erasure" || fail	true || fail	^formal_coq_closure_protocol$
 replay-erasure-checker	tools/formal/replay-build.sh	[[ $(sed -n '9p' "$work/anchor") == "erasure-checker $(hash "$erasure_checker")" ]] || fail	true || fail	^formal_replay_build_snapshot$

@@ -93,6 +93,28 @@ receipt=$(bash "$runner" capture "$work/plan" "$work/bundle" "${tools[@]}" 2> "$
 verify() { bash "$runner" verify "$work/plan" "$work/bundle" "${tools[@]}" "$receipt"; }
 verify > "$work/report"
 grep -qx 'BUILD-REPLAY COMPLETE 2' "$work/report"
+# IDs are opaque. Both decimal and exponent spellings can compare equal
+# under awk's numeric coercion even though they name distinct planned units.
+mkdir "$work/number-plan"
+printf '1\n01\n1e0\n' > "$work/number-plan/units.list"
+for id in 1 01 1e0; do
+    printf '%s\0' "$work/first.cpp" > "$work/number-plan/$id.args"
+done
+numeric=( "$work/number-plan" "$work/number-bundle" "${tools[@]}" )
+anchor=$(bash "$runner" capture "${numeric[@]}" 2> "$work/log")
+bash "$runner" verify "${numeric[@]}" "$anchor" > "$work/report"
+printf 'UNIT 1\nUNIT 01\nUNIT 1e0\n' > "$work/expected"
+grep '^UNIT ' "$work/report" | cmp -s - "$work/expected"
+grep -qx 'BUILD-REPLAY COMPLETE 3' "$work/report"
+for id in 1 01 1e0; do
+    file="$work/number-bundle/units/$id/object.o"
+    cp "$file" "$work/original"
+    printf 'changed\n' >> "$file"
+    if bash "$runner" verify "${numeric[@]}" "$anchor" > "$work/report" 2> "$work/log"; then exit 1; fi
+    grep -Fxq "replay-build: artifact bytes differ: $id" "$work/log"
+    [[ ! -s $work/report ]]
+    mv "$work/original" "$file"
+done
 refuse_before_emitter() {
     local expected=$1
     : > "$work/emitter.calls"
