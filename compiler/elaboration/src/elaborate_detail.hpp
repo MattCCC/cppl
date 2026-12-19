@@ -81,11 +81,14 @@ void record_states(const frontend::ProofStatement& statement, const vir::Type& s
                    const decomposition::Decomposition& decomposed, const std::vector<std::string>& value_names,
                    std::vector<SubjectStates>* recorded);
 
-// Records which states the arms of `statement` cover, once every arm has been
-// matched and before exhaustiveness is checked. The coverage is the engine's
-// own, in the order `record_states` listed the states, residual last.
+// Records which states the arms of `statement` cover, and which arm covers
+// each, once every arm has been matched and before exhaustiveness is checked.
+// The coverage is the engine's own, in the order `record_states` listed the
+// states, residual last. `denoted` is the state each arm was matched to, in
+// the order the arms are written: a named state's index, or none for the
+// residual.
 void record_coverage(const frontend::ProofStatement& statement, const Coverage& coverage,
-                     std::vector<SubjectStates>* recorded);
+                     std::span<const std::optional<std::uint32_t>> denoted, std::vector<SubjectStates>* recorded);
 
 // Converts resolved Clang expressions into VIR.
 //
