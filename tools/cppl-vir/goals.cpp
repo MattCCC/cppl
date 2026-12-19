@@ -77,17 +77,28 @@ Output export_goals(const std::string& module, std::string_view bytes) {
     std::set<std::string> names;
     std::size_t remaining = package_limit;
     for (const auto& entry : input->obligations) {
-        require(entry.origin == "law proposition" && entry.proof && entry.premises.empty(),
+        const bool portable = entry.origin == "law";
+        require((entry.origin == "law proposition" || portable) && entry.proof && entry.premises.empty(),
                 "only closed Law propositions can be projected");
         const auto name = detail::identifier(
             entry.subject.starts_with(module + "/") ? entry.subject.substr(module.size() + 1) : entry.subject);
         require(names.insert(name).second, "duplicate Law name");
-        const Value at =
+        Value at =
             Array{entry.location.file, std::to_string(entry.location.line), std::to_string(entry.location.column)};
-        static_cast<void>(detail::position(at));
         auto question = artifact::portable_question(checked.context, entry.goal);
         if (!question || question->size() > remaining)
             return refusal({"unavailable or excessive portable definitions"});
+        if (portable) {
+            require(input->obligations.size() == 1 && entry.subject == module + "/" + name &&
+                        entry.id == source::hash_bytes(*question).to_hex() && entry.strategy.empty() &&
+                        entry.location.file.empty() && entry.location.line == 0 && entry.location.column == 0 &&
+                        artifact::read_portable(bytes, checked.context, entry.goal).has_value(),
+                    "expected an exact portable Law and its original namespace");
+            // Portable evidence erases display coordinates. Point at the
+            // submitted artifact itself, never a guessed source position.
+            at = Array{"evidence://sha256/" + source::hash_bytes(bytes).to_hex(), "1", "1"};
+        }
+        static_cast<void>(detail::position(at));
         remaining -= question->size();
         portable_text(*question);
         goals.emplace_back(Object{{"name", name}, {"at", at}, {"question", std::move(*question)}, {"by", nullptr}});
