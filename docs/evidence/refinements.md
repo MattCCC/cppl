@@ -4,6 +4,17 @@
 
 ## Families and indices
 
+For a fixed carrier, the checker represents membership by applying the
+refinement predicate to the indices and the value. In the Rocq model
+(`CoreDependentRefinements.v`), `apply_predicate_family_typed` preserves
+well-formedness under the value binder. `specialize_family_semantics`
+relates the specialized predicate to evaluation with the original indices
+in scope. `elimination_supplies_predicate` recovers the predicate from a
+refined value. The [native kernel tests](kernel.md#executable-foundation-judgments)
+exercise specialization under a fresh binder. [Guarded return tests](automation.md#smt-assisted-integer-reasoning)
+check the membership obligation at a nested indexed return and reject
+an invalid crossing (DEP-001 through DEP-009, REFINEOBL-004).
+
 Indexed record refinements use the resolved alias declaration even when
 Clang reports the record as the type declaration. An index-independent
 record can be passed by const value and returned at a symbolic index.

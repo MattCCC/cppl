@@ -92,7 +92,7 @@ Until implementation reaches the appropriate status, C++L does **not** claim:
   summaries, `TRUST.md` 28.1)
 - completed proof erasure
 - completed Clang integration
-- completed SMT integration
+- integration with external SMT solvers such as cvc5 and Z3
 - a stable ABI
 - a stable proof artifact format
 
@@ -251,18 +251,23 @@ cover proof parameters and supported reads from storage.
 | Equality model                  | `SPECIFIED`   |
 | Hoare-style contracts           | `PROTOTYPE`   |
 | Weakest-precondition reasoning  | `IMPLEMENTED` |
-| Refinement typing               | `SPECIFIED`   |
-| SMT-assisted reasoning          | `SPECIFIED`   |
-| Exact core calculus             | `SPECIFIED`   |
-| Formal typing rules             | `SPECIFIED`   |
-| Formal reduction rules          | `SPECIFIED`   |
-| Formal substitution rules       | `SPECIFIED`   |
+| Refinement typing               | `IMPLEMENTED` |
+| SMT-assisted reasoning          | `IMPLEMENTED` |
+| Exact core calculus             | `IMPLEMENTED` |
+| Formal typing rules             | `IMPLEMENTED` |
+| Formal reduction rules          | `IMPLEMENTED` |
+| Formal substitution rules       | `IMPLEMENTED` |
 | Formal erasure theorem          | `IMPLEMENTED` |
 | Mechanized soundness model      | `IMPLEMENTED` |
 
-These rows describe the theory in [FOUNDATIONS.md](FOUNDATIONS.md) and
-[KERNEL.md](KERNEL.md). Source [induction](#case-analysis-and-induction-status)
-and [refinements](#refinement-status) have separate implementation records.
+The [executable judgments](evidence/kernel.md#executable-foundation-judgments)
+implement typing, reduction, substitution and proof checking for
+[`cppl-core-0.17.0`](KERNEL.md). [Refinement typing](evidence/refinements.md#families-and-indices)
+uses predicates over fixed carriers as described in [FOUNDATIONS.md](FOUNDATIONS.md).
+The built-in [SMT search](evidence/automation.md#smt-assisted-integer-reasoning)
+constructs kernel evidence for guarded integer constraints within fixed budgets.
+Source [induction](#case-analysis-and-induction-status) and
+[refinements](#refinement-status) have separate implementation records.
 Rocq proves soundness for the [modeled checker](evidence/kernel.md#mathematical-model).
 Correspondence with native execution remains open.
 
@@ -747,6 +752,7 @@ and [validation lookup, erasure and site reporting](evidence/refinements.md#runt
 | Arithmetic automation            | `IMPLEMENTED` |
 | Contradiction solving            | `IMPLEMENTED` |
 | Induction tactic                 | `IMPLEMENTED` |
+| Built-in integer SMT search      | `IMPLEMENTED` |
 | cvc5 integration                 | `NOT STARTED` |
 | Z3 integration                   | `NOT STARTED` |
 | Proof certificates               | `IMPLEMENTED` |
