@@ -1946,7 +1946,11 @@ The [production matrix](agent/GRAMMAR_COVERAGE.tsv) accounts for all 48
 EBNF productions in the frozen grammar, including eight for the memory
 profile. `make spec-rules-check` checks the mapping. The `grammar` CTest
 label selects its positive and negative suites and the inventory test.
-This count does not measure semantic completeness of the specification.
+The architecture test also checks that registered regressions cite every
+rule in `SPEC.md` sections 5 through 24. The 1.2.1 draft has 276 such
+rules. Run `awk -f tests/architecture/core_regressions.awk docs/SPEC.md tests/CMakeLists.txt`
+to check those citations separately. The two inventories catch missing
+links. Neither proves semantic completeness.
 
 # Refinement status
 
@@ -4442,6 +4446,8 @@ compile of the unit recognized it.
 | ---------------------------- | ------------- |
 | C                            | `IMPLEMENTED` |
 | Objective-C++                | `PROTOTYPE`   |
+| Objective-C++ file selection | `IMPLEMENTED` |
+| Objective-C++ region erasure | `IMPLEMENTED` |
 | JNI                          | `SPECIFIED`   |
 | N-API                        | `SPECIFIED`   |
 | WASM imports/exports         | `SPECIFIED`   |
@@ -4462,7 +4468,7 @@ foreign call, a bound claimed without the branch and an unguarded index.
 The foreign implementation and the C caller remain unchecked.
 
 Objective-C++ is experimental Objective-C++ compilation with checked C++
-regions (RFC 0032; `SPEC.md` 35.1, FFI-004 to FFI-012), not Objective-C
+regions (RFC 0032; `SPEC.md` 35.1, FFI-004 to FFI-013), not Objective-C
 verification, and it makes no memory safety claim for any code. A unit named
 `.mm` or `.M`, or one that `-x objective-c++` or `-ObjC++` selects, is compiled
 by `cppl`: its verified functions, laws and proofs are checked as in a C++ unit
@@ -4478,6 +4484,13 @@ Objective-C runtime, ARC, blocks and exceptions included, and a trust report
 says of each Objective-C++ unit that only its C++L is checked. The language
 server reads a document in the language its build compiles it in.
 
+The driver and language server honor an explicit `-x` before the global
+`-ObjC++` selection. The latter selects source mode even for `.c`, `.m`
+and `.h`. The driver and editor tests check that choice. On Linux,
+`e2e_objective_cpp` checks erasure against Clang and the reported scope.
+`negative_objective_cpp` checks the same false contract and counterexample
+under all three suffixes in each supported standard mode.
+
 Linux runs the portable fixtures and, where the GNU Objective-C runtime is
 installed, the programs. Apple ABI and runtime compatibility is validated only
 in the macOS CI job: a Foundation program with ARC and without it, and a Swift
@@ -4486,8 +4499,8 @@ on macOS and on the iOS simulator, each compared with native compilation.
 Elsewhere those tests are reported as skipped, never as passed; a Linux run is
 no evidence of Apple ABI or runtime compatibility.
 
-Known limitations: contracts on Objective-C methods are not supported; a `.m`
-or `.c` unit is not read by C++L, and Clang refuses C++L in it; a unit read from
+Contracts on Objective-C methods are unsupported. With no language
+override, Clang reads `.m` and `.c` directly and refuses C++L in them. A unit read from
 standard input is passed to Clang unread; an interface proven in one language
 mode is refused in the other; a column in a diagnostic on a line whose macro
 expansion changes its length may be off; `cppl-format` refuses `.mm` files, and
