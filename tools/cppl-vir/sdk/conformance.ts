@@ -48,8 +48,15 @@ for (const language of ["c", "cpp", "rust", "typescript"] as const) {
   assert.equal(invalid.success, false);
 }
 
-const repeated = { method: "verify", params: { document: algebra(), imports: [] } };
-const [cold, warm, stats] = batch(tool, [repeated, repeated, { method: "cache.stats", params: {} }]) as [unknown, unknown, {checkedHits: string}];
+// Addition closes by definitional equality before cache lookup. The net
+// contract also requires linear arithmetic, which exercises checked recall.
+const fast = { method: "verify", params: { document: algebra(), imports: [] } };
+const repeated = { method: "verify", params };
+const [initial, again, cold, warm, stats] = batch(tool,
+  [fast, fast, repeated, repeated, { method: "cache.stats", params: {} }]) as
+  [unknown, unknown, {success: boolean}, unknown, {checkedHits: string}];
+assert.deepEqual(initial, again);
+assert.equal(cold.success, true);
 assert.deepEqual(warm, cold);
 assert.ok(Number(stats.checkedHits) > 0, JSON.stringify(stats));
 
