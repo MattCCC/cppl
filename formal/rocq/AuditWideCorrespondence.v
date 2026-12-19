@@ -1,0 +1,7 @@
+From CppL Require NativeWideCorrespondence.
+
+Print Assumptions NativeWideCorrespondence.operand_range.
+Print Assumptions NativeWideCorrespondence.coefficient_agrees.
+Print Assumptions NativeWideCorrespondence.constant_agrees.
+Print Assumptions NativeWideCorrespondence.local_live.
+Print Assumptions NativeWideCorrespondence.both_subtractions.
