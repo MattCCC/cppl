@@ -42,8 +42,12 @@ JSON profile for verification. It checks submitted models, imports closed
 Law proofs and rechecks provider function contracts. Examples cover C++L,
 C17, C++20 and a TypeScript producer of integer obligations
 (`e2e_vir_interchange`, `fuzz_vir_wire_replay`). Source correspondence
-remains `UNVERIFIED`. The profile excludes storage, resource effects and
-general control flow from external verification requests.
+remains `UNVERIFIED`. The `CPPL_VIR_ONLY` configuration exercises package
+replay and rejects source commands (`vir_standalone`). On Unix with Bash,
+`vir_standalone_interchange` also covers scalar loop entry, preservation,
+descent, partial correctness and undefined updates. The resource example
+checks an independent certificate with and without a summary assumption.
+The JSON profile excludes addressable storage and external side effects.
 
 Obligation identities still come from the core representation.
 The proof-search cache keys a search

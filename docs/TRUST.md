@@ -1170,6 +1170,15 @@ exclude assumptions. Declared foreign contracts are inventory only, never
 call summaries. They cannot establish purity, termination, effect freedom,
 memory safety or any fact about the implementation.
 
+The standalone configuration uses the same kernel and trust closure.
+Loop state names are local values. The decoder allocates their versions
+and sequences every initializer and update through the ordinary definedness
+checks. A missing measure leaves termination open. Resource replay requires
+the bound logical evidence to pass and the resource checker to accept the
+submitted certificate. A conditional result identifies its assumptions
+(MEM-021, MEM-022). The evidence digest alone establishes no correspondence
+between a certificate's program, a JSON function and an executable.
+
 ---
 
 # 11. Obligation construction

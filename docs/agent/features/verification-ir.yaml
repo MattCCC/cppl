@@ -50,12 +50,16 @@ implementation:
     - tools/cppl-vir/wire.cpp
     - tools/cppl-vir/module.cpp
     - tools/cppl-vir/expressions.cpp
+    - tools/cppl-vir/loop.cpp
     - tools/cppl-vir/native.cpp
     - tools/cppl-vir/cppl.cpp
   obligations:
+    - compiler/obligations/include/cppl/obligations/generate.hpp
     - compiler/obligations/src/generate.cpp
+    - compiler/obligations/src/generate_cppl.cpp
     - compiler/obligations/src/contracts_conditions.cpp
     - tools/cppl-vir/verify.cpp
+    - tools/cppl-vir/resources.cpp
 
 tests:
   unit:
@@ -65,6 +69,7 @@ tests:
   positive:
     - tests/e2e/verified_calls.sh
     - tests/e2e/vir_interchange.sh
+    - tools/cppl-vir/standalone.cmake
   negative:
     - tests/negative/verified_calls.sh
     - tests/fuzz/vir_wire.cpp

@@ -946,12 +946,19 @@ proof cache nor its kernel uses an archive as evidence.
 
 [`cppl-vir`](../tools/cppl-vir/README.md) is a separate entry point. Its
 versioned JSON profile carries resolved scalar domains, operations, conditional
-returns, logical binders, contracts, calls and locations. A producer supplies
-neither Clang identities nor internal proof or storage state. The decoder
-assigns fresh unit-local IDs, resolves qualified names and constructs
-`vir::Module`. The current generator also requires an `elaboration::Result`.
-The tool supplies the module and its Law symbol map through that interface.
-Clang source adapters are optional producers of the same documents.
+returns, scalar loops, logical binders, contracts, calls and locations.
+The decoder assigns fresh unit-local IDs, creates versions for each loop
+initializer, head and update, resolves qualified names and constructs
+`vir::Module`. It supplies the module and its Law symbol map directly to
+`obligations::generate_from_vir`. The C++L adapter also passes the original
+definition refusals and refused proofs through `GenerationInputs`.
+
+The `CPPL_VIR_ONLY` build omits the Clang bridge, parser, elaborator and
+compiler driver. Both configurations use the same generator and evidence
+recorder. Both include the interchange sources and schemas in the portable
+verifier identity. The optional source adapters produce the same JSON
+format. A separate command replays resource certificates against the
+logical evidence they bind.
 
 The normal generator, automation, kernel, evidence recorder, independent
 inventory comparison and trust closure process the entire linked module.
