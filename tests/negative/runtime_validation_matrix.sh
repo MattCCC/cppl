@@ -444,6 +444,55 @@ CPP
 check
 
 # --- Where a validation expression may not stand (RUNTIMECHECK-019)
+begin operands
+refused neg_assigned "RUNTIMECHECK-019" <<'CPP'
+verified bool neg_assigned(int raw) ensures (true) {
+    bool ok = false;
+    ok = validate<Positive>(raw);
+    return ok;
+}
+CPP
+refused neg_integer_init "RUNTIMECHECK-019" <<'CPP'
+verified int neg_integer_init(int raw) ensures (true) {
+    int number = validate<Positive>(raw);
+    return number;
+}
+CPP
+refused neg_equality "RUNTIMECHECK-019" <<'CPP'
+verified bool neg_equality(int raw) ensures (true) {
+    return validate<Positive>(raw) == true;
+}
+CPP
+refused neg_discard "RUNTIMECHECK-019" <<'CPP'
+verified int neg_discard(int raw) ensures (result == 0) {
+    validate<Positive>(raw);
+    return 0;
+}
+CPP
+refused neg_if_init "RUNTIMECHECK-019" <<'CPP'
+verified int neg_if_init(int raw) ensures (true) {
+    if (validate<Positive>(raw); raw > 0) { return raw; }
+    return 0;
+}
+CPP
+refused neg_for_increment "RUNTIMECHECK-019" <<'CPP'
+verified int neg_for_increment(int raw) ensures (true) {
+    for (; raw < 0; validate<Positive>(raw)) { return raw; }
+    return 0;
+}
+CPP
+refused neg_ternary_arm "RUNTIMECHECK-019" <<'CPP'
+verified bool neg_ternary_arm(int raw) ensures (true) {
+    return raw != 0 ? validate<Positive>(raw) : false;
+}
+CPP
+refused neg_unevaluated_argument "RUNTIMECHECK-019" <<'CPP'
+verified bool neg_unevaluated_argument(int raw) ensures (true) {
+    return sizeof(truth(validate<Positive>(raw))) > 0;
+}
+CPP
+check
+
 begin positions
 refused neg_in_ensures "a validation expression is checked only in the body of a verified function" <<'CPP'
 verified int neg_in_ensures(int raw)

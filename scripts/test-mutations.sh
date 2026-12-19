@@ -769,6 +769,11 @@ validation-site-identity	compiler/artifact/src/interface.cpp	return runtime_loca
 validation-probe-required	compiler/artifact/src/interface.cpp	number_field(check_line, 7, 1);	number_field(check_line, 7, 0);	^unit_interface_test$
 validation-origin-nonempty	compiler/artifact/src/interface.cpp	check.owner.empty() || check.offset == 0 ||	check.offset == 0 ||	^unit_interface_test$
 validation-origin-offset	compiler/artifact/src/interface.cpp	check.owner.empty() || check.offset == 0 ||	check.owner.empty() ||	^unit_interface_test$
+validation-operand-required	clang/src/bridge.cpp	detail::check_validation_positions(unit, request, result);	(void)request;	^negative_runtime_validation_matrix$
+validation-local-boolean	clang/src/collect.cpp	if (clang_getCanonicalType(clang_getCursorType(cursor)).kind != CXType_Bool)	if (clang_getCanonicalType(clang_getCursorType(cursor)).kind == CXType_Void)	^negative_runtime_validation_matrix$
+validation-if-init	clang/src/collect.cpp	(!head->separator || start.offset > *head->separator)	true	^negative_runtime_validation_matrix$
+validation-for-increment	clang/src/collect.cpp	operand(*parts->condition);	operand(parts->increment.value_or(*parts->condition));	^negative_runtime_validation_matrix$
+validation-unevaluated	clang/src/collect.cpp	kind == CXCursor_UnaryExpr || kind == CXCursor_CXXTypeidExpr ||	kind == CXCursor_CXXTypeidExpr ||	^negative_runtime_validation_matrix$
 container-default-allocator	clang/src/sequences.cpp	if (!is_standard_template(held, "allocator") || !inert_allocator(call.arguments.back(), 0)) {	if (held.kind != CXType_Invalid || true) {	^e2e_containers$
 conjoined-capability-detected	compiler/elaboration/src/elaborate_contracts.cpp	return !function.capabilities.empty() && function.returned_value.has_value();	return function.capabilities.empty() && false;	^negative_containers$
 conjoined-capability-postcondition	compiler/elaboration/src/elaborate_detail.hpp	if (function != nullptr && !capabilities_read_apart && conjoins_capabilities(*function)) {	if (false && !capabilities_read_apart) {	^negative_containers$

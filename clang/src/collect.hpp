@@ -17,6 +17,7 @@
 namespace cppl::clangbridge::detail {
 
 void check_validation_lookups(CXTranslationUnit unit, const ParseRequest& request, TranslationUnit& result);
+void check_validation_positions(CXTranslationUnit unit, const ParseRequest& request, TranslationUnit& result);
 
 struct RefinedTemplateArgument {
     std::string refinement;

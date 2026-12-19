@@ -407,6 +407,12 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         return result;
     }
 
+    if (!result.has_errors && !request.selection.refinements.empty()) {
+        detail::check_validation_positions(unit, request, result);
+        if (result.has_errors)
+            return result;
+    }
+
     Collector collector;
     collector.selection = &request.selection;
     clang_visitChildren(clang_getTranslationUnitCursor(unit), collect, &collector);
