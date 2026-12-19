@@ -319,7 +319,7 @@ Output verify(const Submission& submission, Mode mode, const std::optional<std::
         }
     }
     std::map<std::string, std::string> originals;
-    if (evidence) {
+    if (evidence && mode != Mode::Bind) {
         if (mode != Mode::Pack || !submission.module.functions.empty())
             return refusal({"compiler evidence requires a Law-only provider"});
         originals = original_proofs(*evidence, submission);
@@ -375,13 +375,16 @@ Output verify(const Submission& submission, Mode mode, const std::optional<std::
         return refusal({"missing verified claim or assumption"});
     if (mode == Mode::Pack)
         return package(submission, program, *recorded, evidence);
-    if (mode == Mode::Evidence) {
+    if (mode == Mode::Evidence || mode == Mode::Bind) {
         const auto text = artifact::write_evidence(*recorded);
+        if (mode == Mode::Bind && (!evidence || *evidence != text))
+            return refusal({"evidence differs from the regenerated source proof"});
         auto parsed = artifact::read_evidence(text);
         if (!parsed || artifact::replay_inventory(*parsed) != *inventory ||
             !driver::detail::recheck_recorded_evidence(*parsed))
             return refusal({"serialized evidence failed independent recheck"});
-        return {true, text};
+        if (mode == Mode::Evidence)
+            return {true, text};
     }
     output.set("claims", claims(closure, submission));
     output.set("assumptions", premises(closure.assumptions));

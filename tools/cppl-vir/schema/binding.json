@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reproduced VIR source lowering and optional native object",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-vir-binding-1" },
+    "success": { "const": true },
+    "scope": {
+      "enum": ["source-lowering", "source-and-relocatable-object"]
+    },
+    "sourceCorrespondence": { "const": "UNVERIFIED" },
+    "lowering": { "const": "REPRODUCED" },
+    "source": { "$ref": "module.json#/$defs/digest" },
+    "label": { "type": "string" },
+    "metadata": { "$ref": "module.json#/$defs/digest" },
+    "evidence": { "$ref": "module.json#/$defs/digest" },
+    "native": {
+      "oneOf": [
+        { "$ref": "#/$defs/native" },
+        { "type": "null" }
+      ]
+    },
+    "verification": { "$ref": "result.json" }
+  },
+  "required": ["format", "success", "scope", "sourceCorrespondence", "lowering", "source", "label", "metadata", "evidence", "native", "verification"],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "scope": { "const": "source-lowering" }
+    }
+  },
+  "then": {
+    "properties": {
+      "native": { "type": "null" }
+    }
+  },
+  "else": {
+    "properties": {
+      "native": { "$ref": "#/$defs/native" }
+    }
+  },
+  "$defs": {
+    "native": {
+      "type": "object",
+      "properties": {
+        "compiler": { "type": "string" },
+        "target": { "type": "string" },
+        "arguments": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
+        "object": { "$ref": "module.json#/$defs/digest" },
+        "records": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "symbol": { "type": "string" },
+              "object": { "$ref": "module.json#/$defs/digest" }
+            },
+            "required": ["name", "symbol", "object"],
+            "additionalProperties": false
+          }
+        },
+        "link": { "const": "UNVERIFIED" },
+        "loadedImplementation": { "const": "UNVERIFIED" }
+      },
+      "required": ["compiler", "target", "arguments", "object", "records", "link", "loadedImplementation"],
+      "additionalProperties": false
+    }
+  }
+}
