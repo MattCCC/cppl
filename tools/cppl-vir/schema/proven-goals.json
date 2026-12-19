@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kernel evidence for closed portable goals",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-vir-proven-goals-1" },
+    "scope": { "const": "submitted-propositions-only" },
+    "sourceCorrespondence": { "const": "UNVERIFIED" },
+    "success": { "const": true },
+    "module": { "$ref": "module.json#/$defs/id" },
+    "frontend": { "$ref": "module.json#/$defs/id" },
+    "verifier": { "$ref": "module.json#/$defs/digest" },
+    "request": { "$ref": "module.json#/$defs/digest" },
+    "goals": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}/[A-Za-z_][A-Za-z0-9_]{0,63}$"
+          },
+          "at": { "$ref": "module.json#/$defs/at" },
+          "statement": { "$ref": "module.json#/$defs/digest" },
+          "by": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "properties": {
+                  "law": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}/[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                  },
+                  "digest": { "$ref": "module.json#/$defs/digest" }
+                },
+                "required": ["law", "digest"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "status": { "const": "PROVEN" },
+          "assumptions": {
+            "type": "array",
+            "maxItems": 0
+          },
+          "digest": { "$ref": "module.json#/$defs/digest" },
+          "proof": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["name", "at", "statement", "by", "status", "assumptions", "digest", "proof"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["format", "scope", "sourceCorrespondence", "success", "module", "frontend", "verifier", "request", "goals"],
+  "additionalProperties": false
+}

@@ -84,6 +84,8 @@ Output run(std::span<char*> args) {
                                "cppl-vir resources --evidence FILE < certificate\n"
                                "cppl-vir resource-exports --evidence FILE < certificate\n"
                                "cppl-vir link-resources --unit CERT EVIDENCE [--unit CERT EVIDENCE]... < pins.json\n"
+                               "cppl-vir export-goals NAMESPACE < law.evidence\n"
+                               "cppl-vir prove-goals [--proof FILE]... < goals.json\n"
                                "cppl-vir capabilities\n"
                                "cppl-vir semantics"};
     const std::string_view command(args.front());
@@ -92,6 +94,19 @@ Output run(std::span<char*> args) {
         return {true, semantics().dump()};
     if (command == "capabilities" && args.empty())
         return capabilities();
+    if (command == "export-goals" && args.size() == 1)
+        return export_goals(detail::identifier(args.front()), read(std::cin, package_limit));
+    if (command == "prove-goals") {
+        std::vector<std::string> proofs;
+        while (!args.empty()) {
+            detail::require(args.size() >= 2 && std::string_view(args.front()) == "--proof" &&
+                                proofs.size() < dependency_limit,
+                            "expected bounded --proof FILE list");
+            proofs.push_back(file(args[1], package_limit));
+            args = args.subspan(2);
+        }
+        return prove_goals(detail::parse(read(std::cin, package_limit), package_limit), proofs);
+    }
     if (command == "link-resources") {
         std::vector<ResourceInput> units;
         auto remaining = package_limit * dependency_limit;
