@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Portable VIR resource certificate judgment v1",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-vir-resources-1" },
+    "success": { "const": true },
+    "scope": { "const": "submitted-certificate-only" },
+    "sourceCorrespondence": { "const": "UNVERIFIED" },
+    "assurance": { "enum": ["CHECKED", "CONDITIONAL"] },
+    "certificateDigest": { "$ref": "module.json#/$defs/digest" },
+    "evidenceDigest": { "$ref": "module.json#/$defs/digest" },
+    "kernel": { "type": "string" },
+    "core": { "type": "string" },
+    "calculus": { "type": "string" },
+    "configuration": { "type": "string" },
+    "functions": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": { "symbol": { "type": "string" }, "implementation": { "type": "string" } },
+        "required": ["symbol", "implementation"],
+        "additionalProperties": false
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": { "enum": ["imported-summary", "asserted-summary", "trusted-boundary", "relative-evidence"] },
+          "name": { "type": "string" }, "function": { "type": "string" }
+        },
+        "required": ["kind", "name", "function"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["format", "success", "scope", "sourceCorrespondence", "assurance", "certificateDigest",
+               "evidenceDigest", "kernel", "core", "calculus", "configuration", "functions", "assumptions"],
+  "if": { "properties": { "assurance": { "const": "CHECKED" } } },
+  "then": { "properties": { "assumptions": { "type": "array", "maxItems": 0 } } },
+  "else": { "properties": { "assumptions": { "type": "array", "minItems": 1 } } },
+  "additionalProperties": false
+}

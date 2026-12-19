@@ -631,6 +631,10 @@ vir-loop-descent	tools/cppl-vir/loop.cpp	if (!measure.is_null()) {	if (measure.i
 vir-loop-preservation	tools/cppl-vir/loop.cpp	branch.operands.push_back(bind(std::move(back), updates, after));	branch.operands.push_back(bind(exit, updates, after));	^e2e_vir_interchange$
 vir-loop-type	tools/cppl-vir/loop.cpp	value.type == initial[i].type	value.type == value.type	^e2e_vir_interchange$
 vir-loop-diagnostic	tools/cppl-vir/loop.cpp	!std::ranges::contains(scope, name, &vir::Parameter::name)	!name.empty()	^e2e_vir_interchange$
+vir-resource-replay	tools/cppl-vir/resources.cpp	!logical || !artifact::recheck(*logical).passed()	!logical && evidence.empty()	^e2e_vir_interchange$
+vir-resource-check	tools/cppl-vir/resources.cpp	verdict.assurance == resource::Assurance::Rejected	verdict.assurance == resource::Assurance::Checked	^e2e_vir_interchange$
+vir-resource-assurance	tools/cppl-vir/resources.cpp	conditional ? "CONDITIONAL" : "CHECKED"	conditional ? "CHECKED" : "CHECKED"	^e2e_vir_interchange$
+vir-resource-provenance	tools/cppl-vir/resources.cpp	{"name", entry.name}	{"name", entry.function}	^e2e_vir_interchange$
 vir-wire-closed-shape	tools/cppl-vir/wire.cpp	object.as_object().size() == names.size()	object.is_object()	^e2e_vir_interchange$
 vir-wire-duplicate-key	tools/cppl-vir/wire.cpp	std::ranges::adjacent_find(out, {}, &json::Object::value_type::first) == out.end()	out.size() <= 64	^e2e_vir_interchange$
 vir-wire-json-number	tools/cppl-vir/wire.cpp	require(!input.is_number()	require(true	^e2e_vir_interchange$

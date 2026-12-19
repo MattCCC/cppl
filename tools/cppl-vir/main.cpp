@@ -1,3 +1,5 @@
+#include "cppl/artifact/certificate.hpp"
+#include "cppl/artifact/evidence.hpp"
 #include "cppl/json/json.hpp"
 #include "cppl/vir/archive.hpp"
 #include "cppl/vir/module.hpp"
@@ -78,11 +80,20 @@ Output run(std::span<char*> args) {
 #endif
                                "cppl-vir archive < standalone.json\n"
                                "cppl-vir inspect-archive < module.vir\n"
+                               "cppl-vir resources --evidence FILE < certificate\n"
+                               "cppl-vir capabilities\n"
                                "cppl-vir semantics"};
     const std::string_view command(args.front());
     args = args.subspan(1);
     if (command == "semantics" && args.empty())
         return {true, semantics().dump()};
+    if (command == "capabilities" && args.empty())
+        return capabilities();
+    if (command == "resources") {
+        detail::require(args.size() == 2 && std::string_view(args.front()) == "--evidence", "expected --evidence FILE");
+        const auto evidence = file(args.back(), artifact::kMaxEvidenceBytes);
+        return resources(read(std::cin, artifact::kMaxCertificateBytes), evidence);
+    }
     if (command == "inspect-archive" && args.empty())
         return inspect();
 #ifdef CPPL_VIR_SOURCE_ADAPTERS

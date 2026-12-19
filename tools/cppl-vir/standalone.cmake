@@ -39,6 +39,14 @@ endif()
 execute_process(COMMAND "${VIR}" evidence --import "${package}" INPUT_FILE "${request}" OUTPUT_FILE "${evidence}"
     COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND "${RECHECK}" "${evidence}" COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${VIR}" capabilities OUTPUT_VARIABLE info COMMAND_ERROR_IS_FATAL ANY)
+string(JSON adapters LENGTH "${info}" sourceAdapters)
+if(NOT adapters EQUAL 0)
+    message(FATAL_ERROR "Standalone build reported source adapters")
+endif()
+execute_process(COMMAND "${CMAKE_COMMAND}" "-DVIR=${VIR}" "-DEVIDENCE=${evidence}"
+    "-DOUT=${CMAKE_CURRENT_BINARY_DIR}" -P "${CMAKE_CURRENT_LIST_DIR}/examples/resource.cmake"
+    COMMAND_ERROR_IS_FATAL ANY)
 string(REPLACE "prove-defined" "ignore-undefined" invalid "${client}")
 file(WRITE "${request}" "${invalid}")
 execute_process(COMMAND "${VIR}" verify --import "${package}" INPUT_FILE "${request}" OUTPUT_VARIABLE error

@@ -33,6 +33,13 @@ bool same_signature(const std::vector<vir::Parameter>& a, const std::vector<vir:
 }
 } // namespace
 
+const std::set<std::string>& features() {
+    static const std::set<std::string> supported{"math",        "machine",   "floating", "branches",
+                                                 "calls",       "contracts", "laws",     "quantifiers",
+                                                 "assumptions", "foreign",   "imports",  "loops"};
+    return supported;
+}
+
 void Decoder::needs(const std::string& feature) const {
     if (!capabilities.contains(feature))
         throw json::Error("missing frontend capability " + feature);
@@ -77,12 +84,9 @@ void Decoder::module(const Value& document, bool library) {
     static_cast<void>(identifier(field(document, "frontend")));
     require(field(document, "semantics").dump() == semantics().dump(), "unsupported or incomplete semantics");
     capabilities.clear();
-    static const std::set<std::string> features{"math",        "machine",   "floating", "branches",
-                                                "calls",       "contracts", "laws",     "quantifiers",
-                                                "assumptions", "foreign",   "imports",  "loops"};
     for (const auto& item : field(document, "capabilities").as_array()) {
         const auto feature = identifier(item);
-        require(features.contains(feature) && capabilities.insert(feature).second, "unknown or duplicate capability");
+        require(features().contains(feature) && capabilities.insert(feature).second, "unknown or duplicate capability");
     }
     std::set<std::string> unsupported;
     for (const auto& item : field(document, "unsupported").as_array()) {

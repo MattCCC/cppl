@@ -30,6 +30,7 @@ json::Value canonical(const Value& input);
 json::Value parse(std::string_view text, std::size_t limit);
 source::SourceLocation position(const Value& value);
 std::string binary_name(vir::BinaryOp operation);
+const std::set<std::string>& features();
 
 struct Decoder {
     Submission result;
