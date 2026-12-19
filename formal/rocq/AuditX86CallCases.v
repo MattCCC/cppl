@@ -1,0 +1,10 @@
+From CppL Require NativeX86CallCases.
+
+Print Assumptions NativeX86CallCases.clone_restores_return_address.
+Print Assumptions NativeX86CallCases.corrupted_guard_cannot_resume.
+Print Assumptions NativeX86CallCases.clone_nonempty_not_taken.
+Print Assumptions NativeX86CallCases.nonempty_rhs_not_taken.
+Print Assumptions NativeX86CallCases.stores_exact_signed_difference.
+Print Assumptions NativeX86CallCases.refusal_never_enters_stores.
+Print Assumptions NativeX86CallCases.changed_call_addend_rejected.
+Print Assumptions NativeX86CallCases.missing_root_test_rejected.

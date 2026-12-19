@@ -24,6 +24,8 @@ Definition decode_one (code : list Z) : option (command * Z * list Z) :=
       Some (ReadFS (rel32 a b c d), 9, rest)
   | 0x48 :: 0x3b :: 0x44 :: 0x24 :: d :: rest =>
       if d <? 128 then Some (CompareStack d, 5, rest) else None
+  | 0x75 :: d :: rest =>
+      if d <? 128 then Some (IfDifferent d, 2, rest) else None
   | 0x0f :: 0x85 :: a :: b :: c :: d :: rest => Some (IfDifferent (rel32 a b c d), 6, rest)
   | 0x48 :: 0x89 :: m :: rest =>
       if m / 64 =? 3 then Some (MoveReg (m / 8 mod 8) (m mod 8), 3, rest) else None
