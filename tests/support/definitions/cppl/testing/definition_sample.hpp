@@ -15,12 +15,84 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <span>
 #include <utility>
 #include <vector>
 
 namespace cppl::testing {
 enum class DefinitionVerdict : std::uint8_t { Proven, Rejected, Refused };
+
+// Cross-check staged, direct and deferred application under three different
+// outer binders. The flag may disappear and Element permits any integer key.
+template <class Observe> void exercise_collection(std::span<const std::uint8_t> bytes, Observe& observe) {
+    namespace k = kernel;
+    using fuzz::require;
+    using T = k::Term;
+    using P = k::Proposition;
+    using E = k::ProofTerm;
+    const k::Context context;
+    const k::Type bit{k::kBoolean};
+    const k::Type z{k::kMathInteger};
+    const auto key = k::Type::integer(static_cast<std::uint16_t>(1 + bytes[0] % 64),
+                                      (bytes[1] & 1U) ? k::Signedness::Signed : k::Signedness::Unsigned);
+    const auto record = k::Type::value("Cell", {z, bit});
+    const auto cells = k::Type::indexed(record, 1 + bytes[2]);
+    const auto field = static_cast<std::uint32_t>((bytes[1] >> 1U) % 2);
+    const auto carrier = field == 0 ? z : bit;
+    const auto var = [](std::uint32_t n) {
+        return T::variable(k::VarIndex{n});
+    };
+    const auto at = [&](T subject, T index) {
+        return T::project(record, field, T::element(cells, std::move(subject), std::move(index)));
+    };
+    const auto refl = E::reflexivity();
+    const auto witness = at(var(1), var(0));
+    const std::array parameters{cells, key, bit, carrier};
+    const std::array indices{var(1), var(0), var(2)};
+    const std::array actuals{indices[0], indices[1], indices[2], witness};
+    const std::array locals{bit, cells, key};
+    auto body = P::equality(carrier, at(var(3), var(2)), var(0));
+    auto expected = P::equality(carrier, witness, witness);
+    auto proof = refl;
+    const bool uses_flag = (bytes[2] & 1U) != 0;
+    if (uses_flag) {
+        body = P::conjunction(std::move(body), P::equality(bit, var(1), var(1)));
+        expected = P::conjunction(std::move(expected), P::equality(bit, var(2), var(2)));
+        proof = E::conjunction_introduction(std::move(proof), refl);
+    }
+    for (unsigned i = 0; i < bytes[0] % 4; ++i) {
+        body = P::for_all(bit, k::shift(body, 1));
+        expected = P::for_all(bit, k::shift(expected, 1));
+        proof = E::forall_introduction(bit, std::move(proof));
+    }
+    const auto staged = k::apply_family(context, locals, parameters, body, indices);
+    require(staged && staged->carrier == carrier && k::instantiate(staged->membership, witness) == expected,
+            "heterogeneous family preserves projection, key and outer binders");
+    const auto open = k::lowering::open_membership(context, parameters, body, actuals);
+    require(open.has_value(), "defer checks until closure");
+    for (std::size_t i = 0; i < (uses_flag ? 2U : 3U); ++i) {
+        expected = P::conjunction(std::move(expected), P::equality(parameters[i], indices[i], indices[i]));
+        proof = E::conjunction_introduction(std::move(proof), refl);
+    }
+    require(open->member == expected, "unconstrained open indices retain exact type checks");
+    const auto other = k::Type::indexed(k::Type::value("OtherCell", {z, bit}), 1 + bytes[2]);
+    for (unsigned defect = 0; defect < 4; ++defect) {
+        const std::array enclosing{defect == 1 ? z : bit, defect == 2 ? other : cells, defect == 3 ? z : key};
+        const auto direct = k::expand_membership(context, enclosing, parameters, body, actuals);
+        auto goal = open->member;
+        auto evidence = proof;
+        for (const auto& type : std::views::reverse(enclosing)) {
+            goal = P::for_all(type, std::move(goal));
+            evidence = E::forall_introduction(type, std::move(evidence));
+        }
+        const auto checked = k::check(context, goal, evidence, {});
+        require(checked.has_value() == direct.has_value() && checked.has_value() == (defect == 0),
+                "deferred and direct typing agree on erased, nominal and integer indices");
+        observe(context.definitions(), goal, evidence,
+                checked ? DefinitionVerdict::Proven : DefinitionVerdict::Rejected);
+    }
+}
 
 // Decode one bounded grammar for persistent fuzzing and extracted
 // replay. The recurrence oracle uses ordinary integers, independently of
@@ -33,6 +105,8 @@ template <class Observe> void exercise_definition(std::span<const std::uint8_t> 
     using E = k::ProofTerm;
     if (bytes.size() < 4)
         return;
+    if ((bytes[3] & 32U) != 0)
+        exercise_collection(bytes, observe);
     const auto rank = static_cast<unsigned>(bytes[0] % ((bytes[3] & 128U) ? 129U : 17U));
     const auto seed = static_cast<int>(bytes[1]) - 128;
     const auto delta = static_cast<int>(bytes[2]) - 128;
