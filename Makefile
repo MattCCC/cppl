@@ -101,6 +101,7 @@ endif
 	ci-native \
 	ci-linux-gcc \
 	ci-linux-clang \
+	ci-proof-mutations \
 	ci-formal \
 	ci-formal-full \
 	coq \
@@ -149,6 +150,7 @@ help:
 		'  ci-full           Every CI environment available on this machine' \
 		'  ci-linux-gcc      Linux GCC CI, through Docker' \
 		'  ci-linux-clang    Linux Clang CI, through Docker' \
+		'  ci-proof-mutations  Run every kernel mutation in an isolated Linux build' \
 		'  ci-formal         Coq audit, extraction and replay tests, through Docker' \
 		'  ci-formal-full    As ci-formal, plus captured full suite and replay mutations' \
 		'  ci-quality        The Quality job, on Linux (through Docker elsewhere)' \
@@ -388,6 +390,10 @@ ci-linux-gcc:
 ## ci-linux-clang: Linux Clang CI, reproduced through Docker
 ci-linux-clang:
 	./tools/ci/linux.sh clang
+
+## ci-proof-mutations: Native kernel mutations through Docker
+ci-proof-mutations:
+	./tools/ci/linux.sh proof-mutations "$(JOBS)"
 
 ## ci-formal: Formal model and differential replay, through Docker
 ci-formal:

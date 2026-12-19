@@ -1,3 +1,18 @@
+# Same disposable control and per-mutant checks locally and on the CI runner.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(proof_mutation_jobs 4)
+    if(DEFINED ENV{CPPL_MUTATION_JOBS})
+        if(NOT "$ENV{CPPL_MUTATION_JOBS}" MATCHES "^[1-9][0-9]*$")
+            message(FATAL_ERROR "CPPL_MUTATION_JOBS must be a positive integer")
+        endif()
+        set(proof_mutation_jobs "$ENV{CPPL_MUTATION_JOBS}")
+    endif()
+    add_custom_target(proof-system-mutations
+        COMMAND ${CMAKE_COMMAND} -E env "CXX=${CMAKE_CXX_COMPILER}"
+                bash scripts/test-mutations.sh --proof-system --jobs "${proof_mutation_jobs}"
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" USES_TERMINAL VERBATIM)
+endif()
+
 add_test(NAME architecture_coq_replay_boundary
     COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_SOURCE_DIR}/tests/architecture/coq_replay_boundary.sh"
             "${CMAKE_SOURCE_DIR}")
