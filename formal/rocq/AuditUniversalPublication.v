@@ -2,7 +2,3 @@ From CppL Require NativeKernelUniversalPublication.
 Print Assumptions NativeKernelUniversalPublication.universal_decision.
 Print Assumptions NativeKernelUniversalPublication.public_decision.
 Print Assumptions NativeKernelUniversalPublication.captured_exit.
-Print Assumptions NativeKernelUniversalPublication.scheduled_exit.
-Print Assumptions NativeKernelUniversalPublication.exact_publication.
-Print Assumptions NativeKernelUniversalPublication.mixed_publications.
-Print Assumptions NativeKernelUniversalPublication.reachable_public_exit.

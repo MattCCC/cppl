@@ -1,0 +1,2 @@
+From CppL Require NativeKernelUniversalPublication.
+Print Assumptions NativeKernelUniversalPublication.reachable_public_exit.

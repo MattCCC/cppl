@@ -1,0 +1,2 @@
+From CppL Require NativeKernelUniversalPublication.
+Print Assumptions NativeKernelUniversalPublication.mixed_publications.

@@ -91,7 +91,7 @@ Proof.
     eapply failure_caused; [exact (Run N (le_n N))|exact Failure].
 Qed.
 
-(* Parameter order, type queries in validation and the recursive
+(* The binding order, type queries in validation and the recursive
    evidence schedules are independent choices. *)
 Theorem scheduled_exit : forall c, callable c ->
   forall pick tables traversal choices queries validate bind types extra,
