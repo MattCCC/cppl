@@ -145,7 +145,13 @@ CPPL_TEST(malformed_proof_trees_cannot_establish_false_closed_goals) {
         limits.max_term_depth = 8;
         limits.max_normalization_steps = 128;
         limits.max_certificate_nodes = 32;
-        CPPL_CHECK(!k::check({}, goal, evidence, limits).has_value());
+        const auto verdict = k::check({}, goal, evidence, limits);
+        const auto repeated = k::check({}, goal, evidence, limits);
+        CPPL_CHECK(!verdict.has_value());
+        CPPL_CHECK(!repeated.has_value());
+        CPPL_CHECK(verdict.error().kind == repeated.error().kind);
+        CPPL_CHECK(verdict.error().detail == repeated.error().detail);
+        CPPL_CHECK(!k::check({}, k::Proposition::falsity(), evidence, limits).has_value());
     }
     for (const auto count : roots)
         CPPL_CHECK(count > 0);
