@@ -668,14 +668,25 @@ std::optional<Refinement> bound_component(CXCursor application, CXType component
             if (!tree || tree->width != actual->width || tree->is_signed != actual->signedness ||
                 tree->boolean != actual->boolean)
                 return std::nullopt;
-            // Pure embeddings and constants use the paths above. Do not
-            // reinterpret a failed narrowing chain as an unchanged binder.
+            // DEP-009 permits explicitly written conversions. A chain
+            // that failed the embedding test must retain every reduction,
+            // including one followed by a widening back to the source type.
+            // Only a written cast can justify a lossy edge on a bare name.
             const auto* base = &*tree;
+            bool written_cast = false;
+            bool implicit_loss = false;
             while ((base->operation == source::IndexOperation::Cast ||
                     base->operation == source::IndexOperation::Convert) &&
-                   base->operands.size() == 1)
-                base = &base->operands.front();
-            if (base->operation == source::IndexOperation::Parameter ||
+                   base->operands.size() == 1) {
+                const auto& operand = base->operands.front();
+                if (base->operation == source::IndexOperation::Cast)
+                    written_cast = true;
+                else if (!refinement_indices::embeds({operand.width, operand.is_signed, operand.boolean},
+                                                     {base->width, base->is_signed, base->boolean}))
+                    implicit_loss = true;
+                base = &operand;
+            }
+            if ((base->operation == source::IndexOperation::Parameter && (!written_cast || implicit_loss)) ||
                 base->operation == source::IndexOperation::Literal)
                 return std::nullopt;
             result.bindings.push_back(std::move(*tree));

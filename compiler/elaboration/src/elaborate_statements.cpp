@@ -4,6 +4,7 @@
 #include "cppl/decomposition/decomposition.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/elaboration/elaborate.hpp"
+#include "cppl/elaboration/index_references.hpp"
 #include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/source/location.hpp"
@@ -152,6 +153,9 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
     std::vector<InductionFrame> inductions;
     std::optional<std::string> out_of_scope;
     const auto mentions = [](auto&& self, const vir::Expr& expression, std::uint32_t position) -> bool {
+        if (!visit_index_references(expression,
+                                    [position](std::uint32_t reference, std::size_t) { return reference != position; }))
+            return true;
         if (const auto* parameter = std::get_if<vir::ParameterRef>(&expression.node))
             return parameter->parameter == position;
         return std::visit(
@@ -171,25 +175,43 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             },
             expression.node);
     };
-    const auto remap = [&](auto&& self, vir::Expr& expression) -> void {
-        if (auto* parameter = std::get_if<vir::ParameterRef>(&expression.node)) {
-            if (parameter->parameter >= parameter_count) {
-                const auto index = parameter->parameter - parameter_count;
-                if (index < aliases.size()) {
-                    // A binder's value that mentions an induction subject would
-                    // carry the subject into an arm where it is out of scope.
-                    for (const InductionFrame& frame : inductions) {
-                        if (index < frame.enclosing && mentions(mentions, aliases[index], frame.subject))
-                            out_of_scope = frame.name;
-                    }
-                    expression = aliases[index];
-                } else {
-                    parameter->parameter -= static_cast<std::uint32_t>(aliases.size());
+    bool invalid_index = false;
+    const auto alias_at = [&](std::uint32_t& position) -> const vir::Expr* {
+        if (position >= parameter_count) {
+            const auto index = position - parameter_count;
+            if (index < aliases.size()) {
+                for (const InductionFrame& frame : inductions) {
+                    if (index < frame.enclosing && mentions(mentions, aliases[index], frame.subject))
+                        out_of_scope = frame.name;
                 }
-            } else if (const auto frame = std::ranges::find(inductions, parameter->parameter, &InductionFrame::subject);
-                       frame != inductions.end()) {
-                out_of_scope = frame->name;
+                return &aliases[index];
             }
+            position -= static_cast<std::uint32_t>(aliases.size());
+        } else if (const auto frame = std::ranges::find(inductions, position, &InductionFrame::subject);
+                   frame != inductions.end()) {
+            out_of_scope = frame->name;
+        }
+        return nullptr;
+    };
+    const auto remap = [&](auto&& self, vir::Expr& expression) -> void {
+        // A successor's predecessor aliases the subject's former slot.
+        // A projected value has no slot. Never reinterpret its alias
+        // number as the position of an unrelated quantifier.
+        if (!visit_index_references(expression, [&](std::uint32_t& position, std::size_t) {
+                if (const auto* alias = alias_at(position)) {
+                    const auto* ref = std::get_if<vir::ParameterRef>(&alias->node);
+                    if (!ref)
+                        return false;
+                    position = ref->parameter;
+                }
+                return true;
+            })) {
+            invalid_index = true;
+            return;
+        }
+        if (auto* parameter = std::get_if<vir::ParameterRef>(&expression.node)) {
+            if (const auto* alias = alias_at(parameter->parameter))
+                expression = *alias;
             return;
         }
         std::visit(
@@ -211,17 +233,25 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
     // position after its subject moves in by one. A reference to the subject of
     // a zero arm has no position left to denote.
     const auto relevel = [&](auto&& self, vir::Expr& expression) -> void {
-        if (auto* parameter = std::get_if<vir::ParameterRef>(&expression.node)) {
+        const auto shift = [&](std::uint32_t& position, std::size_t) {
             std::uint32_t consumed = 0;
             for (const InductionFrame& frame : inductions) {
                 if (!frame.zero)
                     continue;
-                if (parameter->parameter == frame.subject)
+                if (position == frame.subject)
                     out_of_scope = frame.name;
-                if (parameter->parameter > frame.subject)
+                if (position > frame.subject)
                     ++consumed;
             }
-            parameter->parameter -= consumed;
+            position -= consumed;
+            return true;
+        };
+        if (!visit_index_references(expression, shift)) {
+            invalid_index = true;
+            return;
+        }
+        if (auto* parameter = std::get_if<vir::ParameterRef>(&expression.node)) {
+            shift(parameter->parameter, 0);
             return;
         }
         std::visit(
@@ -257,6 +287,12 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
         remap(remap, *expression);
         if (restated)
             relevel(relevel, *expression);
+        if (invalid_index) {
+            report(engine, diagnostics::Category::UnsupportedSemantics, location,
+                   "the collection index in proof '" + declaration.name +
+                       "' has no stable position in this arm (SPEC.md DEP-009, INDUCT-005)");
+            return std::nullopt;
+        }
         if (out_of_scope.has_value()) {
             report(engine, diagnostics::Category::Elaboration, location,
                    "'" + *out_of_scope + "' is not in scope inside the arms of its own induction",

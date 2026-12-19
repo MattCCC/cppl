@@ -17,12 +17,14 @@
 
 #include "entry_values.hpp"
 
+#include "cppl/elaboration/index_references.hpp"
 #include "cppl/vir/expr.hpp"
 #include "lowering.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <optional>
 #include <string>
 #include <type_traits>
@@ -60,19 +62,32 @@ class Scoping {
             return refused("this postcondition nests too deeply to state its entry values", expression);
         }
         vir::Expr rewritten = expression;
+        const auto move_reference = [&](std::uint32_t& position, std::size_t) {
+            if (entry && position == parameters_)
+                return false;
+            if (scoped_ && (!entry || position >= parameters_)) {
+                if (parameters_ > std::numeric_limits<std::uint32_t>::max() - position)
+                    return false;
+                position += static_cast<std::uint32_t>(parameters_);
+            }
+            return true;
+        };
+        if (!elaboration::visit_index_references(rewritten, move_reference))
+            return refused("a collection index is outside the scope of its entry value (SPEC.md DEP-009, CONTRACT-009)",
+                           expression);
         if (auto* parameter = std::get_if<vir::ParameterRef>(&rewritten.node)) {
             // `result` is the post-state's own: the function had no result
             // when it was entered (SPEC.md 11.4).
-            if (entry && parameter->parameter == parameters_) {
-                return refused("'old(...)' cannot read 'result', which has no value in the entry state (SPEC.md 11.4)",
-                               expression);
-            }
             // A parameter read inside `old(...)` is its entry value, at the
             // index it already has; everything else moves past the entry
             // values: the post-state parameters, the result and every
             // quantifier binder, wherever it stands.
-            if (scoped_ && (!entry || parameter->parameter >= parameters_)) {
-                parameter->parameter += static_cast<std::uint32_t>(parameters_);
+            if (!move_reference(parameter->parameter, 0)) {
+                if (entry && parameter->parameter == parameters_)
+                    return refused(
+                        "'old(...)' cannot read 'result', which has no value in the entry state (SPEC.md 11.4)",
+                        expression);
+                return refused("entry value position exceeds the logical scope (SPEC.md CONTRACT-009)", expression);
             }
             return rewritten;
         }

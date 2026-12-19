@@ -1553,6 +1553,22 @@ producer removes the synthetic key binders and checks that shifting back
 restores the original domain before charging it outside element membership
 (`collection-index-domain`, `collection-index-lookup`).
 
+**Collection index scope (DEP-009, CONTRACT-009, CONTRACT-019).**
+Explicit narrowing keeps the converted value even after a later widening.
+A position inside a type denotes the same parameter as an expression
+reference in that scope. This applies to every argument of a computed
+index, nested projections, equality operand types and quantifier binders.
+Each binder's type sees only earlier binders. Introducing a result slot
+or an entry snapshot used to move just the ordinary references and could
+prove a false contract. Elaboration, entry scoping and path lowering now
+visit these type references together with the value references. Proof
+arms also account for a hidden induction subject and its predecessor.
+The kernel checks the resulting statement and cannot detect a producer
+that chose the wrong source binder. The regressions include
+`collection-void-result`, `collection-entry-values`,
+`collection-index-equality`, `collection-induction-index` and
+`collection-zero-index`.
+
 **[TCB-REFINE-007]** Erasure of refinements MUST preserve the base representation and MUST NOT add hidden validation or runtime tags.
 
 **[TCB-REFINE-008]** A declaration collision caused by refinement erasure MUST be diagnosed rather than relying on an ABI distinction that does not exist.
