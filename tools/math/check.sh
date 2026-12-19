@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# SPEC: LAW-002, LAW-003, CXXTYPE-006, CXXTYPE-011, CXXTYPE-012, CXXTYPE-016,
+# INDUCT-005, TRUSTED-006, ERASE-003
+set -euo pipefail
+export LC_ALL=C
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+out=$root/stdlib/include/cppl/math
+cppl=${1:-$root/build/dev/bin/cppl}
+recheck=${2:-$root/build/dev/bin/cppl-recheck}
+work=${3:-$root/tmp}
+mode=${4:-check}
+mkdir -p "$work"
+work=$(cd "$work" && pwd)
+cppl=$(cd "$(dirname "$cppl")" && pwd)/$(basename "$cppl")
+recheck=$(cd "$(dirname "$recheck")" && pwd)/$(basename "$recheck")
+run=$(mktemp -d "$work/math.XXXXXXXX")
+cd "$run"
+echo "Evidence directory $run"
+mkdir "$run/math"
+fail() { echo "$*" >&2; exit 1; }
+
+sort -cu "$here/library.ir"
+awk -f "$here/dependencies.awk" "$here/library.ir" > dependency-order
+awk -v rejected="$run/domain.err" -f "$here/decode.awk" "$here/library.ir" > trees
+awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees > translated
+for err in "$run"/*.err; do
+    if [[ -s $err ]]; then cat "$err" >&2; fail "untranslated input"; fi
+done
+[[ $(wc -l < translated) -eq $(wc -l < "$here/library.ir") ]]
+cut -f2 translated > "$run/laws"
+cat "$here/local.txt" >> "$run/laws"
+sort "$run/laws" | awk -v dir="$run/math" -f "$here/header.awk"
+awk -F'[ (]' '{print $2}' "$run/laws" | sort > "$run/names"
+count=$(wc -l < "$run/names" | tr -d ' ')
+for file in bits boolean collections conversions integers naturals order ranks; do
+    printf '#include "math/%s.hpp"\n' "$file" >> "$run/client.cpp"
+done
+
+verify_batch() {
+    "$cppl" -std=c++20 -fsyntax-only client.cpp --cppl-emit-evidence="$run/$1.ev" \
+        --cppl-emit-projection="$run/$1.cpp" --cppl-trust-report > "$run/$1.report"
+    grep -Eq "^Laws proven: +$count$" "$run/$1.report"
+    grep -Eq '^Laws trusted: +0$' "$run/$1.report"
+    "$recheck" "$run/$1.ev" > "$run/$1.replay"
+    grep -F "cppl-recheck: $count proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $count obligations," "$run/$1.replay"
+    awk -F"'" '/^PROVEN obligation .*: law proposition / {print $2}' "$run/$1.replay" | sort > "$run/checked"
+    cmp "$run/names" "$run/checked"
+    awk '!/^#/ && /[^[:space:]]/ {exit 1}' "$run/$1.cpp" || fail "law leaked into projection"
+}
+verify_batch first
+verify_batch second
+cmp "$run/first.ev" "$run/second.ev"
+
+# Mutation controls. A missing executable or unrelated diagnostic must fail.
+printf '%s\n' 'law math_false(@Z x) proves (x + 1 == x);' > "$run/false.cpp"
+if "$cppl" -fsyntax-only "$run/false.cpp" 2> "$run/false.log"; then fail "false law"; fi
+grep -q 'kernel-rejection' "$run/false.log"
+awk '!edited {edited=sub(/\(refl\)/,"(hyp 0)")} {print}' "$run/first.ev" > "$run/edited.ev"
+if cmp -s "$run/first.ev" "$run/edited.ev"; then fail "missing proof mutation"; fi
+if "$recheck" "$run/edited.ev" > "$run/edited.log" 2>&1; then fail "edited proof"; fi
+grep -q 'REJECTED' "$run/edited.log"
+printf '%s\n' 'law math_bad(@Z a) proves (a < a + 1);' 'law math_again(@Z b) proves (b < b + 1);' > "$run/dup"
+mkdir "$run/negative"
+if awk -v dir="$run/negative" -f "$here/header.awk" "$run/dup" 2> "$run/dup.log"; then fail "duplicate"; fi
+grep -q '^duplicate' "$run/dup.log"
+printf '%s\n' 'trusted law math_bad(@Z a) proves (a < a);' > trust
+if awk -v dir=negative -f "$here/header.awk" trust 2> trust.log; then fail "trust expansion"; fi
+grep -q '^unexpected declaration' trust.log
+printf '%s\n' 'Z.bad: forall n : Z, @eq Z (Z.div n n) n' > floor
+awk -v rejected=floor.err -f "$here/translate.awk" floor > floor.out
+grep -Fxq 'Z.bad floor-division' floor.err
+[[ ! -s floor.out ]]
+awk -F '\t' 'BEGIN {OFS=FS} NR==1 {$6="-"; print; exit}' "$here/library.ir" > missing.ir
+if awk -f "$here/dependencies.awk" missing.ir 2> deps.log; then fail "missing type dependency"; fi
+grep -q '^missing dependency' deps.log
+awk -F '\t' 'BEGIN {OFS=FS} NR==1 {$7=$3; print; exit}' "$here/library.ir" > loop.ir
+if awk -f "$here/dependencies.awk" loop.ir 2> cycle.log; then fail "dependency cycle"; fi
+grep -q '^cycle' cycle.log
+awk -F '\t' '$2=="lean" && /c:instAddNat / {sub(/c:instAddNat /,"c:Other.add "); print; exit}' "$here/library.ir" > instance.ir
+awk -v rejected=instance.err -f "$here/decode.awk" instance.ir > instance.out
+grep -q ' instance$' instance.err
+[[ ! -s instance.out ]]
+grep -Fq 'math_Nat_sub_0_le(@N n, @N m) proves ((((((n < m) ? @N(0) : (n - m)) == 0)' laws
+grep -Fq 'math_Z_lt_toNat(@N m, @Z n) proves ((((m < @N((n < 0) ? @Z(0) : n))' laws
+grep -Fq 'math_Bool_xorb_comm(bool b, bool x1) proves (((b != x1) == (x1 != b)))' laws
+grep -Fq 'math_Nat_div_le_self(@N n, @N k) proves ((((k == 0) ? @N(0) : (n / k)) <= n))' laws
+
+case $mode in
+    generate) mkdir -p "$out"; cp "$run/math/"*.hpp "$out/" ;;
+    check) ;;
+    *) fail "expected check or generate" ;;
+esac
+for file in "$run/math/"*.hpp "$out/"*.hpp; do
+    cmp "$run/math/${file##*/}" "$out/${file##*/}"
+done
+
+cp "$here/use.cpp.in" use.cpp
+"$cppl" -std=c++20 -I"$root/stdlib/include" -fsyntax-only use.cpp --cppl-trust-report > use.log
+grep -Eq 'by a written proof: +1$' use.log
+tail -n +2 use.cpp > missing.cpp
+if "$cppl" -std=c++20 -fsyntax-only missing.cpp 2> missing.log; then fail "missing dependency"; fi
+grep -Fq "no proof or assumed premise named 'math_Z_square_nonneg'" missing.log

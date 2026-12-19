@@ -605,6 +605,7 @@ install(FILES stdlib/include/cppl/integer.hpp stdlib/include/cppl/integer_operat
               stdlib/include/cppl/wrapping.hpp stdlib/include/cppl/checked.hpp
               stdlib/include/cppl/saturating.hpp
         DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/cppl")
+install(DIRECTORY stdlib/include/cppl/math DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/cppl")
 
 # -----------------------------------------------------------------------------
 # Packaging

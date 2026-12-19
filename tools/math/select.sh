@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Non-destructive selection. Read tab-separated source and short ID pairs.
+set -euo pipefail
+export LC_ALL=C
+here=$(cd "$(dirname "$0")" && pwd)
+replay=$(cd "${1:?replay directory}" && pwd)
+input=$(dirname "$replay")
+run=$(mktemp -d "$replay/selection.XXXXXXXX")
+awk -F '\t' '
+    FILENAME==ARGV[1] {
+        if(NF!=2 || requested[$1,$2]++) exit 2
+        next
+    }
+    FILENAME==ARGV[2] {
+        if (($1,$2) in requested) {
+            id=$2
+            if ($1=="lean") sub(/^Z\./,"Int.",id)
+            if ($1=="mathcomp") sub(/^MC\./,"mathcomp.boot.ssrnat.",id)
+            if ($1=="stdlib") {
+                if (id~/^(Nat2Z|Z2Nat|Zabs2Nat)\./) id="Stdlib.ZArith.Znat." id
+                sub(/^Bool\./,"Stdlib.Bool.Bool.",id)
+                sub(/^Z\./,"Stdlib.ZArith.BinInt.Z.",id)
+                sub(/^Nat\./,"Stdlib.Arith.PeanoNat.Nat.",id)
+            }
+            wanted[($1=="lean"?"lean":"rocq"),id]=1
+            delete requested[$1,$2]
+        }
+        next
+    }
+    ($2,$3) in wanted {print; delete wanted[$2,$3]; selected++}
+    END {
+        if (!selected) exit 3
+        for (k in requested) exit 4
+        for (k in wanted) exit 5
+    }' "${2:?selection TSV}" "$replay/review" "$input/stdlib.ir" "$input/mathcomp.ir" "$input/lean.ir" > "$run/additions"
+sort -u "$run/additions" "$here/library.ir" > "$run/library.ir"
+awk -f "$here/dependencies.awk" "$run/library.ir" > "$run/dependency-order"
+echo "$run/library.ir"

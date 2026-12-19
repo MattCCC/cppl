@@ -1243,6 +1243,11 @@ cppl_add_script_test(negative_cross_tu negative/cross_tu.sh)
 # Laws proven in one unit and stated in another, whose evidence the importing
 # unit's kernel checks (SPEC.md TU-004, LAW-007).
 cppl_add_script_test(e2e_law_exchange e2e/law_exchange.sh)
+add_test(NAME e2e_math_library
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_math_library"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/../tools/math/check.sh"
+                 $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-recheck> "${CPPL_TEST_WORK}/e2e_math_library")
+set_tests_properties(e2e_math_library PROPERTIES LABELS "e2e;script" TIMEOUT ${CPPL_TEST_TIMEOUT})
 cppl_add_script_test(e2e_link_binding e2e/link_binding.sh)
 cppl_add_script_test(negative_link_binding negative/link_binding.sh)
 cppl_add_script_test(negative_link_binding_formats negative/link_binding_formats.sh)

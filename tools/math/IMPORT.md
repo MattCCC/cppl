@@ -1,0 +1,165 @@
+# Independent declaration import
+
+## Reproduce the environments
+
+Run from the root of this checkout. Only the optional extraction stage
+needs proof assistants. Use a fresh scratch directory for the raw files.
+The Lean output alone is about 3.1 GiB. Keep the large environment dumps
+out of version control. The selected records in `library.ir` are sufficient
+for the normal offline build.
+
+Use Lean 4.24.0 at `797c613eb9b6d4ec95db23e3e00af9ac6657f24b` on PATH
+with the matching Lake and leanc. The committed lake-manifest.json of
+the following revision fixes its package dependencies.
+
+```sh
+mkdir -p tmp/math-input
+git clone --branch v4.24.0 --depth 1 https://github.com/leanprover-community/mathlib4.git tmp/mathlib
+(
+  cd tmp/mathlib
+  test "$(git rev-parse HEAD)" = f897ebcf72cd16f89ab4577d0c826cd14afaafc7 || exit 1
+  lake exe cache get >&2 && bash ../../tools/math/lean.sh ../math-input
+) > tmp/math-input/math-public.ir
+```
+
+The cache is a build convenience. A local
+`lake build Mathlib` can populate the same imported library.
+
+Rocq 9.3.1, Stdlib 9.2.0 at `8dd155bc10529814202f8f4c643e5ae6c2c88fa6`,
+Hierarchy Builder 1.10.4 and MathComp boot 2.6.0 at
+`7cde45afa55ead3410e17081d9ab4bdd53def3e7` are installed in the pinned
+image. The read-only plugin source is built inside each disposable run.
+The two inputs separate the Stdlib namespace from the combined environment.
+Stdlib alone also produced identical records on Rocq 9.3.0.
+
+```sh
+podman pull docker.io/mathcomp/mathcomp@sha256:e69323c9dbd2f5354f6e7b631381bc8fba2b5c50c985c11df4793efadeba9a09
+podman run --rm --network none -v "$PWD/tools/math:/math:ro" \
+  docker.io/mathcomp/mathcomp@sha256:e69323c9dbd2f5354f6e7b631381bc8fba2b5c50c985c11df4793efadeba9a09 \
+  bash -lc 'eval "$(opam env)" && bash /math/rocq.sh /tmp mathcomp' > tmp/math-input/math-boot.ir
+LC_ALL=C awk -F '\t' 'index($3,"Stdlib.")==1' tmp/math-input/math-boot.ir > tmp/math-input/math-rocq.ir
+(cd tmp/math-input && sha256sum -c ../../tools/math/environments.sha256)
+```
+
+The Rocq session imports ZArith, PeanoNat, List, Sorting.Permutation and
+all_boot. It checks Print Assumptions for the selected native names.
+The OCaml loader uses the pinned release's deprecated indirect accessor
+to read opaque bodies for dependency enumeration. Revisit that API before
+changing Rocq versions. No assistant plugin is loaded in C++L.
+
+## D1 record
+
+Each line has seven tab-delimited fields. The syntax field is an arity-coded
+prefix tree, independent of pretty printers and notation tables.
+
+1. `D1` identifies this schema.
+2. The environment is `lean` or `rocq`.
+3. The declaration key is the fully qualified name within that environment.
+4. Lean records the originating module. Rocq uses the qualified module in
+   the key and records the body kind here. Definitions may also prove
+   propositions, so the inventory includes them.
+5. The elaborated type uses zero-based de Bruijn references `v:i`,
+   applications `a:n` followed by a head and n arguments, and products
+   `p:name` followed by the domain and codomain. Lean implicit, strict and
+   instance products use `h`, `s` and `j`. A premise is a product over a
+   proposition. Constants use `c`, inductives `i`, constructors `k` and
+   numeric literals `n`. Lean includes universe arguments after @.
+   Unsupported forms, including polymorphic Rocq references marked `x`,
+   are for classification only. D1 cannot round-trip arbitrary proof terms.
+6. Sorted direct dependencies of the type, comma-delimited.
+7. Sorted direct references in the upstream proof or definition body.
+   A dash represents an empty list. These edges support provenance and
+   selection. Only independently reconstructed C++L evidence is admitted.
+
+Lean's encoder escapes delimiter characters in atoms. Rocq rejects invalid
+atoms. The Lean scan enumerates imported theorem constants and excludes
+internal and numbered names. Raw records include generated public theorems.
+No upstream source parser, theorem documentation or upstream proof object
+is required for translation. The selected set has 399 Stdlib records,
+12 MathComp records, 141 Lean Init records and 21 Mathlib module records.
+The 67 existing C++L statements in local.txt remain a separate input.
+
+## Batch workflow
+
+```sh
+discovery=$(bash tests/support/bounded.sh bash tools/math/discover.sh tmp/math-input)
+bash tests/support/bounded.sh bash tools/math/reconstruct.sh "$discovery"
+```
+
+Discovery checks the full dump hashes and exact membership of every
+selected record including its dependencies. The dependency pass checks
+the type references, orders proof edges among selected declarations and
+rejects cycles. External proof dependencies stay in the original environment.
+Each C++L law is reproved independently. The semantic decoder handles
+Boolean algebra, natural and integer arithmetic and mixed-domain casts,
+including the exact Lean operator instances and MathComp boolean leq
+when coerced by is_true. Unsupported nodes reject the entire record.
+The internal prefix form in *.trees is emitted by decode.awk only.
+
+Signed quotient and remainder require truncation toward zero. Floor
+division is rejected. Lean natural division and signed tdiv return zero
+at a zero divisor. The corresponding remainder returns the dividend.
+The translator emits both cases unless the divisor is a positive literal
+or the reviewed premises establish a nonzero divisor. Natural subtraction
+and predecessor clamp negative results to zero. The reviewed IDs in
+`exact-subtraction.txt` retain direct subtraction where definedness was
+already proved. Natural casts of signed values clamp at zero for toNat
+and take the magnitude for natAbs. Extrema, sign and absolute value use
+explicit conditional terms. Boolean order puts false before true.
+Equivalence becomes two implications. Review the nested products and
+definedness before selecting a new import. In particular reject a total
+upstream operation whose partial C++L version would exclude an input,
+including division by zero or truncated subtraction in a premise.
+A C++L proof alone does not establish cross-language equivalence.
+
+## Corpus and verification results
+
+| Pinned import run | Count |
+| --- | ---: |
+| Upstream declarations indexed | 296,619 |
+| Theorem records from Mathlib modules within that index | 230,560 |
+| Direct references in declaration types | 4,926,579 |
+| Direct references in proof and definition bodies | 8,614,195 |
+| Candidate translations that passed independent kernel replay | 1,434 of 1,853 |
+
+Discovery writes the index totals to `counts`. Each declaration is counted
+once per environment and fully qualified name. The combined MathComp dump
+also contains Stdlib, which is counted only in the standalone dump.
+The direct reference totals count each dependency once per declaration
+in each of the type and body columns. They include references to external
+definitions. They measure dependency analysis, not the number of proofs.
+
+The first run produced 279,034 Lean records including 230,560 in Mathlib
+modules, 9,853 Stdlib records and 7,732 MathComp records. See `other`
+for out-of-scope namespaces, *.unsupported and *.refused for rejected
+trees and `aliases` for repeated keys or names. Native declarations take
+priority. Parameter renaming and whitespace are normalized. Algebraic
+equivalence, redundant specializations and vacuous hypotheses still need
+review.
+
+The replayer processes at most 128 declarations per batch. It removes
+only lines diagnosed by the driver, recompiles all survivors, requires
+exact-name kernel replay and accounts for every input. The pinned run
+yielded 1,434 entries in `review` and 419 in `rejected`. They include
+variants and existing laws. Only the selected library counts as published.
+Each group retains its diagnostics and evidence.
+Run `bash tools/math/stats.sh REPLAY` with the printed replay directory
+to compare the root README and this table with the discovery counts, candidate accounting
+and generated header totals. Use the offline CTest separately to reprove
+the published library.
+
+For an expansion, save the first two tab-separated fields of reviewed
+rows in a request file. Run `bash tools/math/select.sh REPLAY REQUESTS`
+with the printed replay directory and that file. It resolves identifiers
+to the extracted records and writes a sorted proposed library.ir under
+the replay directory. Missing and rejected requests fail. MC means
+mathcomp.boot.ssrnat, Lean Z means Int. Review the proposed diff,
+replace tools/math/library.ir with the approved selection and rerun
+the native assumption audit, discovery, generation and CTest. Review
+changed headers and update counts and notices. Never hand-edit evidence.
+
+```sh
+bash tests/support/bounded.sh bash tools/math/check.sh \
+  build/dev/bin/cppl build/dev/bin/cppl-recheck tmp generate
+ctest --test-dir build/dev -R '^e2e_math_library$' --output-on-failure
+```

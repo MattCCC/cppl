@@ -51,6 +51,12 @@ Unlike approaches that introduce a separate systems programming ecosystem, C++L 
 
 ### Our objective is not to replace decades of systems software. It is to make that software mathematically verifiable no matter the language you use.
 
+## Built-in math library
+
+C++L ships with [**640 reusable laws**](tools/math/README.md), all independently checked with zero runtime cost.
+
+[296,619 upstream declarations indexed →](tools/math/IMPORT.md#corpus-and-verification-results)
+
 ## Status
 
 > [!NOTE]
