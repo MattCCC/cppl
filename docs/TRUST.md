@@ -414,11 +414,15 @@ integer storage and no concurrent access. On the direct path the stack
 destination is separate from the right operand and the zero root represents
 an empty table. The success path uses the output address in RBX, the
 64-byte `expected` layout and its discriminator at offset 48. The trace
-checks the copied root bits. The correspondence between nonempty trees
-and their source rows remains open. The proof does not derive the entry
-conditions from the ABI or an invocation of `check`. The table copy call,
-tree traversal, insertion, erasure, error construction and function
-epilogue still need machine execution proofs. The checker and its
+checks the copied root bits. The empty-table invocation uses one
+representative System V AMD64 layout and interprets the relocated call
+as a transfer to the captured `clone` symbol. PCs inside each symbol are
+relative offsets. This depends on symbol resolution, an accessible stack,
+a stable thread guard and valid return targets. Actual loader behavior,
+faults and control-flow protection are outside the instruction model.
+The proof does not derive the ABI conditions from an invocation of `check`.
+Nonempty trees and their correspondence to source rows, insertion,
+erasure and error construction remain open. The checker and its
 acceptance rule do not consume the object-code comparison.
 
 `NativeCxxOperands` tries an operand in isolation with objects consumed
