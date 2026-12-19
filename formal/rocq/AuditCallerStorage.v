@@ -25,3 +25,35 @@ Print Assumptions NativeKernelCallerSteps.nested_changes.
 Print Assumptions NativeKernelCallerSteps.caller_copy.
 From CppL Require NativeKernelCallerLoop.
 Print Assumptions NativeKernelCallerLoop.caller_rows.
+
+From CppL Require NativeKernelOwnerStorage.
+Print Assumptions NativeKernelOwnerStorage.drop_blocks.
+Print Assumptions NativeKernelOwnerStorage.middle_blocks.
+Print Assumptions NativeKernelOwnerStorage.housed_split.
+Print Assumptions NativeKernelOwnerStorage.portion_refl.
+Print Assumptions NativeKernelOwnerStorage.portion_before.
+Print Assumptions NativeKernelOwnerStorage.portion_after.
+Print Assumptions NativeKernelOwnerStorage.portion_trans.
+Print Assumptions NativeKernelOwnerStorage.portion_storage.
+Print Assumptions NativeKernelOwnerStorage.embedded_refl.
+Print Assumptions NativeKernelOwnerStorage.embedded_trans.
+Print Assumptions NativeKernelOwnerStorage.embedded_field.
+Print Assumptions NativeKernelOwnerStorage.embedded_element.
+Print Assumptions NativeKernelOwnerStorage.embedded_row.
+Print Assumptions NativeKernelOwnerStorage.embedded_step.
+Print Assumptions NativeKernelOwnerStorage.embedded_path.
+Print Assumptions NativeKernelOwnerStorage.native_path.
+
+From CppL Require NativeKernelCallerLifetime.
+Print Assumptions NativeKernelCallerLifetime.stacked_below.
+Print Assumptions NativeKernelCallerLifetime.stacked_later.
+Print Assumptions NativeKernelCallerLifetime.stacked_update.
+Print Assumptions NativeKernelCallerLifetime.same_store.
+Print Assumptions NativeKernelCallerLifetime.store_trans.
+Print Assumptions NativeKernelCallerLifetime.start_local.
+Print Assumptions NativeKernelCallerLifetime.end_local.
+Print Assumptions NativeKernelCallerLifetime.write_progress.
+Print Assumptions NativeKernelCallerLifetime.retired_forever.
+Print Assumptions NativeKernelCallerLifetime.expired_later.
+Print Assumptions NativeKernelCallerLifetime.expired_unreadable.
+Print Assumptions NativeKernelCallerLifetime.structural_expiry.
