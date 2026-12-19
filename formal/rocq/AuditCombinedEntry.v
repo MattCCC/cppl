@@ -8,3 +8,5 @@ Print Assumptions NativeKernelInitializedValidator.validator_order.
 Print Assumptions NativeKernelInitializedValidator.missing_guard_argument.
 From CppL Require NativeKernelCombinedEntry.
 Print Assumptions NativeKernelCombinedEntry.combined_entry_replayable.
+Print Assumptions NativeKernelCombinedEntry.checked_entry.
+Print Assumptions NativeKernelCombinedEntry.validation_from_order.

@@ -33,6 +33,19 @@ Local Open Scope list_scope.
 #[local] Unset Lia Cache.
 #[local] Set Default Proof Using "All".
 
+(* A validator may use a different evaluation order internally. At
+   entry the premise buffer does not yet exist. On return the only
+   mutable object is the empty buffer of locals. *)
+Definition validation_at_zero (validator : rv -> rv -> rv -> rv -> rv -> exec rv) P :=
+  forall ds L a l p d N n (Q : state -> rv -> Prop) (X : state -> exception_kind -> Prop),
+  alone_state ds L [] (RLoc a) (RLoc d) l N n ->
+  gives N (RLoc p) (enc_prop P) -> fits_prop P -> away (RLoc p) l l ->
+  (forall gl m r, n <= m -> validated ds [] P r ->
+     Q (State (update l (Cell gl (locals_value [])) N) m) r) ->
+  (forall gl vl m x, n <= m -> only_allocation x ->
+     X (State (update l (Cell gl vl) N) m) x) ->
+  wp (validator (RLoc a) (RLoc (at_cell l)) (RLoc p) (RLoc d) (RVal (VInt (KI 32) 0))) Q X (State N n).
+
 Section Public.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis describe_kind_ok : describe_kind_refines.
@@ -47,13 +60,13 @@ Ltac forget_unused :=
   repeat match goal with K : state -> control -> Prop, HK : forall t c, _ -> ?K t c |- _ =>
     lazymatch goal with |- context [K] => fail | _ => idtac end; clear HK K end.
 
-Lemma combined_entry_replayable : forall validator call_guard refuse a b c d ds revision P e L M n,
-  validation_order refuse validator -> at_zero call_guard e ->
+Lemma checked_entry : forall validator call_guard refuse a b c d ds revision P e L M n,
+  validation_at_zero validator P -> at_zero call_guard e ->
   below n M -> context_fits ds -> fits_prop P -> fits_evid e -> limits_fit L ->
   argument_is (State M n) (enc_context ds revision) a -> argument_is (State M n) (enc_prop P) b ->
   argument_is (State M n) (enc_evid e) c -> argument_is (State M n) (enc_limits L) d ->
   pure (kernel_body refuse (both_guards refuse validator call_guard) entry_point [a; b; c; d]) M n (replayable ds revision L P e) only_allocation.
-Proof using type_of_ok describe_kind_ok.
+Proof using.
   intros validator call_guard refuse a b c d ds revision P e L M n Validate Cases B Fds FP Fe FL Ga Gb Gc Gd.
   lazymatch goal with |- pure _ _ _ ?R ?X =>
     let source := constr:(fun test guard a b c d => kernel_body refuse (both_guards refuse test guard) entry_point [a; b; c; d]) in
@@ -72,10 +85,7 @@ Proof using type_of_ok describe_kind_ok.
   assert (Dmax : (Z.of_nat (max_term_depth L) < 4294967295)%Z) by (apply Z.le_neq; split; [unfold limits_fit in FL; numerals; lia | exact D]).
   pose proof (fetch_root _ _ _ _ F0 B0) as R0. pose proof (fetch_root _ _ _ _ F1 B1) as R1.
   pose proof (fetch_root _ _ _ _ F2 B2) as R2. pose proof (fetch_root _ _ _ _ F3 B3) as R3.
-  apply Validate; [cbn [next memory]; below_tac|].
-  apply (wp_alike _ _ _ _ _ _ _ (validator_depth_literal refuse _ _ _ _)).
-  eapply (call_alone refuse (S (native_prop_size P)) (fun Q _ => validate_ok refuse Q) ds L [] (RLoc p0) n3 (RLoc p1) (RLoc p3) 0 P);
-    [lia | public_state | gives_tac | exact FP | away_tac | lia | |].
+  eapply (Validate ds L p0 n3 p1 p3); [public_state | gives_tac | exact FP | away_tac | |].
   2: { intros gl vl m x Lm Ax. cbn [update]; rewrite ?Nat.eqb_refl. destruct x; try discriminate Ax; fgo. }
   intros gl m r Lm V. cbn [update]; rewrite ?Nat.eqb_refl. destruct V as [[[w ->] (Q & EQ & VQ)] | (v & -> & (k & text & _ & ->))].
   2: { fgo; try solve [uncaught_storage; leave; reflexivity]. leave. right. eexists. reflexivity. }
@@ -98,4 +108,24 @@ Proof using type_of_ok describe_kind_ok.
   exact (conj Ek (conj VQ (conj Ck Dmax))).
 Qed.
 
+Lemma validation_from_order : forall refuse validator P,
+  validation_order refuse validator -> validation_at_zero validator P.
+Proof using type_of_ok describe_kind_ok.
+  intros refuse validator P Validate ds L a l p d N n Q X S0 G F A KQ KX.
+  apply Validate; [exact (proj1 S0)|].
+  apply (wp_alike _ _ _ _ _ _ _ (validator_depth_literal refuse _ _ _ _)).
+  exact (call_alone refuse (S (native_prop_size P)) (fun U _ => validate_ok refuse U)
+    ds L [] (RLoc a) l (RLoc p) (RLoc d) 0 P N n Q X (Nat.lt_succ_diag_r _) S0 G F A ltac:(cbn; lia) KQ KX).
+Qed.
+
+Lemma combined_entry_replayable : forall validator call_guard refuse a b c d ds revision P e L M n,
+  validation_order refuse validator -> at_zero call_guard e ->
+  below n M -> context_fits ds -> fits_prop P -> fits_evid e -> limits_fit L ->
+  argument_is (State M n) (enc_context ds revision) a -> argument_is (State M n) (enc_prop P) b ->
+  argument_is (State M n) (enc_evid e) c -> argument_is (State M n) (enc_limits L) d ->
+  pure (kernel_body refuse (both_guards refuse validator call_guard) entry_point [a; b; c; d]) M n (replayable ds revision L P e) only_allocation.
+Proof using type_of_ok describe_kind_ok.
+  intros validator call_guard refuse a b c d ds revision P e L M n Validate.
+  apply checked_entry. exact (validation_from_order refuse validator P Validate).
+Qed.
 End Public.
