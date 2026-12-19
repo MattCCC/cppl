@@ -693,7 +693,7 @@ vir-wire-semantics	tools/cppl-vir/module.cpp	field(document, "semantics").dump()
 vir-wire-requires-capability	tools/cppl-vir/module.cpp	if (!capabilities.contains(feature))	if (feature.empty())	^e2e_vir_interchange$
 vir-wire-capability-set	tools/cppl-vir/module.cpp	capabilities.insert(feature).second	capabilities.insert(feature).first != capabilities.end()	^e2e_vir_interchange$
 vir-wire-excluded-feature	tools/cppl-vir/module.cpp	!capabilities.contains(feature) && unsupported.size() < 64	unsupported.size() < 64	^e2e_vir_interchange$
-vir-wire-namespace	tools/cppl-vir/module.cpp	imports.size() == result.dependencies.size() && !imports.contains(space)	imports.size() == result.dependencies.size()	^e2e_vir_interchange$
+vir-wire-namespace	tools/cppl-vir/wire.cpp	!packages_by_name.contains(detail::field(decoder.result.document, "module").as_string())	true	^e2e_vir_interchange$
 vir-wire-import-pin	tools/cppl-vir/module.cpp	dependency->second.digest == digest.as_string()	digest.is_string()	^e2e_vir_interchange$
 vir-wire-parameter-name	tools/cppl-vir/module.cpp	used.insert(name).second	used.insert(name).first != used.end()	^e2e_vir_interchange$
 vir-wire-unique-name	tools/cppl-vir/module.cpp	names.insert(name).second	names.insert(name).first != names.end()	^e2e_vir_interchange$
