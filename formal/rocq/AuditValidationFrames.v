@@ -1,0 +1,8 @@
+From CppL Require NativeKernelValidationFrames.
+
+Print Assumptions NativeKernelValidationFrames.original_validation.
+Print Assumptions NativeKernelValidationFrames.invoke_validation.
+Print Assumptions NativeKernelValidationFrames.validation_step.
+Print Assumptions NativeKernelValidationFrames.validate_with_queries.
+Print Assumptions NativeKernelValidationFrames.validation_height.
+Print Assumptions NativeKernelValidationFrames.empty_validation_frames.
