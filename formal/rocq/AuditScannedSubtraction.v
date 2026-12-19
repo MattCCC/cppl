@@ -1,0 +1,9 @@
+From CppL Require NativeKernelExpressionExit.
+Print Assumptions NativeKernelExpressionExit.live_subtraction.
+
+From CppL Require NativeKernelScannedSubtraction.
+Print Assumptions NativeKernelScannedSubtraction.exit_storage.
+Print Assumptions NativeKernelScannedSubtraction.scanned_subtraction.
+Print Assumptions NativeKernelScannedSubtraction.retries_exist.
+Print Assumptions NativeKernelScannedSubtraction.retries_safe.
+Print Assumptions NativeKernelScannedSubtraction.repeated_payload.
