@@ -356,7 +356,7 @@ suite nor adding an entry to `Audit.v` is a completion certificate.
 
 ### Native kernel verification results
 
-The native audit covers 7,525 theorems, 24 of 24 registered obligations and 771 specification definitions.
+The native audit covers 7,686 theorems, 24 of 24 registered obligations and 771 specification definitions.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 
 The [measured revisions and test conditions](evidence/1.2.0.md#native-kernel-checks)
