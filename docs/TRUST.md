@@ -528,14 +528,18 @@ including the proofs of linear facts. All nine evidence branches that
 invoke validation can select the order of its type queries independently
 of public validation. `validate_among_premises` preserves the premise
 stack and its generation even on allocation failure. These guarantees
-apply at completion of the selected execution. The separate proofs
-`queried_system` and `selected_conversion_query` permit order choices
-at the three direct type queries in the linear system. The public
-checker still uses interpreter order there. The two normalizers have
-separate results for integer comparisons and floating addition and
-multiplication. Other helper
-bodies and parameter initialization outside the public guards remain
-open.
+apply at completion of the selected execution.
+
+`system_publication` extends this result to linear proofs at the root
+and in recursive evidence. It permits choices at both admission queries
+and at the conversion query reached through direct value translation
+in `fact` and `refuted`. Recursive Builder calls use the fuel in the
+represented receiver. `system_observation` requires caller history and
+observed inputs. Successful publications agree even when the schedules
+differ. The proof allows one schedule to fail to allocate while another
+succeeds. Calls through `truth`, other helper paths, the two normalizers
+and parameter initialization outside the public guards still need
+composition.
 
 `image_execution` uses observations of integer fields, live blocks and
 argument paths together with a history of caller operations. It derives
@@ -809,10 +813,16 @@ replays the text request without changing the earlier row decisions.
 reserved blocks. Subsequent requests search the gaps between live
 blocks. The search is complete for the modeled node layout. A successful
 abstract copy with no room for its nodes has no corresponding placement
-under those reservations. Whether the host allocator can produce each
-success or failure still needs proof. The projection of terms and
-constants, reservations for other objects including the original left
-operand, and execution through enclosing callers remain open.
+under those reservations.
+
+`subtract_image` derives the scalar ranges, donor block assignment
+and remaining reservations from a supplied image containing both
+expressions. It checks the capacity and alignment of donor nodes
+separately from the requirements for a map row. The theorem needs
+the two represented trees and the corresponding checker map. It
+does not establish that the image records every live allocation,
+that the host allocator makes the modeled decisions or that the
+enclosing callers always supply these representations.
 
 For the three typed maps in a Builder, `builder_lookups_at` relates the
 checker member lookup and tree search by row number. `compared_builder`
