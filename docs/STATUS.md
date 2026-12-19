@@ -5930,8 +5930,9 @@ is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal ima
 The source check, including the native kernel regressions under ASan and
 UBSan, passed on `b22d9f25`. The semantics checks and
 `verify_native_obligations.sh --complete` passed on the native tree of
-`6110ef75` with 6955 audited theorems, 24 of
-24 registered obligations and 771 specification definitions.
+`a3aee7a3` with 7141 audited theorems, 24 of
+24 registered obligations and 771 specification definitions. The
+report lists 13 trusted dependencies outside these statements.
 `Print Assumptions` reported `Closed under the global context` for
 refinement, termination, soundness and consistency of the captured checker
 in the interpreter. The [M7 record](#native-kernel-refinement-m7) lists
