@@ -87,9 +87,13 @@ Proof.
   all: try (leave; cbv beta; left; split; [reflexivity | exact Hw]).
 Qed.
 
+Theorem selected_admission : forall order,
+  admission_contract (fun E => admission_call E order).
+Proof. intros order E. exact (ordered_admission E order). Qed.
+
 Theorem queried_system : forall order,
   system_with (fun E => admission_call E order).
 Proof.
   intros order. apply (arithmetic_system_dispatch normalizer values_at_all_levels truth_holds).
-  intros E. exact (ordered_admission E order).
+  exact (selected_admission order).
 Qed.
