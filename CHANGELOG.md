@@ -1039,8 +1039,9 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   status and counterexample, does not let a refusal be lowered or suppressed,
   and suppresses other findings only with a reason (`e2e_dev_lint`).
 - `cppl-mcp`, installed with it: a Model Context Protocol server that lets a coding
-  agent check, prove and explain the sources of one workspace
-  (`tools/cppl-mcp/README.md`).
+  agent check, prove, explain and lint the sources of one workspace
+  (`tools/cppl-mcp/README.md`). `cppl_lint` answers with `cppl-dev lint`'s JSON for
+  one source, under the workspace's `cppl-lint.json` (`e2e_mcp`).
 - `cppl-bench`, built and not installed: a comparison of coding agents with and without
   the skills (`ai/benchmark/README.md`).
 - A showcase of four defects ordinary C++ compiles and C++L refuses (`ai/showcase/`),

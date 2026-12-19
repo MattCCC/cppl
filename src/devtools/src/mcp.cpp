@@ -2,12 +2,14 @@
 
 #include "cppl/devtools/compiler.hpp"
 #include "cppl/devtools/files.hpp"
+#include "cppl/devtools/lint.hpp"
 #include "cppl/devtools/process.hpp"
 #include "cppl/devtools/report.hpp"
 #include "cppl/json/json.hpp"
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <exception>
@@ -41,6 +43,9 @@ constexpr std::size_t kMaxSourceBytes = std::size_t{1} << 20U;
 constexpr std::size_t kMaxReplyText = 60'000;
 constexpr std::size_t kMaxMatches = 30;
 constexpr std::size_t kMaxMatchLine = 1000;
+// The most of a report or a lint document a reply carries whole.
+constexpr std::size_t kMaxDocument = 4 * kMaxReplyText;
+constexpr std::chrono::milliseconds kCompileTimeout = std::chrono::minutes(1);
 
 Value object(json::Object members) {
     return {std::move(members)};
@@ -162,6 +167,34 @@ bool is_id(const Value& id) {
                               std::abs(id.as_number()) <= kLargestExact);
 }
 
+// A `cppl-lint` document with as many of its findings, in their order, as a
+// reply carries whole; `left_out` counts the rest. Its summary still counts them.
+Value within_reply(const Value& document, std::size_t& left_out) {
+    left_out = 0;
+    const std::size_t size = document.dump().size();
+    if (size <= kMaxDocument) {
+        return document;
+    }
+    const Value& findings = *document.find("findings");
+    const std::size_t rest = size - findings.dump().size();
+    std::size_t room = rest < kMaxDocument ? kMaxDocument - rest : 0;
+    Value kept = Value::array();
+    for (const Value& finding : findings.as_array()) {
+        const std::size_t needed = finding.dump().size() + 1;
+        if (left_out > 0 || needed > room) {
+            ++left_out;
+            continue;
+        }
+        room -= needed;
+        kept.push_back(finding);
+    }
+    Value out = Value::object();
+    for (const auto& [name, value] : document.as_object()) {
+        out.set(name, name == "findings" ? kept : value);
+    }
+    return out;
+}
+
 } // namespace
 
 McpServer::McpServer(Compiler compiler, const fs::path& workspace, const fs::path& documents, std::string version)
@@ -205,6 +238,12 @@ Value McpServer::tools() const {
                        "Compile one C++L source into a temporary directory and return the compiler's report of what "
                        "it proved and what that rests on. Links and runs nothing.",
                        unit, {"path"}));
+    out.push_back(tool("cppl_lint",
+                       "Lint one C++L source of the workspace, as cppl-dev lint does: what the compiler records of it, "
+                       "as findings with stable codes, levels and remediations, in a cppl-lint document. The "
+                       "workspace's cppl-lint.json, if any, sets levels, budget and suppressions. A finding restates "
+                       "the compiler; the linter decides nothing. Writes nothing.",
+                       unit, {"path"}));
     out.push_back(
         tool("cppl_format", "The canonical formatting of one file. Does not change the file.", path, {"path"}));
     if (!documents_.empty()) {
@@ -219,13 +258,18 @@ Value McpServer::tools() const {
     return out;
 }
 
+// Whether `path`, with every link resolved, names something below `workspace`.
+bool McpServer::in_workspace(const fs::path& path) const {
+    const fs::path inside = path.lexically_relative(workspace_);
+    return !inside.empty() && *inside.begin() != "..";
+}
+
 fs::path McpServer::source(const Value& arguments, bool header) const {
     const std::string given = arguments.find_string("path").value_or("");
     const fs::path relative = given;
     std::error_code problem;
     const fs::path path = fs::canonical(workspace_ / relative, problem);
-    const fs::path inside = path.lexically_relative(workspace_);
-    if (relative.is_absolute() || problem || inside.empty() || *inside.begin() == "..") {
+    if (relative.is_absolute() || problem || !in_workspace(path)) {
         throw Failure("'" + given + "' is not a file of the workspace, named relative to it");
     }
     const std::string extension = path.extension().string();
@@ -251,10 +295,67 @@ Value McpServer::trust_report(const Value& arguments) const {
         return text_result("the source holds nothing of C++L, so the compiler wrote no report", false);
     }
     const Value document = load_report(report);
-    Value out = document.dump().size() <= 4 * kMaxReplyText ? object({{"report", document}})
-                                                            : object({{"summary", summarize(document)}});
+    Value out = document.dump().size() <= kMaxDocument ? object({{"report", document}})
+                                                       : object({{"summary", summarize(document)}});
     out.set("scope", "this source alone; nothing was linked or run");
     return result(out);
+}
+
+lint::Config McpServer::lint_config() const {
+    const fs::path given = workspace_ / "cppl-lint.json";
+    std::error_code problem;
+    const fs::file_status status = fs::symlink_status(given, problem);
+    // Only a configuration that is not there is none. One that cannot be
+    // looked at is an error, not a reason to lint with the defaults.
+    if (status.type() == fs::file_type::not_found) {
+        return {};
+    }
+    if (problem) {
+        throw Failure("the workspace's cppl-lint.json cannot be read: " + problem.message());
+    }
+    // It may be a link to a file elsewhere in the workspace, never outside it.
+    const fs::path path = fs::canonical(given, problem);
+    if (problem || !in_workspace(path) || !fs::is_regular_file(path, problem)) {
+        throw Failure("the workspace's cppl-lint.json is not a file of the workspace");
+    }
+    try {
+        return lint::load_config(path);
+    } catch (const std::exception& wrong) {
+        throw Failure("the workspace's cppl-lint.json: " + std::string(wrong.what()));
+    }
+}
+
+Value McpServer::lint_source(const Value& arguments) const {
+    const fs::path path = source(arguments, false);
+    const lint::Config config = lint_config();
+    const lint::CheckRequest request{.standard = standard(arguments), .options = {}, .timeout = kCompileTimeout};
+    const std::array units{lint::check_unit(compiler_, request, path)};
+    // One source is linted, not the project: what only the whole project can
+    // show, a Law nothing uses or a suppression that matches nothing, is not
+    // judged here, and the reply names those rules.
+    const lint::Outcome outcome = lint::lint(units, config, workspace_, lint::read_source, lint::Scope::Sources);
+    std::size_t left_out = 0;
+    Value document = within_reply(lint::render_json(outcome, workspace_), left_out);
+    // What is left without findings is the summary, whose claim statuses are
+    // the compiler's own words: a compiler that writes too many is refused
+    // rather than answered past the limit.
+    if (document.dump().size() > kMaxDocument) {
+        throw Failure("the lint document is longer than a reply carries, even without its findings");
+    }
+    Value out = object({{"lint", std::move(document)}});
+    if (left_out > 0) {
+        out.set("findings_left_out", static_cast<double>(left_out));
+    }
+    Value not_checked = Value::array();
+    for (const lint::Rule& rule : lint::rules()) {
+        if (rule.project) {
+            not_checked.push_back(std::string(rule.id));
+        }
+    }
+    out.set("not_checked", std::move(not_checked));
+    out.set("scope", "this source alone, compiled with no option; the rules in not_checked are judged only over "
+                     "the whole project, by cppl-dev lint");
+    return result(out, outcome.exit_status() != 0);
 }
 
 Value McpServer::capabilities() const {
@@ -298,6 +399,9 @@ Value McpServer::run_tool(const std::string& name, const Value& arguments) const
     }
     if (name == "cppl_trust_report") {
         return trust_report(arguments);
+    }
+    if (name == "cppl_lint") {
+        return lint_source(arguments);
     }
     if (name == "cppl_format") {
         return process_result(run_process(compiler_.beside("cppl-format"), {source(arguments, true).string()}));

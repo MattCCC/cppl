@@ -130,6 +130,9 @@ decides nothing about a proof: each finding restates a record of the compiler's,
 under a code that keeps its meaning. What follows `--` is given to every
 compile, as a build would give it.
 
+`cppl-mcp` offers the same to a coding agent as `cppl_lint`, one source at a time
+([README](../cppl-mcp/README.md)).
+
 It exits 0 when no finding is an error and the warnings are within the budget,
 1 otherwise, and 2 when the command line, the configuration or a source is
 wrong. Findings come in one order however the sources are named, and the same
@@ -147,6 +150,7 @@ inputs give the same output byte for byte.
 | `cppl.claim.runtime-checked` | note | A claim established by a check at run time, not by a proof. |
 | `cppl.claim.rests-on-trusted` | note | A claim PROVEN relative to trusted Laws, named as related locations. |
 | `cppl.claim.rests-on-unsafe` | note | A PROVEN claim that depends on unsafe blocks. |
+| `cppl.claim.unknown-status` | error | A claim whose status this release does not know: it is never read as established. |
 | `cppl.contract.vacuous` | warning | A contract that holds vacuously: no path of the body returns normally. |
 | `cppl.trust.unused` | warning | A trusted proposition that no proven claim of its unit rests on. A trusted memory proposition is a capability nothing rests on, and is not reported. |
 | `cppl.law.unused` | note | A proven Law that no proof dependency of the linted units names. Units not linted may use it. |
@@ -162,7 +166,7 @@ falsify the goal were found and `inconclusive` when none were: finding none
 proves nothing.
 
 A refusal stays an error. A compiler diagnostic that is an error,
-`cppl.obligation.unresolved`, `cppl.results.missing` and
+`cppl.obligation.unresolved`, `cppl.claim.unknown-status`, `cppl.results.missing` and
 `cppl.lint.suppression-invalid` cannot be lowered, turned off or suppressed, and a
 configuration that tries is refused.
 

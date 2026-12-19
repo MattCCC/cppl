@@ -81,6 +81,9 @@ constexpr std::array kRules = {
     Rule{"cppl.claim.rests-on-unsafe", Level::Note, Origin::Record, false,
          "A PROVEN claim depends on an unsafe block.",
          "Review the unsafe blocks it names."},
+    Rule{"cppl.claim.unknown-status", Level::Error, Origin::Record, true,
+         "A claim has a status this linter does not know, so whether it is established cannot be read.",
+         "Update cppl-dev to the compiler's release. A refusal: it cannot be lowered or suppressed."},
     Rule{"cppl.contract.vacuous", Level::Warning, Origin::Record, false,
          "A contract holds vacuously: no path of the function's body returns normally, so its "
          "postcondition constrains nothing.",
@@ -91,11 +94,11 @@ constexpr std::array kRules = {
     Rule{"cppl.law.unused", Level::Note, Origin::Record, false,
          "A proven Law that no claim of the linted units uses.",
          "Nothing, if it is a specification in its own right; otherwise use it or remove it. Units not "
-         "linted may still use it."},
+         "linted may still use it.", true},
     Rule{"cppl.proof.unused", Level::Note, Origin::Record, false,
          "A proven standalone proof whose result no claim of the linted units uses.",
          "Nothing, if it states a fact worth keeping; otherwise use it or remove it. Units not linted may "
-         "still use it."},
+         "still use it.", true},
     Rule{"cppl.results.incomplete", Level::Warning, Origin::Record, false,
          "The compiler reported an error that is not about an obligation, so claims may be missing.",
          "Fix the compiler errors first; until then the findings do not cover the whole unit."},
@@ -106,7 +109,7 @@ constexpr std::array kRules = {
     // About the linter's own input.
     Rule{"cppl.lint.suppression-unused", Level::Warning, Origin::Linter, false,
          "A suppression matched no finding.",
-         "Remove it: a stale suppression would hide a future finding."},
+         "Remove it: a stale suppression would hide a future finding.", true},
     Rule{"cppl.lint.suppression-invalid", Level::Error, Origin::Linter, true,
          "A suppression comment is malformed, names no rule, has no reason, or names a refusal.",
          "Write it as '// cppl-lint: allow <rule> -- <reason>'. A refusal cannot be suppressed."},
