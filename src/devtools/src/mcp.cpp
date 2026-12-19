@@ -299,8 +299,14 @@ Value McpServer::trust_report(const Value& arguments) const {
 lint::Config McpServer::lint_config() const {
     const fs::path given = workspace_ / "cppl-lint.json";
     std::error_code problem;
-    if (!fs::exists(fs::symlink_status(given, problem))) {
+    const fs::file_status status = fs::symlink_status(given, problem);
+    // Only a configuration that is not there is none. One that cannot be
+    // looked at is an error, not a reason to lint with the defaults.
+    if (status.type() == fs::file_type::not_found) {
         return {};
+    }
+    if (problem) {
+        throw Failure("the workspace's cppl-lint.json cannot be read: " + problem.message());
     }
     const fs::path path = fs::canonical(given, problem);
     if (problem || path.parent_path() != workspace_ || !fs::is_regular_file(path, problem)) {
