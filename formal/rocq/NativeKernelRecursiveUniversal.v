@@ -8,7 +8,7 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes Derived FloatFacts IntFacts NativeKernelUnder
   NativeCxxPlatform NativeCxxOperands NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeKernelGuardSelection NativeKernelGuardProducts NativeKernelRecursiveFrame NativeKernelChildCases
-  NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelChildDrive NativeKernelBranchOrder.
+  NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelChildDrive NativeKernelBranchOrder NativeKernelEvidenceQueries NativeKernelQueryFrame.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -16,11 +16,13 @@ Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
 #[local] Opaque walk_target type_target.
-#[local] Ltac enter_seven ::= enter_branch.
+#[local] Opaque validation_target.
+#[local] Ltac enter_seven ::= enter_query_frame.
+#[local] Ltac validate_ih IH ds L H pl pa ::= query_ih IH ds L H pl pa.
 #[local] Ltac fgo ::= branch_go.
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
 #[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
-  advance_frame IH VIH ds L H pl pa next_case.
+  advance_queries IH VIH ds L H pl pa next_case.
 #[local] Ltac lia ::=
   first [frame_order |
   lazymatch goal with
@@ -44,15 +46,22 @@ Let validate_ok := validate_spec type_of_ok describe_kind_ok.
 #[local] Hint Extern 1 (context_at _ _ _) => split; [eassumption | eexists; gives_tac] : kernel_specs.
 #[local] Hint Extern 1 (limits_at _ _ _) => split; [eassumption | gives_tac] : kernel_specs.
 
-Lemma branch_case_all_elim : forall pick refuse child float_target int_target traversal orders j, child_cases child j ->
-  forall A e1 t, native_evid_size (NEAllE A e1 t) <= j -> frame_case (branch_frame refuse pick child float_target int_target traversal orders) (NEAllE A e1 t).
+Lemma query_case_all_elim : forall pick refuse child float_target int_target traversal orders queries j, child_cases child j ->
+  forall A e1 t, native_evid_size (NEAllE A e1 t) <= j -> frame_case (query_frame refuse pick child float_target int_target traversal orders queries) (NEAllE A e1 t).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok.
-  intros pick refuse child float_target int_target traversal orders j IH A e1 t Z. under_prefix. Optimize Proof.
+  intros pick refuse child float_target int_target traversal orders queries j IH A e1 t Z. under_prefix. Optimize Proof.
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
   Optimize Heap.
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
   all: udrive IH validate_ok ds L H pl pa.
+Qed.
+
+Lemma branch_case_all_elim : forall pick refuse child float_target int_target traversal orders j, child_cases child j ->
+  forall A e1 t, native_evid_size (NEAllE A e1 t) <= j -> frame_case (branch_frame refuse pick child float_target int_target traversal orders) (NEAllE A e1 t).
+Proof using type_of_ok describe_kind_ok describe_in_context_ok.
+  intros pick refuse child float_target int_target traversal orders.
+  rewrite <- original_query_frame. apply query_case_all_elim.
 Qed.
 
 Lemma routed_frame_all_elim : forall pick refuse child float_target int_target traversal j, child_cases child j ->
