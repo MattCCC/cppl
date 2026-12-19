@@ -297,6 +297,32 @@ verified int remainder(int x)
 }
 CPP
 
+# SPEC: CXXTYPE-005, CXXTYPE-006, CXXTYPE-012, ARITH-008. The signs
+# inside explicit conversions are C++ operations. A mathematical literal
+# operand or key instead receives the sign at the domain's exact width.
+refuse machine_unsigned_negation "law 'not_negative' is not proven" <<'CPP'
+law not_negative() proves (@Z(-1u) < 0);
+CPP
+refuse machine_unsigned_equivalence "law 'same_value' is not proven" <<'CPP'
+law same_value() proves (@Z(-1u) != @Z(0u - 1u));
+CPP
+refuse machine_unsigned_contract "does not satisfy its contract" <<'CPP'
+verified int false_postcondition()
+    ensures (@Z(result) == @Z(-1u))
+{
+    return -1;
+}
+CPP
+refuse mathematical_negation "law 'negative_is_positive' is not proven" <<'CPP'
+law negative_is_positive() proves (@Z(1) == -18446744073709551615ull);
+CPP
+refuse mathematical_key "a negative value is not a valid @N literal" <<'CPP'
+law negative_key(@Set<@N> s) proves (contains(s, -18446744073709551615ull) == contains(s, 1));
+CPP
+refuse unsigned_high_bit "law 'wrapped_at_sign' is not proven" <<'CPP'
+law wrapped_at_sign() proves (@Z(0) > 9223372036854775808ull);
+CPP
+
 # The most negative `long long` has no negation, whatever @Z says of it.
 refuse least_negation \
     "call-site precondition for 'probe -> negate' is not proven" <<'CPP'

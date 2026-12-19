@@ -796,6 +796,11 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
 
 ### Fixes
 
+- Corrected unsigned negation inside `@Z(x)` and `@N(x)`. Affected
+  1.2.0 development builds could accept false Laws and postconditions.
+  Regenerate evidence involving these expressions. Direct mathematical
+  literals and collection keys now preserve the full unsigned 64-bit
+  magnitude (`negative_integer_domains_adversarial`).
 - Fixed a soundness defect in 1.2.0 development builds. A quantified
   collection bound could refer to the wrong parameter after inserting
   a result or copying the entry state. For example, the compiler could

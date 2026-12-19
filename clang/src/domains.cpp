@@ -36,7 +36,6 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -95,43 +94,6 @@ CXCursor unwrapped(CXCursor cursor) {
     return cursor;
 }
 
-// The value of an integer literal, negated as many times as a unary minus is
-// written before it, or nothing when the operand is anything else or its value
-// is outside what the bridge carries.
-std::optional<std::int64_t> literal_value(CXCursor cursor) {
-    cursor = unwrapped(cursor);
-    if (clang_getCursorKind(cursor) == CXCursor_UnaryOperator &&
-        clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_Minus) {
-        const std::vector<CXCursor> inner = children_of(cursor);
-        if (inner.size() != 1) {
-            return std::nullopt;
-        }
-        const std::optional<std::int64_t> value = literal_value(inner[0]);
-        if (!value || *value == std::numeric_limits<std::int64_t>::min()) {
-            return std::nullopt;
-        }
-        return -*value;
-    }
-    if (clang_getCursorKind(cursor) != CXCursor_IntegerLiteral) {
-        return std::nullopt;
-    }
-    CXEvalResult evaluated = clang_Cursor_Evaluate(cursor);
-    if (evaluated == nullptr) {
-        return std::nullopt;
-    }
-    std::optional<std::int64_t> value;
-    if (clang_EvalResult_getKind(evaluated) == CXEval_Int) {
-        if (clang_EvalResult_isUnsignedInt(evaluated) == 0) {
-            value = static_cast<std::int64_t>(clang_EvalResult_getAsLongLong(evaluated));
-        } else if (const unsigned long long magnitude = clang_EvalResult_getAsUnsigned(evaluated);
-                   magnitude <= static_cast<unsigned long long>(std::numeric_limits<std::int64_t>::max())) {
-            value = static_cast<std::int64_t>(magnitude);
-        }
-    }
-    clang_EvalResult_dispose(evaluated);
-    return value;
-}
-
 Type domain_type(bool natural) {
     Type type;
     type.kind = TypeKind::Int;
@@ -141,15 +103,52 @@ Type domain_type(bool natural) {
     return type;
 }
 
-Expr literal_expression(CXCursor at, std::int64_t value, bool natural) {
-    if (natural && value < 0) {
-        return unsupported_expression(at, "a negative value is not a valid @N literal (SPEC.md 19.1)");
+// CXXTYPE-005, CXXTYPE-012. Only a domain operator or a lookup supplies
+// a mathematical literal context. Discard the synthetic long long
+// conversion, keeping every bit of the source literal before applying
+// its mathematical sign. Explicit @Z(x) and @N(x) use C++ evaluation.
+std::optional<Expr> domain_literal(CXCursor at, bool natural) {
+    auto cursor = unwrapped(at);
+    bool negative = false;
+    while (clang_getCursorKind(cursor) == CXCursor_UnaryOperator) {
+        const auto op = clang_getCursorUnaryOperatorKind(cursor);
+        if (op != CXUnaryOperator_Minus && op != CXUnaryOperator_Plus)
+            return std::nullopt;
+        const auto inner = children_of(cursor);
+        if (inner.size() != 1)
+            return std::nullopt;
+        if (op == CXUnaryOperator_Minus)
+            negative = !negative;
+        cursor = unwrapped(inner.front());
     }
-    Expr literal;
-    literal.type = domain_type(natural);
-    literal.location = presumed_location(clang_getCursorLocation(at));
-    literal.node = IntLiteral{value};
-    return literal;
+    if (clang_getCursorKind(cursor) != CXCursor_IntegerLiteral)
+        return std::nullopt;
+    Expr machine = build_integer_literal(cursor);
+    const auto* literal = std::get_if<IntLiteral>(&machine.node);
+    if (!literal || !integral(machine.type) || machine.type.width == 0 || machine.type.width > 64 ||
+        (machine.type.is_signed && literal->value < 0))
+        return unsupported_expression(at, "this integer literal has no exact modeled magnitude (SPEC.md CXXTYPE-014)");
+    if (natural && negative && literal->value != 0)
+        return unsupported_expression(at, "a negative value is not a valid @N literal (SPEC.md 19.1)");
+
+    Expr result;
+    result.type = domain_type(natural);
+    result.location = presumed_location(clang_getCursorLocation(at));
+    if (literal->value >= 0) {
+        result.node = IntLiteral{negative ? -literal->value : literal->value};
+    } else {
+        // The signed carrier holds the bits of a large unsigned literal.
+        // Widen at its original unsigned type, then negate in the domain.
+        result.node = Conversion{{std::move(machine)}, true};
+        if (negative) {
+            Expr negated;
+            negated.type = result.type;
+            negated.location = result.location;
+            negated.node = Minus{{std::move(result)}};
+            return negated;
+        }
+    }
+    return result;
 }
 
 struct DomainOperator {
@@ -208,8 +207,8 @@ std::optional<Expr> operator_call(CXCursor cursor, const Signature& signature, c
         const CXCursor argument = clang_Cursor_getArgument(cursor, static_cast<unsigned>(index));
         if (domain_of_cursor_type(clang_Cursor_getArgument(referenced, static_cast<unsigned>(index)))) {
             operands.push_back(build_expression(argument, signature, locals, depth + 1));
-        } else if (const std::optional<std::int64_t> value = literal_value(argument)) {
-            operands.push_back(literal_expression(argument, *value, *natural));
+        } else if (auto literal = domain_literal(argument, *natural)) {
+            operands.push_back(std::move(*literal));
         } else {
             return unsupported_expression(argument, std::string(kNoImplicitConversion));
         }
@@ -326,8 +325,8 @@ std::optional<Expr> collection_call(CXCursor cursor, const Signature& signature,
     const CXCursor argument = clang_Cursor_getArgument(cursor, 1);
     Expr key;
     if (key_type.width == 0 && key_type.kind == TypeKind::Int && !domain_of_cursor_type(argument)) {
-        if (const auto literal = literal_value(argument))
-            key = literal_expression(argument, *literal, !key_type.is_signed);
+        if (auto literal = domain_literal(argument, !key_type.is_signed))
+            key = std::move(*literal);
         else
             return unsupported_expression(argument, std::string(kNoImplicitConversion));
     } else {
@@ -345,12 +344,10 @@ std::optional<Expr> collection_call(CXCursor cursor, const Signature& signature,
 }
 
 // `@Z(x)` and `@N(x)`: the exact value of a modeled integer, or of the other
-// domain's value, at the domain written. A literal is that value directly.
+// domain's value, at the domain written. A unary minus here belongs
+// to the machine expression and must run before the mathematical lift.
 Expr conversion_into(CXCursor cursor, CXCursor operand, bool natural, const Signature& signature, const Locals& locals,
                      unsigned depth) {
-    if (const std::optional<std::int64_t> value = literal_value(operand)) {
-        return literal_expression(cursor, *value, natural);
-    }
     const Type source = convert_type(clang_getCursorType(operand));
     const std::optional<bool> from = domain_of_cursor_type(operand);
     if (!from.has_value() && !integral(source)) {

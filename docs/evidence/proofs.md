@@ -445,6 +445,12 @@ and embed parameters. `e2e_integer_domains` and `negative_integer_domains`
 check opposite verdicts with a header named `@Z` and a consumed `@Z`
 argument on the same conditional line.
 
+`domain_literal_signs.cpp` checks machine negation before explicit lifts,
+the boundary at 2^63, the largest unsigned 64-bit literal and a natural
+map key in C++17, C++20 and C++23. `negative_integer_domains_adversarial`
+rejects the opposite claims, a false postcondition and a negative natural
+key. The compiler and standalone Clang both run the positive program.
+
 The mathematical collections `@Seq<T>`, `@Set<T>` and `@Map<K, V>` are `IMPLEMENTED`
 for the observations and equality in RFC 0036 and `SPEC.md` CXXTYPE-005, CXXTYPE-006,
 CXXTYPE-015 and CXXTYPE-016. Clang identifies the declarations of `size`, `at` and
