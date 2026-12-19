@@ -2543,6 +2543,15 @@ goal past the bound is left unproven.
 
 # 55. Solver isolation
 
+The in-process SMT strategy (`compiler/automation/src/smt.cpp`) combines
+Boolean decisions on integer guards with the existing arithmetic refuter.
+The prover introduces binders and premises. Each branch extends that
+scope with one hypothesis. The refuter returns the indices of the facts
+used and a certificate. The strategy reconstructs each fact's derivation
+in the branch where it holds, then closes the branch with the ordinary
+core rules. Only a complete proof term reaches `evidence.cpp` for checking
+against the original goal (EQ-010, TCB-SOLVER-001).
+
 The in-process bitvector solver (`compiler/automation/src/bitvectors.cpp`)
 consumes the same typed core terms as arithmetic search. It finds a finite
 set of input words and slices, then uses the interval proof builder in

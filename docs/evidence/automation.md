@@ -126,6 +126,33 @@ implication whose premise is in scope as stated, `m != 0 -> (cases)`, that
 conclusion is supposed and taken apart first (`e2e_trailing_zeros`,
 `negative_trailing_zeros`).
 
+## SMT-assisted integer reasoning
+
+The `smt-integer` fallback decides Boolean combinations of integer
+constraints by bounded DPLL(T) search. It works on the typed core after
+the prover introduces universal binders and premises. A comparison in
+an implication guard can supply a decision even when its operands are
+both unknown. Conjunction and disjunction in a guard retain their
+logical meaning. An asserted disjunction requires a proof from each
+alternative. A proved guard makes the consequent available by implication
+elimination. Every branch must establish the goal or derive falsity.
+
+The theory solver uses [linear certificates](../KERNEL.md#12-linear-arithmetic)
+over the original machine widths and signedness or the mathematical
+integer domain. The compiler still checks definedness separately.
+An inconclusive arithmetic query supplies no fact. The search uses at
+most 1,024 input nodes, 128 visits to a branch, 48 nested levels and
+512 theory queries per goal, with separate evidence and kernel budgets.
+Unsupported or exhausted searches may leave a true claim unresolved.
+This strategy requires no external solver or solver-specific proof format.
+
+`unit_smt_test` tests transitivity across six guarded comparisons,
+wraparound, swapped cases, missing premises, resource limits and a stale
+cached proof. `e2e_smt` checks two Laws and a return at a nested indexed
+refinement in C++17, C++20 and C++23. It compares cold and warm evidence,
+replays it with `cppl-recheck`, runs the erased program and requires
+counterexamples for each invalid variant (EQ-009, EQ-010, REFINEOBL-004).
+
 ## Products and quotients
 
 Bounded products of unknowns are `IMPLEMENTED` (ARITH-003, ARITH-006). The linear

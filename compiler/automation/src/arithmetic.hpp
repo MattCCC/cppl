@@ -28,4 +28,8 @@ namespace cppl::automation {
 // specialization and the result at every leaf are part of the proof.
 [[nodiscard]] std::optional<kernel::ProofTerm> bitvector_evidence(Refuter& refuter, const kernel::Proposition& goal);
 
+// Bounded Boolean search over guarded integer constraints. Every decision
+// and theory propagation is reconstructed as ordinary core evidence.
+[[nodiscard]] std::optional<kernel::ProofTerm> smt_evidence(Refuter& refuter, const kernel::Proposition& goal);
+
 } // namespace cppl::automation

@@ -124,7 +124,11 @@ class Prover {
 
     std::optional<k::ProofTerm> solve_bitvectors(const k::Proposition& goal);
 
+    std::optional<k::ProofTerm> solve_smt(const k::Proposition& goal);
+
   private:
+    std::optional<k::ProofTerm> by_smt(const k::Proposition& goal, unsigned depth);
+
     std::optional<k::ProofTerm> search(const k::Proposition& goal);
 
     std::optional<k::ProofTerm> by_derived_structure(const k::Proposition& goal);
@@ -261,6 +265,12 @@ class Prover {
     std::size_t product_open_ = 0;
     std::size_t operand_branches_ = 0;
     bool bitvector_search_ = false;
+    struct SmtBudget {
+        std::size_t branches = 128;
+        std::size_t queries = 512;
+        EvidenceBudget evidence{kMaxStepEvidence};
+    };
+    std::optional<SmtBudget> smt_;
     std::size_t operand_depth_ = 0;
     std::size_t quantified_attempts_ = 0;
     std::size_t quantified_open_ = 0;

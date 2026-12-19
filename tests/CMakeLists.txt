@@ -449,6 +449,11 @@ target_link_libraries(unit_arithmetic_test PRIVATE cppl_automation)
 target_include_directories(unit_arithmetic_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
 
+cppl_add_unit_test(unit_smt_test unit/smt_test.cpp)
+target_link_libraries(unit_smt_test PRIVATE cppl_automation)
+target_include_directories(unit_smt_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
+
 # The nonlinear automation's lemmas and their uses, each put to the kernel. The
 # test builds lemmas directly, so it reads the automation's own header.
 cppl_add_unit_test(unit_refutation_test unit/refutation_test.cpp)
@@ -861,6 +866,7 @@ cppl_add_script_test(e2e_class_laws e2e/class_laws.sh)
 cppl_add_script_test(e2e_disjunction e2e/disjunction.sh)
 cppl_add_script_test(e2e_decided_selections e2e/decided_selections.sh)
 cppl_add_script_test(e2e_settled_refutation e2e/settled_refutation.sh)
+cppl_add_tool_test(e2e_smt e2e/smt.sh cppl-recheck)
 cppl_add_script_test(e2e_called_implications e2e/called_implications.sh)
 cppl_add_script_test(negative_called_implications negative/called_implications.sh)
 cppl_add_script_test(negative_quantified_propositions negative/quantified_propositions.sh)

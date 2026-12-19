@@ -82,6 +82,7 @@ implementation:
     - compiler/automation/src/arithmetic.cpp
     - compiler/automation/src/evidence.cpp
     - compiler/automation/src/selections.cpp
+    - compiler/automation/src/smt.cpp
   erasure:
     - compiler/erasure/src/erase.cpp
   diagnostics:
@@ -115,6 +116,7 @@ tests:
     - tests/kernel/definitions_test.cpp
     - tests/unit/evidence_test.cpp
   e2e:
+    - tests/e2e/smt.sh
     - tests/e2e/refinement_types.sh
     - tests/e2e/refinement_flow.sh
     - tests/e2e/dependent_signatures.sh
@@ -139,6 +141,8 @@ tests:
     - tests/negative/sequenced_calls.sh
     - tests/negative/out_parameters.sh
   fixtures:
+    - tests/fixtures/guarded_refinements.cpp
+    - tests/fixtures/negative/guarded_refinements.cpp
     - tests/fixtures/refinement_types.cpp
     - tests/fixtures/conditional_indices.cpp
     - tests/fixtures/refined_objects.cpp

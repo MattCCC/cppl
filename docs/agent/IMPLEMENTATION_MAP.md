@@ -1134,6 +1134,10 @@ and unsigned slices. `operand_cases.cpp` constructs the proof shared by
 interval and bitvector search. `evidence.cpp` checks every candidate
 against the original goal, including cache hits (EQ-009, EQ-010).
 
+`compiler/automation/src/smt.cpp` splits guarded integer constraints,
+propagates consequences with evidence and reconstructs arithmetic
+conflicts using `Refuter::step` (EQ-009, EQ-010, EQ-011).
+
 `stdlib/include/cppl/saturating.hpp` selects the lower or upper limit
 using the sign of the exact result on an overflow path (ARITH-015).
 
