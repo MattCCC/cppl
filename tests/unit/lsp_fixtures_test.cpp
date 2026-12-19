@@ -514,6 +514,21 @@ CPPL_TEST(a_document_its_options_select_objective_cpp_for_is_verified_as_objecti
     }
 }
 
+// SPEC: FFI-004, FFI-012. The native extension is overridden by the
+// build's language option even when the file exists only in the editor.
+CPPL_TEST(objective_cpp_switch_overrides_a_native_document_suffix) {
+    const std::string text = read_fixture("objective_cpp/verified.mm");
+    for (const char* name : {"unit.c", "unit.m", "unit.h"}) {
+        diagnostics::Engine engine;
+        const auto path = std::string(CPPL_TEST_FIXTURES_DIR) + "/objective_cpp/" + name;
+        const auto outcome = compile_as(path, text, engine, {"-std=c++20", "-ObjC++"});
+        CPPL_CHECK(outcome.ok);
+        CPPL_CHECK(outcome.has_cppl);
+        CPPL_CHECK(all_proven(outcome));
+        CPPL_CHECK_EQ(only_message(engine), std::string("0 diagnostics:"));
+    }
+}
+
 CPPL_TEST(cppl_in_a_document_compiled_as_c_or_objective_c_is_refused_and_not_verified) {
     // `cppl` refuses such a unit for its C++L, by the same words. No C++
     // standard applies to C or Objective-C, so none is given.

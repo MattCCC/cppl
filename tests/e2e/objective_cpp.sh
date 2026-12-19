@@ -138,6 +138,19 @@ for standard in c++17 c++20 c++23; do
     fi
     twin selected "$standard" unit.source "$FIXTURES/verified.mm" "$FIXTURES/verified.reference.mm" -x objective-c++
 
+    # SPEC: FFI-004, FFI-005, FFI-006, FFI-010. Clang treats even a
+    # header as a source input under -ObjC++. Check the native code and
+    # the scope of the judgments, including ordinary Objective-C messages.
+    for suffix in c m h; do
+        cp "$FIXTURES/verified.mm" "$out/unit.$suffix"
+        "$CPPL" "-std=$standard" -I "$FIXTURES" -c "$out/unit.$suffix" -ObjC++ \
+            -o "$out/override-$suffix.o" --cppl-trust-report > "$out/override-$suffix.report"
+        proven "$out/override-$suffix.report" "Function contracts" 1
+        grep -q '^Objective-C++ unit: ' "$out/override-$suffix.report"
+        test "$(grep -c 'UNVERIFIED objective_c_message ' "$out/override-$suffix.report")" = 5
+    done
+    twin override "$standard" native.m "$FIXTURES/verified.mm" "$FIXTURES/verified.reference.mm" -ObjC++
+
     # RFC 0032: CLI-006, CLI-007
     # `@Z` is the mathematical integers in both kinds of unit, beside
     # Objective-C's own `@` words in one, and is erased from both.

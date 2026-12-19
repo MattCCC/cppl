@@ -257,6 +257,19 @@ std::optional<Command> command_named(std::string_view word) {
     return std::nullopt;
 }
 
+// FFI-004, FFI-012. -ObjC and -ObjC++ override the driver's inferred
+// input type even for native C, preprocessed text and assembler. They
+// leave linker inputs and unrecognized suffixes alone. These spellings
+// supplement the C++ and Objective-C++ names already recognized below.
+bool overridable_input(std::string_view path) {
+    constexpr auto kExtensions = std::to_array<std::string_view>(
+        {".c",   ".m",   ".i",   ".ii",   ".mi",  ".mii",   ".cppm", ".cxxm", ".ccm", ".c++m",
+         ".cu",  ".cui", ".hip", ".hipi", ".cl",  ".clcpp", ".hlsl", ".s",    ".S",   ".asm",
+         ".ll",  ".bc",  ".ast", ".pcm",  ".pch", ".gch",   ".f",    ".F",    ".for", ".FOR",
+         ".fpp", ".FPP", ".f90", ".F90",  ".f95", ".F95",   ".f03",  ".F03",  ".f08", ".F08"});
+    return std::ranges::any_of(kExtensions, [path](std::string_view ext) { return has_extension(path, ext); });
+}
+
 // What Clang's driver compiles an input of this name in, as C++L sees it,
 // given the `-x` value in effect where it stands (empty when none is) and
 // whether `-ObjC` or `-ObjC++` was given anywhere, which select a language
@@ -293,10 +306,13 @@ std::optional<Input> classify(std::string_view path, std::size_t index, const st
         }
         return std::nullopt;
     }
-    if (!named_source && !named_header) {
+    const bool forced_source = (objective_c || objective_cpp) && overridable_input(path);
+    if (!named_source && !named_header && !forced_source) {
         return std::nullopt;
     }
-    input.is_header = named_header;
+    // Both switches select source mode even for a header suffix. Only
+    // an explicit -x ...-header (above) can retain header mode with one.
+    input.is_header = named_header && !objective_c && !objective_cpp;
     if (objective_c) {
         input.language = Language::Unsupported;
         input.type = "objective-c";
@@ -305,7 +321,7 @@ std::optional<Input> classify(std::string_view path, std::size_t index, const st
     }
     if (objective_cpp) {
         input.language = Language::ObjectiveCpp;
-        input.type = named_header ? "objective-c++-header" : "objective-c++";
+        input.type = "objective-c++";
         input.selected_by = "-ObjC++";
         return input;
     }

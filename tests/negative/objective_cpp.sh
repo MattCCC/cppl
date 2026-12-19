@@ -78,6 +78,15 @@ for standard in c++17 c++20 c++23; do
             "$run/false_postcondition.mm-$standard.diagnostics" >&2 || true
         exit 1
     fi
+    # SPEC: FFI-004, FFI-013. A native suffix under -ObjC++ must
+    # reach the same proof obligation, even when the flag follows -c.
+    for suffix in c m h; do
+        cp "$FIXTURES/objective_cpp_false_postcondition.cpp" "$run/refused.$suffix"
+        refuse "override-$suffix-$standard" "$run/refused.$suffix" \
+            "refused.$suffix:8:5: error [proof-failure]: verified function 'clamp' does not satisfy its contract" \
+            "refused.$suffix:8:5: note: counterexample: the goal is false when value = 0, maximum = 0" \
+            -- "-std=$standard" -ObjC++
+    done
     # Among Objective-C declarations, too.
     refuse "among-objective-c-$standard" "$FIXTURES/objective_cpp_false_postcondition.mm" \
         "objective_cpp_false_postcondition.mm:16:5: error [proof-failure]: verified function 'clamp' does not satisfy its contract" \

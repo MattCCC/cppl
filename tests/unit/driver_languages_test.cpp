@@ -142,6 +142,27 @@ CPPL_TEST(objc_options_select_for_every_input_no_x_selects_for) {
     CPPL_CHECK(only(value).language == Language::Cpp);
 }
 
+// SPEC: FFI-004, FFI-012. Position-independent driver options override
+// the inferred source language, preserving -x and linker inputs.
+CPPL_TEST(objective_cpp_selects_native_suffixes_and_compiles_headers_as_source) {
+    for (const std::string name :
+         {"translation.m", "translation.c", "translation.h", "translation.ii", "translation.s", "translation.cppm"}) {
+        const auto selected = read({name, "-ObjC++"});
+        CPPL_CHECK(only(selected).language == Language::ObjectiveCpp);
+        CPPL_CHECK(!only(selected).is_header);
+        CPPL_CHECK_EQ(only(selected).type, std::string("objective-c++"));
+        const auto buffer = cppl::driver::buffer_language(name, {"-ObjC++"});
+        CPPL_CHECK(buffer.language == only(selected).language);
+        CPPL_CHECK_EQ(buffer.type, only(selected).type);
+    }
+    const auto sources = read({"-ObjC++", "-x", "c++", "a.c", "-x", "none", "a.m", "lib.a", "file.o", "file.txt"});
+    CPPL_CHECK_EQ(sources.inputs.size(), std::size_t{2});
+    CPPL_CHECK(sources.inputs.front().language == Language::Cpp);
+    CPPL_CHECK(sources.inputs.back().language == Language::ObjectiveCpp);
+    CPPL_CHECK(only(read({"-ObjC", "-ObjC++", "a.c"})).language == Language::Unsupported);
+    CPPL_CHECK(only(read({"-ObjC++", "-x", "objective-c++-header", "a.h"})).is_header);
+}
+
 // RFC 0032: CLI-008
 CPPL_TEST(each_language_names_its_preprocessed_text) {
     CPPL_CHECK_EQ(std::string_view(cppl::driver::preprocessed_type(Language::Cpp)), std::string_view("c++-cpp-output"));
