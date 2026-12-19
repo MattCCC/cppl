@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSystemPublication.
+Print Assumptions NativeKernelSystemPublication.malformed_refused.
+Print Assumptions NativeKernelSystemPublication.countermodel_refused.
+Print Assumptions NativeKernelSystemPublication.trace_refuses_false.
