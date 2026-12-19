@@ -1,5 +1,5 @@
 # Input is llvm-objdump -dr --line-numbers restricted to Builder::subtract.
-# Emit only literal bytes. The Rocq decoder supplies instruction semantics.
+# Emit literal bytes and their offsets in the symbol. The Rocq decoder supplies instruction semantics.
 function refuse(reason) {
     print "native wide: " reason > "/dev/stderr"
     error = 1
@@ -19,20 +19,26 @@ function address(s,    i, n, h) {
 }
 
 BEGIN {
+    # Offsets from the beginning of Builder::subtract in the text section.
     name[1] = "coefficient_code"
+    start[1] = 117
+    size[1] = 30
+    expected[1] = 7
+    branch[1] = 847
     name[2] = "constant_code"
-    # After the table copy, up to and including the root test and JE.
+    start[2] = 212
+    size[2] = 34
+    expected[2] = 7
+    branch[2] = 854
     name[3] = "copy_code"
     start[3] = 44
     size[3] = 45
-    expected[1] = expected[2] = 7
     expected[3] = 8
-    start[1] = 117
-    start[2] = 212
-    size[1] = 30
-    size[2] = 34
-    branch[1] = 847
-    branch[2] = 854
+    name[4] = "result_code"
+    start[4] = 388
+    size[4] = 19
+    expected[4] = 5
+    sites = 4
 }
 /file format elf64-x86-64$/ { elf++ }
 $2 == "<" symbol ">:" {
@@ -49,9 +55,10 @@ $2 == "<" symbol ">:" {
 /^;/ { line = 0; next }
 $1 ~ /^[0-9a-f]+:$/ && found {
     off = address($1) - base
-    for (site = 1; site <= 3; ++site) {
+    for (site = 1; site <= sites; ++site) {
         if (off < start[site] || off >= start[site] + size[site]) continue
         if (off != start[site] + count[site]) refuse("gap, duplicate or relocation")
+        if (!rows[site]) entry[site] = off
         ++rows[site]
         if (site <= 2 && (copies != site || line != (rows[site] == 7 ? branch[site] : 49)))
             refuse("unexpected inline location")
@@ -71,9 +78,12 @@ END {
     print "From Stdlib Require Import List ZArith."
     print "Import ListNotations."
     print "Local Open Scope Z_scope."
-    for (site = 1; site <= 3; ++site) {
+    for (site = 1; site <= sites; ++site) {
         if (count[site] != size[site] || rows[site] != expected[site]) refuse("incomplete block")
         print "\nDefinition " name[site] " : list Z :="
         print "  [ " data[site] " ]."
     }
+    print "\nDefinition code_ranges : list (Z * list Z) :="
+    for (site = 1; site <= sites; ++site)
+        print (site == 1 ? "  [ " : "    ") "(" entry[site] ", " name[site] ")" (site == sites ? " ]." : ";")
 }
