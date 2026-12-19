@@ -32,7 +32,7 @@ A C++L program can say not only **what to execute**, but also **what must be tru
 C++L brings machine-checked mathematical reasoning to the world's established systems programming ecosystem.
 
 <!-- After make ci-native-kernel, run bash scripts/m7-readme-stats.sh --update. -->
-- _7,475 formally audited theorems_ in Rocq.
+- _7,525 formally audited theorems_ in Rocq.
 - _19 fundamental proof rules_, with mechanized mathematical soundness and no kernel-added axioms.
 - _771 formal specification definitions._
 - _2,157,408 native execution comparison states._
