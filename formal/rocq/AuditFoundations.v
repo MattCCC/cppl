@@ -6,6 +6,7 @@ Print Assumptions ProofJudgments.check_evidence_exact.
 Print Assumptions ProofJudgments.recheck.
 Print Assumptions ProofJudgments.proof_meaning.
 Print Assumptions ProofJudgments.false_empty.
+Print Assumptions ProofJudgments.restate.
 Print Assumptions ProofJudgments.hypothesis.
 Print Assumptions ProofJudgments.abstract_premise.
 Print Assumptions ProofJudgments.apply_premise.
@@ -27,3 +28,23 @@ Print Assumptions ProofJudgments.transitivity.
 Print Assumptions ProofJudgments.unsigned_induction.
 Print Assumptions ProofJudgments.natural_induction.
 Print Assumptions ProofJudgments.pack_member.
+
+From CppL Require Hoare FoundationExamples.
+Print Assumptions Hoare.requires_sound.
+Print Assumptions Hoare.verified_triple.
+Print Assumptions Hoare.frame.
+Print Assumptions Hoare.assignment.
+Print Assumptions Hoare.return_rule.
+Print Assumptions Hoare.call_rule.
+Print Assumptions Hoare.checked_return.
+Print Assumptions FoundationExamples.dependent_witness.
+Print Assumptions FoundationExamples.wrong_witness.
+Print Assumptions FoundationExamples.local_fact_cannot_escape.
+Print Assumptions FoundationExamples.signed_induction_rejected.
+Print Assumptions FoundationExamples.missing_natural_guard.
+Print Assumptions FoundationExamples.countdown_contract.
+Print Assumptions FoundationExamples.broken_invariant_on_continue.
+Print Assumptions FoundationExamples.break_keeps_post_write_state.
+Print Assumptions FoundationExamples.exception_bypasses_normal_return.
+Print Assumptions FoundationExamples.cannot_call_outside_precondition.
+Print Assumptions FoundationExamples.undefined_test_is_not_divergence.
