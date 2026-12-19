@@ -29,6 +29,26 @@ assert.equal(archive.format, "cppl-vir-bundle-2", JSON.stringify(archive));
 const [replay] = batch(tool, [{ method: "replay", params: { bundle: archive, digest: archive.digest } }]) as [{success: boolean}];
 assert.equal(replay.success, true);
 
+// The provider requires x = y. Applying it at (x, x) leaves x = x.
+// Both local witnesses are true. Only the first has the requested type.
+const conditional = addition("Z", ["conditional.src", "1", "1"]);
+conditional.requires = ["eq", "x", "y"];
+const [lemma] = batch(tool, [{ method: "pack", params: {
+  document: model("conditional", "typescript", [conditional]), imports: [],
+} }]) as [Provider];
+assert.equal(lemma.format, "cppl-vir-package-1");
+for (const variable of ["x", "y"]) {
+  const witness = addition("Z", ["caller.src", "1", "1"]);
+  witness.name = "witness";
+  witness.claim = ["eq", variable, variable];
+  const target = addition("Z", ["caller.src", "2", "1"]);
+  target.by = { law: "conditional/commute_Z", arguments: ["x", "x"], premise: witness.name };
+  target.claim = ["eq", ["add", "x", "x"], ["add", "x", "x"]];
+  const document = model("caller", "rust", [witness, target], { conditional: lemma.digest });
+  const [answer] = batch(tool, [{ method: "verify", params: { document, imports: [lemma] } }]) as [{ success: boolean }];
+  assert.equal(answer.success, variable === "x", JSON.stringify(answer));
+}
+
 for (const language of ["c", "cpp", "rust", "typescript"] as const) {
   const document = model("consumer", language, [
     { ...addition("Z", ["example.src", "1", "1"]), kind: "obligation", by: "billing_v1/invoice_order" },
