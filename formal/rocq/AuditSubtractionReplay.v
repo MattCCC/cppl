@@ -1,0 +1,4 @@
+From CppL Require NativeKernelSubtractionReplay.
+Print Assumptions NativeKernelSubtractionReplay.inputs_preserved.
+Print Assumptions NativeKernelSubtractionReplay.checked_execution.
+Print Assumptions NativeKernelSubtractionReplay.checked_replay.
