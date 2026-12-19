@@ -1,0 +1,4 @@
+From CppL Require NativeKernelPlacedSubtract.
+Print Assumptions NativeKernelPlacedSubtract.copied_count.
+Print Assumptions NativeKernelPlacedSubtract.place_before_copy.
+Print Assumptions NativeKernelPlacedSubtract.placed_subtraction.
