@@ -5,6 +5,7 @@
 #include "domains.hpp"
 #include "places.hpp"
 #include "refinements.hpp"
+#include "statements.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -15,6 +16,7 @@
 #include <cstddef>
 #include <limits>
 #include <optional>
+#include <set>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -499,6 +501,127 @@ std::optional<RefinedTemplateArgument> refined_template_argument(CXCursor cursor
         }
     }
     return std::nullopt;
+}
+
+namespace {
+
+// RUNTIMECHECK-019. Check the actual operand of each admitted construct.
+// Merely being nested inside a return, call or condition does not suffice.
+// Match the projected callee's physical offset so ordinary C++ calls named
+// validate, repeated #line coordinates and parentheses cause no ambiguity.
+struct ValidationPositions {
+    std::set<std::size_t> pending;
+
+    void operand(CXCursor expression) {
+        const auto call = bridge::strip_parens(expression);
+        if (clang_getCursorKind(call) == CXCursor_CallExpr)
+            pending.erase(physical_offset(call));
+    }
+
+    void inspect(CXCursor cursor) {
+        switch (clang_getCursorKind(cursor)) {
+            case CXCursor_ReturnStmt:
+            case CXCursor_ConditionalOperator:
+            case CXCursor_WhileStmt:
+            case CXCursor_DoStmt: {
+                const auto parts = children_of(cursor);
+                if (!parts.empty())
+                    operand(clang_getCursorKind(cursor) == CXCursor_DoStmt ? parts.back() : parts.front());
+                break;
+            }
+            case CXCursor_IfStmt: {
+                const auto head = selection_head(cursor);
+                if (!head || head->immediate)
+                    break;
+                for (const auto part : children_of(cursor)) {
+                    const auto start = start_of(part);
+                    if (before(start, head->file, head->close) && (!head->separator || start.offset > *head->separator))
+                        operand(part);
+                }
+                break;
+            }
+            case CXCursor_ForStmt:
+                if (const auto parts = for_parts(cursor); parts && parts->condition)
+                    operand(*parts->condition);
+                break;
+            case CXCursor_BinaryOperator: {
+                const auto op = clang_getCursorBinaryOperatorKind(cursor);
+                if (op == CXBinaryOperator_LAnd || op == CXBinaryOperator_LOr)
+                    for (const auto part : children_of(cursor))
+                        operand(part);
+                break;
+            }
+            case CXCursor_UnaryOperator:
+                if (clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_LNot)
+                    for (const auto part : children_of(cursor))
+                        operand(part);
+                break;
+            case CXCursor_VarDecl: {
+                if (clang_getCanonicalType(clang_getCursorType(cursor)).kind != CXType_Bool)
+                    break;
+                const auto value = bridge::strip_parens(clang_Cursor_getVarDeclInitializer(cursor));
+                if (clang_getCursorKind(value) == CXCursor_InitListExpr) {
+                    const auto list = children_of(value);
+                    if (list.size() == 1)
+                        operand(list.front());
+                } else {
+                    operand(value);
+                }
+                break;
+            }
+            case CXCursor_CallExpr:
+                for (int i = 0; i < clang_Cursor_getNumArguments(cursor); ++i)
+                    operand(clang_Cursor_getArgument(cursor, static_cast<unsigned>(i)));
+                break;
+            default:
+                break;
+        }
+    }
+};
+
+CXChildVisitResult validation_position(CXCursor cursor, CXCursor, CXClientData data) {
+    auto& positions = *static_cast<ValidationPositions*>(data);
+    if (positions.pending.empty())
+        return CXChildVisit_Break;
+    // The full preprocessed translation unit includes all headers. Visit
+    // only subtrees whose physical extent still contains a written site.
+    const auto range = clang_getCursorExtent(cursor);
+    unsigned begin = 0;
+    unsigned end = 0;
+    clang_getFileLocation(clang_getRangeStart(range), nullptr, nullptr, nullptr, &begin);
+    clang_getFileLocation(clang_getRangeEnd(range), nullptr, nullptr, nullptr, &end);
+    const auto next = positions.pending.lower_bound(begin);
+    if (next == positions.pending.end() || *next >= end)
+        return CXChildVisit_Continue;
+    const auto kind = clang_getCursorKind(cursor);
+    if (kind == CXCursor_UnaryExpr || kind == CXCursor_CXXTypeidExpr || kind == CXCursor_TypeAliasDecl ||
+        kind == CXCursor_TypedefDecl || kind == CXCursor_StaticAssert)
+        return CXChildVisit_Continue;
+    positions.inspect(cursor);
+    return CXChildVisit_Recurse;
+}
+
+} // namespace
+
+void check_validation_positions(CXTranslationUnit unit, const ParseRequest& request, TranslationUnit& result) {
+    ValidationPositions positions;
+    for (const auto& refinement : request.selection.refinements)
+        positions.pending.insert(refinement.validation_calls.begin(), refinement.validation_calls.end());
+    if (positions.pending.empty())
+        return;
+    clang_visitChildren(clang_getTranslationUnitCursor(unit), validation_position, &positions);
+    const auto file = clang_getFile(unit, request.path.c_str());
+    for (const auto offset : positions.pending) {
+        const auto location = file && std::in_range<unsigned>(offset)
+                                  ? clang_getLocationForOffset(unit, file, static_cast<unsigned>(offset))
+                                  : clang_getNullLocation();
+        result.has_errors = true;
+        result.diagnostics.push_back(
+            {Severity::Error, Category::UnsupportedSemantics,
+             "a validation expression must be an if, loop or conditional test, an operand of &&, || or !, "
+             "a bool local initializer, a return value or an argument (SPEC.md RUNTIMECHECK-019)",
+             bridge::presumed_location(location)});
+    }
 }
 
 // RUNTIMECHECK-018, RUNTIMECHECK-021. The alias and its runtime

@@ -2313,7 +2313,9 @@ unqualified validator call in the scope of the expression. Their physical
 declaration locations must match the alias and validator of the same
 refinement. The lookup pass supplies no proof facts. In the analysis AST the
 bridge checks the probe declaration, the call site and the operand's type
-before implicit conversion. The erasure checker independently matches the
+before implicit conversion. It matches each written validation against
+Clang's operands for RUNTIMECHECK-019, including the distinction between
+a loop condition and its increment. The erasure checker independently matches the
 callee tokens and the complete parenthesized argument list. A displayed
 source coordinate alone cannot identify a dependency across contracts.
 

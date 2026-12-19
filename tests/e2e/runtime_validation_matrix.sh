@@ -204,6 +204,40 @@ verified int pos_loop_condition_and(int raw)
 }
 
 CPP
+accepted pos_for_condition "4=1" "0=1" "-2=1" <<'CPP'
+verified int pos_for_condition(int raw)
+    ensures (result > 0)
+{
+    int last = 1;
+    for (int v = raw; (validate<Positive>(v)); v = v - 1)
+        invariant (last > 0)
+        decreases (static_cast<unsigned>(v))
+    {
+        Positive p = v;
+        last = p;
+    }
+    return last;
+}
+
+CPP
+accepted pos_init_statement "5=5" "0=1" <<'CPP'
+verified int pos_init_statement(int raw)
+    ensures (result > 0)
+{
+    if (int v = raw; (validate<Positive>(v))) { return v; }
+    return 1;
+}
+
+CPP
+accepted pos_nested_argument "5=1" "0=0" <<'CPP'
+verified bool pos_nested_argument(int raw)
+    ensures (true)
+{
+    const bool answer = truth((validate<Positive>(raw)));
+    return answer;
+}
+
+CPP
 accepted pos_returned "5=1" "0=0" <<'CPP'
 verified bool pos_returned(int raw)
     ensures (true)

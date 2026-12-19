@@ -21,6 +21,11 @@ that share a location through `#line` remain distinct in imported contracts.
 result contracts, pure definitions, storage reuse, explicit validation and
 erasure. The revision preserves existing rule identifiers and proof semantics.
 
+The compiler now enforces the operand positions for `validate<R>(value)`
+in RUNTIMECHECK-019. For example, assigning the result to an existing
+variable or discarding it as a statement is refused. Initialize a Boolean
+local or use the validation as a condition.
+
 Verified bodies can throw from a conditional expression, including in
 initializers, assignments, arguments and control conditions. The verifier
 tracks writes made while computing the exception object, recognizes typed

@@ -97,6 +97,7 @@ implementation:
     - clang/src/collect.cpp
     - clang/src/refinements.cpp
     - clang/src/expressions.cpp
+    - compiler/elaboration/src/elaborate_expressions.cpp
     - compiler/elaboration/src/elaborate_statements.cpp
   erasure:
     - compiler/erasure/src/erase.cpp
