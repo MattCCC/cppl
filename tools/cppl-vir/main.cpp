@@ -86,6 +86,9 @@ Output run(std::span<char*> args) {
 #endif
                 "cppl-vir archive < standalone.json\n"
                 "cppl-vir inspect-archive < module.vir\n"
+                "cppl-vir verify-archive [--import FILE]... MODULE < module.vir\n"
+                "cppl-vir bundle [--import FILE]... < module.json\n"
+                "cppl-vir replay|unbundle [--expect DIGEST] < bundle.json\n"
                 "cppl-vir resources --evidence FILE < certificate\n"
                 "cppl-vir resource-exports --evidence FILE < certificate\n"
                 "cppl-vir link-resources --unit CERT EVIDENCE [--unit CERT EVIDENCE]... < pins.json\n"
@@ -99,6 +102,13 @@ Output run(std::span<char*> args) {
         return {true, semantics().dump()};
     if (command == "capabilities" && args.empty())
         return capabilities();
+    if (command == "replay" || command == "unbundle") {
+        detail::require(args.empty() || (args.size() == 2 && std::string_view(args[0]) == "--expect" &&
+                                         std::string_view(args[1]).size() == 64),
+                        "expected --expect DIGEST");
+        return replay_bundle(detail::parse(read(std::cin, bundle_limit), bundle_limit),
+                             args.empty() ? std::string_view{} : args[1], command == "unbundle");
+    }
     if (command == "export-goals" && args.size() == 1)
         return export_goals(detail::identifier(args.front()), read(std::cin, package_limit));
     if (command == "prove-goals") {
@@ -145,7 +155,8 @@ Output run(std::span<char*> args) {
     constexpr bool lower = false;
 #endif
     detail::require(lower || command == "verify" || command == "pack" || command == "canonical" ||
-                        command == "evidence" || command == "archive" || command == "graph",
+                        command == "evidence" || command == "archive" || command == "graph" || command == "bundle" ||
+                        command == "verify-archive",
                     "unknown command");
     std::vector<std::string> imports;
     std::optional<std::string> evidence;
@@ -159,6 +170,13 @@ Output run(std::span<char*> args) {
         args = args.subspan(2);
     }
     std::vector<std::string> selected;
+    if (command == "verify-archive") {
+        detail::require(args.size() == 1, "expected MODULE file");
+        const auto context = decode(file(args.front(), module_limit), imports);
+        if (!context)
+            return refusal(context.error());
+        return verify_archive(*context, read(std::cin, vir::kMaxArchiveBytes), std::nullopt);
+    }
     while (command == "pack" && !evidence && args.size() >= 2 && std::string_view(args.front()) == "--select") {
         detail::require(selected.size() < 64, "excessive export selection");
         selected.push_back(detail::identifier(args[1]));
@@ -207,6 +225,8 @@ Output run(std::span<char*> args) {
         return {true, submission->document.dump()};
     if (command == "graph")
         return dependency_graph(*submission);
+    if (command == "bundle")
+        return bundle(*submission, imports);
     if (!selected.empty())
         return select_exports(*submission, imports, selected);
     if (command == "archive") {

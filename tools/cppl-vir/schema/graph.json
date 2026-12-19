@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VIR module pins, declared references and verified dependency closure",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-vir-graph-1" },
+    "root": { "$ref": "module.json#/$defs/id" },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "properties": {
+          "module": { "type": "string" },
+          "frontend": { "type": "string" },
+          "moduleDigest": { "$ref": "module.json#/$defs/digest" },
+          "packageDigest": {
+            "oneOf": [
+              { "$ref": "module.json#/$defs/digest" },
+              { "type": "null" }
+            ]
+          },
+          "imports": {
+            "type": "object",
+            "additionalProperties": { "$ref": "module.json#/$defs/digest" }
+          },
+          "declarations": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "kind": { "type": "string" },
+                "at": { "$ref": "module.json#/$defs/at" },
+                "references": {
+                  "type": "array",
+                  "minItems": 0,
+                  "items": { "type": "string" }
+                }
+              },
+              "required": ["name", "kind", "at", "references"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["module", "frontend", "moduleDigest", "packageDigest", "imports", "declarations"],
+        "additionalProperties": false
+      }
+    },
+    "verification": { "$ref": "result.json" }
+  },
+  "required": ["format", "root", "modules", "verification"],
+  "additionalProperties": false
+}
