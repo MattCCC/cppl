@@ -1,0 +1,5 @@
+From CppL Require NativeKernelExpressionExit.
+Print Assumptions NativeKernelExpressionExit.keep_arguments.
+Print Assumptions NativeKernelExpressionExit.completed_subtraction.
+Print Assumptions NativeKernelExpressionExit.subtraction_execution.
+Print Assumptions NativeKernelExpressionExit.overflow_forbids_success.
