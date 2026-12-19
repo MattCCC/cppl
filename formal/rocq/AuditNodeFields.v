@@ -1,0 +1,8 @@
+From CppL Require NativeKernelNodeFields.
+Print Assumptions NativeKernelNodeFields.owner_link_exact.
+Print Assumptions NativeKernelNodeFields.parent_link_exact.
+Print Assumptions NativeKernelNodeFields.root_field_exact.
+Print Assumptions NativeKernelNodeFields.node_fields_exact.
+Print Assumptions NativeKernelNodeFields.read_node.
+Print Assumptions NativeKernelNodeFields.stale_child_link.
+Print Assumptions NativeKernelNodeFields.subobject_parent.
