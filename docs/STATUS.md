@@ -6070,7 +6070,7 @@ is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal ima
 
 ### Native kernel verification results
 
-The native audit covers 7,475 theorems, 24 of 24 registered obligations and 771 specification definitions.
+The native audit covers 7,525 theorems, 24 of 24 registered obligations and 771 specification definitions.
 The source checks, including ASan and UBSan, the semantics comparisons
 and `verify_native_obligations.sh --complete` passed on the native tree
 of `723d23d6`. The report lists 13 trusted dependencies outside these
@@ -6704,7 +6704,7 @@ M6 have separate release checks. See
 | Substitution in recursive evidence | `PROVEN` in `routed_publication` for the three premise constructors and all four traversal overloads with a third selection. `traversal_inventory` covers 43 direct calls, eight from the checker, four from the premise constructors and 31 from the traversals. |
 | Argument evaluation with parameter initialization | `PROVEN` in `published_initializers` on both guard stores and in `combined_publication` with independent orders at the two public guards and all three recursive selections |
 | Conditional elimination and induction | `PROVEN` in `branch_publication` with the selections from `combined_publication` and an additional selection at both rules. It covers both implications, extraction of the motive, recursive guard removal and predicate construction in both induction ranges. |
-| Recursive type queries | `PROVEN` in `query_publication` at the three direct calls in `check_under` and during initial validation of the goal. The five indexed calls in `type_of_impl` use the term in the caller’s store to bound recursion. Nested validation from evidence and the linear system still use the interpreter order. |
+| Recursive type queries | `PROVEN` in `query_publication` at the three direct calls in `check_under` and during initial validation of the goal. The five indexed calls in `type_of_impl` use the term in the caller’s store to bound recursion. `live_publication` allows a separate order for nested validation across all nine evidence branches that invoke it. The three direct type queries in the linear system still use interpreter order. |
 
 | Area | Results and remaining work |
 | --- | --- |
