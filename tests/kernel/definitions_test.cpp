@@ -208,6 +208,27 @@ CPPL_TEST(reduction_and_specialization_preserve_the_type_and_meaning_of_an_open_
     }
 }
 
+CPPL_TEST(families_keep_their_carrier_and_observation_indices_under_shadowing) {
+    const k::Context context;
+    const auto record = k::Type::value("Cell", {z, bit});
+    const auto cells = k::Type::indexed(record, 4);
+    const auto read = [&](T array, T at) {
+        return T::project(record, 0, T::element(cells, std::move(array), std::move(at)));
+    };
+    const auto body = P::exists(z, eq(read(var(2), var(1)), var(0)));
+    const auto applied = k::apply_family(context, std::array{cells}, std::array{cells, z}, body, std::array{var(0)});
+    CPPL_CHECK(applied.has_value());
+    CPPL_CHECK(applied->carrier == z);
+    CPPL_CHECK(k::instantiate(applied->membership, num(3)) == P::exists(z, eq(read(var(1), num(3)), var(0))));
+    // Same projection types do not change the nominal identity of the index.
+    const auto other = k::Type::indexed(k::Type::value("OtherCell", {z, bit}), 4);
+    CPPL_CHECK(!k::apply_family(context, std::array{other}, std::array{cells, z}, body, std::array{var(0)}));
+    const auto no_indices = k::apply_family(context, {}, std::array{z}, eq(var(0), num(7)), {});
+    CPPL_CHECK(no_indices.has_value());
+    CPPL_CHECK(refl(context, k::instantiate(no_indices->membership, num(7))));
+    CPPL_CHECK(!refl(context, k::instantiate(no_indices->membership, num(8))));
+}
+
 CPPL_TEST(recursive_specializations_match_an_independent_iteration_at_every_rank) {
     k::Context context;
     const auto id = k::define_recursive(context, k::DefId{7}, recurrence(), k::kMaxExpandedRank);
@@ -252,6 +273,57 @@ CPPL_TEST(recursion_rejects_bad_ranks_cycles_and_malformed_equations_even_at_zer
     CPPL_CHECK(highest.has_value());
     CPPL_CHECK(highest->value == last);
     CPPL_CHECK(refl(context, eq(T::call(*highest, {num(9), num(2)}), num(9))));
+}
+
+CPPL_TEST(recursive_definitions_use_all_parameter_slots_and_the_last_available_id) {
+    k::Context context;
+    constexpr auto last = std::numeric_limits<std::uint32_t>::max();
+    const k::DefId first{last - k::kMaxExpandedRank - 1};
+    // Base uses the outermost parameter. Step uses the innermost
+    // parameter and the previous result, skipping the rank binder.
+    const k::RecursiveDefinition definition{std::vector<k::Type>(32, z), z, var(31), add(var(0), var(2))};
+    const auto id = k::define_recursive(context, first, definition, k::kMaxExpandedRank);
+    CPPL_CHECK(id.has_value());
+    CPPL_CHECK(id->value == last);
+    std::vector<T> args(32, num(99));
+    args.front() = num(-7);
+    args.back() = num(3);
+    const auto result = T::call(*id, args);
+    CPPL_CHECK(refl(context, eq(result, num(-7 + 3 * static_cast<k::Wide>(k::kMaxExpandedRank)))));
+    args.pop_back();
+    CPPL_CHECK(!k::type_of(context, {}, T::call(*id, args)));
+    k::CoreLimits tiny;
+    tiny.max_normalization_steps = 1;
+    CPPL_CHECK(!k::normalize(context, result, tiny));
+}
+
+CPPL_TEST(recursive_machine_results_wrap_and_collisions_roll_back_at_every_row) {
+    const k::IntType byte{8, k::Signedness::Signed};
+    const auto literal = [&](int n) {
+        return T::literal(byte, n);
+    };
+    const k::RecursiveDefinition definition{
+        {}, k::Type{byte}, literal(127), T::primitive(k::PrimOp::AddWrap, byte, {var(0), literal(1)})};
+    k::Context context;
+    const auto id = k::define_recursive(context, k::DefId{0}, definition, 2);
+    CPPL_CHECK(id.has_value());
+    CPPL_CHECK(k::normalize(context, T::call(k::DefId{2}, {})) == literal(-128));
+    CPPL_CHECK(k::normalize(context, T::call(*id, {})) == literal(-127));
+    CPPL_CHECK(!refl(context, P::equality(k::Type{byte}, T::call(*id, {}), literal(127))));
+    for (std::uint32_t collision = 0; collision < 4; ++collision) {
+        k::Context occupied;
+        const k::DefId reserved{collision};
+        CPPL_CHECK(occupied.define({reserved, "prior", {}, z, num(17)}).has_value());
+        const auto call = T::call(reserved, {});
+        const auto before = k::check(occupied, eq(call, num(17)), k::ProofTerm::reflexivity(), {});
+        CPPL_CHECK(before.has_value());
+        const auto failed = k::define_recursive(occupied, k::DefId{0}, definition, 2);
+        CPPL_CHECK(!failed.has_value());
+        CPPL_CHECK(failed.error().kind == k::CoreErrorKind::DuplicateDefinition);
+        CPPL_CHECK(occupied.definition_count() == 1);
+        CPPL_CHECK(before->matches_context(occupied));
+        CPPL_CHECK(k::normalize(occupied, call) == num(17));
+    }
 }
 
 CPPL_TEST(recursive_admission_is_atomic_and_invalidates_old_acceptances_only_on_commit) {
