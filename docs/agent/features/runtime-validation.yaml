@@ -87,10 +87,15 @@ implementation:
   frontend:
     - compiler/frontend/include/cppl/frontend/syntax.hpp
     - compiler/frontend/src/recognizer_settle.cpp
+    - compiler/frontend/src/namespaces.cpp
+    - compiler/frontend/src/projection.cpp
     - compiler/frontend/include/cppl/frontend/projection.hpp
     - compiler/frontend/src/projection_refinements.cpp
   bridge:
+    - compiler/analysis/src/analyze.cpp
     - clang/src/bridge.cpp
+    - clang/src/collect.cpp
+    - clang/src/refinements.cpp
     - clang/src/expressions.cpp
     - compiler/elaboration/src/elaborate_statements.cpp
   erasure:
@@ -169,6 +174,8 @@ tests:
     - tests/fixtures/negative/validation_word_in_use.cpp
   unit:
     - tests/unit/trust_closure_test.cpp
+    - tests/unit/projection_test_erasure.cpp
+    - tests/unit/abi_snapshot_test.cpp
     - tests/unit/interface_test.cpp
   end_to_end:
     - tests/e2e/runtime_validation.sh
@@ -181,6 +188,8 @@ required_test_categories:
   - short-circuit routes and loop exits
   - a checked helper returning bool establishes a path fact
   - every validation position a verified body allows, and every one it refuses
+  - alias and validator lookup under shadowing, and operand type before implicit conversion
+  - site identity across repeated source coordinates, verified calls and recursive cycles
   - sites listed whole; claims resting on them, directly and through calls
   - a site is never shown PROVEN and never counted as an assumption
   - erasure keeps every check and lowers every validation to its validator; identical code against the hand erasure

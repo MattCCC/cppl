@@ -25,6 +25,7 @@
 #include "places.hpp"
 #include "product_comparison.hpp"
 #include "product_types.hpp"
+#include "refinements.hpp"
 #include "refused_constructs.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -827,6 +828,8 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         // name (SPEC.md RUNTIMECHECK-018, WORD-013).
         if (const std::string spelled = take(clang_getCursorSpelling(referenced));
             !member && spelled.starts_with("__cppl_refinement_")) {
+            if (auto refusal = validation_refusal(cursor, referenced, signature.refinements))
+                return unsupported_expression(cursor, std::move(*refusal));
             call.validation = spelled;
             call.callee_name = "validate";
         }

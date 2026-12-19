@@ -191,7 +191,8 @@ struct RefinementProbe {
     std::size_t index_count = 0; // parameters standing before `self`
     source::SourceLocation location;
     source::ProjectionShape shape;
-    std::size_t alias_offset = 0; // generated alias name in the analysis buffer
+    std::size_t alias_offset = 0;     // generated alias name in the analysis buffer
+    std::size_t predicate_offset = 0; // function name in the same buffer
 };
 
 // A runtime-bearing C++L declaration and the canonical C++ it lowers to
@@ -240,6 +241,12 @@ struct Projection {
     std::vector<UnsafeBlockMarker> unsafe_blocks;
     std::vector<PropositionProbe> proposition_probes;
     std::vector<RefinementProbe> refinement_probes;
+    struct ValidationLookup {
+        std::size_t validation;
+        std::size_t type_use;
+        std::size_t function_use;
+    };
+    std::vector<ValidationLookup> validation_lookups;
     std::vector<RuntimeLowering> runtime_lowerings;
     std::vector<BindingProbe> binding_probes;
     std::vector<diagnostics::Diagnostic> diagnostics;
@@ -299,6 +306,8 @@ struct ProjectionOptions {
     // The memory safety profile the unit is compiled under (RFC 0031); under
     // `Ordinary` the projection is what it has always been (MSP-004).
     source::MemoryProfile profile = source::MemoryProfile::Ordinary;
+    // Lookup only. The compiler never lowers the resulting AST into obligations.
+    bool validation_lookup = false;
 };
 
 [[nodiscard]] Projection project(const TokenStream& stream, const Syntax& syntax, const ProjectionOptions& options);

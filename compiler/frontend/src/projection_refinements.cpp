@@ -109,8 +109,16 @@ void Projector::project_refinements() {
         // a proposition probe, as a law's is (GRAMMAR.md 14, 28; SPEC.md
         // REFINE-001), so it is declared `auto` like one.
         const bool formal = formula.shape.kind != source::ProjectionKind::Expression;
-        replacement +=
-            "[[maybe_unused]] static " + std::string(formal ? "auto " : "bool ") + probe.probe + "(" + parameters + ")";
+        replacement += formal ? "[[maybe_unused]] static auto " : "[[maybe_unused]] static bool ";
+        probe.predicate_offset = replacement.size();
+        // Keep the emitted validator's unqualified name and signature for
+        // ordinary overload resolution, including argument-dependent lookup.
+        const auto& callable =
+            options.validation_lookup && !refinement.validator.empty() ? refinement.validator : probe.probe;
+        replacement += callable;
+        replacement += "(";
+        replacement += parameters;
+        replacement += ")";
         if (formula.failure) {
             diagnostics::Diagnostic diagnostic;
             diagnostic.severity = diagnostics::Severity::Error;
@@ -172,11 +180,28 @@ void Projector::project_validations() {
     const auto within = [](const source::ByteSpan& inner, const source::ByteSpan& outer) {
         return inner.offset >= outer.offset && inner.end() <= outer.end();
     };
-    for (const ValidationExpression& validation : syntax.validations) {
+    for (std::size_t index = 0; index < syntax.validations.size(); ++index) {
+        const ValidationExpression& validation = syntax.validations[index];
         const std::string suffix =
             std::to_string(validation.refinement_index) + (options.unit_key.empty() ? "" : "_" + options.unit_key);
         const std::string probe = options.generated_prefix + "refinement_" + suffix;
-        edits.push_back(Edit{validation.callee, probe + resume_at(stream, validation.callee.end())});
+        if (options.validation_lookup) {
+            // Preserve the original argument list and lexical environment.
+            // sizeof forces type lookup without evaluating anything. The
+            // built-in comma leaves the validator's bool value and category.
+            const auto& refinement = syntax.refinement_types[validation.refinement_index];
+            Edit use{validation.callee, "((void)sizeof("};
+            const auto type_use = use.replacement.size();
+            use.replacement += refinement.name + "*), ";
+            use.validation_lookup = Projection::ValidationLookup{index, type_use, use.replacement.size()};
+            use.replacement += refinement.validator + resume_at(stream, validation.callee.end());
+            edits.push_back(std::move(use));
+            edits.push_back(Edit{{validation.call_end, 0}, ")"});
+        } else {
+            Edit use{validation.callee, probe + resume_at(stream, validation.callee.end())};
+            use.validation_lookup = Projection::ValidationLookup{index, 0, 0};
+            edits.push_back(std::move(use));
+        }
         const bool in_ghost = std::ranges::any_of(syntax.ghost_declarations, [&](const GhostDeclaration& ghost) {
             return within(validation.callee, ghost.erased);
         });

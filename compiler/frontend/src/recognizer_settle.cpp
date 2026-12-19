@@ -5,6 +5,7 @@
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
 #include "cppl/source/location.hpp"
+#include "namespaces.hpp"
 #include "recognizer_state.hpp"
 
 #include <algorithm>
@@ -407,25 +408,20 @@ void Recognizer::read_validations() {
                 continue;
             }
             const std::string name{tokens[written.keyword + 2].text};
-            std::vector<std::size_t> named;
-            for (std::size_t refinement = 0; refinement < syntax.refinement_types.size(); ++refinement) {
-                if (syntax.refinement_types[refinement].name == name) {
-                    named.push_back(refinement);
-                }
-            }
-            if (named.empty()) {
+            const auto named = detail::validation_candidate(syntax, name, keyword.span.offset);
+            if (!named) {
                 report(engine, stream, keyword, diagnostics::Category::UnsupportedSemantics,
                        "'" + name + "' does not name a refinement type this translation unit declares",
                        "a validation tests a value against a refinement's predicate (SPEC.md RUNTIMECHECK-018)");
                 continue;
             }
-            if (named.size() > 1) {
+            const auto close = detail::recognizer::matching_parenthesis(tokens, written.terminator + 1);
+            if (close >= tokens.size() || !tokens[close].is_punctuator(")")) {
                 report(engine, stream, keyword, diagnostics::Category::UnsupportedSemantics,
-                       "this translation unit declares more than one refinement type named '" + name + "'",
-                       "a validation must name exactly one refinement type");
+                       "unterminated validation expression (SPEC.md RUNTIMECHECK-018)", "write validate<R>(value)");
                 continue;
             }
-            RefinementType& refinement = syntax.refinement_types[named.front()];
+            RefinementType& refinement = syntax.refinement_types[*named];
             if (refinement.indexed) {
                 report(engine, stream, keyword, diagnostics::Category::UnsupportedSemantics,
                        "validating a value against the indexed refinement type '" + name + "' is not supported",
@@ -435,7 +431,8 @@ void Recognizer::read_validations() {
             refinement.validator = "__cppl_v_" + name;
             ValidationExpression validation;
             validation.function_index = body->function;
-            validation.refinement_index = named.front();
+            validation.refinement_index = *named;
+            validation.call_end = tokens[close].span.end();
             validation.callee =
                 source::ByteSpan{keyword.span.offset, tokens[written.terminator].span.end() - keyword.span.offset};
             validation.location = stream.location_of(keyword);

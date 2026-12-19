@@ -6,6 +6,7 @@
 #include "cppl/testing/test.hpp"
 
 #include <array>
+#include <cstddef>
 #include <string>
 #include <string_view>
 
@@ -140,4 +141,40 @@ void inspect(std::vector<int>& v) { v.storage.data = 1; }
     CPPL_CHECK(declaration == observe("sizeof(T) > 1", "int", "std::vector<int> v;"));
     CPPL_CHECK(declaration != observe("sizeof(T) == 1", "int", ""));
     CPPL_CHECK(declaration != observe("sizeof(T) > 1", "unsigned", ""));
+}
+
+// SPEC: RUNTIMECHECK-018, RUNTIMECHECK-021. Test the projected C++ buffer
+// directly. The second callee has the same spelling, signature, presumed
+// location and linkage as the first, but belongs to a different namespace.
+CPPL_TEST(validator_lookup_requires_the_same_physical_definition) {
+    cppl::clangbridge::ParseRequest request;
+    request.path = "lookup.cpp";
+    request.arguments = {"-x", "c++", "-std=c++20", "-nostdinc++"};
+    request.content = R"cpp(using Positive = int;
+#line 11 "source.cpp"
+static inline bool __cppl_v_Positive(int self) { return self > 0; }
+namespace nested {
+#line 11 "source.cpp"
+static inline bool __cppl_v_Positive(int self) { return self < 0; }
+bool check(int x) { return ((void)sizeof(Positive*), __cppl_v_Positive(x)); }
+}
+)cpp";
+    const auto& text = *request.content;
+    const auto outer = text.find("__cppl_v_Positive(");
+    const auto inner = text.find("__cppl_v_Positive(", outer + 1);
+    request.validation_lookups.push_back({text.find("Positive*"),
+                                          text.find("Positive ="),
+                                          text.find("__cppl_v_Positive(x)"),
+                                          inner,
+                                          "Positive",
+                                          {"source.cpp", 12, 28}});
+    const auto correct = cppl::clangbridge::parse(request);
+    CPPL_CHECK(correct.has_value());
+    CPPL_CHECK(!correct->has_errors);
+    request.validation_lookups.front().function_declaration = outer;
+    const auto changed = cppl::clangbridge::parse(request);
+    CPPL_CHECK(changed.has_value());
+    CPPL_CHECK(changed->has_errors);
+    CPPL_CHECK_EQ(changed->diagnostics.size(), std::size_t{1});
+    CPPL_CHECK(changed->diagnostics.front().message.contains("RUNTIMECHECK-021"));
 }

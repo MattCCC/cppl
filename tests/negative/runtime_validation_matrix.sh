@@ -414,11 +414,27 @@ verified int neg_side_effect_argument(int raw)
 }
 
 CPP
-refused neg_base_mismatch "an operation in verified function 'neg_base_mismatch' is not shown to have defined behavior: unrepresentable conversion: 'x' of type 'long' is not shown to be a value of 'int', to which it is implicitly converted" <<'CPP'
+# SPEC: RUNTIMECHECK-018. Validation requires the base type itself,
+# even before checking whether an implicit conversion would be defined.
+refused neg_base_mismatch "validate<Positive> requires an expression of the refinement's base type (SPEC.md RUNTIMECHECK-018)" <<'CPP'
 verified int neg_base_mismatch(long x)
     ensures (result > 0)
 {
     if (validate<Positive>(x)) {
+        return 1;
+    }
+    return 1;
+}
+
+CPP
+# SPEC: ARITH-009. When the program does the conversion first, it
+# still has to establish representability before testing the result.
+refused neg_narrow_before_validation "an operation in verified function 'neg_narrow_before_validation' is not shown to have defined behavior: unrepresentable conversion: 'x' of type 'long' is not shown to be a value of 'int', to which it is implicitly converted" <<'CPP'
+verified int neg_narrow_before_validation(long x)
+    ensures (result > 0)
+{
+    int value = x;
+    if (validate<Positive>(value)) {
         return 1;
     }
     return 1;

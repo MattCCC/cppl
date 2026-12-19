@@ -6,6 +6,7 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <expected>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -36,5 +37,8 @@ std::expected<Type, std::string> sequence_element(CXCursor declared, CXType writ
                                                   const std::vector<Selection::Refinement>* known);
 
 std::size_t physical_offset(CXCursor cursor);
+
+std::optional<std::string> validation_refusal(CXCursor call, CXCursor predicate,
+                                              const std::vector<Selection::Refinement>& known);
 
 } // namespace cppl::clangbridge::detail

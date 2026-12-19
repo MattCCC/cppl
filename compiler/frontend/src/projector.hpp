@@ -94,6 +94,7 @@ struct Edit {
     // The constraint of an abbreviated parameter is present in ordinary
     // C++ as well, even when analysis moves it to the template header.
     bool runtime_constraint = false;
+    std::optional<Projection::ValidationLookup> validation_lookup = std::nullopt;
 };
 
 inline Edit generated_edit(const source::ByteSpan& span, Generated replacement,

@@ -591,6 +591,7 @@ struct ValidationExpression {
     std::size_t refinement_index = 0; // into Syntax::refinement_types
     source::ByteSpan callee;          // `validate<R>`, which the lowering replaces
     source::SourceLocation location;
+    std::size_t call_end = 0; // after the matching ')', for Clang's name lookup
 };
 
 // The `pure` declaration specifier and the function it applies to (SPEC.md 13).

@@ -172,6 +172,63 @@ REPORT
     done
 }
 
+# SPEC: RUNTIMECHECK-011, RUNTIMECHECK-014, RUNTIMECHECK-018, RUNTIMECHECK-021.
+# The two validators have the same unqualified name, base type and
+# displayed source coordinate. The caller must retain both dependencies.
+scoped_checks() {
+    local standard="$1" dir="$run/scoped-$1"
+    mkdir "$dir"
+    cd "$dir"
+    cat > scoped.cpp <<'CPP'
+namespace lower {
+type Range = int where (self < 0);
+}
+namespace upper {
+inline namespace current {
+type Range = int where (self > 0);
+}
+}
+namespace lower {
+verified int below(int raw)
+    ensures (result < 0)
+{
+#line 71 "bounds.cpp"
+    if (validate<Range>(raw)) { return raw; }
+    return -1;
+}
+}
+namespace upper {
+verified int above(int raw)
+    ensures (result > 0)
+{
+#line 71 "bounds.cpp"
+    if (validate<Range>(raw)) { return raw; }
+    return 1;
+}
+}
+verified int choose(int x, bool negative)
+    ensures (negative ? result < 0 : result > 0)
+{
+    if (negative) { return lower::below(x); }
+    return upper::above(x);
+}
+int main() {
+    return choose(-7, true) != -7 || choose(7, true) != -1 ||
+           choose(7, false) != 7 || choose(-7, false) != 1;
+}
+CPP
+    "$CPPL" "-std=$standard" scoped.cpp -o scoped --cppl-trust-report --cppl-emit-projection=scoped.ii > report
+    ./scoped
+    grep -Eq '^Runtime validation sites: +2$' report
+    grep -Eq '^ +relying on runtime checks: +3$' report
+    grep -Fq 'where (self < 0), in verified function lower::below' report
+    grep -Fq 'where (self > 0), in verified function upper::above' report
+    test "$(grep -c 'rests on the validation of Range (bounds.cpp:71:' report)" -eq 4
+    test "$(grep -c 'static inline bool __cppl_v_Range' scoped.ii)" -eq 2
+    "$CLANG" "-std=$standard" -O2 scoped.ii -o recompiled
+    ./recompiled
+}
+
 # SPEC: RUNTIMECHECK-015, TUBOUND-006, TUBOUND-009 -- a site crosses units.
 cross_units() {
     units="$run/units"
@@ -228,6 +285,7 @@ cross_units() {
 cases_begin "$run/cases"
 for standard in c++17 c++20 c++23; do
     case_run in_standard "$standard"
+    case_run scoped_checks "$standard"
 done
 case_run cross_units
 cases_end

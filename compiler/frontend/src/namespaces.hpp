@@ -27,4 +27,8 @@ std::vector<NamespaceStep> namespace_path(const Syntax& syntax, std::size_t offs
 std::optional<std::size_t> indexed_family(const Syntax& syntax, const std::vector<std::string_view>& qualifier,
                                           bool global, std::string_view name, std::size_t offset);
 
+// Candidate for validate<R>. Clang must confirm both the alias and the
+// emitted validator at the use, including local shadowing and using directives.
+std::optional<std::size_t> validation_candidate(const Syntax& syntax, std::string_view name, std::size_t offset);
+
 } // namespace cppl::frontend::detail
