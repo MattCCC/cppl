@@ -26,7 +26,7 @@ Local Open Scope list_scope.
 
 
 Definition system_parameters (E : platform) (pick tables traversal : selection)
-    (child : list rv -> exec rv) (order active linear : option selection) (a b c d e f : place) : signature.
+    (child : list rv -> exec rv) (order active : option selection) (linear : option linear_order) (a b c d e f : place) : signature.
 Proof.
   let src := eval lazy beta iota zeta delta [with_system system_frame system_body branch_group] in
     (with_system E pick tables traversal child order active linear
@@ -57,7 +57,7 @@ Proof.
     order active None).
 Qed.
 
-Definition system_children E pick tables traversal choices queries (linear : option selection) h :=
+Definition system_children E pick tables traversal choices queries (linear : option linear_order) h :=
   match linear with
   | None => nested_checks E pick tables traversal choices queries h
   | Some _ => system_checks E pick tables traversal choices queries linear h

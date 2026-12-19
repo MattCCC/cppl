@@ -1,4 +1,4 @@
-From CppL Require AuditSystemEntry AuditSystemRejection.
+From CppL Require AuditSystemEntry AuditSystemRejection AuditSystemQueries AuditSystemFrame AuditTranslationQueries.
 From CppL Require NativeKernelSystemPublication.
 Print Assumptions NativeKernelSystemPublication.system_observation.
 Print Assumptions NativeKernelSystemPublication.system_publication.
