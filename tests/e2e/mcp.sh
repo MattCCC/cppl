@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # cppl-mcp (tools/cppl-mcp/README.md) over the real compiler: a kept contract is
 # PROVEN and a broken one answers with an error, explained; the trust report is the
-# compiler's; formatting leaves the file alone; nothing is written in the
+# compiler's; lint gives the compiler's records as findings, under the workspace's
+# cppl-lint.json; formatting leaves the file alone; nothing is written in the
 # workspace; and the server ends with its input.
 set -euo pipefail
 export LC_ALL=C
@@ -30,6 +31,14 @@ verified unsigned bounded(unsigned x)
     ensures (result <= 10u)
 { return x; }
 SOURCE
+cp "$FIXTURES/trust_closure.cpp" workspace/
+# trust_closure.cpp has warnings, so the budget fails it; its one trusted Law
+# nothing rests on is suppressed with a reason.
+cat > workspace/cppl-lint.json << 'CONFIG'
+{"format": "cppl-lint-config", "version": 1, "max_warnings": 0,
+ "suppressions": [{"rule": "cppl.trust.unused", "path": "trust_closure.cpp", "subject": "never_used",
+                   "reason": "kept unused on purpose"}]}
+CONFIG
 cp -R workspace before
 
 tool() {
@@ -46,10 +55,13 @@ tool() {
     tool 6 cppl_trust_report '{"path":"kept.cpp"}'
     tool 7 cppl_format '{"path":"kept.cpp"}'
     tool 8 cppl_capabilities '{}'
+    tool 9 cppl_lint '{"path":"kept.cpp"}'
+    tool 10 cppl_lint '{"path":"broken.cpp","standard":"c++23"}'
+    tool 11 cppl_lint '{"path":"trust_closure.cpp"}'
 } > requests
 "$MCP" --workspace=workspace --docs="$FIXTURES/../../docs" --cppl="$CPPL" < requests > answers 2> err ||
     fail "the server failed: $(cat err)"
-[ "$(wc -l < answers)" = 9 ] || fail "nine requests got $(wc -l < answers) answers"
+[ "$(wc -l < answers)" = 12 ] || fail "twelve requests got $(wc -l < answers) answers"
 
 # answered <id> <isError> <text>
 answered() {
@@ -66,6 +78,13 @@ answered 5 true "counterexample"
 answered 6 false "cppl-trust-report"
 answered 7 false "    ensures (result <= 10u)"
 answered 8 false "STATUS.md"
+answered 9 false 'errors\":0,\"warnings\":0'
+answered 9 false 'PROVEN\":1'
+answered 10 true 'resolution\":\"counterexample'
+answered 10 true 'exit_status\":1'
+answered 11 true 'over_budget\":true'
+answered 11 true 'reason\":\"kept unused on purpose'
+answered 11 true 'suppressed\":1'
 diff -r before workspace || fail "a tool changed the workspace"
 
 status=0
