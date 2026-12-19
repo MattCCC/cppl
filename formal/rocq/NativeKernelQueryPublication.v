@@ -21,8 +21,8 @@ Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
-(* Parameter binding and type queries in the initial validation have
-   independent choices. Checking the evidence uses its own selections. *)
+(* Initial validation can choose the order of parameter binding and
+   type queries independently. Checking evidence has its own choices. *)
 Definition query_check pick tables traversal choices queries validate bind types h c :=
   check_with_validator (initialized_queries (machine c) queries validate types)
     pick tables traversal choices bind types h c.
