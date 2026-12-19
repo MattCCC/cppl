@@ -362,6 +362,48 @@ CPPL_TEST(derived_normalization_and_evidence_have_a_portable_known_answer) {
     CPPL_CHECK(replay.obligations.at(0).status == artifact::RecheckStatus::Proven);
 }
 
+// SPEC: DEP-007 SOUND-001. Every compiler in the CI matrix must emit these
+// same bytes for a dependent projection under a pair of enclosing binders.
+CPPL_TEST(indexed_family_evidence_has_a_portable_known_answer) {
+    const Type key = Type::integer(64, kernel::Signedness::Unsigned);
+    const Type cell = Type::value("Cell", {u32(), Type{kS64}});
+    const Type cells = Type::indexed(cell, 17);
+    const auto var = [](std::uint32_t slot) {
+        return Term::variable(kernel::VarIndex{slot});
+    };
+    const auto read = [&](std::uint32_t slot) {
+        return Term::project(cell, 1, Term::element(cells, var(slot + 1), var(slot)));
+    };
+    const auto member = kernel::expand_membership({}, std::array{cells, key}, std::array{cells, key, Type{kS64}},
+                                                  Proposition::equality(Type{kS64}, read(1), var(0)),
+                                                  std::array{var(1), var(0), read(0)});
+    CPPL_CHECK(member.has_value());
+    artifact::EvidenceDocument document;
+    document.kernel = kernel::kKernelVersion;
+    document.core = kernel::kFormalCoreVersion;
+    document.obligations.push_back(obligation(
+        "0000000000000001", Proposition::for_all(cells, Proposition::for_all(key, *member)),
+        ProofTerm::forall_introduction(cells, ProofTerm::forall_introduction(key, ProofTerm::reflexivity()))));
+    const auto counted = [](const std::string& value) {
+        return std::to_string(value.size()) + ":" + value;
+    };
+    const std::string domain = "(indexed 17 (value 4:Cell (int 32 u) (int 64 s)))";
+    const std::string field = "(proj (value 4:Cell (int 32 u) (int 64 s)) 1 (elem " + domain + " (var 1) (var 0)))";
+    const std::string golden =
+        "(cppl-evidence 1\n(kernel " + counted(document.kernel) + ")\n(core " + counted(document.core) +
+        ")\n(definitions)\n(obligations\n"
+        "(obligation 16:0000000000000001 15:law proposition 6:sample (at 10:sample.cpp 3 5) "
+        "21:definitional-equality (forall " +
+        domain + " (forall (int 64 u) (eq (int 64 s) " + field + " " + field + "))) (premises) (proof (forall_intro " +
+        domain + " (forall_intro (int 64 u) (refl)))))))\n";
+    CPPL_CHECK_EQ(artifact::write_evidence(document), golden);
+    const auto replay = recheck_text(golden);
+    CPPL_CHECK(replay.passed());
+    CPPL_CHECK(replay.obligations.at(0).status == artifact::RecheckStatus::Proven);
+    const auto altered = recheck_text(replaced(golden, "(forall_intro (int 64 u)", "(forall_intro (int 64 s)"));
+    CPPL_CHECK(altered.obligations.at(0).status == artifact::RecheckStatus::Rejected);
+}
+
 CPPL_TEST(recursive_family_evidence_rechecks_from_ordinary_definitions) {
     kernel::Context context;
     const auto self = Term::variable(kernel::VarIndex{0});
