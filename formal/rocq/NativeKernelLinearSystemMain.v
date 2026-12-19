@@ -190,10 +190,11 @@ Declare Reduction residual_params := lazy -[
   then_ anchor run_groups select_default switch recursive kernel_layout coerce blank fresh has_type
   field_access member truth dereference arrow index_any call_member finish with_order construct
   VBool VSize enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number declare exec_stmt].
-Ltac enter_params := apply pure_enter;
+Ltac bind_system :=
   lazymatch goal with |- pure (kernel_body ?refuse ?call ?i [?a; ?b'; ?c; ?d; ?e]) ?M ?n ?P ?X =>
     let bd := constr:(fun x y z w v => kernel_body refuse call i [x; y; z; w; v]) in
     let r := eval residual_params in bd in let r := eval cbv beta in (r a b' c d e) in change (pure r M n P X) end.
+Ltac enter_params := apply pure_enter; bind_system.
 Ltac run_body := lazymatch goal with |- pure ?m ?M ?n ?P ?X => let r := eval residual in m in change (pure r M n P X) end.
 
 Lemma pure_cell_at : forall A v (k : place -> exec A) M n P X,
@@ -423,17 +424,55 @@ Definition arithmetic_with_empty : Prop :=
         let F := eval pattern shows in T in
         lazymatch F with ?P _ => exact (P (fact_argument True)) end).
 
+
+(* Keep the captured fact loop, the goal branch and all parameter
+   bindings. Only the two resolved calls to the equality gate change. *)
+Definition system_dispatch E (admit_eq : list rv -> exec rv) :=
+  kernel_body E (fun i => if Pos.eqb i (here "admit_arithmetic_equality" 0)
+                          then admit_eq else kernel E i)
+    (here "arithmetic_system" 0).
+
+Definition admission_contract (admission : platform -> list rv -> exec rv) :=
+  forall refuse pa pb pc pd ds G P L M n,
+  below n M -> context_at M (RLoc pa) ds -> locals_span M pb G -> fetch M pc = Some (enc_of_prop P) -> prop_fits P ->
+  limits_at M (RLoc pd) L ->
+  pure (admission refuse [RLoc pa; RLoc pb; RLoc pc; RLoc pd]) M n
+    (fun res => (res = RVal (VExp RUnit (RClass C_CoreError) true VUnit) /\ admitted P) \/
+                (exists v, res = RVal (VExp RUnit (RClass C_CoreError) false v) /\ core_error v)) only_allocation.
+
+Definition system_with (admission : platform -> list rv -> exec rv) : Prop := forall refuse a b c d e ds Fs P L G M n,
+  below n M -> context_at M a ds -> fact_argument True M b (map enc_of_prop Fs) -> gives M c (enc_of_prop P) ->
+  limits_at M d L -> locals_at M e G -> fits_size (List.length Fs) -> every prop_fits Fs -> prop_fits P ->
+  pure (system_dispatch refuse (admission refuse) [a; b; c; d; e]) M n
+    (fun r => (exists s v, r = RVal (VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) true v) /\ system_object (canonical_system s) v /\
+                 system_fits (canonical_system s) /\
+                 exists l, forall l', (l <= l')%nat ->
+                   arithmetic_system_at (signature_of ds) (body_of ds) G (S (max_term_depth L)) l' Fs P = Some s) \/
+              (exists v, r = RVal (VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) false v) /\ core_error v))
+    (fun e => only_allocation e \/ e = SubstitutionFailure).
+
+Lemma original_system_dispatch : forall E a b c d e,
+  system_dispatch E (kernel E (here "admit_arithmetic_equality" 0)) [a;b;c;d;e] =
+  kernel_body E (kernel E) (here "arithmetic_system" 0) [a;b;c;d;e].
+Proof.
+  intros. let source := constr:(fun x y z u v =>
+    kernel_body E (kernel E) (here "arithmetic_system" 0) [x;y;z;u;v]) in
+  let body := eval residual in source in
+  let run := eval cbv beta in (body a b c d e) in exact (@eq_refl _ run).
+Qed.
+
 Section Main.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis normal_ok : normalize_refines.
 Hypothesis value_ok : forall ds L G refuse r, value_at_level ds L G refuse r.
 Hypothesis truth_ok : forall ds L G, truth_refines ds L G.
 
-Lemma arithmetic_system_ranges : arithmetic_with_empty.
-Proof.
+Lemma arithmetic_system_dispatch : forall admission, admission_contract admission -> system_with admission.
+Proof using normal_ok value_ok truth_ok.
+  intros admission Gate.
   intros refuse a b c d e ds Fs P L G M0 n0 B0 Ca Sb Pc Ld Le FsS FsF PF.
   destruct Ca as (Cf & rv & Ga). destruct Ld as (Lf & Gd). destruct Le as (Gs & Gf & Se).
-  enter_params.
+  unfold system_dispatch. bind_system.
   enter_arguments (enc_context ds rv) (map enc_of_prop Fs) (enc_of_prop P) (enc_limits L) (map enc_ty (rev G));
     [exact B0 | exact Ga | apply initialize_object | cbn; first [reflexivity | apply Pos.eqb_refl] | exact Sb
     | exact Pc | unfold enc_of_prop, enc_prop; apply initialize_object | unfold enc_of_prop, enc_prop; cbn; first [reflexivity | apply Pos.eqb_refl]
@@ -470,8 +509,8 @@ Proof.
          rewrite nth_error_map in Nx; destruct (nth_error Fs0 i) as [Fi|] eqn:NFi; [|discriminate]; injection Nx as <- end.
   all: try match goal with Fq : fetch ?M0 ?q = Some (enc_of_prop _), B0 : below _ ?M0 |- _ => pose proof (fetch_root_below _ _ _ _ B0 Fq) end.
   all: goes.
-  Ltac admit_call ds G L := lazymatch goal with |- wp (kernel _ _ (RLoc ?pa :: RLoc (at_cell ?cl) :: RLoc ?q :: RLoc ?pd :: nil)) _ _ ?s =>
-    eapply wp_pure; [eapply (admit_at _ type_of_ok pa (at_cell cl) q pd ds G _ L);
+  Ltac admit_call ds G L := lazymatch goal with |- wp (admission _ (RLoc ?pa :: RLoc (at_cell ?cl) :: RLoc ?q :: RLoc ?pd :: nil)) _ _ ?s =>
+    eapply wp_pure; [eapply (Gate _ pa (at_cell cl) q pd ds G _ L);
       [ cbn [memory next]; below_tac
       | split; [assumption | eexists; cbn [gives memory]; repeat rewrite fetch_there by (cbn [root at_cell]; lia); eassumption]
       | do 5 eexists; split; [cbn [memory]; first [repeat rewrite fetch_there by (cbn [root at_cell]; lia); eassumption | unfold at_cell; rewrite fetch_here; reflexivity | rewrite fetch_there by (cbn [root]; lia); rewrite fetch_here; reflexivity]|];
@@ -581,6 +620,15 @@ Proof.
   all: cbv beta iota.
   all: goes.
   all: try ends.
+Qed.
+
+Lemma arithmetic_system_ranges : arithmetic_with_empty.
+Proof.
+  intros refuse a b c d e ds Fs P L G M n B C F A D E S T U.
+  pose proof (arithmetic_system_dispatch
+    (fun rf => kernel rf (here "admit_arithmetic_equality" 0))
+    (fun rf => admit_at rf type_of_ok) refuse a b c d e ds Fs P L G M n B C F A D E S T U) as Run.
+  apply pure_enter. rewrite original_system_dispatch in Run. exact Run.
 Qed.
 
 Lemma arithmetic_system_holds : arithmetic_system_refines.

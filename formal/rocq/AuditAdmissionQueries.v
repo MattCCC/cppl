@@ -1,0 +1,8 @@
+From CppL Require NativeKernelLinearSystemMain.
+Print Assumptions NativeKernelLinearSystemMain.original_system_dispatch.
+Print Assumptions NativeKernelLinearSystemMain.arithmetic_system_dispatch.
+
+From CppL Require NativeKernelAdmissionQueries.
+Print Assumptions NativeKernelAdmissionQueries.original_admission.
+Print Assumptions NativeKernelAdmissionQueries.ordered_admission.
+Print Assumptions NativeKernelAdmissionQueries.queried_system.
