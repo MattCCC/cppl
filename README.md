@@ -31,7 +31,8 @@ A C++L program can say not only **what to execute**, but also **what must be tru
 
 C++L brings machine-checked mathematical reasoning to the world's established systems programming ecosystem.
 
-- _7,363 formally audited theorems_ in Rocq.
+<!-- After make ci-native-kernel, run bash scripts/m7-readme-stats.sh --update. -->
+- _7,475 formally audited theorems_ in Rocq.
 - _19 fundamental proof rules_, with mechanized mathematical soundness and no kernel-added axioms.
 - _771 formal specification definitions._
 - _2,157,408 native execution comparison states._
@@ -767,7 +768,7 @@ unverified ≠ proven
 
 A theorem may depend on trusted premises, but that dependency remains part of its provenance.
 
-The same discipline applies to the proof kernel itself. Its C++ source is captured byte for byte into Rocq, pinned by Git object IDs, and interpreted by a formal C++ semantics, against which the refinement to the mechanically proved mathematical kernel is stated. The step from that refinement to native soundness is proved; the refinement and termination themselves are still open, so native kernel refinement is `PARTIAL`. The chain, what is closed, and what stays trusted are described in [Source-bound native kernel verification](docs/KERNEL.md#source-bound-native-kernel-verification).
+Rocq interprets a byte-for-byte capture of the C++ proof kernel pinned by Git object IDs. For the captured checker, the proofs establish termination, refinement to the mathematical kernel and soundness of published results. Native kernel refinement remains `PARTIAL`. The open work includes connecting the interpreter to all permitted evaluation orders, object lifetimes and storage operations in the compiled program. The chain, what is closed, and what stays trusted are described in [Source-bound native kernel verification](docs/KERNEL.md#source-bound-native-kernel-verification).
 
 ---
 
