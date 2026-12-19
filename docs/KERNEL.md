@@ -2110,17 +2110,26 @@ can select different type-query orders.
 `completed_live_check` excludes `Undefined` and `Terminated` for completed
 runs in this model. `live_publication` identifies
 the exact Acceptance, recovers the evidence and proves mathematical replay
-and truth in every compatible context. More callers now reach the same
-typing sites. `sites_with_typing` still counts 14 of 39. Twenty of
-the other 25 are in helpers and five in the two normalizers.
+and truth in every compatible context.
 
-The three direct queries in `linear.cpp` have separate order proofs.
-`ordered_admission` checks the left side first and can return before
-typing the right side. `queried_system` uses that gate for every
-fact and the goal. `selected_conversion_query` covers both finite
-and unbounded conversions. It lets the type query and the member
-arguments use different selections. Connecting these choices through
-recursive value translation to the public entry remains open.
+`system_check` reads each live evidence tag before selecting an
+arithmetic system. `AdmissionOrder` schedules the two operand type
+queries for each fact and the goal. A failed left query can still
+prevent the right query. `TranslationOrder` also follows direct calls
+to `value` from `fact` and `refuted`. `recursive_builder` handles
+mutual recursion through variables, division and conversion. The
+receiver's remaining fuel bounds this recursion. The conversion
+arguments, the conversion type query and the bound arguments can use
+different selections. Boolean dispatch through `truth` retains the
+interpreter order.
+
+`system_observation` proves a unique completed outcome for each
+such schedule from observed inputs and caller history. `system_publication`
+identifies successful results across schedules. It permits different
+allocation failures. `translation_inventory` adds one site in `bound`
+and three in `define_conversion` to the 14 counted by `sites_with_typing`.
+Of the 39 sites, 16 in helpers and five in normalizers remain outside
+this composition. The normal-return count stays at 749 of 950.
 
 `decode_exact` relates the integer decoder to the byte representation
 in either byte order. `image_exact` checks those fields and the actual
@@ -2632,10 +2641,20 @@ constructor exception from that discrepancy.
 `managed_rows` computes the next address from the live tables at each
 iteration. `charged_steps` checks each grant against both tables and
 the supplied reservations. `last_refusal` separates platform refusal
-from exhaustion of the available gaps. The comparison still projects
-terms and constants separately. Deriving all reservations, including
-the original left operand, from the enclosing Expression layout and
-relating the allocator history to the complete call remain open.
+from exhaustion of the available gaps.
+
+`subtract_image` takes an image with both expression values among its
+owners. The values may coincide. `expression_image` obtains the index,
+coefficient and constant ranges from the bytes and locates the donor
+blocks by counting the storage needs of preceding owners. Every other
+block stays reserved. `donor_resident` checks node size and alignment
+and maps the in-order cells to those blocks. `packing_permutation`
+shows that putting the donor first preserves the complete list of
+addresses selected for the copy. A single-node search preserves the
+grant decision and can select a different address. The proof still
+requires represented source trees, matching rows and a checker map.
+Deriving a complete image and its link to each live object from the
+enclosing call and relating the allocator history to the host remain open.
 
 `NativeKernelOrderedTableBuilder.v` derives lookup for `variables_`,
 `values_` and `divisions_` from the Builder state. The tree comparison
