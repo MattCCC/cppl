@@ -602,6 +602,13 @@ bash tools/formal/replay-suite.sh build/replay build/replay-capture 8 &&
 bash scripts/test-mutations.sh --coq-replay --jobs 8
 ```
 
+The jobs argument to `replay-suite.sh` also controls replay of independent
+verification calls, up to the number of online processors. Each worker
+checks the batches of a call in order. The capture summary requires every
+worker to succeed, an unchanged list of calls and one receipt per call.
+For a serial comparison, run `check-capture.sh` on the same records with
+the same emitter and checker and omit the fourth argument.
+
 The closure record must identify the tested commit, any local changes,
 platform, native compiler, Coq, OCaml and Zarith versions, and configured shard
 count. Retain the CTest log, closed model and replay assumption audits, the

@@ -84,6 +84,8 @@ for origin in "recorded law admission" "automatic induction" "contract-only reas
 done
 unset CPPL_REPLAY_CAPTURE_DIR
 "$root/tools/formal/check-capture.sh" "$work/records" "$emitter" "$checker" > "$work/result"
+"$root/tools/formal/check-capture.sh" "$work/records" "$emitter" "$checker" 3 > "$work/parallel-result"
+cmp "$work/result" "$work/parallel-result"
 grep -Eq '^M5 COMPLETE calls=([4-9]|[1-9][0-9]+) ' "$work/result"
 grep -Eq 'checked=[1-9][0-9]* trusted=[1-9][0-9]* ' "$work/result"
 grep -Eq 'written_checks=([2-9]|[1-9][0-9]+) auxiliary_checks=[1-9][0-9]*$' "$work/result"
