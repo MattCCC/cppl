@@ -15,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace cppl::automation {
@@ -88,6 +89,11 @@ class Refuter {
     struct Valuation {
         std::vector<std::optional<kernel::Term>> values;
         std::unordered_map<std::uint32_t, std::optional<bool>> truths;
+        // Integer observations indexed by de Bruijn variable and field.
+        std::map<std::pair<std::size_t, std::size_t>, kernel::Term> fields{};
+        [[nodiscard]] kernel::Term at(kernel::Term term) const;
+        void sample(const kernel::Context& context, std::span<const kernel::Type> binders,
+                    const kernel::Proposition& premise);
     };
 
     // A list of binders a question was stated under, and the latest valuations

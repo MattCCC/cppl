@@ -78,6 +78,37 @@ bool refused(const k::Proposition& goal) {
 
 } // namespace
 
+// SPEC: ARITH-005, ARITH-006, CONSTRUCT-036. Sample a field and a
+// non-corner shift count together. Neither the other field nor another
+// binder of the same type is constrained by this sample.
+CPPL_TEST(refutation_checks_literal_inputs_against_the_entire_context) {
+    const k::Context context;
+    cppl::automation::Refuter refuter(context);
+    const auto record = k::Type::value("Field", {k::Type{kI8}, k::Type{kI8}});
+    const std::vector<k::Type> binders{record, record, k::Type{kI32}};
+    const auto field = [&](std::uint32_t binder, std::uint32_t index) {
+        return k::Term::primitive(k::PrimOp::Convert, kI32, {k::Term::project(record, index, var(binder))});
+    };
+    const auto fixed = [&](k::Term term, k::Wide value) {
+        return k::Proposition::equality(k::Type{kI32}, lit(kI32, value), std::move(term));
+    };
+    std::vector<k::Proposition> facts{k::Proposition::conjunction(fixed(field(2, 0), -3), fixed(var(0), 7))};
+    const auto false_goal = fixed(mul(kI32, field(2, 0), var(0)), -20);
+    CPPL_CHECK(refuter.fails(binders, facts, false_goal));
+    CPPL_CHECK(!refuter.fails(binders, facts, fixed(mul(kI32, field(2, 0), var(0)), -21)));
+    CPPL_CHECK(!refuter.fails(binders, facts, fixed(field(2, 1), 0)));
+    CPPL_CHECK(!refuter.fails(binders, facts, fixed(field(1, 0), 0)));
+    // A computed post-state may refer to both inputs. Swapping the
+    // post-state into the pre-state position would invalidate the sample.
+    facts.push_back(k::Proposition::equality(k::Type{kI32}, field(1, 0), mul(kI32, field(2, 0), var(0))));
+    CPPL_CHECK(refuter.fails(binders, facts, fixed(field(1, 0), -20)));
+    CPPL_CHECK(!refuter.fails(binders, facts, fixed(field(1, 0), -21)));
+    facts.push_back(fixed(var(0), 8));
+    CPPL_CHECK(!refuter.fails(binders, facts, false_goal));
+    facts.back() = fixed(field(2, 0), 253);
+    CPPL_CHECK(!refuter.fails(binders, facts, false_goal));
+}
+
 CPPL_TEST(product_of_bounded_unsigned_values_is_bounded) {
     CPPL_CHECK(proven(over_two(kU32, both_within(kU32, 0, 99), le(kU32, mul(kU32, var(1), var(0)), lit(kU32, 9801)))));
 }
