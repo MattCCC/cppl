@@ -17,7 +17,6 @@
 #include "cppl/vir/place.hpp"
 #include "cppl/vir/types.hpp"
 
-#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -302,25 +301,17 @@ inline std::optional<vir::Expr> convert_projected(const Request& request, std::s
     return converted;
 }
 
-// The laws a proof statement may name as its evidence (SPEC.md LAW-003,
-// TRUSTED-006), by the name it writes. Only a law given formal meaning is among
-// them, so one whose proposition could not be stated is evidence of nothing.
+// Only a declaration that elaborated to a Law can supply evidence.
 struct NamedLaws {
-    std::map<std::string, std::vector<const vir::Law*>> trusted;
-    std::map<std::string, std::vector<const vir::Law*>> ordinary;
-    // Count declarations even though capabilities have no kernel proposition.
-    // Each contributes a candidate for evidence-name ambiguity (TRUSTED-009).
-    std::map<std::string, std::size_t> memory;
-    // Each law by the identity Clang gave its declaration.
+    const vir::Module& module;
     const std::map<std::string, vir::LawId>& symbols;
 };
 
 // Defined in elaborate_statements.cpp.
 std::optional<std::vector<vir::ProofStep>> convert_statements(
     const Request& request, const frontend::ProofDeclaration& declaration, const frontend::ProofFunction& projected,
-    const std::map<std::string, std::size_t>& declared, const NamedLaws& laws,
-    const std::vector<vir::Parameter>& parameters, std::uint32_t& next_expression_id, diagnostics::Engine& engine,
-    std::vector<SubjectStates>* subject_states, std::vector<ResolvedName>* names);
+    const NamedLaws& laws, const std::vector<vir::Parameter>& parameters, std::uint32_t& next_expression_id,
+    diagnostics::Engine& engine, std::vector<SubjectStates>* subject_states, std::vector<ResolvedName>* names);
 
 // Defined in elaborate_contracts.cpp.
 void elaborate_contract(const Request& request, const frontend::VerifiedFunction& declaration,

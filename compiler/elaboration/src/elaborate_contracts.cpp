@@ -676,10 +676,7 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
         // A constructor's precondition is evaluated before the object is
         // initialized, so it reads only what holds a value there: its
         // parameters, never a member (SPEC.md CONTRACT-011).
-        const auto a_member = [&](std::uint32_t parameter) {
-            return converted.constructed.has_value() && parameter < *converted.constructed;
-        };
-        if (const vir::ParameterRef* member = reads_parameter(*expected, a_member); member != nullptr) {
+        if (const vir::ParameterRef* member = reads_parameter(*expected, a_constructed_member); member != nullptr) {
             report(engine, diagnostics::Category::UnsupportedSemantics, preconditions[index]->location,
                    "the precondition of constructor '" + function.qualified_name + "' reads member '" + member->name +
                        "', which holds no value before the object is initialized",
@@ -703,9 +700,6 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
     // TERMINATION-004, TERMINATION-006): each component is read back as a term
     // over the parameters, of a specialization the one at its own arguments.
     if (const frontend::Clause* measure = declaration.measure(); measure != nullptr) {
-        // Virtual totality is closed over verified override declarations in
-        // settle_totality. Dynamic recursion still needs a common ranking
-        // across actual targets and is refused by the recursion-group gate.
         if (projected.measure_names.empty()) {
             report(engine, diagnostics::Category::Elaboration, measure->location,
                    "the measure of verified function '" + function.qualified_name + "' was not projected");
@@ -720,6 +714,17 @@ void elaborate_contract(const Request& request, const frontend::VerifiedFunction
                 request, name, measure->location, next_expression_id,
                 "the measure of verified function '" + function.qualified_name + "'", engine, arguments);
             if (!component.has_value()) {
+                return;
+            }
+            // TERMINATION-008 reads every component at entry, even on a
+            // nonrecursive path. Delegation and base initialization have
+            // not established any of the receiver's values at that point.
+            if (const auto* member = reads_parameter(*component, a_constructed_member)) {
+                report(engine, diagnostics::Category::UnsupportedSemantics, measure->location,
+                       "the measure of constructor '" + function.qualified_name + "' reads member '" + member->name +
+                           "' before initialization",
+                       "a constructor's decreases clause may use its parameters at entry, before any member "
+                       "has a value (SPEC.md CONTRACT-011, TERMINATION-008)");
                 return;
             }
             contract.measures.push_back(std::move(*component));

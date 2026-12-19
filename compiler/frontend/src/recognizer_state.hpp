@@ -70,6 +70,9 @@ bool check_clause_sequence(const std::vector<Clause>& clauses, diagnostics::Engi
 // list. Up to that point the token sequence is still ordinary C++ (a function
 // returning a type named `law`, for instance), so nothing is reinterpreted
 // until the clause makes the ordinary C++ reading impossible (SPEC.md 3.1).
+// Index of the final identifier in a possibly qualified proof reference.
+std::optional<std::size_t> evidence_identifier(const std::vector<Token>& tokens, std::size_t begin, std::size_t end);
+
 bool read_proof_statements(const TokenStream& stream, std::size_t body_open, std::size_t body_close,
                            diagnostics::Engine& engine, std::vector<ProofStatement>& statements, unsigned nesting = 0,
                            bool draft = false);

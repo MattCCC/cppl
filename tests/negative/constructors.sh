@@ -55,6 +55,12 @@ refuse() {
 
 unmodeled="error [unsupported-semantics]: verified constructor 'Meter::Meter' is not verified by this implementation"
 
+# SPEC: CONTRACT-011, CLASS-019, TERMINATION-008
+refuse constructor_measure_entry "the measure of constructor 'Meter::Meter' reads member" \
+    "SPEC.md CONTRACT-011, TERMINATION-008"
+refuse constructor_measure_delegated "the measure of constructor 'Counter::Counter' reads member" \
+    "SPEC.md CONTRACT-011, TERMINATION-008"
+
 # SPEC: CONTRACT-011, CLASS-004
 # The postcondition describes the constructed object, and this one does not
 # hold of it.

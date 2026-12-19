@@ -27,6 +27,27 @@ reject() {
 
 # 13. Exhaustiveness is provider-driven: an omitted alternative is named, and no
 # arm is treated as an implicit catch-all for the rest.
+# SPEC: CASE-004, WORD-005. Equal literal values denote one provider state.
+reject duplicate_spelling "duplicate case 'alternative<0>'" <<'CPP'
+#include <variant>
+proof bad(std::variant<unsigned, bool> v) proves (true) {
+    cases v {
+        alternative<0>(a) => { refl; }
+        alternative<0x0u>(b) => { refl; }
+        alternative<1>(c) => { refl; }
+        valueless => { refl; }
+    }
+}
+CPP
+for malformed in 0x 0b2 09 0.0 0uU 0foo 0+0 18446744073709551616; do
+    reject "malformed_$malformed" "variant case label requires an integer literal" <<CPP
+#include <variant>
+proof bad(std::variant<unsigned> v) proves (true) {
+    cases v { alternative<$malformed>(a) => { refl; } valueless => { refl; } }
+}
+CPP
+done
+
 reject variant_missing_alternative "non-exhaustive cases: 'alternative<1>' has no arm" <<'CPP'
 #include <variant>
 proof bad(std::variant<int, bool> v) proves (true) {

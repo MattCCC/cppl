@@ -193,9 +193,29 @@ std::vector<Evidence> evidence_at(const Syntax& draft, std::size_t proof, std::s
         return found;
     }
     const ProofDeclaration& self = draft.proofs[proof];
-    const auto offer = [&found](Evidence::Kind kind, const std::string& name) {
+    const auto offer = [&](Evidence::Kind kind, const std::string& name) {
         if (!name.empty() &&
             std::ranges::none_of(found, [&name](const Evidence& known) { return known.name == name; })) {
+            if (kind != Evidence::Kind::Assumption) {
+                ProofStatement use;
+                use.reference = name;
+                use.reference_span = {offset, 0};
+                const auto visible = evidence_candidates(draft, use, self.owner);
+                if (visible.proofs.size() > 1 || visible.laws.size() > 1 ||
+                    (!visible.proofs.empty() && visible.proofs.front() == proof)) {
+                    return;
+                }
+                if (kind == Evidence::Kind::Proof) {
+                    if (visible.proofs.empty() ||
+                        draft.proofs[visible.proofs.front()].completeness != Completeness::Whole ||
+                        (!visible.laws.empty() && draft.laws[visible.laws.front()].trusted)) {
+                        return;
+                    }
+                } else if (visible.laws.empty() || !visible.proofs.empty() ||
+                           draft.laws[visible.laws.front()].trusted != (kind == Evidence::Kind::TrustedLaw)) {
+                    return;
+                }
+            }
             found.push_back(Evidence{kind, name});
         }
     };

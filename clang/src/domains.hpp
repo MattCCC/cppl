@@ -19,7 +19,8 @@ std::optional<bool> mathematical_domain(CXType canonical);
 
 // The analysis-only collection templates, recovered by their resolved template
 // declaration rather than a substring of the printed C++ type.
-std::optional<Type> collection_type(CXType written, unsigned depth, const std::vector<Selection::Refinement>* known);
+std::optional<Type> collection_type(CXType written, unsigned depth, const std::vector<Selection::Refinement>* known,
+                                    CXCursor owner = clang_getNullCursor(), const Signature* scope = nullptr);
 
 // A resolved call to a generated proof-only intrinsic, or an identity copy
 // of an analysis-only collection. The same predicate is used by ghost audit

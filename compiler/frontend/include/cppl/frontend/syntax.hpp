@@ -176,6 +176,9 @@ struct ProofStatement {
     std::string reference;
     source::SourceLocation reference_location;
     source::ByteSpan reference_span;
+    // Namespace components before the final evidence identifier, also for
+    // the right-hand side of let. An empty first component denotes leading ::.
+    std::vector<std::string> evidence_scope;
     std::vector<ProofArgument> arguments;
 
     // The proposition written after `assume h :` or `let h :`. Ordinary C++,
@@ -732,5 +735,18 @@ enum class RecognitionMode : std::uint8_t { Compile, Edit, Draft };
 // is, never what the program means, so nothing that decides meaning accepts
 // one (ARCHITECTURE.md ARCH-LSP-007).
 [[nodiscard]] std::optional<source::SourceLocation> draft_only(const Syntax& syntax);
+
+// Formal evidence lookup (SPEC.md SCOPE-001..003, TRUSTED-009). Indices
+// refer to declarations, never to the spelling of a generated C++ name.
+struct EvidenceCandidates {
+    std::vector<std::size_t> proofs;
+    std::vector<std::size_t> laws;
+    std::optional<std::size_t> foreign_member;
+    std::size_t hidden_laws = 0;
+};
+
+[[nodiscard]] EvidenceCandidates evidence_candidates(const Syntax& syntax, const ProofStatement& use,
+                                                     const std::optional<ClassScope>& owner);
+[[nodiscard]] std::string proof_identity(const Syntax& syntax, const ProofDeclaration& proof);
 
 } // namespace cppl::frontend

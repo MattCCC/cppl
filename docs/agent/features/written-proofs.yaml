@@ -34,7 +34,9 @@ implementation:
   frontend:
     - compiler/frontend/src/recognizer_laws.cpp
     - compiler/frontend/src/recognizer_proofs.cpp
+    - compiler/frontend/src/namespaces.cpp
   elaboration:
+    - compiler/elaboration/src/elaborate_proofs.cpp
     - compiler/elaboration/src/elaborate_statements.cpp
   obligations:
     - compiler/obligations/src/generate_written_proofs.cpp

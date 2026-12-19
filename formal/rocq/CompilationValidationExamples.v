@@ -5,6 +5,17 @@ Import ListNotations RefinementWire CompilationTypedData CompilationTypedAdmissi
 Local Open Scope string_scope.
 Local Open Scope list_scope.
 Module CompilationValidationExamples.
+Definition bound_index := DRecord "BoundIndex" [DNat 0; DNat 2; DNat 32; DBool false; DBool false].
+Example indexed_component_roundtrip :
+  admit_VRefinement 32 (DRecord "VRefinement" [DBytes []; DList []; DBytes []; DList [bound_index]]) =
+  Some (make_VRefinement EmptyString [] EmptyString [make_BoundIndex 0 2 32 false false]).
+Proof. reflexivity. Qed.
+Example repeated_index_slot_refused :
+  admit_CRefinement 32 (DRecord "CRefinement" [DBytes []; DList []; DBytes []; DList [bound_index;bound_index]]) = None.
+Proof. reflexivity. Qed.
+Example missing_bindings_refused :
+  admit_VRefinement 32 (DRecord "VRefinement" [DBytes []; DList []; DBytes []]) = None.
+Proof. reflexivity. Qed.
 Example missing_parameter_field_refused :
   admit_VParameter 32 (DRecord "VParameter" [DBytes []]) = None.
 Proof. reflexivity. Qed.

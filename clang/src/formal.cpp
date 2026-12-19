@@ -192,12 +192,7 @@ std::expected<Expr, std::string> dependent_membership(const source::ProjectionSh
             // integer domain embeds in the target. For other conversions,
             // only a checked constant (or a source-written explicit cast)
             // can provide the exact index value, never a silently wrapped one.
-            const bool widening =
-                expected->boolean
-                    ? actual->boolean
-                    : actual->boolean ||
-                          (actual->signedness == expected->signedness && actual->width <= expected->width) ||
-                          (!actual->signedness && expected->signedness && actual->width < expected->width);
+            const bool widening = refinement_indices::embeds(*actual, *expected);
             if (!widening) {
                 const auto before = refinement_indices::constant(original);
                 const auto after = refinement_indices::constant(argument);
@@ -281,10 +276,15 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
         if (shape.executable_parameter) {
             const auto written = clang_getCursorType(signature.parameters[ordinal]);
             const auto value = convert_type(written, 0, ReferenceModel::Opaque, &signature.refinements);
+            const bool record =
+                value.kind == TypeKind::Value && value.representation.kind == source::RepresentationKind::Record &&
+                value.representation.rejection.empty() && !value.projections.empty() &&
+                value.projections.size() == value.representation.components.size() && !has_mutable_member(written);
             if (!clang_isConstQualifiedType(written) || clang_isVolatileQualifiedType(written) ||
                 passing_of(written) != source::ParameterPassing::Value ||
-                (value.kind != TypeKind::Int && value.kind != TypeKind::Bool))
-                return std::unexpected("an executable dependent parameter must be a const scalar value");
+                (value.kind != TypeKind::Int && value.kind != TypeKind::Bool && !record))
+                return std::unexpected("an executable dependent parameter must be a const scalar value or an immutable "
+                                       "modeled record passed by value (SPEC.md DEP-006)");
         }
         const auto application = original_index(statements[1]);
         const int count = clang_Cursor_getNumArguments(application);
@@ -306,6 +306,9 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
                     // may reach, has no one value the signature can name
                     // (SPEC.md DEP-002, DEP-006). A reference type is never
                     // `const` itself ([dcl.ref]/1).
+                    if (has_mutable_member(type) && reads_declaration(arg, signature.parameters[j]))
+                        return std::unexpected("a dependent signature index reads a parameter with a mutable member "
+                                               "(SPEC.md DEP-002, DEP-006, CLASS-009)");
                     if ((!clang_isConstQualifiedType(type) || clang_isVolatileQualifiedType(type) ||
                          designates_storage(type)) &&
                         reads_declaration(arg, signature.parameters[j]))
@@ -386,7 +389,8 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
         // the refinement it is written as, which obligation construction must
         // see to refuse an equality between values of a refinement type.
         FormalEquality equality{convert_type(first, 0, ReferenceModel::Referent, &signature.refinements), {}};
-        if (auto collection = collection_type(clang_getCursorType(formals[0]), 0, &signature.refinements))
+        if (auto collection =
+                collection_type(clang_getCursorType(formals[0]), 0, &signature.refinements, formals[0], &signature))
             equality.operand_type = std::move(*collection);
         auto refined =
             refinements_of(formals[0], clang_getPointeeType(clang_getCursorType(formals[0])), signature.refinements);
@@ -427,7 +431,40 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
             return std::unexpected(word + " has no proposition");
         Signature scope = signature;
         scope.parameters.insert(scope.parameters.end(), binders.begin(), binders.end());
-        auto body = build_formal(values[0], shape.children[0], scope, depth + 1, locals);
+        // DEP-006. The declaration used to apply the predicate and the
+        // source name used in the body occupy the same logical slot. The
+        // latter comes into scope only after the indices have been read.
+        auto expression = values.front();
+        if (dependent) {
+            const auto lambda = original_index(expression);
+            if (clang_getCursorKind(lambda) != CXCursor_LambdaExpr)
+                return std::unexpected("a dependent quantifier has no binder scope (SPEC.md DEP-006)");
+            std::optional<CXCursor> named, block;
+            for (const auto child : children_of(lambda)) {
+                if (clang_getCursorKind(child) == CXCursor_ParmDecl) {
+                    if (named)
+                        return std::unexpected("a dependent quantifier introduces extra binders");
+                    named = child;
+                } else if (clang_getCursorKind(child) == CXCursor_CompoundStmt) {
+                    if (block)
+                        return std::unexpected("a dependent quantifier has multiple bodies");
+                    block = child;
+                }
+            }
+            if (!named || !block ||
+                !clang_equalTypes(clang_getCanonicalType(clang_getCursorType(*named)),
+                                  clang_getCanonicalType(clang_getCursorType(binders.front()))))
+                return std::unexpected("a dependent quantifier changes its bound type (SPEC.md DEP-006)");
+            const auto returned = children_of(*block);
+            if (returned.size() != 1 || clang_getCursorKind(returned.front()) != CXCursor_ReturnStmt)
+                return std::unexpected("a dependent binder must return one proposition");
+            const auto body_value = children_of(returned.front());
+            if (body_value.size() != 1)
+                return std::unexpected("a dependent quantifier has no proposition");
+            scope.parameters.back() = *named;
+            expression = body_value.front();
+        }
+        auto body = build_formal(expression, shape.children[0], scope, depth + 1, locals);
         if (!body)
             return body;
         // A binder ranges over the values of the type it is written with, so a
@@ -435,8 +472,12 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
         // parameter's is (SPEC.md FORALL-001, EXISTS-001).
         std::vector<Type> quantified;
         for (const auto binder : binders) {
-            Type binder_type = convert_type(clang_getCursorType(binder));
-            if (auto collection = collection_type(clang_getCursorType(binder), 0, &signature.refinements))
+            // Recover declared member types before Clang erases aliases in
+            // the projections. The outer alias below only covers the binder.
+            Type binder_type =
+                convert_type(clang_getCursorType(binder), 0, ReferenceModel::Opaque, &signature.refinements);
+            if (auto collection =
+                    collection_type(clang_getCursorType(binder), 0, &signature.refinements, binder, &scope))
                 binder_type = std::move(*collection);
             auto refined = refinements_of(binder, clang_getCursorType(binder), signature.refinements);
             if (!refined)
@@ -446,6 +487,7 @@ std::expected<Expr, std::string> build_formal(CXCursor cursor, const source::Pro
             quantified.push_back(std::move(binder_type));
         }
         if (dependent) {
+            scope.parameters.back() = binders.front();
             // The helper may be an alias of an already refined scalar. Its
             // membership is part of the resolved family's predicate; keep
             // the binder on the erased carrier so no zero-index restriction

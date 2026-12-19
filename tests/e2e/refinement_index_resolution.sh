@@ -17,8 +17,16 @@ for standard in c++17 c++20 c++23; do
     "$run/program"
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/runtime.cpp" -o "$run/erased"
     "$run/erased"
+    "$CPPL" "-std=$standard" "$FIXTURES/refinement_index_updates.cpp" -o "$run/updates" \
+        --cppl-trust-report "--cppl-emit-projection=$run/updates.ii" > "$run/report"
+    grep -Eq '^Function contracts proven: +4$' "$run/report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/report"
+    grep -Eq '^Trust-dependent claims: +0$' "$run/report"
+    "$run/updates"
+    "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/updates.ii" -o "$run/native"
+    "$run/native"
     for twin in refinement_index_wrong_static refinement_index_static_receiver refinement_index_initializer_family \
-        refinement_index_initializer_effect; do
+        refinement_index_initializer_effect refinement_index_updates; do
         status=0
         "$CPPL" "-std=$standard" --cppl-trust-report "$FIXTURES/negative/$twin.cpp" \
             -o "$run/$twin" > "$run/$twin.log" 2>&1 || status=$?
@@ -33,6 +41,9 @@ for standard in c++17 c++20 c++23; do
                 grep -Ei 'refinement|index|does not satisfy its contract' "$run/$twin.log" ;;
             refinement_index_initializer_effect)
                 grep -F 'default member initializer is not a constant' "$run/$twin.log" ;;
+            refinement_index_updates)
+                grep -F "verified function 'too_large' does not satisfy its contract" "$run/$twin.log"
+                grep -F "verified function 'outside_steps' does not satisfy its contract" "$run/$twin.log" ;;
             refinement_index_initializer_family)
                 grep -Ei 'not shown to satisfy refinement type|does not satisfy its contract' "$run/$twin.log" ;;
         esac

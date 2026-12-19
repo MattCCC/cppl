@@ -1,5 +1,6 @@
 # A refused twin for every accepted fixture (tests/negative/refused_twins.sh).
 # kind	fixture	refused counterpart	diagnostic, script or reason	imports	flags
+twin	evidence_scopes.cpp	negative/twins/evidence_scopes.cpp	no proof or assumed premise named 'same' is in scope here	-	-
 covered	contract_boundaries.cpp	negative/contract_boundaries.cpp	negative/contract_boundaries.sh	-	-
 covered	invariant_units/provider.cpp	negative/invariant_unit_conflict.cpp	e2e/contract_boundaries.sh	-	-
 covered	invariant_units/client.cpp	negative/invariant_unit_conflict.cpp	e2e/contract_boundaries.sh	-	-
@@ -55,6 +56,7 @@ twin	equivalence/abi_targets.cpp	negative/twins/abi_targets.cpp	error \[kernel-r
 twin	equivalence/abi_reverse.cpp	negative/twins/abi_reverse.cpp	verified function 'select_lower' does not satisfy its contract	-	-
 twin	exact_products.cpp	negative/twins/exact_products.cpp	law 'square_is_nonnegative' is not proven	-	-ffp-contract=off
 covered	constructor_subobjects.cpp	negative/constructor_member_precondition.cpp	negative/constructors.sh	-	-
+covered	constructor_measure.cpp	negative/constructor_measure_delegated.cpp	negative/constructors.sh	-	-
 twin	equivalence/conditional_proof.cpp	negative/twins/equivalence_conditional_proof.cpp	error \[proof-failure\]: 'premise' has no matching premise to stand for	-	-
 twin	equivalence/contextual_words.cpp	negative/twins/equivalence_contextual_words.cpp	error \[kernel-rejection\]: proof 'identity_holds_proof' does not establish law 'identity_holds'	-	-
 twin	equivalence/contracts.cpp	negative/twins/equivalence_contracts.cpp	error \[proof-failure\]: verified function 'successor' does not satisfy its contract	-	-
@@ -374,6 +376,11 @@ twin	sum_member_calls.cpp	negative/twins/sum_member_calls.cpp	error \[(kernel-re
 twin	sum_members.cpp	negative/twins/sum_members.cpp	error \[(kernel-rejection|proof-failure)\]: .*'cleared( path [0-9]+)?' does not satisfy its contract	-	-
 covered	pointer_updates.cpp	negative/pointer_update_claims.cpp	negative/pointer_updates.sh	-	-
 covered	refinement_index_resolution.cpp	negative/refinement_index_wrong_static.cpp	e2e/refinement_index_resolution.sh	-	-
+covered	refinement_index_updates.cpp	negative/refinement_index_updates.cpp	e2e/refinement_index_resolution.sh	-	-
+covered	quantified_witnesses.cpp	negative/quantified_witnesses.cpp	e2e/existential.sh	-	-
+covered	quantified_records.cpp	negative/quantified_records.cpp	e2e/quantified_propositions.sh	-	-
+covered	dependent_records.cpp	negative/dependent_records.cpp	negative/dependent_signatures.sh	-	-
+covered	indexed_collections.cpp	negative/indexed_collections.cpp	negative/integer_domains.sh	-	-
 twin	memory_safety/covered_value.cpp	negative/twins/memory_safety_covered_value.cpp	error \[proof-failure\]: verified function .covered_value. does not satisfy its contract	-	--cppl-profile=memory-safe
 twin	implicit_construction.cpp	negative/twins/implicit_construction.cpp	error \[kernel-rejection\]: call-site precondition for 'Panel::Panel -> Gauge::Gauge' is not proven	-	-
 twin	initializer_exceptions.cpp	negative/twins/initializer_exceptions.cpp	error \[kernel-rejection\]: call-site precondition for 'MemberFirst::MemberFirst -> Lock::~Lock' is not proven	-	-

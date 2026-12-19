@@ -128,3 +128,103 @@ std::optional<std::size_t> indexed_family(const Syntax& syntax, const std::vecto
 }
 
 } // namespace cppl::frontend::detail
+
+namespace cppl::frontend {
+
+std::string proof_identity(const Syntax& syntax, const ProofDeclaration& proof) {
+    std::string result;
+    for (const NamespaceStep& step : detail::namespace_path(syntax, proof.name_span.offset)) {
+        result += step.name + "::";
+    }
+    if (proof.owner) {
+        result += "#" + std::to_string(proof.owner->body) + "::";
+    }
+    return result + proof.name;
+}
+
+EvidenceCandidates evidence_candidates(const Syntax& syntax, const ProofStatement& use,
+                                       const std::optional<ClassScope>& owner) {
+    const bool qualified = !use.evidence_scope.empty();
+    const bool global = qualified && use.evidence_scope.front().empty();
+    std::vector<std::string_view> names;
+    for (const auto& step : use.evidence_scope) {
+        if (!step.empty()) {
+            names.emplace_back(step);
+        }
+    }
+    const auto here = detail::namespace_path(syntax, use.reference_span.offset);
+    EvidenceCandidates found;
+    // A member proof requires the object of its actual class. Keep an
+    // inaccessible member only to explain a missing receiver.
+    for (std::size_t i = 0; i < syntax.proofs.size(); ++i) {
+        const auto& proof = syntax.proofs[i];
+        if (proof.name != use.reference || !proof.owner) {
+            continue;
+        }
+        if (owner && owner->body == proof.owner->body &&
+            (!qualified || (!global && names.size() == 1 && names.front() == owner->name))) {
+            found.proofs.push_back(i);
+        } else if (!qualified) {
+            found.foreign_member = i;
+        }
+    }
+    for (std::size_t i = 0; i < syntax.laws.size(); ++i) {
+        const auto& law = syntax.laws[i];
+        if (law.name == use.reference && !qualified) {
+            if (owner && law.owner && owner->body == law.owner->body) {
+                found.laws.push_back(i);
+            } else {
+                ++found.hidden_laws;
+            }
+        }
+    }
+    if (!found.proofs.empty() || !found.laws.empty()) {
+        return found;
+    }
+
+    // Search a whole scope at once. In particular a nearer trusted premise
+    // cannot be bypassed by finding a proof in an enclosing namespace.
+    for (std::size_t depth = global ? 1 : here.size() + 1; depth != 0; --depth) {
+        const auto around = std::span(here).first(depth - 1);
+        for (std::size_t i = 0; i < syntax.proofs.size(); ++i) {
+            const auto& proof = syntax.proofs[i];
+            if (proof.name == use.reference && !proof.owner && !(qualified && proof.inline_law) &&
+                detail::spells(detail::namespace_path(syntax, proof.name_span.offset), around, names)) {
+                found.proofs.push_back(i);
+            }
+        }
+        // Qualified references name proofs only (SPEC.md LAW-008).
+        for (std::size_t i = 0; !qualified && i < syntax.laws.size(); ++i) {
+            const auto& law = syntax.laws[i];
+            if (law.name == use.reference && !law.owner &&
+                detail::spells(detail::namespace_path(syntax, law.name_span.offset), around, names)) {
+                found.laws.push_back(i);
+            }
+        }
+        if (!found.proofs.empty() || !found.laws.empty()) {
+            break;
+        }
+        // A nearer namespace hides an outer namesake even if it has no
+        // matching proof. Include intermediate namespaces in a::b definitions.
+        if (!names.empty() && std::ranges::any_of(syntax.namespaces, [&](const NamespaceScope& scope) {
+                const auto path = std::span(scope.path);
+                if (path.size() <= around.size() || !std::ranges::equal(around, path.first(around.size()))) {
+                    return false;
+                }
+                for (const auto& step : path.subspan(around.size())) {
+                    if (step.name == names.front()) {
+                        return true;
+                    }
+                    if (!step.transparent) {
+                        break;
+                    }
+                }
+                return false;
+            })) {
+            break;
+        }
+    }
+    return found;
+}
+
+} // namespace cppl::frontend

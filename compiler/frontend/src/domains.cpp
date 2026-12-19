@@ -130,6 +130,7 @@ std::string domain_prelude() {
     // runtime storage, construction, or collection library is introduced.
     // The bridge reads the resolved declaration and emits a logical operation.
     prelude += " template<class T> struct $Seq {};"
+               " template<class T, class F, class... A> T $indexed(T*, F, A...);"
                " template<class K> struct $Set {};"
                " template<class K, class V> struct $Map {};"
                " template<class T> $N size(const $Seq<T>&);"

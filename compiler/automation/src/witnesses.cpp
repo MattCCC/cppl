@@ -6,6 +6,7 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "evidence_size.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -159,8 +160,8 @@ std::vector<k::Term> even_residue_candidates(const k::IntType& type, const k::Te
 // multiplication. The outer caller checks every candidate against the entire
 // instantiated existential, so neither division nor modular cancellation is
 // assumed. A bound on traversal limits the size of generated candidates.
-void isolate_impl(const k::Term& expression, const k::Term& target, std::vector<k::Term>& found, std::size_t& fuel,
-                  unsigned depth) {
+void isolate_impl(const k::IntType& binder, const k::Term& expression, const k::Term& target,
+                  std::vector<k::Term>& found, std::size_t& fuel, unsigned depth) {
     if (depth >= 12 || fuel == 0 || found.size() >= 96 || mentions(target, 0))
         return;
     --fuel;
@@ -174,14 +175,41 @@ void isolate_impl(const k::Term& expression, const k::Term& target, std::vector<
     if (op->op == k::PrimOp::Select && op->arguments.size() == 3) {
         // Only a candidate for the selected branch. The original equality
         // (including its condition) is checked before any proof is emitted.
-        isolate_impl(op->arguments[1], target, found, fuel, depth + 1);
-        isolate_impl(op->arguments[2], target, found, fuel, depth + 1);
+        isolate_impl(binder, op->arguments[1], target, found, fuel, depth + 1);
+        isolate_impl(binder, op->arguments[2], target, found, fuel, depth + 1);
+        return;
+    }
+    // Solve through conversions, including promotions inside a larger
+    // equation. A narrower result may have several preimages. The kernel
+    // checks the full instance with its original conversion and side goals.
+    if (op->op == k::PrimOp::Convert && op->arguments.size() == 1) {
+        const auto& input = op->arguments.front();
+        const auto* inner = std::get_if<k::Prim>(&input.node);
+        const auto source = inner ? inner->type : binder;
+        const auto candidate = k::Term::primitive(k::PrimOp::Convert, source, {target});
+        isolate_impl(binder, input, candidate, found, fuel, depth + 1);
+        if (k::is_machine(op->type) && fuel != 0) {
+            const auto stride = k::Wide{1} << op->type.width;
+            if (k::is_representable(source, stride)) {
+                const auto period = k::Term::literal(source, stride);
+                for (auto operation : {k::PrimOp::AddWrap, k::PrimOp::SubWrap})
+                    isolate_impl(binder, input, k::Term::primitive(operation, source, {candidate, period}), found, fuel,
+                                 depth + 1);
+            }
+        }
         return;
     }
     if (op->arguments.size() != 2)
         return;
     const bool left = mentions(op->arguments[0], 0);
     const bool right = mentions(op->arguments[1], 0);
+    if (left && right && op->op == k::PrimOp::AddWrap && op->arguments[0] == op->arguments[1] &&
+        k::is_representable(op->type, 2)) {
+        const auto twice =
+            k::Term::primitive(k::PrimOp::MulWrap, op->type, {op->arguments[0], k::Term::literal(op->type, 2)});
+        isolate_impl(binder, twice, target, found, fuel, depth + 1);
+        return;
+    }
     if (left == right)
         return;
     const auto& sub = op->arguments[left ? 0 : 1];
@@ -191,27 +219,30 @@ void isolate_impl(const k::Term& expression, const k::Term& target, std::vector<
     };
     switch (op->op) {
         case k::PrimOp::AddWrap:
-            isolate_impl(sub, binary(k::PrimOp::SubWrap, target, fixed), found, fuel, depth + 1);
+            isolate_impl(binder, sub, binary(k::PrimOp::SubWrap, target, fixed), found, fuel, depth + 1);
             break;
         case k::PrimOp::SubWrap:
-            isolate_impl(sub,
+            isolate_impl(binder, sub,
                          left ? binary(k::PrimOp::AddWrap, target, fixed) : binary(k::PrimOp::SubWrap, fixed, target),
                          found, fuel, depth + 1);
             break;
         case k::PrimOp::MulWrap:
+            // The zero factor needs no division or modular reduction.
+            if (target == k::Term::literal(op->type, 0))
+                isolate_impl(binder, sub, target, found, fuel, depth + 1);
             // Prefer a ring inverse for odd machine coefficients. The
             // quotient remains a useful candidate for exact arithmetic and
             // even coefficients. Each candidate is replayed on the full goal.
             if (const auto inverse = odd_inverse(op->type, fixed))
-                isolate_impl(sub, binary(k::PrimOp::MulWrap, target, *inverse), found, fuel, depth + 1);
+                isolate_impl(binder, sub, binary(k::PrimOp::MulWrap, target, *inverse), found, fuel, depth + 1);
             for (const auto& candidate : even_residue_candidates(op->type, fixed, target))
-                isolate_impl(sub, candidate, found, fuel, depth + 1);
-            isolate_impl(sub, binary(k::PrimOp::Quotient, target, fixed), found, fuel, depth + 1);
+                isolate_impl(binder, sub, candidate, found, fuel, depth + 1);
+            isolate_impl(binder, sub, binary(k::PrimOp::Quotient, target, fixed), found, fuel, depth + 1);
             break;
         case k::PrimOp::Quotient:
             // x/d=q: try q*d; n/x=q: try n/q. These do not assert
             // invertibility, especially for q=0 or modular overflow.
-            isolate_impl(sub,
+            isolate_impl(binder, sub,
                          left ? binary(k::PrimOp::MulWrap, target, fixed) : binary(k::PrimOp::Quotient, fixed, target),
                          found, fuel, depth + 1);
             if (left && k::is_representable(op->type, 1)) {
@@ -222,11 +253,13 @@ void isolate_impl(const k::Term& expression, const k::Term& target, std::vector<
                 const auto centre = binary(k::PrimOp::MulWrap, target, fixed);
                 const auto tail = binary(k::PrimOp::SubWrap, fixed, one);
                 const auto negative_tail = binary(k::PrimOp::AddWrap, fixed, one);
-                isolate_impl(sub, binary(k::PrimOp::AddWrap, centre, tail), found, fuel, depth + 1);
-                isolate_impl(sub, binary(k::PrimOp::SubWrap, centre, tail), found, fuel, depth + 1);
+                isolate_impl(binder, sub, binary(k::PrimOp::AddWrap, centre, tail), found, fuel, depth + 1);
+                isolate_impl(binder, sub, binary(k::PrimOp::SubWrap, centre, tail), found, fuel, depth + 1);
                 if (op->type.signedness == k::Signedness::Signed) {
-                    isolate_impl(sub, binary(k::PrimOp::AddWrap, centre, negative_tail), found, fuel, depth + 1);
-                    isolate_impl(sub, binary(k::PrimOp::SubWrap, centre, negative_tail), found, fuel, depth + 1);
+                    isolate_impl(binder, sub, binary(k::PrimOp::AddWrap, centre, negative_tail), found, fuel,
+                                 depth + 1);
+                    isolate_impl(binder, sub, binary(k::PrimOp::SubWrap, centre, negative_tail), found, fuel,
+                                 depth + 1);
                 }
             }
             break;
@@ -234,11 +267,11 @@ void isolate_impl(const k::Term& expression, const k::Term& target, std::vector<
             // x%d=r: try r and d+r. A zero divisor, negative remainder,
             // signed overflow or modular wrap is checked in the full goal.
             if (left) {
-                isolate_impl(sub, target, found, fuel, depth + 1);
-                isolate_impl(sub, binary(k::PrimOp::AddWrap, fixed, target), found, fuel, depth + 1);
-                isolate_impl(sub, binary(k::PrimOp::SubWrap, target, fixed), found, fuel, depth + 1);
+                isolate_impl(binder, sub, target, found, fuel, depth + 1);
+                isolate_impl(binder, sub, binary(k::PrimOp::AddWrap, fixed, target), found, fuel, depth + 1);
+                isolate_impl(binder, sub, binary(k::PrimOp::SubWrap, target, fixed), found, fuel, depth + 1);
             } else {
-                isolate_impl(sub, binary(k::PrimOp::SubWrap, fixed, target), found, fuel, depth + 1);
+                isolate_impl(binder, sub, binary(k::PrimOp::SubWrap, fixed, target), found, fuel, depth + 1);
             }
             break;
         default:
@@ -246,74 +279,54 @@ void isolate_impl(const k::Term& expression, const k::Term& target, std::vector<
     }
 }
 
-void isolate(const k::Term& expression, const k::Term& target, std::vector<k::Term>& found) {
-    std::size_t fuel = 192;
-    isolate_impl(expression, target, found, fuel, 0);
-}
+// Equations that constrain the same dividend may be separated by guards
+// or stated in either order. The inferred q*d+r is another candidate. It
+// must satisfy both operations, including their original side conditions.
+struct DivisionPart {
+    k::Prim expression;
+    k::Term result;
+};
 
-// A conversion is a total core residue operation. Try a preimage in the
-// existential's actual type, not the conversion's result type. For narrowing
-// to w bits, adding or subtracting 2^w yields other residue classes. Every
-// proposed witness still has to establish the original proposition.
-void conversion_witnesses(const k::Proposition& proposition, const k::IntType& source, std::vector<k::Term>& found,
-                          std::size_t& fuel, unsigned depth = 0) {
-    if (depth >= 24 || fuel == 0 || found.size() >= 160)
-        return;
-    --fuel;
-    if (const auto* both = std::get_if<k::And>(&proposition.node)) {
-        conversion_witnesses(*both->left, source, found, fuel, depth + 1);
-        conversion_witnesses(*both->right, source, found, fuel, depth + 1);
-    } else if (const auto* either = std::get_if<k::Or>(&proposition.node)) {
-        conversion_witnesses(*either->left, source, found, fuel, depth + 1);
-        conversion_witnesses(*either->right, source, found, fuel, depth + 1);
-    } else if (const auto* implies = std::get_if<k::Implies>(&proposition.node)) {
-        conversion_witnesses(*implies->conclusion, source, found, fuel, depth + 1);
-    } else if (const auto* eq = std::get_if<k::Eq>(&proposition.node); eq && eq->type.is_integer()) {
-        for (const auto* side : {&eq->lhs, &eq->rhs}) {
-            const auto* convert = std::get_if<k::Prim>(&side->node);
-            const auto& target = side == &eq->lhs ? eq->rhs : eq->lhs;
-            if (!convert || convert->op != k::PrimOp::Convert || convert->arguments.size() != 1 ||
-                mentions(target, 0) || convert->arguments.front() != k::Term::variable(k::VarIndex{0}))
-                continue;
-            const auto candidate = k::Term::primitive(k::PrimOp::Convert, source, {target});
-            found.push_back(candidate);
-            if (k::is_machine(convert->type)) {
-                const auto stride = k::Wide{1} << convert->type.width;
-                if (k::is_representable(source, stride)) {
-                    const auto period = k::Term::literal(source, stride);
-                    found.push_back(k::Term::primitive(k::PrimOp::AddWrap, source, {candidate, period}));
-                    found.push_back(k::Term::primitive(k::PrimOp::SubWrap, source, {candidate, period}));
-                }
+// A value fixed by an equality in the scope of the sought witness.
+void solve_equation(const k::Proposition& proposition, const k::IntType& binder, std::vector<k::Term>& found,
+                    std::vector<DivisionPart>& parts) {
+    const auto isolate = [&](const k::Term& expression, const k::Term& target) {
+        const auto* op = std::get_if<k::Prim>(&expression.node);
+        if (op && (op->op == k::PrimOp::Quotient || op->op == k::PrimOp::Remainder) && op->arguments.size() == 2 &&
+            parts.size() < 12 && !mentions(target, 0) && !mentions(op->arguments[1], 0) &&
+            mentions(op->arguments[0], 0)) {
+            for (const auto& other : parts) {
+                if (op->type != other.expression.type || op->arguments != other.expression.arguments ||
+                    op->op == other.expression.op)
+                    continue;
+                const auto& quotient = op->op == k::PrimOp::Quotient ? target : other.result;
+                const auto& remainder = op->op == k::PrimOp::Remainder ? target : other.result;
+                const auto product = k::Term::primitive(k::PrimOp::MulWrap, op->type, {quotient, op->arguments[1]});
+                const auto dividend = k::Term::primitive(k::PrimOp::AddWrap, op->type, {product, remainder});
+                std::size_t combined_fuel = 48;
+                isolate_impl(binder, op->arguments[0], dividend, found, combined_fuel, 0);
             }
+            parts.push_back({*op, target});
         }
-    }
-}
-// A value fixed by an equality. Each candidate is under the existential's
-// own binder still; the caller removes the binder.
-void solved_terms(const k::Proposition& proposition, std::vector<k::Term>& found, unsigned depth = 0) {
-    if (depth >= 24 || found.size() >= 96)
-        return;
-    if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
-        solved_terms(*conjunction->left, found, depth + 1);
-        solved_terms(*conjunction->right, found, depth + 1);
-        return;
-    }
-    if (const auto* alternative = std::get_if<k::Or>(&proposition.node)) {
-        solved_terms(*alternative->left, found, depth + 1);
-        solved_terms(*alternative->right, found, depth + 1);
-        return;
-    }
-    if (const auto* implication = std::get_if<k::Implies>(&proposition.node)) {
-        // This is witness discovery, not permission to assume the premise.
-        // Proving the original implication remains mandatory.
-        solved_terms(*implication->conclusion, found, depth + 1);
-        return;
-    }
+        std::size_t fuel = 192;
+        isolate_impl(binder, expression, target, found, fuel, 0);
+    };
     const auto* equality = std::get_if<k::Eq>(&proposition.node);
     if (equality == nullptr || !equality->type.is_integer())
         return;
-    isolate(equality->lhs, equality->rhs, found);
-    isolate(equality->rhs, equality->lhs, found);
+    // A refinement's bounds usually precede the equation in the body.
+    // Try the exact value first, before spending a search on each endpoint
+    // of a range that can contain many different values.
+    const auto variable = k::Term::variable(k::VarIndex{0});
+    for (const auto* side : {&equality->lhs, &equality->rhs}) {
+        const auto& other = side == &equality->lhs ? equality->rhs : equality->lhs;
+        if (*side == variable && !mentions(other, 0)) {
+            found.insert(found.begin(), other);
+            return;
+        }
+    }
+    isolate(equality->lhs, equality->rhs);
+    isolate(equality->rhs, equality->lhs);
     // A proposition may be a Boolean comparison of an arithmetic expression
     // containing the witness, e.g. (n + 1 < limit) == true. Invert the
     // expression at the boundary and adjacent values, not the Boolean result.
@@ -328,57 +341,75 @@ void solved_terms(const k::Proposition& proposition, std::vector<k::Term>& found
             continue;
         const auto& unknown = mentions(a, 0) ? a : b;
         const auto& boundary = mentions(a, 0) ? b : a;
-        isolate(unknown, boundary, found);
+        isolate(unknown, boundary);
         if (k::is_representable(compare->type, 1)) {
             const auto one = k::Term::literal(compare->type, 1);
-            isolate(unknown, k::Term::primitive(k::PrimOp::AddWrap, compare->type, {boundary, one}), found);
-            isolate(unknown, k::Term::primitive(k::PrimOp::SubWrap, compare->type, {boundary, one}), found);
+            isolate(unknown, k::Term::primitive(k::PrimOp::AddWrap, compare->type, {boundary, one}));
+            isolate(unknown, k::Term::primitive(k::PrimOp::SubWrap, compare->type, {boundary, one}));
         }
     }
-    const auto variable = k::Term::variable(k::VarIndex{0});
-    const k::Term* sides[] = {&equality->lhs, &equality->rhs};
-    for (std::size_t side = 0; side < 2; ++side) {
-        const k::Term& other = *sides[1 - side];
-        const auto* offset = std::get_if<k::Prim>(&sides[side]->node);
-        if (offset == nullptr || offset->arguments.size() != 2 || mentions(other, 0))
-            continue;
-        for (std::size_t at = 0; at < 2; ++at) {
-            const auto& selected = offset->arguments[at];
-            const auto& amount = offset->arguments[1 - at];
-            if (selected != variable || mentions(amount, 0))
+}
+
+// SPEC: EXISTS-001, EXISTS-003, DEP-007. In exists x. exists y. P(x,y)
+// an equation for x may be several binders down, even inside a membership
+// requirement. Close only equations independent of those intervening
+// binders. Never treat a variable at the same numeric index as a witness
+// in two different contexts.
+void solved_terms(const k::Proposition& proposition, const k::Type& binder, std::vector<k::Term>& found,
+                  std::vector<DivisionPart>& parts, std::size_t& fuel, unsigned depth = 0, unsigned nested = 0,
+                  bool compose = true) {
+    if (!binder.is_integer() || depth >= 24 || fuel == 0 || found.size() >= 96)
+        return;
+    --fuel;
+    const auto visit = [&](const k::Proposition& child, unsigned extra = 0) {
+        solved_terms(child, binder, found, parts, fuel, depth + 1, nested + extra, compose);
+    };
+    if (const auto* both = std::get_if<k::And>(&proposition.node)) {
+        visit(*both->left);
+        visit(*both->right);
+    } else if (const auto* either = std::get_if<k::Or>(&proposition.node)) {
+        visit(*either->left);
+        visit(*either->right);
+    } else if (const auto* implies = std::get_if<k::Implies>(&proposition.node)) {
+        visit(*implies->conclusion);
+    } else if (const auto* all = std::get_if<k::Forall>(&proposition.node)) {
+        visit(*all->body, 1);
+    } else if (const auto* some = std::get_if<k::Exists>(&proposition.node)) {
+        visit(*some->body, 1);
+        // A second equation may connect the witnesses, e.g. x+c=y and
+        // y=d. Try solving for y first and solving the resulting equations
+        // for x. Limit both the substitutions and their expanded size.
+        // This suggests terms only. Prove the original body at x, including
+        // the complete inner existential and all definedness requirements.
+        if (!compose || nested != 0 || fuel == 0 || found.size() >= 96 || proposition_size(*some->body, 257) > 256)
+            return;
+        std::vector<k::Term> values;
+        std::vector<DivisionPart> inner_parts;
+        solved_terms(*some->body, some->binder, values, inner_parts, fuel, depth + 1, 0, false);
+        unsigned tried = 0;
+        for (const auto& value : values) {
+            if (fuel == 0 || tried == 4 || found.size() >= 96)
+                break;
+            if (mentions(value, 0))
                 continue;
-            switch (offset->op) {
-                case k::PrimOp::AddWrap:
-                    found.push_back(k::Term::primitive(k::PrimOp::SubWrap, offset->type, {other, amount}));
-                    break;
-                case k::PrimOp::SubWrap:
-                    found.push_back(at == 0 ? k::Term::primitive(k::PrimOp::AddWrap, offset->type, {other, amount})
-                                            : k::Term::primitive(k::PrimOp::SubWrap, offset->type, {amount, other}));
-                    break;
-                case k::PrimOp::MulWrap:
-                    // A quotient is only a candidate, not cancellation in a
-                    // modular ring. The instantiated equality is checked.
-                    found.push_back(k::Term::primitive(k::PrimOp::Quotient, offset->type, {other, amount}));
-                    break;
-                case k::PrimOp::Less:
-                case k::PrimOp::LessEqual:
-                case k::PrimOp::Greater:
-                case k::PrimOp::GreaterEqual:
-                case k::PrimOp::NotEqual:
-                    // For a comparison, try the boundary and its neighbours.
-                    // Both truth values and all overflow cases are checked by
-                    // the instantiated goal, not by this candidate collector.
-                    found.push_back(amount);
-                    if (k::is_representable(offset->type, 1)) {
-                        const auto one = k::Term::literal(offset->type, 1);
-                        found.push_back(k::Term::primitive(k::PrimOp::AddWrap, offset->type, {amount, one}));
-                        found.push_back(k::Term::primitive(k::PrimOp::SubWrap, offset->type, {amount, one}));
-                    }
-                    break;
-                default:
-                    break;
-            }
+            const auto closed = k::instantiate(value, k::Term::variable(k::VarIndex{0}));
+            if (mentions(closed, 0))
+                continue;
+            ++tried;
+            solved_terms(k::instantiate(*some->body, closed), binder, found, parts, fuel, depth + 1, 0, false);
         }
+    } else if (const auto* eq = std::get_if<k::Eq>(&proposition.node); eq && eq->type.is_integer()) {
+        if (nested == 0) {
+            solve_equation(proposition, binder.integer_type(), found, parts);
+            return;
+        }
+        for (unsigned index = 0; index < nested; ++index)
+            if (mentions(eq->lhs, index) || mentions(eq->rhs, index))
+                return;
+        auto outer = proposition;
+        for (unsigned index = 0; index < nested; ++index)
+            outer = k::instantiate(outer, k::Term::variable(k::VarIndex{0}));
+        solve_equation(outer, binder.integer_type(), found, parts);
     }
 }
 
@@ -391,11 +422,9 @@ std::vector<k::Term> witness_candidates(const k::Context& context, const std::ve
     // not mention it names a value at this depth once that binder is removed,
     // which instantiating the absent variable does.
     std::vector<k::Term> inner;
-    solved_terms(*goal.body, inner);
-    if (goal.binder.is_integer()) {
-        std::size_t fuel = 256;
-        conversion_witnesses(*goal.body, goal.binder.integer_type(), inner, fuel);
-    }
+    std::size_t equation_budget = 512;
+    std::vector<DivisionPart> parts;
+    solved_terms(*goal.body, goal.binder, inner, parts, equation_budget);
     stated_terms(*goal.body, inner);
     for (const k::Term& term : inner) {
         if (!mentions(term, 0))

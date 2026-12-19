@@ -525,6 +525,18 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
         obligation.trusted = law.trusted;
         obligation.id = identify(program.context, law.name, goal);
         obligation.goal = std::move(goal);
+        // EXISTS-003. The domain can be represented even where there is
+        // no introduction from its individual fields. Explain that limit
+        // only if evidence for the existential cannot be constructed.
+        if (const auto* some = std::get_if<vir::Existential>(&law.proposition.node)) {
+            for (const auto& binder : some->binders) {
+                if (binder.representation.kind == source::RepresentationKind::Record)
+                    obligation.explanation.push_back(
+                        "quantifier binder type '" + binder.representation.name +
+                        "' is not modeled by a record constructor in the formal core. Supply a whole value, "
+                        "a projection or evidence for the existential (SPEC.md EXISTS-003)");
+            }
+        }
         for (const vir::Parameter& parameter : law.parameters) {
             obligation.binder_names.push_back(parameter.name);
         }
@@ -576,6 +588,17 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
                 hasher.update_field(std::to_string(refinement.arguments.size()));
                 for (const auto& index : refinement.arguments)
                     hasher.update_field(index.text());
+                if (!refinement.bindings.empty()) {
+                    hasher.update_field("bound-indices");
+                    hasher.update_field(std::to_string(refinement.bindings.size()));
+                    for (const auto& binding : refinement.bindings) {
+                        hasher.update_field(std::to_string(binding.slot));
+                        hasher.update_field(std::to_string(binding.parameter));
+                        hasher.update_field(std::to_string(binding.width));
+                        hasher.update_field(binding.is_signed ? "signed" : "unsigned");
+                        hasher.update_field(binding.boolean ? "boolean" : "integer");
+                    }
+                }
             }
             hasher.update_field(std::to_string(type.representation.enumerators.size()));
             for (const auto& e : type.representation.enumerators) {

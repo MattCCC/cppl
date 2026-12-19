@@ -154,24 +154,18 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
     std::map<std::string, std::size_t> declared;
     for (std::size_t index = 0; index < request.syntax.proofs.size(); ++index) {
         const frontend::ProofDeclaration& proof = request.syntax.proofs[index];
-        if (!declared.emplace(proof.name, index).second) {
+        if (!declared.emplace(frontend::proof_identity(request.syntax, proof), index).second) {
             report(engine, diagnostics::Category::CpplSyntax, proof.range.begin,
                    "proof '" + proof.name + "' is declared more than once",
-                   "an earlier proof in this translation unit already has this name");
+                   "an earlier proof in this formal scope already has this name");
         }
     }
-    NamedLaws laws{{}, {}, {}, admitted_laws};
-    for (const vir::Law& law : result.module.laws) {
-        (law.trusted ? laws.trusted : laws.ordinary)[law.name].push_back(&law);
-    }
-    for (const vir::MemoryAssumption& assumption : result.module.memory_assumptions) {
-        ++laws.memory[assumption.name];
-    }
+    const NamedLaws laws{result.module, admitted_laws};
 
     for (const frontend::ProofFunction& projected : request.projection.proof_functions) {
         const frontend::ProofDeclaration& declaration = request.syntax.proofs[projected.proof_index];
 
-        const auto owner = declared.find(declaration.name);
+        const auto owner = declared.find(frontend::proof_identity(request.syntax, declaration));
         if (owner == declared.end() || owner->second != projected.proof_index) {
             continue; // a duplicate name, already reported
         }
@@ -272,7 +266,7 @@ void elaborate_proofs(const Request& request, const std::map<std::string, vir::L
         // their types; which proposition they state is worked out where the
         // law's own proposition is known, by instantiating it at them.
         std::optional<std::vector<vir::ProofStep>> steps =
-            convert_statements(request, declaration, projected, declared, laws, *parameters, next_expression_id, engine,
+            convert_statements(request, declaration, projected, laws, *parameters, next_expression_id, engine,
                                &result.subject_states, &result.names);
         if (!steps.has_value()) {
             if (law)

@@ -56,7 +56,8 @@ Definition CExprNode_tags : list string := [
 
 Definition compilation_schema : schema := fun tag =>
   match tag with
-  | "CRefinement" => Some [SBytes; (SList SInt); SBytes]
+  | "BoundIndex" => Some [SNat; SNat; SNat; SBool; SBool]
+  | "CRefinement" => Some [SBytes; (SList SInt); SBytes; (SList (SRecord "BoundIndex"))]
   | "CEnumerator" => Some [SBytes; SInt]
   | "CRepresentation" => Some [SBytes; SBytes; (SList (SRecord "CEnumerator")); SNat; (SList (SRecord "Component"));
       SBytes]
@@ -134,7 +135,7 @@ Definition compilation_schema : schema := fun tag =>
   | "VVoid" => Some []
   | "VFloat" => Some [SNat]
   | "VValue" => Some [(SList (SRecord "VType"))]
-  | "VRefinement" => Some [SBytes; (SList SInt); SBytes]
+  | "VRefinement" => Some [SBytes; (SList SInt); SBytes; (SList (SRecord "BoundIndex"))]
   | "VEnumerator" => Some [SBytes; SInt]
   | "VRepresentation" => Some [
       SBytes; SBytes; (SList (SRecord "VEnumerator")); SNat;
@@ -413,7 +414,7 @@ Definition compilation_schema : schema := fun tag =>
       (SList (SList SBytes)); (SList (SList SBytes)); (SList (SList SBytes))]
   | _ => None end.
 (* Version of the transport, independent of the kernel and formal core versions. *)
-Definition wire_version : N := 4%N.
+Definition wire_version : N := 5%N.
 Definition snapshot_shape := SRecord "Compilation".
 Definition valid_snapshot fuel d := check_shape compilation_schema fuel snapshot_shape d.
 Theorem valid_snapshot_sound : forall fuel d,
@@ -421,10 +422,18 @@ Theorem valid_snapshot_sound : forall fuel d,
 Proof. exact (fun fuel d => check_shape_sound compilation_schema fuel snapshot_shape d). Qed.
 
 Module Field.
+Module BoundIndex.
+Definition slot : nat := 0.
+Definition parameter : nat := 1.
+Definition width : nat := 2.
+Definition is_signed : nat := 3.
+Definition boolean : nat := 4.
+End BoundIndex.
 Module CRefinement.
 Definition name : nat := 0.
 Definition arguments : nat := 1.
 Definition identity : nat := 2.
+Definition bindings : nat := 3.
 End CRefinement.
 Module CEnumerator.
 Definition name : nat := 0.
@@ -769,6 +778,7 @@ Module VRefinement.
 Definition name : nat := 0.
 Definition arguments : nat := 1.
 Definition f_identity : nat := 2.
+Definition bindings : nat := 3.
 End VRefinement.
 Module VEnumerator.
 Definition name : nat := 0.

@@ -156,6 +156,63 @@ by_value="a dependent signature index must read a by-value parameter the body ca
 refuse modified_index "$by_value" <<'CPP'
 verified auto changed(unsigned n, const unsigned i) -> Index<n> expects (i < n) { n = 0u; return i; }
 CPP
+refuse mutable_record_index "a dependent signature index reads a parameter with a mutable member" <<'CPP'
+struct Range { mutable unsigned bound; };
+verified unsigned carry(const Range n, const Index<n.bound> i) ensures (result == i) {
+    n.bound = 0u;
+    return i;
+}
+CPP
+refuse mutable_nested_result "a dependent signature index reads a parameter with a mutable member" <<'CPP'
+struct Field { mutable unsigned bound; };
+struct Range { Field field; };
+verified auto carry(const Range n) -> Index<n.field.bound> expects (n.field.bound > 0u) {
+    n.field.bound = 0u;
+    return 0u;
+}
+CPP
+refused "$FIXTURES/dependent_records.cpp" "return path 'bad path 1' does not satisfy its contract" "value < 4"
+refuse proof_instantiation "proof-only text may instantiate 'Next'" "ERASE-019" <<'CPP'
+struct Item { unsigned value; };
+type Within(unsigned n) = Item where (self.value < n);
+template <unsigned N> using Next = Within<N + 1u>;
+law forwarded() proves (forall (Next<4u> x) { x.value < 5u });
+CPP
+refuse wrong_record_argument "call-site precondition for 'outside -> carry' is not proven" <<'CPP'
+struct Item { unsigned value; };
+type Within(unsigned n) = Item where (self.value < n);
+verified unsigned carry(const unsigned n, const Within<n> item) ensures (result < n) { return item.value; }
+verified unsigned outside() ensures (true) { Item i{4u}; return carry(4u, i); }
+CPP
+refuse record_alias_write "this value is not shown to satisfy refinement type 'Within'" "value < 4" <<'CPP'
+struct Item { unsigned value; };
+type Within(unsigned n) = Item where (self.value < n);
+template<unsigned N> using Next = Within<N + 1u>;
+verified unsigned wrong() ensures (true) {
+    Next<3u> x{3u};
+    Item& alias = x;
+    alias.value = 4u;
+    return x.value;
+}
+CPP
+refuse record_member "this value is not shown to satisfy refinement type 'Within'" "value < 4" <<'CPP'
+struct Item { unsigned value; };
+type Within(unsigned n) = Item where (self.value < n);
+struct Wrapper { Within<4u> item; };
+verified unsigned wrong() ensures (true) { Wrapper w{{4u}}; return w.item.value; }
+CPP
+refuse different_record_families "return path 'bad path 1' does not satisfy its contract" "value < 4" <<'CPP'
+struct Item { unsigned value; };
+namespace a { type Within(unsigned n) = Item where (self.value < n); }
+namespace b { type Within(unsigned n) = Item where (self.value > n); }
+verified a::Within<4u> bad(b::Within<4u> x) ensures (true) { return x; }
+CPP
+refuse shadowed_bound "law 'wrong' is not proven" <<'CPP'
+law wrong(unsigned n) expects (n == 3u) proves (forall (Index<n> n) { n < 2u });
+CPP
+refuse shadowed_existential "law 'wrong' is not proven" <<'CPP'
+law wrong(unsigned n) expects (n == 3u) proves (exists (Index<n> n) { n == 3u });
+CPP
 refuse pointer_index "$by_value" <<'CPP'
 verified auto pointed(const unsigned* const p, const unsigned i) -> Index<*p> expects (readable(p) && i < 1u) { return i; }
 CPP

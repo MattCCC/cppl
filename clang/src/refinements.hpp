@@ -6,6 +6,7 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <expected>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -22,8 +23,11 @@ struct RefinementFailure {
     std::string message;
 };
 
+// For a nested collection the declaration owns several separate alias
+// applications. Consume only the reference for this written argument.
 std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
-    CXCursor declared, CXType written, const std::vector<Selection::Refinement>& known);
+    CXCursor declared, CXType written, const std::vector<Selection::Refinement>& known,
+    std::span<const CXCursor>* applications = nullptr);
 
 CXType written_element_type(CXType written);
 CXType written_array_element(CXType written);

@@ -386,8 +386,12 @@ call-capability-kind	compiler/obligations/src/contracts_evaluation.cpp	return ca
 call-capability-pointer	compiler/obligations/src/contracts_evaluation.cpp	candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable) &&	(true || candidate.place.root.id == passed->parameter) && (!candidate.nullable || required.nullable) &&	^negative_memory_capabilities$
 call-capability-extent	compiler/obligations/src/contracts_evaluation.cpp	if (!required.extent.empty()) {	if (false && !required.extent.empty()) {	^negative_memory_capabilities$
 memory-assumption-trusted-only	compiler/elaboration/src/elaborate_contracts.cpp	    if (!declaration.trusted) {	    if (false && !declaration.trusted) {	^negative_trusted_dependencies$
-memory-law-evidence-name	compiler/elaboration/src/elaborate_statements.cpp	if (!evidence && memory != laws.memory.end() &&	if (false && !evidence && memory != laws.memory.end() &&	^negative_trusted_dependencies$
-memory-law-overload-count	compiler/elaboration/src/elaborate_proofs.cpp	++laws.memory[assumption.name];	laws.memory[assumption.name] = 1;	^negative_trusted_dependencies$
+memory-law-evidence-name	compiler/elaboration/src/elaborate_statements.cpp	(trusted || memory != 0)	(trusted || false)	^negative_trusted_dependencies$
+memory-law-overload-count	compiler/elaboration/src/elaborate_statements.cpp	candidates.laws.size() > 1	(candidates.laws.size() > 1 && memory < 2)	^negative_trusted_dependencies$
+evidence-proof-scope	compiler/frontend/src/namespaces.cpp	detail::spells(detail::namespace_path(syntax, proof.name_span.offset), around, names)	true	^negative_named_laws$
+evidence-law-scope	compiler/frontend/src/namespaces.cpp	detail::spells(detail::namespace_path(syntax, law.name_span.offset), around, names)	true	^negative_named_laws$
+evidence-qualified-hypothesis	compiler/elaboration/src/elaborate_statements.cpp	statement.evidence_scope.empty() && assumed[position - 1]	assumed[position - 1]	^negative_named_laws$
+evidence-shadowed-namespace	compiler/frontend/src/namespaces.cpp	if (!names.empty() && std::ranges::any_of(syntax.namespaces,	if (false && !names.empty() && std::ranges::any_of(syntax.namespaces,	^negative_named_laws$
 memory-law-index-domain	compiler/obligations/src/generate.cpp	program, definitions, assumption.parameters, assumption.dependent_parameters, std::move(body));	program, definitions, assumption.parameters, {}, std::move(body));	^e2e_trusted_assumptions$
 memory-law-index-defined	compiler/obligations/src/generate.cpp	extent_obligations.push_back(std::move(domain));	static_cast<void>(domain);	^e2e_trusted_assumptions$
 verified-specifier-span	compiler/frontend/src/recognizer_state.hpp	verified.keyword = tokens[index].span;	verified.keyword = source::ByteSpan{tokens[specifiers_start(tokens, index)].span.offset, tokens[index].span.end() - tokens[specifiers_start(tokens, index)].span.offset};	^e2e_erasure_equivalence$
@@ -756,7 +760,8 @@ constructor-empty-base-call	clang/src/constructions.cpp	if (call != nullptr && b
 constructor-member-ready	clang/src/constructions.cpp	const bool ready = target_plan->initialized[i];	const bool ready = member || target_plan->initialized[i];	^negative_constructors$
 constructor-summary-owed	clang/src/lowering.cpp	uninitialized.push_back(*local);	(void)local;	^negative_constructors$
 constructor-caller-flags	clang/src/constructed_objects.cpp	        if (initialized[leaf]) {	        if (true) {	^negative_constructors$
-constructor-precondition-member	compiler/elaboration/src/elaborate_contracts.cpp	return converted.constructed.has_value() && parameter < *converted.constructed;	return false && parameter < *converted.constructed;	^negative_constructors$
+constructor-precondition-member	compiler/elaboration/src/elaborate_contracts.cpp	reads_parameter(*expected, a_constructed_member); member != nullptr	reads_parameter(*expected, a_constructed_member); false && member != nullptr	^negative_constructors$
+constructor-measure-entry	compiler/elaboration/src/elaborate_contracts.cpp	if (const auto* member = reads_parameter(*component, a_constructed_member))	if (const auto* member = reads_parameter(*component, a_constructed_member); false && member)	^negative_constructors$
 constructor-postcondition-indeterminate	compiler/elaboration/src/elaborate_contracts.cpp	return parameter < initialized.size() && !initialized[parameter];	return false && !initialized[parameter];	^negative_constructors$
 constructor-entry-member	compiler/elaboration/src/elaborate_contracts.cpp	where = Read::Anywhere;	(void)where;	^negative_constructors$
 constructor-entry-unrefined	compiler/obligations/src/contracts_build.cpp	for (std::size_t index = function.constructed.value_or(0); index < function.parameters.size(); ++index) {	for (std::size_t index = 0; index < function.parameters.size(); ++index) {	^e2e_constructors$|^negative_constructors$
@@ -1016,9 +1021,10 @@ unknown-divisor-remainder-below	kernel/src/linear.cpp	either(divisor, 0, *excess
 unknown-divisor-remainder-above	kernel/src/linear.cpp	either(divisor, 0, *shortfall, 1)	either(divisor, 0, *shortfall, 2)	^kernel_definedness_test$
 unsigned-remainder-within-dividend	kernel/src/linear.cpp	return constrain(*within, 0);	return constrain(*within, 1);	^kernel_definedness_test$
 remainder-sign-of-nonnegative-dividend	kernel/src/linear.cpp	either(dividend, 1, *opposite_remainder, 0)	either(dividend, 1, *opposite_remainder, 1)	^kernel_definedness_test$
-refined-binder-membership	compiler/obligations/src/generate_propositions.cpp	auto supposed = suppose_membership(program, quantified->binders, std::move(stated), location);	std::expected<kernel::Proposition, Failure> supposed = std::move(stated);	^negative_quantified_propositions$|^unit_quantified_propositions_test$
-refined-parameter-membership	compiler/obligations/src/generate_propositions.cpp	auto ranged = suppose_membership(program, types, std::move(body), {}, &unstated);	auto ranged = ((void)program, std::expected<kernel::Proposition, Failure>(std::move(body)));	^negative_quantified_propositions$|^unit_quantified_propositions_test$
+refined-binder-membership	compiler/obligations/src/generate_propositions.cpp	suppose_membership(program, quantified->binders, std::move(stated), location,	suppose_membership(program, {}, std::move(stated), location,	^negative_quantified_propositions$|^unit_quantified_propositions_test$
+refined-parameter-membership	compiler/obligations/src/generate_propositions.cpp	auto ranged = suppose_membership(program, types, std::move(body), {}, 0, &unstated);	auto ranged = ((void)program, std::expected<kernel::Proposition, Failure>(std::move(body)));	^negative_quantified_propositions$|^unit_quantified_propositions_test$
 forall-binder-refinement-kept	clang/src/formal.cpp	binder_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$|^e2e_refined_quantifiers$
+quantified-record-members	clang/src/formal.cpp	convert_type(clang_getCursorType(binder), 0, ReferenceModel::Opaque, &signature.refinements);	convert_type(clang_getCursorType(binder));	^e2e_quantified_propositions$
 equality-operand-refinement-kept	clang/src/formal.cpp	equality.operand_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$
 formal-equality-refinement-owed	compiler/obligations/src/definedness.cpp	equality != nullptr && math_collections::requires_membership(equality->operand_type)	false && equality != nullptr && math_collections::requires_membership(equality->operand_type)	^negative_quantified_propositions$|^unit_quantified_propositions_test$
 entry-values-post-state-shifted	compiler/obligations/src/entry_values.cpp	parameter->parameter += static_cast<std::uint32_t>(parameters_);	(void)parameters_;	^(e2e|negative)_entry_values$
@@ -1035,13 +1041,15 @@ entry-values-marker-reserved	compiler/frontend/src/domains.cpp	if (first.is_punc
 entry-values-nested-refused	clang/src/entry_values.cpp	if (kind == CXCursor_CallExpr && is_snapshot(clang_getCursorReferenced(cursor))) {	if (false) {	^(e2e|negative)_entry_values$
 entry-values-static-storage-refused	clang/src/entry_values.cpp	if (clang_getCursorKind(named) == CXCursor_VarDecl &&	if (false && clang_getCursorKind(named) == CXCursor_VarDecl &&	^(e2e|negative)_entry_values$
 entry-values-marker-instantiates-nothing	clang/src/proof_instantiation.cpp	if (entry_marker(declaration) || 	if ((false && entry_marker(declaration)) || 	^(e2e|negative)_entry_values$
-range-membership-recognized	compiler/obligations/src/generate_ranges.cpp	if (member.has_value() && member->has_value() && **member == premise) {	if (false && member.has_value() && member->has_value() && **member == premise) {	^e2e_integer_domains$
+range-membership-recognized	compiler/obligations/src/generate_ranges.cpp	return member && *member && **member == premise;	return false && member && *member && **member == premise;	^e2e_integer_domains$
 range-membership-owed	compiler/obligations/src/generate_ranges.cpp	if (!member.has_value()) {	if (false) {	^(e2e|negative)_integer_domains$
 range-definedness-owed	compiler/obligations/src/generate_proofs.cpp	std::optional<kernel::ProofTerm> required = established_here(body, *owed.left);	std::optional<kernel::ProofTerm> required = kernel::ProofTerm::reflexivity();	^negative_integer_domains$
 range-rewrites-each-observation	compiler/obligations/src/generate_rewrites.cpp	found = next(true);	found = next(true) && false;	^e2e_integer_domains$
 induction-restates-the-premise	compiler/obligations/src/generate_cases.cpp	return kernel::shift(outside, binders) == premise ? std::optional{std::move(outside)} : std::nullopt;	return std::optional{std::move(outside)};	^(e2e|negative)_induction$
 induction-closed-past-trusted	compiler/obligations/src/generate_cases.cpp	const std::size_t standing = trusted + body.assumptions.size();	const std::size_t standing = body.assumptions.size();	^e2e_induction$
-induction-disjunctive-goal	compiler/automation/src/arithmetic.cpp	searching_ == disjunctions_open_ && quantified->binder.is_integer()	searching_ == 0 && quantified->binder.is_integer()	^unit_arithmetic_test$
+induction-disjunctive-goal	compiler/automation/src/arithmetic.cpp	searching_ == introductions_open_ && quantified->binder.is_integer()	searching_ == 0 && quantified->binder.is_integer()	^unit_arithmetic_test$
+induction-witness-body	compiler/automation/src/arithmetic.cpp	self(self, *some->body, depth);	(void)some;	^unit_arithmetic_test$
+existential-linked-equations	compiler/automation/src/witnesses.cpp	if (!compose || nested != 0 || fuel == 0 || found.size() >= 96 ||	if (compose || nested != 0 || fuel == 0 || found.size() >= 96 ||	^unit_arithmetic_test$
 induction-right-alternative	compiler/automation/src/arithmetic.cpp	            self(self, *either->right, depth);	            (void)either;	^unit_arithmetic_test$
 statement-scope	compiler/obligations/src/generate_proofs.cpp	*written = kernel::shift(*written, extra);	*written = kernel::shift(*written, 0);	^e2e_converted_propositions$
 statement-quantifier	compiler/obligations/src/generate_proofs.cpp	lower_proposition(assumed.proposition, body.program, body.definitions, parameters);	lower_proposition(assumed.proposition, body.program, body.definitions, depth);	^e2e_converted_propositions$
@@ -1489,6 +1497,15 @@ pure-guard-selected	compiler/obligations/src/definedness.cpp	auto condition = ap
 measure-decided-definedness	compiler/obligations/src/definedness.cpp	return owed.undecided ? std::move(owed.undecided) : std::move(owed.decided);	return std::move(owed.undecided);	^(e2e|negative)_termination_definedness$
 coverage-dispatched-descent	compiler/obligations/src/coverage_values.hpp	if (recursive(call->callee.usr) || std::ranges::any_of(call->dispatch, recursive, &vir::SymbolId::usr))	if (recursive(call->callee.usr))	^(e2e|negative)_termination_definedness$
 dependent-index-reads-object	clang/src/formal.cpp	if (signature.receiver.has_value() && reads_implicit_object(arg))	if (false && signature.receiver.has_value() && reads_implicit_object(arg))	^negative_dependent_signatures$
+dependent-index-mutable-member	clang/src/formal.cpp	if (has_mutable_member(type) && reads_declaration(arg, signature.parameters[j]))	if (false && has_mutable_member(type) && reads_declaration(arg, signature.parameters[j]))	^negative_dependent_signatures$
+dependent-index-shadow	compiler/frontend/src/formal_projection.cpp	const auto self = bound_value_name(context);	const auto self = binder->name;	^e2e_dependent_signatures$
+indexed-record-identity	clang/src/refinements.cpp	CXCursor declaration = *resolved_declaration;	CXCursor declaration = clang_getTypeDeclaration(written);	^negative_dependent_signatures$
+indexed-collection-order	clang/src/refinements.cpp	occurrence = applications->front();	occurrence = applications->back();	^negative_integer_domains$
+collection-element-reference	clang/src/domains.cpp	if (argument_kind == CXType_LValueReference || argument_kind == CXType_RValueReference)	if (argument_kind == CXType_RValueReference)	^negative_integer_domains_adversarial$
+collection-index-depth	compiler/obligations/src/contracts_membership.cpp	auto term = kernel::shift(*parameter, keys);	auto term = kernel::shift(*parameter, keys == 0 ? 0u : keys - 1);	^e2e_integer_domains$
+collection-index-domain	compiler/obligations/src/contracts_membership.cpp	domains = conjoined(std::move(domains), std::move(outer));	(void)outer;	^negative_integer_domains_adversarial$|^unit_collection_membership_test$
+collection-index-lookup	compiler/obligations/src/contracts_membership.cpp	if (kernel::shift(outer, keys) != domain)	if (false && kernel::shift(outer, keys) != domain)	^unit_collection_membership_test$
+collection-index-conversion	clang/src/domains.cpp	!refinement_indices::embeds(*actual, target)	false	^negative_integer_domains_adversarial$
 dependent-family-farthest	compiler/frontend/src/namespaces.cpp	for (std::size_t around = path.size() + 1; around > 0; --around) {	for (std::size_t around = 1; around > 0; --around) {	^e2e_dependent_signature_scopes$|^negative_dependent_signatures$
 dependent-family-transparent	compiler/frontend/src/namespaces.cpp	} else if (!step.transparent) {	} else if (true) {	^e2e_dependent_signature_scopes$
 dependent-default-delimited	compiler/frontend/src/projection_parameters.cpp	binder_groups(tokens, first, last, defaults.spans)	binder_groups(tokens, first, last)	^e2e_dependent_signature_scopes$
@@ -1501,6 +1518,10 @@ coverage-scalar-natural-equality	compiler/obligations/src/coverage_scalar_loweri
 coverage-scalar-dependent-requirement	compiler/obligations/src/coverage_scalar_lowering.hpp	required = conjoined(required, requirement(argument->conditions));	(void)required;	^e2e_dependent_signatures$
 refinement-braced-alias-operand	clang/src/refinement_indices.hpp	            const auto value = value_of(children.back());	            const auto value = value_of(children.front());	^e2e_refinement_index_resolution$
 refinement-static-receiver-not-dropped	clang/src/refinement_indices.hpp	clang_getCursorKind(definition) == CXCursor_CXXMethod && !static_call_without_receiver(cursor, function)	false	^e2e_refinement_index_resolution$
+refinement-update-storage-conversion	clang/src/refinement_indices.hpp	value = convert(*model, *updated);	value = updated;	^e2e_refinement_index_resolution$
+refinement-update-computation-type	clang/src/refinement_indices.hpp	Integer computation = *right_type;	Integer computation = *model;	^e2e_refinement_index_resolution$
+refinement-header-initialization	clang/src/refinement_indices.hpp	if (!initialize(children.front()))	if (false)	^e2e_refinement_index_resolution$
+refinement-condition-scope	clang/src/refinement_indices.hpp	BindingScope iteration{bindings};	(void)0;	^e2e_refinement_index_resolution$
 bool-update-increment-refused	clang/src/writes.cpp	(stored.kind != TypeKind::Bool || operands.size() != 2)	stored.kind != TypeKind::Bool	^negative_bool_integers$
 bool-update-converted-back	clang/src/conversions.cpp	return boolean_conversion(std::move(value), std::move(target), at);	return integral_conversion(std::move(value), std::move(target), at, false);	^(e2e|negative)_bool_integers$
 narrow-increment-computed-at-int	clang/src/conversions.cpp	if (!lower_rank && !narrow) {	if (!narrow) {	^negative_bit_operations_adversarial$

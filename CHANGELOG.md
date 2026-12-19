@@ -31,6 +31,25 @@ the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
 
+- Qualified proof references and unqualified evidence lookup respect
+  namespace and class scope. An inaccessible proof or trusted Law can
+  no longer supply evidence merely because its name is unique in the unit.
+- Variant case labels use the value of the integer literal. Spelling
+  the same index twice in different bases is a duplicate case.
+- Quantifiers retain refinements on nested record fields. Existential
+  proofs can use whole records, projections and solutions of linked
+  arithmetic equations. Automatic induction can prove a quantified
+  property of a selected witness. Dependent record parameters and
+  results carry their bounds across verified calls and interfaces.
+- Mathematical collections keep the indices of refined elements, keys
+  and values, including earlier integral binders and different applications
+  of one family in a map.
+- Substituted constant indices support `if` initializers, loop condition
+  variables and compound updates with integral promotions and conversion
+  back to storage. A dependent quantifier
+  that shadows an enclosing variable resolves its index before binding
+  the new name.
+
 - Function invariants (RFC 0037, CONTRACT-016) contribute to both entry
   and normal return. Equivalent explicit conjunctions match across units.
   A shared weakest-precondition calculation handles stateful paths and
@@ -773,6 +792,13 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   `negative_clamped_values`; `docs/TRUST.md` TCB-LIB-015).
 
 ### Fixes
+- A record-valued refinement family could lose its predicate when Clang
+  returned the underlying record declaration. The bridge now follows
+  the alias and requires the predicate at each crossing (REFINE-015).
+- A symbolic signature index reading a parameter with a mutable member
+  is refused because the body can change its value (DEP-002, DEP-006).
+  A constructor measure reading a member before initialization is also
+  refused, including in a delegating constructor (TERMINATION-008).
 - Calls that may write through pointers or views invalidate aliased
   observations. Entry values remain separate even for const references.
   Writes through array references retain the element refinement.

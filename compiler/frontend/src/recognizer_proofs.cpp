@@ -74,6 +74,29 @@ bool read_proof_arguments(const TokenStream& stream, std::size_t open, std::size
 
 namespace detail::recognizer {
 
+std::optional<std::size_t> evidence_identifier(const std::vector<Token>& tokens, std::size_t begin, std::size_t end) {
+    if (begin < end && tokens[begin].is_punctuator("::")) {
+        ++begin;
+    }
+    while (begin < end && tokens[begin].kind == TokenKind::Identifier) {
+        if (begin + 1 == end || !tokens[begin + 1].is_punctuator("::")) {
+            return begin;
+        }
+        begin += 2;
+    }
+    return std::nullopt;
+}
+
+static void qualify(const std::vector<Token>& tokens, std::size_t begin, std::size_t name, ProofStatement& statement) {
+    if (tokens[begin].is_punctuator("::")) {
+        statement.evidence_scope.emplace_back();
+        ++begin;
+    }
+    for (; begin < name; begin += 2) {
+        statement.evidence_scope.emplace_back(tokens[begin].text);
+    }
+}
+
 // Reads the primitive proof statements of GRAMMAR.md 5 out of a proof body.
 //
 // A proof statement names proof-level entities only. No C++ expression is read
@@ -189,6 +212,19 @@ bool read_proof_statements(const TokenStream& stream, std::size_t body_open, std
                     break;
                 arm.label = {tokens[start].span.offset, tokens[cursor - 1].span.end() - tokens[start].span.offset};
                 arm.spelling = std::string(stream.spelling(arm.label));
+                if (tokens[start].is_identifier("alternative") && cursor >= start + 2 &&
+                    tokens[start + 1].is_punctuator("<") && tokens[cursor - 1].kind != TokenKind::Identifier) {
+                    const auto alternative = cursor == start + 4 && tokens[start + 2].kind == TokenKind::Number &&
+                                                     tokens[start + 3].is_punctuator(">")
+                                                 ? decomposition::alternative_index(tokens[start + 2].text)
+                                                 : std::nullopt;
+                    if (!alternative) {
+                        report(engine, stream, tokens[start], diagnostics::Category::CpplSyntax,
+                               "a variant case label requires an integer literal in 'alternative<I>' (GRAMMAR.md 5.9)");
+                        return false;
+                    }
+                    arm.spelling = "alternative<" + std::to_string(*alternative) + ">";
+                }
                 // Which kind of label this is belongs to the representation, not
                 // to the syntax. The parser only separates a name a
                 // representation reserves for a state with no C++ expression
@@ -461,15 +497,17 @@ bool read_proof_statements(const TokenStream& stream, std::size_t body_open, std
                 continue;
             }
 
-            if (tokens[from].kind != TokenKind::Identifier || from + 1 >= body_close) {
+            const auto name = evidence_identifier(tokens, from, body_close);
+            if (!name || *name + 1 >= body_close) {
                 report(engine, stream, tokens[from], diagnostics::Category::CpplSyntax,
                        "'let h : P =' is followed by the evidence for 'P' or by a body that proves it");
                 return false;
             }
-            statement.evidence = std::string(tokens[from].text);
-            statement.evidence_location = stream.location_of(tokens[from]);
-            statement.evidence_span = tokens[from].span;
-            std::size_t terminator = from + 1;
+            qualify(tokens, from, *name, statement);
+            statement.evidence = std::string(tokens[*name].text);
+            statement.evidence_location = stream.location_of(tokens[*name]);
+            statement.evidence_span = tokens[*name].span;
+            std::size_t terminator = *name + 1;
             if (tokens[terminator].is_punctuator("(")) {
                 const std::size_t close = matching_parenthesis(tokens, terminator);
                 if (close >= body_close) {
@@ -541,31 +579,32 @@ bool read_proof_statements(const TokenStream& stream, std::size_t body_open, std
         // at the start of a statement in a proof body (SPEC.md WORD-002).
         const std::optional<ProofStatementKind> named =
             token.kind == TokenKind::Identifier ? statement_keyword(token.text) : std::nullopt;
-        if (named.has_value() && names_evidence(*named) && cursor + 2 < body_close &&
-            tokens[cursor + 1].kind == TokenKind::Identifier) {
+        const auto name = evidence_identifier(tokens, cursor + 1, body_close);
+        if (named.has_value() && names_evidence(*named) && name && *name + 1 < body_close) {
             ProofStatement statement;
             statement.kind = *named;
-            statement.reference = std::string(tokens[cursor + 1].text);
-            statement.reference_location = stream.location_of(tokens[cursor + 1]);
-            statement.reference_span = tokens[cursor + 1].span;
+            qualify(tokens, cursor + 1, *name, statement);
+            statement.reference = std::string(tokens[*name].text);
+            statement.reference_location = stream.location_of(tokens[*name]);
+            statement.reference_span = tokens[*name].span;
             statement.keyword = token.span;
             statement.location = stream.location_of(token);
 
-            if (tokens[cursor + 2].is_punctuator(";")) {
-                statement.span = tokens_span(token, tokens[cursor + 2]);
+            if (tokens[*name + 1].is_punctuator(";")) {
+                statement.span = tokens_span(token, tokens[*name + 1]);
                 statements.push_back(std::move(statement));
-                cursor += 3;
+                cursor = *name + 2;
                 continue;
             }
 
-            if (tokens[cursor + 2].is_punctuator("(")) {
-                const std::size_t close = matching_parenthesis(tokens, cursor + 2);
+            if (tokens[*name + 1].is_punctuator("(")) {
+                const std::size_t close = matching_parenthesis(tokens, *name + 1);
                 if (close >= body_close) {
-                    report(engine, stream, tokens[cursor + 2], diagnostics::Category::CpplSyntax,
+                    report(engine, stream, tokens[*name + 1], diagnostics::Category::CpplSyntax,
                            "unterminated instantiation argument list");
                     return false;
                 }
-                if (!read_proof_arguments(stream, cursor + 2, close, engine, statement.arguments)) {
+                if (!read_proof_arguments(stream, *name + 1, close, engine, statement.arguments)) {
                     return false;
                 }
                 if (close + 1 >= body_close || !tokens[close + 1].is_punctuator(";")) {

@@ -69,9 +69,14 @@ inline std::string refinement_label(const vir::Type& type, unsigned depth = 0) {
     return depth == 0 ? vir::describe(type) : std::string{};
 }
 
-// Defined in contracts_build.cpp.
-std::expected<std::optional<kernel::Proposition>, Failure> membership(const Program& program, const vir::Type& type,
-                                                                      const kernel::Term& value);
+// Defined in contracts_membership.cpp. A symbolic collection requires the
+// lowerer of the scope in which its index parameters are bound.
+using IndexLowerer = std::function<std::expected<kernel::Term, Failure>(const vir::Expr&)>;
+// A binder owes the index domains before assuming its membership. Other
+// callers receive both obligations together, including for empty collections.
+std::expected<std::optional<kernel::Proposition>, Failure> membership(
+    const Program& program, const vir::Type& type, const kernel::Term& value, const IndexLowerer* lower = nullptr,
+    std::optional<kernel::Proposition>* domains = nullptr);
 
 // What `callee` guarantees of a call, and what a normal return of `function` is
 // charged, at the values its parameters had on entry, the values it leaves

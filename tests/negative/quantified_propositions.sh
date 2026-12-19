@@ -39,6 +39,29 @@ law different() proves (forall (Outer r) { Eq<unsigned>(r.value.count, r.expecte
 CPP
 grep -Fq "law 'different' is not proven" "$run/nested_record_false.log"
 
+# SPEC: FORALL-001, EXISTS-001, SPECEXPR-002
+reject zero_member <<'CPP'
+type Small = unsigned where (self < 10u);
+struct Inner { Small value; };
+struct Outer { Inner inner; };
+law divide() proves (forall (Outer r) { r.inner.value / r.inner.value == 1u });
+CPP
+grep -Fq "law 'divide' is not proven" "$run/zero_member.log"
+
+reject wrong_projection <<'CPP'
+type Small = unsigned where (self < 10u);
+struct Inner { Small value; };
+struct Pair { Inner x; Inner y; };
+law same() proves (forall (Pair p) { exists (Inner i) { i.value == p.x.value && i.value == p.y.value } });
+CPP
+grep -Fq "law 'same' is not proven" "$run/wrong_projection.log"
+
+reject incomplete_existential <<'CPP'
+struct Outer { unsigned known; unsigned* address; };
+law incomplete() proves (exists (Outer r) { Eq<unsigned>(r.known, r.known) });
+CPP
+grep -Fq "quantifier binder type 'Outer' is not modeled" "$run/incomplete_existential.log"
+
 # False propositions, stated with a quantifier or an implication.
 reject false_universal <<'CPP'
 proof wrong(unsigned x) proves (forall (unsigned y) { Eq<unsigned>(y, x) }) { refl; }

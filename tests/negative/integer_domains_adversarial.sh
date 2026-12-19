@@ -52,6 +52,59 @@ refuse() {
     done
 }
 
+# SPEC: CXXTYPE-005. A collection stores values, never reference bindings.
+refuse nested_reference "a collection element cannot be a reference (SPEC.md CXXTYPE-005)" <<'CPP'
+law unsupported(@Seq<@Seq<unsigned>&> s) proves (size(s) == size(s));
+CPP
+
+# SPEC: DEP-006, CXXTYPE-015. A nested symbolic bound cannot silently
+# become a constant index or disappear from the collection's element type.
+refuse symbolic_element "law 'indexed_wrong' is not proven" <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+law indexed_wrong(unsigned n, @Map<unsigned, @Seq<Below<n>>> m)
+    expects (contains(m, 0u) && size(at(m, 0u)) > 0)
+    proves (at(at(m, 0u), 0) == n);
+CPP
+refuse narrow_element "law 'narrow' has a parameter of type '@Seq<...>'" \
+    "an earlier integral binder with a value-preserving conversion (SPEC.md DEP-006, CXXTYPE-015)" <<'CPP'
+type Small(unsigned char limit) = unsigned where (self < limit);
+law narrow(unsigned n, @Seq<Small<n>> s) proves (size(s) == size(s));
+CPP
+refuse narrow_then_widen "a collection index must resolve to a representable constant" <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+law changed(unsigned n, @Seq<Below<static_cast<unsigned>(static_cast<unsigned char>(n))>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) < n);
+CPP
+refuse false_cast_index "law 'not_the_bound' is not proven" <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+law not_the_bound(unsigned short n, @Seq<Below<static_cast<unsigned>(n)>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) == n);
+CPP
+refuse mutable_element "a collection index must resolve to a representable constant" <<'CPP'
+unsigned limit = 2;
+type Below(unsigned n) = unsigned where (self < n);
+law mutable_index(@Seq<Below<limit>> s) proves (size(s) == size(s));
+CPP
+
+# SPEC: DEP-006. Neither absence of a lookup nor an undefined binder
+# in an implication can discharge a refinement on the index itself.
+refuse index_domain "law 'missing' is not proven" "law 'too_large' is not proven" \
+    "law 'hidden_some' is not proven" "law 'hidden_every' is not proven" "law 'empty_eq' is not proven" <<'CPP'
+type Small = unsigned where (self <= 10u);
+type Bound(Small n) = unsigned where (self <= n);
+law missing(unsigned n, @Seq<Bound<n>> s) proves (size(s) == size(s));
+law too_large(@Seq<Bound<11u>> s) proves (size(s) == size(s));
+law hidden_some(unsigned n)
+    proves ((exists (@Seq<Bound<n>> s) { size(s) == size(s) }) -> n <= 10u);
+law hidden_every(unsigned n)
+    proves ((forall (@Seq<Bound<n>> s) { size(s) == size(s) }) -> n <= 10u);
+law empty_eq(unsigned n, @Seq<unsigned> s)
+    expects (size(s) == 0)
+    proves (Eq<@Seq<Bound<n>>>(s, s));
+CPP
+
 # SPEC: CXXTYPE-004
 # @Z(x) is the exact value of the machine value x, after C++ computed it.
 

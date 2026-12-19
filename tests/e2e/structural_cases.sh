@@ -6,6 +6,26 @@ WORK="$3"
 CLANG="$4"
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/structural-cases.XXXXXX")
+# SPEC: CASE-004, WORD-005. Label indices identify states by value. Exercise
+# both the binding probes and the coverage check with nondecimal spellings.
+cat > "$run/literal.cpp" <<'CPP'
+#include <variant>
+proof literal(std::variant<int, unsigned, bool> v) proves (true) {
+    cases v {
+        alternative < 00u > (i) => { refl; }
+        alternative<0x1LL>(u) => { refl; }
+        alternative<0b1'0>(b) => { refl; }
+        valueless => { refl; }
+    }
+}
+int main() { return 0; }
+CPP
+"$CPPL" -std=c++17 "$run/literal.cpp" -o "$run/literal" --cppl-trust-report \
+    "--cppl-emit-projection=$run/label-runtime.cpp" > "$run/literal_report"
+grep -Eq '^Proof declarations proven: +1$' "$run/literal_report"
+grep -Eq '^Unresolved obligations: +0$' "$run/literal_report"
+if grep -q '0x1LL' "$run/label-runtime.cpp"; then exit 1; fi
+"$run/literal"
 # 38. Every provider except std::expected is available in all three standards.
 for standard in c++17 c++20 c++23; do
     "$CPPL" "-std=$standard" "$FIXTURES/structural_cases.cpp" -o "$run/program" \

@@ -320,16 +320,17 @@ LoopClauses try_loop_clauses(const TokenStream& stream, std::size_t index, std::
 // `;`, when the tokens have the statement's one shape, `contradiction name;` or
 // `contradiction name(arguments);` (GRAMMAR.md 5.6).
 std::optional<std::size_t> contradiction_statement_end(const std::vector<Token>& tokens, std::size_t index) {
-    if (index + 2 >= tokens.size() || tokens[index + 1].kind != TokenKind::Identifier) {
+    const auto name = evidence_identifier(tokens, index + 1, tokens.size());
+    if (!name || *name + 1 >= tokens.size()) {
         return std::nullopt;
     }
-    if (tokens[index + 2].is_punctuator(";")) {
-        return index + 2;
+    if (tokens[*name + 1].is_punctuator(";")) {
+        return *name + 1;
     }
-    if (!tokens[index + 2].is_punctuator("(")) {
+    if (!tokens[*name + 1].is_punctuator("(")) {
         return std::nullopt;
     }
-    const std::size_t close = matching_parenthesis(tokens, index + 2);
+    const std::size_t close = matching_parenthesis(tokens, *name + 1);
     if (close + 1 >= tokens.size() || !tokens[close + 1].is_punctuator(";")) {
         return std::nullopt;
     }

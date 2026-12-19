@@ -15,6 +15,14 @@
 // type or an equality writes them.
 namespace cppl::frontend::detail {
 
+struct CollectionArgument {
+    source::ByteSpan span;
+    std::string replacement;
+};
+
+std::vector<CollectionArgument> collection_arguments(const TokenStream& stream, source::ByteSpan written,
+                                                     const FormulaContext& context);
+
 // A dependent scalar binder has an ordinary, index-independent carrier and a
 // predicate applied at proof terms. Keep the source family lookup visible to
 // Clang through a marker of its written alias, but never substitute the marker's

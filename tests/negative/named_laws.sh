@@ -127,6 +127,40 @@ namespace second { trusted law shared(unsigned x) proves (reading(x) == 7u); }
 proof uses(unsigned z) proves (reading(z) == z) { exact shared(z); }
 CPP
 
+# SPEC: SCOPE-001, TRUSTED-009, LAW-008. The sole declaration of a
+# spelling in the file need not be visible where a proof uses that name.
+reject hidden_proof "no proof or assumed premise named 'p'" <<'CPP'
+namespace hidden { proof p(int x) proves (x == x) { refl; } }
+proof picks(int x) proves (x == x) { exact p(x); }
+CPP
+reject hidden_trust "no proof or assumed premise named 'p'" <<'CPP'
+namespace hidden { trusted law p(int x) proves (x == 0); }
+proof picks(int x) proves (x == 0) { exact p(x); }
+CPP
+reject qualified_trust "no proof or assumed premise named 'p'" <<'CPP'
+namespace hidden { trusted law p(int x) proves (x == 0); }
+proof picks(int x) proves (x == 0) { exact hidden::p(x); }
+CPP
+reject wrong_scope "no proof or assumed premise named 'p'" <<'CPP'
+namespace a { proof p(int x) proves (x == x) { refl; } }
+namespace nested {
+namespace a {}
+proof picks(int x) proves (x == x) { exact a::p(x); }
+}
+CPP
+reject shadowed_premise "no proof or assumed premise named 'h'" <<'CPP'
+proof picks(int x) proves ((x == x) -> (x == x)) { assume h : x == x; exact nope::h; }
+CPP
+reject hidden_path "no proof named 'p'" <<'CPP'
+namespace inner { proof p(int x) proves (x == x) { refl; } }
+verified void picks(int x) expects (x > 0) { if (x < 0) { contradiction p(x); } }
+CPP
+reject ambiguous_proofs "'p' names more than one proof" <<'CPP'
+inline namespace first { proof p(int x) proves (x == x) { refl; } }
+inline namespace second { proof p(int x) proves (x == x) { refl; } }
+proof picks(int x) proves (x == x) { exact p(x); }
+CPP
+
 cases_end
 
 echo 'a law is evidence only where it is proven, for what it states, under one name'

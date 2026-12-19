@@ -343,6 +343,22 @@ std::size_t connective_operator(const std::vector<Token>& tokens, std::size_t be
     return found;
 }
 
+std::string formal_types(const TokenStream& stream, source::ByteSpan span, const FormulaContext& context,
+                         bool preserve_spelling = false) {
+    const auto components = collection_arguments(stream, span, context);
+    if (components.empty())
+        return preserve_spelling ? std::string(stream.spelling(span)) : copied(stream, span);
+    std::string result;
+    auto cursor = span.offset;
+    for (const auto& component : components) {
+        result += stream.spelling({cursor, component.span.offset - cursor});
+        result += component.replacement;
+        cursor = component.span.end();
+    }
+    result += stream.spelling({cursor, span.end() - cursor});
+    return result;
+}
+
 // Eq<R<indices>>(a,b) uses the same resolved family as a dependent binder.
 // A zero-instantiated alias is solely an identity marker. The real indices
 // go through the predicate probe, and the two operands through the existing
@@ -415,16 +431,23 @@ std::optional<FormulaProjection> indexed_quantifier(const TokenStream& stream, s
         source::ProjectionShape shape{kind, {std::move(projected.shape)}};
         std::string parameters, prefix;
         if (const auto& binder = dependent[index]) {
-            parameters = binder->carrier + " " + binder->name;
+            // DEP-006. Resolve the index in the enclosing scope. In
+            // forall (Index<n> n) the two occurrences of n must denote
+            // different declarations. Bind the source name only in the body.
+            const auto self = bound_value_name(context);
+            parameters = binder->carrier + " " + self;
             const std::string marker = std::string(context.generated_prefix) + "dependent_type";
-            prefix = "[[maybe_unused]] " + binder->marker_type + "* " + marker + " = nullptr; (" +
-                     binder->predicate_probe + "(" + binder->arguments + ", " + binder->name + ")); ";
+            prefix.append("[[maybe_unused]] ").append(binder->marker_type).append("* ").append(marker);
+            prefix.append(" = nullptr; (").append(binder->predicate_probe).append("(").append(binder->arguments);
+            prefix.append(", ").append(self).append(")); ");
+            projected.expression =
+                "[=](" + binder->carrier + " " + binder->name + ") { return (" + projected.expression + "); }";
             // Store only the unqualified generated function name; the actual
             // declaration is independently resolved by Clang in the bridge.
             shape.dependent_refinement = binder->probe_name;
         } else {
             const auto [a, b] = (*groups)[index];
-            parameters = copied(stream, span_of(tokens, a, b));
+            parameters = formal_types(stream, span_of(tokens, a, b), context);
         }
         std::string quantified = "[=](";
         quantified.append(parameters).append(") { ").append(prefix);
@@ -513,8 +536,8 @@ FormulaProjection negation(const TokenStream& stream, source::ByteSpan operand, 
             if (auto dependent = indexed_quantifier(stream, begin + 2, close, Kind::Universal, body, context))
                 return *dependent;
             return {{Kind::Universal, {body.shape}},
-                    "[=](" + copied(stream, span_of(tokens, begin + 2, close)) + ") { return (" + body.expression +
-                        "); }",
+                    "[=](" + formal_types(stream, span_of(tokens, begin + 2, close), context) + ") { return (" +
+                        body.expression + "); }",
                     {}};
         }
     }
@@ -690,7 +713,8 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
                                                 existential ? Kind::Existential : Kind::Universal, body, context))
             return *dependent;
         return {{existential ? Kind::Existential : Kind::Universal, {body.shape}},
-                "[=](" + copied(stream, span_of(tokens, begin + 2, close)) + ") { return (" + body.expression + "); }",
+                "[=](" + formal_types(stream, span_of(tokens, begin + 2, close), context) + ") { return (" +
+                    body.expression + "); }",
                 {}};
     }
 
@@ -780,7 +804,7 @@ FormulaProjection formula(const TokenStream& stream, source::ByteSpan expression
     if (const auto eq = equality_syntax(stream, expression); eq && !contains_formal_equality(stream, eq->arguments)) {
         if (auto dependent = indexed_equality(stream, *eq, context))
             return *dependent;
-        const auto type = std::string(stream.spelling(eq->type));
+        const auto type = formal_types(stream, eq->type, context, true);
         return {{Kind::Equality, {}},
                 "([](" + type + " const&, " + type + " const&) {})(" + copied(stream, eq->arguments) + ")",
                 {}};

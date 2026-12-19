@@ -52,6 +52,7 @@ struct Refinement {
     std::string name;
     std::vector<source::RefinementIndex> arguments;
     std::string identity = {};
+    std::vector<source::BoundIndex> bindings = {};
 
     friend bool operator==(const Refinement&, const Refinement&) = default;
 };

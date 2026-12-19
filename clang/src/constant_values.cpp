@@ -164,19 +164,7 @@ std::optional<Index> value_of(CXCursor expression, bool initializing, Budget& bu
                        ? refinement_indices::constant(expression)
                        : std::nullopt;
         }
-        // `{v}` is `v` converted, and `{}` the zero of a scalar ([dcl.init.list]).
-        case CXCursor_InitListExpr: {
-            const std::optional<refinement_indices::Integer> type = refinement_indices::type(expression);
-            const std::vector<CXCursor> elements = children_of(expression);
-            if (!type || elements.size() > 1) {
-                return std::nullopt;
-            }
-            if (elements.empty()) {
-                return Index{};
-            }
-            const std::optional<Index> value = value_of(elements.front(), initializing, budget, depth + 1);
-            return value ? refinement_indices::convert(*type, *value) : std::nullopt;
-        }
+        case CXCursor_InitListExpr:
         case CXCursor_ParenExpr:
         case CXCursor_UnexposedExpr:
         case CXCursor_CXXStaticCastExpr:

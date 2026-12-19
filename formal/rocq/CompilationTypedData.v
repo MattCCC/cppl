@@ -6,8 +6,11 @@ From CppL Require Import RefinementWire RefinementWireEquality.
 Import ListNotations RefinementWire.
 Local Open Scope string_scope.
 Module CompilationTypedData.
+Inductive data_BoundIndex : Type :=
+| make_BoundIndex : N -> N -> N -> bool -> bool -> data_BoundIndex.
+
 Inductive data_CRefinement : Type :=
-| make_CRefinement : string -> (list Z) -> string -> data_CRefinement
+| make_CRefinement : string -> (list Z) -> string -> list data_BoundIndex -> data_CRefinement
 .
 
 Inductive data_CEnumerator : Type :=
@@ -249,7 +252,7 @@ Inductive data_VFloat : Type :=
 .
 
 Inductive data_VRefinement : Type :=
-| make_VRefinement : string -> (list Z) -> string -> data_VRefinement
+| make_VRefinement : string -> (list Z) -> string -> list data_BoundIndex -> data_VRefinement
 .
 
 Inductive data_VEnumerator : Type :=
@@ -896,11 +899,13 @@ Inductive data_Compilation : Type :=
 .
 
 Definition CRefinement_name (x : data_CRefinement) : string :=
-  match x with make_CRefinement f_name _ _ => f_name end.
+  match x with make_CRefinement f_name _ _ _ => f_name end.
 Definition CRefinement_arguments (x : data_CRefinement) : (list Z) :=
-  match x with make_CRefinement _ f_arguments _ => f_arguments end.
+  match x with make_CRefinement _ f_arguments _ _ => f_arguments end.
 Definition CRefinement_identity (x : data_CRefinement) : string :=
-  match x with make_CRefinement _ _ f_identity => f_identity end.
+  match x with make_CRefinement _ _ f_identity _ => f_identity end.
+Definition CRefinement_bindings (x : data_CRefinement) : list data_BoundIndex :=
+  match x with make_CRefinement _ _ _ bs => bs end.
 
 Definition CEnumerator_name (x : data_CEnumerator) : string :=
   match x with make_CEnumerator f_name _ => f_name end.
@@ -1395,11 +1400,13 @@ Definition VValue_projections (x : data_VValue) : (list data_VType) :=
   match x with make_VValue f_projections => f_projections end.
 
 Definition VRefinement_name (x : data_VRefinement) : string :=
-  match x with make_VRefinement f_name _ _ => f_name end.
+  match x with make_VRefinement f_name _ _ _ => f_name end.
 Definition VRefinement_arguments (x : data_VRefinement) : (list Z) :=
-  match x with make_VRefinement _ f_arguments _ => f_arguments end.
+  match x with make_VRefinement _ f_arguments _ _ => f_arguments end.
 Definition VRefinement_f_identity (x : data_VRefinement) : string :=
-  match x with make_VRefinement _ _ f_f_identity => f_f_identity end.
+  match x with make_VRefinement _ _ f_f_identity _ => f_f_identity end.
+Definition VRefinement_bindings (x : data_VRefinement) : list data_BoundIndex :=
+  match x with make_VRefinement _ _ _ bs => bs end.
 
 Definition VEnumerator_name (x : data_VEnumerator) : string :=
   match x with make_VEnumerator f_name _ => f_name end.

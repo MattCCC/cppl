@@ -7,6 +7,7 @@
 #include "cppl/source/line_directive.hpp"
 #include "cppl/source/location.hpp"
 #include "formal_projection.hpp"
+#include "indexed_binders.hpp"
 #include "projector.hpp"
 #include "template_headers.hpp"
 
@@ -89,7 +90,11 @@ Generated Projector::formal_parameters(source::ByteSpan written,
         std::string_view replacement;
     };
     std::vector<Cut> cuts;
+    const auto components =
+        detail::collection_arguments(stream, written, {false, &syntax, options.generated_prefix, options.unit_key});
     cuts.reserve(dependent.size() + placeholders.size() + defaults.size());
+    for (const auto& component : components)
+        cuts.push_back({component.span, component.replacement});
     for (const auto& parameter : dependent)
         cuts.push_back({parameter.type_span, parameter.carrier});
     for (const auto& placeholder : placeholders)

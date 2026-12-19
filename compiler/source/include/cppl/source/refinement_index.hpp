@@ -5,6 +5,19 @@
 
 namespace cppl::source {
 
+// DEP-006. A collection component can depend on an earlier integral
+// binder. The position is absolute in the enclosing source telescope.
+// The slot is in the index list, whose other entries are constants.
+struct BoundIndex {
+    std::uint32_t slot;
+    std::uint32_t parameter;
+    std::uint16_t width;
+    bool is_signed;
+    bool boolean;
+
+    friend bool operator==(const BoundIndex&, const BoundIndex&) = default;
+};
+
 // A resolved non-type template argument in the machine integer fragment.
 // This representation covers [-2^63, 2^64-1], without signed overflow or
 // target-dependent narrowing. Its equality is equality of integer values;
