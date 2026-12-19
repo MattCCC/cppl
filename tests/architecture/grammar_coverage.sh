@@ -40,7 +40,7 @@ reject_table() {
 reject_table 'missing production' 'NR != 2'
 reject_table 'duplicate or malformed' 'NR == 3 {print} {print}'
 reject_table 'unknown rule' 'NR == 2 {$3 = "NO-SUCH-RULE"} {print}'
-reject_table 'scope or EBNF changed' 'NR == 2 {$12 = $12 " | other"} {print}'
+reject_table 'scope or EBNF changed' 'NR == 2 {$13 = $13 " | other"} {print}'
 reject_table 'scope or EBNF changed' '$1 == "resource-contract" {$2 = "core"} {print}'
 reject_table 'invalid stage anchor' 'NR == 2 {$4 = $5} {print}'
 for stage in 4 5 6 7 8 9; do
@@ -48,3 +48,8 @@ for stage in 4 5 6 7 8 9; do
 done
 reject_table 'unregistered regression' 'NR == 2 {$10 = "absent"} {print}'
 reject_table 'unregistered regression' 'NR == 2 {$11 = "absent"} {print}'
+reject_table 'unregistered unit' 'NR == 2 {$12 = "unit_absent_test"} {print}'
+# The suite and the rule each exist independently. Neither can stand
+# in for a regression that actually cites the production's rule.
+reject_table 'lacks a linked regression citing' '$1 == "proof-body" {$3 = "DEP-009"} {print}'
+reject_table 'lacks a linked regression citing' '$1 == "loop-clauses" {$12 = "-"} {print}'
