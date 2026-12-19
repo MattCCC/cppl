@@ -91,27 +91,10 @@ void mix(std::uint64_t& hash, const k::Proposition& proposition) {
         proposition.node);
 }
 
-// `term` with each binder that has a value, the outermost first, replaced by
-// it.
-k::Term at(const k::Term& term, const std::vector<std::optional<k::Term>>& values) {
-    if (const auto* variable = std::get_if<k::Var>(&term.node)) {
-        const std::size_t index = variable->index.value;
-        if (index >= values.size()) {
-            return term;
-        }
-        return values[values.size() - 1 - index].value_or(term);
-    }
-    k::Term replaced = term;
-    std::visit(
-        [&](auto& node) {
-            if constexpr (requires { node.arguments; }) {
-                for (k::Term& argument : node.arguments) {
-                    argument = at(argument, values);
-                }
-            }
-        },
-        replaced.node);
-    return replaced;
+// The only record observations sampled here are direct fields of a binder.
+// A call, an indexed read or another subject must never alias that binder.
+const k::Var* subject_of(const k::Projection& projection) {
+    return projection.arguments.size() == 1 ? std::get_if<k::Var>(&projection.arguments.front().node) : nullptr;
 }
 
 // 0 or 1 for each integer of `binders`, by the bits of `corner`; -1 for 1 in a
@@ -280,6 +263,82 @@ std::size_t Refuter::scope_of(std::span<const k::Type> binders) {
     return position;
 }
 
+// Copy the tree once, then move its subtrees through the substitution.
+k::Term Refuter::Valuation::at(k::Term term) const {
+    if (const auto* variable = std::get_if<k::Var>(&term.node)) {
+        const std::size_t index = variable->index.value;
+        if (index < values.size()) {
+            if (const auto& value = values[values.size() - 1 - index])
+                return *value;
+        }
+        return term;
+    }
+    if (const auto* projection = std::get_if<k::Projection>(&term.node)) {
+        if (const auto* subject = subject_of(*projection)) {
+            if (const auto field = fields.find({subject->index.value, projection->index}); field != fields.end())
+                return field->second;
+        }
+    }
+    std::visit(
+        [&](auto& node) {
+            if constexpr (requires { node.arguments; }) {
+                for (k::Term& argument : node.arguments)
+                    argument = at(std::move(argument));
+            }
+        },
+        term.node);
+    return term;
+}
+
+// Equality to a literal suggests a trial input. Even a lossy conversion
+// can suggest one, since truth() evaluates the original conversion and
+// every premise again. No equality is used as a rewrite or a certificate.
+void Refuter::Valuation::sample(const k::Context& context, std::span<const k::Type> binders,
+                                const k::Proposition& premise) {
+    if (const auto* conjunction = std::get_if<k::And>(&premise.node)) {
+        sample(context, binders, *conjunction->left);
+        sample(context, binders, *conjunction->right);
+        return;
+    }
+    const auto* equality = std::get_if<k::Eq>(&premise.node);
+    if (!equality)
+        return;
+    const k::Term* target = &equality->lhs;
+    const k::Term* source = &equality->rhs;
+    if (std::holds_alternative<k::Literal>(target->node))
+        std::swap(target, source);
+    while (const auto* operation = std::get_if<k::Prim>(&target->node)) {
+        if (operation->op != k::PrimOp::Convert || operation->arguments.size() != 1)
+            return;
+        target = &operation->arguments.front();
+    }
+    const auto* field = std::get_if<k::Projection>(&target->node);
+    const auto* variable = field ? subject_of(*field) : std::get_if<k::Var>(&target->node);
+    if (!variable || variable->index.value >= binders.size())
+        return;
+    const std::size_t position = binders.size() - 1 - variable->index.value;
+    const k::Type* type = &binders[position];
+    if (field) {
+        const auto* product = std::get_if<k::ValueType>(&type->node);
+        if (!product || field->domain != *type || field->index >= product->projections.size())
+            return;
+        type = &product->projections[field->index];
+    }
+    // A post-state field may be defined by an expression in earlier inputs.
+    // Normalize it under this same trial, never under a separate assignment.
+    if (!type->is_integer())
+        return;
+    const auto reduced = k::normalize(context, at(*source), k::CoreLimits{});
+    const auto* literal = reduced ? std::get_if<k::Literal>(&reduced->node) : nullptr;
+    if (!literal || !k::is_representable(type->integer_type(), literal->value))
+        return;
+    auto value = k::Term::literal(type->integer_type(), literal->value);
+    if (field)
+        fields.insert_or_assign(std::pair{variable->index.value, field->index}, std::move(value));
+    else
+        values[position] = std::move(value);
+}
+
 std::optional<bool> Refuter::truth(Valuation& valuation, const k::Proposition& proposition) {
     const auto [entry, fresh] = valuation.truths.try_emplace(numbered(proposition), std::nullopt);
     std::optional<bool>& known = entry->second;
@@ -297,8 +356,8 @@ std::optional<bool> Refuter::truth(Valuation& valuation, const k::Proposition& p
         known =
             negated(both(truth(valuation, *implication->premise), negated(truth(valuation, *implication->conclusion))));
     } else if (const auto* equality = std::get_if<k::Eq>(&proposition.node)) {
-        const auto lhs = k::normalize(context_, at(equality->lhs, valuation.values), k::CoreLimits{});
-        const auto rhs = k::normalize(context_, at(equality->rhs, valuation.values), k::CoreLimits{});
+        const auto lhs = k::normalize(context_, valuation.at(equality->lhs), k::CoreLimits{});
+        const auto rhs = k::normalize(context_, valuation.at(equality->rhs), k::CoreLimits{});
         const auto* left = lhs ? std::get_if<k::Literal>(&lhs->node) : nullptr;
         const auto* right = rhs ? std::get_if<k::Literal>(&rhs->node) : nullptr;
         if (left != nullptr && right != nullptr) {
@@ -331,7 +390,18 @@ void Refuter::bound() {
 bool Refuter::fails(std::span<const k::Type> binders, std::span<const k::Proposition> premises,
                     const k::Proposition& goal) {
     bound();
-    return falsified(scopes_[scope_of(binders)], premises, goal);
+    Scope& scope = scopes_[scope_of(binders)];
+    if (falsified(scope, premises, goal))
+        return true;
+    if (premises.empty() || binders.empty())
+        return false;
+    Valuation trial{corner_of(binders, 0), {}};
+    for (const auto& fact : premises)
+        trial.sample(context_, binders, fact);
+    if (trial.fields.empty() && std::ranges::contains(scope.valuations, trial.values, &Valuation::values))
+        return false;
+    return std::ranges::all_of(premises, [&](const auto& fact) { return truth(trial, fact).value_or(false); }) &&
+           truth(trial, goal) == false;
 }
 
 bool Refuter::falsified(Scope& scope, std::span<const k::Proposition> facts, const k::Proposition& goal) {
