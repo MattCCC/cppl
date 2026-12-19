@@ -10,3 +10,6 @@ Print Assumptions NativeKernelStandaloneSites.further_inventory.
 Print Assumptions NativeKernelStandaloneSites.branch_partition.
 Print Assumptions NativeKernelStandaloneSites.branch_inventory.
 Print Assumptions NativeKernelStandaloneSites.predicate_callers.
+Print Assumptions NativeKernelStandaloneSites.type_query_callers.
+Print Assumptions NativeKernelStandaloneSites.partition_with_typing.
+Print Assumptions NativeKernelStandaloneSites.sites_with_typing.
