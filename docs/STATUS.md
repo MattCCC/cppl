@@ -119,6 +119,13 @@ requirements even under negation, a connective or a quantifier. In an
 evidence position, `exact`, `apply` and `rewrite` may name an ordinary Law
 only once its proof is established. Ambiguous names, self-reference and
 cycles fail. A trusted Law used as evidence remains a reported premise.
+Proof statements and impossible-path claims resolve evidence in the
+enclosing formal scopes, including unnamed and inline namespaces. A
+qualified proof reference can identify a declaration in another namespace.
+It cannot select an assumed premise or a Law. Reopened scopes share their
+proof names. The scope tests cover nested references, earlier hidden
+declarations, equal names, ambiguity and erasure (`e2e_written_proof`,
+`negative_named_laws`, SCOPE-001 to SCOPE-003, TRUSTED-009).
 A proof or Law in a named non-template class can refer to earlier Laws
 there and to its object. Lookup stays within the class. An unnamed class,
 a primary class template and a trusted member Law are refused
@@ -168,6 +175,15 @@ A refined binder's membership is conjoined with the body. No source statement
 names or opens a witness (EXISTS-003), and the quantifier erases completely
 (EXISTS-002; `e2e_existential`, `negative_existential`,
 `kernel_existential_test`). Existential quantification is `IMPLEMENTED`.
+
+Both quantifiers admit complete records of modeled integer, Boolean and
+nested record fields. The range includes the declared refinements of the
+record and of each projected field. An existing record or a projection
+can witness an existential. The core has no term that constructs an
+arbitrary record from scalar witnesses. An unsolved introduction stays
+`UNRESOLVED` (EXISTS-003, `e2e_quantified_propositions`,
+`negative_quantified_propositions`, `negative_existential`).
+
 A binder of a refinement type, and a Law's or proof's parameter of one, ranges
 over that refinement's values only (FORALL-001): `forall (Small s) { P }` is the
 kernel's `forall u32. s < 10 -> P`, each refined binder's membership stated after
@@ -1295,12 +1311,10 @@ same name elsewhere in this file is a different layer:
 
 ```text
 row here                               layer        where the capability itself is
-Dependent application of type families kernel       indexed refinements are applied by
-                                                    Clang's template substitution before
-                                                    the kernel sees them (Refinement
-                                                    status); applying a proof of a
-                                                    universal to a term is universal
-                                                    elimination above
+Dependent application of type families kernel       source applications lower to ordinary
+                                                    predicate instances at constant or
+                                                    symbolic indices. See Refinement
+                                                    status and DEP-001 to DEP-007.
 Dedicated refinement kernel rules      kernel       refinement introduction and
                                                     elimination are ordinary propositions
                                                     the kernel checks, with no rule of
@@ -1373,6 +1387,16 @@ premise. The broader models around the kernel and the single-unit scalar
 refinement checker in `Compilation*.v` remain `PROTOTYPE` (`KERNEL.md` 17,
 `TRUST.md` 41, `tools/formal/REFINEMENT.md`). Correctness of the frontend,
 Clang and generated machine code remains outside the proof.
+
+| Replay component | Implementation | Regression evidence |
+| --- | --- | --- |
+| M5 executable reference checker and differential runner | `IMPLEMENTED` | `formal_coq_samples`, `formal_coq_stress_0` through `formal_coq_stress_7` |
+| M5 observation and accounting protocol | `IMPLEMENTED` | `formal_coq_capture_smoke`, `formal_coq_closure_protocol` |
+| M6 typed evidence and indexed collection snapshots | `IMPLEMENTED` | `formal_coq_evidence`, `formal_coq_refinement` |
+| M6 anchored multi-unit replay and tamper rejection | `IMPLEMENTED` | `formal_coq_build_replay` |
+
+These are component results. The milestone exit checks below also require
+whole-suite observation and mutation results on the integrated revision.
 
 **Reference checker (M5):** `PARTIAL`, with the executable and test
 integration implemented. `tools/formal/build-replay.sh` audits the existing
@@ -1909,6 +1933,14 @@ pure (`e2e_default_arguments`, `negative_default_arguments`,
 
 ---
 
+# Grammar coverage
+
+The [production matrix](agent/GRAMMAR_COVERAGE.tsv) accounts for all 48
+EBNF productions in the frozen grammar, including eight for the memory
+profile. `make spec-rules-check` checks the mapping. The `grammar` CTest
+label selects its positive and negative suites and the inventory test.
+This count does not measure semantic completeness of the specification.
+
 # Refinement status
 
 | Capability                              | Status        |
@@ -1922,6 +1954,27 @@ pure (`e2e_default_arguments`, `negative_default_arguments`,
 | Arithmetic refinement solving           | `IMPLEMENTED` |
 | Bitvector refinements                   | `IMPLEMENTED` |
 | User-defined refinement predicates      | `IMPLEMENTED` |
+
+Indexed record refinements use the resolved alias declaration even when
+Clang reports the record as the type declaration. An index-independent
+record can be passed by const value and returned at a symbolic index.
+The verifier rejects an index read from a parameter with a `mutable`
+member, including a nested member. In `forall (Index<n> n)` the index
+uses the enclosing declaration and the body sees the new binder. The
+same scoping applies to `exists`. Tests exercise forwarded aliases,
+record arguments and results, erasure and interface matching across
+translation units (`e2e_dependent_signatures`, `negative_dependent_signatures`,
+REFINE-015, DEP-002, DEP-006, DEP-007, TUBOUND-004).
+
+Constant indices substituted through an alias can use scalar braced
+initializers and compound updates. The bridge computes at the promoted
+type and converts back to storage after each update. An `if` initializer
+runs before the condition and a loop condition variable is fresh on
+each iteration. A `continue` still runs the `for` increment. The
+substitution evaluator refuses an unresolved promotion or an
+unrepresentable signed conversion. `e2e_refinement_index_resolution`
+checks the bounds against C++ constant evaluation and runs the erased
+program.
 
 For symbolic bounds, the prover can split on a conditional in a membership
 fact, including a conjunct of a postcondition or a branch of a pure definition.
@@ -1943,9 +1996,10 @@ either direction (`SPEC.md` 17.4).
 A refinement predicate is a specification expression (`GRAMMAR.md` 14, `SPEC.md`
 REFINE-001), so it may be formal: `Eq`, an implication, a biconditional or a
 quantifier restricts a refinement as an ordinary C++ condition does, and a value
-enters it only where the predicate is proven. An existential predicate is
-established only by a witness, so automation takes such a value in but does not
-produce one. A formal predicate is not validated at run time; a capability
+enters it only where the predicate is proven. Automation can construct
+an existential refinement result by supplying the witness and proving
+the whole predicate, including any bound on that witness.
+A formal predicate is not validated at run time. A capability
 (`readable`, `writable`) in a predicate is refused by name, as storage permission
 and not a property of a value; and in C++14 an implication or a quantifier, which
 the projection states as a lambda, is not resolved and fails closed
@@ -2557,8 +2611,14 @@ functions stay refused (CLASS-018). `fixtures/virtual_functions.cpp` and
 `fixtures/equivalence/virtual_functions.cpp` pins that the program keeps its
 virtual tables, symbols and code.
 
+Every component of a constructor's `decreases` clause observes its entry
+state. A measure that reads an uninitialized member is refused, including
+an inherited member in a delegating constructor. A destructor can measure
+the member while it is alive on entry (`e2e_constructors`,
+`negative_constructors`, CONTRACT-011, CLASS-019, TERMINATION-008).
+
 A constructor the program provides and marks `verified` is verified against its
-contract: its precondition reads only its parameters, and its postcondition
+contract. Its precondition reads only its parameters, and its postcondition
 describes the object it constructs (`SPEC.md` CONTRACT-011, CLASS-004,
 REFINEOBL-007, COVERAGE-055, `docs/rfcs/0027-constructors.md`). One defined
 outside its class is verified against the contract its declaration in the
@@ -3186,7 +3246,7 @@ RFC 0005).
 | Impossible cases (`omit ... by ...`)        | `IMPLEMENTED` |
 | `induction` with explicit arms / short form | `IMPLEMENTED` |
 | Machine-integer induction principles        | `IMPLEMENTED` |
-| Pointer-structure induction (premised)      | `SPECIFIED`   |
+| Refusal of pointer induction (INDUCT-004)   | `IMPLEMENTED` |
 | Mathematical-natural induction              | `IMPLEMENTED` |
 | Mathematical integers `@Z` and `@N`         | `IMPLEMENTED` |
 | `@Seq` `@Set` `@Map` domains                | `IMPLEMENTED` |
@@ -3262,6 +3322,27 @@ CXXTYPE-015 and CXXTYPE-016. Clang identifies the declarations of `size`, `at` a
 that the key is present. Every argument must satisfy its declared type, including
 refinements and nested domains.
 
+An element, key or mapped value can use a refinement family at constant
+indices or at earlier integral binders with a value-preserving conversion.
+The bridge follows each written application separately, including
+two uses of the same family in one map and names shared across namespaces.
+`fixtures/indexed_collections.cpp` checks nested lookups, records,
+quantified membership, extensional equality, an existential sequence
+witness and reuse of a proof about a sequence. Its negative counterpart
+tests a wrong key, stronger value bounds and missing definedness premises.
+
+For `@Map<unsigned, @Seq<Below<n>>>`, the bridge resolves `n` by
+declaration. Membership shifts its reference under both lookup binders.
+The same predicate applies at observation, equality and proof reuse
+(DEP-006, CXXTYPE-015). If the index has a refined type, its domain is
+owed before assuming collection membership, even for an empty collection.
+`negative_integer_domains_adversarial` checks invalid index domains under
+implications and equality, a false bound, narrowing, a mutable global and
+a reference inside a collection. Clang resolves integral casts, braced
+construction and unary promotion of an earlier binder. The bridge checks every intermediate conversion for
+value preservation. Other nonconstant computed indices remain unsupported
+in collection components.
+
 A sequence binder supplies a nonnegative length and the membership of each element
 in bounds. A set or map binder supplies a finite enumeration that covers every present
 key and lists only valid, present keys. A map also supplies the membership of values at
@@ -3285,7 +3366,7 @@ no cases, components or induction principle. See `fixtures/mathematical_collecti
 
 | Capability                   | Status        |
 | ---------------------------- | ------------- |
-| Structural recursion         | `SPECIFIED`   |
+| Recursive calls with measures | `IMPLEMENTED` |
 | Explicit `decreases` clauses | `IMPLEMENTED` |
 | Well-founded recursion       | `IMPLEMENTED` |
 | Termination checker          | `IMPLEMENTED` |
@@ -3317,6 +3398,10 @@ conditions proven are the induction's step, rest on reading the obligation
 layer. Nontermination is isolated because a function with a loop or recursion
 is never a core definition, so the kernel unfolds nothing that could diverge.
 Structural recursion without a written measure is not inferred.
+`compiler/obligations/src/contracts_termination.cpp` checks recursion
+groups under TERMINATION-007. The definition context in
+`kernel/include/cppl/kernel/context.hpp` admits only calls to earlier
+definitions (`KERNEL.md` §6, TERMINATION-002).
 
 Measures over `@N` and mixed unsigned and natural tuples are `IMPLEMENTED`
 (TERMINATION-005, TERMINATION-007, TERMINATION-008). The comparison uses
@@ -4111,8 +4196,8 @@ RFC.
 The rest of the test fixtures are held to the same standard. Every fixture the
 compiler accepts has a refused twin, the same program with one thing false,
 listed in `tests/fixtures/negative/twins/manifest.tsv` and checked by
-`negative_refused_twins`. It compiles 178 twins beside their fixtures,
-including any imported units. Another 180 fixtures have counterparts
+`negative_refused_twins`. It compiles 179 twins beside their fixtures,
+including any imported units. Another 186 fixtures have counterparts
 checked by their own scripts. Twelve fixtures are themselves the refused
 half of a pair and 24 fixtures are exempt, each
 with its reason, because they state no claim (ordinary C++ clients, among them
@@ -4628,7 +4713,7 @@ status).
 | Capability                       | Status        |
 | -------------------------------- | ------------- |
 | Definitional-equality strategy   | `IMPLEMENTED` |
-| `proof auto`                     | `SPECIFIED`   |
+| Automatic Law proofs             | `IMPLEMENTED` |
 | Simplification                   | `IMPLEMENTED` |
 | Rewriting                        | `IMPLEMENTED` |
 | Arithmetic automation            | `IMPLEMENTED` |
@@ -4640,11 +4725,26 @@ status).
 | Independent certificate checking | `IMPLEMENTED` |
 | Counterexample extraction        | `IMPLEMENTED` |
 
-Automation must not weaken the meaning of `PROVEN`.
+Automation must not weaken the meaning of `PROVEN`. A Law ending in
+`;` can be closed by checked automation (PROOF-002). The frozen grammar
+has no separate `proof auto` statement.
+
+Witness search in `compiler/automation/src/witnesses.cpp` can combine
+linked equations, repeated sums, integer conversions and a quotient
+and remainder of the same dividend. It drops an intervening binder
+only after checking independence. These steps propose candidates.
+The kernel checks the original instance with all membership and
+definedness conditions. `e2e_existential` combines this search with
+sequence lengths, induction over a set prefix and a function invariant.
+A loop with a quantified invariant passes the result of a recursive
+function to another call at the same dependent signature. The caller
+compares the final reference value with its entry snapshot. The negative
+case checks that a witness about the loop head cannot replace that snapshot.
 
 Automatic induction searches unsigned and `@N` goals under universal
-binders, conjunctions, either side of a disjunction and conclusions of
-implications (INDUCT-001, INDUCT-005, PROOFSRC-004). The search is bounded.
+binders, conjunctions, either side of a disjunction, instantiated
+existential bodies and conclusions of implications (INDUCT-001,
+INDUCT-005, PROOFSRC-004). The search is bounded.
 The kernel checks the chosen alternative, including the base and step.
 Failure to find evidence leaves the goal unresolved. `unit_arithmetic_test`
 replays candidates against the original and weakened premises.

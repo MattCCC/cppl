@@ -1448,6 +1448,45 @@ Refinement types have verification identity but erase to their base representati
 
 **[TCB-REFINE-006]** Indexed-refinement identity and argument substitution MUST use resolved semantic identity, not textual spelling.
 
+For a record-valued alias template, libclang can report the underlying
+record declaration. The bridge follows the resolved template reference
+and the alias's physical declaration identity. Dropping that step let a
+return of a record containing 99 pass a declared bound of 4. The test
+in `negative/dependent_records.cpp` keeps an explicit true postcondition
+so the independent result obligation is observable. A separate check
+excludes parameters with mutable subobjects from symbolic index sources
+(DEP-002, DEP-006). Quantifier conversion also passes the known aliases
+to the field conversion so the quantified range includes nested predicates.
+The mutations `indexed-record-identity`, `dependent-index-mutable-member`
+and `quantified-record-members` exercise these translation checks.
+
+For an index computed during alias substitution, the bridge relies on
+Clang's operand types and the statement boundaries it exposes. An update
+computes at the promoted type before storing the converted result. A
+condition declaration lasts through that iteration's increment. Skipping
+an initializer or retaining the previous binding can change the predicate
+that reaches the kernel (`refinement-header-initialization`,
+`refinement-condition-scope`, `refinement-update-computation-type`,
+`refinement-update-storage-conversion`).
+
+For mathematical collections, the bridge pairs each indexed argument
+with its own resolved template reference in source order. The declaration
+and expression extent must agree, and every reference must be accounted
+for. Interchanging the bounds of a key and a mapped value would change
+both the caller's obligation and the fact obtained from a lookup
+(CXXTYPE-006, CXXTYPE-015, `indexed-collection-order`).
+
+For an index supplied by an earlier binder, the bridge checks the resolved
+family, argument slot, parameter identity and lossless conversion. The
+zero in the alias marker has no logical meaning. Each synthetic lookup
+binder increases the distance to the original parameter by one. A stale
+distance could capture a key and state a different predicate (DEP-006,
+`collection-index-depth`, `collection-index-conversion`). A refined
+index must satisfy its domain even when the collection is empty. The
+producer removes the synthetic key binders and checks that shifting back
+restores the original domain before charging it outside element membership
+(`collection-index-domain`, `collection-index-lookup`).
+
 **[TCB-REFINE-007]** Erasure of refinements MUST preserve the base representation and MUST NOT add hidden validation or runtime tags.
 
 **[TCB-REFINE-008]** A declaration collision caused by refinement erasure MUST be diagnosed rather than relying on an ABI distinction that does not exist.
@@ -1771,6 +1810,11 @@ membership obligations. The mutations `override-measure-last` and
 # 21. Objects, classes, construction and destruction
 
 **[TCB-OBJ-001]** Construction reasoning MUST follow C++ initialization order, base/member lifetime rules and selected constructor semantics.
+
+The constructor's measure is an entry observation (TERMINATION-008).
+Elaboration checks every component for reads of the receiver's members
+before initialization. The `constructor-measure-entry` mutation removes
+this check. A zero descent count cannot justify an invalid entry read.
 
 **[TCB-OBJ-002]** A refined member or base MUST satisfy its semantic validity obligation on every construction path that creates the corresponding live subobject.
 
