@@ -17,7 +17,7 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelGuardBindingOrder NativeKernelInterleavedGuards NativeKernelCombinedBindings NativeKernelInitializedRoot
   NativeKernelInitializedValidator NativeKernelCombinedEntry NativeKernelBranchOrder NativeKernelBranchEvidence NativeKernelBranchEntry
   NativeKernelInitializedQueries NativeKernelBranchPublication NativeKernelQueryPublication NativeKernelDepth
-  NativeKernelUniversalPublication NativeKernelNestedQueries NativeKernelLiveEntry.
+  NativeKernelUniversalPublication NativeKernelNestedQueries NativeKernelLiveEntry NativeKernelArgumentOwners.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -27,14 +27,27 @@ Definition live_check pick tables traversal choices queries inner validate bind 
     (initialized_nested (machine c) pick tables traversal choices inner bind types)) entry_point
     [context_argument c; goal_argument c; evidence_argument c; limits_argument c].
 
-Theorem live_exit : forall c, callable c ->
+Lemma supplied_decision : forall c, supplied c -> forall op,
+  pure op (memory (before c)) (next (before c))
+    (decided (definitions c) (revision c) (limits c) (goal c) (evidence c)) only_allocation ->
+  exists o, ends op (before c) o /\ public_exit c o.
+Proof.
+  intros c Call op [o [Run Post]]. exists o. split.
+  - destruct (before c). exact Run.
+  - destruct o as [t r|t x| |]; try contradiction.
+    all: destruct Post as [Store [Time Out]]; split; [now apply retain_supplied|]; split; [exact Time|].
+    + now apply universal_decision.
+    + exact Out.
+Qed.
+
+Theorem live_supplied : forall c, supplied c ->
   forall pick tables traversal choices queries inner validate bind types,
   exists o, ends (live_check pick tables traversal choices queries inner validate bind types c)
     (before c) o /\ public_exit c o.
 Proof.
   intros c Call pick tables traversal choices queries inner validate bind types.
-  apply public_decision; [exact Call|].
-  pose proof Call as (B & Ctx & A & G & K & D & R1 & R2 & R3 & R4).
+  apply supplied_decision; [exact Call|].
+  pose proof Call as (B & A & G & K & D & R1 & R2 & R3 & R4).
   apply lies_representable, context_member_fits in R1. apply lies_representable, prop_fits' in R2.
   apply lies_representable, evidence_fits in R3. apply lies_representable, limits_member_fit in R4.
   destruct (before c) as [M n] eqn:Entry. cbn [memory next] in B |- *.
@@ -47,6 +60,12 @@ Proof.
   left. exists v,Q,k. split; [exact R|]. split; [exact Accept|]. split; [exact Goal|].
   split; [rewrite <- evidence_entry; symmetry; now apply encoded_evid|now apply checked_in_context].
 Qed.
+
+Theorem live_exit : forall c, callable c ->
+  forall pick tables traversal choices queries inner validate bind types,
+  exists o, ends (live_check pick tables traversal choices queries inner validate bind types c)
+    (before c) o /\ public_exit c o.
+Proof. intros c Call. exact (live_supplied _ (proj1 (proj1 (split_call c) Call))). Qed.
 
 Theorem completed_live_check : forall c, callable c ->
   forall pick tables traversal choices queries inner validate bind types o,

@@ -1,0 +1,13 @@
+From CppL Require NativeKernelLivePublication.
+Print Assumptions NativeKernelLivePublication.supplied_decision.
+Print Assumptions NativeKernelLivePublication.live_supplied.
+
+From CppL Require NativeKernelMemoryEntry.
+Print Assumptions NativeKernelMemoryEntry.captured_supplied.
+Print Assumptions NativeKernelMemoryEntry.finished_entry.
+Print Assumptions NativeKernelMemoryEntry.run_safe.
+Print Assumptions NativeKernelMemoryEntry.run_preserves.
+Print Assumptions NativeKernelMemoryEntry.run_publication.
+Print Assumptions NativeKernelMemoryEntry.memory_publication.
+Print Assumptions NativeKernelMemoryEntry.memory_completion.
+Print Assumptions NativeKernelMemoryEntry.publications_identical.
