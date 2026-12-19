@@ -1,0 +1,8 @@
+From CppL Require NativeKernelExpressionScan.
+Print Assumptions NativeKernelExpressionScan.ordered_expression_exact.
+Print Assumptions NativeKernelExpressionScan.scan_operands_exact.
+Print Assumptions NativeKernelExpressionScan.owner_operand.
+Print Assumptions NativeKernelExpressionScan.scan_operands_sound.
+Print Assumptions NativeKernelExpressionScan.distinct_roots_kept.
+Print Assumptions NativeKernelExpressionScan.moved_right_refused.
+Print Assumptions NativeKernelExpressionScan.duplicate_row_refused.
