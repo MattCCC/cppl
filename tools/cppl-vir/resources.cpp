@@ -49,7 +49,7 @@ Output capabilities() {
         features.emplace_back(feature);
     Array adapters;
 #ifdef CPPL_VIR_SOURCE_ADAPTERS
-    adapters = {"lower-c", "lower-cpp", "lower-cppl", "archive-cppl"};
+    adapters = {"lower-c", "lower-cpp", "lower-cppl", "archive-cppl", "bind-c", "bind-cpp", "bind-cppl"};
 #endif
     const Value report =
         Object{{"format", "cppl-vir-capabilities-1"},

@@ -54,7 +54,7 @@ struct Submission {
 [[nodiscard]] std::string fingerprint(const json::Value& value);
 [[nodiscard]] json::Value location(const source::SourceLocation& at);
 
-enum class Mode : std::uint8_t { Verify, Pack, Evidence };
+enum class Mode : std::uint8_t { Verify, Pack, Evidence, Bind };
 
 struct Output {
     bool success;
@@ -68,8 +68,9 @@ struct Output {
 [[nodiscard]] Output prove_goals(const json::Value& request, std::span<const std::string> proofs);
 [[nodiscard]] Output resources(std::string_view bytes, std::string_view evidence);
 
+struct NativeIdentity;
 [[nodiscard]] json::Value native_module(const std::string& code, const std::string& file, const json::Value& contracts,
-                                        bool cpp);
+                                        bool cpp, NativeIdentity* identity = nullptr);
 [[nodiscard]] json::Value cppl_module(const std::string& code, const std::string& file, const std::string& name);
 [[nodiscard]] vir::Module archive_module(const std::string& code, const std::string& file);
 

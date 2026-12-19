@@ -1,3 +1,4 @@
+#include "binding.hpp"
 #include "cppl/json/json.hpp"
 #include "cppl/source/location.hpp"
 #include "decode.hpp"
@@ -148,7 +149,8 @@ Value declaration(CXCursor cursor, const Value& spec, const std::string& file, b
 
 } // namespace
 
-json::Value native_module(const std::string& code, const std::string& file, const Value& contracts, bool cpp) {
+json::Value native_module(const std::string& code, const std::string& file, const Value& contracts, bool cpp,
+                          NativeIdentity* identity) {
     detail::fields(contracts, {"module", "contracts", "imports", "obligations"});
     const auto& specs = field(contracts, "contracts").as_array();
     const std::unique_ptr<void, decltype(&clang_disposeIndex)> index(clang_createIndex(1, 0), clang_disposeIndex);
@@ -163,8 +165,26 @@ json::Value native_module(const std::string& code, const std::string& file, cons
     const auto functions = children_of(clang_getTranslationUnitCursor(unit.get()));
     require(functions.size() == specs.size() && specs.size() <= 64, "native declaration inventory mismatch");
     Array entries;
-    for (const auto function : functions)
+    if (identity) {
+        const std::unique_ptr<CXTargetInfoImpl, decltype(&clang_TargetInfo_dispose)> target(
+            clang_getTranslationUnitTargetInfo(unit.get()), clang_TargetInfo_dispose);
+        require(target && !functions.empty(), "missing native target or definitions");
+        identity->target = take(clang_TargetInfo_getTriple(target.get()));
+        identity->compiler = take(clang_getClangVersion());
+        require(!identity->target.empty() && !identity->compiler.empty(), "unknown native compiler or target");
+    }
+    for (const auto function : functions) {
         entries.push_back(declaration(function, specs.at(entries.size()), file, cpp));
+        if (identity) {
+            require(clang_isCursorDefinition(function) != 0 && clang_getCursorLinkage(function) == CXLinkage_External &&
+                        clang_Cursor_isFunctionInlined(function) == 0,
+                    "binding requires non-inline externally visible definitions");
+            const auto symbol = take(clang_Cursor_getMangling(function));
+            const auto name = field(contracts, "module").as_string() + "/" + field(entries.back(), "name").as_string();
+            require(!symbol.empty() && identity->symbols.emplace(name, symbol).second,
+                    "missing or ambiguous native symbol");
+        }
+    }
     for (const auto& obligation : field(contracts, "obligations").as_array()) {
         require(field(obligation, "kind").as_string() == "obligation", "expected an explicit obligation");
         entries.push_back(obligation);

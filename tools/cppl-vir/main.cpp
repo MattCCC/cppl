@@ -8,6 +8,8 @@
 #include "wire.hpp"
 
 #ifdef CPPL_VIR_SOURCE_ADAPTERS
+#include "binding.hpp"
+
 #include <algorithm>
 #endif
 #include <array>
@@ -72,22 +74,25 @@ Output inspect() {
 
 Output run(std::span<char*> args) {
     if (args.empty() || std::string_view(args.front()) == "--help")
-        return {!args.empty(), "cppl-vir verify|canonical|evidence [--import FILE]... < module.json\n"
-                               "cppl-vir pack [--evidence FILE] < module.json\n"
+        return {!args.empty(),
+                "cppl-vir verify|canonical|evidence [--import FILE]... < module.json\n"
+                "cppl-vir pack [--evidence FILE] < module.json\n"
 #ifdef CPPL_VIR_SOURCE_ADAPTERS
-                               "cppl-vir lower-c|lower-cpp [--import FILE]... SOURCE_LABEL CONTRACTS.json < source\n"
-                               "cppl-vir lower-cppl SOURCE_LABEL NAMESPACE < source.cpp\n"
-                               "cppl-vir archive-cppl SOURCE_LABEL < source.cpp\n"
+                "cppl-vir lower-c|lower-cpp [--import FILE]... SOURCE_LABEL CONTRACTS.json < source\n"
+                "cppl-vir lower-cppl SOURCE_LABEL NAMESPACE < source.cpp\n"
+                "cppl-vir archive-cppl SOURCE_LABEL < source.cpp\n"
+                "cppl-vir bind-c|bind-cpp [--import FILE]... LABEL CONTRACTS MODULE EVIDENCE OBJECT < source\n"
+                "cppl-vir bind-cppl LABEL NAMESPACE MODULE EVIDENCE < source.cpp\n"
 #endif
-                               "cppl-vir archive < standalone.json\n"
-                               "cppl-vir inspect-archive < module.vir\n"
-                               "cppl-vir resources --evidence FILE < certificate\n"
-                               "cppl-vir resource-exports --evidence FILE < certificate\n"
-                               "cppl-vir link-resources --unit CERT EVIDENCE [--unit CERT EVIDENCE]... < pins.json\n"
-                               "cppl-vir export-goals NAMESPACE < law.evidence\n"
-                               "cppl-vir prove-goals [--proof FILE]... < goals.json\n"
-                               "cppl-vir capabilities\n"
-                               "cppl-vir semantics"};
+                "cppl-vir archive < standalone.json\n"
+                "cppl-vir inspect-archive < module.vir\n"
+                "cppl-vir resources --evidence FILE < certificate\n"
+                "cppl-vir resource-exports --evidence FILE < certificate\n"
+                "cppl-vir link-resources --unit CERT EVIDENCE [--unit CERT EVIDENCE]... < pins.json\n"
+                "cppl-vir export-goals NAMESPACE < law.evidence\n"
+                "cppl-vir prove-goals [--proof FILE]... < goals.json\n"
+                "cppl-vir capabilities\n"
+                "cppl-vir semantics"};
     const std::string_view command(args.front());
     args = args.subspan(1);
     if (command == "semantics" && args.empty())
@@ -133,8 +138,9 @@ Output run(std::span<char*> args) {
     if (command == "inspect-archive" && args.empty())
         return inspect();
 #ifdef CPPL_VIR_SOURCE_ADAPTERS
+    const bool bind = command == "bind-c" || command == "bind-cpp" || command == "bind-cppl";
     const bool lower =
-        command == "lower-c" || command == "lower-cpp" || command == "lower-cppl" || command == "archive-cppl";
+        bind || command == "lower-c" || command == "lower-cpp" || command == "lower-cppl" || command == "archive-cppl";
 #else
     constexpr bool lower = false;
 #endif
@@ -155,7 +161,8 @@ Output run(std::span<char*> args) {
     std::string input;
 #ifdef CPPL_VIR_SOURCE_ADAPTERS
     if (lower) {
-        detail::require(command == "archive-cppl" ? args.size() == 1 && imports.empty() : args.size() == 2,
+        const std::size_t count = command == "archive-cppl" ? 1 : command == "bind-cppl" ? 4 : bind ? 5 : 2;
+        detail::require(args.size() == count && (command != "archive-cppl" || imports.empty()),
                         "expected source label and adapter arguments");
         const std::string label(args.front());
         static_cast<void>(detail::position(json::Array{label, "1", "1"}));
@@ -166,6 +173,13 @@ Output run(std::span<char*> args) {
                 std::ranges::all_of(
                     code, [](char c) { return (c >= ' ' && c <= '~') || c == '\n' || c == '\r' || c == '\t'; }),
             "source adapter requires standalone ASCII without preprocessing");
+        if (bind) {
+            const bool cppl = command == "bind-cppl";
+            return bind_source(command, code, label, cppl ? detail::identifier(args[1]) : file(args[1], module_limit),
+                               detail::parse(file(args[2], module_limit), module_limit),
+                               file(args[3], artifact::kMaxEvidenceBytes),
+                               cppl ? std::string{} : file(args[4], package_limit), imports);
+        }
         if (command == "archive-cppl")
             return archive(archive_module(code, label));
         if (command == "lower-cppl")

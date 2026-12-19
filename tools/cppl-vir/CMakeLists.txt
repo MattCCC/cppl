@@ -38,11 +38,18 @@ target_link_libraries(cppl-vir PRIVATE cppl_vir_wire cppl_vir_archive cppl_autom
 add_dependencies(cppl-vir cppl_verifier_semantics)
 
 if(NOT CPPL_VIR_ONLY)
-    target_compile_definitions(cppl-vir PRIVATE CPPL_VIR_SOURCE_ADAPTERS=1)
-    target_sources(cppl-vir PRIVATE native.cpp cppl.cpp)
-    target_include_directories(cppl-vir PRIVATE "${PROJECT_SOURCE_DIR}/clang/src")
+    target_compile_definitions(cppl-vir PRIVATE CPPL_VIR_SOURCE_ADAPTERS=1 CPPL_VIR_CLANG="${LibClang_CLANG_EXECUTABLE}")
+    target_sources(cppl-vir PRIVATE native.cpp cppl.cpp binding.cpp)
+    target_include_directories(cppl-vir PRIVATE "${PROJECT_SOURCE_DIR}/clang/src" "${PROJECT_SOURCE_DIR}/compiler/driver/src")
+    target_link_libraries(cppl-vir PRIVATE cppl_driver)
     target_link_libraries(cppl-vir PRIVATE cppl_analysis cppl_clang cppl_elaboration cppl_frontend LibClang::LibClang)
     set_target_properties(cppl-vir PROPERTIES BUILD_RPATH "${LibClang_LIBRARY_DIR}" INSTALL_RPATH "${LibClang_LIBRARY_DIR}")
+    if(CPPL_BUILD_TESTS)
+        enable_testing()
+        add_test(NAME vir_native_binding
+            COMMAND "${CMAKE_COMMAND}" "-DVIR=$<TARGET_FILE:cppl-vir>" "-DCLANG=${LibClang_CLANG_EXECUTABLE}"
+                    "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/native-binding" -P "${CMAKE_CURRENT_SOURCE_DIR}/binding.cmake")
+    endif()
 endif()
 
 include(GNUInstallDirs)

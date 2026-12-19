@@ -1,0 +1,115 @@
+#include "binding.hpp"
+
+#include "cppl/driver/process.hpp"
+#include "cppl/driver/scratch.hpp"
+#include "cppl/json/json.hpp"
+#include "cppl/source/digest.hpp"
+#include "decode.hpp"
+#include "native_files.hpp"
+#include "wire.hpp"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <set>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace cppl::interchange {
+namespace {
+using detail::field;
+using detail::require;
+using json::Array;
+using json::Object;
+using json::Value;
+
+// BIND-001, BIND-003. The native compiler and llvm-nm are selected by
+// CMake. Never take a command, flag, path or output name from the model.
+Value reproduce(const std::string& code, bool cpp, const NativeIdentity& identity, std::string_view expected) {
+    namespace native = driver::detail;
+    driver::ScratchDirectory scratch;
+    require(!scratch.path().empty() && scratch.path().is_absolute(), "cannot create private compiler directory");
+    const auto source_file = scratch.path() / (cpp ? "input.cpp" : "input.c");
+    const auto object = scratch.path() / "module.o";
+    require(!expected.empty() && driver::write_scratch_file(source_file, code),
+            "missing object or unavailable scratch");
+    const std::vector<std::string> flags{"--no-default-config",           "-x",        cpp ? "c++" : "c",
+                                         cpp ? "-std=c++20" : "-std=c17", "-nostdinc", "-Werror",
+                                         "--target=" + identity.target,   "-O0",       "-c"};
+    auto arguments = flags;
+    arguments.insert(arguments.end(), {source_file.string(), "-o", object.string()});
+    const auto compiled = driver::run_capturing_stdout(CPPL_VIR_CLANG, arguments, scratch.path() / "compiler.out");
+    require(compiled.started && !compiled.signaled && compiled.exit_code == 0, "native recompilation failed");
+    std::ifstream input(object, std::ios::binary);
+    std::string bytes(expected.size(), '\0');
+    input.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    require(input.good() && bytes == expected && input.peek() == std::char_traits<char>::eof() && !input.bad(),
+            "object differs from native recompilation");
+    const auto kind = native::native_kind(object);
+    require(kind && *kind == native::NativeKind::Object, "expected a relocatable native object");
+    native::SymbolReader reader(scratch.path());
+    const auto symbols = reader.defined(object, *kind);
+    require(symbols && symbols->size() == identity.symbols.size(), "native symbol inventory mismatch");
+    std::set<std::string> distinct;
+    Array records;
+    const auto digest = source::hash_bytes(bytes).to_hex();
+    for (const auto& [name, symbol] : identity.symbols) {
+        const auto definition = symbols->find(symbol);
+        require(distinct.insert(symbol).second && definition != symbols->end() &&
+                    definition->second == native::Definition::Strong,
+                "missing or replaceable native definition");
+        records.emplace_back(Object{{"name", name}, {"symbol", symbol}, {"object", digest}});
+    }
+    Array options;
+    for (const auto& flag : flags)
+        options.emplace_back(flag);
+    return Object{{"compiler", identity.compiler},       {"target", identity.target},
+                  {"arguments", std::move(options)},     {"object", digest},
+                  {"records", std::move(records)},       {"link", "UNVERIFIED"},
+                  {"loadedImplementation", "UNVERIFIED"}};
+}
+} // namespace
+
+Output bind_source(std::string_view command, const std::string& code, const std::string& label,
+                   const std::string& metadata, const Value& expected, std::string evidence, std::string_view object,
+                   std::span<const std::string> imports) {
+    NativeIdentity identity;
+    const bool cppl = command == "bind-cppl";
+    const bool cpp = command == "bind-cpp";
+    const auto regenerated = cppl ? cppl_module(code, label, metadata)
+                                  : native_module(code, label, detail::parse(metadata, module_limit), cpp, &identity);
+    auto model = decode(regenerated.dump(), imports);
+    if (!model)
+        return refusal(model.error());
+    require(model->document.dump() == expected.dump(), "module differs from source lowering");
+    const auto evidence_digest = source::hash_bytes(evidence).to_hex();
+    auto verified = verify(*model, Mode::Bind, std::move(evidence));
+    if (!verified.success)
+        return verified;
+    const auto result = json::parse(verified.text);
+    require(!field(result, "claims").as_array().empty() && field(result, "assumptions").as_array().empty() &&
+                field(result, "foreign").as_array().empty(),
+            "binding requires closed verified declarations");
+    for (const auto& claim : field(result, "claims").as_array())
+        require(field(claim, "assumptions").as_array().empty() && !field(claim, "vacuous").as_boolean(),
+                "binding requires nonvacuous claims without trusted premises");
+    Value native;
+    if (!cppl)
+        native = reproduce(code, cpp, identity, object);
+    const Value report = Object{{"format", "cppl-vir-binding-1"},
+                                {"success", true},
+                                {"scope", cppl ? "source-lowering" : "source-and-relocatable-object"},
+                                {"sourceCorrespondence", "UNVERIFIED"},
+                                {"lowering", "REPRODUCED"},
+                                {"source", source::hash_bytes(code).to_hex()},
+                                {"label", label},
+                                {"metadata", source::hash_bytes(metadata).to_hex()},
+                                {"evidence", evidence_digest},
+                                {"native", std::move(native)},
+                                {"verification", result}};
+    return {true, report.dump()};
+}
+} // namespace cppl::interchange
