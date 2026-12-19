@@ -46,17 +46,9 @@ if grep -Fq '"PROVEN"' "$work/summary"; then exit 1; fi
 refuse error verify < "$work/module.vir"
 sed 's/cppl-vir-archive-1/cppl-vir-archive-2/' "$work/module.vir" | refuse version inspect-archive
 sed 's/ 1 / 9 /' "$work/module.vir" | refuse 'digest mismatch' inspect-archive
-# The C++L source adapter still rejects this combination of loop and written proof.
-sed -n '1,15p' "$2/verified_loops.cpp" > "$work/loop.cpp"
-sed -n '6,21p' "$2/written_proof.cpp" >> "$work/loop.cpp"
-"$tool" archive-cppl loop.cpp < "$work/loop.cpp" > "$work/loop.vir"
-"$tool" inspect-archive < "$work/loop.vir" > "$work/summary"
-grep -Fq '"laws":"1","proofs":"1"' "$work/summary"
-refuse 'standalone scalar' lower-cppl loop.cpp loop < "$work/loop.cpp"
 "$tool" evidence < "$seed" > "$work/evidence"
 "$(dirname "$1")/cppl-recheck" "$work/evidence"
 "$tool" capabilities > "$work/info"
-grep -Fq '"sourceAdapters":["lower-c","lower-cpp","lower-cppl","archive-cppl"]' "$work/info"
 cmake "-DVIR=$tool" "-DEVIDENCE=$work/evidence" "-DOUT=$work" -P "$examples/resource.cmake"
 "$(dirname "$1")/cppl-recheck" "$work/evidence" --resource "$work/conditional.certificate"
 refuse 'nonempty resource certificate' resources --evidence "$work/evidence" < "$work/first"
@@ -190,6 +182,20 @@ sed 's/1065353216/2143289344/g' "$2/vir/numbers.json" | refuse 'UNRESOLVED' veri
 refuse 'origin.ts' verify < "$examples/rejected.json"
 grep -Fq '"at":["origin.ts","14","6"]' "$work/error"
 grep -Fq '"counterexample":[{' "$work/error"
+
+if [[ ${4:-} == --standalone ]]; then
+    grep -Fq '"sourceAdapters":[]' "$work/info"
+    refuse 'unknown command' lower-cppl original.cpp test < "$examples/algebra.cpp"
+    exit 0
+fi
+grep -Fq '"sourceAdapters":["lower-c","lower-cpp","lower-cppl","archive-cppl"]' "$work/info"
+# The C++L source adapter still rejects this combination of loop and written proof.
+sed -n '1,15p' "$2/verified_loops.cpp" > "$work/loop.cpp"
+sed -n '6,21p' "$2/written_proof.cpp" >> "$work/loop.cpp"
+"$tool" archive-cppl loop.cpp < "$work/loop.cpp" > "$work/loop.vir"
+"$tool" inspect-archive < "$work/loop.vir" > "$work/summary"
+grep -Fq '"laws":"1","proofs":"1"' "$work/summary"
+refuse 'standalone scalar' lower-cppl loop.cpp loop < "$work/loop.cpp"
 
 # Exercise C++L through recognition, Clang, elaboration and the same wire decoder.
 printf '%s\n' 'verified unsigned identity(unsigned x) ensures (result == x) { return x; }' > "$work/id.cpp"

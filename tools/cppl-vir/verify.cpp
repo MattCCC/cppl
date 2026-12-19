@@ -15,7 +15,6 @@
 #include "cppl/obligations/status.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/digest.hpp"
-#include "cppl/verifier_semantics.hpp"
 #include "cppl/vir/archive.hpp"
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
@@ -45,7 +44,7 @@ Value report(bool success, Array diagnostics) {
                   {"sourceCorrespondence", "UNVERIFIED"},
                   {"kernel", std::string(kernel::kKernelVersion)},
                   {"core", std::string(kernel::kFormalCoreVersion)},
-                  {"verifier", source::Digest{driver::kVerifierSemanticsDigest}.to_hex()},
+                  {"verifier", verifier_digest()},
                   {"diagnostics", std::move(diagnostics)}};
 }
 
@@ -176,7 +175,7 @@ Output package(const Submission& submission, const o::Program& program, const ar
     Value object = Object{{"format", "cppl-vir-package-1"},
                           {"kernel", checked.kernel},
                           {"core", checked.core},
-                          {"verifier", source::Digest{driver::kVerifierSemanticsDigest}.to_hex()},
+                          {"verifier", verifier_digest()},
                           {"document", submission.document},
                           {"inputEvidence", evidence ? Value{source::hash_bytes(*evidence).to_hex()} : Value{}},
                           {"proofs", std::move(proofs)}};

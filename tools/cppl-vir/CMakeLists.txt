@@ -1,6 +1,29 @@
 # The wire codec is also the fuzz target's entry point. Keep the existing
 # compiler independent of both this transport and its command line.
 add_library(cppl_vir_wire STATIC wire.cpp module.cpp expressions.cpp loop.cpp)
+
+# Native compiler interfaces have no JSON decoder. Extend their semantic
+# identity only for the interchange protocol. Both builds hash the same
+# sources, independent of which source adapters were linked.
+include("${PROJECT_SOURCE_DIR}/cmake/VerifierSemanticsSources.cmake")
+cppl_component_sources("${PROJECT_SOURCE_DIR}" "src/json" profile_sources)
+file(GLOB wire_sources CONFIGURE_DEPENDS RELATIVE "${PROJECT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.hpp" "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/schema/*.json" "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt")
+list(APPEND profile_sources ${wire_sources})
+list(SORT profile_sources COMPARE STRING)
+set(profile "cppl-vir-interchange-v1\n")
+foreach(relative IN LISTS profile_sources)
+    set(path "${PROJECT_SOURCE_DIR}/${relative}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${path}")
+    file(READ "${path}" content)
+    string(REPLACE "\r\n" "\n" content "${content}")
+    string(SHA256 checksum "${content}")
+    string(APPEND profile "${relative} ${checksum}\n")
+endforeach()
+string(SHA256 profile_digest "${profile}")
+set_property(SOURCE wire.cpp APPEND PROPERTY COMPILE_DEFINITIONS "CPPL_VIR_PROFILE_DIGEST=\"${profile_digest}\"")
+
 target_include_directories(cppl_vir_wire PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     PRIVATE "${CMAKE_BINARY_DIR}/generated")
 add_dependencies(cppl_vir_wire cppl_verifier_semantics)
@@ -35,4 +58,12 @@ if(CPPL_VIR_ONLY AND CPPL_BUILD_TESTS)
     add_test(NAME vir_standalone
         COMMAND "${CMAKE_COMMAND}" "-DVIR=$<TARGET_FILE:cppl-vir>" "-DRECHECK=$<TARGET_FILE:cppl-recheck>"
                 "-DROOT=${PROJECT_SOURCE_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/standalone.cmake")
+    find_program(CPPL_VIR_BASH bash)
+    if(CPPL_VIR_BASH AND UNIX)
+        add_test(NAME vir_standalone_interchange
+            COMMAND "${CMAKE_COMMAND}" -E env "CPPL_TOOL=$<TARGET_FILE:cppl-vir>"
+                    "${CPPL_VIR_BASH}" "${PROJECT_SOURCE_DIR}/tests/e2e/vir_interchange.sh"
+                    "$<TARGET_FILE:cppl-recheck>" "${PROJECT_SOURCE_DIR}/tests/fixtures"
+                    "${CMAKE_CURRENT_BINARY_DIR}" --standalone)
+    endif()
 endif()

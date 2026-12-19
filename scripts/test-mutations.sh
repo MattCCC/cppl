@@ -642,7 +642,7 @@ vir-wire-coordinate	tools/cppl-vir/wire.cpp	parsed.ec == std::errc{} && number !
 vir-wire-package-format	tools/cppl-vir/wire.cpp	field(object, "format").as_string() == "cppl-vir-package-1"	field(object, "format").is_string()	^e2e_vir_interchange$
 vir-wire-package-kernel	tools/cppl-vir/wire.cpp	field(object, "kernel").as_string() == kernel::kKernelVersion	field(object, "kernel").is_string()	^e2e_vir_interchange$
 vir-wire-package-core	tools/cppl-vir/wire.cpp	field(object, "core").as_string() == kernel::kFormalCoreVersion	field(object, "core").is_string()	^e2e_vir_interchange$
-vir-wire-package-verifier	tools/cppl-vir/wire.cpp	field(object, "verifier").as_string() == source::Digest{driver::kVerifierSemanticsDigest}.to_hex()	field(object, "verifier").is_string()	^e2e_vir_interchange$
+vir-wire-package-verifier	tools/cppl-vir/wire.cpp	field(object, "verifier").as_string() == verifier_digest()	field(object, "verifier").is_string()	^e2e_vir_interchange$
 vir-wire-package-pin	tools/cppl-vir/wire.cpp	field(object, "digest").as_string() == result.digest	field(object, "digest").is_string()	^e2e_vir_interchange$
 vir-wire-unique-import	tools/cppl-vir/wire.cpp	decoder.result.dependencies.emplace(name, std::move(package)).second	decoder.result.dependencies.emplace(name, std::move(package)).first != decoder.result.dependencies.end()	^e2e_vir_interchange$
 vir-wire-module-format	tools/cppl-vir/module.cpp	field(document, "format").as_string() == "cppl-vir-1"	field(document, "format").is_string()	^e2e_vir_interchange$

@@ -6,7 +6,6 @@
 #include "cppl/resource/program.hpp"
 #include "cppl/resource/version.hpp"
 #include "cppl/source/digest.hpp"
-#include "cppl/verifier_semantics.hpp"
 #include "decode.hpp"
 #include "wire.hpp"
 
@@ -57,7 +56,7 @@ Output capabilities() {
                {"package", "cppl-vir-package-1"},
                {"kernel", std::string(kernel::kKernelVersion)},
                {"core", std::string(kernel::kFormalCoreVersion)},
-               {"verifier", source::Digest{driver::kVerifierSemanticsDigest}.to_hex()},
+               {"verifier", verifier_digest()},
                {"calculus", std::string(resource::kResourceCalculusVersion)},
                {"certificate", std::to_string(artifact::kCertificateVersion)},
                {"semantics", semantics()},
