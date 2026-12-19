@@ -1,0 +1,6 @@
+From CppL Require NativeKernelInitializedQueries.
+
+Print Assumptions NativeKernelInitializedQueries.query_source.
+Print Assumptions NativeKernelInitializedQueries.enter_queries.
+Print Assumptions NativeKernelInitializedQueries.queries_at_zero.
+Print Assumptions NativeKernelInitializedQueries.nonzero_validation_entry.
