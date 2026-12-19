@@ -1,0 +1,31 @@
+{
+  "module": "boundary",
+  "contracts": [
+    {
+      "name": "read_price",
+      "requires": [],
+      "ensures": [
+        "ge",
+        "result",
+        [
+          "literal",
+          "i32",
+          "0"
+        ]
+      ],
+      "trust": "trusted"
+    },
+    {
+      "name": "exchange_rate",
+      "requires": [],
+      "ensures": [
+        "eq",
+        "result",
+        "item"
+      ],
+      "trust": "unverified"
+    }
+  ],
+  "imports": {},
+  "obligations": []
+}

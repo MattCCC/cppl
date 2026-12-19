@@ -487,6 +487,7 @@ add_subdirectory(tools/cppl-bench)
 add_subdirectory(tools/cppl-coq-replay)
 add_subdirectory(tools/cppl-spec-rules)
 add_subdirectory(src/json)
+add_subdirectory(tools/cppl-vir)
 add_subdirectory(src/devtools)
 add_subdirectory(src/lsp)
 

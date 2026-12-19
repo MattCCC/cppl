@@ -209,6 +209,7 @@ See `features/verification-ir.yaml` for the rules and tests.
 | Component | Responsibility | Paths |
 | --- | --- | --- |
 | Structure | Check local type and operand shapes, distinct Law and proof IDs, nested statement arguments, contract capabilities and both continuations before generation (ARCH-VIR-001). | `vir/src/structure.cpp` |
+| Portable scalar modules | Validate typed inputs, reject unsupported semantics, recheck imported proofs and function bodies, preserve explicit assumptions and source mappings (TU-004, TRUSTED-002). | `tools/cppl-vir/`, `compiler/artifact/src/portable.cpp` |
 | Lowering | Diagnose the original position, reject the complete malformed module and preserve the existing checks at each use of a value, effect, path or premise (VERIFIED-001, VERIFIED-003). | `compiler/obligations/src/generate.cpp`, `compiler/obligations/src/contracts_conditions.cpp` |
 
 ---

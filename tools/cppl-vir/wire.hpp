@@ -1,0 +1,68 @@
+#pragma once
+
+#include "cppl/json/json.hpp"
+#include "cppl/source/location.hpp"
+#include "cppl/vir/module.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <map>
+#include <optional>
+#include <set>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace cppl::interchange {
+
+inline constexpr std::size_t module_limit = std::size_t{128} * 1024;
+inline constexpr std::size_t package_limit = std::size_t{2} * 1024 * 1024;
+inline constexpr std::size_t dependency_limit = 8;
+
+struct Error {
+    std::string message;
+    source::SourceLocation location = {};
+};
+
+struct Package {
+    json::Value document;
+    json::Value input_evidence;
+    std::string digest;
+    std::map<std::string, std::string> proofs;
+};
+
+struct Submission {
+    json::Value document;
+    vir::Module module;
+    std::map<std::string, Package> dependencies;
+    // Both forms become Law goals. Keep the requested role for the report.
+    std::set<std::string> explicit_obligations;
+    // A qualified law mapped to the imported law whose proof it requests.
+    std::map<std::string, std::string> reuse;
+    std::vector<json::Value> foreign;
+};
+
+// The CLI accepts only bytes. No internal IDs, flags or status cross this boundary.
+[[nodiscard]] std::expected<Submission, Error> decode(std::string_view input,
+                                                      std::span<const std::string> packages = {});
+[[nodiscard]] json::Value semantics();
+[[nodiscard]] std::string fingerprint(const json::Value& value);
+[[nodiscard]] json::Value location(const source::SourceLocation& at);
+
+enum class Mode : std::uint8_t { Verify, Pack, Evidence };
+
+struct Output {
+    bool success;
+    std::string text;
+};
+
+[[nodiscard]] Output verify(Submission submission, Mode mode, const std::optional<std::string>& evidence);
+[[nodiscard]] Output refusal(const Error& error);
+
+[[nodiscard]] json::Value native_module(const std::string& code, const std::string& file, const json::Value& contracts,
+                                        bool cpp);
+[[nodiscard]] json::Value cppl_module(const std::string& code, const std::string& file, const std::string& name);
+
+} // namespace cppl::interchange

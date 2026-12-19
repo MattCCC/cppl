@@ -1,0 +1,209 @@
+#!/usr/bin/env bash
+# SPEC: VERIFIED-001, VERIFIED-003, FORALL-001, PROOF-002, TU-004, LAW-007,
+# TRUSTED-002, TRUSTED-004, UNSAFE-003, CONTRACT-001, CONTRACT-002
+set -euo pipefail
+tool="$CPPL_TOOL"
+examples="$(dirname "$0")/../../tools/cppl-vir/examples"
+seed="$(dirname "$0")/../fuzz/corpus/vir_wire/valid"
+mkdir -p "$3"
+work=$(mktemp -d "$3/interchange.XXXXXX")
+refuse() {
+    local reason="$1"
+    shift
+    if "$tool" "$@" > "$work/error"; then
+        echo "accepted invalid submission for $reason" >&2
+        exit 1
+    fi
+    grep -F '"success":false' "$work/error" >/dev/null
+    if ! grep -Fq "$reason" "$work/error"; then
+        cat "$work/error" >&2
+        exit 1
+    fi
+    if grep -Fq '"status":"PROVEN"' "$work/error"; then exit 1; fi
+}
+digest() {
+    sed -n 's/^{"core":"[^"]*","digest":"\([0-9a-f]*\)".*/\1/p' "$1"
+}
+
+"$tool" canonical < "$seed" > "$work/first"
+"$tool" canonical < "$work/first" > "$work/again"
+cmp "$work/first" "$work/again"
+"$tool" verify < "$seed" > "$work/report"
+grep -Fq '"status":"PROVEN"' "$work/report"
+"$tool" evidence < "$seed" > "$work/evidence"
+"$(dirname "$1")/cppl-recheck" "$work/evidence"
+"$tool" pack < "$seed" > "$work/provider"
+"$tool" pack < "$work/first" > "$work/again"
+cmp "$work/provider" "$work/again"
+pin=$(digest "$work/provider")
+test "${#pin}" = 64
+sed "s/PACKAGE_DIGEST/$pin/" "$2/vir/consumer.json" > "$work/client"
+"$tool" verify --import "$work/provider" < "$work/client" > "$work/report"
+grep -Fq '"strategy":"portable portable/sum_commutes"' "$work/report"
+grep -Fq '"dependencies":["portable/identity"]' "$work/report"
+grep -Fq '"sourceCorrespondence":"UNVERIFIED"' "$work/report"
+grep -Fq '"name":"consumer/use_sum","declarationKind":"obligation"' "$work/report"
+grep -Fq '"name":"consumer/call_id","declarationKind":"function"' "$work/report"
+grep -Fq '"name":"portable/sum_commutes","declarationKind":"law"' "$work/report"
+refuse 'duplicate dependency' verify --import "$work/provider" --import "$work/provider" < "$work/client"
+sed 's/"n","u32"/"n","i32"/;s/"returns": "u32"/"returns": "i32"/' "$work/client" |
+    refuse 'call argument type mismatch' verify --import "$work/provider"
+sed 's/"requires":\[\]/"requires":[["ne","n",["literal","u32","0"]]]/' "$seed" | "$tool" pack > "$work/partial"
+sed "s/$pin/$(digest "$work/partial")/" "$work/client" |
+    refuse 'UNRESOLVED' verify --import "$work/partial"
+refuse 'missing or stale' verify < "$work/client"
+sed 's/"Z"/"i32"/g' "$work/client" | refuse 'incompatible signature' verify --import "$work/provider"
+sed 's/"add"/"sub"/g' "$work/client" | refuse 'incompatible or rejected' verify --import "$work/provider"
+sed 's/cppl-vir-package-1/cppl-vir-package-2/' "$work/provider" > "$work/stale"
+refuse 'incompatible package' verify --import "$work/stale" < "$work/client"
+for key in kernel core verifier; do
+    sed "s/\"$key\":\"[^\"]*\"/\"$key\":\"obsolete\"/" "$work/provider" > "$work/stale"
+    refuse 'incompatible package' verify --import "$work/stale" < "$work/client"
+done
+sed 's/identity/stale/' "$work/provider" > "$work/tampered"
+refuse 'digest mismatch' verify --import "$work/tampered" < "$work/client"
+# Recompute the public digest after substituting a well-formed proof with a
+# free hypothesis. The kernel must still reject it, even for an easy goal.
+repin() {
+    local forged
+    sed "$1" "$work/provider" > "$work/forged"
+    sed 's/,"digest":"[0-9a-f]*"//' "$work/forged" | tr -d '\r\n' > "$work/payload"
+    forged=$(cmake -E sha256sum "$work/payload" | cut -d' ' -f1)
+    test "$pin" != "$forged"
+    sed "s/$pin/$forged/" "$work/forged" > "$work/pinned"
+    sed "s/$pin/$forged/" "$work/client" > "$work/importer"
+    refuse "$2" verify --import "$work/pinned" < "$work/importer"
+    refuse 'missing or stale' verify --import "$work/provider" < "$work/importer"
+}
+repin 's/(refl)/(hyp 0)/' 'rejected portable proof'
+repin 's/"body":"n"/"body":["literal","u32","0"]/' 'UNRESOLVED'
+repin 's/"proofs":{.*},"verifier"/"proofs":{},"verifier"/' 'missing portable proof'
+repin 's/21:portable\/sum_commutes/21:portable\/sum_commutex/' 'rejected portable proof'
+repin 's/64:[a-f0-9]\{64\}/64:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/' 'rejected portable proof'
+sed 's/consumer/portable/' "$work/client" | refuse 'namespace collision' verify --import "$work/provider"
+sed 's/"body":"n"/"body":["literal","u32","0"]/' "$seed" | refuse 'UNRESOLVED' verify
+sed 's/"body":"n"/"body":["if",["eq","n","n"],"n","missing"]/' "$seed" | refuse 'unbound' verify
+sed 's/"body":"n"/"body":["call","identity",["n"]]/' "$seed" | refuse 'preceding' verify
+sed 's/"body":"n"/"body":["at",["original.rs","3","17"],"missing"]/' "$seed" | refuse 'unbound' verify
+grep -Fq '"at":["original.rs","3","17"]' "$work/error"
+sed 's/"body":"n"/"body":["literal","bool","2"]/' "$seed" | refuse 'exceeds width' verify
+sed 's/"body":"n"/"body":["literal","i32","-0"]/' "$seed" | refuse 'out-of-range' verify
+sed 's/"body":"n"/"body":["add","n"]/' "$seed" | refuse 'wrong expression arity' verify
+sed 's/"body":"n"/"body":["forall",[["z","Z"]],["eq","z","z"]]/' "$seed" | refuse 'quantifier in function' verify
+sed 's/"body":"n"/"body":["literal","ptr","0"]/' "$seed" | refuse 'unknown or unsupported scalar' verify
+sed 's/"branches",//;s/"body":"n"/"body":["and",["eq","n","n"],["eq","n","n"]]/' "$seed" |
+    refuse 'missing frontend capability branches' verify
+sed 's/"body":"n"/"body":["convert","u32",["literal","Z","0"]]/' "$seed" | refuse 'unsupported integer conversion' verify
+sed 's/"body":"n"/"body":["add","n",["literal","i32","0"]]/' "$seed" | refuse 'incompatible operand' verify
+sed 's/"body":"n"/"body":["literal","u32","4294967296"]/' "$seed" | refuse 'exceeds width' verify
+sed 's/"body":"n"/"body":["literal","u32",1]/' "$seed" | refuse 'decimal values' verify
+sed 's/"body":"n"/"body":["literal","N","-1"]/' "$seed" | refuse 'negative natural' verify
+sed 's/"body":"n"/"body":["literal","i8","128"]/' "$seed" | refuse 'signed literal' verify
+sed 's/"body":"n"/"body":["literal","u64","18446744073709551616"]/' "$seed" | refuse 'out-of-range' verify
+sed 's/"body":"n"/"body":["literal","f32","4294967296"]/' "$seed" | refuse 'floating encoding' verify
+sed 's/"body":"n"/"body":["convert","i32","n"]/' "$seed" | refuse 'result type mismatch' verify
+sed 's/"body":"n"/"body":["div","n",["literal","u32","0"]]/' "$seed" | refuse 'UNRESOLVED' verify
+sed 's/"body":"n"/"body":["if",["eq","n","n"],"n",["literal","i32","0"]]/' "$seed" | refuse 'continuations' verify
+sed 's/"machine"/"unknown"/' "$seed" | refuse 'unknown or duplicate' verify
+sed 's/"cppl-vir-1"/"cppl-vir-0"/' "$seed" | refuse 'unknown VIR version' verify
+sed 's/"math",//' "$seed" | refuse 'missing frontend capability' verify
+sed 's/"kind":"law"/"kind":"law","status":"PROVEN"/' "$seed" | refuse 'unexpected field' verify
+sed 's/"machine"/"machine","machine"/' "$seed" | refuse 'duplicate capability' verify
+sed 's/"memory","exceptions"/"machine","exceptions"/' "$seed" | refuse 'conflicting' verify
+sed 's/"Amount":"Z"/"i32":"Z"/' "$seed" | refuse 'invalid scalar alias' verify
+sed 's/"module":"portable"/"module":"bad\/name"/' "$seed" | refuse 'invalid identifier' verify
+sed 's/"memory":"none"/"memory":"owned"/' "$seed" | refuse 'unsupported or incomplete' verify
+sed 's/"ieee754-rne"/"real"/' "$seed" | refuse 'unsupported or incomplete' verify
+sed 's/"x","Z"/"y","Z"/' "$seed" | refuse 'duplicate parameter' verify
+sed 's/identity/sum_commutes/' "$seed" | refuse 'duplicate or excessive' verify
+sed 's/"1","1"/"4294967296","1"/' "$seed" | refuse 'invalid source coordinate' verify
+sed 's/"Z"/"i32"/g' "$seed" | refuse 'UNRESOLVED' verify
+refuse duplicate verify < "$(dirname "$seed")/duplicate"
+refuse 'empty' verify < /dev/null
+printf '%131073s' ' ' | refuse 'too large' verify
+printf '%s' '{"format":' | refuse 'error' verify
+printf '%s' '{"format":"a\u0000"}' | refuse 'wire strings' verify
+printf '%0130d' 0 | tr 0 '[' | refuse 'nested' verify
+"$tool" canonical < "$2/vir/trust.json" > "$work/trust"
+"$tool" verify < "$work/trust" > "$work/report"
+grep -Fq '"status":"TRUSTED"' "$work/report"
+grep -Fq '"floatingEnvironment":false,"assumptions":[{"name":"portable/promise"' "$work/report"
+grep -Fq '"direct":false,"at":["algebra.cpp","1","1"]}],"dependencies":["portable/relative"]' "$work/report"
+sed 's/"by":"[^"]*"/"by":null/g' "$work/trust" > "$work/unsupported"
+refuse 'UNRESOLVED' verify < "$work/unsupported"
+sed 's/"claim":\["eq","x","y"\]/"claim":["eq","x","x"]/g' "$work/unsupported" | refuse 'only laws' pack
+"$tool" verify < "$2/vir/numbers.json" > "$work/report"
+sed 's/1065353216/2143289344/g' "$2/vir/numbers.json" | refuse 'UNRESOLVED' verify
+refuse 'origin.ts' verify < "$examples/rejected.json"
+grep -Fq '"at":["origin.ts","14","6"]' "$work/error"
+grep -Fq '"counterexample":[{' "$work/error"
+
+# Exercise C++L through recognition, Clang, elaboration and the same wire decoder.
+printf '%s\n' 'verified unsigned identity(unsigned x) ensures (result == x) { return x; }' > "$work/id.cpp"
+"$tool" lower-cppl original.cpp test < "$work/id.cpp" | "$tool" verify > "$work/report"
+grep -Fq '"at":["original.cpp","1",' "$work/report"
+"$1" -std=c++20 -fsyntax-only "$work/id.cpp" --cppl-emit-projection="$work/erased.cpp"
+grep -Fq 'return x;' "$work/erased.cpp"
+if grep -Eq 'verified|ensures' "$work/erased.cpp"; then exit 1; fi
+"$tool" lower-cppl algebra.cpp algebra < "$examples/algebra.cpp" > "$work/algebra"
+"$1" -std=c++20 -fsyntax-only "$examples/algebra.cpp" --cppl-emit-evidence="$work/original"
+"$tool" pack --evidence "$work/original" < "$work/algebra" > "$work/closed"
+grep -Fq "\"inputEvidence\":\"$(cmake -E sha256sum "$work/original" | cut -d' ' -f1)\"" "$work/closed"
+sed 's/(refl)/(hyp 0)/' "$work/original" > "$work/forged-original"
+refuse 'failed recheck' pack --evidence "$work/forged-original" < "$work/algebra"
+sed 's/"add"/"sub"/g' "$work/algebra" | refuse 'rejected portable proof' pack --evidence "$work/original"
+sed 's/sum_commutes/other/' "$work/algebra" | refuse 'missing portable proof' pack --evidence "$work/original"
+refuse 'Law-only' pack --evidence "$work/original" < "$seed"
+# Two providers expose the same Law. Only the qualified selection may
+# supply this proof. Reversing CLI package order preserves the whole report.
+sed -e "s/\"portable\":/\"algebra\":\"$(digest "$work/closed")\",\"portable\":/" \
+    -e 's|portable/sum_commutes|algebra/sum_commutes|' "$work/client" > "$work/linked"
+"$tool" verify --import "$work/provider" --import "$work/closed" < "$work/linked" > "$work/forward"
+"$tool" verify --import "$work/closed" --import "$work/provider" < "$work/linked" > "$work/reverse"
+cmp "$work/forward" "$work/reverse"
+grep -Fq '"dependencies":["algebra/sum_commutes"]' "$work/forward"
+grep -Fq '"dependencies":["portable/identity"]' "$work/forward"
+sed "s/PACKAGE_DIGEST/$(digest "$work/closed")/" "$examples/minimum.json" > "$work/spec"
+"$tool" lower-c --import "$work/closed" minimum.c "$work/spec" < "$examples/minimum.c" > "$work/native"
+"$tool" verify --import "$work/closed" < "$work/native" > "$work/report"
+grep -Fq 'portable algebra/sum_commutes' "$work/report"
+grep -Fq '"name":"native/minimum"' "$work/report"
+grep -Fq '"dependencies":["algebra/sum_commutes"]' "$work/report"
+grep -Fq '"providers":[{"module":"algebra","frontend":"cppl"' "$work/report"
+grep -Fq "\"inputEvidence\":\"$(cmake -E sha256sum "$work/original" | cut -d' ' -f1)\"" "$work/report"
+sed 's/x < y/x > y/' "$examples/minimum.c" | "$tool" lower-c --import "$work/closed" minimum.c "$work/spec" > "$work/bad"
+refuse UNRESOLVED verify --import "$work/closed" < "$work/bad"
+sed 's/return x/return ++x/' "$examples/minimum.c" | refuse unsupported lower-c --import "$work/closed" minimum.c "$work/spec"
+# Node is optional. When available, run the actual producer with both languages.
+if command -v node >/dev/null && node -e 'process.exit(process.features.typescript ? 0 : 1)'; then
+    node -e '
+        const spec = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+        console.log(JSON.stringify({...spec, imports: {}, obligations: []}));
+    ' < "$examples/minimum.json" > "$work/standalone"
+    "$tool" lower-c minimum.c "$work/standalone" < "$examples/minimum.c" | "$tool" pack > "$work/minimum"
+    node "$examples/billing.ts" "$(digest "$work/closed")" "$(digest "$work/minimum")" > "$work/billing"
+    packages=(--import "$work/closed" --import "$work/minimum")
+    "$tool" verify "${packages[@]}" < "$work/billing" > "$work/report"
+    grep -Fq '"dependencies":["native/minimum"]' "$work/report"
+    grep -Fq '"dependencies":["algebra/sum_commutes"]' "$work/report"
+    "$tool" evidence "${packages[@]}" < "$work/billing" > "$work/combined"
+    "$(dirname "$1")/cppl-recheck" "$work/combined"
+fi
+"$tool" lower-cpp decl.cpp "$examples/decl.json" < "$examples/decl.cpp" > "$work/foreign"
+"$tool" verify < "$work/foreign" > "$work/report"
+grep -Fq '"implementation":"UNVERIFIED","contract":"TRUSTED"' "$work/report"
+grep -Fq '"implementation":"UNVERIFIED","contract":"UNVERIFIED"' "$work/report"
+grep -Fq '"claims":[]' "$work/report"
+refuse 'without foreign' pack < "$work/foreign"
+sed 's/"abi":"C++"/"abi":"unspecified"/' "$work/foreign" | refuse 'unknown foreign ABI' verify
+# Reporting a trusted contract must never make that implementation callable.
+sed -e 's/"machine"/"calls","machine"/' -e 's/"memory","calls"/"memory"/' \
+    -e 's/}],"format"/},{"kind":"function","name":"call","at":["x","1","1"],"params":[["n","i32"]],"returns":"i32","requires":[],"ensures":["eq","n","n"],"body":["call","read_price",["n"]]}],"format"/' \
+    "$work/foreign" | refuse 'preceding checked body' verify
+sed 's/"trusted"/"verified"/' "$examples/decl.json" > "$work/bad-contract"
+refuse 'external contract status' lower-cpp decl.cpp "$work/bad-contract" < "$examples/decl.cpp"
+sed 's/int item/volatile int item/' "$examples/decl.cpp" | refuse 'volatile' lower-c decl.c "$examples/decl.json"
+sed 's/int item/int *item/' "$examples/decl.cpp" | refuse 'by-value' lower-c decl.c "$examples/decl.json"
+sed 's/read_price/other/' "$examples/decl.cpp" | refuse 'does not match' lower-c decl.c "$examples/decl.json"
+sed 's/int item/int item = 0/' "$examples/decl.cpp" | refuse 'defaults' lower-cpp decl.cpp "$examples/decl.json"
+printf '#include <stdint.h>\n' | refuse 'preprocessing' lower-c decl.c "$examples/decl.json"

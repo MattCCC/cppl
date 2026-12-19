@@ -1,0 +1,447 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "C++L portable VIR result v1",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-vir-result-1" },
+    "scope": { "const": "submitted-vir-only" },
+    "sourceCorrespondence": { "const": "UNVERIFIED" },
+    "kernel": { "type": "string" },
+    "core": { "type": "string" },
+    "verifier": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "success": { "type": "boolean" },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "severity": { "type": "string" },
+          "category": { "type": "string" },
+          "at": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string" },
+              { "type": "string" },
+              { "type": "string" }
+            ],
+            "minItems": 3,
+            "items": false
+          },
+          "message": { "type": "string" },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "message": { "type": "string" },
+                "at": {
+                  "type": "array",
+                  "prefixItems": [
+                    { "type": "string" },
+                    { "type": "string" },
+                    { "type": "string" }
+                  ],
+                  "minItems": 3,
+                  "items": false
+                }
+              },
+              "required": [
+                "message",
+                "at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 1000000
+          }
+        },
+        "required": [
+          "severity",
+          "category",
+          "at",
+          "message",
+          "notes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "module": { "type": "string" },
+    "frontend": { "type": "string" },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "semantics": {
+      "const": {
+        "abnormalExit": "none",
+        "effects": "none",
+        "evaluation": "pure-selected-branch",
+        "floating": "ieee754-rne",
+        "implementationDefined": "resolved",
+        "integers": "Z-N-fixed-width",
+        "lifetime": "values-only",
+        "memory": "none",
+        "nullability": "no-references",
+        "ownership": "none",
+        "signedOverflow": "undefined",
+        "undefinedBehavior": "prove-defined",
+        "unsignedOverflow": "modulo"
+      }
+    },
+    "imports": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "providers": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "properties": {
+          "module": { "$ref": "module.json#/$defs/id" },
+          "frontend": { "$ref": "module.json#/$defs/id" },
+          "packageDigest": { "$ref": "module.json#/$defs/digest" },
+          "moduleDigest": { "$ref": "module.json#/$defs/digest" },
+          "inputEvidence": { "$ref": "package.json#/properties/inputEvidence" }
+        },
+        "required": ["module", "frontend", "packageDigest", "moduleDigest", "inputEvidence"],
+        "additionalProperties": false
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "unsupported": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "foreign": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "implementation": { "const": "UNVERIFIED" },
+          "contract": {
+            "enum": [
+              "TRUSTED",
+              "UNVERIFIED"
+            ]
+          },
+          "declaration": { "$ref": "module.json#/$defs/declaration" }
+        },
+        "required": [
+          "name",
+          "implementation",
+          "contract",
+          "declaration"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "direct": { "type": "boolean" },
+          "at": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string" },
+              { "type": "string" },
+              { "type": "string" }
+            ],
+            "minItems": 3,
+            "items": false
+          }
+        },
+        "required": [
+          "name",
+          "id",
+          "direct",
+          "at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "kind": { "type": "string" },
+          "declarationKind": { "enum": ["law", "obligation", "function"] },
+          "at": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string" },
+              { "type": "string" },
+              { "type": "string" }
+            ],
+            "minItems": 3,
+            "items": false
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "status": { "const": "PROVEN" },
+          "total": { "type": "boolean" },
+          "vacuous": { "type": "boolean" },
+          "floatingEnvironment": { "type": "boolean" },
+          "assumptions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "direct": { "type": "boolean" },
+                "at": {
+                  "type": "array",
+                  "prefixItems": [
+                    { "type": "string" },
+                    { "type": "string" },
+                    { "type": "string" }
+                  ],
+                  "minItems": 3,
+                  "items": false
+                }
+              },
+              "required": [
+                "name",
+                "id",
+                "direct",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "dependencies": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "declarationKind",
+          "at",
+          "id",
+          "status",
+          "total",
+          "vacuous",
+          "floatingEnvironment",
+          "assumptions",
+          "dependencies"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "obligations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "statement": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "origin": { "type": "string" },
+          "at": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string" },
+              { "type": "string" },
+              { "type": "string" }
+            ],
+            "minItems": 3,
+            "items": false
+          },
+          "status": {
+            "enum": [
+              "PROVEN",
+              "UNRESOLVED",
+              "TRUSTED"
+            ]
+          },
+          "strategy": { "type": "string" },
+          "goal": { "type": "string" },
+          "binders": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                { "type": "string" },
+                { "type": "string" }
+              ],
+              "minItems": 2,
+              "items": false
+            }
+          },
+          "facts": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "assumptions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "direct": { "type": "boolean" },
+                "at": {
+                  "type": "array",
+                  "prefixItems": [
+                    { "type": "string" },
+                    { "type": "string" },
+                    { "type": "string" }
+                  ],
+                  "minItems": 3,
+                  "items": false
+                }
+              },
+              "required": [
+                "name",
+                "id",
+                "direct",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reason": { "type": "string" },
+          "counterexample": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string" },
+                    "type": { "type": "string" },
+                    "value": { "type": "string" }
+                  },
+                  "required": [
+                    "name",
+                    "type",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "id",
+          "statement",
+          "origin",
+          "at",
+          "status",
+          "strategy",
+          "goal",
+          "binders",
+          "facts",
+          "assumptions",
+          "reason",
+          "counterexample"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "format",
+    "scope",
+    "sourceCorrespondence",
+    "kernel",
+    "core",
+    "verifier",
+    "success",
+    "diagnostics"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "success": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "module": { "$ref": "module.json#/$defs/id" },
+      "frontend": { "$ref": "module.json#/$defs/id" },
+      "digest": { "$ref": "module.json#/$defs/digest" },
+      "semantics": { "$ref": "module.json#/properties/semantics" },
+      "imports": { "$ref": "module.json#/properties/imports" },
+      "providers": { "type": "array", "maxItems": 8 },
+      "capabilities": { "$ref": "module.json#/properties/capabilities" },
+      "unsupported": { "$ref": "module.json#/properties/unsupported" },
+      "foreign": { "type": "array", "maxItems": 64 },
+      "assumptions": { "type": "array", "maxItems": 64 },
+      "claims": { "type": "array", "maxItems": 64 },
+      "obligations": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": { "status": { "enum": ["TRUSTED", "PROVEN"] } }
+        }
+      }
+    },
+    "required": [
+      "module",
+      "frontend",
+      "digest",
+      "semantics",
+      "imports",
+      "providers",
+      "capabilities",
+      "unsupported",
+      "foreign",
+      "assumptions",
+      "claims",
+      "obligations"
+    ]
+  },
+  "else": {
+    "properties": {
+      "claims": false,
+      "obligations": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": { "status": { "enum": ["TRUSTED", "UNRESOLVED"] } }
+        }
+      }
+    }
+  }
+}

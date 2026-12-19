@@ -1,0 +1,73 @@
+{
+  "format": "cppl-vir-1",
+  "module": "portable",
+  "frontend": "example",
+  "semantics": {
+    "abnormalExit": "none",
+    "effects": "none",
+    "evaluation": "pure-selected-branch",
+    "floating": "ieee754-rne",
+    "implementationDefined": "resolved",
+    "integers": "Z-N-fixed-width",
+    "lifetime": "values-only",
+    "memory": "none",
+    "nullability": "no-references",
+    "ownership": "none",
+    "signedOverflow": "undefined",
+    "undefinedBehavior": "prove-defined",
+    "unsignedOverflow": "modulo"
+  },
+  "capabilities": [
+    "machine",
+    "math",
+    "contracts",
+    "branches",
+    "laws",
+    "quantifiers",
+    "imports",
+    "calls",
+    "assumptions",
+    "floating",
+    "foreign"
+  ],
+  "unsupported": ["memory","exceptions"],
+  "imports": {},
+  "types": {
+    "Amount": "Z"
+  },
+  "declarations": [
+    {
+      "kind": "assumption",
+      "name": "promise",
+      "params": [
+        ["x","Z"],
+        ["y","Z"]
+      ],
+      "at": ["algebra.cpp","1","1"],
+      "requires": null,
+      "claim": ["eq","x","y"],
+      "by": null
+    },
+    {
+      "kind": "law",
+      "name": "relative",
+      "params": [
+        ["x","Z"],
+        ["y","Z"]
+      ],
+      "at": ["algebra.cpp","1","1"],
+      "requires": null,
+      "claim": ["eq","x","y"],
+      "by": "promise"
+    },
+    {
+      "kind": "law",
+      "name": "indirect",
+      "params": [["x","Z"], ["y","Z"]],
+      "at": ["client.rs","3","2"],
+      "requires": null,
+      "claim": ["eq","x","y"],
+      "by": "relative"
+    }
+  ]
+}

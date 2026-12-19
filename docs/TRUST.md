@@ -1141,6 +1141,25 @@ Those checks remain with the producer and the scoped consumer. This adds
 a rejection pass to the correspondence code. Kernel rules, axioms and
 accepted sources of assumptions are unchanged.
 
+The [portable scalar profile](../tools/cppl-vir/README.md) adds its JSON
+decoder, type and scope validation, linkage, inventory and result mapping
+to the correspondence and reporting TCB for `cppl-vir` only. These establish
+which proposition was submitted and which declaration a verdict describes
+(TCB-VIR-004, TCB-VIR-005). A producer can submit an accurate theorem about
+an inaccurate model. Source correspondence, including any C, C++ or
+TypeScript adapter, is reported `UNVERIFIED`. Location and frontend labels
+are supplied data. No result binds an executable or authorizes erasure.
+
+Package digests pin inputs without authenticating a producer. The reader
+reconstructs provider and consumer questions, checks closed portable proofs
+against them and checks imported function bodies again. No new kernel rule,
+axiom, solver, resource permission or cache trust is introduced. Only an
+explicit assumption declaration can supply a logical trusted premise, through
+the existing trusted Law mechanism and its transitive closure. Packages
+exclude assumptions. Declared foreign contracts are inventory only, never
+call summaries. They cannot establish purity, termination, effect freedom,
+memory safety or any fact about the implementation.
+
 ---
 
 # 11. Obligation construction

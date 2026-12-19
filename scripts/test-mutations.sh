@@ -607,6 +607,49 @@ container-refined-result	clang/src/body_entry.cpp	if (const bool refined_result 
 container-refined-std-array	clang/src/types.cpp	if (!stated || !stated->empty()) {	if (false) {	^negative_containers$
 container-refined-span-local	clang/src/sequence_statements.cpp	!written || !written->refinements.empty()) {	false) {	^negative_containers$
 trusted-memory-kind	compiler/obligations/src/generate.cpp	(cap.kind != vir::CapabilityKind::Readable && cap.kind != vir::CapabilityKind::Writable) ||	false ||	^unit_contracts_test$
+vir-wire-closed-shape	tools/cppl-vir/wire.cpp	object.as_object().size() == names.size()	object.is_object()	^e2e_vir_interchange$
+vir-wire-duplicate-key	tools/cppl-vir/wire.cpp	std::ranges::adjacent_find(out, {}, &json::Object::value_type::first) == out.end()	out.size() <= 64	^e2e_vir_interchange$
+vir-wire-json-number	tools/cppl-vir/wire.cpp	require(!input.is_number()	require(true	^e2e_vir_interchange$
+vir-wire-coordinate	tools/cppl-vir/wire.cpp	parsed.ec == std::errc{} && number != 0 && text == std::to_string(number)	parsed.ptr == text.data() + text.size()	^e2e_vir_interchange$
+vir-wire-package-format	tools/cppl-vir/wire.cpp	field(object, "format").as_string() == "cppl-vir-package-1"	field(object, "format").is_string()	^e2e_vir_interchange$
+vir-wire-package-kernel	tools/cppl-vir/wire.cpp	field(object, "kernel").as_string() == kernel::kKernelVersion	field(object, "kernel").is_string()	^e2e_vir_interchange$
+vir-wire-package-core	tools/cppl-vir/wire.cpp	field(object, "core").as_string() == kernel::kFormalCoreVersion	field(object, "core").is_string()	^e2e_vir_interchange$
+vir-wire-package-verifier	tools/cppl-vir/wire.cpp	field(object, "verifier").as_string() == source::Digest{driver::kVerifierSemanticsDigest}.to_hex()	field(object, "verifier").is_string()	^e2e_vir_interchange$
+vir-wire-package-pin	tools/cppl-vir/wire.cpp	field(object, "digest").as_string() == result.digest	field(object, "digest").is_string()	^e2e_vir_interchange$
+vir-wire-unique-import	tools/cppl-vir/wire.cpp	decoder.result.dependencies.emplace(name, std::move(package)).second	decoder.result.dependencies.emplace(name, std::move(package)).first != decoder.result.dependencies.end()	^e2e_vir_interchange$
+vir-wire-module-format	tools/cppl-vir/module.cpp	field(document, "format").as_string() == "cppl-vir-1"	field(document, "format").is_string()	^e2e_vir_interchange$
+vir-wire-semantics	tools/cppl-vir/module.cpp	field(document, "semantics").dump() == semantics().dump()	field(document, "semantics").is_object()	^e2e_vir_interchange$
+vir-wire-requires-capability	tools/cppl-vir/module.cpp	if (!capabilities.contains(feature))	if (feature.empty())	^e2e_vir_interchange$
+vir-wire-capability-set	tools/cppl-vir/module.cpp	capabilities.insert(feature).second	capabilities.insert(feature).first != capabilities.end()	^e2e_vir_interchange$
+vir-wire-excluded-feature	tools/cppl-vir/module.cpp	!capabilities.contains(feature) && unsupported.size() < 64	unsupported.size() < 64	^e2e_vir_interchange$
+vir-wire-namespace	tools/cppl-vir/module.cpp	imports.size() == result.dependencies.size() && !imports.contains(space)	imports.size() == result.dependencies.size()	^e2e_vir_interchange$
+vir-wire-import-pin	tools/cppl-vir/module.cpp	dependency->second.digest == digest.as_string()	digest.is_string()	^e2e_vir_interchange$
+vir-wire-parameter-name	tools/cppl-vir/module.cpp	used.insert(name).second	used.insert(name).first != used.end()	^e2e_vir_interchange$
+vir-wire-unique-name	tools/cppl-vir/module.cpp	names.insert(name).second	names.insert(name).first != names.end()	^e2e_vir_interchange$
+vir-wire-law-signature	tools/cppl-vir/module.cpp	same_signature(prior->parameters, scope)	same_signature(scope, scope)	^e2e_vir_interchange$
+vir-wire-function-return	tools/cppl-vir/module.cpp	function.result == function.returned_value->type	function.returned_value.has_value()	^e2e_vir_interchange$
+vir-wire-trust-spelling	tools/cppl-vir/module.cpp	trust == "trusted" || trust == "unverified"	!trust.empty()	^e2e_vir_interchange$
+vir-wire-foreign-status	tools/cppl-vir/module.cpp	{"implementation", "UNVERIFIED"}	{"implementation", "PROVEN"}	^e2e_vir_interchange$
+vir-wire-decimal	tools/cppl-vir/expressions.cpp	parsed.ec == std::errc{} && std::to_string(result) == text	parsed.ec == std::errc{}	^e2e_vir_interchange$
+vir-wire-float-bits	tools/cppl-vir/expressions.cpp	width == 64 || bits <= 0xffffffffULL	width <= 64	^e2e_vir_interchange$
+vir-wire-natural	tools/cppl-vir/expressions.cpp	scalar.is_signed || n >= 0	scalar.width <= 64	^e2e_vir_interchange$
+vir-wire-signed-width	tools/cppl-vir/expressions.cpp	n >= -bound && n < bound	n >= -bound	^e2e_vir_interchange$
+vir-wire-unsigned-width	tools/cppl-vir/expressions.cpp	scalar.width == 64 || n < (std::uint64_t{1} << scalar.width)	scalar.width <= 64	^e2e_vir_interchange$
+vir-wire-operand-type	tools/cppl-vir/expressions.cpp	type == right.type && !type.is_proposition()	!type.is_proposition()	^e2e_vir_interchange$
+vir-wire-call-type	tools/cppl-vir/expressions.cpp	term.type == found->parameters.at(call.arguments.size()).type	!term.type.is_proposition()	^e2e_vir_interchange$
+vir-wire-branch-type	tools/cppl-vir/expressions.cpp	yes.type == no.type	!no.type.is_proposition()	^e2e_vir_interchange$
+vir-wire-quantified-body	tools/cppl-vir/expressions.cpp	require(!executable, "quantifier in function body")	require(true, "quantifier in function body")	^e2e_vir_interchange$
+vir-wire-source-recheck	tools/cppl-vir/verify.cpp	detail::require(checked.passed(),	detail::require(true,	^e2e_vir_interchange$
+vir-wire-proof-subject	tools/cppl-vir/verify.cpp	evidence->subject != source	evidence->subject.empty()	^e2e_vir_interchange$
+vir-wire-proof-statement	tools/cppl-vir/verify.cpp	evidence->id != statement(program, obligation)	evidence->id.empty()	^e2e_vir_interchange$
+vir-wire-proof-recheck	tools/cppl-vir/verify.cpp	!kernel::check(program.context, obligation.goal, evidence->proof, kernel::CoreLimits{})	false	^e2e_vir_interchange$
+vir-wire-claim-premises	tools/cppl-vir/verify.cpp	premises(claim.premises)	Array{}	^e2e_vir_interchange$
+vir-wire-origin-label	tools/cppl-vir/verify.cpp	{"sourceCorrespondence", "UNVERIFIED"}	{"sourceCorrespondence", "PROVEN"}	^e2e_vir_interchange$
+vir-wire-law-edge	tools/cppl-vir/verify.cpp	dependencies.emplace_back(from->second)	dependencies.emplace_back(claim.subject)	^e2e_vir_interchange$
+vir-wire-contract-edge	tools/cppl-vir/verify.cpp	dependencies.emplace_back(use.name)	dependencies.emplace_back(use.name + "/other")	^e2e_vir_interchange$
+vir-wire-native-volatile	tools/cppl-vir/native.cpp	clang_isVolatileQualifiedType(type) == 0	true	^e2e_vir_interchange$
+vir-wire-native-match	tools/cppl-vir/native.cpp	name == field(spec, "name").as_string()	field(spec, "name").is_string()	^e2e_vir_interchange$
+vir-wire-native-default	tools/cppl-vir/native.cpp	require(children_of(child).empty(),	require(true,	^e2e_vir_interchange$
 vir-check-width	vir/src/structure.cpp	integer->width <= 64	integer->width <= 128	^unit_vir_test$
 vir-check-float-width	vir/src/structure.cpp	real->width == 64	real->width >= 64	^unit_vir_test$
 vir-check-unary	vir/src/structure.cpp	return node.operands.size() == 1;	return node.operands.size() <= 1;	^unit_vir_test$

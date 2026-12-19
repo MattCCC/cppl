@@ -249,6 +249,11 @@ initial delivery of [RFC 0032](rfcs/0032-clang-language-interoperability.md), to
 through JNI, and to operating-system interfaces. Each further language mode needs its own
 proposal, as RFC 0032 states.
 
+The [portable VIR tool](../tools/cppl-vir/README.md) provides a first step
+for scalar models and closed mathematical Laws. Connecting a frontend's
+model to its source and built implementation, transporting resource effects
+and extending coverage to other execution models remain open.
+
 **Exit criteria.**
 
 - Foreign calls have explicit proof or trust boundaries in every admitted language.
