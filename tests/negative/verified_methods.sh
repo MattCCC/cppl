@@ -142,8 +142,11 @@ refuse methods_local_class \
 # function hands it back, and nowhere else.
 refuse methods_refined_alias_write \
     "methods_refined_alias_write.cpp:16:13: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Small'"
+# SPEC: REFINE-051. The callee can change the member.
 refuse methods_refined_call_effect \
     "methods_refined_call_effect.cpp:21:9: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Small'"
+# SPEC: REFINE-013, REFINE-040, REFINE-059. Unsafe mutation leaves
+# no proof of the validity of the member being returned.
 refuse methods_refined_unsafe_return \
     "methods_refined_unsafe_return.cpp:19:6: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Small'"
 refuse methods_refined_unsafe_alias \
