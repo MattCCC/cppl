@@ -51,6 +51,9 @@ Inductive checked_run (c : call) (o : outcome state rv) : Prop :=
 | SourceDepth d : public_entry c d (before c) = Some o -> checked_run c o
 | SelectedEnd pick tables traversal choices queries inner validate bind types :
     ends (live_check pick tables traversal choices queries inner validate bind types c)
+      (before c) o -> checked_run c o
+| SystemEnd linear pick tables traversal choices queries inner validate bind types :
+    ends (system_check (Some linear) pick tables traversal choices queries inner validate bind types c)
       (before c) o -> checked_run c o.
 
 Theorem run_safe : forall c o,
@@ -58,11 +61,11 @@ Theorem run_safe : forall c o,
 Proof.
   intros c o Call Run.
   assert (Safe : public_exit c o).
-  { destruct Run as [d R|pick tables traversal choices queries inner validate bind types [d R]].
+  { destruct Run as [d R|pick tables traversal choices queries inner validate bind types R
+                      |linear pick tables traversal choices queries inner validate bind types R].
     - exact (proj1 (proj2 (finished_entry c o Call d R))).
-    - destruct (live_supplied c Call pick tables traversal choices queries inner validate bind types)
-        as [z [[k Later] Good]].
-      specialize (Later (d+k) ltac:(lia)). rewrite R in Later by lia. now injection Later as <-. }
+    - exact (proj1 (completed_system_check c Call None _ _ _ _ _ _ _ _ _ o R)).
+    - exact (proj1 (completed_system_check c Call (Some linear) _ _ _ _ _ _ _ _ _ o R)). }
   split; [exact Safe|]. split; intros ->; exact Safe.
 Qed.
 

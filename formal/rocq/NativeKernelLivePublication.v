@@ -21,11 +21,13 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
 Import ListNotations.
 Local Open Scope nat_scope.
 
-Definition live_check pick tables traversal choices queries inner validate bind types c :=
+Definition system_check linear pick tables traversal choices queries inner validate bind types c :=
   kernel_body (machine c) (both_guards (machine c)
     (initialized_queries (machine c) queries validate types)
-    (initialized_nested (machine c) pick tables traversal choices inner bind types)) entry_point
+    (initialized_system (machine c) pick tables traversal choices inner linear bind types)) entry_point
     [context_argument c; goal_argument c; evidence_argument c; limits_argument c].
+
+Definition live_check := system_check None.
 
 Lemma supplied_decision : forall c, supplied c -> forall op,
   pure op (memory (before c)) (next (before c))
@@ -40,26 +42,32 @@ Proof.
     + exact Out.
 Qed.
 
-Theorem live_supplied : forall c, supplied c ->
-  forall pick tables traversal choices queries inner validate bind types,
-  exists o, ends (live_check pick tables traversal choices queries inner validate bind types c)
+Theorem system_supplied : forall c, supplied c ->
+  forall linear pick tables traversal choices queries inner validate bind types,
+  exists o, ends (system_check linear pick tables traversal choices queries inner validate bind types c)
     (before c) o /\ public_exit c o.
 Proof.
-  intros c Call pick tables traversal choices queries inner validate bind types.
+  intros c Call linear pick tables traversal choices queries inner validate bind types.
   apply supplied_decision; [exact Call|].
   pose proof Call as (B & A & G & K & D & R1 & R2 & R3 & R4).
   apply lies_representable, context_member_fits in R1. apply lies_representable, prop_fits' in R2.
   apply lies_representable, evidence_fits in R3. apply lies_representable, limits_member_fit in R4.
   destruct (before c) as [M n] eqn:Entry. cbn [memory next] in B |- *.
   eapply pure_weaken; [exact (checked_entry (initialized_queries (machine c) queries validate types)
-    (initialized_nested (machine c) pick tables traversal choices inner bind types) (machine c)
+    (initialized_system (machine c) pick tables traversal choices inner linear bind types) (machine c)
     _ _ _ _ _ (revision c) _ (evidence c) _ M n
     (queries_at_zero (machine c) queries validate types (goal c))
-    (nested_at_zero _ _ _ _ _ _ _ _ _) B R1 R2 R3 R4 A G K D)| |auto].
+    (system_at_zero _ _ _ _ _ _ _ _ _ _) B R1 R2 R3 R4 A G K D)| |auto].
   intros r [(v & Q & k & R & Accept & Goal & Decode & Good & Checked & _)|Reject]; [|now right].
   left. exists v,Q,k. split; [exact R|]. split; [exact Accept|]. split; [exact Goal|].
   split; [rewrite <- evidence_entry; symmetry; now apply encoded_evid|now apply checked_in_context].
 Qed.
+
+Theorem live_supplied : forall c, supplied c ->
+  forall pick tables traversal choices queries inner validate bind types,
+  exists o, ends (live_check pick tables traversal choices queries inner validate bind types c)
+    (before c) o /\ public_exit c o.
+Proof. intros c Call. exact (system_supplied c Call None). Qed.
 
 Theorem live_exit : forall c, callable c ->
   forall pick tables traversal choices queries inner validate bind types,
@@ -67,16 +75,24 @@ Theorem live_exit : forall c, callable c ->
     (before c) o /\ public_exit c o.
 Proof. intros c Call. exact (live_supplied _ (proj1 (proj1 (split_call c) Call))). Qed.
 
+Theorem completed_system_check : forall c, supplied c ->
+  forall linear pick tables traversal choices queries inner validate bind types o,
+  ends (system_check linear pick tables traversal choices queries inner validate bind types c) (before c) o ->
+  public_exit c o /\ o <> Undefined /\ o <> Terminated.
+Proof.
+  intros c Call linear pick tables traversal choices queries inner validate bind types o [D Run].
+  destruct (system_supplied c Call linear pick tables traversal choices queries inner validate bind types)
+    as [out [[K Later] Safe]].
+  specialize (Later (D+K) ltac:(lia)). rewrite Run in Later by lia. injection Later as <-.
+  split; [exact Safe|]. split; intros ->; exact Safe.
+Qed.
+
 Theorem completed_live_check : forall c, callable c ->
   forall pick tables traversal choices queries inner validate bind types o,
   ends (live_check pick tables traversal choices queries inner validate bind types c) (before c) o ->
   public_exit c o /\ o <> Undefined /\ o <> Terminated.
 Proof.
-  intros c Call pick tables traversal choices queries inner validate bind types o [D Run].
-  destruct (live_exit c Call pick tables traversal choices queries inner validate bind types)
-    as [out [[K Later] Safe]].
-  specialize (Later (D+K) ltac:(lia)). rewrite Run in Later by lia. injection Later as <-.
-  split; [exact Safe|]. split; intros ->; exact Safe.
+  intros c Call. exact (completed_system_check c (proj1 (proj1 (split_call c) Call)) None).
 Qed.
 
 Theorem live_publication : forall c, callable c ->
