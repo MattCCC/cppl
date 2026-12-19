@@ -3,14 +3,19 @@
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/floating.hpp"
+#include "cppl/kernel/integer_facts.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -61,7 +66,9 @@ k::Proposition claim(Random& random) {
     return goal;
 }
 k::ProofTerm proof(Random& random, unsigned depth) {
-    const auto choice = random.below(depth == 0 ? 2 : 16);
+    constexpr auto rules = std::variant_size_v<decltype(k::ProofTerm::node)>;
+    static_assert(rules == 19, "extend structural generation for each proof constructor");
+    const auto choice = random.below(depth == 0 ? 2 : rules);
     if (choice == 0)
         return k::ProofTerm::reflexivity();
     if (choice == 1)
@@ -99,6 +106,18 @@ k::ProofTerm proof(Random& random, unsigned depth) {
     if (choice == 12)
         return k::ProofTerm::unsigned_induction(random.below(2) != 0 ? type : boolean, proof(random, depth - 1),
                                                 proof(random, depth - 1));
+    if (choice == 16)
+        return k::ProofTerm::falsity_elimination(proof(random, depth - 1));
+    if (choice == 17) {
+        std::vector<k::Type> types{
+            k::Type::floating(random.below(2) ? k::FloatFormat::Binary32 : k::FloatFormat::Binary64)};
+        if (random.below(2))
+            types.push_back(type);
+        return k::ProofTerm::float_fact(random.below(k::kFloatRows + 2), std::move(types));
+    }
+    if (choice == 18)
+        return k::ProofTerm::int_fact(random.below(k::kIntRows + 2),
+                                      {random.below(2) ? type : k::Type::integer(4, k::Signedness::Signed)});
     std::vector<k::ArithmeticFact> facts;
     facts.push_back(k::ArithmeticFact{claim(random), k::Box<k::ProofTerm>{proof(random, depth - 1)}});
     return k::ProofTerm::linear_arithmetic(
@@ -108,8 +127,10 @@ k::ProofTerm proof(Random& random, unsigned depth) {
 
 CPPL_TEST(malformed_proof_trees_cannot_establish_false_closed_goals) {
     Random random;
+    std::array<std::size_t, std::variant_size_v<decltype(k::ProofTerm::node)>> roots{};
     for (unsigned sample = 0; sample < 4000; ++sample) {
         auto evidence = proof(random, 3);
+        ++roots.at(evidence.node.index());
         auto goal = eq(sample % 4, (sample + 1) % 4);
         // Exercise recursion under legitimate contexts as well as at the root.
         for (unsigned binder = 0; binder < sample % 4; ++binder) {
@@ -126,4 +147,6 @@ CPPL_TEST(malformed_proof_trees_cannot_establish_false_closed_goals) {
         limits.max_certificate_nodes = 32;
         CPPL_CHECK(!k::check({}, goal, evidence, limits).has_value());
     }
+    for (const auto count : roots)
+        CPPL_CHECK(count > 0);
 }

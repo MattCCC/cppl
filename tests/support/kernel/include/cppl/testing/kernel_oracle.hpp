@@ -26,6 +26,7 @@ struct Statistics {
     // Accepted, and found true in the model outright.
     std::array<std::uint64_t, kernel_generator::kModeCount> decided{};
     std::array<std::uint64_t, kRuleCount> rules{};
+    std::array<std::uint64_t, kRuleCount> corruptions_refused{};
     std::uint64_t terms = 0;
     std::uint64_t term_assignments = 0;
 };
@@ -33,7 +34,10 @@ struct Statistics {
 // Checks one sample: determinism, that an acceptance carries the goal, and
 // that an accepted goal is not false in any of the model's interpretations.
 // Returns the property that failed, described, or nothing.
-[[nodiscard]] std::optional<std::string> examine(const kernel_generator::Sample& sample, Statistics& statistics);
+// Supplying choices also tests rejection of a single damaged step in an
+// otherwise accepted derivation, including when its goal is true.
+[[nodiscard]] std::optional<std::string> examine(const kernel_generator::Sample& sample, Statistics& statistics,
+                                                 kernel_generator::Choices* mutations = nullptr);
 
 // Checks the term operations the kernel's rules rest on, on terms drawn from
 // `choices`: normalization keeps a term's type and value and is idempotent,

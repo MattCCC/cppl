@@ -14,6 +14,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -42,14 +43,10 @@ constexpr std::array<Model, 3> kModels{{
     Model{.seed = 3, .abstract_carrier = 1, .enumerated_width = 4, .budget = 1u << 20},
 }};
 
-void count_rules(const k::ProofTerm& proof, std::array<bool, kRuleCount>& seen) {
-    seen[proof.node.index()] = true;
+template <typename Proof, typename Visit> void children(Proof& proof, Visit into) {
     std::visit(
-        [&](const auto& node) {
+        [&](auto& node) {
             using Node = std::decay_t<decltype(node)>;
-            const auto into = [&](const k::Box<k::ProofTerm>& inner) {
-                count_rules(*inner, seen);
-            };
             if constexpr (std::is_same_v<Node, k::ForallIntroduction> ||
                           std::is_same_v<Node, k::ImplicationIntroduction>) {
                 into(node.body);
@@ -69,7 +66,7 @@ void count_rules(const k::ProofTerm& proof, std::array<bool, kRuleCount>& seen) 
                 into(node.true_case);
                 into(node.false_case);
             } else if constexpr (std::is_same_v<Node, k::LinearArithmetic>) {
-                for (const k::ArithmeticFact& fact : node.facts) {
+                for (auto& fact : node.facts) {
                     into(fact.evidence);
                 }
             } else if constexpr (std::is_same_v<Node, k::ConjunctionIntroduction>) {
@@ -85,9 +82,54 @@ void count_rules(const k::ProofTerm& proof, std::array<bool, kRuleCount>& seen) 
             } else if constexpr (std::is_same_v<Node, k::ExistentialElimination>) {
                 into(node.evidence);
                 into(node.consequence);
+            } else {
+                static_assert(std::is_same_v<Node, k::Reflexivity> || std::is_same_v<Node, k::Hypothesis> ||
+                              std::is_same_v<Node, k::FloatFact> || std::is_same_v<Node, k::IntFact>);
             }
         },
         proof.node);
+}
+
+void count_rules(const k::ProofTerm& proof, std::array<bool, kRuleCount>& seen) {
+    seen.at(proof.node.index()) = true;
+    children(proof, [&](const auto& child) { count_rules(*child, seen); });
+}
+
+// SPEC: PROOF-002, SOUND-001. Follow one path of the generated tree.
+// Every premise must be checked, even under a contradictory hypothesis.
+// A Box is immutable through its view, so rebuild only the selected branch.
+std::size_t corrupt(k::ProofTerm& proof, kernel_generator::Choices& choices) {
+    constexpr auto invalid = std::numeric_limits<std::uint32_t>::max();
+    const auto rule = proof.node.index();
+    std::uint32_t count = 0;
+    children(proof, [&](const auto&) { ++count; });
+    if (count == 0) {
+        if (auto* floating = std::get_if<k::FloatFact>(&proof.node))
+            floating->row = invalid;
+        else if (auto* integer = std::get_if<k::IntFact>(&proof.node))
+            integer->row = invalid;
+        else if (auto* linear = std::get_if<k::LinearArithmetic>(&proof.node))
+            linear->certificate = k::ArithmeticCertificate{k::FarkasSum{}};
+        else
+            proof = k::ProofTerm::hypothesis({invalid});
+        return rule;
+    }
+
+    const auto selected = choices.below(count);
+    std::uint32_t at = 0;
+    auto changed = rule;
+    children(proof, [&](k::Box<k::ProofTerm>& child) {
+        if (at++ != selected)
+            return;
+        if (choices.one_in(2)) {
+            child = k::Box<k::ProofTerm>{k::ProofTerm::hypothesis({invalid})};
+        } else {
+            auto nested = *child;
+            changed = corrupt(nested, choices);
+            child = k::Box<k::ProofTerm>{std::move(nested)};
+        }
+    });
+    return changed;
 }
 
 std::string show(const Sample& sample) {
@@ -159,7 +201,7 @@ std::string rule_name(std::size_t index) {
     return index < names.size() ? names[index] : "invalid";
 }
 
-std::optional<std::string> examine(const Sample& sample, Statistics& statistics) {
+std::optional<std::string> examine(const Sample& sample, Statistics& statistics, kernel_generator::Choices* mutations) {
     const auto mode = static_cast<std::size_t>(sample.mode);
     ++statistics.generated[mode];
 
@@ -182,6 +224,13 @@ std::optional<std::string> examine(const Sample& sample, Statistics& statistics)
     ++statistics.accepted[mode];
     if (!(first->proposition() == sample.goal)) {
         return "the acceptance carries a proposition other than the goal" + show(sample);
+    }
+    if (mutations) {
+        auto damaged = sample.proof;
+        const auto rule = corrupt(damaged, *mutations);
+        if (k::check(sample.context, sample.goal, damaged, limits))
+            return "accepted corrupted " + rule_name(rule) + show(sample) + "\n  damaged: " + k::describe(damaged);
+        ++statistics.corruptions_refused.at(rule);
     }
 
     std::array<bool, kRuleCount> seen{};

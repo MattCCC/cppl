@@ -68,7 +68,7 @@ void run(gen::Mode mode, std::uint64_t seed, unsigned samples, oracle::Statistic
     for (unsigned sample = 0; sample < samples; ++sample) {
         gen::SeededChoices choices(seed * 1000003u + sample);
         const gen::Sample generated = gen::generate(choices, mode);
-        if (const auto violation = oracle::examine(generated, statistics)) {
+        if (const auto violation = oracle::examine(generated, statistics, &choices)) {
             std::cerr << "sample " << sample << " of seed " << seed << ": " << *violation << '\n';
             CPPL_CHECK(!violation.has_value());
         }
@@ -184,6 +184,21 @@ CPPL_TEST(the_model_is_three_valued_and_never_guesses) {
                                                    k::Term::project(value, 0, var(0))))) == Truth::True);
 }
 
+CPPL_TEST(the_model_evaluates_keyed_observations_under_binders) {
+    const k::Context context;
+    model::Evaluator evaluator(context, model::Model{});
+    const auto key = k::Type{u(2)};
+    const auto value = k::Type{u(3)};
+    const auto observations = [&](const k::Type& domain) {
+        const auto plus_zero = k::Term::primitive(k::PrimOp::AddWrap, u(2), {var(0), lit(u(2), 0)});
+        const auto same = k::Proposition::equality(value, k::Term::element(domain, var(1), var(0)),
+                                                   k::Term::element(domain, var(1), plus_zero));
+        return evaluator.truth(k::Proposition::for_all(domain, k::Proposition::for_all(key, same)));
+    };
+    CPPL_CHECK(observations(k::Type::value("cppl:math:lookup", {key, value})) == Truth::True);
+    CPPL_CHECK(observations(k::Type::value("unrelated", {key, value})) == Truth::Unknown);
+}
+
 CPPL_TEST(accepted_derivations_are_true_in_every_interpretation) {
     oracle::Statistics statistics;
     run(gen::Mode::Derivation, 1, 6000, statistics);
@@ -197,10 +212,11 @@ CPPL_TEST(accepted_derivations_are_true_in_every_interpretation) {
     CPPL_CHECK(statistics.accepted[mode] < statistics.generated[mode]);
     CPPL_CHECK(statistics.decided[mode] * 4 >= statistics.accepted[mode]);
     for (std::size_t rule = 0; rule < oracle::kRuleCount; ++rule) {
-        if (statistics.rules[rule] == 0) {
-            std::cerr << "no accepted derivation used " << oracle::rule_name(rule) << '\n';
+        if (statistics.rules[rule] == 0 || statistics.corruptions_refused[rule] == 0) {
+            std::cerr << "missing acceptance or rejection for " << oracle::rule_name(rule) << '\n';
         }
         CPPL_CHECK(statistics.rules[rule] > 0);
+        CPPL_CHECK(statistics.corruptions_refused[rule] > 0);
     }
 }
 

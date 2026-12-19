@@ -1216,7 +1216,10 @@ derivations built rule by rule with deliberate defects, arithmetic certificates
 proposed by the untrusted refutation search, and automation's evidence, each
 accepted goal evaluated at every assignment of small types and at sampled
 values of wide ones; and normalization, substitution and shifting, each checked
-to keep a term's value. It is `PARTIAL` because the model's carriers are finite
+to keep a term's value. The generator exercises guarded induction and
+substitution into lookup keys under binders. For each of the nineteen
+rules the seeded run requires both accepted evidence and rejection of
+deliberately damaged evidence. It is `PARTIAL` because the model's carriers are finite
 and wide types are sampled, so a finding is a defect while its absence proves
 nothing.
 
@@ -6354,7 +6357,7 @@ as unused assumptions. No proof statement consumes them.
 
 `IMPLEMENTED`; the gate is met. `kernel_sound` (`Linear.v`) is the pass
 condition: for every context of definitions as the kernel admits them and every
-model of it, evidence the checker of all seventeen rules accepts establishes a
+model of it, evidence the checker of all nineteen rules accepts establishes a
 proposition that holds in that model. Its only premise is that the checker
 accepted. A model is an interpretation of the context, one that gives every
 observation, element and call a value of its type and every definition the

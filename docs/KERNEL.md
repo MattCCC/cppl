@@ -1094,10 +1094,15 @@ proves nothing about soundness (`TRUST.md` TCB-TEST-001).
   acceptance carries its goal, and that an accepted goal is not `False` in any
   interpretation of the model; for terms, that normalization keeps a term's
   type and value and is idempotent, and that substitution and shifting mean
-  what evaluation in an environment means.
+  what evaluation in an environment means. The generator includes guarded
+  natural induction under binders and substitution inside lookup keys.
+  For generated proofs, the oracle can corrupt a premise, a fact row or
+  a certificate on a selected path and require the kernel to reject it.
 - **In-suite property runs.** `tests/kernel/model_oracle_test.cpp`,
   `substitution_property_test.cpp` and `proof_fuzz_test.cpp` run the generator
-  from fixed seeds, so every run is the same run.
+  from fixed seeds. The derivation run requires acceptance and rejection
+  of damaged evidence for each of the nineteen rules. The structural run
+  checks every proof constructor at the root of a candidate for a false goal.
 - **Fuzz targets.** `tests/fuzz/kernel_proof`, `kernel_arithmetic` and
   `kernel_terms` run the same oracle on derivations, arithmetic and terms
   decoded from bytes; `kernel_certificate` gives the certificate checker

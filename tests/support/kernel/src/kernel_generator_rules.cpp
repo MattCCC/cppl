@@ -103,8 +103,38 @@ Derivation Generator::derive(Scope& scope, unsigned depth) {
             return float_fact(scope);
         case Rule::IntFact:
             return int_fact(scope);
+        case Rule::NaturalInduction:
+            return natural_induction();
     }
     return reflexivity(scope, 0);
+}
+
+// SPEC: INDUCT-001, INDUCT-004. Construct the guarded goal and its
+// evidence independently of induction_motive. Moving the guard to any
+// intervening binder leaves a well-typed goal but invalidates the proof.
+Derivation Generator::natural_induction() {
+    const k::Type z{k::kMathInteger};
+    const auto guard = [](std::uint32_t index) {
+        return k::predicate(k::Term::primitive(k::PrimOp::LessEqual, k::kMathInteger,
+                                               {k::Term::literal(k::kMathInteger, 0), k::Term::variable({index})}),
+                            true);
+    };
+    const auto depth = below(4);
+    const auto subject = k::Term::variable({depth});
+    auto motive = k::Proposition::equality(z, subject, subject);
+    auto goal = k::Proposition::implication(guard(depth && perturb() ? below(depth) : depth), motive);
+    auto inner = k::ProofTerm::reflexivity();
+    for (std::uint32_t i = 0; i < depth; ++i) {
+        goal = k::Proposition::for_all(z, std::move(goal));
+        motive = k::Proposition::for_all(z, std::move(motive));
+        inner = k::ProofTerm::forall_introduction(z, std::move(inner));
+    }
+    if (perturb())
+        goal = motive;
+    auto step = k::ProofTerm::forall_introduction(
+        z, k::ProofTerm::implication_introduction(guard(0), k::ProofTerm::implication_introduction(motive, inner)));
+    return {k::Proposition::for_all(z, std::move(goal)),
+            k::ProofTerm::unsigned_induction(z, std::move(inner), std::move(step))};
 }
 
 // A row of the float lemma table at its types; perturbed, a row named at the

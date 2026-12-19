@@ -250,6 +250,23 @@ TermSample Generator::term_sample() {
     define_some();
     TermSample sample{
         context_, {}, k::Term::literal(kBoolean, 0), k::Proposition::falsity(), k::Term::literal(kBoolean, 0)};
+    if (one_in(8)) {
+        // RFC 0036. Substitute into a key beneath a second binder, keeping
+        // the subject free. Vary the width and signedness independently.
+        const auto key = small_integer();
+        const auto result = as_type(small_integer());
+        const auto lookup = k::Type::value("cppl:math:lookup", {as_type(key), result});
+        sample.locals = {lookup, as_type(key), as_type(key)};
+        const auto at = [&](std::uint32_t depth) {
+            return k::Term::element(lookup, k::Term::variable({depth + 2}), k::Term::variable({depth}));
+        };
+        sample.term = at(0);
+        sample.proposition = k::Proposition::for_all(
+            as_type(key), k::Proposition::equality(
+                              result, at(1), k::Term::element(lookup, k::Term::variable({3}), k::Term::variable({0}))));
+        sample.argument = k::Term::primitive(k::PrimOp::AddWrap, key, {k::Term::variable({0}), literal(key)});
+        return sample;
+    }
     const std::uint32_t binders = 1 + below(3);
     for (std::uint32_t index = 0; index < binders; ++index) {
         sample.locals.push_back(one_in(5) ? (one_in(2) ? value_v() : indexed_a()) : as_type(small_integer()));
