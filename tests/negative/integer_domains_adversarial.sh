@@ -121,6 +121,54 @@ law implicit_read(Header header, @Seq<unsigned> values, @N i)
     proves (at(values, i) == at(values, i));
 CPP
 
+# SPEC: DEP-006, DEP-009, PURE-005, PURE-007, PURE-008, ARITH-011.
+# Guards must survive, even when the argument is unused or the collection
+# is empty. The later expects clause is unavailable at the binder.
+refuse index_call_definedness "law 'ignored' is not proven" "law 'conditional' is not proven" \
+    "law 'wrong_argument' is not proven" "law 'bad_wrapping' is not proven" <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+pure unsigned first(unsigned x, unsigned unused) { return x; }
+pure unsigned pick(bool take, unsigned x) { return take ? x : 1u; }
+pure unsigned difference(unsigned x, unsigned y) { return y - x; }
+pure unsigned successor(unsigned x) { return x + 1u; }
+law ignored(unsigned n, @Seq<Below<first(n, 1u / n)>> s)
+    expects (n > 0u)
+    proves (size(s) == size(s));
+law conditional(unsigned n, @Seq<Below<pick(false, 1u % n)>> s)
+    proves (size(s) == size(s));
+law wrong_argument(unsigned a, unsigned b, @Seq<Below<difference(a, b)>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) < a - b);
+law bad_wrapping(unsigned a, @Seq<Below<successor(a)>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) < a);
+CPP
+refuse ordinary_index_call "a collection index must resolve to a representable constant" "DEP-009, PURE-008" <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+unsigned ordinary(unsigned n) { return n; }
+law no_definition(unsigned n, @Seq<Below<ordinary(n)>> s) proves (size(s) == size(s));
+CPP
+refuse guarded_index_call "a collection index must resolve to a representable constant" "DEP-009, PURE-008" <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+verified pure unsigned limited(unsigned x) expects (x > 0u) ensures (result == x) { return x; }
+law guarded(unsigned n, @Seq<Below<limited(n)>> s) proves (size(s) == size(s));
+CPP
+# Calling a partial definition on a nonzero argument does not make it
+# an unconditional definition. Even a discarded argument must be checked.
+refuse partial_index_body "a collection index requires a total pure definition" "ARITH-011" <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+pure unsigned division(unsigned n) { return 9u / n; }
+law partial_called_safely(unsigned n, @Seq<Below<division(n | 1u)>> s)
+    proves (size(s) == size(s));
+CPP
+refuse partial_index_unused "a collection index requires a total pure definition" "ARITH-011" <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+pure unsigned division(unsigned n) { return 9u / n; }
+pure unsigned first(unsigned x, unsigned) { return x; }
+law dropped_partial(unsigned n, @Seq<Below<first(n, division(3u))>> s)
+    proves (size(s) == size(s));
+CPP
+
 # SPEC: DEP-006, DEP-007, ARITH-006, ARITH-007. A binder owes
 # definedness before the Law's own expects clause or membership premise.
 # SPEC: DEP-009. The body's later assumptions cannot make the bound defined.

@@ -76,12 +76,16 @@ implementation:
     - compiler/driver/src/target.cpp
   clang:
     - clang/src/domains.cpp
+    - clang/src/index_definitions.hpp
+    - compiler/analysis/src/analyze.cpp
     - clang/src/types.cpp
     - clang/src/expressions.cpp
     - clang/src/ghost.cpp
   vir:
     - vir/include/cppl/vir/types.hpp
   obligations:
+    - compiler/obligations/src/generate_cppl.cpp
+    - compiler/obligations/src/generate.cpp
     - compiler/obligations/src/generate_terms.cpp
     - compiler/obligations/src/definedness.cpp
     - compiler/obligations/src/contracts_membership.cpp
@@ -106,6 +110,7 @@ tests:
     - tests/fixtures/induction_restated.cpp
     - tests/fixtures/integer_domains.cpp
     - tests/fixtures/domain_literal_signs.cpp
+    - tests/fixtures/collection_bound_calls.cpp
     - tests/fixtures/domain_argument.cpp
     - tests/fixtures/include/domain_argument.hpp
     - tests/fixtures/negative/twins/domain_argument.cpp

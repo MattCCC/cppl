@@ -87,6 +87,9 @@ struct Selection {
     // The declarations of the verified functions whose return type C++ deduces,
     // by their offsets in the analysis text (SPEC.md VERIFIED-009).
     std::vector<std::size_t> deduced_offsets = {};
+    // Definitions explicitly marked pure. A declaration with a contract
+    // still requires its guard and is never unfolded as an index here.
+    std::vector<std::size_t> pure_offsets = {};
 };
 
 // `wchar_t` as Clang resolves it for the target and the arguments: its width

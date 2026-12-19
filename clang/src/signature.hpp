@@ -96,6 +96,8 @@ struct ChosenArm;
 // The verified callable takes the implicit object's leaves first and the
 // written parameters after them, so a written parameter stands at its own
 // position moved past the leaves (SPEC.md CLASS-008).
+struct IndexDefinitions;
+
 struct Signature {
     std::vector<CXCursor> parameters;
     std::optional<Receiver> receiver;
@@ -139,6 +141,7 @@ struct Signature {
     // contract is checked (SPEC.md CONTRACT-012, CLASS-005). None for a clause,
     // which declares no object.
     const std::vector<std::size_t>* verified = nullptr;
+    const IndexDefinitions* index_definitions = nullptr;
 
     [[nodiscard]] std::uint32_t leaves() const {
         return receiver.has_value() ? static_cast<std::uint32_t>(receiver->leaves.size()) : 0;

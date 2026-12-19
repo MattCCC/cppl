@@ -16,6 +16,7 @@
 #include "dispatch.hpp"
 #include "domains.hpp"
 #include "formal.hpp"
+#include "index_definitions.hpp"
 #include "instantiations.hpp"
 #include "library_arguments.hpp"
 #include "lowering.hpp"
@@ -237,8 +238,10 @@ unsigned language_year(const std::vector<std::string>& arguments) {
     return 0;
 }
 
-Signature in_language(Signature scope, const ParseRequest& request) {
+Signature in_language(Signature scope, const ParseRequest& request,
+                      const detail::IndexDefinitions* definitions = nullptr) {
     const unsigned year = language_year(request.arguments);
+    scope.index_definitions = definitions;
     scope.cxx17_or_later = year >= 2017;
     scope.cxx20_or_later = year >= 2020;
     return scope;
@@ -687,6 +690,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         }
     }
 
+    const detail::IndexDefinitions definitions(collector, result);
     for (const CXCursor& cursor : collector.selected) {
         Function function;
         function.usr = take(clang_getCursorUSR(cursor));
@@ -897,8 +901,8 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         }
 
         const std::vector<CXCursor> parameter_cursors = parameters_of(cursor);
-        const auto parameter_scope =
-            in_language({parameter_cursors, standing.receiver, true, request.selection.refinements}, request);
+        const auto parameter_scope = in_language(
+            {parameter_cursors, standing.receiver, true, request.selection.refinements}, request, &definitions);
         for (const CXCursor& parameter : parameter_cursors) {
             // A proof binder is projected as a reference parameter so Clang
             // resolves it without requiring a copy, a move, a default
@@ -939,7 +943,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             extract_formal(
                 function, stating,
                 in_language({parameters_of(stating), std::move(standing.receiver), true, request.selection.refinements},
-                            request),
+                            request, &definitions),
                 probe->shape);
         } else {
             // Clang owns declaration/definition identity, including overloads
@@ -958,7 +962,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             // parameter it is.
             Signature lowered = in_language({parameters_of(body_cursor), std::move(standing.receiver), !executable,
                                              request.selection.refinements, executable ? &unsafe_effects : nullptr},
-                                            request);
+                                            request, &definitions);
             lowered.dispatch = executable ? &dispatch_index : nullptr;
             lowered.own_dynamic_type = constructor || function.destructed.has_value();
             lowered.int_width = request.int_width;

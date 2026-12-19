@@ -110,6 +110,7 @@ struct ResolvedName {
 struct Result {
     vir::Module module;
     std::vector<FunctionRejection> rejected_functions;
+    std::map<std::string, source::SourceLocation> required_index_definitions = {};
 
     // Every name a proof statement uses that elaboration resolved, in the order
     // it resolved them.

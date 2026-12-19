@@ -362,6 +362,20 @@ Program generate_from_vir(const vir::Module& module, const GenerationInputs& inp
         return note;
     };
 
+    // PURE-005, PURE-007, PURE-008, ARITH-011. The expression in an index
+    // is already expanded, so no later call site will demand the original
+    // definition. Require its USR in the unguarded table before any claim.
+    if (inputs.required_index_definitions) {
+        for (const auto& [usr, location] : *inputs.required_index_definitions) {
+            if (!definitions.contains(usr)) {
+                report(engine, diagnostics::Category::UnsupportedSemantics, location,
+                       "a collection index requires a total pure definition (SPEC.md DEP-009, ARITH-011)",
+                       explain(Failure{"", location, usr}));
+                return {};
+            }
+        }
+    }
+
     // A refinement type's predicate, stated once so every site a value enters
     // that type can ask for it (SPEC.md 17.2). It is a proposition over the
     // declaration's indices and the value, and it becomes an obligation only
