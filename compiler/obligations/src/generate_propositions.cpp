@@ -3,13 +3,13 @@
 
 #include "bits.hpp"
 #include "contracts_conditions.hpp"
+#include "cppl/elaboration/index_references.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
-#include "cppl/source/refinement_index.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
@@ -96,39 +96,6 @@ struct Reach {
     const detail::OpaqueBindings* opaque = nullptr;
 };
 
-bool relocate_index(source::BoundIndex& index, std::size_t parameters, std::size_t extra, std::size_t quantified,
-                    unsigned depth = 0) {
-    if (depth >= 128)
-        return false;
-    if (index.operation == source::IndexOperation::Parameter) {
-        if (index.parameter >= parameters + quantified)
-            return false;
-        if (index.parameter >= parameters)
-            index.parameter += static_cast<std::uint32_t>(extra);
-    }
-    for (auto& child : index.operands)
-        if (!relocate_index(child, parameters, extra, quantified, depth + 1))
-            return false;
-    return true;
-}
-
-bool relocate_indices(vir::Type& type, std::size_t parameters, std::size_t extra, std::size_t quantified,
-                      unsigned depth = 0) {
-    if (depth > 32)
-        return false;
-    for (auto& refinement : type.refinements) {
-        for (auto& binding : refinement.bindings) {
-            if (!relocate_index(binding, parameters, extra, quantified))
-                return false;
-        }
-    }
-    if (auto* product = std::get_if<vir::ValueType>(&type.node))
-        for (auto& child : product->projections)
-            if (!relocate_indices(child, parameters, extra, quantified, depth + 1))
-                return false;
-    return true;
-}
-
 // Move only references to source quantifier binders past additional logical
 // path binders. Never shift function parameter positions, opaque loop-head
 // versions, call bindings or replayed values. The latter already have absolute
@@ -140,18 +107,17 @@ bool relocate_quantifiers(vir::Expr& expression, std::size_t parameters, std::si
     if (depth > 128 || parameters > 65536 || quantified > 65536 || extra > 65536 ||
         parameters + quantified + extra > 65536)
         return false;
-    if (!relocate_indices(expression.type, parameters, extra, quantified))
-        return false;
-    if (auto* equality = std::get_if<vir::FormalEquality>(&expression.node);
-        equality && !relocate_indices(equality->operand_type, parameters, extra, quantified))
-        return false;
-    if (auto* ref = std::get_if<vir::ParameterRef>(&expression.node)) {
-        if (ref->parameter >= parameters + quantified)
+    const auto relocate = [&](std::uint32_t& position, std::size_t preceding) {
+        if (preceding > 65536 - quantified || position >= parameters + quantified + preceding)
             return false;
-        if (ref->parameter >= parameters)
-            ref->parameter += static_cast<std::uint32_t>(extra);
+        if (position >= parameters)
+            position += static_cast<std::uint32_t>(extra);
         return true;
-    }
+    };
+    if (!elaboration::visit_index_references(expression, relocate))
+        return false;
+    if (auto* ref = std::get_if<vir::ParameterRef>(&expression.node))
+        return relocate(ref->parameter, 0);
     return std::visit(
         [&](auto& node) {
             using Node = std::decay_t<decltype(node)>;
@@ -164,9 +130,6 @@ bool relocate_quantifiers(vir::Expr& expression, std::size_t parameters, std::si
             if constexpr (std::is_same_v<Node, vir::Universal> || std::is_same_v<Node, vir::Existential>) {
                 if (node.body.size() != 1 || node.binders.empty() || node.binders.size() > 65536 - quantified)
                     return false;
-                for (std::size_t i = 0; i < node.binders.size(); ++i)
-                    if (!relocate_indices(node.binders[i], parameters, extra, quantified + i))
-                        return false;
                 return all(node.body, quantified + node.binders.size());
             } else if constexpr (requires { node.operands; }) {
                 return all(node.operands, quantified);

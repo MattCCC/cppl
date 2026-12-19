@@ -70,11 +70,32 @@ refuse narrow_element "law 'narrow' has a parameter of type '@Seq<...>'" \
 type Small(unsigned char limit) = unsigned where (self < limit);
 law narrow(unsigned n, @Seq<Small<n>> s) proves (size(s) == size(s));
 CPP
-refuse narrow_then_widen "a collection index must resolve to a representable constant" <<'CPP'
+# SPEC: DEP-009, ARITH-008. The original narrowing regression states
+# a true Law. Require a proof of the unchanged claim, then check cases
+# that distinguish the low byte from the original argument.
+cat > "$run/narrow_then_widen.cpp" <<'CPP'
 type Below(unsigned limit) = unsigned where (self < limit);
 law changed(unsigned n, @Seq<Below<static_cast<unsigned>(static_cast<unsigned char>(n))>> s)
     expects (size(s) > 0)
     proves (at(s, 0) < n);
+CPP
+for standard in c++17 c++20 c++23; do
+    "$CPPL" "-std=$standard" -fsyntax-only --cppl-trust-report "$run/narrow_then_widen.cpp" > "$run/narrow.report"
+    grep -Eq '^Laws proven: +1$' "$run/narrow.report"
+    grep -Eq '^  assumption-free: +1$' "$run/narrow.report"
+done
+refuse discarded_cast "law 'not_original' is not proven" "law 'not_signed' is not proven" <<'CPP'
+type Same(unsigned limit) = unsigned where (self == limit);
+law not_original(unsigned n, @Seq<Same<static_cast<unsigned>(static_cast<unsigned char>(n))>> s)
+    expects (n == 256u && size(s) > 0)
+    proves (at(s, 0) == n);
+law not_signed(unsigned n, @Seq<Same<static_cast<unsigned>(static_cast<unsigned char>(n))>> s)
+    expects (n == 255u && size(s) > 0)
+    proves (at(s, 0) == 4294967295u);
+CPP
+refuse implicit_index_narrowing "a collection index must resolve to a representable constant" <<'CPP'
+type Small(unsigned char limit) = unsigned where (self < limit);
+law implicit_index(unsigned n, @Seq<Small<n + 1u>> s) proves (size(s) == size(s));
 CPP
 refuse false_cast_index "law 'not_the_bound' is not proven" <<'CPP'
 type Below(unsigned limit) = unsigned where (self < limit);

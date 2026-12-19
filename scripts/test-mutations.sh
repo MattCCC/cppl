@@ -1092,9 +1092,9 @@ forall-binder-refinement-kept	clang/src/formal.cpp	binder_type.refinements = std
 quantified-record-members	clang/src/formal.cpp	convert_type(clang_getCursorType(binder), 0, ReferenceModel::Opaque, &signature.refinements);	convert_type(clang_getCursorType(binder));	^e2e_quantified_propositions$
 equality-operand-refinement-kept	clang/src/formal.cpp	equality.operand_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$
 formal-equality-refinement-owed	compiler/obligations/src/definedness.cpp	equality != nullptr && math_collections::requires_membership(equality->operand_type)	false && equality != nullptr && math_collections::requires_membership(equality->operand_type)	^negative_quantified_propositions$|^unit_quantified_propositions_test$
-entry-values-post-state-shifted	compiler/obligations/src/entry_values.cpp	parameter->parameter += static_cast<std::uint32_t>(parameters_);	(void)parameters_;	^(e2e|negative)_entry_values$
-entry-values-read-at-entry	compiler/obligations/src/entry_values.cpp	if (scoped_ && (!entry || parameter->parameter >= parameters_)) {	if (scoped_) {	^(e2e|negative)_entry_values$
-entry-values-result-refused	compiler/obligations/src/entry_values.cpp	if (entry && parameter->parameter == parameters_) {	if (false) {	^(e2e|negative)_entry_values$
+entry-values-post-state-shifted	compiler/obligations/src/entry_values.cpp	position += static_cast<std::uint32_t>(parameters_);	(void)parameters_;	^(e2e|negative)_entry_values$
+entry-values-read-at-entry	compiler/obligations/src/entry_values.cpp	if (scoped_ && (!entry || position >= parameters_)) {	if (scoped_) {	^(e2e|negative)_entry_values$
+entry-values-result-refused	compiler/obligations/src/entry_values.cpp	if (entry && position == parameters_)	if (false)	^(e2e|negative)_entry_values$
 entry-values-where-written	compiler/obligations/src/contracts_build.cpp	return source::aliases_storage(parameter.passing);	return false && source::aliases_storage(parameter.passing);	^(e2e|negative)_entry_values$
 entry-values-bound-outermost	compiler/obligations/src/contracts_build.cpp	values = entry;	values = arguments; (void)entry;	^(e2e|negative)_entry_values$
 entry-values-return-entered	compiler/obligations/src/contracts_conditions.cpp	entry.push_back(kernel::Term::variable(kernel::parameter_reference(scope.binders.size(), index)));	entry.push_back(arguments[index]);	^(e2e|negative)_entry_values$
@@ -1127,7 +1127,13 @@ induction-predecessor-again	compiler/elaboration/src/elaborate_statements.cpp	re
 mathematical-observation-instantiates-nothing	clang/src/proof_instantiation.cpp	|| mathematical_namespace(declaration)) {	|| (false && mathematical_namespace(declaration))) {	^e2e_integer_domains$
 mathematical-observation-not-a-candidate	clang/src/proof_instantiation.cpp	&& !mathematical_namespace(cursor)) {	&& (true || !mathematical_namespace(cursor))) {	^e2e_integer_domains$
 entry-values-marker-not-a-candidate	clang/src/proof_instantiation.cpp	!self.generated_name(name) && !entry_marker(cursor)	!self.generated_name(name) && (true || !entry_marker(cursor))	^(e2e|negative)_entry_values$
-void-postcondition-result-position	compiler/elaboration/src/elaborate_contracts.cpp	++parameter->parameter;	(void)parameter;	^negative_quantified_propositions$
+void-postcondition-result-position	compiler/elaboration/src/elaborate_contracts.cpp	++position;	(void)position;	^negative_quantified_propositions$
+collection-void-result	compiler/elaboration/src/elaborate_contracts.cpp	if (!visit_index_references(expression, make_room))	if (false && !visit_index_references(expression, make_room))	^negative_quantified_propositions$
+collection-entry-values	compiler/obligations/src/entry_values.cpp	if (!elaboration::visit_index_references(rewritten, move_reference))	if (false && !elaboration::visit_index_references(rewritten, move_reference))	^negative_quantified_propositions$
+collection-induction-index	compiler/elaboration/src/elaborate_statements.cpp	if (const auto* alias = alias_at(position)) {	if (const auto* alias = false ? alias_at(position) : nullptr) {	^negative_quantified_propositions$|^e2e_integer_domains$
+collection-zero-index	compiler/elaboration/src/elaborate_statements.cpp	if (!visit_index_references(expression, shift)) {	if (false && !visit_index_references(expression, shift)) {	^e2e_integer_domains$
+collection-index-equality	compiler/elaboration/include/cppl/elaboration/index_references.hpp	return type(type, equality->operand_type, 0, 0);	return equality != nullptr;	^negative_quantified_propositions$
+collection-index-cast	clang/src/domains.cpp	result.operation = conversion->written ? Op::Cast : Op::Convert;	result.operation = Op::Convert;	^e2e_integer_domains$
 analysis-target-compared	compiler/driver/src/pipeline.cpp	if (analyzed->unit.target != target->effective) {	if (false) {	^negative_analysis_target$
 analysis-target-named	compiler/driver/src/target.cpp	given.push_back("--target=" + target.triple);	(void)target.triple;	^negative_analysis_target$
 analysis-release-present	compiler/driver/src/target.cpp	if (driver.empty())	if (false && driver.empty())	^negative_analysis_target$

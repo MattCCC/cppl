@@ -110,6 +110,12 @@ proof bound_reuse(unsigned other, unsigned n, @Seq<Below<n>> s)
 law widened_bound(unsigned short n, @Seq<Below<static_cast<unsigned>(n)>> s)
     expects (size(s) > 0)
     proves (at(s, 0) < n);
+// SPEC: DEP-009, ARITH-008. Preserve the explicitly converted value,
+// including truncation when the source binder exceeds the target range.
+type SameByte(unsigned char n) = unsigned where (self == n);
+law low_byte(unsigned n, @Seq<SameByte<static_cast<unsigned char>(n)>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) == static_cast<unsigned char>(n));
 law promoted_bound(unsigned n, @Map<unsigned, Below<+n>> m)
     expects (contains(m, 1u))
     proves (at(m, 1u) < n);
@@ -141,6 +147,45 @@ law computed_eq(unsigned n, @Seq<Below<n + 3u>> s)
     proves (Eq<@Seq<Below<n + 3u>>>(s, s));
 law computed_quantifier(unsigned a)
     proves (forall (unsigned n, @Seq<Below<n + a>> s) { size(s) > 0 -> at(s, 0) < n + a });
+
+// SPEC: DEP-009, CONTRACT-009, CONTRACT-019, INDUCT-005. A collection
+// index moves with its binder, including through a nested lookup.
+verified void separate()
+    ensures (forall (unsigned n, unsigned k, @Seq<Below<k>> s) { size(s) > 0 -> at(s, 0) < k })
+{}
+verified unsigned snapshot(unsigned& x)
+    ensures (result == old(x) && (forall (unsigned n, unsigned k, @Seq<Below<k>> s) { size(s) > 0 -> at(s, 0) < k }))
+{
+    return x;
+}
+verified unsigned invariant_scope(unsigned x)
+    invariant (forall (unsigned n, unsigned k, @Seq<Below<k>> s) { size(s) > 0 -> at(s, 0) < k })
+    ensures (result == x)
+{
+    return x;
+}
+verified void nested_scope()
+    ensures (forall (unsigned n, unsigned k, @Map<unsigned, @Seq<Below<k + 1u>>> m) {
+        contains(m, 0u) && size(at(m, 0u)) > 0 -> at(at(m, 0u), 0) < k + 1u
+    })
+{}
+law indexed_fact(unsigned n)
+    proves (forall (@Seq<Below<n>> s) { size(s) > 0 -> at(s, 0) < n });
+proof shifted_bound(unsigned n, unsigned k)
+    proves (Eq<unsigned>(n, n))
+{
+    induction n {
+        zero => {
+            let h : forall (@Seq<Below<k>> s) { size(s) > 0 -> at(s, 0) < k } = indexed_fact(k);
+            refl;
+        }
+
+        successor(pred) => {
+            let h : forall (@Seq<Below<pred>> s) { size(s) > 0 -> at(s, 0) < pred } = indexed_fact(pred);
+            refl;
+        }
+    }
+}
 type SignedBelow(int bound) = int where (self < bound);
 type Modest = int where (self >= 0 && self < 100);
 law defined_sum(Modest n, @Seq<SignedBelow<n + 1>> s)

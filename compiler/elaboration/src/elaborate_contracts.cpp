@@ -4,6 +4,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/elaboration/elaborate.hpp"
+#include "cppl/elaboration/index_references.hpp"
 #include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/source/location.hpp"
@@ -20,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <set>
 #include <string>
@@ -127,12 +129,17 @@ bool leave_result_position(vir::Expr& expression, std::uint32_t parameters, unsi
     if (depth > kMaxSlotDepth) {
         return false;
     }
-    if (auto* parameter = std::get_if<vir::ParameterRef>(&expression.node)) {
-        if (parameter->parameter >= parameters) {
-            ++parameter->parameter;
-        }
+    const auto make_room = [parameters](std::uint32_t& position, std::size_t) {
+        if (position == std::numeric_limits<std::uint32_t>::max())
+            return false;
+        if (position >= parameters)
+            ++position;
         return true;
-    }
+    };
+    if (!visit_index_references(expression, make_room))
+        return false;
+    if (auto* parameter = std::get_if<vir::ParameterRef>(&expression.node))
+        return make_room(parameter->parameter, 0);
     return std::visit(
         [&](auto& node) {
             bool followed = true;

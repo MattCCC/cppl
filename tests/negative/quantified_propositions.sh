@@ -427,6 +427,60 @@ type Small = unsigned where (self < 10u);
 law wrong() proves (Eq<Small>(20u, 20u) || true);
 CPP
 
+# SPEC: DEP-007, DEP-009, CONTRACT-009, VERIFIED-010. In each claim
+# the second binder supplies the bound. The first can be zero while
+# the second is one and the sequence contains zero.
+reject void_collection_position <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+verified void separate()
+    ensures (forall (unsigned n, unsigned k, @Seq<Below<k>> s) { size(s) > 0 -> at(s, 0) < n })
+{}
+CPP
+reject snapshot_collection_position <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+verified unsigned preserve(unsigned& x)
+    ensures (result == old(x) && (forall (unsigned n, unsigned k, @Seq<Below<k>> s) {
+        size(s) > 0 -> at(s, 0) < n
+    }))
+{
+    return x;
+}
+CPP
+reject nested_collection_position <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+verified void nested()
+    ensures (forall (unsigned n, unsigned k, @Map<unsigned, @Seq<Below<k + 1u>>> m) {
+        contains(m, 0u) && size(at(m, 0u)) > 0 -> at(at(m, 0u), 0) < n + 1u
+    })
+{}
+CPP
+reject equality_collection_position <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+verified void eq_bound()
+    ensures (forall (unsigned n, unsigned k, @Seq<Below<n>> s) { Eq<@Seq<Below<k>>>(s, s) })
+{}
+CPP
+for name in void_collection_position snapshot_collection_position nested_collection_position equality_collection_position; do
+    grep -Fq 'does not satisfy its contract' "$run/$name.log"
+done
+
+# SPEC: INDUCT-005, DEP-009. The index is the only use of the hidden
+# subject. An ordinary value reference would already be rejected.
+reject hidden_induction_index <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+law indexed_fact(unsigned n) proves (forall (@Seq<Below<n>> s) { size(s) > 0 -> at(s, 0) < n });
+proof hidden(unsigned n) proves (Eq<unsigned>(n, n)) {
+    induction n {
+        zero => { refl; }
+        successor(pred) => {
+            let h : forall (@Seq<Below<n>> s) { size(s) > 0 -> at(s, 0) < pred } = indexed_fact(pred);
+            refl;
+        }
+    }
+}
+CPP
+grep -Fq "'n' is not in scope inside the arms of its own induction" "$run/hidden_induction_index.log"
+
 # A void function's postcondition names no `result`, so a quantifier's binder
 # in it ranges over its type, never only over the one value a void result has.
 reject void_result_binder <<'CPP'

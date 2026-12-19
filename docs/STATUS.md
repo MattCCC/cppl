@@ -3398,9 +3398,16 @@ checks the tag, arity, width and enclosing slot. Both shift directions
 retain the compilation mode. The count must be in range in every mode.
 C++17 additionally checks the signed operand. The C++20 and C++23
 tests accept negative operands with valid counts. The extracted checker
-matched all 44 claims of `indexed_collections.cpp` and rejected a shift
-retagged as unary. Nonconstant calls and narrowing cast chains on a bare
-binder remain unsupported in collection indices.
+matched all 51 claims of `indexed_collections.cpp` and rejected a shift
+retagged as unary. Explicit narrowing followed by widening keeps the
+intermediate value. Implicit loss at the index boundary is refused
+(DEP-009). Nonconstant calls remain unsupported in collection indices.
+
+| Collection index operation | Status | Regression |
+| --- | --- | --- |
+| Explicit integral conversions, promotions and shifts | `IMPLEMENTED` | `e2e_integer_domains`, `negative_integer_domains_adversarial` |
+| Quantifier positions in postconditions, function invariants and entry snapshots | `IMPLEMENTED` | `e2e_integer_domains`, `negative_quantified_propositions` |
+| Predecessor and zero-arm positions in induction | `IMPLEMENTED` | `e2e_integer_domains`, `negative_quantified_propositions` |
 
 A sequence binder supplies a nonnegative length and the membership of each element
 in bounds. A set or map binder supplies a finite enumeration that covers every present
@@ -5840,6 +5847,14 @@ See [TRUST.md](./TRUST.md).
 | Reproducible release metadata                        | `IMPLEMENTED` |
 
 See [SECURITY.md](../SECURITY.md).
+
+A development-only defect in 1.2.0 could prove a false postcondition
+when a quantified collection bound referred to the wrong parameter.
+The fixes cover both insertion of the logical result and duplication
+of the entry state. `negative_quantified_propositions` rejects both
+original cases, nested lookups and an equality at a dependent type.
+Rebuild any evidence from an affected development compiler. This
+feature was absent from 1.1.0.
 
 Eight soundness defects found while 1.2.0 was developed are in the released 1.1.0,
 which accepts a program it should refuse. Each is fixed in the development tree, with
