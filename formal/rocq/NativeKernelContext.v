@@ -5,7 +5,8 @@ From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission NativeExecution NativeCxxSyntax NativeCxxParser
   NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeKernelProgram
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
-  NativeKernelInterface NativeKernelTerms NativeKernelDescriptions NativeKernelSizes.
+  NativeKernelInterface NativeKernelTerms NativeKernelDescriptions NativeKernelSizes
+  NativeCxxOperands NativeCxxOrderedReads NativeKernelTypingFrame.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -130,7 +131,22 @@ Ltac open_results :=
   | Y : some_text ?r |- _ => is_var r; let s := fresh "s" in destruct Y as [s ->]
   | HT : typed _ _ _ ?T |- _ => lazymatch goal with _ : ty_fits T |- _ => fail | _ => pose proof (proj1 HT) end
   end.
-Ltac cgo := repeat (first [cstep | step]).
+(* The depth expression and indexed argument are evaluated once.
+   Pass their results along without re-running a typing continuation. *)
+Ltac type_group_step :=
+  lazymatch goal with
+  | |- wp (typing_group _ _ _ _ _) _ _ _ =>
+      rewrite dispatch_typing; cbn [indexed_typing]; cbv beta iota
+  | |- wp (typing_order _ _ _ _) _ _ _ =>
+      apply typing_reads; cbn [feed_reads act]; cbv beta iota
+  | |- read_then _ _ _ => split; [reflexivity | cbv beta iota]
+  | |- wp (?child (RLoc (extend _ _ _) :: _)) _ _ _ =>
+      is_var child; unfold extend; cbn [root version path at_cell is_dynamic List.app]
+  | |- wp (?child [_;_;_;_;_]) _ _ _ =>
+      is_var child; eapply wp_pure;
+      [solve [eauto with kernel_specs] | result_tac; shapes | cbv beta; intros]
+  end.
+Ltac cgo := repeat (first [type_group_step | cstep | step]).
 (* A branch whose test on the length of a known list fails. *)
 Ltac shape_contradiction :=
   match goal with
@@ -403,29 +419,51 @@ Qed.
   split; [first [left; reflexivity | right; split; [reflexivity | lia]] | first [apply Z.mod_pos_bound; lia | lia]] : kernel_specs.
 
 (* type_of_impl for one form of term, given its recursive calls. *)
-Definition impl_case (refuse : platform) (t : native_term) : Prop :=
+Definition typing_case (run : list rv -> exec rv) (t : native_term) : Prop :=
   forall a b c d l z ds r G L M n,
   below n M -> gives M a (enc_context ds r) -> context_fits ds ->
   span_shows M b (map enc_ty (rev G)) -> fits_size (List.length G) -> every ty_fits G ->
   gives M c (enc_term t) -> fits_term t -> gives M d (enc_limits L) -> limits_fit L -> depth_kind l z ->
-  pure (kernel refuse (context_function "type_of_impl" 0) [a; b; c; d; RVal (VInt l z)]) M n
+  pure (run [a; b; c; d; RVal (VInt l z)]) M n
     (expects (RClass C_Type) enc_ty (typed (signature_of ds) G t)) only_allocation.
 (* The recursive calls on the terms below a bound. *)
-Definition impl_promise (refuse : platform) (j : nat) : Prop :=
+Definition typing_promise (run : list rv -> exec rv) (j : nat) : Prop :=
   forall t a b c d l z ds r G L M n,
   below n M -> gives M a (enc_context ds r) -> context_fits ds ->
   span_shows M b (map enc_ty (rev G)) -> fits_size (List.length G) -> every ty_fits G ->
   gives M c (enc_term t) -> fits_term t -> gives M d (enc_limits L) -> limits_fit L -> depth_kind l z ->
   native_term_size t < j ->
-  pure (kernel refuse (context_function "type_of_impl" 0) [a; b; c; d; RVal (VInt l z)]) M n
+  pure (run [a; b; c; d; RVal (VInt l z)]) M n
     (expects (RClass C_Type) enc_ty (typed (signature_of ds) G t)) only_allocation.
+
+Definition impl_case refuse := typing_case (kernel refuse typing_id).
+Definition impl_promise refuse := typing_promise (kernel refuse typing_id).
+
+Lemma original_typing_case : forall E t,
+  typing_case (typing_frame E None (kernel E typing_id)) t -> impl_case E t.
+Proof.
+  intros E t Case a b c d l z ds r G L M n B Ga Hds Gb HGl HG Gc Ht Gd HL Hdk.
+  apply pure_enter. rewrite <- captured_typing.
+  exact (Case a b c d l z ds r G L M n B Ga Hds Gb HGl HG Gc Ht Gd HL Hdk).
+Qed.
+
+Ltac enter_typing :=
+  lazymatch goal with
+  | |- pure (typing_frame ?E ?order ?child ?args) ?M ?n ?P ?X =>
+      let comp := eval lazy beta iota zeta delta [typing_frame typing_body]
+        in (typing_frame E order child args) in
+      lazymatch comp with context [child _] => idtac end;
+      lazymatch comp with context [typing_group order _ false [_;_;_;_;_] _] =>
+        change (pure comp M n P X)
+      end
+  end.
 
 Ltac start_impl :=
   intros a b c d l z ds r G L M n B Ga Hds Gb HGl HG Gc Ht Gd HL Hdk; pose proof (proj2 Hdk) as Hz;
   pose proof HL as HL'; destruct HL' as (HL1 & HL2 & HL3 & HL4 & HL5 & HL6);
   assert (Hlen : (Z.of_nat (List.length (map enc_ty (rev G))) < 2 ^ 63)%Z) by (rewrite length_map, length_rev; exact HGl);
   assert (Hlen2 : (Z.of_nat (List.length (rev G)) < 2 ^ 63)%Z) by (rewrite length_rev; exact HGl);
-  enter; bind; apply (pure_span _ _ _ (map enc_ty (rev G))); [below_tac | eapply span_shows_extends; eauto |];
+  enter_typing; bind; apply (pure_span _ _ _ (map enc_ty (rev G))); [below_tac | eapply span_shows_extends; eauto |];
   intros sp f t0 before after MS M2 p2 n2 XS Fsp Lb B2 L2 X2 F2; do 2 bind;
   apply pure_depth; [below_tac | exact Hdk |];
   let M' := fresh "M" in let p := fresh "p" in let n' := fresh "n" in
@@ -445,9 +483,9 @@ Ltac fold_types :=
   end.
 Ltac decided_eq := match goal with D : ?b = true <-> _ = _, E : ?b = true |- _ => pose proof (proj1 D E); subst end.
 
-Lemma type_of_var : forall refuse i, impl_case refuse (NVar i).
+Lemma frame_type_of_var : forall refuse order child i, typing_case (typing_frame refuse order child) (NVar i).
 Proof.
-  intros refuse i. start_impl. crun. all: try too_deep.
+  intros refuse order child i. start_impl. crun. all: try too_deep.
   all: try (leave; errors).
   all: try (exfalso; rewrite ?length_map in *; lia).
   assert (Hi : i < List.length G) by (rewrite length_rev in D0; lia).
@@ -463,6 +501,12 @@ Proof.
   - crun. all: leave; errors.
 Qed.
 
+Lemma type_of_var : forall refuse i, impl_case refuse (NVar i).
+Proof.
+  intros refuse i. apply original_typing_case.
+  eapply frame_type_of_var; eauto.
+Qed.
+
 Lemma admitted_int : forall w s U, admit_native_type (RawInt w s) = Some U ->
   exists b, sign_of s = Some b /\ U = TInt w b /\ ty_ok (TInt w b) = true /\ enc_type (RawInt w s) = enc_ty (TInt w b).
 Proof.
@@ -470,14 +514,20 @@ Proof.
   injection E as -> ->. exists b. destruct b; repeat split; auto.
 Qed.
 
-Lemma type_of_literal : forall refuse w s v, impl_case refuse (NLit w s v).
+Lemma frame_type_of_literal : forall refuse order child w s v, typing_case (typing_frame refuse order child) (NLit w s v).
 Proof.
-  intros refuse w s v. start_impl.
+  intros refuse order child w s v. start_impl.
   destruct (admit_native_type (RawInt w s)) as [U|] eqn:A; [destruct (representable w s v) eqn:Rp|].
   all: crun. all: try too_deep. all: try (leave; errors).
   leave. destruct (admitted_int _ _ _ A) as (bs & Sg & -> & Ok & Ee). left. exists (TInt w bs). split; [rewrite <- Ee; reflexivity|].
   split; [first [assumption | cbn; lia]|]. exists (Lit w bs v). cbn [term_of_native]. rewrite Sg. split; [reflexivity|].
   cbn [type_of]. rewrite Ok, (representable_range _ _ _ _ Sg Rp). reflexivity.
+Qed.
+
+Lemma type_of_literal : forall refuse w s v, impl_case refuse (NLit w s v).
+Proof.
+  intros refuse w s v. apply original_typing_case.
+  eapply frame_type_of_literal; eauto.
 Qed.
 
 Lemma definition_of_fits : forall ds d x, context_fits ds -> definition_of ds d = Some x -> definition_fits x.
@@ -519,9 +569,9 @@ Qed.
 #[export] Hint Extern 1 (span_shows _ (RLoc _) _) => eapply span_shows_cell; [fetch_tac | fetch_tac | eassumption] : kernel_specs.
 #[export] Hint Extern 2 (0 <= _ < _)%Z => first [apply Z.mod_pos_bound; lia | lia] : kernel_specs.
 
-Lemma type_of_call : forall refuse jb dd ts, impl_promise refuse jb -> native_term_size (NCall dd ts) <= jb -> impl_case refuse (NCall dd ts).
+Lemma frame_type_of_call : forall refuse order child jb dd ts, typing_promise child jb -> native_term_size (NCall dd ts) <= jb -> typing_case (typing_frame refuse order child) (NCall dd ts).
 Proof.
-  intros refuse jb dd ts IHt Hsize. unfold impl_promise in IHt. start_impl.
+  intros refuse order child jb dd ts IHt Hsize. unfold typing_promise in IHt. start_impl.
   destruct (definition_of ds dd) as [[di dn dps dR dbody]|] eqn:Df.
   1: pose proof (definition_of_fits _ _ _ Hds Df) as (Fi & Fn & Fp & Fps & FR & Fb); cbn [def_id def_name def_parameters def_result def_body] in *; numerals.
   all: crun. all: try too_deep. all: try (leave; errors).
@@ -567,6 +617,12 @@ Proof.
     all: leave; errors.
 Qed.
 
+Lemma type_of_call : forall refuse jb dd ts, impl_promise refuse jb -> native_term_size (NCall dd ts) <= jb -> impl_case refuse (NCall dd ts).
+Proof.
+  intros refuse jb dd ts IH Size. apply original_typing_case.
+  eapply frame_type_of_call; eauto.
+Qed.
+
 Lemma enc_value_type : forall id Us, enc_type (RawValue id (map encode_native_type Us)) =
   VObj C_Type [(F_node, VAlt 1 (VObj C_ValueType [(F_identity, VStr id); (F_projections, VVec (RClass C_Type) (map enc_ty Us))]))].
 Proof. intros. unfold enc_type. cbn [enc_type_node]. rewrite map_map. reflexivity. Qed.
@@ -587,9 +643,9 @@ Proof.
   cbn [type_of]. rewrite Ok, Ty, teq_some. cbn [andb]. exact E.
 Qed.
 
-Lemma type_of_projection : forall refuse jb D i ts, impl_promise refuse jb -> native_term_size (NProj D i ts) <= jb -> impl_case refuse (NProj D i ts).
+Lemma frame_type_of_projection : forall refuse order child jb D i ts, typing_promise child jb -> native_term_size (NProj D i ts) <= jb -> typing_case (typing_frame refuse order child) (NProj D i ts).
 Proof.
-  intros refuse jb D i ts IHt Hsize. unfold impl_promise in IHt. start_impl.
+  intros refuse order child jb D i ts IHt Hsize. unfold typing_promise in IHt. start_impl.
   destruct (admit_native_type D) as [U|] eqn:A.
   all: crun. all: try too_deep. all: try (leave; errors).
   destruct (admitted_type _ _ A) as [-> Ok]. assert (FU : ty_fits U) by (apply ty_fits_iff; assumption).
@@ -608,6 +664,12 @@ Proof.
   all: leave; left; exists Ti; split; [reflexivity|]; decided_eq; apply (proj_typed _ _ id Us); assumption.
 Qed.
 
+Lemma type_of_projection : forall refuse jb D i ts, impl_promise refuse jb -> native_term_size (NProj D i ts) <= jb -> impl_case refuse (NProj D i ts).
+Proof.
+  intros refuse jb D i ts IH Size. apply original_typing_case.
+  eapply frame_type_of_projection; eauto.
+Qed.
+
 Lemma elem_typed : forall sig G D t x X U, ty_ok D = true -> typed sig G t D -> typed sig G x X ->
   element_result D X = Some U -> ty_fits U -> typed sig G (NElem (encode_native_type D) [t; x]) U.
 Proof.
@@ -616,9 +678,9 @@ Proof.
   cbn [type_of]. rewrite Ok, Ty, teq_some, Tx. cbn [andb]. exact E.
 Qed.
 
-Lemma type_of_element : forall refuse jb D ts, impl_promise refuse jb -> native_term_size (NElem D ts) <= jb -> impl_case refuse (NElem D ts).
+Lemma frame_type_of_element : forall refuse order child jb D ts, typing_promise child jb -> native_term_size (NElem D ts) <= jb -> typing_case (typing_frame refuse order child) (NElem D ts).
 Proof.
-  intros refuse jb D ts IHt Hsize. unfold impl_promise in IHt. start_impl.
+  intros refuse order child jb D ts IHt Hsize. unfold typing_promise in IHt. start_impl.
   destruct (admit_native_type D) as [U|] eqn:A; [|crun; try too_deep; leave; errors].
   destruct (admitted_type _ _ A) as [-> Ok]. assert (FU : ty_fits U) by (apply ty_fits_iff; assumption).
   crun. all: try too_deep.
@@ -638,6 +700,12 @@ Proof.
          destruct X; try reflexivity; exfalso; match goal with H : _ = true |- _ => discriminate H end end].
 Qed.
 
+Lemma type_of_element : forall refuse jb D ts, impl_promise refuse jb -> native_term_size (NElem D ts) <= jb -> impl_case refuse (NElem D ts).
+Proof.
+  intros refuse jb D ts IH Size. apply original_typing_case.
+  eapply frame_type_of_element; eauto.
+Qed.
+
 (* ------------------------------------------------------------------------ *)
 (* Float terms, typed by float_terms.cpp, whose specifications are taken here. *)
 
@@ -654,12 +722,18 @@ Lemma float_literal_type_spec : forall refuse a F b M n,
 Proof. exact float_literal_type_ok. Qed.
 #[local] Hint Resolve float_literal_type_spec : kernel_specs.
 
-Lemma type_of_float_literal : forall refuse Fm bb, impl_case refuse (NFLit Fm bb).
+Lemma frame_type_of_float_literal : forall refuse order child Fm bb, typing_case (typing_frame refuse order child) (NFLit Fm bb).
 Proof.
-  intros refuse Fm bb. start_impl. crun. all: try too_deep. all: try (leave; errors).
+  intros refuse order child Fm bb. start_impl. crun. all: try too_deep. all: try (leave; errors).
   all: leave; left; eexists; split; [reflexivity|].
   all: match goal with HT : _ /\ exists u, _ |- _ => destruct HT as (Hf & u & Tu & Ty) end.
   all: split; [exact Hf|]; exists u; split; [exact Tu | apply Ty].
+Qed.
+
+Lemma type_of_float_literal : forall refuse Fm bb, impl_case refuse (NFLit Fm bb).
+Proof.
+  intros refuse Fm bb. apply original_typing_case.
+  eapply frame_type_of_float_literal; eauto.
 Qed.
 
 Definition typed_result (sig : nat -> option (list ty * ty)) (G : list ty) (t : native_term) : option ty :=
@@ -696,9 +770,9 @@ Proof. exact float_primitive_type_ok. Qed.
 #[local] Hint Resolve float_primitive_type_spec : kernel_specs.
 #[local] Hint Extern 1 (shows _ _ _) => left; eexists; gives_tac : kernel_specs.
 
-Lemma type_of_float_prim : forall refuse jb o T ts, impl_promise refuse jb -> native_term_size (NFPrim o T ts) <= jb -> impl_case refuse (NFPrim o T ts).
+Lemma frame_type_of_float_prim : forall refuse order child jb o T ts, typing_promise child jb -> native_term_size (NFPrim o T ts) <= jb -> typing_case (typing_frame refuse order child) (NFPrim o T ts).
 Proof.
-  intros refuse jb o T ts IHt Hsize. unfold impl_promise in IHt. start_impl.
+  intros refuse order child jb o T ts IHt Hsize. unfold typing_promise in IHt. start_impl.
   crun. all: try too_deep. all: try (leave; errors).
   lazymatch goal with |- wp _ _ _ (State ((?a, Cell ?g (VVec ?v [])) :: ?rest) ?k) =>
     eapply (wp_each_element (fun i s => exists ys g' n',
@@ -721,6 +795,12 @@ Proof.
     crun. all: try (leave; errors).
     all: leave; left; eexists; split; [reflexivity|].
     all: match goal with H : ty_fits _ /\ _ |- _ => destruct H as [Hf Hx]; exact (fprim_typed _ _ _ _ _ _ _ C Hf Hx) end.
+Qed.
+
+Lemma type_of_float_prim : forall refuse jb o T ts, impl_promise refuse jb -> native_term_size (NFPrim o T ts) <= jb -> impl_case refuse (NFPrim o T ts).
+Proof.
+  intros refuse jb o T ts IH Size. apply original_typing_case.
+  eapply frame_type_of_float_prim; eauto.
 Qed.
 
 End FloatTypes.
