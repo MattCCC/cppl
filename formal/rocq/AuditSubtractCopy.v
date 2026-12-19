@@ -1,0 +1,16 @@
+From CppL Require NativeKernelSubtractResources.
+Print Assumptions NativeKernelSubtractResources.laid_limit.
+Print Assumptions NativeKernelSubtractResources.laid_prefix_end.
+Print Assumptions NativeKernelSubtractResources.block_gaps.
+Print Assumptions NativeKernelSubtractResources.legal_candidate.
+Print Assumptions NativeKernelSubtractResources.grant_iff.
+
+From CppL Require NativeKernelSubtractCopy.
+Print Assumptions NativeKernelSubtractCopy.scalar_copyable.
+Print Assumptions NativeKernelSubtractCopy.scalar_copy_failure.
+Print Assumptions NativeKernelSubtractCopy.copied_blocks.
+Print Assumptions NativeKernelSubtractCopy.installed_copy.
+Print Assumptions NativeKernelSubtractCopy.retained_donor.
+Print Assumptions NativeKernelSubtractCopy.copied_pair.
+Print Assumptions NativeKernelSubtractCopy.copy_then_subtract.
+Print Assumptions NativeKernelSubtractCopy.copy_space_complete.
