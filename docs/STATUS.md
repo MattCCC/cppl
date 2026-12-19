@@ -3365,43 +3365,18 @@ CXXTYPE-015 and CXXTYPE-016. Clang identifies the declarations of `size`, `at` a
 that the key is present. Every argument must satisfy its declared type, including
 refinements and nested domains.
 
-An element, key or mapped value can use a refinement family at constant
-indices or at earlier integral binders with a value-preserving conversion.
-The bridge follows each written application separately, including
-two uses of the same family in one map and names shared across namespaces.
-`fixtures/indexed_collections.cpp` checks nested lookups, records,
-quantified membership, extensional equality, an existential sequence
-witness and reuse of a proof about a sequence. Its negative counterpart
-tests a wrong key, stronger value bounds and missing definedness premises.
+Collection elements, keys and values support constant bounds and
+expressions over earlier integral binders, including distinct applications
+of one family in a map. In `@Map<unsigned, @Seq<Below<n>>>`, both lookup
+binders preserve the declaration denoted by `n`. The bound must be defined
+and satisfy its parameter type even for an empty collection (DEP-006,
+DEP-009, CXXTYPE-015).
 
-For `@Map<unsigned, @Seq<Below<n>>>`, the bridge resolves `n` by
-declaration. Membership shifts its reference under both lookup binders.
-The same predicate applies at observation, equality and proof reuse
-(DEP-006, CXXTYPE-015). If the index has a refined type, its domain is
-owed before assuming collection membership, even for an empty collection.
-`negative_integer_domains_adversarial` checks invalid index domains under
-implications and equality, a false bound, narrowing, a mutable global and
-a reference inside a collection. Clang resolves integral casts, braced
-construction and unary promotion of an earlier binder. The bridge checks
-every intermediate conversion before treating a cast chain as an unchanged
-binder.
-
-Computed bounds such as `@Seq<Below<n + 1u>>` retain the resolved
-integer operations, conversions and source binder positions. Arithmetic,
-comparisons, Boolean operators, bitwise `&`, `|`, `^`, shifts and conditional
-expressions use the ordinary VIR lowering and definedness checks.
-The index must be defined before membership is assumed. The regressions
-cover signed overflow, division by zero, guarded division, wrapping,
-shadowing, proof substitution and an empty sequence in `Eq`.
-The snapshot records every operation and operand. The typed replay reader
-checks the tag, arity, width and enclosing slot. Both shift directions
-retain the compilation mode. The count must be in range in every mode.
-C++17 additionally checks the signed operand. The C++20 and C++23
-tests accept negative operands with valid counts. The extracted checker
-matched all 51 claims of `indexed_collections.cpp` and rejected a shift
-retagged as unary. Explicit narrowing followed by widening keeps the
-intermediate value. Implicit loss at the index boundary is refused
-(DEP-009). Nonconstant calls remain unsupported in collection indices.
+Arithmetic, comparisons, Boolean and bitwise operators, shifts, conversions
+and conditional expressions use the ordinary VIR definedness checks.
+Explicit narrowing preserves the intermediate value. Implicit loss at the
+index boundary is refused. Replay checks operation tags, operands, widths
+and binder positions. **Open** — nonconstant calls in collection indices.
 
 | Collection index operation | Status | Regression |
 | --- | --- | --- |
@@ -5846,31 +5821,8 @@ See [TRUST.md](./TRUST.md).
 | Erasure fuzzing                                      | `PROTOTYPE`   |
 | Reproducible release metadata                        | `IMPLEMENTED` |
 
-See [SECURITY.md](../SECURITY.md).
-
-A development-only defect in 1.2.0 could prove a false postcondition
-when a quantified collection bound referred to the wrong parameter.
-The fixes cover both insertion of the logical result and duplication
-of the entry state. `negative_quantified_propositions` rejects both
-original cases, nested lookups and an equality at a dependent type.
-Rebuild any evidence from an affected development compiler. This
-feature was absent from 1.1.0.
-
-Eight soundness defects found while 1.2.0 was developed are in the released 1.1.0,
-which accepts a program it should refuse. Each is fixed in the development tree, with
-refused twins in the named test; none is in the kernel. `CHANGELOG.md`, "Fixes",
-describes each, and 1.1.0 itself is not corrected.
-
-| Construct 1.1.0 accepts | Regression |
-| --- | --- |
-| A write to a `mutable` member through a `const` access path, which the caller takes for no write | `negative_const_access_paths` |
-| `*p` or `p->m` under `readable(p, n)` or `writable(p, n)` where `n` may be 0 | `negative_memory_capabilities` |
-| A second access to an element through another capability, whose own count is not owed | `negative_memory_capabilities` |
-| Replacing a `std::variant` payload whose destructor the program provides | `negative_sum_type_operations` |
-| A parameter passed by value whose destructor the program provides, when the body never reads it | `negative_struct_values` |
-| `noreturn`, `const`, `pure` and the other asserting attributes on a verified function, and `cleanup` in its body | `negative_verified_functions` |
-| A destructor skipped among several locals of one declaration when a later one throws | `negative_exceptional_flow` |
-| A standard-library operation that may throw, taken to be one that never does | `negative_exceptional_flow` |
+Released 1.1.0 has known soundness defects. See the [affected constructs
+and regression tests](../CHANGELOG.md#fixes) and [security policy](../SECURITY.md).
 
 The fuzzing rows are `PROTOTYPE`: each is a libFuzzer target that CI's Fuzzing
 job searches under AddressSanitizer and UndefinedBehaviorSanitizer and that
