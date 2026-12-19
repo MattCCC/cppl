@@ -59,6 +59,22 @@ CPPL_TEST(the_frontend_oracle_tracks_both_sides_of_a_growing_lowering) {
     CPPL_CHECK(check_mapping(input, projection));
 }
 
+// SPEC: WORD-004, CXXTYPE-004.
+CPPL_TEST(the_frontend_oracle_allows_domain_spelling_only_in_proof_text) {
+    using cppl::testing::frontend_properties::check_mapping;
+    cppl::frontend::Projection projection;
+    projection.segments = {{0, 0, 4}};
+    projection.analysis = "$Seq";
+    CPPL_CHECK(check_mapping("@Seq", projection));
+    projection.proof_only = {{0, 4}};
+    CPPL_CHECK(!check_mapping("@Seq", projection));
+    projection.proof_only = {{0, 3}};
+    CPPL_CHECK(check_mapping("@Seq", projection));
+    projection.proof_only = {{0, 4}};
+    projection.analysis = "$Tag";
+    CPPL_CHECK(check_mapping("@Tag", projection));
+}
+
 CPPL_TEST(every_seed_prefix_and_single_byte_deletion_is_safe) {
     for (const auto& seed : seeds) {
         for (std::size_t size = 0; size <= seed.size(); ++size) {

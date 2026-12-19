@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -35,6 +36,13 @@ inline bool same_diagnostics(const std::vector<diagnostics::Diagnostic>& first,
 
 inline Violation check_mapping(std::string_view input, const frontend::Projection& projection) {
     const std::string_view analysis = projection.analysis;
+    std::span<const source::ByteSpan> proof_only(projection.proof_only);
+    std::size_t proof_end = 0;
+    for (const auto& span : proof_only) {
+        if (span.offset < proof_end || !within(span, analysis.size()))
+            return "proof-only analysis spans must be in bounds and disjoint";
+        proof_end = span.end();
+    }
     std::size_t original_end = 0;
     std::size_t analysis_end = 0;
     for (const auto& part : projection.segments) {
@@ -45,9 +53,20 @@ inline Violation check_mapping(std::string_view input, const frontend::Projectio
         for (std::size_t i = 0; i < part.length; ++i) {
             const char from = input[part.original + i];
             const char to = analysis[part.analysis + i];
-            // Mathematical domains in proof-only expressions use the analysis spelling $Z or $N.
-            if (from != to && (from != '@' || to != '$'))
+            if (from == to)
+                continue;
+            // SPEC: WORD-004, CXXTYPE-004. Only a mathematical domain in
+            // proof-only text may use the analysis spelling with a dollar.
+            const auto offset = part.analysis + i;
+            while (!proof_only.empty() && proof_only.front().end() <= offset)
+                proof_only = proof_only.subspan(1);
+            if (from != '@' || to != '$' || proof_only.empty() || proof_only.front().offset > offset)
                 return "a copied segment changed a source byte";
+            const auto tail = analysis.substr(offset + 1);
+            const auto name = tail.substr(
+                0, tail.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"));
+            if (!frontend::domain_name(name) || name.size() > proof_only.front().end() - offset - 1)
+                return "only a proof-only mathematical domain can change spelling";
         }
         original_end = part.original + part.length;
         analysis_end = part.analysis + part.length;
