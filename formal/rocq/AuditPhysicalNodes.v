@@ -1,0 +1,10 @@
+From CppL Require NativeKernelPhysicalNodes.
+Print Assumptions NativeKernelPhysicalNodes.room_physical.
+Print Assumptions NativeKernelPhysicalNodes.physical_tail.
+Print Assumptions NativeKernelPhysicalNodes.physical_head.
+Print Assumptions NativeKernelPhysicalNodes.layout_placement.
+Print Assumptions NativeKernelPhysicalNodes.packing_exact.
+Print Assumptions NativeKernelPhysicalNodes.address_list.
+Print Assumptions NativeKernelPhysicalNodes.new_node_list.
+Print Assumptions NativeKernelPhysicalNodes.old_node_list.
+Print Assumptions NativeKernelPhysicalNodes.constructor_placement.
