@@ -106,10 +106,12 @@ endif()
 cppl_add_fuzz_target(lsp_message LIBRARIES cppl_lsp MAX_LEN 65536 MALLOC_LIMIT_MB 16)
 cppl_add_fuzz_target(lsp_uri LIBRARIES cppl_lsp)
 cppl_add_fuzz_target(frontend LIBRARIES cppl_frontend cppl_erasure cppl_diagnostics MAX_LEN 16384)
+cppl_add_fuzz_target(erasure LIBRARIES cppl_frontend cppl_erasure cppl_diagnostics MAX_LEN 4)
 cppl_add_fuzz_target(interface LIBRARIES cppl_artifact MAX_LEN 16384 MALLOC_LIMIT_MB 64)
 # Proof evidence and its recheck (TRUST.md "Independent rechecking"): what the
 # reader accepts goes on to the kernel, so a search reaches both.
 cppl_add_fuzz_target(evidence LIBRARIES cppl_artifact MAX_LEN 16384)
+cppl_add_fuzz_target(kernel_evidence LIBRARIES cppl_artifact MAX_LEN 4)
 # Resource certificates and the independent resource checker (TRUST.md 15.1):
 # what the reader accepts goes on to the checker, so a search reaches both.
 cppl_add_fuzz_target(certificate LIBRARIES cppl_artifact cppl_resource MAX_LEN 16384)
