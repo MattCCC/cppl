@@ -42,6 +42,21 @@ root=$(pwd)
 # A tab separates the fields, so the source strings may contain anything else.
 mutations=$(cat <<'MUTATIONS'
 reflexivity-equality	kernel/src/check.cpp	!(*lhs == *rhs)	false && (!(*lhs == *rhs))	^kernel_
+family-index-arity	kernel/derived/family.cpp	indices.size() != parameters.size() - 1	false	^kernel_definitions_test$
+family-arity-limit	kernel/derived/family.cpp	constexpr std::size_t kMaxParameters = 33;	constexpr std::size_t kMaxParameters = 34;	^kernel_definitions_test$
+family-member-arity	kernel/derived/family.cpp	arguments.size() != parameters.size()	false	^kernel_definitions_test$
+family-index-type	kernel/derived/family.cpp	if (*actual != parameters[i])	if (false && *actual != parameters[i])	^kernel_definitions_test$
+family-declaration-scope	kernel/derived/family.cpp	identity, {}); !formed)	identity, {}); false && !formed)	^kernel_definitions_test$
+family-binder-depth	kernel/derived/family.cpp	instance = instantiate(instance, argument, depth);	instance = instantiate(instance, argument, depth == 0 ? 0 : depth - 1);	^kernel_definitions_test$
+family-output-budget	kernel/derived/family.cpp	remaining = kMaxNodes / nodes;	remaining = kMaxNodes / (nodes > 0 ? 1U : 2U);	^kernel_definitions_test$
+family-depth	kernel/derived/family.cpp	constexpr unsigned kMaxDepth = 256;	constexpr unsigned kMaxDepth = 512;	^kernel_definitions_test$
+recursion-rank-limit	kernel/derived/recursion.cpp	rank > kMaxExpandedRank	rank > kMaxExpandedRank + 1	^kernel_definitions_test$
+recursion-id-space	kernel/derived/recursion.cpp	first.value > std::numeric_limits<std::uint32_t>::max() - count - 1	first.value > std::numeric_limits<std::uint32_t>::max() - count	^kernel_definitions_test$
+recursion-arity	kernel/derived/recursion.cpp	definition.parameters.size() > 32	definition.parameters.size() > 33	^kernel_definitions_test$
+recursion-step-rank	kernel/derived/recursion.cpp	Term::literal(kMathInteger, k)	Term::literal(kMathInteger, count)	^kernel_definitions_test$
+recursion-predecessor	kernel/derived/recursion.cpp	Term::call(previous, inputs)	Term::call(DefId{first.value + 1}, inputs)	^kernel_definitions_test$
+recursion-commit	kernel/derived/recursion.cpp	context = std::move(next);	(void)next;	^kernel_definitions_test$
+recursion-natural	kernel/derived/recursion.cpp	if (rank < 0 || rank > kMaxExpandedRank)	if (rank < 0) { rank = 0; } if (rank > kMaxExpandedRank)	^kernel_definitions_test$
 forall-binder-match	kernel/src/check.cpp	!(introduction->binder == quantified->binder)	false && (!(introduction->binder == quantified->binder))	^kernel_
 implication-premise-match	kernel/src/check.cpp	!(*introduction->premise == *implication->premise)	false && (!(*introduction->premise == *implication->premise))	^kernel_
 hypothesis-proposition	kernel/src/check.cpp	!(available == proposition)	false && (!(available == proposition))	^kernel_
