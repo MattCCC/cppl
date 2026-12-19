@@ -1,0 +1,5 @@
+From CppL Require NativeKernelImagePublication.
+Print Assumptions NativeKernelImagePublication.image_execution.
+Print Assumptions NativeKernelImagePublication.image_acceptance.
+Print Assumptions NativeKernelImagePublication.observation_exact.
+Print Assumptions NativeKernelImagePublication.observed_exits.
