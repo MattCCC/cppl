@@ -448,6 +448,15 @@ modules remains open (MODULE-002). See [COMPATIBILITY.md](COMPATIBILITY.md).
 | Closed kernel goal interchange | `IMPLEMENTED` |
 | Source lowering replay         | `IMPLEMENTED` |
 | C and C++ object comparison    | `IMPLEMENTED` |
+| Transitive pinned Law imports  | `IMPLEMENTED` |
+| Conditional Law application    | `IMPLEMENTED` |
+| Selective exports and graphs   | `IMPLEMENTED` |
+| Verification bundle replay     | `IMPLEMENTED` |
+| Structured JSON kernel goals   | `IMPLEMENTED` |
+| Paired resource replay         | `IMPLEMENTED` |
+| Standalone C ABI and JSON-RPC  | `IMPLEMENTED` |
+| C, Rust and TypeScript clients | `IMPLEMENTED` |
+| Linux single-object .so replay | `IMPLEMENTED` |
 
 The compiler checks module structure before generating obligations.
 [Validation and archive tests](evidence/tooling.md#verification-ir-and-archives)
@@ -458,8 +467,12 @@ cross-module ownership contracts through resource certificates. Scalar
 JSON functions cannot access caller storage or invoke unverified foreign
 implementations. Source replay compares regenerated models and proofs.
 Native replay also compares a rebuilt C17 or C++20 object and its strong
-definitions. Semantic source correspondence and the final link remain
-`UNVERIFIED` in these reports.
+definitions. On Linux it can reproduce a shared library from that object.
+Semantic source correspondence, final application linkage and runtime
+loading remain `UNVERIFIED`. The [standalone SDK](../tools/cppl-vir/sdk/README.md)
+supports replay of a complete pinned package graph. Resource certificates
+retain their own assumptions and execution correspondence remains
+`UNVERIFIED` even with matching names, evidence and module digests.
 
 # Contracts status
 
