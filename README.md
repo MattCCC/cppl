@@ -32,13 +32,14 @@ A C++L program can say not only **what to execute**, but also **what must be tru
 C++L brings machine-checked mathematical reasoning to the world's established systems programming ecosystem.
 
 <!-- After make ci-native-kernel, run bash scripts/m7-readme-stats.sh --update. -->
+<!-- Check the formal test count in the pinned image with ctest --test-dir build/ci/formal -R '^formal_' --no-tests=error. -->
 - _7,525 formally audited theorems_ in Rocq.
 - _19 fundamental proof rules_, with mechanized mathematical soundness and no kernel-added axioms.
 - _771 formal specification definitions._
 - _2,157,408 native execution comparison states._
 - _79,976 Rocq comparison states._
 - _24/24 registered native verification obligations passed._
-- _26/26 formal tests passed._
+- _27/27 formal tests passed._
 
 A small proof calculus. Extensive mechanized verification. Native C++ execution without a mandatory runtime proof checker.
 
