@@ -110,7 +110,7 @@ Theorem placed_subscript : forall refuse tk tv less, steady less -> forall M n a
   dom x -> native_key tk x -> fetch M kq = Some x -> blank kernel_layout 8 tv = Some xv ->
   ~ In (root kq) (a :: cells t) ->
   wp (table_run refuse tk tv less tb_subscript [RLoc (at_cell a); RLoc kq])
-     (subscripted dom ltb less M a t x xv n) (unplaced dom ltb M M a t (RLoc kq) x [] xv) (State M n).
+     (subscripted refuse dom ltb less M a t x xv n) (unplaced dom ltb M M a t (RLoc kq) x [] xv) (State M n).
 Proof.
   intros refuse tk tv less St M n a t dom ltb kq x xv SW H B0 Place Dx Key Fk Bv Away.
   destruct (key_storage _ _ Key) as [Sk Ck].
@@ -123,7 +123,7 @@ Theorem placed_try_emplace : forall refuse tk tv less, steady less -> forall M n
   dom x -> native_key tk x -> (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 ->
   made tv rs xv M1 M2 -> (forall c, In c (source rk :: sources rs) -> ~ In c (a :: cells t)) ->
   wp (table_run refuse tk tv less tb_try_emplace (RLoc (at_cell a) :: rk :: rs))
-     (emplaced dom ltb less M M2 a t x xv n) (unplaced dom ltb M M1 a t rk x rs xv) (State M n).
+     (emplaced refuse dom ltb less M M2 a t x xv n) (unplaced dom ltb M M1 a t rk x rs xv) (State M n).
 Proof.
   intros refuse tk tv less St M n a t dom ltb kq rk x rs xv M1 M2 SW H B0 Place Dx Key Rk Fk Tk Mv Away.
   destruct (key_storage _ _ Key) as [Sk Ck].
@@ -136,7 +136,7 @@ Theorem placed_emplace : forall refuse tk tv less, steady less -> forall M n a t
   dom x -> native_key tk x -> (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 ->
   (rv = RLoc vq \/ rv = RMove vq) -> made tv [rv] xv M1 M2 -> (forall c, In c (source rk :: sources [rv]) -> ~ In c (a :: cells t)) ->
   wp (table_run refuse tk tv less tb_emplace [RLoc (at_cell a); rk; rv])
-     (emplaced dom ltb less M M2 a t x xv n) (unplaced dom ltb M M1 a t rk x [rv] xv) (State M n).
+     (emplaced refuse dom ltb less M M2 a t x xv n) (unplaced dom ltb M M1 a t rk x [rv] xv) (State M n).
 Proof.
   intros refuse tk tv less St M n a t dom ltb kq rk x vq rv xv M1 M2 SW H B0 Place Dx Key Rk Fk Tk Rv Mv Away.
   destruct (key_storage _ _ Key) as [Sk Ck].

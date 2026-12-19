@@ -1,5 +1,26 @@
-From CppL Require NativeKernelSubscriptBorrow.
+From CppL Require NativeKernelSubscriptBorrow NativeKernelSubscriptWrite NativeKernelSubscriptReplay.
+From CppL Require NativeKernelSubscriptPlacement.
+From CppL Require NativeKernelSubscriptSubtract.
 
 Print Assumptions NativeKernelSubscriptBorrow.donor_after_subscript.
 Print Assumptions NativeKernelSubscriptBorrow.donor_lookup.
 Print Assumptions NativeKernelSubscriptBorrow.subscript_borrowed.
+Print Assumptions NativeKernelSubscriptWrite.mapped_nodes.
+Print Assumptions NativeKernelSubscriptWrite.mapped_sorted.
+Print Assumptions NativeKernelSubscriptWrite.checker_mapped_write.
+Print Assumptions NativeKernelSubscriptWrite.mapped_tables.
+Print Assumptions NativeKernelSubscriptWrite.subscript_write.
+Print Assumptions NativeKernelSubscriptStep.compare_subscript_at.
+Print Assumptions NativeKernelSubscriptReplay.node_view_outside.
+Print Assumptions NativeKernelSubscriptReplay.node_view_request.
+Print Assumptions NativeKernelSubscriptReplay.replay_subscript.
+Print Assumptions NativeKernelSubscriptPlacement.old_blocks.
+Print Assumptions NativeKernelSubscriptPlacement.resident_insert.
+Print Assumptions NativeKernelSubscriptPlacement.subscript_placement.
+Print Assumptions NativeKernelSubscriptPlacement.paired_write.
+Print Assumptions NativeKernelSubscriptPlacement.borrowed_replay.
+Print Assumptions NativeKernelSubscriptSubtract.store_effect.
+Print Assumptions NativeKernelSubscriptSubtract.paired_advance.
+Print Assumptions NativeKernelSubscriptSubtract.paired_subtract.
+Print Assumptions NativeKernelSubscriptSubtract.locate_existing.
+Print Assumptions NativeKernelSubscriptSubtract.erase_zero.

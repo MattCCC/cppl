@@ -154,10 +154,10 @@ Lemma top_in : forall l a k v h r, In a (cells (Branch l a k v h r)).
 Proof. intros. cbn [cells]. apply in_or_app. right. left. reflexivity. Qed.
 
 (* successor(n): the node of the next row, nullptr after the last one. *)
-Theorem table_successor_spec : forall refuse tk tv less, steady less -> forall M n a t dom ltb i c,
+Theorem successor_clock : forall refuse tk tv less, steady less -> forall M n a t dom ltb i c,
   table_holds dom ltb M a t -> below n M -> nth_error (cells t) i = Some c ->
   wp (table_run refuse tk tv less tb_successor [RVal (VPtr (Some (at_cell c)))])
-     (fun s r => memory s = M /\ r = RVal (VPtr (option_map at_cell (nth_error (cells t) (S i))))) (fun _ _ => False) (State M n).
+     (fun s r => memory s = M /\ n <= next s /\ r = RVal (VPtr (option_map at_cell (nth_error (cells t) (S i))))) (fun _ _ => False) (State M n).
 Proof.
   intros refuse tk tv less St M n a t dom ltb i c H B E.
   pose proof (table_nodes _ _ _ _ _ H) as Nt. pose proof (nodup_tail _ _ (table_owned _ _ _ _ _ H)) as ND.
@@ -167,11 +167,11 @@ Proof.
   table_enter_as tb_successor successor_fn. cbn. rstep.
   destruct r as [|rl d kd vd hd rr]; cbn; rstep.
   2: { eapply wp_mono;
-         [ exact (table_first_spec refuse tk tv less St _ (S n) (Branch rl d kd vd hd rr) (Some c)
+         [ exact (table_first_clock refuse tk tv less St _ (S n) (Branch rl d kd vd hd rr) (Some c)
              (nodes_in_cons _ _ _ _ _ Nr B) (below_cons (S n) n _ M (below_le n (S n) M B (Nat.le_succ_diag_r n)) (Nat.lt_succ_diag_r n)))
-         | intros [M1 n1] r1 [E1 ->] | intros ? ? [] ].
-       cbn [memory next] in E1. subst M1. rstep.
-       destruct rl as [|rl1 e ke ve he rl2]; [reflexivity|]. rewrite <- app_assoc, hd_cells by discriminate. reflexivity. }
+         | intros [M1 n1] r1 [E1 [Time ->]] | intros ? ? [] ].
+       cbn [memory next] in E1, Time. subst M1. rstep.
+       split; [lia|]. destruct rl as [|rl1 e ke ve he rl2]; [reflexivity|]. rewrite <- app_assoc, hd_cells by discriminate. reflexivity. }
   apply wp_repeat with (k := List.length fs) (I := fun k0 s => exists ul cu uk uv uh ur fs', k0 = List.length fs' /\
     s = State ((n, Cell 0 (VPtr (Some (at_cell cu)))) :: M) (S n) /\
     plug (Branch ul cu uk uv uh ur) fs' = plug (Branch l c k v h Leaf) fs /\
@@ -182,11 +182,11 @@ Proof.
   intros k0 s [ul [cu [uk [uv [uh [ur [fs' [-> [-> [Pe [He [[gu Lu] Fu]]]]]]]]]]]].
   assert (Un : cu < n) by exact (lookup_below _ _ _ _ B Lu).
   destruct fs' as [|[a1 k1 v1 h1 r1|l1 a1 k1 v1 h1] fs'']; cbn; rstep.
-  1: cbn in He; rewrite <- He; reflexivity.
+  1: cbn in He; rewrite <- He; split; [lia|reflexivity].
   all: destruct Fu as [[g1 La1] Fu']; assert (A1 : a1 < n) by exact (lookup_below _ _ _ _ B La1).
   1: destruct r1 as [|r1l e ke ve he r1r].
   all: rstep.
-  1: apply wp_equal_null; rstep; cbn in He; rewrite <- He; reflexivity.
+  1: apply wp_equal_null; rstep; cbn in He; rewrite <- He; split; [lia|reflexivity].
   1: { rewrite <- Pe in Nt.
        destruct (plug_nodes M fs'' (Branch (Branch ul cu uk uv uh ur) a1 k1 v1 h1 (Branch r1l e ke ve he r1r)) Nt)
          as [[_ [_ [[ge Le] _]]] _].
@@ -196,7 +196,7 @@ Proof.
        destruct (Nat.eqb_spec cu e) as [->|Ne].
        { exfalso. rewrite <- Pe in ND. exact (plug_apart fs'' (Branch ul e uk uv uh ur) a1 k1 v1 h1 (Branch r1l e ke ve he r1r) e ND
            (top_in _ _ _ _ _ _) (top_in _ _ _ _ _ _)). }
-       rstep. cbn in He; rewrite <- He; reflexivity. }
+       rstep. cbn in He; rewrite <- He; split; [lia|reflexivity]. }
   apply wp_equal_cells; [eexists; cbn [memory]; rewrite lookup_cons_ne by lia; exact Lu
                         |eexists; cbn [memory]; rewrite lookup_cons_ne by lia; exact Lu|].
   rewrite Nat.eqb_refl. rstep. rewrite put_cons_eq.
@@ -204,5 +204,15 @@ Proof.
   exists l1, a1, k1, v1, h1, (Branch ul cu uk uv uh ur), fs''.
   split; [reflexivity|]. split; [reflexivity|]. split; [exact Pe|].
   split; [exact He|]. split; [exists g1; exact La1 | exact Fu'].
+Qed.
+
+
+Theorem table_successor_spec : forall refuse tk tv less, steady less -> forall M n a t dom ltb i c,
+  table_holds dom ltb M a t -> below n M -> nth_error (cells t) i = Some c ->
+  wp (table_run refuse tk tv less tb_successor [RVal (VPtr (Some (at_cell c)))])
+     (fun s r => memory s = M /\ r = RVal (VPtr (option_map at_cell (nth_error (cells t) (S i))))) (fun _ _ => False) (State M n).
+Proof.
+  intros. eapply wp_mono; [eapply successor_clock; eassumption| |auto].
+  intros s r [Mem [_ Ret]]. auto.
 Qed.
 

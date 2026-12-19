@@ -14,17 +14,17 @@ Import ListNotations.
 Local Open Scope nat_scope.
 
 
-Lemma donor_after_subscript : forall dom less ltb M n a t x xv s r b u,
-  subscripted dom ltb less M a t x xv n s r ->
+Lemma donor_after_subscript : forall E dom less ltb M n a t x xv s r b u,
+  subscripted E dom ltb less M a t x xv n s r ->
   below n M -> table_holds dom ltb M b u ->
   (forall z, In z (b :: cells u) -> ~ In z (a :: cells t)) ->
   table_holds dom ltb (memory s) b u.
 Proof.
-  intros dom less ltb M n a t x xv s r b u [_ [_ Run]] B U Apart.
+  intros E dom less ltb M n a t x xv s r b u [_ [_ Run]] B U Apart.
   destruct (Run (State M n)) as (i & found & Pos & t' & fresh & T & At & Ret & Effect).
   destruct found.
   - rewrite (proj2 Effect). exact U.
-  - destruct Effect as [_ [New [_ Writes]]].
+  - destruct Effect as [_ [New [_ [_ [_ Writes]]]]].
     eapply table_frame; [exact U|]. intros z InU.
     assert (Old : z < n).
     { destruct InU as [<-|Cell].
@@ -33,11 +33,11 @@ Proof.
     apply Writes. intros [Eq|I]; [lia | exact (Apart z InU I)].
 Qed.
 
-Lemma donor_lookup : forall E dom ltb tk tv a c o g t M n V m x xv s r v w d,
-  subscript_result E dom ltb tk tv a c o g t M n V m x xv s r v w ->
+Lemma donor_lookup : forall E F dom ltb tk tv a c o g t M n V m x xv s r v w d,
+  result_for E F dom ltb tk tv a c o g t M n V m x xv s r v w ->
   c <> d -> lookup d (memory v) = lookup d V.
 Proof.
-  intros E dom ltb tk tv a c o g t M n V m x xv s r v w d
+  intros E F dom ltb tk tv a c o g t M n V m x xv s r v w d
     (i & found & t' & z & k & y & _ & _ & _ & _ & _ & _ & _ & _ & Effect) Ne.
   destruct found.
   - destruct Effect as [_ [_ ->]]. reflexivity.
@@ -68,10 +68,10 @@ Proof.
   eapply wp_mono; [exact (placed_subscript E tk tv less St M n a t dom ltb q x xv SW T B
     (ex_intro _ f D) Dx Key F Blank Away)| |].
   - intros s r Post. split; [exact (proj1 Post)|].
-    pose proof (donor_after_subscript _ _ _ _ _ _ _ _ _ _ _ _ _ Post B U Apart) as Kept.
+    pose proof (donor_after_subscript E _ _ _ _ _ _ _ _ _ _ _ _ _ Post B U Apart) as Kept.
     eapply wp_mono; [exact (compare_subscript _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Key Blank L Post)| |].
     + intros v w Result. split; [exact Result|]. constructor; [exact Kept | exact (proj1 (proj2 Post)) | exact Du |].
-      rewrite (donor_lookup _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Result CD). exact Lu.
+      rewrite (donor_lookup E E _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Result CD). exact Lu.
     + intros v e Fail. split; [exact Fail|]. constructor; [exact Kept | exact (proj1 (proj2 Post)) | exact Du |].
       rewrite (proj1 Fail). exact Lu.
   - intros s e [_ [[Keep [Storage|Copy]]|[_ Bad]]]; [auto| |contradiction].
