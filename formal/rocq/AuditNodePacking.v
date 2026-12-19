@@ -1,0 +1,12 @@
+From CppL Require NativeKernelNodePacking.
+Print Assumptions NativeKernelNodePacking.lower_spec.
+Print Assumptions NativeKernelNodePacking.first_gap_exact.
+Print Assumptions NativeKernelNodePacking.room_cons.
+Print Assumptions NativeKernelNodePacking.gap_symmetric.
+Print Assumptions NativeKernelNodePacking.space_weaken.
+Print Assumptions NativeKernelNodePacking.exchange_overlap.
+Print Assumptions NativeKernelNodePacking.first_preserves_space.
+Print Assumptions NativeKernelNodePacking.place_nodes_sound.
+Print Assumptions NativeKernelNodePacking.place_nodes_complete.
+Print Assumptions NativeKernelNodePacking.placed_capacity.
+Print Assumptions NativeKernelNodePacking.no_room_exact.
