@@ -25,14 +25,25 @@ struct AppliedFamily {
                                                                    const Proposition& body,
                                                                    std::span<const Term> indices);
 
+// Check every index and self against the declared telescope, including
+// arguments erased by specialization. Locals are outermost first.
+[[nodiscard]] std::expected<Proposition, CoreError> expand_membership(const Context& context,
+                                                                      std::span<const Type> locals,
+                                                                      std::span<const Type> parameters,
+                                                                      const Proposition& body,
+                                                                      std::span<const Term> arguments);
+
+namespace lowering {
 // For lowering inside open scopes, where the producer owns argument typing
 // and the enclosing binders are still being built. Check the declaration
 // and expand the whole telescope (including self). This only constructs a
 // proposed formula. Its enclosing obligation must still go through check().
-[[nodiscard]] std::expected<Proposition, CoreError> expand_membership(const Context& context,
-                                                                      std::span<const Type> parameters,
-                                                                      const Proposition& body,
-                                                                      std::span<const Term> arguments);
+[[nodiscard]] std::expected<Proposition, CoreError> open_membership(const Context& context,
+                                                                    std::span<const Type> parameters,
+                                                                    const Proposition& body,
+                                                                    std::span<const Term> arguments);
+
+} // namespace lowering
 
 // Primitive recursion on a natural rank. base is under parameters alone.
 // step is under parameters, predecessor : @Z, previous : result. There

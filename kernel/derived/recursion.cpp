@@ -2,6 +2,7 @@
 #include "cppl/kernel/derived.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "structure.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -22,6 +23,27 @@ std::expected<DefId, CoreError> define_recursive(Context& context, DefId first, 
         return std::unexpected(CoreError{CoreErrorKind::MalformedLiteral, "recursive definition ids would overflow"});
     if (definition.parameters.size() > 32)
         return std::unexpected(CoreError{CoreErrorKind::ArityMismatch, "too many recursive parameters"});
+
+    // Reserve room for the transactional copy and all rows together.
+    std::size_t remaining = 1U << 20;
+    const auto exhausted = [] {
+        return std::unexpected(
+            CoreError{CoreErrorKind::DepthLimitExceeded, "recursive expansion exceeds its structural budget"});
+    };
+    if (!structure::charge(definition.base, remaining, 0, 256) ||
+        !structure::charge(definition.step, remaining, 0, 256))
+        return exhausted();
+    for (const auto& row : context.definitions())
+        if (!structure::debit(row.name.size(), remaining) || !structure::signature(row.parameters, remaining) ||
+            !structure::charge(row.result, remaining) || !structure::charge(row.body, remaining, 0, 512))
+            return exhausted();
+    // Two parameter lists in a successor term, two calls, rank and row metadata.
+    if (!structure::charge(definition.result, remaining))
+        return exhausted();
+    auto per_row = remaining / (count + 2);
+    if (!structure::signature(definition.parameters, per_row) || !structure::charge(definition.result, per_row) ||
+        !structure::debit(2 * definition.parameters.size() + 16, per_row))
+        return exhausted();
 
     // Check both equations in the original context. In particular the
     // base cannot smuggle in a call to the about-to-be-added step.

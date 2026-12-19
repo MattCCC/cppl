@@ -392,7 +392,7 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
             arguments.pop_back();
         }
         const auto expand = [&](const kernel::Proposition& body) {
-            return kernel::expand_membership(program.context, predicate->parameters, body, arguments);
+            return kernel::lowering::open_membership(program.context, predicate->parameters, body, arguments);
         };
         if (predicate->index_requirements) {
             auto domain = expand(*predicate->index_requirements);
