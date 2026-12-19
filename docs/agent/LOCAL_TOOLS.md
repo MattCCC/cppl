@@ -14,7 +14,19 @@ bash scripts/cppl-context trust termination
 bash scripts/cppl-context changed --tests
 bash scripts/cppl-context changed --review
 bash scripts/cppl-context symbol checkTermination --budget 3000
+bash scripts/cppl-context locks BoundedKernel
+bash scripts/cppl-context locks BoundedKernel.bounded_kernel_sound --detail
+bash scripts/cppl-context mutations kernel/src/check.cpp
+bash scripts/cppl-context mutations reflexivity-equality --detail
 ```
+
+Omit the topic for counts per file. Both commands search literal, case-sensitive
+text across entire rows and show up to 15 locations, IDs and target paths.
+Narrow broad matches by module, path, test or ID. Use an exact ID with
+`--detail` for hashes or full mutation rows. Both commands default to
+`--budget 2048` bytes. A budget failure emits no partial results.
+The mutation lookup covers native and replay entries in the shell script
+and the formal semantics TSV. Run the normal checks on the complete files.
 
 RTK and code-review-graph are independent, optional local tools. Builds,
 verification and CI require neither. The diagnostic skips missing tools.
