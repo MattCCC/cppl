@@ -10,7 +10,9 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes Derived FloatFacts IntFacts NativeKernelUnder
   NativeCxxPlatform NativeCxxOperands NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeKernelGuardSelection NativeKernelGuardProducts
-  NativeKernelRecursiveFrame NativeKernelChildCases NativeKernelFrameCalls NativeKernelWalkEntry NativeKernelPremiseWalks NativeKernelFrameWalks.
+  NativeKernelRecursiveFrame NativeKernelChildCases NativeKernelFrameCalls NativeKernelWalkEntry NativeKernelPremiseWalks NativeKernelFrameWalks
+  NativeKernelOrderedMotive NativeKernelMotiveInput NativeKernelHelperSelection
+  NativeKernelCondition NativeKernelRangePredicate.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -48,14 +50,17 @@ Qed.
 
 Definition branch_body (E : platform) (pick : selection) (child fp ip : list rv -> exec rv) (traversal : option selection) :
     (platform -> bool -> list operand -> (list rv -> exec rv) -> exec rv) ->
-    list rv -> exec rv :=
+    (list rv -> exec rv) -> (list rv -> exec rv) -> list rv -> exec rv :=
   ltac:(let src := eval lazy beta iota zeta delta [routed_frame routed_calls]
           in (routed_frame E pick child fp ip traversal) in
-        let lifted := eval pattern (@among rv) in src in
-        lazymatch lifted with ?body _ => exact body end).
+        let motive := constr:(kernel E motive_id) in
+        let predicate := constr:(kernel E (proposition_function "predicate" 0)) in
+        let lifted := eval pattern (@among rv), motive, predicate in src in
+        lazymatch lifted with ?body _ _ _ => exact body end).
 
 Definition branch_frame E pick child fp ip traversal orders :=
-  branch_body E pick child fp ip traversal (branch_group orders).
+  branch_body E pick child fp ip traversal (branch_group orders)
+    (motive_target E orders) (predicate_target E orders).
 
 Lemma original_branch : forall E pick child fp ip traversal,
   branch_frame E pick child fp ip traversal None =
@@ -70,7 +75,33 @@ Ltac enter_branch :=
   | |- wp (branch_frame ?E ?pick ?child ?fp ?ip ?order ?choices ?args) ?Q ?X ?s =>
     let term := eval lazy beta iota zeta delta [branch_frame branch_body branch_group]
       in (branch_frame E pick child fp ip order choices args) in
+    lazymatch term with context [predicate_target E choices _] => idtac end;
+    lazymatch term with context [motive_target E choices _] => idtac end;
     lazymatch term with context [branch_evaluation choices _ _ _] => change (wp term Q X s) end
+  end.
+
+(* Storage lookups repeatedly ask for the same ordering of frame
+   cells. Follow the existing counter inequalities before asking lia to
+   normalize the entire frame. Each step removes a successor or a fact. *)
+Ltac frame_le :=
+  lazymatch goal with
+  | |- ?x <= ?x => exact (Nat.le_refl x)
+  | H : ?x <= ?y |- ?x <= ?y => exact H
+  | H : ?x < ?y |- S ?x <= ?y => exact H
+  | |- S ?x <= S ?y => apply (proj1 (Nat.succ_le_mono x y)); frame_le
+  | |- ?x <= S ?y => refine (Nat.le_trans x y _ _ (Nat.le_succ_diag_r y)); frame_le
+  | H : ?z <= ?y |- ?x <= ?y =>
+      is_var y; refine (Nat.le_trans x z y _ H); clear H; frame_le
+  | H : ?z < ?y |- ?x <= ?y =>
+      is_var y; refine (Nat.le_trans x (S z) y _ H); clear H; frame_le
+  end.
+
+Ltac frame_order :=
+  lazymatch goal with
+  | |- _ <= _ => frame_le
+  | |- _ < _ => unfold lt; frame_le
+  | |- @eq nat _ _ -> False => apply Nat.lt_neq; unfold lt; frame_le
+  | |- @not (@eq nat _ _) => apply Nat.lt_neq; unfold lt; frame_le
   end.
 
 Ltac branch_step :=
@@ -89,6 +120,14 @@ Ltac branch_step :=
             | match goal with H : overflows _ ?x |- substitution_fails ?x =>
                 destruct H as [H | [H _]]; [left | right]; exact H end]
   | |- True => exact Logic.I
+  | |- wp (predicate_target _ _ _) _ _ _ =>
+      eapply wp_pure;
+      [solve [eapply target_predicate; eauto with kernel_specs]
+      |result_tac; shapes |cbv beta; intros]
+  | |- wp (motive_target _ _ _) _ _ _ =>
+      eapply wp_pure;
+      [solve [eauto using input_motive with kernel_specs]
+      |result_tac; shapes |cbv beta; intros]
   | _ => routed_step
   end.
 

@@ -8,14 +8,14 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes Derived FloatFacts IntFacts NativeKernelUnder
   NativeCxxPlatform NativeCxxOperands NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeKernelGuardSelection NativeKernelGuardProducts NativeKernelRecursiveFrame NativeKernelChildCases
-  NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelChildDrive NativeKernelBranchOrder NativeKernelCheckInduction.
+  NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelChildDrive NativeKernelMotiveInput NativeKernelBranchOrder NativeKernelCheckInduction.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
-#[local] Opaque premise_target.
+#[local] Opaque premise_target motive_target.
 #[local] Ltac enter_seven ::= enter_branch.
 #[local] Ltac fgo ::= branch_go.
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
@@ -25,11 +25,12 @@ Local Open Scope list_scope.
    and the disequalities, on each of which it splits. Only a disequality can
    follow from another one. *)
 #[local] Ltac lia ::=
+  first [frame_order |
   lazymatch goal with
   | |- ~ _ => first [assumption | apply not_eq_sym; assumption | idtac]
   | |- _ => idtac
   end;
-  repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker.
+  repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker].
 #[local] Unset Lia Cache.
 
 #[local] Set Default Proof Using "All".
