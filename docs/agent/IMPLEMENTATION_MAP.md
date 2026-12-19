@@ -238,6 +238,8 @@ See `features/written-proofs.yaml` for the rules and tests.
 | Elaboration | Resolve source types including quantified arguments after implications. Keep local evidence in its lexical scope. | `compiler/elaboration/src/elaborate_statements.cpp` |
 | Applications | Instantiate a universal while preserving every preceding implication. Check argument definedness and any premises needed for a binding. | `compiler/obligations/src/generate_evidence.cpp`, `compiler/obligations/src/generate_cases.cpp` |
 | Proof statements | Lift free references past goal binders. Consume premises once in order. A rewrite argument from a nested goal must be independent of its local binders. | `compiler/obligations/src/generate_proofs.cpp`, `compiler/obligations/src/generate_inference.cpp`, `compiler/obligations/src/generate_rewrites.cpp` |
+| Quantified equality | Check the arguments and premises in scope before rewriting the entire quantified proposition. Preserve the inner reading when evidence needs a local binder. | `compiler/obligations/src/generate_rewrites.cpp`, `compiler/obligations/src/generate_cases.cpp` |
+| Formal judgments | Construct evidence indexed by its goal and local context. Use checked pure results in partial-correctness proofs. | `formal/rocq/ProofJudgments.v`, `formal/rocq/Hoare.v`, `formal/rocq/AuditFoundations.v` |
 
 ## checked-contradiction
 

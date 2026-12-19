@@ -245,11 +245,11 @@ cover proof parameters and supported reads from storage.
 
 | Area                            | Status        |
 | ------------------------------- | ------------- |
-| Curry–Howard foundation         | `SPECIFIED`   |
-| Dependent type theory direction | `SPECIFIED`   |
-| Inductive reasoning             | `SPECIFIED`   |
-| Equality model                  | `SPECIFIED`   |
-| Hoare-style contracts           | `PROTOTYPE`   |
+| Curry–Howard foundation         | `IMPLEMENTED` |
+| Dependent type theory direction | `IMPLEMENTED` |
+| Inductive reasoning             | `IMPLEMENTED` |
+| Equality model                  | `IMPLEMENTED` |
+| Hoare-style contracts           | `IMPLEMENTED` |
 | Weakest-precondition reasoning  | `IMPLEMENTED` |
 | Refinement typing               | `IMPLEMENTED` |
 | SMT-assisted reasoning          | `IMPLEMENTED` |
@@ -259,6 +259,14 @@ cover proof parameters and supported reads from storage.
 | Formal substitution rules       | `IMPLEMENTED` |
 | Formal erasure theorem          | `IMPLEMENTED` |
 | Mechanized soundness model      | `IMPLEMENTED` |
+
+The [foundation proofs and tests](evidence/foundations.md) cover propositions
+as types of checked evidence, fixed-carrier indexed refinements, induction
+over unsigned integers and mathematical naturals, and typed equality
+transport. [Hoare triples](evidence/foundations.md#hoare-triples) express
+partial correctness with distinct normal and exceptional exits.
+[Termination](evidence/control-flow.md#termination-and-totality) requires
+separate evidence.
 
 The [executable judgments](evidence/kernel.md#executable-foundation-judgments)
 implement typing, reduction, substitution and proof checking for
