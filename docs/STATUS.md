@@ -5062,7 +5062,8 @@ to `publishDiagnostics`. `codeActionProvider` serves the same engine's syntax
 migrations as quick fixes where their edits land, and canonical formatting as
 `source.fixAll.cppl`, computed only when asked for rather than as the cursor
 moves. A split missing arms is offered them as a quick fix, from the coverage the
-compiler's case engine recorded for the current text.
+compiler's case engine recorded for the current text. Completion and hover count
+an arm the engine matched to a state, alias or not, while that arm is written.
 
 Every diagnostic carries a category, which the CLI prints in brackets and the
 editor shows as the diagnostic's code. Only Clang's own diagnostics are
