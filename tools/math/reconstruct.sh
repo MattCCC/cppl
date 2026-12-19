@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Stage 3. Re-derive candidates from discovery IR. Never execute candidate text.
+set -euo pipefail
+export LC_ALL=C
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+input=$(cd "${1:?discovery directory}" && pwd)
+cppl=${2:-$root/build/dev/bin/cppl}
+recheck=${3:-$root/build/dev/bin/cppl-recheck}
+cppl=$(cd "$(dirname "$cppl")" && pwd)/$(basename "$cppl")
+recheck=$(cd "$(dirname "$recheck")" && pwd)/$(basename "$recheck")
+run=$(mktemp -d "$input/replay.XXXXXXXX")
+echo "$run"
+cd "$run"
+touch review rejected
+# Only declarations in the same restricted syntax as the released library.
+awk -v queue=duplicates -f "$here/header.awk" "$input/candidates" > checked
+cmp checked "$input/candidates"
+split -l 128 checked group-
+for batch in group-??; do
+    mkdir "$batch.work"
+    (
+        cd "$batch.work"
+        cp "../$batch" pending
+        while [[ -s pending ]]; do
+            cut -f3 pending > batch.cpp
+            code=0
+            "$cppl" -std=c++20 -ferror-limit=0 -fsyntax-only batch.cpp \
+                --cppl-emit-evidence=batch.ev --cppl-trust-report > report 2> diagnostics || code=$?
+            if [[ $code == 0 ]]; then
+                count=$(wc -l < pending | tr -d ' ')
+                grep -Eq "^Laws proven: +$count$" report
+                grep -Eq '^Laws trusted: +0$' report
+                "$recheck" batch.ev > replay
+                grep -Fq "cppl-recheck: $count proven assumption-free, 0 proven relative to trusted premises, 0 trusted, 0 rejected of $count obligations," replay
+                awk -F"'" '/^PROVEN obligation .*: law proposition / {print $2}' replay | sort > proven
+                awk -F'[ (]' '{print $2}' batch.cpp | sort | cmp - proven
+                cat pending >> ../review
+                break
+            fi
+            [[ $code == 1 ]] || exit "$code"
+            cat diagnostics >> failures
+            # A mixed batch can fail before the prover sees the remaining rows.
+            # Remove only diagnosed lines and recompile every survivor.
+            awk -F: '
+                FILENAME==ARGV[1] {
+                    if ($1=="batch.cpp" && /: error \[/) {
+                        split($4,t,/[][]/); reason[$2]=t[2]
+                    }
+                    next
+                }
+                FNR in reason {print reason[FNR] "\t" $0 >> "../rejected"; removed++; next}
+                {print}
+                END {if(!removed) exit 2}' diagnostics pending > remaining
+            mv remaining pending
+        done
+    )
+done
+{ cat review; cut -f2- rejected; } | sort > accounted
+sort checked | cmp - accounted
+wc -l review rejected
+cut -f1 rejected | sort | uniq -c

@@ -1,0 +1,6 @@
+#include <cppl/math/integers.hpp>
+law weighted_square(@Z x, @Z y)
+    proves ((x - y) * (x - y) >= 0)
+{
+    exact math_Z_square_nonneg(x - y);
+}

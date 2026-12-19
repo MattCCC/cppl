@@ -1,0 +1,211 @@
+# D1 environment records -> restricted first-order prefix trees.
+# Only fully applied operators at concrete, whitelisted instances survive.
+BEGIN {
+    FS="\t"
+    nat="i:Corelib.Init.Datatypes.nat:0"
+    ztype="i:Corelib.Numbers.BinNums.Z:0"
+    core="Corelib.Init."
+    mc="mathcomp.boot.ssrnat."
+    rb="Stdlib.Bool.Bool."
+    booltype="i:Corelib.Init.Datatypes.bool:0"
+    zn="Stdlib.ZArith.BinInt.Z."
+    nn="Stdlib.Arith.PeanoNat.Nat."
+    split("add sub mul max min le lt",both," ")
+    for (i in both) {
+        f=both[i]
+        binary["c:" zn f]="Z." f
+        if (f!="le" && f!="lt") binary["c:" nn f]="Nat." f
+    }
+    binary["c:" nn "div"]="Nat.div"
+    binary["c:" nn "modulo"]="Nat.modulo"
+    binary["c:" zn "quot"]="Z.quot"
+    binary["c:" zn "rem"]="Z.rem"
+    binary["c:Int.tdiv"]="Z.tdiv"
+    binary["c:Int.tmod"]="Z.tmod"
+    for (i in both) if (both[i]!="le" && both[i]!="lt")
+        binary["c:" core "Nat." both[i]]="Nat." both[i]
+    binary["i:" core "Peano.le:0"]="le"
+    binary["c:" core "Peano.lt"]="lt"
+    binary["c:" core "Logic.iff"]="iff"
+    binary["i:" core "Logic.and:0"]="and"
+    binary["i:" core "Logic.or:0"]="or"
+    unary["c:" core "Logic.not"]="not"
+    unary["k:" core "Datatypes.nat:0:2"]="S"
+    for (i in both) if (both[i]!="le" && both[i]!="lt")
+        binary["c:" mc both[i] "n"]="Nat." both[i]
+    binary["c:" mc "leq"]="le"
+    split("opp pred succ abs",ops," ")
+    for (i in ops) unary["c:" zn ops[i]]="Z." ops[i]
+    binary["c:And"]="and"; binary["c:Or"]="or"; binary["c:Iff"]="iff"
+    unary["c:Not"]="not"; unary["c:Nat.succ"]="S"
+    unary["c:" nn "pred"]="Nat.pred"
+    unary["c:Nat.pred"]="Nat.pred"
+    unary["c:" nn "div2"]="half"
+    unary["c:" mc "half"]="half"
+    unary["c:" mc "double"]="twice"
+    unary["c:" mc "uphalf"]="ceilhalf"
+    unary["c:" zn "sgn"]="sgn"
+    unary["c:" zn "of_nat"]="toZ"
+    unary["c:" zn "to_nat"]=unary["c:Int.toNat"]="toNat"
+    unary["c:" zn "abs_nat"]=unary["c:Int.natAbs"]="natAbs"
+    unary["c:Bool.not"]=unary["c:" core "Datatypes.negb"]="not"
+    binary["c:Bool.and"]=binary["c:" core "Datatypes.andb"]="and"
+    binary["c:Bool.or"]=binary["c:" core "Datatypes.orb"]="or"
+    binary["c:Bool.xor"]=binary["c:" core "Datatypes.xorb"]="xor"
+    binary["c:" core "Datatypes.implb"]="implies"
+    binary["c:" rb "eqb"]="beq"
+}
+function reject(reason) { if (!error) error=reason; return "" }
+function take(x) { if (tokens[cursor++]!=x) reject("instance") }
+function leanOp(f,arity,    cls,domain,inst,z,boolean) {
+    domain=tokens[cursor]
+    z=domain=="c:Int"
+    boolean=domain=="c:Bool"
+    if (!z && !boolean && domain!="c:Nat") return reject("instance")
+    if (arity==4 && (f=="c:Min.min@[0]" || f=="c:Max.max@[0]")) {
+        cls=substr(f,3,3)
+        take(domain)
+        take(z?"c:Int.inst" cls:(cls=="Min"?"c:instMinNat":"c:Nat.instMax"))
+        return (z?"Z.":"Nat.") tolower(cls)
+    }
+    if (arity==4 && (f=="c:LE.le@[0]" || f=="c:LT.lt@[0]")) {
+        cls=substr(f,3,2)
+        take(domain); take(boolean?"c:Bool.inst" cls:(z?"c:Int.inst" cls "Int":"c:inst" cls "Nat"))
+        return (z?"Z.":"") tolower(cls)
+    }
+    if (arity!=6) return reject("arity")
+    cls=substr(f,4,3)
+    if (f!="c:H" cls ".h" cls "@[0%2C%200%2C%200]" || cls !~ /^(Add|Sub|Mul|Div|Mod)$/)
+        return reject("operation")
+    if (z && (cls=="Div" || cls=="Mod")) return reject("floor-division")
+    take(domain); take(domain); take(domain); take("a:2"); take("c:instH" cls "@[0]"); take(domain)
+    inst=(cls=="Div" || cls=="Mod") ? "c:Nat.inst" cls : "c:inst" cls "Nat"
+    take(z?"c:Int.inst" cls:inst)
+    if (cls=="Mod" || cls=="Div") return "Nat.t" tolower(cls)
+    return (z?"Z.":"Nat.") tolower(cls)
+}
+function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
+    if (error || depth>32 || cursor>total) return reject("depth")
+    token=tokens[cursor++]
+    if (token~/^v:[0-9]+$/) {
+        idx=bound-substr(token,3)
+        if (idx<1 || !symbol[idx]) return reject("dependent-proof")
+        return symbol[idx]
+    }
+    if (token=="k:Corelib.Init.Datatypes.nat:0:1") return "O"
+    if (token=="k:Corelib.Numbers.BinNums.Z:0:1") return "Z0"
+    if (boolean && (token=="c:Bool.true" || token=="k:Corelib.Init.Datatypes.bool:0:1")) return "true"
+    if (boolean && (token=="c:Bool.false" || token=="k:Corelib.Init.Datatypes.bool:0:2")) return "false"
+    if (token!~/^a:[1-6]$/) return reject("term")
+    arity=substr(token,3)+0
+    f=tokens[cursor++]
+    if (boolean && arity==4 && f=="c:cond@[1]") {
+        take(domain)
+        b=expr(depth+1); l=expr(depth+1); r=expr(depth+1)
+        return "(cond " b " " l " " r ")"
+    }
+    if (boolean && arity==4 && (f=="c:BEq.beq@[0]" || f=="c:bne@[0]")) {
+        take(domain); take("a:2"); take("c:instBEqOfDecidableEq@[0]")
+        take(domain); take("c:instDecidableEqBool")
+        l=expr(depth+1); r=expr(depth+1)
+        return "(" (f=="c:bne@[0]"?"xor":"beq") " " l " " r ")"
+    }
+    if (arity==3 && f=="c:Nat.cast@[0]") {
+        take("c:Int"); take("c:instNatCastInt")
+        return "(toZ " expr(depth+1) ")"
+    }
+    if (arity==3 && f=="c:Neg.neg@[0]") {
+        take("c:Int"); take("c:Int.instNegInt")
+        return "(Z.opp " expr(depth+1) ")"
+    }
+    if (z && arity==1 && f=="k:Corelib.Numbers.BinNums.Z:0:3") {
+        take("k:Corelib.Numbers.BinNums.positive:0:3")
+        return "(Z.opp (Zpos xH))"
+    }
+    if (f=="k:Corelib.Numbers.BinNums.Z:0:2" && arity==1) {
+        take("k:Corelib.Numbers.BinNums.positive:0:3")
+        return "(Zpos xH)"
+    }
+    if (f=="c:OfNat.ofNat@[0]" && arity==3) {
+        ty=tokens[cursor++]; n=tokens[cursor++]
+        if (ty!="c:Nat" && ty!="c:Int") return reject("literal-type")
+        take("a:1"); take(ty=="c:Int"?"c:instOfNat":"c:instOfNatNat"); take(n)
+        if (n=="n:0") return ty=="c:Int"?"Z0":"O"
+        if (n=="n:1") return ty=="c:Int"?"(Zpos xH)":"(S O)"
+        if (n=="n:2") return ty=="c:Int"?"(Z.succ (Zpos xH))":"(S (S O))"
+        return reject("literal")
+    }
+    if (f=="c:Corelib.Init.Datatypes.is_true" && arity==1) {
+        if (tokens[cursor]!="a:2" || tokens[cursor+1]!="c:" mc "leq") return reject("boolean")
+        return expr(depth+1)
+    }
+    if (arity==1 && f in unary) return "(" unary[f] " " expr(depth+1) ")"
+    if (arity==3 && (f=="i:Corelib.Init.Logic.eq:0" || f=="c:Eq@[1]" || f=="c:Ne@[1]")) {
+        ty=tokens[cursor++]
+        if (ty==nat || ty=="c:Nat") op="@eq nat"
+        else if (ty==ztype || ty=="c:Int") op="@eq Z"
+        else if (boolean && ty==domain) op="@eq bool"
+        else return reject("equality-type")
+    } else if (arity==2 && f in binary) op=binary[f]
+    else if (lean) op=leanOp(f,arity)
+    else if (f=="c:" zn "div" || f=="c:" zn "modulo") return reject("floor-division")
+    else return reject("operation")
+    l=expr(depth+1); r=expr(depth+1)
+    l="(" op " " l " " r ")"
+    return f=="c:Ne@[1]"?"(not " l ")":l
+}
+function decode(    args,hyp,v,a,b,goal,ty) {
+    cursor=1; bound=0
+    domain=tokens[2]
+    boolean=domain==(lean?"c:Bool":booltype)
+    z=domain==ztype || domain=="c:Int"
+    if (boolean!=(id~/^Bool\./)) return reject("domain")
+    if (!boolean && domain!=(lean?(z?"c:Int":"c:Nat"):(z?ztype:nat))) return reject("domain")
+    type=boolean?"bool":(z?"Z":"nat")
+    for (v in used) delete used[v]
+    while (!error && tokens[cursor]~/^[phs]:/) {
+        v=substr(tokens[cursor++],3)
+        if (!hyp && (tokens[cursor]==domain || (!boolean && (tokens[cursor]==nat ||
+            tokens[cursor]==ztype || tokens[cursor]=="c:Int" || tokens[cursor]=="c:Nat")))) {
+            ty=(tokens[cursor]==ztype || tokens[cursor]=="c:Int")?"Z":"nat"
+            cursor++
+            if (v!~/^[a-z][0-9]?$/ || used[v]++) {
+                v="x" bound
+                if (bound>9 || used[v]++) return reject("binder")
+            }
+            args=args (args?" ":"") v (ty!=type && !boolean?"@" ty:"")
+        } else {
+            a=expr(0)
+            hyp=hyp " (_ : " a ")"
+            v=""
+        }
+        symbol[++bound]=v
+    }
+    goal=expr(0)
+    if (cursor!=total+1) reject("trailing")
+    ty=args " : " type
+    return id ": forall " (hyp?"(" ty ")" hyp:ty) ", " goal
+}
+{
+    if ($1!="D1" || NF!=7 || ($2!="lean" && $2!="rocq")) exit 2
+    lean=$2=="lean"
+    id=$3
+    if (!lean && index(id,nn)==1) id="Nat." substr(id,length(nn)+1)
+    else if (!lean && index(id,zn)==1) id="Z." substr(id,length(zn)+1)
+    else if (!lean && index(id,mc)==1) id="MC." substr(id,length(mc)+1)
+    else if (!lean && index(id,rb)==1) id="Bool." substr(id,length(rb)+1)
+    else if (!lean && sub(/^Stdlib\.ZArith\.Znat\./,"",id)) {
+        if (id!~/^(Nat2Z|Z2Nat|Zabs2Nat)\./) {print $2,$3,"namespace" > rejected; next}
+    }
+    else if (lean && id~/^(Nat|Int|Bool)\./) sub(/^Int\./,"Z.",id)
+    else { print $2,$3,"namespace" > rejected; next }
+    error=""
+    if (length($5)>8192 || id!~/^(Nat|Z|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || $4=="external")
+        error="signature"
+    if (!error) {
+        total=split($5,tokens," ")
+        row=decode()
+    }
+    if (error) print $2,$3,error > rejected
+    else print row
+}

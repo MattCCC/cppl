@@ -1,0 +1,153 @@
+# Internal prefix trees produced by decode.awk from formal environment records.
+# Consume a closed, first-order fragment. Reject the entire row on mismatch.
+BEGIN {
+    if (exact!="") {
+        while ((getline key < exact)>0) guarded[key]=1
+        if (close(exact)!=0) exit 2
+    }
+    op["add"]="+"; op["sub"]="-"; op["mul"]="*"
+    op["lt"]="<"; op["le"]="<="; op["gt"]=">"; op["ge"]=">="
+    op["and"]="&&"; op["or"]="||"; op["@eq"]="=="
+    op["beq"]="=="; op["xor"]="!="
+}
+function fail(s) { if (!bad) bad=s; return "" }
+function need(s) { if (t[pos++]!=s) fail("syntax") }
+function term(depth,    f,l,r,a,z) {
+    if (bad || depth>32 || pos>count) return fail("syntax")
+    f=t[pos++]
+    if (f=="(") {
+        l=term(depth+1)
+        need(")")
+        return l
+    }
+    if (f in vars) return f
+    if (boolean && (f=="true" || f=="false")) return f
+    if (boolean && f=="cond") {
+        a=term(depth+1); l=term(depth+1); r=term(depth+1)
+        return "(" a " ? " l " : " r ")"
+    }
+    if (f=="Z0" || f=="O") return "0"
+    if (f=="Zpos") { need("xH"); return "1" }
+    if (f=="@eq" && t[pos++]!~/^(Z|bool|nat)$/) return fail("type")
+    z=sub(/^Z\./,"",f)
+    if (!z) sub(/^Nat\./,"",f)
+    if (f=="toZ") return "@Z(" term(depth+1) ")"
+    if (f=="toNat" || f=="natAbs") {
+        l=term(depth+1)
+        if (length(l)>256) return fail("size")
+        r=f=="toNat"?"@Z(0)":"(0 - " l ")"
+        return "@N((" l " < 0) ? " r " : " l ")"
+    }
+    if (f=="not") return "(!" term(depth+1) ")"
+    if (boolean && f=="implies") {
+        l=term(depth+1); r=term(depth+1)
+        return "((!" l ") || " r ")"
+    }
+    if (f=="sgn") {
+        l=term(depth+1)
+        if (length(l)>256) return fail("size")
+        return "((" l " < 0) ? (0 - @Z(1)) : ((" l " == 0) ? @Z(0) : @Z(1)))"
+    }
+    if (f=="half") return "(" term(depth+1) " / 2)"
+    if (f=="ceilhalf") return "((" term(depth+1) " + 1) / 2)"
+    if (f=="twice") return "(2 * " term(depth+1) ")"
+    if (!z && f=="pred") {
+        l=term(depth+1)
+        if (length(l)>256) return fail("size")
+        return "((" l " == 0) ? @N(0) : (" l " - 1))"
+    }
+    if (z && f=="abs") {
+        l=term(depth+1)
+        if (length(l)>256) return fail("size")
+        return "((" l " < 0) ? (0 - " l ") : " l ")"
+    }
+    if (f=="max" || f=="min") {
+        l=term(depth+1)
+        r=term(depth+1)
+        if (l ~ /^[01]$/ || r ~ /^[01]$/) return fail("mixed-conditional")
+        if (length(l)+length(r)>384) return fail("size")
+        return "((" l (f=="max"?" >= ":" <= ") r ") ? " l " : " r ")"
+    }
+    if (z && f=="opp") {
+        l=term(depth+1)
+        return l=="1"?"(0 - @Z(1))":"(0 - " l ")"
+    }
+    if ((z && f=="succ") || (!z && f=="S")) {
+        l=term(depth+1)
+        return l=="0" ? "1" : l=="1" ? "2" : "(" l " + 1)"
+    }
+    if (z && f=="pred") return "(" term(depth+1) " - 1)"
+    if (z && (f=="div" || f=="modulo")) return fail("floor-division")
+    if (f=="tdiv" || f=="tmod") {
+        l=term(depth+1); r=term(depth+1)
+        if (r=="0" || length(l)+length(r)>384) return fail("total-division")
+        a="(" l (f=="tdiv"?" / ":" % ") r ")"
+        if (r=="1" || r=="2" || id=="Nat.eq_zero_of_le_div" ||
+            id=="Nat.lt_of_div_eq_zero" || id=="Nat.mod_add_mod_lt") return a
+        return "((" r " == 0) ? " (f=="tmod"?l:(z?"@Z(0)":"@N(0)")) " : " a ")"
+    }
+    a=op[f]
+    if (f==(z?"quot":"div")) a="/"
+    if (f==(z?"rem":"modulo")) a="%"
+    if (!a && f!="iff") return fail("unsupported-" f)
+    l=term(depth+1)
+    r=term(depth+1)
+    if (length(l)+length(r)>980) return fail("size")
+    if (!z && f=="sub" && saturate)
+        return "((" l " < " r ") ? @N(0) : (" l " - " r "))"
+    if (f=="iff") return "((" l " -> " r ") && (" r " -> " l "))"
+    if (l==r && a=="==") return fail("reflexive")
+    return "(" l " " a " " r ")"
+}
+function translate(    group,v,args,hyp,goal,ty) {
+    for (v in vars) delete vars[v]
+    pos=1
+    need("forall")
+    group=t[pos]=="("
+    if (group) pos++
+    while (!bad && pos<=count && t[pos]!=":") {
+        v=t[pos++]
+        ty=type
+        if (sub(/@Z$/,"",v)) ty="Z"
+        else if (sub(/@nat$/,"",v)) ty="nat"
+        if (v !~ /^[a-z][0-9]?$/ || v in vars) return fail("binder")
+        vars[v]=1
+        args=args (args?", ":"") (ty=="bool"?"bool ":(ty=="Z"?"@Z ":"@N ")) v
+    }
+    if (!args) return fail("binder")
+    need(":"); need(type)
+    if (group) need(")")
+    while (!bad && t[pos]=="(") {
+        pos++; need("_"); need(":")
+        hyp=hyp (hyp?" && ":"") term(0)
+        need(")")
+    }
+    need(",")
+    if (!z && !saturate && index(hyp," - ")) fail("truncated-subtraction-premise")
+    goal=term(0)
+    if (pos!=count+1) fail("trailing")
+    return "law math_" name "(" args ")" (hyp?" expects (" hyp ")":"") " proves (" goal ");"
+}
+{
+    id=$1
+    sub(/:$/,"",id)
+    if (id !~ /^(Z|Nat|MC|Bool|Nat2Z|Z2Nat|Zabs2Nat)\.[a-zA-Z0-9_]+$/ || length($0)>2048) {
+        print id, "signature" > rejected
+        next
+    }
+    saturate=!(id in guarded)
+    z=($0~/ : Z[),]/)
+    boolean=id~/^Bool\./
+    type=boolean?"bool":(z?"Z":"nat")
+    name=id
+    sub(/\./,"_",name)
+    sub(/^[^ ]+ /,"")
+    gsub(/[(),]/," & ")
+    sub(/ +$/,"")
+    count=split($0,t," ")
+    bad=""
+    line=translate()
+    if (length(line)>2048) bad="size"
+    if (bad) print id, bad > rejected
+    else print id "\t" line
+}

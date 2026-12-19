@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Stage 2. Require the exact complete environment dumps, even for a small selection.
+set -euo pipefail
+export LC_ALL=C
+here=$(cd "$(dirname "$0")" && pwd)
+src=$(cd "${1:?directory with math-rocq.ir, math-boot.ir and math-public.ir}" && pwd)
+run=$(mktemp -d "$src/discovery.XXXXXXXX")
+echo "$run"
+cd "$src"
+sha256sum -c "$here/environments.sha256" >&2
+cd "$run"
+# Keep the full input on disk. Discard out-of-domain types before tokenization.
+# All selected records including proof dependency lists must match byte for byte.
+awk -F '\t' '
+    NR==FNR {wanted[$2,$3]=$0; next}
+    NF!=7 || $1!="D1" {exit 2}
+    $2=="rocq" && FILENAME==ARGV[3] && index($3,"mathcomp.")!=1 {next}
+    {
+        if (($2,$3) in wanted) {
+            if ($0!=wanted[$2,$3] || seen[$2,$3]++) exit 3
+            print $0 > "matched"
+        }
+        if ($2=="lean") source="lean"
+        else if (index($3,"mathcomp.")==1) source="mathcomp"
+        else source="stdlib"
+        if (indexed[$2,$3]++) exit 4
+        declarations++
+        if (source=="lean" && index($4,"Mathlib.")==1) mathlib++
+        if ($6!="-") types+=split($6,refs,",")
+        if ($7!="-") bodies+=split($7,refs,",")
+        if ($3~/^(Nat|Int|Bool|Stdlib\.Bool\.Bool|Stdlib\.Arith\.PeanoNat\.Nat|Stdlib\.ZArith\.Znat\.(Z2Nat|Zabs2Nat|Nat2Z)|Stdlib\.ZArith\.BinInt\.Z|mathcomp\.boot\.ssrnat)\.[a-zA-Z0-9_]+$/)
+            print $0 > (source ".ir")
+        else print source, $3, "namespace" > "other"
+    }
+    END {
+        print "declarations",declarations > "counts"
+        print "mathlib",mathlib > "counts"
+        print "type_references",types > "counts"
+        print "body_references",bodies > "counts"
+    }' "$here/library.ir" "$src/math-rocq.ir" "$src/math-boot.ir" "$src/math-public.ir"
+sort matched | cmp - "$here/library.ir"
+awk -f "$here/dependencies.awk" "$here/library.ir" > dependency-order
+for source in stdlib mathcomp lean; do
+    awk -v rejected="$source.unsupported" -f "$here/decode.awk" "$source.ir" > "$source.trees"
+    awk -v exact="$here/exact-subtraction.txt" -v rejected="$source.refused" -f "$here/translate.awk" "$source.trees" |
+        awk -v source="$source" '{print source "\t" $0}' >> proposals
+done
+awk -v queue=aliases -f "$here/header.awk" proposals > candidates
+wc -l other *.unsupported *.refused aliases candidates >&2

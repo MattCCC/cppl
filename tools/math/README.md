@@ -1,0 +1,49 @@
+# C++L mathematical laws
+
+The eight headers contain 640 laws. The C++L driver reconstructs their proofs
+from the declarations, and `cppl-recheck` independently accepts all 640
+obligations without trusted premises. Proof evidence is generated locally.
+
+| Include under `cppl/math/` | Laws | Examples |
+| --- | ---: | --- |
+| integers.hpp | 165 | Exact identities, order, signed quotient and remainder |
+| naturals.hpp | 180 | Cancellation, bounded and saturating subtraction, division and parity |
+| order.hpp | 118 | Minimum, maximum, sign, absolute value and lattice identities |
+| conversions.hpp | 61 | Casts, round trips, bounds and absolute differences |
+| boolean.hpp | 57 | Boolean algebra, exclusive or, conditionals and ordering |
+| collections.hpp | 31 | Extensionality, prefix induction, inverse permutations, sums and products |
+| bits.hpp | 22 | Unsigned masks, carry, parity and shifts |
+| ranks.hpp | 6 | Interval, midpoint and componentwise decreases |
+
+Use the C++L driver with `-Istdlib/include` in a checkout. Include the
+headers you need. [use.cpp.in](use.cpp.in) applies a named law in a written
+proof. All declarations erase. Parameter types determine the domain.
+Sums and products use finite sequences of partial results with explicit
+initial values, lengths and recurrences. Permutations use inverse index
+maps, reversal or exchanges. Rank inequalities help establish decreases.
+A recursive function still owes its own termination proof.
+
+## Offline verification
+
+From the repository root with the dev driver and standalone checker built,
+run either command.
+
+```sh
+ctest --test-dir build/dev -R '^e2e_math_library$' --output-on-failure
+bash tests/support/bounded.sh bash tools/math/check.sh
+```
+
+The second command retains the displayed scratch directory. Replay
+`first.ev` with `build/dev/bin/cppl-recheck`. Two compilations use stable
+relative paths. Each verifies all headers in one unit, checks the trust
+report and empty projection, replays the evidence with the kernel alone
+and matches every obligation name. Evidence must match byte for byte on
+the same toolchain. A separate consumer exercises an explicit application.
+Controls cover a missing dependency, a dependency cycle, an altered instance,
+a false claim, edited evidence, a renamed duplicate, a trusted declaration
+and floor division.
+
+[Batch expansion](IMPORT.md) describes the optional extraction and translation
+tools, the declaration format and the scope of the upstream comparison.
+[Third-party notices](../../stdlib/include/cppl/math/NOTICE.md) accompany
+the installed headers.
