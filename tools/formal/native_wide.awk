@@ -1,4 +1,4 @@
-# Input is llvm-objdump -dr --line-numbers restricted to Builder::subtract.
+# Input is llvm-objdump -dr --line-numbers for Builder::subtract and OrderedTable::clone.
 # Emit literal bytes and their offsets in the symbol. The Rocq decoder supplies instruction semantics.
 function refuse(reason) {
     print "native wide: " reason > "/dev/stderr"
@@ -42,24 +42,48 @@ BEGIN {
     start[5] = 407
     size[5] = 35
     expected[5] = 10
-    sites = 5
+    name[6] = "entry_code"
+    start[6] = 0
+    size[6] = 44
+    expected[6] = 13
+    name[7] = "clone_entry"
+    start[7] = 0
+    size[7] = 46
+    expected[7] = 13
+    name[8] = "clone_empty"
+    start[8] = 352
+    size[8] = 40
+    expected[8] = 12
+    sites = 8
 }
 /file format elf64-x86-64$/ { elf++ }
 $2 == "<" symbol ">:" {
     if (++found != 1) refuse("duplicate subtract definition")
     base = address($1)
+    in_clone = 0
+    next
+}
+$2 == "<" clone ">:" {
+    if (++clones != 1) refuse("duplicate table clone")
+    base = address($1)
+    in_clone = 1
     next
 }
 /^; .*\/kernel\/src\/linear\.cpp:[0-9]+$/ {
     split($0, part, ":")
     line = part[2] + 0
-    if (line == 49 && ++copies > 2) refuse("extra subtraction")
+    if (!in_clone && line == 49 && ++copies > 2) refuse("extra subtraction")
     next
 }
 /^;/ { line = 0; next }
-$1 ~ /^[0-9a-f]+:$/ && found {
+$1 ~ /^[0-9a-f]+:$/ && (found || clones) {
     off = address($1) - base
+    if (!in_clone && off == 40 && $2 == "R_X86_64_PLT32") {
+        if (++calls != 1 || $3 != clone "-0x4") refuse("wrong clone relocation")
+        next
+    }
     for (site = 1; site <= sites; ++site) {
+        if ((site >= 7) != in_clone) continue
         if (off < start[site] || off >= start[site] + size[site]) continue
         if (off != start[site] + count[site]) refuse("gap, duplicate or relocation")
         if (!rows[site]) entry[site] = off
@@ -78,6 +102,7 @@ $1 ~ /^[0-9a-f]+:$/ && found {
 END {
     if (error) exit 1
     if (elf != 1 || found != 1 || copies != 2) refuse("expected two inlined subtractions in one ELF64 object")
+    if (clones != 1 || calls != 1) refuse("missing clone or relocation")
     print "(* Clang 22, kernel/src/linear.cpp. Checked by tools/formal/verify_native_wide.sh. *)"
     print "From Stdlib Require Import List ZArith."
     print "Import ListNotations."
@@ -88,6 +113,8 @@ END {
         print "  [ " data[site] " ]."
     }
     print "\nDefinition code_ranges : list (Z * list Z) :="
-    for (site = 1; site <= sites; ++site)
-        print (site == 1 ? "  [ " : "    ") "(" entry[site] ", " name[site] ")" (site == sites ? " ]." : ";")
+    for (site = 1; site <= 6; ++site)
+        print (site == 1 ? "  [ " : "    ") "(" entry[site] ", " name[site] ")" (site == 6 ? " ]." : ";")
+    print "\nDefinition clone_ranges : list (Z * list Z) :="
+    print "  [ (" entry[7] ", clone_entry); (" entry[8] ", clone_empty) ]."
 }
