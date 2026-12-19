@@ -1,0 +1,6 @@
+From CppL Require NativeKernelReplayHistory.
+Print Assumptions NativeKernelReplayHistory.checked_history.
+Print Assumptions NativeKernelReplayHistory.attempt_split.
+Print Assumptions NativeKernelReplayHistory.replay_at_call.
+Print Assumptions NativeKernelReplayHistory.same_decoded_arguments.
+Print Assumptions NativeKernelReplayHistory.consistent_successes.
