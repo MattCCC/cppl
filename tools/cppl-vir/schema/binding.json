@@ -6,7 +6,7 @@
     "format": { "const": "cppl-vir-binding-1" },
     "success": { "const": true },
     "scope": {
-      "enum": ["source-lowering", "source-and-relocatable-object"]
+      "enum": ["source-lowering", "source-and-relocatable-object", "source-object-and-shared-library"]
     },
     "sourceCorrespondence": { "const": "UNVERIFIED" },
     "lowering": { "const": "REPRODUCED" },
@@ -65,10 +65,17 @@
             "additionalProperties": false
           }
         },
-        "link": { "const": "UNVERIFIED" },
+        "link": { "enum": ["UNVERIFIED", "REPRODUCED"] },
+        "library": { "$ref": "module.json#/$defs/digest" },
+        "assumptions": {
+          "const": ["runtime-loads-bound-library", "no-external-symbol-interposition"]
+        },
         "loadedImplementation": { "const": "UNVERIFIED" }
       },
       "required": ["compiler", "target", "arguments", "object", "records", "link", "loadedImplementation"],
+      "if": { "properties": { "link": { "const": "REPRODUCED" } } },
+      "then": { "required": ["library", "assumptions"] },
+      "else": { "properties": { "library": false, "assumptions": false } },
       "additionalProperties": false
     }
   }
