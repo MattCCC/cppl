@@ -60,7 +60,7 @@ Unlike approaches that introduce a separate systems programming ecosystem, C++L 
 >
 > The proof kernel review and broader testing are still underway. The translation from C++ to proof obligations [remains a trusted part of the compiler](docs/TRUST.md).
 
-**C++L 1.2.1, "Production-Ready Mathematical Foundation", is in development.** It completes the formal core for the supported C++ subset; what must hold before it is released is listed in [ROADMAP.md](docs/ROADMAP.md#121---production-ready-mathematical-foundation). Complete memory safety is the goal of 1.3.0. The language specification and grammar are frozen at 1.2.1; the kernel remains under active development.
+**C++L 1.2.0, "Production-Ready Mathematical Foundation", is in development.** The [roadmap](docs/ROADMAP.md#120---production-ready-mathematical-foundation) lists the release criteria for the formal core of the supported C++ subset. The [specification](docs/SPEC.md) and [grammar](docs/GRAMMAR.md) remain open to changes until release. Kernel development continues. Complete memory safety is the goal of 1.3.0.
 
 V1 verifies an explicit subset of C++ inside `verified` functions ([RFC 0022](docs/rfcs/0022-v1-verified-subset.md)): every construct is either verified, with a refused twin that shows it is modeled, or refused by name. Everything else stays ordinary C++ that Clang compiles unchanged, and it never counts as verified. The tested platform is Linux x86_64 with LLVM/Clang 22 ([INSTALL.md](docs/INSTALL.md)).
 

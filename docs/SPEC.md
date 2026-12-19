@@ -4,8 +4,8 @@
 
 Status: Normative target specification
 
-**Frozen:** C++L 1.2.1. A change to this text needs an RFC and a new version
-(`STATUS.md`, "V1 closure: stability").
+**Draft:** C++L 1.2.0 (unreleased). This text may change before release
+([release policy](STATUS.md#v1-closure-stability-g17)).
 
 This document is the primary normative definition of C++L language semantics.
 It specifies the language that a complete conforming implementation MUST provide.

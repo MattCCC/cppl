@@ -4,19 +4,18 @@ All notable changes to C++L are recorded here. A release's guarantees are
 stated in [`docs/INSTALL.md`](docs/INSTALL.md), "What a release claims", and its
 evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 
-## 1.2.1 (unreleased)
+## 1.2.0 (unreleased)
 
 "Production-Ready Mathematical Foundation", in development
-([`docs/ROADMAP.md`](docs/ROADMAP.md#121---production-ready-mathematical-foundation)).
+([`docs/ROADMAP.md`](docs/ROADMAP.md#120---production-ready-mathematical-foundation)).
 It extends 1.1.0's verified subset and its proof system, and amends the language
 specification and the kernel calculus through the RFCs below. The specification
-and grammar are frozen at 1.2.1. The kernel remains in active development. The
+and grammar remain open to changes until release. The
 kernel is `cppl-kernel-0.17.0`, the formal core `cppl-core-0.17.0` and the verification
 semantics `cppl-verification-21`. The compiler rejects older interfaces and
 ignores older proof-cache entries.
 
-[RFC 0039](docs/rfcs/0039-specification-consistency.md) supersedes the
-unreleased 1.2.0 specification and grammar. It clarifies function invariants,
+[RFC 0039](docs/rfcs/0039-specification-consistency.md) clarifies function invariants,
 result contracts, pure definitions, storage reuse, explicit validation and
 erasure. The revision preserves existing rule identifiers and proof semantics.
 
@@ -30,7 +29,7 @@ produces the diagnostic required by EXCEPTCONCUR-008.
 
 Full memory safety (RFC 0031) is 1.3.0. The concurrency model, casts and
 `typeid` tests with unknown dynamic types, `long double`, unsupported math functions and `<cfenv>` stay refused by
-name. 1.2.1 is ready for evaluation and for proofs alongside existing tests, not yet as
+name. 1.2.0 is ready for evaluation and for proofs alongside existing tests, not yet as
 the only assurance for production code (`README.md`, "Status").
 
 ### Language and proof system
@@ -810,7 +809,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   initializer. A failure constructing an exception message keeps the
   other possible handlers reachable.
 
-Released 1.1.0 accepts the programs of each soundness entry below; 1.2.1 refuses them.
+Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses them.
 
 - Soundness: a lambda capturing by copy a class parameter the body writes read the
   parameter's current members as the copy, so a write between its creation and its call

@@ -1,7 +1,7 @@
 # Grammar and declaration syntax
 
-**Frozen:** C++L 1.2.1. A change to this text needs an RFC and a new version
-(`STATUS.md`, "V1 closure: stability").
+**Draft:** C++L 1.2.0 (unreleased). This text may change before release
+([release policy](STATUS.md#v1-closure-stability-g17)).
 
 This is the normative concrete grammar referenced by [SPEC.md](./SPEC.md).
 [RFC 0015](rfcs/0015-canonical-language-surface.md) reconciles earlier spellings.

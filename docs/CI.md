@@ -851,7 +851,7 @@ Four checks run without configuring anything, and each is also a CTest test (`ci
 ```sh
 cmake -P cmake/ci/CheckHostPaths.cmake        # committed machine-specific paths
 cmake -P cmake/ci/CheckPresetLayout.cmake     # preset conventions
-cmake -P cmake/ci/CheckFrozenDocuments.cmake  # a release's frozen documents
+cmake -P cmake/ci/CheckFrozenDocuments.cmake  # draft versions or release digests
 cmake -P cmake/ci/CheckFileLength.cmake       # no C++ file over 1000 lines
 ```
 
@@ -859,12 +859,19 @@ cmake -P cmake/ci/CheckFileLength.cmake       # no C++ file over 1000 lines
 location be discovered (`brew --prefix`, `llvm-config`, `find_program`) or
 supplied by the environment, rather than committed as an assumption.
 
-`CheckFrozenDocuments` holds a released version to its freeze: from 1.0.0 on,
-`docs/SPEC.md`, `docs/GRAMMAR.md` and `docs/KERNEL.md` must each state the
-version `CMakeLists.txt` names and have the SHA-256 `docs/STATUS.md` records
-for it, and `docs/STATUS.md` must say both are frozen. A change to a frozen
-document is therefore a change to its recorded digest too, made in the same
-commit and only by an RFC and a new version.
+For versions from 1.0.0 onward, `CheckFrozenDocuments` recognizes a draft
+when the first version heading in `CHANGELOG.md` reads
+`## <project version> (unreleased)`. It checks the draft version in
+`SPEC.md`, `GRAMMAR.md` and `STATUS.md`. Draft edits can keep the same
+version without updating digests. Both draft and release checks compare
+the kernel and formal-core versions in `KERNEL.md` with the version header.
+
+Tagged builds reject an unreleased draft. Run the same release check locally
+with `cmake -DCPPL_REQUIRE_FROZEN=ON -P cmake/ci/CheckFrozenDocuments.cmake`.
+At release, replace the draft headers with `**Frozen:** C++L <version>.`
+and record the freeze and both document digests in `STATUS.md` under G17.
+Each digest row has the form `` | `docs/SPEC.md` | `<sha256>` | ``, using
+LF line endings. A change to released text requires an RFC and a new version.
 
 `CheckFileLength` holds every C++ source and header in the tree (`.cpp`, `.hpp`,
 `.h`, `.cc`, `.cxx`, `.hxx`, `.ipp`, `.inl`, `.tpp`, tests and fixtures
