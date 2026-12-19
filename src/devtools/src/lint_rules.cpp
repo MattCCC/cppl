@@ -81,6 +81,9 @@ constexpr std::array kRules = {
     Rule{"cppl.claim.rests-on-unsafe", Level::Note, Origin::Record, false,
          "A PROVEN claim depends on an unsafe block.",
          "Review the unsafe blocks it names."},
+    Rule{"cppl.claim.unknown-status", Level::Error, Origin::Record, true,
+         "A claim has a status this linter does not know, so whether it is established cannot be read.",
+         "Update cppl-dev to the compiler's release. A refusal: it cannot be lowered or suppressed."},
     Rule{"cppl.contract.vacuous", Level::Warning, Origin::Record, false,
          "A contract holds vacuously: no path of the function's body returns normally, so its "
          "postcondition constrains nothing.",

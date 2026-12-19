@@ -4,6 +4,8 @@
 #include "cppl/json/json.hpp"
 #include "lint_detail.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -188,6 +190,15 @@ std::string quoted(std::string_view kind, std::string_view subject) {
     return out;
 }
 
+// The statuses the compiler writes for a claim (obligations::describe). A null
+// status, the contract an abstract function states for its overrides, is none.
+bool known_status(std::string_view status) {
+    static constexpr std::array kStatuses = {std::string_view("PROVEN"),          std::string_view("TRUSTED"),
+                                             std::string_view("RUNTIME-CHECKED"), std::string_view("UNSAFE"),
+                                             std::string_view("UNVERIFIED"),      std::string_view("UNRESOLVED")};
+    return std::ranges::find(kStatuses, status) != kStatuses.end();
+}
+
 // What the claims of a `cppl-diagnostics-1` document say on their own: a
 // status that is not PROVEN, a contract that holds vacuously.
 void claims(const json::Value& results, std::vector<Finding>& out, Outcome& outcome) {
@@ -212,6 +223,11 @@ void claims(const json::Value& results, std::vector<Finding>& out, Outcome& outc
         } else if (status == "RUNTIME-CHECKED") {
             rule = "cppl.claim.runtime-checked";
             message = named + " is RUNTIME-CHECKED: a check at run time establishes it, not a proof";
+        } else if (!member(claim, "status").is_null() && !known_status(status)) {
+            // A status this linter cannot read is never taken for a clean one.
+            rule = "cppl.claim.unknown-status";
+            message = named;
+            message += " has the status '" + status + "', which this linter does not know";
         }
         if (!rule.empty()) {
             Finding finding = make(rule, std::move(message), where);
