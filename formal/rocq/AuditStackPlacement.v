@@ -1,0 +1,8 @@
+From CppL Require NativeKernelStackPlacement.
+Print Assumptions NativeKernelStackPlacement.slice_disjoint.
+Print Assumptions NativeKernelStackPlacement.slice_physical.
+Print Assumptions NativeKernelStackPlacement.smaller_exhausted.
+Print Assumptions NativeKernelStackPlacement.cell_storage.
+Print Assumptions NativeKernelStackPlacement.copy_avoids_cell.
+Print Assumptions NativeKernelStackPlacement.cell_exhausted.
+Print Assumptions NativeKernelStackPlacement.expression_blocks.
