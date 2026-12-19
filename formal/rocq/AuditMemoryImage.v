@@ -1,0 +1,10 @@
+From CppL Require NativeKernelMemoryImage.
+Print Assumptions NativeKernelMemoryImage.octets_exact.
+Print Assumptions NativeKernelMemoryImage.decode_exact.
+Print Assumptions NativeKernelMemoryImage.decoded_in_range.
+Print Assumptions NativeKernelMemoryImage.matches_exact.
+Print Assumptions NativeKernelMemoryImage.matches_exists.
+Print Assumptions NativeKernelMemoryImage.readable_scalar.
+Print Assumptions NativeKernelMemoryImage.no_read.
+Print Assumptions NativeKernelMemoryImage.fields_exact.
+Print Assumptions NativeKernelMemoryImage.bytes_exact.
