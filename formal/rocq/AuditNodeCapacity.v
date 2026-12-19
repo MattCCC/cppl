@@ -1,0 +1,7 @@
+From CppL Require NativeKernelNodeCapacity.
+Print Assumptions NativeKernelNodeCapacity.watermark_bounds.
+Print Assumptions NativeKernelNodeCapacity.end_slot.
+Print Assumptions NativeKernelNodeCapacity.suffix_slots.
+Print Assumptions NativeKernelNodeCapacity.suffix_capacity.
+Print Assumptions NativeKernelNodeCapacity.node_total.
+Print Assumptions NativeKernelNodeCapacity.capacity_exhausted.
