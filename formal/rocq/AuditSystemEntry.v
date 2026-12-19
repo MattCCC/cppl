@@ -1,0 +1,7 @@
+From CppL Require NativeKernelLiveEntry.
+Print Assumptions NativeKernelLiveEntry.system_source.
+Print Assumptions NativeKernelLiveEntry.system_at_zero.
+
+From CppL Require NativeKernelLivePublication.
+Print Assumptions NativeKernelLivePublication.system_supplied.
+Print Assumptions NativeKernelLivePublication.completed_system_check.
