@@ -4,6 +4,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/refinement_index.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 #include "statements.hpp"
 #include "types.hpp"
 
@@ -216,6 +217,8 @@ inline std::optional<Index> binary(CXBinaryOperatorKind op, Integer result, Inte
 
 struct Budget {
     std::size_t remaining = 512;
+    const RefinementScope* scope = nullptr;
+    bool guarded_call = false;
     bool take(unsigned depth) {
         if (depth >= 64 || remaining == 0)
             return false;
@@ -922,6 +925,11 @@ inline std::optional<Index> evaluate(CXCursor cursor, const Bindings& bindings, 
     if (kind == CXCursor_CallExpr) {
         const auto function = clang_getCursorReferenced(cursor);
         const auto definition = clang_getCursorDefinition(function);
+        if (budget.scope && !budget.scope->guarded.empty() &&
+            budget.scope->guarded.contains(bridge::take(clang_getCursorUSR(function)))) {
+            budget.guarded_call = true;
+            return std::nullopt;
+        }
         if (clang_Cursor_isNull(definition) || !constant_callable(definition))
             return std::nullopt;
         // Unlike a direct free call, a static method may have an evaluated
@@ -960,17 +968,6 @@ inline std::optional<Index> evaluate(CXCursor cursor, const Bindings& bindings, 
         return convert(*result, *flow->value);
     }
     return operation(cursor, *result, [&](CXCursor operand) { return evaluate(operand, bindings, budget, depth + 1); });
-}
-
-inline std::optional<Index> evaluate(CXCursor cursor, const Bindings& bindings) {
-    Budget budget;
-    // This entry reads a Clang-resolved type argument, unlike the recursive
-    // evaluator executing a function body under hypothetical substitutions.
-    if (bindings.empty()) {
-        if (auto resolved = constant(cursor))
-            return resolved;
-    }
-    return evaluate(cursor, bindings, budget);
 }
 
 } // namespace cppl::clangbridge::detail::refinement_indices

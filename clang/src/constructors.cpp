@@ -5,7 +5,6 @@
 #include "call_objects.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "defaulted_members.hpp"
@@ -13,6 +12,7 @@
 #include "lowering.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
+#include "refinement_scope.hpp"
 #include "signature.hpp"
 #include "types.hpp"
 #include "unconstructed_members.hpp"
@@ -223,7 +223,7 @@ unsigned offset_of(CXSourceLocation location) {
 // followed whole, or a reference to one it only reads. A construction states no
 // value for storage of the caller's the constructor may write or reach through a
 // pointer or a view.
-bool takes_parameter(CXType written, const std::vector<Selection::Refinement>& known) {
+bool takes_parameter(CXType written, const RefinementScope& known) {
     const source::ParameterPassing passing = passing_of(written);
     const bool reference = source::aliases_storage(passing);
     if (source::may_write(passing)) {
@@ -559,7 +559,7 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
 }
 
 std::optional<std::string> constructor_refusal(CXCursor constructor, const Receiver& receiver,
-                                               const std::vector<Selection::Refinement>& known) {
+                                               const RefinementScope& known) {
     if (clang_CXXConstructor_isCopyConstructor(constructor) != 0 ||
         clang_CXXConstructor_isMoveConstructor(constructor) != 0) {
         return std::string("it is a copy or move constructor, which C++ also runs wherever an object of its class "

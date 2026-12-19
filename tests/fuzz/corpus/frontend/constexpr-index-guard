@@ -1,0 +1,4 @@
+type Below(unsigned x) = unsigned where (self < x);
+verified pure constexpr unsigned limit(unsigned x) expects (x > 5u) ensures (result == x) { return x; }
+constexpr unsigned wrapper(unsigned n) { return limit(n); }
+law invalid(@Seq<Below<wrapper(1u)>> s) proves (size(s) == size(s));

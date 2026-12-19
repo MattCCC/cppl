@@ -3,11 +3,11 @@
 #include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
 #include "types.hpp"
@@ -47,7 +47,7 @@ bool refines_an_object(const Type& type, unsigned depth) {
 // its own class, the class's bases holding no storage (`base_storage` in
 // signature.cpp), each at its declared type with the refinements it is written
 // with.
-std::expected<Type, std::string> receiver_object(CXCursor record, const std::vector<Selection::Refinement>* known) {
+std::expected<Type, std::string> receiver_object(CXCursor record, const RefinementScope* known) {
     Type object;
     object.kind = TypeKind::Value;
     object.spelling = take(clang_getTypeSpelling(clang_getCursorType(record)));
@@ -163,8 +163,7 @@ std::size_t component_of(const PlaceStep& step) {
 // whole, each assembled from the parameters its leaves are: what its contract
 // states of them (ast.hpp, `Function::object_premises`). One with a leaf that
 // is not a parameter cannot be stated, and nothing is supposed of it.
-std::expected<std::vector<Expr>, std::string> receiver_premises(const Receiver& receiver,
-                                                                const std::vector<Selection::Refinement>* known,
+std::expected<std::vector<Expr>, std::string> receiver_premises(const Receiver& receiver, const RefinementScope* known,
                                                                 CXCursor at) {
     std::expected<Type, std::string> object = receiver_object(receiver.record, known);
     if (!object) {

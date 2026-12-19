@@ -6,7 +6,6 @@
 #include "closures.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
@@ -14,6 +13,7 @@
 #include "lowering.hpp"
 #include "nested_effects.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
 #include "types.hpp"
@@ -447,8 +447,7 @@ bool writes_beside_reads(const std::vector<CXCursor>& elements, UnsafeEffects* u
     return false;
 }
 
-std::optional<std::string> refined_component(CXType written, const std::vector<Selection::Refinement>& known,
-                                             unsigned depth) {
+std::optional<std::string> refined_component(CXType written, const RefinementScope& known, unsigned depth) {
     if (known.empty()) {
         return std::nullopt;
     }

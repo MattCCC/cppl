@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cppl/clang/bridge.hpp"
+#include "refinement_scope.hpp"
 
 #include <clang-c/Index.h>
 #include <optional>
@@ -20,8 +20,7 @@ struct UnstatedObject {
 // program's and no claim states its value: one of a standard exception class, of
 // a class deriving from one, or of a class without data members, made from
 // nothing or from one string literal. Nothing for any other operand.
-[[nodiscard]] std::optional<UnstatedObject> unstated_object(CXCursor operand,
-                                                            const std::vector<Selection::Refinement>* refinements);
+[[nodiscard]] std::optional<UnstatedObject> unstated_object(CXCursor operand, const RefinementScope* refinements);
 
 // The expressions among `cursor`'s children: a functional cast also holds the
 // reference to the type it names.

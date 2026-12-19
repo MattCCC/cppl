@@ -1650,6 +1650,22 @@ alone supplies no such authority. The tests remove this requirement and
 the argument check independently (`index-definition-admitted`,
 `index-definition-required`, `index-definition-forwarded`, `index-call-eager`).
 
+**Constant indices (PURE-008, REFINE-015, DEP-009).** A Clang constant
+value establishes no C++L precondition. The bridge records guarded
+declarations by Clang USR, including membership premises on refined
+parameters. For an index that can reach a guarded call the interpreter
+checks the selected path through substitutions, default arguments and
+called bodies. A selected call requiring a guard is refused. A skipped
+arm owes no guard. The independent Clang fallback cannot override this
+refusal. It must see the selected definition, including a template
+specialization. The initializer of a function pointer cannot stand in for
+that definition (`index-constant-target`, `index-constant-wrapper`,
+`index-constant-scope`, `index-constant-alias`,
+`index-constant-fold`, `index-constant-contract`,
+`index-constant-refinement`, `index-constant-interpreter`).
+Verification semantics `cppl-verification-23` invalidate earlier interfaces
+and cached judgments (TUBOUND-005, TUBOUND-013).
+
 **Collection index scope (DEP-009, CONTRACT-009, CONTRACT-019).**
 Explicit narrowing keeps the converted value even after a later widening.
 A position inside a type denotes the same parameter as an expression

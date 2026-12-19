@@ -560,14 +560,15 @@ Arithmetic, comparisons, Boolean and bitwise operators, shifts, conversions
 and conditional expressions use the ordinary VIR definedness checks.
 Explicit narrowing preserves the intermediate value. Implicit loss at the
 index boundary is refused. Replay checks operation tags, operands, widths
-and binder positions. A nonconstant call can use an earlier standalone
-`pure` definition over scalar index operations. Calls requiring preconditions
-or a contract-only interpretation remain open.
+and binder positions. An earlier total `pure` definition may be a free
+function or a static member. Proving preconditions at calls in collection
+bounds and using contract-only results there remain open.
 
 | Collection index operation | Status | Regression |
 | --- | --- | --- |
 | Explicit integral conversions, promotions and shifts | `IMPLEMENTED` | `e2e_integer_domains`, `negative_integer_domains_adversarial` |
-| Standalone pure expressions over scalar index operations | `IMPLEMENTED` | `collection_bound_calls.cpp`, `negative_integer_domains_adversarial` |
+| Pure scalar expressions, including unguarded verified calls | `IMPLEMENTED` | `collection_bound_calls.cpp`, `negative_integer_domains_adversarial` |
+| Guard checks before folding constant indices and alias defaults | `IMPLEMENTED` | `negative_integer_domains_adversarial`, `e2e_refinement_index_resolution` |
 | Quantifier positions in postconditions, function invariants and entry snapshots | `IMPLEMENTED` | `e2e_integer_domains`, `negative_quantified_propositions` |
 | Predecessor and zero-arm positions in induction | `IMPLEMENTED` | `e2e_integer_domains`, `negative_quantified_propositions` |
 
@@ -987,7 +988,7 @@ versioning requirements of `KERNEL.md` 18.
 
 The current calculus versions are `cppl-kernel-0.17.0` and
 `cppl-core-0.17.0`. The compiler reads interface format 5 and checks
-`cppl-verification-22` (TUBOUND-005, TUBOUND-013).
+`cppl-verification-23` (TUBOUND-005, TUBOUND-013).
 The [release checks](CI.md) require the specification and grammar
 digests here when a version is frozen.
 

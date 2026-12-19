@@ -27,8 +27,9 @@ translation units (`e2e_dependent_signatures`, `negative_dependent_signatures`,
 REFINE-015, DEP-002, DEP-006, DEP-007, TUBOUND-004).
 
 For collection bounds, `collection_bound_calls.cpp` uses nonconstant
-arguments in nested and overloaded standalone `pure` definitions, including
-an explicit narrowing conversion and a conditional. Their lowered expressions
+arguments in nested and overloaded `pure` definitions, including a static
+member, an unguarded verified overload, an explicit narrowing conversion
+and a conditional. Their lowered expressions
 must consist of supported scalar index operations on unrefined by-value
 inputs. `negative_integer_domains_adversarial` checks that an unused
 argument still owes definedness and that an argument safe at one call
@@ -36,6 +37,16 @@ cannot justify a partial definition (DEP-009, ARITH-011). The bridge
 limits expansion to 4,096 steps counting applications, copied argument
 nodes and checks of computed arguments. The ordinary depth and membership
 limits still apply.
+
+`negative_integer_domains_adversarial` rejects a selected `constexpr`
+call whose guard would be lost by folding. It checks direct type
+arguments, collection bounds, nested calls, template specializations,
+defaults, indirect calls and refined parameters including a dependent
+parameter. `collection_bound_calls.cpp` also checks an unselected call
+inside a helper, a plain template and a distinct overload with no guard.
+Where a guard is possible, an indirect call without a resolved definition
+cannot justify folding (PURE-008). The path check uses the constant
+interpreter's limits of 512 steps and 64 levels.
 
 Constant indices substituted through an alias can use scalar braced
 initializers and compound updates. The bridge computes at the promoted

@@ -15,6 +15,7 @@
 #include "noexcept_bodies.hpp"
 #include "out_parameters.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "refused_casts.hpp"
 #include "refused_constructs.hpp"
@@ -47,7 +48,7 @@ using bridge::presumed_location;
 using bridge::take;
 
 void extract_body(Function& function, CXCursor cursor, const Signature& signature, const std::string& invariant_prefix,
-                  const std::vector<Selection::Refinement>& refinements, bool executable_state,
+                  const RefinementScope& refinements, bool executable_state,
                   const std::vector<StatedCapability>* capabilities, UnsafeEffects& unsafe_effects,
                   const std::vector<Selection::InvariantForm>& invariant_forms) {
     const std::vector<CXCursor>& parameters = signature.parameters;

@@ -11,6 +11,7 @@
 #include "cppl/source/refinement_index.hpp"
 #include "cppl/source/storage.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
 
@@ -29,22 +30,44 @@ namespace cppl::clangbridge::detail {
 
 struct IndexDefinitions {
     TranslationUnit& unit;
+    RefinementScope scope;
     std::unordered_map<std::string, std::size_t> definitions;
 
-    IndexDefinitions(const Collector& collector, TranslationUnit& resolved) : unit(resolved) {
+    IndexDefinitions(const Collector& collector, TranslationUnit& resolved)
+        : unit(resolved),
+          scope{collector.selection->refinements, {}} {
         const auto& selection = *collector.selection;
-        if (selection.pure_offsets.empty())
+        if (scope.empty())
             return;
-        std::unordered_set<std::string> contracted;
-        for (const auto cursor : collector.selected) {
+        // Check every redeclaration before admitting a definition. A
+        // precondition may be written on a different declaration entirely.
+        const std::unordered_set<std::size_t> verified(selection.verified_offsets.begin(),
+                                                       selection.verified_offsets.end());
+        std::unordered_set<std::size_t> requirements;
+        for (const auto& clause : selection.clause_owners)
+            requirements.insert(clause.function_offset);
+        const auto guarded = [&](CXCursor cursor) {
             const auto offset = physical_offset(cursor);
-            if (std::ranges::contains(selection.verified_offsets, offset))
-                contracted.insert(bridge::take(clang_getCursorUSR(cursor)));
-            if (clang_getCursorKind(cursor) == CXCursor_FunctionDecl && clang_isCursorDefinition(cursor) &&
-                std::ranges::contains(selection.pure_offsets, offset))
+            if (!verified.contains(offset))
+                return;
+            // A refined parameter contributes a premise even without an
+            // explicit expects, including through a chain of type aliases.
+            if (requirements.contains(offset) || std::ranges::any_of(parameters_of(cursor), [&](CXCursor parameter) {
+                    return refinement_use(parameter, selection).has_value();
+                }))
+                scope.guarded.insert(bridge::take(clang_getCursorUSR(cursor)));
+        };
+        if (!verified.empty())
+            std::ranges::for_each(collector.functions, guarded);
+        for (const auto cursor : collector.selected) {
+            guarded(cursor);
+            const auto offset = physical_offset(cursor);
+            const auto kind = clang_getCursorKind(cursor);
+            if ((kind == CXCursor_FunctionDecl || (kind == CXCursor_CXXMethod && clang_CXXMethod_isStatic(cursor))) &&
+                clang_isCursorDefinition(cursor) && std::ranges::contains(selection.pure_offsets, offset))
                 definitions.emplace(bridge::take(clang_getCursorUSR(cursor)), offset);
         }
-        for (const auto& usr : contracted)
+        for (const auto& usr : scope.guarded)
             definitions.erase(usr);
     }
 

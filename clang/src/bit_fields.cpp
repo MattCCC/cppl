@@ -1,9 +1,9 @@
 #include "bit_fields.hpp"
 
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "decompositions.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "types.hpp"
 
@@ -71,7 +71,7 @@ std::string named(CXCursor field) {
 // the refinement that type names, which Clang canonicalizes away: a route that
 // typed the object without the unit's refinements would otherwise read a
 // refined bit-field at its width.
-std::expected<Type, std::string> read_storage(CXCursor field, const std::vector<Selection::Refinement>& known) {
+std::expected<Type, std::string> read_storage(CXCursor field, const RefinementScope& known) {
     const CXType written = clang_getCursorType(field);
     Type declared = convert_type(written);
     auto refinements = refinements_of(field, written, known);
@@ -138,7 +138,7 @@ std::optional<CXCursor> accessed_bit_field(CXCursor access) {
     return field;
 }
 
-std::optional<std::string> unmodeled_bit_field_member(CXCursor field, const std::vector<Selection::Refinement>& known) {
+std::optional<std::string> unmodeled_bit_field_member(CXCursor field, const RefinementScope& known) {
     if (clang_Cursor_isBitField(field) == 0) {
         return std::nullopt;
     }
@@ -148,7 +148,7 @@ std::optional<std::string> unmodeled_bit_field_member(CXCursor field, const std:
     return std::nullopt;
 }
 
-std::optional<std::string> unmodeled_bit_field(CXCursor access, const std::vector<Selection::Refinement>& known) {
+std::optional<std::string> unmodeled_bit_field(CXCursor access, const RefinementScope& known) {
     const std::optional<CXCursor> field = accessed_bit_field(access);
     if (!field) {
         return std::nullopt;
@@ -156,7 +156,7 @@ std::optional<std::string> unmodeled_bit_field(CXCursor access, const std::vecto
     return unmodeled_bit_field_member(*field, known);
 }
 
-Expr widened_bit_field(Expr value, CXCursor cursor, const std::vector<Selection::Refinement>& known) {
+Expr widened_bit_field(Expr value, CXCursor cursor, const RefinementScope& known) {
     const CXCursorKind kind = clang_getCursorKind(cursor);
     const std::optional<CXCursor> accessed =
         kind == CXCursor_MemberRefExpr || kind == CXCursor_DeclRefExpr ? accessed_bit_field(cursor) : std::nullopt;

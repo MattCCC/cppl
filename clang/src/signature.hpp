@@ -2,9 +2,9 @@
 
 #include "aggregate_values.hpp"
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "cppl/source/storage.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 
 #include <algorithm>
 #include <clang-c/Index.h>
@@ -109,7 +109,7 @@ struct Signature {
     // quantifier's binder or an equality's operand, keeps the refinement Clang
     // canonicalizes away (SPEC.md FORALL-001). A reference, so no signature can
     // be made without them.
-    const std::vector<Selection::Refinement>& refinements;
+    const RefinementScope& refinements;
     // Which callees may write through a `const` access path they are handed,
     // through an unsafe block (TRUST.md TCB-UNSAFE-004). Set for a body that
     // runs, where such a call is followed only as a statement of its own; a
@@ -174,7 +174,7 @@ struct MemberStanding {
 
 bool explicit_object_member(CXCursor method);
 
-std::expected<Receiver, std::string> receiver_of(CXCursor method, const std::vector<Selection::Refinement>* known);
+std::expected<Receiver, std::string> receiver_of(CXCursor method, const RefinementScope* known);
 
 aggregates::Frame frame_of(const Signature& signature);
 
@@ -193,7 +193,7 @@ std::optional<std::string> unmodeled_conversion(CXCursor function);
 // `stated` is the declaration stating the contract of `cursor`, where that is
 // not `cursor` itself: a member instantiated with its class template states
 // none of its own.
-MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Refinement>& known,
+MemberStanding member_standing(CXCursor cursor, const RefinementScope& known,
                                std::optional<CXCursor> stated = std::nullopt);
 
 } // namespace cppl::clangbridge::detail

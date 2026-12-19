@@ -22,13 +22,13 @@
 #include "constant_values.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "cppl/source/math_domain.hpp"
 #include "cppl/source/refinement_index.hpp"
 #include "expressions.hpp"
 #include "index_definitions.hpp"
 #include "places.hpp"
 #include "refinement_indices.hpp"
+#include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
 #include "types.hpp"
@@ -650,11 +650,10 @@ std::optional<Refinement> bound_component(CXCursor application, CXType component
         } else {
             auto constant = constant_value(argument);
             if (!constant) {
-                // This call is unevaluated. Fold constexpr bodies only when
-                // the independent interpreter and Clang agree on the value.
-                refinement_indices::Budget budget;
+                // The selected constexpr path must agree with Clang and owe no guard.
+                refinement_indices::Budget budget{.scope = &scope.refinements};
                 constant = refinement_indices::evaluate(argument, {}, budget);
-                if (constant != refinement_indices::constant(argument))
+                if (budget.guarded_call || constant != refinement_indices::constant(argument))
                     return std::nullopt;
             }
             if (constant) {
@@ -700,8 +699,8 @@ std::optional<Refinement> bound_component(CXCursor application, CXType component
     return result;
 }
 
-std::optional<Type> collection_model(CXType written, unsigned depth, const std::vector<Selection::Refinement>* known,
-                                     CXCursor owner, std::span<const CXCursor>& applications, const Signature* scope) {
+std::optional<Type> collection_model(CXType written, unsigned depth, const RefinementScope* known, CXCursor owner,
+                                     std::span<const CXCursor>& applications, const Signature* scope) {
     CXType canonical = clang_getCanonicalType(written);
     if (canonical.kind == CXType_LValueReference || canonical.kind == CXType_RValueReference)
         canonical = clang_getCanonicalType(clang_getPointeeType(canonical));
@@ -790,8 +789,8 @@ std::optional<Type> collection_model(CXType written, unsigned depth, const std::
                 return refused(
                     "a collection index must resolve to a representable constant, a defined integer "
                     "expression over earlier binders, or an earlier integral binder with a "
-                    "value-preserving conversion (SPEC.md DEP-006, CXXTYPE-015). A nonconstant call "
-                    "requires an earlier total pure expression over scalar values (SPEC.md DEP-009, PURE-008)");
+                    "value-preserving conversion (SPEC.md DEP-006, CXXTYPE-015). A call must owe no precondition "
+                    "and a symbolic call needs a total pure scalar definition (SPEC.md DEP-009, PURE-008)");
             applications = applications.subspan(1);
             Type resolved = convert_type(clang_getCanonicalType(argument), depth + 1, ReferenceModel::Opaque, known);
             if ((resolved.kind != TypeKind::Int && resolved.kind != TypeKind::Bool &&
@@ -840,8 +839,8 @@ std::optional<Type> collection_model(CXType written, unsigned depth, const std::
 
 } // namespace
 
-std::optional<Type> collection_type(CXType written, unsigned depth, const std::vector<Selection::Refinement>* known,
-                                    CXCursor owner, const Signature* scope) {
+std::optional<Type> collection_type(CXType written, unsigned depth, const RefinementScope* known, CXCursor owner,
+                                    const Signature* scope) {
     // CXXTYPE-006, CXXTYPE-015. Clang places references from nested
     // template arguments on the enclosing declaration, in source order.
     // Traverse the written types in that order. Each alias must match its

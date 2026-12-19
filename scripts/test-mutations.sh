@@ -1662,6 +1662,15 @@ index-definition-forwarded	compiler/obligations/src/generate_cppl.cpp	&elaborate
 index-call-eager	clang/src/index_definitions.hpp	actual.operation == Op::Parameter || actual.operation == Op::Literal	actual.width != 0	^negative_integer_domains_adversarial$
 index-call-parameter	clang/src/index_definitions.hpp	return arguments[position];	return arguments.front();	^e2e_integer_domains$
 index-call-requires-body	clang/src/index_definitions.hpp	const auto found = definitions.find(call.callee_usr);	const auto found = definitions.end();	^e2e_integer_domains$
+index-constant-scope	clang/src/domains.cpp	refinement_indices::Budget budget{.scope = &scope.refinements};	refinement_indices::Budget budget;	^negative_integer_domains_adversarial$
+index-constant-alias	clang/src/refinements.cpp	refinement_indices::Budget budget{.scope = &scope};	refinement_indices::Budget budget;	^negative_integer_domains_adversarial$
+index-constant-fold	clang/src/refinements.cpp	if (resolved && !needs_check(cursor))	if (resolved)	^negative_integer_domains_adversarial$
+index-constant-contract	clang/src/index_definitions.hpp	scope.guarded.insert(bridge::take(clang_getCursorUSR(cursor)));	scope.guarded.clear();	^negative_integer_domains_adversarial$
+index-constant-refinement	clang/src/index_definitions.hpp	return refinement_use(parameter, selection).has_value();	return refinement_use(parameter, selection).has_value() && false;	^negative_integer_domains_adversarial$
+index-constant-interpreter	clang/src/refinement_indices.hpp	budget.scope->guarded.contains(bridge::take(clang_getCursorUSR(function))))	budget.scope->guarded.contains(bridge::take(clang_getCursorUSR(function))) && false)	^negative_integer_domains_adversarial$
+index-call-static	clang/src/index_definitions.hpp	kind == CXCursor_CXXMethod && clang_CXXMethod_isStatic(cursor)	kind == CXCursor_CXXMethod && !clang_CXXMethod_isStatic(cursor)	^e2e_integer_domains$
+index-constant-target	clang/src/refinements.cpp	!refinement_indices::constant_body(definition) || may_apply_guard(definition, budget, depth + 1)	may_apply_guard(definition, budget, depth + 1)	^negative_integer_domains_adversarial$
+index-constant-wrapper	clang/src/refinements.cpp	!refinement_indices::constant_body(definition) || may_apply_guard(definition, budget, depth + 1)	!refinement_indices::constant_body(definition)	^negative_integer_domains_adversarial$
 collection-index-right-mode	compiler/obligations/src/contracts_membership.cpp	term.operation == Op::ShiftLeftCxx20 || term.operation == Op::ShiftRightCxx20	term.operation == Op::ShiftLeftCxx20	^negative_integer_domains_adversarial$
 dependent-family-farthest	compiler/frontend/src/namespaces.cpp	for (std::size_t around = path.size() + 1; around > 0; --around) {	for (std::size_t around = 1; around > 0; --around) {	^e2e_dependent_signature_scopes$|^negative_dependent_signatures$
 dependent-family-transparent	compiler/frontend/src/namespaces.cpp	} else if (!step.transparent) {	} else if (true) {	^e2e_dependent_signature_scopes$

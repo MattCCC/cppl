@@ -12,7 +12,7 @@ It extends 1.1.0's verified subset and its proof system, and amends the language
 specification and the kernel calculus through the RFCs below. The specification
 and grammar remain open to changes until release. The
 kernel is `cppl-kernel-0.17.0`, the formal core `cppl-core-0.17.0` and the verification
-semantics `cppl-verification-22`. The compiler rejects older interfaces and
+semantics `cppl-verification-23`. The compiler rejects older interfaces and
 ignores older proof-cache entries. Interface format 5 records the originating
 function and physical call offset for each runtime validation. Distinct calls
 that share a location through `#line` remain distinct in imported contracts.
@@ -53,7 +53,12 @@ the only assurance for production code (`README.md`, "Status").
   results carry their bounds across verified calls and interfaces.
 - Mathematical collections keep the indices of refined elements, keys
   and values, including earlier integral binders and different applications
-  of one family in a map.
+  of one family in a map. A symbolic bound can call a total pure scalar
+  definition, including a static member or an unguarded verified function.
+- Earlier development builds could accept a refinement index containing
+  a `constexpr` call that violated a precondition. The compiler now checks
+  the selected evaluation path through aliases, defaults and helper calls.
+  Regenerate verification interfaces, cached proofs and evidence.
 - Substituted constant indices support `if` initializers, loop condition
   variables and compound updates with integral promotions and conversion
   back to storage. A dependent quantifier

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 #include "signature.hpp"
 #include "unsafe.hpp"
 
@@ -137,7 +137,7 @@ std::vector<CXCursor> implicit_constructors(CXCursor definition);
 // Why `constructor`, marked verified, whose object is `receiver`, is not one
 // this implementation verifies (SPEC.md CLASS-015), or nothing when it is.
 std::optional<std::string> constructor_refusal(CXCursor constructor, const Receiver& receiver,
-                                               const std::vector<Selection::Refinement>& known);
+                                               const RefinementScope& known);
 
 // Why the body of `destructor`, marked verified, is not one this implementation
 // verifies for what it runs on the object it destroys (SPEC.md CLASS-015), or

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
+#include "refinement_scope.hpp"
 
 #include <clang-c/Index.h>
 #include <expected>
@@ -23,18 +23,18 @@ std::optional<CXCursor> accessed_bit_field(CXCursor access);
 
 // Why the bit-field `field` is not modeled, given the unit's refinements
 // `known`, or nothing when it is modeled or is no bit-field.
-std::optional<std::string> unmodeled_bit_field_member(CXCursor field, const std::vector<Selection::Refinement>& known);
+std::optional<std::string> unmodeled_bit_field_member(CXCursor field, const RefinementScope& known);
 
 // Why the bit-field member access `access` names is not modeled, given the
 // unit's refinements `known`, or nothing when it names a modeled bit-field or
 // none at all.
-std::optional<std::string> unmodeled_bit_field(CXCursor access, const std::vector<Selection::Refinement>& known);
+std::optional<std::string> unmodeled_bit_field(CXCursor access, const RefinementScope& known);
 
 // A read of the bit-field member expression `cursor`, or of a name a structured
 // binding binds to a bit-field, given `value` read from its storage: that value
 // at the type C++ gives the expression. `known` are the
 // unit's refinements, which the field's declared type may name.
-Expr widened_bit_field(Expr value, CXCursor cursor, const std::vector<Selection::Refinement>& known);
+Expr widened_bit_field(Expr value, CXCursor cursor, const RefinementScope& known);
 
 // `value` written to a place of type `place`, at `at`: converted into the
 // storage where the place is a narrow bit-field and the value is not already

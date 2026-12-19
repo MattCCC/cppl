@@ -1,10 +1,10 @@
 #pragma once
 
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
+#include "refinement_scope.hpp"
 
 #include <algorithm>
 #include <clang-c/CXSourceLocation.h>
@@ -440,8 +440,7 @@ CXCursor enclosing_scope(CXCursor cursor);
 // The body lowering's own, to which bridge.cpp forwards; each is documented
 // where it is defined.
 Type convert_type(CXType type, unsigned depth = 0, ReferenceModel references = ReferenceModel::Opaque,
-                  const std::vector<Selection::Refinement>* known = nullptr,
-                  DestructorModel destructors = DestructorModel::Refused);
+                  const RefinementScope* known = nullptr, DestructorModel destructors = DestructorModel::Refused);
 bool same_modeled_value(const Type& outer, const Type& inner);
 std::string qualified_name_of(CXCursor cursor);
 Expr unsupported_expression(CXCursor cursor, std::string reason);

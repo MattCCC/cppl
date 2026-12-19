@@ -7,12 +7,12 @@
 #include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
 #include "library_arguments.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
+#include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "types.hpp"
 
@@ -78,8 +78,7 @@ std::optional<StdArrayShape> std_array_shape(CXType written) {
 // member the storage belongs to, whose declaration names any refinement.
 std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor field, const std::vector<PlaceStep>& path,
                                                    const std::string& spelling, bool mutable_member,
-                                                   const std::vector<Selection::Refinement>* known,
-                                                   std::vector<ReceiverLeaf>& leaves) {
+                                                   const RefinementScope* known, std::vector<ReceiverLeaf>& leaves) {
     if (path.size() > kMaxPlaceDepth) {
         return std::nullopt;
     }
@@ -174,7 +173,8 @@ std::optional<std::string> collect_receiver_leaves(CXType written, CXCursor fiel
             const std::string name =
                 spelling + (path.empty() ? "" : ".") + take(clang_getCursorSpelling(fields[index]));
             if (known != nullptr) {
-                if (const auto refined = refined_library_argument(fields[index], LibraryTemplates::Contents, *known)) {
+                if (const auto refined =
+                        refined_library_argument(fields[index], LibraryTemplates::Contents, known->aliases)) {
                     return "member '" + name + "': " + refined_template_argument_refusal(*refined);
                 }
             }
@@ -365,7 +365,7 @@ bool explicit_object_member(CXCursor method) {
 // The implicit object of `method`, or why its object is not one this
 // implementation models (SPEC.md CLASS-008, CLASS-015). A static member
 // function has none, and is not asked.
-std::expected<Receiver, std::string> receiver_of(CXCursor method, const std::vector<Selection::Refinement>* known) {
+std::expected<Receiver, std::string> receiver_of(CXCursor method, const RefinementScope* known) {
     Receiver receiver;
     receiver.record = enclosing_record(method);
     const CXCursorKind kind = clang_getCursorKind(receiver.record);
@@ -556,8 +556,7 @@ std::optional<std::string> unmodeled_conversion(CXCursor function) {
     return std::nullopt;
 }
 
-MemberStanding member_standing(CXCursor cursor, const std::vector<Selection::Refinement>& known,
-                               std::optional<CXCursor> stated) {
+MemberStanding member_standing(CXCursor cursor, const RefinementScope& known, std::optional<CXCursor> stated) {
     MemberStanding standing;
     const bool constructor = clang_getCursorKind(cursor) == CXCursor_Constructor;
     const bool destructor = clang_getCursorKind(cursor) == CXCursor_Destructor;

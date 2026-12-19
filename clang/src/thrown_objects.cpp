@@ -2,10 +2,10 @@
 
 #include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "defaulted_members.hpp"
 #include "library_destruction.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -67,8 +67,7 @@ struct Made {
 // code of the program's and crosses into no refinement: the class and each base
 // provides no constructor and no destructor, and each data member is a scalar
 // of an unrefined type, left without a value or given a literal.
-bool runs_no_program_code(CXType type, const std::vector<Selection::Refinement>* refinements, Made& made,
-                          unsigned depth) {
+bool runs_no_program_code(CXType type, const RefinementScope* refinements, Made& made, unsigned depth) {
     type = clang_getCanonicalType(type);
     if (type.kind != CXType_Record || depth > kMaxPlaceDepth) {
         return false;
@@ -147,7 +146,7 @@ std::vector<CXCursor> expressions_of(CXCursor cursor) {
     return found;
 }
 
-std::optional<UnstatedObject> unstated_object(CXCursor operand, const std::vector<Selection::Refinement>* refinements) {
+std::optional<UnstatedObject> unstated_object(CXCursor operand, const RefinementScope* refinements) {
     const CXType type = clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(operand)));
     Made made;
     UnstatedObject object;

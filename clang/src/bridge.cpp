@@ -24,6 +24,7 @@
 #include "passed_objects.hpp"
 #include "places.hpp"
 #include "proof_instantiation.hpp"
+#include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "resource_lowering.hpp"
 #include "signature.hpp"
@@ -55,8 +56,8 @@ namespace cppl::clangbridge {
 // lowering does.
 namespace detail::bridge {
 
-Type convert_type(CXType type, unsigned depth, ReferenceModel references,
-                  const std::vector<Selection::Refinement>* known, DestructorModel destructors) {
+Type convert_type(CXType type, unsigned depth, ReferenceModel references, const RefinementScope* known,
+                  DestructorModel destructors) {
     return detail::convert_type(type, depth, references, known, destructors);
 }
 bool same_modeled_value(const Type& outer, const Type& inner) {
@@ -604,6 +605,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
     // Every virtual member function of the unit with what overrides it, and
     // every override with what it overrides, whether verified or not: a call
     // through a base may run any of them (SPEC.md CLASS-006, CLASS-017).
+    const detail::IndexDefinitions definitions(collector, result);
     const DispatchIndex dispatch_index(clang_getTranslationUnitCursor(unit));
     for (const CXCursor& canonical : dispatch_index.methods()) {
         Override found;
@@ -654,11 +656,10 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             Function resolved;
             // A member function's probe is a member too, so a pointer it names
             // stands past the implicit object's leaves (SPEC.md CLASS-008).
-            MemberStanding standing = member_standing(at, request.selection.refinements);
+            MemberStanding standing = member_standing(at, definitions.scope);
             extract_formal(
                 resolved, stating,
-                in_language({parameters_of(stating), std::move(standing.receiver), true, request.selection.refinements},
-                            request),
+                in_language({parameters_of(stating), std::move(standing.receiver), true, definitions.scope}, request),
                 probe.shape);
             if (resolved.capabilities.empty()) {
                 continue;
@@ -690,7 +691,6 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         }
     }
 
-    const detail::IndexDefinitions definitions(collector, result);
     for (const CXCursor& cursor : collector.selected) {
         Function function;
         function.usr = take(clang_getCursorUSR(cursor));
@@ -731,9 +731,9 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         // proven about a value another object can change (AGENTS.md 11).
         const bool projected_expression = !request.selection.specification_prefix.empty() &&
                                           function.name.starts_with(request.selection.specification_prefix);
-        function.result = convert_type(clang_getCursorResultType(cursor), 0,
-                                       projected_expression ? ReferenceModel::Referent : ReferenceModel::Opaque,
-                                       &request.selection.refinements);
+        function.result =
+            convert_type(clang_getCursorResultType(cursor), 0,
+                         projected_expression ? ReferenceModel::Referent : ReferenceModel::Opaque, &definitions.scope);
         function.location = presumed_location(clang_getCursorLocation(cursor));
         function.analysis_offset = physical_offset(cursor);
         if (function.external_linkage && !function.vague_linkage && !projected_expression && !result.has_errors) {
@@ -771,7 +771,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         // (SPEC.md 17.3): a refined parameter carries its predicate into the body,
         // and a refined result states one at every return.
         const auto attach_refinements = [&](Type& type, CXCursor declaration, CXType written) {
-            auto resolved = refinements_of(declaration, written, request.selection.refinements);
+            auto resolved = refinements_of(declaration, written, definitions.scope);
             if (resolved) {
                 type.refinements = std::move(*resolved);
             } else {
@@ -797,7 +797,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             }
             function.dispatch = std::move(dispatch);
         }
-        MemberStanding standing = member_standing(cursor, request.selection.refinements, contract_declaration);
+        MemberStanding standing = member_standing(cursor, definitions.scope, contract_declaration);
         // A constructor's leading parameters are the places of the object it
         // constructs (SPEC.md CONTRACT-011, CLASS-004).
         const bool constructor = clang_getCursorKind(cursor) == CXCursor_Constructor;
@@ -833,7 +833,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                 function.parameters.push_back(Parameter{leaf.spelling, leaf.type, standing.receiver->passing(leaf)});
             }
             std::expected<std::vector<Expr>, std::string> premises =
-                receiver_premises(*standing.receiver, &request.selection.refinements, cursor);
+                receiver_premises(*standing.receiver, &definitions.scope, cursor);
             if (premises) {
                 function.object_premises = std::move(*premises);
             } else {
@@ -855,7 +855,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                     continue;
                 }
                 const CXCursor overridden = *resolved;
-                const auto base = detail::receiver_of(overridden, &request.selection.refinements);
+                const auto base = detail::receiver_of(overridden, &definitions.scope);
                 if (derived && base) {
                     const auto from =
                         detail::bridge::record_fields(clang_getCanonicalType(clang_getCursorType(base->record)));
@@ -901,8 +901,8 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         }
 
         const std::vector<CXCursor> parameter_cursors = parameters_of(cursor);
-        const auto parameter_scope = in_language(
-            {parameter_cursors, standing.receiver, true, request.selection.refinements}, request, &definitions);
+        const auto parameter_scope =
+            in_language({parameter_cursors, standing.receiver, true, definitions.scope}, request, &definitions);
         for (const CXCursor& parameter : parameter_cursors) {
             // A proof binder is projected as a reference parameter so Clang
             // resolves it without requiring a copy, a move, a default
@@ -918,11 +918,10 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                                       ? detail::DestructorModel::ProofBinder
                                   : destroyed ? detail::DestructorModel::Scoped
                                               : detail::DestructorModel::Refused;
-            auto collection =
-                detail::collection_type(written, 0, &request.selection.refinements, parameter, &parameter_scope);
-            Type parameter_type = collection ? std::move(*collection)
-                                             : convert_type(written, 0, ReferenceModel::Referent,
-                                                            &request.selection.refinements, lifetime);
+            auto collection = detail::collection_type(written, 0, &definitions.scope, parameter, &parameter_scope);
+            Type parameter_type =
+                collection ? std::move(*collection)
+                           : convert_type(written, 0, ReferenceModel::Referent, &definitions.scope, lifetime);
             attach_refinements(parameter_type, parameter,
                                source::aliases_storage(passing) ? reference_value_type(written) : written);
             function.parameters.push_back(
@@ -940,11 +939,10 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             // the definition, so it is asked rather than assumed.
             const CXCursor defined = clang_getCursorDefinition(cursor);
             const CXCursor stating = clang_Cursor_isNull(defined) != 0 ? cursor : defined;
-            extract_formal(
-                function, stating,
-                in_language({parameters_of(stating), std::move(standing.receiver), true, request.selection.refinements},
-                            request, &definitions),
-                probe->shape);
+            extract_formal(function, stating,
+                           in_language({parameters_of(stating), std::move(standing.receiver), true, definitions.scope},
+                                       request, &definitions),
+                           probe->shape);
         } else {
             // Clang owns declaration/definition identity, including overloads
             // and parameter renaming. The public declaration supplies contract
@@ -961,18 +959,17 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
             // may use, which reads a member of the implicit object as the
             // parameter it is.
             Signature lowered = in_language({parameters_of(body_cursor), std::move(standing.receiver), !executable,
-                                             request.selection.refinements, executable ? &unsafe_effects : nullptr},
+                                             definitions.scope, executable ? &unsafe_effects : nullptr},
                                             request, &definitions);
             lowered.dispatch = executable ? &dispatch_index : nullptr;
             lowered.own_dynamic_type = constructor || function.destructed.has_value();
             lowered.int_width = request.int_width;
             lowered.verified = executable ? &request.selection.verified_offsets : nullptr;
-            extract_body(function, body_cursor, lowered,
-                         request.selection.specification_prefix.empty() ? std::string()
-                                                                        : request.selection.specification_prefix,
-                         request.selection.refinements, executable,
-                         stated == stated_capabilities.end() ? nullptr : &stated->capabilities, unsafe_effects,
-                         request.selection.invariant_forms);
+            extract_body(
+                function, body_cursor, lowered,
+                request.selection.specification_prefix.empty() ? std::string() : request.selection.specification_prefix,
+                definitions.scope, executable, stated == stated_capabilities.end() ? nullptr : &stated->capabilities,
+                unsafe_effects, request.selection.invariant_forms);
             // Under the memory safety profile, a verified body this unit
             // defines is lowered to its modeled program as well (SPEC.md
             // MEM-047); outside it, nothing is.
