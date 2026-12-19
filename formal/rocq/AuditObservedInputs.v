@@ -1,0 +1,15 @@
+From CppL Require NativeKernelImageStorage.
+Print Assumptions NativeKernelImageStorage.scan_exact.
+Print Assumptions NativeKernelImageStorage.divisible_exact.
+Print Assumptions NativeKernelImageStorage.houses_exact.
+Print Assumptions NativeKernelImageStorage.image_storage.
+Print Assumptions NativeKernelImageStorage.image_exact.
+Print Assumptions NativeKernelImageStorage.image_bounds.
+
+From CppL Require NativeKernelObservedInputs.
+Print Assumptions NativeKernelObservedInputs.inspect_fetch.
+Print Assumptions NativeKernelObservedInputs.inspect_current.
+Print Assumptions NativeKernelObservedInputs.inspect_borrow.
+Print Assumptions NativeKernelObservedInputs.inspect_exact.
+Print Assumptions NativeKernelObservedInputs.inputs_exact.
+Print Assumptions NativeKernelObservedInputs.observed_supply.
