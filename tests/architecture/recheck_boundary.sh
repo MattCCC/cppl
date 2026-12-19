@@ -38,7 +38,7 @@ fi
 # 2. The built tool defines the kernel's check and the resource checker's, and
 #    no symbol of any other C++L component but the digest.
 symbols=$(nm -C --defined-only "$RECHECK")
-if grep -Eq 'cppl::kernel::(apply_family|expand_membership|define_recursive)\(' <<< "$symbols"; then
+if grep -Eq 'cppl::kernel::(apply_family|expand_membership|lowering::open_membership|define_recursive)\(' <<< "$symbols"; then
     echo "the rechecker links the derived definition builder" >&2
     exit 1
 fi

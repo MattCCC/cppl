@@ -14,6 +14,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -57,7 +58,8 @@ CPPL_TEST(family_application_preserves_outer_indices_self_and_nested_binders) {
     CPPL_CHECK(instance->carrier == z);
     CPPL_CHECK(instance->membership ==
                P::for_all(z, P::exists(z, P::conjunction(eq(var(3), var(2)), eq(var(4), var(0))))));
-    const auto expanded = k::expand_membership(context, parameters, body, std::array{var(0), var(1), num(5)});
+    const auto expanded =
+        k::expand_membership(context, pair_types, parameters, body, std::array{var(0), var(1), num(5)});
     CPPL_CHECK(expanded.has_value());
     CPPL_CHECK(*expanded == k::instantiate(instance->membership, num(5)));
     CPPL_CHECK(*expanded == P::for_all(z, P::exists(z, P::conjunction(eq(var(2), num(5)), eq(var(3), var(0))))));
@@ -86,17 +88,55 @@ CPPL_TEST(family_checks_even_unused_arguments_and_refuses_malformed_declarations
     CPPL_CHECK(!k::apply_family(context, {}, pair_types, body, std::array{T::call(k::DefId{9}, {})}));
     CPPL_CHECK(!k::apply_family(context, pair_types, pair_types, eq(var(2), var(0)), one));
     CPPL_CHECK(!k::apply_family(context, {}, std::array{z, bit}, body, one));
-    CPPL_CHECK(!k::expand_membership(context, pair_types, body, one));
-    CPPL_CHECK(!k::expand_membership(context, {}, body, {}));
+    CPPL_CHECK(!k::expand_membership(context, {}, pair_types, body, one));
+    CPPL_CHECK(!k::expand_membership(context, {}, {}, body, {}));
     const std::array invalid{z, k::Type::integer(0, k::Signedness::Unsigned)};
     CPPL_CHECK(!k::apply_family(context, {}, invalid, P::falsity(), one));
-    CPPL_CHECK(!k::expand_membership(context, pair_types, eq(var(1), var(0)),
+    CPPL_CHECK(!k::expand_membership(context, {}, pair_types, eq(var(1), var(0)),
                                      std::array{var(std::numeric_limits<std::uint32_t>::max()), num(0)}));
     auto quantified = k::Forall{z, k::Box<P>{body}};
     const auto saved = std::move(quantified.body);
     const auto damaged = P{std::move(quantified)};
     CPPL_CHECK(saved.get_if() != nullptr);
     CPPL_CHECK(!k::apply_family(context, {}, pair_types, damaged, one));
+}
+
+CPPL_TEST(membership_checks_even_erased_indices_and_carrier) {
+    const k::Context context;
+    const auto body = P::falsity();
+    const auto args = std::array{var(1), var(0)};
+    CPPL_CHECK(k::expand_membership(context, pair_types, pair_types, body, args).has_value());
+    CPPL_CHECK(!k::expand_membership(context, std::array{bit, z}, pair_types, body, args));
+    CPPL_CHECK(!k::expand_membership(context, std::array{z, bit}, pair_types, body, args));
+    CPPL_CHECK(!k::expand_membership(context, std::array{z}, pair_types, body, args));
+    CPPL_CHECK(!k::expand_membership(context, {}, pair_types, body, std::array{num(0), T::literal(k::kBoolean, 0)}));
+    CPPL_CHECK(
+        !k::lowering::open_membership(context, pair_types, body, std::array{var(0), T::literal(k::kBoolean, 0)}));
+}
+
+CPPL_TEST(family_and_recursion_preflight_nested_types_and_cumulative_work) {
+    k::Context context;
+    const auto heavy = k::Type::indexed(k::Type::value(std::string(8192, 'x')), 2);
+    auto body = P::for_all(heavy, P::falsity());
+    for (unsigned i = 0; i < 8; ++i)
+        body = P::conjunction(body, body);
+    const auto too_big = k::apply_family(context, {}, pair_types, body, std::array{num(1)});
+    CPPL_CHECK(!too_big && too_big.error().kind == k::CoreErrorKind::DepthLimitExceeded);
+    const k::RecursiveDefinition large{{heavy}, heavy, var(0), var(0)};
+    const auto rejected = k::define_recursive(context, k::DefId{0}, large, k::kMaxExpandedRank);
+    CPPL_CHECK(!rejected && rejected.error().kind == k::CoreErrorKind::DepthLimitExceeded);
+    CPPL_CHECK(context.definition_count() == 0);
+    const std::vector<k::Type> many(33, z);
+    auto wide = eq(var(32), var(0));
+    for (unsigned i = 0; i < 8; ++i)
+        wide = P::conjunction(wide, wide);
+    auto big = num(1);
+    for (unsigned i = 0; i < 8; ++i)
+        big = add(big, big);
+    std::vector<T> args(32, num(1));
+    args.front() = big;
+    const auto cumulative = k::apply_family(context, {}, many, wide, args);
+    CPPL_CHECK(!cumulative && cumulative.error().kind == k::CoreErrorKind::DepthLimitExceeded);
 }
 
 CPPL_TEST(family_expansion_is_bounded_before_copying) {
@@ -107,7 +147,7 @@ CPPL_TEST(family_expansion_is_bounded_before_copying) {
     auto actual = num(0);
     for (unsigned i = 0; i < 9; ++i)
         actual = add(actual, actual);
-    CPPL_CHECK(!k::expand_membership(context, pair_types, body, std::array{num(4), actual}));
+    CPPL_CHECK(!k::expand_membership(context, {}, pair_types, body, std::array{num(4), actual}));
     auto deep = eq(var(1), var(0));
     for (unsigned i = 0; i < 257; ++i)
         deep = P::for_all(z, std::move(deep));

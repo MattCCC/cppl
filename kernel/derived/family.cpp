@@ -9,6 +9,7 @@
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "structure.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -30,22 +31,6 @@ constexpr std::size_t kMaxNodes = 1U << 20;
 constexpr unsigned kMaxDepth = 256;
 constexpr std::size_t kMaxParameters = 33;
 
-bool charge(const Term& term, std::size_t& remaining, unsigned depth) {
-    if (depth > kMaxDepth || remaining == 0)
-        return false;
-    --remaining;
-    return std::visit(
-        [&](const auto& node) {
-            if constexpr (requires { node.arguments; }) {
-                for (const auto& child : node.arguments)
-                    if (!charge(child, remaining, depth + 1))
-                        return false;
-            }
-            return true;
-        },
-        term.node);
-}
-
 bool charge(const Proposition& proposition, std::size_t& remaining, unsigned depth) {
     if (depth > kMaxDepth || remaining == 0)
         return false;
@@ -54,9 +39,11 @@ bool charge(const Proposition& proposition, std::size_t& remaining, unsigned dep
         [&](const auto& node) {
             using Node = std::decay_t<decltype(node)>;
             if constexpr (std::is_same_v<Node, Eq>)
-                return charge(node.lhs, remaining, depth + 1) && charge(node.rhs, remaining, depth + 1);
+                return structure::charge(node.type, remaining) &&
+                       structure::charge(node.lhs, remaining, depth + 1, kMaxDepth) &&
+                       structure::charge(node.rhs, remaining, depth + 1, kMaxDepth);
             else if constexpr (std::is_same_v<Node, Forall> || std::is_same_v<Node, Exists>)
-                return charge(*node.body, remaining, depth + 1);
+                return structure::charge(node.binder, remaining) && charge(*node.body, remaining, depth + 1);
             else if constexpr (std::is_same_v<Node, Implies>)
                 return charge(*node.premise, remaining, depth + 1) && charge(*node.conclusion, remaining, depth + 1);
             else if constexpr (std::is_same_v<Node, And> || std::is_same_v<Node, Or>)
@@ -74,8 +61,9 @@ std::unexpected<CoreError> too_large() {
         CoreError{CoreErrorKind::DepthLimitExceeded, "family expansion exceeds its structural budget"});
 }
 
-std::expected<Proposition, CoreError> expand(const Context& context, std::span<const Type> parameters,
-                                             const Proposition& body, std::span<const Term> arguments) {
+std::expected<Proposition, CoreError> expand(const Context& context, std::span<const Type> locals, bool lowering,
+                                             std::span<const Type> parameters, const Proposition& body,
+                                             std::span<const Term> arguments) {
     try {
         std::size_t remaining = kMaxNodes;
         if (!charge(body, remaining, 0))
@@ -83,8 +71,43 @@ std::expected<Proposition, CoreError> expand(const Context& context, std::span<c
         const auto nodes = kMaxNodes - remaining;
         remaining = kMaxNodes / nodes;
         for (const auto& actual : arguments)
-            if (!charge(actual, remaining, 0))
+            if (!structure::charge(actual, remaining, 0, kMaxDepth))
                 return too_large();
+
+        // Bound cumulative work independently of the single-output limit.
+        // Each pass can copy the body plus every inserted actual at each
+        // variable occurrence. Include closure, identity and carrier copies.
+        auto work = std::size_t{1} << 23;
+        if (!structure::signature(locals, work))
+            return too_large();
+        for (unsigned i = 0; i < 6; ++i)
+            if (!structure::signature(parameters, work) || !structure::debit(nodes, work))
+                return too_large();
+        std::size_t total = 0;
+        for (const auto& argument : arguments) {
+            auto available = work;
+            if (!structure::charge(argument, available, 0, kMaxDepth) || total > work ||
+                work - available > work - total)
+                return too_large();
+            total += work - available;
+            if (total + 1 > work / nodes)
+                return too_large();
+            work -= nodes * (total + 1);
+        }
+        for (const auto& local : locals)
+            if (!is_supported(local))
+                return std::unexpected(CoreError{CoreErrorKind::MalformedType, "unsupported family local"});
+        for (std::size_t i = 0; i < arguments.size(); ++i) {
+            const auto actual = type_of(context, locals, arguments[i]);
+            if (!actual) {
+                if (lowering && actual.error().kind == CoreErrorKind::VariableOutOfScope)
+                    continue;
+                return std::unexpected(actual.error());
+            }
+            if (*actual != parameters[i])
+                return std::unexpected(
+                    CoreError{CoreErrorKind::TypeMismatch, "argument type does not match family binder"});
+        }
 
         // Form the type in its own scope before substituting. A malformed
         // free variable could otherwise become bound by the caller. Checking
@@ -120,25 +143,28 @@ std::expected<AppliedFamily, CoreError> apply_family(const Context& context, std
                                                      std::span<const Term> indices) {
     if (parameters.empty() || parameters.size() > kMaxParameters || indices.size() != parameters.size() - 1)
         return std::unexpected(CoreError{CoreErrorKind::ArityMismatch, "family index count does not match"});
-    for (std::size_t i = 0; i < indices.size(); ++i) {
-        const auto actual = type_of(context, locals, indices[i]);
-        if (!actual)
-            return std::unexpected(actual.error());
-        if (*actual != parameters[i])
-            return std::unexpected(CoreError{CoreErrorKind::TypeMismatch, "index type does not match family binder"});
-    }
-    auto result = expand(context, parameters, body, indices);
+    auto result = expand(context, locals, false, parameters, body, indices);
     if (!result)
         return std::unexpected(result.error());
     return AppliedFamily{parameters.back(), std::move(*result)};
 }
 
-std::expected<Proposition, CoreError> expand_membership(const Context& context, std::span<const Type> parameters,
-                                                        const Proposition& body, std::span<const Term> arguments) {
+std::expected<Proposition, CoreError> expand_membership(const Context& context, std::span<const Type> locals,
+                                                        std::span<const Type> parameters, const Proposition& body,
+                                                        std::span<const Term> arguments) {
     if (parameters.empty() || parameters.size() > kMaxParameters || arguments.size() != parameters.size())
         return std::unexpected(
             CoreError{CoreErrorKind::ArityMismatch, "family membership argument count does not match"});
-    return expand(context, parameters, body, arguments);
+    return expand(context, locals, false, parameters, body, arguments);
+}
+
+std::expected<Proposition, CoreError> lowering::open_membership(const Context& context,
+                                                                std::span<const Type> parameters,
+                                                                const Proposition& body,
+                                                                std::span<const Term> arguments) {
+    if (parameters.empty() || parameters.size() > kMaxParameters || parameters.size() != arguments.size())
+        return std::unexpected(CoreError{CoreErrorKind::ArityMismatch, "open family argument count does not match"});
+    return expand(context, {}, true, parameters, body, arguments);
 }
 
 } // namespace cppl::kernel
