@@ -1,6 +1,6 @@
 # The wire codec is also the fuzz target's entry point. Keep the existing
 # compiler independent of both this transport and its command line.
-add_library(cppl_vir_wire STATIC wire.cpp module.cpp expressions.cpp)
+add_library(cppl_vir_wire STATIC wire.cpp module.cpp expressions.cpp loop.cpp)
 target_include_directories(cppl_vir_wire PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     PRIVATE "${CMAKE_BINARY_DIR}/generated")
 add_dependencies(cppl_vir_wire cppl_verifier_semantics)

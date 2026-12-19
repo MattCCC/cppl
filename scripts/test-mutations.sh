@@ -626,6 +626,11 @@ vir-archive-structure	vir/src/archive.cpp	if (const auto error = check_structure
 vir-archive-scope	tools/cppl-vir/main.cpp	{"scope", "structure-only"}	{"scope", "submitted-vir-only"}	^e2e_vir_interchange$
 vir-archive-foreign	tools/cppl-vir/main.cpp	!submission->foreign.empty() || !submission->dependencies.empty()	!submission->dependencies.empty()	^e2e_vir_interchange$
 vir-archive-report-digest	tools/cppl-vir/verify.cpp	output.set("virDigest", vir_digest->to_hex())	output.set("virDigest", fingerprint(submission.document))	^e2e_vir_interchange$
+vir-loop-capability	tools/cppl-vir/loop.cpp	needs("loops");	needs("contracts");	^e2e_vir_interchange$
+vir-loop-descent	tools/cppl-vir/loop.cpp	if (!measure.is_null()) {	if (measure.is_null()) {	^e2e_vir_interchange$
+vir-loop-preservation	tools/cppl-vir/loop.cpp	branch.operands.push_back(bind(std::move(back), updates, after));	branch.operands.push_back(bind(exit, updates, after));	^e2e_vir_interchange$
+vir-loop-type	tools/cppl-vir/loop.cpp	value.type == initial[i].type	value.type == value.type	^e2e_vir_interchange$
+vir-loop-diagnostic	tools/cppl-vir/loop.cpp	!std::ranges::contains(scope, name, &vir::Parameter::name)	!name.empty()	^e2e_vir_interchange$
 vir-wire-closed-shape	tools/cppl-vir/wire.cpp	object.as_object().size() == names.size()	object.is_object()	^e2e_vir_interchange$
 vir-wire-duplicate-key	tools/cppl-vir/wire.cpp	std::ranges::adjacent_find(out, {}, &json::Object::value_type::first) == out.end()	out.size() <= 64	^e2e_vir_interchange$
 vir-wire-json-number	tools/cppl-vir/wire.cpp	require(!input.is_number()	require(true	^e2e_vir_interchange$

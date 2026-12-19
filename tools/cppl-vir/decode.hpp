@@ -39,6 +39,7 @@ struct Decoder {
     std::set<std::string> capabilities;
     std::map<std::string, vir::Type> types;
     std::vector<vir::Parameter> scope;
+    std::map<std::string, vir::Expr> locals;
     source::SourceLocation at;
     std::uint32_t expressions = 0;
     std::size_t branches = 0;
@@ -52,6 +53,7 @@ struct Decoder {
     void needs(const std::string& feature) const;
     std::string resolve(const std::string& reference) const;
     vir::Type type(const Value& value) const;
+    vir::Expr loop(const Value& body);
     vir::Expr expression(const Value& value, std::size_t depth = 0);
     vir::Expr predicate(const Value& value);
     std::vector<vir::Parameter> parameters(const Value& value) const;

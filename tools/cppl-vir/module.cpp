@@ -77,8 +77,9 @@ void Decoder::module(const Value& document, bool library) {
     static_cast<void>(identifier(field(document, "frontend")));
     require(field(document, "semantics").dump() == semantics().dump(), "unsupported or incomplete semantics");
     capabilities.clear();
-    static const std::set<std::string> features{"math", "machine",     "floating",    "branches", "calls",  "contracts",
-                                                "laws", "quantifiers", "assumptions", "foreign",  "imports"};
+    static const std::set<std::string> features{"math",        "machine",   "floating", "branches",
+                                                "calls",       "contracts", "laws",     "quantifiers",
+                                                "assumptions", "foreign",   "imports",  "loops"};
     for (const auto& item : field(document, "capabilities").as_array()) {
         const auto feature = identifier(item);
         require(features.contains(feature) && capabilities.insert(feature).second, "unknown or duplicate capability");
@@ -227,7 +228,8 @@ void Decoder::function(const Value& entry, const std::string& name, bool externa
     function.contract = std::move(contract);
     executable = true;
     branches = calls = 0;
-    function.returned_value = expression(field(entry, "body"));
+    const auto& body = field(entry, "body");
+    function.returned_value = body.is_object() ? loop(body) : expression(body);
     executable = false;
     require(function.result == function.returned_value->type, "function result type mismatch");
     result.module.functions.push_back(std::move(function));
