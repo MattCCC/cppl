@@ -20,7 +20,7 @@ for wire in "${batches[@]}"; do
     # Cross-check exit status too; a rejected sample is a legitimate result,
     # not a reason to stop the batch before all the other samples are checked.
     expected=0
-    if grep -q '^REJECTED' "$base.expected"; then expected=1; fi
+    if grep -Eq '^(REJECTED|REFUSED)' "$base.expected"; then expected=1; fi
     [[ $expected == "$status" ]] || exit 1
     cases=$((cases + $(wc -l < "$base.origins")))
 done
