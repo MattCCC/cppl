@@ -1,0 +1,11 @@
+From CppL Require NativeKernelRecursiveLin.
+Print Assumptions NativeKernelRecursiveLin.system_case_lin.
+
+From CppL Require NativeKernelSystemQueries.
+Print Assumptions NativeKernelSystemQueries.live_system.
+Print Assumptions NativeKernelSystemQueries.linear_tag_exact.
+Print Assumptions NativeKernelSystemQueries.expired_system_argument.
+Print Assumptions NativeKernelSystemQueries.system_case.
+Print Assumptions NativeKernelSystemQueries.enter_system.
+Print Assumptions NativeKernelSystemQueries.original_system_checks.
+Print Assumptions NativeKernelSystemQueries.every_system_frame.
