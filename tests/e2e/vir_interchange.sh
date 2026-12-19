@@ -68,6 +68,23 @@ grep -Fq '"sourceCorrespondence":"UNVERIFIED"' "$work/report"
 grep -Fq '"name":"consumer/use_sum","declarationKind":"obligation"' "$work/report"
 grep -Fq '"name":"consumer/call_id","declarationKind":"function"' "$work/report"
 grep -Fq '"name":"portable/sum_commutes","declarationKind":"law"' "$work/report"
+sed -e 's/algebra/portable/g' -e "s/PACKAGE_DIGEST/$pin/" "$examples/discount.json" > "$work/instance"
+"$tool" verify --import "$work/provider" < "$work/instance" > "$work/application"
+grep -Fq '"name":"checkout/discount_order","declarationKind":"obligation"' "$work/application"
+grep -Fq '"dependencies":["portable/sum_commutes"]' "$work/application"
+"$tool" evidence --import "$work/provider" < "$work/instance" > "$work/application.evidence"
+"$(dirname "$1")/cppl-recheck" "$work/application.evidence"
+sed '/"lawArguments",/d' "$work/instance" | refuse 'missing frontend capability' verify --import "$work/provider"
+sed '/"arguments"/,$s/\["sub","gross","fee"\]/["literal","bool","0"]/' "$work/instance" |
+    refuse 'incompatible Law argument type' verify --import "$work/provider"
+sed '/"arguments"/,$s/\["sub","gross","fee"\],//' "$work/instance" |
+    refuse 'wrong Law argument count' verify --import "$work/provider"
+# The requested goal is true even after the wrong substitution. Search
+# must never rescue an exact application whose conclusion does not match.
+sed '/"arguments"/,$s/"tax"/"fee"/' "$work/instance" |
+    refuse 'discount.ts' verify --import "$work/provider"
+sed 's/"sub","gross","fee"/"div","gross","fee"/g' "$work/instance" |
+    refuse 'discount.ts' verify --import "$work/provider"
 refuse 'duplicate dependency' verify --import "$work/provider" --import "$work/provider" < "$work/client"
 sed 's/"n","u32"/"n","i32"/;s/"returns": "u32"/"returns": "i32"/' "$work/client" |
     refuse 'call argument type mismatch' verify --import "$work/provider"
@@ -207,6 +224,9 @@ if grep -Eq 'verified|ensures' "$work/erased.cpp"; then exit 1; fi
 "$tool" lower-cppl algebra.cpp algebra < "$examples/algebra.cpp" > "$work/algebra"
 "$1" -std=c++20 -fsyntax-only "$examples/algebra.cpp" --cppl-emit-evidence="$work/original"
 "$tool" pack --evidence "$work/original" < "$work/algebra" > "$work/closed"
+sed "s/PACKAGE_DIGEST/$(digest "$work/closed")/" "$examples/discount.json" |
+    "$tool" verify --import "$work/closed" > "$work/discount"
+grep -Fq '"dependencies":["algebra/sum_commutes"]' "$work/discount"
 grep -Fq "\"inputEvidence\":\"$(cmake -E sha256sum "$work/original" | cut -d' ' -f1)\"" "$work/closed"
 sed 's/(refl)/(hyp 0)/' "$work/original" > "$work/forged-original"
 refuse 'failed recheck' pack --evidence "$work/forged-original" < "$work/algebra"

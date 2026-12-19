@@ -1,0 +1,66 @@
+{
+  "format": "cppl-vir-1",
+  "module": "checkout",
+  "frontend": "billing",
+  "semantics": {
+    "abnormalExit": "none",
+    "effects": "none",
+    "evaluation": "pure-selected-branch",
+    "floating": "ieee754-rne",
+    "implementationDefined": "resolved",
+    "integers": "Z-N-fixed-width",
+    "lifetime": "values-only",
+    "memory": "none",
+    "nullability": "no-references",
+    "ownership": "none",
+    "signedOverflow": "undefined",
+    "undefinedBehavior": "prove-defined",
+    "unsignedOverflow": "modulo"
+  },
+  "capabilities": [
+    "lawArguments",
+    "math",
+    "imports",
+    "laws"
+  ],
+  "unsupported": ["memory","exceptions"],
+  "imports": {
+    "algebra": "PACKAGE_DIGEST"
+  },
+  "types": {
+    "Cents": "Z"
+  },
+  "declarations": [
+    {
+      "kind": "obligation",
+      "name": "discount_order",
+      "at": ["discount.ts","8","3"],
+      "params": [
+        ["gross","Cents"],
+        ["fee","Cents"],
+        ["tax","Cents"]
+      ],
+      "requires": null,
+      "claim": [
+        "eq",
+        [
+          "add",
+          ["sub","gross","fee"],
+          "tax"
+        ],
+        [
+          "add",
+          "tax",
+          ["sub","gross","fee"]
+        ]
+      ],
+      "by": {
+        "law": "algebra/sum_commutes",
+        "arguments": [
+          ["sub","gross","fee"],
+          "tax"
+        ]
+      }
+    }
+  ]
+}

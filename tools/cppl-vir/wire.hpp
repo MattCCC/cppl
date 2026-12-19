@@ -41,6 +41,8 @@ struct Submission {
     std::set<std::string> explicit_obligations;
     // A qualified law mapped to the imported law whose proof it requests.
     std::map<std::string, std::string> reuse;
+    // Imported proofs requested by explicit, typed ExactStep applications.
+    std::set<std::string> instances;
     std::vector<json::Value> foreign;
 };
 
@@ -59,7 +61,7 @@ struct Output {
     std::string text;
 };
 
-[[nodiscard]] Output verify(Submission submission, Mode mode, const std::optional<std::string>& evidence);
+[[nodiscard]] Output verify(const Submission& submission, Mode mode, const std::optional<std::string>& evidence);
 [[nodiscard]] Output refusal(const Error& error);
 [[nodiscard]] Output capabilities();
 [[nodiscard]] Output resources(std::string_view bytes, std::string_view evidence);

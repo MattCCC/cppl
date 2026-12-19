@@ -156,7 +156,7 @@ Output run(std::span<char*> args) {
         return archive(submission->module);
     }
     const auto mode = command == "pack" ? Mode::Pack : command == "evidence" ? Mode::Evidence : Mode::Verify;
-    return verify(std::move(*submission), mode, evidence);
+    return verify(*submission, mode, evidence);
 }
 
 } // namespace
