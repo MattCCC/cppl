@@ -39,6 +39,7 @@ struct ValidationSite {
     std::string refinement; // the refinement tested, as declared
     std::string predicate;  // what its predicate states, for the report
     source::SourceLocation location;
+    std::size_t offset = 0; // physical probe offset, independent of #line
 };
 
 // One precondition of the callee, instantiated at a call: the obligation that

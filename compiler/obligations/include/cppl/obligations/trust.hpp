@@ -58,6 +58,10 @@ struct RuntimeCheck {
     // Whether the site is in the claim's own body, rather than in the body of
     // a verified function it calls.
     bool direct = false;
+    // Preserve the original caller's Clang USR and physical site even when
+    // reached through other contracts (RUNTIMECHECK-014, RUNTIMECHECK-015).
+    std::string owner = {};
+    std::size_t offset = 0;
 };
 
 // A contract another translation unit proved that a claim rests on, and what

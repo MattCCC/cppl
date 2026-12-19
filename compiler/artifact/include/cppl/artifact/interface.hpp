@@ -53,7 +53,9 @@ inline constexpr std::string_view kMagic = "cppl-verification-interface";
 // An interface of a unit that proved laws also carries their evidence, for the
 // kernel of a unit stating one of them to check (SPEC.md TU-004, LAW-007); one
 // of a unit that proved none carries nothing of it.
-inline constexpr std::uint32_t kFormatVersion = 4;
+// Version 5 distinguishes validation expressions with the same presumed
+// location and refinement, even across imports (RUNTIMECHECK-015).
+inline constexpr std::uint32_t kFormatVersion = 5;
 
 // Bounds on what a reader accepts and a writer produces. A reader never scans or
 // allocates past them, whatever the input claims.
@@ -151,6 +153,8 @@ struct RuntimeCheck {
     std::uint32_t column = 0;
     std::string refinement;
     std::string predicate;
+    std::string owner;      // Clang USR of the body that contains this test
+    std::size_t offset = 0; // physical probe offset in that unit's analysis buffer
 
     friend bool operator==(const RuntimeCheck&, const RuntimeCheck&) = default;
 };

@@ -481,6 +481,8 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
         converted.callee_name = call->callee_name;
         converted.library = call->library;
         converted.validation = call->validation;
+        if (call->validation)
+            result.provenance.range.span = call->validation_span;
         converted.formal_membership = call->formal_membership;
         converted.dependent_equality = call->dependent_equality;
         if ((call->dependent_equality && !call->formal_membership) ||

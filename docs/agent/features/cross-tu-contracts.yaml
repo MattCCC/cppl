@@ -179,6 +179,8 @@ tests:
     - tests/fixtures/negative/xtu_other_version.cppli
     - tests/fixtures/negative/xtu_format_v1.cppli
     - tests/fixtures/negative/xtu_format_v2.cppli
+    - tests/fixtures/negative/xtu_format_v3.cppli
+    - tests/fixtures/negative/xtu_format_v4.cppli
     - tests/fixtures/negative/xtu_other_semantics.cppli
   unit:
     - tests/unit/interface_test.cpp

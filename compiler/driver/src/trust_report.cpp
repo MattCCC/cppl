@@ -233,6 +233,10 @@ void imported_record(Writer& json, const obligations::ImportedDependency& import
         json.string(check.refinement);
         json.key("predicate");
         json.string(check.predicate);
+        json.key("owner");
+        json.string(check.owner);
+        json.key("probe_offset");
+        json.number(check.offset);
         json.end_object();
     }
     json.end_array();
@@ -355,6 +359,10 @@ void claim_record(Writer& json, const obligations::ClaimClosure& claim) {
         json.string(check.predicate);
         json.key("function");
         json.string(check.function);
+        json.key("owner");
+        json.string(check.owner);
+        json.key("probe_offset");
+        json.number(check.offset);
         json.key("direct");
         json.boolean(check.direct);
         json.end_object();
@@ -520,6 +528,10 @@ void runtime_sites(Writer& json, const TrustSummary& summary) {
         json.string(check.predicate);
         json.key("function");
         json.string(check.function);
+        json.key("owner");
+        json.string(check.owner);
+        json.key("probe_offset");
+        json.number(check.offset);
         json.end_object();
     }
     json.end_array();

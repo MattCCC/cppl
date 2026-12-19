@@ -58,8 +58,9 @@ linkage, by Clang's USR, with a canonical identity of what the contract states,
 whether it is total, and, each category apart, the trusted laws,
 standard-library models, unsafe blocks, runtime validation sites and contracts
 of other units its proof rests on, with a verification-result identity covering
-all of it (interface format version 4; an interface of version 1, 2 or 3 is
-refused). `--cppl-import-interface=<file>`, repeatable, makes a
+all of it. Interface format 5 preserves the owning function and probe offset
+of each validation across units and refuses versions 1 to 4.
+`--cppl-import-interface=<file>`, repeatable, makes a
 unit's contracts available to another. The consumer never reads a proposition
 from the file: it states the contract from its own declaration and uses a record
 only when the statement identities agree, so a stronger postcondition, a weaker

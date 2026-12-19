@@ -19,7 +19,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <iostream>
+#include <map>
 #include <string>
+#include <utility>
 
 // The trust report as text, which `--cppl-trust-report` prints (TRUST.md 36).
 // The JSON document is rendered from the same summary by trust_report.cpp.
@@ -76,6 +78,33 @@ std::string written_at(const source::SourceLocation& location) {
     return location.file + ":" + std::to_string(location.line) + ":" + std::to_string(location.column);
 }
 
+// Keep ordinary locations readable. Where #line makes them ambiguous,
+// distinguish *all* occurrences, including the first, the same way in the
+// inventory and every dependent claim (RUNTIMECHECK-014).
+class SiteNames {
+  public:
+    explicit SiteNames(const auto& sites) {
+        for (const auto& site : sites)
+            ++counts_[{site.refinement, position(site)}];
+    }
+
+    std::string suffix(const auto& site) const {
+        const auto count = counts_.find({site.refinement, position(site)});
+        if (count == counts_.end() || count->second < 2)
+            return {};
+        return " [" + artifact::displayed(site.owner) + ", probe " + std::to_string(site.offset) + "]";
+    }
+
+  private:
+    static std::string position(const obligations::RuntimeCheck& site) {
+        return written_at(site.location);
+    }
+    static std::string position(const artifact::RuntimeCheck& site) {
+        return written_at({site.file, site.line, site.column});
+    }
+    std::map<std::pair<std::string, std::string>, std::size_t> counts_;
+};
+
 // An imported contract as the report names it: the function, the interface that
 // recorded it, and that record's identity.
 std::string imported_from(const obligations::ImportedDependency& imported) {
@@ -100,9 +129,11 @@ void print_depends(const obligations::ImportedDependency& imported) {
     for (const artifact::Model& model : imported.models) {
         std::cout << "      whose proof rests on the " << artifact::displayed(model.name) << "\n";
     }
+    const SiteNames sites(imported.runtime);
     for (const artifact::RuntimeCheck& check : imported.runtime) {
         std::cout << "      whose proof rests on the validation of " << artifact::displayed(check.refinement) << " ("
-                  << artifact::displayed(check.file) << ":" << check.line << ":" << check.column << ")\n";
+                  << artifact::displayed(check.file) << ":" << check.line << ":" << check.column << ")"
+                  << sites.suffix(check) << "\n";
     }
     for (const artifact::Dependency& dependency : imported.depends) {
         std::cout << "      which rests on the contract of [" << artifact::displayed(dependency.symbol) << "], entry "
@@ -396,6 +427,7 @@ void print_trust_report(const Options& options, const TrustSummary& summary) {
     // assumption-free (SPEC.md INTERACT-023). A refinement crossing proven from
     // path facts is proven statically and is no site (RUNTIMECHECK-010).
     const auto checked = std::ranges::count_if(summary.claims, obligations::rests_on_runtime_checks);
+    const SiteNames sites(summary.runtime_sites);
     std::cout << "Runtime-check-dependent claims: " << checked << "\n";
     for (const obligations::ClaimClosure& claim : summary.claims) {
         if (!obligations::rests_on_runtime_checks(claim)) {
@@ -404,16 +436,17 @@ void print_trust_report(const Options& options, const TrustSummary& summary) {
         std::cout << "  " << claim_name(claim) << ", identity " << claim.identity.text() << "\n";
         for (const obligations::RuntimeCheck& check : claim.runtime) {
             std::cout << "    rests on the validation of " << check.refinement << " (" << written_at(check.location)
-                      << "), "
+                      << ")" << sites.suffix(check) << ", "
                       << (check.direct ? "in its own body"
                                        : "in " + check.function + ", through a verified call it makes")
                       << "\n";
         }
         for (const obligations::ImportedDependency& imported : claim.imported) {
+            const SiteNames external(imported.runtime);
             for (const artifact::RuntimeCheck& check : imported.runtime) {
                 std::cout << "    rests on the validation of " << artifact::displayed(check.refinement) << " ("
-                          << artifact::displayed(check.file) << ":" << check.line << ":" << check.column
-                          << "), through the imported " << imported_from(imported) << "\n";
+                          << artifact::displayed(check.file) << ":" << check.line << ":" << check.column << ")"
+                          << external.suffix(check) << ", through the imported " << imported_from(imported) << "\n";
             }
         }
     }
@@ -439,7 +472,7 @@ void print_trust_report(const Options& options, const TrustSummary& summary) {
     for (const obligations::RuntimeCheck& check : summary.runtime_sites) {
         std::cout << "  RUNTIME-CHECKED:           " << written_at(check.location) << ", validates a value against "
                   << check.refinement << ", where " << check.predicate << ", in verified function " << check.function
-                  << "\n";
+                  << sites.suffix(check) << "\n";
     }
     std::cout << "Unverified FFI boundaries:   "
               << (summary.boundary_scans.empty() ? "not analysed" : "possible sites in non-system runtime syntax")

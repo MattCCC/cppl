@@ -25,8 +25,8 @@ inline constexpr std::string_view kUpperHex = "0123456789ABCDEF";
 inline constexpr std::string_view kLowerHex = "0123456789abcdef";
 
 // The most fields any line has:
-// `runtime <line> <column> <file> <refinement> <predicate>`.
-inline constexpr std::size_t kMaxFields = 6;
+// `runtime <line> <column> <file> <refinement> <predicate> <owner> <offset>`.
+inline constexpr std::size_t kMaxFields = 8;
 
 // A byte a token may hold as itself. Everything else, the separator and the
 // escape character included, is written as `%XX`.

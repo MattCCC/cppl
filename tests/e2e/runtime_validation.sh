@@ -229,6 +229,51 @@ CPP
     ./recompiled
 }
 
+# SPEC: RUNTIMECHECK-014, RUNTIMECHECK-015, TUBOUND-009. Both branches of
+# twice reach both sites in accept. Each site must be carried exactly once.
+coincident_checks() {
+    local standard="$1" dir="$run/coincident-$1"
+    mkdir "$dir"
+    cd "$dir"
+    cat > sites.cpp <<'CPP'
+type Positive = int where (self > 0);
+verified int accept(int x, int y)
+    ensures (result > 0)
+{
+#line 71 "sites.cpp"
+    if (validate<Positive>(x)) { return x; }
+#line 71 "sites.cpp"
+    if (validate<Positive>(y)) { return y; }
+    return 1;
+}
+verified int twice(int x, int y, bool flip)
+    ensures (result > 0)
+{
+    if (flip) { return accept(y, x); }
+    return accept(x, y);
+}
+CPP
+    "$CPPL" "-std=$standard" -c sites.cpp -o sites.o --cppl-trust-report --cppl-emit-interface=sites.cppli \
+        --cppl-emit-trust-report=sites.json > report
+    grep -Eq '^Runtime validation sites: +2$' report
+    test "$(grep -c 'rests on the validation of Positive (sites.cpp:71:' report)" -eq 4
+    test "$(grep -c 'c:@F@accept#I#I#, probe ' report)" -eq 6
+    grep '^runtime 71 .* sites.cpp Positive ' sites.cppli > records
+    test "$(wc -l < records)" -eq 4
+    test "$(cut -d' ' -f1-7 records | sort -u | wc -l)" -eq 1
+    test "$(cut -d' ' -f8 records | sort -u | wc -l)" -eq 2
+    cat > user.cpp <<'CPP'
+verified int twice(int x, int y, bool flip) ensures (result > 0);
+verified int use(int x) ensures (result > 0) { return twice(x, 0, false); }
+CPP
+    "$CPPL" "-std=$standard" -c user.cpp -o user.o --cppl-import-interface=sites.cppli \
+        --cppl-emit-interface=user.cppli --cppl-trust-report > imported
+    grep '^runtime ' user.cppli > transmitted
+    sort -u records > unique
+    cmp unique transmitted
+    test "$(grep -c 'rests on the validation of Positive .*probe .*through the imported' imported)" -eq 2
+}
+
 # SPEC: RUNTIMECHECK-015, TUBOUND-006, TUBOUND-009 -- a site crosses units.
 cross_units() {
     units="$run/units"
@@ -239,7 +284,7 @@ cross_units() {
         > validate.report
     check_line=$(grep -n 'validate<Positive>(raw)' validate.cpp | cut -d: -f1)
     check_column=$(( $(grep 'validate<Positive>(raw)' validate.cpp | awk '{print index($0, "validate<")}') ))
-    grep -qx "runtime $check_line $check_column validate.cpp Positive (self%20>%200)" validate.cppli ||
+    grep -qx "runtime $check_line $check_column validate.cpp Positive (self%20>%200) c:@F@positive_or_one#I# [1-9][0-9]*" validate.cppli ||
         fail "the interface does not record the site positive_or_one rests on"
     [ "$(grep -c '^runtime ' validate.cppli)" = 1 ] || fail "the interface records a site always_two does not rest on"
 
@@ -252,7 +297,7 @@ cross_units() {
         fail "the imported contract does not name its site"
     grep -Eq '^Runtime validation sites: +0$' consume.report || fail "another unit's site was listed as this unit's"
     # The site is carried on to a unit proven through this one.
-    grep -qx "runtime $check_line $check_column validate.cpp Positive (self%20>%200)" consume.cppli ||
+    grep -Fxq "$(grep '^runtime ' validate.cppli)" consume.cppli ||
         fail "the client's interface does not carry the site on"
     "$CPPL" validate.o consume.o -o program
     [ "$(./program -4)" = '1 2' ] && [ "$(./program 9)" = '9 2' ] || fail "the program built from two units misbehaves"
@@ -286,6 +331,7 @@ cases_begin "$run/cases"
 for standard in c++17 c++20 c++23; do
     case_run in_standard "$standard"
     case_run scoped_checks "$standard"
+    case_run coincident_checks "$standard"
 done
 case_run cross_units
 cases_end

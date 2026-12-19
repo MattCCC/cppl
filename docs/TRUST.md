@@ -2937,6 +2937,14 @@ Format version 3 adds the `runtime` category (`SPEC.md` RUNTIMECHECK-015): each 
 
 Format version 4 binds each record to its implementation (31.2): the interface names the object its compile wrote, by SHA-256, each entry names that object and the native symbol defining its function, and the unit names the records its claims rest on. The native symbol is part of the verification-result identity; the object is not. An interface of version 3 is refused, since it could not say which code was proven.
 
+Format version 5 records the owning function's Clang USR and the probe's
+physical byte offset in the analysis buffer for each validation. Both enter
+the result identity (RUNTIMECHECK-015). A repeated path to one expression
+contributes one site. Two expressions with equal presumed coordinates under
+`#line` contribute two. A caller carries each origin unchanged across
+unit boundaries. The predicate text remains for display. Versions 1 to 4
+are refused.
+
 ## 31.2 Binding evidence to the implementation
 
 A record says what was proven of the code one compile produced. Before format version 4, nothing tied the object a program linked to the interface a caller imported, so a caller's claim held of whatever the build happened to link (31.1). This implementation binds them as `SPEC.md` Annex L.2.2 (BIND-001 to BIND-008) and RFC 0032 CLI-030 define, without changing the object: C++L objects stay ordinary native objects, linked by the native toolchain, and binding adds no packaging and no runtime.

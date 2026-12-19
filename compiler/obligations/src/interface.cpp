@@ -505,7 +505,8 @@ std::vector<artifact::Entry> exported_contracts(const Program& program, const Tr
         // a refinement because a check held on its path (SPEC.md RUNTIMECHECK-015).
         for (const RuntimeCheck& check : claim.runtime) {
             entry.runtime.push_back(artifact::RuntimeCheck{check.location.file, check.location.line,
-                                                           check.location.column, check.refinement, check.predicate});
+                                                           check.location.column, check.refinement, check.predicate,
+                                                           check.owner, check.offset});
         }
         // What a contract of another unit rests on is carried on, each kind
         // apart, so a unit that imports this one's sees all of it (SPEC.md
