@@ -199,6 +199,26 @@ CPPL_TEST(the_model_evaluates_keyed_observations_under_binders) {
     CPPL_CHECK(observations(k::Type::value("unrelated", {key, value})) == Truth::Unknown);
 }
 
+CPPL_TEST(quantifier_frames_refresh_outer_values_and_keep_the_same_evaluation_budget) {
+    const k::Context context;
+    using P = k::Proposition;
+    const k::Type bit{u(1)};
+    const auto same = P::equality(bit, var(1), var(0));
+    const auto outer_zero = P::equality(bit, var(1), lit(u(1), 0));
+    const auto all_have_a_match = P::for_all(bit, P::exists(bit, same));
+    model::Evaluator evaluator(context, model::Model{});
+    CPPL_CHECK(evaluator.truth(all_have_a_match) == Truth::True);
+    CPPL_CHECK(evaluator.truth(P::for_all(bit, P::exists(bit, outer_zero))) == Truth::False);
+    CPPL_CHECK(evaluator.truth(P::exists(bit, P::for_all(bit, same))) == Truth::False);
+    CPPL_CHECK(evaluator.truth(P::exists(bit, P::for_all(bit, outer_zero))) == Truth::True);
+    // The first witness takes one equality, the second takes two.
+    model::Evaluator enough(context, model::Model{.budget = 6});
+    model::Evaluator short_by_one(context, model::Model{.budget = 5});
+    CPPL_CHECK(enough.truth(all_have_a_match) == Truth::True);
+    CPPL_CHECK(short_by_one.truth(all_have_a_match) == Truth::Unknown);
+    CPPL_CHECK(short_by_one.exhausted());
+}
+
 CPPL_TEST(accepted_derivations_are_true_in_every_interpretation) {
     oracle::Statistics statistics;
     run(gen::Mode::Derivation, 1, 6000, statistics);

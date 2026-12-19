@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -532,14 +533,60 @@ std::vector<Value> Evaluator::domain(const k::Type& type, bool& exhaustive) cons
     return values;
 }
 
-Truth Evaluator::truth(const k::Proposition& proposition, std::span<const Value> environment) {
-    if (exhausted()) {
+namespace {
+
+// Keep allocations local to a single traversal. A nested quantifier is
+// visited once per assignment of the outer variables. Its finite domain
+// stays fixed, but its environment must be refreshed on every visit.
+class TruthEvaluation {
+  public:
+    explicit TruthEvaluation(Evaluator& evaluator) : evaluator_(evaluator) {}
+
+    Truth truth(const k::Proposition& proposition, std::span<const Value> environment);
+
+  private:
+    struct Frame {
+        std::vector<Value> values;
+        std::vector<Value> extended;
+        bool exhaustive = false;
+    };
+
+    Truth quantify(const k::Type& binder, const k::Proposition& body, std::span<const Value> environment,
+                   Truth decisive) {
+        // The proposition tree owns the binders throughout this traversal.
+        // Inserting a nested frame must leave the outer frame valid.
+        auto [position, fresh] = frames_.try_emplace(&binder);
+        auto& frame = position->second;
+        if (fresh)
+            frame.values = evaluator_.domain(binder, frame.exhaustive);
+        frame.extended.resize(environment.size() + 1);
+        std::ranges::copy(environment, frame.extended.begin());
+        bool certain = frame.exhaustive;
+        for (const Value value : frame.values) {
+            frame.extended.back() = value;
+            const auto result = truth(body, frame.extended);
+            if (result == decisive)
+                return decisive;
+            if (result == Truth::Unknown)
+                certain = false;
+        }
+        if (!certain)
+            return Truth::Unknown;
+        return decisive == Truth::False ? Truth::True : Truth::False;
+    }
+
+    Evaluator& evaluator_;
+    std::map<const k::Type*, Frame> frames_;
+};
+
+Truth TruthEvaluation::truth(const k::Proposition& proposition, std::span<const Value> environment) {
+    if (evaluator_.exhausted()) {
         return Truth::Unknown;
     }
 
     if (const auto* equality = std::get_if<k::Eq>(&proposition.node)) {
-        const auto lhs = value(equality->lhs, environment);
-        const auto rhs = value(equality->rhs, environment);
+        const auto lhs = evaluator_.value(equality->lhs, environment);
+        const auto rhs = evaluator_.value(equality->rhs, environment);
         if (!lhs || !rhs) {
             return Truth::Unknown;
         }
@@ -547,22 +594,7 @@ Truth Evaluator::truth(const k::Proposition& proposition, std::span<const Value>
     }
 
     if (const auto* quantified = std::get_if<k::Forall>(&proposition.node)) {
-        bool exhaustive = false;
-        const std::vector<Value> values = domain(quantified->binder, exhaustive);
-        std::vector<Value> extended(environment.begin(), environment.end());
-        extended.push_back(0);
-        bool certain = exhaustive;
-        for (const Value value : values) {
-            extended.back() = value;
-            const Truth body = truth(*quantified->body, extended);
-            if (body == Truth::False) {
-                return Truth::False;
-            }
-            if (body == Truth::Unknown) {
-                certain = false;
-            }
-        }
-        return certain ? Truth::True : Truth::Unknown;
+        return quantify(quantified->binder, *quantified->body, environment, Truth::False);
     }
 
     if (const auto* implication = std::get_if<k::Implies>(&proposition.node)) {
@@ -607,22 +639,7 @@ Truth Evaluator::truth(const k::Proposition& proposition, std::span<const Value>
     // An existential holds when some value of its binder satisfies the body,
     // and fails only when every value is known to falsify it.
     if (const auto* existential = std::get_if<k::Exists>(&proposition.node)) {
-        bool exhaustive = false;
-        const std::vector<Value> values = domain(existential->binder, exhaustive);
-        std::vector<Value> extended(environment.begin(), environment.end());
-        extended.push_back(0);
-        bool refuted = exhaustive;
-        for (const Value value : values) {
-            extended.back() = value;
-            const Truth body = truth(*existential->body, extended);
-            if (body == Truth::True) {
-                return Truth::True;
-            }
-            if (body == Truth::Unknown) {
-                refuted = false;
-            }
-        }
-        return refuted ? Truth::False : Truth::Unknown;
+        return quantify(existential->binder, *existential->body, environment, Truth::True);
     }
 
     static_assert(std::variant_size_v<decltype(k::Proposition::node)> == 7,
@@ -631,6 +648,12 @@ Truth Evaluator::truth(const k::Proposition& proposition, std::span<const Value>
         return Truth::False;
     }
     return Truth::Unknown;
+}
+
+} // namespace
+
+Truth Evaluator::truth(const k::Proposition& proposition, std::span<const Value> environment) {
+    return TruthEvaluation(*this).truth(proposition, environment);
 }
 
 } // namespace cppl::testing::kernel_model
