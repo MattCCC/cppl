@@ -114,11 +114,11 @@ std::map<std::string, std::string> original_proofs(const std::string& text, cons
 // The ordinary proof lowerer requests a closed proposition and checks the
 // candidate before specializing it. A matching name alone grants nothing.
 // bind_proofs independently checks the entire provider inventory afterwards.
-o::CaseAutomation instance_evidence(const Submission& submission) {
-    if (submission.instances.empty())
+o::CaseAutomation instance_evidence(const Submission& submission, automation::SearchCache* cache) {
+    if (submission.module.proofs.empty())
         return {};
-    return [&submission](const kernel::Context& context,
-                         const kernel::Proposition& goal) -> std::optional<kernel::ProofTerm> {
+    return [&submission, cache](const kernel::Context& context,
+                                const kernel::Proposition& goal) -> std::optional<kernel::ProofTerm> {
         const auto question = artifact::portable_question(context, goal);
         if (!question)
             return std::nullopt;
@@ -136,6 +136,13 @@ o::CaseAutomation instance_evidence(const Submission& submission) {
             if (candidate)
                 throw json::Error("ambiguous imported Law instances");
             candidate = std::move(evidence->proof);
+        }
+        // The lowerer also asks for the closed statement of a local Law
+        // named by a written step. It must be proved before that step can
+        // use it. Every package proof is still mandatory in bind_proofs.
+        if (!candidate) {
+            if (auto local = automation::propose(context, goal, cache))
+                candidate = std::move(local->proof);
         }
         return candidate;
     };
@@ -341,7 +348,7 @@ Output verify(const Submission& submission, Mode mode, const std::optional<std::
     for (const auto& law : module.laws)
         if (!symbols.emplace(law.name, law.id).second)
             return refusal({"duplicate resolved Law identity"});
-    auto program = o::generate_from_vir(module, {symbols}, engine, {}, instance_evidence(submission));
+    auto program = o::generate_from_vir(module, {symbols}, engine, {}, instance_evidence(submission, cache));
     if (engine.has_errors())
         return {false, report(false, messages(engine)).dump()};
     if (program.proofs.size() != module.proofs.size() || program.contracts.size() != module.functions.size())
