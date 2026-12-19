@@ -576,3 +576,62 @@ CPPL_TEST(the_fix_follows_the_indentation_of_the_written_arms) {
                                                        "}\n"));
     }
 }
+
+// --- completion and hover over an arm spelled with an alias -----------------
+
+CPPL_TEST(completion_and_hover_count_the_arm_the_compiler_matched_to_a_state) {
+    // The compiler matched `One::alias` to the state `One::one`. Completion does
+    // not offer that state again, which the compiler would refuse as a
+    // duplicate case, and the hover checks it off, naming the arm.
+    const Syntax syntax = syntax_with({cases_in(kAliased, kAliased.find("cases"), {"One::alias"}, 4)});
+    SubjectStates::State one{"One::one", {}, false, true};
+    one.covered_by = "One::alias";
+    const std::vector<SubjectStates> recorded{record_of(4, {one, {"unnamed", {"value"}, true, false}}, true)};
+    const auto site = enclosing_case_site(syntax, recorded, kAliased.find("One::alias"));
+    CPPL_CHECK(site.has_value());
+    if (!site.has_value()) {
+        return;
+    }
+    const std::vector<CompletionItem> items = missing_case_completions(*site);
+    CPPL_CHECK_EQ(items.size(), std::size_t{1});
+    if (items.size() == 1) {
+        CPPL_CHECK_EQ(items.front().label, std::string("unnamed"));
+    }
+    const std::optional<Hover> hover = case_site_hover(*site);
+    CPPL_CHECK(hover.has_value());
+    if (hover.has_value()) {
+        CPPL_CHECK(hover->contents.contains("- [x] `One::one` — written as `One::alias`\n"));
+        CPPL_CHECK(hover->contents.contains("- [ ] `unnamed(value)` — residual\n"));
+    }
+}
+
+CPPL_TEST(an_arm_the_record_names_counts_only_while_it_is_written) {
+    // The record is a compile behind the text: the alias arm it names has since
+    // been deleted, so the state it covered is offered again.
+    const Syntax syntax = syntax_with({cases_in(kAliased, kAliased.find("cases"), {"One::other"}, 4)});
+    SubjectStates::State one{"One::one", {}, false, true};
+    one.covered_by = "One::alias";
+    const std::vector<SubjectStates> recorded{record_of(4, {one, {"unnamed", {"value"}, true, false}}, true)};
+    const auto site = enclosing_case_site(syntax, recorded, kAliased.find("One::alias"));
+    CPPL_CHECK(site.has_value());
+    if (!site.has_value()) {
+        return;
+    }
+    CPPL_CHECK_EQ(missing_case_completions(*site).size(), std::size_t{2});
+    const std::optional<Hover> hover = case_site_hover(*site);
+    CPPL_CHECK(hover.has_value() && hover->contents.contains("- [ ] `One::one`\n"));
+}
+
+CPPL_TEST(an_arm_is_matched_by_spelling_alone_without_the_compilers_coverage) {
+    // The compiler stopped before matching every arm: what the record says
+    // covers a state is not used, and only an arm spelled as a label counts.
+    const Syntax syntax = syntax_with({cases_in(kAliased, kAliased.find("cases"), {"One::alias"}, 4)});
+    SubjectStates::State one{"One::one", {}, false, true};
+    one.covered_by = "One::alias";
+    const std::vector<SubjectStates> recorded{record_of(4, {one, {"unnamed", {"value"}, true, false}}, false)};
+    const auto site = enclosing_case_site(syntax, recorded, kAliased.find("One::alias"));
+    CPPL_CHECK(site.has_value());
+    if (site.has_value()) {
+        CPPL_CHECK_EQ(missing_case_completions(*site).size(), std::size_t{2});
+    }
+}
