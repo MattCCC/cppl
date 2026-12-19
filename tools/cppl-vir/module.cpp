@@ -34,9 +34,9 @@ bool same_signature(const std::vector<vir::Parameter>& a, const std::vector<vir:
 } // namespace
 
 const std::set<std::string>& features() {
-    static const std::set<std::string> supported{"math",        "machine",   "floating", "branches",
-                                                 "calls",       "contracts", "laws",     "quantifiers",
-                                                 "assumptions", "foreign",   "imports",  "loops"};
+    static const std::set<std::string> supported{"math",      "machine", "floating",    "branches",    "calls",
+                                                 "contracts", "laws",    "quantifiers", "assumptions", "foreign",
+                                                 "imports",   "loops",   "lawArguments"};
     return supported;
 }
 
@@ -151,19 +151,25 @@ void Decoder::law(const Value& entry, const std::string& name, const std::string
     const auto& by = field(entry, "by");
     if (!by.is_null()) {
         require(!library && !stated.trusted, "assumptions and package laws cannot request proofs");
-        const auto source = resolve(by.as_string());
+        const bool instance = by.is_object();
+        if (instance) {
+            needs("lawArguments");
+            fields(by, {"law", "arguments"});
+        }
+        const auto& reference = instance ? field(by, "law").as_string() : by.as_string();
+        const auto source = resolve(reference);
         const auto& laws = result.module.laws;
         const auto prior = std::ranges::find(laws, source, &vir::Law::name);
-        require(prior != laws.end() && same_signature(prior->parameters, scope),
+        require(prior != laws.end() && (instance || same_signature(prior->parameters, scope)),
                 "missing law or incompatible signature");
-        if (by.as_string().contains('/')) {
+        if (!instance && reference.contains('/')) {
             // The portable proof must check against the consumer's independently
             // lowered goal. A name match or digest match cannot discharge it.
             result.reuse.emplace(name, source);
         } else {
-            // A local exact step goes through ordinary written-proof lowering,
-            // including trusted premise discharge and transitive closure.
-            require(!stated.premise && !prior->premise, "exact local use requires an unconditional statement");
+            // Ordinary written-proof lowering checks the actual arguments,
+            // the instantiated proposition and every trusted dependency.
+            require(!stated.premise && !prior->premise, "exact use requires an unconditional statement");
             vir::Proof proof;
             proof.id = vir::ProofId{static_cast<std::uint32_t>(result.module.proofs.size())};
             proof.name = name + "/proof";
@@ -176,12 +182,28 @@ void Decoder::law(const Value& entry, const std::string& name, const std::string
                 step.evidence.node = vir::TrustedLawRef{prior->id};
             else
                 step.evidence.node = vir::LawRef{prior->id};
+            vir::Call claim{vir::SymbolId{name}, name, {}};
             for (const auto& parameter : scope)
-                step.arguments.push_back(expression(parameter.name));
+                claim.arguments.push_back(expression(parameter.name));
+            if (instance) {
+                require(reference.contains('/') && !prior->trusted, "expected a qualified imported Law");
+                const auto& terms = field(by, "arguments").as_array();
+                require(terms.size() == prior->parameters.size(), "wrong Law argument count");
+                for (const auto& term : terms) {
+                    auto argument = expression(term);
+                    require(argument.type == prior->parameters.at(step.arguments.size()).type,
+                            "incompatible Law argument type");
+                    step.arguments.push_back(std::move(argument));
+                }
+                result.instances.insert(source);
+            } else {
+                step.arguments = claim.arguments;
+            }
             proof.proposition.type = vir::Type::proposition();
             proof.proposition.provenance.range = stated.range;
+            require(expressions < 2048, "expression budget exhausted");
             proof.proposition.id = vir::ExprId{++expressions};
-            proof.proposition.node = vir::Call{vir::SymbolId{name}, name, step.arguments};
+            proof.proposition.node = std::move(claim);
             proof.steps.push_back({std::move(step), at});
             result.module.proofs.push_back(std::move(proof));
         }

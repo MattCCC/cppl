@@ -38,10 +38,11 @@
           "assumptions",
           "floating",
           "foreign",
-          "loops"
+          "loops",
+          "lawArguments"
         ]
       },
-      "maxItems": 12,
+      "maxItems": 13,
       "uniqueItems": true
     },
     "unsupported": {
@@ -338,6 +339,15 @@
             "by": {
               "oneOf": [
                 { "$ref": "#/$defs/qualified" },
+                {
+                  "type": "object",
+                  "properties": {
+                    "law": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}/[A-Za-z_][A-Za-z0-9_]{0,63}$" },
+                    "arguments": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/term" } }
+                  },
+                  "required": ["law", "arguments"],
+                  "additionalProperties": false
+                },
                 { "type": "null" }
               ]
             }

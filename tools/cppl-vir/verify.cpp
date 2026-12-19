@@ -8,6 +8,7 @@
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
+#include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/obligations/generate.hpp"
 #include "cppl/obligations/obligation.hpp"
@@ -106,6 +107,37 @@ std::map<std::string, std::string> original_proofs(const std::string& text, cons
             throw json::Error("unportable or duplicate compiler evidence");
     }
     return proofs;
+}
+
+// An explicit application first needs evidence of the universal Law.
+// The ordinary proof lowerer requests a closed proposition and checks the
+// candidate before specializing it. A matching name alone grants nothing.
+// bind_proofs independently checks the entire provider inventory afterwards.
+o::CaseAutomation instance_evidence(const Submission& submission) {
+    if (submission.instances.empty())
+        return {};
+    return [&submission](const kernel::Context& context,
+                         const kernel::Proposition& goal) -> std::optional<kernel::ProofTerm> {
+        const auto question = artifact::portable_question(context, goal);
+        if (!question)
+            return std::nullopt;
+        const auto identity = source::hash_bytes(*question).to_hex();
+        std::optional<kernel::ProofTerm> candidate;
+        for (const auto& name : submission.instances) {
+            const auto& proofs = submission.dependencies.at(name.substr(0, name.find('/'))).proofs;
+            const auto found = proofs.find(name);
+            if (found == proofs.end())
+                continue;
+            auto evidence = artifact::read_portable(found->second, context, goal);
+            if (!evidence || evidence->subject != name || evidence->id != identity || evidence->origin != "law" ||
+                !evidence->strategy.empty() || !evidence->premises.empty())
+                continue;
+            if (candidate)
+                throw json::Error("ambiguous imported Law instances");
+            candidate = std::move(evidence->proof);
+        }
+        return candidate;
+    };
 }
 
 // Pin every offered proof to a generated provider judgment, then to every
@@ -275,7 +307,7 @@ Output refusal(const Error& error) {
     return {false, result.dump()};
 }
 
-Output verify(Submission submission, Mode mode, const std::optional<std::string>& evidence) {
+Output verify(const Submission& submission, Mode mode, const std::optional<std::string>& evidence) {
     if (mode == Mode::Pack) {
         if (!submission.dependencies.empty() || !submission.foreign.empty() || !submission.module.proofs.empty())
             return refusal(
@@ -298,7 +330,7 @@ Output verify(Submission submission, Mode mode, const std::optional<std::string>
     for (const auto& law : module.laws)
         if (!symbols.emplace(law.name, law.id).second)
             return refusal({"duplicate resolved Law identity"});
-    auto program = o::generate_from_vir(module, {symbols}, engine);
+    auto program = o::generate_from_vir(module, {symbols}, engine, {}, instance_evidence(submission));
     if (engine.has_errors())
         return {false, report(false, messages(engine)).dump()};
     if (program.proofs.size() != module.proofs.size() || program.contracts.size() != module.functions.size())

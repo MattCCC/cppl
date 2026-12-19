@@ -635,6 +635,10 @@ vir-resource-replay	tools/cppl-vir/resources.cpp	!logical || !artifact::recheck(
 vir-resource-check	tools/cppl-vir/resources.cpp	verdict.assurance == resource::Assurance::Rejected	verdict.assurance == resource::Assurance::Checked	^e2e_vir_interchange$
 vir-resource-assurance	tools/cppl-vir/resources.cpp	conditional ? "CONDITIONAL" : "CHECKED"	conditional ? "CHECKED" : "CHECKED"	^e2e_vir_interchange$
 vir-resource-provenance	tools/cppl-vir/resources.cpp	{"name", entry.name}	{"name", entry.function}	^e2e_vir_interchange$
+vir-instance-capability	tools/cppl-vir/module.cpp	needs("lawArguments");	needs("laws");	^e2e_vir_interchange$
+vir-instance-arity	tools/cppl-vir/module.cpp	terms.size() == prior->parameters.size()	terms.size() <= prior->parameters.size()	^e2e_vir_interchange$
+vir-instance-type	tools/cppl-vir/module.cpp	argument.type == prior->parameters.at(step.arguments.size()).type	!argument.type.is_proposition()	^e2e_vir_interchange$
+vir-instance-binding	tools/cppl-vir/verify.cpp	candidate = std::move(evidence->proof);	candidate = std::nullopt;	^e2e_vir_interchange$
 vir-wire-closed-shape	tools/cppl-vir/wire.cpp	object.as_object().size() == names.size()	object.is_object()	^e2e_vir_interchange$
 vir-wire-duplicate-key	tools/cppl-vir/wire.cpp	std::ranges::adjacent_find(out, {}, &json::Object::value_type::first) == out.end()	out.size() <= 64	^e2e_vir_interchange$
 vir-wire-json-number	tools/cppl-vir/wire.cpp	require(!input.is_number()	require(true	^e2e_vir_interchange$

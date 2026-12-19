@@ -60,6 +60,10 @@ work=$(mktemp -d tmp/portable.XXXXXX)
 "$vir" pack --evidence "$work/original" < "$work/algebra.json" > "$work/algebra.pack"
 pin=$(jq -er .digest "$work/algebra.pack")
 
+# Instantiate the same Law on gross minus fee and tax.
+sed "s/PACKAGE_DIGEST/$pin/" "$examples/discount.json" |
+    "$vir" verify --import "$work/algebra.pack"
+
 # Prove a C17 minimum contract and reuse the integer Law in a separate goal.
 sed "s/PACKAGE_DIGEST/$pin/" "$examples/minimum.json" > "$work/contracts.json"
 "$vir" lower-c --import "$work/algebra.pack" minimum.c "$work/contracts.json" \
@@ -261,12 +265,28 @@ and consumer pin. It does not change the native compiler interface format.
 
 The stable Law name selects a candidate. The `statement` digest covers the
 existing portable core question and its reachable definitions. Equivalent
-binder renaming across producers preserves that question. A consumer's
+binder renaming across producers preserves that question. A string-valued
 `by` must match the provider's ordered parameter types. The portable reader
 and kernel check the proof against both independently generated goals.
 Failed imports cannot fall back to search. Every linked function body and
 contract is verified again. Versions, namespaces, signatures, inventory
 and pins must match exactly. Regenerate packages after incompatible changes.
+
+For an instance of a closed universal Law, declare `lawArguments` and
+provide an object in `by`. The [discount example](examples/discount.json)
+uses three consumer parameters to instantiate a two-parameter Law.
+
+~~~json
+{"law":"algebra/sum_commutes","arguments":[["sub","gross","fee"],"tax"]}
+~~~
+
+Both statements must be unconditional. Each term must match its provider
+parameter's type and be defined wherever the proof uses it. The ordinary
+`exact` proof path checks the instantiated conclusion against the consumer
+claim. A wrong substitution fails even for an independently provable claim.
+Each instance names its imported Law in `dependencies`. Use a single
+provider for any one universal statement in the argument form. Requesting
+multiple indistinguishable candidates is rejected.
 
 ## Whole-module archives
 
