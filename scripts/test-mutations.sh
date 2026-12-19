@@ -120,9 +120,14 @@ collection-member-validity	compiler/obligations/src/contracts_membership.cpp	mem
 domains-natural-membership	compiler/obligations/src/contracts_membership.cpp	if (type.is_domain() && !type.integer_type().is_signed) {	if (false) {	^(e2e|negative)_integer_domains$
 domains-natural-subtraction	compiler/obligations/src/definedness.cpp	if (binary->op == vir::BinaryOp::Sub && is_natural(expression.type)) {	if (false) {	^(e2e|negative)_integer_domains$
 domains-natural-conversion	compiler/obligations/src/definedness.cpp	if (conversion->operands.size() == 1 && is_natural(expression.type) &&	if (false &&	^(e2e|negative)_integer_domains$
-domains-natural-literal	clang/src/domains.cpp	if (natural && value < 0) {	if (false) {	^(e2e|negative)_integer_domains$
+domains-natural-literal	clang/src/domains.cpp	if (natural && negative && literal->value != 0)	if (false)	^(e2e|negative)_integer_domains$
 domains-exact-arithmetic	compiler/obligations/src/definedness.cpp	return type.is_integer() && type.integer_type().is_signed && !type.is_domain();	return type.is_integer() && type.integer_type().is_signed;	^(e2e|negative)_integer_domains$
-domains-no-implicit-conversion	clang/src/domains.cpp	} else if (const std::optional<std::int64_t> value = literal_value(argument)) {	} else if (!literal_value(argument)) { operands.push_back(build_expression(argument, signature, locals, depth + 1)); } else if (const std::optional<std::int64_t> value = literal_value(argument)) {	^(e2e|negative)_integer_domains$
+domains-no-implicit-conversion	clang/src/domains.cpp	} else if (auto literal = domain_literal(argument, *natural)) {	} else if (!domain_literal(argument, *natural)) { operands.push_back(build_expression(argument, signature, locals, depth + 1)); } else if (auto literal = domain_literal(argument, *natural)) {	^(e2e|negative)_integer_domains$
+domains-explicit-unsigned-sign	clang/src/domains.cpp	const Type source = convert_type(clang_getCursorType(operand));	if (auto literal = domain_literal(operand, natural)) return std::move(*literal); const Type source = convert_type(clang_getCursorType(operand));	^negative_integer_domains_adversarial$
+domains-wide-sign	clang/src/domains.cpp	negative = !negative;	negative = false;	^negative_integer_domains_adversarial$
+domains-wide-magnitude	clang/src/domains.cpp	if (literal->value >= 0) {	if (literal->value >= 0 || !negative) {	^negative_integer_domains_adversarial$
+domains-literal-key	clang/src/domains.cpp	domain_literal(argument, !key_type.is_signed)	domain_literal(argument, false)	^negative_integer_domains_adversarial$
+domains-literal-minus	clang/src/domains.cpp	negated.node = Minus{{std::move(result)}};	negated.node = std::move(result.node);	^e2e_integer_domains$
 spend-dependency-proven	compiler/automation/src/composition.cpp	dependency.has_value() && !proven_.contains(*dependency)	false && (dependency.has_value() && !proven_.contains(*dependency))	^unit_contracts_test$
 erasure-span-blank	compiler/erasure/src/erase.cpp	spans_erased = false; // proof-only text left in the program	(void)spans_erased;	^unit_projection_test$
 erasure-modifier-span	compiler/erasure/src/erase.cpp	remaining_.front().span != span ||	(static_cast<void>(span), false) ||	^unit_projection_test$

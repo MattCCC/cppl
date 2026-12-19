@@ -105,6 +105,7 @@ tests:
     - tests/fixtures/sequenced_calls.cpp
     - tests/fixtures/induction_restated.cpp
     - tests/fixtures/integer_domains.cpp
+    - tests/fixtures/domain_literal_signs.cpp
     - tests/fixtures/domain_argument.cpp
     - tests/fixtures/include/domain_argument.hpp
     - tests/fixtures/negative/twins/domain_argument.cpp

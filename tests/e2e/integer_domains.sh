@@ -115,6 +115,16 @@ JSON
 "$CPPL" -std=c++20 -trigraphs -vfsoverlay "$run/plain.json" "$run/plain-source.cpp" -o "$run/overlaid"
 "$run/overlaid"
 for standard in c++17 c++20 c++23; do
+    # SPEC: ARITH-008, CXXTYPE-006, CXXTYPE-012, CXXTYPE-014.
+    "$CPPL" "-std=$standard" "$FIXTURES/domain_literal_signs.cpp" -o "$run/signs" \
+        --cppl-trust-report "--cppl-emit-projection=$run/signs.cpp" > "$run/signs.report"
+    grep -Eq '^Laws proven: +11$' "$run/signs.report"
+    grep -Eq '^Function contracts proven: +1$' "$run/signs.report"
+    grep -Eq '^Trusted external axioms: +0$' "$run/signs.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/signs.report"
+    "$run/signs"
+    "$CLANG" "-std=$standard" -O2 "$run/signs.cpp" -o "$run/signs-erased"
+    "$run/signs-erased"
     "$CPPL" "-std=$standard" '-DEXACT=@Z' "$run/domain-macros.cpp" --cppl-trust-report -o "$run/macros" > "$run/macro.report"
     grep -Eq '^Laws proven: +4$' "$run/macro.report"
     "$run/macros"
