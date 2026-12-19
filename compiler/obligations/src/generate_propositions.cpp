@@ -9,6 +9,7 @@
 #include "cppl/kernel/types.hpp"
 #include "cppl/obligations/obligation.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/module.hpp"
 #include "cppl/vir/types.hpp"
@@ -95,16 +96,30 @@ struct Reach {
     const detail::OpaqueBindings* opaque = nullptr;
 };
 
+bool relocate_index(source::BoundIndex& index, std::size_t parameters, std::size_t extra, std::size_t quantified,
+                    unsigned depth = 0) {
+    if (depth >= 128)
+        return false;
+    if (index.operation == source::IndexOperation::Parameter) {
+        if (index.parameter >= parameters + quantified)
+            return false;
+        if (index.parameter >= parameters)
+            index.parameter += static_cast<std::uint32_t>(extra);
+    }
+    for (auto& child : index.operands)
+        if (!relocate_index(child, parameters, extra, quantified, depth + 1))
+            return false;
+    return true;
+}
+
 bool relocate_indices(vir::Type& type, std::size_t parameters, std::size_t extra, std::size_t quantified,
                       unsigned depth = 0) {
     if (depth > 32)
         return false;
     for (auto& refinement : type.refinements) {
         for (auto& binding : refinement.bindings) {
-            if (binding.parameter >= parameters + quantified)
+            if (!relocate_index(binding, parameters, extra, quantified))
                 return false;
-            if (binding.parameter >= parameters)
-                binding.parameter += static_cast<std::uint32_t>(extra);
         }
     }
     if (auto* product = std::get_if<vir::ValueType>(&type.node))

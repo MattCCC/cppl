@@ -30,7 +30,7 @@ void Writer::write(const source::LibraryCall& x) {
 }
 
 void Writer::write(const source::BoundIndex& x) {
-    record("BoundIndex", x.slot, x.parameter, x.width, x.is_signed, x.boolean);
+    record("BoundIndex", x.slot, x.parameter, x.width, x.is_signed, x.boolean, x.operation, x.literal, x.operands);
 }
 
 void Writer::write(const clangbridge::Refinement& x) {

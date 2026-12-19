@@ -88,6 +88,31 @@ type Below(unsigned n) = unsigned where (self < n);
 law mutable_index(@Seq<Below<limit>> s) proves (size(s) == size(s));
 CPP
 
+# SPEC: DEP-006, DEP-007, ARITH-006, ARITH-007. A binder owes
+# definedness before the Law's own expects clause or membership premise.
+refuse computed_domain "law 'division' is not proven" "law 'signed_overflow' is not proven" \
+    "law 'wrong_add' is not proven" "law 'empty_divisor' is not proven" \
+    "law 'wrapped_difference' is not proven" "law 'captured' is not proven" <<'CPP'
+type Below(unsigned limit) = unsigned where (self < limit);
+type SignedBelow(int limit) = int where (self < limit);
+law division(unsigned n, @Seq<Below<7u / n>> s)
+    expects (n > 0u)
+    proves (size(s) == size(s));
+law signed_overflow(int n, @Seq<SignedBelow<n + 1>> s)
+    proves (size(s) == size(s));
+law wrong_add(unsigned n, @Seq<Below<n + 1u>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) < n);
+law empty_divisor(unsigned n, @Seq<unsigned> s)
+    expects (size(s) == 0)
+    proves (Eq<@Seq<Below<1u % n>>>(s, s));
+law wrapped_difference(unsigned n, @Seq<Below<n - 1u>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) < n);
+law captured(unsigned n, @Seq<Below<n + 2u>> s)
+    proves (forall (unsigned n, @N i) { i < size(s) -> at(s, i) < n + 2u });
+CPP
+
 # SPEC: DEP-006. Neither absence of a lookup nor an undefined binder
 # in an implication can discharge a refinement on the index itself.
 refuse index_domain "law 'missing' is not proven" "law 'too_large' is not proven" \

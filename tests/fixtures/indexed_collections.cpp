@@ -117,6 +117,36 @@ law braced_bound(unsigned short n, @Seq<Below<unsigned{n}>> s)
     expects (size(s) > 0)
     proves (at(s, 0) < n);
 
+// SPEC: DEP-006, DEP-007, ARITH-006, ARITH-007, ARITH-010. Computed
+// bounds keep C++ arithmetic, including wrapping and selected branches.
+law add_bound(unsigned n, @Seq<Below<n + 1u>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) < n + 1u);
+law nested_product(unsigned a, unsigned b, @Map<unsigned, @Seq<Below<a * b>>> m)
+    expects (contains(m, 0u) && size(at(m, 0u)) > 0)
+    proves (at(at(m, 0u), 0) < a * b);
+law guarded_division(unsigned n, @Seq<Below<n == 0u ? 3u : 7u / n>> s)
+    proves (size(s) == size(s));
+law computed_eq(unsigned n, @Seq<Below<n + 3u>> s)
+    proves (Eq<@Seq<Below<n + 3u>>>(s, s));
+law computed_quantifier(unsigned a)
+    proves (forall (unsigned n, @Seq<Below<n + a>> s) { size(s) > 0 -> at(s, 0) < n + a });
+type SignedBelow(int bound) = int where (self < bound);
+type Modest = int where (self >= 0 && self < 100);
+law defined_sum(Modest n, @Seq<SignedBelow<n + 1>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) < n + 1);
+proof expression_identity(unsigned n, @Seq<Below<n + 1u>> s)
+    proves (Eq<@N>(size(s), size(s)))
+{
+    refl;
+}
+proof expression_reuse(unsigned a, unsigned b, @Seq<Below<a + b + 1u>> s)
+    proves (Eq<@N>(size(s), size(s)))
+{
+    exact expression_identity(a + b, s);
+}
+
 int main() {
     return 0;
 }

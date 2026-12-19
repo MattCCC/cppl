@@ -202,9 +202,9 @@ for standard in c++17 c++20 c++23; do
     "$run/membership.erased"
     "$CPPL" "-std=$standard" "$FIXTURES/indexed_collections.cpp" -o "$run/indexed" \
         --cppl-trust-report "--cppl-emit-projection=$run/indexed.ii" > "$run/indexed.report"
-    grep -Eq '^Laws proven: +27$' "$run/indexed.report"
-    grep -Eq '^  assumption-free: +27$' "$run/indexed.report"
-    grep -Eq '^Proof declarations proven: +4$' "$run/indexed.report"
+    grep -Eq '^Laws proven: +33$' "$run/indexed.report"
+    grep -Eq '^  assumption-free: +33$' "$run/indexed.report"
+    grep -Eq '^Proof declarations proven: +6$' "$run/indexed.report"
     grep -Eq '^Unresolved obligations: +0$' "$run/indexed.report"
     "$run/indexed"
     if program=$(grep -v '^#' "$run/indexed.ii") && grep -Eq '@|\$math|\$Seq|\$Set|\$Map|__cppl_' <<< "$program"; then

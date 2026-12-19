@@ -76,6 +76,14 @@ class TermLowering {
 
     [[nodiscard]] std::expected<kernel::Term, Failure> lower(const vir::Expr& expr);
 
+    // In a dependent collection, substituted arguments can be arbitrary
+    // terms. Resolve their parameter leaves in the caller's telescope.
+    using IndexReader = std::function<std::expected<kernel::Term, Failure>(const vir::Expr&)>;
+    TermLowering& reading_indices(const IndexReader& reader) {
+        indices_ = &reader;
+        return *this;
+    }
+
     // Lets the lowering apply the definitions `guarded` holds, which only a
     // lowering whose caller owes each application's precondition may
     // (SPEC.md PURE-008). Without it an application of one is refused.
@@ -109,6 +117,7 @@ class TermLowering {
                                                           std::vector<kernel::Term> operands);
 
     const DefinitionMap& definitions_;
+    const IndexReader* indices_ = nullptr;
     const std::vector<GuardedDefinition>* guarded_ = nullptr;
     bool payloads_ = false;
     std::size_t parameter_count_;

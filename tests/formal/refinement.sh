@@ -283,6 +283,19 @@ status=0
 [[ $status == 1 && ! -s "$work/index.out" && -s "$work/index.err" ]] || {
     echo "accepted or crashed on a zero-width collection index (exit $status)" >&2; exit 1; }
 
+# Computed bounds must retain their operation and arity. Corrupt an
+# addition into an unknown tag without changing either of its children.
+sed -E 's/(R BoundIndex \(N [0-9]+\) \(N 0\) \(N 32\) false false \(N )7\)/\199)/' \
+    "$work/indexed_collections.refinement.wire" > "$work/invalid-operation.wire"
+if cmp -s "$work/indexed_collections.refinement.wire" "$work/invalid-operation.wire"; then
+    echo 'missing computed collection index in the observation' >&2
+    exit 1
+fi
+status=0
+"$checker" --observe "$work/invalid-operation.wire" > "$work/operation.out" 2> "$work/operation.err" || status=$?
+[[ $status == 1 && ! -s "$work/operation.out" && -s "$work/operation.err" ]] || {
+    echo "accepted or crashed on an unknown index operation (exit $status)" >&2; exit 1; }
+
 # The same certification, evaluated by Rocq instead of the extracted program.
 . "$root/tools/formal/rocq-env.sh"
 "$root/tools/formal/validate-refinement.sh" "$checker" --rocq-scalar "$work/certified.wire" > "$work/Observed.v"

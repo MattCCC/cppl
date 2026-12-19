@@ -13,6 +13,7 @@
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/types.hpp"
 #include "definedness.hpp"
+#include "generate_detail.hpp"
 #include "library.hpp"
 #include "lowering.hpp"
 #include "math_collections.hpp"
@@ -35,9 +36,123 @@ using contracts::specialize;
 
 namespace contracts {
 
+// Reconstruct the resolved operations in VIR. The ordinary lowering and
+// definedness passes then see exactly the same conversions, guards and
+// arithmetic as in a proposition. Index arguments introduce no runtime code.
+static std::optional<vir::Expr> index_expression(const source::BoundIndex& term, std::size_t& remaining,
+                                                 unsigned depth = 0) {
+    using Op = source::IndexOperation;
+    if (depth >= 128 || remaining == 0 || !term.width || term.width > 64 ||
+        (term.boolean && (term.is_signed || term.width != 1)) ||
+        (term.operation != Op::Parameter && term.parameter != 0) ||
+        (term.operation != Op::Literal && term.literal != 0))
+        return std::nullopt;
+    --remaining;
+    vir::Expr expression;
+    expression.type = term.boolean ? vir::Type::boolean() : vir::Type::integer(term.width, term.is_signed);
+    std::vector<vir::Expr> operands;
+    for (const auto& operand : term.operands) {
+        if (operand.slot != term.slot)
+            return std::nullopt;
+        auto inner = index_expression(operand, remaining, depth + 1);
+        if (!inner)
+            return std::nullopt;
+        operands.push_back(std::move(*inner));
+    }
+    vir::BinaryOp binary{};
+    switch (term.operation) {
+        case Op::Parameter:
+            if (!operands.empty())
+                return std::nullopt;
+            expression.node = vir::ParameterRef{term.parameter, {}};
+            return expression;
+        case Op::Literal:
+            if (!operands.empty())
+                return std::nullopt;
+            expression.node = vir::IntLiteral{term.literal};
+            return expression;
+        case Op::Cast:
+        case Op::Convert:
+            if (operands.size() != 1 || term.boolean)
+                return std::nullopt;
+            expression.node = vir::Conversion{std::move(operands), term.operation == Op::Cast};
+            return expression;
+        case Op::Minus:
+            if (operands.size() != 1)
+                return std::nullopt;
+            expression.node = vir::Minus{std::move(operands)};
+            return expression;
+        case Op::Negate:
+            if (operands.size() != 1)
+                return std::nullopt;
+            expression.node = vir::Negation{std::move(operands)};
+            return expression;
+        case Op::Select:
+            if (operands.size() != 3)
+                return std::nullopt;
+            expression.node = vir::Conditional{std::move(operands)};
+            return expression;
+        case Op::Add:
+            binary = vir::BinaryOp::Add;
+            break;
+        case Op::Sub:
+            binary = vir::BinaryOp::Sub;
+            break;
+        case Op::Mul:
+            binary = vir::BinaryOp::Mul;
+            break;
+        case Op::Div:
+            binary = vir::BinaryOp::Div;
+            break;
+        case Op::Rem:
+            binary = vir::BinaryOp::Rem;
+            break;
+        case Op::Equal:
+            binary = vir::BinaryOp::Equal;
+            break;
+        case Op::NotEqual:
+            binary = vir::BinaryOp::NotEqual;
+            break;
+        case Op::Less:
+            binary = vir::BinaryOp::Less;
+            break;
+        case Op::LessEqual:
+            binary = vir::BinaryOp::LessEqual;
+            break;
+        case Op::Greater:
+            binary = vir::BinaryOp::Greater;
+            break;
+        case Op::GreaterEqual:
+            binary = vir::BinaryOp::GreaterEqual;
+            break;
+        case Op::And:
+            binary = vir::BinaryOp::And;
+            break;
+        case Op::Or:
+            binary = vir::BinaryOp::Or;
+            break;
+        case Op::BitAnd:
+            binary = vir::BinaryOp::BitAnd;
+            break;
+        case Op::BitOr:
+            binary = vir::BinaryOp::BitOr;
+            break;
+        case Op::BitXor:
+            binary = vir::BinaryOp::BitXor;
+            break;
+        default:
+            return std::nullopt;
+    }
+    if (operands.size() != 2)
+        return std::nullopt;
+    expression.node = vir::Binary{binary, std::move(operands)};
+    return expression;
+}
+
 static std::expected<kernel::Term, Failure> bound_argument(const source::BoundIndex& binding,
                                                            const kernel::Type& target, const IndexLowerer* lower,
-                                                           unsigned keys) {
+                                                           unsigned keys, std::size_t& remaining,
+                                                           std::optional<kernel::Proposition>& domains) {
     if (!lower || !target.is_integer() || !kernel::is_machine(target.integer_type()) || binding.width == 0 ||
         binding.width > 64 || (binding.boolean && (binding.width != 1 || binding.is_signed)))
         return std::unexpected(Failure{"unresolved collection index (SPEC.md DEP-006)", {}, {}});
@@ -46,10 +161,21 @@ static std::expected<kernel::Term, Failure> bound_argument(const source::BoundIn
     if (binding.width > to.width || (binding.is_signed && !signed_to) ||
         (!binding.is_signed && signed_to && binding.width == to.width))
         return std::unexpected(Failure{"lossy collection index conversion (SPEC.md DEP-006)", {}, {}});
-    vir::Expr expression;
-    expression.type = binding.boolean ? vir::Type::boolean() : vir::Type::integer(binding.width, binding.is_signed);
-    expression.node = vir::ParameterRef{binding.parameter, {}};
-    auto parameter = (*lower)(expression);
+    auto expression = index_expression(binding, remaining);
+    if (!expression)
+        return std::unexpected(Failure{"malformed collection index expression (SPEC.md DEP-006)", {}, {}});
+    const DefinitionMap definitions;
+    const TermLowerer read = [&](const vir::Expr& expr) {
+        generation::TermLowering lowering(definitions, 0);
+        return lowering.reading_indices(*lower).lower(expr);
+    };
+    auto parameter = read(*expression);
+    if (parameter) {
+        auto required = definedness_of(*expression, read);
+        if (!required)
+            return std::unexpected(required.error());
+        domains = conjoined(std::move(domains), std::move(*required));
+    }
     if (!parameter)
         return parameter;
     // The lowerer reads the surrounding scope. Each synthetic lookup
@@ -208,7 +334,8 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
         std::size_t bound = 0;
         for (std::size_t index = 0; index + 1 < stated->parameters.size(); ++index) {
             if (bound < refinement.bindings.size() && refinement.bindings[bound].slot == index) {
-                auto term = bound_argument(refinement.bindings[bound++], stated->parameters[index], lower, keys);
+                auto term = bound_argument(refinement.bindings[bound++], stated->parameters[index], lower, keys,
+                                           remaining, domains);
                 if (!term)
                     return std::unexpected(term.error());
                 arguments.push_back(std::move(*term));

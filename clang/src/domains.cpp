@@ -24,6 +24,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/math_domain.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "expressions.hpp"
 #include "places.hpp"
 #include "refinement_indices.hpp"
@@ -454,7 +455,7 @@ std::optional<CXCursor> bound_parameter(CXCursor cursor, refinement_indices::Int
         if (kind != CXCursor_ParenExpr && kind != CXCursor_UnexposedExpr && kind != CXCursor_CXXStaticCastExpr &&
             kind != CXCursor_CStyleCastExpr && kind != CXCursor_CXXFunctionalCastExpr &&
             kind != CXCursor_InitListExpr &&
-            !(kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_Plus))
+            (kind != CXCursor_UnaryOperator || clang_getCursorUnaryOperatorKind(cursor) != CXUnaryOperator_Plus))
             return std::nullopt;
         std::optional<CXCursor> operand;
         for (const auto& child : children_of(cursor)) {
@@ -471,6 +472,120 @@ std::optional<CXCursor> bound_parameter(CXCursor cursor, refinement_indices::Int
         target = *actual;
     }
     return std::nullopt;
+}
+
+// DEP-006. A type has no runtime subtree. Retain the resolved integer
+// operations and binder identities in it, without carrying a Clang cursor
+// across translation units. C++ promotions and usual arithmetic conversions
+// are already explicit in build_expression's result.
+std::optional<source::BoundIndex> index_term(const Expr& expr, const Signature& scope, std::uint32_t slot,
+                                             std::optional<std::uint32_t> self, unsigned depth = 0) {
+    using Op = source::IndexOperation;
+    const auto& type = expr.type;
+    const bool boolean = type.kind == TypeKind::Bool;
+    if (depth >= kMaxExpressionDepth ||
+        (!boolean && (type.kind != TypeKind::Int || type.width == 0 || type.width > 64 || type.bit_width != 0)) ||
+        !type.representation.rejection.empty())
+        return std::nullopt;
+    source::BoundIndex result{slot, 0, static_cast<std::uint16_t>(boolean ? 1 : type.width), !boolean && type.is_signed,
+                              boolean};
+    if (const auto* ref = std::get_if<ParameterRef>(&expr.node)) {
+        if (ref->index < scope.leaves() || (self && ref->index >= *self) ||
+            ref->index - scope.leaves() >= scope.parameters.size())
+            return std::nullopt;
+        const auto declaration = scope.parameters[ref->index - scope.leaves()];
+        const auto actual = refinement_indices::type(declaration);
+        if (!actual || actual->width != result.width || actual->signedness != result.is_signed ||
+            actual->boolean != boolean ||
+            clang_isVolatileQualifiedType(clang_getCanonicalType(clang_getCursorType(declaration))))
+            return std::nullopt;
+        result.parameter = ref->index;
+        return result;
+    }
+    if (const auto* literal = std::get_if<IntLiteral>(&expr.node)) {
+        result.operation = Op::Literal;
+        result.literal = literal->value;
+        return result;
+    }
+    std::span<const Expr> operands;
+    if (const auto* binary = std::get_if<Binary>(&expr.node)) {
+        operands = binary->operands;
+        switch (binary->op) {
+            case BinaryOp::Add:
+                result.operation = Op::Add;
+                break;
+            case BinaryOp::Sub:
+                result.operation = Op::Sub;
+                break;
+            case BinaryOp::Mul:
+                result.operation = Op::Mul;
+                break;
+            case BinaryOp::Div:
+                result.operation = Op::Div;
+                break;
+            case BinaryOp::Rem:
+                result.operation = Op::Rem;
+                break;
+            case BinaryOp::Equal:
+                result.operation = Op::Equal;
+                break;
+            case BinaryOp::NotEqual:
+                result.operation = Op::NotEqual;
+                break;
+            case BinaryOp::Less:
+                result.operation = Op::Less;
+                break;
+            case BinaryOp::LessEqual:
+                result.operation = Op::LessEqual;
+                break;
+            case BinaryOp::Greater:
+                result.operation = Op::Greater;
+                break;
+            case BinaryOp::GreaterEqual:
+                result.operation = Op::GreaterEqual;
+                break;
+            case BinaryOp::And:
+                result.operation = Op::And;
+                break;
+            case BinaryOp::Or:
+                result.operation = Op::Or;
+                break;
+            case BinaryOp::BitAnd:
+                result.operation = Op::BitAnd;
+                break;
+            case BinaryOp::BitOr:
+                result.operation = Op::BitOr;
+                break;
+            case BinaryOp::BitXor:
+                result.operation = Op::BitXor;
+                break;
+            default:
+                return std::nullopt;
+        }
+    } else if (const auto* conversion = std::get_if<Conversion>(&expr.node)) {
+        if (conversion->stored || conversion->enumerated || boolean)
+            return std::nullopt;
+        operands = conversion->operands;
+        result.operation = conversion->written ? Op::Cast : Op::Convert;
+    } else if (const auto* minus = std::get_if<Minus>(&expr.node)) {
+        operands = minus->operands;
+        result.operation = Op::Minus;
+    } else if (const auto* negation = std::get_if<Negation>(&expr.node)) {
+        operands = negation->operands;
+        result.operation = Op::Negate;
+    } else if (const auto* branch = std::get_if<Conditional>(&expr.node)) {
+        operands = branch->operands;
+        result.operation = Op::Select;
+    } else {
+        return std::nullopt;
+    }
+    for (const auto& operand : operands) {
+        auto child = index_term(operand, scope, slot, self, depth + 1);
+        if (!child)
+            return std::nullopt;
+        result.operands.push_back(std::move(*child));
+    }
+    return result;
 }
 
 // DEP-006, CXXTYPE-015. Recover each application from the same unevaluated
@@ -533,9 +648,31 @@ std::optional<Refinement> bound_component(CXCursor application, CXType component
                 if (constant != refinement_indices::constant(argument))
                     return std::nullopt;
             }
-            if (!constant || !refinement_indices::fits(*expected, refinement_indices::exact(*constant)))
+            if (constant) {
+                if (!refinement_indices::fits(*expected, refinement_indices::exact(*constant)))
+                    return std::nullopt;
+                result.arguments.push_back(*constant);
+                continue;
+            }
+            const auto actual = refinement_indices::type(written_argument);
+            if (!actual || !refinement_indices::embeds(*actual, *expected))
                 return std::nullopt;
-            result.arguments.push_back(*constant);
+            auto tree =
+                index_term(build_expression(written_argument, scope, {}, 0), scope, i, scope.position_of(owner));
+            if (!tree || tree->width != actual->width || tree->is_signed != actual->signedness ||
+                tree->boolean != actual->boolean)
+                return std::nullopt;
+            // Pure embeddings and constants use the paths above. Do not
+            // reinterpret a failed narrowing chain as an unchanged binder.
+            const auto* base = &*tree;
+            while ((base->operation == source::IndexOperation::Cast ||
+                    base->operation == source::IndexOperation::Convert) &&
+                   base->operands.size() == 1)
+                base = &base->operands.front();
+            if (base->operation == source::IndexOperation::Parameter ||
+                base->operation == source::IndexOperation::Literal)
+                return std::nullopt;
+            result.bindings.push_back(std::move(*tree));
         }
     }
     return result;
