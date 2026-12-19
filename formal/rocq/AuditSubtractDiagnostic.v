@@ -1,0 +1,11 @@
+From CppL Require NativeKernelSubtractTraversal.
+Print Assumptions NativeKernelSubtractTraversal.extend_log.
+
+From CppL Require NativeKernelSubtractLoop.
+Print Assumptions NativeKernelSubtractLoop.subtract_loop_schedules.
+
+From CppL Require NativeKernelSubtractDiagnostic.
+Print Assumptions NativeKernelSubtractDiagnostic.captured_errors.
+Print Assumptions NativeKernelSubtractDiagnostic.fail_exact.
+Print Assumptions NativeKernelSubtractDiagnostic.diagnostic_step.
+Print Assumptions NativeKernelSubtractDiagnostic.diagnostic_exact.

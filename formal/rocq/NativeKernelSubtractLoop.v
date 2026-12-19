@@ -37,15 +37,15 @@ Definition checker_loop E F c d h :=
   | _ => undefined
   end.
 
-Theorem subtract_loop : forall E address f a c b d g h t u M n V m R D,
+Theorem subtract_loop_schedules : forall E address f a c b d g h t u M n V m R D,
   term_pair E f a c b d g h t u (State M n) (State V m) ->
   below m V -> rows t = enc_terms R -> increasing R -> rows_fit R ->
   rows u = enc_terms D -> rows_fit D ->
   exists steps s w how,
-    intervals m n steps /\ Forall (routed (replay_policy E steps)) steps /\
+    intervals m n steps /\ bounded_log m n (next w) (next s) steps /\
     (exists k, n <= k /\ sourced E address a c b d h u 0 (State M k) (State V m) steps) /\
     ends (source_loop E a b steps) (State M n) (exit_at s how) /\
-    ends (checker_loop E (replay_policy E steps) c d h) (State V m) (exit_at w how) /\
+    (forall F, Forall (routed F) steps -> ends (checker_loop E F c d h) (State V m) (exit_at w how)) /\
     walk_result E a c b d h u R D steps s w how.
 Proof.
   intros E address f a c b d g h t u M n V m R D Pair BV Rows Inc Fit Donor Good.
@@ -59,18 +59,37 @@ Proof.
   destruct Post as [Mem [Later ->]]. cbn [memory next] in Mem, Later. subst M2.
   destruct (rows_walk D E address f a c b d g h t u M n2 V m 0 R
     (later_pair _ _ _ _ _ _ _ _ _ _ _ _ _ n2 Pair ltac:(lia)) BV Rows Inc Fit Donor Good)
-    as (steps & s & w & how & Times & Src & Left & Right & Result).
+    as (steps & s & w & how & Times & Bounds & Src & Left & Right & Result).
   assert (Range : intervals m n steps).
   { cbn [next] in Times. eapply earlier_intervals; [exact Times|lia|lia]. }
-  pose proof (one_policy E _ _ _ Range) as Route.
-  exists steps,s,w,how. split; [exact Range|]. split; [exact Route|].
+  exists steps,s,w,how. split; [exact Range|]. split.
+  { destruct Bounds as [M0 [N0 Tail]]. cbn [next] in M0,N0. split; [exact M0|]. split; [lia|exact Tail]. }
   split; [exists n2; split; [lia|exact Src]|]. split.
   - eapply completed_chain; [exact Begin|]. eapply completed_chain; [exact End|exact Left].
-  - split; [|exact Result].
+  - split; [|exact Result]. intros F Route.
     assert (Read : ends (load (at_cell d)) (State V m)
       (Returned (State V m) (VMap None (RInt (KU 32)) (RInt (KI 128)) (rows u)))).
     { exists 0. intros k _. unfold load. cbn [memory]. rewrite (fetch_cell _ _ _ _ Lookup). reflexivity. }
     eapply completed_chain; [exact Read|]. cbv beta iota. rewrite Donor, length_terms. exact (Right _ Route).
+Qed.
+
+Theorem subtract_loop : forall E address f a c b d g h t u M n V m R D,
+  term_pair E f a c b d g h t u (State M n) (State V m) ->
+  below m V -> rows t = enc_terms R -> increasing R -> rows_fit R ->
+  rows u = enc_terms D -> rows_fit D ->
+  exists steps s w how,
+    intervals m n steps /\ Forall (routed (replay_policy E steps)) steps /\
+    (exists k, n <= k /\ sourced E address a c b d h u 0 (State M k) (State V m) steps) /\
+    ends (source_loop E a b steps) (State M n) (exit_at s how) /\
+    ends (checker_loop E (replay_policy E steps) c d h) (State V m) (exit_at w how) /\
+    walk_result E a c b d h u R D steps s w how.
+Proof.
+  intros E address f a c b d g h t u M n V m R D Pair BV Rows Inc Fit Donor Good.
+  destruct (subtract_loop_schedules E address _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Pair BV Rows Inc Fit Donor Good)
+    as (steps & s & w & how & Times & _ & Src & Left & Right & Result).
+  pose proof (one_policy E _ _ _ Times) as Route.
+  exists steps,s,w,how. split; [exact Times|]. split; [exact Route|]. split; [exact Src|].
+  split; [exact Left|]. split; [exact (Right _ Route)|exact Result].
 Qed.
 
 Definition release_terms a :=
