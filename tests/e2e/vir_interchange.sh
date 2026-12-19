@@ -2,6 +2,7 @@
 # SPEC: VERIFIED-001, VERIFIED-003, FORALL-001, PROOF-002, TU-004, LAW-007,
 # TRUSTED-002, TRUSTED-004, UNSAFE-003, CONTRACT-001, CONTRACT-002
 # SPEC: LOOP-005, LOOP-006, LOOP-007, TERMINATION-004, TERMINATION-006
+# SPEC: MEM-020, MEM-021, MEM-022
 set -euo pipefail
 tool="$CPPL_TOOL"
 examples="$(dirname "$0")/../../tools/cppl-vir/examples"
@@ -54,6 +55,14 @@ grep -Fq '"laws":"1","proofs":"1"' "$work/summary"
 refuse 'standalone scalar' lower-cppl loop.cpp loop < "$work/loop.cpp"
 "$tool" evidence < "$seed" > "$work/evidence"
 "$(dirname "$1")/cppl-recheck" "$work/evidence"
+"$tool" capabilities > "$work/info"
+grep -Fq '"sourceAdapters":["lower-c","lower-cpp","lower-cppl","archive-cppl"]' "$work/info"
+cmake "-DVIR=$tool" "-DEVIDENCE=$work/evidence" "-DOUT=$work" -P "$examples/resource.cmake"
+"$(dirname "$1")/cppl-recheck" "$work/evidence" --resource "$work/conditional.certificate"
+refuse 'nonempty resource certificate' resources --evidence "$work/evidence" < "$work/first"
+refuse 'kernel replay' resources --evidence "$work/first" < "$work/nothing.certificate"
+sed 's/(edge normal 1)/(edge normal 9)/' "$work/conditional.certificate" |
+    refuse 'MEM-' resources --evidence "$work/evidence"
 "$tool" pack < "$seed" > "$work/provider"
 "$tool" pack < "$work/first" > "$work/again"
 cmp "$work/provider" "$work/again"
@@ -154,6 +163,7 @@ grep -Fq '"origin":"loop measure descent"' "$work/loop-result"
 grep -Fq '"total":true' "$work/loop-result"
 "$tool" evidence < "$loop" > "$work/loop-evidence"
 "$(dirname "$1")/cppl-recheck" "$work/loop-evidence"
+refuse 'MEM-021' resources --evidence "$work/loop-evidence" < "$work/nothing.certificate"
 sed 's/"decreases": "i"/"decreases": null/' "$loop" | "$tool" verify > "$work/partial"
 grep -Fq '"total":false' "$work/partial"
 sed 's/"loops",//' "$loop" | refuse 'missing frontend capability loops' verify

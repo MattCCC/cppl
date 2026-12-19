@@ -1,0 +1,42 @@
+# SPEC: MEM-020, MEM-021, MEM-022
+# A small external producer for the existing resource certificate protocol.
+# The two example programs have no logical discharges. Each returns normally.
+# The second first calls an imported function and must remain conditional.
+execute_process(COMMAND "${VIR}" capabilities OUTPUT_VARIABLE info COMMAND_ERROR_IS_FATAL ANY)
+foreach(key calculus kernel core)
+    string(JSON value GET "${info}" "${key}")
+    string(LENGTH "${value}" length)
+    set(${key} "${length}:${value}")
+endforeach()
+string(JSON version GET "${info}" certificate)
+file(SHA256 "${EVIDENCE}" digest)
+set(binding "(binding ${calculus} ${kernel} ${core} 8:external 64:${digest})")
+foreach(example nothing conditional)
+    file(READ "${CMAKE_CURRENT_LIST_DIR}/../../../tests/fuzz/corpus/certificate/${example}" body)
+    # Use opaque module names instead of native symbol identities.
+    string(REPLACE "13:c:@F@nothing#" "11:sample/noop" body "${body}")
+    string(REPLACE "12:c:@F@caller#" "11:sample/call" body "${body}")
+    string(REPLACE "14:c:@F@imported#" "10:other/noop" body "${body}")
+    set(path "${OUT}/${example}.certificate")
+    file(WRITE "${path}" "(cppl-resource-certificate ${version}\n${binding}\n${body}")
+    execute_process(COMMAND "${VIR}" resources --evidence "${EVIDENCE}" INPUT_FILE "${path}"
+        OUTPUT_VARIABLE verdict RESULT_VARIABLE rc)
+    if(NOT rc EQUAL 0)
+        message(FATAL_ERROR "Resource replay failed: ${verdict}")
+    endif()
+    string(JSON assurance GET "${verdict}" assurance)
+    string(JSON count LENGTH "${verdict}" assumptions)
+    if(example STREQUAL "nothing")
+        if(NOT assurance STREQUAL "CHECKED" OR NOT count EQUAL 0)
+            message(FATAL_ERROR "Expected a closed resource judgment: ${verdict}")
+        endif()
+    else()
+        string(JSON kind GET "${verdict}" assumptions 0 kind)
+        string(JSON name GET "${verdict}" assumptions 0 name)
+        if(NOT assurance STREQUAL "CONDITIONAL" OR NOT count EQUAL 1
+            OR NOT kind STREQUAL "imported-summary" OR NOT name STREQUAL "other/noop")
+            message(FATAL_ERROR "Lost imported resource assumption: ${verdict}")
+        endif()
+    endif()
+    file(WRITE "${OUT}/${example}.json" "${verdict}")
+endforeach()

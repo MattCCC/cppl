@@ -60,6 +60,8 @@ struct Output {
 
 [[nodiscard]] Output verify(Submission submission, Mode mode, const std::optional<std::string>& evidence);
 [[nodiscard]] Output refusal(const Error& error);
+[[nodiscard]] Output capabilities();
+[[nodiscard]] Output resources(std::string_view bytes, std::string_view evidence);
 
 [[nodiscard]] json::Value native_module(const std::string& code, const std::string& file, const json::Value& contracts,
                                         bool cpp);
