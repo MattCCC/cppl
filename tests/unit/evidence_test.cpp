@@ -329,6 +329,39 @@ CPPL_TEST(an_unknown_or_malformed_former_is_refused) {
 }
 
 // SPEC: DEP-007 TERMINATION-002 SOUND-001
+CPPL_TEST(derived_normalization_and_evidence_have_a_portable_known_answer) {
+    kernel::Context context;
+    const auto step = Term::primitive(kernel::PrimOp::AddWrap, kU32, {Term::variable(kernel::VarIndex{0}), number(1)});
+    const auto specialized =
+        kernel::define_recursive(context, kernel::DefId{10}, {{}, u32(), number(4294967295ULL), step}, 1);
+    CPPL_CHECK(specialized.has_value());
+    const auto call = Term::call(*specialized, {});
+    CPPL_CHECK(kernel::normalize(context, call) == number(0));
+    artifact::EvidenceDocument document;
+    document.kernel = kernel::kKernelVersion;
+    document.core = kernel::kFormalCoreVersion;
+    document.definitions = context.definitions();
+    document.obligations.push_back(
+        obligation("0000000000000001", Proposition::equality(u32(), call, number(0)), ProofTerm::reflexivity()));
+    const auto counted = [](const std::string& value) {
+        return std::to_string(value.size()) + ":" + value;
+    };
+    const std::string golden =
+        "(cppl-evidence 1\n(kernel " + counted(document.kernel) + ")\n(core " + counted(document.core) +
+        ")\n"
+        "(definitions\n"
+        "(define 10 4:step (params (int 0 s) (int 32 u)) (int 32 u) (prim add_wrap 32 u (var 0) (lit 32 u 1)))\n"
+        "(define 11 4:zero (params) (int 32 u) (lit 32 u 4294967295))\n"
+        "(define 12 9:successor (params) (int 32 u) (call 10 (lit 0 s 0) (call 11))))\n"
+        "(obligations\n"
+        "(obligation 16:0000000000000001 15:law proposition 6:sample (at 10:sample.cpp 3 5) "
+        "21:definitional-equality (eq (int 32 u) (call 12) (lit 32 u 0)) (premises) (proof (refl)))))\n";
+    CPPL_CHECK_EQ(artifact::write_evidence(document), golden);
+    const auto replay = recheck_text(golden);
+    CPPL_CHECK(replay.passed());
+    CPPL_CHECK(replay.obligations.at(0).status == artifact::RecheckStatus::Proven);
+}
+
 CPPL_TEST(recursive_family_evidence_rechecks_from_ordinary_definitions) {
     kernel::Context context;
     const auto self = Term::variable(kernel::VarIndex{0});
