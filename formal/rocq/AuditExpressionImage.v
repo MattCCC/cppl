@@ -1,0 +1,8 @@
+From CppL Require NativeKernelExpressionImage.
+Print Assumptions NativeKernelExpressionImage.wide_written.
+Print Assumptions NativeKernelExpressionImage.index_written.
+Print Assumptions NativeKernelExpressionImage.terms_written.
+Print Assumptions NativeKernelExpressionImage.expression_written.
+Print Assumptions NativeKernelExpressionImage.expression_needs.
+Print Assumptions NativeKernelExpressionImage.window_split.
+Print Assumptions NativeKernelExpressionImage.expression_image.
