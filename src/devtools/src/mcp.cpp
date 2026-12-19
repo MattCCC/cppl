@@ -258,13 +258,18 @@ Value McpServer::tools() const {
     return out;
 }
 
+// Whether `path`, with every link resolved, names something below `workspace`.
+bool McpServer::in_workspace(const fs::path& path) const {
+    const fs::path inside = path.lexically_relative(workspace_);
+    return !inside.empty() && *inside.begin() != "..";
+}
+
 fs::path McpServer::source(const Value& arguments, bool header) const {
     const std::string given = arguments.find_string("path").value_or("");
     const fs::path relative = given;
     std::error_code problem;
     const fs::path path = fs::canonical(workspace_ / relative, problem);
-    const fs::path inside = path.lexically_relative(workspace_);
-    if (relative.is_absolute() || problem || inside.empty() || *inside.begin() == "..") {
+    if (relative.is_absolute() || problem || !in_workspace(path)) {
         throw Failure("'" + given + "' is not a file of the workspace, named relative to it");
     }
     const std::string extension = path.extension().string();
@@ -308,8 +313,9 @@ lint::Config McpServer::lint_config() const {
     if (problem) {
         throw Failure("the workspace's cppl-lint.json cannot be read: " + problem.message());
     }
+    // It may be a link to a file elsewhere in the workspace, never outside it.
     const fs::path path = fs::canonical(given, problem);
-    if (problem || path.parent_path() != workspace_ || !fs::is_regular_file(path, problem)) {
+    if (problem || !in_workspace(path) || !fs::is_regular_file(path, problem)) {
         throw Failure("the workspace's cppl-lint.json is not a file of the workspace");
     }
     try {

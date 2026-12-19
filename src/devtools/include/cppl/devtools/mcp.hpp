@@ -44,6 +44,7 @@ class McpServer {
     [[nodiscard]] json::Value run_tool(const std::string& name, const json::Value& arguments) const;
     [[nodiscard]] json::Value tools() const;
 
+    [[nodiscard]] bool in_workspace(const std::filesystem::path& path) const;
     [[nodiscard]] std::filesystem::path source(const json::Value& arguments, bool header) const;
     [[nodiscard]] json::Value trust_report(const json::Value& arguments) const;
     [[nodiscard]] lint::Config lint_config() const;
