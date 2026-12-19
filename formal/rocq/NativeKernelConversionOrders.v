@@ -102,9 +102,9 @@ Definition conversion_case (r : nat) (both : bool) : Prop := forall N n c0 St a 
 
 End ConversionOrder.
 
-Ltac conversion_start ds L G refuse :=
+Ltac conversion_start_with ds L G refuse opener lookup_query :=
   intros type_ok r Vok N n c0 St a i b w s x B C0 BA A Ap Fi Li Bb Abb Ok Fx Mode;
-  enter_member;
+  opener tt;
   fold (ends_badly N n c0 r);
   fold (ends_well ds L G N n c0 r RUnit (fun v St' =>
     v = VUnit /\ eventually (fun l => Linear.define_conversion (signature_of ds) (body_of ds) G (S (max_term_depth L)) l St i w s x) St'));
@@ -126,7 +126,7 @@ Ltac conversion_start ds L G refuse :=
   remember (ends_badly M0 m c0 r') as EE eqn:HE;
   unfold enc_prim in F2; ordered_build;
   try solve [exfalso; cbn [List.length map] in *; lia];
-  eapply wp_pure; [eapply (type_at refuse ds L G _ _ c0 r' St _ _ _ _ _ _ _ _ _ _ _ _ x type_ok);
+  eapply wp_pure; [eapply (lookup_query refuse ds L G _ _ c0 r' St _ _ _ _ _ _ _ _ _ _ _ _ x type_ok);
     [below_tac | exact BA | exact Lk | cbn [gives]; own_fetch | exact Fx] | result_tac; shapes | intros; raised];
   let Y := lazymatch goal with Y : expects _ _ _ _ |- _ => Y end in
   destruct Y as [(T & -> & (Tf & ET)) | (u & -> & Ce)]; [|opened; ordered_build; first [errs | raised]];
@@ -166,6 +166,9 @@ Ltac conversion_start ds L G refuse :=
       Some (converted S1 i w s x fw fs ex)) by (intros l Hl'; apply conversion_model; [exact ET | apply Vx; exact Hl']);
   pose proof (proj1 Hx) as Ir;
   unfold machine_pair in Mode; rewrite ET in Mode; cbv iota in Mode.
+
+Ltac conversion_start ds L G refuse :=
+  conversion_start_with ds L G refuse ltac:(fun _ => enter_member) type_at.
 
 Ltac conversion_kinds Okf Ok Mode fw fs w s i Fi :=
   destruct (type_kind _ _ Okf) as [(Wf & Sf & Uf & Kf)|(Wf & Zf & Uf & Kf)], (type_kind _ _ Ok) as [(Ww & Sw & Uw & Kw)|(Ww & Zw & Uw & Kw)];

@@ -64,7 +64,7 @@ Lemma start_local : forall s v, live s ->
 Proof.
   intros s v L. split; [cbn; lia|]. split; [split; [cbn; lia|exact L]|].
   intros a c B Read. cbn [memory lookup] in Read.
-  rewrite (proj2 (Nat.eqb_neq _ _) ltac:(lia)) in Read. exists c. auto.
+  rewrite (proj2 (Nat.eqb_neq a (next s)) (Nat.lt_neq _ _ B)) in Read. exists c. auto.
 Qed.
 
 Lemma end_local : forall s t a, live s -> release a s = Some t ->
@@ -136,7 +136,7 @@ Proof.
   intros s p [_ Old]. unfold fetch, assign.
   destruct (lookup (root p) (memory s)) as [c|]; [|auto].
   destruct Old as (g & V & G). unfold current. rewrite V.
-  rewrite (proj2 (Nat.eqb_neq _ _) ltac:(lia)). auto.
+  rewrite (proj2 (Nat.eqb_neq g (generation c)) (Nat.lt_neq _ _ G)). auto.
 Qed.
 
 Theorem structural_expiry : forall s t p w d q c,
