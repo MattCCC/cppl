@@ -254,7 +254,10 @@ verification of scalar models, loop contracts and closed mathematical Laws.
 External producers can submit closed kernel goals and link resource
 certificates carrying ownership and lifetime effects. Source adapters
 can reproduce models and proofs. For supported C17 and C++20 definitions
-they can compare the generated object and symbols. Proving arbitrary
+they can compare the generated object and symbols and reproduce a
+single-object Linux shared library. The [standalone SDK](../tools/cppl-vir/sdk/README.md)
+supports pinned transitive packages, replayable bundles, a C ABI and
+JSON-RPC sessions. Proving arbitrary
 frontend translations correct and validating deployment of the final
 linked application remain separate tasks.
 

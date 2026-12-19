@@ -985,6 +985,15 @@ adapter build. It lowers the source again, compares the complete model
 and evidence, and for C and C++ uses the compiler driver's object reader
 to check strong symbols in a byte-identical fresh compilation.
 
+The [VIR session API](../tools/cppl-vir/sdk/README.md) exposes the same
+operations over C and line-delimited JSON-RPC. A session owns only its
+response buffer and a bounded proof-search cache. Each question regenerates
+its own obligations. Provider resolution follows direct pins in deterministic
+dependency order. A bundle carries the model, providers, archive and evidence
+needed to repeat that process. Replay compares the archive and proof bytes
+against the regenerated results. A paired resource certificate additionally
+checks the logical evidence, configuration and complete root function inventory.
+
 ---
 
 # 18. Values, places, regions, capabilities and versions

@@ -1243,6 +1243,16 @@ object digest. This check grants no native interface, validated link or
 authority to substitute an implementation. Correct lowering and code
 generation remain assumptions. No object check covers runtime loading.
 
+The optional single-object Linux shared link also relies on the native
+linker and dynamic symbol reader. Reproducing the linked bytes leaves
+runtime selection and absence of interposition as explicit assumptions
+(BIND-007, BIND-008). A paired resource certificate retains its own
+assumptions and does not establish execution correspondence with the
+scalar model. Package signatures in the optional client authenticate
+release bytes under the caller's key. They add no logical premise. The
+session cache stores only search candidates subject to ordinary kernel
+checking on each use.
+
 ---
 
 # 11. Obligation construction

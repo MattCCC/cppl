@@ -6,6 +6,10 @@ needs no Clang cursor, C++L syntax tree, compiler ID or kernel term.
 Verification covers **only the submitted model**. Each module result says
 `"scope":"submitted-vir-only"` and `"sourceCorrespondence":"UNVERIFIED"`.
 
+The [integration guide](sdk/README.md) covers standalone installation,
+C and Rust clients, TypeScript producers, the JSON-RPC session, transport
+limits, compatibility checks and reproducible verification bundles.
+
 ## Build without a source frontend
 
 Use the project C++ toolchain and CMake with a separate build directory.
@@ -245,9 +249,17 @@ caller-owned location.
 
 ## Proof portability and identities
 
-A provider contains only Laws without local proof references and defined
-functions. It has no imports, trusted assumptions or foreign declarations.
-Plain `pack` verifies the provider. For a Law-only document, `pack
+A provider contains Laws and defined functions. It can reuse previously
+verified packages through pinned imports. It cannot export assumptions,
+foreign declarations or proofs that depend on trusted premises.
+Pass the entire dependency closure with one `--import FILE` per package.
+The decoder checks direct pins at each level, rejects extra packages,
+cycles and conflicting namespaces, and resolves providers before callers.
+`graph` prints the verified closure with declaration references and
+provider pins. Plain `pack` verifies the provider. Add repeated
+`--select NAME` options to export selected declarations and their required
+local dependencies. The tool checks the original and the projection.
+For a Law-only document without imports, `pack
 --evidence FILE` accepts existing compiler evidence with one closed proof
 per Law and no definitions. It rechecks the input, resolves each subject
 and checks its portable proof against the newly generated statement. The
@@ -285,7 +297,12 @@ uses three consumer parameters to instantiate a two-parameter Law.
 {"law":"algebra/sum_commutes","arguments":[["sub","gross","fee"],"tax"]}
 ~~~
 
-Both statements must be unconditional. Each term must match its provider
+For a conditional provider and an unconditional target, the existing
+`apply` rule creates a premise subgoal. The default witness is reflexivity.
+To discharge the premise with an earlier unconditional Law at the caller's
+binders, add `"premise":"witness"` to the argument object. Conditional
+targets require a proof of the complete implication.
+Each term must match its provider
 parameter's type and be defined wherever the proof uses it. The ordinary
 `exact` proof path checks the instantiated conclusion against the consumer
 claim. A wrong substitution fails even for an independently provable claim.
@@ -300,13 +317,25 @@ about a pair of integers. A producer can use any closed proposition and
 reachable definitions supported by the installed kernel and evidence
 codec. This includes propositions over products and indexed values.
 Supply the current verifier digest, a namespace, a frontend label and
-one to 64 named goals with source coordinates. Each `question` is the
-canonical text of one [portable question](../../compiler/artifact/include/cppl/artifact/portable.hpp).
+one to 64 named goals with source coordinates. A `question` accepts
+a [JSON tree](schema/goals.json) with definitions and a proposition.
+Arrays are tagged terms, decimal integers are strings and `{"bytes":"pair"}`
+denotes a counted name. The artifact codec decides which terms are valid.
+The product example compares the evidence for both representations.
+
+~~~json
+{"definitions":[],"proposition":["forall",["indexed","4",["int","8","u"]],["eq",["indexed","4",["int","8","u"]],["var","0"],["var","0"]]]}
+~~~
+
+Alternatively, supply canonical text for one
+[portable question](../../compiler/artifact/include/cppl/artifact/portable.hpp).
 Use empty display fields, zero coordinates, no premises and the writer's
 empty proof slot `(trusted)`. This marker supplies no fact to proof search.
 The verifier checks formation and reconstructs the exact question before
 search. `export-goals` projects questions from checked Law-only compiler
-evidence. It drops the original proof after checking it.
+evidence or a single portable answer under its original namespace. It drops
+the proof after checking it. When portable evidence has erased coordinates,
+the returned location refers to the artifact digest at line 1, column 1.
 
 ~~~sh
 vir=build/vir/bin/cppl-vir
@@ -357,11 +386,17 @@ The report pins the source bytes, metadata, evidence and object. A change
 to the source that leaves its model and object unchanged still changes
 the source digest. Compare the returned digests against your build inputs.
 
+For a Linux single-object shared library, add `--shared LIB` after imports.
+The fixed link uses the configured Clang, the same target, `--no-default-config
+-nostdlib -shared -Wl,--build-id=none,-z,defs` and the regenerated object.
+The complete library and its strong dynamic definitions must match. See
+[the integration test](binding.cmake). Runtime loading and absence of
+interposition remain explicit assumptions (BIND-007, BIND-008).
+
 The result records reproducibility under the selected tools. It assumes
-correct translation by the adapter and compiler. It does not prove a
-translation theorem, authorize erasure, validate a library or prove which
-object a linker or loader will select. Keep the ordinary native link
-checks. C++L replay covers the source lowering only.
+correct translation by the adapter and compiler. Keep ordinary native
+link checks for programs and libraries. Source replay grants no native
+interface or erasure authority. C++L replay covers the source lowering only.
 
 ## Whole-module archives
 
