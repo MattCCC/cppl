@@ -2,8 +2,8 @@
 
 ## Status
 
-Proposed and applied for review in the 1.2.1 development revision. This
-supersedes the unreleased 1.2.0 text. [SPEC.md](../SPEC.md) remains the
+Proposed and applied for review in unreleased C++L 1.2.0.
+[SPEC.md](../SPEC.md) remains the
 authority for meaning and [GRAMMAR.md](../GRAMMAR.md) for syntax.
 
 ## Summary and motivation
@@ -73,13 +73,14 @@ component or automatic upgrade of evidence is permitted.
 ## Alternatives and drawbacks
 
 Editing only the explanatory references would leave conflicting normative
-instructions. Keeping the old version would make two different texts share
-one freeze record. A fresh document revision costs downstream readers a
-version update and requires refreshing the G17 digests.
+instructions. The 1.2.0 specification and grammar can change until release.
+Readers comparing development drafts should use the source revision.
+G17 pins the final text and its digests at release.
 
 ## Testing strategy
 
-- Check stable rule identifiers, grammar coverage and both frozen digests.
+- Check stable rule identifiers, grammar coverage and matching draft versions.
+  Require frozen digests for a release.
 - Exercise preserved and broken invariants, missing result contracts,
   guarded and contract-characterized pure calls, invalid dereferences,
   aliasing writes and profile claims with open entries.
@@ -90,7 +91,7 @@ version update and requires refreshing the G17 digests.
 
 ## Compatibility and unresolved questions
 
-The compiler version advances to 1.2.1. The verification semantics remain
+The compiler version stays at 1.2.0. The verification semantics remain
 `cppl-verification-21`, interface format 4, kernel and core 0.17.0. Existing
 artifact compatibility checks continue to apply. Keep all existing rule IDs.
 The full implementation and mechanization requirements remain tracked in

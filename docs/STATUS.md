@@ -1,9 +1,9 @@
 # C++L Status
 
-**Project status:** C++L 1.2.1, "Production-Ready Mathematical Foundation", is in development and extends V1 (1.0.0); its release criteria are open ([ROADMAP.md](ROADMAP.md#121---production-ready-mathematical-foundation), [record](#121-release-criteria)). The gates of V1 are recorded under [V1 closure](#v1-closure)\
-**Stability:** The language specification and grammar are frozen at 1.2.1; the kernel remains under active development\
+**Project status:** C++L 1.2.0, "Production-Ready Mathematical Foundation", is in development and extends V1 (1.0.0); its release criteria are open ([ROADMAP.md](ROADMAP.md#120---production-ready-mathematical-foundation), [record](#120-release-criteria)). The gates of V1 are recorded under [V1 closure](#v1-closure)\
+**Stability:** The specification and grammar can change until release. Kernel development continues.\
 **Production ready:** No: the maintainer's review of the kernel and further testing of proofs come first (README, "Status"); V1 claims only the verified subset of RFC 0022 on Linux x86_64  
-**Language specification frozen:** Yes, at C++L 1.2.1\
+**Language specification frozen:** No, C++L 1.2.0 is unreleased.\
 **Proof system frozen:** No - active kernel development with semantic versioning\
 **ABI guarantees:** No
 
@@ -911,9 +911,9 @@ IMPLEMENTED
 
 # Current milestone
 
-The current milestone is the release 1.2.1, "Production-Ready Mathematical
-Foundation". [ROADMAP.md](ROADMAP.md#121---production-ready-mathematical-foundation)
-states its scope and criteria, and [the record below](#121-release-criteria) the
+The current milestone is the release 1.2.0, "Production-Ready Mathematical
+Foundation". [ROADMAP.md](ROADMAP.md#120---production-ready-mathematical-foundation)
+states its scope and criteria, and [the record below](#120-release-criteria) the
 state of each group of them. It completes the formal core over the subset the
 earlier milestones verify: collections with extensional equality, induction and
 measures over `@N`, symbolic refinement indices, propositions as invariants, and the
@@ -1943,11 +1943,11 @@ pure (`e2e_default_arguments`, `negative_default_arguments`,
 # Grammar coverage
 
 The [production matrix](agent/GRAMMAR_COVERAGE.tsv) accounts for all 48
-EBNF productions in the frozen grammar, including eight for the memory
+EBNF productions in the current grammar, including eight for the memory
 profile. `make spec-rules-check` checks the mapping. The `grammar` CTest
 label selects its positive and negative suites and the inventory test.
 The architecture test also checks that registered regressions cite every
-rule in `SPEC.md` sections 5 through 24. The 1.2.1 draft has 276 such
+rule in `SPEC.md` sections 5 through 24. The 1.2.0 draft has 276 such
 rules. Run `awk -f tests/architecture/core_regressions.awk docs/SPEC.md tests/CMakeLists.txt`
 to check those citations separately. The two inventories catch missing
 links. Neither proves semantic completeness.
@@ -4332,7 +4332,7 @@ law whose own claim is a memory proposition, are refused by name
 (`negative_trusted_dependencies`). No construct of this implementation consumes
 a trusted capability; one would need a statement that names capability
 evidence, which `SPEC.md` does not yet define. [RFC 0038](rfcs/0038-trusted-memory-use.md)
-proposes such a statement for review. It is outside 1.2.1.
+proposes such a statement for review. It is outside 1.2.0.
 
 An indexed parameter restricts the declaration's domain. Its index must
 be defined even without a premise or explicit count. Membership conditions
@@ -4758,7 +4758,7 @@ status).
 | Counterexample extraction        | `IMPLEMENTED` |
 
 Automation must not weaken the meaning of `PROVEN`. A Law ending in
-`;` can be closed by checked automation (PROOF-002). The frozen grammar
+`;` can be closed by checked automation (PROOF-002). The current grammar
 has no separate `proof auto` statement.
 
 Witness search in `compiler/automation/src/witnesses.cpp` can combine
@@ -5890,8 +5890,8 @@ and checksum files matched byte for byte. The SHA-256 of both archives was
 
 Until implementation reaches the appropriate status, C++L does **not** claim:
 
-- production readiness: not before the release criteria of 1.2.1 hold
-  ([ROADMAP.md](ROADMAP.md#121---production-ready-mathematical-foundation)) and the
+- production readiness: not before the release criteria of 1.2.0 hold
+  ([ROADMAP.md](ROADMAP.md#120---production-ready-mathematical-foundation)) and the
   maintainer's review of the kernel is done (README, "Status"), and never outside
   the admitted subset on the tested platform
 - memory safety of a program: the profile is incomplete and its goal is 1.3.0
@@ -6044,11 +6044,11 @@ A `1.0.0` release should mean that the project's declared V1 guarantees are impl
 
 ---
 
-# 1.2.1 release criteria
+# 1.2.0 release criteria
 
-[ROADMAP.md](ROADMAP.md#121---production-ready-mathematical-foundation) states the
+[ROADMAP.md](ROADMAP.md#120---production-ready-mathematical-foundation) states the
 criteria and what decides each. None is recorded as met: no evidence for a release
-candidate of 1.2.1 exists yet. This table says where the work stands.
+candidate of 1.2.0 exists yet. This table says where the work stands.
 
 | Group | State |
 | --- | --- |
@@ -6831,41 +6831,37 @@ Interface provenance stays TCB: authentication is not implemented
 
 ## V1 closure: stability (G17)
 
-`IMPLEMENTED`. `CMakeLists.txt` names version 1.2.1; `SPEC.md` and
-`GRAMMAR.md` remain frozen at that release. The kernel and its reference
-are not frozen. Kernel changes retain the semantic review and versioning
-requirements of `KERNEL.md` 18. The updated G17 policy must pass CI on the
-actual checkpoint checkout.
+G17 applies to released versions. The [specification](SPEC.md) and
+[grammar](GRAMMAR.md) for unreleased C++L 1.2.0 are drafts. Both can change
+without a version bump. Kernel changes retain the semantic review and
+versioning requirements of `KERNEL.md` 18.
+
 The kernel and formal-core versions change only with the calculus
 (`KERNEL.md` 18): 1.0.0 froze `cppl-kernel-0.9.0` and `cppl-core-0.9.0`,
 existential quantification (RFC 0023) moves them to `cppl-kernel-0.10.0`
 and `cppl-core-0.10.0`, the mathematical integers `@Z` (RFC 0026) to
 `cppl-kernel-0.11.0` and `cppl-core-0.11.0`, floating point (RFC 0030) to
 `cppl-kernel-0.12.0` and `cppl-core-0.12.0`, and its float lemma rows 23 to 50
-to `cppl-kernel-0.13.0` and `cppl-core-0.13.0`, which 1.1.0 froze. 1.2.1 moves
+to `cppl-kernel-0.13.0` and `cppl-core-0.13.0`, which 1.1.0 froze. 1.2.0 moves
 them by the integer lemma table (RFC 0033) to 0.14.0, and by guarded natural
 induction and the keyed observation (RFC 0036) to `cppl-kernel-0.17.0` and
 `cppl-core-0.17.0`.
-`ci_frozendocuments` (`cmake/ci/CheckFrozenDocuments.cmake`) still checks
-the frozen language and grammar digests below; a change to those digests
-needs an RFC and a new version. It checks the kernel and core version names
-in `KERNEL.md` against the version header without freezing its contents.
 
-| Frozen document | SHA-256 of its text, line endings as LF |
-| --- | --- |
-| `docs/SPEC.md` | `1ea125b89056b272732f5c038de94fa8f5c6f6bdd3a02031e95803526550693f` |
-| `docs/GRAMMAR.md` | `3599eb7e7dacaba618ee51f6e8c1fd292347da488c0a7e68cfe4b4921583ee27` |
+At release, remove the unreleased marker in `CHANGELOG.md`, mark both
+documents frozen at the release version, update the freeze status above
+and record both LF-normalized SHA-256 digests here. Changes to released
+text require an RFC and a new version. The [CI check](CI.md) also checks
+the kernel and core version names against the version header during development.
 
 The release history and RFCs remain recorded in `CHANGELOG.md`. The M5/M6
 mechanization record and M7 native refinement extend the kernel documentation
 without redefining the source language or its grammar.
 
 RFC 0037 introduced function invariants. [RFC 0039](rfcs/0039-specification-consistency.md)
-supersedes the unreleased 1.2.0 specification and grammar with 1.2.1.
-It reconciles the contract, arithmetic, storage and erasure rules without
+reconciles the contract, arithmetic, storage and erasure rules in 1.2.0 without
 changing the proof system or the interface format.
 The verification semantics of 1.0.0 is `cppl-verification-9`, that of 1.1.0 is
-`cppl-verification-12` and that of 1.2.1 is `cppl-verification-21`. The compiler
+`cppl-verification-12` and that of 1.2.0 is `cppl-verification-21`. The compiler
 reads format 4 and rejects interfaces from builds with different verification
 semantics (`SPEC.md` TUBOUND-005, TUBOUND-013).
 

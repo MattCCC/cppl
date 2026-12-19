@@ -185,14 +185,13 @@ compiler does what `STATUS.md` records as implemented, with the trust boundary
     An explicit `validate<R>(e)` at the boundary is how unverified input enters
     a refinement checked.
 
-  1.0.0 is V1 (`STATUS.md`, "V1 closure"), and 1.1.0 and 1.2.1 extend it. 1.2.1 is
-  in development; its criteria are in
-  [ROADMAP.md](ROADMAP.md#121---production-ready-mathematical-foundation). Its
-  language specification and grammar are frozen at 1.2.1 (`SPEC.md`,
-  `GRAMMAR.md`), and a later change to either needs an RFC and a new version.
-  The kernel remains under active development; semantic changes follow the
-  review and versioning rules in `KERNEL.md` section 18. A
-  verification interface written by an earlier build is refused, not read.
+  1.0.0 is V1 (`STATUS.md`, "V1 closure"). Versions 1.1.0 and 1.2.0 extend it.
+  The [1.2.0 release criteria](ROADMAP.md#120---production-ready-mathematical-foundation)
+  remain open. The specification and grammar can change until release. After
+  release, changes to the frozen text require an RFC and a new version.
+  Kernel changes follow the review and versioning rules in `KERNEL.md`
+  section 18. The compiler refuses incompatible verification interfaces
+  even when two development builds share a version (`SPEC.md` TUBOUND-013).
 
 ## The release record
 

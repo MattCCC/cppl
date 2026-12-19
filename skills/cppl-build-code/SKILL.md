@@ -15,7 +15,7 @@ in every installed build.
 
 ## Compile and inspect
 
-The documented 1.2.1 CLI takes Clang arguments. For a standalone translation
+The documented 1.2.0 CLI takes Clang arguments. For a standalone translation
 unit, representative commands are:
 
 ```sh

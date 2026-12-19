@@ -55,7 +55,7 @@ See [evaluation cases](EVALS.md) for a reproducible evaluation protocol.
 
 ## Version and authority
 
-These skills target the C++L 1.2.1 specification. Support varies by actual
+These skills target the C++L 1.2.0 specification. Support varies by actual
 compiler build. They are non-normative: consult the matching revision's
 [specification](../docs/SPEC.md), [grammar](../docs/GRAMMAR.md),
 [developer guide](../docs/DEVELOPER_GUIDE.md), [status](../docs/STATUS.md),

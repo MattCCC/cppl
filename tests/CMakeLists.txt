@@ -1625,6 +1625,15 @@ foreach(check IN ITEMS HostPaths PresetLayout WorkflowSteps FrozenDocuments File
         TIMEOUT ${CPPL_TEST_TIMEOUT})
 endforeach()
 
+add_test(NAME ci_frozendocuments_fixtures
+         COMMAND ${CPPL_BOUNDED_PREFIX} "${CMAKE_COMMAND}"
+                 "-DCHECK=${CMAKE_SOURCE_DIR}/cmake/ci/CheckFrozenDocuments.cmake"
+                 "-DWORK=${CPPL_TEST_WORK}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/ci/frozen_documents.cmake")
+set_tests_properties(ci_frozendocuments_fixtures PROPERTIES
+    LABELS "ci;repository"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
+
 # The repository passing the file-length check shows only that today's files
 # pass. Trees built for it show what it refuses and what it must not count
 # (AGENTS.md 36).

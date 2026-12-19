@@ -295,9 +295,7 @@ case_run refuse format_v2_fixture "it is format version '2', and this compiler r
     client.cpp "--cppl-import-interface=$NEGATIVE/xtu_format_v2.cppli"
 case_run refuse format_v3_fixture "it is format version '3', and this compiler reads only version 4" \
     client.cpp "--cppl-import-interface=$NEGATIVE/xtu_format_v3.cppli"
-# This historical record differs in both version and semantics. Version is
-# checked first. Isolate the semantics mismatch on a current record below.
-case_run refuse semantics_fixture "it was produced by another C\\+\\+L compiler version: it records '1\\.2\\.0'" \
+case_run refuse semantics_fixture "it was verified under other verification semantics: it records 'cppl-verification-0'" \
     client.cpp "--cppl-import-interface=$NEGATIVE/xtu_other_semantics.cppli"
 
 # reseal <interface> <output> <sed expression>: the interface with its content
