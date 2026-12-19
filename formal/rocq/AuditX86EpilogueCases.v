@@ -1,0 +1,9 @@
+From CppL Require NativeX86EpilogueCases.
+
+Print Assumptions NativeX86EpilogueCases.bad_guard.
+Print Assumptions NativeX86EpilogueCases.checked_resume.
+Print Assumptions NativeX86EpilogueCases.short_frame_pops_wrong_address.
+Print Assumptions NativeX86EpilogueCases.wrong_tls_slot_stops_return.
+Print Assumptions NativeX86EpilogueCases.missing_return_stops_execution.
+Print Assumptions NativeX86EpilogueCases.unmodeled_pop_rsp_refused.
+Print Assumptions NativeX86EpilogueCases.missing_comparison_refused.
