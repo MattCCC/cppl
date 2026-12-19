@@ -91,8 +91,11 @@ sed -e 's/11:sample\/noop/17:portable\/identity/' -e "s/8:sha256:0/71:sha256:$vi
 "$tool" verify-unit < "$work/unit.json" > "$work/paired"
 grep -Fq '"executionCorrespondence":"UNVERIFIED"' "$work/paired"
 grep -Fq '"assurance":"CHECKED"' "$work/paired"
-sed 's|17:portable/identity|17:portable/different|' "$work/unit.json" | refuse 'certificate' verify-unit
-sed 's|17:portable/identity|17:portable/anotherX|' "$work/unit.json" | refuse 'unit symbol' verify-unit
+# Both the bundle and its certificate contain the name. Alter each in
+# isolation so bundle validation cannot mask a certificate failure.
+sed 's|17:portable/identity|17:portable/different|' "$work/unit.json" | refuse 'bundle digest mismatch' verify-unit
+sed 's|\("certificate":".*17:portable/\)identity|\1different|' "$work/unit.json" | refuse 'certificate' verify-unit
+sed 's|\("certificate":".*17:portable/\)identity|\1anotherX|' "$work/unit.json" | refuse 'unit symbol' verify-unit
 sed 's/"configuration":"external"/"configuration":"unrelated"/' "$work/unit.json" |
     refuse 'configuration mismatch' verify-unit
 "$(dirname "$1")/cppl-recheck" "$work/evidence" --resource "$work/conditional.certificate"
@@ -112,6 +115,8 @@ sed -e 's/"module": "consumer"/"module": "retail"/' -e 's/"portable":/"consumer"
     -e 's|portable/sum_commutes|consumer/use_sum|' -e 's|portable/identity|consumer/call_id|' \
     -e "s/$pin/$(digest "$work/middle")/" "$work/client" > "$work/third"
 chain=(--import "$work/middle" --import "$work/provider")
+# The root can collide with an indirect provider without importing itself.
+sed 's/"module": "retail"/"module": "portable"/' "$work/third" | refuse 'namespace collision' canonical "${chain[@]}"
 "$tool" graph "${chain[@]}" < "$work/third" > "$work/chain"
 grep -Fq '"references":["consumer/use_sum"]' "$work/chain"
 grep -Fq '"references":["portable/sum_commutes"]' "$work/chain"
