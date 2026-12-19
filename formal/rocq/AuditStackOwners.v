@@ -1,0 +1,7 @@
+From CppL Require NativeKernelStackOwners.
+Print Assumptions NativeKernelStackOwners.split_cells.
+Print Assumptions NativeKernelStackOwners.present_owner.
+Print Assumptions NativeKernelStackOwners.other_owner.
+Print Assumptions NativeKernelStackOwners.live_addresses.
+Print Assumptions NativeKernelStackOwners.stack_reservations.
+Print Assumptions NativeKernelStackOwners.outside_storage.
