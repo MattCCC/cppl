@@ -15,7 +15,10 @@ each counterexample. Exercise SPECEXPR-007 and SPECEXPR-008 with
 ## Citing rules from tests
 
 The [production matrix](GRAMMAR_COVERAGE.tsv) names positive and negative
-suites for each EBNF production. CMake resolves them to registered tests
+suites for each EBNF production. The units column names compiled tests
+or contains `-` if the scripts supply all the evidence. Each rule in a row
+requires an exact citation in at least one of its listed scripts or the
+sources registered for one of its unit tests. CMake resolves these tests
 and labels them `grammar`. Run `ctest --test-dir build/dev -L grammar
 --no-tests=error --output-on-failure`. The selection includes
 `architecture_grammar_coverage`, which corrupts the mapping in scratch

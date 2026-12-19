@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: CASE-004, CASE-005, CASE-011, CASE-013, CASE-016
+# SPEC: WORD-010, CASE-004, CASE-005, CASE-011, CASE-013, CASE-016
 # A case accounted for without an arm (GRAMMAR.md 5.7).
 #
 # The rejections carry the weight here. Accepting an omission is only sound if a

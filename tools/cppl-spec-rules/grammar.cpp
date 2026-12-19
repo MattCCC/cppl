@@ -5,9 +5,11 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <ios>
 #include <iostream>
 #include <map>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -147,8 +149,49 @@ bool in_stage(std::size_t stage, std::string_view path) {
     }
 }
 
+// Read the actual sources of each compiled suite, including multiline
+// registrations. Files outside that target cannot supply its citations.
+std::map<std::string, Lines> unit_sources(const Lines& tests) {
+    std::map<std::string, Lines> units;
+    constexpr std::string_view prefix = "cppl_add_unit_test(";
+    std::string suite;
+    for (const auto& line : tests) {
+        const auto command = line.substr(0, line.find('#'));
+        const bool start = command.starts_with(prefix);
+        if (!start && suite.empty())
+            continue;
+        const auto close = command.find(')');
+        std::istringstream input(command.substr(0, close));
+        if (start) {
+            input.ignore(static_cast<std::streamsize>(prefix.size()));
+            input >> suite;
+        }
+        for (std::string path; input >> path;) {
+            if (path.starts_with("unit/") && path.ends_with(".cpp") && path.find("..") == std::string::npos)
+                units[suite].push_back(path);
+        }
+        if (close != std::string::npos)
+            suite.clear();
+    }
+    return units;
+}
+
+void collect_rules(const Lines& lines, const std::set<std::string>& ids, std::set<std::string>& cited) {
+    constexpr std::string_view word = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789-";
+    for (const auto& line : lines) {
+        auto start = line.find_first_of(word);
+        while (start != std::string::npos) {
+            const auto end = line.find_first_not_of(word, start);
+            const auto token = line.substr(start, end - start);
+            if (ids.contains(token))
+                cited.insert(token);
+            start = line.find_first_of(word, end);
+        }
+    }
+}
+
 constexpr std::string_view header =
-    "production\tscope\trules\tparser\tast\tsemantics\tvir\tverification\terasure\tpositive\tnegative\tebnf";
+    "production\tscope\trules\tparser\tast\tsemantics\tvir\tverification\terasure\tpositive\tnegative\tunits\tebnf";
 
 } // namespace
 
@@ -162,15 +205,16 @@ int check_grammar(const std::filesystem::path& repo, const std::filesystem::path
         throw std::runtime_error("wrong grammar coverage header");
     }
     std::map<std::string, std::set<std::string>> sources;
-    std::set<std::string> scripts;
+    const auto units = unit_sources(tests);
+    std::map<std::string, std::set<std::string>> suites;
     for (std::size_t i = 1; i < rows.size(); ++i) {
         const auto fields = split(rows[i], '\t');
         const auto& name = fields.front();
         const auto it = remaining.find(name);
-        if (fields.size() != 12 || it == remaining.end()) {
+        if (fields.size() != 13 || it == remaining.end()) {
             throw std::runtime_error("unknown, duplicate or malformed production " + name);
         }
-        if (fields[1] != it->second.scope || fields[11] != it->second.body) {
+        if (fields[1] != it->second.scope || fields[12] != it->second.body) {
             throw std::runtime_error(name + " scope or EBNF changed");
         }
         for (const auto& id : split(fields[2], ',')) {
@@ -194,11 +238,13 @@ int check_grammar(const std::filesystem::path& repo, const std::filesystem::path
                 }
             }
         }
+        std::set<std::string> cited;
         for (std::size_t column : std::array<std::size_t, 2>{9, 10}) {
             const std::string tier = column == 9 ? "e2e" : "negative";
             for (const auto& suite : split(fields[column], ',')) {
                 const std::string script = std::string(tier).append("/").append(suite).append(".sh");
-                if (scripts.insert(script).second) {
+                const auto [evidence, inserted] = suites.try_emplace(script);
+                if (inserted) {
                     std::string entry("cppl_add_script_test(");
                     entry.append(tier).append("_").append(suite).append(" ").append(script).append(")");
                     if (suite.empty() ||
@@ -206,8 +252,29 @@ int check_grammar(const std::filesystem::path& repo, const std::filesystem::path
                         std::ranges::find(tests, entry) == tests.end()) {
                         throw std::runtime_error(std::string(name).append(" unregistered regression ").append(script));
                     }
-                    read(repo / "tests" / script);
+                    collect_rules(read(repo / "tests" / script), ids, evidence->second);
                 }
+                cited.insert(evidence->second.begin(), evidence->second.end());
+            }
+        }
+        if (fields[11] != "-") {
+            for (const auto& unit : split(fields[11], ',')) {
+                const auto found = units.find(unit);
+                if (found == units.end()) {
+                    throw std::runtime_error(std::string(name).append(" unregistered unit ").append(unit));
+                }
+                const auto [evidence, inserted] = suites.try_emplace(unit);
+                if (inserted) {
+                    for (const auto& path : found->second) {
+                        collect_rules(read(repo / "tests" / path), ids, evidence->second);
+                    }
+                }
+                cited.insert(evidence->second.begin(), evidence->second.end());
+            }
+        }
+        for (const auto& id : split(fields[2], ',')) {
+            if (!cited.contains(id)) {
+                throw std::runtime_error(std::string(name).append(" lacks a linked regression citing ").append(id));
             }
         }
         remaining.erase(it);
@@ -215,7 +282,7 @@ int check_grammar(const std::filesystem::path& repo, const std::filesystem::path
     if (!remaining.empty()) {
         throw std::runtime_error("missing production " + remaining.begin()->first);
     }
-    std::cout << count << " grammar productions mapped to six stages and " << scripts.size()
+    std::cout << count << " grammar productions mapped to six stages and " << suites.size()
               << " registered regression suites\n";
     return 0;
 }
