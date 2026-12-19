@@ -150,25 +150,75 @@ std::vector<fs::path> corpus(const fs::path& path) {
     return result;
 }
 
+// A successor which returns its previous value costs exactly two calls
+// per rank in addition to zero. The wrappers below add one call apiece
+// without making either the serialized term or any individual row deep.
+void derived_limits(Batch& batch) {
+    const k::Type z{k::kMathInteger};
+    const auto zero = k::Term::literal(k::kMathInteger, 0);
+    k::Context context;
+    const auto last = k::define_recursive(context, k::DefId{0}, {{}, z, zero, k::Term::variable(k::VarIndex{0})},
+                                          k::kMaxExpandedRank);
+    if (!last)
+        throw std::runtime_error("rank limit failed");
+    auto call = k::Term::call(*last, {});
+    k::CoreLimits budget;
+    budget.max_normalization_steps = 2 * k::kMaxExpandedRank + 1;
+    if (k::normalize(context, call, budget) != zero)
+        throw std::runtime_error("exact unfolding fuel refused");
+    --budget.max_normalization_steps;
+    const auto shortfall = k::normalize(context, call, budget);
+    if (shortfall || shortfall.error().kind != k::CoreErrorKind::NormalizationBudgetExhausted)
+        throw std::runtime_error("insufficient unfolding fuel did not fail closed");
+    bool passed = false;
+    bool refused = false;
+    for (std::uint32_t n = 1; n <= 258; ++n) {
+        const k::DefId next{last->value + n};
+        if (!context.define({next, "wrap", {}, z, call}))
+            throw std::runtime_error("unfolding wrapper refused");
+        call = k::Term::call(next, {});
+        if (n < 253)
+            continue;
+        const auto normal = k::normalize(context, call);
+        if (normal) {
+            if (*normal != zero || refused)
+                throw std::runtime_error("unexpected normal form across the depth boundary");
+            passed = true;
+        } else {
+            if (normal.error().kind != k::CoreErrorKind::DepthLimitExceeded)
+                throw std::runtime_error("unexpected unfolding refusal");
+            refused = true;
+        }
+        batch.add(
+            cppl::replay::normalization_case(context, call, normal ? std::optional<k::Term>(*normal) : std::nullopt),
+            true, "derived depth " + std::to_string(n));
+    }
+    if (!passed || !refused)
+        throw std::runtime_error("unfolding depth boundary was not reached");
+}
+
 void definitions(Batch& batch, const fs::path& root) {
     using cppl::testing::DefinitionVerdict;
     std::array<unsigned, 3> counts{};
-    const auto emit = [&](std::span<const std::uint8_t> bytes, const std::string& origin) {
-        cppl::testing::exercise_definition(
-            bytes, [&](const auto& rows, const auto& goal, const auto& proof, DefinitionVerdict verdict) {
-                cppl::artifact::EvidenceDocument d;
-                d.kernel = k::kKernelVersion;
-                d.core = k::kFormalCoreVersion;
-                d.definitions = rows;
-                cppl::artifact::EvidenceObligation o;
-                o.id = "derived";
-                o.goal = goal;
-                o.proof = proof;
-                d.obligations.push_back(std::move(o));
-                batch.add(cppl::replay::document(d), verdict == DefinitionVerdict::Proven, origin,
-                          verdict == DefinitionVerdict::Refused);
-                ++counts.at(static_cast<std::size_t>(verdict));
-            });
+    const auto emit = [&](std::span<const std::uint8_t> bytes, const std::string& origin, bool collections = false) {
+        const auto observe = [&](const auto& rows, const auto& goal, const auto& proof, DefinitionVerdict verdict) {
+            cppl::artifact::EvidenceDocument d;
+            d.kernel = k::kKernelVersion;
+            d.core = k::kFormalCoreVersion;
+            d.definitions = rows;
+            cppl::artifact::EvidenceObligation o;
+            o.id = "derived";
+            o.goal = goal;
+            o.proof = proof;
+            d.obligations.push_back(std::move(o));
+            batch.add(cppl::replay::document(d), verdict == DefinitionVerdict::Proven, origin,
+                      verdict == DefinitionVerdict::Refused);
+            ++counts.at(static_cast<std::size_t>(verdict));
+        };
+        if (collections)
+            cppl::testing::exercise_collection(bytes, observe);
+        else
+            cppl::testing::exercise_definition(bytes, observe);
     };
     for (const auto& path : corpus(root / "kernel_definitions"))
         emit(read(path), path.string());
@@ -177,6 +227,14 @@ void definitions(Batch& batch, const fs::path& root) {
         const std::array<std::uint8_t, 7> sample{n, 0, 255, 131, n, 8, 16};
         emit(sample, "derived rank " + std::to_string(rank));
     }
+    for (unsigned width = 1; width <= 64; ++width) {
+        for (std::uint8_t mode = 0; mode < 8; ++mode) {
+            const std::array<std::uint8_t, 4> sample{static_cast<std::uint8_t>(width - 1), mode,
+                                                     static_cast<std::uint8_t>(mode >> 2U), 32};
+            emit(sample, "collection width " + std::to_string(width) + " mode " + std::to_string(mode), true);
+        }
+    }
+    derived_limits(batch);
     if (std::ranges::find(counts, 0U) != counts.end())
         throw std::runtime_error("missing derived verdict");
 }
