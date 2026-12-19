@@ -7,6 +7,7 @@
 #include "cppl/resource/version.hpp"
 #include "cppl/source/digest.hpp"
 #include "decode.hpp"
+#include "resource_link.hpp"
 #include "wire.hpp"
 
 #include <algorithm>
@@ -59,6 +60,7 @@ Output capabilities() {
                {"verifier", verifier_digest()},
                {"calculus", std::string(resource::kResourceCalculusVersion)},
                {"certificate", std::to_string(artifact::kCertificateVersion)},
+               {"resourceLink", "cppl-vir-resource-link-1"},
                {"semantics", semantics()},
                {"capabilities", std::move(features)},
                {"sourceAdapters", std::move(adapters)},
@@ -70,27 +72,29 @@ Output capabilities() {
     return {true, report.dump()};
 }
 
-Output resources(std::string_view bytes, std::string_view evidence) {
-    const auto certificate = artifact::read_certificate(bytes);
+ResourceUnit replay_resources(std::string_view bytes, std::string_view evidence) {
+    auto certificate = artifact::read_certificate(bytes);
     if (!certificate || certificate->functions.empty())
-        return refusal({"expected a canonical nonempty resource certificate"});
+        throw json::Error("expected a canonical nonempty resource certificate");
     // A resource rule can depend on only part of the evidence. Also require
     // the whole logical document to replay, as cppl-recheck does (MEM-021).
-    const auto logical = artifact::read_evidence(evidence);
+    auto logical = artifact::read_evidence(evidence);
     if (!logical || !artifact::recheck(*logical).passed())
-        return refusal({"resource evidence failed kernel replay"});
+        throw json::Error("resource evidence failed kernel replay");
+    logical->obligations.clear();
+    const auto definitions = source::hash_bytes(artifact::write_evidence(*logical)).to_hex();
     const auto verdict = artifact::check_certificate(*certificate, evidence);
     if (verdict.assurance == resource::Assurance::Rejected)
-        return refusal({printable(verdict.refusal) ? verdict.refusal : "resource checker rejected certificate"});
+        throw json::Error(printable(verdict.refusal) ? verdict.refusal : "resource checker rejected certificate");
     const bool conditional = verdict.assurance == resource::Assurance::Conditional;
     if ((!conditional && verdict.assurance != resource::Assurance::Checked) ||
         conditional != !verdict.assumptions.empty())
-        return refusal({"inconsistent resource assumption inventory"});
+        throw json::Error("inconsistent resource assumption inventory");
 
     Array assumptions;
     for (const auto& entry : verdict.assumptions) {
         if (!printable(entry.name) || !printable(entry.function))
-            return refusal({"non-printable resource assumption"});
+            throw json::Error("non-printable resource assumption");
         assumptions.emplace_back(
             Object{{"kind", assumption(entry.kind)}, {"name", entry.name}, {"function", entry.function}});
     }
@@ -98,12 +102,12 @@ Output resources(std::string_view bytes, std::string_view evidence) {
     for (const auto& function : certificate->functions) {
         const auto& contract = function.program.contract;
         if (!printable(contract.symbol) || !printable(contract.implementation))
-            return refusal({"non-printable resource identity"});
+            throw json::Error("non-printable resource identity");
         functions.emplace_back(Object{{"symbol", contract.symbol}, {"implementation", contract.implementation}});
     }
     const auto& binding = certificate->binding;
     if (!printable(binding.configuration))
-        return refusal({"non-printable resource configuration"});
+        throw json::Error("non-printable resource configuration");
     const Value result = Object{{"format", "cppl-vir-resources-1"},
                                 {"success", true},
                                 {"scope", "submitted-certificate-only"},
@@ -117,7 +121,11 @@ Output resources(std::string_view bytes, std::string_view evidence) {
                                 {"configuration", binding.configuration},
                                 {"functions", std::move(functions)},
                                 {"assumptions", std::move(assumptions)}};
-    return {true, result.dump()};
+    return {std::move(*certificate), result, definitions};
+}
+
+Output resources(std::string_view bytes, std::string_view evidence) {
+    return {true, replay_resources(bytes, evidence).report.dump()};
 }
 
 } // namespace cppl::interchange

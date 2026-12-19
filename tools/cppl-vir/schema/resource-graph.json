@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Portable VIR resource link result",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-vir-resource-graph-1" },
+    "success": { "const": true },
+    "scope": { "const": "submitted-certificates-only" },
+    "sourceCorrespondence": { "const": "UNVERIFIED" },
+    "verifier": { "$ref": "module.json#/$defs/digest" },
+    "root": { "$ref": "module.json#/$defs/digest" },
+    "assurance": {
+      "enum": ["CHECKED", "CONDITIONAL"]
+    },
+    "definitions": { "$ref": "module.json#/$defs/digest" },
+    "units": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 9,
+      "items": { "$ref": "resources.json" }
+    },
+    "links": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "consumer": { "$ref": "module.json#/$defs/digest" },
+          "provider": { "$ref": "module.json#/$defs/digest" },
+          "effects": { "$ref": "resource-exports.json#/$defs/effects" }
+        },
+        "required": ["consumer", "provider", "effects"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["format", "success", "scope", "sourceCorrespondence", "verifier", "root", "assurance", "definitions", "units", "links"],
+  "additionalProperties": false
+}
