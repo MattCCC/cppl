@@ -59,6 +59,7 @@ for standard in c++17 c++20 c++23; do
         exit 1
     fi
 
+    # SPEC: LOOP-009. The invariant carries a quantified witness.
     "$CPPL" "-std=$standard" "$FIXTURES/quantified_witnesses.cpp" -o "$base.nested" --cppl-trust-report \
         "--cppl-emit-projection=$base.nested.ii" > "$base.nested.report"
     expect '^Laws proven: +7$' "$base.nested.report"

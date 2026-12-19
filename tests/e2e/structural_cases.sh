@@ -28,6 +28,7 @@ if grep -q '0x1LL' "$run/label-runtime.cpp"; then exit 1; fi
 "$run/literal"
 # 38. Every provider except std::expected is available in all three standards.
 for standard in c++17 c++20 c++23; do
+    # SPEC: CASE-008, CASE-009. The proof arms observe one version of the subject.
     "$CPPL" "-std=$standard" "$FIXTURES/structural_cases.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     grep -Eq '^Proof declarations proven: +44$' "$run/report"

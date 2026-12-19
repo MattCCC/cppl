@@ -7,6 +7,25 @@ work=$3
 table=docs/agent/GRAMMAR_COVERAGE.tsv
 "$checker" grammar
 
+# The grammar enumerates the syntax. Separately require regression
+# citations for the normative rules in SPEC sections 5 through 24.
+registry=tests/CMakeLists.txt
+coverage=tests/architecture/core_regressions.awk
+awk -f "$coverage" docs/SPEC.md "$registry"
+missing=$(printf 'UNCITED-%03d' 1)
+awk -v id="$missing" '{print} /^# 5\. / {print "[" id "] A new obligation."}' docs/SPEC.md > "$work/extended.md"
+if awk -f "$coverage" "$work/extended.md" "$registry" > "$work/extensions.log" 2>&1; then
+    echo 'a new rule without regression evidence escaped the core audit' >&2
+    exit 1
+fi
+grep -Fq "no registered regression cites core rule $missing" "$work/extensions.log"
+# The scripts remain on disk. A missing registration must still fail.
+if awk -f "$coverage" docs/SPEC.md /dev/null > "$work/unregistered.log" 2>&1; then
+    echo 'the core audit accepted an empty test registry' >&2
+    exit 1
+fi
+grep -Fq 'no registered regression cites core rule' "$work/unregistered.log"
+
 reject_table() {
     local expected=$1
     shift

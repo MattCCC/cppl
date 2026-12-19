@@ -54,6 +54,7 @@ refuse runtime_check_failure_path \
     "runtime_check_failure_path.cpp:12:20: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Percentage'"
 refuse runtime_check_result_unchecked \
     "runtime_check_result_unchecked.cpp:10:12: error [proof-failure]: return path 'unchecked_result path 2' does not satisfy its contract"
+# SPEC: REFINE-026. A call to an unchecked entry does not validate its argument.
 refuse runtime_check_argument_unchecked \
     "runtime_check_argument_unchecked.cpp:18:12: error [proof-failure]: call-site precondition for 'unchecked_argument -> positive_identity' is not proven"
 refuse runtime_check_member_unchecked \
@@ -96,6 +97,7 @@ refuse runtime_check_loop_exit \
 refuse validation_failure_path \
     "validation_failure_path.cpp:13:20: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Percentage'"
 # SPEC: RUNTIMECHECK-012 -- a validation fact belongs to the version tested.
+# SPEC: REFINE-023. The successful check was for the version before the write.
 refuse validation_stale_after_write \
     "validation_stale_after_write.cpp:14:18: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Positive'"
 refuse validation_other_value \
