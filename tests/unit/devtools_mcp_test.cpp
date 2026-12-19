@@ -8,9 +8,12 @@
 #include "cppl/json/json.hpp"
 #include "cppl/testing/test.hpp"
 
+#include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <sstream>
 #include <string>
+#include <string_view>
 
 using namespace cppl::devtools;
 using cppl::json::Value;
@@ -19,14 +22,17 @@ namespace fs = std::filesystem;
 
 namespace {
 
-// A server whose compiler answers with the arguments it was run with.
+// A server whose compiler answers with the arguments it was run with or, given
+// `results`, a compiler whose `check` refuses with that document and notes its
+// arguments in `runs`.
 struct Session {
     TemporaryDirectory directory;
     McpServer server;
 
-    explicit Session(bool documents = false) : server(start(directory.path(), documents)) {}
+    explicit Session(bool documents = false, std::string_view results = {})
+        : server(start(directory.path(), documents, results)) {}
 
-    static McpServer start(const fs::path& root, bool documents) {
+    static McpServer start(const fs::path& root, bool documents, std::string_view results) {
         fs::create_directories(root / "workspace" / "src");
         fs::create_directory(root / "docs");
         write_new(root / "workspace" / "src" / "a.cpp", "int a;\n");
@@ -35,7 +41,15 @@ struct Session {
         fs::create_symlink(root / "outside.cpp", root / "workspace" / "link.cpp");
         write_new(root / "docs" / "STATUS.md", "# Status\nLoops are Verified.\n");
         write_new(root / "docs" / "SPEC.md", "A loop needs an invariant.\n");
-        return {Compiler("echo"), root / "workspace", documents ? root / "docs" : fs::path(), "1"};
+        std::string compiler = "echo";
+        if (!results.empty()) {
+            write_new(root / "check.json", results);
+            compiler = (root / "cppl").string();
+            write_new(compiler, "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$(dirname \"$0\")/runs\"\n"
+                                "[ \"$1\" = check ] || exit 2\ncat \"$(dirname \"$0\")/check.json\"\nexit 1\n");
+            fs::permissions(compiler, fs::perms::owner_all);
+        }
+        return {Compiler(compiler), root / "workspace", documents ? root / "docs" : fs::path(), "1"};
     }
     // The answer, null when there is none.
     Value send(const std::string& message) {
@@ -59,6 +73,30 @@ struct Session {
     }
 };
 
+// A `cppl-diagnostics-1` document of a unit the compiler refused, with one
+// error diagnostic a line, each message but the last at least `message_size`
+// bytes.
+std::string refusal(std::size_t diagnostics, std::size_t message_size = 20) {
+    const std::string file = "/project/src/a.cpp";
+    std::string list;
+    for (std::size_t index = 0; index < diagnostics; ++index) {
+        std::string message = "error " + std::to_string(index) + " ";
+        if (index + 1 < diagnostics) {
+            message.resize(std::max(message_size, message.size()), 'x');
+        }
+        list += index == 0 ? "" : ",";
+        list += R"({"severity":"error","category":"cpp-semantic","location":{"file":")";
+        list += file;
+        list += R"(","line":)";
+        list += std::to_string(index + 1);
+        list += R"(,"column":1},"message":")";
+        list += message;
+        list += R"(","notes":[]})";
+    }
+    return R"({"schema":"cppl-diagnostics-1","command":"check","complete":true,"diagnostics":[)" + list +
+           R"(],"claims":[],"obligations":[],"selection_found":true})";
+}
+
 double code(const Value& answer) {
     return answer.find("error")->find("code")->as_number();
 }
@@ -73,7 +111,7 @@ CPPL_TEST(a_session_is_opened_before_its_tools_are_used) {
     session.open();
     const Value answer = session.send(list);
     CPPL_CHECK_EQ(answer.find("id")->as_string(), "x");
-    CPPL_CHECK_EQ(answer.find("result")->find("tools")->as_array().size(), 6u);
+    CPPL_CHECK_EQ(answer.find("result")->find("tools")->as_array().size(), 7u);
     CPPL_CHECK_EQ(code(session.send(R"({"jsonrpc":"2.0","id":2,"method":"resources/list"})")), -32601.0);
 }
 
@@ -122,6 +160,7 @@ CPPL_TEST(a_path_outside_the_workspace_is_refused) {
           std::string("src"), std::string("."), std::string("src/a.txt"), std::string("absent.cpp"),
           std::string("-o.cpp")}) {
         CPPL_CHECK(session.call("cppl_check", R"({"path":")" + path + R"("})").starts_with("failed: "));
+        CPPL_CHECK(session.call("cppl_lint", R"({"path":")" + path + R"("})").starts_with("failed: "));
     }
 }
 
@@ -138,6 +177,91 @@ CPPL_TEST(arguments_a_tool_does_not_take_are_refused) {
     CPPL_CHECK_EQ(session.call("cppl_check", "[]"), "error");
     CPPL_CHECK_EQ(session.call("cppl_run", "{}"), "error");
     CPPL_CHECK_EQ(session.call("cppl_capabilities", "{}"), "error");
+}
+
+CPPL_TEST(lint_reports_the_compilers_results_as_a_lint_document) {
+    Session session(false, refusal(1));
+    session.open();
+    const fs::path workspace = fs::canonical(session.directory.path() / "workspace");
+    const std::string answer = session.call("cppl_lint", R"({"path":"src/a.cpp","standard":"c++23"})");
+    CPPL_CHECK(answer.starts_with("failed: "));
+    CPPL_CHECK(answer.contains(R"("format":"cppl-lint","version":1)"));
+    CPPL_CHECK(answer.contains(R"("rule":"cppl.compiler.cpp-semantic")"));
+    CPPL_CHECK(answer.contains(R"("exit_status":1)"));
+    CPPL_CHECK(answer.contains(R"("scope":"this source alone)"));
+    CPPL_CHECK(!answer.contains("findings_left_out"));
+    // One compile, of the source alone, for its results: a refused unit has no
+    // trust report to ask for.
+    CPPL_CHECK_EQ(read_text(session.directory.path() / "runs"),
+                  "check -std=c++23 --cppl-json " + (workspace / "src" / "a.cpp").string() + "\n");
+}
+
+CPPL_TEST(lint_without_a_document_is_an_error_finding) {
+    Session session;
+    session.open();
+    const std::string answer = session.call("cppl_lint", R"({"path":"src/a.cpp"})");
+    CPPL_CHECK(answer.starts_with("failed: "));
+    CPPL_CHECK(answer.contains(R"("rule":"cppl.results.missing")"));
+    CPPL_CHECK(answer.contains(R"("complete":false)"));
+}
+
+CPPL_TEST(lint_applies_the_workspaces_configuration) {
+    Session session(false, refusal(1));
+    session.open();
+    const fs::path config = session.directory.path() / "workspace" / "cppl-lint.json";
+    write_new(config, R"({"format":"cppl-lint-config","version":1,"max_warnings":3})");
+    CPPL_CHECK(session.call("cppl_lint", R"({"path":"src/a.cpp"})").contains(R"("max_warnings":3)"));
+    fs::remove(config);
+    write_new(config, R"({"format":"cppl-lint-config","version":1,"rules":{"cppl.no-such-rule":"off"}})");
+    const std::string unknown = session.call("cppl_lint", R"({"path":"src/a.cpp"})");
+    CPPL_CHECK(unknown.starts_with("failed: the workspace's cppl-lint.json: "));
+    CPPL_CHECK(unknown.contains("cppl.no-such-rule"));
+    fs::remove(config);
+    write_new(config, R"({"format":"cppl-lint-config","version":1,"rules":{"cppl.results.missing":"off"}})");
+    CPPL_CHECK(session.call("cppl_lint", R"({"path":"src/a.cpp"})").starts_with("failed: the workspace's"));
+    // A configured suppression is stale only for files this run looked at: the
+    // source, and the files its findings are in.
+    fs::remove(config);
+    write_new(config, R"({"format":"cppl-lint-config","version":1,"suppressions":[)"
+                      R"({"rule":"cppl.contract.vacuous","path":"src/other.cpp","reason":"r"},)"
+                      R"({"rule":"cppl.contract.vacuous","path":"lib/","reason":"r"}]})");
+    CPPL_CHECK(!session.call("cppl_lint", R"({"path":"src/a.cpp"})").contains("suppression-unused"));
+    for (const std::string path : {"src/a.cpp", "src/", ""}) {
+        fs::remove(config);
+        write_new(config, R"({"format":"cppl-lint-config","version":1,"suppressions":[)"
+                          R"({"rule":"cppl.contract.vacuous","path":")" +
+                              path + R"(","reason":"r"}]})");
+        CPPL_CHECK(
+            session.call("cppl_lint", R"({"path":"src/a.cpp"})").contains(R"("rule":"cppl.lint.suppression-unused")"));
+    }
+    // A configuration outside the workspace is not read through a link.
+    fs::remove(config);
+    write_new(session.directory.path() / "outside.json", R"({"format":"cppl-lint-config","version":1})");
+    fs::create_symlink(session.directory.path() / "outside.json", config);
+    CPPL_CHECK_EQ(session.call("cppl_lint", R"({"path":"src/a.cpp"})"),
+                  "failed: the workspace's cppl-lint.json is not a file of the workspace");
+}
+
+CPPL_TEST(lint_leaves_out_findings_past_what_a_reply_carries) {
+    constexpr std::size_t kMany = 100;
+    Session session(false, refusal(kMany, 5000));
+    session.open();
+    const std::string answer = session.call("cppl_lint", R"({"path":"src/a.cpp"})");
+    CPPL_CHECK(answer.starts_with("failed: "));
+    const Value reply = parse_document(answer.substr(std::string_view("failed: ").size()));
+    const Value& document = *reply.find("lint");
+    const double shown = static_cast<double>(document.find("findings")->as_array().size());
+    CPPL_CHECK(shown > 0.0);
+    CPPL_CHECK(reply.find_number("findings_left_out").has_value());
+    CPPL_CHECK_EQ(shown + reply.find_number("findings_left_out").value_or(0.0), static_cast<double>(kMany));
+    CPPL_CHECK_EQ(document.find("summary")->find_number("errors").value_or(0.0), static_cast<double>(kMany));
+    CPPL_CHECK(document.dump().size() <= 240'000u);
+    // The findings shown are the first, in their order, though the short last
+    // one would fit.
+    const auto& findings = document.find("findings")->as_array();
+    CPPL_CHECK(findings.front().find_string("message").value_or("").starts_with("error 0 "));
+    CPPL_CHECK(findings.back().find_string("message").value_or("").starts_with(
+        "error " + std::to_string(findings.size() - 1) + " "));
 }
 
 CPPL_TEST(the_documents_are_searched_when_they_are_given) {
