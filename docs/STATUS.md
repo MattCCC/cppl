@@ -5847,10 +5847,10 @@ and checksum files matched byte for byte. The SHA-256 of both archives was
 | `CONTRIBUTING.md`          | `SPECIFIED`   |
 | `STATUS.md`                | `SPECIFIED`   |
 | RFC process                | `SPECIFIED`   |
-| Formal semantics reference | `NOT STARTED` |
-| C++ memory-model reference | `NOT STARTED` |
-| Kernel reference           | `SPECIFIED`   |
-| Erasure reference          | `NOT STARTED` |
+| [Formal semantics reference](FORMAL_SEMANTICS.md) | `SPECIFIED` |
+| [C++ memory-model reference](MEMORY_MODEL.md) | `SPECIFIED` |
+| [Kernel reference](KERNEL.md) | `SPECIFIED` |
+| [Erasure reference](ERASURE.md) | `SPECIFIED` |
 
 ---
 

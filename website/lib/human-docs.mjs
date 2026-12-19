@@ -4,7 +4,7 @@ import { readFile, readdir } from 'node:fs/promises';
 // snapshot. Only these explicitly curated pages can replace a source document.
 export const groups = [
   { title: 'Get started', slugs: ['readme','install','developer_guide','compatibility'] },
-  { title: 'Language reference', slugs: ['spec','grammar','kernel','foundations','trust','design','architecture'] },
+  { title: 'Language reference', slugs: ['spec','grammar','formal_semantics','memory_model','kernel','erasure','foundations','trust','design','architecture'] },
   { title: 'Project', slugs: ['status','roadmap','changelog','ci','security','contributing','code_of_conduct','acknowledgements','agents','license'] },
 ];
 export const HUMAN_SLUGS = [...groups[0].slugs, ...groups[2].slugs];

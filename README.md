@@ -1525,6 +1525,10 @@ Not a theorem prover beside C++.
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) — compiler structure and data flow
 - [DESIGN.md](docs/DESIGN.md) — design rationale and language/compiler decisions
 - [FOUNDATIONS.md](docs/FOUNDATIONS.md) — mathematical foundations and proof calculus
+- [FORMAL_SEMANTICS.md](docs/FORMAL_SEMANTICS.md) — how Laws and executable code give rise to proof obligations
+- [MEMORY_MODEL.md](docs/MEMORY_MODEL.md) — C++ object lifetimes, memory access, aliasing and concurrency
+- [KERNEL.md](docs/KERNEL.md) — the calculus and evidence checked by the proof kernel
+- [ERASURE.md](docs/ERASURE.md) — what reaches native C++ and how runtime behavior is preserved
 - [TRUST.md](docs/TRUST.md) — trusted computing base and trust boundaries
 - [COMPATIBILITY.md](docs/COMPATIBILITY.md) — supported C++/ABI/toolchain compatibility
 - [STATUS.md](docs/STATUS.md) — current implementation coverage
