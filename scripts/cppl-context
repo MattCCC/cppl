@@ -9,8 +9,10 @@ mode=${1:-help}
 shift || :
 budget=0
 detail_row=0
+replay=''
+offset=0
 case $mode in
-    locks|mutations)
+    math|locks|mutations)
         budget=2048
         name=''
         if (($#)) && [[ $1 != --* ]]; then name=$1; shift; fi ;;
@@ -20,12 +22,16 @@ case $mode in
         ((${#query[@]})) || { echo 'Missing Rocq query' >&2; exit 2; } ;;
     changed) name='' ;;
     feature|symbol|tests|implementation|trust|status) name=${1:?missing topic}; shift ;;
-    *) echo 'cppl-context feature|symbol|implementation|tests|status|trust TOPIC or changed or rocq QUERY or locks|mutations [TOPIC] [--detail] [--budget BYTES]. See docs/agent/LOCAL_TOOLS.md' >&2; exit 2 ;;
+    *) echo 'cppl-context feature|symbol|implementation|tests|status|trust TOPIC or changed or rocq QUERY or math|locks|mutations [TOPIC] [--detail] [--budget BYTES]. See docs/agent/LOCAL_TOOLS.md' >&2; exit 2 ;;
 esac
 view=summary
 while (($#)); do
     case $1 in
-        --detail) [[ ($mode == locks || $mode == mutations) && -n $name ]] || exit 2
+        --replay) shift; [[ $mode == math && -f ${1:?missing replay directory}/review && -f $1/accounted ]] || exit 2
+            replay=$1 ;;
+        --offset) shift; [[ $mode == math && ${1:?missing offset} =~ ^[0-9]{1,8}$ ]] || exit 2
+            offset=$1 ;;
+        --detail) [[ ($mode == math || $mode == locks || $mode == mutations) && -n $name ]] || exit 2
             detail_row=1 ;;
         --rules|--tests|--review) view=${1#--} ;;
         --budget) shift; budget=${1:?missing byte limit}; [[ $budget =~ ^[1-9][0-9]{0,8}$ ]] || exit 2 ;;
@@ -114,6 +120,10 @@ catalog() {
 
 generate() {
     case $mode in
+        math)
+            awk -v topic="$name" -v detail="$detail_row" -v offset="$offset" \
+                -v replay="$replay" -f scripts/math-context.awk \
+                stdlib/include/cppl/math/*.hpp ${replay:+"$replay/review"} ;;
         locks|mutations) catalog ;;
         rocq) bash scripts/rocq-context.sh "${query[@]}" ;;
         changed)
@@ -141,6 +151,8 @@ generate() {
             if ! command -v code-review-graph >/dev/null; then
                 echo 'Literal matches in tracked files. Call and test relationships unavailable.'
                 git grep -nIF -e "$name" -- | awk '
+                    /^(tools\/math\/(library\.ir|local\.txt)|stdlib\/include\/cppl\/math\/.*\.hpp):/ {math++; next}
+                    END {if(math) print math, "math matches. Use cppl-context math TOPIC."}
                     /^(tools\/formal\/audit\/[^:]+\.lock|scripts\/test-mutations\.sh|tests\/formal\/semantics\/mutations\.tsv):[0-9]+:/ {
                         if (++hits<=10) {sub(/[ \t].*/, ""); print}
                         next

@@ -18,6 +18,10 @@ bash scripts/cppl-context locks BoundedKernel
 bash scripts/cppl-context locks BoundedKernel.bounded_kernel_sound --detail
 bash scripts/cppl-context mutations kernel/src/check.cpp
 bash scripts/cppl-context mutations reflexivity-equality --detail
+bash scripts/cppl-context math
+bash scripts/cppl-context math div --offset 12
+bash scripts/cppl-context math math_Z_square_nonneg --detail
+bash scripts/cppl-context math parity --replay REPLAY_DIR
 ```
 
 Omit the topic for counts per file. Both commands search literal, case-sensitive
@@ -27,6 +31,11 @@ Narrow broad matches by module, path, test or ID. Use an exact ID with
 `--budget 2048` bytes. A budget failure emits no partial results.
 The mutation lookup covers native and replay entries in the shell script
 and the formal semantics TSV. Run the normal checks on the complete files.
+
+Math queries summarize headers or search literal text in names, headers
+and statements. Pages show up to 12 IDs within a 2048-byte default budget.
+Use the directory printed by reconstruct.sh for `--replay`. This filters
+published names only. Check aliases and semantics before selecting laws.
 
 RTK and code-review-graph are independent, optional local tools. Builds,
 verification and CI require neither. The diagnostic skips missing tools.
