@@ -269,19 +269,21 @@ Kernel fuzzing                         test         tests/kernel/proof_fuzz_test
 
 ## Mathematical model
 
-The [mathematical foundation table](../STATUS.md#mathematical-foundation-status) covers the theory in `FOUNDATIONS.md`,
-`SPEC.md` and `KERNEL.md`, not the implementation: `Refinement typing` and
-`Inductive reasoning` here are the formal accounts, and the implemented
-capabilities of the same names are under Refinement status and Case analysis
-and induction status. The four exact-calculus rows are `SPECIFIED` for the core
-the kernel implements, `cppl-core-0.17.0`: `KERNEL.md` states its types, terms,
-typing, substitution and shifting, normalization, rules, arithmetic translation
-and certificate checking exactly, `@Z` among the types. The `@Seq`, `@Set` and
-`@Map` domains are no types of that core: their values are opaque, and the
-obligation generator states their finiteness, membership and equality as
-propositions over observations (RFC 0036). The mechanized soundness
-model covers all nineteen rules of that calculus. The model construction
-and native correspondence boundary are described above.
+The [mathematical foundation table](../STATUS.md#mathematical-foundation-status)
+tracks the [executable judgments](#executable-foundation-judgments) of
+`cppl-core-0.17.0` alongside their Rocq model. In `Typing.v`, `type_of` and
+`valid` check terms and propositions. `type_of_inst` and `valid_pinst` relate
+typing before and after substitution under binders. `Normalize.nf_sound`
+proves that normalization preserves the value of a well-typed term in a
+matching environment. The mechanized soundness model covers all nineteen
+rules. Proving that the native implementation refines this model remains
+[open](../STATUS.md#native-kernel-refinement-m7).
+
+The calculus includes `@Z`. The `@Seq`, `@Set` and `@Map` domains use opaque
+values. The obligation generator expresses finiteness, membership and
+equality as propositions over observations (RFC 0036). Similarly,
+[refinement typing](refinements.md#families-and-indices) uses ordinary
+propositions and the existing rules for checking their evidence.
 
 The [formal erasure theorem](../STATUS.md#proof-erasure-status) is mechanized in
 Rocq. `ErasureSemantics.runtime_erasure` establishes ERASE-005 for every

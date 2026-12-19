@@ -66,6 +66,7 @@ section numbers move and rule IDs do not.
 | Function invariants (`function-invariants`) | `CONTRACT-003`, `CONTRACT-016`–`CONTRACT-023`, `VERIFIED-007`, `VERIFIED-008`, `CLASS-043` | §11 | Function specification clauses | Predicate transformers | Contract boundaries |
 | Loop invariants | `LOOP-*` | §24 | §25, §26 | Hoare logic | — |
 | Machine arithmetic | `ARITH-*`, `DEFINEDBEHAVIOR-001`–`DEFINEDBEHAVIOR-003` | §29, §31, Annex T | — | Machine integer domains, arithmetic normalization and certificates | §5.2, §17 |
+| [Built-in integer SMT search](../evidence/automation.md#smt-assisted-integer-reasoning) (`machine-arithmetic`, `refinement-types`) | `EQ-009`–`EQ-011`, `PROOF-002`, `REFINEOBL-004` | §7, §15, Annex I | — | §36, §37, §129 | §6.1 |
 | Floating point | `FLOAT-*` | §30 | — | — | — |
 | Undefined behavior | `UB-*`, `DEFINEDBEHAVIOR-*` | §31, Annex T | — | — | §9 |
 | Memory and lifetime | `MEM-*`, `STORAGE-*` | §32, Annex E | — | Storage, capabilities and framing | §10 |
