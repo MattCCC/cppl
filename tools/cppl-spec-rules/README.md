@@ -41,10 +41,20 @@ within its family and is never reused.
 ```sh
 cppl-spec-rules assign [--dry-run]     # tag unlabelled normative statements
 cppl-spec-rules check [--allow-gaps]   # uniqueness, gaps, orphan citations
+cppl-spec-rules grammar [TABLE]        # production drift and pipeline links
 cppl-spec-rules report [--all]         # rule -> implementation -> test coverage
 cppl-spec-rules extract REFINE-010     # print a rule's normative text
 cppl-spec-rules extract --feature=refinement-types
 ```
+
+`grammar` reads the EBNF in `docs/GRAMMAR.md` and the tab-separated
+`docs/agent/GRAMMAR_COVERAGE.tsv`. Each production must occur once, with
+the same right-hand side after joining continuation lines. The checker
+validates the scope, specification IDs, source identifiers in six stages
+and registration of the positive and negative suites. A comma in a mapping
+field separates independent links. Source links are lexical anchors. The
+checker cannot establish reachability or correctness of the linked code.
+Use `ctest -L grammar` from the build directory to execute the suites.
 
 Options: `--spec=PATH` (default `docs/SPEC.md`), `--repo=PATH` (default `.`).
 
