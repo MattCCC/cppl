@@ -1,0 +1,5 @@
+From CppL Require NativeKernelAutomaticSubtract.
+Print Assumptions NativeKernelAutomaticSubtract.managed_nth.
+Print Assumptions NativeKernelAutomaticSubtract.charged_steps.
+Print Assumptions NativeKernelAutomaticSubtract.last_refusal.
+Print Assumptions NativeKernelAutomaticSubtract.copy_automatic.
