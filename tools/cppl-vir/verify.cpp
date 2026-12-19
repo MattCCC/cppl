@@ -3,6 +3,7 @@
 #include "cppl/artifact/replay_inventory.hpp"
 #include "cppl/automation/evidence.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/driver/record.hpp"
 #include "cppl/json/json.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
@@ -19,7 +20,6 @@
 #include "cppl/vir/ids.hpp"
 #include "cppl/vir/module.hpp"
 #include "decode.hpp"
-#include "evidence_io.hpp"
 #include "wire.hpp"
 
 #include <cstddef>
