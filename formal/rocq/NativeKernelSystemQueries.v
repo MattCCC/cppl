@@ -16,7 +16,7 @@ Definition linear_tag v :=
   | _ => false
   end.
 
-Definition system_choice (order : option selection) (M : heap) (arg : rv) :=
+Definition system_choice (order : option linear_order) (M : heap) (arg : rv) :=
   match order with
   | None => None
   | Some _ =>
@@ -26,7 +26,7 @@ Definition system_choice (order : option selection) (M : heap) (arg : rv) :=
       end
   end.
 
-Definition system_for (order : option selection) e :=
+Definition system_for (order : option linear_order) e :=
   if linear_tag (enc_evid e) then order else None.
 
 Lemma live_system : forall order M arg e, gives M arg (enc_evid e) ->
@@ -71,7 +71,7 @@ Proof.
 Qed.
 
 Definition system_entry choices queries order
-    (frame : option selection -> option selection -> option selection -> list rv -> exec rv)
+    (frame : option selection -> option selection -> option linear_order -> list rv -> exec rv)
     (args : list rv) : exec rv :=
   match args with
   | [_; _; _; _; e; _; _] =>
