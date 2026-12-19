@@ -607,6 +607,25 @@ container-refined-result	clang/src/body_entry.cpp	if (const bool refined_result 
 container-refined-std-array	clang/src/types.cpp	if (!stated || !stated->empty()) {	if (false) {	^negative_containers$
 container-refined-span-local	clang/src/sequence_statements.cpp	!written || !written->refinements.empty()) {	false) {	^negative_containers$
 trusted-memory-kind	compiler/obligations/src/generate.cpp	(cap.kind != vir::CapabilityKind::Readable && cap.kind != vir::CapabilityKind::Writable) ||	false ||	^unit_contracts_test$
+vir-archive-version	vir/src/archive.cpp	archive.starts_with(magic)	!archive.empty()	^unit_vir_archive_test$
+vir-archive-digest	vir/src/archive.cpp	source::hash_bytes(payload).to_hex() == archive.substr(payload.size(), 64)	!payload.empty()	^unit_vir_archive_test$
+vir-archive-trailing	vir/src/archive.cpp	require(reader.input.empty(),	require(true,	^unit_vir_archive_test$
+vir-archive-decimal	vir/src/archive.cpp	(token.size() == 1 || !token.starts_with('0'))	(token.size() <= 2 || !token.starts_with('0'))	^unit_vir_archive_test$
+vir-archive-integer	vir/src/archive.cpp	result.ec == std::errc{} && result.ptr == token.data() + token.size()	result.ec == std::errc{}	^unit_vir_archive_test$
+vir-archive-integer-width	vir/src/archive.cpp	result.ec == std::errc{} && result.ptr == token.data() + token.size()	result.ptr == token.data() + token.size()	^unit_vir_archive_test$
+vir-archive-string-octet	vir/src/archive.cpp	require(n != std::string_view::npos,	require(true,	^unit_vir_archive_test$
+vir-archive-string-limit	vir/src/archive.cpp	require(value.size() <= max_string,	require(value.size() <= max_string + 1,	^unit_vir_archive_test$
+vir-archive-collection-limit	vir/src/archive.cpp	count <= max_elements && count <= remaining_ / sizeof(Item)	count <= remaining_ / sizeof(Item)	^unit_vir_archive_test$
+vir-archive-collection-truncation	vir/src/archive.cpp	require(count <= stream_.input.size() / 2,	require(true,	^unit_vir_archive_test$
+vir-archive-depth	vir/src/archive.cpp	require(depth_ < kMaxArchiveDepth,	require(depth_ <= kMaxArchiveDepth,	^unit_vir_archive_test$
+vir-archive-boolean	vir/src/archive.cpp	require(bit <= 1,	require(bit <= 2,	^unit_vir_archive_test$
+vir-archive-variant	vir/src/archive.cpp	require(matched,	require(matched || tag == 99,	^unit_vir_archive_test$
+vir-archive-index-operation	vir/src/archive.cpp	static_cast<std::uint8_t>(op) != 23	static_cast<std::uint8_t>(op) != 28	^unit_vir_archive_test$
+vir-archive-enum	vir/src/archive.cpp	require(known(static_cast<U>(tag)),	require(known(static_cast<U>(tag)) || tag == 23,	^unit_vir_archive_test$
+vir-archive-structure	vir/src/archive.cpp	if (const auto error = check_structure(module))	if (const auto error = check_structure(module); error && error->reason.empty())	^unit_vir_archive_test$
+vir-archive-scope	tools/cppl-vir/main.cpp	{"scope", "structure-only"}	{"scope", "submitted-vir-only"}	^e2e_vir_interchange$
+vir-archive-foreign	tools/cppl-vir/main.cpp	!submission->foreign.empty() || !submission->dependencies.empty()	!submission->dependencies.empty()	^e2e_vir_interchange$
+vir-archive-report-digest	tools/cppl-vir/verify.cpp	output.set("virDigest", vir_digest->to_hex())	output.set("virDigest", fingerprint(submission.document))	^e2e_vir_interchange$
 vir-wire-closed-shape	tools/cppl-vir/wire.cpp	object.as_object().size() == names.size()	object.is_object()	^e2e_vir_interchange$
 vir-wire-duplicate-key	tools/cppl-vir/wire.cpp	std::ranges::adjacent_find(out, {}, &json::Object::value_type::first) == out.end()	out.size() <= 64	^e2e_vir_interchange$
 vir-wire-json-number	tools/cppl-vir/wire.cpp	require(!input.is_number()	require(true	^e2e_vir_interchange$

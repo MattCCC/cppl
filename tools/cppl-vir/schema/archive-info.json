@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "C++L whole-module VIR archive inspection v1",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-vir-archive-info-1" },
+    "scope": { "const": "structure-only" },
+    "sourceCorrespondence": { "const": "UNVERIFIED" },
+    "virDigest": { "$ref": "module.json#/$defs/digest" },
+    "functions": { "$ref": "#/$defs/count" },
+    "laws": { "$ref": "#/$defs/count" },
+    "proofs": { "$ref": "#/$defs/count" },
+    "memoryAssumptions": { "$ref": "#/$defs/count" },
+    "refinements": { "$ref": "#/$defs/count" }
+  },
+  "$defs": {
+    "count": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,4})$" }
+  },
+  "required": ["format", "scope", "sourceCorrespondence", "virDigest", "functions", "laws", "proofs", "memoryAssumptions", "refinements"],
+  "additionalProperties": false
+}

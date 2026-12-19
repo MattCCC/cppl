@@ -12,7 +12,7 @@ add_executable(cppl-vir main.cpp verify.cpp native.cpp cppl.cpp)
 # Reuse the driver's evidence recorder and independent inventory gate.
 target_include_directories(cppl-vir PRIVATE "${PROJECT_SOURCE_DIR}/compiler/driver/src" "${CMAKE_BINARY_DIR}/generated")
 target_include_directories(cppl-vir PRIVATE "${PROJECT_SOURCE_DIR}/clang/src")
-target_link_libraries(cppl-vir PRIVATE cppl_vir_wire cppl_driver LibClang::LibClang cppl_project_options)
+target_link_libraries(cppl-vir PRIVATE cppl_vir_wire cppl_vir_archive cppl_driver LibClang::LibClang cppl_project_options)
 set_target_properties(cppl-vir PROPERTIES BUILD_RPATH "${LibClang_LIBRARY_DIR}" INSTALL_RPATH "${LibClang_LIBRARY_DIR}")
 add_dependencies(cppl-vir cppl_verifier_semantics)
 

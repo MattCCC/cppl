@@ -1,4 +1,6 @@
 #include "cppl/json/json.hpp"
+#include "cppl/vir/archive.hpp"
+#include "cppl/vir/module.hpp"
 #include "decode.hpp"
 #include "wire.hpp"
 
@@ -36,20 +38,53 @@ std::string file(const char* path, std::size_t limit) {
     return read(input, limit);
 }
 
+Output archive(const vir::Module& module) {
+    auto encoded = vir::serialize(module);
+    if (!encoded)
+        return refusal({encoded.error()});
+    return {true, std::move(encoded->bytes)};
+}
+
+Output inspect() {
+    const auto bytes = read(std::cin, vir::kMaxArchiveBytes);
+    const auto module = vir::deserialize(bytes);
+    if (!module)
+        return refusal({module.error()});
+    const auto copy = vir::serialize(*module);
+    if (!copy || copy->bytes != bytes)
+        return refusal({"noncanonical VIR archive"});
+    const json::Value result = json::Object{{"format", "cppl-vir-archive-info-1"},
+                                            {"scope", "structure-only"},
+                                            {"sourceCorrespondence", "UNVERIFIED"},
+                                            {"virDigest", copy->digest.to_hex()},
+                                            {"functions", std::to_string(module->functions.size())},
+                                            {"laws", std::to_string(module->laws.size())},
+                                            {"proofs", std::to_string(module->proofs.size())},
+                                            {"memoryAssumptions", std::to_string(module->memory_assumptions.size())},
+                                            {"refinements", std::to_string(module->refinements.size())}};
+    return {true, result.dump()};
+}
+
 Output run(std::span<char*> args) {
     if (args.empty() || std::string_view(args.front()) == "--help")
         return {!args.empty(), "cppl-vir verify|canonical|evidence [--import FILE]... < module.json\n"
                                "cppl-vir pack [--evidence FILE] < module.json\n"
                                "cppl-vir lower-c|lower-cpp [--import FILE]... SOURCE_LABEL CONTRACTS.json < source\n"
                                "cppl-vir lower-cppl SOURCE_LABEL NAMESPACE < source.cpp\n"
+                               "cppl-vir archive < standalone.json\n"
+                               "cppl-vir archive-cppl SOURCE_LABEL < source.cpp\n"
+                               "cppl-vir inspect-archive < module.vir\n"
                                "cppl-vir semantics"};
     const std::string_view command(args.front());
     args = args.subspan(1);
     if (command == "semantics" && args.empty())
         return {true, semantics().dump()};
-    const bool lower = command == "lower-c" || command == "lower-cpp" || command == "lower-cppl";
+    if (command == "inspect-archive" && args.empty())
+        return inspect();
+    const bool lower =
+        command == "lower-c" || command == "lower-cpp" || command == "lower-cppl" || command == "archive-cppl";
     detail::require(lower || command == "verify" || command == "pack" || command == "canonical" ||
-                        command == "evidence",
+                        command == "evidence" || command == "archive",
                     "unknown command");
     std::vector<std::string> imports;
     std::optional<std::string> evidence;
@@ -64,7 +99,8 @@ Output run(std::span<char*> args) {
     }
     std::string input;
     if (lower) {
-        detail::require(args.size() == 2, "expected source label and adapter argument");
+        detail::require(command == "archive-cppl" ? args.size() == 1 && imports.empty() : args.size() == 2,
+                        "expected source label and adapter arguments");
         const std::string label(args.front());
         static_cast<void>(detail::position(json::Array{label, "1", "1"}));
         auto code = read(std::cin, module_limit);
@@ -74,6 +110,8 @@ Output run(std::span<char*> args) {
                 std::ranges::all_of(
                     code, [](char c) { return (c >= ' ' && c <= '~') || c == '\n' || c == '\r' || c == '\t'; }),
             "source adapter requires standalone ASCII without preprocessing");
+        if (command == "archive-cppl")
+            return archive(archive_module(code, label));
         if (command == "lower-cppl")
             input = cppl_module(code, label, detail::identifier(args.back())).dump();
         else
@@ -89,6 +127,12 @@ Output run(std::span<char*> args) {
         return refusal(submission.error());
     if (lower || command == "canonical")
         return {true, submission->document.dump()};
+    if (command == "archive") {
+        if (!submission->foreign.empty() || !submission->dependencies.empty() ||
+            !submission->explicit_obligations.empty())
+            return refusal({"archive requires standalone VIR without foreign records, imports or request metadata"});
+        return archive(submission->module);
+    }
     const auto mode = command == "pack" ? Mode::Pack : command == "evidence" ? Mode::Evidence : Mode::Verify;
     return verify(std::move(*submission), mode, evidence);
 }

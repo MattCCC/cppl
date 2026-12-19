@@ -1719,8 +1719,8 @@ standard libraries and ABI guarantees have separate status.
 | VIR contract model             | `IMPLEMENTED` |
 | VIR proof obligations          | `IMPLEMENTED` |
 | VIR unsafe/trust annotations   | `IMPLEMENTED` |
-| VIR serialization              | `PARTIAL`     |
-| VIR deterministic hashing      | `PARTIAL`     |
+| VIR serialization              | `IMPLEMENTED` |
+| VIR deterministic hashing      | `IMPLEMENTED` |
 
 The compiler uses in-memory VIR for the verified C++ subset.
 Before collecting observations or definitions, the generator checks the
@@ -1745,13 +1745,23 @@ changes to these obligations (`unit_cross_unit_contracts_test`,
 `e2e_proof_evidence`). Additional C++ constructs and formal correspondence
 have their own open entries.
 
-The separate [`cppl-vir` tool](../tools/cppl-vir/README.md) serializes and
-hashes a versioned scalar subset. It checks submitted models, imports closed
+The [VIR archive](../vir/include/cppl/vir/archive.hpp) serializes and
+deserializes the complete `vir::Module`. Its deterministic SHA-256 covers
+the version and every field, including types, control flow, storage,
+assumption provenance, declarations and written proofs. The reader bounds
+allocations and nesting and checks canonical encoding, integrity and
+structure. Tests exercise all expression and proof step alternatives,
+digest changes and malformed inputs with recomputed hashes
+(`unit_vir_archive_test`, `fuzz_vir_archive_replay`, `e2e_vir_interchange`).
+Archive inspection makes no verification claim.
+
+The [`cppl-vir` tool](../tools/cppl-vir/README.md) also accepts a scalar
+JSON profile for verification. It checks submitted models, imports closed
 Law proofs and rechecks provider function contracts. Examples cover C++L,
 C17, C++20 and a TypeScript producer of integer obligations
 (`e2e_vir_interchange`, `fuzz_vir_wire_replay`). Source correspondence
 remains `UNVERIFIED`. The profile excludes storage, resource effects and
-general control flow. It cannot serialize an arbitrary compiler module.
+general control flow from external verification requests.
 
 Obligation identities still come from the core representation.
 The proof-search cache keys a search

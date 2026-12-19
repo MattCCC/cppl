@@ -210,6 +210,7 @@ See `features/verification-ir.yaml` for the rules and tests.
 | --- | --- | --- |
 | Structure | Check local type and operand shapes, distinct Law and proof IDs, nested statement arguments, contract capabilities and both continuations before generation (ARCH-VIR-001). | `vir/src/structure.cpp` |
 | Portable scalar modules | Validate typed inputs, reject unsupported semantics, recheck imported proofs and function bodies, preserve explicit assumptions and source mappings (TU-004, TRUSTED-002). | `tools/cppl-vir/`, `compiler/artifact/src/portable.cpp` |
+| Whole-module VIR archives | Preserve all fields and identities in canonical bytes, bound decoding and check structure before returning a module (ARCH-VIR-001, ARCH-VIR-002). | `vir/include/cppl/vir/archive.hpp`, `vir/src/archive.cpp`, `vir/src/archive_fields.hpp` |
 | Lowering | Diagnose the original position, reject the complete malformed module and preserve the existing checks at each use of a value, effect, path or premise (VERIFIED-001, VERIFIED-003). | `compiler/obligations/src/generate.cpp`, `compiler/obligations/src/contracts_conditions.cpp` |
 
 ---

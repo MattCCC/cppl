@@ -1141,6 +1141,16 @@ Those checks remain with the producer and the scoped consumer. This adds
 a rejection pass to the correspondence code. Kernel rules, axioms and
 accepted sources of assumptions are unchanged.
 
+Whole-module archives retain the distinctions in TCB-VIR-002 through
+TCB-VIR-005, including the origin of each capability, receiver maps,
+refinement indices, unsafe regions, written steps and trusted Law references.
+The archive reader checks framing, digest, decoding budgets, canonical
+values and VIR structure. Anyone can recompute a digest. The decoded
+flags, versions and names are untrusted data. `inspect-archive` reports
+structural counts only. There is no archive-to-proof admission path.
+Any future consumer must independently establish source correspondence,
+scope, permissions, assumptions and kernel acceptance.
+
 The [portable scalar profile](../tools/cppl-vir/README.md) adds its JSON
 decoder, type and scope validation, linkage, inventory and result mapping
 to the correspondence and reporting TCB for `cppl-vir` only. These establish

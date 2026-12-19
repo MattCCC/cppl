@@ -1,9 +1,9 @@
-# Portable scalar VIR
+# Portable scalar VIR and whole-module archives
 
 `cppl-vir` accepts a typed JSON model on standard input. A frontend can
 generate the document using its own parser and ordinary JSON tools. It
 needs no Clang cursor, C++L syntax tree, compiler ID or kernel term.
-Verification covers **only the submitted model**. Every result says
+Verification covers **only the submitted model**. Every verification result says
 `"scope":"submitted-vir-only"` and `"sourceCorrespondence":"UNVERIFIED"`.
 
 ## Run the examples
@@ -13,8 +13,8 @@ build the tools and run the focused integration and corpus tests.
 
 ~~~sh
 cmake --preset dev
-cmake --build --preset dev --target cppl cppl-vir cppl-recheck fuzz_vir_wire
-ctest --test-dir build/dev -R '^(e2e_vir_interchange|fuzz_vir_wire_replay)$' --output-on-failure
+cmake --build --preset dev --target cppl cppl-vir cppl-recheck fuzz_vir_wire fuzz_vir_archive unit_vir_test unit_vir_archive_test
+ctest --test-dir build/dev -R '^(unit_vir_test|unit_vir_archive_test|e2e_vir_interchange|fuzz_vir_archive_replay|fuzz_vir_wire_replay)$' --output-on-failure
 ~~~
 
 The following Bash session uses `jq` to read a package pin and a Node
@@ -90,6 +90,9 @@ mismatch or truncation as rejection. Never publish a failed artifact.
 | `pack [--evidence FILE]` | standalone provider module | [Package](schema/package.json) containing statements, bodies and checked Law proofs |
 | `lower-cppl LABEL NAMESPACE` | C++L text | A module of supported elaborated Laws and verified functions |
 | `lower-c LABEL SIDECAR`, `lower-cpp LABEL SIDECAR` | C17 or C++20 text | A module constructed from Clang and [sidecar contracts](schema/contracts.json) |
+| `archive` | standalone JSON provider or local Laws | Canonical archive of the decoded VIR |
+| `archive-cppl LABEL` | standalone C++L text | Canonical archive of the elaborator's whole VIR module |
+| `inspect-archive` | complete archive | [Structural summary](schema/archive-info.json) and full module digest |
 
 For a consumer, put one `--import FILE` per dependency immediately after
 the command and before any positional arguments. Only explicit CLI paths
@@ -216,6 +219,52 @@ Failed imports cannot fall back to search. Every linked function body and
 contract is verified again. Versions, namespaces, signatures, inventory
 and pins must match exactly. Regenerate packages after incompatible changes.
 
+## Whole-module archives
+
+Use the [C++ API](../../vir/include/cppl/vir/archive.hpp) with the
+`cppl::vir_archive` target. `serialize` returns the bytes and digest,
+`deserialize` returns an owning `vir::Module`, and `module_digest` computes
+the same digest. All three return errors for invalid data. The ordinary
+compiler has no dependency on this library.
+
+~~~sh
+"$vir" archive-cppl algebra.cpp < "$examples/algebra.cpp" > "$work/source.vir"
+"$vir" inspect-archive < "$work/source.vir"
+"$vir" archive < "$work/algebra.json" > "$work/decoded.vir"
+"$vir" inspect-archive < "$work/decoded.vir"
+"$vir" verify < "$work/algebra.json" | jq .virDigest
+~~~
+
+The last two digests agree. Source elaboration can assign different
+identities and ranges from a JSON producer. The full digest includes
+those fields. Use the portable statement digest to compare Law questions.
+Imports, foreign declarations and explicit request metadata live outside
+the native module. The JSON archive command rejects such submissions.
+Keep the original JSON and pins for verification. The source command
+accepts standalone input under the same preprocessing restrictions as
+`lower-cppl` and also captures non-scalar elaborated nodes, including loops
+and proof steps. The snapshot contains exactly the compiler's VIR module,
+without the rest of the elaboration context, compiled objects or verdicts.
+Inspection grants no authority to any embedded assumption or symbol.
+
+Archive version 1 starts with the ASCII bytes `cppl-vir-archive-1` and a
+space, followed by the fields in [schema order](../../vir/src/archive_fields.hpp).
+Integers are canonical decimal tokens with one trailing ASCII space.
+Booleans are 0 or 1. Strings are byte counts followed by exactly two
+lowercase hexadecimal digits per byte. Vectors are counts followed by
+elements. Optional values start with a presence bit. Variants start with
+their zero-based tag. Enum tags use their declared unsigned values.
+Refinement indices carry a sign bit and unsigned magnitude. Digest fields
+contain 32 byte values in order. The trailer is 64 lowercase hexadecimal
+digits of SHA-256 over all preceding bytes, then one LF. Change the
+version for any incompatible field layout, tag assignment or meaning.
+
+The archive limit is 16 MiB including the trailer, with at most 1 MiB per
+string, 65,536 elements per vector and a shared 64 MiB vector storage
+budget. The combined nesting limit is 64 for expressions, types, proof
+steps and bound indices. The reader rejects unknown tags, noncanonical
+numbers, malformed shapes and trailing data even with a recomputed hash.
+
 ## Implementation boundary and limits
 
 The codec assigns local VIR IDs and uses qualified identifiers as opaque
@@ -230,7 +279,7 @@ only on the transport. See [architecture](../../docs/ARCHITECTURE.md)
 and [trust](../../docs/TRUST.md). The decoder and reporting layer affect
 model correspondence. No artifact authorizes native linkage or erasure.
 
-Inputs, sidecars and sources are limited to 128 KiB each. Up to eight
+JSON modules, sidecars and sources are limited to 128 KiB each. Up to eight
 packages of 2 MiB each are admitted. The same 2 MiB limit applies to
 compiler evidence on input. Identifiers are at most 64 ASCII characters.
 Collections have at most 64 entries. The linked module shares budgets of

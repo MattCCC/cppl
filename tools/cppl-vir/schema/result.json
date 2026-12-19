@@ -69,6 +69,7 @@
     },
     "module": { "type": "string" },
     "frontend": { "type": "string" },
+    "virDigest": { "$ref": "module.json#/$defs/digest" },
     "digest": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
@@ -401,6 +402,7 @@
       "module": { "$ref": "module.json#/$defs/id" },
       "frontend": { "$ref": "module.json#/$defs/id" },
       "digest": { "$ref": "module.json#/$defs/digest" },
+      "virDigest": { "$ref": "module.json#/$defs/digest" },
       "semantics": { "$ref": "module.json#/properties/semantics" },
       "imports": { "$ref": "module.json#/properties/imports" },
       "providers": { "type": "array", "maxItems": 8 },
@@ -421,6 +423,7 @@
       "module",
       "frontend",
       "digest",
+      "virDigest",
       "semantics",
       "imports",
       "providers",

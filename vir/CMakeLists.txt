@@ -17,5 +17,11 @@ target_link_libraries(cppl_vir
 
 add_library(cppl::vir ALIAS cppl_vir)
 
+# Only archive users build the codec. The ordinary compiler has no dependency
+# on serialization and no extra work on the verification path.
+add_library(cppl_vir_archive STATIC src/archive.cpp)
+target_link_libraries(cppl_vir_archive PUBLIC cppl_vir PRIVATE cppl_project_options)
+add_library(cppl::vir_archive ALIAS cppl_vir_archive)
+
 # Each header is analyzed on its own (cmake/HeaderChecks.cmake).
 cppl_check_headers(cppl_vir)

@@ -16,6 +16,7 @@
 #include "cppl/obligations/trust.hpp"
 #include "cppl/source/digest.hpp"
 #include "cppl/verifier_semantics.hpp"
+#include "cppl/vir/archive.hpp"
 #include "cppl/vir/module.hpp"
 #include "decode.hpp"
 #include "evidence_io.hpp"
@@ -312,6 +313,10 @@ Output verify(Submission submission, Mode mode, const std::optional<std::string>
     output.set("module", detail::field(submission.document, "module"));
     output.set("frontend", detail::field(submission.document, "frontend"));
     output.set("digest", fingerprint(submission.document));
+    const auto vir_digest = vir::module_digest(input.module);
+    if (!vir_digest)
+        return refusal({vir_digest.error()});
+    output.set("virDigest", vir_digest->to_hex());
     output.set("semantics", semantics());
     output.set("imports", detail::field(submission.document, "imports"));
     output.set("providers", providers(submission));

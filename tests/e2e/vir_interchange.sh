@@ -30,6 +30,27 @@ digest() {
 cmp "$work/first" "$work/again"
 "$tool" verify < "$seed" > "$work/report"
 grep -Fq '"status":"PROVEN"' "$work/report"
+# The archive preserves a VIR module. It cannot authorize a judgment or
+# replace the foreign, dependency or request records of a submission.
+"$tool" archive < "$seed" > "$work/module.vir"
+"$tool" archive < "$work/first" > "$work/canonical.vir"
+cmp "$work/module.vir" "$work/canonical.vir"
+"$tool" inspect-archive < "$work/module.vir" > "$work/summary"
+vir_digest=$(sed -n 's/.*"virDigest":"\([0-9a-f]*\)".*/\1/p' "$work/summary")
+test "${#vir_digest}" = 64
+grep -Fq "\"virDigest\":\"$vir_digest\"" "$work/report"
+grep -Fq '"scope":"structure-only"' "$work/summary"
+if grep -Fq '"PROVEN"' "$work/summary"; then exit 1; fi
+refuse error verify < "$work/module.vir"
+sed 's/cppl-vir-archive-1/cppl-vir-archive-2/' "$work/module.vir" | refuse version inspect-archive
+sed 's/ 1 / 9 /' "$work/module.vir" | refuse 'digest mismatch' inspect-archive
+# Loop state and a written proof exceed the scalar frontend profile.
+sed -n '1,15p' "$2/verified_loops.cpp" > "$work/loop.cpp"
+sed -n '6,21p' "$2/written_proof.cpp" >> "$work/loop.cpp"
+"$tool" archive-cppl loop.cpp < "$work/loop.cpp" > "$work/loop.vir"
+"$tool" inspect-archive < "$work/loop.vir" > "$work/summary"
+grep -Fq '"laws":"1","proofs":"1"' "$work/summary"
+refuse 'standalone scalar' lower-cppl loop.cpp loop < "$work/loop.cpp"
 "$tool" evidence < "$seed" > "$work/evidence"
 "$(dirname "$1")/cppl-recheck" "$work/evidence"
 "$tool" pack < "$seed" > "$work/provider"
@@ -195,6 +216,7 @@ grep -Fq '"implementation":"UNVERIFIED","contract":"TRUSTED"' "$work/report"
 grep -Fq '"implementation":"UNVERIFIED","contract":"UNVERIFIED"' "$work/report"
 grep -Fq '"claims":[]' "$work/report"
 refuse 'without foreign' pack < "$work/foreign"
+refuse 'standalone VIR' archive < "$work/foreign"
 sed 's/"abi":"C++"/"abi":"unspecified"/' "$work/foreign" | refuse 'unknown foreign ABI' verify
 # Reporting a trusted contract must never make that implementation callable.
 sed -e 's/"machine"/"calls","machine"/' -e 's/"memory","calls"/"memory"/' \

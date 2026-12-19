@@ -161,18 +161,21 @@ struct Encoder {
     }
 };
 
-} // namespace
+enum class Projection : std::uint8_t { Scalar, Archive };
 
-json::Value cppl_module(const std::string& code, const std::string& file, const std::string& name) {
+vir::Module elaborate_source(const std::string& code, const std::string& file, Projection profile) {
     diagnostics::Engine engine;
     auto stream = frontend::lex(code, file);
     const auto syntax = frontend::recognize(stream, engine);
-    require(!engine.has_errors() && syntax.proofs.empty() && syntax.pure_markers.empty() && syntax.loops.empty() &&
-                syntax.path_contradictions.empty() && syntax.path_splits.empty() && syntax.refinement_types.empty() &&
-                syntax.unsafe_blocks.empty() && syntax.unsafe_functions.empty() && syntax.validations.empty() &&
-                syntax.unchecked_clauses.empty() && syntax.ghost_declarations.empty() && syntax.namespaces.empty() &&
-                syntax.explicit_instantiations.empty() && syntax.template_definitions.empty(),
-            "expected standalone scalar C++L laws or verified functions");
+    require(!engine.has_errors(), "invalid C++L source");
+    if (profile == Projection::Scalar)
+        require(syntax.proofs.empty() && syntax.pure_markers.empty() && syntax.loops.empty() &&
+                    syntax.path_contradictions.empty() && syntax.path_splits.empty() &&
+                    syntax.refinement_types.empty() && syntax.unsafe_blocks.empty() &&
+                    syntax.unsafe_functions.empty() && syntax.validations.empty() && syntax.unchecked_clauses.empty() &&
+                    syntax.ghost_declarations.empty() && syntax.namespaces.empty() &&
+                    syntax.explicit_instantiations.empty() && syntax.template_definitions.empty(),
+                "expected standalone scalar C++L laws or verified functions");
     clangbridge::ParseRequest request;
     request.path = "portable.cpp";
     request.arguments = {"-x", "c++", "-std=c++20", "-nostdinc"};
@@ -182,9 +185,23 @@ json::Value cppl_module(const std::string& code, const std::string& file, const 
     require(analyzed && !analyzed->unit.has_errors, "Clang rejected the C++L projection");
     auto elaborated = elaboration::elaborate({syntax, analyzed->projection, analyzed->unit, 202002}, engine);
     const auto& module = elaborated.module;
-    require(!engine.has_errors() && module.memory_assumptions.empty() && module.proofs.empty() &&
-                module.laws.size() == syntax.laws.size() && module.functions.size() == syntax.verified_functions.size(),
-            "C++L elaboration failed or omitted a declaration");
+    require(!engine.has_errors(), "C++L elaboration failed");
+    if (profile == Projection::Scalar)
+        require(module.memory_assumptions.empty() && module.proofs.empty() &&
+                    module.laws.size() == syntax.laws.size() &&
+                    module.functions.size() == syntax.verified_functions.size(),
+                "C++L elaboration failed or omitted a declaration");
+    return std::move(elaborated.module);
+}
+
+} // namespace
+
+vir::Module archive_module(const std::string& code, const std::string& file) {
+    return elaborate_source(code, file, Projection::Archive);
+}
+
+json::Value cppl_module(const std::string& code, const std::string& file, const std::string& name) {
+    const auto module = elaborate_source(code, file, Projection::Scalar);
     Encoder encoder;
     Array entries;
     for (const auto& law : module.laws)
