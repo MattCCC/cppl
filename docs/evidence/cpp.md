@@ -1,0 +1,345 @@
+# Clang integration and C++ constructs
+
+[Implementation status](../STATUS.md#c-integration-status)
+
+## Contextual words and names
+
+In the ordinary C++ path the driver leaves compilation to Clang. A type
+named `verified`, `pure` or `unsafe` can precede a declarator with repeated
+GNU attributes or an assembler label. A declaration using a type named
+`ghost` can have C linkage. The recognizer resolves ordinary uses of
+`ghost` before checking prefixes on declarations it would erase. A C++
+specifier, attribute or template header on an erased declaration is refused
+so it cannot attach to the next declaration. See `conformance_words_as_cpp`,
+`conformance_target_standard_isolation` and `negative_linkage_specification`
+(CXX-001 to CXX-004, WORD-015, WORD-018, FFI-011).
+
+A Law states one `proves` conclusion after at most one `expects` premise.
+`ensures` is invalid here (LAW-001, `GRAMMAR.md` 3). Compilation discards a
+malformed declaration together with its proof body, including a malformed
+`trusted law`. The next valid declaration keeps its own proof
+(`unit_recognizer_test`, `e2e_applied_laws`, `e2e_class_laws`).
+
+## Semantic bridge
+
+The bridge records Clang's declaration identities, chosen overloads,
+specializations, conversions, layouts, locations and control flow for
+the verified subset. The selected driver's release must agree with the
+loaded libclang before verification can consult the proof cache. The
+driver's effective target and language mode still apply independently.
+`negative_analysis_target` checks a release mismatch after successful
+reuse, a missing release, a different effective target and configuration
+files. `conformance_target_standard_isolation`, `e2e_character_types`,
+`e2e_verified_templates` and `unit_abi_snapshot_test` cover target,
+instantiation and layout differences (CXXTYPE-001, ARITH-014,
+ARCH-CLANG-001 to ARCH-CLANG-004). The translation remains trusted.
+
+For supported declarations, refinement indices, proof arguments and
+contracts leave the native signature and object layout unchanged.
+The driver compares exported verified definitions with a second
+Clang parse of the erased bytes before publishing their contracts.
+`unit_abi_snapshot_test` distinguishes layouts behind direct pointers
+and references even with the same size, alignment and symbol. C clients
+link to C-linkage definitions using ordinary declarations and erased
+headers in `e2e_abi_equivalence` and `e2e_erased_headers`. An external
+declaration alone supplies no verified contract (ABI-001 to ABI-005,
+TCB-ABI-001). The tested targets and execution coverage are recorded
+under [Proof erasure](../STATUS.md#proof-erasure-status).
+
+Native interoperability covers the ordinary Clang ABI with matching
+target and standard library settings. `e2e_native_interop` links a C17
+caller, a C++L unit and a separately built native archive containing C
+and C++ objects. A vector returned by the library crosses the C++ ABI.
+The verified length query uses the public library model. The program and
+its projection compiled separately by Clang run in C++17, C++20 and C++23
+with the default library and with `-stdlib=libc++`. The two sides of each
+link use the same library. Cross-library ABI compatibility is untested.
+
+Source mapping follows Clang's presumed file and line. The lexer decodes
+the preprocessor's byte escapes once and the analysis projection restores
+the same path in a single directive. Written columns are recovered where
+the source still spells the tokens. Macro expansions and the runtime
+program use preprocessed columns. Physical offsets identify declarations
+even when their displayed positions coincide. `unit_lexer_test`,
+`unit_projection_test`, `e2e_erasure_source_mapping` and
+`e2e_erasure_positions` check include flags, repeated locations, UTF-8,
+escaped names, diagnostics, debug information and executable observations
+(ERASE-017, ERASE-018).
+
+For the supported declarations Clang resolves names, dependent calls,
+overloads and specializations. A concept named `verified` or `pure`
+can constrain a placeholder, including in an imported declaration. An
+arrow inside a compound requirement stays in the constraint. A constraint
+supplies no proof evidence, and a function with an explicit C++L contract
+still owes it. `conformance_ordinary_cpp` checks argument-dependent lookup,
+specialization, constrained overloads, constant evaluation and a failed
+constraint alongside a failed contract. `e2e_verified_templates` checks
+each instantiated contract, including an instantiation where it fails.
+`constexpr` follows Clang in the selected mode. A call in a specification
+still needs its formal interpretation.
+
+## C++ language modes
+
+The [language modes](../STATUS.md#c-standard-compatibility) cover ordinary C++ interoperability
+on the tested Linux x86-64 Clang profile (CXX-001 to CXX-004). Each mode
+checks `__cplusplus`, evaluates a constant expression and calls across
+separately built C++ and C++L objects in both directions. The call passes
+an aligned aggregate and a callback through a `noexcept` function pointer.
+C++20 adds concepts and `consteval`, C++23 exercises both arms of
+`if consteval`. The two newer modes also import a native module declaring
+C++L words and concepts. Clang resolves them without an erasure step
+(`conformance_ordinary_cpp`, `conformance_words_as_cpp`,
+`conformance_target_standard_isolation`, `e2e_abi_equivalence`).
+The tests cover ordinary module imports only. Transport of verification
+metadata across named modules remains open (MODULE-002). Other targets,
+standard libraries and ABI guarantees have separate status.
+
+## Templates and constraints
+
+A contract may name types a template supplies, including dependent names
+spelled through one, because each clause is projected under the header its
+declaration stands under. A contract on a template itself is parameterized by
+the template's own parameters and means what it means after substitution, so it
+is checked per specialization (`SPEC.md` 42 TEMPLATE-001).
+
+Clang performs the substitution and selects the specialization; what is checked
+is each specialization it produced. A specialization is reached from the uses
+that instantiated it, because an implicit instantiation is not a declaration of
+the translation unit. Each carries its own instantiated contract: the clause
+probes are declared under the same header, and the body names them at its own
+template arguments, so C++ instantiates a function's contract alongside the
+function at exactly the arguments Clang substituted. A non-type parameter inside
+a clause is the value the specialization was instantiated at, read back from
+Clang rather than substituted here.
+
+Proof identity separates the specializations structurally rather than by a rule
+of its own: obligations are keyed by Clang's USR, which already distinguishes
+`f<4>` from `f<5>`, so evidence for one specialization cannot discharge another
+(TEMPLATE-003). A contract that is true at one argument and false at another
+fails only where it is false. A template nothing instantiates has no
+specialization to check, so it is refused rather than reported as verified: an
+uninstantiated contract states nothing this unit discharged.
+
+A C++ constraint remains a C++ constraint. It controls which specialization
+Clang selects and never becomes a formal premise (TEMPLATE-002).
+
+An explicit specialization is one concrete function, not an instantiation of
+the primary. It states its own contract at its own declaration, so it is
+checked directly: its arguments are already fixed, its contract probes are
+ordinary functions rather than templates, and nothing has to be instantiated to
+reach them. The primary's proof never covers it, so a specialization that
+replaces the body with one its contract does not describe is refused by name,
+with the goal stated at its own arguments (TEMPLATE-003).
+
+An explicit instantiation, `template unsigned f<4u>(unsigned);`, instantiates
+the body in this unit, so the specialization it names is checked here. libclang
+exposes no cursor for the instantiation itself, so the specialization is reached
+the way every other one is -- from a reference to it -- which the projector
+emits into the analysis text alone. The runtime text keeps the instantiation the
+author wrote, and the reference reaches no object file. Each instantiation is
+its own specialization: a contract true at one argument and false at another is
+refused whichever order they are written in. `extern template` is an
+instantiation declaration rather than a definition, so it instantiates nothing
+here and is still reported as uninstantiated (TEMPLATE-001).
+
+A variadic template is checked the same way, at each pack it is instantiated
+at (`SPEC.md` G.9). The body names its probes with each pack expanded,
+`&ensures_1<Values...>`, so C++ instantiates the contract at exactly the pack
+the function was. libclang reports that an argument is a pack and nothing of
+its elements, so a specialization is paired with its probes by the argument
+list Clang prints for it; a list that cannot be read pairs nothing, and the
+contract is refused as not resolved rather than read for another
+specialization. What is verified is what Clang expanded. A fold is the nested
+operations with C++ grouping, `(... - v)` being `(v0 - v1) - v2`, and an empty
+pack leaves the initial value, `true` for `&&`, `false` for `||` and `void()`
+for a comma (G.10 TEMPLATE-004); each expanded operation owes its own
+obligations, so a signed fold owes each addition and a fold of shifts each
+count. A comma fold is a sequence of statements, or, where its value is used,
+yields its last operand. An expansion in call arguments or a braced list is one
+argument or element per element of the pack, each owing what the callee or the
+element owes, and in a contract one argument per element of a `pure` call.
+`sizeof...` is the pack's length. A fold that is the whole condition of an `if`,
+which Clang instantiates without the fold's parentheses, is read as that
+condition. An element of an expanded parameter pack is named as C++26 indexes a
+pack, `values...[1]`, in diagnostics and counterexamples
+(`e2e_fold_expressions`, `negative_fold_expressions`; RFC 0022 rows
+CONSTRUCT-079 and CONSTRUCT-081). This is part of
+`cppl-verification-12`. C++26 pack indexing, `values...[0]`, is refused.
+A verified member template or member of a class template is checked for
+each instantiated specialization. Abbreviated parameters can be constrained,
+including by an earlier parameter. A declaration and definition can stand
+apart (`template_members.cpp`, `abbreviated_templates.cpp`,
+`abbreviated_definitions.cpp` and their refused twins).
+
+Contract checking per instantiated function template is `IMPLEMENTED`
+(TEMPLATE-001 to TEMPLATE-004). `e2e_verified_templates`, the positive and
+negative `fold_expressions` and `cross_tu` suites and the generic lambda
+cases in `lambda_initializers.cpp` check independent instantiations. In
+particular, a safe unsigned specialization cannot justify a signed
+addition in another specialization. An explicit specialization declared
+with its own contract crosses translation units through a verification interface
+like any function (TUBOUND-004); `f<4>`'s record never serves `f<5>`, even when
+the two state the same contract. A specialization of a template a unit only
+declares is not instantiated there, so its contract cannot be stated to compare
+with a record, and it is refused rather than guessed.
+
+## Lambda expressions
+
+Lambda support in verified bodies is `PARTIAL` (`SPEC.md` B.23 EXPR-029, F.13,
+COVERAGE-071, COVERAGE-072, CONSTRUCT-078; `TRUST.md` "Lambdas, as
+implemented"). A call of a lambda is a member call whose callee, the lambda's
+body, carries no contract, so the body is verified where each call stands, as
+Clang resolved the call: for a generic lambda, the specialization that call
+runs, variadic ones included. Its arguments are evaluated where the caller
+stands, a default argument as if written there; a parameter by value holds its
+argument and one by reference binds the place its argument names; a refined
+parameter is owed where the call binds it and a refined result where the body
+returns it; and every operation and call of the body owes there what it owes
+anywhere. A copy the lambda captures, explicitly, by `[=]` or by an
+init-capture, holds the value where the closure is created, and no later write
+or alias reaches it; a capture by reference is the caller's own storage, so the
+body's writes are the caller's and owe what any write owes, the refinement of a
+refined local among them; `this`, captured, is the caller's implicit object.
+What a called body writes is carried by any loop around the call, including a
+call in the loop's condition or increment, and a call in an expression writes,
+for the expression's sequencing, every local its body names by reference. A
+lambda is followed where the body creates it as a local, `const` or not, and
+calls or locally copies it, or calls it where it is written. Modeled class values can
+be copied into the closure, passed and returned. `[*this]` copies the
+receiver, `[&r = x]` binds the original storage and a captured pack gives
+one capture per element. A loop owes its invariants and measure anew at
+each call. A return inside a loop or switch exits the lambda. A closure
+cannot escape, be named in unsafe code or be called recursively.
+Immediate init-captures are `IMPLEMENTED` for the same value and reference
+initializers supported on a local closure. The expression walk includes
+their reads where the closure is created. Mutable lambdas without captured
+copies are `IMPLEMENTED`, including generic call operators and repeated
+calls through a reference capture. The two `lambda_initializers.cpp`
+fixtures check aliases, a refined destination, a loop and an unordered
+sibling write in C++17, C++20 and C++23.
+
+Private state of mutable local and immediately invoked lambdas is
+`IMPLEMENTED` for modeled captures. Successive calls share their copies,
+including calls of different generic specializations. Distinct closures
+have distinct state. A loop carries the places a call can change.
+`lambda_state.cpp` and its negative twin check these cases, orders of
+evaluation, overflow and the distinction between the source and its copy.
+
+Direct local closure copying is `IMPLEMENTED` for references, scalars and
+objects copied memberwise with tracked scalar leaves (EXPR-029,
+CONSTRUCT-078). Each copy starts with the current values of the source
+and retains its reference bindings. Both `lambda_copies.cpp` fixtures
+cover generic operators, mutable counters, nested records, `[*this]`,
+refined writes and chains of local copies. Copies into static storage
+and copies requiring user-defined copy operations remain unsupported.
+
+C++23 static lambda calls in operator notation are `IMPLEMENTED` for
+local and immediately invoked lambdas (CLASS-012, CLASS-015). The two
+`lambda_static.cpp` fixtures exercise zero arguments, generic operators,
+reference writes and a signed overflow.
+
+Short-circuit calls and conditional arms are `IMPLEMENTED` for direct
+lambda calls when `&&`, `||` or `?:` supplies the whole scalar initializer,
+assignment value or returned value (EXPR-015, EXPR-029). The condition
+runs once. Only the selected operand incurs its calls and their obligations.
+`lambda_choices.cpp` and its negative twin check the two paths, a
+remainder whose divisor needs a guard, private state and a writing condition.
+
+Other refusals include a capture with unmodeled effects, a body with
+`goto`, `throw`, `try`, inline assembly, ghost or unsafe code, a C variadic
+call operator, a conditional call nested beside other operands, a selection
+with further effects in an arm or its arguments, or a call whose body calls a function
+or reaches storage through a pointer or `this` beside anything else of its
+expression that may reach storage; a call while a local whose destructor the
+body runs is alive, or of a body that declares one; a lambda in a clause or in
+a `pure` function's definition, a closure a parameter holds,
+a copy of a variable not yet assigned, and the
+standard library's algorithms and `std::function`. `e2e_lambdas` proves the
+accepted forms at C++17, C++20 and C++23 and runs the program and its erased
+text, and `negative_lambdas` refuses each false claim at its line and each
+unmodeled form by name. `e2e_lambda_statements`, `e2e_lambda_objects`
+and `e2e_lambda_captures` check control flow, object values and captures.
+A lambda spelled to resemble the text a capability probe is projected to grants
+no capability either, because a capability comes from the recognized
+`readable`/`writable` form and never from what the projection happens to emit.
+
+## Overloaded operators
+
+A subscript `o[i]`, a call `o(x)` and a conversion of `o` to an integer, `bool`
+or an enumeration -- implicit, written as a cast, or the condition of an `if` --
+that Clang resolves to a verified member function of the program's own class is
+verified as that member function called on `o` (CONSTRUCT-056, CONSTRUCT-061,
+CONSTRUCT-063; `TRUST.md` TCB-OPERATOR-001). The operator call's first argument
+is the implicit object and the rest are the function's own arguments, and from
+there the call takes the path a named member call takes: the callee's contract
+composed at the call, its default arguments, the object's members as the
+arguments of its implicit object, and what it may write of the object left at
+the post-state its contract states. A conversion function is a verified member
+function whose `result` is a value of the type it converts to, whichever of
+`explicit` and `verified` is written first (WORD-015). Refused by name: any
+other overloaded operator; an operator of a library type the model lacks
+(STDMODEL-001); a lambda's call operator other than where a verified body
+creates the lambda and calls it (CONSTRUCT-078), and `std::function`
+(STDOBL-027); a subscript or call operator returning a reference
+(CONTRACTCOMP-012); a conversion to any other type, a virtual conversion
+function and a deduced one; a call through an operator that writes its object
+inside a larger expression; and an object that is a temporary, other than one a
+verified constructor makes. `e2e_operator_calls` proves the accepted forms at C++17,
+C++20 and C++23 and runs the program and its erased text against each other,
+and `negative_operator_calls` refuses each false claim and each unmodeled form.
+
+## Interoperability
+
+The C boundary uses ordinary C linkage (FFI-001 to FFI-003).
+`e2e_objective_cpp_c_linkage` and `e2e_erased_headers` cover C clients,
+layout and exported symbols. In `e2e_native_interop` a checked export
+calls a wrapper that reads a C function through an unsafe block. Its
+bound follows from the branch after the block. The report retains the
+unsafe dependency on both contracts. The suite rejects an unwrapped
+foreign call, a bound claimed without the branch and an unguarded index.
+The foreign implementation and the C caller remain unchecked.
+
+Objective-C++ is experimental Objective-C++ compilation with checked C++
+regions (RFC 0032; `SPEC.md` 35.1, FFI-004 to FFI-013), not Objective-C
+verification, and it makes no memory safety claim for any code. A unit named
+`.mm` or `.M`, or one that `-x objective-c++` or `-ObjC++` selects, is compiled
+by `cppl`: its verified functions, laws and proofs are checked as in a C++ unit
+and erased, and the unit is then the code Clang makes of it without its C++L,
+compared with native compilation at `-O0` and `-O2` in `c++17`, `c++20` and
+`c++23`, under ARC and without it. Checked code refuses every Objective-C
+construct and every Objective-C value by name. A unit compiled as C or
+Objective-C is refused for any C++L it holds, and is otherwise Clang's. A
+verified function with C linkage keeps its native symbol, visibility and
+layout for C, Objective-C and Swift callers, which are unchecked. Verification
+interfaces and trust reports are bound to the unit's language mode, its
+Objective-C runtime, ARC, blocks and exceptions included, and a trust report
+says of each Objective-C++ unit that only its C++L is checked. The language
+server reads a document in the language its build compiles it in.
+
+The driver and language server honor an explicit `-x` before the global
+`-ObjC++` selection. The latter selects source mode even for `.c`, `.m`
+and `.h`. The driver and editor tests check that choice. On Linux,
+`e2e_objective_cpp` checks erasure against Clang and the reported scope.
+`negative_objective_cpp` checks the same false contract and counterexample
+under all three suffixes in each supported standard mode.
+
+Linux runs the portable fixtures and, where the GNU Objective-C runtime is
+installed, the programs. Apple ABI and runtime compatibility is validated only
+in the macOS CI job: a Foundation program with ARC and without it, and a Swift
+program calling verified C++L through an Objective-C++ bridge `cppl` compiles,
+on macOS and on the iOS simulator, each compared with native compilation.
+Elsewhere those tests are reported as skipped, never as passed; a Linux run is
+no evidence of Apple ABI or runtime compatibility.
+
+Contracts on Objective-C methods are unsupported. With no language
+override, Clang reads `.m` and `.c` directly and refuses C++L in them. A unit read from
+standard input is passed to Clang unread; an interface proven in one language
+mode is refused in the other; a column in a diagnostic on a line whose macro
+expansion changes its length may be off; `cppl-format` refuses `.mm` files, and
+leaves exactly as written C++L that follows an unexpanded macro the file does
+not define as something C++L reads past; the editor
+extensions do not send Objective-C++ documents to the language server by
+default, and its navigation, hover and completion read a document as C++, so
+they answer nothing of its Objective-C. RFC 0032 CLI-021 to CLI-023 apply once
+the memory safety profile admits Objective-C++ units, and nothing is claimed
+for them yet.

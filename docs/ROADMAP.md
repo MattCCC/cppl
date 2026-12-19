@@ -427,14 +427,14 @@ It is not acceptable to silently call them verified.
 
 The criteria above are release gates. A 1.0.0 release is cut only when every
 gate's pass condition holds on the release candidate, the commit the release
-would tag. Each gate's status and evidence are recorded in `STATUS.md`, "V1
-closure", in the subsection the gate names. A gate is never passed by wording:
-its condition is a check that runs, or a stated fact another reader can confirm.
+would tag. The [V1 status table](STATUS.md#v1-closure) links each gate to
+its [evidence](evidence/v1.md) or [release policy](STATUS.md#v1-closure-stability-g17).
+Each condition requires a check that runs or a fact another reader can confirm.
 
 In the conditions below, "green" means that every test the named profile
 registers passes on the release candidate built from a clean tree.
 
-| Gate | Criterion | Pass condition | `STATUS.md` |
+| Gate | Criterion | Pass condition | Evidence section |
 | --- | --- | --- | --- |
 | G1 | real C++L syntax | `GRAMMAR.md` describes every accepted form. The conformance tests (`conformance_*`) and `unit_recognizer_test` are green. | "V1 closure: syntax" |
 | G2 | Laws, mechanically checked proofs | PROVEN is reachable only through a kernel acceptance of the claim's goal (`TRUST.md` 36.3). The `kernel_*` tests are green. | "V1 closure: Laws and kernel-checked proofs" |
