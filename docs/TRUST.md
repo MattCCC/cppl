@@ -513,10 +513,17 @@ in every model of each such context. `mixed_publications` proves equality
 of the published objects when both this execution and the captured
 entry publish. It permits different allocation failures. Only the
 captured entry has the accompanying `reachable_public_exit` proof for
-every completed interpreter depth. The proof leaves nested validation
-inside evidence and the linear system's type queries in interpreter
-order. The two normalizers have separate results for integer
-comparisons and floating addition and multiplication. Other helper
+every completed interpreter depth.
+
+`live_publication` derives the recursion bound from the live evidence,
+including the proofs of linear facts. All nine evidence branches that
+invoke validation can select the order of its type queries independently
+of public validation. `validate_among_premises` preserves the premise
+stack and its generation even on allocation failure. These guarantees
+apply at completion of the selected execution. The linear system's three
+direct type queries retain interpreter order. The two normalizers have
+separate results for integer comparisons and floating addition and
+multiplication. Other helper
 bodies and parameter initialization outside the public guards remain
 open.
 
@@ -773,10 +780,14 @@ a platform grant. `subtract_composed` derives the operands from the
 represented rows and replays the loop, zero removal, both overflow
 exits and allocation unwinding. Agreement with a successful captured
 Builder result allows an independent allocation failure in the replay.
+`copy_then_report` includes the two overflow diagnostics. It evaluates
+the resolved error call and return conversion and allows string
+construction to throw before the local copy is destroyed. The checker
+replays the text request without changing the earlier row decisions.
 The address proposals and the projection of terms and constants still
 need a connection to actual storage, including other live objects and
-the original left operand. Construction of errors, the full allocation
-history and execution through enclosing callers remain open.
+the original left operand. The full allocation history and execution
+through enclosing callers remain open.
 
 For the three typed maps in a Builder, `builder_lookups_at` relates the
 checker member lookup and tree search by row number. `compared_builder`

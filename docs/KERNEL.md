@@ -2027,11 +2027,23 @@ large linear fuel and the accepted proposition holds in every model.
 `mixed_publications` identifies the entire Acceptance when both runs
 publish. They can make different requests and need not both publish.
 
-`sites_with_typing` counts 14 of the 39 sites in the four bodies
-reached by these selections. Twenty of the other 25 are in helper
-bodies and five are in the two normalizers. The validator invoked
-from within evidence and the three direct typing calls in the
-linear system still use the interpreter order.
+`live_check` computes the evidence recursion bound from the argument
+in the caller's store. `proof_nodes_bound` counts the evidence in every
+linear fact. Each nested validator computes its own bound from the
+proposition it receives. Neither bound changes a C++ depth check.
+`validate_among_premises` preserves the value and generation of the
+premise stack even if validation throws. `every_nested_frame` covers
+all nine evidence cases that invoke validation, including both calls
+in equality elimination. The initial validator and these nested calls
+can select different type-query orders.
+
+`completed_live_check` excludes `Undefined` and `Terminated` for completed
+runs in this model. `live_publication` identifies
+the exact Acceptance, recovers the evidence and proves mathematical replay
+and truth in every compatible context. More callers now reach the same
+typing sites. `sites_with_typing` still counts 14 of 39. Twenty of
+the other 25 are in helpers and five in the two normalizers. The three
+direct typing calls in the linear system still use the interpreter order.
 
 `input_motive` derives a bound for the recursive guard from the
 second argument at the time of the call. The count follows the
@@ -2502,10 +2514,19 @@ row cannot repair an overflow. On success of the captured Builder method
 the traversal agrees unless its own allocator failed. The resulting
 expression denotes the difference under every valuation.
 
+`captured_errors` checks both return literals and the resolved `fail`
+target. In `copy_then_report` the first coefficient overflow takes
+precedence over the constant check. On either overflow the diagnostic
+string request runs before cleanup. If it succeeds the captured call
+returns the corresponding core error. If it fails the local table is
+destroyed on unwind. `subtract_reported` uses one allocator policy for
+the checker row requests and that string. `exit_frame` preserves the
+original answers outside those operations.
+
 This comparison projects the terms and scalar fields separately. The
 enclosing Expression layout, placement against other live objects
-including the original left operand, the host allocator history, error
-construction and the complete call from the public entry remain open.
+including the original left operand, the host allocator history and
+the complete call from the public entry remain open.
 
 `NativeKernelOrderedTableBuilder.v` derives lookup for `variables_`,
 `values_` and `divisions_` from the Builder state. The tree comparison
