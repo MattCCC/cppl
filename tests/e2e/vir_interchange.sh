@@ -49,6 +49,15 @@ sed 's/ 1 / 9 /' "$work/module.vir" | refuse 'digest mismatch' inspect-archive
 "$tool" evidence < "$seed" > "$work/evidence"
 "$(dirname "$1")/cppl-recheck" "$work/evidence"
 "$tool" capabilities > "$work/info"
+cmake "-DVIR=$tool" "-DOUT=$work" -P "$examples/kernel-goals.cmake"
+"$(dirname "$1")/cppl-recheck" "$work/pair.proof"
+"$(dirname "$1")/cppl-recheck" "$work/consumer.proof"
+refuse 'kernel rejected portable proof' prove-goals --proof "$work/forged.proof" < "$work/forged-goal.json"
+refuse 'unused portable evidence' prove-goals --proof "$work/pair.proof" < "$work/goals.json"
+sed 's/4:pair/4:cost/g' "$work/reuse.json" |
+    refuse 'does not match' prove-goals --proof "$work/pair.proof"
+sed 's/(var 0)/(var 1)/' "$work/goals.json" | refuse 'ill-typed' prove-goals
+sed 's/(trusted)/(proof (refl))/' "$work/goals.json" | refuse 'cannot contain evidence' prove-goals
 cmake "-DVIR=$tool" "-DEVIDENCE=$work/evidence" "-DOUT=$work" -P "$examples/resource.cmake"
 "$(dirname "$1")/cppl-recheck" "$work/evidence" --resource "$work/conditional.certificate"
 refuse 'nonempty resource certificate' resources --evidence "$work/evidence" < "$work/first"
@@ -223,6 +232,9 @@ grep -Fq 'return x;' "$work/erased.cpp"
 if grep -Eq 'verified|ensures' "$work/erased.cpp"; then exit 1; fi
 "$tool" lower-cppl algebra.cpp algebra < "$examples/algebra.cpp" > "$work/algebra"
 "$1" -std=c++20 -fsyntax-only "$examples/algebra.cpp" --cppl-emit-evidence="$work/original"
+"$tool" export-goals algebra < "$work/original" > "$work/projected"
+"$tool" prove-goals < "$work/projected" > "$work/independent"
+grep -Fq 'algebra/sum_commutes' "$work/independent"
 "$tool" pack --evidence "$work/original" < "$work/algebra" > "$work/closed"
 sed "s/PACKAGE_DIGEST/$(digest "$work/closed")/" "$examples/discount.json" |
     "$tool" verify --import "$work/closed" > "$work/discount"

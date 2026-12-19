@@ -61,6 +61,7 @@ Output capabilities() {
                {"calculus", std::string(resource::kResourceCalculusVersion)},
                {"certificate", std::to_string(artifact::kCertificateVersion)},
                {"resourceLink", "cppl-vir-resource-link-1"},
+               {"goals", "cppl-vir-goals-1"},
                {"semantics", semantics()},
                {"capabilities", std::move(features)},
                {"sourceAdapters", std::move(adapters)},
