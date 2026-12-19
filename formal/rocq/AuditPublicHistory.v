@@ -1,0 +1,9 @@
+From CppL Require NativeKernelPublicHistory.
+Print Assumptions NativeKernelPublicHistory.check_event.
+Print Assumptions NativeKernelPublicHistory.trace_progress.
+Print Assumptions NativeKernelPublicHistory.observed_call.
+Print Assumptions NativeKernelPublicHistory.trace_publication.
+Print Assumptions NativeKernelPublicHistory.trace_preserves_expiry.
+Print Assumptions NativeKernelPublicHistory.split_trace.
+Print Assumptions NativeKernelPublicHistory.trace_clock.
+Print Assumptions NativeKernelPublicHistory.no_later_reuse.
