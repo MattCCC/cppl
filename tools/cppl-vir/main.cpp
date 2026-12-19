@@ -4,7 +4,9 @@
 #include "decode.hpp"
 #include "wire.hpp"
 
+#ifdef CPPL_VIR_SOURCE_ADAPTERS
 #include <algorithm>
+#endif
 #include <array>
 #include <cstddef>
 #include <fstream>
@@ -69,10 +71,12 @@ Output run(std::span<char*> args) {
     if (args.empty() || std::string_view(args.front()) == "--help")
         return {!args.empty(), "cppl-vir verify|canonical|evidence [--import FILE]... < module.json\n"
                                "cppl-vir pack [--evidence FILE] < module.json\n"
+#ifdef CPPL_VIR_SOURCE_ADAPTERS
                                "cppl-vir lower-c|lower-cpp [--import FILE]... SOURCE_LABEL CONTRACTS.json < source\n"
                                "cppl-vir lower-cppl SOURCE_LABEL NAMESPACE < source.cpp\n"
-                               "cppl-vir archive < standalone.json\n"
                                "cppl-vir archive-cppl SOURCE_LABEL < source.cpp\n"
+#endif
+                               "cppl-vir archive < standalone.json\n"
                                "cppl-vir inspect-archive < module.vir\n"
                                "cppl-vir semantics"};
     const std::string_view command(args.front());
@@ -81,8 +85,12 @@ Output run(std::span<char*> args) {
         return {true, semantics().dump()};
     if (command == "inspect-archive" && args.empty())
         return inspect();
+#ifdef CPPL_VIR_SOURCE_ADAPTERS
     const bool lower =
         command == "lower-c" || command == "lower-cpp" || command == "lower-cppl" || command == "archive-cppl";
+#else
+    constexpr bool lower = false;
+#endif
     detail::require(lower || command == "verify" || command == "pack" || command == "canonical" ||
                         command == "evidence" || command == "archive",
                     "unknown command");
@@ -98,6 +106,7 @@ Output run(std::span<char*> args) {
         args = args.subspan(2);
     }
     std::string input;
+#ifdef CPPL_VIR_SOURCE_ADAPTERS
     if (lower) {
         detail::require(command == "archive-cppl" ? args.size() == 1 && imports.empty() : args.size() == 2,
                         "expected source label and adapter arguments");
@@ -118,7 +127,9 @@ Output run(std::span<char*> args) {
             input = native_module(code, label, detail::parse(file(args.back(), module_limit), module_limit),
                                   command == "lower-cpp")
                         .dump();
-    } else {
+    } else
+#endif
+    {
         detail::require(args.empty(), "expected --import FILE");
         input = read(std::cin, module_limit);
     }

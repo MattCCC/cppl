@@ -1,7 +1,6 @@
-#include "evidence_io.hpp"
-
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/artifact/replay_inventory.hpp"
+#include "cppl/driver/record.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
