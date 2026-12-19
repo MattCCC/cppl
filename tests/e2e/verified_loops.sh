@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPEC: LOOP-001, LOOP-002, LOOP-005, LOOP-006. Check while and for
+# invariants, the one explicit measure and the surviving runtime loops.
 set -euo pipefail
 CPPL="$1"
 FIXTURES="$2"

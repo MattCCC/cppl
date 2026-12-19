@@ -88,6 +88,8 @@ P exact_support(const k::Type& collection) {
 }
 } // namespace
 
+// SPEC: DEP-006, DEP-007. Membership needs the fixed value of each
+// index in the binder's own scope and at the declared width.
 CPPL_TEST(collection_index_requires_its_slot_scope_and_exact_conversion) {
     const k::Type word{k::IntType{32, k::Signedness::Unsigned}};
     cppl::obligations::Program program;

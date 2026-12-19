@@ -200,6 +200,8 @@ for standard in c++17 c++20 c++23; do
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror \
         "$run/membership.cpp" -o "$run/membership.erased"
     "$run/membership.erased"
+    # SPEC: DEP-006, DEP-007. The indexed element predicates in these
+    # collection laws refer to fixed values of enclosing binders.
     "$CPPL" "-std=$standard" "$FIXTURES/indexed_collections.cpp" -o "$run/indexed" \
         --cppl-trust-report "--cppl-emit-projection=$run/indexed.ii" > "$run/indexed.report"
     grep -Eq '^Laws proven: +40$' "$run/indexed.report"

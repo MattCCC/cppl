@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPEC: EQ-001. Formal Eq proofs coexist with the runtime Eq template
+# whose call contributes the 7 in the program's output.
 set -euo pipefail
 CPPL="$1"
 FIXTURES="$2"

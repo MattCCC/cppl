@@ -178,9 +178,10 @@ See [contextual names](evidence/cpp.md#contextual-words-and-names) and
 | Registered regression citations for core rules | `IMPLEMENTED` | `architecture_grammar_coverage` |
 
 The [production matrix](agent/GRAMMAR_COVERAGE.tsv) links 48 productions
-to 93 registered suites, including eight productions for the memory profile.
-The checker requires an associated regression citation for each listed
-rule and covers the 276 rules in sections 5–24 of the draft specification.
+to 95 registered suites, including eight productions for the memory profile.
+Each linked suite must cite a rule for that production, and every listed
+rule needs a citation in a linked suite. The core audit checks regression
+citations for all 276 rules in sections 5–24 of the draft specification.
 These checks establish traceability. Semantic completeness remains open.
 
 # Proof system status
@@ -717,8 +718,8 @@ machine code remain outside the theorem.
 | Ordinary C++ execution           | `IMPLEMENTED` |
 | Clang/LLVM native output         | `IMPLEMENTED` |
 
-[Runtime tests](evidence/boundaries.md#runtime-and-explicit-validation)
-exercise native execution and explicit refinement validation.
+See [native execution](evidence/boundaries.md#runtime-and-explicit-validation)
+and [validation lookup, erasure and site reporting](evidence/refinements.md#runtime-validation).
 
 # Automation status
 

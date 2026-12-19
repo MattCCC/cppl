@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPEC: WORD-015, CONTRACT-002. The verified clamp and its caller owe
+# the same result bound on every return path.
 set -euo pipefail
 CPPL="$1"
 FIXTURES="$2"
