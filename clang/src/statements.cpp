@@ -452,17 +452,39 @@ std::optional<SelectedValue> selected_reading(CXCursor statement, const std::vec
     // A whole scalar initializer, right operand or return value admits a
     // split before its effects. A selection nested beside other operands
     // cannot move ahead of them merely because an arm calls a lambda.
-    if (value) {
-        if (auto selected = selected_value(*value)) {
-            if (chosen_for(chosen, selected->selection) == nullptr &&
-                selects_closure(selected->when_true, selected->when_false)) {
-                selected->sequenced = true;
-                return selected;
-            }
-            if (kind == CXCursor_ReturnStmt) {
-                return std::nullopt;
-            }
+    for (std::size_t step = 0; value && step <= chosen.size(); ++step) {
+        // A built-in ! has one operand and introduces no sibling effect.
+        // Look through it to find a route, keeping the operator itself in
+        // the expression replayed on each branch.
+        auto candidate = *value;
+        for (unsigned depth = 0; depth < kMaxStatementDepth; ++depth) {
+            const auto inner = bridge::strip_parens(candidate);
+            if (clang_getCursorKind(inner) != CXCursor_UnaryOperator ||
+                clang_getCursorUnaryOperatorKind(inner) != CXUnaryOperator_LNot)
+                break;
+            const auto operands = children_of(inner);
+            if (operands.size() != 1)
+                break;
+            candidate = operands.front();
         }
+        auto selected = selected_value(candidate);
+        if (!selected)
+            break;
+        if (const auto* taken = chosen_for(chosen, selected->selection)) {
+            if (!taken->sequenced)
+                break;
+            // The test has already run. A nested choice starts with the
+            // versions its enclosing route left, including closure state.
+            value = taken->arm;
+            continue;
+        }
+        if (selects_closure(selected->when_true, selected->when_false)) {
+            selected->sequenced = true;
+            return selected;
+        }
+        if (kind == CXCursor_ReturnStmt)
+            return std::nullopt;
+        break;
     }
     return value ? first_reading(*value, chosen, 0) : std::nullopt;
 }

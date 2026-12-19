@@ -6,6 +6,7 @@
 #include "cppl/source/location.hpp"
 #include "cppl/source/storage.hpp"
 #include "places.hpp"
+#include "statements.hpp"
 
 #include <algorithm>
 #include <clang-c/CXFile.h>
@@ -510,22 +511,38 @@ std::optional<ClosureCall> closure_call(CXCursor call) {
     return found;
 }
 
+namespace {
+
+// EXPR-015, EXPR-029. A nested selection is itself the whole value
+// of the chosen arm. Its test will run on that route, never before the
+// outer test. Do not lift a selection past a sibling operand or a cast.
+bool closure_arm(std::optional<CXCursor> arm, unsigned depth, bool& found) {
+    if (!arm)
+        return true;
+    if (depth > kMaxExpressionDepth)
+        return false;
+    const CXCursor value = strip_parens(*arm);
+    if (const auto call = closure_call(value)) {
+        found = true;
+        return std::ranges::none_of(call->arguments, [](CXCursor argument) { return acts(argument, 0); });
+    }
+    if (clang_getCursorKind(value) == CXCursor_UnaryOperator &&
+        clang_getCursorUnaryOperatorKind(value) == CXUnaryOperator_LNot) {
+        const auto operands = children_of(value);
+        return operands.size() == 1 && closure_arm(operands.front(), depth + 1, found);
+    }
+    if (const auto nested = selected_value(*arm)) {
+        return closure_arm(nested->condition, depth + 1, found) && closure_arm(nested->when_true, depth + 1, found) &&
+               closure_arm(nested->when_false, depth + 1, found);
+    }
+    return !acts(*arm, depth);
+}
+
+} // namespace
+
 bool selects_closure(std::optional<CXCursor> when_true, std::optional<CXCursor> when_false) {
     bool found = false;
-    for (const auto& arm : {when_true, when_false}) {
-        if (!arm) {
-            continue;
-        }
-        if (const auto call = closure_call(strip_parens(*arm))) {
-            if (std::ranges::any_of(call->arguments, [](CXCursor argument) { return acts(argument, 0); })) {
-                return false;
-            }
-            found = true;
-        } else if (acts(*arm, 0)) {
-            return false;
-        }
-    }
-    return found;
+    return closure_arm(when_true, 0, found) && closure_arm(when_false, 0, found) && found;
 }
 
 // How a lambda captures each variable it captures by copy (C++

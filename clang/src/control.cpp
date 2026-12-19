@@ -608,6 +608,18 @@ std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Bran
                                    depth + 1, false, route_effects);
         }
     }
+    // EXPR-015, EXPR-029. A Boolean conditional used as a test can
+    // invoke closures in either arm. Decide the selector once and pass
+    // the resulting state to the selected test, including inside &&/||.
+    if (route_effects && kind == CXCursor_ConditionalOperator && splits_routes(condition)) {
+        const auto parts = children_of(condition);
+        const auto arm = [&](CXCursor test) -> Branch {
+            return [&, test](const Locals& state) {
+                return lower_condition(test, when_true, when_false, state, depth + 1, false, true);
+            };
+        };
+        return lower_condition(parts[0], arm(parts[1]), arm(parts[2]), locals, depth + 1, false, true);
+    }
     // A leaf's own side effects, where the condition is split into routes,
     // are lowered on the route that evaluates it, in the order C++ evaluates
     // them, before it (SPEC.md EXPR-015, ARITH-017).
