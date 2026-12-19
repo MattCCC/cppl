@@ -1,0 +1,4 @@
+From CppL Require NativeKernelStackReplay.
+Print Assumptions NativeKernelStackReplay.check_stack_exact.
+Print Assumptions NativeKernelStackReplay.stack_execution.
+Print Assumptions NativeKernelStackReplay.stack_replay.
