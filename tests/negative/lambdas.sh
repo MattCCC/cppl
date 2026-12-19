@@ -92,6 +92,20 @@ for standard in c++17 c++20 c++23; do
         "error [proof-failure]: return path 'stale_condition path 1' does not satisfy its contract" \
         "error [proof-failure]: return path 'stale_condition path 2' does not satisfy its contract" \
         "error [proof-failure]: verified function 'stale_condition' does not satisfy its contract"
+    # SPEC: EXPR-015, EXPR-029, ARITH-009. Dropping an effect, selecting
+    # the wrong route or forgetting private state would hide these failures.
+    STANDARD="$standard" refuse lambda_routes \
+        "error [kernel-rejection]: return path 'lost_nested_write path 1' does not satisfy its contract" \
+        "error [kernel-rejection]: return path 'lost_nested_write path 2' does not satisfy its contract" \
+        "error [kernel-rejection]: return path 'swapped_test path 1' does not satisfy its contract" \
+        "error [kernel-rejection]: return path 'swapped_test path 4' does not satisfy its contract" \
+        "error [kernel-rejection]: an operation in verified function 'zero_on_route' is not shown to have defined behavior: division by zero" \
+        "error [proof-failure]: return path 'reset_private_state path 1' does not satisfy its contract" \
+        "error [proof-failure]: return path 'reset_private_state path 2' does not satisfy its contract" \
+        "error [proof-failure]: verified function 'reset_private_state' does not satisfy its contract" \
+        "error [proof-failure]: return path 'dropped_negation path 1' does not satisfy its contract" \
+        "error [proof-failure]: return path 'dropped_negation path 2' does not satisfy its contract" \
+        "error [proof-failure]: verified function 'dropped_negation' does not satisfy its contract"
     STANDARD="$standard" refuse lambda_state \
         "error [proof-failure]: verified function 'forgotten' does not satisfy its contract" \
         "error [proof-failure]: verified function 'stale_init' does not satisfy its contract" \

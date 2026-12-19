@@ -239,11 +239,13 @@ local and immediately invoked lambdas (CLASS-012, CLASS-015). The two
 reference writes and a signed overflow.
 
 Short-circuit calls and conditional arms are `IMPLEMENTED` for direct
-lambda calls when `&&`, `||` or `?:` supplies the whole scalar initializer,
-assignment value or returned value (EXPR-015, EXPR-029). The condition
-runs once. Only the selected operand incurs its calls and their obligations.
-`lambda_choices.cpp` and its negative twin check the two paths, a
-remainder whose divisor needs a guard, private state and a writing condition.
+lambda calls in nested `&&`, `||` and `?:` expressions that supply a scalar
+initializer, assignment value, returned value or Boolean `if` condition
+(EXPR-015, EXPR-029). Built-in negation preserves the call's effects.
+Each selector runs once. Only the selected operand incurs its calls and
+their obligations. The positive and negative `lambda_choices.cpp` and
+`lambda_routes.cpp` fixtures check guarded division, private state, writes
+through references and a selector that changes the caller's state.
 
 Other refusals include a capture with unmodeled effects, a body with
 `goto`, `throw`, `try`, inline assembly, ghost or unsafe code, a C variadic

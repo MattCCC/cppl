@@ -1726,6 +1726,12 @@ lambda-choice-split	clang/src/statements.cpp	selects_closure(selected->when_true
 lambda-choice-short-circuit	clang/src/nested_effects.cpp	if (!chosen->sequenced) {	if (true) {	^e2e_lambdas$
 lambda-choice-condition-effects	clang/src/selections.cpp	false, selected.sequenced);	false, false);	^e2e_lambdas$
 lambda-choice-return	clang/src/selections.cpp	taken && taken->sequenced) {	taken && false) {	^e2e_lambdas$
+lambda-route-nested	clang/src/closures.cpp	if (const auto nested = selected_value(*arm)) {	if (const auto nested = std::optional<SelectedValue>{}) {	^e2e_lambdas$
+lambda-route-replay	clang/src/statements.cpp	value = taken->arm;	value.reset();	^e2e_lambdas$
+lambda-route-not	clang/src/statements.cpp	candidate = operands.front();	break;	^e2e_lambdas$
+lambda-route-guard	clang/src/effect_nodes.cpp	return selects_closure(operands[1], operands[2]);	return false;	^e2e_lambdas$
+lambda-route-branches	clang/src/control.cpp	lower_condition(parts[0], arm(parts[1]), arm(parts[2]), locals, depth + 1, false, true)	lower_condition(parts[0], arm(parts[2]), arm(parts[1]), locals, depth + 1, false, true)	^e2e_lambdas$
+lambda-route-negated-call	clang/src/closures.cpp	return operands.size() == 1 && closure_arm(operands.front(), depth + 1, found);	return operands.empty();	^e2e_lambdas$
 lambda-invoked-argument-effect-refused	clang/src/nested_calls.cpp	if (written_here && events.size() != before) {	if (false && written_here && events.size() != before) {	^negative_lambdas$
 lambda-copy-hidden-at-creation	clang/src/closure_lowering.cpp	Local copy{.declaration = captured.copy,	Local copy{.declaration = captured.name,	^e2e_lambdas$
 lambda-copy-visible-in-body	clang/src/closure_lowering.cpp	exchange_copies(frame.copies, inner);	(void)frame.copies;	^e2e_lambdas$

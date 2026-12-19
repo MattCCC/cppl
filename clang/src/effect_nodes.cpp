@@ -1,3 +1,4 @@
+#include "closures.hpp"
 #include "effect_events.hpp"
 #include "nested_effects.hpp"
 #include "places.hpp"
@@ -181,6 +182,10 @@ bool splits_routes(CXCursor condition) {
     for (unsigned depth = 0; depth < kMaxExpressionDepth; ++depth) {
         const std::vector<CXCursor> operands = children_of(condition);
         const CXCursorKind kind = clang_getCursorKind(condition);
+        if (kind == CXCursor_ConditionalOperator && operands.size() == 3 &&
+            clang_getCanonicalType(clang_getCursorType(condition)).kind == CXType_Bool) {
+            return selects_closure(operands[1], operands[2]);
+        }
         if (kind == CXCursor_BinaryOperator && operands.size() == 2) {
             const CXBinaryOperatorKind op = clang_getCursorBinaryOperatorKind(condition);
             return op == CXBinaryOperator_LAnd || op == CXBinaryOperator_LOr;

@@ -61,6 +61,17 @@ for standard in c++17 c++20 c++23; do
     "$CLANG" "-std=$standard" -O2 "$run/choices.cpp" -o "$run/choices-erased"
     "$run/choices-erased"
 
+    # SPEC: EXPR-015, EXPR-029. A selector may itself call a lambda.
+    "$CPPL" "-std=$standard" "$FIXTURES/lambda_routes.cpp" -o "$run/routes" \
+        --cppl-trust-report "--cppl-emit-projection=$run/routes.cpp" > "$run/report"
+    expect '^Function contracts proven: +7$'
+    expect '^  assumption-free: +7$'
+    expect '^Unresolved obligations: +0$'
+    "$run/routes"
+    grep -Fq 'left ? visit(11u) : visit(23u)' "$run/routes.cpp"
+    "$CLANG" "-std=$standard" -O2 "$run/routes.cpp" -o "$run/routes-erased"
+    "$run/routes-erased"
+
     # SPEC: EXPR-029, LOOP-005, COVERAGE-071, COVERAGE-072
     "$CPPL" "-std=$standard" "$FIXTURES/lambda_state.cpp" -o "$run/state" \
         --cppl-trust-report "--cppl-emit-projection=$run/state.cpp" > "$run/report"
