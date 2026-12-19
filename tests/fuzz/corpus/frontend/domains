@@ -1,0 +1,3 @@
+law same(@Z x) proves (x == x);
+proof sequence(@Seq<unsigned> xs) proves (size(xs) == size(xs)) { refl; }
+const char* note = "@Map and @Set stay literal";
