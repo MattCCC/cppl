@@ -404,6 +404,20 @@ alignments and container limits against the host library on matching
 configurations. These observations cannot establish the host ABI for other
 releases or certify a particular allocation trace.
 
+The `Builder::subtract` object-code comparison depends on Clang's debug
+locations, LLVM's object disassembler and the extraction of instruction
+bytes. Rocq checks the decoded blocks under a restricted x86-64 semantics.
+Its correspondence to the instruction set and hardware remains trusted.
+The comparison requires live, accessible, aligned operands at the stated
+register addresses, the coefficient or constant at offset 16, little-endian
+integer storage and no concurrent access. On the direct path the stack
+destination is separate from the right operand and the zero root represents
+an empty table. The proof does not derive these entry conditions from the
+ABI or an invocation of `check`. The table copy call, tree traversal,
+insertion, erasure, error construction and return code still need machine
+execution proofs. The checker and its acceptance rule do not consume the
+object-code comparison.
+
 `NativeCxxOperands` tries an operand in isolation with objects consumed
 by its peers marked as moved, then evaluates the expression in source order.
 When no moves occur, ordinary C++ arguments may have observable effects.

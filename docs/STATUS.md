@@ -5940,7 +5940,7 @@ is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal ima
 The source check, including the native kernel regressions under ASan and
 UBSan, passed on `b22d9f25`. The semantics checks and
 `verify_native_obligations.sh --complete` passed on the native tree of
-`8f2a6e56` with 7219 audited theorems, 24 of
+`89ed552a` with 7291 audited theorems, 24 of
 24 registered obligations and 771 specification definitions. The
 report lists 13 trusted dependencies outside these statements.
 `Print Assumptions` reported `Closed under the global context` for
@@ -6547,6 +6547,7 @@ M6 have separate release checks. See
 | Whole-file capture into `NativeKernelText.v`, 32 pinned identities | `IMPLEMENTED`, checked by `verify_native_source.sh` |
 | Parse and overload resolution of the captured text, entry point `check` | `PROVEN` (`source-is-parsed`, `entry-point`) |
 | Formal C++ execution (`NativeCxx*.v`) | `IMPLEMENTED`; adequacy for ISO C++ tested, trusted |
+| Clang 22 x86-64 execution in `Builder::subtract` | `PARTIAL`. `coefficient_bytes` and `constant_bytes` prove the control edge and byte writes of both inlined `subtract_wide` calls under the field and register conditions. `empty_builder` includes the earlier copy and the branch past the loads when the right table is empty. The [object check](CI.md#native-kernel-refinement-checks-m7) matched 109 bytes on the fresh and development builds. Execution from the public entry and the rest of the method remain open. |
 | Refinement implies native soundness | `PROVEN` (`refinement-suffices`) |
 | Model soundness and consistency | `PROVEN` |
 | `refinement`, `termination` | `PROVEN` for every admitted call in the interpreter (`source_refinement`, `source_termination`) |

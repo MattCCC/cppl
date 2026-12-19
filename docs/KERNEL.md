@@ -1754,6 +1754,26 @@ links; each is listed with what checks it.
    The operating system and hardware remain trusted as for every C++L binary;
    see [TRUST.md](TRUST.md#55-native-kernel-correspondence-m7).
 
+The first object-code comparison covers the two uses of `subtract_wide`
+in `Builder::subtract`. `NativeX86Wide.v` decodes the bytes in
+`NativeX86Bytes.v` and runs the supported x86-64 instructions up to the
+conditional branches. `subtract_words` proves that SUB on the low word
+and SBB on the high word give the converted signed difference and the
+overflow test for every pair of 128-bit operands. `coefficient_bytes`
+and `constant_bytes` relate the successor address and both stores to
+the captured helper. The destination contains the converted difference
+even when the helper returns false. Every byte outside it is preserved.
+
+On the empty-table path, Clang branches past the two loads of the saved
+constant. `empty_builder` starts after the table copy, follows the copy
+of the constant and the null root test, and derives the operand registers
+at that branch. It relates the resulting bytes and overflow edge to the
+normal result of the entire interpreted method. Storage failures remain
+possible in the method outside the instruction trace. The [host
+check](CI.md#native-kernel-refinement-checks-m7) binds the byte lists to
+one build configuration. The [entry conditions and remaining
+trust](TRUST.md#55-native-kernel-correspondence-m7) limit this comparison.
+
 `NativeCxxPermutations.v` gives each argument its source position.
 `every_order` constructs an evaluation for any permutation. Selecting
 an argument consumes it once, threads the current state into the next

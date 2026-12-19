@@ -251,6 +251,22 @@ CXX=g++-14 bash tools/formal/verify_native_type_admission.sh
 CXX=g++-14 bash tools/formal/verify_checked_substitution.sh
 ```
 
+For the x86-64 ELF comparison of `Builder::subtract`, use Clang and
+`llvm-objdump` 22 with libstdc++ 16. The optional object argument checks
+the local optimized build in addition to a fresh compile of the pinned
+source. Run from the repository root.
+
+```sh
+CXX=clang++ LLVM_OBJDUMP=llvm-objdump bash tools/formal/verify_native_wide.sh \
+    build/dev/kernel/CMakeFiles/cppl_kernel.dir/src/linear.cpp.o
+```
+
+The command compares three byte ranges with `NativeX86Bytes.v` and
+checks ten transport mutations. A layout or code generation change
+requires inspecting the new instructions and rechecking the proofs.
+The native obligations audit checks the Rocq execution proofs separately.
+See [the scope of the comparison](KERNEL.md#source-bound-native-kernel-verification).
+
 The source gate runs the host gate and `tools/formal/check.sh`, compiles
 and audits generated source, storage, layout, induction, Builder, certificate,
 substitution, frame, typing and fact-row modules, and checks deterministic
