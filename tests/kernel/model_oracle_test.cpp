@@ -24,6 +24,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -217,6 +218,80 @@ CPPL_TEST(quantifier_frames_refresh_outer_values_and_keep_the_same_evaluation_bu
     CPPL_CHECK(enough.truth(all_have_a_match) == Truth::True);
     CPPL_CHECK(short_by_one.truth(all_have_a_match) == Truth::Unknown);
     CPPL_CHECK(short_by_one.exhausted());
+}
+
+CPPL_TEST(unused_quantifiers_match_explicit_enumeration_at_every_budget_boundary) {
+    const k::Context context;
+    using P = k::Proposition;
+    const k::Type bit{u(1)};
+    const k::Type word{u(3)};
+    for (const bool universal : {true, false}) {
+        const auto test = P::equality(bit, var(0), lit(u(1), universal ? 1 : 0));
+        const auto body = universal ? P::exists(bit, test) : P::for_all(bit, test);
+        const auto quantified = universal ? P::for_all(word, body) : P::exists(word, body);
+        auto explicit_cases = body;
+        for (int i = 1; i < 8; ++i)
+            explicit_cases = universal ? P::conjunction(explicit_cases, body) : P::disjunction(explicit_cases, body);
+        // Eight assignments, each with two comparisons of two terms.
+        for (std::uint64_t budget = 0; budget <= 34; ++budget) {
+            model::Evaluator direct(context, model::Model{.budget = budget});
+            model::Evaluator repeated(context, model::Model{.budget = budget});
+            CPPL_CHECK(direct.truth(quantified) == repeated.truth(explicit_cases));
+            CPPL_CHECK(direct.exhausted() == repeated.exhausted());
+            CPPL_CHECK(direct.exhausted() == (budget < 32));
+            // A cached result must leave the same budget for the next goal.
+            CPPL_CHECK(direct.value(lit(u(1), 0), {}) == repeated.value(lit(u(1), 0), {}));
+        }
+    }
+}
+
+CPPL_TEST(quantifier_reuse_preserves_short_circuits_sampling_and_empty_domains) {
+    const k::Context context;
+    using P = k::Proposition;
+    const auto yes = P::equality(k::Type{u(1)}, lit(u(1), 1), lit(u(1), 1));
+    const auto no = P::falsity();
+    const k::Type sampled{u(32)};
+    model::Evaluator evaluator(context, model::Model{});
+    CPPL_CHECK(evaluator.truth(P::for_all(sampled, yes)) == Truth::Unknown);
+    CPPL_CHECK(evaluator.truth(P::exists(sampled, no)) == Truth::Unknown);
+    CPPL_CHECK(evaluator.truth(P::for_all(sampled, no)) == Truth::False);
+    CPPL_CHECK(evaluator.truth(P::exists(sampled, yes)) == Truth::True);
+    model::Evaluator empty(context, model::Model{.abstract_carrier = 0, .budget = 0});
+    const auto carrier = k::Type::value("empty", {});
+    CPPL_CHECK(empty.truth(P::for_all(carrier, no)) == Truth::True);
+    CPPL_CHECK(empty.truth(P::exists(carrier, yes)) == Truth::False);
+    CPPL_CHECK(!empty.exhausted());
+    // Two terms decide the first witness. No later assignment may be charged.
+    model::Evaluator witness(context, model::Model{.budget = 2});
+    CPPL_CHECK(witness.truth(P::exists(k::Type{u(4)}, yes)) == Truth::True);
+    CPPL_CHECK(!witness.exhausted());
+}
+
+CPPL_TEST(quantifier_reuse_does_not_wrap_the_work_counter_or_lose_nested_dependencies) {
+    k::Context context;
+    using P = k::Proposition;
+    const k::Type bit{u(1)};
+    const k::DefId identity{17};
+    CPPL_CHECK(context.define({identity, "identity", {bit}, bit, var(0)}).has_value());
+    const auto outer = k::Term::call(identity, {var(2)});
+    const auto selected = k::Term::primitive(k::PrimOp::Select, u(1), {outer, lit(u(1), 1), lit(u(1), 0)});
+    const auto test = P::equality(bit, lit(u(1), 0), selected);
+    const auto yes = P::implication(P::falsity(), P::falsity());
+    const auto nested = P::disjunction(P::falsity(), P::conjunction(yes, P::implication(yes, test)));
+    model::Evaluator oracle(context, model::Model{});
+    CPPL_CHECK(oracle.truth(P::for_all(bit, P::exists(bit, P::for_all(bit, nested)))) == Truth::False);
+    auto closed = P::equality(bit, lit(u(1), 0), lit(u(1), 0));
+    auto free_of_terms = yes;
+    for (int i = 0; i < 64; ++i) {
+        closed = P::for_all(bit, std::move(closed));
+        free_of_terms = P::for_all(bit, std::move(free_of_terms));
+    }
+    model::Evaluator limit(context, model::Model{.budget = std::numeric_limits<std::uint64_t>::max()});
+    CPPL_CHECK(limit.truth(free_of_terms) == Truth::True);
+    CPPL_CHECK(!limit.exhausted());
+    CPPL_CHECK(limit.truth(closed) == Truth::Unknown);
+    CPPL_CHECK(limit.exhausted());
+    CPPL_CHECK(!limit.value(lit(u(1), 0), {}));
 }
 
 CPPL_TEST(accepted_derivations_are_true_in_every_interpretation) {

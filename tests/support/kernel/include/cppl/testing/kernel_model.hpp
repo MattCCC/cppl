@@ -79,10 +79,12 @@ class Evaluator {
     [[nodiscard]] std::vector<Value> domain(const kernel::Type& type, bool& exhaustive) const;
 
     [[nodiscard]] bool exhausted() const noexcept {
-        return spent_ > model_.budget;
+        return exhausted_;
     }
 
   private:
+    class TruthEvaluation;
+
     [[nodiscard]] std::optional<Value> evaluate(const kernel::Term& term, std::span<const Value> environment,
                                                 std::size_t depth);
 
@@ -92,6 +94,7 @@ class Evaluator {
     const kernel::Context& context_;
     Model model_;
     std::uint64_t spent_ = 0;
+    bool exhausted_ = false;
 };
 
 // Machine semantics, restated here from FOUNDATIONS.md and SPEC.md 7.1 rather
