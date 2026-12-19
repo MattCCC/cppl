@@ -125,9 +125,32 @@ Proof.
   - eapply earlier_intervals; [exact Rest|lia|lia].
 Qed.
 
+(* No row request consumes either counter at which a later diagnostic
+   starts. Hits advance both counters even though the log skips them. *)
+Definition before_exit m n (step : trial) :=
+  match request_at step with
+  | Some (i,j) => i < m /\ j < n
+  | None => True
+  end.
+
+Definition bounded_log m n k l steps :=
+  m <= k /\ n <= l /\ Forall (before_exit k l) steps.
+
+Lemma extend_log : forall step tail m n s w n' k l,
+  advances m n s w (request_at step) -> next s <= n' ->
+  bounded_log (next w) n' k l tail ->
+  bounded_log m n k l (step :: tail).
+Proof.
+  intros step tail m n s w n' k l Time Later [M [N Rest]].
+  unfold bounded_log.
+  destruct (request_at step) as [[i j]|] eqn:Ev; cbn [advances] in Time.
+  all: split; [lia|]; split; [lia|]; constructor; [unfold before_exit; rewrite Ev; auto; lia|exact Rest].
+Qed.
+
 Definition walk E address a c b d h u i R work s w :=
   exists steps s' w' how,
     intervals (next w) (next s) steps /\
+    bounded_log (next w) (next s) (next w') (next s') steps /\
     sourced E address a c b d h u i s w steps /\
     ends (source_rows E a steps (option_map at_cell (nth_error (cells u) i))) s (exit_at s' how) /\
     (forall F, Forall (routed F) steps ->
@@ -146,7 +169,7 @@ Proof.
       pose proof (f_equal (@length _) Suffix) as Len. rewrite length_skipn, length_terms in Len.
       cbn [length] in Len. lia. }
     exists [],(State M n),(State V m),Continue. rewrite Last.
-    split; [exact I|]. split; [exact Last|]. split; [exists 0; reflexivity|].
+    split; [exact I|]. split; [repeat constructor|]. split; [exact Last|]. split; [exists 0; reflexivity|].
     split; [intros; exists 0; reflexivity|].
     split; [reflexivity|]. split; [exact BV|]. exists f,g,t. auto.
   - assert (Donor : nth_error (rows u) i = Some (V_index v,wide y)).
@@ -183,9 +206,10 @@ Proof.
       destruct (IH E address f' a c b d g' h t' u M' n2 V' m' (S i) (subtract_row v y R)
         (later_pair _ _ _ _ _ _ _ _ _ _ _ _ _ _ After Later) Bound Rows'
         (increasing_subtract_row _ _ _ Inc) Fit' Rest Good)
-        as (steps & out & check & how & Times & Src & Runs & Replays & Result).
+        as (steps & out & check & how & Times & Bounds & Src & Runs & Replays & Result).
       exists (step::steps),out,check,how.
       split; [eapply advance_intervals; [exact Time|exact Later|exact Times]|].
+      split; [eapply extend_log; [exact Time|exact Later|exact Bounds]|].
       split; [apply Head; destruct steps; [exact I|exists n2; auto]|].
       split.
       * rewrite C. cbn [option_map source_rows root at_cell].
@@ -195,6 +219,7 @@ Proof.
         cbn [checker_rows length]. eapply completed_chain; [exact (Replay F Use)|now apply Replays].
     + exists [step],(State M' n'),(State V' m'),Overflow.
       split; [eapply advance_intervals; [exact Time|apply Nat.le_refl|exact I]|].
+      split; [eapply extend_log; [exact Time|apply Nat.le_refl|repeat constructor]|].
       split; [apply Head; exact I|]. split.
       * rewrite C. cbn [option_map source_rows root at_cell].
         eapply completed_chain; [exact Run|exists 0; reflexivity].
@@ -206,6 +231,7 @@ Proof.
       cbn [memory] in Keep. injection Eq as -> ->. subst M'.
       exists [step],(State M n'),(State V (S m)),(Failed e).
       split; [eapply advance_intervals; [exact Time|apply Nat.le_refl|exact I]|].
+      split; [eapply extend_log; [exact Time|apply Nat.le_refl|repeat constructor]|].
       split; [apply Head; exact I|]. split.
       * rewrite C. cbn [option_map source_rows root at_cell]. eapply interrupted_chain. exact Run.
       * split.
