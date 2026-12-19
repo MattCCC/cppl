@@ -82,14 +82,14 @@ Proof.
   - exists 6%Z,(detail site). split; [lia|reflexivity].
 Qed.
 
-Definition reported_pair E address sc env a c b d h u M n V m R D x y :=
+Definition managed_pair E address sc env a c b d h u M n V m R D x y :=
   exists steps pre view how s w,
     let j := after_clock how (next pre) in let k := after_clock how (next view) in
     let F := exit_policy E steps k j x y how in
     intervals m n steps /\ bounded_log m n (next view) (next pre) steps /\
     Forall (routed F) steps /\
     (forall site, phase x y how = Some site -> text_request F k site = text_request E j site) /\
-    (exists z, n <= z /\ sourced E address a c b d h u 0 (State M z) (State V m) steps) /\
+    (exists z, n <= z /\ managed E address a c b d h u 0 (State M z) (State V m) steps) /\
     walk_result E a c b d h u R D steps pre view how /\
     j <= next s /\ k <= next w /\
     (phase x y how <> None -> j < next s /\ k < next w) /\
@@ -99,15 +99,17 @@ Definition reported_pair E address sc env a c b d h u M n V m R D x y :=
       (delivered E j x y how w) /\
     output_ok E a c b d h u R D x y j how s w.
 
-Theorem subtract_reported : forall E address sc env f a c b d g h t u M n V m R D x y,
+Definition reported_pair E address := managed_pair E (prior_strategy address).
+
+Theorem managed_report : forall E address sc env f a c b d g h t u M n V m R D x y,
   term_pair E f a c b d g h t u (State M n) (State V m) ->
   below m V -> rows t = enc_terms R -> rows_fit R ->
   rows u = enc_terms D -> rows_fit D -> fits_wide x -> fits_wide y ->
-  reported_pair E address sc env a c b d h u M n V m R D x y.
+  managed_pair E address sc env a c b d h u M n V m R D x y.
 Proof.
   intros E address sc env f a c b d g h t u M n V m R D x y Pair BV Rows Fit Donor Good X Y.
   pose proof Pair as [_ [_ [_ [[T _ _ _] _]]]].
-  destruct (subtract_loop_schedules E address _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Pair BV Rows
+  destruct (managed_loop E address _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Pair BV Rows
     (live_increasing _ _ _ _ T Rows) Fit Donor Good)
     as (steps & [N l] & [W p] & how & Times & Bounds & Src & Left & Right & Post).
   cbn [next] in Bounds.
@@ -153,6 +155,13 @@ Proof.
     + destruct (in_kind (KI 128) (x-y)); discriminate.
     + injection Decision as ->. destruct Post as (? & ? & ? & ? & _ & _ & Kind & _). exact Kind.
 Qed.
+
+Theorem subtract_reported : forall E address sc env f a c b d g h t u M n V m R D x y,
+  term_pair E f a c b d g h t u (State M n) (State V m) ->
+  below m V -> rows t = enc_terms R -> rows_fit R ->
+  rows u = enc_terms D -> rows_fit D -> fits_wide x -> fits_wide y ->
+  reported_pair E address sc env a c b d h u M n V m R D x y.
+Proof. intros E address. exact (managed_report E (prior_strategy address)). Qed.
 
 Theorem copy_then_report : forall E sc env f M n a b t u d h V m R D x y,
   table_holds index_domain index_less M a t ->
