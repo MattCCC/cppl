@@ -378,3 +378,52 @@ CPPL_TEST(recursive_admission_is_atomic_and_invalidates_old_acceptances_only_on_
     CPPL_CHECK(!before->matches_context(context));
     CPPL_CHECK(refl(context, eq(T::call(k::DefId{15}, {}), num(7))));
 }
+
+// All depth-one introduction proofs over pairs of Boolean equalities
+// under two binders. Try every pair again with the two variables renamed,
+// an additional binder, a context extension and a damaged premise.
+CPPL_TEST(exhaustive_boolean_introductions_preserve_scope_and_reject_bad_twins) {
+    using E = k::ProofTerm;
+    const k::Context empty;
+    k::Context extended;
+    CPPL_CHECK(extended.define({k::DefId{7}, "spare", {}, z, num(0)}).has_value());
+    const std::array terms{T::literal(k::kBoolean, 0), T::literal(k::kBoolean, 1), var(0), var(1)};
+    const auto bad = E::hypothesis(k::HypothesisIndex{1});
+    const auto refl_proof = E::reflexivity();
+    for (unsigned code = 0; code < 256; ++code) {
+        const auto a = code % 4, b = (code / 4) % 4, c = (code / 16) % 4, d = code / 64;
+        for (bool rename : {false, true}) {
+            const auto term = [&](unsigned i) {
+                return terms[(rename && i >= 2) ? 5 - i : i];
+            };
+            const auto left = P::equality(bit, term(a), term(b));
+            const auto right = P::equality(bit, term(c), term(d));
+            const auto substituted = k::instantiate(k::instantiate(left, terms[0]), terms[1]);
+            const auto close = [&](unsigned i) {
+                return i < 2 ? terms[i] : terms[rename ? 3 - i : i - 2];
+            };
+            CPPL_CHECK(substituted == P::equality(bit, close(a), close(b)));
+            const auto exercise = [&](P body, E proof, E damaged, bool expected) {
+                const auto goal = P::for_all(bit, P::for_all(bit, body));
+                const auto bind = [&](E p) {
+                    return E::forall_introduction(bit, E::forall_introduction(bit, std::move(p)));
+                };
+                const auto good = bind(std::move(proof));
+                CPPL_CHECK(k::check(empty, goal, good, {}).has_value() == expected);
+                CPPL_CHECK(k::check(extended, goal, good, {}).has_value() == expected);
+                CPPL_CHECK(!k::check(extended, goal, bind(std::move(damaged)), {}));
+                const auto weakened = P::for_all(z, goal);
+                CPPL_CHECK(k::check(extended, weakened, E::forall_introduction(z, good), {}).has_value() == expected);
+                CPPL_CHECK(!k::check(empty, weakened, E::forall_introduction(bit, good), {}));
+            };
+            exercise(P::conjunction(left, right), E::conjunction_introduction(refl_proof, refl_proof),
+                     E::conjunction_introduction(refl_proof, bad), a == b && c == d);
+            for (bool use_right : {false, true})
+                exercise(P::disjunction(left, right), E::disjunction_introduction(refl_proof, use_right),
+                         E::disjunction_introduction(bad, use_right), use_right ? c == d : a == b);
+            exercise(P::implication(left, right),
+                     E::implication_introduction(left, E::hypothesis(k::HypothesisIndex{0})),
+                     E::implication_introduction(left, bad), a == c && b == d);
+        }
+    }
+}
