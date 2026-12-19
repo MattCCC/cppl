@@ -1920,9 +1920,10 @@ the local bindings throughout the callers remains separate work.
 
 For `predicate`, each operand must be safe even if evaluated first.
 The proof uses `feed` to retain the locations read from the operand
-vector while checking the continuation once. Dispatch to the 25 sites
-covered from function entry and the ten indexed sites above retains
-interpreter order in the public proof.
+vector while checking the continuation once. The captured program has
+four direct calls to `predicate` with two arguments. `predicate_callers`
+locates both polarities in `check_under`, the test in `natural_guard`
+and the bounded range in `induction_step`.
 
 The other four calls are in `check_under`. `checker_groups` verifies
 from the captured expressions that each has two actions, possibly with
@@ -1936,8 +1937,21 @@ construction of the selected term, both implications and the call to
 `induction_motive`. `branch_publication` composes their orders with the
 recursive, table and traversal selections and both guards' parameter
 orders. It preserves the caller on exceptions and excludes publication
-of falsity. The body of `induction_motive` itself uses interpreter order
-in this composition. Its separate local result is `selected_motive`.
+of falsity.
+
+`input_motive` derives a bound for the recursive guard from the
+second argument at the time of the call. The count follows the
+structure of the proposition object. It never follows a pointer
+stored in that object. The bound suffices at every binder and
+implication. `ordered_natural_fact` constructs the comparison by
+calling the selected predicate. Both this comparison and the direct
+predicate in the bounded induction step use the traversal selection
+when constructing a premise. The checker uses its branch selection
+when constructing the two conditional implications or extracting a
+motive. `branch_inventory` counts nine of the 39 sites in these bodies,
+four in the checker, two in the recursive guard and three in the
+predicate. The other 20 sites covered from function entry and the ten
+indexed sites still use interpreter order in the public proof.
 
 `selected_float_row` applies the selection in the dispatcher and
 both floating builders. `NativeKernelTableDomain.v` also handles
