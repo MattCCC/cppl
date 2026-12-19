@@ -39,10 +39,11 @@
           "floating",
           "foreign",
           "loops",
-          "lawArguments"
+          "lawArguments",
+          "sums"
         ]
       },
-      "maxItems": 13,
+      "maxItems": 14,
       "uniqueItems": true
     },
     "unsupported": {
@@ -54,7 +55,32 @@
     "types": {
       "type": "object",
       "propertyNames": { "$ref": "#/$defs/id" },
-      "additionalProperties": { "$ref": "#/$defs/scalar" },
+      "additionalProperties": {
+        "oneOf": [
+          { "$ref": "#/$defs/scalar" },
+          {
+            "type": "object",
+            "properties": { "kind": { "const": "optional" }, "value": { "$ref": "#/$defs/scalar" } },
+            "required": ["kind", "value"], "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": { "const": "expected" },
+              "value": { "$ref": "#/$defs/scalar" }, "error": { "$ref": "#/$defs/scalar" }
+            },
+            "required": ["kind", "value", "error"], "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": { "const": "variant" },
+              "alternatives": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/scalar" } }
+            },
+            "required": ["kind", "alternatives"], "additionalProperties": false
+          }
+        ]
+      },
       "maxProperties": 64
     },
     "imports": {
@@ -169,9 +195,46 @@
       "required": ["kind", "at", "state", "invariants", "decreases", "while", "return"],
       "additionalProperties": false
     },
+    "label": {
+      "type": "string", "pattern": "^(some|none|value|error|valueless|alternative<[0-7]>)$"
+    },
+    "binder": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
     "term": {
       "oneOf": [
         { "$ref": "#/$defs/id" },
+        {
+          "type": "array", "minItems": 3, "items": false,
+          "prefixItems": [{ "const": "is" }, { "$ref": "#/$defs/id" }, { "$ref": "#/$defs/label" }]
+        },
+        {
+          "type": "array", "minItems": 4, "items": false,
+          "prefixItems": [
+            { "const": "make" }, { "$ref": "#/$defs/id" }, { "$ref": "#/$defs/label" },
+            { "oneOf": [{ "$ref": "#/$defs/term" }, { "type": "null" }] }
+          ]
+        },
+        {
+          "type": "array", "minItems": 5, "items": false,
+          "prefixItems": [
+            { "const": "when" }, { "$ref": "#/$defs/id" }, { "$ref": "#/$defs/label" },
+            { "$ref": "#/$defs/binder" }, { "$ref": "#/$defs/term" }
+          ]
+        },
+        {
+          "type": "array", "minItems": 3, "items": false,
+          "prefixItems": [
+            { "const": "match" }, { "$ref": "#/$defs/id" },
+            {
+              "type": "array", "minItems": 2, "maxItems": 9,
+              "items": {
+                "type": "array", "minItems": 3, "items": false,
+                "prefixItems": [
+                  { "$ref": "#/$defs/label" }, { "$ref": "#/$defs/binder" }, { "$ref": "#/$defs/term" }
+                ]
+              }
+            }
+          ]
+        },
         {
           "type": "array",
           "prefixItems": [

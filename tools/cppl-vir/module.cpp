@@ -34,9 +34,9 @@ bool same_signature(const std::vector<vir::Parameter>& a, const std::vector<vir:
 } // namespace
 
 const std::set<std::string>& features() {
-    static const std::set<std::string> supported{"math",      "machine", "floating",    "branches",    "calls",
-                                                 "contracts", "laws",    "quantifiers", "assumptions", "foreign",
-                                                 "imports",   "loops",   "lawArguments"};
+    static const std::set<std::string> supported{"math",      "machine", "floating",     "branches",    "calls",
+                                                 "contracts", "laws",    "quantifiers",  "assumptions", "foreign",
+                                                 "imports",   "loops",   "lawArguments", "sums"};
     return supported;
 }
 
@@ -57,7 +57,9 @@ vir::Type Decoder::type(const Value& value) const {
     const auto found = types.find(value.as_string());
     require(found != types.end(), "unknown or unsupported scalar type");
     const auto& scalar = found->second;
-    if (!scalar.is_boolean())
+    if (scalar.is_value())
+        needs("sums");
+    else if (!scalar.is_boolean())
         needs(scalar.is_domain() ? "math" : scalar.is_float() ? "floating" : "machine");
     return scalar;
 }
@@ -106,6 +108,10 @@ void Decoder::module(const Value& document, bool library) {
     const auto scalars = scalar_types();
     types = scalars;
     for (const auto& [alias, scalar] : field(document, "types").as_object()) {
+        if (scalar.is_object()) {
+            require(types.emplace(identifier(alias), sum_type(scalar, scalars)).second, "invalid sum type name");
+            continue;
+        }
         require(scalars.contains(scalar.as_string()) && types.emplace(identifier(alias), type(scalar)).second,
                 "invalid scalar alias");
     }
@@ -280,7 +286,7 @@ void Decoder::function(const Value& entry, const std::string& name, bool externa
     executable = true;
     branches = calls = 0;
     const auto& body = field(entry, "body");
-    function.returned_value = body.is_object() ? loop(body) : expression(body);
+    function.returned_value = body.is_object() ? loop(body) : expression(body, 0, true);
     executable = false;
     require(function.result == function.returned_value->type, "function result type mismatch");
     result.module.functions.push_back(std::move(function));

@@ -89,6 +89,7 @@ void binary(vir::Expr& result, const std::string& op, vir::Expr left, vir::Expr 
         return;
     }
     require(type == right.type && !type.is_proposition(), "incompatible operand types");
+    require(!type.is_value(), "sum operands require a state observation or matching arm");
     result.type = compare ? vir::Type::boolean() : type;
     if (type.is_float()) {
         static const std::map<std::string, F> floating{
@@ -132,7 +133,7 @@ vir::Expr Decoder::predicate(const Value& value) {
     return claim;
 }
 
-vir::Expr Decoder::expression(const Value& value, std::size_t depth) {
+vir::Expr Decoder::expression(const Value& value, std::size_t depth, bool tail) {
     require(depth < 32 && expressions < 2048, "expression budget exhausted");
     vir::Expr expr;
     expr.id = vir::ExprId{++expressions};
@@ -141,6 +142,10 @@ vir::Expr Decoder::expression(const Value& value, std::size_t depth) {
         if (const auto local = locals.find(value.as_string()); local != locals.end()) {
             expr.type = local->second.type;
             expr.node = local->second.node;
+            if (auto* projection = std::get_if<vir::Projection>(&expr.node)) {
+                require(expressions < 2048, "expression budget exhausted");
+                projection->operands.at(0).id = vir::ExprId{++expressions};
+            }
             return expr;
         }
         const auto found = std::ranges::find(scope, value.as_string(), &vir::Parameter::name);
@@ -158,15 +163,18 @@ vir::Expr Decoder::expression(const Value& value, std::size_t depth) {
     const auto read = [&](std::size_t index) {
         return expression(items.at(index), depth + 1);
     };
+    if (op == "is" || op == "when" || op == "match" || op == "make")
+        return sum_expression(items, depth, tail);
     if (op == "literal") {
         arity(2);
         expr.type = type(items.at(1));
+        require(!expr.type.is_value(), "a sum requires a constructor");
         literal(expr, items.back());
     } else if (op == "at") {
         arity(2);
         const auto previous = at;
         at = position(items.at(1));
-        expr = read(2);
+        expr = expression(items.at(2), depth + 1, tail);
         at = previous;
     } else if (op == "forall" || op == "exists") {
         arity(2);
@@ -212,8 +220,8 @@ vir::Expr Decoder::expression(const Value& value, std::size_t depth) {
         needs("branches");
         require(executable && ++branches <= 8, "conditional outside body or branch budget exceeded");
         auto condition = read(1);
-        auto yes = read(2);
-        auto no = read(3);
+        auto yes = expression(items.at(2), depth + 1, tail);
+        auto no = expression(items.at(3), depth + 1, tail);
         require(condition.type.is_boolean() && yes.type == no.type && !yes.type.is_proposition(),
                 "invalid condition or incompatible continuations");
         expr.type = yes.type;

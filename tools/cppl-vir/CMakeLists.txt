@@ -1,6 +1,6 @@
 # The wire codec is also the fuzz target's entry point. Keep the existing
 # compiler independent of both this transport and its command line.
-add_library(cppl_vir_wire STATIC wire.cpp module.cpp expressions.cpp loop.cpp)
+add_library(cppl_vir_wire STATIC wire.cpp module.cpp expressions.cpp loop.cpp sums.cpp)
 
 # Native compiler interfaces have no JSON decoder. Extend their semantic
 # identity only for the interchange protocol. Both builds hash the same
@@ -29,7 +29,7 @@ target_include_directories(cppl_vir_wire PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     PRIVATE "${CMAKE_BINARY_DIR}/generated")
 add_dependencies(cppl_vir_wire cppl_verifier_semantics)
 target_link_libraries(cppl_vir_wire PUBLIC cppl_vir cppl_json cppl_source
-    PRIVATE cppl_kernel cppl_project_options)
+    PRIVATE cppl_decomposition cppl_kernel cppl_project_options)
 cppl_check_headers(cppl_vir_wire)
 
 add_library(cppl_vir_service OBJECT verify.cpp resources.cpp resource_link.cpp goals.cpp library.cpp bundle.cpp service.cpp)

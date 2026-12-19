@@ -1,0 +1,60 @@
+{
+  "format": "cppl-vir-1",
+  "module": "decisions",
+  "frontend": "example",
+  "semantics": {
+    "abnormalExit": "none", "effects": "none", "evaluation": "pure-selected-branch",
+    "floating": "ieee754-rne", "implementationDefined": "resolved", "integers": "Z-N-fixed-width",
+    "lifetime": "values-only", "memory": "none", "nullability": "no-references", "ownership": "none",
+    "signedOverflow": "undefined", "undefinedBehavior": "prove-defined", "unsignedOverflow": "modulo"
+  },
+  "capabilities": ["machine","sums","branches","contracts","laws"],
+  "unsupported": ["memory","exceptions"],
+  "imports": {},
+  "types": {
+    "Maybe": {"kind":"optional","value":"u32"},
+    "Reply": {"kind":"expected","value":"u32","error":"u32"},
+    "Choice": {"kind":"variant","alternatives":["u32","u32"]}
+  },
+  "declarations": [
+    {
+      "kind":"law","name":"present_identity","at":["option.rs","1","1"],
+      "params":[["x","Maybe"]],"requires":null,
+      "claim":["when","x","some","v",["eq","v","v"]],"by":null
+    },
+    {
+      "kind":"function","name":"fallback","at":["option.rs","4","1"],
+      "params":[["x","Maybe"],["other","u32"]],"returns":"u32","requires":[],
+      "ensures":["all",["when","x","some","v",["eq","result","v"]],
+                       ["when","x","none",null,["eq","result","other"]]],
+      "body":["match","x",[["some","n","n"],["none",null,"other"]]]
+    },
+    {
+      "kind":"function","name":"wrap","at":["option.rs","9","1"],
+      "params":[["n","u32"]],"returns":"Maybe","requires":[],
+      "ensures":["all",["is","result","some"],["when","result","some","v",["eq","v","n"]]],
+      "body":["make","Maybe","some","n"]
+    },
+    {
+      "kind":"function","name":"empty","at":["option.rs","11","1"],
+      "params":[],"returns":"Maybe","requires":[],
+      "ensures":["is","result","none"],
+      "body":["make","Maybe","none",null]
+    },
+    {
+      "kind":"function","name":"recover","at":["reply.ts","4","1"],
+      "params":[["x","Reply"]],"returns":"u32","requires":[],
+      "ensures":["all",["when","x","value","v",["eq","result","v"]],
+                       ["when","x","error","e",["eq","result","e"]]],
+      "body":["match","x",[["error","err","err"],["value","ok","ok"]]]
+    },
+    {
+      "kind":"function","name":"choose","at":["cases.src","3","1"],
+      "params":[["x","Choice"]],"returns":"u32","requires":[],
+      "ensures":["all",["when","x","alternative<0>","a",["eq","result","a"]],
+                 ["all",["when","x","alternative<1>","b",["eq","result","b"]],
+                        ["when","x","valueless",null,["eq","result",["literal","u32","0"]]]]],
+      "body":["match","x",[["alternative<1>","right","right"],["alternative<0>","left","left"],["valueless",null,["literal","u32","0"]]]]
+    }
+  ]
+}
