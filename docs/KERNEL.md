@@ -1915,8 +1915,24 @@ the five recursive typing calls. Given the local vector binding and a
 normal interpreter return, each permutation returns the same result and
 state at the same depth. A move requires the library function to be
 unshadowed. The vector must be readable at its current generation.
-Each list of arguments comes from the resolved function body. Deriving
-the local bindings throughout the callers remains separate work.
+Each list of arguments comes from the resolved function body.
+
+Three proofs start earlier, at entry to the enclosing function.
+`selected_comparisons` covers the four binary integer comparisons
+in `normalize_primitive` for supported integer types. It follows
+the moved operand vector and the separate step counter through
+return and unwinding. `selected_add_order` and `selected_mul_order`
+cover the operand comparison before a possible swap in the floating
+normalizer. They distinguish a failure to copy the type annotation
+before the move from a later failure. In each proof the subscript
+reads finish before the callee takes the arguments.
+
+`selected_type_of` starts with the term and locals supplied to
+`type_of`. It bounds the recursive calls by counting nodes in the
+live term. `indexed_type_dispatch` checks that all five indexed
+argument lists in `type_of_impl` take the selected path. Their
+operand reads leave the store unchanged. A group that moves an
+object cannot use this rule.
 
 For `predicate`, each operand must be safe even if evaluated first.
 The proof uses `feed` to retain the locations read from the operand
@@ -1938,6 +1954,22 @@ construction of the selected term, both implications and the call to
 recursive, table and traversal selections and both guards' parameter
 orders. It preserves the caller on exceptions and excludes publication
 of falsity.
+
+`type_query_callers` counts seven direct calls to `type_of`. Three
+occur in `check_under`, for conditional elimination, universal
+elimination and an existential witness. `branch_publication` uses
+the selected typing frames at all three, even in recursive evidence.
+`query_publication` also follows the recursive validation of the
+initial goal. Each equality uses the selected type query for both
+sides. The validation bound comes from the live proposition before
+parameter binding. The validator restores the locals on return and
+permits unwinding before the premise buffer is constructed.
+
+`sites_with_typing` counts 14 of the 39 sites in the four bodies
+reached by these selections. Twenty of the other 25 are in helper
+bodies and five are in the two normalizers. The validator invoked
+from within evidence and the three direct typing calls in the
+linear system still use the interpreter order.
 
 `input_motive` derives a bound for the recursive guard from the
 second argument at the time of the call. The count follows the

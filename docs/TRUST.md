@@ -481,8 +481,17 @@ in the caller's store to choose where to permute expressions. The tag
 never supplies the result of a check. The same proof covers the
 recursive natural guard and the predicate reached from both conditional
 branches and the two induction ranges. The bound for stripping the
-guard comes from the live input object. Other helper bodies and
-parameter initialization outside the public guards remain open.
+guard comes from the live input object. All three direct type queries
+in `check_under` use the selected recursive typing frames.
+`query_publication` includes the same five indexed calls during
+validation of the public goal. Its validation and typing bounds come
+from the input objects. These bounds do not override the depth
+checks in the captured functions. The proof leaves nested validation
+inside evidence and the linear system's type queries in interpreter
+order. The two normalizers have separate results for integer
+comparisons and floating addition and multiplication. Other helper
+bodies and parameter initialization outside the public guards remain
+open.
 
 `routed_publication` additionally permits selected argument orders
 in `induction_base`, `induction_step`, `existential_premise` and
