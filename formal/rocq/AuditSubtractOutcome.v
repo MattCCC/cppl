@@ -1,0 +1,23 @@
+From CppL Require NativeKernelSubtractReporting.
+Print Assumptions NativeKernelSubtractReporting.report_request.
+Print Assumptions NativeKernelSubtractReporting.report_rows.
+Print Assumptions NativeKernelSubtractReporting.classified.
+Print Assumptions NativeKernelSubtractReporting.deliver_error.
+Print Assumptions NativeKernelSubtractReporting.delivery.
+
+From CppL Require NativeKernelSubtractOutcome.
+Print Assumptions NativeKernelSubtractOutcome.later_stores.
+Print Assumptions NativeKernelSubtractOutcome.one_exit_policy.
+Print Assumptions NativeKernelSubtractOutcome.diagnostic_status.
+Print Assumptions NativeKernelSubtractOutcome.subtract_reported.
+Print Assumptions NativeKernelSubtractOutcome.copy_then_report.
+Print Assumptions NativeKernelSubtractOutcome.outside_log.
+Print Assumptions NativeKernelSubtractOutcome.policy_away.
+Print Assumptions NativeKernelSubtractOutcome.exit_frame.
+
+From CppL Require NativeKernelSubtractReportCases.
+Print Assumptions NativeKernelSubtractReportCases.first_overflow_wins.
+Print Assumptions NativeKernelSubtractReportCases.constant_diagnostic_after_erase.
+Print Assumptions NativeKernelSubtractReportCases.failed_coefficient_text.
+Print Assumptions NativeKernelSubtractReportCases.failed_text_after_insert.
+Print Assumptions NativeKernelSubtractReportCases.success_skips_text.
