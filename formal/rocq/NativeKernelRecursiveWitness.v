@@ -8,25 +8,26 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes Derived FloatFacts IntFacts NativeKernelUnder
   NativeCxxPlatform NativeCxxOperands NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeKernelGuardSelection NativeKernelGuardProducts NativeKernelRecursiveFrame NativeKernelChildCases
-  NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelChildDrive.
+  NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelChildDrive NativeKernelBranchOrder.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
 Local Open Scope exec_scope.
 Local Open Scope list_scope.
 
-#[local] Opaque walk_target.
-#[local] Ltac enter_seven ::= enter_routed_frame.
-#[local] Ltac fgo ::= routed_go.
+#[local] Opaque walk_target type_target.
+#[local] Ltac enter_seven ::= enter_branch.
+#[local] Ltac fgo ::= branch_go.
 #[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
 #[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
   advance_frame IH VIH ds L H pl pa next_case.
 #[local] Ltac lia ::=
+  first [frame_order |
   lazymatch goal with
   | |- ~ _ => first [assumption | apply not_eq_sym; assumption | idtac]
   | |- _ => idtac
   end;
-  repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker.
+  repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker].
 #[local] Unset Lia Cache.
 
 Section Cases.
@@ -57,10 +58,10 @@ Ltac restated_exists :=
   end; use_decodes.
 #[local] Hint Extern 2 (fits_prop (NEx _ _)) => cbn [fits_prop]; split; first [assumption | fits_tac] : comparisons kernel_specs.
 #[local] Hint Resolve ty_compares_any : comparisons.
-Lemma routed_frame_exists_intro : forall pick refuse child float_target int_target traversal j, child_cases child j ->
-  forall T t A e1, native_evid_size (NEExI T t A e1) <= j -> frame_case (routed_frame refuse pick child float_target int_target traversal) (NEExI T t A e1).
+Lemma branch_case_exists_intro : forall pick refuse child float_target int_target traversal orders j, child_cases child j ->
+  forall T t A e1, native_evid_size (NEExI T t A e1) <= j -> frame_case (branch_frame refuse pick child float_target int_target traversal orders) (NEExI T t A e1).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok.
-  intros pick refuse child float_target int_target traversal j IH T t A e1 Z. under_prefix.
+  intros pick refuse child float_target int_target traversal orders j IH T t A e1 Z. under_prefix.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
   all: fold_built T A; udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
   all: restated_exists; udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
@@ -69,6 +70,13 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok.
     change (NEx (encode_native_type T) (native_of_prop B)) with (native_of_prop (PEx T B)) in E;
     rewrite prop_of_encoded in E; injection E; intros; subst end.
   close_passed.
+Qed.
+
+Lemma routed_frame_exists_intro : forall pick refuse child float_target int_target traversal j, child_cases child j ->
+  forall T t A e1, native_evid_size (NEExI T t A e1) <= j -> frame_case (routed_frame refuse pick child float_target int_target traversal) (NEExI T t A e1).
+Proof using type_of_ok describe_kind_ok describe_in_context_ok.
+  intros pick refuse child float_target int_target traversal.
+  rewrite <- original_branch. apply branch_case_exists_intro.
 Qed.
 
 Lemma open_frame_exists_intro : forall pick refuse child float_target int_target j, child_cases child j ->

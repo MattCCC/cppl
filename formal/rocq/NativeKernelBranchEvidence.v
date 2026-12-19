@@ -20,7 +20,8 @@ Local Open Scope nat_scope.
 Definition extra_groups v :=
   match v with
   | VObj _ [(_, VAlt _ (VObj tag _))] =>
-      Pos.eqb tag C_ConditionalElimination || Pos.eqb tag C_UnsignedInduction
+      Pos.eqb tag C_ConditionalElimination || Pos.eqb tag C_UnsignedInduction ||
+      Pos.eqb tag C_ForallElimination || Pos.eqb tag C_ExistentialIntroduction
   | _ => false
   end.
 
@@ -86,8 +87,10 @@ Proof.
   intros E pick tables traversal choices child h IH e Size.
   unfold choice_for, chosen_frame. destruct (extra_groups (enc_evid e)) eqn:Extra.
   - destruct e; try discriminate Extra.
+    + eapply branch_case_all_elim; eassumption.
     + eapply branch_case_cond; eassumption.
     + eapply branch_case_induction; eassumption.
+    + eapply branch_case_exists_intro; eassumption.
   - rewrite original_branch. eapply routed_next; eassumption.
 Qed.
 
