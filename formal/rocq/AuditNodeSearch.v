@@ -1,0 +1,12 @@
+From CppL Require NativeKernelNodeSearch.
+Print Assumptions NativeKernelNodeSearch.predecessor_boundary.
+Print Assumptions NativeKernelNodeSearch.least_alignment.
+Print Assumptions NativeKernelNodeSearch.node_alignment.
+Print Assumptions NativeKernelNodeSearch.boundary_suffices.
+Print Assumptions NativeKernelNodeSearch.search_bound.
+Print Assumptions NativeKernelNodeSearch.seek_sound.
+Print Assumptions NativeKernelNodeSearch.seek_exhausted.
+Print Assumptions NativeKernelNodeSearch.available_append.
+Print Assumptions NativeKernelNodeSearch.no_negative_grant.
+Print Assumptions NativeKernelNodeSearch.automatic_placement.
+Print Assumptions NativeKernelNodeSearch.automatic_complete.
