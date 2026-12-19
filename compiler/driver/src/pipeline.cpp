@@ -9,6 +9,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/diagnostics/projection.hpp"
 #include "cppl/driver/buffer_compile.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/driver/scratch.hpp"
@@ -368,7 +369,7 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
         converted.message = diagnostic.message;
         converted.location = diagnostic.location;
         explain_member_reference(converted);
-        spell_domains(converted);
+        diagnostics::restore_projected_names(converted);
         engine.report(std::move(converted));
     }
     if (unit.has_errors) {

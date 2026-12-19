@@ -12,7 +12,6 @@
 #include <cstddef>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -60,33 +59,6 @@ void explain_member_reference(diagnostics::Diagnostic& converted) {
             "meaning, member access (GRAMMAR.md 29); an implication there is written with a comparison on a side, "
             "'(a -> b == true)', or as '!a || b'",
             converted.location});
-    }
-}
-
-// Render analysis-only nominal declarations using their source spelling.
-// Clang may print the fully qualified name or the imported alias, including
-// nested template arguments. Neither spelling is part of the runtime ABI.
-void spell_domains(diagnostics::Diagnostic& converted) {
-    // A Law declared in a class is a member of it under a name of its own
-    // (frontend `kClassLawWord`), which the author knows by the Law's.
-    constexpr std::string_view class_law = "__cppl_law_";
-    for (std::size_t at = converted.message.find(class_law); at != std::string::npos;
-         at = converted.message.find(class_law, at)) {
-        converted.message.erase(at, class_law.size());
-    }
-    for (std::size_t at = converted.message.find("$math::"); at != std::string::npos;
-         at = converted.message.find("$math::", at)) {
-        converted.message.erase(at, std::string_view{"$math::"}.size());
-    }
-    for (std::size_t at = converted.message.find('$'); at != std::string::npos;
-         at = converted.message.find('$', at + 1)) {
-        const char next = at + 1 < converted.message.size() ? converted.message[at + 1] : '\0';
-        if (next == 'Z' || next == 'N' || converted.message.compare(at, 4, "$Seq") == 0 ||
-            converted.message.compare(at, 4, "$Set") == 0 || converted.message.compare(at, 4, "$Map") == 0) {
-            converted.message[at] = '@';
-        } else if (converted.message.compare(at, 3, "$ol") == 0) {
-            converted.message.replace(at, 3, "old");
-        }
     }
 }
 

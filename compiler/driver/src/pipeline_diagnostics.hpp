@@ -11,7 +11,6 @@ namespace cppl::driver::detail {
 diagnostics::Severity convert(clangbridge::Severity severity);
 diagnostics::Category convert(clangbridge::Category category);
 void explain_member_reference(diagnostics::Diagnostic& converted);
-void spell_domains(diagnostics::Diagnostic& converted);
 void warn_partial_contracts(const obligations::Program& program, const vir::Module& module,
                             const obligations::TrustClosure& closure, diagnostics::Engine& engine);
 
