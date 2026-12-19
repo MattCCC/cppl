@@ -1,0 +1,3 @@
+From CppL Require NativeKernelUniversalPublication.
+Print Assumptions NativeKernelUniversalPublication.scheduled_exit.
+Print Assumptions NativeKernelUniversalPublication.exact_publication.
