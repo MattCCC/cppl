@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPEC: VERIFIED-001, VERIFIED-003, FORALL-001, PROOF-002, TU-004, LAW-007,
 # TRUSTED-002, TRUSTED-004, UNSAFE-003, CONTRACT-001, CONTRACT-002
+# SPEC: LOOP-005, LOOP-006, LOOP-007, TERMINATION-004, TERMINATION-006
 set -euo pipefail
 tool="$CPPL_TOOL"
 examples="$(dirname "$0")/../../tools/cppl-vir/examples"
@@ -44,7 +45,7 @@ if grep -Fq '"PROVEN"' "$work/summary"; then exit 1; fi
 refuse error verify < "$work/module.vir"
 sed 's/cppl-vir-archive-1/cppl-vir-archive-2/' "$work/module.vir" | refuse version inspect-archive
 sed 's/ 1 / 9 /' "$work/module.vir" | refuse 'digest mismatch' inspect-archive
-# Loop state and a written proof exceed the scalar frontend profile.
+# The C++L source adapter still rejects this combination of loop and written proof.
 sed -n '1,15p' "$2/verified_loops.cpp" > "$work/loop.cpp"
 sed -n '6,21p' "$2/written_proof.cpp" >> "$work/loop.cpp"
 "$tool" archive-cppl loop.cpp < "$work/loop.cpp" > "$work/loop.vir"
@@ -145,6 +146,27 @@ printf '%131073s' ' ' | refuse 'too large' verify
 printf '%s' '{"format":' | refuse 'error' verify
 printf '%s' '{"format":"a\u0000"}' | refuse 'wire strings' verify
 printf '%0130d' 0 | tr 0 '[' | refuse 'nested' verify
+loop="$examples/countdown.json"
+"$tool" verify < "$loop" > "$work/loop-result"
+grep -Fq '"origin":"loop invariant on entry"' "$work/loop-result"
+grep -Fq '"origin":"loop invariant preservation"' "$work/loop-result"
+grep -Fq '"origin":"loop measure descent"' "$work/loop-result"
+grep -Fq '"total":true' "$work/loop-result"
+"$tool" evidence < "$loop" > "$work/loop-evidence"
+"$(dirname "$1")/cppl-recheck" "$work/loop-evidence"
+sed 's/"decreases": "i"/"decreases": null/' "$loop" | "$tool" verify > "$work/partial"
+grep -Fq '"total":false' "$work/partial"
+sed 's/"loops",//' "$loop" | refuse 'missing frontend capability loops' verify
+sed 's/"decreases": "i"/"decreases": "n"/' "$loop" | refuse 'UNRESOLVED' verify
+sed 's/"le","i","n"/"lt","i","n"/' "$loop" | refuse 'UNRESOLVED' verify
+sed 's/"previous"/"i"/' "$loop" | refuse 'duplicate loop state' verify
+sed 's/"previous"/"n"/' "$loop" | refuse 'shadowed loop state' verify
+sed 's/"previous","u32","n"/"previous","u32","i"/' "$loop" | refuse 'unbound variable' verify
+sed 's/"n","i"/"n",["literal","u32","0"]/' "$loop" | "$tool" canonical > "$work/unused"
+sed 's/"n","i"/"n",["eq","i","i"]/' "$loop" | refuse 'loop update type' verify
+# Even a value the invariant and result never read must be defined when evaluated.
+sed 's/"n","i"/"n",["div","i",["literal","u32","0"]]/' "$loop" | refuse 'UNRESOLVED' verify
+sed 's/"previous","u32","n"/"previous","u32",["div","n",["literal","u32","0"]]/' "$loop" | refuse 'UNRESOLVED' verify
 "$tool" canonical < "$2/vir/trust.json" > "$work/trust"
 "$tool" verify < "$work/trust" > "$work/report"
 grep -Fq '"status":"TRUSTED"' "$work/report"

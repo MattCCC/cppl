@@ -1,0 +1,38 @@
+{
+  "format": "cppl-vir-1",
+  "module": "counting",
+  "frontend": "example",
+  "semantics": {
+    "abnormalExit": "none", "effects": "none", "evaluation": "pure-selected-branch",
+    "floating": "ieee754-rne", "implementationDefined": "resolved", "integers": "Z-N-fixed-width",
+    "lifetime": "values-only", "memory": "none", "nullability": "no-references", "ownership": "none",
+    "signedOverflow": "undefined", "undefinedBehavior": "prove-defined", "unsignedOverflow": "modulo"
+  },
+  "capabilities": ["loops","contracts","branches","machine"],
+  "unsupported": ["memory","exceptions"],
+  "imports": {},
+  "types": {},
+  "declarations": [
+    {
+      "kind": "function",
+      "name": "countdown",
+      "at": ["counter.rs","3","1"],
+      "params": [["n","u32"]],
+      "returns": "u32",
+      "requires": [],
+      "ensures": ["eq","result",["literal","u32","0"]],
+      "body": {
+        "kind": "loop",
+        "at": ["counter.rs","5","5"],
+        "state": [
+          ["i","u32","n",["sub","i",["literal","u32","1"]]],
+          ["previous","u32","n","i"]
+        ],
+        "invariants": [["le","i","n"]],
+        "decreases": "i",
+        "while": ["gt","i",["literal","u32","0"]],
+        "return": "i"
+      }
+    }
+  ]
+}

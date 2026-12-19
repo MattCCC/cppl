@@ -138,6 +138,11 @@ vir::Expr Decoder::expression(const Value& value, std::size_t depth) {
     expr.id = vir::ExprId{++expressions};
     expr.provenance.range.begin = at;
     if (value.is_string()) {
+        if (const auto local = locals.find(value.as_string()); local != locals.end()) {
+            expr.type = local->second.type;
+            expr.node = local->second.node;
+            return expr;
+        }
         const auto found = std::ranges::find(scope, value.as_string(), &vir::Parameter::name);
         require(found != scope.end(), "unbound variable");
         expr.type = found->type;
@@ -170,7 +175,8 @@ vir::Expr Decoder::expression(const Value& value, std::size_t depth) {
         const auto saved = scope.size();
         std::vector<vir::Type> binders;
         for (auto parameter : parameters(items.at(1))) {
-            require(scope.size() < 32 && !std::ranges::contains(scope, parameter.name, &vir::Parameter::name),
+            require(scope.size() < 32 && !locals.contains(parameter.name) &&
+                        !std::ranges::contains(scope, parameter.name, &vir::Parameter::name),
                     "shadowed or excessive binder");
             binders.push_back(parameter.type);
             scope.push_back(std::move(parameter));
