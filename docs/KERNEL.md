@@ -1769,7 +1769,17 @@ constant. `empty_builder` starts after the table copy, follows the copy
 of the constant and the null root test, and derives the operand registers
 at that branch. It relates the resulting bytes and overflow edge to the
 normal result of the entire interpreted method. Storage failures remain
-possible in the method outside the instruction trace. The [host
+possible in the method outside the instruction trace.
+
+`builder_image` fetches instructions by their offsets in the object.
+On the empty-table path, execution starts at offset 44. The root test
+jumps to 222. Overflow reaches the error handler at 246. Otherwise the
+stores at 388 transfer the table root from the stack and the constant
+from the two live registers to the result, then set the success byte.
+The trace ends at 407 before the stack check. `result_frame` proves
+that these stores preserve all other bytes, including padding.
+`all_constant_pairs` constructs byte and interpreter inputs for every
+pair of signed 128-bit values with empty tables. The [host
 check](CI.md#native-kernel-refinement-checks-m7) binds the byte lists to
 one build configuration. The [entry conditions and remaining
 trust](TRUST.md#55-native-kernel-correspondence-m7) limit this comparison.
