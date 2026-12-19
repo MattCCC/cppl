@@ -104,6 +104,26 @@ the base and step bodies. All seventeen entries in
 `AuditOrderedModel.v` are closed under the global context. The C++ checker
 remains in the logical TCB pending [native correspondence](../STATUS.md#native-kernel-refinement-m7).
 
+## Executable foundation judgments
+
+The [versioned calculus](../KERNEL.md) has four directly testable judgments.
+Each uses the same context of ordered definitions and the same de Bruijn
+indices as the checker.
+
+| Judgment | Implementation | Regression tests |
+| --- | --- | --- |
+| Evidence checks against a proposition | `check` and `check_under` in `kernel/src/check.cpp` implement the nineteen rules above | `kernel_check_edges_test`, `kernel_adversarial_test`, `kernel_model_oracle_test` |
+| A term has a type and a proposition is well formed | `type_of` in `context.cpp` and `validate_proposition` in `check.cpp` | `kernel_malformed_test`, `kernel_value_model_test`, `kernel_integer_domain_test` |
+| A term reduces to a normal form | `normalize` unfolds admitted definitions and reduces integer and floating primitives within the core limits | `kernel_normalization_edges_test`, `kernel_float_edges_test`, `kernel_arithmetic_test` |
+| A term or proposition is restated under binders or specialized at an argument | `shift` and `instantiate` in `substitution.cpp`, parameter substitution in `context.cpp` | `kernel_substitution_property_test`, `kernel_existential_test`, `kernel_derived_rules_test` |
+
+`kernel_definitions_test` composes all four on a refinement with a Boolean
+index and a three-bit index. It reduces an open call before and after
+substitution, checks both types and compares membership under a fresh
+universal binder with an independent calculation for all 128 assignments.
+Swapped argument types and exhausted unfolding budgets must fail. This
+finite check complements the [model proofs](#mathematical-model).
+
 ## Equality and written proofs
 
 The propositions are equality, universal and existential quantification,

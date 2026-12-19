@@ -148,6 +148,66 @@ CPPL_TEST(family_instances_match_exhaustive_byte_membership_and_wide_boundaries)
     }
 }
 
+// SPEC: EQ-002 EQ-007 FORALL-001 DEP-007 REFINE-015 REFINEOBL-002
+// Follow one open term through typing, reduction, substitution, family
+// application and proof checking. The oracle computes with ordinary small
+// integers, independently of the kernel's normal form and binder order.
+CPPL_TEST(reduction_and_specialization_preserve_the_type_and_meaning_of_an_open_family) {
+    k::Context context;
+    const k::IntType word{3, k::Signedness::Unsigned};
+    const k::Type carrier{word};
+    const auto literal = [&](int n) {
+        return T::literal(word, n);
+    };
+    const auto successor = [&](T x) {
+        return T::primitive(k::PrimOp::AddWrap, word, {std::move(x), literal(1)});
+    };
+    const k::DefId choose{1};
+    const auto body = T::primitive(k::PrimOp::Select, word, {var(2), successor(var(1)), var(0)});
+    CPPL_CHECK(context.define({choose, "choose", {bit, carrier, carrier}, carrier, body}).has_value());
+
+    // R(flag, index) = { self | forall y. choose(flag, index, y) = choose(flag, self, y) }.
+    const auto selected = [&](T x) {
+        return T::call(choose, {var(3), std::move(x), var(0)});
+    };
+    const auto predicate = P::for_all(carrier, P::equality(carrier, selected(var(2)), selected(var(1))));
+    const std::array parameters{bit, carrier, carrier};
+    const std::array locals{carrier, bit};
+    const auto family = k::apply_family(context, locals, parameters, predicate, std::array{var(0), successor(var(1))});
+    CPPL_CHECK(family.has_value());
+    CPPL_CHECK(!k::apply_family(context, locals, parameters, predicate, std::array{var(1), var(0)}));
+    const auto open = T::call(choose, {var(0), successor(var(1)), var(1)});
+    const auto normal = k::normalize(context, open);
+    CPPL_CHECK(normal.has_value());
+    CPPL_CHECK(k::type_of(context, locals, open) == carrier);
+    CPPL_CHECK(k::type_of(context, locals, *normal) == carrier);
+    CPPL_CHECK(k::normalize(context, *normal) == *normal);
+    CPPL_CHECK(!k::type_of(context, locals, T::call(choose, {var(1), var(0), var(1)})));
+    k::CoreLimits exhausted;
+    exhausted.max_normalization_steps = 0;
+    CPPL_CHECK(!k::normalize(context, open, exhausted));
+
+    const auto proof = k::ProofTerm::forall_introduction(carrier, k::ProofTerm::reflexivity());
+    for (int x = 0; x < 8; ++x) {
+        for (int flag = 0; flag < 2; ++flag) {
+            const auto specialize = [&](const auto& expression) {
+                return k::instantiate(k::instantiate(expression, literal(x), 1), T::literal(k::kBoolean, flag));
+            };
+            const auto expected = literal(flag != 0 ? (x + 2) % 8 : x);
+            for (const auto& term : {specialize(open), specialize(*normal)}) {
+                CPPL_CHECK(k::type_of(context, {}, term) == carrier);
+                CPPL_CHECK(k::normalize(context, term) == expected);
+            }
+            for (int value = 0; value < 8; ++value) {
+                const auto goal = specialize(k::instantiate(family->membership, literal(value)));
+                const bool valid = flag == 0 || value == (x + 1) % 8;
+                CPPL_CHECK(k::check(context, goal, proof, {}).has_value() == valid);
+                CPPL_CHECK(!k::check(context, goal, proof, exhausted));
+            }
+        }
+    }
+}
+
 CPPL_TEST(recursive_specializations_match_an_independent_iteration_at_every_rank) {
     k::Context context;
     const auto id = k::define_recursive(context, k::DefId{7}, recurrence(), k::kMaxExpandedRank);
