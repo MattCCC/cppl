@@ -11,29 +11,35 @@ namespace cppl::source {
 // position or its literal. The slot names the enclosing index argument.
 // Operation numbers are also checked in CompilationTypedCodec.v.
 enum class IndexOperation : std::uint8_t {
-    Parameter,
-    Literal,
-    Convert,
-    Cast,
-    Minus,
-    Negate,
-    Select,
-    Add,
-    Sub,
-    Mul,
-    Div,
-    Rem,
-    Equal,
-    NotEqual,
-    Less,
-    LessEqual,
-    Greater,
-    GreaterEqual,
-    And,
-    Or,
-    BitAnd,
-    BitOr,
-    BitXor
+    Parameter = 0,
+    Literal = 1,
+    Convert = 2,
+    Cast = 3,
+    Minus = 4,
+    Negate = 5,
+    Select = 6,
+    Add = 7,
+    Sub = 8,
+    Mul = 9,
+    Div = 10,
+    Rem = 11,
+    Equal = 12,
+    NotEqual = 13,
+    Less = 14,
+    LessEqual = 15,
+    Greater = 16,
+    GreaterEqual = 17,
+    And = 18,
+    Or = 19,
+    BitAnd = 20,
+    BitOr = 21,
+    BitXor = 22,
+    // ARITH-005. Retain the unit's signed shift semantics through
+    // substitution and replay. Tag 23 is reserved for invalid input.
+    ShiftLeft = 24,
+    ShiftRight = 25,
+    ShiftLeftCxx20 = 26,
+    ShiftRightCxx20 = 27
 };
 
 struct BoundIndex {

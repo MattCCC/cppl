@@ -140,12 +140,21 @@ static std::optional<vir::Expr> index_expression(const source::BoundIndex& term,
         case Op::BitXor:
             binary = vir::BinaryOp::BitXor;
             break;
+        case Op::ShiftLeft:
+        case Op::ShiftLeftCxx20:
+            binary = vir::BinaryOp::ShiftLeft;
+            break;
+        case Op::ShiftRight:
+        case Op::ShiftRightCxx20:
+            binary = vir::BinaryOp::ShiftRight;
+            break;
         default:
             return std::nullopt;
     }
     if (operands.size() != 2)
         return std::nullopt;
-    expression.node = vir::Binary{binary, std::move(operands)};
+    const bool every_operand = term.operation == Op::ShiftLeftCxx20 || term.operation == Op::ShiftRightCxx20;
+    expression.node = vir::Binary{binary, std::move(operands), every_operand};
     return expression;
 }
 

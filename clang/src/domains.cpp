@@ -559,6 +559,12 @@ std::optional<source::BoundIndex> index_term(const Expr& expr, const Signature& 
             case BinaryOp::BitXor:
                 result.operation = Op::BitXor;
                 break;
+            case BinaryOp::ShiftLeft:
+                result.operation = scope.cxx20_or_later ? Op::ShiftLeftCxx20 : Op::ShiftLeft;
+                break;
+            case BinaryOp::ShiftRight:
+                result.operation = scope.cxx20_or_later ? Op::ShiftRightCxx20 : Op::ShiftRight;
+                break;
             default:
                 return std::nullopt;
         }
