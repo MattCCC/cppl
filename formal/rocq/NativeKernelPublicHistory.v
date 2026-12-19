@@ -2,7 +2,7 @@
    the actual input and outcome. No safety test is part of the trace.
    A source call may be observed at any depth returning an outcome. *)
 From Stdlib Require Import List Bool Arith Lia.
-From CppL Require Import Syntax Semantics Typing Checker Certificate KernelFuel EvidenceReplay
+From CppL Require Import Syntax Semantics Typing Checker Certificate Linear KernelFuel EvidenceReplay
   NativeExecution NativeCxxValue NativeCxxMachine NativeCxxPlatform NativeCxxLogic
   NativeKernelObjects NativeKernelEncoding KernelEntry NativeObligations
   NativeKernelSoundness NativeKernelUniversalPublication NativeKernelLivePublication
