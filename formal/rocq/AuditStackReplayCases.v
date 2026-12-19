@@ -1,0 +1,8 @@
+From CppL Require NativeKernelStackReplayCases.
+Print Assumptions NativeKernelStackReplayCases.reverse_owner_order.
+Print Assumptions NativeKernelStackReplayCases.owner_position.
+Print Assumptions NativeKernelStackReplayCases.reserve_neighbors.
+Print Assumptions NativeKernelStackReplayCases.missing_outer_bytes.
+Print Assumptions NativeKernelStackReplayCases.missing_outer_reservation.
+Print Assumptions NativeKernelStackReplayCases.alias_across_equal_cells.
+Print Assumptions NativeKernelStackReplayCases.twin_subtraction.
