@@ -1,0 +1,9 @@
+From CppL Require NativeKernelExpressionOwners.
+Print Assumptions NativeKernelExpressionOwners.increasing_keys.
+Print Assumptions NativeKernelExpressionOwners.root_contents.
+Print Assumptions NativeKernelExpressionOwners.root_equality.
+Print Assumptions NativeKernelExpressionOwners.root_members.
+Print Assumptions NativeKernelExpressionOwners.root_value.
+Print Assumptions NativeKernelExpressionOwners.expired_root.
+Print Assumptions NativeKernelExpressionOwners.same_owner_once.
+Print Assumptions NativeKernelExpressionOwners.reject_duplicate_key.
