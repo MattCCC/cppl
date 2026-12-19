@@ -1,0 +1,18 @@
+From CppL Require OrderedModel DerivedDefinitions.
+Print Assumptions OrderedModel.eval_dependencies.
+Print Assumptions OrderedModel.realizes_step.
+Print Assumptions OrderedModel.ordered_meaning.
+Print Assumptions OrderedModel.ordered_model.
+Print Assumptions OrderedModel.ordered_consistency.
+Print Assumptions OrderedModel.native_ordered_consistency.
+Print Assumptions OrderedModel.ordered_literal_equality.
+Print Assumptions OrderedModel.ordered_replay_consistency.
+Print Assumptions OrderedModel.ordered_document_valid.
+Print Assumptions OrderedModel.no_proven_false_entry.
+Print Assumptions DerivedDefinitions.family_formation.
+Print Assumptions DerivedDefinitions.family_meaning.
+Print Assumptions DerivedDefinitions.family_acceptance.
+Print Assumptions DerivedDefinitions.structural_recursion.
+Print Assumptions DerivedDefinitions.admitted_iteration.
+Print Assumptions DerivedDefinitions.parameter_values.
+Print Assumptions DerivedDefinitions.expanded_equations.
