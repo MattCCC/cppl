@@ -5,6 +5,7 @@ From CppL Require Import Syntax Semantics Normalize Certificate Linear NativeExe
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear NativeKernelLinearConstraints
   NativeKernelLinearTranslation NativeKernelLinearMembers NativeKernelLiteral.
+From CppL Require Import NativeKernelBuilderTargets NativeKernelFactTargets.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -94,9 +95,9 @@ Ltac open_value := unfold value_good in *; try match goal with Hg : int_ty_ok _ 
   destruct Hg as (rows & k & e & -> & Es & Rf & Kf & Ee) end.
 
 (* A member taking a term the proof has written out as its alternative. *)
-Ltac member_written spec u E := eapply wp_member; [eapply (spec _ _ _ _ _ _ u); first [side |
+Ltac member_written spec u E := eapply wp_method; [eapply (spec _ _ _ _ _ _ u); first [side |
   cbn [gives]; rewrite E; unfold extend, at_cell; cbn [root version path List.app is_dynamic]; fetch_tac] | | |]; after_call.
-Ltac member_spec spec := eapply wp_member; [eapply spec; side | | |]; after_call.
+Ltac member_spec spec := eapply wp_method; [eapply spec; side | | |]; after_call.
 
 (* What arithmetic_system admits before the Builder sees a proposition: an
    equality has a supported integer type. *)
@@ -109,14 +110,19 @@ Hypothesis normal_ok : normalize_refines.
 Hypothesis value_ok : forall r, value_at_level ds L G refuse r.
 Hypothesis truth_ok : truth_refines_at ds L G refuse.
 
-Lemma fact_at : forall N n c0 r St a P,
+Lemma fact_from_calls : forall values test,
+  (forall r, value_via ds L G values r) -> truth_via ds L G test ->
+  forall N n c0 r St a P,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> gives N a (enc_of_prop P) -> apart c0 a -> prop_fits P ->
-  member_call_at ds L G refuse (here "Builder::fact" 0) [a] N n c0 r RUnit (fun v St' =>
-    v = VUnit /\ eventually (fun l => Linear.fact (signature_of ds) (body_of ds) G (S (max_term_depth L)) l St P) St').
-Proof.
+  wp (proposition_call (fact_code refuse values test) [RLoc (at_cell c0);a])
+    (ends_well ds L G N n c0 r RUnit (fun v St' =>
+      v = VUnit /\ eventually (fun l => Linear.fact (signature_of ds) (body_of ds) G (S (max_term_depth L)) l St P) St'))
+    (ends_badly N n c0 r) (State N n).
+Proof using normal_ok.
+  intros values test Values Test.
   intros N n c0 r St a P B C0 BA A Ap PF.
   destruct (builder_at_open ds L G _ _ _ _ BA) as (g & pc & pl & lv & vars & vt & xt & dt & rt & Lk & _).
-  unfold member_call_at. enter. unfold located. cbv beta iota.
+  unfold proposition_call, fact_code, ends_well, ends_badly, located. cbv beta iota.
   destruct a as [va|pa|pa]; cbn [gives apart] in A, Ap; [subst va | | destruct A].
   all: try pose proof (fetch_root_below _ _ _ _ B A).
   all: destruct P as [T x y|T Q|T Q|Q R|Q R|Q R|]; [destruct PF as (FT & Fx & Fy); destruct T as [w s| | |] | ..].
@@ -149,17 +155,17 @@ Proof.
   all: try (assert_succeeds (pose proof Mt); literal_case u0).
   all: run.
   all: try wide_literal.
-  all: try (first [match goal with E : _ = VObj _ [(_, VAlt _ _)] |- _ => member_written truth_ok u1 E end | member_spec truth_ok]).
+  all: try (first [match goal with E : _ = VObj _ [(_, VAlt _ _)] |- _ => member_written Test u1 E end | member_spec Test]).
   all: run.
   all: try wide_literal.
-  all: try (first [match goal with E : _ = VObj _ [(_, VAlt _ _)] |- _ => member_written truth_ok u1 E end | member_spec truth_ok]).
+  all: try (first [match goal with E : _ = VObj _ [(_, VAlt _ _)] |- _ => member_written Test u1 E end | member_spec Test]).
   all: run.
-  all: try (member_spec value_ok).
+  all: try (member_spec Values).
   all: try open_value.
   all: run.
   all: try unchanged.
   all: try failed.
-  all: try (member_spec value_ok).
+  all: try (member_spec Values).
   all: try open_value.
   all: run.
   all: try unchanged.
@@ -172,6 +178,16 @@ Proof.
   all: try eventual_general.
 Qed.
 
+Lemma fact_at : forall N n c0 r St a P,
+  below n N -> c0 < n -> builder_at N c0 ds L G r St -> gives N a (enc_of_prop P) -> apart c0 a -> prop_fits P ->
+  member_call_at ds L G refuse (here "Builder::fact" 0) [a] N n c0 r RUnit (fun v St' =>
+    v = VUnit /\ eventually (fun l => Linear.fact (signature_of ds) (body_of ds) G (S (max_term_depth L)) l St P) St').
+Proof.
+  intros N n c0 r St a P B C0 BA A Ap PF. unfold member_call_at. apply wp_enter.
+  rewrite <- original_fact.
+  exact (fact_from_calls (kernel refuse (here "Builder::value" 0))
+    (kernel refuse (here "Builder::truth" 0)) value_ok truth_ok N n c0 r St a P B C0 BA A Ap PF).
+Qed.
 End Entry.
 
 (* A span over the binders, as the kernel passes them on. *)

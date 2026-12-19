@@ -1,0 +1,12 @@
+From CppL Require NativeKernelFactTargets.
+Print Assumptions NativeKernelFactTargets.original_fact.
+Print Assumptions NativeKernelFactTargets.original_refuted.
+
+From CppL Require NativeKernelLinearSystem.
+Print Assumptions NativeKernelLinearSystem.fact_from_calls.
+
+From CppL Require NativeKernelLinearSystemRefuted.
+Print Assumptions NativeKernelLinearSystemRefuted.refuted_from_calls.
+
+From CppL Require NativeKernelLinearSystemMain.
+Print Assumptions NativeKernelLinearSystemMain.translation_from_calls.
