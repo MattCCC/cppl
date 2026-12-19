@@ -1,0 +1,2 @@
+From CppL Require NativeKernelImagePublication.
+Print Assumptions NativeKernelImagePublication.image_acceptance.

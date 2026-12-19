@@ -1,0 +1,2 @@
+From CppL Require NativeKernelPublicHistory.
+Print Assumptions NativeKernelPublicHistory.no_later_reuse.

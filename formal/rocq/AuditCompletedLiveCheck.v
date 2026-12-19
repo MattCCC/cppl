@@ -1,0 +1,2 @@
+From CppL Require NativeKernelLivePublication.
+Print Assumptions NativeKernelLivePublication.completed_live_check.

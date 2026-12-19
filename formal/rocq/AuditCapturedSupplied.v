@@ -1,0 +1,2 @@
+From CppL Require NativeKernelMemoryEntry.
+Print Assumptions NativeKernelMemoryEntry.captured_supplied.
