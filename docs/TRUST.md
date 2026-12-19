@@ -830,6 +830,17 @@ records every live allocation, that the host allocator makes the
 modeled decisions or that the enclosing callers always supply these
 representations.
 
+For whole expression arguments, `check_inputs` recovers the source
+trees from the supplied heap and rejects inconsistent parent links,
+row order, heights, storage or sharing. `checked_replay` needs a
+successful check and a successful captured return. It no longer needs
+the caller to provide tree invariants. The result for repeated calls
+compares each success with a replay on the supplied heap snapshot.
+It leaves open the correspondence between that snapshot, the byte
+image and actual host memory across calls. For nested arguments the
+operand scan proves captured execution and preservation of the
+arguments. Reconstructing their enclosing source layout remains open.
+
 For the three typed maps in a Builder, `builder_lookups_at` relates the
 checker member lookup and tree search by row number. `compared_builder`
 uses the captured comparator for both searches, including the two
