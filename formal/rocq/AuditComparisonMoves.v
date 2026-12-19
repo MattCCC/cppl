@@ -1,7 +1,5 @@
 From CppL Require NativeKernelComparisonMoves.
 
-Print Assumptions NativeKernelComparisonMoves.all_reads_end.
-Print Assumptions NativeKernelComparisonMoves.select_reads.
 Print Assumptions NativeKernelComparisonMoves.comparison_groups.
 Print Assumptions NativeKernelComparisonMoves.captured_primitive.
 Print Assumptions NativeKernelComparisonMoves.original_contract.

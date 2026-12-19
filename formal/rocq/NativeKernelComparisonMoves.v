@@ -6,41 +6,12 @@ From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission N
   NativeKernelCells NativeKernelFactSteps NativeKernelReader NativeKernelWork NativeKernelReading NativeKernelRendering
   NativeKernelTreeCopies NativeKernelPrimitiveResults NativeKernelContext NativeKernelPredicates NativeKernelFloatValues NativeKernelPrimitiveStart
   NativeKernelPrimitiveMoves NativeCxxOperands NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxReadOrder
-  NativeCxxOperandSelection NativeKernelRowOrder NativeKernelHelperSelection NativeKernelIndexedSites.
+  NativeCxxOperandSelection NativeCxxOrderedReads NativeKernelRowOrder NativeKernelHelperSelection NativeKernelIndexedSites.
 Import ListNotations.
 #[local] Unset Lia Cache.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
-
-(* The argument expressions end before the moves into the parameters.
-   Capture the threshold for each read on the actual entry state. *)
-Definition reads_operand s u :=
-  wp (act u) (fun t _ => t = s) (fun _ _ => False) s.
-
-Lemma all_reads_end : forall s us, Forall (reads_operand s) us ->
-  exists h, forall d, h <= d -> Forall (inspection d s) us.
-Proof.
-  intros s us H. induction H as [|u us Head Tail IH].
-  - exists 0. intros. constructor.
-  - destruct Head as ([t r|t x| |] & (j & Read) & Post); try contradiction.
-    subst t. destruct IH as (k & Next).
-    exists (Nat.max j k). intros d D. constructor.
-    + left. exists r. apply Read. lia.
-    + apply Next. lia.
-Qed.
-
-Lemma select_reads : forall pick us k Q X s,
-  Forall (reads_operand s) us ->
-  wp (in_turn false us k) Q X s -> wp (selected pick us k) Q X s.
-Proof.
-  intros pick us k Q X s Reads (o & (j & Run) & Post).
-  destruct (all_reads_end _ _ Reads) as (h & Ready).
-  destruct (selected_run pick us k s) as (order & run & Plan & Chosen).
-  exists o. split; [|exact Post]. exists (Nat.max j h).
-  intros d D. rewrite Chosen, (inspect_order _ _ _ _ Plan _ _ (Ready d ltac:(lia))).
-  apply Run. lia.
-Qed.
 
 Definition indexed_moves (pick : selection) E fixed (us : list operand) k :=
   match fixed, us with
