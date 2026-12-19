@@ -14,6 +14,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 using namespace cppl::devtools;
 using cppl::json::Value;
@@ -261,6 +262,47 @@ CPPL_TEST(lint_leaves_out_findings_past_what_a_reply_carries) {
     CPPL_CHECK(findings.front().find_string("message").value_or("").starts_with("error 0 "));
     CPPL_CHECK(findings.back().find_string("message").value_or("").starts_with(
         "error " + std::to_string(findings.size() - 1) + " "));
+}
+
+CPPL_TEST(lint_refuses_a_configuration_it_cannot_look_at) {
+    // A workspace whose path leaves room for a source but not for the
+    // configuration's name: looking for it fails, which is not the same as
+    // there being none, so the call fails rather than lint with the defaults.
+    const auto too_long = [](const fs::path& path) {
+        std::error_code problem;
+        static_cast<void>(fs::symlink_status(path, problem));
+        return problem == std::errc::filename_too_long;
+    };
+    const TemporaryDirectory directory;
+    fs::path workspace = fs::canonical(directory.path());
+    const std::string wide(100, 'w');
+    while (!too_long(workspace / wide / "cppl-lint.json")) {
+        workspace /= wide;
+    }
+    // Two bytes a step, so the step past the limit leaves "a.cpp", nine bytes
+    // shorter than the configuration's name, within it.
+    while (!too_long(workspace / "cppl-lint.json")) {
+        workspace /= "w";
+    }
+    CPPL_CHECK(!too_long(workspace / "a.cpp"));
+    fs::create_directories(workspace);
+    write_new(workspace / "a.cpp", "int a;\n");
+    McpServer server(Compiler("echo"), workspace, {}, "1");
+    static_cast<void>(
+        server.handle(R"({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25"}})"));
+    static_cast<void>(server.handle(R"({"jsonrpc":"2.0","method":"notifications/initialized"})"));
+    const Value answer =
+        server
+            .handle(
+                R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cppl_lint","arguments":{"path":"a.cpp"}}})")
+            .value_or(Value());
+    const Value* result = answer.find("result");
+    CPPL_CHECK(result != nullptr);
+    if (result != nullptr) {
+        CPPL_CHECK(result->find("isError")->as_boolean());
+        CPPL_CHECK(result->find("content")->as_array().front().find_string("text").value_or("").starts_with(
+            "the workspace's cppl-lint.json cannot be read: "));
+    }
 }
 
 CPPL_TEST(the_documents_are_searched_when_they_are_given) {
