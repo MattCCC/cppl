@@ -47,7 +47,13 @@ replay and rejects source commands (`vir_standalone`). On Unix with Bash,
 `vir_standalone_interchange` also covers scalar loop entry, preservation,
 descent, partial correctness and undefined updates. The resource example
 checks an independent certificate with and without a summary assumption.
-The JSON profile excludes addressable storage and external side effects.
+The scalar JSON profile excludes addressable storage and external side effects.
+The resource example also links a caller and provider transferring a
+pointer and release token. It checks changed permissions, identity,
+configuration and stale pins. The kernel goal example replays a product
+type Law in a second namespace and rejects a substituted proof.
+`vir_native_binding` compares C17 and C++20 objects, refuses an altered
+body, stale evidence and inline definitions, and repeats C++L lowering.
 
 Obligation identities still come from the core representation.
 The proof-search cache keys a search

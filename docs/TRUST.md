@@ -1204,6 +1204,21 @@ submitted certificate. A conditional result identifies its assumptions
 (MEM-021, MEM-022). The evidence digest alone establishes no correspondence
 between a certificate's program, a JSON function and an executable.
 
+The resource linker compares the definition context, semantic configuration,
+symbol, implementation and entire effects of each imported contract. An
+import remains a named assumption after the comparison (MEM-022). The
+portable question reader uses the kernel's formation check for a closed
+proposition. The empty proof slot supplies no hypothesis. Every published
+answer must carry a closed proof accepted for that exact question.
+
+Source replay places the selected adapter in the correspondence TCB. For
+C17 and C++20 it additionally relies on the configured native compiler,
+its environment and the driver's symbol reader (TCB-BIND-002). It checks
+the submitted object against a fresh compile and records the symbol and
+object digest. This check grants no native interface, validated link or
+authority to substitute an implementation. Correct lowering and code
+generation remain assumptions. No object check covers runtime loading.
+
 ---
 
 # 11. Obligation construction

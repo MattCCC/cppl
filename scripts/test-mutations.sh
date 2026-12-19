@@ -660,6 +660,16 @@ vir-instance-arity	tools/cppl-vir/module.cpp	terms.size() == prior->parameters.s
 vir-instance-type	tools/cppl-vir/module.cpp	argument.type == prior->parameters.at(step.arguments.size()).type	!argument.type.is_proposition()	^e2e_vir_interchange$
 vir-instance-binding	tools/cppl-vir/verify.cpp	candidate = std::move(evidence->proof);	candidate = std::nullopt;	^e2e_vir_interchange$
 vir-wire-closed-shape	tools/cppl-vir/wire.cpp	object.as_object().size() == names.size()	object.is_object()	^e2e_vir_interchange$
+vir-link-summary	tools/cppl-vir/resource_link.cpp	expected == *match->second.summary	expected.symbol == match->second.summary->symbol	^e2e_vir_interchange$
+vir-link-pin	tools/cppl-vir/resource_link.cpp	pending.erase(pin) == 1	!pin.empty()	^e2e_vir_interchange$
+vir-link-config	tools/cppl-vir/resource_link.cpp	unit.certificate.binding.configuration == configuration	!configuration.empty()	^e2e_vir_interchange$
+vir-link-trust	tools/cppl-vir/resource_link.cpp	conditional ? "CONDITIONAL" : "CHECKED"	conditional ? "CHECKED" : "CONDITIONAL"	^e2e_vir_interchange$
+vir-goal-replay	tools/cppl-vir/goals.cpp	!accepted.passed() ||	accepted.refused.has_value() ||	^e2e_vir_interchange$
+vir-goal-unused	tools/cppl-vir/goals.cpp	imports.used.size() == imports.proofs.size()	imports.used.size() <= imports.proofs.size()	^e2e_vir_interchange$
+vir-binding-evidence	tools/cppl-vir/verify.cpp	!evidence || *evidence != text	!evidence || evidence->empty()	^vir_native_binding$
+vir-binding-lowering	tools/cppl-vir/binding.cpp	model->document.dump() == expected.dump()	expected.is_object()	^vir_native_binding$
+vir-binding-object	tools/cppl-vir/binding.cpp	input.good() && bytes == expected && input.peek()	input.good() && !expected.empty() && input.peek()	^vir_native_binding$
+vir-binding-inline	tools/cppl-vir/native.cpp	clang_Cursor_isFunctionInlined(function) == 0	clang_isCursorDefinition(function) != 0	^vir_native_binding$
 vir-wire-duplicate-key	tools/cppl-vir/wire.cpp	std::ranges::adjacent_find(out, {}, &json::Object::value_type::first) == out.end()	out.size() <= 64	^e2e_vir_interchange$
 vir-wire-json-number	tools/cppl-vir/wire.cpp	require(!input.is_number()	require(true	^e2e_vir_interchange$
 vir-wire-coordinate	tools/cppl-vir/wire.cpp	parsed.ec == std::errc{} && number != 0 && text == std::to_string(number)	parsed.ptr == text.data() + text.size()	^e2e_vir_interchange$

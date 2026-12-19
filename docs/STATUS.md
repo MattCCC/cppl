@@ -426,14 +426,22 @@ modules remains open (MODULE-002). See [COMPATIBILITY.md](COMPATIBILITY.md).
 | Portable scalar loop bodies    | `IMPLEMENTED` |
 | Cross-frontend Law replay      | `IMPLEMENTED` |
 | Resource certificate replay    | `IMPLEMENTED` |
+| Cross-module resource effects  | `IMPLEMENTED` |
+| Closed kernel goal interchange | `IMPLEMENTED` |
+| Source lowering replay         | `IMPLEMENTED` |
+| C and C++ object comparison    | `IMPLEMENTED` |
 
 The compiler checks module structure before generating obligations.
 [Validation and archive tests](evidence/tooling.md#verification-ir-and-archives)
 cover the supported in-memory and serialized models.
 The [interchange tool](../tools/cppl-vir/README.md) accepts typed models
-without a source parser. It checks resource certificates separately.
-Source correspondence remains `UNVERIFIED`. JSON functions cannot access
-caller storage or invoke unverified foreign implementations.
+without a source parser. It accepts closed kernel questions and checks
+cross-module ownership contracts through resource certificates. Scalar
+JSON functions cannot access caller storage or invoke unverified foreign
+implementations. Source replay compares regenerated models and proofs.
+Native replay also compares a rebuilt C17 or C++20 object and its strong
+definitions. Semantic source correspondence and the final link remain
+`UNVERIFIED` in these reports.
 
 # Contracts status
 
