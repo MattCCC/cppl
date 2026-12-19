@@ -1,0 +1,5 @@
+type Positive = int where (self > 0); int after;
+verified int pick(int raw) ensures (result > 0) {
+    if (validate<Positive>(raw)) { return raw; }
+    return 1;
+}

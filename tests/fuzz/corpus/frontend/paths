@@ -1,0 +1,6 @@
+enum class E { a, b };
+verified unsigned f(E s, bool flag) ensures (result == 0u) {
+    ghost bool seen = flag;
+    if (flag) cases s { E::a => {} E::b => {} unnamed(value) => {} }
+    return 0u;
+}
