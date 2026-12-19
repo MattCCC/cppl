@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <span>
 #include <string>
@@ -49,7 +50,7 @@ Names references_of(const Value& entry) {
 // the entire resulting document before any exported proof is available.
 Output select_exports(const Submission& unit, std::span<const std::string> packages,
                       std::span<const std::string> selected) {
-    const auto verified = verify(unit, Mode::Verify, std::nullopt);
+    auto verified = verify(unit, Mode::Verify, std::nullopt);
     if (!verified.success)
         return verified;
     const auto& entries = field(unit.document, "declarations").as_array();
@@ -58,11 +59,11 @@ Output select_exports(const Submission& unit, std::span<const std::string> packa
     Names providers;
     Array declarations;
     // Calls and proof references can only target earlier declarations.
-    for (auto current = entries.rbegin(); current != entries.rend(); ++current) {
-        if (!needed.erase(field(*current, "name").as_string()))
+    for (const auto& current : entries | std::views::reverse) {
+        if (!needed.erase(field(current, "name").as_string()))
             continue;
-        declarations.push_back(*current);
-        for (const auto& name : references_of(*current)) {
+        declarations.push_back(current);
+        for (const auto& name : references_of(current)) {
             const auto sep = name.find('/');
             if (sep == std::string::npos)
                 needed.insert(name);
@@ -102,18 +103,19 @@ Output select_exports(const Submission& unit, std::span<const std::string> packa
 }
 
 Output dependency_graph(const Submission& unit) {
-    const auto verified = verify(unit, Mode::Verify, std::nullopt);
+    auto verified = verify(unit, Mode::Verify, std::nullopt);
     if (!verified.success)
         return verified;
     Array nodes;
     const auto append = [&](const Value& document, const Value& pin) {
         const auto& name = field(document, "module").as_string();
+        const auto prefix = name + "/";
         Array declarations;
         for (const auto& entry : field(document, "declarations").as_array()) {
             Array uses;
             for (const auto& reference : references_of(entry))
-                uses.emplace_back(reference.contains('/') ? reference : name + "/" + reference);
-            declarations.emplace_back(Object{{"name", name + "/" + field(entry, "name").as_string()},
+                uses.emplace_back(reference.contains('/') ? reference : prefix + reference);
+            declarations.emplace_back(Object{{"name", prefix + field(entry, "name").as_string()},
                                              {"kind", field(entry, "kind")},
                                              {"at", field(entry, "at")},
                                              {"references", std::move(uses)}});

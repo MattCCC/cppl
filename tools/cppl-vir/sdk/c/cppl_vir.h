@@ -21,7 +21,11 @@ extern "C" {
    belongs to the session until its next call or destruction. A null
    pointer indicates transport failure. Inspect JSON-RPC errors and
    the verification result separately. No operation accepts file paths. */
+#ifdef __cplusplus
+struct cppl_vir_session;
+#else
 typedef struct cppl_vir_session cppl_vir_session;
+#endif
 CPPL_VIR_API unsigned cppl_vir_abi_version(void);
 CPPL_VIR_API cppl_vir_session* cppl_vir_create(void);
 CPPL_VIR_API void cppl_vir_destroy(cppl_vir_session* session);

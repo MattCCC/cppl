@@ -54,6 +54,19 @@ configuration and stale pins. The kernel goal example replays a product
 type Law in a second namespace and rejects a substituted proof.
 `vir_native_binding` compares C17 and C++20 objects, refuses an altered
 body, stale evidence and inline definitions, and repeats C++L lowering.
+On Linux it reproduces the single-input shared link, compares the full
+library and dynamic symbols, and checks that loading remains unverified.
+
+The [SDK test](../../tools/cppl-vir/sdk/conformance.ts) exercises two
+specializations of addition, a billing contract, transitive Law imports,
+detached publisher signatures and a checked proof-search cache hit.
+`vir_standalone_sdk` compares the C and Rust clients with the TypeScript
+client under the `vir-standalone` preset. It changes each nonempty string
+field in a pinned bundle separately and checks that the original still
+replays after those refusals. The interchange test also exercises selective
+exports, conditional Law application, graph order, bundle extraction and
+a resource unit with matching logical evidence. Neither matching symbols
+nor matching evidence shows that two models have the same behavior.
 
 Obligation identities still come from the core representation.
 The proof-search cache keys a search
