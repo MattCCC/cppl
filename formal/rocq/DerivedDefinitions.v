@@ -47,8 +47,8 @@ Proof.
   apply family_meaning in A. rewrite app_nil_r in A. exact A.
 Qed.
 
-(* Parameter order in the emitted calls: original arguments, predecessor,
-   result at that predecessor. Relate the row equations to primitive
+(* The emitted calls take the original arguments, the predecessor and
+   the result at that predecessor. Relate the row equations to primitive
    recursion for any carrier and interpretation. *)
 Section Recursion.
 Local Open Scope nat_scope.
