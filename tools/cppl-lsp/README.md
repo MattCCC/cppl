@@ -129,7 +129,13 @@ forbidden.
 Completion offers each state the subject's provider lists and this statement
 has no arm for yet, including the residual one — a residual state is a real
 semantic state, not a catch-all, so it is offered like any other (`AGENTS.md`
-39, no wildcard). Completion and the quick fix use the same binder names.
+39, no wildcard). An arm counts for a state when it is spelled as the state's
+label or, where the compiler matched every arm, as the arm the compiler found
+covering it (`SubjectStates::State::covered_by`), which may be an alias of the
+label. Since the record can lag the buffer, that arm counts only while it is
+still written: delete it and the state is offered again. Hover checks the state
+off the same way and names the alias it was written as. Completion and the quick
+fix use the same binder names.
 The compiler keeps the provider's names when available and adds numeric
 suffixes to avoid parameters, enclosing binders and other binders in the same
 arm. For example, with `pred` and `pred1` in scope it suggests `successor(pred2)`.
