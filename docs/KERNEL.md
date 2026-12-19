@@ -2016,6 +2016,17 @@ sides. The validation bound comes from the live proposition before
 parameter binding. The validator restores the locals on return and
 permits unwinding before the premise buffer is constructed.
 
+`NativeKernelUniversalPublication.v` retains the evidence and revision
+through these orders. For every callable input, `captured_exit` proves
+that all completed interpreter depths give the same outcome, that the
+caller keeps its four arguments and that a storage failure has a cause.
+`scheduled_exit` proves the corresponding caller and replay properties
+at completion of the selected schedules. For each compatible context,
+the same evidence passes the mathematical checker at every sufficiently
+large linear fuel and the accepted proposition holds in every model.
+`mixed_publications` identifies the entire Acceptance when both runs
+publish. They can make different requests and need not both publish.
+
 `sites_with_typing` counts 14 of the 39 sites in the four bodies
 reached by these selections. Twenty of the other 25 are in helper
 bodies and five are in the two normalizers. The validator invoked
@@ -2453,8 +2464,48 @@ table heap is intact.
 receiver's writes using both tables. Any new node is beyond the
 donor's original cells. The donor still represents its own map
 after a hit, a successful insertion or a checker allocation failure.
-The coefficient update, possible erasure and common allocation
-history for the whole loop remain open.
+
+`NativeKernelSubscriptReplay.v` uses the successful request captured by
+`insert_leaf` before the node constructor. `node_view_request` compares
+the source object request to the checker row request at its own counter,
+including the allocation size and alignment. `borrowed_replay` constructs
+this replay from a normal return and preserves the donor. A hit makes
+no row request.
+
+`NativeKernelSubscriptWrite.v` proves that storing through the returned
+places replaces exactly the selected mapped value. The in-order cells,
+keys, AVL balance and checker generation survive. `subscript_placement`
+in `NativeKernelSubscriptPlacement.v` extends the address map given a new
+block of sufficient extent disjoint from the live nodes. `paired_write`
+preserves this joint representation. `paired_subtract` uses the captured
+`subtract_wide` at both references, including the converted value written
+on overflow. `erase_zero` removes the zero row by borrowed key and makes
+the old checker references stale.
+
+`copy_then_subtract` runs the captured table copy constructor. Failure
+leaves the input heap unchanged. On success, the new cell numbers
+select proposed blocks for the copy. `copy_space_complete` accepts
+every aligned joint placement of the requested sizes with the donor.
+For each subsequent miss, `grant_iff` characterizes a grant by the
+platform decision, the extent of the Node members, alignment and
+disjointness from both live tables. A hit makes no request. The address
+proposals are separate inputs because the platform reports refusals
+without giving an address.
+
+`subtract_composed` starts with these two represented tables. It derives
+their order, reads the donor and old coefficient, follows the captured
+successor and uses one replay policy for the checker's row requests.
+`subtract_exits` includes the final constant subtraction. On overflow
+or allocation failure the local table is destroyed and the donor
+survives. Each coefficient occurs at most once in the donor, so a later
+row cannot repair an overflow. On success of the captured Builder method
+the traversal agrees unless its own allocator failed. The resulting
+expression denotes the difference under every valuation.
+
+This comparison projects the terms and scalar fields separately. The
+enclosing Expression layout, placement against other live objects
+including the original left operand, the host allocator history, error
+construction and the complete call from the public entry remain open.
 
 `NativeKernelOrderedTableBuilder.v` derives lookup for `variables_`,
 `values_` and `divisions_` from the Builder state. The tree comparison
