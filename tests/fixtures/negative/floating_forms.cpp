@@ -78,3 +78,18 @@ verified float rounded_back(float f)
     f += 1e300;
     return f;
 }
+
+// SPEC: EXCEPTCONCUR-008. Even an exact type match does not permit
+// reading a floating-point handler parameter in verified code.
+verified double handled(double x)
+    ensures (!(result <= 0.0))
+{
+    try {
+        if (x <= 0.0) {
+            throw 0.5;
+        }
+    } catch (double thrown) {
+        return thrown;
+    }
+    return x;
+}

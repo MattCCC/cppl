@@ -13,8 +13,16 @@ specification and the kernel calculus by the RFCs and slices below, each naming 
 normative text it changes; the freeze statements of the specification, the grammar and
 the kernel calculus move to 1.2.0 (`docs/STATUS.md`, "V1 closure: stability"). The
 kernel is `cppl-kernel-0.17.0`, the formal core `cppl-core-0.17.0` and the verification
-semantics `cppl-verification-20`. The compiler rejects older interfaces and
+semantics `cppl-verification-21`. The compiler rejects older interfaces and
 ignores older proof-cache entries.
+
+Verified bodies can throw from a conditional expression, including in
+initializers, assignments, arguments and control conditions. The verifier
+tracks writes made while computing the exception object, recognizes typed
+handlers that catch a local scalar throw and reads computed `noexcept`
+specifications from Clang's canonical function type. Verified handlers
+can catch floating-point exceptions by type. Reading the parameter now
+produces the diagnostic required by EXCEPTCONCUR-008.
 
 Full memory safety (RFC 0031) is 1.3.0. The concurrency model, casts and
 `typeid` tests with unknown dynamic types, `long double`, unsupported math functions and `<cfenv>` stay refused by

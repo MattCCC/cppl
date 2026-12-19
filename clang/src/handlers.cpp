@@ -1,11 +1,12 @@
 #include "access.hpp"
 #include "continuation.hpp"
-#include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
+#include "function_try.hpp"
 #include "library_destruction.hpp"
 #include "lowering.hpp"
+#include "noexcept_bodies.hpp"
 #include "places.hpp"
 #include "types.hpp"
 
@@ -187,6 +188,69 @@ std::string line_of(CXCursor cursor) {
 
 } // namespace
 
+// SPEC: EXCEPTCONCUR-005, EXCEPTCONCUR-007, EXCEPTCONCUR-008. The body
+// analysis can rule out escape of a particular throw without ruling out
+// exceptions from its operand. Reuse dispatch's exact type comparison.
+// Only the protected block gains handlers. A handler's own throws see the
+// outer handlers, and a lambda can be called outside all of them.
+std::vector<CXCursor> caught_scalar_throws(CXCursor function, CXCursor body) {
+    struct Search {
+        CXCursor function;
+        std::vector<CXCursor> parameters;
+        std::vector<CXCursor> caught;
+        unsigned depth = 0;
+
+        static CXChildVisitResult visit(CXCursor cursor, CXCursor, CXClientData data) {
+            auto& search = *static_cast<Search*>(data);
+            const CXCursorKind kind = clang_getCursorKind(cursor);
+            if (kind == CXCursor_LambdaExpr || kind == CXCursor_UnaryExpr || kind == CXCursor_ParmDecl ||
+                search.depth >= kMaxExpressionDepth) {
+                return CXChildVisit_Continue;
+            }
+            if (kind == CXCursor_CXXThrowExpr && !search.parameters.empty()) {
+                const auto operands = children_of(cursor);
+                if (operands.size() == 1) {
+                    BodyLowering::Thrown thrown;
+                    thrown.type = clang_getCursorType(operands.front());
+                    if (scalar_object(clang_getCanonicalType(*thrown.type)) &&
+                        std::ranges::any_of(search.parameters, [&](CXCursor parameter) {
+                            return matches(parameter, thrown) == Match::Yes;
+                        })) {
+                        search.caught.push_back(cursor);
+                    }
+                }
+            }
+            if (kind != CXCursor_CXXTryStmt || throws_again(search.function, cursor)) {
+                return CXChildVisit_Recurse;
+            }
+            const auto parts = children_of(cursor);
+            if (parts.size() < 2 || clang_getCursorKind(parts.front()) != CXCursor_CompoundStmt) {
+                return CXChildVisit_Continue;
+            }
+            const std::size_t outer = search.parameters.size();
+            for (std::size_t index = 1; index < parts.size(); ++index) {
+                if (const auto clause = handler_parts(parts[index]);
+                    clause && !clang_Cursor_isNull(clause->parameter)) {
+                    search.parameters.push_back(clause->parameter);
+                }
+            }
+            ++search.depth;
+            clang_visitChildren(parts.front(), visit, data);
+            search.parameters.resize(outer);
+            for (std::size_t index = 1; index < parts.size(); ++index) {
+                clang_visitChildren(parts[index], visit, data);
+            }
+            --search.depth;
+            return CXChildVisit_Continue;
+        }
+    };
+    Search search{function, {}, {}};
+    if (Search::visit(body, clang_getNullCursor(), &search) == CXChildVisit_Recurse) {
+        clang_visitChildren(body, Search::visit, &search);
+    }
+    return std::move(search.caught);
+}
+
 // What the parameter of `handler` is in its block: nothing where it has none
 // or nothing in the block names it, and a local where it holds an integer or
 // a `bool` by value. Any other is refused: a class object caught by value is
@@ -214,14 +278,13 @@ std::expected<std::optional<Type>, std::string> BodyLowering::caught_parameter(C
     const CXTypeKind kind = clang_getCanonicalType(written).kind;
     const bool reference = kind == CXType_LValueReference || kind == CXType_RValueReference;
     const Type type = reference ? Type{} : convert_type(written, 0, ReferenceModel::Opaque, refinements);
-    const bool modeled = !reference && scalar_type(type) &&
+    const bool modeled = !reference && (type.kind == TypeKind::Int || type.kind == TypeKind::Bool) &&
                          type.representation.kind == source::RepresentationKind::None && type.refinements.empty();
     if (!modeled) {
-        return std::unexpected(
-            "the handler at line " + line_of(handler) + " reads its parameter '" +
-            take(clang_getCursorSpelling(parameter)) + "' of type '" + spelled +
-            "', which is modeled only for an integer, a floating value or a 'bool' caught by value, of a type "
-            "stating no refinement (SPEC.md EXCEPTCONCUR-008)");
+        return std::unexpected("the handler at line " + line_of(handler) + " reads its parameter '" +
+                               take(clang_getCursorSpelling(parameter)) + "' of type '" + spelled +
+                               "', which is modeled only for an integer or a 'bool' caught by value, of a type "
+                               "stating no refinement (SPEC.md EXCEPTCONCUR-008)");
     }
     return std::optional<Type>{type};
 }

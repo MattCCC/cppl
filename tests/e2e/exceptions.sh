@@ -9,6 +9,7 @@ set -euo pipefail
 CPPL="$1"
 FIXTURES="$2"
 WORK="$3"
+CLANG="$4"
 
 mkdir -p "$WORK"
 run=$(mktemp -d "$WORK/exceptions.XXXXXX")
@@ -58,6 +59,19 @@ Partial-correctness contracts: 0'
         echo "expected the verified program to print '4 40 10', got '$output'" >&2
         exit 1
     fi
+
+    # SPEC: CONSTRUCT-103, EXCEPTCONCUR-001, EXCEPTCONCUR-005, ERASE-005.
+    # Execute both the driver output and the ordinary C++ projection.
+    projection="$run/expressions_$standard.cpp"
+    "$CPPL" "-std=$standard" "$FIXTURES/throw_expressions.cpp" -o "$run/expressions_$standard" \
+        --cppl-trust-report "--cppl-emit-projection=$projection" > "$run/expressions_$standard.report"
+    grep -Eq '^Function contracts proven: +20$' "$run/expressions_$standard.report"
+    grep -Eq '^Unresolved obligations: +0$' "$run/expressions_$standard.report"
+    grep -Fq 'x >= 0 ? x : throw x' "$projection"
+    grep -Fq 'noexcept(!can_fail)' "$projection"
+    "$run/expressions_$standard"
+    "$CLANG" "-std=$standard" -x c++-cpp-output "$projection" -o "$run/projected_$standard"
+    "$run/projected_$standard"
 done
 
 # SPEC: CLASS-002, VERIFIED-023

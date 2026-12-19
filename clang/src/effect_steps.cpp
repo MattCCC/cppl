@@ -27,15 +27,16 @@ using bridge::strip_parens;
 std::optional<Expr> BodyLowering::lower_loop_condition(CXCursor condition, const Continuation& next,
                                                        const Branch& when_true, const Branch& when_false,
                                                        const Locals& locals, unsigned depth) {
-    const Decide decide = [&](const Branch& taken, const Branch& untaken) -> std::optional<Expr> {
-        const std::optional<std::vector<EffectEvent>> events = condition_effects(condition, locals);
+    const Decide decide = [&](const Branch& taken, const Branch& untaken,
+                              const Locals& entered) -> std::optional<Expr> {
+        const std::optional<std::vector<EffectEvent>> events = condition_effects(condition, entered);
         if (!events) {
             return std::nullopt;
         }
         if (events->empty()) {
-            return lower_condition(condition, taken, untaken, locals, depth);
+            return lower_condition(condition, taken, untaken, entered, depth);
         }
-        return lower_effects(*events, 0, locals, depth, [&](const Locals& state) {
+        return lower_effects(*events, 0, entered, depth, [&](const Locals& state) {
             return lower_condition(condition, taken, untaken, state, depth + 1);
         });
     };

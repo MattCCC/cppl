@@ -10,6 +10,7 @@
 #include "places.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
+#include "thrown_objects.hpp"
 #include "types.hpp"
 #include "unsafe.hpp"
 
@@ -124,13 +125,20 @@ namespace {
 // runs a destructor the program provides. `passed` where its value initializes
 // a parameter, or a part of one, rather than a temporary ([dcl.init.ref],
 // [class.temporary]).
-bool creates_destroyed_temporary(CXCursor cursor, bool passed, unsigned depth) {
+bool creates_destroyed_temporary(CXCursor cursor, bool passed, unsigned depth, const Signature* routing) {
     if (depth > kMaxExpressionDepth) {
         return true;
     }
     const CXCursorKind kind = clang_getCursorKind(cursor);
     const CXType type = clang_getCanonicalType(clang_getCursorType(cursor));
     const std::vector<CXCursor> children = children_of(cursor);
+    // The exception object outlives this full-expression. Its construction
+    // (including allocation failure) is checked on the actual throw route.
+    // Exclude only the same proven forms that lower_throw handles there.
+    if (routing && kind == CXCursor_CXXThrowExpr && children.size() == 1 &&
+        unstated_object(children.front(), &routing->refinements).has_value()) {
+        return false;
+    }
     const bool destroyed =
         clang_isExpression(kind) != 0 && type.kind == CXType_Record && requires_program_destruction(type);
     const bool wraps =
@@ -161,14 +169,14 @@ bool creates_destroyed_temporary(CXCursor cursor, bool passed, unsigned depth) {
         const bool initializes = parts || std::ranges::any_of(initializing, [&](CXCursor argument) {
                                      return clang_equalCursors(argument, child) != 0;
                                  });
-        return creates_destroyed_temporary(child, initializes, depth + 1);
+        return creates_destroyed_temporary(child, initializes, depth + 1, routing);
     });
 }
 
 } // namespace
 
-bool temporaries_destroy_silently(CXCursor statement) {
-    return !creates_destroyed_temporary(statement, false, 0);
+bool temporaries_destroy_silently(CXCursor statement, const Signature* routing) {
+    return !creates_destroyed_temporary(statement, false, 0, routing);
 }
 
 bool BodyLowering::scheduled(CXCursor declaration) const {

@@ -413,6 +413,28 @@ where that call completed normally.
 `noexcept` retains its ordinary C++ meaning. C++L does not reinterpret it as a
 proof annotation.
 
+For a conditional expression, only the arm that returns a value owes the
+normal postcondition. The throwing arm must still be safe to evaluate.
+
+<!-- cppl-example: verify -->
+
+```cpp
+verified int require_nonnegative(int x) noexcept(false)
+    ensures (result >= 0)
+{
+    return x >= 0 ? x : throw x;
+}
+```
+
+An enclosing handler can recover and return a value. That return must
+satisfy the same contract. If a throw shares an expression with operations
+whose order the verifier cannot establish, put the operations in separate
+statements in the order you intend.
+
+A verified handler can read its parameter only for an unrefined integer
+or `bool` caught by value (EXCEPTCONCUR-008). Use `catch (double)` when
+you need to distinguish a floating-point exception by type alone.
+
 If exception behavior cannot be modeled soundly by the verifier, verification of
 that path must be rejected rather than treating the operation as non-throwing.
 
@@ -2524,7 +2546,7 @@ rests on, each kind apart:
   "string_encoding": "percent",
   "build": {
     "compiler": "1.2.0",
-    "verification_semantics": "cppl-verification-20",
+    "verification_semantics": "cppl-verification-21",
     "kernel": "cppl-kernel-0.17.0",
     "formal_core": "cppl-core-0.17.0",
     "target": "x86_64-unknown-linux-gnu",

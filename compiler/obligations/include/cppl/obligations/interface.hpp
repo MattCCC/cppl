@@ -187,7 +187,7 @@ namespace cppl::obligations {
 // ownership and the libc++ release in the dependencies of a contract.
 // Version 20 binds function invariants at both boundaries, compares
 // virtual capabilities and records complete-object base cleanup semantics.
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-20";
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-21";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).

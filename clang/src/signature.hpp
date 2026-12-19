@@ -125,10 +125,10 @@ struct Signature {
     // Whether the body is a constructor's or a destructor's, whose implicit
     // object has the body's own class as its dynamic type ([class.cdtor]).
     bool own_dynamic_type = false;
-    // Whether the unit's language mode sequences an assignment's right operand
-    // before its left (C++17 [expr.ass]). False where the mode is earlier or
-    // could not be read from the unit's arguments.
-    bool ordered_assignment = false;
+    // C++17 sequences an assignment's right operand before its left and
+    // includes the exception specification in the canonical function type.
+    // Unknown modes retain the conservative treatment of both.
+    bool cxx17_or_later = false;
     // The width of `int` on the target, or 0 where nothing establishes it
     // (ParseRequest::int_width).
     std::uint16_t int_width = 0;

@@ -246,6 +246,13 @@ refuse constructor_throws \
 refuse constructor_throwing_callee \
     "constructor_throwing_callee.cpp:22:6: error [" "return path 'Meter::Meter path"
 
+# SPEC: EXCEPT-002, EXCEPTCONCUR-005, EXCEPTCONCUR-006. No written call
+# occurs in Owner's constructor, but Member's default construction may throw.
+refuse noexcept_member \
+    "noexcept_member.cpp:20:23: error [unsupported-semantics]: verified function 'Owner::Owner'" \
+    "it calls 'Member::Member' at line 17 in a function declared not to throw" \
+    "end the program through std::terminate"
+
 # SPEC: CLASS-004, CLASS-005, CLASS-020, EXCEPT-001, DEFINEDBEHAVIOR-026
 # Where an exception leaves a constructor's body, each destructor C++ runs on
 # what it constructed owes its precondition there; a normal return still owes

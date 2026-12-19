@@ -88,7 +88,7 @@ refuse exception_handlers \
     "exception_handlers.cpp:127:12: error [kernel-rejection]: return path 'retried_unbounded path 2' does not satisfy its contract" \
     "exception_handlers.cpp:139:16: error [kernel-rejection]: return path 'paired_spoiled path 2' does not satisfy its contract" \
     "exception_handlers.cpp:143:19: $(body by_value "the handler at line 150 catches an object of type 'Lock' by value, which copies it by a constructor this implementation does not run; catch it by reference (SPEC.md EXCEPTCONCUR-008)")" \
-    "exception_handlers.cpp:156:19: $(body read_reference "the handler at line 163 reads its parameter 'thrown' of type 'const unsigned int &', which is modeled only for an integer, a floating value or a 'bool' caught by value, of a type stating no refinement (SPEC.md EXCEPTCONCUR-008)")" \
+    "exception_handlers.cpp:156:19: $(body read_reference "the handler at line 163 reads its parameter 'thrown' of type 'const unsigned int &', which is modeled only for an integer or a 'bool' caught by value, of a type stating no refinement (SPEC.md EXCEPTCONCUR-008)")" \
     "return path 'conditioned path 3' does not satisfy its contract" \
     "return path 'unsafe_thrown path 2' does not satisfy its contract" \
     "exception_handlers.cpp:197:19: $(body many_routes "more than 64 routes into the handlers of the 'try' statement at line 201 are not modeled")"

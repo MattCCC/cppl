@@ -247,10 +247,18 @@ std::optional<Expr> BodyLowering::lower_statement(CXCursor statement, const Cont
     if (clang_equalCursors(outer, statement) == 0 && excepting(next, locals)) {
         sites = statement_throwing_sites(statement);
     }
-    std::optional<Expr> lowered = sites.empty() ? lower_statement_form(statement, next, locals, depth)
-                                                : lower_excepting(statement, next, locals, sites, depth, [&] {
-                                                      return lower_statement_form(statement, next, locals, depth);
-                                                  });
+    const auto normal = [&]() -> std::optional<Expr> {
+        if (!signature.clause) {
+            if (const auto value = throwing_value(statement, signature.cxx17_or_later)) {
+                return route_throws(*value, next, locals, depth, [&](const Locals& state) {
+                    return lower_statement_form(statement, next, state, depth);
+                });
+            }
+        }
+        return lower_statement_form(statement, next, locals, depth);
+    };
+    std::optional<Expr> lowered =
+        sites.empty() ? normal() : lower_excepting(statement, next, locals, sites, depth, normal);
     current_statement = outer;
     if (lowered) {
         lowered = bind_formed_derefs(std::move(*lowered), statement);
@@ -563,6 +571,16 @@ std::optional<Expr> BodyLowering::lower_condition(CXCursor condition, const Bran
         return reject("this condition nests more deeply than " + std::to_string(kMaxConditionDepth) + " operators");
     }
     const enum CXCursorKind kind = clang_getCursorKind(condition);
+    if (const ChosenArm* chosen = chosen_for(chosen_arms, condition); chosen && chosen->sequenced) {
+        chosen->read = true;
+        if (chosen->arm) {
+            const CXCursor value = *chosen->arm;
+            return lower_condition(value, when_true, when_false, locals, depth + 1, if_condition, route_effects);
+        }
+        // The only implicit arms are the short-circuit results.
+        return clang_getCursorBinaryOperatorKind(condition) == CXBinaryOperator_LOr ? when_true(locals)
+                                                                                    : when_false(locals);
+    }
     if (kind == CXCursor_ParenExpr) {
         const auto inner = children_of(condition);
         if (inner.size() == 1)
@@ -778,17 +796,18 @@ std::optional<Expr> BodyLowering::lower_branch(CXCursor statement, const std::ve
     };
     // A condition `&&` or `||` splits lowers each operand's effects on its
     // route; any other's are lowered before it.
-    const Decide decide = [&](const Branch& taken, const Branch& untaken) -> std::optional<Expr> {
+    const Decide decide = [&](const Branch& taken, const Branch& untaken,
+                              const Locals& entered) -> std::optional<Expr> {
         const bool routes = splits_routes(parts[0]);
         const std::optional<std::vector<EffectEvent>> events =
-            routes ? std::vector<EffectEvent>{} : condition_effects(parts[0], locals);
+            routes ? std::vector<EffectEvent>{} : condition_effects(parts[0], entered);
         if (!events) {
             return std::nullopt;
         }
         if (events->empty()) {
-            return lower_condition(parts[0], taken, untaken, locals, depth, true, routes);
+            return lower_condition(parts[0], taken, untaken, entered, depth, true, routes);
         }
-        return lower_effects(*events, 0, locals, depth, [&](const Locals& state) {
+        return lower_effects(*events, 0, entered, depth, [&](const Locals& state) {
             return lower_condition(parts[0], taken, untaken, state, depth + 1, true);
         });
     };

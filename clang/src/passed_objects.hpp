@@ -25,6 +25,7 @@ namespace cppl::clangbridge::detail {
 // running code of the program's at its end, so that the cleanup Clang wraps
 // the statement in has no effect to model (SPEC.md STDMODEL-023). An object
 // that initializes a parameter is no temporary: its callee destroys it.
-[[nodiscard]] bool temporaries_destroy_silently(CXCursor statement);
+// When routing a throw, its exception object is checked separately.
+[[nodiscard]] bool temporaries_destroy_silently(CXCursor statement, const Signature* routing = nullptr);
 
 } // namespace cppl::clangbridge::detail

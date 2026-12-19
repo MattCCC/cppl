@@ -211,10 +211,9 @@ std::vector<const Function*> TranslationUnit::find_specializations_at_offset(std
 namespace {
 
 // Whether the language mode the unit is compiled in, its last `-std=`,
-// sequences an assignment's right operand before its left (C++17
-// [expr.ass]). A mode not named, or named in a form not listed here, is taken
-// to be earlier, which only refuses more.
-bool orders_assignment(const std::vector<std::string>& arguments) {
+// has C++17 sequencing and includes noexcept in function types. A mode not named, or named in a form not listed here,
+// is taken to be earlier, which only refuses more.
+bool cxx17_or_later(const std::vector<std::string>& arguments) {
     std::optional<std::string> standard;
     for (const std::string& argument : arguments) {
         for (const std::string_view flag : {std::string_view("-std="), std::string_view("--std=")}) {
@@ -897,7 +896,7 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
                               request.selection.refinements, executable ? &unsafe_effects : nullptr};
             lowered.dispatch = executable ? &dispatch_index : nullptr;
             lowered.own_dynamic_type = constructor || function.destructed.has_value();
-            lowered.ordered_assignment = orders_assignment(request.arguments);
+            lowered.cxx17_or_later = cxx17_or_later(request.arguments);
             lowered.int_width = request.int_width;
             lowered.verified = executable ? &request.selection.verified_offsets : nullptr;
             extract_body(function, body_cursor, lowered,

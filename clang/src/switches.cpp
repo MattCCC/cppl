@@ -98,16 +98,19 @@ std::optional<Expr> BodyLowering::case_value(CXCursor value, const Type& type) {
 std::optional<Expr> BodyLowering::lower_switch_dispatch(const SwitchHeader& header, const Locals& locals,
                                                         unsigned depth) {
     const Continuation decided; // where the condition is evaluated; nothing is lowered from it
-    const auto dispatched = [&]() -> std::optional<Expr> {
-        const std::optional<std::vector<EffectEvent>> events = condition_effects(header.condition, locals);
+    const Branch dispatch = [&](const Locals& entered) -> std::optional<Expr> {
+        const std::optional<std::vector<EffectEvent>> events = condition_effects(header.condition, entered);
         if (!events) {
             return std::nullopt;
         }
         if (events->empty()) {
-            return dispatch_switch(header, locals, depth, decided);
+            return dispatch_switch(header, entered, depth, decided);
         }
-        return lower_effects(*events, 0, locals, depth,
+        return lower_effects(*events, 0, entered, depth,
                              [&](const Locals& state) { return dispatch_switch(header, state, depth + 1, decided); });
+    };
+    const auto dispatched = [&] {
+        return route_throws(header.condition, *header.exit, locals, depth, dispatch);
     };
     std::vector<Function::ExposedCall> sites;
     if (excepting(*header.exit, locals)) {

@@ -235,7 +235,8 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
     // handlers of a destructor's own `try` may catch each exception, which the
     // scan of its definition reads as it reads any other `try` statement.
     if (std::optional<std::string> escape =
-            noexcept_escape(cursor, destroying ? cursor : members[body_index], invariant_prefix, signature.verified)) {
+            noexcept_escape(cursor, destroying ? cursor : members[body_index], invariant_prefix, signature.verified,
+                            signature.cxx17_or_later)) {
         function.body_rejection = std::move(*escape);
         return;
     }
