@@ -174,9 +174,17 @@ std::optional<Error> bind_proofs(const Submission& submission, o::Program& progr
             !kernel::check(program.context, obligation.goal, evidence->proof, kernel::CoreLimits{}))
             return Error{"incompatible or rejected portable proof for " + source, obligation.range.begin};
         program.recorded_laws.push_back({*obligation.law, "portable " + source, {}, std::move(evidence->proof)});
-        if (imported)
+        if (imported) {
             ++providers;
-        else
+            // A re-export carries its own proof and names its provider.
+            // Validate that edge independently against the same fresh goal.
+            if (use != submission.reuse.end()) {
+                const auto prior = proofs.find(use->second);
+                if (prior == proofs.end() || !artifact::read_portable(*prior->second, program.context, obligation.goal))
+                    return Error{"incompatible re-export for " + id, obligation.range.begin};
+                ++consumers;
+            }
+        } else
             ++consumers;
     }
     if (providers != proofs.size() || consumers != submission.reuse.size())
@@ -188,9 +196,10 @@ Output package(const Submission& submission, const o::Program& program, const ar
                const std::optional<std::string>& evidence) {
     Object proofs;
     std::size_t size = 0;
+    const auto prefix = detail::field(submission.document, "module").as_string() + "/";
     for (std::size_t index = 0; index < program.obligations.size(); ++index) {
         const auto& obligation = program.obligations.at(index);
-        if (obligation.origin != o::Origin::LawProposition)
+        if (obligation.origin != o::Origin::LawProposition || !obligation.subject.starts_with(prefix))
             continue;
         const auto& entry = checked.obligations.at(index);
         if (!entry.proof || !entry.premises.empty())
@@ -309,9 +318,8 @@ Output refusal(const Error& error) {
 
 Output verify(const Submission& submission, Mode mode, const std::optional<std::string>& evidence) {
     if (mode == Mode::Pack) {
-        if (!submission.dependencies.empty() || !submission.foreign.empty() || !submission.module.proofs.empty())
-            return refusal(
-                {"pack requires a standalone provider without foreign declarations or local proof references"});
+        if (!submission.foreign.empty())
+            return refusal({"pack requires a provider without foreign declarations"});
         for (const auto& entry : detail::field(submission.document, "declarations").as_array()) {
             const auto& kind = detail::field(entry, "kind").as_string();
             if (kind != "law" && kind != "function")
@@ -320,7 +328,7 @@ Output verify(const Submission& submission, Mode mode, const std::optional<std::
     }
     std::map<std::string, std::string> originals;
     if (evidence && mode != Mode::Bind) {
-        if (mode != Mode::Pack || !submission.module.functions.empty())
+        if (mode != Mode::Pack || !submission.module.functions.empty() || !submission.dependencies.empty())
             return refusal({"compiler evidence requires a Law-only provider"});
         originals = original_proofs(*evidence, submission);
     }

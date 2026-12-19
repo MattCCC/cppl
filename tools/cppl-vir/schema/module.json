@@ -343,7 +343,8 @@
                   "type": "object",
                   "properties": {
                     "law": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}/[A-Za-z_][A-Za-z0-9_]{0,63}$" },
-                    "arguments": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/term" } }
+                    "arguments": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/term" } },
+                    "premise": { "type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]{0,63}/)?[A-Za-z_][A-Za-z0-9_]{0,63}$" }
                   },
                   "required": ["law", "arguments"],
                   "additionalProperties": false

@@ -77,6 +77,30 @@ cmp "$work/provider" "$work/again"
 pin=$(digest "$work/provider")
 test "${#pin}" = 64
 sed "s/PACKAGE_DIGEST/$pin/" "$2/vir/consumer.json" > "$work/client"
+sed 's/"kind": "obligation"/"kind": "law"/' "$work/client" > "$work/middle.json"
+"$tool" pack --import "$work/provider" < "$work/middle.json" > "$work/middle"
+sed -e 's/"module": "consumer"/"module": "retail"/' -e 's/"portable":/"consumer":/' \
+    -e 's|portable/sum_commutes|consumer/use_sum|' -e 's|portable/identity|consumer/call_id|' \
+    -e "s/$pin/$(digest "$work/middle")/" "$work/client" > "$work/third"
+chain=(--import "$work/middle" --import "$work/provider")
+"$tool" graph "${chain[@]}" < "$work/third" > "$work/chain"
+grep -Fq '"references":["consumer/use_sum"]' "$work/chain"
+grep -Fq '"references":["portable/sum_commutes"]' "$work/chain"
+"$tool" graph --import "$work/provider" --import "$work/middle" < "$work/third" > "$work/reordered"
+cmp "$work/chain" "$work/reordered"
+refuse 'missing or stale' verify --import "$work/middle" < "$work/third"
+refuse 'unexpected dependency' verify "${chain[@]}" < "$seed"
+"$tool" pack --select sum_commutes < "$seed" > "$work/selected"
+if grep -Fq identity "$work/selected"; then exit 1; fi
+refuse 'unknown export' pack --select missing < "$seed"
+refuse 'duplicate export' pack --select identity --select identity < "$seed"
+sed 's/"requires":null/"requires":["eq","x","y"]/' "$seed" | "$tool" pack > "$work/conditional-law"
+sed -e "s/$pin/$(digest "$work/conditional-law")/" -e 's/"laws",/"lawArguments","laws",/' \
+    -e 's|"by": "portable/sum_commutes"|"by": {"law":"portable/sum_commutes","arguments":["x","x"]}|' \
+    -e 's/"add","x","y"/"add","x","x"/' -e 's/"add","y","x"/"add","x","x"/' "$work/client" > "$work/condition-use"
+"$tool" verify --import "$work/conditional-law" < "$work/condition-use" > "$work/condition-result"
+sed 's/"arguments":\["x","x"\]/"arguments":["x","y"]/;s/"add","x","x"/"add","x","y"/g' "$work/condition-use" |
+    refuse 'algebra.cpp' verify --import "$work/conditional-law"
 "$tool" verify --import "$work/provider" < "$work/client" > "$work/report"
 grep -Fq '"strategy":"portable portable/sum_commutes"' "$work/report"
 grep -Fq '"dependencies":["portable/identity"]' "$work/report"

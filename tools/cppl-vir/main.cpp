@@ -75,8 +75,8 @@ Output inspect() {
 Output run(std::span<char*> args) {
     if (args.empty() || std::string_view(args.front()) == "--help")
         return {!args.empty(),
-                "cppl-vir verify|canonical|evidence [--import FILE]... < module.json\n"
-                "cppl-vir pack [--evidence FILE] < module.json\n"
+                "cppl-vir verify|canonical|evidence|graph [--import FILE]... < module.json\n"
+                "cppl-vir pack [--import FILE]... [--select NAME]... | pack --evidence FILE\n"
 #ifdef CPPL_VIR_SOURCE_ADAPTERS
                 "cppl-vir lower-c|lower-cpp [--import FILE]... SOURCE_LABEL CONTRACTS.json < source\n"
                 "cppl-vir lower-cppl SOURCE_LABEL NAMESPACE < source.cpp\n"
@@ -145,7 +145,7 @@ Output run(std::span<char*> args) {
     constexpr bool lower = false;
 #endif
     detail::require(lower || command == "verify" || command == "pack" || command == "canonical" ||
-                        command == "evidence" || command == "archive",
+                        command == "evidence" || command == "archive" || command == "graph",
                     "unknown command");
     std::vector<std::string> imports;
     std::optional<std::string> evidence;
@@ -156,6 +156,12 @@ Output run(std::span<char*> args) {
     while (args.size() >= 2 && std::string_view(args.front()) == "--import") {
         detail::require(imports.size() < dependency_limit, "excessive imports");
         imports.push_back(file(args[1], package_limit));
+        args = args.subspan(2);
+    }
+    std::vector<std::string> selected;
+    while (command == "pack" && !evidence && args.size() >= 2 && std::string_view(args.front()) == "--select") {
+        detail::require(selected.size() < 64, "excessive export selection");
+        selected.push_back(detail::identifier(args[1]));
         args = args.subspan(2);
     }
     std::string input;
@@ -199,6 +205,10 @@ Output run(std::span<char*> args) {
         return refusal(submission.error());
     if (lower || command == "canonical")
         return {true, submission->document.dump()};
+    if (command == "graph")
+        return dependency_graph(*submission);
+    if (!selected.empty())
+        return select_exports(*submission, imports, selected);
     if (command == "archive") {
         if (!submission->foreign.empty() || !submission->dependencies.empty() ||
             !submission->explicit_obligations.empty())

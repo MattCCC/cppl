@@ -31,7 +31,7 @@ target_link_libraries(cppl_vir_wire PUBLIC cppl_vir cppl_json cppl_source
     PRIVATE cppl_kernel cppl_project_options)
 cppl_check_headers(cppl_vir_wire)
 
-add_executable(cppl-vir main.cpp verify.cpp resources.cpp resource_link.cpp goals.cpp)
+add_executable(cppl-vir main.cpp verify.cpp resources.cpp resource_link.cpp goals.cpp library.cpp)
 target_include_directories(cppl-vir PRIVATE "${CMAKE_BINARY_DIR}/generated")
 target_link_libraries(cppl-vir PRIVATE cppl_vir_wire cppl_vir_archive cppl_automation cppl_evidence_record
     cppl_project_options)
