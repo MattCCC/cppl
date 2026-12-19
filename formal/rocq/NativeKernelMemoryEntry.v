@@ -41,7 +41,7 @@ Lemma finished_entry : forall c o, supplied c -> forall d,
 Proof.
   intros c o Call d Done.
   destruct (captured_supplied c Call) as [z [[k Later] Safe]].
-  pose proof (kernel_deeper _ _ _ _ _ (d+k) _ ltac:(lia) Done) as Longer.
+  pose proof (kernel_deeper _ _ _ _ d (d+k) _ (Nat.le_add_r d k) Done) as Longer.
   unfold public_entry in Later. rewrite Later in Longer by lia. injection Longer as <-.
   split; [exists k; exact Later|]. split; [exact Safe|].
   intros t x ->. exact (failure_caused _ _ _ _ _ _ _ Done (proj2 (proj2 Safe))).
@@ -78,11 +78,11 @@ Theorem run_preserves : forall c o, live (before c) ->
 Proof.
   intros c o L Call Run.
   destruct (run_safe _ _ Call Run) as [Safe _].
-  destruct o as [t r|t x| |]; try contradiction;
-    destruct Safe as [Keep [Time _]]; cbn [exit_state];
+  destruct o as [t r|t x| |]; try contradiction.
+  all: destruct Safe as [Keep [Time _]]; cbn [exit_state];
     pose proof (same_store _ _ L (proj1 Keep) Time) as Progress;
     split; [exact Keep|]; split; [exact Progress|]; split;
-    [intros p; now rewrite (proj1 Keep)|exact (expired_later _ _ _ Progress)].
+    [intros p; now rewrite (proj1 Keep)|intros p; exact (expired_later _ _ p Progress)].
 Qed.
 
 Definition publication (c : call) (t : state) (r : rv) (published : value) :=
