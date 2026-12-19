@@ -19,7 +19,7 @@ reject() {
     fi
 }
 count='verified unsigned f(unsigned n) ensures (result == n) { unsigned i = 0u;'
-# SPEC: STMT-004, COVERAGE-033, EDGECASE-086
+# SPEC: LOOP-002, STMT-004, COVERAGE-033, EDGECASE-086
 # An invariant is established on entry and re-established by every iteration.
 reject not_on_entry 'does not hold on entry' \
     "$count while (i < n) invariant (i == 1u) { ++i; } return i; }"
@@ -72,6 +72,7 @@ reject invariant_outside_verified 'would not be checked' \
 # SPEC: BOUNDARYEX-009
 # A requested termination proof is a claim, so failing to establish descent is
 # a verification failure rather than a silently dropped clause (SPEC.md 22.3).
+# SPEC: LOOP-006. A constant measure cannot justify another iteration.
 reject decreases_without_descent 'is not shown to decrease' \
     "$count while (i < n) invariant (i <= n) decreases (n) { ++i; } return i; }"
 # SPEC: TERMINATION-005, EDGECASE-084

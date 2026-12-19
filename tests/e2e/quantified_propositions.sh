@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPEC: FORALL-001. Check the quantified laws and their written proofs
+# alongside the program's ordinary C++ identifiers.
 set -euo pipefail
 CPPL="$1"
 FIXTURES="$2"

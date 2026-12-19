@@ -217,7 +217,8 @@ int check_grammar(const std::filesystem::path& repo, const std::filesystem::path
         if (fields[1] != it->second.scope || fields[12] != it->second.body) {
             throw std::runtime_error(name + " scope or EBNF changed");
         }
-        for (const auto& id : split(fields[2], ',')) {
+        const auto rules = split(fields[2], ',');
+        for (const auto& id : rules) {
             if (!ids.contains(id)) {
                 throw std::runtime_error(std::string(name).append(" has unknown rule ").append(id));
             }
@@ -238,7 +239,24 @@ int check_grammar(const std::filesystem::path& repo, const std::filesystem::path
                 }
             }
         }
+        // Check both directions. A single unit test must not be able to
+        // supply every citation for unrelated positive and negative suites.
         std::set<std::string> cited;
+        std::set<std::string> linked;
+        std::string unrelated;
+        const auto link = [&](const std::string& suite, const std::set<std::string>& references) {
+            if (!linked.insert(suite).second)
+                throw std::runtime_error(std::string(name).append(" duplicate regression ").append(suite));
+            bool relevant = false;
+            for (const auto& id : rules) {
+                if (references.contains(id)) {
+                    cited.insert(id);
+                    relevant = true;
+                }
+            }
+            if (!relevant && unrelated.empty())
+                unrelated = suite;
+        };
         for (std::size_t column : std::array<std::size_t, 2>{9, 10}) {
             const std::string tier = column == 9 ? "e2e" : "negative";
             for (const auto& suite : split(fields[column], ',')) {
@@ -254,7 +272,7 @@ int check_grammar(const std::filesystem::path& repo, const std::filesystem::path
                     }
                     collect_rules(read(repo / "tests" / script), ids, evidence->second);
                 }
-                cited.insert(evidence->second.begin(), evidence->second.end());
+                link(script, evidence->second);
             }
         }
         if (fields[11] != "-") {
@@ -269,14 +287,16 @@ int check_grammar(const std::filesystem::path& repo, const std::filesystem::path
                         collect_rules(read(repo / "tests" / path), ids, evidence->second);
                     }
                 }
-                cited.insert(evidence->second.begin(), evidence->second.end());
+                link(unit, evidence->second);
             }
         }
-        for (const auto& id : split(fields[2], ',')) {
+        for (const auto& id : rules) {
             if (!cited.contains(id)) {
                 throw std::runtime_error(std::string(name).append(" lacks a linked regression citing ").append(id));
             }
         }
+        if (!unrelated.empty())
+            throw std::runtime_error(std::string(name).append(" regression cites no mapped rule: ").append(unrelated));
         remaining.erase(it);
     }
     if (!remaining.empty()) {

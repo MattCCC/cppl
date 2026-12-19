@@ -53,3 +53,9 @@ reject_table 'unregistered unit' 'NR == 2 {$12 = "unit_absent_test"} {print}'
 # in for a regression that actually cites the production's rule.
 reject_table 'lacks a linked regression citing' '$1 == "proof-body" {$3 = "DEP-009"} {print}'
 reject_table 'lacks a linked regression citing' '$1 == "loop-clauses" {$12 = "-"} {print}'
+# Keep all genuine links. An extra unrelated or duplicate suite cannot
+# earn credit from them, even though its target is registered.
+reject_table 'duplicate regression' '$1 == "let-statement" {$10 = $10 "," $10} {print}'
+reject_table 'regression cites no mapped rule' '$1 == "let-statement" {$10 = $10 ",valid_law"} {print}'
+reject_table 'regression cites no mapped rule' '$1 == "let-statement" {$11 = $11 ",verified_loops"} {print}'
+reject_table 'regression cites no mapped rule' '$1 == "let-statement" {$12 = "unit_trust_closure_test"} {print}'
