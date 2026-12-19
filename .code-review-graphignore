@@ -1,4 +1,6 @@
 build/
 tmp/
+.git/
+
 # Rocq sources are misclassified as Verilog.
 formal/rocq/*.v
