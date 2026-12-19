@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSubscriptRows.
+
+Print Assumptions NativeKernelSubscriptRows.checker_mapped.
+Print Assumptions NativeKernelSubscriptRows.mapped_stale.
+Print Assumptions NativeKernelSubscriptRows.request_row.
+Print Assumptions NativeKernelSubscriptRows.subscript_rows.
+Print Assumptions NativeKernelSubscriptRows.mapped_agreement.
