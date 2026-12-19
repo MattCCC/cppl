@@ -831,6 +831,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             if (auto refusal = validation_refusal(cursor, referenced, signature.refinements))
                 return unsupported_expression(cursor, std::move(*refusal));
             call.validation = spelled;
+            call.validation_span = {physical_offset(cursor), spelled.size()};
             call.callee_name = "validate";
         }
 

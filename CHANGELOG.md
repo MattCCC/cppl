@@ -13,7 +13,9 @@ specification and the kernel calculus through the RFCs below. The specification
 and grammar remain open to changes until release. The
 kernel is `cppl-kernel-0.17.0`, the formal core `cppl-core-0.17.0` and the verification
 semantics `cppl-verification-22`. The compiler rejects older interfaces and
-ignores older proof-cache entries.
+ignores older proof-cache entries. Interface format 5 records the originating
+function and physical call offset for each runtime validation. Distinct calls
+that share a location through `#line` remain distinct in imported contracts.
 
 [RFC 0039](docs/rfcs/0039-specification-consistency.md) clarifies function invariants,
 result contracts, pure definitions, storage reuse, explicit validation and
@@ -333,7 +335,7 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   policy, one with no record counting as ordinary, so no artifact weakens the
   policy that governs; one written under the same or a stronger policy is a
   declared dependency, which `memory-safe-strict` now admits where nothing
-  rests on it. The interface format stays version 4.
+  rests on it.
 - Stack unwinding through verified destructors (RFC 0031 workstream C1,
   MSP-020, MSP-022; `SPEC.md` Annex K.2): a `throw`, and a call not shown not
   to end by an exception, while a local whose destructor is verified was alive

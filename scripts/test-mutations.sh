@@ -759,6 +759,16 @@ runtime-check-imported-closure	compiler/obligations/src/trust.cpp	recorded.runti
 runtime-check-exported	compiler/obligations/src/interface.cpp	entry.runtime.push_back(artifact::RuntimeCheck{	(void)(artifact::RuntimeCheck{	^e2e_runtime_validation$
 runtime-check-carried-on	compiler/obligations/src/interface.cpp	entry.runtime.insert(entry.runtime.end(), imported.runtime.begin(), imported.runtime.end());	(void)imported.runtime;	^e2e_runtime_validation$
 runtime-check-interface-identity	compiler/artifact/src/interface.cpp	{"runtime", unique(entry.runtime, runtime_identity)},	{"runtime", unique(decltype(entry.runtime){}, runtime_identity)},	^unit_interface_test$|^e2e_runtime_validation$
+validation-physical-probe	clang/src/expressions.cpp	call.validation_span = {physical_offset(cursor), spelled.size()};	call.validation_span = {1, spelled.size()};	^e2e_runtime_validation$
+validation-elaborated-span	compiler/elaboration/src/elaborate_expressions.cpp	result.provenance.range.span = call->validation_span;	result.provenance.range.span = {};	^e2e_runtime_validation$
+validation-repeated-coordinates	compiler/obligations/src/contracts_evaluation.cpp	known.offset == range.span.offset && known.location == range.begin	known.location == range.begin	^e2e_runtime_validation$
+validation-transitive-offset	compiler/obligations/src/trust.cpp	check.predicate,     check.offset};	check.predicate,     std::size_t{0}};	^e2e_runtime_validation$
+validation-owner-export	compiler/obligations/src/interface.cpp	check.owner, check.offset});	claim.symbol, check.offset});	^e2e_runtime_validation$
+validation-probe-display	compiler/driver/src/trust_report_text.cpp	if (count == counts_.end() || count->second < 2)	if (count == counts_.end() || count->second <= 2)	^e2e_runtime_validation$
+validation-site-identity	compiler/artifact/src/interface.cpp	return runtime_location(check) + " " + runtime_origin(check);	return runtime_location(check);	^unit_interface_test$
+validation-probe-required	compiler/artifact/src/interface.cpp	number_field(check_line, 7, 1);	number_field(check_line, 7, 0);	^unit_interface_test$
+validation-origin-nonempty	compiler/artifact/src/interface.cpp	check.owner.empty() || check.offset == 0 ||	check.offset == 0 ||	^unit_interface_test$
+validation-origin-offset	compiler/artifact/src/interface.cpp	check.owner.empty() || check.offset == 0 ||	check.owner.empty() ||	^unit_interface_test$
 container-default-allocator	clang/src/sequences.cpp	if (!is_standard_template(held, "allocator") || !inert_allocator(call.arguments.back(), 0)) {	if (held.kind != CXType_Invalid || true) {	^e2e_containers$
 conjoined-capability-detected	compiler/elaboration/src/elaborate_contracts.cpp	return !function.capabilities.empty() && function.returned_value.has_value();	return function.capabilities.empty() && false;	^negative_containers$
 conjoined-capability-postcondition	compiler/elaboration/src/elaborate_detail.hpp	if (function != nullptr && !capabilities_read_apart && conjoins_capabilities(*function)) {	if (false && !capabilities_read_apart) {	^negative_containers$
@@ -825,7 +835,7 @@ file-length-limit	cmake/ci/CheckFileLength.cmake	if(lines GREATER CPPL_FILELENGT
 version-reports-verifier-digest	compiler/driver/src/version.cpp	verifier.bytes = kVerifierSemanticsDigest;	verifier.bytes = {};	^integration_release_metadata$
 version-reports-semantics	compiler/driver/src/version.cpp	line("Verification semantics:", obligations::kVerificationSemanticsVersion);	line("Verification semantics:", "cppl-verification-0");	^integration_release_metadata$
 xtu-report-escapes-recorded-text	compiler/artifact/src/interface.cpp	if (byte >= 0x20U && byte <= 0x7EU && byte != '%') {	if (true) {	^unit_interface_test$|^negative_cross_tu$
-xtu-format-version	compiler/artifact/include/cppl/artifact/interface.hpp	inline constexpr std::uint32_t kFormatVersion = 4;	inline constexpr std::uint32_t kFormatVersion = 3;	^unit_interface_test$|^negative_cross_tu$
+xtu-format-version	compiler/artifact/include/cppl/artifact/interface.hpp	inline constexpr std::uint32_t kFormatVersion = 5;	inline constexpr std::uint32_t kFormatVersion = 4;	^unit_interface_test$|^negative_cross_tu$
 xtu-refusal-escapes-source	compiler/driver/src/interface_io.cpp	const std::string shown = artifact::displayed(file.path);	const std::string shown = file.path;	^negative_cross_tu$
 xtu-refusal-escapes-unit	compiler/driver/src/interface_io.cpp	"rebuild '" + artifact::displayed(recorded->unit) +	"rebuild '" + recorded->unit +	^negative_cross_tu$
 xtu-refusal-escapes-conflict	compiler/driver/src/interface_io.cpp	artifact::displayed(entry.name)	entry.name	^negative_cross_tu$

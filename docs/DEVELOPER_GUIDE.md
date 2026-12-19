@@ -2653,7 +2653,12 @@ law, its own or one an imported record's proof rested on, and
 report's `Assumption-free claims` lists it (`TRUST.md` Annex C.5). Each trusted
 law is listed `TRUSTED` with the proposition the kernel is given as a premise
 and whether a claim of its unit rests on it; each unsafe region `UNSAFE` and
-each runtime validation site `RUNTIME-CHECKED`. `proof_dependencies` names the
+each runtime validation site `RUNTIME-CHECKED`. For a validation site,
+`owner` is the Clang USR of the function that contains the call and
+`probe_offset` is the byte offset of the call in that unit's analysis buffer.
+These distinguish calls when `#line` repeats a displayed source location.
+Use the reported file, line and column for navigation.
+`proof_dependencies` names the
 proven claims of the unit a claim's proof uses directly (`TRUST.md` Annex C.2):
 for a law, proof or omitted case, the proofs its evidence names; for a
 contract, those its body's claims name and the verified functions of the unit

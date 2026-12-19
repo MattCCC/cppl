@@ -358,11 +358,14 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
                 return supposed;
             }
             posts.push_back(Supposed{site, scope.events.size() - 1});
+            // Walking both paths to a call visits the same physical site.
+            // A second spelling can have identical presumed coordinates.
+            const auto& range = site->provenance.range;
             if (std::ranges::none_of(validations, [&](const ValidationSite& known) {
-                    return known.location == site->provenance.range.begin && known.refinement == tested->name &&
-                           known.predicate == tested->predicate;
+                    return known.offset == range.span.offset && known.location == range.begin &&
+                           known.refinement == tested->name && known.predicate == tested->predicate;
                 })) {
-                validations.push_back(ValidationSite{tested->name, tested->predicate, site->provenance.range.begin});
+                validations.push_back(ValidationSite{tested->name, tested->predicate, range.begin, range.span.offset});
             }
             continue;
         }

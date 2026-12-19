@@ -1,6 +1,6 @@
 #pragma once
 
-// The memory safety section of a verification interface (format version 4,
+// The memory safety section of a verification interface (since format version 4,
 // SPEC.md MEM-053, RFC 0031 MSP-042, MSP-043): the policy a unit was compiled
 // under, the claim its compile decided, the scope of that claim, the baseline
 // it names, each runtime-bearing definition of its domain with its outcome,

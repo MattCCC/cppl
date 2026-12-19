@@ -74,7 +74,7 @@ reseal() {
             if (variant == "removed") next
             if (variant == "identity" || variant == "hash" || (variant == "value" && (field == "build" || field == "verifier"))) $2 = flip($2)
             else if (variant == "symbol") $2 = $2 "x"
-            else if (variant == "version") $2 = "5"
+            else if (variant == "version") $2 = "6"
             else if (variant == "path") $3 = $3 ".moved"
             else if (variant == "value" && field == "name") $2 = "renamed"
             else if (variant == "value" && field == "contract") $2 = "reworded"
@@ -88,6 +88,8 @@ reseal() {
             else if (variant == "name" && field == "model") $3 = "renamed%20model"
             else if (variant == "refinement") $5 = "Renamed"
             else if (variant == "predicate") $6 = "(self%20>=%201)"
+            else if (variant == "owner") $7 = $7 "x"
+            else if (variant == "offset") $8 = $8 + 1
             else { print "no edit " field " " variant > "/dev/stderr"; exit 1 }
         }
         { print }
@@ -134,7 +136,7 @@ while IFS='|' read -r entry field variant outcome; do
     edits=$((edits + 1))
     case_run edit "$entry" "$field" "$variant" "$outcome" "edits/$edits"
 done <<'EDITS'
--|cppl-verification-interface|version|it is format version '5', and this compiler reads only version 4
+-|cppl-verification-interface|version|it is format version '6', and this compiler reads only version 5
 -|compiler|value|it was produced by another C++L compiler version
 -|build|value|accepted
 -|semantics|value|it was verified under other verification semantics
@@ -198,6 +200,8 @@ c:@F@imported_validation#I#|runtime|line|transitive
 c:@F@imported_validation#I#|runtime|file|transitive
 c:@F@imported_validation#I#|runtime|refinement|transitive
 c:@F@imported_validation#I#|runtime|predicate|accepted
+c:@F@imported_validation#I#|runtime|owner|transitive
+c:@F@imported_validation#I#|runtime|offset|transitive
 c:@F@imported_validation#I#|runtime|removed|transitive
 EDITS
 cases_end

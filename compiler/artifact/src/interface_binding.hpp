@@ -1,6 +1,6 @@
 #pragma once
 
-// The binding section of a verification interface (format version 4, SPEC.md
+// The binding section of a verification interface (since format version 4, SPEC.md
 // BIND-001 to BIND-004): the library an interface describes, the objects it is
 // bound to and the records of other interfaces what it describes rests on.
 // interface.cpp writes and reads the rest of the format and calls these where

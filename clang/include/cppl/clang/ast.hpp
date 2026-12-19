@@ -171,6 +171,9 @@ struct Call {
     // a declaration the projector generated, which is never a function of the
     // program.
     std::optional<std::string> validation = std::nullopt;
+    // The probe name in the analysis buffer. Two distinct calls can share
+    // the same presumed location under #line (RUNTIMECHECK-014).
+    source::ByteSpan validation_span = {};
 
     // The default argument this call stands in, when it stands in one a call
     // relies on: the parameter and the function whose default it is, as a

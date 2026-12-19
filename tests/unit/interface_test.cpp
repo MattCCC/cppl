@@ -54,8 +54,8 @@ artifact::Interface sample() {
     clamp.premises = {{hash_bytes("law"), "bounded", "/work/src/clamp library.cpp", 3}};
     clamp.models = {{hash_bytes("a model"), "std::vector model"}, {hash_bytes("another model"), "std::span model"}};
     clamp.unsafe = {{"/work/src/clamp library.cpp", 12, 5}};
-    clamp.runtime = {{"/work/src/clamp library.cpp", 20, 9, "Small", "(self < 4)"},
-                     {"/work/src/clamp library.cpp", 18, 13, "Positive", "(self > 0)"}};
+    clamp.runtime = {{"/work/src/clamp library.cpp", 20, 9, "Small", "(self < 4)", clamp.symbol, 305},
+                     {"/work/src/clamp library.cpp", 18, 13, "Positive", "(self > 0)", clamp.symbol, 280}};
     clamp.depends = {{"c:@F@helper#i#", hash_bytes("helper entry")}};
 
     artifact::Entry other;
@@ -209,6 +209,17 @@ CPPL_TEST(an_entry_identity_covers_every_field_of_meaning) {
     changed.runtime.front().refinement = "Positive";
     CPPL_CHECK(differs(changed));
     changed = base;
+    changed.runtime.front().owner = "c:@F@other#i#";
+    CPPL_CHECK(differs(changed));
+    changed = base;
+    changed.runtime.front().offset++;
+    CPPL_CHECK(differs(changed));
+    changed = base;
+    auto other_site = base.runtime.front();
+    ++other_site.offset;
+    changed.runtime.push_back(other_site);
+    CPPL_CHECK(differs(changed));
+    changed = base;
     changed.depends.front().entry = hash_bytes("a different helper entry");
     CPPL_CHECK(differs(changed));
     changed = base;
@@ -251,7 +262,7 @@ CPPL_TEST(an_entry_identity_covers_every_field_of_meaning) {
     only_unsafe.unsafe = {{"/work/src/clamp library.cpp", 20, 9}};
     artifact::Entry only_check = only_unsafe;
     only_check.unsafe.clear();
-    only_check.runtime = {{"/work/src/clamp library.cpp", 20, 9, "Small", "(self < 4)"}};
+    only_check.runtime = {base.runtime.front()};
     CPPL_CHECK(!(artifact::identify(only_unsafe) == artifact::identify(only_check)));
 }
 
@@ -281,8 +292,9 @@ CPPL_TEST(a_result_identity_is_not_the_identity_of_the_entrys_bytes) {
 CPPL_TEST(a_runtime_validation_site_is_read_only_as_written) {
     const std::string body = body_of(text_of(sample()));
     const std::string unsafe = "unsafe 12 5 /work/src/clamp%20library.cpp\n";
-    const std::string small = "runtime 20 9 /work/src/clamp%20library.cpp Small (self%20<%204)\n";
-    const std::string positive = "runtime 18 13 /work/src/clamp%20library.cpp Positive (self%20>%200)\n";
+    const std::string small = "runtime 20 9 /work/src/clamp%20library.cpp Small (self%20<%204) c:@F@clamp4#i# 305\n";
+    const std::string positive =
+        "runtime 18 13 /work/src/clamp%20library.cpp Positive (self%20>%200) c:@F@clamp4#i# 280\n";
     CPPL_CHECK(body.find(positive + small) != std::string::npos);
     // Between the unsafe blocks and the dependencies, in canonical order.
     CPPL_CHECK(body.find(unsafe + positive) != std::string::npos);
@@ -290,12 +302,22 @@ CPPL_TEST(a_runtime_validation_site_is_read_only_as_written) {
     expect_refused(resealed(replaced(body, positive + small, small + positive)), "runtime validation sites are not in");
     expect_refused(resealed(replaced(body, positive, positive + positive)), "runtime validation sites are not in");
     expect_refused(resealed(replaced(body, "runtime 18 13", "runtime 0 13")), "malformed number");
-    expect_refused(resealed(replaced(body, " Small (self%20<%204)", " Small")), "has 4 fields, not 5");
+    expect_refused(resealed(replaced(body, " Small (self%20<%204)", " Small")), "has 6 fields, not 7");
     expect_refused(resealed(replaced(body, " Small (self%20<%204)", " Small (self%20<%204) extra")), "too many fields");
+    expect_refused(resealed(replaced(body, " 305\n", " 0\n")), "malformed number");
+    expect_refused(resealed(replaced(body, " 305\n", " 4294967296\n")), "malformed number");
+    expect_refused(resealed(replaced(body, " c:@F@clamp4#i# 305\n", "\n")), "has 5 fields, not 7");
+    expect_refused(resealed(replaced(body, " c:@F@clamp4#i# 305\n", " %GG 305\n")), "not canonically encoded");
     // Out of its place, it is a field the reader did not expect there.
     expect_refused(resealed(replaced(body, unsafe + positive, positive + unsafe)), "was expected");
     artifact::Interface recorded = sample();
     recorded.entries.front().runtime.front().refinement.clear();
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+    recorded = sample();
+    recorded.entries.front().runtime.front().owner.clear();
+    CPPL_CHECK(!artifact::serialize(recorded).has_value());
+    recorded = sample();
+    recorded.entries.front().runtime.front().offset = 0;
     CPPL_CHECK(!artifact::serialize(recorded).has_value());
     recorded = sample();
     recorded.entries.front().runtime.front().line = 0;
@@ -323,10 +345,10 @@ CPPL_TEST(a_truncated_interface_is_refused) {
 // SPEC: TUBOUND-005
 CPPL_TEST(another_format_or_version_is_named_as_such) {
     const std::string body = body_of(text_of(sample()));
-    CPPL_CHECK(body.starts_with("cppl-verification-interface 4\n"));
-    expect_refused(resealed(replaced(body, "cppl-verification-interface 4", "cppl-verification-interface 5")),
-                   "format version '5'");
-    expect_refused(resealed(replaced(body, "cppl-verification-interface 4", "some-other-format 4")),
+    CPPL_CHECK(body.starts_with("cppl-verification-interface 5\n"));
+    expect_refused(resealed(replaced(body, "cppl-verification-interface 5", "cppl-verification-interface 6")),
+                   "format version '6'");
+    expect_refused(resealed(replaced(body, "cppl-verification-interface 5", "some-other-format 5")),
                    "not a C++L verification interface");
     // Version 1 recorded no models, and version 2 no runtime validation sites,
     // so their entries could not say whether a contract rested on one: each is
@@ -340,20 +362,27 @@ CPPL_TEST(another_format_or_version_is_named_as_such) {
         }
         return text;
     };
+    // Version 4 merged physically distinct validation sites under #line.
+    const auto version_four =
+        replaced(replaced(replaced(body, "cppl-verification-interface 5", "cppl-verification-interface 4"),
+                          " c:@F@clamp4#i# 305\n", "\n"),
+                 " c:@F@clamp4#i# 280\n", "\n");
+    expect_refused(resealed(version_four), "it is format version '4', and this compiler reads only version 5");
     // Version 3 bound no record to the implementation it describes, so
     // nothing could check that the code linked is the code proven (SPEC.md
     // BIND-001).
     const std::string version_three = without(
-        without(without(replaced(body, "cppl-verification-interface 4", "cppl-verification-interface 3"), "linkage"),
+        without(without(replaced(version_four, "cppl-verification-interface 4", "cppl-verification-interface 3"),
+                        "linkage"),
                 "object"),
         "relies");
-    expect_refused(resealed(version_three), "it is format version '3', and this compiler reads only version 4");
+    expect_refused(resealed(version_three), "it is format version '3', and this compiler reads only version 5");
     const std::string version_two =
         without(replaced(version_three, "cppl-verification-interface 3", "cppl-verification-interface 2"), "runtime");
-    expect_refused(resealed(version_two), "it is format version '2', and this compiler reads only version 4");
+    expect_refused(resealed(version_two), "it is format version '2', and this compiler reads only version 5");
     const std::string version_one =
         without(replaced(version_two, "cppl-verification-interface 2", "cppl-verification-interface 1"), "model");
-    expect_refused(resealed(version_one), "it is format version '1', and this compiler reads only version 4");
+    expect_refused(resealed(version_one), "it is format version '1', and this compiler reads only version 5");
     expect_refused("\x7f"
                    "ELF",
                    "not a C++L verification interface");

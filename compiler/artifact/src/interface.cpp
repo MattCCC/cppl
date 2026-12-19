@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
@@ -49,16 +50,23 @@ std::string unsafe_line(const UnsafeBlock& block) {
     return "unsafe " + std::to_string(block.line) + " " + std::to_string(block.column) + " " + encode(block.file);
 }
 
-std::string runtime_line(const RuntimeCheck& check) {
+std::string runtime_location(const RuntimeCheck& check) {
     return "runtime " + std::to_string(check.line) + " " + std::to_string(check.column) + " " + encode(check.file) +
-           " " + encode(check.refinement) + " " + encode(check.predicate);
+           " " + encode(check.refinement);
+}
+
+std::string runtime_origin(const RuntimeCheck& check) {
+    return encode(check.owner) + " " + std::to_string(check.offset);
+}
+
+std::string runtime_line(const RuntimeCheck& check) {
+    return runtime_location(check) + " " + encode(check.predicate) + " " + runtime_origin(check);
 }
 
 // What identifies a runtime validation site: where it is and what it enters,
 // never how the predicate was shown.
 std::string runtime_identity(const RuntimeCheck& check) {
-    return "runtime " + std::to_string(check.line) + " " + std::to_string(check.column) + " " + encode(check.file) +
-           " " + encode(check.refinement);
+    return runtime_location(check) + " " + runtime_origin(check);
 }
 
 std::string dependency_line(const Dependency& dependency) {
@@ -139,6 +147,9 @@ std::optional<std::string> entry_problem(const Entry& entry) {
     for (const RuntimeCheck& check : entry.runtime) {
         if (check.file.empty() || check.line == 0 || check.refinement.empty() || check.predicate.empty()) {
             return "a runtime validation site of '" + entry.name + "' lacks its location, refinement or predicate";
+        }
+        if (check.owner.empty() || check.offset == 0 || !std::in_range<std::uint32_t>(check.offset)) {
+            return "a runtime validation site of '" + entry.name + "' lacks a valid owner or probe offset";
         }
     }
     for (const Dependency& dependency : entry.depends) {
@@ -329,7 +340,7 @@ std::expected<Entry, ParseError> parse_entry(Parser& parser, const Line& opening
 
     previous = {};
     while (true) {
-        auto line = parser.take_if("runtime", 5);
+        auto line = parser.take_if("runtime", 7);
         if (!line) {
             return std::unexpected(line.error());
         }
@@ -358,8 +369,13 @@ std::expected<Entry, ParseError> parse_entry(Parser& parser, const Line& opening
                                    : !refinement ? refinement.error()
                                                  : predicate.error());
         }
-        entry.runtime.push_back(
-            RuntimeCheck{std::move(*file), *at, *column, std::move(*refinement), std::move(*predicate)});
+        auto owner = text_field(check_line, 6);
+        auto offset = number_field(check_line, 7, 1);
+        if (!owner || !offset) {
+            return std::unexpected(!owner ? owner.error() : offset.error());
+        }
+        entry.runtime.push_back(RuntimeCheck{std::move(*file), *at, *column, std::move(*refinement),
+                                             std::move(*predicate), std::move(*owner), *offset});
     }
 
     previous = {};

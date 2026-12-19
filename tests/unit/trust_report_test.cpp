@@ -419,7 +419,8 @@ CPPL_TEST(unsafe_regions_and_runtime_sites_carry_their_own_status) {
     summary.unsafe.push_back(d::UnsafeBoundary{at(1), "credit", ""});
     summary.unsafe.push_back(d::UnsafeBoundary{at(2), "", ""});
     summary.unsafe.push_back(d::UnsafeBoundary{at(3), "", "poke"});
-    summary.runtime_sites.push_back(o::RuntimeCheck{at(4), "Positive", "value > 0", "admit", true});
+    summary.runtime_sites.push_back(
+        o::RuntimeCheck{at(4), "Positive", "value > 0", "admit", true, "c:@F@admit#I#", 205});
     const j::Value report = document(summary);
     const j::Array& regions = array(report, "unsafe_regions");
     CPPL_CHECK(has_component(report, "runtime", "runtime_validation"));
@@ -434,6 +435,8 @@ CPPL_TEST(unsafe_regions_and_runtime_sites_carry_their_own_status) {
     const j::Value& site = array(report, "runtime_validation_sites")[0];
     CPPL_CHECK(member(site, "status").as_string() == "RUNTIME-CHECKED");
     CPPL_CHECK(member(site, "refinement").as_string() == "Positive");
+    CPPL_CHECK(member(site, "owner").as_string() == "c:@F@admit#I#");
+    CPPL_CHECK(member(site, "probe_offset").as_number() == 205.0);
     CPPL_CHECK(count(report, "unsafe_regions") == 3.0);
     CPPL_CHECK(count(report, "runtime_validation_sites") == 1.0);
 }
@@ -467,7 +470,8 @@ CPPL_TEST(imported_contracts_carry_what_their_interface_recorded) {
         cppl::artifact::Premise{cppl::source::hash_bytes("calibrated"), "calibrated", "account.hpp", 9});
     record.models.push_back(cppl::artifact::Model{cppl::source::hash_bytes("vector"), "std::vector model"});
     record.unsafe.push_back(cppl::artifact::UnsafeBlock{"account.cpp", 12, 5});
-    record.runtime.push_back(cppl::artifact::RuntimeCheck{"account.cpp", 20, 9, "Cents", "value >= 0"});
+    record.runtime.push_back(
+        cppl::artifact::RuntimeCheck{"account.cpp", 20, 9, "Cents", "value >= 0", "c:@F@admit#I#", 211});
     record.depends.push_back(cppl::artifact::Dependency{"c:@F@audit#", cppl::source::hash_bytes("audit")});
     summary.imports.push_back(record);
     const j::Value report = document(summary);
@@ -487,6 +491,8 @@ CPPL_TEST(imported_contracts_carry_what_their_interface_recorded) {
     CPPL_CHECK(member(member(imported, "library_models").as_array()[0], "name").as_string() == "std::vector model");
     CPPL_CHECK(member(member(imported, "unsafe_blocks").as_array()[0], "line").as_number() == 12.0);
     CPPL_CHECK(member(member(imported, "runtime_checks").as_array()[0], "predicate").as_string() == "value >= 0");
+    CPPL_CHECK(member(member(imported, "runtime_checks").as_array()[0], "owner").as_string() == "c:@F@admit#I#");
+    CPPL_CHECK(member(member(imported, "runtime_checks").as_array()[0], "probe_offset").as_number() == 211.0);
     CPPL_CHECK(member(member(imported, "contracts").as_array()[0], "entry").as_string() ==
                cppl::source::hash_bytes("audit").to_hex());
     CPPL_CHECK(count(report, "function_contracts_imported") == 1.0);

@@ -1,6 +1,6 @@
 #pragma once
 
-// The laws of a verification interface (format version 4, SPEC.md TU-004,
+// The laws of a verification interface (since format version 4, SPEC.md TU-004,
 // LAW-007): for each law its unit proved outright, the identity of what it
 // states and the evidence the unit's kernel accepted. interface.cpp writes and
 // reads the rest of the format and calls these where the laws stand, after the
