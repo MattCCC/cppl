@@ -20,6 +20,7 @@
         "properties": {
           "severity": { "type": "string" },
           "category": { "type": "string" },
+          "code": { "enum": ["VIR001", "VIR002"] },
           "at": {
             "type": "array",
             "prefixItems": [

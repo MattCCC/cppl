@@ -5,6 +5,7 @@
 #include "cppl/vir/module.hpp"
 #include "decode.hpp"
 #include "resource_link.hpp"
+#include "sdk/c/cppl_vir.h"
 #include "wire.hpp"
 
 #ifdef CPPL_VIR_SOURCE_ADAPTERS
@@ -16,6 +17,7 @@
 #include <cstddef>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -25,6 +27,33 @@
 
 namespace cppl::interchange {
 namespace {
+
+int serve() {
+    std::unique_ptr<cppl_vir_session, decltype(&cppl_vir_destroy)> session(cppl_vir_create(), cppl_vir_destroy);
+    if (!session)
+        return 1;
+    std::string line;
+    for (char c{}; std::cin.get(c);) {
+        if (c != '\n') {
+            if (line.size() <= rpc_limit)
+                line.push_back(c);
+            continue;
+        }
+        if (line.size() > rpc_limit) {
+            std::cout << R"({"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Request too large"}})";
+        } else {
+            const char* reply = cppl_vir_request(session.get(), line.data(), line.size());
+            if (!reply)
+                return 1;
+            std::cout << reply;
+        }
+        std::cout << '\n' << std::flush;
+        if (!std::cout)
+            return 1;
+        line.clear();
+    }
+    return std::cin.eof() && line.empty() ? 0 : 1;
+}
 
 std::string read(std::istream& stream, std::size_t limit) {
     std::array<char, 8192> buffer{};
@@ -95,6 +124,7 @@ Output run(std::span<char*> args) {
                 "cppl-vir export-goals NAMESPACE < law.evidence\n"
                 "cppl-vir prove-goals [--proof FILE]... < goals.json\n"
                 "cppl-vir capabilities\n"
+                "cppl-vir serve\n"
                 "cppl-vir semantics"};
     const std::string_view command(args.front());
     args = args.subspan(1);
@@ -244,6 +274,8 @@ Output run(std::span<char*> args) {
 
 int main(int argc, char** argv) {
     try {
+        if (argc == 2 && std::string_view(argv[1]) == "serve")
+            return cppl::interchange::serve();
         const auto output = cppl::interchange::run(std::span(argv, static_cast<std::size_t>(argc)).subspan(1));
         std::cout << output.text;
         if (!output.text.ends_with('\n'))

@@ -8,6 +8,7 @@ add_library(cppl_vir_wire STATIC wire.cpp module.cpp expressions.cpp loop.cpp)
 include("${PROJECT_SOURCE_DIR}/cmake/VerifierSemanticsSources.cmake")
 cppl_component_sources("${PROJECT_SOURCE_DIR}" "src/json" profile_sources)
 file(GLOB wire_sources CONFIGURE_DEPENDS RELATIVE "${PROJECT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/sdk/c/cppl_vir.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/*.hpp" "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/schema/*.json" "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt")
 list(APPEND profile_sources ${wire_sources})
@@ -31,13 +32,17 @@ target_link_libraries(cppl_vir_wire PUBLIC cppl_vir cppl_json cppl_source
     PRIVATE cppl_kernel cppl_project_options)
 cppl_check_headers(cppl_vir_wire)
 
-add_executable(cppl-vir main.cpp verify.cpp resources.cpp resource_link.cpp goals.cpp library.cpp bundle.cpp)
-target_include_directories(cppl-vir PRIVATE "${CMAKE_BINARY_DIR}/generated")
-target_link_libraries(cppl-vir PRIVATE cppl_vir_wire cppl_vir_archive cppl_automation cppl_evidence_record
+add_library(cppl_vir_service OBJECT verify.cpp resources.cpp resource_link.cpp goals.cpp library.cpp bundle.cpp service.cpp)
+target_include_directories(cppl_vir_service PUBLIC "${CMAKE_BINARY_DIR}/generated")
+target_link_libraries(cppl_vir_service PUBLIC cppl_vir_wire cppl_vir_archive cppl_automation cppl_evidence_record
     cppl_project_options)
+add_dependencies(cppl_vir_service cppl_verifier_semantics)
+add_executable(cppl-vir main.cpp)
+target_link_libraries(cppl-vir PRIVATE cppl_vir_service)
 add_dependencies(cppl-vir cppl_verifier_semantics)
 
 if(NOT CPPL_VIR_ONLY)
+    target_compile_definitions(cppl_vir_service PRIVATE CPPL_VIR_SOURCE_ADAPTERS=1)
     target_compile_definitions(cppl-vir PRIVATE CPPL_VIR_SOURCE_ADAPTERS=1 CPPL_VIR_CLANG="${LibClang_CLANG_EXECUTABLE}")
     target_sources(cppl-vir PRIVATE native.cpp cppl.cpp binding.cpp)
     target_include_directories(cppl-vir PRIVATE "${PROJECT_SOURCE_DIR}/clang/src" "${PROJECT_SOURCE_DIR}/compiler/driver/src")
@@ -55,6 +60,19 @@ endif()
 include(GNUInstallDirs)
 install(TARGETS cppl-vir RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY schema DESTINATION "${CMAKE_INSTALL_DATADIR}/cppl/vir")
+install(DIRECTORY sdk DESTINATION "${CMAKE_INSTALL_DATADIR}/cppl/vir")
+if(CPPL_VIR_ONLY AND CMAKE_POSITION_INDEPENDENT_CODE)
+    target_compile_definitions(cppl_vir_service PRIVATE CPPL_VIR_BUILD_DLL)
+    add_library(cppl-vir-api SHARED)
+    target_link_libraries(cppl-vir-api PRIVATE cppl_vir_service)
+    set_target_properties(cppl-vir-api PROPERTIES OUTPUT_NAME cpplvir SOVERSION 1 VERSION 1.0.0)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_options(cppl-vir-api PRIVATE "LINKER:--version-script=${CMAKE_CURRENT_SOURCE_DIR}/sdk/c/symbols.map")
+        set_property(TARGET cppl-vir-api APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sdk/c/symbols.map")
+    endif()
+    install(TARGETS cppl-vir-api)
+    install(FILES sdk/c/cppl_vir.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+endif()
 
 if(CPPL_VIR_ONLY AND CPPL_BUILD_TESTS)
     foreach(unwanted LibClang::LibClang cppl_clang cppl_frontend cppl_elaboration cppl_analysis cppl_driver)
