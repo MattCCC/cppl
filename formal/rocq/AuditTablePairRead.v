@@ -1,0 +1,5 @@
+From CppL Require NativeKernelTablePairRead.
+Print Assumptions NativeKernelTablePairRead.separate_ownership.
+Print Assumptions NativeKernelTablePairRead.read_pair_exact.
+Print Assumptions NativeKernelTablePairRead.no_shared_node.
+Print Assumptions NativeKernelTablePairRead.no_alias_mismatch.
