@@ -841,6 +841,13 @@ image and actual host memory across calls. For nested arguments the
 operand scan proves captured execution and preservation of the
 arguments. Reconstructing their enclosing source layout remains open.
 
+`stack_replay` includes other initialized caller cells in the image
+for two whole borrowed arguments. The proof derives the reservation
+list in cell order from the supplied image. It covers the allocations
+of each represented caller cell. Whether that stack and image account
+for every live host object and allocation remains a premise of native
+correspondence.
+
 For the three typed maps in a Builder, `builder_lookups_at` relates the
 checker member lookup and tree search by row number. `compared_builder`
 uses the captured comparator for both searches, including the two

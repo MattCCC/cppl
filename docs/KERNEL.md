@@ -2731,6 +2731,16 @@ retry. Each comparison starts from the same source heap snapshot.
 `consistent_successes` proves equal payloads across two modeled
 platforms for the same argument values and caller memory.
 
+When both arguments are references to whole expressions, `check_stack`
+uses the supplied stack in cell order. `stack_frame` keeps the
+reservations of every cell except the donor in the replay. The donor
+keeps its own blocks. `stack_replay` plans the copy against the full
+image, including unrelated objects on either side of the arguments.
+`copy_avoids_cell` proves disjointness with the blocks of any cell
+found in that stack. If the blocks of one cell alone exhaust the
+available space, `cell_exhausted` rules out a plan for the whole stack.
+The image must cover all the supplied cells and pass the byte checks.
+
 `NativeKernelOrderedTableBuilder.v` derives lookup for `variables_`,
 `values_` and `divisions_` from the Builder state. The tree comparison
 uses the finite set of row keys and the query, with equality checked on
