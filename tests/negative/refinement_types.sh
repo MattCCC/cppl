@@ -417,6 +417,7 @@ grep -q 'ordinary function.*return cannot establish refinement' "$run/pure_does_
 grep -q 'ordinary function.*return cannot establish refinement' "$run/ordinary_refined_reference_return.log"
 grep -q 'not shown to satisfy refinement type' "$run/reference_to_a_temporary_owes_its_refinement.log"
 grep -q 'does not satisfy its contract' "$run/reference_to_parameter_tracks_mutation.log"
+# SPEC: REFINE-063. Read back the current value after a write.
 # A write through an alias is a write to the storage: the refinement is owed
 # there, and no fact about an earlier version survives it.
 grep -q 'not shown to satisfy refinement type' "$run/mutable_reference_cannot_bypass_membership.log"
