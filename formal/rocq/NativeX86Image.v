@@ -32,8 +32,8 @@ Inductive stop :=
   | OverflowEdge (pc : Z) (state : cpu)
   | ResultStored (pc : Z) (bytes : bank).
 
-(* The two branches and the optional stores. No entry for the loop body,
-   the error handler or the stack protector is supplied by this capture. *)
+(* The two branches and the optional stores. No entry for the loop body
+   or the error handler is supplied. The epilogue runs after these stores. *)
 Definition after_copy s :=
   match branch_at 44 s with
   | Some (u, next) =>
@@ -75,5 +75,8 @@ Qed.
 Example nonempty_is_outside_image : fetch_code 89 code_ranges = None.
 Proof. vm_compute. reflexivity. Qed.
 
-Example epilogue_is_outside_image : fetch_code 407 code_ranges = None.
+Example epilogue_entry : fetch_code 407 code_ranges = Some epilogue_code.
+Proof. vm_compute. reflexivity. Qed.
+
+Example past_return_is_outside_image : fetch_code 442 code_ranges = None.
 Proof. vm_compute. reflexivity. Qed.
