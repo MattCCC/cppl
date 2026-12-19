@@ -234,10 +234,65 @@ Proof.
     destruct o as [v|]; [destruct v; try reflexivity; exfalso; apply C; reflexivity | reflexivity] end.
 Qed.
 
+(* Record the allocator request before the constructor and the new cell.
+   The operation counter and the address of the node need not coincide. *)
+Definition node_grant E n b :=
+  exists j, n <= j < b /\ serve E j 0 [Object (RClass s_node)] = None.
+
+Lemma node_grant_before : forall E n m b, n <= m -> node_grant E m b -> node_grant E n b.
+Proof. intros E n m b H [j [R G]]. exists j. split; [lia|exact G]. Qed.
+
+Lemma acquire_node : forall E M n (Q : state -> unit -> Prop) X,
+  (serve E n 0 [Object (RClass s_node)] = None -> Q (State M (S n)) tt) ->
+  (forall e, only_allocation e -> X (State M (S n)) e) ->
+  wp (acquire E [Object (RClass s_node)]) Q X (State M n).
+Proof.
+  intros E M n Q X Done Fail. destruct (serve E n 0 [Object (RClass s_node)]) eqn:R.
+  - eapply wp_now_raises; [|exact (Fail _ (serve_kind _ _ _ _ _ R))].
+    intros d. unfold acquire. cbn [memory next]. rewrite R. reflexivity.
+  - eapply wp_now; [|exact (Done eq_refl)].
+    intros d. unfold acquire. cbn [memory next]. rewrite R. reflexivity.
+Qed.
+
+Lemma acquire_node_at : forall E M n (Q : state -> unit -> Prop) X,
+  (serve E n 0 [Object (RClass s_node)] = None -> Q (State M (S n)) tt) ->
+  (forall e, serve E n 0 [Object (RClass s_node)] = Some e -> only_allocation e -> X (State M (S n)) e) ->
+  wp (acquire E [Object (RClass s_node)]) Q X (State M n).
+Proof.
+  intros E M n Q X Done Fail. destruct (serve E n 0 [Object (RClass s_node)]) eqn:R.
+  - eapply wp_now_raises; [|exact (Fail _ eq_refl (serve_kind _ _ _ _ _ R))].
+    intros d. unfold acquire. cbn [memory next]. rewrite R. reflexivity.
+  - eapply wp_now; [|exact (Done eq_refl)].
+    intros d. unfold acquire. cbn [memory next]. rewrite R. reflexivity.
+Qed.
+
+(* A scalar key cannot take the allocating copy path. *)
+Definition key_exception r x e :=
+  throws r x e /\ (copying x = CopyOk -> owns_storage x = true).
+
+Lemma into_key : forall refuse layout t r x M M1 (Q : state -> value -> Prop) E n,
+  taken r x M M1 -> settled layout t x ->
+  (forall m, n <= m <= S n -> Q (State M1 m) x) ->
+  (forall m e, n <= m <= S n -> key_exception r x e -> E (State M m) e) ->
+  wp (into refuse layout t r) Q E (State M n).
+Proof.
+  intros refuse layout t r x M M1 Q E n T S HQ HE.
+  destruct (owns_storage x) eqn:Own.
+  - eapply wp_into_taken; [exact T|exact S|exact HQ|].
+    intros m e H X. apply HE; [exact H|split; auto].
+  - destruct r as [v|q|q]; [contradiction| |].
+    + destruct T as [F [C ->]]. eapply wp_into_copy; [exact F|exact S|].
+      unfold copied. destruct (copying x) eqn:Cx; [rewrite Own; apply HQ; lia| |contradiction].
+      split; [apply HE; [lia|split; [right; auto|congruence]]|].
+      intros e H. apply HE; [lia|split; [left; exact H|congruence]].
+    + destruct T as [F A]. eapply wp_into_move; [exact F|exact S|].
+      destruct (is_scalar x); [subst; apply HQ; lia|exists M1; split; [exact A|apply HQ; lia]].
+Qed.
+
 Ltac istep1 :=
   lazymatch goal with
   | |- wp (with_cell _ _) _ _ _ => apply wp_cell
-  | |- wp (acquire _ _) _ _ _ => apply wp_acquire
+  | |- wp (acquire _ _) _ _ _ => first [apply acquire_node; [intro Granted|] | apply wp_acquire]
   | |- wp (hinto _ _ RPtr (RLoc _)) _ _ _ => eapply wp_hinto_pointer; [ifetch |]
   | |- wp (into _ _ _ _) _ _ _ =>
       eapply wp_into_taken; [repeat (apply taken_cons; [| cbn [source root]; lia]); eassumption | eassumption | |]
@@ -264,19 +319,22 @@ Ltac istep1 :=
   end.
 Ltac istep := repeat (first [istep1 | progress rewrite ?Nat.eqb_refl | settle_forwarding]; cbn).
 (* Node(p, key, args...): the row built from the key and the element arguments, no children, height 1. *)
-Lemma node_ctor_spec : forall refuse tk tv less, steady less -> forall M n pq p rk xk rs xv M1 M2,
+Lemma node_ctor_precise : forall refuse tk tv less, steady less -> forall M n pq p rk xk rs xv M1 M2,
   fetch M pq = Some (VPtr (option_map at_cell p)) -> below n M ->
   taken rk xk M M1 -> key_ready tk xk -> made tv rs xv M1 M2 ->
   wp (table_run refuse tk tv less tb_node (RLoc pq :: rk :: rs))
      (fun s r => memory s = M2 /\ n <= next s /\ r = RVal (node xk xv Leaf Leaf p 1))
-     (fun s e => (memory s = M /\ throws rk xk e \/ memory s = M1 /\ fails rs xv e) /\ n <= next s) (State M n).
+     (fun s e => (memory s = M /\ (match rs with [] => key_exception rk xk e | _ => throws rk xk e end) \/ memory s = M1 /\ fails rs xv e) /\ n <= next s) (State M n).
 Proof.
   intros refuse tk tv less St M n pq p rk xk rs xv M1 M2 Fp B0 Tk [Sk Nk] Mv.
   pose proof (fetch_below _ _ _ _ B0 Fp) as Pn.
   pose proof (taken_root _ _ _ _ _ Tk B0) as Kn. assert (B1 : below n M1) by exact (taken_below _ _ _ _ _ Tk B0).
   destruct rs as [|r [|r' rs]]; [| | contradiction].
   - destruct Mv as [Bv ->]. destruct rk as [v0|kq|kq]; [contradiction| |]; cbn [source] in Kn.
-    all: table_enter_as tb_node node_fn; cbn; istep.
+    all: table_enter_as tb_node node_fn; cbn; repeat (first [lazymatch goal with
+      | |- wp (into _ _ _ _) _ _ _ => eapply into_key;
+        [repeat (apply taken_cons; [| cbn [source root]; lia]); eassumption | eassumption | |] end
+      | istep1 | progress rewrite ?Nat.eqb_refl | settle_forwarding]; cbn).
     all: try (split; [lia | reflexivity]).
 
     all: intros ? ? ? He; split; [reflexivity|]; split; [reflexivity|]; cbn [memory next].
@@ -289,6 +347,29 @@ Proof.
     all: split; [first [left; split; [reflexivity | exact He] | right; split; [reflexivity | exact He]] | lia].
 Qed.
 (* Node(p, key, args...) as a call: its result and its failures. *)
+Lemma wp_node_precise : forall refuse tk tv less, steady less -> forall M n pq p rk xk rs xv M1 M2 (Q : state -> rv -> Prop) (E : state -> exception_kind -> Prop),
+  fetch M pq = Some (VPtr (option_map at_cell p)) -> below n M ->
+  taken rk xk M M1 -> key_ready tk xk -> made tv rs xv M1 M2 ->
+  (forall m, n <= m -> Q (State M2 m) (RVal (node xk xv Leaf Leaf p 1))) ->
+  (forall m e, n <= m -> (match rs with [] => key_exception rk xk e | _ => throws rk xk e end) -> E (State M m) e) ->
+  (forall m e, n <= m -> fails rs xv e -> E (State M1 m) e) ->
+  wp (table_run refuse tk tv less tb_node (RLoc pq :: rk :: rs)) Q E (State M n).
+Proof.
+  intros refuse tk tv less St. intros.
+  eapply wp_mono; [exact (node_ctor_precise refuse tk tv less St M n pq p rk xk rs xv M1 M2 H H0 H1 H2 H3) | |].
+  - intros [Ms ns] r [Em [Hn Er]]. cbn in *. subst. apply H4. exact Hn.
+  - intros [Ms ns] e [[[Em He] | [Em He]] Hn]; cbn in *; subst; [apply H5 | apply H6]; assumption.
+Qed.
+Lemma node_ctor_spec : forall refuse tk tv less, steady less -> forall M n pq p rk xk rs xv M1 M2,
+  fetch M pq = Some (VPtr (option_map at_cell p)) -> below n M ->
+  taken rk xk M M1 -> key_ready tk xk -> made tv rs xv M1 M2 ->
+  wp (table_run refuse tk tv less tb_node (RLoc pq :: rk :: rs))
+     (fun s r => memory s = M2 /\ n <= next s /\ r = RVal (node xk xv Leaf Leaf p 1))
+     (fun s e => (memory s = M /\ throws rk xk e \/ memory s = M1 /\ fails rs xv e) /\ n <= next s) (State M n).
+Proof.
+  intros. eapply wp_mono; [eapply node_ctor_precise; eassumption|auto|].
+  intros s e [[[Mem X] | Y] T]; [destruct rs; [destruct X|]|]; auto.
+Qed.
 Lemma wp_node : forall refuse tk tv less, steady less -> forall M n pq p rk xk rs xv M1 M2 (Q : state -> rv -> Prop) (E : state -> exception_kind -> Prop),
   fetch M pq = Some (VPtr (option_map at_cell p)) -> below n M ->
   taken rk xk M M1 -> key_ready tk xk -> made tv rs xv M1 M2 ->
@@ -303,15 +384,23 @@ Proof.
   - intros [Ms ns] e [[[Em He] | [Em He]] Hn]; cbn in *; subst; [apply H5 | apply H6]; assumption.
 Qed.
 (* What insert leaves: the node tree is hinsert's, with the new node b appended to the heap, or nothing changed. *)
-Definition inserted (ltb : value -> value -> bool) (x xv : value) (M M2 : heap) (cq gq : nat) (cc : sym)
+Definition inserted (E : platform) (ltb : value -> value -> bool) (x xv : value) (M M2 : heap) (cq gq : nat) (cc : sym)
     (pre post : list (sym * value)) (f : sym) (p : option nat) (t : tree) (n : nat) (s : state) (r : rv) : Prop :=
   n <= next s /\ below (next s) (memory s) /\ exists b, n <= b /\
   match hinsert ltb x xv b t with
-  | (t', c, true) => pair_result c true r /\
+  | (t', c, true) => pair_result c true r /\ node_grant E n b /\
       map fst (memory s) = map fst M2 ++ [b] /\ touches (b :: cq :: cells t) M2 (memory s) /\
       lookup cq (memory s) = Some (Cell gq (holder cc pre post f (owner_of t'))) /\ nodes_in (memory s) p t'
   | (_, c, false) => pair_result c false r /\ memory s = M
   end.
+
+(* Record the failed request, including its position in the call and
+   the search miss that reached the allocator. *)
+Definition insert_error E n ltb t rk x rs xv M M1 (s : state) e :=
+  snd (hinsert ltb x xv 0 t) = true /\
+  (memory s = M /\ ((exists j, n <= j < next s /\ serve E j 0 [Object (RClass s_node)] = Some e) \/
+                     match rs with [] => key_exception rk x e | _ => throws rk x e end)
+   \/ memory s = M1 /\ fails rs xv e).
 
 Lemma insert_leaf : forall refuse tk tv less dom ltb, steady less -> forall M n cq gq cc pre post f p kq rk x rs xv M1 M2,
   strict_weak dom less ltb ->
@@ -321,8 +410,8 @@ Lemma insert_leaf : forall refuse tk tv less dom ltb, steady less -> forall M n 
   made tv rs xv M1 M2 -> (forall c, In c (source rk :: sources rs) -> ~ In c (cq :: cells Leaf)) ->
   wp (table_run refuse tk tv less tb_insert
         (RLoc (member (at_cell cq) f) :: RVal (VPtr (option_map at_cell p)) :: rk :: rs))
-     (inserted ltb x xv M M2 cq gq cc pre post f p Leaf n)
-     (fun s e => memory s = M /\ (only_allocation e \/ throws rk x e) \/ memory s = M1 /\ fails rs xv e)
+     (inserted refuse ltb x xv M M2 cq gq cc pre post f p Leaf n)
+     (insert_error refuse n ltb Leaf rk x rs xv M M1)
      (State M n).
 Proof.
   intros refuse tk tv less dom ltb St M n cq gq cc pre post f p kq rk x rs xv M1 M2 SW Lq Ap Nt ND B0 Dx Rk Fk Tk Sk Mv Away.
@@ -335,18 +424,20 @@ Proof.
   { rewrite (made_other _ _ _ _ _ _ Mv), (taken_other _ _ _ _ _ Tk); [exact Lq | |].
     - intro E. apply (Away cq); [left; symmetry; exact E | left; reflexivity].
     - intro I. apply (Away cq); [right; exact I | left; reflexivity]. }
-  destruct Rk as [-> | ->]; istep; try rewrite app_nil_r.
-  all: try (intros ? A; repeat (split; [reflexivity|]); left; split; [reflexivity | left; exact A]).
-  all: eapply (wp_node _ _ _ _ St); [ifetch | apply below_cons; [eapply below_le; [exact B0 | lia] | lia] | apply taken_cons; [exact Tk | cbn; lia] | exact Sk
+  destruct Rk as [-> | ->]; repeat (first [apply acquire_node_at; [intro Granted|]
+    | istep1 | progress rewrite ?Nat.eqb_refl | settle_forwarding]; cbn); try rewrite app_nil_r.
+  all: try (intros ? R A; repeat (split; [reflexivity|]); left; split; [reflexivity | left; eexists; split; [|exact R]; cbn [next]; lia]).
+  all: eapply (wp_node_precise _ _ _ _ St); [ifetch | apply below_cons; [eapply below_le; [exact B0 | lia] | lia] | apply taken_cons; [exact Tk | cbn; lia] | exact Sk
        | apply made_cons; [exact Mv | intros Ic; specialize (Vn _ Ic); lia] | intros m Hm | intros m e Hm He | intros m e Hm He].
   all: istep.
-  all: try (left; split; [reflexivity | right; exact He]).
-  all: try (right; split; [reflexivity | exact He]).
+  all: try (split; [reflexivity|]; left; split; [reflexivity | right; exact He]).
+  all: try (split; [reflexivity|]; right; split; [reflexivity | exact He]).
   all: assert (B2 : below n M2) by exact (made_below _ _ _ _ _ _ Mv B1).
   all: unfold inserted; cbn [memory next].
   all: split; [lia|]; split; [apply below_put, below_app; [eapply below_le; [exact B2 | lia] | lia] |].
   all: exists m; split; [lia|]; cbn [hinsert].
-  all: split; [left; reflexivity|]; split; [rewrite map_fst_put, map_app; reflexivity|].
+  all: split; [left; reflexivity|]; split; [unfold node_grant; eexists; split; [|exact Granted]; lia|].
+  all: split; [rewrite map_fst_put, map_app; reflexivity|].
   all: split; [intros c Hc; rewrite lookup_put_other, lookup_app_other by notin Hc; reflexivity |].
   all: split; [erewrite lookup_put_same; [reflexivity | apply lookup_app_old; exact Lq2] |].
   all: split; [exists 0; rewrite lookup_put_other by lia; rewrite lookup_app_new by (eapply lookup_none_below; [exact B2 | lia]); rewrite lookup_cons_eq; reflexivity | split; exact I].
@@ -364,8 +455,8 @@ Definition insert_ok (refuse : platform) (tk tv : rty) (less : precedes) (dom : 
   made tv rs xv M1 M2 -> (forall c, In c (source rk :: sources rs) -> ~ In c (cq :: cells t)) ->
   wp (table_run refuse tk tv less tb_insert
         (RLoc (member (at_cell cq) f) :: RVal (VPtr (option_map at_cell p)) :: rk :: rs))
-     (inserted ltb x xv M M2 cq gq cc pre post f p t n)
-     (fun s e => memory s = M /\ (only_allocation e \/ throws rk x e) \/ memory s = M1 /\ fails rs xv e)
+     (inserted refuse ltb x xv M M2 cq gq cc pre post f p t n)
+     (insert_error refuse n ltb t rk x rs xv M M1)
      (State M n).
 
 (* The same for the keys x with C x. *)
@@ -380,8 +471,8 @@ Definition insert_case (refuse : platform) (tk tv : rty) (less : precedes) (dom 
   made tv rs xv M1 M2 -> (forall c, In c (source rk :: sources rs) -> ~ In c (cq :: cells t)) ->
   wp (table_run refuse tk tv less tb_insert
         (RLoc (member (at_cell cq) f) :: RVal (VPtr (option_map at_cell p)) :: rk :: rs))
-     (inserted ltb x xv M M2 cq gq cc pre post f p t n)
-     (fun s e => memory s = M /\ (only_allocation e \/ throws rk x e) \/ memory s = M1 /\ fails rs xv e)
+     (inserted refuse ltb x xv M M2 cq gq cc pre post f p t n)
+     (insert_error refuse n ltb t rk x rs xv M M1)
      (State M n).
 
 (* The key in the node: nothing is inserted. *)

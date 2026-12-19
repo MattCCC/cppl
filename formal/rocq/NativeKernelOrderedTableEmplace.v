@@ -1,7 +1,7 @@
 (* detail::OrderedTable try_emplace, emplace and operator[] from their source, against the machine's map_emplace and
    map_subscript. *)
 From Stdlib Require Import ZArith List String Bool Arith Lia Sorting Permutation.
-From CppL Require Import NativeOrderedTable NativeOrderedBalance.
+From CppL Require Import NativeOrderedTable NativeOrderedBalance NativeCxxPlatform.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
   NativeCxxMachine NativeCxxSemantics NativeKernelProgram NativeCxxLogic NativeCxxDepth NativeCxxHeap NativeCxxHeapLogic NativeCxxHeapDepth
   NativeKernelFrameBuffer NativeKernelOrderedTable NativeKernelOrderedTableRotate NativeKernelOrderedTableRotateRight NativeKernelOrderedTableBalance NativeKernelOrderedTableRebalance NativeKernelOrderedTableHeights
@@ -108,7 +108,7 @@ Proof.
 Qed.
 (* What try_emplace leaves: the table holds the rows with (x, xv) at the place position finds when x is absent, in the
    one new node b, else the same rows and heap; the result is the iterator at that row and whether it was added. *)
-Definition emplaced (dom : value -> Prop) (ltb : value -> value -> bool) (less : precedes) (M M2 : heap) (a : nat)
+Definition emplaced (E : platform) (dom : value -> Prop) (ltb : value -> value -> bool) (less : precedes) (M M2 : heap) (a : nat)
     (t : tree) (x xv : value) (n : nat) (s : state) (r : rv) : Prop :=
   n <= next s /\ below (next s) (memory s) /\ forall s0, exists i found,
   ends (position less x (rows t) 0) s0 (Returned s0 (i, found)) /\ exists t',
@@ -116,6 +116,7 @@ Definition emplaced (dom : value -> Prop) (ltb : value -> value -> bool) (less :
   r = RVal (VPair (VObj s_iterator [(s_position, VPtr (option_map at_cell (nth_error (cells t') i)))]) (VBool (negb found))) /\
   if found then t' = t /\ memory s = M
   else rows t' = insert_at i (x, xv) (rows t) /\ exists b, n <= b /\ nth_error (cells t') i = Some b /\
+    node_grant E n b /\ cells t' = insert_at i b (cells t) /\
     map fst (memory s) = map fst M2 ++ [b] /\ touches (b :: a :: cells t) M2 (memory s).
 (* What a failed try_emplace leaves: the table as it was and no new cell; the key taken only when the element failed. *)
 Definition unplaced (dom : value -> Prop) (ltb : value -> value -> bool) (M M1 : heap) (a : nat) (t : tree) (rk : rv)
@@ -123,13 +124,23 @@ Definition unplaced (dom : value -> Prop) (ltb : value -> value -> bool) (M M1 :
   table_holds dom ltb (memory s) a t /\
   (memory s = M /\ (only_allocation e \/ throws rk x e) \/ memory s = M1 /\ fails rs xv e).
 
+Lemma insert_error_kind : forall E n ltb t rk x rs xv M M1 s e,
+  insert_error E n ltb t rk x rs xv M M1 s e ->
+  memory s = M /\ (only_allocation e \/ throws rk x e) \/ memory s = M1 /\ fails rs xv e.
+Proof.
+  intros E n ltb t rk x rs xv M M1 s e [_ [[Keep [[j [_ Fail]]|Key]]|Other]].
+  - left. split; [exact Keep|left; exact (serve_kind _ _ _ _ _ Fail)].
+  - left. split; [exact Keep|right]. destruct rs; [exact (proj1 Key)|exact Key].
+  - right. exact Other.
+Qed.
+
 (* try_emplace(key, args...): map_emplace on the rows. *)
 Theorem table_try_emplace_spec : forall refuse tk tv less, steady less -> forall M n a t dom ltb kq rk x rs xv M1 M2,
   strict_weak dom less ltb -> table_holds dom ltb M a t -> below n M -> (Z.of_nat (List.length (rows t)) < 2 ^ 62)%Z ->
   dom x -> (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 -> key_ready tk x ->
   made tv rs xv M1 M2 -> (forall c, In c (source rk :: sources rs) -> ~ In c (a :: cells t)) ->
   wp (table_run refuse tk tv less tb_try_emplace (RLoc (at_cell a) :: rk :: rs))
-     (emplaced dom ltb less M M2 a t x xv n) (unplaced dom ltb M M1 a t rk x rs xv) (State M n).
+     (emplaced refuse dom ltb less M M2 a t x xv n) (unplaced dom ltb M M1 a t rk x rs xv) (State M n).
 Proof.
   intros refuse tk tv less St M n a t dom ltb kq rk x rs xv M1 M2 SW H B0 Len Dx Rk Fk Tk Sk Mv Away.
   unfold emplaced, unplaced.
@@ -144,7 +155,7 @@ Proof.
       [ exact SW | exact L | constructor | exact Nt | exact ND | exact B0 | exact Hs | exact Av | lia | exact Dr | exact Dx
       | first [left; reflexivity | right; reflexivity] | exact Fk | exact Tk | exact Sk | exact Mv | exact Away ]
     | intros [M3 n3] r3 Post | intros [M3 n3] e3 Exc ].
-  2,4: cbn [memory] in Exc |- *; split; [| exact Exc];
+  2,4: apply insert_error_kind in Exc; cbn [memory] in Exc |- *; split; [| exact Exc];
     destruct Exc as [[-> _] | [-> _]]; [exact H | apply (table_frame _ _ M); [exact H |]];
     intros c0 I0; apply (taken_other _ _ _ _ _ Tk); intro E0; apply (Away c0 (or_introl (eq_sym E0))); exact I0.
   all: destruct Post as [Hn3 [Bs3 [b [Hb Hins]]]]; cbn [memory next] in Hn3, Bs3, Hins.
@@ -159,7 +170,7 @@ Proof.
   all: pose proof (position_locate dom less ltb x (rows t) 0 s0 SW Dx Dr) as Ps.
   all: first
     [ destruct Hr as [-> [m [Lc [Rw Cw]]]]; rewrite Nat.add_0_l in Lc; rewrite Lc in Ps;
-      destruct Hins as [Sp3 [To3 [La3 N3]]];
+      destruct Hins as [Grant [Sp3 [To3 [La3 N3]]]];
       assert (Bm : m <= List.length (cells t))
         by (pose proof (locate_bound ltb x (rows t) 0) as Lb; rewrite Lc in Lb; cbn in Lb; rewrite cells_length; lia);
       exists m, false; split; [exact Ps|]; exists t'; split;
@@ -167,7 +178,8 @@ Proof.
         | intros [E|E]; [lia | specialize (Ct _ E); lia] | exact La3 | exact N3
         | exact Pc | exact Lc | exact Rw | exact (proj1 Hav) | exact (proj1 (proj2 Hav)) | lia] |];
       rewrite Cw, nth_insert_at by exact Bm; split; [reflexivity|];
-      split; [exact Rw|]; exists b; split; [lia|]; split; [reflexivity|]; split; [exact Sp3 | exact To3]
+      split; [exact Rw|]; exists b; split; [lia|]; split; [reflexivity|];
+      split; [eapply node_grant_before; [|exact Grant]; lia|]; split; [reflexivity|]; split; [exact Sp3 | exact To3]
     | destruct Hr as [-> [m [Lc Nm]]]; rewrite Nat.add_0_l in Lc; rewrite Lc in Ps; subst M3;
       exists m, true; split; [exact Ps|]; exists t; split; [exact H|]; rewrite Nm; split; [reflexivity | split; reflexivity] ].
 Qed.
@@ -178,7 +190,7 @@ Theorem table_emplace_spec : forall refuse tk tv less, steady less -> forall M n
   dom x -> (rk = RLoc kq \/ rk = RMove kq) -> fetch M kq = Some x -> taken rk x M M1 -> key_ready tk x ->
   (rv = RLoc vq \/ rv = RMove vq) -> made tv [rv] xv M1 M2 -> (forall c, In c (source rk :: sources [rv]) -> ~ In c (a :: cells t)) ->
   wp (table_run refuse tk tv less tb_emplace [RLoc (at_cell a); rk; rv])
-     (emplaced dom ltb less M M2 a t x xv n) (unplaced dom ltb M M1 a t rk x [rv] xv) (State M n).
+     (emplaced refuse dom ltb less M M2 a t x xv n) (unplaced dom ltb M M1 a t rk x [rv] xv) (State M n).
 Proof.
   intros refuse tk tv less St M n a t dom ltb kq rk x vq rv xv M1 M2 SW H B0 Len Dx Rk Fk Tk Sk Rv Mv Away.
   destruct (table_object _ _ _ _ _ H) as [g L]. assert (An : a < n) by exact (lookup_below _ _ _ _ B0 L).
@@ -195,26 +207,30 @@ Qed.
 
 (* What operator[] leaves: the table holds the rows with (x, xv) at the place position finds when x is absent, in the
    one new node c, else the same rows and heap; the result is the element of the row in c. *)
-Definition subscripted (dom : value -> Prop) (ltb : value -> value -> bool) (less : precedes) (M : heap) (a : nat)
-    (t : tree) (x xv : value) (n : nat) (s : state) (r : rv) : Prop :=
-  n <= next s /\ below (next s) (memory s) /\ forall s0, exists i found,
+Definition subscript_at (E : platform) (dom : value -> Prop) (ltb : value -> value -> bool) (less : precedes) (M : heap) (a : nat)
+    (t : tree) (x xv : value) (n : nat) (s : state) (r : rv) s0 i found : Prop :=
   ends (position less x (rows t) 0) s0 (Returned s0 (i, found)) /\ exists t' c,
   table_holds dom ltb (memory s) a t' /\ nth_error (cells t') i = Some c /\
   r = RLoc (member (member (at_cell c) s_row) s_second) /\
   if found then t' = t /\ memory s = M
   else rows t' = insert_at i (x, xv) (rows t) /\ n <= c /\
+    node_grant E n c /\ cells t' = insert_at i c (cells t) /\
     map fst (memory s) = map fst M ++ [c] /\ touches (c :: a :: cells t) M (memory s).
 
+Definition subscripted E dom ltb less M a t x xv n (s : state) r :=
+  n <= next s /\ below (next s) (memory s) /\ forall s0, exists i found,
+  subscript_at E dom ltb less M a t x xv n s r s0 i found.
+
 (* operator[](key): map_subscript on the rows, the element value-initialized. *)
-Theorem table_subscript_spec : forall refuse tk tv less, steady less -> forall M n a t dom ltb kq x xv,
+Theorem table_subscript_trace : forall refuse tk tv less, steady less -> forall M n a t dom ltb kq x xv,
   strict_weak dom less ltb -> table_holds dom ltb M a t -> below n M -> (Z.of_nat (List.length (rows t)) < 2 ^ 62)%Z ->
   dom x -> fetch M kq = Some x -> copying x <> CopyMoved -> settled kernel_layout tk x -> blank kernel_layout 8 tv = Some xv ->
   ~ In (root kq) (a :: cells t) ->
   wp (table_run refuse tk tv less tb_subscript [RLoc (at_cell a); RLoc kq])
-     (subscripted dom ltb less M a t x xv n) (unplaced dom ltb M M a t (RLoc kq) x [] xv) (State M n).
+     (subscripted refuse dom ltb less M a t x xv n) (insert_error refuse n ltb t (RLoc kq) x [] xv M M) (State M n).
 Proof.
   intros refuse tk tv less St M n a t dom ltb kq x xv SW H B0 Len Dx Fk Ck Sk Bv Away.
-  unfold subscripted, unplaced.
+  unfold subscripted, subscript_at, unplaced.
   pose proof H as H0. destruct H0 as [[g L] Nt ND Dr So Bt].
   destruct (balanced_parts t Bt) as [Hs Av]. pose proof (balanced_short t Hs Av ltac:(lia)) as Dt.
   pose proof (fun c (I : In c (cells t)) => nodes_cells_below _ _ _ _ _ Nt B0 I) as Ct.
@@ -226,8 +242,7 @@ Proof.
       | left; reflexivity | exact Fk | split; [exact Fk | split; [exact Ck | reflexivity]] | exact (copyable_key_ready _ _ Ck Sk) | split; [exact Bv | reflexivity]
       | intros c [<-|[]]; exact Away ]
     | intros [M3 n3] r3 Post | intros [M3 n3] e3 Exc ].
-  2: cbn [memory] in Exc |- *; split; [| destruct Exc as [Exc | [_ []]]; left; exact Exc];
-    destruct Exc as [[-> _] | [-> []]]; exact H.
+  2: exact Exc.
   destruct Post as [Hn3 [Bs3 [b [Hb Hins]]]]; cbn [memory next] in Hn3, Bs3, Hins.
   pose proof (hinsert_rows dom less ltb x xv b t 0 SW Dx Dr (sorted_strongly _ _ _ _ SW Dr So)) as Hr.
   pose proof (hinsert_cells ltb x xv b t) as Pc. pose proof (hinsert_avl ltb x xv b t Hs Av) as Hav.
@@ -237,7 +252,7 @@ Proof.
   all: pose proof (position_locate dom less ltb x (rows t) 0 s0 SW Dx Dr) as Ps.
   all: first
     [ destruct Hr as [-> [m [Lc [Rw Cw]]]]; rewrite Nat.add_0_l in Lc; rewrite Lc in Ps;
-      destruct Hins as [Sp3 [To3 [La3 N3]]];
+      destruct Hins as [Grant [Sp3 [To3 [La3 N3]]]];
       assert (Bm : m <= List.length (cells t))
         by (pose proof (locate_bound ltb x (rows t) 0) as Lb; rewrite Lc in Lb; cbn in Lb; rewrite cells_length; lia);
       exists m, false; split; [exact Ps|]; exists t', b; split;
@@ -245,8 +260,22 @@ Proof.
         | intros [E|E]; [lia | specialize (Ct _ E); lia] | exact La3 | exact N3
         | exact Pc | exact Lc | exact Rw | exact (proj1 Hav) | exact (proj1 (proj2 Hav)) | lia] |];
       rewrite Cw, nth_insert_at by exact Bm; split; [reflexivity|]; split; [reflexivity|];
-      split; [exact Rw|]; split; [lia|]; split; [exact Sp3 | exact To3]
+      split; [exact Rw|]; split; [lia|]; split; [eapply node_grant_before; [|exact Grant]; lia|];
+      split; [reflexivity|]; split; [exact Sp3 | exact To3]
     | destruct Hr as [-> [m [Lc Nm]]]; rewrite Nat.add_0_l in Lc; rewrite Lc in Ps; subst M3;
       exists m, true; split; [exact Ps|]; exists t, c; split; [exact H|]; split; [exact Nm|];
       split; [reflexivity | split; reflexivity] ].
+Qed.
+
+Theorem table_subscript_spec : forall refuse tk tv less, steady less -> forall M n a t dom ltb kq x xv,
+  strict_weak dom less ltb -> table_holds dom ltb M a t -> below n M -> (Z.of_nat (List.length (rows t)) < 2 ^ 62)%Z ->
+  dom x -> fetch M kq = Some x -> copying x <> CopyMoved -> settled kernel_layout tk x -> blank kernel_layout 8 tv = Some xv ->
+  ~ In (root kq) (a :: cells t) ->
+  wp (table_run refuse tk tv less tb_subscript [RLoc (at_cell a); RLoc kq])
+     (subscripted refuse dom ltb less M a t x xv n) (unplaced dom ltb M M a t (RLoc kq) x [] xv) (State M n).
+Proof.
+  intros refuse tk tv less St M n a t dom ltb kq x xv SW H B Len Dx Fk Ck Sk Bv Away.
+  eapply wp_mono; [eapply table_subscript_trace; eassumption|auto|].
+  intros s e Exc. apply insert_error_kind in Exc.
+  split; [destruct Exc as [[-> _]|[-> _]]; exact H|exact Exc].
 Qed.

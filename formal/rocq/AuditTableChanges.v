@@ -70,6 +70,8 @@ Print Assumptions NativeKernelOrderedTableInsert.below_spine_le.
 Print Assumptions NativeKernelOrderedTableInsert.below_tail.
 Print Assumptions NativeKernelOrderedTableInsert.insert_found.
 Print Assumptions NativeKernelOrderedTableInsert.insert_leaf.
+Print Assumptions NativeKernelOrderedTableInsert.node_grant_before.
+Print Assumptions NativeKernelOrderedTableInsert.acquire_node.
 Print Assumptions NativeKernelOrderedTableInsert.lookup_absent.
 Print Assumptions NativeKernelOrderedTableInsert.lookup_app_other.
 Print Assumptions NativeKernelOrderedTableInsert.made_below.

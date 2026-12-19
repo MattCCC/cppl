@@ -20,7 +20,7 @@ Proof.
   rewrite length_app, length_firstn in H. cbn [length] in H. rewrite length_skipn in H. lia.
 Qed.
 
-Definition subscript_result E dom ltb tk tv a c o g t M n V m x xv
+Definition result_for E F dom ltb tk tv a c o g t M n V m x xv
     (s : state) (r : rv) (u : state) (w : rv) :=
   exists i found t' b k v,
     table_holds dom ltb (memory s) a t' /\
@@ -34,24 +34,28 @@ Definition subscript_result E dom ltb tk tv a c o g t M n V m x xv
       rows t' = insert_at i (x,xv) (rows t) /\
       touches (b :: a :: cells t) M (memory s) /\
       u = State (update c (Cell (S g) (VMap o tk tv (rows t'))) V) (S m) /\
-      serve E m 0 [Row tk tv] = None /\
+      serve F m 0 [Row tk tv] = None /\
+      node_grant E n b /\ cells t' = insert_at i b (cells t) /\
+      map fst (memory s) = map fst M ++ [b] /\
       forall j, fetch (memory u) (mapped_place c g j) = None.
+
+Definition subscript_result E := result_for E E.
 
 Definition row_refusal E tk tv V m (u : state) e :=
   u = State V (S m) /\ serve E m 0 [Row tk tv] = Some e /\ only_allocation e.
 
-Lemma compare_subscript : forall E tk tv dom less ltb a c o g t M n V m x xv s r,
+Lemma compare_subscript_at : forall E F tk tv dom less ltb a c o g t M n V m x xv s r i found,
   native_key tk x -> blank kernel_layout 8 tv = Some xv ->
   lookup c V = Some (Cell g (VMap o tk tv (rows t))) ->
-  subscripted dom ltb less M a t x xv n s r ->
-  wp (map_subscript E kernel_layout less (at_cell c) x)
-    (subscript_result E dom ltb tk tv a c o g t M n V m x xv s r)
-    (row_refusal E tk tv V m) (State V m).
+  subscript_at E dom ltb less M a t x xv n s r (State V m) i found ->
+  wp (map_subscript F kernel_layout less (at_cell c) x)
+    (result_for E F dom ltb tk tv a c o g t M n V m x xv s r)
+    (fun u e => found = false /\ row_refusal F tk tv V m u e) (State V m).
 Proof.
-  intros E tk tv dom less ltb a c o g t M n V m x xv s r Key Blank L [_ [_ Run]].
-  destruct (Run (State V m)) as (i & found & Pos & t' & b & T & At & -> & Effect).
+  intros E F tk tv dom less ltb a c o g t M n V m x xv s r i found Key Blank L
+    (Pos & t' & b & T & At & -> & Effect).
   eapply subscript_rows; [exact L | exact Key | exact Blank | exact Pos | |].
-  2: { intros e Miss Fail Kind. exact (conj eq_refl (conj Fail Kind)). }
+  2: { intros e Miss Fail Kind. exact (conj Miss (conj eq_refl (conj Fail Kind))). }
   intros rs' u Ready Map.
   assert (Rows : rs' = rows t').
   { unfold rs', subscript_rows_after. destruct found.
@@ -63,14 +67,31 @@ Proof.
   split; [reflexivity|]. split; [reflexivity|]. split; [exact A|]. split; [exact B|]. split; [exact Map|].
   destruct found.
   - exact (conj (proj1 Effect) (conj (proj2 Effect) eq_refl)).
-  - destruct Effect as [Inserted [Fresh [_ Writes]]].
+  - destruct Effect as [Inserted [Fresh [Grant [Cells [Spine Writes]]]]].
     assert (I : i <= length (rows t)).
     { eapply index_after_insert. rewrite <- Inserted.
       apply nth_error_Some. rewrite Read. discriminate. }
     rewrite Inserted, nth_insert_at in Read by exact I. injection Read as <- <-.
     split; [reflexivity|]. split; [reflexivity|]. split; [exact Fresh|]. split; [exact Inserted|].
     split; [exact Writes|]. split; [unfold u; rewrite Rows; reflexivity|].
-    split; [exact (Ready eq_refl)|]. intros j. eapply mapped_stale; exact Map.
+    split; [exact (Ready eq_refl)|]. split; [exact Grant|]. split; [exact Cells|].
+    split; [exact Spine|]. intros j. eapply mapped_stale; exact Map.
+Qed.
+
+Lemma compare_subscript : forall E tk tv dom less ltb a c o g t M n V m x xv s r,
+  native_key tk x -> blank kernel_layout 8 tv = Some xv ->
+  lookup c V = Some (Cell g (VMap o tk tv (rows t))) ->
+  subscripted E dom ltb less M a t x xv n s r ->
+  wp (map_subscript E kernel_layout less (at_cell c) x)
+    (subscript_result E dom ltb tk tv a c o g t M n V m x xv s r)
+    (row_refusal E tk tv V m) (State V m).
+Proof.
+  intros E tk tv dom less ltb a c o g t M n V m x xv s r Key Blank L [_ [_ Run]].
+  destruct (Run (State V m)) as (i & found & At).
+  eapply wp_mono; [exact (compare_subscript_at E E tk tv dom less ltb a c o g t M n V m x xv s r i found
+    Key Blank L At)| |].
+  - intros u w R. exact R.
+  - intros u e [_ Fail]. exact Fail.
 Qed.
 
 Theorem subscript_step : forall E tk tv f dom less ltb a c o g t M n V m q x xv,

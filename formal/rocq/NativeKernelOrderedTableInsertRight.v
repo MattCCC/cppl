@@ -97,14 +97,18 @@ Proof.
       | exact Awr ]
     | intros [M3 n3] r3 Post | intros [M3 n3] e3 Exc ].
   all: cycle 1.
-  1,3: destruct Exc as [[Em He] | [Em He]]; cbn in Em; subst M3; cbn [popping memory next];
-    refine (conj eq_refl (conj eq_refl _)); first [left; exact (conj eq_refl He) | right; exact (conj eq_refl He)].
+  1,3: destruct Exc as [Miss [[Em He] | [Em He]]]; cbn in Em; subst M3; cbn [popping memory next];
+    (refine (conj eq_refl (conj eq_refl _)); split;
+    [cbn [hinsert]; rewrite E1, E2; destruct (hinsert ltb x xv 0 r) as [[? ?] flag];
+     cbn [snd] in Miss; subst flag; reflexivity
+    |first [right; exact (conj eq_refl He) | left; split; [reflexivity|];
+        destruct He as [[j [Time F]]|H]; [left; exists j; split; [cbn [next] in *; lia|exact F]|right; exact H]]]).
   all: destruct Post as [Hn3 [Bs3 [b [Hb Hins]]]]; cbn [memory next] in Hn3, Bs3, Hins.
   all: pose proof (hinsert_cells ltb x xv b r) as Pc; destruct (hinsert ltb x xv b r) as [[r' c] [|]] eqn:Ei.
   all: try solve [destruct Hins as [Hr3 Em]; subst M3; destruct Hr3 as [-> | ->]; (istep;
     unfold inserted; cbn [memory next]; split; [lia|]; split; [eapply below_le; [exact B0 | lia]|];
     exists b; split; [lia|]; cbn [hinsert]; rewrite E1, E2, Ei; split; [right; reflexivity | reflexivity])].
-  all: destruct Hins as [Hr3 [Sp3 [To3 [La3 Nr3]]]].
+  all: destruct Hins as [Hr3 [Grant [Sp3 [To3 [La3 Nr3]]]]].
   all: assert (Rs : lookup (S n) M3 = Some (Cell 0 (VObj s_pair [(s_first, VPtr None); (s_second, VInt KBool 0)])))
     by (rewrite To3; [apply lookup_cons_eq | intros [E|[E|E]]; [lia | lia | specialize (Cr _ E); lia]]).
   all: assert (Rp : lookup n M3 = Some (Cell 0 (VPtr (option_map at_cell p))))
@@ -152,7 +156,7 @@ Proof.
   all: istep.
   all: unfold inserted; cbn [memory next]; split; [lia|]; split; [exact (below_tail _ _ _ _ (below_tail _ _ _ _ Bl5))|].
   all: exists b; split; [lia|]; cbn [hinsert]; rewrite E1, E2, Ei.
-  all: split; [right; reflexivity|]; split; [exact SqR|].
+  all: split; [right; reflexivity|]; split; [eapply node_grant_before; [|exact Grant]; lia|]; split; [exact SqR|].
   all: rewrite !lookup_cons_ne in Lq5 by lia.
   all: split; [|split; [exact Lq5|]].
   all: try solve [eapply nodes_in_frame; [| exact N5]; intros c0 I; rewrite cells_rebalance in I;

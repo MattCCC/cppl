@@ -661,10 +661,10 @@ Ltac tgo1' :=
 Ltac tgo' := repeat (tgo1'; cbn).
 
 (* first(n): the leftmost node below n. *)
-Theorem table_first_spec : forall refuse tk tv less, steady less -> forall M n t parent,
+Theorem table_first_clock : forall refuse tk tv less, steady less -> forall M n t parent,
   nodes_in M parent t -> below n M ->
   wp (table_run refuse tk tv less tb_first [RVal (VPtr (option_map at_cell (top t)))])
-     (fun s r => memory s = M /\ r = RVal (VPtr (option_map at_cell (leftmost t)))) (fun _ _ => False) (State M n).
+     (fun s r => memory s = M /\ n <= next s /\ r = RVal (VPtr (option_map at_cell (leftmost t)))) (fun _ _ => False) (State M n).
 Proof.
   intros refuse tk tv less St M n t parent N B.
   table_enter tb_first. cbn. tgo'.
@@ -672,15 +672,24 @@ Proof.
      nodes_in M p u /\ leftmost u = leftmost t /\ (u = Leaf -> t = Leaf)).
   - exists t, parent. repeat split; auto.
   - intros k s [u [p [-> [-> [Nu [Lu Eu]]]]]]. tgo'. destruct u as [|l c k v h r]; cbn; tgo'.
-    + rewrite (Eu eq_refl). split; [reflexivity|]. tgo'. cbn. split; reflexivity.
+    + rewrite (Eu eq_refl). split; [reflexivity|]. tgo'. cbn. repeat split; lia.
     + destruct Nu as [[gc Lc] [Nl Nr]]. assert (Cn : c < n) by exact (lookup_below _ _ _ _ B Lc).
       destruct l as [|l' c' k' v' h' r']; cbn; tgo'.
-      * split; [reflexivity|]. split; [reflexivity|]. rewrite <- Lu. reflexivity.
+      * split; [reflexivity|]. split; [reflexivity|]. split; [lia|]. rewrite <- Lu. reflexivity.
       * eapply (wp_get _ _ (Branch l' c' k' v' h' r')); [fetch_tac |]. cbn. tgo'.
         eapply wp_hassign_pointer_value; [fetch_tac | apply assign_cell_here |]. cbn. tgo'.
         exists (levels (Branch l' c' k' v' h' r')). split; [pose proof (levels_left (Branch l' c' k' v' h' r') c k v h r) as Lv; cbn [levels] in Lv |- *; exact Lv|].
         exists (Branch l' c' k' v' h' r'), (Some c). split; [reflexivity|]. split; [reflexivity|]. split; [exact Nl|].
         split; [exact Lu | discriminate].
+Qed.
+
+Theorem table_first_spec : forall refuse tk tv less, steady less -> forall M n t parent,
+  nodes_in M parent t -> below n M ->
+  wp (table_run refuse tk tv less tb_first [RVal (VPtr (option_map at_cell (top t)))])
+     (fun s r => memory s = M /\ r = RVal (VPtr (option_map at_cell (leftmost t)))) (fun _ _ => False) (State M n).
+Proof.
+  intros. eapply wp_mono; [eapply table_first_clock; eassumption| |auto].
+  intros s r [M' [_ Ret]]. auto.
 Qed.
 
 (* begin(): the iterator at the first row, end() when there is none. *)

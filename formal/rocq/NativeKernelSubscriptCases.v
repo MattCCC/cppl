@@ -8,7 +8,8 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeKernelOrderedTableStorage NativeKernelOrderedTableInsert NativeKernelOrderedTableEmplace
   NativeKernelOrderedTableSteps NativeKernelOrderedTableHistory NativeKernelOrderedTableKeys
   NativeKernelOrderedTableBorrow NativeKernelSubscriptRows NativeKernelSubscriptStep NativeKernelSubscriptBorrow
-  NativeKernelPlatforms NativeKernelOrderedTableBorrowCases NativeKernelContainerCases.
+  NativeKernelPlatforms NativeKernelOrderedTableBorrowCases NativeKernelContainerCases
+  NativeKernelSubscriptReplay NativeKernelSubscriptPlacement NativeKernelSubscriptSubtract NativeWideSource.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -34,6 +35,62 @@ Example insert_invalidates_shifted_reference :
   assign false V (mapped_place 0 0 1) (wide 22) = None /\
   fetch V (mapped_place 0 1 2) = Some (wide 90).
 Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example write_preserves_generation_and_donor :
+  let new := entry_tree 0 (-20) in
+  let M := update 0 (Cell 0 (node (key32 3) (wide (-20)) Leaf Leaf None 1)) twin_heap in
+  let V := update 0 (Cell 0 (terms new)) twin_map in
+  assign false twin_heap (node_mapped 0) (wide (-20)) = Some M /\
+  assign false twin_map (mapped_place 0 0 0) (wide (-20)) = Some V /\
+  fetch M (node_mapped 0) = Some (wide (-20)) /\
+  fetch V (mapped_place 0 0 0) = Some (wide (-20)) /\
+  fetch M (node_mapped 1) = Some (wide 50) /\
+  fetch V (mapped_place 1 0 0) = Some (wide 50) /\
+  assign false V (mapped_place 0 1 0) (wide 0) = None.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example duplicate_block_rejected : forall f fresh,
+  resident gnu_example (RInt (KU 32)) (RInt (KI 128)) f [0;1] ->
+  fresh = f 1 ->
+  ~ fits_node gnu_example (RInt (KU 32)) (RInt (KI 128)) f [0;1] fresh.
+Proof.
+  intros f fresh Live -> [D Size].
+  apply (reject_shared_node gnu_example (RInt (KU 32)) (RInt (KI 128)) 1).
+  exists f. split.
+  - destruct D as [bs [P L]]. cbn [map] in P.
+    apply (disjoint_tail (f 0)). exists bs. split; [|exact L].
+    eapply Permutation_trans; [apply perm_swap|exact P].
+  - repeat constructor; exact Size.
+Qed.
+
+Example overflow_updates_both_references :
+  let minimum := (- (2 ^ 127))%Z in
+  let v := wide (convert (KI 128) (30 - minimum)) in
+  wp (run_subtract gnu_example (node_mapped 0) minimum)
+    (fun s r => r = RVal (VBool false) /\ fetch (memory s) (node_mapped 0) = Some v /\
+      wp (run_subtract gnu_example (mapped_place 0 0 0) minimum)
+        (fun u y => y = r /\ fetch (memory u) (mapped_place 0 0 0) = Some v /\
+          fetch (memory u) (mapped_place 1 0 0) = Some (wide 50))
+        (fun _ _ => False) (State twin_map 2))
+    (fun _ _ => False) (State twin_heap 4).
+Proof.
+  intros minimum v. destruct twin_tables as [f Pair].
+  assert (B : below 2 twin_map).
+  { intros z value L. destruct z as [|[|z]]; try lia. discriminate. }
+  pose proof (paired_subtract gnu_example (RInt (KU 32)) f index_domain index_less
+    2 0 3 1 None 0 0 target donor twin_heap 4 twin_map 2 0 0 (key32 3) 30 minimum
+    Pair B eq_refl eq_refl eq_refl) as Step.
+  eapply wp_mono; [exact Step| |auto].
+  intros s r [_ [-> Check]]. split; [reflexivity|].
+  destruct Check as [o [End Post]]. destruct o as [u y| | |]; try contradiction.
+  destruct Post as [_ [-> [_ [t' [xs [ys [Cells [Size [_ [Rows [_ [_ [_ [[T _ _ L] [U _ _ Map]]]]]]]]]]]]]]].
+  apply length_zero_iff_nil in Size. subst xs.
+  assert (At : nth_error (cells t') 0 = Some 0) by (rewrite Cells; reflexivity).
+  destruct (mapped_agreement _ _ _ _ _ _ _ _ _ _ _ _ _ T At L) as (k & value & R & Read & Val).
+  rewrite Rows in R. injection R as <- <-. split; [exact Read|].
+  eexists. split; [exact End|]. split; [reflexivity|]. split; [exact Val|].
+  exact (checker_mapped _ _ _ _ _ _ _ 0 (key32 3) (wide 50) Map eq_refl).
+Qed.
 
 Example borrow_entry :
   wp (table_run gnu_example (RInt (KU 32)) (RInt (KI 128)) natural_order

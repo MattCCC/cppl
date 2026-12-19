@@ -61,3 +61,20 @@ Proof.
   eapply wp_mono; [exact (iterator_clock refuse tk tv less St M n None) | | intros ? ? []].
   intros [M1 n1] r [E [Later ->]]. cbn in E, Later. subst M1. go. try apply wp_hinto_value. cbn. go. repeat split; lia.
 Qed.
+
+Theorem begin_clock : forall refuse tk tv less, steady less -> forall M n a t dom ltb,
+  table_holds dom ltb M a t -> below n M ->
+  wp (table_run refuse tk tv less tb_begin [RLoc (at_cell a)])
+     (fun s r => memory s = M /\ n <= next s /\ r = RVal (VObj s_iterator [(s_position, VPtr (option_map at_cell (nth_error (cells t) 0)))]))
+     (fun _ _ => False) (State M n).
+Proof.
+  intros refuse tk tv less St M n a t dom ltb H B.
+  destruct (table_object _ _ _ _ _ H) as [g L].
+  table_enter tb_begin. cbn. go.
+  eapply wp_get; [rewrite (fetch_field _ _ _ _ _ _ L); reflexivity |]. cbn. go.
+  eapply wp_mono; [exact (table_first_clock refuse tk tv less St M n t None (table_nodes _ _ _ _ _ H) B) | | intros ? ? []].
+  intros [M1 n1] r [E [A ->]]. cbn in E,A. subst M1. go.
+  eapply wp_mono; [exact (iterator_clock refuse tk tv less St M n1 _) | | intros ? ? []].
+  intros [M2 n2] r [E [B' ->]]. cbn in E,B'. subst M2. go. apply wp_hinto_value. cbn. go.
+  split; [reflexivity|]. split; [cbn [next]; lia|]. rewrite leftmost_first. reflexivity.
+Qed.
