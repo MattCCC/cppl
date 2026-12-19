@@ -55,9 +55,17 @@ target_include_directories(cppl_obligations PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 
 target_link_libraries(cppl_obligations
-    PUBLIC cppl_kernel cppl_resource cppl_vir cppl_decomposition cppl_elaboration cppl_source cppl_diagnostics
+    PUBLIC cppl_kernel cppl_resource cppl_vir cppl_decomposition cppl_source cppl_diagnostics
            cppl_artifact
     PRIVATE cppl_refutation cppl_project_options)
+
+if(CPPL_VIR_ONLY)
+    # The traversal in index_references.hpp uses only source and VIR types.
+    target_include_directories(cppl_obligations PRIVATE "${PROJECT_SOURCE_DIR}/compiler/elaboration/include")
+else()
+    target_sources(cppl_obligations PRIVATE src/generate_cppl.cpp)
+    target_link_libraries(cppl_obligations PUBLIC cppl_elaboration)
+endif()
 
 if(CPPL_BUILD_COQ_REPLAY)
     target_compile_definitions(cppl_obligations PRIVATE CPPL_CAPTURE_REPLAY=1)

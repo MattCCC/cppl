@@ -6,7 +6,6 @@
 
 #include "contradiction.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
-#include "cppl/elaboration/elaborate.hpp"
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
@@ -49,7 +48,7 @@ using detail::Unestablished;
 
 using detail::DefinitionMap;
 
-void lower_proofs(const vir::Module& module, const elaboration::Result& elaborated, const DefinitionMap& definitions,
+void lower_proofs(const vir::Module& module, const GenerationInputs& inputs, const DefinitionMap& definitions,
                   const Imports& imports, Program& program, diagnostics::Engine& engine,
                   const CaseAutomation& automation, std::vector<ProofTrace>* traces = nullptr);
 

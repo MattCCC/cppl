@@ -3,7 +3,6 @@
 #include "contracts_conditions.hpp"
 #include "coverage.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
-#include "cppl/elaboration/elaborate.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -139,8 +138,8 @@ ObligationId identify_impossibility(Origin origin, const kernel::Context& contex
     return ObligationId{hasher.finish()};
 }
 
-Program generate(const vir::Module& module, const elaboration::Result& elaborated, diagnostics::Engine& engine,
-                 const Imports& imports, const CaseAutomation& automation, std::vector<ProofTrace>* traces) {
+Program generate_from_vir(const vir::Module& module, const GenerationInputs& inputs, diagnostics::Engine& engine,
+                          const Imports& imports, const CaseAutomation& automation, std::vector<ProofTrace>* traces) {
     Program program;
     if (const auto error = vir::check_structure(module)) {
         report(engine, diagnostics::Category::Internal, error->location, "malformed VIR: " + error->reason);
@@ -152,7 +151,7 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
     // A verified pure function whose body is not a definition only for its
     // shape may be characterized by its contract once that is established
     // (SPEC.md SPECEXPR-006).
-    for (const elaboration::FunctionRejection& rejected : elaborated.rejected_functions) {
+    for (const DefinitionRefusal& rejected : inputs.rejected_functions) {
         if (rejected.shape) {
             program.shaped.insert(rejected.symbol.usr);
         }
@@ -340,13 +339,15 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
     }
 
     // Why a definition a law reaches for is not available to the core.
-    const auto explain = [&elaborated, &deferred, &program](const Failure& failure) {
+    const auto explain = [&inputs, &deferred, &program](const Failure& failure) {
         std::string note;
         if (failure.missing_symbol.empty()) {
             return note;
         }
-        if (const elaboration::FunctionRejection* rejection =
-                elaborated.rejection(vir::SymbolId{failure.missing_symbol})) {
+        if (const auto rejection = std::ranges::find_if(
+                inputs.rejected_functions,
+                [&](const DefinitionRefusal& entry) { return entry.symbol.usr == failure.missing_symbol; });
+            rejection != inputs.rejected_functions.end()) {
             note = "'" + rejection->name + "' was not admitted because " + rejection->reason;
         } else if (const auto deferral = deferred.find(failure.missing_symbol); deferral != deferred.end()) {
             note = deferral->second.reason;
@@ -453,7 +454,7 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
 
     // A proposition may apply any law stated before it (SPEC.md LAW-003). Each
     // is known by name from here on, and by what it states once that is set.
-    for (const auto& [symbol, identity] : elaborated.law_symbols) {
+    for (const auto& [symbol, identity] : inputs.law_symbols) {
         const auto law = std::ranges::find(module.laws, identity, &vir::Law::id);
         if (law != module.laws.end())
             program.law_statements.push_back(
@@ -891,7 +892,7 @@ Program generate(const vir::Module& module, const elaboration::Result& elaborate
         program.obligations.push_back(std::move(obligation));
     }
 
-    detail::generation::lower_proofs(module, elaborated, definitions, imports, program, engine, automation, traces);
+    detail::generation::lower_proofs(module, inputs, definitions, imports, program, engine, automation, traces);
     discharge_path_claims(program, engine, automation);
     detail::report_obligation_coverage(module, program, definitions, engine);
     return program;

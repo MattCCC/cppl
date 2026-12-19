@@ -1,5 +1,4 @@
 #include "cppl/diagnostics/diagnostic.hpp"
-#include "cppl/elaboration/elaborate.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
@@ -67,11 +66,11 @@ using detail::Failure;
 // No step is admitted on the strength of what it is called: `exact` must offer
 // the claimed proposition itself, and `apply` must offer a conclusion that
 // proposition can accept. Both then go to the kernel like any other evidence.
-void detail::generation::lower_proofs(const vir::Module& module, const elaboration::Result& elaborated,
+void detail::generation::lower_proofs(const vir::Module& module, const GenerationInputs& inputs,
                                       const DefinitionMap& definitions, const Imports& imports, Program& program,
                                       diagnostics::Engine& engine, const CaseAutomation& automation,
                                       std::vector<ProofTrace>* traces) {
-    program.refused_proofs = elaborated.laws_with_refused_proofs;
+    program.refused_proofs.assign(inputs.laws_with_refused_proofs.begin(), inputs.laws_with_refused_proofs.end());
     take_recorded_laws(module, imports, automation, program);
 
     std::map<std::uint32_t, const Obligation*> goals;
