@@ -33,11 +33,14 @@ verified unsigned bounded(unsigned x)
 SOURCE
 cp "$FIXTURES/trust_closure.cpp" workspace/
 # trust_closure.cpp has warnings, so the budget fails it; its one trusted Law
-# nothing rests on is suppressed with a reason.
+# nothing rests on is suppressed with a reason. The suppression for every file
+# matches nothing in either source, and one source is not the project, so it is
+# not reported as matching nothing: kept.cpp stays within the budget.
 cat > workspace/cppl-lint.json << 'CONFIG'
 {"format": "cppl-lint-config", "version": 1, "max_warnings": 0,
  "suppressions": [{"rule": "cppl.trust.unused", "path": "trust_closure.cpp", "subject": "never_used",
-                   "reason": "kept unused on purpose"}]}
+                   "reason": "kept unused on purpose"},
+                  {"rule": "cppl.claim.runtime-checked", "reason": "checked at run time on purpose"}]}
 CONFIG
 cp -R workspace before
 
@@ -80,6 +83,7 @@ answered 7 false "    ensures (result <= 10u)"
 answered 8 false "STATUS.md"
 answered 9 false 'errors\":0,\"warnings\":0'
 answered 9 false 'PROVEN\":1'
+answered 9 false 'not_checked\":[\"cppl.law.unused\",\"cppl.proof.unused\",\"cppl.lint.suppression-unused\"]'
 answered 10 true 'resolution\":\"counterexample'
 answered 10 true 'exit_status\":1'
 answered 11 true 'over_budget\":true'

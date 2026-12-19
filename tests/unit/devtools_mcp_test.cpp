@@ -219,20 +219,19 @@ CPPL_TEST(lint_applies_the_workspaces_configuration) {
     fs::remove(config);
     write_new(config, R"({"format":"cppl-lint-config","version":1,"rules":{"cppl.results.missing":"off"}})");
     CPPL_CHECK(session.call("cppl_lint", R"({"path":"src/a.cpp"})").starts_with("failed: the workspace's"));
-    // A configured suppression is stale only for files this run looked at: the
-    // source, and the files its findings are in.
-    fs::remove(config);
-    write_new(config, R"({"format":"cppl-lint-config","version":1,"suppressions":[)"
-                      R"({"rule":"cppl.contract.vacuous","path":"src/other.cpp","reason":"r"},)"
-                      R"({"rule":"cppl.contract.vacuous","path":"lib/","reason":"r"}]})");
-    CPPL_CHECK(!session.call("cppl_lint", R"({"path":"src/a.cpp"})").contains("suppression-unused"));
-    for (const std::string path : {"src/a.cpp", "src/", ""}) {
+    // One source is not the project: whether a suppression matched nothing,
+    // for this file, a directory or every file, is not judged, and the reply
+    // says which rules were not. A budget of none still passes.
+    for (const std::string path : {"src/other.cpp", "lib/", "src/a.cpp", "src/", ""}) {
         fs::remove(config);
-        write_new(config, R"({"format":"cppl-lint-config","version":1,"suppressions":[)"
+        write_new(config, R"({"format":"cppl-lint-config","version":1,"max_warnings":0,"suppressions":[)"
                           R"({"rule":"cppl.contract.vacuous","path":")" +
                               path + R"(","reason":"r"}]})");
+        const std::string answer = session.call("cppl_lint", R"({"path":"src/a.cpp"})");
+        CPPL_CHECK(!answer.contains(R"("rule":"cppl.lint.suppression-unused")"));
+        CPPL_CHECK(answer.contains(R"("warnings":0)"));
         CPPL_CHECK(
-            session.call("cppl_lint", R"({"path":"src/a.cpp"})").contains(R"("rule":"cppl.lint.suppression-unused")"));
+            answer.contains(R"("not_checked":["cppl.law.unused","cppl.proof.unused","cppl.lint.suppression-unused"])"));
     }
     // A configuration outside the workspace is not read through a link.
     fs::remove(config);
