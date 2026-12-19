@@ -1,0 +1,241 @@
+# Portable scalar VIR
+
+`cppl-vir` accepts a typed JSON model on standard input. A frontend can
+generate the document using its own parser and ordinary JSON tools. It
+needs no Clang cursor, C++L syntax tree, compiler ID or kernel term.
+Verification covers **only the submitted model**. Every result says
+`"scope":"submitted-vir-only"` and `"sourceCorrespondence":"UNVERIFIED"`.
+
+## Run the examples
+
+From the repository root with the usual development dependencies installed,
+build the tools and run the focused integration and corpus tests.
+
+~~~sh
+cmake --preset dev
+cmake --build --preset dev --target cppl cppl-vir cppl-recheck fuzz_vir_wire
+ctest --test-dir build/dev -R '^(e2e_vir_interchange|fuzz_vir_wire_replay)$' --output-on-failure
+~~~
+
+The following Bash session uses `jq` to read a package pin and a Node
+runtime with TypeScript type stripping for the billing example. Both are
+optional for the verifier. Use the same build for producers and consumers.
+
+~~~sh
+set -euo pipefail
+bin=build/dev/bin
+vir=$bin/cppl-vir
+examples=tools/cppl-vir/examples
+mkdir -p tmp
+work=$(mktemp -d tmp/portable.XXXXXX)
+"$vir" semantics
+
+# Compile the original Law normally and export its typed statement.
+"$bin/cppl" -std=c++20 -fsyntax-only "$examples/algebra.cpp" \
+    --cppl-emit-evidence="$work/original"
+"$vir" lower-cppl algebra.cpp algebra < "$examples/algebra.cpp" > "$work/algebra.json"
+"$vir" pack --evidence "$work/original" < "$work/algebra.json" > "$work/algebra.pack"
+pin=$(jq -er .digest "$work/algebra.pack")
+
+# Prove a C17 minimum contract and reuse the integer Law in a separate goal.
+sed "s/PACKAGE_DIGEST/$pin/" "$examples/minimum.json" > "$work/contracts.json"
+"$vir" lower-c --import "$work/algebra.pack" minimum.c "$work/contracts.json" \
+    < "$examples/minimum.c" > "$work/native.json"
+"$vir" verify --import "$work/algebra.pack" < "$work/native.json"
+
+# Export just the C function and its contract as an independent provider.
+jq '.imports = {} | .obligations = []' "$examples/minimum.json" > "$work/standalone.json"
+"$vir" lower-c minimum.c "$work/standalone.json" < "$examples/minimum.c" \
+    | "$vir" pack > "$work/native.pack"
+native=$(jq -er .digest "$work/native.pack")
+
+# Use the C contract and the C++L Law in a single TypeScript submission.
+node "$examples/billing.ts" "$pin" "$native" > "$work/billing.json"
+imports=(--import "$work/algebra.pack" --import "$work/native.pack")
+"$vir" verify "${imports[@]}" < "$work/billing.json" > "$work/report.json"
+jq '.obligations[] | {name, statement, status, strategy, at}' "$work/report.json"
+"$vir" evidence "${imports[@]}" < "$work/billing.json" > "$work/proofs"
+"$bin/cppl-recheck" "$work/proofs"
+
+# Inspect the two foreign declarations without claiming their implementations.
+"$vir" lower-cpp decl.cpp "$examples/decl.json" < "$examples/decl.cpp" | "$vir" verify
+
+# A false bound fails with a diagnostic at origin.ts line 14, column 6.
+if "$vir" verify < "$examples/rejected.json" > "$work/error.json"; then exit 1; fi
+jq '.diagnostics, .obligations[].counterexample' "$work/error.json"
+~~~
+
+The [billing producer](examples/billing.ts) constructs terms for exact
+integer cents, proves that net is between zero and gross when the fee is in
+range, and requests `algebra/sum_commutes`. An optional second pin adds
+`cap_fee`, which calls the imported `native/minimum` with two `u32` values
+and proves that the fee is within the limit. The producer models a small
+expression language. It makes no claim about JavaScript `number`, parsing
+arbitrary TypeScript, external input conversion or the event loop.
+
+## CLI contract
+
+Use one process per submission. Read a complete document and check the exit
+code. Zero indicates success for the selected operation. A rejected request
+normally writes a [result](schema/result.json) with `success: false` on
+stdout and exits nonzero. Treat a failed process, missing output, a version
+mismatch or truncation as rejection. Never publish a failed artifact.
+
+| Operation | Input | Successful stdout |
+| --- | --- | --- |
+| `semantics` | none | The entire required semantic profile |
+| `canonical` | [module](schema/module.json) | Normalized JSON after structural, type, scope and import checks |
+| `verify` | module | [Result](schema/result.json) with claims, premises, foreign inventory, diagnostics and obligations |
+| `evidence` | module | Existing canonical C++L evidence for independent `cppl-recheck` |
+| `pack [--evidence FILE]` | standalone provider module | [Package](schema/package.json) containing statements, bodies and checked Law proofs |
+| `lower-cppl LABEL NAMESPACE` | C++L text | A module of supported elaborated Laws and verified functions |
+| `lower-c LABEL SIDECAR`, `lower-cpp LABEL SIDECAR` | C17 or C++20 text | A module constructed from Clang and [sidecar contracts](schema/contracts.json) |
+
+For a consumer, put one `--import FILE` per dependency immediately after
+the command and before any positional arguments. Only explicit CLI paths
+are opened. Model labels never select a library. The `lower-*` commands
+and `canonical` do not check proofs. Always follow them with verification.
+The installed schemas are under `share/cppl/vir/schema`. Keep them
+together for relative references. Schema validation checks shape. The
+decoder also checks cross-field constraints, limits and semantics.
+
+A successful verification can contain trusted declarations, relative
+claims, vacuous claims or just a foreign inventory. Match the requested
+qualified name and expected statement, inspect `claims[].assumptions`,
+`total`, `vacuous`, `floatingEnvironment` and `dependencies`, and apply
+your policy to `foreign` and `assumptions`. The `declarationKind` on each
+claim preserves the distinction between an explicit obligation, a reusable
+Law and a function. The `providers` list maps every import to its frontend,
+package pin, module digest and optional compiler evidence fingerprint.
+An explicit trusted Law is
+`TRUSTED`. A `PROVEN` claim with premises depends on each listed assumption,
+including transitive ones. On failure no partial `PROVEN` claim is
+published. An `UNRESOLVED` result can mean that proof search was incomplete.
+The optional counterexample reports assignments when the existing search
+supplies them. A diagnostic with no location uses an empty label and zero
+coordinates. Diagnostic prose and strategy names are explanatory.
+
+## Implement a producer
+
+1. Resolve the source program's types, promotions, evaluation rules, control
+   flow and external dependencies. Reject any construct you cannot represent.
+   Start with the [provider](../../tests/fuzz/corpus/vir_wire/valid) and
+   [consumer](../../tests/fixtures/vir/consumer.json) documents.
+2. Emit `format` equal to `cppl-vir-1`, a unique `module` namespace, a
+   `frontend` identifier and the exact `semantics` object. Declare the
+   capabilities used. List unsupported source features separately in
+   `unsupported`. The two sets must be disjoint. Aliases in `types` map
+   directly to scalar names. They add no refinements or currency guarantees.
+3. Preserve declaration order, provide `params` as ordered name/type pairs
+   and use `at` triples such as `["account.rs","8","3"]`. Coordinates are
+   positive uint32 decimal strings. Wrap an expression as
+   `["at",location,term]` for more precise attribution. Treat labels as
+   untrusted data in a diagnostic UI.
+4. Pin dependencies by namespace and digest in `imports`. Use a bare name
+   for an earlier local declaration or `module/name` for an import. Emit
+   explicit obligations for facts your frontend relies on. Check your
+   expected inventory against the response, including unused declarations.
+5. Exercise invalid translations as well as successful cases. The
+   [integration test](../../tests/e2e/vir_interchange.sh) includes a
+   forged proof with a recomputed package pin, swapped arithmetic, failed
+   preconditions, stale versions and a changed implementation.
+
+### Types and semantics
+
+| Domain | Encoding and obligations |
+| --- | --- |
+| `Z`, `N` | Mathematical integers and naturals. Literal payloads fit signed 64 bits, with nonnegative naturals. Computation uses the existing mathematical domain. |
+| `i8` through `i64`, `u8` through `u64` | Widths 8, 16, 32, 64. Signed overflow must be ruled out. Unsigned operations wrap modulo the width. Definedness obligations include division. |
+| `f32`, `f64` | IEEE binary formats and round-to-nearest ties-to-even. Literals carry unsigned decimal raw bits, preserving signed zero and NaN payloads. The floating environment remains a correspondence condition. |
+| `bool` | Literal strings `"0"` and `"1"`. Comparisons produce Booleans. Propositions are specification terms and cannot be returned as scalar values. |
+
+All integers are canonical decimal strings with no leading plus, extra
+zeros or negative zero. Use `["literal","u64","18446744073709551615"]`.
+A string term is a bound variable. Operators use prefix arrays with fixed
+arity. The [term schema](schema/module.json) enumerates the spellings.
+Operands must already agree in type. Use `convert` for supported explicit
+integer conversions. A mathematical value cannot be narrowed to machine
+arithmetic in this profile. Use `all`, `any`, `iff`, `implies`, `forall`
+and `exists` in specifications. An executable `if` selects one of two
+same-typed continuations. Boolean `and` and `or` short circuit. Resolve all
+implementation-defined choices before submission. Only pure value
+expressions are admitted. This profile has no memory, ownership, nullable
+values, references, lifetime effects, resource tokens, exceptional exits,
+concurrency, loops, recursion or unknown calls. Never omit those effects
+to make a program fit.
+
+### Declarations and trust
+
+- A `law` or `obligation` states a universally quantified `claim` with
+  optional `requires` predicate or null. Use `by: null` for ordinary
+  verification. A local `by` requests an exact earlier unconditional Law
+  with the same parameter types. An `assumption` has no proof. Local reuse
+  goes through the compiler's ordinary proof and trust closure machinery.
+- A `function` has a scalar `returns`, a list of `requires`, an `ensures`
+  predicate with the reserved `result` binder and a return expression
+  `body`. A `call` may target only an earlier defined function in a body.
+  Each call must establish the callee's preconditions.
+- An `external` has a declared ABI and `trust` of `trusted` or `unverified`.
+  Even a trusted contract leaves the implementation `UNVERIFIED`. These
+  records cannot be called or used as logical premises.
+- The [C sidecar](examples/minimum.json) lists one contract per Clang
+  declaration in order. Only prototypes have `trust`. The native adapter
+  admits plain value parameters, Boolean and 32/64-bit native integer
+  types, a single return, selected binary operators and a conditional.
+  Clang resolves the host widths. Unsupported conversions, effects and
+  attribute-bearing declarations are refused. The C++L adapter projects
+  recognized scalar declarations from the existing elaborator. Supply
+  standalone ASCII without preprocessing. Neither adapter replaces the
+  full compiler or certifies that a model describes the executable.
+
+## Proof portability and identities
+
+A provider contains only Laws without local proof references and defined
+functions. It has no imports, trusted assumptions or foreign declarations.
+Plain `pack` verifies the provider. For a Law-only document, `pack
+--evidence FILE` accepts existing compiler evidence with one closed proof
+per Law and no definitions. It rechecks the input, resolves each subject
+and checks its portable proof against the newly generated statement. The
+SHA-256 of that file is recorded as `inputEvidence`, otherwise null.
+
+A package binds the kernel and core versions, verifier semantics digest,
+canonical provider, proof inventory and input evidence fingerprint. Its
+pin is SHA-256 over compact canonical JSON excluding the outer `digest`
+field and trailing newline. Keys are sorted by ASCII bytes, arrays retain
+their order, duplicate keys and JSON numbers are refused. Use the tool's
+canonical bytes when computing pins. The module digest includes labels,
+coordinates, capabilities and imports. Neither digest authenticates an
+author. Obtain expected pins through your own trusted distribution channel.
+
+The stable Law name selects a candidate. The `statement` digest covers the
+existing portable core question and its reachable definitions. Equivalent
+binder renaming across producers preserves that question. A consumer's
+`by` must match the provider's ordered parameter types. The portable reader
+and kernel check the proof against both independently generated goals.
+Failed imports cannot fall back to search. Every linked function body and
+contract is verified again. Versions, namespaces, signatures, inventory
+and pins must match exactly. Regenerate packages after incompatible changes.
+
+## Implementation boundary and limits
+
+The codec assigns local VIR IDs and uses qualified identifiers as opaque
+symbol keys in the existing USR slot. It conveys no C++ spelling, linkage,
+AST handle, object layout, place identity or permission through that key.
+The compiler still needs those details for its own storage and ABI models.
+`vir::check_structure` runs before the existing generator, automation,
+kernel, evidence replay, inventory comparison and trust closure. The tool
+supplies a minimal `elaboration::Result` and uses internal driver evidence
+helpers. The binary links the Clang adapters. External producers depend
+only on the transport. See [architecture](../../docs/ARCHITECTURE.md)
+and [trust](../../docs/TRUST.md). The decoder and reporting layer affect
+model correspondence. No artifact authorizes native linkage or erasure.
+
+Inputs, sidecars and sources are limited to 128 KiB each. Up to eight
+packages of 2 MiB each are admitted. The same 2 MiB limit applies to
+compiler evidence on input. Identifiers are at most 64 ASCII characters.
+Collections have at most 64 entries. The linked module shares budgets of
+64 declarations and 2048 expressions. Expression depth is limited to 32,
+parameter lists to 16, function preconditions to eight, and executable
+branches and calls to eight each per body. The compiler and kernel impose
+additional limits. Run untrusted submissions under process time, memory
+and filesystem limits, especially when parsing native sources.

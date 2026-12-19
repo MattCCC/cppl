@@ -98,6 +98,7 @@ function(cppl_add_fuzz_target name)
 endfunction()
 
 cppl_add_fuzz_target(json LIBRARIES cppl_json MAX_LEN 65536)
+cppl_add_fuzz_target(vir_wire LIBRARIES cppl_vir_wire MAX_LEN 16384)
 if(NOT WIN32)
     cppl_add_fuzz_target(mcp LIBRARIES cppl_devtools MAX_LEN 65536)
 endif()

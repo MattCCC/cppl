@@ -1719,10 +1719,10 @@ standard libraries and ABI guarantees have separate status.
 | VIR contract model             | `IMPLEMENTED` |
 | VIR proof obligations          | `IMPLEMENTED` |
 | VIR unsafe/trust annotations   | `IMPLEMENTED` |
-| VIR serialization              | `NOT STARTED` |
-| VIR deterministic hashing      | `NOT STARTED` |
+| VIR serialization              | `PARTIAL`     |
+| VIR deterministic hashing      | `PARTIAL`     |
 
-The implemented boundary is the in-memory VIR for the verified C++ subset.
+The compiler uses in-memory VIR for the verified C++ subset.
 Before collecting observations or definitions, the generator checks the
 structure of the entire module, including unused bodies, redeclarations
 and nested proof steps. It reports the source position of an invalid node
@@ -1744,9 +1744,17 @@ changes to these obligations (`unit_cross_unit_contracts_test`,
 `unit_quantified_propositions_test`, `unit_proof_cache_test`,
 `e2e_proof_evidence`). Additional C++ constructs and formal correspondence
 have their own open entries.
-Obligation identities are content-derived today, but they are computed from the
-core representation rather than from VIR, so VIR hashing has no consumer yet and
-is not implemented. The proof-search cache is not one either: it keys a search
+
+The separate [`cppl-vir` tool](../tools/cppl-vir/README.md) serializes and
+hashes a versioned scalar subset. It checks submitted models, imports closed
+Law proofs and rechecks provider function contracts. Examples cover C++L,
+C17, C++20 and a TypeScript producer of integer obligations
+(`e2e_vir_interchange`, `fuzz_vir_wire_replay`). Source correspondence
+remains `UNVERIFIED`. The profile excludes storage, resource effects and
+general control flow. It cannot serialize an arbitrary compiler module.
+
+Obligation identities still come from the core representation.
+The proof-search cache keys a search
 by the kernel's goal and definitions, which every compile generates again, and
 the search never sees VIR (`ARCHITECTURE.md` 71.1). VIR marks a trusted law as trusted and an unsafe block as an
 `UnsafeRegion` node on the path that passes through it; both are read by

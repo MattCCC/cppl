@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "C17 and C++20 scalar contract sidecar for cppl-vir-1",
+  "type": "object",
+  "properties": {
+    "module": { "$ref": "module.json#/$defs/id" },
+    "imports": { "$ref": "module.json#/properties/imports" },
+    "contracts": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "$ref": "module.json#/$defs/id" },
+          "requires": {
+            "type": "array",
+            "items": { "$ref": "module.json#/$defs/term" },
+            "maxItems": 8
+          },
+          "ensures": { "$ref": "module.json#/$defs/term" },
+          "trust": { "enum": ["trusted", "unverified"] }
+        },
+        "required": ["name", "requires", "ensures"],
+        "additionalProperties": false
+      }
+    },
+    "obligations": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "allOf": [
+          { "$ref": "module.json#/$defs/declaration" },
+          { "type": "object", "properties": { "kind": { "const": "obligation" } } }
+        ]
+      }
+    }
+  },
+  "required": ["module", "imports", "contracts", "obligations"],
+  "additionalProperties": false
+}

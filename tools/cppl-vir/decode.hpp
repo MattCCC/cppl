@@ -1,0 +1,60 @@
+#pragma once
+
+#include "cppl/json/json.hpp"
+#include "cppl/source/location.hpp"
+#include "cppl/vir/expr.hpp"
+#include "cppl/vir/module.hpp"
+#include "cppl/vir/types.hpp"
+#include "wire.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <map>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace cppl::interchange::detail {
+
+using json::Value;
+
+// A local validation failure aborts one decode. No recovery or partially
+// populated module is exposed. json::Error covers narrowing accessors.
+void require(bool valid, std::string_view message);
+void fields(const Value& object, std::initializer_list<std::string_view> names);
+const Value& field(const Value& object, const std::string& name);
+std::string identifier(const Value& value);
+json::Value canonical(const Value& input);
+json::Value parse(std::string_view text, std::size_t limit);
+source::SourceLocation position(const Value& value);
+std::string binary_name(vir::BinaryOp operation);
+
+struct Decoder {
+    Submission result;
+    std::string space;
+    std::set<std::string> imports;
+    std::set<std::string> names;
+    std::set<std::string> capabilities;
+    std::map<std::string, vir::Type> types;
+    std::vector<vir::Parameter> scope;
+    source::SourceLocation at;
+    std::uint32_t expressions = 0;
+    std::size_t branches = 0;
+    std::size_t calls = 0;
+    bool executable = false;
+
+    void module(const Value& document, bool library);
+    void declaration(const Value& entry, bool library);
+    void law(const Value& entry, const std::string& name, const std::string& kind, bool library);
+    void function(const Value& entry, const std::string& name, bool external, bool library);
+    void needs(const std::string& feature) const;
+    std::string resolve(const std::string& reference) const;
+    vir::Type type(const Value& value) const;
+    vir::Expr expression(const Value& value, std::size_t depth = 0);
+    vir::Expr predicate(const Value& value);
+    std::vector<vir::Parameter> parameters(const Value& value) const;
+};
+
+} // namespace cppl::interchange::detail

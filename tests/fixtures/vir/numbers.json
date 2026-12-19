@@ -1,0 +1,89 @@
+{
+  "format": "cppl-vir-1",
+  "module": "portable",
+  "frontend": "example",
+  "semantics": {
+    "abnormalExit": "none",
+    "effects": "none",
+    "evaluation": "pure-selected-branch",
+    "floating": "ieee754-rne",
+    "implementationDefined": "resolved",
+    "integers": "Z-N-fixed-width",
+    "lifetime": "values-only",
+    "memory": "none",
+    "nullability": "no-references",
+    "ownership": "none",
+    "signedOverflow": "undefined",
+    "undefinedBehavior": "prove-defined",
+    "unsignedOverflow": "modulo"
+  },
+  "capabilities": [
+    "machine",
+    "math",
+    "contracts",
+    "branches",
+    "laws",
+    "quantifiers",
+    "imports",
+    "calls",
+    "assumptions",
+    "floating",
+    "foreign"
+  ],
+  "unsupported": ["memory","exceptions"],
+  "imports": {},
+  "types": {
+    "Amount": "Z"
+  },
+  "declarations": [
+    {
+      "kind": "law",
+      "name": "bound",
+      "params": [],
+      "at": ["algebra.cpp","1","1"],
+      "requires": null,
+      "claim": [
+        "forall",
+        [
+          ["n","N"]
+        ],
+        [
+          "ge",
+          ["convert","Z","n"],
+          ["literal","Z","0"]
+        ]
+      ],
+      "by": null
+    },
+    {
+      "kind": "law",
+      "name": "wrap",
+      "params": [],
+      "at": ["algebra.cpp","1","1"],
+      "requires": null,
+      "claim": [
+        "eq",
+        [
+          "add",
+          ["literal","u64","18446744073709551615"],
+          ["literal","u64","1"]
+        ],
+        ["literal","u64","0"]
+      ],
+      "by": null
+    },
+    {
+      "kind": "law",
+      "name": "float",
+      "params": [],
+      "at": ["algebra.cpp","1","1"],
+      "requires": null,
+      "claim": [
+        "eq",
+        ["literal","f32","1065353216"],
+        ["literal","f32","1065353216"]
+      ],
+      "by": null
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "format": "cppl-vir-1",
+  "module": "consumer",
+  "frontend": "example",
+  "semantics": {
+    "abnormalExit": "none",
+    "effects": "none",
+    "evaluation": "pure-selected-branch",
+    "floating": "ieee754-rne",
+    "implementationDefined": "resolved",
+    "integers": "Z-N-fixed-width",
+    "lifetime": "values-only",
+    "memory": "none",
+    "nullability": "no-references",
+    "ownership": "none",
+    "signedOverflow": "undefined",
+    "undefinedBehavior": "prove-defined",
+    "unsignedOverflow": "modulo"
+  },
+  "capabilities": [
+    "machine",
+    "math",
+    "contracts",
+    "branches",
+    "laws",
+    "quantifiers",
+    "imports",
+    "calls",
+    "assumptions",
+    "floating",
+    "foreign"
+  ],
+  "unsupported": ["memory","exceptions"],
+  "imports": {
+    "portable": "PACKAGE_DIGEST"
+  },
+  "types": {
+    "Amount": "Z"
+  },
+  "declarations": [
+    {
+      "kind": "obligation",
+      "name": "use_sum",
+      "params": [
+        ["x","Z"],
+        ["y","Z"]
+      ],
+      "at": ["algebra.cpp","1","1"],
+      "requires": null,
+      "claim": [
+        "eq",
+        ["add","x","y"],
+        ["add","y","x"]
+      ],
+      "by": "portable/sum_commutes"
+    },
+    {
+      "kind": "function",
+      "name": "call_id",
+      "at": ["file","5","3"],
+      "params": [
+        ["n","u32"]
+      ],
+      "returns": "u32",
+      "requires": [],
+      "ensures": ["eq","result","n"],
+      "body": [
+        "call",
+        "portable/identity",
+        [
+          "n"
+        ]
+      ]
+    }
+  ]
+}

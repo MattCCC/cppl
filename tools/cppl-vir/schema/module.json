@@ -1,0 +1,410 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "C++L portable VIR v1",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-vir-1" },
+    "module": { "$ref": "#/$defs/id" },
+    "frontend": { "$ref": "#/$defs/id" },
+    "semantics": {
+      "const": {
+        "abnormalExit": "none",
+        "effects": "none",
+        "evaluation": "pure-selected-branch",
+        "floating": "ieee754-rne",
+        "implementationDefined": "resolved",
+        "integers": "Z-N-fixed-width",
+        "lifetime": "values-only",
+        "memory": "none",
+        "nullability": "no-references",
+        "ownership": "none",
+        "signedOverflow": "undefined",
+        "undefinedBehavior": "prove-defined",
+        "unsignedOverflow": "modulo"
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "machine",
+          "math",
+          "contracts",
+          "branches",
+          "laws",
+          "quantifiers",
+          "imports",
+          "calls",
+          "assumptions",
+          "floating",
+          "foreign"
+        ]
+      },
+      "maxItems": 11,
+      "uniqueItems": true
+    },
+    "unsupported": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/id" },
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "types": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/scalar" },
+      "maxProperties": 64
+    },
+    "imports": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/digest" },
+      "maxProperties": 8
+    },
+    "declarations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/declaration" },
+      "maxItems": 64,
+      "minItems": 1
+    }
+  },
+  "required": [
+    "format",
+    "module",
+    "frontend",
+    "semantics",
+    "capabilities",
+    "unsupported",
+    "types",
+    "imports",
+    "declarations"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z_0-9]{0,63}$"
+    },
+    "at": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "string",
+          "pattern": "^[ -~]{1,256}$"
+        },
+        {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,9}$"
+        },
+        {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,9}$"
+        }
+      ],
+      "minItems": 3,
+      "items": false
+    },
+    "scalar": {
+      "enum": [
+        "Z",
+        "N",
+        "bool",
+        "u8",
+        "i8",
+        "u16",
+        "i16",
+        "u32",
+        "i32",
+        "u64",
+        "i64",
+        "f32",
+        "f64"
+      ]
+    },
+    "qualified": {
+      "type": "string",
+      "pattern": "^([A-Za-z_][A-Za-z0-9_]{0,63}/)?[A-Za-z_][A-Za-z0-9_]{0,63}$"
+    },
+    "params": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          { "$ref": "#/$defs/id" },
+          { "$ref": "#/$defs/id" }
+        ],
+        "minItems": 2,
+        "items": false
+      },
+      "maxItems": 16
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "term": {
+      "oneOf": [
+        { "$ref": "#/$defs/id" },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "literal"
+              ]
+            },
+            { "$ref": "#/$defs/id" },
+            {
+              "type": "string",
+              "pattern": "^(0|-?[1-9][0-9]{0,19})$"
+            }
+          ],
+          "minItems": 3,
+          "items": false
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "convert"
+              ]
+            },
+            { "$ref": "#/$defs/id" },
+            { "$ref": "#/$defs/term" }
+          ],
+          "minItems": 3,
+          "items": false
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "at"
+              ]
+            },
+            { "$ref": "#/$defs/at" },
+            { "$ref": "#/$defs/term" }
+          ],
+          "minItems": 3,
+          "items": false
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "forall",
+                "exists"
+              ]
+            },
+            { "$ref": "#/$defs/params" },
+            { "$ref": "#/$defs/term" }
+          ],
+          "minItems": 3,
+          "items": false
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "neg",
+                "not"
+              ]
+            },
+            { "$ref": "#/$defs/term" }
+          ],
+          "minItems": 2,
+          "items": false
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "add",
+                "sub",
+                "mul",
+                "div",
+                "rem",
+                "bitAnd",
+                "bitOr",
+                "bitXor",
+                "eq",
+                "ne",
+                "lt",
+                "le",
+                "ge",
+                "gt",
+                "and",
+                "or",
+                "all",
+                "any",
+                "iff",
+                "implies"
+              ]
+            },
+            { "$ref": "#/$defs/term" },
+            { "$ref": "#/$defs/term" }
+          ],
+          "minItems": 3,
+          "items": false
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "if"
+              ]
+            },
+            { "$ref": "#/$defs/term" },
+            { "$ref": "#/$defs/term" },
+            { "$ref": "#/$defs/term" }
+          ],
+          "minItems": 4,
+          "items": false
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "call"
+              ]
+            },
+            { "$ref": "#/$defs/qualified" },
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/term" },
+              "maxItems": 16
+            }
+          ],
+          "minItems": 3,
+          "items": false
+        }
+      ]
+    },
+    "declaration": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "law",
+                "obligation",
+                "assumption"
+              ]
+            },
+            "name": { "$ref": "#/$defs/id" },
+            "at": { "$ref": "#/$defs/at" },
+            "params": { "$ref": "#/$defs/params" },
+            "requires": {
+              "oneOf": [
+                { "$ref": "#/$defs/term" },
+                { "type": "null" }
+              ]
+            },
+            "claim": { "$ref": "#/$defs/term" },
+            "by": {
+              "oneOf": [
+                { "$ref": "#/$defs/qualified" },
+                { "type": "null" }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "at",
+            "params",
+            "requires",
+            "claim",
+            "by"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "function"
+              ]
+            },
+            "name": { "$ref": "#/$defs/id" },
+            "at": { "$ref": "#/$defs/at" },
+            "params": { "$ref": "#/$defs/params" },
+            "returns": { "$ref": "#/$defs/id" },
+            "requires": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/term" },
+              "maxItems": 8
+            },
+            "ensures": { "$ref": "#/$defs/term" },
+            "body": { "$ref": "#/$defs/term" }
+          },
+          "required": [
+            "kind",
+            "name",
+            "at",
+            "params",
+            "returns",
+            "requires",
+            "ensures",
+            "body"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "external"
+              ]
+            },
+            "name": { "$ref": "#/$defs/id" },
+            "at": { "$ref": "#/$defs/at" },
+            "params": { "$ref": "#/$defs/params" },
+            "returns": { "$ref": "#/$defs/id" },
+            "requires": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/term" },
+              "maxItems": 8
+            },
+            "ensures": { "$ref": "#/$defs/term" },
+            "abi": {
+              "enum": [
+                "C",
+                "C++",
+                "foreign"
+              ]
+            },
+            "trust": {
+              "enum": [
+                "trusted",
+                "unverified"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "at",
+            "params",
+            "returns",
+            "requires",
+            "ensures",
+            "abi",
+            "trust"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

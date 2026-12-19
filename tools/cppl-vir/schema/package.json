@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "C++L portable provider v1",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-vir-package-1" },
+    "core": { "type": "string" },
+    "kernel": { "type": "string" },
+    "verifier": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "document": { "$ref": "module.json" },
+    "inputEvidence": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "proofs": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}/[A-Za-z_][A-Za-z0-9_]{0,63}$"
+      },
+      "additionalProperties": { "type": "string" }
+    }
+  },
+  "required": [
+    "format",
+    "core",
+    "kernel",
+    "verifier",
+    "digest",
+    "document",
+    "inputEvidence",
+    "proofs"
+  ],
+  "additionalProperties": false
+}

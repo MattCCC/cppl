@@ -36,15 +36,23 @@ rules:
   - LOOP-002
   - PROOF-002
   - FORALL-001
+  - LAW-007
+  - TU-004
 
 implementation:
   ir:
     - vir/include/cppl/vir/module.hpp
     - vir/include/cppl/vir/expr.hpp
     - vir/src/structure.cpp
+    - tools/cppl-vir/wire.cpp
+    - tools/cppl-vir/module.cpp
+    - tools/cppl-vir/expressions.cpp
+    - tools/cppl-vir/native.cpp
+    - tools/cppl-vir/cppl.cpp
   obligations:
     - compiler/obligations/src/generate.cpp
     - compiler/obligations/src/contracts_conditions.cpp
+    - tools/cppl-vir/verify.cpp
 
 tests:
   unit:
@@ -52,5 +60,7 @@ tests:
     - tests/unit/contracts_test.cpp
   positive:
     - tests/e2e/verified_calls.sh
+    - tests/e2e/vir_interchange.sh
   negative:
     - tests/negative/verified_calls.sh
+    - tests/fuzz/vir_wire.cpp

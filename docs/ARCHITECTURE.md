@@ -926,6 +926,25 @@ and carries the source position of the offending node when available.
 The path walk still checks versions, scope, coverage, matching declarations
 and the obligations of each access in context.
 
+### Portable scalar VIR
+
+[`cppl-vir`](../tools/cppl-vir/README.md) is a separate entry point. Its
+versioned JSON profile carries resolved scalar domains, operations, conditional
+returns, logical binders, contracts, calls and locations. A producer supplies
+neither Clang identities nor internal proof or storage state. The decoder
+assigns fresh unit-local IDs, resolves qualified names and constructs
+`vir::Module`. The current generator also requires an `elaboration::Result`.
+The tool supplies the module and its Law symbol map through that interface.
+Clang source adapters are optional producers of the same documents.
+
+The normal generator, automation, kernel, evidence recorder, independent
+inventory comparison and trust closure process the entire linked module.
+The portable proof reader matches each imported Law against a fresh goal.
+Imported function bodies go through contract generation again. No native
+interface or object binding is minted from this transport. The document
+digest identifies the submitted input, including provenance. The statement
+digest identifies the portable core question and its definitions.
+
 ---
 
 # 18. Values, places, regions, capabilities and versions
@@ -3393,7 +3412,7 @@ calls (69): the search sees nothing else. A callee's contract reaches its
 callers' searches as the premise their goals state, so an edit to it changes
 those keys and no other; an edit to a function nothing depends on changes none.
 Invalidation changes the key. Directory entries remain in place, and an
-entry whose question is no longer asked is never consulted. VIR is not hashed (70), since
+entry whose question is no longer asked is never consulted. This cache does not hash VIR (70), since
 the search does not see it and every compile generates its obligations from the
 source again.
 

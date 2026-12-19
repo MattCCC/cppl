@@ -1,0 +1,69 @@
+{
+  "format": "cppl-vir-1",
+  "module": "failure",
+  "frontend": "example",
+  "semantics": {
+    "abnormalExit": "none",
+    "effects": "none",
+    "evaluation": "pure-selected-branch",
+    "floating": "ieee754-rne",
+    "implementationDefined": "resolved",
+    "integers": "Z-N-fixed-width",
+    "lifetime": "values-only",
+    "memory": "none",
+    "nullability": "no-references",
+    "ownership": "none",
+    "signedOverflow": "undefined",
+    "undefinedBehavior": "prove-defined",
+    "unsignedOverflow": "modulo"
+  },
+  "capabilities": [
+    "machine",
+    "math",
+    "contracts",
+    "branches",
+    "laws",
+    "quantifiers",
+    "imports",
+    "calls",
+    "assumptions",
+    "floating",
+    "foreign"
+  ],
+  "unsupported": [
+    "memory",
+    "exceptions"
+  ],
+  "imports": {},
+  "types": {
+    "Amount": "Z"
+  },
+  "declarations": [
+    {
+      "kind": "obligation",
+      "name": "wrong",
+      "params": [
+        [
+          "x",
+          "u32"
+        ]
+      ],
+      "at": [
+        "origin.ts",
+        "14",
+        "6"
+      ],
+      "requires": null,
+      "claim": [
+        "lt",
+        "x",
+        [
+          "literal",
+          "u32",
+          "99"
+        ]
+      ],
+      "by": null
+    }
+  ]
+}

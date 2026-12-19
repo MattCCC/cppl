@@ -1,0 +1,53 @@
+{
+  "module": "native",
+  "contracts": [
+    {
+      "name": "minimum",
+      "requires": [],
+      "ensures": [
+        "all",
+        ["all", ["le", "result", "x"], ["le", "result", "y"]],
+        ["any", ["eq", "result", "x"], ["eq", "result", "y"]]
+      ]
+    }
+  ],
+  "imports": {
+    "algebra": "PACKAGE_DIGEST"
+  },
+  "obligations": [
+    {
+      "kind": "obligation",
+      "name": "sum_commutes",
+      "params": [
+        [
+          "x",
+          "Z"
+        ],
+        [
+          "y",
+          "Z"
+        ]
+      ],
+      "at": [
+        "minimum.c",
+        "1",
+        "1"
+      ],
+      "requires": null,
+      "claim": [
+        "eq",
+        [
+          "add",
+          "x",
+          "y"
+        ],
+        [
+          "add",
+          "y",
+          "x"
+        ]
+      ],
+      "by": "algebra/sum_commutes"
+    }
+  ]
+}
