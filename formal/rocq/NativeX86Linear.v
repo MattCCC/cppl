@@ -10,12 +10,12 @@ Local Open Scope Z_scope.
 
 Lemma coefficient_decode : decode coefficient_code = Some (Block
   [Op Load64 1 0 16; Op Sub64 1 15 16; Op Load64 2 0 24; Op Sbb64 2 15 24;
-   Op Store64 1 0 16; Op Store64 2 0 24] true 0x127).
+   Op Store64 1 0 16; Op Store64 2 0 24] (OnOverflow true) 0x127).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma constant_decode : decode constant_code = Some (Block
   [Op Load64 0 4 16; Op Load64 1 4 24; Op Sub64 0 14 16; Op Sbb64 1 14 24;
-   Op Store64 0 4 16; Op Store64 1 4 24] false 0x8e).
+   Op Store64 0 4 16; Op Store64 1 4 24] (OnOverflow false) 0x8e).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition low (m : bank) p := m (offset p 16).
@@ -79,7 +79,7 @@ Qed.
 Ltac execute_subtract decoded :=
   unfold block_result; cbv zeta; unfold execute; rewrite decoded;
   cbn [body fold_left step reg base displacement operation_of regs mem cf ofl
-       put Z.eqb Pos.eqb relative on_overflow];
+       put Z.eqb Pos.eqb relative branch];
   lazymatch goal with
   | |- exists _, Some (?t, _) = _ /\ _ => exists t
   end; split; [|apply arithmetic_result; assumption].
