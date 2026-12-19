@@ -9,7 +9,8 @@ Local Open Scope Z_scope.
 
 Inductive operation := Load64 | Store64 | Sub64 | Sbb64.
 Record instruction := Op { operation_of : operation; reg : Z; base : Z; displacement : Z }.
-Record block := Block { body : list instruction; on_overflow : bool; relative : Z }.
+Inductive condition := OnOverflow (flag : bool) | TestZero (r : Z).
+Record block := Block { body : list instruction; branch : condition; relative : Z }.
 
 Definition opcode (b : Z) :=
   match b with
@@ -18,13 +19,15 @@ Definition opcode (b : Z) :=
   | _ => None
   end.
 
-(* Only REX.W with optional B, ModR/M mod=01 and a nonnegative disp8.
+(* Only REX.W with optional B, a base alone or a nonnegative disp8.
    The only supported SIB is scale 1, no index, base rsp or r12. *)
 Definition operand (rex m : Z) (tail : list Z) :=
   let rm := m mod 8 in
   if (rex =? 0x48) || (rex =? 0x49) then
-    if (m / 64 =? 1) then
-      let extra := if rex =? 0x49 then 8 else 0 in
+    let extra := if rex =? 0x49 then 8 else 0 in
+    if (m / 64 =? 0) && negb ((rm =? 4) || (rm =? 5)) then
+      Some ((m / 8 mod 8, rm + extra, 0), tail)
+    else if (m / 64 =? 1) then
       let rest := if rm =? 4 then
                     match tail with 0x24 :: xs => xs | _ => [] end
                   else tail in
@@ -39,19 +42,31 @@ Definition operand (rex m : Z) (tail : list Z) :=
 Definition rel32 a b c d :=
   a + 256 * b + 65536 * c + 16777216 * (if d <? 128 then d else d - 256).
 
+(* Recognize the linker-independent alignment NOP in the loop header. *)
+Definition padding : list Z :=
+  [0x66; 0x66; 0x66; 0x66; 0x66; 0x66; 0x2e; 0x0f; 0x1f; 0x84; 0; 0; 0; 0; 0].
+
 Fixpoint instructions (fuel : nat) (code : list Z) : option block :=
   match fuel with
   | O => None
   | S k =>
     match code with
+    | 0x66 :: _ =>
+        if list_eq_dec Z.eq_dec (firstn (length padding) code) padding
+        then instructions k (skipn (length padding) code) else None
+    (* TEST r64,r64 followed immediately by JE rel32. No intermediate
+       instruction observes flags. Only identical registers are supported. *)
+    | [0x48; 0x85; m; 0x0f; 0x84; a; b; c; d] =>
+        if (m / 64 =? 3) && (m / 8 mod 8 =? m mod 8)
+        then Some (Block [] (TestZero (m mod 8)) (rel32 a b c d)) else None
     | [0x0f; j; a; b; c; d] =>
         if (j =? 0x80) || (j =? 0x81)
-        then Some (Block [] (j =? 0x80) (rel32 a b c d)) else None
+        then Some (Block [] (OnOverflow (j =? 0x80)) (rel32 a b c d)) else None
     | rex :: op :: m :: tail =>
         match opcode op, operand rex m tail with
         | Some t, Some ((r, p, d), xs) =>
             match instructions k xs with
-            | Some b => Some (Block (Op t r p d :: body b) (on_overflow b) (relative b))
+            | Some b => Some (Block (Op t r p d :: body b) (branch b) (relative b))
             | None => None
             end
         | _, _ => None
@@ -86,6 +101,9 @@ Definition execute (code : list Z) (pc : Z) (s : cpu) : option (cpu * Z) :=
   | None => None
   | Some b =>
       let t := fold_left step (body b) s in
-      let d := if Bool.eqb (ofl t) (on_overflow b) then relative b else 0 in
-      Some (t, offset pc (Z.of_nat (length code) + d))
+      let next := fun taken : bool => offset pc (Z.of_nat (length code) + if taken then relative b else 0) in
+      match branch b with
+      | OnOverflow flag => Some (t, next (Bool.eqb (ofl t) flag))
+      | TestZero r => Some (Cpu (regs t) (mem t) false false, next (regs t r =? 0))
+      end
   end.

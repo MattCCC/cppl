@@ -1,0 +1,9 @@
+From CppL Require NativeX86CopyCases.
+
+Print Assumptions NativeX86CopyCases.direct_borrows.
+Print Assumptions NativeX86CopyCases.direct_underflow.
+Print Assumptions NativeX86CopyCases.nonempty_enters_loop.
+Print Assumptions NativeX86CopyCases.skipped_loads_need_the_copy.
+Print Assumptions NativeX86CopyCases.wrong_entry_refused.
+Print Assumptions NativeX86CopyCases.different_test_operands_refused.
+Print Assumptions NativeX86CopyCases.changed_padding_refused.
