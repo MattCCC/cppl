@@ -1,0 +1,12 @@
+From CppL Require NativeKernelTableReadCases.
+Print Assumptions NativeKernelTableReadCases.two_libraries.
+Print Assumptions NativeKernelTableReadCases.short_platform_node.
+Print Assumptions NativeKernelTableReadCases.overlapping_rows.
+Print Assumptions NativeKernelTableReadCases.wrong_parent.
+Print Assumptions NativeKernelTableReadCases.cyclic_owner.
+Print Assumptions NativeKernelTableReadCases.inconsistent_height.
+Print Assumptions NativeKernelTableReadCases.changed_coefficient.
+Print Assumptions NativeKernelTableReadCases.wrong_row_count.
+Print Assumptions NativeKernelTableReadCases.hidden_alias.
+Print Assumptions NativeKernelTableReadCases.bad_source_clock.
+Print Assumptions NativeKernelTableReadCases.separate_empty_table.
