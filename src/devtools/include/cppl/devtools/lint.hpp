@@ -59,6 +59,9 @@ struct Rule {
     bool fixed;
     std::string_view summary;
     std::string_view remediation;
+    // Judged only over the whole project: what such a finding says is missing,
+    // a use or a match, may be in a source the run did not lint.
+    bool project = false;
 };
 
 // Every rule, in a fixed order. Codes are stable: a code is never reused for
@@ -209,10 +212,20 @@ struct Outcome {
     }
 };
 
+// What a run lints.
+enum class Scope : std::uint8_t {
+    // Every source of the project: every rule is reported.
+    Project,
+    // Some of its sources only: a rule judged over the whole project
+    // (`Rule::project`) is not reported, since what it would say is missing
+    // may be in a source the run did not lint. Suppressions still apply.
+    Sources,
+};
+
 // The findings of every unit, levelled and suppressed as `config` says, in a
 // deterministic order. `root` is the directory relative paths are taken from.
 [[nodiscard]] Outcome lint(std::span<const Unit> units, const Config& config, const std::filesystem::path& root,
-                           SourceReader reader = read_source);
+                           SourceReader reader = read_source, Scope scope = Scope::Project);
 
 // A path as reports show it: relative to `root` when inside it, with every
 // byte a terminal could act on percent-encoded.
