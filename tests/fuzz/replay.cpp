@@ -11,52 +11,70 @@
 #include <fstream>
 #include <ios>
 #include <iostream>
-#include <iterator>
+#include <limits>
 #include <span>
 #include <string>
-#include <system_error>
 #include <vector>
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size);
 
 namespace {
 
+constexpr std::streamoff kLimit = CPPL_CORPUS_MAX_LEN;
+static_assert(kLimit > 0 && kLimit <= std::numeric_limits<std::streamsize>::max());
+
 int replay(int argc, char** argv) {
+    if (argc < 2) {
+        std::cerr << "expected a corpus directory\n";
+        return 2;
+    }
     const std::span<char*> arguments(argv, static_cast<std::size_t>(argc));
 
     std::vector<std::filesystem::path> inputs;
     for (const char* directory : arguments.subspan(1)) {
-        std::error_code error;
-        for (const auto& entry : std::filesystem::directory_iterator(directory, error)) {
-            if (entry.is_regular_file()) {
-                inputs.push_back(entry.path());
-            }
+        if (!std::filesystem::is_directory(std::filesystem::symlink_status(directory))) {
+            std::cerr << directory << ": expected a corpus directory\n";
+            return 2;
         }
-        if (error) {
-            std::cerr << directory << ": " << error.message() << '\n';
+        const auto start = inputs.size();
+        for (const auto& entry : std::filesystem::directory_iterator(directory)) {
+            if (!std::filesystem::is_regular_file(entry.symlink_status())) {
+                std::cerr << entry.path().string() << ": expected a regular corpus file\n";
+                return 2;
+            }
+            inputs.push_back(entry.path());
+        }
+        if (inputs.size() == start) {
+            std::cerr << directory << ": no inputs to replay\n";
             return 2;
         }
     }
     std::ranges::sort(inputs);
 
-    // A replay of nothing would pass without testing anything.
-    if (inputs.empty()) {
-        std::cerr << "no inputs to replay\n";
-        return 2;
-    }
-
     for (const auto& path : inputs) {
-        std::ifstream stream(path, std::ios::binary);
-        if (!stream) {
-            std::cerr << path.string() << ": cannot be read\n";
+        // Measure and read through the same stream. A short read, an extra
+        // byte or an oversized seed fails the test instead of replaying a prefix.
+        std::ifstream stream(path, std::ios::binary | std::ios::ate);
+        const std::streamoff length = stream.tellg();
+        if (length < 0 || length > kLimit) {
+            std::cerr << path.string() << ": cannot read corpus file of up to " << kLimit << " bytes\n";
             return 2;
         }
-        const std::string text((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+        std::string text(static_cast<std::size_t>(length), '\0');
+        stream.seekg(0);
+        stream.read(text.data(), static_cast<std::streamsize>(length));
+        if (!stream || stream.peek() != std::char_traits<char>::eof() || stream.bad()) {
+            std::cerr << path.string() << ": could not read the complete corpus file\n";
+            return 2;
+        }
         std::vector<std::uint8_t> bytes(text.size());
         std::ranges::transform(text, bytes.begin(), [](const char c) { return static_cast<std::uint8_t>(c); });
 
-        std::cout << path.filename().string() << '\n';
-        LLVMFuzzerTestOneInput(bytes.data(), bytes.size());
+        std::cout << path.string() << '\n' << std::flush;
+        if (LLVMFuzzerTestOneInput(bytes.data(), bytes.size()) != 0) {
+            std::cerr << path.string() << ": target declined a saved input\n";
+            return 1;
+        }
     }
 
     std::cout << "replayed " << inputs.size() << " inputs\n";

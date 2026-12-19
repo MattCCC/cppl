@@ -1,11 +1,14 @@
 // Deterministic malformed-source campaigns through the real lexer, recognizer,
 // and projector. Successful recognition is not a verification result.
 #include "../fuzz/frontend_properties.hpp"
+#include "cppl/frontend/projection.hpp"
 #include "cppl/testing/test.hpp"
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -28,6 +31,33 @@ const std::vector<std::string> seeds{
     "#line 4294967295 \"same.cpp\"\r\nlaw l() ensures (0u == 0u);\r\n",
 };
 } // namespace
+
+// SPEC: CXX-001, ERASE-017, ERASE-018. Exercise the oracle itself. The
+// second copied region starts at a different offset in each buffer.
+CPPL_TEST(the_frontend_oracle_tracks_both_sides_of_a_growing_lowering) {
+    using cppl::testing::frontend_properties::check_mapping;
+    using cppl::testing::frontend_properties::check_runtime;
+    constexpr std::string_view input = "a=R;\nb++";
+    cppl::frontend::Projection projection;
+    projection.runtime = "a=Replacement;\nb++";
+    projection.runtime_lowerings.push_back({{2, 1}, "Replacement"});
+    projection.analysis = "a=Probe;\nb++";
+    projection.segments = {{0, 0, 2}, {3, 7, 5}};
+    CPPL_CHECK(!check_runtime(input, projection));
+    CPPL_CHECK(!check_mapping(input, projection));
+
+    projection.runtime.back() = '-';
+    CPPL_CHECK(check_runtime(input, projection));
+    projection.runtime = "a=Replacement; b++";
+    CPPL_CHECK(check_runtime(input, projection));
+    projection.runtime = "a=Replacement;\nb+";
+    CPPL_CHECK(check_runtime(input, projection));
+    projection.analysis.back() = '-';
+    CPPL_CHECK(check_mapping(input, projection));
+    projection.analysis.back() = '+';
+    projection.segments.back().length = std::numeric_limits<std::size_t>::max();
+    CPPL_CHECK(check_mapping(input, projection));
+}
 
 CPPL_TEST(every_seed_prefix_and_single_byte_deletion_is_safe) {
     for (const auto& seed : seeds) {

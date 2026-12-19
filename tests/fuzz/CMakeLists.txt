@@ -9,7 +9,7 @@
 # fuzz_<name>_replay, which runs the target over its corpus. That happens on
 # every compiler and under every sanitizer preset.
 #
-# With CPPL_BUILD_FUZZERS the targets link libFuzzer instead, and
+# With CPPL_BUILD_FUZZERS the same object also links with libFuzzer, and
 # fuzz_<name>_search looks for new failing inputs: a fixed number of inputs
 # from a fixed seed, so a failure repeats when the run does. It starts from the
 # corpus, so a saved regression that fails again fails the search first. What
@@ -24,16 +24,26 @@ set(CPPL_FUZZ_TIMEOUT 3600 CACHE STRING "Seconds each fuzz_<name>_search test ma
 
 add_custom_target(fuzzers)
 
+# A saved regression can exceed the current search length. Read the whole
+# file under a common bound covering the largest supported search input.
+set(cppl_corpus_limit 65536)
+add_library(cppl_corpus_replay OBJECT replay.cpp)
+target_link_libraries(cppl_corpus_replay PRIVATE cppl_project_options)
+target_compile_definitions(cppl_corpus_replay PRIVATE CPPL_CORPUS_MAX_LEN=${cppl_corpus_limit})
+
 # cppl_add_fuzz_target(<name> LIBRARIES <library>... [MAX_LEN <bytes>]
-#                      [MALLOC_LIMIT_MB <megabytes>])
+#                      [MALLOC_LIMIT_MB <megabytes>] [COMBINATIONS])
 #
 # MALLOC_LIMIT_MB fails the search on any single allocation larger than that,
 # for a target whose property is that the input bounds what it allocates.
 function(cppl_add_fuzz_target name)
-    cmake_parse_arguments(PARSE_ARGV 1 FUZZ "" "MAX_LEN;MALLOC_LIMIT_MB" "LIBRARIES")
+    cmake_parse_arguments(PARSE_ARGV 1 FUZZ "COMBINATIONS" "MAX_LEN;MALLOC_LIMIT_MB" "LIBRARIES")
 
     if(NOT FUZZ_MAX_LEN)
         set(FUZZ_MAX_LEN 4096)
+    endif()
+    if(FUZZ_MAX_LEN GREATER cppl_corpus_limit)
+        message(FATAL_ERROR "The replay runner cannot read every input of fuzz_${name}")
     endif()
 
     if(NOT FUZZ_MALLOC_LIMIT_MB)
@@ -47,25 +57,58 @@ function(cppl_add_fuzz_target name)
         message(FATAL_ERROR "fuzz target '${name}' has no corpus at ${corpus}")
     endif()
 
-    add_executable(${target} ${name}.cpp)
-    target_link_libraries(${target} PRIVATE ${FUZZ_LIBRARIES} cppl_project_options)
-    target_include_directories(${target} PRIVATE
+    add_library(${target}_input OBJECT ${name}.cpp)
+    target_link_libraries(${target}_input PUBLIC ${FUZZ_LIBRARIES} cppl_project_options)
+    target_include_directories(${target}_input PRIVATE
         "$<TARGET_PROPERTY:cppl_testing,INTERFACE_INCLUDE_DIRECTORIES>")
-    add_dependencies(fuzzers ${target})
 
-    if(NOT CPPL_BUILD_FUZZERS)
-        target_sources(${target} PRIVATE replay.cpp)
+    # libFuzzer can skip empty files or equivalent inputs. Run each saved
+    # regression explicitly before a search, including on the fuzz preset.
+    set(replay ${target})
+    if(CPPL_BUILD_FUZZERS)
+        set(replay ${target}_replay)
+    endif()
+    add_executable(${replay} $<TARGET_OBJECTS:cppl_corpus_replay>)
+    target_link_libraries(${replay} PRIVATE ${target}_input)
+    add_dependencies(fuzzers ${replay})
+    add_test(NAME ${target}_replay
+             COMMAND ${CPPL_BOUNDED_PREFIX} $<TARGET_FILE:${replay}> "${corpus}")
+    set_tests_properties(${target}_replay PROPERTIES
+        LABELS "unit;fuzz-replay"
+        FIXTURES_SETUP ${target}_corpus
+        TIMEOUT ${CPPL_TEST_TIMEOUT})
+    cppl_label_threaded(${target}_replay ${name}.cpp)
 
-        add_test(NAME ${target}_replay
-                 COMMAND ${CPPL_BOUNDED_PREFIX} $<TARGET_FILE:${target}> "${corpus}")
-        set_tests_properties(${target}_replay PROPERTIES
+    # Exercise the runner with a real target that consumes just four choices.
+    if(name STREQUAL "erasure")
+        add_test(NAME fuzz_replay_contract COMMAND ${CPPL_BOUNDED_PREFIX}
+                 "${CMAKE_COMMAND}" "-DRUNNER=$<TARGET_FILE:${replay}>" "-DLIMIT=${cppl_corpus_limit}"
+                 "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/replay-test" -P "${CMAKE_CURRENT_SOURCE_DIR}/check_replay.cmake")
+        set_tests_properties(fuzz_replay_contract PROPERTIES
             LABELS "unit;fuzz-replay"
+            FIXTURES_SETUP ${target}_corpus
             TIMEOUT ${CPPL_TEST_TIMEOUT})
-        cppl_label_threaded(${target}_replay ${name}.cpp)
+    endif()
+
+    if(FUZZ_COMBINATIONS)
+        add_executable(${target}_combinations combinations.cpp)
+        target_link_libraries(${target}_combinations PRIVATE ${target}_input)
+        add_dependencies(fuzzers ${target}_combinations)
+        add_test(NAME ${target}_combinations
+                 COMMAND ${CPPL_BOUNDED_PREFIX} $<TARGET_FILE:${target}_combinations>)
+        set_tests_properties(${target}_combinations PROPERTIES
+            LABELS "unit;fuzz-replay"
+            FIXTURES_SETUP ${target}_corpus
+            TIMEOUT ${CPPL_TEST_TIMEOUT})
+    endif()
+    if(NOT CPPL_BUILD_FUZZERS)
         return()
     endif()
 
+    add_executable(${target})
+    target_link_libraries(${target} PRIVATE ${target}_input)
     target_link_options(${target} PRIVATE -fsanitize=fuzzer)
+    add_dependencies(fuzzers ${target})
 
     set(work "${CMAKE_CURRENT_BINARY_DIR}/${name}")
     file(MAKE_DIRECTORY "${work}/corpus" "${work}/artifacts")
@@ -92,6 +135,7 @@ function(cppl_add_fuzz_target name)
     # access that faults is still reported with its whole stack.
     set_tests_properties(${target}_search PROPERTIES
         LABELS "fuzz"
+        FIXTURES_REQUIRED ${target}_corpus
         ENVIRONMENT
             "ASAN_OPTIONS=allocator_release_to_os_interval_ms=1000:quarantine_size_mb=64:malloc_context_size=4"
         TIMEOUT ${CPPL_FUZZ_TIMEOUT})
@@ -106,12 +150,12 @@ endif()
 cppl_add_fuzz_target(lsp_message LIBRARIES cppl_lsp MAX_LEN 65536 MALLOC_LIMIT_MB 16)
 cppl_add_fuzz_target(lsp_uri LIBRARIES cppl_lsp)
 cppl_add_fuzz_target(frontend LIBRARIES cppl_frontend cppl_erasure cppl_diagnostics MAX_LEN 16384)
-cppl_add_fuzz_target(erasure LIBRARIES cppl_frontend cppl_erasure cppl_diagnostics MAX_LEN 4)
+cppl_add_fuzz_target(erasure LIBRARIES cppl_frontend cppl_erasure cppl_diagnostics MAX_LEN 4 COMBINATIONS)
 cppl_add_fuzz_target(interface LIBRARIES cppl_artifact MAX_LEN 16384 MALLOC_LIMIT_MB 64)
 # Proof evidence and its recheck (TRUST.md "Independent rechecking"): what the
 # reader accepts goes on to the kernel, so a search reaches both.
 cppl_add_fuzz_target(evidence LIBRARIES cppl_artifact MAX_LEN 16384)
-cppl_add_fuzz_target(kernel_evidence LIBRARIES cppl_artifact MAX_LEN 4)
+cppl_add_fuzz_target(kernel_evidence LIBRARIES cppl_artifact MAX_LEN 4 COMBINATIONS)
 # Resource certificates and the independent resource checker (TRUST.md 15.1):
 # what the reader accepts goes on to the checker, so a search reaches both.
 cppl_add_fuzz_target(certificate LIBRARIES cppl_artifact cppl_resource MAX_LEN 16384)
