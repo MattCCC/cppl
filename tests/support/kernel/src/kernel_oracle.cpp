@@ -250,10 +250,11 @@ std::optional<std::string> examine(const Sample& sample, Statistics& statistics,
     if (decided) {
         ++statistics.decided[mode];
     }
+    auto& outcomes = decided ? statistics.confirmed : statistics.inconclusive;
     for (std::size_t index = 0; index < kRuleCount; ++index) {
         if (seen[index]) {
             ++statistics.rules[index];
-            ++(decided ? statistics.confirmed : statistics.inconclusive)[index];
+            ++outcomes[index];
         }
     }
     return std::nullopt;
