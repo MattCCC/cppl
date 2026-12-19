@@ -441,6 +441,8 @@ Only the kernel accepts proof evidence.
 
 The [independent model](kernel.md#equality-and-written-proofs) checks
 `kernel_proof`, `kernel_arithmetic` and `kernel_terms`.
+`kernel_definitions` compares a family indexed by a recursive call with
+independent iteration and tests rollback on malformed equations.
 `kernel_model_oracle_test` requires both accepted and rejected derivations,
 including coverage of each proof constructor.
 
