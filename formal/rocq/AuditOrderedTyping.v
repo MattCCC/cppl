@@ -1,0 +1,10 @@
+From CppL Require NativeKernelOrderedTyping.
+
+Print Assumptions NativeKernelOrderedTyping.encoded_term_nodes.
+Print Assumptions NativeKernelOrderedTyping.input_typing.
+Print Assumptions NativeKernelOrderedTyping.captured_type_entry.
+Print Assumptions NativeKernelOrderedTyping.selected_type_spec.
+Print Assumptions NativeKernelOrderedTyping.selected_type_of.
+Print Assumptions NativeKernelOrderedTyping.typing_groups.
+Print Assumptions NativeKernelOrderedTyping.indexed_type_dispatch.
+Print Assumptions NativeKernelOrderedTyping.moved_type_operand.
