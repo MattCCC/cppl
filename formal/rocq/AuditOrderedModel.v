@@ -16,3 +16,6 @@ Print Assumptions DerivedDefinitions.structural_recursion.
 Print Assumptions DerivedDefinitions.admitted_iteration.
 Print Assumptions DerivedDefinitions.parameter_values.
 Print Assumptions DerivedDefinitions.expanded_equations.
+Print Assumptions DerivedDefinitions.apply_then_member.
+Print Assumptions DerivedDefinitions.emitted_lookup.
+Print Assumptions DerivedDefinitions.emitted_iteration.
