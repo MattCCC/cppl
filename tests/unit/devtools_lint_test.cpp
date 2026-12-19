@@ -761,3 +761,51 @@ CPPL_TEST(a_unit_that_verifies_without_a_trust_report_is_an_error) {
     CPPL_CHECK(!outcome.complete);
     CPPL_CHECK_EQ(outcome.exit_status(), 1);
 }
+
+CPPL_TEST(a_run_over_some_sources_judges_nothing_only_the_whole_project_can_show) {
+    // A Law nothing in the run uses, a stale comment and a stale configured
+    // suppression: over the project each is a finding; over some sources it is
+    // not, since the use or the match may be in a source not linted. What
+    // suppressions match still applies, and an invalid comment is still an
+    // error.
+    files()["/project/src/a.cpp"] = "line 1\n"
+                                    "// cppl-lint: allow cppl.claim.unsafe -- nothing is unsafe here\n"
+                                    "// cppl-lint: allow cppl.contract.vacuous\n"
+                                    "line 4\n"
+                                    "line 5\n";
+    const std::vector<Unit> units = {reported(results("", claim("contract", "loops", "PROVEN", 5, "true"), ""),
+                                              report(proven("law", "lonely_law", 4), ""))};
+    const Config config = configured(kConfigHead + R"(, "max_warnings": 0, "suppressions": [)"
+                                                   R"({"rule": "cppl.contract.vacuous", "path": "src/",)"
+                                                   R"( "subject": "loops", "reason": "a server loop"},)"
+                                                   R"({"rule": "cppl.claim.trusted", "reason": "elsewhere"}]})");
+    const Outcome project = lint::lint(units, config, kRoot, from_files, Scope::Project);
+    const Outcome sources = lint::lint(units, config, kRoot, from_files, Scope::Sources);
+    files().clear();
+    const auto count = [](const Outcome& outcome, std::string_view rule) {
+        return std::ranges::count_if(outcome.findings, [&](const Finding& finding) { return finding.rule == rule; });
+    };
+    CPPL_CHECK_EQ(count(project, "cppl.law.unused"), 1);
+    CPPL_CHECK_EQ(count(project, "cppl.lint.suppression-unused"), 2);
+    CPPL_CHECK(project.over_budget());
+    for (const Finding& finding : sources.findings) {
+        const Rule* rule = find_rule(finding.rule);
+        CPPL_CHECK(rule != nullptr);
+        if (rule != nullptr) {
+            CPPL_CHECK(!rule->project);
+        }
+    }
+    CPPL_CHECK_EQ(count(sources, "cppl.lint.suppression-invalid"), 1);
+    CPPL_CHECK_EQ(sources.suppressed, std::size_t{1});
+    CPPL_CHECK_EQ(sources.warnings, std::size_t{0});
+    CPPL_CHECK(!sources.over_budget());
+    // Only the rules judged over the project are left out.
+    std::vector<std::string> project_only;
+    for (const Rule& rule : rules()) {
+        if (rule.project) {
+            project_only.emplace_back(rule.id);
+        }
+    }
+    CPPL_CHECK_EQ(project_only,
+                  (std::vector<std::string>{"cppl.law.unused", "cppl.proof.unused", "cppl.lint.suppression-unused"}));
+}

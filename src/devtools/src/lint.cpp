@@ -335,8 +335,8 @@ Config load_config(const std::filesystem::path& path) {
     return parse_config(parse_document(read_text(path)));
 }
 
-Outcome lint(std::span<const Unit> units, const Config& config, const std::filesystem::path& root,
-             SourceReader reader) {
+Outcome lint(std::span<const Unit> units, const Config& config, const std::filesystem::path& root, SourceReader reader,
+             Scope scope) {
     Outcome outcome;
     outcome.max_warnings = config.max_warnings;
     std::vector<Finding> found = detail::extract(units, outcome);
@@ -422,7 +422,10 @@ Outcome lint(std::span<const Unit> units, const Config& config, const std::files
     for (std::size_t index = found_end; index < kept.size(); ++index) {
         configure(kept[index]);
     }
-    std::erase_if(kept, [](const Finding& finding) { return finding.level == Level::Off; });
+    std::erase_if(kept, [scope](const Finding& finding) {
+        const Rule* rule = find_rule(finding.rule);
+        return finding.level == Level::Off || (scope == Scope::Sources && rule != nullptr && rule->project);
+    });
 
     // A total order on what a finding says, so the same inputs give the same
     // output byte for byte, whatever order the units were given in.
