@@ -214,8 +214,8 @@ These checks establish traceability. Semantic completeness remains open.
 | Normalization engine                 | `IMPLEMENTED` |
 | Kernel termination checker (recursive kernel definitions) | `NOT STARTED` |
 | Serialized proof certificate format  | `IMPLEMENTED` |
-| Kernel fuzzing (in-suite, structural) | `PROTOTYPE`  |
-| Kernel fuzzing (persistent fuzz target) | `PROTOTYPE` |
+| Kernel fuzzing (in-suite, structural) | `IMPLEMENTED` |
+| Kernel fuzzing (persistent fuzz target) | `IMPLEMENTED` |
 | Kernel property testing              | `PARTIAL`     |
 | Kernel rejection tests               | `PROTOTYPE`   |
 | Mechanized core calculus             | `PARTIAL`     |
@@ -874,10 +874,10 @@ See [TRUST.md](TRUST.md) for the full inventory.
 | ---------------------------------------------------- | ------------- |
 | Proof-soundness issues classified as security issues | `SPECIFIED`   |
 | Responsible disclosure policy                        | `SPECIFIED`   |
-| Kernel fuzzing                                       | `PROTOTYPE`   |
-| Parser fuzzing                                       | `PROTOTYPE`   |
-| Proof-certificate fuzzing                            | `PROTOTYPE`   |
-| Erasure fuzzing                                      | `PROTOTYPE`   |
+| Kernel fuzzing                                       | `IMPLEMENTED` |
+| Parser fuzzing                                       | `IMPLEMENTED` |
+| Proof-certificate fuzzing                            | `IMPLEMENTED` |
+| Erasure fuzzing                                      | `IMPLEMENTED` |
 | Reproducible release metadata                        | `IMPLEMENTED` |
 
 Released 1.1.0 has known soundness defects. See the [affected constructs

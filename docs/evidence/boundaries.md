@@ -433,20 +433,34 @@ status).
 
 ## Fuzzing
 
-The fuzzing rows are `PROTOTYPE`: each is a libFuzzer target that CI's Fuzzing
-job searches under AddressSanitizer and UndefinedBehaviorSanitizer and that
-every build replays over its corpus (`tests/fuzz`, `docs/CI.md`, "Fuzzing").
-Kernel fuzzing is `kernel_proof`, `kernel_arithmetic` and `kernel_terms`, whose
-oracle is the independent model of the core described under [Proof system
-status](../STATUS.md#proof-system-status); proof-certificate fuzzing is `kernel_certificate`,
-which puts integer systems and certificates decoded from bytes to the checker
-and searches for a point that a certificate it accepted should have excluded.
-Parser and erasure fuzzing are `frontend`: lexing tiles the input, projection
-is deterministic and only blanks characters, and erasure of what recognition
-accepted only deletes text, keeps every line and reports no error. That is a
-structural check of erasure, not of runtime equivalence, which the erasure
-equivalence fixtures test (Proof erasure status). A target that finds nothing
-proves nothing.
+Every build replays the saved corpora in `tests/fuzz`. The [CI fuzz
+preset](../CI.md#11-fuzzing) requires a successful replay before running
+each search under AddressSanitizer and UndefinedBehaviorSanitizer.
+The tests add no kernel rules, trusted premises or production dependencies.
+Only the kernel accepts proof evidence.
+
+The [independent model](kernel.md#equality-and-written-proofs) checks
+`kernel_proof`, `kernel_arithmetic` and `kernel_terms`.
+`kernel_model_oracle_test` requires both accepted and rejected derivations,
+including coverage of each proof constructor.
+
+`kernel_certificate` checks integer certificates against points in a finite
+box. `kernel_evidence` generates valid scaled sums, integer splits and
+disjunction cases using the current kernel and core versions. The same
+statement appears as a closed proof, an explicit assumption and a proof
+relative to that assumption. The reader must preserve the terms and the
+rechecker must distinguish all three results. `evidence` and `certificate`
+exercise the proof and resource document readers, including saved refusals.
+
+`frontend` checks token spellings and positions, repeatable diagnostics,
+analysis mappings and runtime bytes across lowerings. `erasure` constructs
+source and expected C++ together, independently of the recognizer's spans.
+It compares the complete output, including directives, validators and the
+empty statement left by a path split. Every build checks 1,024 fixed
+combinations each for `erasure` and `kernel_evidence`. The [runtime equivalence
+tests](../STATUS.md#proof-erasure-status) cover execution and ABI.
+These finite checks establish regression coverage. They cannot establish
+universal soundness.
 
 ## Release metadata
 
