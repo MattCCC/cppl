@@ -5,6 +5,7 @@
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/version.hpp"
 #include "cppl/source/digest.hpp"
 #include "decode.hpp"
 #include "wire.hpp"
@@ -26,6 +27,59 @@ using detail::require;
 using json::Array;
 using json::Object;
 using json::Value;
+
+// JSON supplies one proposition and its reachable definitions. Atoms
+// cannot change the tree shape. Names are counted byte strings. The
+// artifact reader and portable writer below decide grammar and identity.
+void append_tree(std::string& out, const Value& node) {
+    if (node.is_array()) {
+        const auto& parts = node.as_array();
+        require(!parts.empty() && parts.front().is_string(), "expected tagged kernel term");
+        out += '(';
+        bool first = true;
+        for (const auto& part : parts) {
+            if (!first)
+                out += ' ';
+            first = false;
+            append_tree(out, part);
+        }
+        out += ')';
+    } else if (node.is_string()) {
+        const auto& atom = node.as_string();
+        require(!atom.empty() &&
+                    atom.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.") ==
+                        std::string::npos,
+                "invalid kernel atom");
+        out += atom;
+    } else {
+        detail::fields(node, {"bytes"});
+        const auto& name = field(node, "bytes").as_string();
+        out += std::to_string(name.size()) + ":" + name;
+    }
+    require(out.size() <= package_limit, "kernel term exceeds budget");
+}
+
+std::string question_text(const Value& question) {
+    if (question.is_string())
+        return question.as_string();
+    detail::fields(question, {"definitions", "proposition"});
+    const auto counted = [](std::string_view text) {
+        return std::to_string(text.size()) + ":" + std::string(text);
+    };
+    auto text = "(cppl-evidence " + std::to_string(artifact::kEvidenceVersion) + "\n(kernel " +
+                counted(kernel::kKernelVersion) + ")\n(core " + counted(kernel::kFormalCoreVersion) + ")\n(definitions";
+    for (const auto& definition : field(question, "definitions").as_array()) {
+        require(definition.is_array(), "expected kernel definition");
+        text += '\n';
+        append_tree(text, definition);
+    }
+    text += ")\n(obligations\n(obligation 0: 0: 0: (at 0: 0 0) 0: ";
+    require(field(question, "proposition").is_array(), "expected kernel proposition");
+    append_tree(text, field(question, "proposition"));
+    text += " (premises) (trusted))))\n";
+    require(text.size() <= package_limit, "kernel question exceeds budget");
+    return text;
+}
 
 void portable_text(std::string_view text) {
     require(!text.empty() && text.size() <= package_limit &&
@@ -134,7 +188,7 @@ Output prove_goals(const Value& request, std::span<const std::string> proofs, au
         const auto name = module + "/" + detail::identifier(field(entry, "name"));
         const auto at = detail::position(field(entry, "at"));
         require(names.insert(name).second, "duplicate goal name");
-        const auto& text = field(entry, "question").as_string();
+        const auto text = question_text(field(entry, "question"));
         auto document = artifact::read_evidence(text);
         require(document && document->obligations.size() == 1, "expected one canonical kernel question");
         auto& pending = document->obligations.front();
