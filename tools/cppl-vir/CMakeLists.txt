@@ -87,8 +87,20 @@ if(CPPL_VIR_ONLY AND CPPL_BUILD_TESTS)
     if(CPPL_VIR_BASH AND UNIX)
         add_test(NAME vir_standalone_interchange
             COMMAND "${CMAKE_COMMAND}" -E env "CPPL_TOOL=$<TARGET_FILE:cppl-vir>"
+                    "${CPPL_VIR_BASH}" "${PROJECT_SOURCE_DIR}/tests/support/bounded.sh"
                     "${CPPL_VIR_BASH}" "${PROJECT_SOURCE_DIR}/tests/e2e/vir_interchange.sh"
                     "$<TARGET_FILE:cppl-recheck>" "${PROJECT_SOURCE_DIR}/tests/fixtures"
                     "${CMAKE_CURRENT_BINARY_DIR}" --standalone)
+        set_tests_properties(vir_standalone_interchange PROPERTIES LABELS "vir;script" TIMEOUT 180)
+        if(TARGET cppl-vir-api AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            find_program(CPPL_VIR_CC NAMES cc clang gcc REQUIRED)
+            add_test(NAME vir_standalone_sdk
+                COMMAND "${CPPL_VIR_BASH}" "${PROJECT_SOURCE_DIR}/tests/support/bounded.sh"
+                        "${CPPL_VIR_BASH}" "${CMAKE_CURRENT_SOURCE_DIR}/sdk/conformance.sh"
+                        "$<TARGET_FILE:cppl-vir>" "$<TARGET_FILE_DIR:cppl-vir-api>"
+                        "${CMAKE_CURRENT_BINARY_DIR}" "${CPPL_VIR_CC}")
+            set_tests_properties(vir_standalone_sdk PROPERTIES LABELS "vir;script" TIMEOUT 180 SKIP_RETURN_CODE 77)
+        endif()
     endif()
+    set_tests_properties(vir_standalone PROPERTIES LABELS "vir;script" TIMEOUT 120)
 endif()

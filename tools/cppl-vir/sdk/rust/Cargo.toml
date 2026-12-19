@@ -1,0 +1,9 @@
+[package]
+name = "cppl-vir"
+version = "1.0.0"
+edition = "2021"
+description = "In-process client for the standalone C++L VIR verifier"
+publish = false
+
+[lib]
+path = "src/lib.rs"

@@ -7,6 +7,15 @@
   },
   "configurePresets": [
     {
+      "name": "vir-standalone",
+      "inherits": "release",
+      "binaryDir": "${sourceDir}/build/vir-standalone",
+      "cacheVariables": {
+        "CPPL_VIR_ONLY": "ON",
+        "CMAKE_POSITION_INDEPENDENT_CODE": "ON"
+      }
+    },
+    {
       "name": "base",
       "hidden": true,
       "generator": "Ninja",
@@ -391,6 +400,12 @@
   ],
   "buildPresets": [
     {
+      "name": "vir-standalone",
+      "configurePreset": "vir-standalone",
+      "targets": ["cppl-vir", "cppl-vir-api", "cppl-recheck"],
+      "jobs": 2
+    },
+    {
       "name": "dev",
       "configurePreset": "dev"
     },
@@ -475,6 +490,13 @@
     }
   ],
   "testPresets": [
+    {
+      "name": "vir-standalone",
+      "configurePreset": "vir-standalone",
+      "inherits": "test-base",
+      "execution": { "jobs": 1 },
+      "environment": { "CPPL_VIR_REQUIRE_SDK": "1" }
+    },
     {
       "name": "test-base",
       "hidden": true,
