@@ -62,6 +62,7 @@ for standard in c++17 c++20 c++23; do
     behaves verified.mm '0 50 100' "$out/verified" "$out/verified-native"
 
     # RFC 0032: CLI-013
+    # SPEC: FFI-008
     # An Objective-C method calling a verified function with an argument its
     # precondition rules out is not checked code: no call precondition is
     # claimed for it, no runtime check is added, and the guarantee, conditional

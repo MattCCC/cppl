@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # RFC 0032: CLI-012, CLI-013, CLI-016, CLI-017, CLI-018
 #
+# SPEC: FFI-007
 # Objective-C in checked code is refused by name. A message send, a block,
 # `@try`, `@throw`, `@synchronized`, `@autoreleasepool`, a selector, and a
 # parameter, local or aggregate holding an Objective-C object are each refused
