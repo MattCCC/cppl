@@ -4354,6 +4354,13 @@ source semantic layer -> build-system-specific UI
 The exact repository directories may evolve as long as this ownership/dependency
 direction remains clear.
 
+`architecture_dependency_boundaries` checks private headers relative to
+the source that includes them. The derived producer may include the
+checker's public headers. The checker has no include path to the
+producer. The gate inspects both archives for unresolved references to
+other C++L components. `architecture_kernel_boundary_fixtures` checks
+this direction with separate source trees and misplaced headers.
+
 ---
 
 # 96. Repository organization
