@@ -1,0 +1,3 @@
+# The inputs are bytes, including text formats with length-prefixed strings.
+# A checkout must never expand a newline or recode a saved regression.
+corpus/** -text
