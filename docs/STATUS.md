@@ -1398,9 +1398,15 @@ Clang and generated machine code remains outside the proof.
 | Replay component | Implementation | Regression evidence |
 | --- | --- | --- |
 | M5 executable reference checker and differential runner | `IMPLEMENTED` | `formal_coq_samples`, `formal_coq_stress_0` through `formal_coq_stress_7` |
-| M5 observation and accounting protocol | `IMPLEMENTED` | `formal_coq_capture_smoke`, `formal_coq_closure_protocol` |
+| M5 observation and accounting protocol | `IMPLEMENTED` | `formal_capture_ledgers`, `formal_coq_capture_smoke`, `formal_coq_closure_protocol` |
 | M6 typed evidence and indexed collection snapshots | `IMPLEMENTED` | `formal_coq_evidence`, `formal_coq_refinement` |
-| M6 anchored multi-unit replay and tamper rejection | `IMPLEMENTED` | `formal_coq_build_replay` |
+| M6 anchored multi-unit replay and tamper rejection | `IMPLEMENTED` | `formal_coq_build_replay`, `formal_replay_build_snapshot` |
+
+The observation reader requires one nonempty quoted identity for each
+skipped obligation. A skipped obligation has no checker verdict. Both
+protocols validate quoting, byte escapes and the number of names. The
+build manifest binds the shared name reader. Changing just that reader
+invalidates the bundle before replay.
 
 These are component results. The milestone exit checks below also require
 whole-suite observation and mutation results on the integrated revision.
@@ -1942,10 +1948,18 @@ pure (`e2e_default_arguments`, `negative_default_arguments`,
 
 # Grammar coverage
 
+| Check | Status | Regression |
+| --- | --- | --- |
+| EBNF inventory and stage mappings | `IMPLEMENTED` | `architecture_grammar_coverage` |
+| Rule citations in the suites linked to each production | `IMPLEMENTED` | `architecture_grammar_coverage` |
+| Registered regression citations for core rules | `IMPLEMENTED` | `architecture_grammar_coverage` |
+
 The [production matrix](agent/GRAMMAR_COVERAGE.tsv) accounts for all 48
 EBNF productions in the current grammar, including eight for the memory
-profile. `make spec-rules-check` checks the mapping. The `grammar` CTest
-label selects its positive and negative suites and the inventory test.
+profile. `make spec-rules-check` checks the mapping. Each rule in a row
+must be cited by a regression linked from that row. The `grammar` CTest
+label selects the positive, negative and compiled unit suites and the
+inventory test. The 48 productions link to 93 distinct registered suites.
 The architecture test also checks that registered regressions cite every
 rule in `SPEC.md` sections 5 through 24. The 1.2.0 draft has 276 such
 rules. Run `awk -f tests/architecture/core_regressions.awk docs/SPEC.md tests/CMakeLists.txt`
@@ -3356,15 +3370,19 @@ binder.
 
 Computed bounds such as `@Seq<Below<n + 1u>>` retain the resolved
 integer operations, conversions and source binder positions. Arithmetic,
-comparisons, Boolean operators, bitwise `&`, `|`, `^` and conditional
+comparisons, Boolean operators, bitwise `&`, `|`, `^`, shifts and conditional
 expressions use the ordinary VIR lowering and definedness checks.
 The index must be defined before membership is assumed. The regressions
 cover signed overflow, division by zero, guarded division, wrapping,
 shadowing, proof substitution and an empty sequence in `Eq`.
 The snapshot records every operation and operand. The typed replay reader
-checks the tag, arity, width and enclosing slot. Nonconstant calls, shifts
-and narrowing cast chains on a bare binder remain unsupported in collection
-indices.
+checks the tag, arity, width and enclosing slot. Both shift directions
+retain the compilation mode. The count must be in range in every mode.
+C++17 additionally checks the signed operand. The C++20 and C++23
+tests accept negative operands with valid counts. The extracted checker
+matched all 44 claims of `indexed_collections.cpp` and rejected a shift
+retagged as unary. Nonconstant calls and narrowing cast chains on a bare
+binder remain unsupported in collection indices.
 
 A sequence binder supplies a nonnegative length and the membership of each element
 in bounds. A set or map binder supplies a finite enumeration that covers every present
