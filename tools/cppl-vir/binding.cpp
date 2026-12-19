@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -26,9 +27,19 @@ using json::Array;
 using json::Object;
 using json::Value;
 
+void compare_file(const std::filesystem::path& path, std::string_view expected, std::string_view error) {
+    std::ifstream input(path, std::ios::binary);
+    std::string bytes(expected.size(), '\0');
+    input.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    require(!expected.empty() && input.good() && bytes == expected && input.peek() == std::char_traits<char>::eof() &&
+                !input.bad(),
+            error);
+}
+
 // BIND-001, BIND-003. The native compiler and llvm-nm are selected by
 // CMake. Never take a command, flag, path or output name from the model.
-Value reproduce(const std::string& code, bool cpp, const NativeIdentity& identity, std::string_view expected) {
+Value reproduce(const std::string& code, bool cpp, const NativeIdentity& identity, std::string_view expected,
+                const std::optional<std::string>& library) {
     namespace native = driver::detail;
     driver::ScratchDirectory scratch;
     require(!scratch.path().empty() && scratch.path().is_absolute(), "cannot create private compiler directory");
@@ -43,11 +54,7 @@ Value reproduce(const std::string& code, bool cpp, const NativeIdentity& identit
     arguments.insert(arguments.end(), {source_file.string(), "-o", object.string()});
     const auto compiled = driver::run_capturing_stdout(CPPL_VIR_CLANG, arguments, scratch.path() / "compiler.out");
     require(compiled.started && !compiled.signaled && compiled.exit_code == 0, "native recompilation failed");
-    std::ifstream input(object, std::ios::binary);
-    std::string bytes(expected.size(), '\0');
-    input.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-    require(input.good() && bytes == expected && input.peek() == std::char_traits<char>::eof() && !input.bad(),
-            "object differs from native recompilation");
+    compare_file(object, expected, "object differs from native recompilation");
     const auto kind = native::native_kind(object);
     require(kind && *kind == native::NativeKind::Object, "expected a relocatable native object");
     native::SymbolReader reader(scratch.path());
@@ -55,7 +62,7 @@ Value reproduce(const std::string& code, bool cpp, const NativeIdentity& identit
     require(symbols && symbols->size() == identity.symbols.size(), "native symbol inventory mismatch");
     std::set<std::string> distinct;
     Array records;
-    const auto digest = source::hash_bytes(bytes).to_hex();
+    const auto digest = source::hash_bytes(expected).to_hex();
     for (const auto& [name, symbol] : identity.symbols) {
         const auto definition = symbols->find(symbol);
         require(distinct.insert(symbol).second && definition != symbols->end() &&
@@ -66,16 +73,41 @@ Value reproduce(const std::string& code, bool cpp, const NativeIdentity& identit
     Array options;
     for (const auto& flag : flags)
         options.emplace_back(flag);
-    return Object{{"compiler", identity.compiler},       {"target", identity.target},
-                  {"arguments", std::move(options)},     {"object", digest},
-                  {"records", std::move(records)},       {"link", "UNVERIFIED"},
-                  {"loadedImplementation", "UNVERIFIED"}};
+    Value result = Object{{"compiler", identity.compiler},       {"target", identity.target},
+                          {"arguments", std::move(options)},     {"object", digest},
+                          {"records", std::move(records)},       {"link", "UNVERIFIED"},
+                          {"loadedImplementation", "UNVERIFIED"}};
+    if (library) {
+        // BIND-002, BIND-005 through BIND-008. One regenerated input,
+        // no startup files, foreign libraries or user-supplied link options.
+        require(identity.target.contains("linux"), "shared binding requires a Linux target");
+        const auto output = scratch.path() / "module.so";
+        const std::vector<std::string> link{"--no-default-config",
+                                            "--target=" + identity.target,
+                                            "-nostdlib",
+                                            "-shared",
+                                            "-Wl,--build-id=none,-z,defs",
+                                            object.string(),
+                                            "-o",
+                                            output.string()};
+        const auto linked = driver::run_capturing_stdout(CPPL_VIR_CLANG, link, scratch.path() / "link.out");
+        require(linked.started && !linked.signaled && linked.exit_code == 0, "native shared link failed");
+        compare_file(output, *library, "library differs from native link");
+        const auto linked_kind = native::native_kind(output);
+        require(linked_kind && *linked_kind == native::NativeKind::SharedLibrary, "expected a shared library");
+        const auto exported = reader.defined(output, *linked_kind);
+        require(exported && *exported == *symbols, "library export inventory mismatch");
+        result.set("link", "REPRODUCED");
+        result.set("library", source::hash_bytes(*library).to_hex());
+        result.set("assumptions", Array{"runtime-loads-bound-library", "no-external-symbol-interposition"});
+    }
+    return result;
 }
 } // namespace
 
 Output bind_source(std::string_view command, const std::string& code, const std::string& label,
                    const std::string& metadata, const Value& expected, std::string evidence, std::string_view object,
-                   std::span<const std::string> imports) {
+                   std::span<const std::string> imports, const std::optional<std::string>& library) {
     NativeIdentity identity;
     const bool cppl = command == "bind-cppl";
     const bool cpp = command == "bind-cpp";
@@ -98,10 +130,12 @@ Output bind_source(std::string_view command, const std::string& code, const std:
                 "binding requires nonvacuous claims without trusted premises");
     Value native;
     if (!cppl)
-        native = reproduce(code, cpp, identity, object);
+        native = reproduce(code, cpp, identity, object, library);
     const Value report = Object{{"format", "cppl-vir-binding-1"},
                                 {"success", true},
-                                {"scope", cppl ? "source-lowering" : "source-and-relocatable-object"},
+                                {"scope", cppl      ? "source-lowering"
+                                          : library ? "source-object-and-shared-library"
+                                                    : "source-and-relocatable-object"},
                                 {"sourceCorrespondence", "UNVERIFIED"},
                                 {"lowering", "REPRODUCED"},
                                 {"source", source::hash_bytes(code).to_hex()},

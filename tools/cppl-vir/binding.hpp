@@ -4,6 +4,7 @@
 #include "wire.hpp"
 
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -18,6 +19,7 @@ struct NativeIdentity {
 
 [[nodiscard]] Output bind_source(std::string_view command, const std::string& code, const std::string& label,
                                  const std::string& metadata, const json::Value& expected, std::string evidence,
-                                 std::string_view object, std::span<const std::string> imports);
+                                 std::string_view object, std::span<const std::string> imports,
+                                 const std::optional<std::string>& library = std::nullopt);
 
 } // namespace cppl::interchange
