@@ -90,6 +90,9 @@ implementation:
     - compiler/elaboration/src/elaborate_contracts.cpp
   vir:
     - vir/include/cppl/vir/module.hpp
+  kernel:
+    - kernel/derived/include/cppl/kernel/derived.hpp
+    - kernel/derived/recursion.cpp
   obligations:
     - compiler/obligations/include/cppl/obligations/obligation.hpp
     - compiler/obligations/include/cppl/obligations/contracts.hpp
@@ -157,6 +160,8 @@ tests:
     - tests/negative/verified_calls.sh
     - tests/negative/verified_functions.sh
   unit:
+    - tests/kernel/definitions_test.cpp
+    - tests/unit/evidence_test.cpp
     - tests/unit/recognizer_test_contracts.cpp
     - tests/unit/trust_closure_test.cpp
     - tests/unit/lsp_server_test.cpp

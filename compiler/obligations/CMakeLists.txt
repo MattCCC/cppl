@@ -57,7 +57,7 @@ target_include_directories(cppl_obligations PUBLIC
 target_link_libraries(cppl_obligations
     PUBLIC cppl_kernel cppl_resource cppl_vir cppl_decomposition cppl_source cppl_diagnostics
            cppl_artifact
-    PRIVATE cppl_refutation cppl_project_options)
+    PRIVATE cppl_kernel_derived cppl_refutation cppl_project_options)
 
 if(CPPL_VIR_ONLY)
     # The traversal in index_references.hpp uses only source and VIR types.

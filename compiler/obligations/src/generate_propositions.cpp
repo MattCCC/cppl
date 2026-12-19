@@ -4,6 +4,7 @@
 #include "bits.hpp"
 #include "contracts_conditions.hpp"
 #include "cppl/elaboration/index_references.hpp"
+#include "cppl/kernel/derived.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
@@ -390,18 +391,27 @@ std::expected<Specification, Failure> lowered(const vir::Expr& expression, const
             right = std::move(arguments.back());
             arguments.pop_back();
         }
-        if (predicate->index_requirements)
-            required =
-                detail::conjoined(std::move(required), detail::contracts::specialize(*predicate->index_requirements,
-                                                                                     predicate->parameters, arguments));
-        auto truth = detail::contracts::specialize(predicate->predicate, predicate->parameters, arguments);
+        const auto expand = [&](const kernel::Proposition& body) {
+            return kernel::expand_membership(program.context, predicate->parameters, body, arguments);
+        };
+        if (predicate->index_requirements) {
+            auto domain = expand(*predicate->index_requirements);
+            if (!domain)
+                return fail(domain.error().detail, location);
+            required = detail::conjoined(std::move(required), std::move(*domain));
+        }
+        auto member = expand(predicate->predicate);
+        if (!member)
+            return fail(member.error().detail, location);
+        auto truth = std::move(*member);
         if (right) {
             const auto left = arguments.back();
             required = detail::conjoined(std::move(required), std::move(truth));
             arguments.back() = *right;
-            required =
-                detail::conjoined(std::move(required), detail::contracts::specialize(predicate->predicate,
-                                                                                     predicate->parameters, arguments));
+            auto other = expand(predicate->predicate);
+            if (!other)
+                return fail(other.error().detail, location);
+            required = detail::conjoined(std::move(required), std::move(*other));
             if (!predicate->verification_carrier)
                 return fail("dependent equality has no verification carrier metadata", location);
             const auto carrier = lower_type(*predicate->verification_carrier);

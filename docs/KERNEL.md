@@ -380,9 +380,49 @@ outermost binder. `name` is diagnostic text; identity is `id`.
 parameter type and `R` are supported, and `Σ; [T1..Tn] ⊢ body : R` holds **in
 the context as it stands before the definition is added**. A definition can
 therefore call only definitions admitted before it: the call graph is acyclic by
-construction, which is why unfolding terminates and why the kernel needs no
-termination checker (`SPEC.md` 22.2, 22.4). A recursive or looping C++ function
+construction, which is why unfolding terminates. A recursive or looping C++ function
 is never admitted as a definition (`STATUS.md`, Termination status).
+
+### Derived definitions
+
+The separate `cppl_kernel_derived` library implements RFC 0040. It produces
+ordinary inputs to this calculus. Neither derived operation can issue an
+`Acceptance`. Core and kernel 0.17.0 suffice to replay the result.
+
+For `define_recursive`, let Γ be the unchanged parameters and R the result.
+The base checks at R under Γ and the step at R under Γ, @Z, R in the
+original context. The last two binders denote the predecessor and the
+previous result. A recursive reference can only use that result. Given
+a natural rank n, the operation admits the step and the following rows
+in order through n.
+
+```text
+row(0)(x)   = base(x)
+row(k+1)(x) = step(x, k, row(k)(x))
+```
+
+Each edge to another row decreases the rank by one. The step and base
+can call only earlier definitions outside this expansion. Even at rank
+zero both equations must type check. At most 32 parameters and ranks
+0 through 128 are supported. The step uses the supplied starting ID,
+followed by consecutive row IDs. Exhaustion of the uint32 ID space,
+any collision or any refused admission leaves the original context and
+revision intact. A successful expansion commits once. Ordinary
+normalization budgets still apply, including on nested applications.
+
+For `apply_family`, let P be a membership proposition under at most
+32 indices and one carrier binder (DEP-001, DEP-007). The checker
+validates the universal closure A of P by checking the identity A → A.
+This establishes no instance of P. Each actual index must have the
+declared type in the caller's context, including unused indices. Remove
+binders outermost first with section 8 substitution at the number of
+remaining binders. The result is a carrier and its predicate under
+one binder. `expand_membership` is the open-scope operation used while
+building obligations. It expands the value slot too, relying on the
+producer for argument typing and on the kernel for the final closed goal.
+The input trees have maximum depth 256. The predicate node count times
+the sum of actual node counts may not exceed 2^20. A missing component,
+an index overflow or a failed formation check refuses expansion.
 
 ---
 
@@ -1034,9 +1074,9 @@ to stay below 2^128, for `fof_int` of any value the kernel holds
 - **No memory.** Places, versions, regions, capabilities, lifetimes and storage
   generations are correspondence-layer notions (`TRUST.md` 14, 15); none is a
   term or a proposition, and a capability has no path to the kernel's language.
-- **No recursion.** Definitions are acyclic (section 6); loops and recursive
-  functions are verified through obligations the kernel decides as ordinary
-  propositions, never unfolded.
+- **No cyclic definitions.** The structural recursion operation in section 6
+  emits acyclic rows. Recursive C++ functions and loops rely on separately
+  checked descent obligations.
 - **No solver and no search.** The kernel checks evidence; it never looks for
   it. The only procedures it runs are normalization, the arithmetic translation
   and certificate checking, each fully stated above.
@@ -1124,7 +1164,7 @@ generated derivations cover what the generator can build.
 
 ## 17. Mechanization plan
 
-The core is mechanized in part, in `formal/rocq`. The configured proof
+The nineteen-rule core is mechanized in `formal/rocq`. The configured proof
 assistant is Rocq 9.3.0 (Stdlib 9.2.0), replacing Coq 8.18.0
 (`tools/formal/check.sh`, CTest `formal_kernel_model`, CI job *Formal model*).
 Earlier audit records apply to their original toolchain; a clean Rocq audit
@@ -1164,6 +1204,36 @@ evidence, well formed or not, establishes `False` in it, unconditionally.
 `Linear.v` the M3 premise for its arithmetic, both below: `check_sound_closed`
 is `check_sound` for the checker of every rule, with no premise about
 either procedure left.
+
+`OrderedModel.v` constructs an interpretation from ordered admission.
+On adding a fresh definition, its meaning is evaluation of its body
+under the previous interpretation. Every call in a typed body resolves
+in that prefix. Extending the interpretation therefore preserves the
+old equations and the new body's value. The construction uses fixed
+well-typed observations to exhibit one model. Soundness still ranges
+over every model. `ordered_consistency` and `ordered_replay_consistency`
+exclude evidence of falsity for any list accepted from the empty
+context, with no supplied interpretation. `native_ordered_consistency`
+also covers the forward-order admission model.
+`ordered_literal_equality` shows that accepted integer literal equality
+requires equal values. `ordered_document_valid` gives one interpretation
+for every result in a successful replay. It preserves premises on
+relative results and the names of trusted assumptions.
+`no_proven_false_entry` excludes a `PROVEN` result for `False` at
+any position in that document.
+
+`DerivedDefinitions.v` proves formation and meaning of substitution
+through the full parameter list (`family_formation`, `family_meaning`)
+and the semantic consequence of accepting the resulting instance
+(`family_acceptance`). `admitted_iteration` derives the primitive
+recursion equation for every rank whose successor rows are present in
+the context. `parameter_values` proves that the generated variables
+recover the parameters in declaration order. Given the signatures and
+bodies for the step, base and successor rows, `expanded_equations`
+proves that the last call equals direct iteration of the original
+base and step bodies. `AuditOrderedModel.v` checks the assumptions of these
+results. The correspondence of the C++ expansion to those rows and
+arguments remains a separate implementation obligation.
 
 `Exists(T, P)` (`PEx` in `Syntax.v`) holds when some value of the domain
 `Forall(T, P)` ranges over satisfies `P`. Its two rules are in `chk` as
