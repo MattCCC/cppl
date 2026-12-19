@@ -88,6 +88,17 @@ type Below(unsigned n) = unsigned where (self < n);
 law mutable_index(@Seq<Below<limit>> s) proves (size(s) == size(s));
 CPP
 
+# SPEC: PROP-001, CXXTYPE-009, CXXTYPE-010. No implicit model rule
+# establishes correspondence or discharges a lookup's definedness.
+refuse unproved_model "law 'implicit_length' is not proven" "law 'implicit_read' is not proven" <<'CPP'
+struct Header { unsigned length; };
+law implicit_length(Header header, @Seq<unsigned> values)
+    proves (@N(header.length) == size(values));
+law implicit_read(Header header, @Seq<unsigned> values, @N i)
+    expects (i < @N(header.length))
+    proves (at(values, i) == at(values, i));
+CPP
+
 # SPEC: DEP-006, DEP-007, ARITH-006, ARITH-007. A binder owes
 # definedness before the Law's own expects clause or membership premise.
 refuse computed_domain "law 'division' is not proven" "law 'signed_overflow' is not proven" \

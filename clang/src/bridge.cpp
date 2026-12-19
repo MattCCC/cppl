@@ -321,9 +321,18 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         converted.location = presumed_location(location);
         if (converted.message == "non-type template argument is not a constant expression" &&
             collection_index_context(request, location))
-            converted.message += ". Use a representable constant or an earlier integral binder as the refinement "
-                                 "index inside @Seq, @Set or @Map "
-                                 "(SPEC.md DEP-006, CXXTYPE-015)";
+            converted.message += ". Inside @Seq, @Set or @Map use a representable constant or a defined "
+                                 "integer expression over earlier binders (SPEC.md DEP-006, CXXTYPE-015)";
+        // WORD-003, CXXTYPE-002. Only explain a name Clang already rejected.
+        // An ordinary class named data or function named match stays C++.
+        if (converted.message == "unknown type name 'data'" ||
+            converted.message == "use of undeclared identifier 'data'")
+            converted.message += ". C++L has no 'data' declaration. Declare a C++ type "
+                                 "(SPEC.md WORD-003, CXXTYPE-002)";
+        if (converted.message == "unknown type name 'match'" ||
+            converted.message == "use of undeclared identifier 'match'")
+            converted.message += ". C++L has no runtime 'match' statement. Use C++ control flow "
+                                 "(SPEC.md WORD-003, CXXTYPE-002)";
         clang_disposeDiagnostic(diagnostic);
 
         if (converted.severity == Severity::Error || converted.severity == Severity::Fatal) {
