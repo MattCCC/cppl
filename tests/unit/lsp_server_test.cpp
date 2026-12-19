@@ -683,3 +683,65 @@ CPPL_TEST(no_arms_are_offered_from_a_compile_of_other_text) {
                                                        "        Mode::busy => {\n            refl;\n        }\n"}});
     CPPL_CHECK(missing_cases_actions(server, item.uri).empty());
 }
+
+// SPEC: CASE-004
+CPPL_TEST(completion_and_hover_count_an_arm_spelled_with_an_alias_after_an_edit) {
+    Server server;
+    std::vector<Diagnostic> published;
+    server.set_diagnostic_publisher(
+        [&published](const std::string&, std::vector<Diagnostic> diagnostics) { published = std::move(diagnostics); });
+    TextDocumentItem item;
+    item.uri = "file:///aliased.cpp";
+    item.text = "enum class One : unsigned { one = 1u, alias = one };\n"
+                "\n"
+                "proof aliased(One s)\n"
+                "    proves (s == s)\n"
+                "{\n"
+                "    cases s {\n"
+                "        One::alias => {\n"
+                "            refl;\n"
+                "        }\n"
+                "    }\n"
+                "}\n";
+    item.version = 1;
+    server.text_document_did_open(item);
+    CPPL_CHECK(mentions(published, "non-exhaustive cases: 'unnamed' has no arm"));
+    const auto labels = [&](Position position) {
+        std::vector<std::string> out;
+        for (const CompletionItem& offered : server.text_document_completion({item.uri}, position).items) {
+            out.push_back(offered.label);
+        }
+        return out;
+    };
+    // `One::alias` denotes the state `One::one`: only the residual is owed.
+    CPPL_CHECK_EQ(labels({9, 4}), std::vector<std::string>{"unnamed"});
+    const auto hover = server.text_document_hover({item.uri}, {9, 4});
+    CPPL_CHECK(hover.has_value() && hover->contents.contains("- [x] `One::one` — written as `One::alias`"));
+
+    // While the author types, the record is a compile behind the text. The
+    // alias arm is still written, so the state is still accounted for.
+    std::vector<CompileJob> held;
+    server.set_compile_scheduler([&held](CompileJob job, bool) { held.push_back(std::move(job)); });
+    std::string typing = item.text;
+    typing.insert(typing.find("    }\n}"), "\n");
+    server.text_document_did_change({item.uri, 2}, {TextDocumentContentChangeEvent{std::nullopt, typing}});
+    CPPL_CHECK_EQ(labels({10, 4}), std::vector<std::string>{"unnamed"});
+
+    // The author replaces the alias arm with the residual's. The state the
+    // alias covered is owed again, though no compile has said so yet, and the
+    // residual, spelled as its label, is not.
+    const std::string replaced = "enum class One : unsigned { one = 1u, alias = one };\n"
+                                 "\n"
+                                 "proof aliased(One s)\n"
+                                 "    proves (s == s)\n"
+                                 "{\n"
+                                 "    cases s {\n"
+                                 "        unnamed(value) => {\n"
+                                 "            refl;\n"
+                                 "        }\n"
+                                 "    }\n"
+                                 "}\n";
+    server.text_document_did_change({item.uri, 3}, {TextDocumentContentChangeEvent{std::nullopt, replaced}});
+    CPPL_CHECK_EQ(labels({9, 4}), std::vector<std::string>{"One::one"});
+    CPPL_CHECK(!held.empty());
+}

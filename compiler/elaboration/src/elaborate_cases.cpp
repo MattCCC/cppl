@@ -17,6 +17,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -226,10 +227,10 @@ void record_states(const frontend::ProofStatement& statement, const vir::Type& s
 
 // Like the states, coverage is only recorded: an editor reads it to offer the
 // arms a statement still lacks, and nothing reads it back into elaboration. A
-// record whose states do not line up with the coverage is left unknown rather
-// than guessed at.
+// record whose states do not line up with the coverage, or with the arms, is
+// left unknown rather than guessed at.
 void record_coverage(const frontend::ProofStatement& statement, const Coverage& coverage,
-                     std::vector<SubjectStates>* recorded) {
+                     std::span<const std::optional<std::uint32_t>> denoted, std::vector<SubjectStates>* recorded) {
     if (recorded == nullptr) {
         return;
     }
@@ -240,12 +241,33 @@ void record_coverage(const frontend::ProofStatement& statement, const Coverage& 
     }
     const auto named = static_cast<std::size_t>(
         std::ranges::count_if(record->states, [](const SubjectStates::State& state) { return !state.residual; }));
-    if (named != coverage.named.size()) {
+    if (named != coverage.named.size() || denoted.size() != statement.arms.size()) {
         return;
+    }
+    std::vector<SubjectStates::State*> named_states;
+    SubjectStates::State* residual = nullptr;
+    for (SubjectStates::State& state : record->states) {
+        if (state.residual) {
+            residual = &state;
+        } else {
+            named_states.push_back(&state);
+        }
+    }
+    std::vector<SubjectStates::State*> covering(denoted.size(), residual);
+    for (std::size_t arm = 0; arm < denoted.size(); ++arm) {
+        if (const std::optional<std::uint32_t>& state = denoted[arm]; state.has_value()) {
+            covering[arm] = *state < named_states.size() ? named_states[*state] : nullptr;
+        }
+        if (covering[arm] == nullptr) {
+            return;
+        }
     }
     std::size_t index = 0;
     for (SubjectStates::State& state : record->states) {
         state.covered = state.residual ? coverage.residual : coverage.named[index++];
+    }
+    for (std::size_t arm = 0; arm < denoted.size(); ++arm) {
+        covering[arm]->covered_by = statement.arms[arm].spelling;
     }
     record->coverage_known = true;
 }
@@ -339,7 +361,12 @@ std::optional<vir::Expr> ExpressionElaborator::convert_split(const clangbridge::
                 }
             }
         }
-        record_coverage(*statement, coverage, states_);
+        std::vector<std::optional<std::uint32_t>> denoted;
+        denoted.reserve(converted.arms.size());
+        for (const vir::CaseSplit::Arm& arm : converted.arms) {
+            denoted.push_back(arm.descriptor);
+        }
+        record_coverage(*statement, coverage, denoted, states_);
         if (!exhaustive(sum, coverage, subject->type, statement->location, *engine_)) {
             return refused();
         }
