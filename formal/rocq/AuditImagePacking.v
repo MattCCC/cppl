@@ -1,0 +1,6 @@
+From CppL Require NativeKernelImagePacking.
+Print Assumptions NativeKernelImagePacking.room_permutation.
+Print Assumptions NativeKernelImagePacking.least_gap_permutation.
+Print Assumptions NativeKernelImagePacking.packing_permutation.
+Print Assumptions NativeKernelImagePacking.physical_permutation.
+Print Assumptions NativeKernelImagePacking.grant_in_image.
