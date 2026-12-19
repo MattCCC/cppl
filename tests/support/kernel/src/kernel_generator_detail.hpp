@@ -72,8 +72,9 @@ enum class Rule : std::uint8_t {
     ExistentialElimination,
     FloatFact,
     IntFact,
+    NaturalInduction,
 };
-inline constexpr std::uint32_t kRuleCount = 21;
+inline constexpr std::uint32_t kRuleCount = static_cast<std::uint32_t>(Rule::NaturalInduction) + 1;
 
 class Generator {
   public:
@@ -196,6 +197,7 @@ class Generator {
     // accepted it, false in the model. Perturbed, the rule names another binder,
     // the goal quantifies over a signed type, or the premises trade places.
     Derivation unsigned_induction(Scope& scope);
+    Derivation natural_induction();
     Derivation float_fact(Scope& scope);
     Derivation int_fact(Scope& scope);
 

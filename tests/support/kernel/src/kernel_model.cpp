@@ -345,11 +345,19 @@ std::optional<Value> Evaluator::evaluate(const k::Term& term, std::span<const Va
                 return observe(node.domain, node.index, *subject, signature.projections[node.index]);
 
             } else if constexpr (std::is_same_v<Node, k::Element>) {
-                if (!node.domain.is_indexed() || node.arguments.size() != 2) {
+                if (node.arguments.size() != 2) {
                     return std::nullopt;
                 }
-                const auto& indexed = std::get<k::IndexedType>(node.domain.node);
-                if (indexed.element.size() != 1) {
+                // RFC 0036. The kernel checks the key's type. The independent
+                // model supplies a total function of the subject and key.
+                const k::Type* result = nullptr;
+                if (const auto* indexed = std::get_if<k::IndexedType>(&node.domain.node);
+                    indexed && indexed->element.size() == 1) {
+                    result = &indexed->element.front();
+                } else if (const auto* keyed = std::get_if<k::ValueType>(&node.domain.node);
+                           keyed && keyed->identity == "cppl:math:lookup" && keyed->projections.size() == 2) {
+                    result = &keyed->projections.back();
+                } else {
                     return std::nullopt;
                 }
                 auto subject = evaluate(node.arguments[0], environment, depth + 1);
@@ -362,7 +370,7 @@ std::optional<Value> Evaluator::evaluate(const k::Term& term, std::span<const Va
                 const auto bits = static_cast<k::WideUnsigned>(*index);
                 const std::uint64_t selector =
                     mix(static_cast<std::uint64_t>(bits), static_cast<std::uint64_t>(bits >> 64));
-                return observe(node.domain, selector, *subject, indexed.element[0]);
+                return observe(node.domain, selector, *subject, *result);
 
             } else if constexpr (std::is_same_v<Node, k::FloatLiteral>) {
                 // A float is its encoding, a NaN only the one NaN (RFC 0030).
