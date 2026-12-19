@@ -723,6 +723,14 @@ receiver's writes. It requires distinct roots, distinct checker cells
 and a joint placement of both tables' nodes. `shared_owner_excluded`
 shows why separate checks on each table alone would allow a shared node.
 
+`subscript_borrowed` uses that joint placement for `operator[]`.
+It preserves the donor and relates the two returned references by
+their row and contents. Insertion invalidates old checker references,
+including an old reference whose index now denotes a different row.
+The proof allows the checker to refuse its row allocation after the
+tree operation succeeded. It does not derive placement for a new
+node or a shared schedule for the two allocation requests.
+
 For the three typed maps in a Builder, `builder_lookups_at` relates the
 checker member lookup and tree search by row number. `compared_builder`
 uses the captured comparator for both searches, including the two

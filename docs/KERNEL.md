@@ -2385,8 +2385,25 @@ with its key. `paired_tables` places both owners' nodes together in
 disjoint storage. For any selection of those keys, including repeats,
 `erase_borrowed` preserves the donor, every key reference and the joint
 placement of surviving nodes. It relates each Boolean to its count and
-counts the rows removed. The subtraction loop in `linear.cpp` also uses
-subscript, insertion and arithmetic. Their composition remains open.
+counts the rows removed.
+
+The subtraction loop in `linear.cpp` first takes a reference to
+`result.terms[variable]`. On a normal return from the captured
+`operator[]`, `subscript_step` follows the checker lookup of the
+same key. If both return, the mapped member in the tree and the
+checker reference read the same value at the same in-order index.
+A hit keeps the original map. An insertion gives the new row its
+value-initialized element and advances the generation. The proof
+tracks the row request at the original checker counter. A refusal
+leaves the checker map unchanged. On a source exception the original
+table heap is intact.
+
+`subscript_borrowed` derives the separation of the key from the
+receiver's writes using both tables. Any new node is beyond the
+donor's original cells. The donor still represents its own map
+after a hit, a successful insertion or a checker allocation failure.
+The coefficient update, possible erasure and common allocation
+history for the whole loop remain open.
 
 `NativeKernelOrderedTableBuilder.v` derives lookup for `variables_`,
 `values_` and `divisions_` from the Builder state. The tree comparison
