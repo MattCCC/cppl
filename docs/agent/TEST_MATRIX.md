@@ -543,6 +543,10 @@ cover full signed and unsigned bytes, low and high fields, multiple inputs,
 the last assignment, excessive input width, stopped search, a changed
 conclusion, cache replay and erasure (EQ-009, EQ-010).
 
+`unit_smt_test` and `e2e_smt` cover Boolean guards over integer comparisons,
+theory propagation, altered evidence, bounded search, refinement returns,
+diagnostics, cache replay and erasure (EQ-009, EQ-010, EQ-011, REFINEOBL-004).
+
 | Required case | Category | Status |
 | --- | --- | --- |
 | Boundaries of every width | positive, negative | covered — `MAX + 1` and `MIN - 1` at 32 and 64 bits, 8- and 16-bit sums converted back, each refused with its twin one step inside accepted (`negative/signed_arithmetic.sh`, `fixtures/signed_arithmetic.cpp` citing `ARITH-006`, `ARITH-008`, `DEFINEDBEHAVIOR-001`) |

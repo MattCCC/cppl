@@ -148,6 +148,8 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
     }
     if (bitvector_search_)
         return by_bitvectors(goal);
+    if (smt_)
+        return by_smt(goal, 0);
     ++searching_;
     auto searched = search(goal);
     --searching_;

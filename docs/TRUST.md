@@ -1018,6 +1018,14 @@ accepted evidence
 
 **[TCB-SOLVER-003]** A solver timeout, `unknown`, crash, unsupported result, malformed certificate, or incomplete certificate MUST NOT be promoted to proof or trust automatically.
 
+The built-in `smt-integer` search is an untrusted producer under
+TCB-SOLVER-001. The kernel checks each premise, the two cases of a
+Boolean decision, and the arithmetic certificate for each theory step.
+It reconstructs the constraints using the terms' original types.
+Exhausting the search leaves the obligation without a candidate from
+this strategy. Cache reuse requires the same check (TCB-CACHE-006).
+There is no new assumption, trusted solver or kernel rule.
+
 ## 6.2 AI systems
 
 **[TCB-AI-001]** AI systems are never formal authorities by virtue of being AI systems.

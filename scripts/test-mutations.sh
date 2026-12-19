@@ -2017,6 +2017,9 @@ overflow-builtin-representability-split	compiler/automation/src/boolean_cases.cp
 overflow-builtin-disjunction-split	compiler/automation/src/boolean_cases.cpp	if (std::holds_alternative<k::Or>(goal.node)) {	if (false && std::holds_alternative<k::Or>(goal.node)) {	^(e2e|negative)_overflow_builtins$
 checked-call-flag	compiler/automation/src/arithmetic.cpp	if (auto exposed = by_overflow_premise(goal)) {	if (auto exposed = std::optional<k::ProofTerm>{}) {	^(e2e_checked|unit_arithmetic_test)$
 bitvector-solver-hook	compiler/automation/src/evidence.cpp	if (auto words = bitvector_evidence(refuter, goal)) {	if (auto words = std::optional<kernel::ProofTerm>{}) {	^(e2e_bitvectors|unit_arithmetic_test)$
+smt-solver-hook	compiler/automation/src/evidence.cpp	if (auto candidate = smt_evidence(refuter, goal))	if (auto candidate = std::optional<kernel::ProofTerm>{})	^(unit_smt_test|e2e_smt)$
+smt-decision-motive	compiler/automation/src/smt.cpp	k::shift(goal, 1), std::move(*yes)	goal, std::move(*yes)	^unit_smt_test$
+smt-input-budget	compiler/automation/src/smt.cpp	proposition_size(goal, max_nodes + 1) > max_nodes	proposition_size(goal, max_nodes + 1) > max_nodes + 1	^unit_smt_test$
 bitvector-solver-width	compiler/automation/src/bitvectors.cpp	bits + width > kInputBits	bits + width >= kInputBits	^unit_arithmetic_test$
 disjunction-split-stated-holding	compiler/automation/src/boolean_cases.cpp	literal == nullptr || literal->value != 1 || primitive == nullptr ||	literal == nullptr || primitive == nullptr ||	^e2e_disjunction$
 nullable-capability-route	clang/src/lowering.cpp	(!stated.nullable || std::ranges::contains(tested_not_null, parameter));	(true || std::ranges::contains(tested_not_null, parameter));	^(e2e|negative)_nullable_capabilities$

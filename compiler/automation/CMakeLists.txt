@@ -18,6 +18,7 @@ add_library(cppl_automation STATIC
     src/evidence_size.cpp
     src/bit_bounds.cpp
     src/bitvectors.cpp
+    src/smt.cpp
     src/bit_lemmas.cpp
     src/float_rows.cpp
     src/float_bounds.cpp
