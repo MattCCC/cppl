@@ -1,0 +1,9 @@
+From CppL Require NativeKernelExpressionRead.
+Print Assumptions NativeKernelExpressionRead.read_terms_complete.
+Print Assumptions NativeKernelExpressionRead.read_terms_sound.
+Print Assumptions NativeKernelExpressionRead.read_expression_complete.
+Print Assumptions NativeKernelExpressionRead.read_expression_exact.
+Print Assumptions NativeKernelExpressionRead.inspect_expression_exact.
+Print Assumptions NativeKernelExpressionRead.expired_expression.
+Print Assumptions NativeKernelExpressionRead.negative_index.
+Print Assumptions NativeKernelExpressionRead.reversed_fields.
