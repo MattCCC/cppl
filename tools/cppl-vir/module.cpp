@@ -98,12 +98,11 @@ void Decoder::module(const Value& document, bool library) {
     for (const auto& [name, digest] : field(document, "imports").as_object()) {
         needs("imports");
         const auto dependency = result.dependencies.find(name);
-        require(!library && dependency != result.dependencies.end() && dependency->second.digest == digest.as_string(),
+        require(dependency != result.dependencies.end() && dependency->second.digest == digest.as_string(),
                 "missing or stale dependency");
         imports.insert(name);
     }
-    require(library || (imports.size() == result.dependencies.size() && !imports.contains(space)),
-            "unexpected dependency or namespace collision");
+    require(!imports.contains(space), "self import");
     const auto scalars = scalar_types();
     types = scalars;
     for (const auto& [alias, scalar] : field(document, "types").as_object()) {
@@ -150,11 +149,14 @@ void Decoder::law(const Value& entry, const std::string& name, const std::string
     stated.proposition = predicate(field(entry, "claim"));
     const auto& by = field(entry, "by");
     if (!by.is_null()) {
-        require(!library && !stated.trusted, "assumptions and package laws cannot request proofs");
+        require(!stated.trusted, "assumptions cannot request proofs");
         const bool instance = by.is_object();
         if (instance) {
             needs("lawArguments");
-            fields(by, {"law", "arguments"});
+            if (by.find("premise"))
+                fields(by, {"law", "arguments", "premise"});
+            else
+                fields(by, {"law", "arguments"});
         }
         const auto& reference = instance ? field(by, "law").as_string() : by.as_string();
         const auto source = resolve(reference);
@@ -169,7 +171,7 @@ void Decoder::law(const Value& entry, const std::string& name, const std::string
         } else {
             // Ordinary written-proof lowering checks the actual arguments,
             // the instantiated proposition and every trusted dependency.
-            require(!stated.premise && !prior->premise, "exact use requires an unconditional statement");
+            require(!by.find("premise") || (prior->premise && !stated.premise), "unexpected premise proof");
             vir::Proof proof;
             proof.id = vir::ProofId{static_cast<std::uint32_t>(result.module.proofs.size())};
             proof.name = name + "/proof";
@@ -204,7 +206,30 @@ void Decoder::law(const Value& entry, const std::string& name, const std::string
             require(expressions < 2048, "expression budget exhausted");
             proof.proposition.id = vir::ExprId{++expressions};
             proof.proposition.node = std::move(claim);
-            proof.steps.push_back({std::move(step), at});
+            if (prior->premise && !stated.premise) {
+                // Apply exposes the instantiated premise as a real subgoal.
+                // A supplied witness is an earlier Law at the caller's binders.
+                proof.steps.push_back({vir::ApplyStep{std::move(step.evidence), std::move(step.arguments)}, at});
+                if (const auto* witness = by.find("premise")) {
+                    const auto selected = resolve(witness->as_string());
+                    const auto lemma = std::ranges::find(laws, selected, &vir::Law::name);
+                    require(lemma != laws.end() && !lemma->trusted && !lemma->premise &&
+                                same_signature(lemma->parameters, scope),
+                            "invalid premise Law");
+                    vir::ExactStep discharge;
+                    discharge.evidence = {vir::LawRef{lemma->id}, selected};
+                    for (const auto& parameter : scope)
+                        discharge.arguments.push_back(expression(parameter.name));
+                    if (witness->as_string().contains('/'))
+                        result.instances.insert(selected);
+                    proof.steps.push_back({std::move(discharge), at});
+                } else {
+                    proof.steps.push_back({vir::ReflexivityStep{}, at});
+                }
+            } else {
+                // Conditional consumers must prove the whole implication.
+                proof.steps.push_back({std::move(step), at});
+            }
             result.module.proofs.push_back(std::move(proof));
         }
     }

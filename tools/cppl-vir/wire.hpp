@@ -64,6 +64,9 @@ struct Output {
 [[nodiscard]] Output verify(const Submission& submission, Mode mode, const std::optional<std::string>& evidence);
 [[nodiscard]] Output refusal(const Error& error);
 [[nodiscard]] Output capabilities();
+[[nodiscard]] Output select_exports(const Submission& unit, std::span<const std::string> packages,
+                                    std::span<const std::string> selected);
+[[nodiscard]] Output dependency_graph(const Submission& unit);
 [[nodiscard]] Output export_goals(const std::string& module, std::string_view bytes);
 [[nodiscard]] Output prove_goals(const json::Value& request, std::span<const std::string> proofs);
 [[nodiscard]] Output resources(std::string_view bytes, std::string_view evidence);

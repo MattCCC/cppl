@@ -15,6 +15,7 @@
 #include <expected>
 #include <initializer_list>
 #include <map>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -182,9 +183,29 @@ std::expected<Submission, Error> decode(std::string_view input, std::span<const 
             detail::require(decoder.result.dependencies.emplace(name, std::move(package)).second,
                             "duplicate dependency");
         }
-        // Decode in namespace order, independent of CLI argument order.
-        for (const auto& dependency : decoder.result.dependencies)
-            decoder.module(dependency.second.document, true);
+        // Walk only pinned edges. Canonical object order makes this stable
+        // even for diamonds and reversed command line arguments.
+        const auto& packages_by_name = decoder.result.dependencies;
+        std::set<std::string> active;
+        std::set<std::string> resolved;
+        const auto visit = [&](const auto& self, const Value& document) -> void {
+            for (const auto& [name, pin] : detail::field(document, "imports").as_object()) {
+                const auto provider = packages_by_name.find(name);
+                detail::require(provider != packages_by_name.end() && provider->second.digest == pin.as_string(),
+                                "missing or stale dependency");
+                if (resolved.contains(name))
+                    continue;
+                detail::require(active.insert(name).second, "cyclic package dependencies");
+                self(self, provider->second.document);
+                decoder.module(provider->second.document, true);
+                active.erase(name);
+                resolved.insert(name);
+            }
+        };
+        visit(visit, decoder.result.document);
+        detail::require(resolved.size() == packages_by_name.size() &&
+                            !packages_by_name.contains(detail::field(decoder.result.document, "module").as_string()),
+                        "unexpected dependency or namespace collision");
         decoder.module(decoder.result.document, false);
         if (const auto problem = vir::check_structure(decoder.result.module))
             return std::unexpected(Error{problem->reason, problem->location});
