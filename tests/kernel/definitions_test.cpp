@@ -114,6 +114,33 @@ CPPL_TEST(membership_checks_even_erased_indices_and_carrier) {
         !k::lowering::open_membership(context, pair_types, body, std::array{var(0), T::literal(k::kBoolean, 0)}));
 }
 
+CPPL_TEST(open_lowering_preserves_the_types_of_erased_and_converted_arguments) {
+    const k::Context context;
+    const auto body = eq(var(0), var(0));
+    const auto domain = eq(var(1), var(1));
+    const auto member = k::lowering::open_membership(context, pair_types, body, std::array{var(0), num(2)}, domain);
+    CPPL_CHECK(member.has_value());
+    CPPL_CHECK(member->domain == eq(var(0), var(0)));
+    CPPL_CHECK(member->member == P::conjunction(eq(num(2), num(2)), eq(var(0), var(0))));
+    const auto refl_proof = k::ProofTerm::reflexivity();
+    const auto evidence = k::ProofTerm::conjunction_introduction(refl_proof, refl_proof);
+    const auto under = [&](const P& goal, const k::Type& binder) {
+        return k::check(context, P::for_all(binder, goal), k::ProofTerm::forall_introduction(binder, evidence), {})
+            .has_value();
+    };
+    CPPL_CHECK(under(member->member, z));
+    CPPL_CHECK(!under(member->member, bit));
+    const auto convert = T::primitive(k::PrimOp::Convert, k::kMathInteger, {var(1)});
+    const auto converted =
+        k::lowering::open_membership(context, pair_types, eq(convert, convert), std::array{var(0), num(2)});
+    CPPL_CHECK(converted.has_value());
+    CPPL_CHECK(under(converted->member, z));
+    CPPL_CHECK(!under(converted->member, bit));
+    const auto nested = P::for_all(z, eq(var(1), var(1)));
+    const auto kept = k::lowering::open_membership(context, pair_types, nested, std::array{var(0), var(1)});
+    CPPL_CHECK(kept && kept->member == P::conjunction(P::for_all(z, eq(var(2), var(2))), eq(var(0), var(0))));
+}
+
 CPPL_TEST(family_and_recursion_preflight_nested_types_and_cumulative_work) {
     k::Context context;
     const auto heavy = k::Type::indexed(k::Type::value(std::string(8192, 'x')), 2);
@@ -121,10 +148,12 @@ CPPL_TEST(family_and_recursion_preflight_nested_types_and_cumulative_work) {
     for (unsigned i = 0; i < 8; ++i)
         body = P::conjunction(body, body);
     const auto too_big = k::apply_family(context, {}, pair_types, body, std::array{num(1)});
-    CPPL_CHECK(!too_big && too_big.error().kind == k::CoreErrorKind::DepthLimitExceeded);
+    CPPL_CHECK(!too_big);
+    CPPL_CHECK(too_big.error().kind == k::CoreErrorKind::DepthLimitExceeded);
     const k::RecursiveDefinition large{{heavy}, heavy, var(0), var(0)};
     const auto rejected = k::define_recursive(context, k::DefId{0}, large, k::kMaxExpandedRank);
-    CPPL_CHECK(!rejected && rejected.error().kind == k::CoreErrorKind::DepthLimitExceeded);
+    CPPL_CHECK(!rejected);
+    CPPL_CHECK(rejected.error().kind == k::CoreErrorKind::DepthLimitExceeded);
     CPPL_CHECK(context.definition_count() == 0);
     const std::vector<k::Type> many(33, z);
     auto wide = eq(var(32), var(0));
@@ -136,7 +165,8 @@ CPPL_TEST(family_and_recursion_preflight_nested_types_and_cumulative_work) {
     std::vector<T> args(32, num(1));
     args.front() = big;
     const auto cumulative = k::apply_family(context, {}, many, wide, args);
-    CPPL_CHECK(!cumulative && cumulative.error().kind == k::CoreErrorKind::DepthLimitExceeded);
+    CPPL_CHECK(!cumulative);
+    CPPL_CHECK(cumulative.error().kind == k::CoreErrorKind::DepthLimitExceeded);
 }
 
 CPPL_TEST(family_expansion_is_bounded_before_copying) {
@@ -404,7 +434,7 @@ CPPL_TEST(exhaustive_boolean_introductions_preserve_scope_and_reject_bad_twins) 
             };
             CPPL_CHECK(substituted == P::equality(bit, close(a), close(b)));
             const auto exercise = [&](P body, E proof, E damaged, bool expected) {
-                const auto goal = P::for_all(bit, P::for_all(bit, body));
+                const auto goal = P::for_all(bit, P::for_all(bit, std::move(body)));
                 const auto bind = [&](E p) {
                     return E::forall_introduction(bit, E::forall_introduction(bit, std::move(p)));
                 };

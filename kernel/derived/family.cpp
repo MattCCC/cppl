@@ -11,9 +11,11 @@
 #include "cppl/kernel/types.hpp"
 #include "structure.hpp"
 
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <type_traits>
@@ -56,12 +58,56 @@ bool charge(const Proposition& proposition, std::size_t& remaining, unsigned dep
         proposition.node);
 }
 
+// The equality annotation fixes both operand types. Calls, projections
+// and non-converting integer primitives also fix each argument type.
+// For polymorphic positions (e.g. Convert) conservatively keep a separate
+// typed reflexivity. Traverse only after the input depth and size checks.
+using Slots = std::bitset<kMaxParameters>;
+void constrained(const Term& term, std::size_t depth, Slots& slots) {
+    std::visit(
+        [&](const auto& node) {
+            using N = std::decay_t<decltype(node)>;
+            if constexpr (std::is_same_v<N, Var>) {
+                if (node.index.value >= depth && node.index.value - depth < slots.size())
+                    slots.set(node.index.value - depth);
+            } else if constexpr (std::is_same_v<N, Call> || std::is_same_v<N, Projection> || std::is_same_v<N, Prim>) {
+                if constexpr (std::is_same_v<N, Prim>)
+                    if (node.op == PrimOp::Convert)
+                        return;
+                for (const auto& child : node.arguments)
+                    constrained(child, depth, slots);
+            }
+        },
+        term.node);
+}
+void constrained(const Proposition& p, std::size_t depth, Slots& slots) {
+    std::visit(
+        [&](const auto& node) {
+            using N = std::decay_t<decltype(node)>;
+            if constexpr (std::is_same_v<N, Eq>) {
+                constrained(node.lhs, depth, slots);
+                constrained(node.rhs, depth, slots);
+            } else if constexpr (std::is_same_v<N, Forall> || std::is_same_v<N, Exists>)
+                constrained(*node.body, depth + 1, slots);
+            else if constexpr (std::is_same_v<N, Implies>) {
+                constrained(*node.premise, depth, slots);
+                constrained(*node.conclusion, depth, slots);
+            } else if constexpr (std::is_same_v<N, And> || std::is_same_v<N, Or>) {
+                constrained(*node.left, depth, slots);
+                constrained(*node.right, depth, slots);
+            }
+        },
+        p.node);
+}
+
+enum class Scope : std::uint8_t { Checked, OpenMember, OpenDomain };
+
 std::unexpected<CoreError> too_large() {
     return std::unexpected(
         CoreError{CoreErrorKind::DepthLimitExceeded, "family expansion exceeds its structural budget"});
 }
 
-std::expected<Proposition, CoreError> expand(const Context& context, std::span<const Type> locals, bool lowering,
+std::expected<Proposition, CoreError> expand(const Context& context, std::span<const Type> locals, Scope scope,
                                              std::span<const Type> parameters, const Proposition& body,
                                              std::span<const Term> arguments) {
     try {
@@ -97,11 +143,14 @@ std::expected<Proposition, CoreError> expand(const Context& context, std::span<c
         for (const auto& local : locals)
             if (!is_supported(local))
                 return std::unexpected(CoreError{CoreErrorKind::MalformedType, "unsupported family local"});
+        Slots deferred;
         for (std::size_t i = 0; i < arguments.size(); ++i) {
             const auto actual = type_of(context, locals, arguments[i]);
             if (!actual) {
-                if (lowering && actual.error().kind == CoreErrorKind::VariableOutOfScope)
+                if (scope != Scope::Checked && actual.error().kind == CoreErrorKind::VariableOutOfScope) {
+                    deferred.set(parameters.size() - 1 - i);
                     continue;
+                }
                 return std::unexpected(actual.error());
             }
             if (*actual != parameters[i])
@@ -128,6 +177,21 @@ std::expected<Proposition, CoreError> expand(const Context& context, std::span<c
             --depth;
             instance = instantiate(instance, argument, depth);
         }
+        if (scope == Scope::OpenMember && deferred.any()) {
+            Slots fixed;
+            constrained(body, 0, fixed);
+            deferred &= ~fixed;
+            for (std::size_t i = 0; i < arguments.size(); ++i) {
+                if (!deferred.test(parameters.size() - 1 - i))
+                    continue;
+                if (!structure::debit(2, work) || !structure::charge(parameters[i], work) ||
+                    !structure::charge(arguments[i], work, 0, kMaxDepth) ||
+                    !structure::charge(arguments[i], work, 0, kMaxDepth))
+                    return too_large();
+                instance = Proposition::conjunction(std::move(instance),
+                                                    Proposition::equality(parameters[i], arguments[i], arguments[i]));
+            }
+        }
         return instance;
     } catch (const SubstitutionOverflow&) {
         return too_large();
@@ -143,7 +207,7 @@ std::expected<AppliedFamily, CoreError> apply_family(const Context& context, std
                                                      std::span<const Term> indices) {
     if (parameters.empty() || parameters.size() > kMaxParameters || indices.size() != parameters.size() - 1)
         return std::unexpected(CoreError{CoreErrorKind::ArityMismatch, "family index count does not match"});
-    auto result = expand(context, locals, false, parameters, body, indices);
+    auto result = expand(context, locals, Scope::Checked, parameters, body, indices);
     if (!result)
         return std::unexpected(result.error());
     return AppliedFamily{parameters.back(), std::move(*result)};
@@ -155,16 +219,27 @@ std::expected<Proposition, CoreError> expand_membership(const Context& context, 
     if (parameters.empty() || parameters.size() > kMaxParameters || arguments.size() != parameters.size())
         return std::unexpected(
             CoreError{CoreErrorKind::ArityMismatch, "family membership argument count does not match"});
-    return expand(context, locals, false, parameters, body, arguments);
+    return expand(context, locals, Scope::Checked, parameters, body, arguments);
 }
 
-std::expected<Proposition, CoreError> lowering::open_membership(const Context& context,
-                                                                std::span<const Type> parameters,
-                                                                const Proposition& body,
-                                                                std::span<const Term> arguments) {
+std::expected<lowering::OpenMembership, CoreError> lowering::open_membership(const Context& context,
+                                                                             std::span<const Type> parameters,
+                                                                             const Proposition& body,
+                                                                             std::span<const Term> arguments,
+                                                                             const std::optional<Proposition>& domain) {
     if (parameters.empty() || parameters.size() > kMaxParameters || parameters.size() != arguments.size())
         return std::unexpected(CoreError{CoreErrorKind::ArityMismatch, "open family argument count does not match"});
-    return expand(context, {}, true, parameters, body, arguments);
+    auto member = expand(context, {}, Scope::OpenMember, parameters, body, arguments);
+    if (!member)
+        return std::unexpected(member.error());
+    OpenMembership result{std::move(*member), std::nullopt};
+    if (domain) {
+        auto condition = expand(context, {}, Scope::OpenDomain, parameters, *domain, arguments);
+        if (!condition)
+            return std::unexpected(condition.error());
+        result.domain = std::move(*condition);
+    }
+    return result;
 }
 
 } // namespace cppl::kernel
