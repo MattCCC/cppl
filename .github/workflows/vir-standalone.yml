@@ -1,0 +1,34 @@
+name: Standalone VIR
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tools/cppl-vir/**"
+      - "vir/**"
+      - "compiler/artifact/**"
+      - "tests/e2e/vir_interchange.sh"
+      - "tests/fixtures/vir/**"
+      - "CMakePresets.json"
+      - ".github/workflows/vir-standalone.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+      - run: cmake --preset vir-standalone
+      - run: cmake --build --preset vir-standalone
+      - run: ctest --preset vir-standalone
