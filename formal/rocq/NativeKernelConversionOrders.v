@@ -9,6 +9,7 @@ From CppL Require Import NativeCxxPlatform NativeCxxOperands NativeCxxOrder Nati
   NativeCxxOperandSelection NativeCxxSingleAction NativeCxxOperandPositions NativeCxxOperandSplits NativeCxxOperandPair
   NativeKernelRowOrder NativeKernelHelperSelection NativeKernelWalkOrder.
 From CppL Require Import NativeKernelMemberOrder NativeKernelLinearConversion NativeKernelUnboundedOrder.
+From CppL Require Import NativeKernelBuilderTargets.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -143,7 +144,7 @@ Ltac conversion_start_with ds L G refuse opener lookup_query :=
   try solve [raised];
   try solve [exfalso; cbn in *; lia];
   assert (Ffw : fits_width fw) by (cbn [ty_fits] in Tf; tauto);
-  eapply (wp_member ds L G); [eapply (Vok _ _ c0 _ _ x _ fw fs);
+  eapply (wp_method ds L G); [eapply (Vok _ _ c0 _ _ x _ fw fs);
     [below_tac | lia | builder_here | cbn [gives]; own_fetch | part_apart | exact Fx | cbn [gives]; own_fetch | part_apart | exact Ffw] | | |];
   called;
   try solve [raised];

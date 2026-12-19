@@ -10,6 +10,7 @@ From CppL Require Import NativeCxxPlatform NativeCxxOperands NativeCxxOrder Nati
   NativeKernelRowOrder NativeKernelHelperSelection NativeKernelWalkOrder.
 From CppL Require Import NativeKernelMemberOrder NativeKernelLinearConversion NativeKernelUnboundedOrder NativeKernelConversionOrders.
 From CppL Require Import NativeKernelBranchOrder NativeKernelCheckRefinement NativeKernelOrderedTyping.
+From CppL Require Import NativeKernelBuilderTargets.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -35,13 +36,29 @@ Lemma original_query_conversion : forall E pick,
   query_conversion E pick None = helper_call conversion_body pick E.
 Proof. reflexivity. Qed.
 
+(* Preserve the class and receiver checks when the operand recursively
+   invokes value() on the Builder which is already one level deeper. *)
+Definition conversion_with_values (E : platform) (pick : selection) (order : option selection) :
+    method -> method :=
+  ltac:(let src := eval lazy beta iota zeta delta [query_conversion conversion_program]
+          in (query_conversion E pick order) in
+        let target := constr:(call_member (kernel E) C_Builder (builder_id "Builder::value")) in
+        let lifted := eval pattern target in src in
+        lazymatch lifted with ?f _ =>
+          exact (fun values => f (call_member (fun _ => values) C_Builder (builder_id "Builder::value"))) end).
+
+Lemma original_operand_call : forall E pick order,
+  conversion_with_values E pick order (kernel E (builder_id "Builder::value")) =
+    query_conversion E pick order.
+Proof. reflexivity. Qed.
+
 #[local] Opaque type_target.
 Ltac enter_query_conversion :=
   unfold member_execution;
   lazymatch goal with
-  | |- wp (query_conversion ?E ?pick ?order ?args) ?Q ?X ?s =>
-    let body := eval lazy beta iota zeta delta [query_conversion conversion_program]
-        in (query_conversion E pick order args) in
+  | |- wp (conversion_with_values ?E ?pick ?order ?values ?args) ?Q ?X ?s =>
+    let body := eval lazy beta iota zeta delta [conversion_with_values]
+        in (conversion_with_values E pick order values args) in
     lazymatch body with context [type_target E order _] => change (wp body Q X s) end
   end.
 
@@ -65,17 +82,20 @@ Qed.
 Section ConversionOrder.
 Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : NativeCxxPlatform.platform) (pick : selection).
 
-Definition query_conversion_case (order : option selection) (r : nat) (both : bool) : Prop := forall N n c0 St a i b w s x,
+Definition operand_conversion_case (values : method) (order : option selection) (r : nat) (both : bool) : Prop := forall N n c0 St a i b w s x,
   below n N -> c0 < n -> builder_at N c0 ds L G r St -> gives N a (V_index i) -> apart c0 a -> fits_index i ->
   i < List.length (svars St) -> gives N b (enc_prim OConvert w s [x]) -> apart c0 b -> int_ty_ok w s = true -> term_fits x ->
   machine_pair ds G w x = both ->
   member_execution ds L G N n c0 r RUnit (fun v St' =>
     v = VUnit /\ eventually (fun l => Linear.define_conversion (signature_of ds) (body_of ds) G (S (max_term_depth L)) l St i w s x) St')
-    (query_conversion refuse pick order [RLoc (at_cell c0); a; b]).
+    (conversion_with_values refuse pick order values [RLoc (at_cell c0); a; b]).
 
-Lemma query_finite_range_conversion : forall order,
-  forall r, beneath (value_at_level ds L G refuse) r -> query_conversion_case order r true.
+Definition query_conversion_case := operand_conversion_case (kernel refuse (builder_id "Builder::value")).
+
+Lemma finite_from_calls : forall values order,
+  forall r, beneath (value_via ds L G values) r -> operand_conversion_case values order r true.
 Proof using Type.
+  intros values.
   conversion_start_with ds L G refuse ltac:(fun _ => enter_query_conversion) type_at_query. Optimize Proof.
   conversion_kinds Okf Ok Mode fw fs w s i Fi.
   all: conversion_ranges fw fs i Fi S1 ex rx kx Hx Rfx Kfx. Optimize Proof. Optimize Heap.
@@ -90,9 +110,10 @@ Proof using Type.
   all: conversion_result i Fi ex k w rx kx X1 Rf2 Kfx v0.
 Qed.
 
-Lemma query_infinite_range_conversion : forall order,
-  forall r, beneath (value_at_level ds L G refuse) r -> query_conversion_case order r false.
+Lemma infinite_from_calls : forall values order,
+  forall r, beneath (value_via ds L G values) r -> operand_conversion_case values order r false.
 Proof using Type.
+  intros values.
   conversion_start_with ds L G refuse ltac:(fun _ => enter_query_conversion) type_at_query. Optimize Proof.
   conversion_kinds Okf Ok Mode fw fs w s i Fi.
   (* The operand's value itself. *)
@@ -106,6 +127,22 @@ Proof using Type.
   all: conversion_term Fi Cv Fk Bk Hk w Fm2 currentN CONT. Optimize Proof.
   all: conversion_result i Fi ex k w rx kx X1 Rf2 Kfx v0.
 Qed.
+Lemma conversion_from_calls : forall values order r, beneath (value_via ds L G values) r ->
+  conversion_via ds L G (conversion_with_values refuse pick order values) r.
+Proof.
+  intros values order r V N n c0 St a i b w s x B C0 BA A Ap Fi Li Bb Abb Ok Fx.
+  destruct (machine_pair ds G w x) eqn:Mode.
+  - exact (finite_from_calls values order r V N n c0 St a i b w s x B C0 BA A Ap Fi Li Bb Abb Ok Fx Mode).
+  - exact (infinite_from_calls values order r V N n c0 St a i b w s x B C0 BA A Ap Fi Li Bb Abb Ok Fx Mode).
+Qed.
+
+Lemma query_finite_range_conversion : forall order,
+  forall r, beneath (value_at_level ds L G refuse) r -> query_conversion_case order r true.
+Proof. exact (finite_from_calls (kernel refuse (builder_id "Builder::value"))). Qed.
+
+Lemma query_infinite_range_conversion : forall order,
+  forall r, beneath (value_at_level ds L G refuse) r -> query_conversion_case order r false.
+Proof. exact (infinite_from_calls (kernel refuse (builder_id "Builder::value"))). Qed.
 End ConversionOrder.
 
 Theorem selected_conversion_query : forall ds L G E pick order r both,
