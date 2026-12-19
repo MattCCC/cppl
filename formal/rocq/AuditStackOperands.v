@@ -1,0 +1,8 @@
+From CppL Require NativeKernelStackOperands.
+Print Assumptions NativeKernelStackOperands.borrowed_row_exact.
+Print Assumptions NativeKernelStackOperands.borrowed_cell.
+Print Assumptions NativeKernelStackOperands.scan_stack_exact.
+Print Assumptions NativeKernelStackOperands.read_borrow.
+Print Assumptions NativeKernelStackOperands.stack_operands.
+Print Assumptions NativeKernelStackOperands.stack_frame.
+Print Assumptions NativeKernelStackOperands.expired_stack.
