@@ -140,6 +140,10 @@ describes the evidence the checker actually consumes.
   its domain and absence of observable effects. A `verified pure` call with a
   precondition owes that precondition where the application is selected.
   Unfolding cannot bypass it (PURE-001, PURE-008, ARITH-010, ARITH-011).
+- For `P && Q` or `P -> Q`, check the operations in `P` first and those in
+  `Q` where `P` holds. For `P || Q`, check `Q` where `P` fails. Equivalence
+  requires both sides to be defined. Every operand must be well-formed and
+  side-effect-free (SPECEXPR-007, SPECEXPR-008).
 - Machine values retain their conversions, widths and signedness. For example,
   `x + 1u > x` fails at the maximum `unsigned` value. For `int x`, evaluating
   `x + 1` at the maximum instead violates definedness. Proof-side `@N` and
@@ -179,7 +183,7 @@ exceptional exit (CONTRACT-016).
 | Read or write | Resolve the current version. A write owes validity of the converted value, including any refinement, and updates all affected observations (REFINE-010, VERIFIED-025 through VERIFIED-030). |
 | Condition | Follow C++ evaluation order. On each successor add only the outcomes evaluated there. Preserve all permitted orders when C++ leaves a choice (EXPR-002, VERIFIED-019 through VERIFIED-024). |
 | Verified call | Resolve the entity, instantiate and establish its entry requirements, then apply its checked effects. On normal return use its postcondition at a fresh result and the resulting storage versions (VERIFIED-011 through VERIFIED-018, VERIFIED-032). |
-| Normal return | Check result validity and `ensures` on this path. Value parameters denote entry values, reference and pointee observations use the post-state, and `old(e)` reads the entry state. A `void` return has no `result` (VERIFIED-009, VERIFIED-010, VERIFIED-031). |
+| Normal return | Check result validity, `ensures` and any function invariant on this path. Value parameters denote entry values, reference and pointee observations use the post-state, and `old(e)` reads the entry state. A `void` return has no `result` (CONTRACT-017, VERIFIED-009, VERIFIED-010, VERIFIED-031). |
 | Throw or unwinding | Follow the exceptional successor, including required destruction. A bypassed normal postcondition supplies no facts. An exception escaping a `noexcept` function causes termination (JUDGMENT-007, EXCEPT-001, EXCEPT-002). |
 
 For instance, a false built-in `A && B` reaches the continuation either

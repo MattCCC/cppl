@@ -62,6 +62,8 @@ rules:
   - CASE-018
   - CASE-019
   - CASE-020
+  - CASE-021
+  - CASE-022
   - WORD-012
   - ERASE-016
   - TCB-DECOMP-001

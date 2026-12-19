@@ -1,6 +1,6 @@
 # Small C++L patterns
 
-These examples follow the C++L 1.2.0 developer guide and README. They are
+These examples follow the C++L 1.2.1 developer guide and README. They are
 illustrations, not bundled proof certificates. Recheck them with your actual
 compiler before relying on them; consult `STATUS.md` for build-specific support.
 

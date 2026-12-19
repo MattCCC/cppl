@@ -44,7 +44,7 @@ V1 shipped as 1.0.0. Its gates are [below](#v1-release-criteria).
 
 | Release | Name |
 | --- | --- |
-| 1.2.0 | [Production-Ready Mathematical Foundation](#120---production-ready-mathematical-foundation) |
+| 1.2.1 | [Production-Ready Mathematical Foundation](#121---production-ready-mathematical-foundation) |
 | 1.3.0 | [Memory Safety](#130---memory-safety) |
 | 1.4.0 | [Web & JavaScript](#140---web--javascript) |
 | 1.5.0 | [Cross-Language Verification](#150---cross-language-verification) |
@@ -61,7 +61,7 @@ release that breaks one does not ship.
 
 ---
 
-# 1.2.0 - Production-Ready Mathematical Foundation
+# 1.2.1 - Production-Ready Mathematical Foundation
 
 **Goal.** The formal core, its kernel and the path from a Law to a native binary can
 be relied on for the admitted subset: the mathematics is complete as specified, the
@@ -167,7 +167,7 @@ named command, job or document shows it. The mechanics of each command are in
 - [ ] Ordinary C++ keeps its meaning in C++17, C++20 and C++23
   (`conformance_contextual_identifiers`, the standard modes of the suite;
   `COMPATIBILITY.md`).
-- [ ] A program 1.1.0 verified is verified by 1.2.0, or its refusal is recorded in
+- [ ] A program 1.1.0 verified is verified by 1.2.1, or its refusal is recorded in
   `CHANGELOG.md` with its reason. Interfaces, evidence and caches of another semantics
   are refused, never reinterpreted (`e2e_cross_tu`, `negative_cross_tu`,
   `TRUST.md` TCB-VERSION-002).
@@ -343,7 +343,7 @@ an accepted RFC.
 
 **Exit criteria.**
 
-- The criteria of 1.2.0 to 1.9.0 hold together on one commit.
+- The criteria of 1.2.1 to 1.9.0 hold together on one commit.
 - A complete build of a substantial project can be rechecked independently from source to
   evidence, and what remains trusted is listed and reviewed.
 - The remaining trust in the correspondence, erasure and native toolchain is stated with
@@ -359,21 +359,21 @@ remains; what exists already is in `STATUS.md`.
 
 | Phase | Exit criterion | Remaining work |
 | --- | --- | --- |
-| 0 Formal core | The core calculus can be described independently of the production compiler. | 1.2.0 |
-| 1 Trusted kernel | Valid proofs are accepted; invalid and malformed ones are rejected, with extensive adversarial tests. | 1.2.0 (M5, M6, M7) |
-| 2 Verification IR | C++ functions are represented as proof obligations without depending on surface syntax. | 1.2.0 |
-| 3 Clang bridge | Ordinary supported C++ is consumed using Clang semantics while C++L retains its own verification semantics. | 1.2.0 |
-| 4 Extension syntax | C++L is syntactically a genuine C++ superset rather than an annotation convention. | 1.2.0 |
-| 5 Laws and contracts | A failing implementation cannot compile as fully verified when it violates a Law. | 1.2.0; transported evidence 1.8.0 |
-| 6 Dependent and refinement types | Value-dependent relationships participate in real type checking and proof checking. | 1.2.0 |
-| 7 Induction and mathematical domains | C++L can prove universal properties of C++ values without enumeration and without redeclaring C++ types. | 1.2.0 |
-| 8 Imperative verification | Useful imperative C++ can be verified without rewriting it as a purely functional language. | 1.2.0; lifetime 1.3.0; class templates 1.7.0 |
-| 9 Machine arithmetic | Mathematical proofs cannot silently assume arithmetic semantics different from runtime C++. | 1.2.0 |
+| 0 Formal core | The core calculus can be described independently of the production compiler. | 1.2.1 |
+| 1 Trusted kernel | Valid proofs are accepted; invalid and malformed ones are rejected, with extensive adversarial tests. | 1.2.1 (M5, M6, M7) |
+| 2 Verification IR | C++ functions are represented as proof obligations without depending on surface syntax. | 1.2.1 |
+| 3 Clang bridge | Ordinary supported C++ is consumed using Clang semantics while C++L retains its own verification semantics. | 1.2.1 |
+| 4 Extension syntax | C++L is syntactically a genuine C++ superset rather than an annotation convention. | 1.2.1 |
+| 5 Laws and contracts | A failing implementation cannot compile as fully verified when it violates a Law. | 1.2.1; transported evidence 1.8.0 |
+| 6 Dependent and refinement types | Value-dependent relationships participate in real type checking and proof checking. | 1.2.1 |
+| 7 Induction and mathematical domains | C++L can prove universal properties of C++ values without enumeration and without redeclaring C++ types. | 1.2.1 |
+| 8 Imperative verification | Useful imperative C++ can be verified without rewriting it as a purely functional language. | 1.2.1; lifetime 1.3.0; class templates 1.7.0 |
+| 9 Machine arithmetic | Mathematical proofs cannot silently assume arithmetic semantics different from runtime C++. | 1.2.1 |
 | 10 Memory model | Verified memory safety claims correspond to actual C++ object and memory behavior. | 1.3.0 |
 | 11 UB verification | Verified regions cannot silently depend on UB. | 1.3.0 |
-| 12 Automation | Common proof obligations require minimal manual proof code without weakening the kernel model. | 1.2.0; external solvers 1.8.0 |
+| 12 Automation | Common proof obligations require minimal manual proof code without weakening the kernel model. | 1.2.1; external solvers 1.8.0 |
 | 13 Proof certificates | Solver trust is minimized and clearly reported. | 1.8.0 |
-| 14 Erasure | Verified C++L produces clean ordinary C++ suitable for normal Clang/LLVM optimization. | 1.2.0 |
+| 14 Erasure | Verified C++L produces clean ordinary C++ suitable for normal Clang/LLVM optimization. | 1.2.1 |
 | 15 Standard-library specifications | Real applications can use common C++ facilities without dropping immediately into unverified code. | 1.7.0 |
 | 16 FFI | Foreign calls have explicit proof/trust boundaries. | 1.4.0, 1.5.0 |
 | 17 Concurrency | C++L does not apply unsound sequential reasoning to concurrent C++. | 1.6.0 |

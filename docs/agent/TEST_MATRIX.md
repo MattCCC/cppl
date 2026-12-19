@@ -3,6 +3,15 @@
 Maps normative rules to the tests that verify them. A rule with no test is an
 unverified claim about the implementation.
 
+## Specification checks
+
+`architecture_spec_rules` checks the rule inventory, cross-references and
+extraction of the SPECEXPR-007 table. `conformance_spec_examples` compiles
+Annex O directly and checks the refusal reason and absence of an object for
+each counterexample. Exercise SPECEXPR-007 and SPECEXPR-008 with
+`e2e_term_short_circuits`, `negative_term_short_circuits` and
+`negative_specification_disjunct_definedness`.
+
 ## Citing rules from tests
 
 The [production matrix](GRAMMAR_COVERAGE.tsv) names positive and negative
@@ -911,7 +920,7 @@ Status here describes test coverage, not implementation maturity.
 | CONTRACT-005, CONTRACT-016, TUBOUND-003 | positive, negative, interaction | `contract_boundaries.cpp` and `invariant_units` compare both forms and refuse mismatches |
 | CONTRACT-011, CONTRACT-012, CONTRACT-016 | adversarial | `function_invariant_lifetime.cpp` checks both object lifetimes and capability refusal |
 | CONTRACT-006, CONTRACT-016 | interaction, adversarial | `function_invariant_bindings.cpp` refuses postcondition binders. The contract boundary tests cover an ordinary caller, quantifier capture and exceptional exit |
-| VERIFIED-009, VERIFIED-010, ERASE-002 | positive, negative, erasure | `e2e_contract_boundaries` and `negative_contract_boundaries` check versions, paths and erased C++ |
+| CONTRACT-017 through CONTRACT-023, VERIFIED-007 through VERIFIED-010, CLASS-043, ERASE-002 | positive, negative, erasure | `e2e_contract_boundaries` and `negative_contract_boundaries` check versions, paths and erased C++ |
 
 ## Adversarial baseline
 

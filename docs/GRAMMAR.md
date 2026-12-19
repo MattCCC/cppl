@@ -1,6 +1,6 @@
 # Grammar and declaration syntax
 
-**Frozen:** C++L 1.2.0. A change to this text needs an RFC and a new version
+**Frozen:** C++L 1.2.1. A change to this text needs an RFC and a new version
 (`STATUS.md`, "V1 closure: stability").
 
 This is the normative concrete grammar referenced by [SPEC.md](./SPEC.md).
@@ -114,10 +114,11 @@ Instantiation is written `exact evidence(x);`, never `exact(evidence);`.
 
 ### 5.4 `assume`
 
-`assume h : P;` names a premise supplied by the proof context. The stated
-proposition must match that premise. It does not assert `P` or introduce trust.
-The same form names Law premises, implication premises, case facts and induction
-hypotheses. No arbitrary-proposition `assume (P);` form exists.
+`assume h : P;` names an available unnamed premise matching `P`, including a
+Law premise, case fact or induction hypothesis. It can also introduce the
+antecedent when the goal is definitionally `P -> Q`. In that case the new
+goal is `Q` under the named premise (PROOF-008). Neither use introduces
+trust. No arbitrary-proposition `assume (P);` form exists.
 
 ### 5.5 `rewrite`
 
@@ -237,11 +238,11 @@ ensures-clause ::= "ensures" "(" specification-expression ")"
 
 Each kind occurs at most once and in the displayed order. The function
 `invariant-clause` uses the same syntax as on a loop and requires a verified
-function (CONTRACT-016). A verified function
-that returns a value states it with `ensures`, or returns a refinement type
-whose predicate it owes; an expects-only verified function is therefore `void`.
-It still incurs body safety obligations. No postcondition means no additional
-postcondition assertion; it does not waive those obligations.
+function (CONTRACT-016). A verified function returning a value requires
+`ensures` or a refined return type whose predicate it owes, including when
+it states `expects` or `invariant`. A verified function without a result can
+state just `expects` or `invariant` (VERIFIED-001). Body safety obligations
+apply in all cases.
 
 ## 7. Modifier ordering
 
@@ -252,11 +253,12 @@ Examples: `static verified int`, `inline verified pure int`,
 `virtual verified int`. C++ restrictions on combinations still apply.
 `ghost` prefixes a local declaration; `trusted` prefixes `law`; `unsafe`
 prefixes a function declaration. These are not interchangeable function flags.
-A modifier is one only where a return type follows it (SPEC.md WORD-015):
+For functions with a return type, apply WORD-015 to the type and declarator.
 `verified const int f()` is verified, while `verified const c{};`,
 `verified static s;` and `verified operator*(verified, verified)` use a type
-named `verified`. A conversion function has no return type, so `verified` before
-its `operator` is the modifier (`verified operator unsigned() const`).
+named `verified`. Constructors, destructors and conversion functions have no
+return type. In `verified explicit Gauge(unsigned)` and `verified operator
+unsigned() const`, `verified` is the modifier. See also §38.
 
 ## 8. `verified`
 

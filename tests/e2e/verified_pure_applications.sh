@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPEC: PURE-007, PURE-008, SPECEXPR-002, SPECEXPR-003, ARITH-010
+# SPEC: PURE-007, PURE-008, PURE-009, SPECEXPR-002, SPECEXPR-003, ARITH-010
 #
 # Verified pure functions whose contracts state preconditions, applied in
 # other specifications (`fixtures/verified_pure_applications.cpp`, and

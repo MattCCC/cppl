@@ -77,14 +77,18 @@ IDs, so those annexes get one anchor per construct entry.
 
 ### check
 
-Fails if any rule ID is duplicated, if a family has gaps (a retired rule; pass
-`--allow-gaps` when that is intended), or if code cites a rule that does not
-exist in the specification.
+Requires a nonempty rule set, unique IDs and contiguous numbering. Use
+`--allow-gaps` for retired numbers. Checks references in the specification,
+grammar, implementation, tests and agent index against the known families,
+including families that share an annex. Use `assign --dry-run` to review
+paragraphs the assignment heuristic considers unlabelled.
 
 ### report
 
-Shows which rules are cited by implementation and by tests. A rule cited by
-nothing is an unverified claim about the implementation.
+Counts distinct files citing each rule under `compiler`, `kernel`, `vir`,
+`clang`, `resource`, `src`, `stdlib` and separately under `tests`. A citation
+is a navigation aid. Checking the behavior still requires reviewing the test
+and its assertions.
 
 ### extract
 

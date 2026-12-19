@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPEC: CLASS-008, CLASS-009, CLASS-010, CLASS-011, CLASS-012, CONTRACT-008, CONTRACT-009
-# SPEC: CONTRACT-010, CLASS-001, CLASS-003, CONSTRUCT-058
+# SPEC: CONTRACT-010, CLASS-001, CLASS-003, CLASS-022, CLASS-024, CLASS-040, CONSTRUCT-058
 #
 # Verified member functions: a statically bound member function is a verified
 # callable whose implicit object is storage (`fixtures/verified_methods.cpp`).
@@ -60,7 +60,7 @@ for standard in c++17 c++20 c++23; do
     fi
 done
 
-# SPEC: CLASS-010
+# SPEC: CLASS-010, CLASS-032
 # Scalar members are disjoint storage beside an empty `[[no_unique_address]]`
 # member and a bit-field (C++20 and later, where the attribute is standard).
 "$CPPL" -std=c++20 --cppl-trust-report "$FIXTURES/methods_scalar_disjoint.cpp" -o "$run/scalar_disjoint" \
@@ -68,7 +68,7 @@ done
 grep -Eq '^Function contracts proven: +1$' "$run/scalar_disjoint.report"
 test "$("$run/scalar_disjoint")" = '1 5'
 
-# SPEC: CLASS-011, TUBOUND-002, TUBOUND-003, TUBOUND-006
+# SPEC: CLASS-011, CLASS-035, CLASS-037, TUBOUND-002, TUBOUND-003, TUBOUND-006
 # Across translation units a member function's contract crosses as a
 # function's does (RFC 0017): `methods_cross_tu/counter.cpp` proves and
 # records the contracts its header states on the class, `client.cpp` sees only

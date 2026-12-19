@@ -58,6 +58,8 @@ rules:
   - TUBOUND-012
   - TUBOUND-013
   - TUBOUND-014
+  - TUBOUND-015
+  - TU-011
   - TU-002
   - TU-003
   - TU-004

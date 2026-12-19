@@ -4,7 +4,7 @@
 
 Status: Normative target specification
 
-**Frozen:** C++L 1.2.0. A change to this text needs an RFC and a new version
+**Frozen:** C++L 1.2.1. A change to this text needs an RFC and a new version
 (`STATUS.md`, "V1 closure: stability").
 
 This document is the primary normative definition of C++L language semantics.
@@ -276,14 +276,17 @@ from the global scope; `verified ::std::size_t f(...)` names a member of a
 namespace or class `verified`, and the verified function is written
 `verified std::size_t f(...)`.
 
-[WORD-015] `verified`, `pure` and `unsafe` are declaration specifiers only where a
-return type follows the word and a declarator follows the return type. The
+[WORD-015] For a function with a return type, `verified`, `pure` and `unsafe` are
+modifiers only where the word precedes the return type and its declarator.
+For a constructor, destructor or conversion function, recognize a permitted
+modifier before the corresponding declaration without a return type. The
 decl-specifiers C++ admits after a type name (`const`, `volatile`, `static`,
 `extern`, `inline`, `constexpr`, `consteval`, `constinit`, `virtual`, `friend`,
 `mutable`, `thread_local`, `typedef`) do not decide: `verified const c{};`,
 `verified static s;` and `verified typedef alias;` declare with a type named
 `verified`, while `verified const int f()` is a verified function returning
-`const int`. A word followed directly by its declarator keeps its C++ meaning,
+`const int`. Where the word can name the return type, a following declarator
+preserves that ordinary C++ reading,
 whether that is an operator-function-id (`verified operator*(verified, verified)`),
 a template-id (`template <> verified f<int>(int)`), a qualified name
 (`verified C::make()`) or a parenthesized declarator. `explicit` after the word
@@ -678,11 +681,10 @@ denotes logical conjunction. Evidence for the conjunction requires evidence for
 both `P` and `Q`; checked evidence for the conjunction permits elimination of
 either side.
 
-Specification conjunction is proof-domain composition, not runtime C++
-short-circuit execution. Each operand must therefore be a well-formed proposition
-with defined specification semantics under the proof context in which the
-conjunction is formed. Runtime `&&` appearing in executable C++ retains ordinary
-C++ short-circuit semantics (§12.7).
+Both operands must be well-formed propositions. Their C++ operations owe
+definedness according to SPECEXPR-002 and EXPR-016. Checking the right
+operand under the left premise does not establish that premise. Executable
+C++ `&&` retains its ordinary semantics (§12.7).
 
 Conjunction associates according to the normative grammar. It binds no runtime
 storage and erases completely.
@@ -714,10 +716,9 @@ conclusion from each possible side.
 `P || !P` is not an implicit axiom. Classical principles may be used only when
 specified by the formal foundation and represented by valid evidence.
 
-Specification disjunction is proof-domain composition, not runtime C++
-short-circuit execution. Each operand must be a well-formed proposition with
-defined specification semantics. Runtime `||` retains ordinary C++ short-circuit
-semantics (§12.7).
+Both operands must be well-formed propositions. A proof of the right
+disjunct cannot conceal an undefined operation in the left (SPECEXPR-002,
+EXPR-016). Executable C++ `||` retains its ordinary semantics (§12.7).
 
 Disjunction binds no runtime storage and erases completely.
 
@@ -1172,33 +1173,34 @@ expression. A measure list is lexicographic and MUST NOT be merged as conjunctio
 specification proposition over the contract parameters and, where applicable,
 the implicit object.
 
-The clause is semantically equivalent to appending `I` by conjunction to both
+[CONTRACT-017] The clause is semantically equivalent to appending `I` by conjunction to both
 the ordinary entry precondition and the normal-return postcondition. An omitted
 precondition or postcondition is treated as `true` for this transformation only.
 This transformation does not waive independent result specification requirements.
 
-The proposition MUST be well-defined at each respective boundary under the
+[CONTRACT-018] The proposition MUST be well-defined at each respective boundary under the
 ordinary specification-expression, lifetime and memory-capability rules. A
 verified caller MUST establish the effective precondition, and the implementation
 MUST establish the effective postcondition at every normal return. CONTRACT-006
 applies unchanged.
 
-Each occurrence observes the corresponding entry-state or normal-return versions
+[CONTRACT-019] Each occurrence observes the corresponding entry-state or normal-return versions
 (CONTRACT-009, VERIFIED-009, VERIFIED-010). Neither the special `result` binding
 nor the `old(...)` snapshot operator is available within the invariant.
 
-The invariant cannot introduce or grant a memory capability, observe an object
+[CONTRACT-020] The invariant cannot introduce or grant a memory capability, observe an object
 outside its lifetime, or bypass constructor and destructor restrictions
 (CONTRACT-011, CONTRACT-012).
 
-It imposes no independent obligation between the two boundaries or on exceptional
-exit. It introduces no termination, purity, ownership or exception-safety guarantee.
+[CONTRACT-022] A function invariant imposes no independent obligation between
+the two boundaries or on exceptional exit. It introduces no termination,
+purity, ownership or exception-safety guarantee.
 
-Its normalized obligations participate in declaration matching, substitution,
+[CONTRACT-023] The normalized invariant obligations participate in declaration matching, substitution,
 contract reuse, override substitutability and evidence dependencies exactly as
 the equivalent explicit precondition and postcondition would.
 
-The clause erases completely and introduces no runtime storage, evaluation or checks.
+[CONTRACT-021] The clause erases completely and introduces no runtime storage, evaluation or checks.
 
 [CONTRACT-004] Whitespace between a clause word and its opening parenthesis is not semantically
 significant. A conforming parser MUST therefore accept both:
@@ -1370,7 +1372,12 @@ verified int identity(int x)
 
 ## 12.1 Verified-function obligation
 
-[VERIFIED-001] A function marked `verified` MUST discharge every verification obligation required by its declared verification scope.
+[VERIFIED-001] A function marked `verified` MUST discharge every verification
+obligation required by its declared verification scope. Its contract
+(CONTRACT-005) MUST state an `ensures` clause or supply a refined return type
+whose predicate it owes. For a function with no result, an `expects` clause
+or a function `invariant` also suffices. A `decreases` clause alone does not
+state a contract.
 
 These may include:
 
@@ -1439,7 +1446,8 @@ body.
 
 At function entry, the proof context contains:
 
-- the function's `expects` proposition, when present;
+- the effective precondition, including any `expects` and the entry instance
+  of the function `invariant` (CONTRACT-016);
 - refinement predicates of refined parameters and of any refined implicit object
   state that the contract is entitled to assume;
 - valid C++ type, lifetime and binding facts established by the language semantics;
@@ -1453,7 +1461,8 @@ claim:
 - every refinement introduction or write obligation;
 - every loop invariant and requested termination obligation;
 - the declared purity obligation when `pure` is present;
-- the function's `ensures` proposition on every normal return;
+- the effective postcondition on every normal return, including any `ensures`
+  and the normal-return instance of the function `invariant` (CONTRACT-016);
 - the refinement predicate of a refined return type on every normal return;
 - any required total-correctness property under §§22–24.
 
@@ -1668,7 +1677,7 @@ are live, initialized, within the relevant object/array bounds, provenance and
 alignment are valid, and the access is permitted. `readable(p)` abbreviates one
 object.
 
-A capability without a count covers what its subject designates: a pointer's
+[VERIFIED-048] A capability without a count covers what its subject designates: a pointer's
 `readable(p)` covers one element, and a span's `readable(s)` covers the view's own
 elements, none for an empty one (STDMODEL-016). The same holds for `writable`.
 
@@ -1716,9 +1725,12 @@ A null pointer constant an implementation does not model as an argument is
 rejected where it is passed.
 
 [VERIFIED-039] Two places MAY alias unless C++ semantics and checked evidence establish
-otherwise. Distinct complete local objects are disjoint while their lifetimes do
-not overlap. Distinct non-overlapping subobjects are disjoint only when the C++
-object model establishes that fact; unions, potentially-overlapping subobjects,
+otherwise. Distinct complete local objects with overlapping lifetimes are
+disjoint where the selected C++ object model requires separate storage.
+Non-overlapping lifetimes permit reuse of the same storage. A fact about an
+earlier object MUST NOT transfer to its replacement merely because their
+addresses agree. For subobjects, use the same C++ disjointness requirement.
+Unions, potentially-overlapping subobjects,
 `[[no_unique_address]]`, base subobjects and implementation-defined layout MUST
 NOT be treated as disjoint merely because they have different member names.
 
@@ -1770,7 +1782,7 @@ comparison establishes a bound and never a capability.
 Example:
 
 ```cpp
-pure int square(int x) {
+pure unsigned square(unsigned x) {
     return x * x;
 }
 ```
@@ -1838,7 +1850,7 @@ total
 
 ## 13.5 Preconditions of a verified pure function
 
-A `verified pure` function may state preconditions. Its definition then gives
+[PURE-009] A `verified pure` function may state preconditions. Its definition then gives
 the function's value only where they hold.
 
 [PURE-008] The definition of a verified pure function whose contract states
@@ -1882,9 +1894,22 @@ or any other runtime side effect merely because the specification is checked.
 semantics under the proof context in which its value is required. Undefined
 behavior cannot establish a proposition.
 
-Logical `&&` and `||` in specification context do not hide an undefined operand by
-runtime short-circuiting. Runtime short-circuit semantics apply only to executable
-C++ control flow (§12.7).
+[SPECEXPR-007] Both operands of a logical connective must be well-formed and
+side-effect-free, including on an unselected path. Check these conditions
+recursively before relying on the proposition (EXPR-016, ARITH-010).
+Profile resource clauses follow MEM-028 and MEM-031.
+
+| Form | Where the C++ operations of `P` must be defined | Where those of `Q` must be defined |
+| --- | --- | --- |
+| `P && Q` | Always | Where `P` holds |
+| `P \|\| Q` | Always | Where `P` fails |
+| `P -> Q` | Always | Where `P` holds |
+| `P <-> Q` | Always | Always |
+
+[SPECEXPR-008] The table leaves the evidence rules of §§7.6–7.8 and
+§8.2 unchanged. A false premise must itself be defined. A true second disjunct
+cannot rescue an undefined first one. A C++ Boolean subexpression used
+as a value retains the evaluation rules of EXPR-015.
 
 ## 14.3 Calls
 
@@ -2344,13 +2369,13 @@ Refinement validity applies to logical values and logical value versions.
 1. semantic validity was established for the version by which the location entered the modeled state; and
 2. every operation that may subsequently establish a new version of that location is represented by the verifier and is required to establish that same semantic validity.
 
-The predicate belongs to the current logical value version because the operation that established that version was itself required to establish it. This does not attach the predicate permanently to the location in the sense REFINE-022 forbids, and it does not reuse a fact about an earlier version in the sense REFINE-023 forbids. The rule is unavailable whenever the verifier cannot account for every operation that may establish the current version.
+[REFINE-063] The predicate belongs to the current logical value version because the operation that established that version was itself required to establish it. This does not attach the predicate permanently to the location in the sense REFINE-022 forbids, and it does not reuse a fact about an earlier version in the sense REFINE-023 forbids. The rule is unavailable whenever the verifier cannot account for every operation that may establish the current version.
 
 [REFINE-061] REFINE-060 MUST NOT be applied where the verifier lacks closed accounting for the writes that may reach the location. Storage whose address or mutable alias has escaped to code whose effects are not modeled, storage that an unmodeled call may modify, and storage whose mutation may occur through an execution context outside the current verification model each lack that accounting.
 
-A reference, pointer, or other alias does not by itself establish the semantic validity of the storage it designates. A pointer to a refined type erases to a pointer to the refinement's runtime representation, so the pointer value alone is not evidence that the pointee satisfies the refinement (REFINE-019). Where entry validity and every potentially reaching write are modeled, REFINE-060 applies to the resulting storage versions normally, whether or not the location is reached through an alias: what disqualifies a location is unaccounted reachability, not indirection as such.
+[REFINE-064] A reference, pointer, or other alias does not by itself establish the semantic validity of the storage it designates. A pointer to a refined type erases to a pointer to the refinement's runtime representation, so the pointer value alone is not evidence that the pointee satisfies the refinement (REFINE-019). Where entry validity and every potentially reaching write are modeled, REFINE-060 applies to the resulting storage versions normally, whether or not the location is reached through an alias: what disqualifies a location is unaccounted reachability, not indirection as such.
 
-Reachability that cannot be established closed is fail-closed. An implementation that cannot account for every write that may reach a location MUST NOT reuse validity for it, and MUST invalidate conservatively or refuse.
+[REFINE-065] Reachability that cannot be established closed is fail-closed. An implementation that cannot account for every write that may reach a location MUST NOT reuse validity for it, and MUST invalidate conservatively or refuse.
 
 [REFINE-062] REFINE-060 derives a fact about the current logical value version; it does not create a new proof obligation. The declared semantic validity MUST NOT be demanded again merely because that same version is read. The obligation was already charged when the version was established, or validity was established at the verified boundary through which that version entered the modeled state (REFINE-007). Charging the predicate again on read would duplicate one refinement crossing obligation.
 
@@ -2477,9 +2502,11 @@ Because refinements erase to their C++ representation, ordinary or unverified C+
 For example, these boundaries are governed uniformly:
 
 ```cpp
-verified int direct(Positive value);
+verified int direct(Positive value)
+    ensures (result == value);
 
-verified int nested(S value);
+verified int nested(S value)
+    ensures (result == value.x);
 ```
 
 `direct` may rely on:
@@ -2589,6 +2616,7 @@ struct S {
 
 ```cpp
 verified S make_invalid()
+    ensures (result.x > 0)
 {
     return S{-5};
 }
@@ -2610,6 +2638,7 @@ A valid construction is permitted:
 
 ```cpp
 verified S make_valid()
+    ensures (result.x > 0)
 {
     return S{1};
 }
@@ -2651,6 +2680,7 @@ For example:
 
 ```cpp
 verified void set_valid(S& value)
+    ensures (value.x > 0)
 {
     value.x = 2;
 }
@@ -2662,6 +2692,7 @@ is permitted when the write establishes the predicate of `Positive`.
 
 ```cpp
 verified void set_invalid(S& value)
+    ensures (value.x > 0)
 {
     value.x = -5;
 }
@@ -2677,6 +2708,7 @@ For example:
 
 ```cpp
 verified int read_after_unknown_mutation(S& value)
+    ensures (result > 0)
 {
     unknown_mutation(&value);
 
@@ -2849,9 +2881,9 @@ application with a symbolic index may be written as:
   `const`;
 - the trailing result type of a verified function, over such parameters.
 
-A member function's object is no such parameter, so an index never reads it.
+[DEP-008] A member function's object is no such parameter, so an index never reads it.
 
-The index expression is resolved in the scope that stands before the binder it
+[DEP-009] The index expression is resolved in the scope that stands before the binder it
 types, so a binder is never in scope in its own index. It MUST be proven defined in
 that scope. It converts to the type of the index binder only where the conversion
 preserves every value of the source type or the index is a constant the type
@@ -2959,7 +2991,7 @@ the same relation, and a sum compares only the alternative that is active. `cont
 `at` yield equal results for equal arguments. A type with collections in it for which no
 such relation is defined MUST be refused in an equality, never compared otherwise.
 
-No relation between a mathematical collection and a runtime container, such as
+[CXXTYPE-017] No relation between a mathematical collection and a runtime container, such as
 `std::vector`, follows from their types. Such a relation is stated and proven like any
 other proposition.
 
@@ -3164,7 +3196,7 @@ by contradiction elimination according to the formal logic defined by
 [CASE-015] If contradiction cannot be established, the obligation remains unproven.
 
 [CASE-012] Discharging an omitted structural case and discharging an unreachable runtime
-path ([VERIFIED-023]) use the same checked contradiction mechanism, but they
+path (VERIFIED-023) use the same checked contradiction mechanism, but they
 state different source-level claims and MUST remain distinct obligations. An
 omitted structural case claims the omitted state cannot occur under the
 case-analysis context; an unreachable runtime path claims the path condition is
@@ -3176,11 +3208,13 @@ discharged by the same contradiction evidence. A proof artifact, diagnostic,
 cache entry or verification report MUST NOT reclassify one origin as the other
 merely because their final proof terms have the same shape.
 
-`cases`, `decompose`, their binders and their proof branches erase completely.
+[CASE-022] Proof-side `cases`, `decompose`, their binders and proof branches erase
+completely. A path split in a verified body leaves an empty statement
+(ERASE-016).
 
 ## 20.7 Case splits on a runtime path
 
-A `cases` or `decompose` statement written in a verified function's body splits
+[CASE-021] A `cases` or `decompose` statement written in a verified function's body splits
 the verification of the rest of that path by the state partition of a value
 read there. It is the proof-side statement of this section with the proof
 obligation replaced by the path: each arm is the path continued in one case.
@@ -3783,11 +3817,13 @@ For example:
 ```cpp
 type Percentage = int where (self >= 0 && self <= 100);
 
-verified void accept_percentage_input(int raw)
+verified Percentage percentage_or_zero(int raw)
 {
     if (raw >= 0 && raw <= 100) {
         Percentage percentage = raw;
+        return percentage;
     }
+    return 0;
 }
 ```
 
@@ -4161,10 +4197,14 @@ outcomes that select them, are part of what it states (ADMISSIBLE-005). A claim
 that a Law holds at an argument whose operations are defined only under a
 condition MUST be rejected.
 
-[ARITH-011] A `pure` function is a total definition its callers unfold with
-nothing owed at the call, so a body that evaluates an operation defined only
-under a condition MUST NOT be admitted as one. A verified function states such
-an operation's condition as an obligation instead.
+[ARITH-011] Purity alone does not establish totality (PURE-007). A `pure`
+function that is not `verified` can be used as an unconditional definition
+only if it is total over its entire input domain. Its callers owe no guard,
+so a body that evaluates an operation defined only under a condition MUST
+NOT be admitted as such a definition. A verified function instead owes
+definedness wherever it evaluates the operation, even if it discards the
+result. Unfolding a guarded definition requires PURE-008. An application
+characterized only by its contract (SPECEXPR-006) never unfolds the body.
 
 [ARITH-012] A failed definedness obligation MUST be reported as such, naming the
 operation as written, the condition it owes (signed overflow, a zero divisor,
@@ -4182,7 +4222,7 @@ establish the computation type MUST reject the update, never assume one.
 
 ## 29.7 The target a claim is about
 
-The width, signedness and representation of each C++ type, and so every
+[ARITH-018] The width, signedness and representation of each C++ type, and so every
 operation above, are fixed by the target the program is compiled for: `unsigned
 long` is 64 bits wide on one target and 32 on another, and plain `char` is signed
 on one and unsigned on another.
@@ -4281,7 +4321,7 @@ target defines for them:
 - a conversion to an integer type owes a finite value whose truncation the type holds
   ([conv.fpint]).
 
-An inexact or underflowing result owes nothing: it is in the type's range. A verifier
+[FLOAT-005] An inexact or underflowing result owes nothing: it is in the type's range. A verifier
 MUST NOT discharge these obligations by appeal to the target's IEEE 754 behavior.
 
 [FLOAT-004] Floating-point code MUST be verified only on a target whose floating types
@@ -4293,7 +4333,7 @@ pragma that relaxes IEEE 754 semantics. The floating-point environment at each
 verified operation (rounding to nearest, subnormals neither flushed nor read as zero,
 no exception trapping) cannot be established from one translation unit:
 
-- a verified body MUST NOT access or change the floating-point environment;
+- [FLOAT-006] a verified body MUST NOT access or change the floating-point environment;
 - a claim that rests on floating-point semantics MUST report the default environment
   as an assumption beside the claim;
 - that assumption MUST NOT enter the proof kernel as a fact.
@@ -4404,8 +4444,10 @@ order of the selected implementation, one complete element after another. A unio
 of adjacent bit-fields that form one memory location are each one leaf. A base class
 subobject and a member declared `[[no_unique_address]]` contribute their own leaves as any
 other subobject does, so a subobject with no scalar subobject, such as an empty base,
-contributes none: two objects of nonzero size of which neither is nested in the other occupy
-disjoint bytes (C++ [intro.object]), and a scalar is never of size zero. A place of a region is
+contributes none. Distinct leaves MUST represent disjoint live storage under
+the selected C++ object model ([intro.object], [basic.life], VERIFIED-039).
+If overlap cannot be accounted for by this representation, the operation MUST
+be refused. A place of a region is
 an interval `[lo, hi)` of its leaf indices, whose bounds are terms of the mathematical integers
 over the function's logical variables, so no bound computation wraps. Two places are disjoint
 exactly where their intervals are. The leaves of a type follow the C++ object model, never
@@ -4545,11 +4587,11 @@ the rule, the node or edge and what was not established. A conditional verdict i
 promoted by aggregation, linking or reuse, and no resource verdict changes the meaning of
 `PROVEN` (§38).
 
-[MEM-023] The resource calculus has a semantics stated in the repository's plain Coq
-development. The soundness of every rule (MEM-016), of their composition over every finite
-prefix of an execution, and of the checking procedure is proven there, with no axiom and no
-unfinished proof. A proof about the calculus is not a proof about the checker that
-implements it: their correspondence is established and classified separately (`TRUST.md`).
+[MEM-023] The repository's plain Rocq (Coq) development MUST state the semantics
+of the resource calculus and prove the soundness of every rule (MEM-016), their
+composition over every finite prefix of an execution and the checking procedure,
+with no axiom and no unfinished proof. Correspondence with the implementing
+checker MUST be established and classified separately (`TRUST.md`).
 
 ## 32.8 Resource specification intrinsics and resource contracts
 
@@ -4741,14 +4783,13 @@ Conditional under memory-safe and refused under memory-safe-strict. A claim
 resting on (c) is refused under either.
 
 [MEM-041] The claim of a command is Checked memory safety, Conditional,
-Unchecked or Rejected, in that order of strength. It is Checked where every
-definition of a closed domain is covered and nothing beyond the baseline is
-assumed; Conditional where what is checked rests on an open entry contract or
-an identified external contract or assumption; Unchecked where no guarantee is
-established for some execution; and Rejected where required evidence or
-coverage is absent, invalid or inconclusive. The claim is the weakest of its
-parts: no part is promoted by aggregation, by linking or by the reuse of an
-artifact.
+Unchecked or Rejected, in that order of strength. Checked requires coverage
+of every definition in the claimed scope, no open entry point (MEM-043) and
+no assumption beyond the baseline. An open entry contract, identified external
+contract or assumption limits the claim to Conditional where policy allows it.
+A permitted unchecked execution limits it to Unchecked. Missing, invalid or
+inconclusive required evidence or coverage makes it Rejected. The weakest
+outcome governs aggregation, linking and artifact reuse.
 
 [MEM-042] A Rejected claim is an error, and the command writes no object,
 executable, verification interface or trust report.
@@ -4965,7 +5006,9 @@ facts about a foreign interaction only from:
 
 - a checked verified wrapper whose own obligations are established;
 - explicit `trusted law` propositions;
-- ordinary runtime validation whose successful path establishes the fact; or
+- a checked deduction from an ordinary C++ path condition (RUNTIMECHECK-002);
+- explicit runtime validation of the concrete value on the successful path
+  (RUNTIMECHECK-018, RUNTIMECHECK-014); or
 - facts already guaranteed by ordinary C++ semantics independently of the
   foreign implementation.
 
@@ -4981,7 +5024,7 @@ remains reportable and does not generate runtime checks.
 
 ## 35.1 Objective-C++ units
 
-C++L compiles Objective-C++ units as experimental Objective-C++ compilation with
+[FFI-013] C++L compiles Objective-C++ units as experimental Objective-C++ compilation with
 checked C++ regions (RFC 0032). What is checked in such a unit is its C++L: its
 verified functions, laws and proof declarations, read and proven by the rules
 every other section gives C++ units. Its Objective-C is native code that no
@@ -5189,7 +5232,7 @@ has a value of, or may consider in overload resolution:
 - a specialization of the standard library at an argument that involves what
   this rule refuses.
 
-A clause's restatement of its function's parameters and return type is not held
+[ERASE-020] A clause's restatement of its function's parameters and return type is not held
 to the rule where it completes nothing the function's declaration has not
 completed before it: a parameter taken by reference, and every parameter of a
 function the unit defines. The standard library's templates are trusted to mean
@@ -5500,7 +5543,7 @@ of native ABI symbols.
 
 ## 44.1 Headers shared with native consumers
 
-A shared header is one that native C, Objective-C, C++ or Objective-C++
+[TU-011] A shared header is one that native C, Objective-C, C++ or Objective-C++
 translation units include, as well as C++L ones.
 
 [TU-005] A shared header in which native consumers read no C++L construct is used by
@@ -6382,11 +6425,10 @@ This subsection governs `+`, `-`, `*`, `/`, and `%`.
 - `P && Q` is logical conjunction and requires evidence for both propositions.
 - `P || Q` is logical disjunction and requires evidence selecting at least one disjunct or
   equivalent derivation.
-- The operands must themselves be well-defined specification expressions. Runtime
-  short-circuiting cannot be used to hide an undefined or effectful specification operand.
-- When the desired property is explicitly about C++ short-circuit execution, it must be
-  stated through path-sensitive runtime reasoning rather than by treating logical
-  conjunction as execution.
+- Apply SPECEXPR-002 to the operations of both operands. Every selected
+  operation must be defined. Neither operand may have side effects.
+- A formal connective emits no runtime control flow. A C++ condition appearing
+  as a value inside a proposition follows EXPR-015 (BOUNDARYEX-001).
 
 ## B.12 Conditional expressions
 
@@ -7040,18 +7082,19 @@ representation, solver, or TCB implementation.
 
 ## F.1 Function entry
 
-- At verified function entry, parameters and the implicit object have the values delivered
+- [CLASS-043] At verified function entry, parameters and the implicit object have the values delivered
   by ordinary C++ argument passing and binding.
-- The function may suppose its `expects` proposition only after the caller obligation has
-  been established in verified composition or because the function is being verified under
-  its declared precondition.
+- Verify the body under its effective precondition, including the entry
+  instance of any function `invariant`. A verified caller must establish
+  that precondition before using the callee's guarantees (VERIFIED-013).
 - Refined parameters contribute their membership predicates as entry facts.
 - No postcondition is assumed at entry.
 
 ## F.2 Function normal return
 
-- [CLASS-001] Every normal return must establish the declared `ensures` proposition and refined return
-  membership.
+- [CLASS-001] Every normal return must establish the effective postcondition,
+  including `ensures`, the exit instance of any function `invariant` and
+  any required refined return membership (VERIFIED-008).
 - For void functions there is no `result` binding.
 - Reference/member/global observations in `ensures` denote the normal post-state unless
   wrapped by `old(...)`.
@@ -7061,8 +7104,8 @@ representation, solver, or TCB implementation.
 
 ## F.3 Exceptional exit
 
-- [CLASS-002] An escaping exception is not a normal return and therefore does not owe the ordinary
-  `ensures` clause.
+- [CLASS-002] An escaping exception owes neither `ensures` nor the normal-return
+  instance of a function `invariant` (CONTRACT-016).
 - The verified body still owes defined behavior, lifetime correctness, refinement
   preservation for live refined storage, and any exception-related C++ obligations along the
   exceptional path.
@@ -7094,63 +7137,63 @@ representation, solver, or TCB implementation.
 [CLASS-008] A non-static member function whose dispatch target is statically determined may
 be verified as a callable with an implicit object designating modeled storage.
 
-The implicit object is a receiver place. Each modeled subobject of that object is a place
+[CLASS-022] The implicit object is a receiver place. Each modeled subobject of that object is a place
 obtained from the receiver by the ordinary member and element projections of the storage
 model. Reads, writes, aliasing, versions and refinement crossings of those places use the
 same machinery as every other modeled place.
 
-An implementation MAY lower the receiver internally to a collection of place parameters,
+[CLASS-023] An implementation MAY lower the receiver internally to a collection of place parameters,
 but such lowering is not part of the source-language semantics and MUST preserve the
 identity and alias relationships of the original object.
 
-A contract names the receiver and its subobjects through ordinary member lookup and the
+[CLASS-024] A contract names the receiver and its subobjects through ordinary member lookup and the
 supported uses of `this` (CONTRACT-008). In a precondition a member denotes its entry
 version; in a postcondition it denotes its normal-return version (CONTRACT-009,
 VERIFIED-031).
 
-`verified` may apply to a member declared in a class whose declaration is in a supported
+[CLASS-025] `verified` may apply to a member declared in a class whose declaration is in a supported
 non-local context. The contract is stated on the member's declaration. A qualified
 out-of-class definition inherits that contract and MUST NOT restate or alter it
 (CONTRACT-005). This is stricter than the identical repetition CONTRACT-005 and TU-003
 permit for a function that is not a member.
 
-A member of a local class is not verified unless local-class semantics are explicitly
+[CLASS-026] A member of a local class is not verified unless local-class semantics are explicitly
 supported.
 
 [CLASS-009] The admissible implicit object follows C++ cv- and ref-qualification
 (CONTRACT-010).
 
-A `const` member function observes the receiver as const except for subobjects that C++
+[CLASS-027] A `const` member function observes the receiver as const except for subobjects that C++
 permits to be modified through `mutable`. A non-const member function may write modeled
 writable subobjects of its receiver.
 
-A ref-qualifier constrains the value category of the receiver on which the call is
+[CLASS-028] A ref-qualifier constrains the value category of the receiver on which the call is
 permitted; it does not by itself change each member place into an lvalue or rvalue
 reference.
 
-No cv- or ref-qualifier establishes disjointness from another access path. Aliasing
+[CLASS-029] No cv- or ref-qualifier establishes disjointness from another access path. Aliasing
 remains governed by the general storage and alias model.
 
-Unsupported volatile qualification or other object qualification MUST be refused rather
+[CLASS-030] Unsupported volatile qualification or other object qualification MUST be refused rather
 than approximated.
 
 [CLASS-010] A verified member function reads and writes the receiver's subobjects through
 the ordinary Place / PlaceVersion machinery (VERIFIED-025, VERIFIED-030).
 
-A write establishes a new version of the place written, charges every semantic validity
+[CLASS-031] A write establishes a new version of the place written, charges every semantic validity
 obligation associated with the value entering that place, and invalidates facts about
 every place that may alias the written storage.
 
-A write to one member preserves facts about another only when the modeled C++ object
+[CLASS-032] A write to one member preserves facts about another only when the modeled C++ object
 semantics establish that their storage is disjoint. The implementation MUST NOT infer such
 disjointness for overlapping or unsupported subobject forms.
 
-The receiver designates storage supplied by the caller. Writes through references,
+[CLASS-033] The receiver designates storage supplied by the caller. Writes through references,
 pointers, calls, unsafe regions or other access paths invalidate receiver facts exactly
 where the ordinary alias/effect model says those paths may reach the same storage.
 Distinct access paths are not assumed disjoint merely because they have different names.
 
-Semantic validity of a refined receiver place is established for its entry version. Every
+[CLASS-034] Semantic validity of a refined receiver place is established for its entry version. Every
 operation establishing a later version must establish the same validity. At normal return
 the validity of the current version is therefore derived from those established versions;
 it MUST NOT be charged again merely because the function returns (REFINE-060 to
@@ -7160,24 +7203,24 @@ REFINE-062).
 expression resolves to a modeled Place whose access, lifetime and capability requirements
 are established.
 
-The receiver place is supplied as the callee's implicit object, and the written arguments
+[CLASS-035] The receiver place is supplied as the callee's implicit object, and the written arguments
 are supplied normally. The call owes the callee's preconditions at those values and
 places (VERIFIED-013).
 
-For every receiver or argument place the callee may write, the caller obtains a post-call
+[CLASS-036] For every receiver or argument place the callee may write, the caller obtains a post-call
 version. Facts about earlier versions do not survive unless the callee's effect model
 establishes that the place was preserved. Places proven disjoint from every callee write
 retain their versions.
 
-The caller may use the callee's established postcondition and the declared semantic
+[CLASS-037] The caller may use the callee's established postcondition and the declared semantic
 validity of the resulting modeled storage once the call's entry obligations and the callee
 contract have been established (VERIFIED-014, VERIFIED-032).
 
-When the receiver and a reference argument may designate the same storage, they
+[CLASS-038] When the receiver and a reference argument may designate the same storage, they
 participate in the same alias/version model and MUST NOT be represented as independent
 post-call states (VERIFIED-031).
 
-A recursive member call participates in the same recursion group and termination-measure
+[CLASS-039] A recursive member call participates in the same recursion group and termination-measure
 rules as every other verified callable (TERMINATION-007).
 
 [CLASS-012] A static member function has no implicit object and is verified by the ordinary
@@ -7191,18 +7234,18 @@ rules (ERASE-002, ERASE-003). The resulting class and member functions retain th
 members, bases, object layout, signatures, mangling and calling convention they would have
 after the specified C++L lowering (ERASE-004, ABI-001).
 
-Verification-only receiver/place representations are not runtime parameters (ABI-002).
+[CLASS-040] Verification-only receiver/place representations are not runtime parameters (ABI-002).
 
 [CLASS-015] A member function or call whose required object semantics the implementation
 cannot model MUST be refused rather than verified using a weaker model.
 
-This includes any unsupported constructor or destructor semantics, dynamic dispatch,
+[CLASS-041] This includes any unsupported constructor or destructor semantics, dynamic dispatch,
 member-function template or class-template specialization, base/union/overlapping-subobject
 semantics, volatile object semantics, pointer-to-member invocation, object lifetime
 transition, use of `this` not represented by the receiver/place model, or receiver
 expression for which a sound Place cannot be formed.
 
-A receiver MUST NOT be refused merely because it is written through a pointer, reference or
+[CLASS-042] A receiver MUST NOT be refused merely because it is written through a pointer, reference or
 symbolic element selection if the implementation can form a sound Place for that expression
 and establish its required capability, bound, lifetime and alias conditions.
 
@@ -8300,7 +8343,7 @@ carries a proposition another unit reads as the meaning of a contract.
 
 ### L.2.2 Evidence bound to its implementation
 
-C++L objects stay ordinary native objects, and the native toolchain links them into
+[TUBOUND-015] C++L objects stay ordinary native objects, and the native toolchain links them into
 libraries and programs as it links any other; binding adds no packaging and no runtime. A
 record says what was proven of the code one compile produced, so a program relies on it
 only where it is linked to that code.
@@ -8398,8 +8441,8 @@ only where it is linked to that code.
 - Foreign calls retain their ABI and runtime semantics.
 - A foreign function with no checked semantic model is unverified and has conservative
   effects.
-- Properties of foreign outputs enter verified reasoning only through runtime validation,
-  verified wrappers/models, or explicit trusted Laws.
+- Use FFI-001 for foreign outputs. Preserve the provenance of checked deductions,
+  verified wrappers, models, explicit validation and trusted Laws.
 
 ## L.7 Inline assembly and platform APIs
 
@@ -8432,20 +8475,23 @@ those of the retained runtime source.
 | `verified` modifier                       | modifier                 | function body retained                                                              |
 | `pure` modifier                           | modifier                 | function body retained                                                              |
 | `ghost` declaration                       | entire ghost declaration | none                                                                                |
-| `invariant` clause                        | clause                   | runtime loop retained                                                               |
+| function `invariant`                      | clause                   | function body retained                                                              |
+| loop `invariant`                          | clause                   | runtime loop retained                                                               |
 | `decreases` clause                        | clause                   | runtime function/loop retained                                                      |
 | `forall` / `exists`                       | formal proposition       | none                                                                                |
 | proof `cases`                             | entire proof statement   | none                                                                                |
-| `decompose`                               | entire proof statement   | none                                                                                |
+| proof `decompose`, `let`, `contradiction`  | entire proof statement   | none                                                                                |
+| path `cases`, `decompose`, `contradiction`  | proof content            | empty statement at the original position (ERASE-016)                                |
 | `induction`                               | entire proof statement   | none                                                                                |
 | `refl`/`exact`/`apply`/`assume`/`rewrite` | proof statement          | none                                                                                |
 | refinement predicate                      | predicate metadata       | base runtime representation retained                                                |
 | proof-only index                          | index metadata           | no runtime state unless the corresponding value independently exists in runtime C++ |
 | `result`/`old`/`self` formal meanings     | formal bindings          | none                                                                                |
-| memory propositions                       | formal propositions      | none                                                                                |
+| memory propositions and profile intrinsics | formal obligations       | none                                                                                |
 | mathematical domains                      | formal values/types      | none                                                                                |
 | `unsafe` marker                           | marker only              | enclosed runtime operations retained                                                |
-| ordinary runtime validation               | nothing                  | runtime branches/checks retained exactly as ordinary C++                            |
+| ordinary C++ guard                        | proof facts              | original condition retained (RUNTIMECHECK-002)                                      |
+| `validate<R>(e)`                          | proof facts              | validator call retained, evaluating `e` once (ERASE-012)                              |
 
 ## M.1 Forbidden hidden runtime artifacts
 
@@ -11101,17 +11147,17 @@ division to be defined on the short-circuited false path. The postcondition itse
 runtime Boolean relation and its formal interpretation must preserve the same selected
 operation semantics rather than evaluating an undefined division unconditionally.
 
-## O.2 Refinement from branch validation
+## O.2 Refinement from an ordinary branch
 
 ```cpp
 type Percentage = int where (self >= 0 && self <= 100);
 
 verified bool consume_if_percentage(int raw)
+    ensures (result == (raw >= 0 && raw <= 100))
 {
     if (raw >= 0 && raw <= 100) {
         Percentage p = raw;
-        consume(p);
-        return true;
+        return p == raw;
     }
     return false;
 }
@@ -11138,9 +11184,14 @@ proving disjointness. The stated postcondition is not universally valid.
 ## O.4 Const reference does not freeze object
 
 ```cpp
-void external(unsigned&);
+verified void external(unsigned& value)
+    ensures (value == 0u)
+{
+    value = 0u;
+}
 
 verified unsigned observe(const unsigned& x, unsigned& alias)
+    ensures (result == old(x))
 {
     external(alias);
     return x;
@@ -11148,13 +11199,15 @@ verified unsigned observe(const unsigned& x, unsigned& alias)
 ```
 
 [BOUNDARYEX-003] The `const` access path through `x` does not prove that `external(alias)` cannot mutate the
-same underlying object. Facts about `x` must be invalidated when aliasing is possible.
+same underlying object. If both references designate a value initially equal to
+`1u`, the function returns `0u`. The entry-value postcondition must be rejected.
 
 ## O.5 Non-null is insufficient
 
 ```cpp
 verified int read(int* p)
     expects (p != nullptr)
+    ensures (result == *p)
 {
     return *p;
 }
@@ -11170,7 +11223,9 @@ require those facts rather than treating non-nullness as a memory capability.
 type Positive = int where (self > 0);
 struct Counter { Positive value; };
 
-Counter bad() {
+verified Counter bad()
+    ensures (result.value > 0)
+{
     return Counter{0};
 }
 ```
@@ -11185,32 +11240,43 @@ catch it on a later read.
 struct Base {
     virtual verified unsigned f(unsigned x)
         expects (x > 0u)
-        ensures (result > 0u);
+        ensures (result > 0u)
+    {
+        return x;
+    }
 };
 
 struct Derived : Base {
     verified unsigned f(unsigned x) override
         expects (x > 10u)
-        ensures (result > 0u);
+        ensures (result > 0u)
+    {
+        return x;
+    }
 };
 ```
 
-[BOUNDARYEX-006] A caller through `Base&` is permitted to call with `x == 1`. The override cannot require `x
-
-> 10` because that would strengthen the precondition and invalidate base-interface
-> reasoning.
+[BOUNDARYEX-006] A caller through `Base&` may call with `x == 1u`. Requiring
+`x > 10u` in the override would strengthen the precondition and invalidate
+reasoning through the base interface.
 
 ## O.8 Override may strengthen postcondition
 
 ```cpp
 struct Base {
     virtual verified unsigned f(unsigned x)
-        ensures (result >= x);
+        ensures (result >= x)
+    {
+        return x;
+    }
 };
 
 struct Derived : Base {
     verified unsigned f(unsigned x) override
-        ensures (result == x);
+        ensures (result == x)
+    {
+        return x;
+    }
 };
 ```
 
@@ -11259,6 +11325,8 @@ decreases on every continuing iteration.
 ## O.11 `old` survives mutation
 
 ```cpp
+#include <climits>
+
 verified void increment(unsigned& x)
     expects (x < UINT_MAX)
     ensures (x == old(x) + 1u)
@@ -11276,6 +11344,7 @@ and requires no runtime snapshot.
 unsafe unsigned read_device();
 
 verified bool use_device()
+    ensures (result)
 {
     unsigned x = 0u;
     unsafe { x = read_device(); }
@@ -11283,9 +11352,9 @@ verified bool use_device()
 }
 ```
 
-[BOUNDARYEX-010] The unsafe call executes, but no range proposition is produced. The returned Boolean is
-ordinary runtime behavior; any proof that `x <= 100` always holds still requires validation
-or trust.
+[BOUNDARYEX-010] The postcondition MUST be refused. The unsafe call supplies
+no range proposition. Computing the Boolean at run time cannot prove that
+every possible reading satisfies the bound.
 
 ## O.13 Trusted Law is explicit assumption
 
@@ -11301,6 +11370,8 @@ reading.
 ## O.14 Variant valueless state
 
 ```cpp
+#include <variant>
+
 proof inspect(std::variant<int, bool> v)
     proves (Eq<bool>(true, true))
 {
@@ -11355,7 +11426,7 @@ language conformance guidance, not project status.
    make a program verify.
 8. Never strengthen runtime behavior by inserting hidden checks/assertions for failed proof
    obligations.
-9. Preserve proof-only/runtme-domain separation and erasure semantics.
+9. Preserve proof-only/runtime-domain separation and erasure semantics.
 10. Preserve ordinary runtime calls, evaluation order, exceptions, lifetimes, destruction,
     concurrency and ABI unless the programmer changed ordinary runtime C++.
 11. Carry semantic verification metadata across declarations, templates, translation units
@@ -11376,6 +11447,10 @@ language conformance guidance, not project status.
     language specification excludes the construct.
 
 # Normative Annex Q — C++L semantic inventory
+
+[INVENTORY-001] Apply each row together with its defining rule. In particular,
+a function invariant has the two boundaries of CONTRACT-016. The erasure
+details of Annex M apply to every runtime effect listed here.
 
 | Feature                     | Domain                      | Runtime effect          | Core obligation                                   |
 | --------------------------- | --------------------------- | ----------------------- | ------------------------------------------------- |
@@ -11400,13 +11475,21 @@ language conformance guidance, not project status.
 | `self`                      | specification binding       | none                    | candidate refinement value                        |
 | `ghost`                     | proof                       | none                    | no runtime dependency/effects                     |
 | proof `cases`               | proof                       | none                    | exhaustive state partition                        |
-| `decompose`                 | proof                       | none                    | product projections                               |
+| proof `decompose`           | proof                       | none                    | product projections                               |
+| `let`                       | proof                       | none                    | checked local evidence                            |
+| proof `contradiction`       | proof                       | none                    | checked contradiction closes the goal             |
+| path `contradiction`        | verification                | empty statement         | impossible path established by evidence            |
+| path `cases` / `decompose`  | verification                | empty statement         | checked partition or projection (CASE-017)        |
 | `induction`                 | proof                       | none                    | well-founded induction principle                  |
-| `invariant`                 | specification               | runtime loop unchanged  | entry/preservation/exit                           |
+| function `invariant`        | specification               | body unchanged          | entry and every normal return (CONTRACT-016)      |
+| loop `invariant`            | specification               | runtime loop unchanged  | entry/preservation/exit                           |
 | `decreases`                 | specification               | runtime code unchanged  | well-founded strict descent                       |
 | `unsafe`                    | runtime boundary            | operations execute      | no proof facts; conservative effects              |
-| runtime validation          | runtime                     | explicit checks execute | successful path establishes concrete fact         |
+| ordinary C++ guard          | runtime                     | condition executes      | outcome supplies path facts for static proof      |
+| `validate<R>(e)`            | runtime                     | validator executes      | concrete value on success, site recorded          |
 | `readable`/`writable`       | specification               | none                    | memory capability proposition                     |
+| `owns` / `borrows`          | memory safety profile       | none                    | resource transfer under MEM-028 through MEM-033   |
+| `alive`/`aliases`/`disjoint` | memory safety profile       | none                    | observation of resource state (MEM-028)           |
 | @N/@Z                       | proof math                  | none                    | exact mathematical arithmetic                     |
 | @Seq/@Set/@Map              | proof math                  | none                    | finite abstract values                            |
 
@@ -11425,6 +11508,10 @@ source-language meaning only.
 - [CONTRACTCOMP-002] A function contract is interpreted after ordinary C++ parameter types, cv/ref
   qualifiers, template substitution, overload selection and default arguments have been
   resolved for the selected entity.
+- Throughout this annex, preconditions and normal postconditions include the
+  respective instances of any function `invariant` (CONTRACT-016). Instantiate
+  both for calls and override checks. Evaluate each in its own state (R.2, R.3).
+  The clause contributes no exceptional postcondition.
 - At a call, every formal parameter occurrence in the contract is substituted with the
   logical value corresponding to the actual argument as bound by C++.
 - Substitution is capture-avoiding and preserves the distinction between entry values,
@@ -12429,7 +12516,10 @@ It is not permission to ignore a C++ rule omitted from the examples.
 
 Specification expressions are not arbitrary runtime C++ evaluated at compile time. They
 are side-effect-free formal expressions whose C++ subexpressions have defined semantics
-and a checked correspondence to formal values/propositions.
+and a checked correspondence to formal values/propositions. Throughout this
+annex erasure removes formal uses. An explicit `validate<R>(e)` requests an
+independent runtime use of the refinement predicate under RUNTIMECHECK-020
+and RUNTIMECHECK-021. Its validator call remains (ERASE-012).
 
 ## U.1 integer/boolean literals
 
@@ -12814,8 +12904,10 @@ dependency.
 
 ## V.15 runtime validation + refinement
 
-Successful ordinary C++ branch facts can discharge the refinement crossing; the branch
-remains runtime code.
+[INTERACT-041] A successful `validate<R>(e)` supplies the checked predicate for the validated
+value on that path. Retain the validation site and its dependencies. An ordinary
+C++ branch can instead supply premises for a static proof (RUNTIMECHECK-002).
+Both conditions remain runtime code.
 
 - [INTERACT-022] No interaction listed here authorizes hidden runtime proof machinery.
 - Where both participating features generate obligations, both sets of obligations apply
@@ -13137,8 +13229,9 @@ total correctness fails.
 
 ## W.20 valid runtime validation
 
-Explicit ordinary C++ check establishes a concrete path fact; succeeds and check remains
-at runtime.
+[CORPUS-034] A well-formed `validate<R>(e)` evaluates `e` once and retains the validator
+call. Its success establishes membership for that value on that path. A proof
+from an ordinary C++ condition alone creates no validation site (RUNTIMECHECK-001).
 
 - [CORPUS-026] The result is determined by language semantics, not by current compiler coverage.
 - A complete implementation must diagnose the invalid class rather than accepting it

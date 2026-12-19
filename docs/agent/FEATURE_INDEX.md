@@ -32,7 +32,7 @@ section numbers move and rule IDs do not.
 | Entry values `old(e)` | `CONTRACT-009`, `CONTRACT-011`, `CONTRACT-012`, `VERIFIED-031`, `JUDGMENT-006`, `WORD-001`, `WORD-007` | §11.4, §12.9, Annex A.3, F.4 | §13 | Hoare logic | §13, §36.3 |
 | Verification IR (`verification-ir`) | `VERIFIED-001`, `VERIFIED-003`, `TRUSTED-003`, `UNSAFE-003`, `CONTRACT-001`, `CONTRACT-002`, `LOOP-002` | §11, §12, §24, §26, §27 | — | — | §10, §11 |
 | `verified` | `VERIFIED-*` | §12 | §8 | Weakest preconditions | §6, §27 |
-| Verified member functions | `CLASS-008`–`CLASS-015`, `CONTRACT-005`, `CONTRACT-008`–`CONTRACT-010`, `CONTRACT-014` | §11.9, Annex F.5.1, F.10 | §8 | Storage, capabilities and framing | §21, §21.1 |
+| Verified member functions | `CLASS-008`–`CLASS-015`, `CLASS-022`–`CLASS-042`, `CONTRACT-005`, `CONTRACT-008`–`CONTRACT-010`, `CONTRACT-014` | §11.9, Annex F.5.1, F.10 | §8 | Storage, capabilities and framing | §21, §21.1 |
 | Virtual functions and dispatched calls | `CLASS-006`, `CLASS-016`–`CLASS-018`, `CLASS-021`, `CONTRACT-014`, `CONTRACT-015`, `TUBOUND-001` | §11.11, Annex F.10, L.1 | §8 | Storage, capabilities and framing | §21.1 |
 | Constructors and construction | `CONTRACT-011`, `CLASS-004`, `CLASS-015`, `CLASS-019`, `REFINEOBL-007`, `DEFINEDBEHAVIOR-010`, `COVERAGE-055` | §11.10, Annex F.6, I.9, N.55 | §38 | Storage, capabilities and framing | §21 |
 | Destructors and scope-exit destruction | `CONTRACT-012`, `CLASS-005`, `CLASS-015`, `CLASS-016`, `CLASS-020`, `STMT-008`, `DEFINEDBEHAVIOR-010`, `DEFINEDBEHAVIOR-026`, `COVERAGE-056` | §11.10, Annex C.10, F.7, N.56, T.26 | §38 | Storage, capabilities and framing | §21, §23 |
@@ -52,7 +52,7 @@ section numbers move and rule IDs do not.
 | Feature | Rule families | SPEC | Grammar | Foundations | Trust |
 | --- | --- | --- | --- | --- | --- |
 | Refinement types | `REFINE-*`, `REFINEOBL-*` | §17, Annex I | §14–16 | Refinement typing | §10 |
-| Runtime-checked refinement construction | `RUNTIMECHECK-*`, `ERASE-012`, `ORTHOCHECK-*`, `INTERACT-022`, `INTERACT-023`, `EDGECASE-079` | §28, §36.5, §57, Annex V.15, V.16 | — | Refinement typing | §26.3, §31.1, §36 |
+| Runtime-checked refinement construction | `RUNTIMECHECK-*`, `ERASE-012`, `ORTHOCHECK-*`, `INTERACT-022`, `INTERACT-023`, `INTERACT-041`, `CORPUS-034`, `EDGECASE-079` | §28, §36.5, §57, Annex V.15, V.16 | — | Refinement typing | §26.3, §31.1, §36 |
 | Dependent/indexed types | `DEP-*` | §18 | §16 | Dependent type theory | — |
 | Reasoning over C++ types | `CXXTYPE-*` | §19 | §17, §20 | — | — |
 | Mathematical integers `@Z`, `@N` | `CXXTYPE-004`–`CXXTYPE-008`, `CXXTYPE-011`–`CXXTYPE-014`, `WORD-004` | §19.1 | — | Machine integer domains | §5.1 |
@@ -63,7 +63,7 @@ section numbers move and rule IDs do not.
 | Feature | Rule families | SPEC | Grammar | Foundations | Trust |
 | --- | --- | --- | --- | --- | --- |
 | Termination, recursion and totality | `TERMINATION-*`, `CORRECT-*`, `LOOP-001`, `LOOP-003`, `LOOP-006` | §22, §23, §24.3 | §25–§27 | Termination and consistency | §12.1 |
-| Function invariants (`function-invariants`) | `CONTRACT-016`, `CONTRACT-003` | §11 | Function specification clauses | Predicate transformers | Contract boundaries |
+| Function invariants (`function-invariants`) | `CONTRACT-003`, `CONTRACT-016`–`CONTRACT-023`, `VERIFIED-007`, `VERIFIED-008`, `CLASS-043` | §11 | Function specification clauses | Predicate transformers | Contract boundaries |
 | Loop invariants | `LOOP-*` | §24 | §25, §26 | Hoare logic | — |
 | Machine arithmetic | `ARITH-*`, `DEFINEDBEHAVIOR-001`–`DEFINEDBEHAVIOR-003` | §29, §31, Annex T | — | Machine integer domains, arithmetic normalization and certificates | §5.2, §17 |
 | Floating point | `FLOAT-*` | §30 | — | — | — |

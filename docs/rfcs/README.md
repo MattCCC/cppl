@@ -236,6 +236,7 @@ how well the implementation is tested, is in [STATUS.md](../STATUS.md).
 | [0035](0035-nullable-capabilities.md) | Capabilities of a pointer that may be null | Accepted, implemented |
 | [0036](0036-guarded-induction-and-keyed-observations.md) | Guarded natural induction and keyed observations | Accepted, prototype |
 | [0038](0038-trusted-memory-use.md) | Using a trusted memory Law at a program point | Draft |
+| [0039](0039-specification-consistency.md) | Contract, storage and erasure consistency | Proposed and applied for review |
 
 ---
 
