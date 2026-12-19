@@ -56,6 +56,7 @@ Array messages(const diagnostics::Engine& engine) {
         for (const auto& note : issue.notes)
             notes.emplace_back(Object{{"message", note.message}, {"at", location(note.location)}});
         entries.emplace_back(Object{{"severity", diagnostics::describe(issue.severity)},
+                                    {"code", "VIR002"},
                                     {"category", diagnostics::describe(issue.category)},
                                     {"message", issue.message},
                                     {"at", location(issue.location)},
@@ -309,6 +310,7 @@ Array claims(const o::TrustClosure& closure, const Submission& submission) {
 
 Output refusal(const Error& error) {
     auto result = report(false, {Object{{"severity", "error"},
+                                        {"code", "VIR001"},
                                         {"category", "VIR"},
                                         {"message", error.message},
                                         {"at", location(error.location)},
@@ -316,7 +318,8 @@ Output refusal(const Error& error) {
     return {false, result.dump()};
 }
 
-Output verify(const Submission& submission, Mode mode, const std::optional<std::string>& evidence) {
+Output verify(const Submission& submission, Mode mode, const std::optional<std::string>& evidence,
+              automation::SearchCache* cache) {
     if (mode == Mode::Pack) {
         if (!submission.foreign.empty())
             return refusal({"pack requires a provider without foreign declarations"});
@@ -347,7 +350,7 @@ Output verify(const Submission& submission, Mode mode, const std::optional<std::
         return refusal(*problem);
 
     std::vector<std::optional<kernel::ProofTerm>> accepted;
-    const auto results = automation::verify(program, engine, nullptr, &accepted);
+    const auto results = automation::verify(program, engine, nullptr, &accepted, cache);
     Value output = report(!engine.has_errors(), messages(engine));
     output.set("module", detail::field(submission.document, "module"));
     output.set("frontend", detail::field(submission.document, "frontend"));

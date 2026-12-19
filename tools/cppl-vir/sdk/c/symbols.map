@@ -1,0 +1,8 @@
+CPPL_VIR_1 {
+    global:
+        cppl_vir_abi_version;
+        cppl_vir_create;
+        cppl_vir_destroy;
+        cppl_vir_request;
+    local: *;
+};

@@ -39,9 +39,9 @@ struct Imports {
 
     std::optional<kernel::ProofTerm> candidate(const Value& by, const std::string& module,
                                                const kernel::Context& context, const kernel::Proposition& goal,
-                                               const std::string& statement) {
+                                               const std::string& statement, automation::SearchCache* cache) {
         if (by.is_null()) {
-            auto proposed = automation::propose(context, goal);
+            auto proposed = automation::propose(context, goal, cache);
             if (!proposed)
                 return std::nullopt;
             return std::move(proposed->proof);
@@ -113,7 +113,7 @@ Output export_goals(const std::string& module, std::string_view bytes) {
     return {true, std::move(text)};
 }
 
-Output prove_goals(const Value& request, std::span<const std::string> proofs) {
+Output prove_goals(const Value& request, std::span<const std::string> proofs, automation::SearchCache* cache) {
     detail::fields(request, {"format", "verifier", "module", "frontend", "goals"});
     require(field(request, "format").as_string() == "cppl-vir-goals-1" &&
                 field(request, "verifier").as_string() == verifier_digest(),
@@ -148,7 +148,7 @@ Output prove_goals(const Value& request, std::span<const std::string> proofs) {
                 "ill-typed or noncanonical kernel question");
         const auto identity = source::hash_bytes(text).to_hex();
         const auto& by = field(entry, "by");
-        auto proof = imports.candidate(by, module, formation.context, pending.goal, identity);
+        auto proof = imports.candidate(by, module, formation.context, pending.goal, identity, cache);
         if (!proof)
             return refusal({"UNRESOLVED kernel goal " + name, at});
         auto encoded =

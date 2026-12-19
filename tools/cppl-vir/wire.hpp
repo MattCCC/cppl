@@ -15,12 +15,17 @@
 #include <string_view>
 #include <vector>
 
+namespace cppl::automation {
+class SearchCache;
+}
+
 namespace cppl::interchange {
 
 inline constexpr std::size_t module_limit = std::size_t{128} * 1024;
 inline constexpr std::size_t package_limit = std::size_t{2} * 1024 * 1024;
 inline constexpr std::size_t dependency_limit = 8;
 inline constexpr std::size_t bundle_limit = std::size_t{64} * 1024 * 1024;
+inline constexpr std::size_t rpc_limit = package_limit * dependency_limit;
 
 struct Error {
     std::string message;
@@ -62,7 +67,8 @@ struct Output {
     std::string text;
 };
 
-[[nodiscard]] Output verify(const Submission& submission, Mode mode, const std::optional<std::string>& evidence);
+[[nodiscard]] Output verify(const Submission& submission, Mode mode, const std::optional<std::string>& evidence,
+                            automation::SearchCache* cache = nullptr);
 [[nodiscard]] Output refusal(const Error& error);
 [[nodiscard]] Output capabilities();
 [[nodiscard]] Output select_exports(const Submission& unit, std::span<const std::string> packages,
@@ -73,7 +79,8 @@ struct Output {
                                     const std::optional<std::string>& evidence);
 [[nodiscard]] Output replay_bundle(const json::Value& record, std::string_view pin, bool extract);
 [[nodiscard]] Output export_goals(const std::string& module, std::string_view bytes);
-[[nodiscard]] Output prove_goals(const json::Value& request, std::span<const std::string> proofs);
+[[nodiscard]] Output prove_goals(const json::Value& request, std::span<const std::string> proofs,
+                                 automation::SearchCache* cache = nullptr);
 [[nodiscard]] Output resources(std::string_view bytes, std::string_view evidence);
 
 struct NativeIdentity;

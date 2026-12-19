@@ -49,6 +49,20 @@ sed 's/ 1 / 9 /' "$work/module.vir" | refuse 'digest mismatch' inspect-archive
 "$tool" evidence < "$seed" > "$work/evidence"
 "$(dirname "$1")/cppl-recheck" "$work/evidence"
 "$tool" capabilities > "$work/info"
+{
+    printf '%s\n' '{' '{"jsonrpc":"2.0","id":"unknown","method":"run","params":{}}'
+    printf '%s\n' '{"jsonrpc":"2.0","id":"bad","method":"verify","params":{"document":{},"imports":[],"path":"x"}}'
+    for id in first second; do
+        printf '{"jsonrpc":"2.0","id":"%s","method":"verify","params":{"document":%s,"imports":[]}}\n' "$id" "$(cat "$work/first")"
+    done
+    printf '%s\n' '{"jsonrpc":"2.0","id":"clear","method":"cache.clear","params":{}}'
+} | "$tool" serve > "$work/session"
+test "$(wc -l < "$work/session")" = 6
+grep -Fq '"code":-32700' "$work/session"
+grep -Fq '"code":-32601' "$work/session"
+grep -Fq '"code":-32602' "$work/session"
+test "$(grep -Fc '"success":true' "$work/session")" = 2
+grep -Fq '"entries":"0"' "$work/session"
 cmake "-DVIR=$tool" "-DOUT=$work" -P "$examples/kernel-goals.cmake"
 "$(dirname "$1")/cppl-recheck" "$work/pair.proof"
 "$(dirname "$1")/cppl-recheck" "$work/indexed.proof"
