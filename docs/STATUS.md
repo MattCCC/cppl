@@ -5940,7 +5940,7 @@ is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal ima
 The source check, including the native kernel regressions under ASan and
 UBSan, passed on `b22d9f25`. The semantics checks and
 `verify_native_obligations.sh --complete` passed on the native tree of
-`adb3202b` with 7322 audited theorems, 24 of
+`b61ad56e` with 7363 audited theorems, 24 of
 24 registered obligations and 771 specification definitions. The
 report lists 13 trusted dependencies outside these statements.
 `Print Assumptions` reported `Closed under the global context` for
@@ -6547,7 +6547,7 @@ M6 have separate release checks. See
 | Whole-file capture into `NativeKernelText.v`, 32 pinned identities | `IMPLEMENTED`, checked by `verify_native_source.sh` |
 | Parse and overload resolution of the captured text, entry point `check` | `PROVEN` (`source-is-parsed`, `entry-point`) |
 | Formal C++ execution (`NativeCxx*.v`) | `IMPLEMENTED`; adequacy for ISO C++ tested, trusted |
-| Clang 22 x86-64 execution in `Builder::subtract` | `PARTIAL`. `coefficient_bytes` and `constant_bytes` prove the control edge and byte writes of both inlined `subtract_wide` calls under the field and register conditions. `builder_image` follows the empty right table path from the constant copy through the stores to the result or the branch to the error handler. `all_constant_pairs` constructs inputs for every pair of signed 128-bit constants. The [object check](CI.md#native-kernel-refinement-checks-m7) matched 128 bytes and their offsets in the fresh and development builds. Execution from the public entry and the rest of the method remain open. |
+| Clang 22 x86-64 execution in `Builder::subtract` | `PARTIAL`. `constant_method_complete_inputs` covers every signed 128-bit pair with empty tables on one System V AMD64 layout. Execution includes the call to `clone` and the normal return. Overflow reaches the error handler. On success the interpreted method returns the same value without an exception. `coefficient_bytes` covers the inlined coefficient subtraction under its register and field conditions. The [object check](CI.md#native-kernel-refinement-checks-m7) matched 293 bytes and one relocation in the fresh and development builds. Nonempty trees, error construction and the path from the public entry remain open. |
 | Refinement implies native soundness | `PROVEN` (`refinement-suffices`) |
 | Model soundness and consistency | `PROVEN` |
 | `refinement`, `termination` | `PROVEN` for every admitted call in the interpreter (`source_refinement`, `source_termination`) |
