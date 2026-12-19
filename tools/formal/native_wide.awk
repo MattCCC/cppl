@@ -38,7 +38,11 @@ BEGIN {
     start[4] = 388
     size[4] = 19
     expected[4] = 5
-    sites = 4
+    name[5] = "epilogue_code"
+    start[5] = 407
+    size[5] = 35
+    expected[5] = 10
+    sites = 5
 }
 /file format elf64-x86-64$/ { elf++ }
 $2 == "<" symbol ">:" {

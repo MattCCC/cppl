@@ -22,4 +22,4 @@ if [[ $# == 1 ]]; then
         cmp - formal/rocq/NativeX86Bytes.v
 fi
 native_inventory "$root"
-printf '%s\n' 'The copy, both subtractions and result stores match NativeX86Bytes.v (128 bytes).'
+printf '%s\n' 'The copy, both subtractions, result stores and epilogue match NativeX86Bytes.v (163 bytes).'
