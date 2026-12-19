@@ -427,12 +427,31 @@ Definition arithmetic_with_empty : Prop :=
 
 (* Keep the captured fact loop, the goal branch and all parameter
    bindings. Only the two resolved calls to the equality gate change. *)
-Definition system_dispatch E (admit_eq : list rv -> exec rv) :=
-  kernel_body E (fun i => if Pos.eqb i (here "admit_arithmetic_equality" 0)
-                          then admit_eq else kernel E i)
-    (here "arithmetic_system" 0).
+Declare Reduction residual_system := lazy -[
+  kernel ret undefined diverge raise chain catching quiet with_cell destroying acquire load peek store part read located
+  copy obtain moved_from initialize into bind_reference store_converted assign_from truthy equality binary compound prefix_unary cast pointee
+  subscript holds get_if get_alternative visit_instances map_emplace map_find map_erase map_subscript call_method observe to_string
+  make_unique make_shared ordering bit_width limit_max extremum overflowing swap merge repeat for_each elements members_of
+  then_ anchor run_groups select_default switch recursive kernel_layout coerce blank fresh has_type
+  field_access member truth dereference arrow index_any call_member finish with_order construct
+  VBool VSize enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number declare range_over spanned NativeCxxOperands.among].
 
-Definition admission_contract (admission : platform -> list rv -> exec rv) :=
+Definition system_program (E : NativeCxxPlatform.platform) :
+    (list rv -> exec rv) -> rv -> rv -> rv -> rv -> rv -> exec rv :=
+  ltac:(let src := constr:(fun a b c d e =>
+          kernel_body E (kernel E) (here "arithmetic_system" 0) [a;b;c;d;e]) in
+        let body := eval residual_system in src in
+        let gate := constr:(kernel E (here "admit_arithmetic_equality" 0)) in
+        let lifted := eval pattern gate in body in
+        lazymatch lifted with ?f _ => exact f end).
+
+Definition system_dispatch E (admit_eq : list rv -> exec rv) (args : list rv) :=
+  match args with
+  | [a;b;c;d;e] => system_program E admit_eq a b c d e
+  | _ => undefined
+  end.
+
+Definition admission_contract (admission : NativeCxxPlatform.platform -> list rv -> exec rv) :=
   forall refuse pa pb pc pd ds G P L M n,
   below n M -> context_at M (RLoc pa) ds -> locals_span M pb G -> fetch M pc = Some (enc_of_prop P) -> prop_fits P ->
   limits_at M (RLoc pd) L ->
@@ -440,7 +459,7 @@ Definition admission_contract (admission : platform -> list rv -> exec rv) :=
     (fun res => (res = RVal (VExp RUnit (RClass C_CoreError) true VUnit) /\ admitted P) \/
                 (exists v, res = RVal (VExp RUnit (RClass C_CoreError) false v) /\ core_error v)) only_allocation.
 
-Definition system_with (admission : platform -> list rv -> exec rv) : Prop := forall refuse a b c d e ds Fs P L G M n,
+Definition system_with (admission : NativeCxxPlatform.platform -> list rv -> exec rv) : Prop := forall refuse a b c d e ds Fs P L G M n,
   below n M -> context_at M a ds -> fact_argument True M b (map enc_of_prop Fs) -> gives M c (enc_of_prop P) ->
   limits_at M d L -> locals_at M e G -> fits_size (List.length Fs) -> every prop_fits Fs -> prop_fits P ->
   pure (system_dispatch refuse (admission refuse) [a; b; c; d; e]) M n
@@ -455,10 +474,7 @@ Lemma original_system_dispatch : forall E a b c d e,
   system_dispatch E (kernel E (here "admit_arithmetic_equality" 0)) [a;b;c;d;e] =
   kernel_body E (kernel E) (here "arithmetic_system" 0) [a;b;c;d;e].
 Proof.
-  intros. let source := constr:(fun x y z u v =>
-    kernel_body E (kernel E) (here "arithmetic_system" 0) [x;y;z;u;v]) in
-  let body := eval residual in source in
-  let run := eval cbv beta in (body a b c d e) in exact (@eq_refl _ run).
+  reflexivity.
 Qed.
 
 Section Main.
@@ -472,7 +488,7 @@ Proof using normal_ok value_ok truth_ok.
   intros admission Gate.
   intros refuse a b c d e ds Fs P L G M0 n0 B0 Ca Sb Pc Ld Le FsS FsF PF.
   destruct Ca as (Cf & rv & Ga). destruct Ld as (Lf & Gd). destruct Le as (Gs & Gf & Se).
-  unfold system_dispatch. bind_system.
+  cbv beta iota delta [system_dispatch system_program].
   enter_arguments (enc_context ds rv) (map enc_of_prop Fs) (enc_of_prop P) (enc_limits L) (map enc_ty (rev G));
     [exact B0 | exact Ga | apply initialize_object | cbn; first [reflexivity | apply Pos.eqb_refl] | exact Sb
     | exact Pc | unfold enc_of_prop, enc_prop; apply initialize_object | unfold enc_of_prop, enc_prop; cbn; first [reflexivity | apply Pos.eqb_refl]
@@ -509,7 +525,7 @@ Proof using normal_ok value_ok truth_ok.
          rewrite nth_error_map in Nx; destruct (nth_error Fs0 i) as [Fi|] eqn:NFi; [|discriminate]; injection Nx as <- end.
   all: try match goal with Fq : fetch ?M0 ?q = Some (enc_of_prop _), B0 : below _ ?M0 |- _ => pose proof (fetch_root_below _ _ _ _ B0 Fq) end.
   all: goes.
-  Ltac admit_call ds G L := lazymatch goal with |- wp (admission _ (RLoc ?pa :: RLoc (at_cell ?cl) :: RLoc ?q :: RLoc ?pd :: nil)) _ _ ?s =>
+  Ltac admit_call admission Gate ds G L := lazymatch goal with |- wp (admission _ (RLoc ?pa :: RLoc (at_cell ?cl) :: RLoc ?q :: RLoc ?pd :: nil)) _ _ ?s =>
     eapply wp_pure; [eapply (Gate _ pa (at_cell cl) q pd ds G _ L);
       [ cbn [memory next]; below_tac
       | split; [assumption | eexists; cbn [gives memory]; repeat rewrite fetch_there by (cbn [root at_cell]; lia); eassumption]
@@ -520,7 +536,7 @@ Proof using normal_ok value_ok truth_ok.
       | split; [assumption | cbn [gives memory]; repeat rewrite fetch_there by (cbn [root at_cell]; lia); eassumption] ]
     | let n := fresh "n" in let u := fresh "u" in let L := fresh "L" in let Y := fresh "Y" in intros n u L Y; cbv beta in Y
     | cbv beta; intros ] end.
-  all: try admit_call ds G L.
+  all: try admit_call admission Gate ds G L.
   all: try match goal with Y : (_ = RVal _ /\ admitted _) \/ _ |- _ => destruct Y as [(-> & AdF) | (ev & -> & (ke & se & Hke & ->))] end.
   all: goes.
   all: try ends.
@@ -535,7 +551,7 @@ Proof using normal_ok value_ok truth_ok.
   all: destruct P as [T0 x y|T0 Q|T0 Q|Q R|Q R|Q R|].
   all: load_caller Pc.
   all: goes.
-  all: try admit_call ds G L.
+  all: try admit_call admission Gate ds G L.
   all: try match goal with Y : (_ = RVal _ /\ admitted _) \/ _ |- _ => destruct Y as [(-> & AdP) | (ev & -> & (ke & se & Hke & ->))] end.
   all: try match goal with H : only_allocation ?e |- _ => destruct e; try discriminate H; cbv iota end.
   all: cbv beta iota.
