@@ -443,6 +443,39 @@ CPPL_TEST(the_analysis_resumes_where_the_program_has_the_text) {
     CPPL_CHECK_EQ(compared, std::size_t{9});
 }
 
+// SPEC: ERASE-012, RUNTIMECHECK-018, RUNTIMECHECK-021. Recomputing a
+// lowering from the same corrupted metadata must not authorize it.
+CPPL_TEST(validation_metadata_cannot_change_the_test_or_consume_an_argument) {
+    const std::string source = "type Above = int where (self > 0);\n"
+                               "type Below = int where (self < 0);\n"
+                               "verified bool test(int x) ensures (result == result) {\n"
+                               "    if (validate<Above>((x))) { return true; }\n"
+                               "    return validate<Below>(x);\n"
+                               "}\n";
+    cppl::diagnostics::Engine engine;
+    const auto stream = cppl::frontend::lex(source, "validation.cpp");
+    const auto syntax = cppl::frontend::recognize(stream, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK_EQ(syntax.validations.size(), std::size_t{2});
+    const auto projection = cppl::frontend::project(stream, syntax, {});
+    CPPL_CHECK(cppl::erasure::erase(stream, syntax, projection, engine).report.preserved());
+    const auto reject = [&](auto change) {
+        auto corrupted = syntax;
+        change(corrupted);
+        const auto altered = cppl::frontend::project(stream, corrupted, {});
+        cppl::diagnostics::Engine checked;
+        const auto erased = cppl::erasure::erase(stream, corrupted, altered, checked);
+        CPPL_CHECK(checked.has_errors());
+        CPPL_CHECK(!erased.report.preserved());
+    };
+    reject([](auto& copy) { --copy.validations.front().call_end; });
+    reject([](auto& copy) { ++copy.validations.front().callee.length; });
+    reject([](auto& copy) { copy.validations.front().function_index = 1; });
+    reject([](auto& copy) { copy.refinement_types.front().validator = "__cppl_v_Other"; });
+    reject([](auto& copy) { std::swap(copy.validations[0].refinement_index, copy.validations[1].refinement_index); });
+    reject([](auto& copy) { copy.validations.erase(copy.validations.begin()); });
+}
+
 CPPL_TEST(a_runtime_program_changed_beyond_erasure_is_refused) {
     const ErasedUnit unit = erased_unit();
 

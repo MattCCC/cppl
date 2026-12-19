@@ -9,8 +9,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <clang-c/CXFile.h>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <string>
 #include <unordered_set>
@@ -496,6 +499,36 @@ std::optional<RefinedTemplateArgument> refined_template_argument(CXCursor cursor
         }
     }
     return std::nullopt;
+}
+
+// RUNTIMECHECK-018, RUNTIMECHECK-021. The alias and its runtime
+// validator undergo separate C++ lookups. Either can be shadowed without
+// changing the other. Compare declarations, even for equal carriers.
+void check_validation_lookups(CXTranslationUnit unit, const ParseRequest& request, TranslationUnit& result) {
+    const auto file = clang_getFile(unit, request.path.c_str());
+    const auto denotes = [&](std::size_t use, std::size_t expected, CXCursorKind kind) {
+        if (file == nullptr || use > std::numeric_limits<unsigned>::max())
+            return false;
+        const auto location = clang_getLocationForOffset(unit, file, static_cast<unsigned>(use));
+        const auto declaration = clang_getCursorReferenced(clang_getCursor(unit, location));
+        if (clang_getCursorKind(declaration) != kind)
+            return false;
+        CXFile source = nullptr;
+        unsigned position = 0;
+        clang_getSpellingLocation(clang_getCursorLocation(declaration), &source, nullptr, nullptr, &position);
+        return source == file && position == expected;
+    };
+    for (const auto& site : request.validation_lookups) {
+        if (denotes(site.type_use, site.alias_declaration, CXCursor_TypeAliasDecl) &&
+            denotes(site.function_use, site.function_declaration, CXCursor_FunctionDecl))
+            continue;
+        result.has_errors = true;
+        result.diagnostics.push_back({Severity::Error, Category::UnsupportedSemantics,
+                                      "validate<" + site.refinement +
+                                          "> must name the same refinement as its runtime validator "
+                                          "(SPEC.md RUNTIMECHECK-018, RUNTIMECHECK-021)",
+                                      site.location});
+    }
 }
 
 } // namespace cppl::clangbridge::detail

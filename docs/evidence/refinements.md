@@ -58,6 +58,16 @@ the projection states as a lambda, is not resolved and fails closed
 
 ## Runtime validation
 
+The scoped cases in `e2e_runtime_validation` use the same refinement name
+in different namespaces, including a reopened namespace and an inline
+namespace. Their predicates disagree and their displayed coordinates
+coincide. A caller of both functions retains both runtime dependencies.
+`negative_runtime_validation` checks shadowing by an ordinary alias, an
+indexed declaration, an unrelated predicate and a mismatched operand.
+`unit_abi_snapshot_test` isolates validator lookup with the same spelling
+and signature in two namespaces. `unit_projection_test` corrupts the
+callee, arguments' boundary, owner and refinement independently.
+
 Runtime-checked refinement construction is `IMPLEMENTED` (`SPEC.md` 28,
 RUNTIMECHECK-001 to RUNTIMECHECK-021, WORD-013, RFC 0021). An unknown runtime
 value comes to satisfy a refinement in one of two ways, kept apart. An ordinary

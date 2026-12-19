@@ -3,6 +3,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/decomposition/decomposition.hpp"
+#include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/elaboration/elaborate.hpp"
 #include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/syntax.hpp"
@@ -24,6 +25,7 @@ namespace cppl::analysis {
 namespace {
 void select(clangbridge::ParseRequest& request, const frontend::Projection& projection,
             const frontend::Syntax& syntax) {
+    request.validation_lookups.clear();
     request.selection.offsets.clear();
     request.selection.verified_offsets.clear();
     request.selection.deduced_offsets.clear();
@@ -39,8 +41,15 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
     for (const auto& refinement : projection.refinement_probes) {
         if (refinement.shape.kind != source::ProjectionKind::Expression)
             request.selection.proposition_probes.push_back({refinement.probe, refinement.shape, {}});
-        request.selection.refinements.push_back(
-            {refinement.name, refinement.probe, refinement.index_count, refinement.alias_offset});
+        request.selection.refinements.push_back({refinement.name, refinement.probe, refinement.index_count,
+                                                 refinement.alias_offset, refinement.predicate_offset});
+    }
+    for (const auto& use : projection.validation_lookups) {
+        if (use.validation >= syntax.validations.size())
+            continue;
+        const auto index = syntax.validations[use.validation].refinement_index;
+        if (index < request.selection.refinements.size())
+            request.selection.refinements[index].validation_calls.push_back(use.function_use);
     }
     request.selection.clause_owners.clear();
     for (const frontend::ContractFunctions& contract : projection.contract_functions) {
@@ -75,6 +84,50 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
         probes.insert(probes.end(), contract.precondition_names.begin(), contract.precondition_names.end());
         probes.insert(probes.end(), contract.measure_names.begin(), contract.measure_names.end());
     }
+}
+
+// Validate the resolution of the original identifier and the unqualified
+// name erasure emits. This runs only once, after all deduced types and
+// decomposition bindings have settled. Never use a lookup AST as evidence.
+std::expected<void, std::string> check_validations(const frontend::TokenStream& stream, const frontend::Syntax& syntax,
+                                                   frontend::ProjectionOptions& options,
+                                                   clangbridge::ParseRequest& request, Result& result) {
+    if (syntax.validations.empty() || result.unit.has_errors ||
+        std::ranges::any_of(result.projection.diagnostics,
+                            [](const auto& issue) { return issue.severity == diagnostics::Severity::Error; }))
+        return {};
+    options.validation_lookup = true;
+    auto lookup = frontend::project(stream, syntax, options);
+    if (std::ranges::any_of(lookup.diagnostics,
+                            [](const auto& issue) { return issue.severity == diagnostics::Severity::Error; }) ||
+        lookup.validation_lookups.size() != syntax.validations.size() ||
+        result.projection.validation_lookups.size() != syntax.validations.size())
+        return std::unexpected("validation lookup did not cover every call (SPEC.md RUNTIMECHECK-018)");
+    request.content = std::move(lookup.analysis);
+    request.selection = {};
+    request.validation_lookups.clear();
+    request.recover_bindings = false;
+    request.recover_contract_types = false;
+    std::vector<bool> visited(syntax.validations.size());
+    for (const auto& use : lookup.validation_lookups) {
+        if (use.validation >= visited.size() || visited[use.validation])
+            return std::unexpected("duplicate or unknown validation site (SPEC.md RUNTIMECHECK-018)");
+        visited[use.validation] = true;
+        const auto& site = syntax.validations[use.validation];
+        if (site.refinement_index >= lookup.refinement_probes.size())
+            return std::unexpected("validation has no refinement declaration (SPEC.md RUNTIMECHECK-018)");
+        const auto& probe = lookup.refinement_probes[site.refinement_index];
+        request.validation_lookups.push_back(
+            {use.type_use, probe.alias_offset, use.function_use, probe.predicate_offset, probe.name, site.location});
+    }
+    auto resolved = clangbridge::parse(request);
+    if (!resolved)
+        return std::unexpected(resolved.error());
+    if (resolved->has_errors) {
+        result.unit.has_errors = true;
+        std::ranges::move(resolved->diagnostics, std::back_inserter(result.unit.diagnostics));
+    }
+    return {};
 }
 
 std::string spelling(const decomposition::ProofBinding& binding, const vir::Type& subject) {
@@ -207,6 +260,8 @@ std::expected<Result, std::string> analyze(const frontend::TokenStream& stream, 
         if (!changed) {
             // The recovery AST is never a verification input if Clang rejected
             // it. The normal diagnostic pipeline fails the unit closed.
+            if (auto checked = check_validations(stream, syntax, options, request, result); !checked)
+                return std::unexpected(checked.error());
             return result;
         }
     }

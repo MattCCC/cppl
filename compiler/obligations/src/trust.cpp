@@ -515,16 +515,21 @@ TrustClosure close_trust(const Program& program, const std::vector<ObligationRes
     // body evaluates, and only that: a crossing proven from path facts is
     // proven statically (RUNTIMECHECK-010), and nothing unproven is ever made
     // a site (RUNTIMECHECK-013).
-    using Sites = std::map<std::tuple<std::string, std::uint32_t, std::uint32_t, std::string>, RuntimeCheck>;
+    // RUNTIMECHECK-014. A #line directive can give two functions' sites
+    // identical displayed coordinates. Preserve the declaring contract and
+    // the tested predicate across all routes, including recursive cycles.
     const auto site_key = [](const RuntimeCheck& check) {
-        return std::tuple{check.location.file, check.location.line, check.location.column, check.refinement};
+        return std::tuple{check.location.file, check.location.line, check.location.column,
+                          check.refinement,    check.function,      check.predicate};
     };
+    using Sites = std::map<std::pair<decltype(site_key(RuntimeCheck{})), std::size_t>, RuntimeCheck>;
     std::vector<Sites> sites(program.contracts.size());
     for (std::size_t index = 0; index < program.contracts.size(); ++index) {
         const ContractVerification& contract = program.contracts[index];
         for (const ValidationSite& found : contract.validations) {
             RuntimeCheck check{found.location, found.refinement, found.predicate, contract.name, true};
-            sites[index].emplace(site_key(check), std::move(check));
+            const auto site_identity = std::pair{site_key(check), index};
+            sites[index].emplace(site_identity, std::move(check));
         }
     }
     for (bool changed = true; changed;) {

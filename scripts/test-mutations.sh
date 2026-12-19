@@ -729,6 +729,13 @@ validation-fact-polarity	compiler/obligations/src/contracts_evaluation.cpp	kerne
 validation-site-seeded	compiler/obligations/src/trust.cpp	for (const ValidationSite& found : contract.validations) {	for (const ValidationSite& found : std::vector<ValidationSite>{}) {	^e2e_runtime_validation$|^unit_trust_closure_test$
 validation-undefined-predicate	compiler/obligations/src/contracts_evaluation.cpp	if (stated->unvalidatable.has_value()) {	if (false && stated->unvalidatable.has_value()) {	^negative_runtime_validation$
 validation-loop-clause	compiler/frontend/src/recognizer_settle.cpp	if (in_loop_clause(keyword.span.offset)) {	if (false && in_loop_clause(keyword.span.offset)) {	^negative_runtime_validation$
+validation-source-alias	clang/src/collect.cpp	denotes(site.type_use, site.alias_declaration, CXCursor_TypeAliasDecl) &&	true &&	^negative_runtime_validation$
+validation-validator-binding	clang/src/collect.cpp	denotes(site.function_use, site.function_declaration, CXCursor_FunctionDecl))	true)	^unit_abi_snapshot_test$
+validation-argument-type	clang/src/refinements.cpp	if (!clang_equalTypes(type(operand), type(clang_Cursor_getArgument(predicate, 0))))	if (false && !clang_equalTypes(type(operand), type(clang_Cursor_getArgument(predicate, 0))))	^negative_runtime_validation$
+validation-scope	compiler/frontend/src/namespaces.cpp	return refinement_candidate(syntax, {}, false, name, offset, false);	return refinement_candidate(syntax, {}, false, name, offset, true);	^e2e_runtime_validation$
+validation-contract-identity	compiler/obligations/src/trust.cpp	const auto site_identity = std::pair{site_key(check), index};	const auto site_identity = std::pair{site_key(check), std::size_t{0}};	^unit_trust_closure_test$
+validation-erasure-argument	compiler/erasure/src/erase.cpp	return parenthesized({start, site.call_end - start - 1});	return site.call_end > start;	^unit_projection_test$
+validation-erasure-identifier	compiler/erasure/src/erase.cpp	!remaining_[2].is_identifier(name)	name.empty()	^unit_projection_test$
 trust-proof-uses-reported	compiler/obligations/src/trust.cpp	proofs_used(written_uses(obligation), closure.claims.back().uses);	(void)written_uses(obligation);	^e2e_trust_report_json$|^unit_trust_closure_test$
 trust-contract-uses-reported	compiler/obligations/src/trust.cpp	std::ranges::move(called, std::back_inserter(closure.claims.back().uses));	(void)called;	^e2e_trust_report_json$|^unit_trust_closure_test$
 proof-uses-recorded	compiler/obligations/src/generate_written_proofs.cpp	written.uses = std::move(uses);	(void)uses;	^e2e_trust_report_json$

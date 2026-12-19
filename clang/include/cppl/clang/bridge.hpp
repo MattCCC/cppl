@@ -62,6 +62,8 @@ struct Selection {
         std::string probe; // the generated function stating its predicate
         std::size_t index_count = 0;
         std::size_t alias_offset = 0;
+        std::size_t predicate_offset = 0;
+        std::vector<std::size_t> validation_calls = {};
     };
     std::vector<Refinement> refinements;
 
@@ -135,6 +137,18 @@ struct ParseRequest {
     // Independent erased-runtime ABI scan, not a verification or body-lowering
     // request. Nonempty: enumerate exactly these concrete external symbols.
     std::vector<std::string> abi_symbols = {};
+
+    // A name lookup pass for validate<R>. Offsets refer to this request's
+    // physical analysis buffer, before any #line remapping.
+    struct ValidationLookup {
+        std::size_t type_use;
+        std::size_t alias_declaration;
+        std::size_t function_use;
+        std::size_t function_declaration;
+        std::string refinement;
+        source::SourceLocation location;
+    };
+    std::vector<ValidationLookup> validation_lookups = {};
 };
 
 // Parses with Clang and returns the resolved semantic facts.

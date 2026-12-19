@@ -94,12 +94,13 @@ std::vector<NamespaceStep> namespace_path(const Syntax& syntax, std::size_t offs
     return {};
 }
 
-std::optional<std::size_t> indexed_family(const Syntax& syntax, const std::vector<std::string_view>& qualifier,
-                                          bool global, std::string_view name, std::size_t offset) {
+static std::optional<std::size_t> refinement_candidate(const Syntax& syntax,
+                                                       const std::vector<std::string_view>& qualifier, bool global,
+                                                       std::string_view name, std::size_t offset, bool indexed_only) {
     std::vector<std::size_t> named;
     for (std::size_t index = 0; index < syntax.refinement_types.size(); ++index) {
         const RefinementType& family = syntax.refinement_types[index];
-        if (family.indexed && family.name == name && family.range.span.offset < offset) {
+        if ((!indexed_only || family.indexed) && family.name == name && family.range.span.offset < offset) {
             named.push_back(index);
         }
     }
@@ -125,6 +126,17 @@ std::optional<std::size_t> indexed_family(const Syntax& syntax, const std::vecto
         }
     }
     return std::nullopt;
+}
+
+std::optional<std::size_t> indexed_family(const Syntax& syntax, const std::vector<std::string_view>& qualifier,
+                                          bool global, std::string_view name, std::size_t offset) {
+    return refinement_candidate(syntax, qualifier, global, name, offset, true);
+}
+
+std::optional<std::size_t> validation_candidate(const Syntax& syntax, std::string_view name, std::size_t offset) {
+    // An indexed declaration can hide an outer ordinary refinement. Select
+    // it first so RUNTIMECHECK-020 refuses the application at its own site.
+    return refinement_candidate(syntax, {}, false, name, offset, false);
 }
 
 } // namespace cppl::frontend::detail

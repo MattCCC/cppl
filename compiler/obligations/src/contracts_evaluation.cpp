@@ -359,7 +359,8 @@ std::expected<void, Failure> Conditions::evaluate_calls(const vir::Expr& express
             }
             posts.push_back(Supposed{site, scope.events.size() - 1});
             if (std::ranges::none_of(validations, [&](const ValidationSite& known) {
-                    return known.location == site->provenance.range.begin;
+                    return known.location == site->provenance.range.begin && known.refinement == tested->name &&
+                           known.predicate == tested->predicate;
                 })) {
                 validations.push_back(ValidationSite{tested->name, tested->predicate, site->provenance.range.begin});
             }

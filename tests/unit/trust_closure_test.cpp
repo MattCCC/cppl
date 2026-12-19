@@ -463,6 +463,31 @@ CPPL_TEST(a_runtime_check_reaches_every_caller_and_the_claims_of_its_body) {
 }
 
 // SPEC: RUNTIMECHECK-010, RUNTIMECHECK-011, RUNTIMECHECK-013
+// SPEC: RUNTIMECHECK-014. A shared #line and even the same function
+// display name need not denote one contract. Repeated paths of the
+// same contract, in contrast, must contribute only one site.
+CPPL_TEST(validation_sites_keep_their_declaring_contract) {
+    Builder unit;
+    const auto caller = unit.proven(o::Origin::ReturnPath, "f74 path");
+    const auto a = unit.proven(o::Origin::ReturnPath, "f75 path");
+    const auto b = unit.proven(o::Origin::ReturnPath, "f76 path");
+    unit.partial_contract(74, {caller}, {1, 2});
+    unit.partial_contract(75, {a}, {2});
+    unit.partial_contract(76, {b}, {1});
+    unit.program.contracts[2].name = unit.program.contracts[1].name;
+    validate(unit, 1, 71);
+    validate(unit, 1, 71);
+    validate(unit, 2, 71);
+    const auto closure = unit.close();
+    CPPL_CHECK(closure.faults.empty());
+    CPPL_CHECK_EQ(closure.runtime_sites.size(), std::size_t{2});
+    const auto* found = claim(closure, o::ClaimKind::Contract, "f74");
+    CPPL_CHECK(found != nullptr);
+    CPPL_CHECK_EQ(found->runtime.size(), std::size_t{2});
+    CPPL_CHECK(!found->runtime[0].direct);
+    CPPL_CHECK(!found->runtime[1].direct);
+}
+
 // A site is a validation expression the body holds, and nothing else: a
 // contract whose body holds none rests on none, whatever conditions its paths
 // were selected by. One written once and reached on two paths is one site, and

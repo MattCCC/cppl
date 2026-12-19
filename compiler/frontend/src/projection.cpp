@@ -593,7 +593,15 @@ void Projector::assemble() {
             projection.specification_functions[*edit.specification_index].analysis_offset += projection.analysis.size();
         }
         if (edit.refinement_index.has_value()) {
-            projection.refinement_probes[*edit.refinement_index].alias_offset += projection.analysis.size();
+            auto& probe = projection.refinement_probes[*edit.refinement_index];
+            probe.alias_offset += projection.analysis.size();
+            probe.predicate_offset += projection.analysis.size();
+        }
+        if (edit.validation_lookup) {
+            auto use = *edit.validation_lookup;
+            use.type_use += projection.analysis.size();
+            use.function_use += projection.analysis.size();
+            projection.validation_lookups.push_back(use);
         }
         for (const Projection::Copy& copy : edit.copies) {
             projection.copies.push_back(Projection::Copy{projection.analysis.size() + copy.analysis, copy.original});

@@ -607,6 +607,29 @@ std::expected<Type, std::string> sequence_element(CXCursor declared, CXType writ
     return converted;
 }
 
+// RUNTIMECHECK-018. A prefix is not authority to assume a predicate.
+// Both the definition and the call must be the ones projection emitted.
+// Compare the operand before Clang's implicit parameter conversion, so
+// the corresponding fact describes the value the program actually wrote.
+std::optional<std::string> validation_refusal(CXCursor call, CXCursor predicate,
+                                              const std::vector<Selection::Refinement>& known) {
+    const auto found = std::ranges::find(known, physical_offset(predicate), &Selection::Refinement::predicate_offset);
+    if (found == known.end() || found->probe != take(clang_getCursorSpelling(predicate)) ||
+        !std::ranges::binary_search(found->validation_calls, physical_offset(call)))
+        return "a validation must call the declared predicate at a validate<R> site (SPEC.md RUNTIMECHECK-018)";
+    if (clang_Cursor_getNumArguments(call) != 1 || clang_Cursor_getNumArguments(predicate) != 1)
+        return "validate<" + found->name + "> takes one argument (SPEC.md RUNTIMECHECK-018)";
+    const auto type = [](CXCursor value) {
+        return clang_getUnqualifiedType(clang_getCanonicalType(clang_getCursorType(value)));
+    };
+    const auto operand = bridge::strip_parens(clang_Cursor_getArgument(call, 0));
+    if (!clang_equalTypes(type(operand), type(clang_Cursor_getArgument(predicate, 0))))
+        return "validate<" + found->name +
+               "> requires an expression of the refinement's base type "
+               "(SPEC.md RUNTIMECHECK-018)";
+    return std::nullopt;
+}
+
 std::size_t physical_offset(CXCursor cursor) {
     unsigned offset = 0;
     clang_getFileLocation(clang_getCursorLocation(cursor), nullptr, nullptr, nullptr, &offset);

@@ -349,6 +349,11 @@ std::expected<TranslationUnit, std::string> parse(const ParseRequest& request) {
         result.diagnostics.push_back(std::move(converted));
     }
 
+    if (!request.validation_lookups.empty()) {
+        detail::check_validation_lookups(unit, request, result);
+        return result;
+    }
+
     // A rejected unit is never verified, and libclang's layout queries can
     // crash on the error types of its recovery expressions.
     if (result.has_errors && !request.recover_bindings && !request.recover_contract_types)

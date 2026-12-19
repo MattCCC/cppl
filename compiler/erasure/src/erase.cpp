@@ -71,6 +71,21 @@ class Boundary {
         return word(clause.keyword, frontend::describe(clause.kind)) && parenthesized(clause.expression);
     }
 
+    // ERASE-012. The only replaceable tokens are validate, <, R and >.
+    // Re-read the argument boundary independently of the recognizer.
+    bool validation(const frontend::ValidationExpression& site, std::string_view name) {
+        if (remaining_.size() < 6 || !at(site.callee.offset) || !remaining_[0].is_identifier("validate") ||
+            !remaining_[1].is_punctuator("<") || !remaining_[2].is_identifier(name) ||
+            !remaining_[3].is_punctuator(">") || remaining_[3].span.end() != site.callee.end() ||
+            !remaining_[4].is_punctuator("("))
+            return false;
+        const auto start = remaining_[4].span.end();
+        if (site.call_end <= start)
+            return false;
+        remaining_ = remaining_.subspan(4);
+        return parenthesized({start, site.call_end - start - 1});
+    }
+
     bool ends_law(std::size_t end) const {
         if (remaining_.empty())
             return false;
@@ -139,6 +154,23 @@ bool detail::checked_boundaries(const frontend::TokenStream& stream, const front
         if (!cursor.at(function.clause_region.end()))
             return false;
     }
+    std::vector<bool> used(syntax.refinement_types.size());
+    for (const auto& site : syntax.validations) {
+        if (site.function_index >= syntax.verified_functions.size() ||
+            site.refinement_index >= syntax.refinement_types.size() || !within(site.callee, stream.text().size()))
+            return false;
+        const auto& owner = syntax.verified_functions[site.function_index];
+        const auto& refinement = syntax.refinement_types[site.refinement_index];
+        if (owner.body_open == 0 || site.callee.offset < owner.body_open || site.call_end > owner.body_end ||
+            refinement.indexed || refinement.validator != "__cppl_v_" + refinement.name ||
+            !modifier(refinement.name_span, refinement.name) ||
+            !Boundary(stream, site.callee.offset).validation(site, refinement.name))
+            return false;
+        used[site.refinement_index] = true;
+    }
+    for (std::size_t i = 0; i < used.size(); ++i)
+        if (used[i] != !syntax.refinement_types[i].validator.empty())
+            return false;
     for (const auto& loop : syntax.loops) {
         Boundary cursor(stream, loop.clause_region.offset);
         for (const auto& invariant : loop.invariants)
@@ -321,6 +353,8 @@ Erased erase(const frontend::TokenStream& stream, const frontend::Syntax& syntax
         std::ranges::any_of(syntax.validations,
                             [&](const auto& item) {
                                 return invalid(item.callee) || item.callee.length == 0 ||
+                                       item.call_end <= item.callee.end() || item.call_end > stream.text().size() ||
+                                       stream.text()[item.call_end - 1] != ')' ||
                                        item.refinement_index >= syntax.refinement_types.size() ||
                                        syntax.refinement_types[item.refinement_index].validator.empty();
                             }) ||

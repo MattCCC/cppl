@@ -132,4 +132,88 @@ refuse validation_layered \
 refuse validation_word_in_use \
     "validation_word_in_use.cpp:15:9: warning [cppl-syntax]: 'validate' is also a name in this translation unit, so this expression is ordinary C++, not a validation"
 
+# SPEC: RUNTIMECHECK-018, RUNTIMECHECK-020, RUNTIMECHECK-021. Even an alias of
+# exactly the same base type must not inherit another declaration's predicate.
+FIXTURES="$run"
+cat > "$run/shadowed.cpp" <<'CPP'
+type Positive = int where (self > 0);
+namespace other {
+using Positive = int;
+verified int test(int raw)
+    ensures (result > 0)
+{
+    if (validate<Positive>(raw)) { return raw; }
+    return 1;
+}
+}
+int main() { return other::test(0); }
+CPP
+refuse shadowed "validate<Positive> must name the same refinement as its runtime validator"
+cat > "$run/substituted.cpp" <<'CPP'
+type Positive = int where (self > 0);
+namespace scope {
+namespace opposite {
+type Positive = int where (self < 0);
+verified int negative_or_default(int raw)
+    ensures (result < 0)
+{
+    if (validate<Positive>(raw)) { return raw; }
+    return -1;
+}
+}
+using namespace opposite;
+namespace inner {
+using ::Positive;
+verified int test(int raw)
+    ensures (result > 0)
+{
+    if (validate<Positive>(raw)) { return raw; }
+    return 1;
+}
+}
+}
+int main() { return scope::inner::test(-1); }
+CPP
+refuse substituted "validate<Positive> must name the same refinement as its runtime validator"
+cat > "$run/implicit_argument.cpp" <<'CPP'
+type Positive = int where (self > 0);
+verified int test(short raw)
+    ensures (result > 0)
+{
+    if (validate<Positive>(raw)) { return raw; }
+    return 1;
+}
+int main() { return test(-1); }
+CPP
+refuse implicit_argument "validate<Positive> requires an expression of the refinement's base type"
+cat > "$run/shadowed_indexed.cpp" <<'CPP'
+type Bound = unsigned where (self > 0);
+namespace inner {
+type Bound(unsigned n) = unsigned where (self < n);
+verified bool test(unsigned raw)
+    ensures (result == result)
+{
+    return validate<Bound>(raw);
+}
+}
+int main() { return inner::test(3u); }
+CPP
+refuse shadowed_indexed "validating a value against the indexed refinement type 'Bound' is not supported"
+cat > "$run/wrong_scope.cpp" <<'CPP'
+namespace left {
+type Checked = int where (self < 0);
+}
+namespace right {
+type Checked = int where (self > 0);
+verified int wrong(int raw)
+    ensures (result < 0)
+{
+    if (validate<Checked>(raw)) { return raw; }
+    return -1;
+}
+}
+int main() { return right::wrong(7); }
+CPP
+refuse wrong_scope "does not satisfy its contract"
+
 echo 'every refinement nothing on its path established is refused, and never made a runtime validation site'
