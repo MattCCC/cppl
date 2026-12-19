@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSystemFrame.
+Print Assumptions NativeKernelSystemFrame.target_system.
+Print Assumptions NativeKernelSystemFrame.selected_system.
+Print Assumptions NativeKernelSystemFrame.missing_system_locals.
+Print Assumptions NativeKernelSystemFrame.original_system_frame.
