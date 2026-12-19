@@ -1,0 +1,116 @@
+From Stdlib Require Import String List ZArith Bool Arith Lia Sorting.Permutation Sorting.Sorted.
+From CppL Require Import Syntax Semantics Typing NativeTypeAdmission Normalize Certificate Linear LinearFuel LinearConsistency NativeExecution NativeCxxSyntax NativeCxxParser
+  NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxFrames NativeCxxMaps NativeKernelProgram
+  NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelCells NativeKernelTypes
+  NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear NativeKernelLinearValues
+  NativeKernelLinearRanges NativeKernelLinearConstraints NativeKernelLinearTranslation NativeKernelLinearMembers NativeKernelLinearVariable
+  NativeKernelLinearStatic NativeKernelLinearWrap NativeKernelLinearSteps.
+From CppL Require Import NativeCxxPlatform NativeCxxOperands NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
+  NativeCxxOperandSelection NativeCxxSingleAction NativeCxxOperandPositions NativeCxxOperandSplits NativeCxxOperandPair
+  NativeKernelRowOrder NativeKernelHelperSelection NativeKernelWalkOrder.
+From CppL Require Import NativeKernelMemberOrder NativeKernelLinearConversion NativeKernelUnboundedOrder NativeKernelConversionOrders.
+From CppL Require Import NativeKernelBranchOrder NativeKernelCheckRefinement NativeKernelOrderedTyping.
+Import ListNotations.
+Local Open Scope nat_scope.
+Local Open Scope string_scope.
+Local Open Scope exec_scope.
+#[local] Unset Lia Cache.
+#[local] Hint Resolve inlined_term_primitive : inlined_functions.
+#[local] Opaque min_int max_int.
+
+(* Factor the type call out of the selected conversion body. The order
+   at this recursive query can differ from the member's operand order. *)
+Definition conversion_program (E : platform) (pick : selection) :
+    (list rv -> exec rv) -> list rv -> exec rv :=
+  ltac:(let src := eval lazy beta iota zeta delta [helper_call grouped_body conversion_body table_group]
+          in (helper_call conversion_body pick E) in
+        let typing := constr:(kernel E (context_function "type_of" 0)) in
+        let lifted := eval pattern typing in src in
+        lazymatch lifted with ?f _ => exact f end).
+
+Definition query_conversion E pick order :=
+  conversion_program E pick (type_target E order).
+
+Lemma original_query_conversion : forall E pick,
+  query_conversion E pick None = helper_call conversion_body pick E.
+Proof. reflexivity. Qed.
+
+#[local] Opaque type_target.
+Ltac enter_query_conversion :=
+  unfold member_execution;
+  lazymatch goal with
+  | |- wp (query_conversion ?E ?pick ?order ?args) ?Q ?X ?s =>
+    let body := eval lazy beta iota zeta delta [query_conversion conversion_program]
+        in (query_conversion E pick order args) in
+    lazymatch body with context [type_target E order _] => change (wp body Q X s) end
+  end.
+
+Lemma type_at_query : forall refuse ds L G M n c0 r St g pc pl lv r2 vars St2 vt xt dt rt a t (order : option selection),
+  below n M -> builder_at M c0 ds L G r St -> lookup c0 M = Some (Cell g (enc_builder pc pl lv r2 vars St2 vt xt dt rt)) ->
+  gives M a (enc_of_term t) -> term_fits t ->
+  pure (type_target refuse order [RLoc pc; RLoc (member (at_cell c0) F_locals_); a; RLoc pl]) M n
+    (expects (RClass C_Type) enc_ty (fun T => ty_fits T /\ type_of (signature_of ds) G t = Some T)) only_allocation.
+Proof.
+  intros refuse ds L G M n c0 r St g pc pl lv r2 vars St2 vt xt dt rt a t Tk B BA Lk' A Ft.
+  destruct BA as (g' & b & pc' & pl' & lv' & rv & q & first & tq & before & after & Lk & Bo & Rc & Fc & Cf & Rl & Fl & Lf & Elv & Rq & Lb & Fq & Gs & Gf).
+  destruct Bo as (hints & vt' & xt' & dt' & rt' & _ & -> & _). rewrite Lk in Lk'. injection Lk' as ? ? ? ? ? ? ? ? ? ? ? ?. subst pc' pl'.
+  eapply pure_weaken; [eapply (target_type refuse Tk _ _ _ _ ds G (native_of_term t) L M n B);
+    [split; [exact Cf | exists rv; exact Fc] | | exact A | apply (proj2 (term_fits_iff _)); exact Ft | split; [exact Lf | exact Fl]] | | intros e He; exact He].
+  - split; [exact Gs | split; [exact Gf | right]]. exists q, first, tq, before, after. rewrite length_map, length_rev.
+    split; [cbn [gives]; eapply fetch_member; [eapply fetch_cell; exact Lk | subst; reflexivity] | split; [exact Lb | exact Fq]].
+  - intros res [(T & -> & Tf & u & Eu & ET) | He]; [left | right; exact He]. exists T. split; [reflexivity | split; [exact Tf|]].
+    rewrite term_of_encoded in Eu. injection Eu as ->. exact ET.
+Qed.
+
+Section ConversionOrder.
+Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : NativeCxxPlatform.platform) (pick : selection).
+
+Definition query_conversion_case (order : option selection) (r : nat) (both : bool) : Prop := forall N n c0 St a i b w s x,
+  below n N -> c0 < n -> builder_at N c0 ds L G r St -> gives N a (V_index i) -> apart c0 a -> fits_index i ->
+  i < List.length (svars St) -> gives N b (enc_prim OConvert w s [x]) -> apart c0 b -> int_ty_ok w s = true -> term_fits x ->
+  machine_pair ds G w x = both ->
+  member_execution ds L G N n c0 r RUnit (fun v St' =>
+    v = VUnit /\ eventually (fun l => Linear.define_conversion (signature_of ds) (body_of ds) G (S (max_term_depth L)) l St i w s x) St')
+    (query_conversion refuse pick order [RLoc (at_cell c0); a; b]).
+
+Lemma query_finite_range_conversion : forall order,
+  forall r, beneath (value_at_level ds L G refuse) r -> query_conversion_case order r true.
+Proof using Type.
+  conversion_start_with ds L G refuse ltac:(fun _ => enter_query_conversion) type_at_query. Optimize Proof.
+  conversion_kinds Okf Ok Mode fw fs w s i Fi.
+  all: conversion_ranges fw fs i Fi S1 ex rx kx Hx Rfx Kfx. Optimize Proof. Optimize Heap.
+  all: conversion_modulus w Ww.
+  all: floored w (max_int w s - min_int fw fs)%Z; conversion_steps; try solve [raised]; try solve [numerals; lia].
+  Optimize Proof.
+  all: floored w (max_int fw fs - min_int w s)%Z; conversion_steps; try solve [raised]; try solve [errs]; try solve [numerals; lia].
+  all: try solve [raised]. all: try solve [errs].
+  all: conversion_variable S1 w s x ex Fw. Optimize Proof. Optimize Heap.
+  all: conversion_rows v0 vars1 S1 Nv Fk rx w Ir Bx Hx Rfx. Optimize Proof.
+  all: conversion_term Fi Cv Fk Bk Hk w Fm2 currentN CONT. Optimize Proof.
+  all: conversion_result i Fi ex k w rx kx X1 Rf2 Kfx v0.
+Qed.
+
+Lemma query_infinite_range_conversion : forall order,
+  forall r, beneath (value_at_level ds L G refuse) r -> query_conversion_case order r false.
+Proof using Type.
+  conversion_start_with ds L G refuse ltac:(fun _ => enter_query_conversion) type_at_query. Optimize Proof.
+  conversion_kinds Okf Ok Mode fw fs w s i Fi.
+  (* The operand's value itself. *)
+  { equated i Fi S1 ex rx kx Hx Rfx Kfx.
+    all: called. all: try solve [raised]. 2: solve [value_run; first [errs | raised]].
+    concluded. apply converted_exact; assumption. }
+  all: conversion_ranges fw fs i Fi S1 ex rx kx Hx Rfx Kfx.
+  conversion_modulus w Ww.
+  all: conversion_variable S1 w s x ex Fw. Optimize Proof. Optimize Heap.
+  all: conversion_rows v0 vars1 S1 Nv Fk rx w Ir Bx Hx Rfx. Optimize Proof.
+  all: conversion_term Fi Cv Fk Bk Hk w Fm2 currentN CONT. Optimize Proof.
+  all: conversion_result i Fi ex k w rx kx X1 Rf2 Kfx v0.
+Qed.
+End ConversionOrder.
+
+Theorem selected_conversion_query : forall ds L G E pick order r both,
+  query_conversion_case ds L G E pick order r both.
+Proof.
+  intros ds L G E pick order r []; [apply query_finite_range_conversion|apply query_infinite_range_conversion];
+    intros r' _; exact (values_at_all_levels ds L G E r').
+Qed.
