@@ -74,6 +74,10 @@ implementation:
     - compiler/driver/src/pipeline.cpp
     - compiler/driver/src/domain_preprocessing.cpp
     - compiler/driver/src/target.cpp
+  diagnostics:
+    - compiler/diagnostics/include/cppl/diagnostics/projection.hpp
+    - compiler/elaboration/src/elaborate_detail.hpp
+    - compiler/elaboration/src/elaborate_expressions.cpp
   clang:
     - clang/src/domains.cpp
     - clang/src/index_definitions.hpp

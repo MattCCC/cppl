@@ -228,7 +228,9 @@ bool quantified_record(const vir::Type& type) {
 std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& expr) {
     const std::optional<vir::Type> type = convert_type(expr.type);
     if (!type.has_value()) {
-        failure_ = Failure{"type '" + expr.type.spelling + "' is not modeled", expr.location};
+        failure_ = Failure{"type '" + expr.type.spelling + "' is not modeled. " +
+                               detail::elaborator::unmodeled_note(expr.type),
+                           expr.location};
         return std::nullopt;
     }
 
@@ -312,9 +314,11 @@ std::optional<vir::Expr> ExpressionElaborator::convert(const clangbridge::Expr& 
             if (!binder_type || binder_type->is_proposition() ||
                 (binder_type->is_value() && !source::is_math_collection(binder_type->representation.identity) &&
                  !quantified_record(*binder_type))) {
-                failure_ = Failure{"quantifier binder type '" + binder.spelling +
-                                       "' is not modeled (SPEC.md FORALL-001, EXISTS-001)",
-                                   expr.location};
+                auto message =
+                    "quantifier binder type '" + binder.spelling + "' is not modeled (SPEC.md FORALL-001, EXISTS-001)";
+                if (!binder.representation.rejection.empty())
+                    message += ". " + binder.representation.rejection;
+                failure_ = Failure{std::move(message), expr.location};
                 return false;
             }
             converted.binders.push_back(*binder_type);

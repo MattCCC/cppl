@@ -182,6 +182,13 @@ refinement whose application it could not resolve is `elaboration`; and a
 failure of libclang's own queries is `internal`
 (`negative/diagnostic_categories.sh`).
 
+For rejected mathematical types, the text and JSON diagnostics use
+`@Seq`, `@Set` and `@Map` even inside nested template arguments.
+A rejected quantifier binder keeps the reason for the inner type's
+refusal, including the applicable rule for a reference element or
+an unresolved index precondition (`negative_integer_domains_adversarial`,
+FORALL-001, EXISTS-001, CXXTYPE-005, PURE-008).
+
 ## Completion and hover
 
 `completionProvider` and `hoverProvider` are advertised and serve C++L's own

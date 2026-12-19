@@ -1671,6 +1671,7 @@ index-constant-interpreter	clang/src/refinement_indices.hpp	budget.scope->guarde
 index-call-static	clang/src/index_definitions.hpp	kind == CXCursor_CXXMethod && clang_CXXMethod_isStatic(cursor)	kind == CXCursor_CXXMethod && !clang_CXXMethod_isStatic(cursor)	^e2e_integer_domains$
 index-constant-target	clang/src/refinements.cpp	!refinement_indices::constant_body(definition) || may_apply_guard(definition, budget, depth + 1)	may_apply_guard(definition, budget, depth + 1)	^negative_integer_domains_adversarial$
 index-constant-wrapper	clang/src/refinements.cpp	!refinement_indices::constant_body(definition) || may_apply_guard(definition, budget, depth + 1)	!refinement_indices::constant_body(definition)	^negative_integer_domains_adversarial$
+index-binder-rejection	compiler/elaboration/src/elaborate_expressions.cpp	message += ". " + binder.representation.rejection;	message += ".";	^negative_integer_domains_adversarial$
 collection-index-right-mode	compiler/obligations/src/contracts_membership.cpp	term.operation == Op::ShiftLeftCxx20 || term.operation == Op::ShiftRightCxx20	term.operation == Op::ShiftLeftCxx20	^negative_integer_domains_adversarial$
 dependent-family-farthest	compiler/frontend/src/namespaces.cpp	for (std::size_t around = path.size() + 1; around > 0; --around) {	for (std::size_t around = 1; around > 0; --around) {	^e2e_dependent_signature_scopes$|^negative_dependent_signatures$
 dependent-family-transparent	compiler/frontend/src/namespaces.cpp	} else if (!step.transparent) {	} else if (true) {	^e2e_dependent_signature_scopes$

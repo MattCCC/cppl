@@ -729,7 +729,7 @@ std::optional<Type> collection_model(CXType written, unsigned depth, const Refin
         return refused("a volatile collection has no proof-only value (SPEC.md CXXTYPE-005)");
     const int count = family == source::MathDomain::Map ? 2 : 1;
     if (depth >= 32 || clang_Type_getNumTemplateArguments(canonical) != count)
-        return refused("mathematical collection type arguments are unresolved or too deep");
+        return refused("collection arguments are unresolved or exceed 32 levels (SPEC.md CXXTYPE-015)");
     // Follow the written alias before inspecting its arguments. The canonical
     // specialization alone may have discarded a verification-level alias.
     CXType spelling = written;
@@ -766,7 +766,7 @@ std::optional<Type> collection_model(CXType written, unsigned depth, const Refin
         clang_equalCursors(clang_getCanonicalCursor(written_primary), clang_getCanonicalCursor(primary)) != 0;
     if (!resolved_telescope) {
         if (known != nullptr && !known->empty())
-            return refused("the collection's written type arguments cannot be inspected for refinements");
+            return refused("cannot resolve refinements in the written collection arguments (SPEC.md REFINE-015)");
         spelling = canonical;
     }
     std::vector<Type> arguments;
@@ -774,7 +774,7 @@ std::optional<Type> collection_model(CXType written, unsigned depth, const Refin
         CXType argument = clang_Type_getTemplateArgumentAsType(spelling, static_cast<unsigned>(i));
         if (argument.kind == CXType_Invalid) {
             if (known != nullptr && !known->empty())
-                return refused("a collection type argument lost its written refinement identity");
+                return refused("a collection argument lost its written refinement identity (SPEC.md REFINE-015)");
             argument = clang_Type_getTemplateArgumentAsType(canonical, static_cast<unsigned>(i));
         }
         // Only the enclosing probe's parameter may be a reference. A
@@ -807,7 +807,7 @@ std::optional<Type> collection_model(CXType written, unsigned depth, const Refin
         Type resolved = nested ? std::move(*nested) : convert_type(argument, depth + 1, ReferenceModel::Opaque, known);
         if (resolved.kind == TypeKind::Unsupported || resolved.kind == TypeKind::Void ||
             resolved.kind == TypeKind::Proposition || !resolved.representation.rejection.empty())
-            return refused("the collection contains a type with no formal value model");
+            return refused("the collection contains a type with no formal value model (SPEC.md CXXTYPE-005)");
         if (known != nullptr) {
             auto refined = refinements_of(owner, argument, *known, &applications);
             if (!refined)
@@ -818,7 +818,7 @@ std::optional<Type> collection_model(CXType written, unsigned depth, const Refin
     }
     const std::string usr = take(clang_getCursorUSR(declaration));
     if (usr.empty())
-        return refused("the mathematical collection specialization has no resolved identity");
+        return refused("the collection specialization has no resolved identity (SPEC.md CXXTYPE-015)");
     Type result;
     result.kind = TypeKind::Value;
     result.spelling = take(clang_getTypeSpelling(canonical));

@@ -56,6 +56,29 @@ refuse() {
 refuse nested_reference "a collection element cannot be a reference (SPEC.md CXXTYPE-005)" <<'CPP'
 law unsupported(@Seq<@Seq<unsigned>&> s) proves (size(s) == size(s));
 CPP
+# SPEC: FORALL-001, EXISTS-001, CXXTYPE-005, DEP-009, PURE-008.
+# The failed inner component is also reported under a quantified binder.
+refuse void_member "parameter of type '@Seq<void>'" "no formal value model (SPEC.md CXXTYPE-005)" <<'CPP'
+law voids(@Seq<void> s) proves (true);
+CPP
+refuse exists_member "quantifier binder type '@Map<" "@Seq<" "a collection element cannot be a reference (SPEC.md CXXTYPE-005)" <<'CPP'
+law rejected() proves (exists (@Map<unsigned, @Seq<unsigned&>> m) { true });
+CPP
+refuse forall_guard "quantifier binder type '@Map<...>'" "FORALL-001, EXISTS-001" "DEP-009, PURE-008" <<'CPP'
+type Below(unsigned x) = unsigned where (self < x);
+verified pure constexpr unsigned limit(unsigned x) expects (x > 5u) ensures (result == x) { return x; }
+law invalid() proves (forall (unsigned n, @Map<unsigned, @Seq<Below<limit(n)>>> m) { true });
+CPP
+for rejected in void_member exists_member forall_guard; do
+    "$CPPL" prove --cppl-json -std=c++20 "$run/$rejected.cpp" > "$run/$rejected.json" 2> "$run/$rejected.err" &&
+        fail "$rejected was accepted in JSON mode" "$run/$rejected.json"
+    grep -Eq '@(Seq|Map)<' "$run/$rejected.json" || fail "missing source spelling" "$run/$rejected.json"
+    if grep -Eq '\$(math|indexed|Seq|Set|Map)|__cppl_' "$run/$rejected.json" "$run/$rejected".c++*.log; then
+        fail "projection name in $rejected" "$run/$rejected.json"
+    fi
+done
+grep -Fq 'a collection element cannot be a reference (SPEC.md CXXTYPE-005)' "$run/exists_member.json"
+grep -Fq 'DEP-009, PURE-008' "$run/forall_guard.json"
 
 # SPEC: DEP-006, CXXTYPE-015. A nested symbolic bound cannot silently
 # become a constant index or disappear from the collection's element type.

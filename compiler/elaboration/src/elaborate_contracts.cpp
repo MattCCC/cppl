@@ -58,12 +58,12 @@ bool refuse_value_function(const vir::Expr& stated, const source::SourceLocation
 
 // Why a type is not modeled: the reason the bridge gave, such as the
 // floating-point semantics a unit is compiled with not being established
-// (SPEC.md FLOAT-004), or else what is modeled.
+// (SPEC.md FLOAT-004), or the missing verification model.
 std::string unmodeled_note(const clangbridge::Type& type) {
     if (!type.representation.rejection.empty()) {
         return type.representation.rejection;
     }
-    return "this implementation models built-in integer and boolean types only";
+    return "the resolved C++ type lacks a verification model for this use (SPEC.md CXXTYPE-001)";
 }
 
 std::optional<std::vector<vir::Parameter>> convert_parameters(const clangbridge::Function& function,

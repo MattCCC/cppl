@@ -7,6 +7,7 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/decomposition/decomposition.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/diagnostics/projection.hpp"
 #include "cppl/elaboration/elaborate.hpp"
 #include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/syntax.hpp"
@@ -40,6 +41,7 @@ inline void report(diagnostics::Engine& engine, diagnostics::Category category, 
     if (!note.empty()) {
         diagnostic.notes.push_back(diagnostics::Note{std::move(note), location});
     }
+    diagnostics::restore_projected_names(diagnostic);
     engine.report(std::move(diagnostic));
 }
 
