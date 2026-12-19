@@ -58,8 +58,15 @@ function(cppl_enable_hardening target)
 
     # A position-independent executable, so ASLR moves its code as well as its
     # libraries.
-    target_compile_options(${target} INTERFACE -fPIE)
-    target_link_options(${target} INTERFACE -pie)
+    if(CPPL_VIR_ONLY AND CMAKE_POSITION_INDEPENDENT_CODE)
+        # CMake supplies -fPIC to the libraries shared by the standalone
+        # service and CLI. Overriding it with -fPIE prevents shared linking.
+        target_compile_options(${target} INTERFACE "$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:-fPIE>")
+        target_link_options(${target} INTERFACE "$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:-pie>")
+    else()
+        target_compile_options(${target} INTERFACE -fPIE)
+        target_link_options(${target} INTERFACE -pie)
+    endif()
 
     # A stack allocation large enough to jump the guard page probes each page
     # instead. AppleClang accepts the flag for arm64 and ignores it, so it is

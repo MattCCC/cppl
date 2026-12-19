@@ -5,7 +5,7 @@
     "atom": { "type": "string", "pattern": "^[a-zA-Z0-9_.-]+$" },
     "term": {
       "type": "array", "minItems": 1, "maxItems": 64,
-      "prefixItems": [{ "$ref": "#/$defs/atom" }],
+      "contains": { "$ref": "#/$defs/atom" },
       "items": {
         "oneOf": [
           { "$ref": "#/$defs/atom" },
