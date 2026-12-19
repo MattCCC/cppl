@@ -977,9 +977,9 @@ checked.
 
 # 11. Fuzzing
 
-The code that reads bytes from outside the process has fuzz targets in
-`tests/fuzz`. Each states properties beyond "no crash and no sanitizer
-report":
+The targets in `tests/fuzz` exercise readers and construct programs and
+proofs from bounded choices. Each checks a functional property in addition
+to the sanitizer checks.
 
 | Target | Reads | Properties |
 | --- | --- | --- |
@@ -987,7 +987,11 @@ report":
 | `json` | every JSON-RPC body | only `json::Error` refuses a body; what `dump` writes parses back to itself |
 | `mcp` | `cppl-mcp`'s standard input | every message is answered by one well-formed response or by none, and no input ends the server |
 | `lsp_uri` | the `file://` URI of each document | a path holds no NUL; a path's URI converts back to the path |
-| `frontend` | any source text: lex, recognize, project, erase | tokens tile the input; projection is deterministic and only blanks characters; erasure only deletes and keeps lines |
+| `frontend` | C++L source text | Checks token spellings, spans and EOF, repeated recognition and projection diagnostics, source mappings, and erasure with canonical lowerings. |
+| `erasure` | choices of declarations, contracts, ghost state, paths, loop clauses, line markers and validators | Compares every runtime byte with an independently constructed C++ program and checks all six erasure guarantees. |
+| `evidence` | proof evidence and document bodies | Checks canonical encoding, one verdict per obligation and kernel acceptance for every proven obligation. |
+| `kernel_evidence` | signed arithmetic proofs over 8, 16, 32 and 64 bits | The kernel checks scaled sums, integer splits and disjunction cases. Serialization and replay preserve the proof and distinguish unconditional, assumed and relative results for the same statement. |
+| `certificate` | resource certificates and their bodies | Checks canonical encoding and the reasons and assumptions reported by the independent resource checker. |
 | `interface` | every verification interface a unit imports, as written and with its checksum recomputed | a refusal says why; only canonical text is accepted, so what was read is what the writer produces for it, and it reads back the same |
 | `proof_cache` | every proof-search cache entry, alone and as the proof of an entry otherwise this compiler's, for a goal that holds and one that does not | a refusal says why; an entry is read only when it is the entry this compiler writes for the goal asked; no entry read for a false goal holds a proof the kernel accepts |
 | `kernel_proof` | a derivation the bytes choose rule by rule, sometimes with a deliberate defect | the verdict is deterministic; an acceptance carries the goal; no accepted goal is false in any interpretation of the independent model |
@@ -996,11 +1000,17 @@ report":
 | `kernel_certificate` | an integer system and a certificate decoded directly | the verdict is deterministic; a refusal says why; an accepted certificate leaves no point of a searched box satisfying the system |
 | `kernel_definitions` | a recursive equation, rank and inputs used as a family index | the emitted definitions agree with independent integer iteration, the adjacent nonmember is refused and malformed equations leave the context unchanged |
 
-Each target runs two ways:
+Every build supports corpus replay. The fuzz preset also runs a search.
 
 - Every build links it with `tests/fuzz/replay.cpp` and registers
   `fuzz_<name>_replay`, which runs it over `tests/fuzz/corpus/<name>/`. That
-  happens on every compiler and under each sanitizer preset.
+  happens on every compiler and under each sanitizer preset. Select these
+  checks alone with `ctest --test-dir build/dev -L '^fuzz-replay$' --output-on-failure`
+  after building the `fuzzers` target. Replay runs every file in name order,
+  including zero-byte inputs, and prints its path before calling the target.
+  Each directory must be nonempty and contain only regular files. Symlinks,
+  incomplete reads and files over 64 KiB fail the test. This bound allows
+  replay of a saved input longer than the current search's `MAX_LEN`.
 - `ci-fuzz` (the GitHub "Fuzzing" job, `make ci-fuzz`,
   `tools/ci/linux.sh fuzz`) links libFuzzer, builds only the targets, and runs
   `fuzz_<name>_search` under ASan and UBSan: `CPPL_FUZZ_RUNS` inputs (200000)
@@ -1011,6 +1021,14 @@ Each target runs two ways:
   workstation `kernel_terms` took 513 s to 593 s and `kernel_proof` 265 s to
   797 s, depending on what else it ran. A search may take
   `CPPL_FUZZ_TIMEOUT` seconds (3600), and the preset runs four at a time.
+
+CTest requires each target's replay to pass before its search starts.
+The same compiled target object runs in both. The `erasure` and
+`kernel_evidence` targets also run `fuzz_<name>_combinations` as a prerequisite.
+Those 1,024 cases per target cover all 256 combinations of erasure options
+and every certificate shape at every width, including the endpoint values
+of both the addend and multiplier. `fuzz_replay_contract` checks the runner's
+exit codes and diagnostics with valid and invalid corpus directories.
 
 When a search fails, libFuzzer writes the input under
 `build/ci/fuzz/tests/fuzz/<name>/artifacts/`. Run it with
