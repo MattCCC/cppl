@@ -599,6 +599,14 @@ std::vector<std::string> uncovered(const elaboration::SubjectStates& record) {
     return labels;
 }
 
+// The arm the record says covers the state labelled `label`, or "?" when the
+// record has no such state.
+std::string covered_by(const elaboration::SubjectStates& record, const std::string& label) {
+    const auto state = std::ranges::find_if(
+        record.states, [&](const elaboration::SubjectStates::State& candidate) { return candidate.label == label; });
+    return state == record.states.end() ? "?" : state->covered_by;
+}
+
 const std::string kModes = "enum class Mode : unsigned { idle, busy };\n"
                            "\n"
                            "proof covered(Mode m)\n"
@@ -619,12 +627,17 @@ CPPL_TEST(an_arm_spelled_with_an_alias_covers_the_state_it_denotes) {
     CPPL_CHECK(aliased != nullptr);
     if (aliased != nullptr) {
         CPPL_CHECK(aliased->coverage_known);
-        CPPL_CHECK(std::ranges::any_of(
-            aliased->states, [](const elaboration::SubjectStates::State& state) { return state.label == "One::one"; }));
+        // The record names the arm as written, so an editor can tell the state
+        // is accounted for while that arm is there.
+        CPPL_CHECK_EQ(covered_by(*aliased, "One::one"), std::string("One::alias"));
+        CPPL_CHECK_EQ(covered_by(*aliased, "unnamed"), std::string("unnamed"));
     }
     for (const elaboration::SubjectStates& record : outcome.subject_states) {
         CPPL_CHECK(record.coverage_known);
         CPPL_CHECK(uncovered(record).empty());
+        for (const elaboration::SubjectStates::State& state : record.states) {
+            CPPL_CHECK(!state.covered_by.empty());
+        }
     }
 }
 
@@ -646,6 +659,9 @@ CPPL_TEST(a_split_missing_arms_records_which_states_have_none) {
         CPPL_CHECK(record->coverage_known);
         // The compiler reports the first missing state; the record has all.
         CPPL_CHECK_EQ(uncovered(*record), (std::vector<std::string>{"Mode::busy", "unnamed"}));
+        CPPL_CHECK_EQ(covered_by(*record, "Mode::idle"), std::string("Mode::idle"));
+        CPPL_CHECK(covered_by(*record, "Mode::busy").empty());
+        CPPL_CHECK(covered_by(*record, "unnamed").empty());
     }
 }
 
@@ -671,6 +687,7 @@ CPPL_TEST(a_split_the_compiler_did_not_finish_matching_has_no_coverage) {
     CPPL_CHECK(record != nullptr);
     if (record != nullptr) {
         CPPL_CHECK(!record->coverage_known);
+        CPPL_CHECK(covered_by(*record, "Mode::idle").empty());
     }
 }
 
@@ -732,6 +749,8 @@ CPPL_TEST(an_induction_with_one_arm_records_the_case_it_lacks) {
         CPPL_CHECK(record->induction);
         CPPL_CHECK(record->coverage_known);
         CPPL_CHECK_EQ(uncovered(*record), std::vector<std::string>{"successor"});
+        CPPL_CHECK_EQ(covered_by(*record, "zero"), std::string("zero"));
+        CPPL_CHECK(covered_by(*record, "successor").empty());
     }
 }
 
@@ -752,6 +771,9 @@ CPPL_TEST(a_split_on_a_runtime_path_records_its_coverage) {
         }
         CPPL_CHECK(record.coverage_known);
         CPPL_CHECK(uncovered(record).empty());
+        for (const elaboration::SubjectStates::State& state : record.states) {
+            CPPL_CHECK(!state.covered_by.empty());
+        }
     }
     CPPL_CHECK(products != 0);
 }

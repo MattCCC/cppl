@@ -1019,7 +1019,9 @@ Released 1.1.0 accepts the programs of each soundness entry below; 1.2.0 refuses
   which accesses a trusted memory law admits.
 - `cppl-lsp` offers a quick fix that adds the arms a `cases` or `induction` statement
   lacks, from the states the compiler matched its arms to, so an arm spelled with
-  an alias still counts (`tools/cppl-lsp/README.md`).
+  an alias still counts (`tools/cppl-lsp/README.md`). Completion and hover count
+  such an arm too, while it is written, from the arm the compiler records for each
+  state.
 - `make ci-fast` and `make ci-affected` check a change against `dev` with the tests it can reach
   (`docs/CI.md`).
 - `cppl`, `cppl-format`, `cppl-lsp` and `cppl-recheck` answer `--help`, `-h`,

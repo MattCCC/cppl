@@ -606,7 +606,12 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     cases.arms.push_back(std::move(converted));
                 }
 
-                record_coverage(statement, coverage, subject_states);
+                std::vector<std::optional<std::uint32_t>> denoted;
+                denoted.reserve(cases.arms.size());
+                for (const vir::CaseArm& arm : cases.arms) {
+                    denoted.push_back(arm.descriptor);
+                }
+                record_coverage(statement, coverage, denoted, subject_states);
                 if (!exhaustive(sum, coverage, subject->type, statement.location, engine)) {
                     return std::nullopt;
                 }
@@ -772,9 +777,15 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
                     (zero ? induction.zero : induction.successor) = std::move(*nested);
                     (zero ? induction.zero_location : induction.successor_location) = arm.location;
                 }
-                // The principle's cases were recorded as `zero`, `successor`.
+                // The principle's cases were recorded as `zero`, `successor`,
+                // and each arm, checked above, is spelled as one of them.
                 if (!induction.automatic) {
-                    record_coverage(statement, Coverage{{has_zero, has_successor}, false}, subject_states);
+                    std::vector<std::optional<std::uint32_t>> denoted;
+                    denoted.reserve(statement.arms.size());
+                    for (const frontend::ProofArm& arm : statement.arms) {
+                        denoted.emplace_back(arm.spelling == "zero" ? 0U : 1U);
+                    }
+                    record_coverage(statement, Coverage{{has_zero, has_successor}, false}, denoted, subject_states);
                 }
                 if (!induction.automatic && (!has_zero || !has_successor)) {
                     report(engine, diagnostics::Category::ProofFailure, statement.location,

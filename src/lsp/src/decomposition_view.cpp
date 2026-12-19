@@ -100,6 +100,21 @@ const elaboration::SubjectStates* record_for(const std::vector<elaboration::Subj
     return match == recorded.end() ? nullptr : &*match;
 }
 
+// The arm of `site` that accounts for `state` in the text as written now: one
+// spelled as its label or, where the compiler matched every arm, the one it
+// found covering the state, which may be spelled as an alias of the label. The
+// record can lag the text by an edit, so the arm it names counts only while
+// it is still written.
+const frontend::ProofArm* arm_for(const CaseSite& site, const elaboration::SubjectStates::State& state) {
+    const std::vector<frontend::ProofArm>& arms = site.statement->arms;
+    auto found = std::ranges::find_if(arms, [&](const frontend::ProofArm& arm) { return arm.spelling == state.label; });
+    if (found == arms.end() && site.states->coverage_known && !state.covered_by.empty()) {
+        found =
+            std::ranges::find_if(arms, [&](const frontend::ProofArm& arm) { return arm.spelling == state.covered_by; });
+    }
+    return found == arms.end() ? nullptr : &*found;
+}
+
 // The compiler suggests binder names in the scope of this particular arm.
 std::string arm_header(const elaboration::SubjectStates::State& state) {
     std::string text = state.label;
@@ -220,9 +235,7 @@ std::vector<CompletionItem> missing_case_completions(const CaseSite& site) {
     std::vector<CompletionItem> items;
     for (std::size_t i = 0; i < site.states->states.size(); ++i) {
         const elaboration::SubjectStates::State& state = site.states->states[i];
-        const bool written = std::ranges::any_of(
-            site.statement->arms, [&](const frontend::ProofArm& arm) { return arm.spelling == state.label; });
-        if (written) {
+        if (arm_for(site, state) != nullptr) {
             continue;
         }
 
@@ -268,14 +281,17 @@ std::optional<Hover> case_site_hover(const CaseSite& site) {
     }
 
     for (const elaboration::SubjectStates::State& state : states.states) {
-        const auto arm = std::ranges::find_if(
-            site.statement->arms, [&](const frontend::ProofArm& arm) { return arm.spelling == state.label; });
-        const bool written = arm != site.statement->arms.end();
+        const frontend::ProofArm* arm = arm_for(site, state);
+        const bool written = arm != nullptr;
         text += written ? "- [x] `" : "- [ ] `";
         text += arm_header(state);
         text += "`";
         if (state.residual) {
             text += " — residual";
+        }
+        // An arm spelled with an alias of the label, as the compiler matched it.
+        if (written && arm->spelling != state.label) {
+            text += " — written as `" + arm->spelling + "`";
         }
         // Accounted for, but by a claim that it cannot occur rather than by an
         // arm (SPEC.md CASE-004), so the checklist says which. This reads the
