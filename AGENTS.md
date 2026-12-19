@@ -37,6 +37,12 @@ soundness checks.
 
 ## Tool routing
 
+Avoid full reads, searches with unbounded output and raw diffs of audit
+`.lock` files and mutation tables (including `scripts/test-mutations.sh`).
+Use `bash scripts/cppl-context locks TOPIC` or `mutations TOPIC`, then
+`--detail` with an exact ID. Start diff review with `git diff --stat`
+and inspect relevant hunks in small batches. Keep validation inputs intact.
+
 For Rocq read .agents/skills/cppl-rocq/SKILL.md and start with
 `bash scripts/cppl-context rocq changed`. Use the Rocq scheduler for .v files.
 

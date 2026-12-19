@@ -7,19 +7,26 @@ docs=docs/agent
 spec=${CPPL_SPEC_RULES:-build/dev/bin/cppl-spec-rules}
 mode=${1:-help}
 shift || :
+budget=0
+detail_row=0
 case $mode in
+    locks|mutations)
+        budget=2048
+        name=''
+        if (($#)) && [[ $1 != --* ]]; then name=$1; shift; fi ;;
     rocq)
         query=()
         while (($#)) && [[ $1 != --budget ]]; do query+=("$1"); shift; done
         ((${#query[@]})) || { echo 'Missing Rocq query' >&2; exit 2; } ;;
     changed) name='' ;;
     feature|symbol|tests|implementation|trust|status) name=${1:?missing topic}; shift ;;
-    *) echo 'cppl-context feature|symbol|implementation|tests|status|trust TOPIC or changed or rocq QUERY [--budget BYTES]. See docs/agent/LOCAL_TOOLS.md' >&2; exit 2 ;;
+    *) echo 'cppl-context feature|symbol|implementation|tests|status|trust TOPIC or changed or rocq QUERY or locks|mutations [TOPIC] [--detail] [--budget BYTES]. See docs/agent/LOCAL_TOOLS.md' >&2; exit 2 ;;
 esac
 view=summary
-budget=0
 while (($#)); do
     case $1 in
+        --detail) [[ ($mode == locks || $mode == mutations) && -n $name ]] || exit 2
+            detail_row=1 ;;
         --rules|--tests|--review) view=${1#--} ;;
         --budget) shift; budget=${1:?missing byte limit}; [[ $budget =~ ^[1-9][0-9]{0,8}$ ]] || exit 2 ;;
         *) echo "Unknown option $1" >&2; exit 2 ;;
@@ -77,8 +84,37 @@ detail() {
     esac
 }
 
+catalog() {
+    local -a files=(tools/formal/audit/{statements,specification}.lock)
+    if [[ $mode == mutations ]]; then
+        files=(scripts/test-mutations.sh tests/formal/semantics/mutations.tsv)
+    fi
+    TOPIC="$name" awk -F '\t' -v mode="$mode" -v detail="$detail_row" '
+        BEGIN { q=ENVIRON["TOPIC"] }
+        FNR==1 { if (q=="" && NR>1) print previous, count
+                 previous=FILENAME; count=0 }
+        mode=="locks" { split($0,fields," "); id=fields[1]; path="" }
+        mode=="mutations" {
+            if (/^#/ || NF != (FILENAME ~ /\.tsv$/ ? 7 : 5)) next
+            id=$1; path=" " (NF==7 ? $3 : $2)
+        }
+        {
+            count++
+            if (q=="" || (detail ? id!=q : !index($0,q))) next
+            hits++
+            if (hits<=15 || detail)
+                print FILENAME ":" FNR, (detail ? $0 : id path)
+        }
+        END {
+            if (q=="") print previous, count
+            else if (!hits) {print "No matching entries." > "/dev/stderr"; exit 1}
+            else if (!detail && hits>15) print "Showing 15 of", hits, "matches. Narrow the query."
+        }' "${files[@]}"
+}
+
 generate() {
     case $mode in
+        locks|mutations) catalog ;;
         rocq) bash scripts/rocq-context.sh "${query[@]}" ;;
         changed)
             git diff --name-only --no-renames HEAD -- >"$work/paths"
@@ -104,7 +140,14 @@ generate() {
         symbol)
             if ! command -v code-review-graph >/dev/null; then
                 echo 'Literal matches in tracked files. Call and test relationships unavailable.'
-                git grep -nIF -e "$name" -- || {
+                git grep -nIF -e "$name" -- | awk '
+                    /^(tools\/formal\/audit\/[^:]+\.lock|scripts\/test-mutations\.sh|tests\/formal\/semantics\/mutations\.tsv):[0-9]+:/ {
+                        if (++hits<=10) {sub(/[ \t].*/, ""); print}
+                        next
+                    }
+                    {print}
+                    END {if(hits) print hits, "catalog/script matches (first 10 locations only). Use locks or mutations."}
+                ' || {
                     local status=$?
                     if ((status != 1)); then return "$status"; fi
                     echo 'No literal matches.'

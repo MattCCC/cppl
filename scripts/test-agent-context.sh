@@ -2,6 +2,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 context() { bash scripts/cppl-context "$@"; }
+context locks | grep -Eq '^tools/formal/audit/specification.lock [1-9][0-9]*$'
+context locks BoundedKernel.bounded_kernel_sound | grep -E ' BoundedKernel\.bounded_kernel_sound$'
+context locks Certificate.add_coeff --detail | grep -Eq ' Certificate\.add_coeff [a-f0-9]{64}$'
+context mutations kernel/src/check.cpp | grep -F ' reflexivity-equality kernel/src/check.cpp'
+context mutations recorded-law-premise-order --detail | grep -q 'CompilationReplay.v'
+context mutations divide-sign --detail | grep -q 'semantics/mutations.tsv'
+context locks Kernel | grep -F 'Showing 15 of'
+if context mutations reflexivity --detail; then exit 1; fi
+if output=$(context locks Kernel --budget 20); then
+    exit 1
+else
+    [[ $? == 3 && -z $output ]]
+fi
 rules=$(context feature termination --rules)
 grep -Fxq '## TERMINATION-001' <<<"$rules"
 grep -Fxq '## CONTRACT-003' <<<"$rules"
@@ -31,6 +44,8 @@ echo 'ok: context extraction, budget, path rejection and failure status'
     done
     export PATH="$bin"
     bash scripts/agent-tools.sh
+    matches=$(context symbol BoundedKernel.bounded_kernel_sound)
+    [[ $matches == *'statements.lock:'* && ! $matches =~ statements.lock:[0-9]+:[^[:space:]]+[[:blank:]][a-f0-9]{64} ]]
     context symbol TERMINATION-001 | grep '^docs/SPEC.md:' >/dev/null
     context symbol 'cppl_missing_symbol_'"$$" | grep -Fx 'No literal matches.'
     bash scripts/measure-agent-context.sh HEAD | grep -Fx 'Skipping optional graph benchmark'
