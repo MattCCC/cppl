@@ -127,6 +127,23 @@ namespace second { trusted law shared(unsigned x) proves (reading(x) == 7u); }
 proof uses(unsigned z) proves (reading(z) == z) { exact shared(z); }
 CPP
 
+# SPEC: WORD-006, WORD-014. A contextual word followed by :: is a
+# nested-name-specifier. No proof command starts there.
+reject scope_word "cannot begin a proof statement" <<'CPP'
+namespace first { proof same(unsigned x) proves (x == x) { refl; } }
+proof take(unsigned x) proves (x == x) { exact ::first::same(x); }
+CPP
+reject keyword_name "C++ keyword 'false' cannot be a formal identifier" <<'CPP'
+proof false(unsigned x) proves (x == x) { refl; }
+proof take(unsigned x) proves (x == x) { exact false(x); }
+CPP
+reject keyword_binding "C++ keyword 'return' cannot be a formal identifier" <<'CPP'
+proof bad(unsigned x) proves ((x == x) -> (x == x)) { assume return : x == x; exact return; }
+CPP
+reject keyword_20 "C++ keyword 'concept' cannot be a formal identifier" <<'CPP'
+proof concept(unsigned x) proves (x == x) { refl; }
+CPP
+
 # SPEC: SCOPE-001, TRUSTED-009, LAW-008. The sole declaration of a
 # spelling in the file need not be visible where a proof uses that name.
 reject hidden_proof "no proof or assumed premise named 'p'" <<'CPP'

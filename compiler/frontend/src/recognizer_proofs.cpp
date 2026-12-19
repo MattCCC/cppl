@@ -116,6 +116,11 @@ bool read_proof_statements(const TokenStream& stream, std::size_t body_open, std
     while (cursor < body_close) {
         const Token& token = tokens[cursor];
 
+        if (names_a_scope(tokens, cursor)) {
+            report(engine, stream, token, diagnostics::Category::CpplSyntax,
+                   "a word followed by '::' cannot begin a proof statement (SPEC.md WORD-014)");
+            return false;
+        }
         if (token.is_identifier("cases") || token.is_identifier("decompose")) {
             std::size_t open = cursor + 1;
             unsigned parens = 0, brackets = 0;
@@ -198,8 +203,9 @@ bool read_proof_statements(const TokenStream& stream, std::size_t body_open, std
                 // state, so `decompose` has nothing to omit.
                 const std::size_t omitted_label_end = label_end(cursor + 1);
                 const bool omitting = statement.kind == ProofStatementKind::Cases &&
-                                      tokens[cursor].is_identifier("omit") && omitted_label_end > cursor + 1 &&
-                                      omitted_label_end < end && tokens[omitted_label_end].is_identifier("by");
+                                      tokens[cursor].is_identifier("omit") && !names_a_scope(tokens, cursor) &&
+                                      omitted_label_end > cursor + 1 && omitted_label_end < end &&
+                                      tokens[omitted_label_end].is_identifier("by");
                 if (omitting) {
                     arm.omitted = true;
                     arm.omit_keyword = tokens[cursor].span;
