@@ -24,7 +24,7 @@ Local Open Scope list_scope.
 Local Open Scope nat_scope.
 
 
-Definition active_nodes f t u := map f (cells t ++ cells u).
+Definition active_nodes (f : nat -> block) t u := map f (cells t ++ cells u).
 
 Lemma managed_nth : forall offset steps E choose a c b d h u i s w step,
   managed E choose a c b d h u i s w steps ->

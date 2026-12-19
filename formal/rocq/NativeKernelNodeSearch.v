@@ -21,6 +21,7 @@ From CppL Require Import NativeKernelSubtractResources NativeKernelSubtractOutco
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope Z_scope.
+Local Open Scope bool_scope.
 
 Definition block_end b := base b + extent b.
 Definition boundaries bs := 0 :: map block_end bs.
@@ -74,7 +75,7 @@ Proof.
   pose (q := align_up x (aligned (node_request E))).
   destruct (align_up_spec x _ Pos) as [X D].
   assert (Le : q <= p) by (apply least_alignment; [exact Pos|lia|exact Align]).
-  exists q. split; [unfold node_starts; apply in_map; exact Start|]. split; [exact Le|].
+  exists q. split; [unfold node_starts; apply in_map_iff; exists x; auto|]. split; [exact Le|].
   unfold available. repeat rewrite Bool.andb_true_iff.
   split; [split; [split; [split; [exact Bytes|]|]|]|].
   - apply Z.leb_le. unfold q. lia.
@@ -92,7 +93,7 @@ Definition seek_node E tk tv bs :=
   find (available E tk tv bs) (node_starts E bs).
 
 Lemma search_bound : forall E bs, length (node_starts E bs) = S (length bs).
-Proof. intros. unfold node_starts, boundaries. rewrite map_length. cbn [length]. now rewrite map_length. Qed.
+Proof. intros. unfold node_starts, boundaries. rewrite length_map. cbn [length]. now rewrite length_map. Qed.
 
 Theorem seek_sound : forall E tk tv bs p, seek_node E tk tv bs = Some p ->
   available E tk tv bs p = true.
@@ -157,5 +158,5 @@ Proof.
   - intros [Grant [p Ok]]. split; [exact Grant|]. unfold automatic.
     destruct (seek_node E (RInt (KU 32)) (RInt (KI 128)) (active ++ reserve)) eqn:Answer.
     + exact (seek_sound _ _ _ _ _ Answer).
-    + apply seek_exhausted in Answer. specialize (Answer p). congruence.
+    + pose proof (proj1 (seek_exhausted _ _ _ _) Answer p). congruence.
 Qed.
