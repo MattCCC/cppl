@@ -1,0 +1,14 @@
+From CppL Require NativeWideCases.
+
+Print Assumptions NativeWideCases.borrow_propagates.
+Print Assumptions NativeWideCases.underflow_stores_maximum.
+Print Assumptions NativeWideCases.overflow_stores_minimum.
+Print Assumptions NativeWideCases.equal_operands_take_success_edge.
+Print Assumptions NativeWideCases.ignoring_borrow_changes_high_word.
+Print Assumptions NativeWideCases.missing_low_store_on_overflow.
+Print Assumptions NativeWideCases.reversing_branch_loses_success.
+Print Assumptions NativeWideCases.wrong_source_register_changes_value.
+Print Assumptions NativeWideCases.unsupported_index_rejected.
+Print Assumptions NativeWideCases.truncated_jump_rejected.
+Print Assumptions NativeWideCases.invalid_byte_rejected.
+Print Assumptions NativeWideCases.trailing_bytes_rejected.
