@@ -26,6 +26,12 @@ struct Statistics {
     // Accepted, and found true in the model outright.
     std::array<std::uint64_t, kernel_generator::kModeCount> decided{};
     std::array<std::uint64_t, kRuleCount> rules{};
+    // Attribute malformed inputs only to the root. Rejected subtrees
+    // need not even have been visited by the kernel.
+    std::array<std::uint64_t, kRuleCount> rejected_roots{};
+    // For accepted derivations containing the rule, partition by goal truth.
+    std::array<std::uint64_t, kRuleCount> confirmed{};
+    std::array<std::uint64_t, kRuleCount> inconclusive{};
     std::array<std::uint64_t, kRuleCount> corruptions_refused{};
     std::uint64_t terms = 0;
     std::uint64_t term_assignments = 0;
