@@ -195,15 +195,6 @@ Value within_reply(const Value& document, std::size_t& left_out) {
     return out;
 }
 
-// Whether a configured suppression's path takes in a file, as the linter
-// matches them (tools/cppl-dev/README.md, "Configuration").
-bool covers(const lint::Suppression& suppression, const std::string& shown) {
-    if (suppression.path.empty()) {
-        return true;
-    }
-    return suppression.path.ends_with('/') ? shown.starts_with(suppression.path) : shown == suppression.path;
-}
-
 } // namespace
 
 McpServer::McpServer(Compiler compiler, const fs::path& workspace, const fs::path& documents, std::string version)
@@ -327,31 +318,24 @@ Value McpServer::lint_source(const Value& arguments) const {
     const lint::Config config = lint_config();
     const lint::CheckRequest request{.standard = standard(arguments), .options = {}, .timeout = kCompileTimeout};
     const std::array units{lint::check_unit(compiler_, request, path)};
-    lint::Outcome outcome = lint::lint(units, config, workspace_);
-    // One source is linted, not the project. A configured suppression of
-    // files this run did not look at, the source and the files its findings
-    // are in, could match nothing here: it is left out rather than reported
-    // as matching no finding. Leaving it out changes no other finding.
-    std::vector<std::string> seen{lint::shown_path(units.front().source, workspace_)};
-    for (const lint::Finding& finding : outcome.findings) {
-        if (finding.location.valid()) {
-            seen.push_back(lint::shown_path(finding.location.file, workspace_));
-        }
-    }
-    lint::Config scoped = config;
-    std::erase_if(scoped.suppressions, [&](const lint::Suppression& suppression) {
-        return std::ranges::none_of(seen, [&](const std::string& file) { return covers(suppression, file); });
-    });
-    if (scoped.suppressions.size() != config.suppressions.size()) {
-        outcome = lint::lint(units, scoped, workspace_);
-    }
+    // One source is linted, not the project: what only the whole project can
+    // show, a Law nothing uses or a suppression that matches nothing, is not
+    // judged here, and the reply names those rules.
+    const lint::Outcome outcome = lint::lint(units, config, workspace_, lint::read_source, lint::Scope::Sources);
     std::size_t left_out = 0;
     Value out = object({{"lint", within_reply(lint::render_json(outcome, workspace_), left_out)}});
     if (left_out > 0) {
         out.set("findings_left_out", static_cast<double>(left_out));
     }
-    out.set("scope", "this source alone, compiled with no option; a Law or proof another source uses may be "
-                     "reported unused, and suppressions configured for other files are not applied");
+    Value not_checked = Value::array();
+    for (const lint::Rule& rule : lint::rules()) {
+        if (rule.project) {
+            not_checked.push_back(std::string(rule.id));
+        }
+    }
+    out.set("not_checked", std::move(not_checked));
+    out.set("scope", "this source alone, compiled with no option; the rules in not_checked are judged only over "
+                     "the whole project, by cppl-dev lint");
     return result(out, outcome.exit_status() != 0);
 }
 
