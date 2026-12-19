@@ -26,7 +26,7 @@ profile="${1:-}"
 
 case "${profile}" in
     gcc)     preset=ci-linux-gcc ;;
-    clang)   preset=ci-linux-clang ;;
+    clang|proof-mutations) preset=ci-linux-clang ;;
     quality) preset=ci-quality ;;
     asan)    preset=ci-asan ;;
     ubsan)   preset=ci-ubsan ;;
@@ -35,7 +35,7 @@ case "${profile}" in
     fuzz)    preset=ci-fuzz ;;
     formal|formal-full|coq|coq-clean|coq-module|coq-profile|native-kernel) preset=ci-formal ;;
     "")
-        echo "usage: tools/ci/linux.sh <gcc|clang|quality|asan|ubsan|asan-ubsan|tsan|fuzz|formal|formal-full|coq|coq-clean|coq-module|coq-profile|native-kernel> [jobs] [stress-shards|module]" >&2
+        echo "usage: tools/ci/linux.sh <gcc|clang|quality|asan|ubsan|asan-ubsan|tsan|fuzz|proof-mutations|formal|formal-full|coq|coq-clean|coq-module|coq-profile|native-kernel> [jobs] [stress-shards|module]" >&2
         exit 2
         ;;
     *)
@@ -119,6 +119,11 @@ if [ "${preset}" = ci-formal ]; then
     if [ -n "${OCAMLRUNPARAM:-}" ]; then
         set -- "$@" --env "OCAMLRUNPARAM=$OCAMLRUNPARAM"
     fi
+elif [ "$profile" = proof-mutations ]; then
+    jobs="${2:-4}"
+    case "$jobs" in ''|0*|*[!0-9]*) echo 'jobs must be a positive integer' >&2; exit 2 ;; esac
+    mount=/workspace/build
+    set -- --env "CPPL_MUTATION_JOBS=$jobs"
 else
     set --
 fi
@@ -231,6 +236,10 @@ docker run \
     "${image}" \
     sh -c '
         set -eu
+        if [ -n "${CPPL_MUTATION_JOBS:-}" ]; then
+            cmake --preset "$1"
+            exec cmake --build --preset "$1" --target proof-system-mutations
+        fi
         case "${CPPL_FORMAL_ACTION:-}" in
             coq) sh tools/formal/check.sh build/formal ;;
             coq-clean) CPPL_COQ_CLEAN=1 sh tools/formal/check.sh build/formal ;;

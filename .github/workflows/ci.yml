@@ -266,6 +266,30 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/workspace" --workdir /workspace \
             cppl-ci-linux-rocq sh tools/formal/check.sh build/formal
 
+  proof-mutations:
+    name: Native proof-system mutations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check every kernel mutation in an isolated build
+        run: make ci-proof-mutations JOBS=4
+
+  proof-replay:
+    name: Independent proof replay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Extract the checker and run the formal replay preset
+        run: make ci-formal JOBS=4
+
   thread-sanitizer:
     name: ThreadSanitizer (${{ matrix.shard }}/4)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -325,6 +349,8 @@ jobs:
       - sanitizers
       - fuzz
       - formal
+      - proof-mutations
+      - proof-replay
 
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -355,6 +381,11 @@ jobs:
 
           if [[ "${{ needs.formal.result }}" != "success" ]]; then
               echo "The kernel model failed."
+              exit 1
+          fi
+
+          if [[ "${{ needs.proof-mutations.result }}" != "success" || "${{ needs.proof-replay.result }}" != "success" ]]; then
+              echo "Proof-system mutation or independent replay checks failed."
               exit 1
           fi
 
