@@ -1,6 +1,9 @@
 #include "cppl/automation/evidence.hpp"
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/elaboration/elaborate.hpp"
+#include "cppl/kernel/box.hpp"
+#include "cppl/kernel/check.hpp"
+#include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/obligations/generate.hpp"
 #include "cppl/obligations/obligation.hpp"
@@ -185,6 +188,46 @@ CPPL_TEST(a_quantified_body_cannot_reach_past_its_own_scope) {
     const auto program = generate(universal({integer}, equality(value(2), value(2))), engine);
     CPPL_CHECK(engine.has_errors());
     CPPL_CHECK(program.obligations.empty());
+}
+
+// SPEC: EQ-007 PROOF-011 FORALL-001. A standing equality transports both
+// occurrences of x, while the two inner variables remain independently bound.
+CPPL_TEST(rewriting_a_quantified_goal_preserves_the_whole_conclusion) {
+    const auto family = [](std::uint32_t parameter) {
+        return universal({integer, integer},
+                         implication(equality(value(2), value(parameter)), equality(value(3), value(parameter))));
+    };
+    const auto same = equality(value(0), value(1));
+    const auto premise = family(1);
+    v::Proof proof;
+    proof.name = "transport";
+    proof.parameters = {{"x", integer}, {"y", integer}};
+    proof.proposition = implication(same, implication(premise, family(0)));
+    proof.steps = {{v::AssumeStep{"same", same}, {}},
+                   {v::AssumeStep{"all", premise}, {}},
+                   {v::RewriteStep{{v::HypothesisRef{0}, "same"}, {}}, {}},
+                   {v::ExactStep{{v::HypothesisRef{1}, "all"}, {}}, {}}};
+    cppl::diagnostics::Engine engine;
+    cppl::elaboration::Result elaborated;
+    elaborated.module.proofs.push_back(std::move(proof));
+    const auto program = cppl::obligations::generate(elaborated.module, elaborated, engine);
+    CPPL_CHECK(!engine.has_errors());
+    CPPL_CHECK_EQ(program.proofs.size(), std::size_t{1});
+    const auto& written = program.proofs.front();
+    CPPL_CHECK(written.assumptions.empty());
+    CPPL_CHECK(k::check(program.context, written.goal, written.term, {}).has_value());
+    const auto& x = std::get<k::ForallIntroduction>(written.term.node);
+    const auto& y = std::get<k::ForallIntroduction>(x.body->node);
+    const auto& first = std::get<k::ImplicationIntroduction>(y.body->node);
+    const auto& second = std::get<k::ImplicationIntroduction>(first.body->node);
+    auto rewrite = std::get<k::EqualityElimination>(second.body->node);
+    CPPL_CHECK(std::holds_alternative<k::Forall>(rewrite.motive->node));
+    std::swap(rewrite.lhs, rewrite.rhs);
+    auto body = k::ProofTerm::implication_introduction(*second.premise, k::ProofTerm{std::move(rewrite)});
+    body = k::ProofTerm::implication_introduction(*first.premise, std::move(body));
+    auto corrupted =
+        k::ProofTerm::forall_introduction(x.binder, k::ProofTerm::forall_introduction(y.binder, std::move(body)));
+    CPPL_CHECK(!k::check(program.context, written.goal, corrupted, {}));
 }
 
 CPPL_TEST(a_false_universal_is_rejected_by_the_kernel) {

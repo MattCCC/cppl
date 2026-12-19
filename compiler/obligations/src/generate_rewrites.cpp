@@ -176,33 +176,52 @@ struct Transported {
 // left side the goal makes, each by an equality elimination of its own.
 constexpr std::size_t kMaxObservationRewrites = 64;
 
-} // namespace
-
-// The quantifiers the goal leads with are introduced first, because evidence
-// stated of the proof's parameters only reaches the goal underneath them. The
-// equality is not asserted here: it is evidence like any other, and the kernel
-// checks it along with the context this builds.
-std::optional<kernel::ProofTerm> transport(Body& body, const vir::ProofStep& step, const vir::RewriteStep& named,
-                                           const kernel::Proposition& goal, diagnostics::Engine& engine) {
-    std::vector<kernel::Type> binders;
-    const kernel::Proposition* inner = under_quantifiers(goal, binders);
-    // Both the named evidence and its application premises are resolved under
-    // the new binders, not merely its arguments. This also shifts a standing
-    // equality or implication before it is used beneath a nested quantifier.
-    const Underneath introduced(body, binders);
-    const std::size_t depth = body.depth;
-
+std::optional<Instantiation> rewrite_evidence(const Body& body, const vir::ProofStep& step,
+                                              const vir::RewriteStep& named, diagnostics::Engine& engine) {
     std::optional<Instantiation> evidence = named_evidence(body, step, named.evidence, engine);
     if (!evidence.has_value()) {
         return std::nullopt;
     }
 
     std::optional<Instantiation> instantiated =
-        instantiate_evidence(body.proof, named.evidence.name, std::move(*evidence), named.arguments, depth,
+        instantiate_evidence(body.proof, named.evidence.name, std::move(*evidence), named.arguments, body.depth,
                              body.definitions, body.program, engine);
     if (!instantiated.has_value() ||
         !certify_instantiation(body, *instantiated, step.location, named.evidence.name, engine)) {
         return std::nullopt;
+    }
+    return instantiated;
+}
+
+} // namespace
+
+// Try the current scope first. The inner reading may need a membership
+// introduced by the goal, so only that reading diagnoses a failed attempt.
+std::optional<Instantiation> outer_equality(const Body& body, const vir::ProofStep& step,
+                                            const vir::RewriteStep& named) {
+    diagnostics::Engine trial;
+    auto evidence = rewrite_evidence(body, step, named, trial);
+    if (!evidence || trial.has_errors())
+        return std::nullopt;
+    if (!discharge_named_premises(body.context, evidence->proposition, evidence->term, body.binders,
+                                  standing_assumptions(body), body.automation))
+        return std::nullopt;
+    return evidence;
+}
+
+// Evidence referring to unopened parameters needs those binders in scope.
+// For an equality already in scope the motive can include the quantifiers.
+// The kernel checks the equality, the motive and the rewritten goal together.
+std::optional<kernel::ProofTerm> transport(Body& body, const vir::ProofStep& step, const vir::RewriteStep& named,
+                                           const kernel::Proposition& goal, diagnostics::Engine& engine,
+                                           std::optional<Instantiation> instantiated) {
+    std::vector<kernel::Type> binders;
+    const kernel::Proposition* inner = instantiated ? &goal : under_quantifiers(goal, binders);
+    const Underneath introduced(body, binders);
+    if (!instantiated) {
+        instantiated = rewrite_evidence(body, step, named, engine);
+        if (!instantiated)
+            return std::nullopt;
     }
 
     const auto standing = standing_assumptions(body);
