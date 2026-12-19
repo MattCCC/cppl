@@ -9,15 +9,19 @@ function emit(status, rest) { print status rest }
     prefix = phase " " $2 " " sprintf("%d", n)
     if (substr($0,1,length(prefix)) != prefix) { bad = 1; next }
     rest = substr($0,length(prefix)+1)
+    # A skipped obligation has no wire verdict to compare. Parse its
+    # single nonempty identity as strictly as the emitted verdicts.
+    name = substr(rest, 2)
+    if (rest != "" && substr(rest, 1, 1) != " ") bad = 1
     if ($2 == "SKIPPED") {
-        if (phase != "NATIVE" || rest !~ /^ ".+"$/) bad = 1
+        if (phase != "NATIVE" || name == "\"\"" || !quoted_names(name, 1)) bad = 1
         no_candidate++
     } else if ($2 == "TRUSTED") {
-        if (phase != "NATIVE" || rest !~ /^ ".*"$/) bad = 1
+        if (phase != "NATIVE" || !quoted_names(name, 1)) bad = 1
         t++; emit($2, rest)
     } else if ($2 == "PROVEN" || $2 == "REJECTED" || $2 == "RELATIVE") {
         if ($2 == "RELATIVE") {
-            if (phase == "AUXILIARY" || rest !~ /^ ".+"$/) bad = 1
+            if (phase == "AUXILIARY" || !quoted_names(name, 0)) bad = 1
         } else if (rest != "") bad = 1
         if (phase == "NATIVE") c++
         else if (phase == "WRITTEN") w++

@@ -44,7 +44,8 @@ for record in "${records[@]}"; do
     fi
     awk -v all="$all" -v candidates="$candidates" -v trusted="$trusted" -v skipped="$skipped" \
         -v standalone="$standalone" -v auxiliary="$auxiliary" \
-        -f "$root/tools/formal/capture-observations.awk" "$record/observations" > "$work/ledger" || fail 'invalid observation ledger'
+        -f "$root/tools/formal/replay-names.awk" -f "$root/tools/formal/capture-observations.awk" \
+        "$record/observations" > "$work/ledger" || fail 'invalid observation ledger'
     : > "$work/flattened"
     [[ -f $record/inputs && ! -L $record/inputs ]] || fail 'missing input ledger'
     if [[ -s $record/inputs ]]; then
@@ -76,7 +77,8 @@ for record in "${records[@]}"; do
         cmp -s "$work/wire" "$work/before-wire" || fail 'batch wire changed during replay'
         [[ $status == 0 || $status == 1 ]] || fail "checker execution failed: $base (status $status)"
         [[ $(wc -c < "$work/actual") -le 134217728 && $(tail -c 1 "$work/actual" | wc -l) -eq 1 ]] || fail 'invalid batch report'
-        awk -v status="$status" -v bound=0 -f "$root/tools/formal/replay-report-check.awk" \
+        awk -v status="$status" -v bound=0 -f "$root/tools/formal/replay-names.awk" \
+            -f "$root/tools/formal/replay-report-check.awk" \
             "$work/wire" "$work/actual" || fail 'invalid batch report protocol'
         cat "$work/wire" >> "$work/wires"
         # Compare the full native report, including each premise in order.

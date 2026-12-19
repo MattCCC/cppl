@@ -204,10 +204,18 @@ printf 'first\nsecond\n' > "$work/plan/units.list"
 copy="$work/protocol-copy/tools/formal"
 mkdir -p "$copy"
 cp "$root/tools/formal/replay-build.sh" "$root/tools/formal/replay.sh" \
-   "$root/tools/formal/replay-report-check.awk" "$copy/"
+   "$root/tools/formal/replay-report-check.awk" "$root/tools/formal/replay-names.awk" "$copy/"
 chmod +x "$copy/replay-build.sh" "$copy/replay.sh"
 bash "$copy/replay-build.sh" verify "$work/plan" "$work/bundle" "${tools[@]}" "$receipt" > "$work/report"
 grep -qx 'BUILD-REPLAY COMPLETE 2' "$work/report"
+printf '\n# protocol mutation\n' >> "$copy/replay-names.awk"
+: > "$work/emitter.calls"
+if bash "$copy/replay-build.sh" verify "$work/plan" "$work/bundle" "${tools[@]}" "$receipt" > "$work/report" 2> "$work/log"; then
+    echo 'modified name protocol accepted' >&2; exit 1
+fi
+grep -Fq 'replay protocol identity differs' "$work/log"
+[[ ! -s $work/emitter.calls && ! -s $work/report ]]
+cp "$root/tools/formal/replay-names.awk" "$copy/"
 printf '\n# protocol mutation\n' >> "$copy/replay-report-check.awk"
 : > "$work/emitter.calls"
 if bash "$copy/replay-build.sh" verify "$work/plan" "$work/bundle" "${tools[@]}" "$receipt" > "$work/report" 2> "$work/log"; then

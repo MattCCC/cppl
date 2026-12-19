@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Independent framing and chronology checks. This is not a logical proof test.
 set -euo pipefail
+export LC_ALL=C
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
 work=$(mktemp -d "${TMPDIR:-/tmp}/cppl-ledgers.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -47,11 +48,34 @@ TRUSTED "assumption"
 RELATIVE "assumption"
 REJECTED
 EOF
-observe() { awk -v all=3 -v candidates=1 -v trusted=1 -v skipped=1 -v standalone=1 -v auxiliary=1 -f "$observations" "$1"; }
+observe() {
+    awk -v all=3 -v candidates=1 -v trusted=1 -v skipped=1 -v standalone=1 -v auxiliary=1 \
+        -f "$root/tools/formal/replay-names.awk" -f "$observations" "$1"
+}
 observe "$work/observations" > "$work/actual"
 cmp -s "$work/statuses" "$work/actual"
 for mutation in 's/WRITTEN/AUXILIARY/' 's/SKIPPED 1/SKIPPED 0/' 's/NATIVE TRUSTED/NATIVE PROVEN/' 's/AUXILIARY REJECTED 4/AUXILIARY RELATIVE 4 "assumption"/'; do
     sed "$mutation" "$work/observations" > "$work/mutation"
     refuse observe "$work/mutation" > /dev/null
 done
+# The skipped row contributes to accounting but never appears in the
+# extracted report. Its diagnostic identity must be exactly one name.
+replace_row() {
+    { head -n "$(($1-1))" "$work/observations"; printf '%s\n' "$2"; tail -n "+$(($1+1))" "$work/observations"; } \
+        > "$work/mutation"
+}
+replace_row 2 'NATIVE SKIPPED 1 "a \"quoted\" reason\n\\\255"'
+observe "$work/mutation" > "$work/actual"
+cmp -s "$work/statuses" "$work/actual"
+for invalid in '""' '"a" "b"' '"x"garbage"y"' '"\256"' '"\q"' '"bad\"' '"a" ' '"a"  "b"'; do
+    replace_row 2 "NATIVE SKIPPED 1 $invalid"
+    refuse observe "$work/mutation" > /dev/null
+done
+replace_row 3 'NATIVE TRUSTED 2 "a" "b"'
+refuse observe "$work/mutation" > /dev/null
+replace_row 4 'WRITTEN RELATIVE 3 "a" ""'
+refuse observe "$work/mutation" > /dev/null
+replace_row 4 'WRITTEN RELATIVE 3 "a" "b"'
+observe "$work/mutation" > "$work/actual"
+grep -Fxq 'RELATIVE "a" "b"' "$work/actual"
 printf '%s\n' 'M5 capture ledger mutations refused'
