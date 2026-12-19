@@ -3,6 +3,25 @@
 // SPEC: CONTRACT-002 CONTRACT-009 VERIFIED-008 VERIFIED-009 EXCEPT-001
 type Slot(unsigned length) = unsigned where (self < length);
 
+// A rewrite can open n without opening the quantified conclusion.
+proof zero_plus(unsigned n) proves (Eq<unsigned>(0u + n, n))
+{
+    refl;
+}
+
+proof all_slots(unsigned n)
+    proves (forall (Slot<n> i) { Eq<unsigned>(i + n, n + i) })
+{
+    refl;
+}
+
+proof first_rewrite(unsigned n)
+    proves (forall (Slot<0u + n> i) { Eq<unsigned>(i + (0u + n), (0u + n) + i) })
+{
+    rewrite zero_plus(n);
+    exact all_slots(n);
+}
+
 // Transport the whole guarded proposition, including its index, beneath a binder.
 proof transport_slots(unsigned n, unsigned m)
     proves (Eq<unsigned>(n, m) ->
