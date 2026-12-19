@@ -994,6 +994,7 @@ report":
 | `kernel_terms` | a term the bytes choose | normalization keeps a term's type and value and is idempotent; substitution and shifting mean what the independent model evaluates them to; a budget refusal is not a finding |
 | `kernel_arithmetic` | machine-integer facts and a goal, with evidence from the untrusted refutation search or automation, sometimes corrupted | those of `kernel_proof`: the kernel accepts no certificate for a false goal |
 | `kernel_certificate` | an integer system and a certificate decoded directly | the verdict is deterministic; a refusal says why; an accepted certificate leaves no point of a searched box satisfying the system |
+| `kernel_definitions` | a recursive equation, rank and inputs used as a family index | the emitted definitions agree with independent integer iteration, the adjacent nonmember is refused and malformed equations leave the context unchanged |
 
 Each target runs two ways:
 

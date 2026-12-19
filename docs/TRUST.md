@@ -3594,6 +3594,20 @@ memory capability calculus soundness
 
 What is mechanized, and what it does not remove from the TCB, is stated here and in `KERNEL.md` 17.
 
+**Derived definitions (RFC 0040).** The obligation generator relies on
+`kernel/derived/family.cpp` to preserve the resolved index order, carrier
+and predicate under substitution. This is correspondence TCB. The
+formation check validates a closed identity implication and discards
+its acceptance. It creates no claim, premise or evidence entry.
+Membership, domain and equality obligations still require independent
+evidence. The structural recursion builder supplies ordinary definitions
+to `Context::define`. Its correspondence to the requested recurrence
+matters to a client using that recurrence. The logical checker trusts
+neither builder for acceptance. No axiom, new primitive, trust source,
+runtime behavior or evidence tag is added. `OrderedModel.v` exhibits a
+model of every ordered admission in the formal calculus. The proof
+does not establish native implementation correspondence (TCB-META-002).
+
 **Optional evidence replay (TCB-META-002, TCB-META-003).** The native compiler
 and `cppl-recheck` continue to rely on the C++ kernel. They never consume
 replay results. A separate replay claim relies on the canonical evidence
