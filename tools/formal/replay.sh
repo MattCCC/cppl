@@ -58,6 +58,7 @@ case "$status" in
         [ "$(wc -c < "$work/result")" -le 134217728 ] || exit 2
         [ "$(tail -c 1 "$work/result" | wc -l)" -eq 1 ] || exit 2
         LC_ALL=C awk -v status="$status" -v bound="$bound" \
+            -f "$(dirname "$0")/replay-names.awk" \
             -f "$(dirname "$0")/replay-report-check.awk" "$work/evidence.wire" "$work/result" || exit 2
         cat "$work/result"
         exit "$status" ;;

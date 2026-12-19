@@ -2167,6 +2167,9 @@ replay-assumption-statement	formal/rocq/EvidenceReplay.v	decide (PImp P P) (EImp
 replay-assumption-name	tools/formal/replay_driver.ml	ReplayAssumption (bytes name)	ReplayAssumption "fixed"	^formal_coq_known_rules$
 replay-relative	tools/formal/replay_driver.ml	ReplayRelative -> "RELATIVE"	ReplayRelative -> "PROVEN"	^formal_coq_known_rules$
 replay-premise-names	tools/formal/replay_driver.ml	" %S" name) premises	" %S" name) []	^formal_coq_known_rules$
+replay-skipped-identity	tools/formal/capture-observations.awk	name == "\"\"" || !quoted_names(name, 1)	name == "\"\""	^formal_capture_ledgers$
+replay-identity-escape	tools/formal/replay-names.awk	digits+0 > 255	digits+0 > 256	^formal_capture_ledgers$
+replay-protocol-names	tools/formal/replay-build.sh	replay-report-check.awk replay-names.awk; do	replay-report-check.awk; do	^formal_replay_build_snapshot$
 replay-obligation	tools/formal/replay_driver.ml	try replay_execution_one admitted entry	try ReplayProven	^formal_coq_known_rules$
 replay-definitions	tools/formal/replay_driver.ml	(bytes c) (list definition ds)	(bytes c) []	^formal_coq_known_rules$
 replay-kernel-version	tools/formal/replay_driver.ml	replay_execution_prepare (bytes k)	replay_execution_prepare replay_kernel_version	^formal_coq_wire_boundary$

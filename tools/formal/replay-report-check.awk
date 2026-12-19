@@ -1,34 +1,6 @@
 # Validate the shape, completion marker, ordering and exit classification of
 # the extracted checker's report before any of it reaches the caller.
 # Logical soundness is checked by Rocq, not by this transport validator.
-# Quoted names use OCaml %S; build replay also compares them byte for byte.
-function quoted_names(s, one,    i,j,c,n,closed,digits,nonempty) {
-    i = 1; n = 0
-    while (i <= length(s)) {
-        if (substr(s,i,1) != "\"") return 0
-        i++; closed = 0; nonempty = 0
-        while (i <= length(s)) {
-            c = substr(s,i++,1)
-            if (c == "\"") { closed = 1; break }
-            nonempty = 1
-            if (c == "\\") {
-                if (i > length(s)) return 0
-                c = substr(s,i++,1)
-                if (c ~ /^[0-9]$/) {
-                    digits = c substr(s,i,2)
-                    if (digits !~ /^[0-9][0-9][0-9]$/ || digits+0 > 255) return 0
-                    i += 2
-                } else if (c != "\\" && c != "\"" && c !~ /^[nrtb]$/) return 0
-            } else if (c !~ /^[ -~]$/) return 0
-        }
-        if (!closed || (!one && !nonempty)) return 0
-        n++
-        if (i <= length(s)) {
-            if (substr(s,i++,1) != " " || i > length(s)) return 0
-        }
-    }
-    return one ? n == 1 : n >= 1
-}
 BEGIN { n = 0; rejected = 0; complete = 0; refused = 0; bad = 0; wire_lines = 0; report_lines = 0; expected = 0 }
 # The emitter's vocabulary contains only fixed constructor names, decimal
 # integers and hex byte strings. Thus a ReplayObligation token cannot be

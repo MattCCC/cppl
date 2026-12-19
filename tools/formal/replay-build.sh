@@ -80,7 +80,8 @@ unit_args() {
 snapshot_inputs() {
     local id tool digest args_digest source_digest
     for tool in "$compiler" "$emitter" "$checker" "$erasure_checker" "$root/tools/formal/replay-build.sh" \
-        "$root/tools/formal/replay.sh" "$root/tools/formal/replay-report-check.awk"; do
+        "$root/tools/formal/replay.sh" "$root/tools/formal/replay-report-check.awk" \
+        "$root/tools/formal/replay-names.awk"; do
         digest=$(hash "$tool")
         printf 'tool %s\n' "$digest"
     done
@@ -102,7 +103,7 @@ snapshot_inputs() {
 }
 protocol_hash() (
     local file digest
-    for file in replay-build.sh replay.sh replay-report-check.awk; do
+    for file in replay-build.sh replay.sh replay-report-check.awk replay-names.awk; do
         regular "$root/tools/formal/$file"
         digest=$(hash "$root/tools/formal/$file") || fail "cannot hash replay protocol: $file"
         printf '%s %s\n' "$file" "$digest"
