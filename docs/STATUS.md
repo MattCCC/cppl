@@ -5864,25 +5864,25 @@ and checksum files matched byte for byte. The SHA-256 of both archives was
 
 # Documentation status
 
-| Document                   | Status        |
-| -------------------------- | ------------- |
-| `README.md`                | `SPECIFIED`   |
-| `SPEC.md`                  | `SPECIFIED`   |
-| `GRAMMAR.md`               | `SPECIFIED`   |
-| `DESIGN.md`                | `SPECIFIED`   |
-| `FOUNDATIONS.md`           | `SPECIFIED`   |
-| `TRUST.md`                 | `SPECIFIED`   |
-| `ACKNOWLEDGEMENTS.md`      | `SPECIFIED`   |
-| `ROADMAP.md`               | `SPECIFIED`   |
-| `COMPATIBILITY.md`         | `SPECIFIED`   |
-| `SECURITY.md`              | `SPECIFIED`   |
-| `CONTRIBUTING.md`          | `SPECIFIED`   |
-| `STATUS.md`                | `SPECIFIED`   |
-| RFC process                | `SPECIFIED`   |
+| Document                                          | Status      |
+| ------------------------------------------------- | ----------- |
+| [`README.md`](../README.md)                       | `SPECIFIED` |
+| [`SPEC.md`](SPEC.md)                              | `SPECIFIED` |
+| [`GRAMMAR.md`](GRAMMAR.md)                        | `SPECIFIED` |
+| [`DESIGN.md`](DESIGN.md)                          | `SPECIFIED` |
+| [`FOUNDATIONS.md`](FOUNDATIONS.md)                | `SPECIFIED` |
+| [`TRUST.md`](TRUST.md)                            | `SPECIFIED` |
+| [`ACKNOWLEDGEMENTS.md`](../ACKNOWLEDGEMENTS.md)   | `SPECIFIED` |
+| [`ROADMAP.md`](ROADMAP.md)                        | `SPECIFIED` |
+| [`COMPATIBILITY.md`](COMPATIBILITY.md)            | `SPECIFIED` |
+| [`SECURITY.md`](../SECURITY.md)                   | `SPECIFIED` |
+| [`CONTRIBUTING.md`](../CONTRIBUTING.md)           | `SPECIFIED` |
+| [`STATUS.md`](STATUS.md)                          | `SPECIFIED` |
+| [RFC process](rfcs/README.md)                     | `SPECIFIED` |
 | [Formal semantics reference](FORMAL_SEMANTICS.md) | `SPECIFIED` |
-| [C++ memory-model reference](MEMORY_MODEL.md) | `SPECIFIED` |
-| [Kernel reference](KERNEL.md) | `SPECIFIED` |
-| [Erasure reference](ERASURE.md) | `SPECIFIED` |
+| [C++ memory-model reference](MEMORY_MODEL.md)     | `SPECIFIED` |
+| [Kernel reference](KERNEL.md)                     | `SPECIFIED` |
+| [Erasure reference](ERASURE.md)                   | `SPECIFIED` |
 
 ---
 
