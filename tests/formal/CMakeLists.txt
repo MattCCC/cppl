@@ -4,10 +4,10 @@ add_test(NAME architecture_coq_replay_boundary
 set_tests_properties(architecture_coq_replay_boundary PROPERTIES LABELS "architecture;formal" TIMEOUT ${CPPL_TEST_TIMEOUT})
 
 # Opt-in is explicit: when enabled a missing tool or any disagreement fails.
+add_executable(cppl-formal-samples EXCLUDE_FROM_ALL samples.cpp ../fuzz/kernel_certificate.cpp)
+target_include_directories(cppl-formal-samples PRIVATE "$<TARGET_PROPERTY:cppl_testing,INTERFACE_INCLUDE_DIRECTORIES>")
+target_link_libraries(cppl-formal-samples PRIVATE cppl_replay_wire cppl_kernel_testing cppl_kernel_derived cppl_refutation cppl_project_options)
 if(CPPL_BUILD_COQ_REPLAY)
-    add_executable(cppl-formal-samples samples.cpp ../fuzz/kernel_certificate.cpp)
-    target_include_directories(cppl-formal-samples PRIVATE "$<TARGET_PROPERTY:cppl_testing,INTERFACE_INCLUDE_DIRECTORIES>")
-    target_link_libraries(cppl-formal-samples PRIVATE cppl_replay_wire cppl_kernel_testing cppl_refutation cppl_project_options)
     # A fuzz build's project_options carry fuzzer-no-link, exactly as with the
     # ordinary standalone test executables. The captured source has no main.
     add_test(NAME formal_coq_samples
@@ -15,12 +15,17 @@ if(CPPL_BUILD_COQ_REPLAY)
                 bash "${CMAKE_CURRENT_SOURCE_DIR}/run-samples.sh" $<TARGET_FILE:cppl-formal-samples>
                 "${CPPL_REPLAY_CHECKER}" "${CMAKE_SOURCE_DIR}/tests/fuzz/corpus"
                 "${CPPL_TEST_WORK}/formal_coq_samples")
+    add_test(NAME formal_coq_definitions
+        COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_definitions"
+                bash "${CMAKE_CURRENT_SOURCE_DIR}/run-samples.sh" $<TARGET_FILE:cppl-formal-samples>
+                "${CPPL_REPLAY_CHECKER}" "${CMAKE_SOURCE_DIR}/tests/fuzz/corpus"
+                "${CPPL_TEST_WORK}/formal_coq_definitions" definitions)
     add_test(NAME formal_coq_evidence
         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/formal_coq_evidence"
                 bash "${CMAKE_SOURCE_DIR}/tests/e2e/coq_replay.sh" $<TARGET_FILE:cppl>
                 "${CPPL_TEST_FIXTURES}" "${CPPL_TEST_WORK}/formal_coq_evidence"
                 $<TARGET_FILE:cppl-recheck> $<TARGET_FILE:cppl-coq-replay> "${CPPL_REPLAY_CHECKER}")
-    set_tests_properties(formal_coq_samples formal_coq_evidence PROPERTIES
+    set_tests_properties(formal_coq_samples formal_coq_definitions formal_coq_evidence PROPERTIES
         LABELS "formal;kernel;differential" TIMEOUT ${CPPL_TEST_TIMEOUT})
     set_tests_properties(formal_coq_evidence PROPERTIES PROCESSORS ${CPPL_TEST_JOBS}
         ENVIRONMENT "CPPL_TEST_JOBS=${CPPL_TEST_JOBS}")

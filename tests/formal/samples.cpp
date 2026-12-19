@@ -3,15 +3,18 @@
 #include "cppl/artifact/evidence.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/derived.hpp"
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 #include "cppl/kernel/version.hpp"
 #include "cppl/testing/certificate_sample.hpp"
+#include "cppl/testing/definition_sample.hpp"
 #include "cppl/testing/kernel_generator.hpp"
 #include "wire.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -37,7 +40,7 @@ class Batch {
     explicit Batch(fs::path dir) : dir_(std::move(dir)) {
         fs::create_directories(dir_);
     }
-    void add(const std::string& wire, bool expected, std::string_view origin) {
+    void add(const std::string& wire, bool expected, std::string_view origin, bool refused = false) {
         // Amortize process startup across small cases while retaining a byte
         // limit for larger derivations and a per-case origin for failures.
         if (count_ == 512 || size_ + wire.size() > (std::size_t{16} << 20U))
@@ -50,7 +53,9 @@ class Batch {
             input_ << "(Batch (L\n";
         }
         input_ << wire;
-        if (wire.starts_with("(ReplayDocument ")) {
+        if (refused) {
+            output_ << "REFUSED\n";
+        } else if (wire.starts_with("(ReplayDocument ")) {
             output_ << (expected ? "PROVEN" : "REJECTED") << " 0\nCOMPLETE 1\n";
         } else {
             output_ << (expected ? "MATCH\n" : "REJECTED\n");
@@ -143,6 +148,37 @@ std::vector<fs::path> corpus(const fs::path& path) {
         throw std::runtime_error("empty kernel corpus");
     return result;
 }
+
+void definitions(Batch& batch, const fs::path& root) {
+    using cppl::testing::DefinitionVerdict;
+    std::array<unsigned, 3> counts{};
+    const auto emit = [&](std::span<const std::uint8_t> bytes, const std::string& origin) {
+        cppl::testing::exercise_definition(
+            bytes, [&](const auto& rows, const auto& goal, const auto& proof, DefinitionVerdict verdict) {
+                cppl::artifact::EvidenceDocument d;
+                d.kernel = k::kKernelVersion;
+                d.core = k::kFormalCoreVersion;
+                d.definitions = rows;
+                cppl::artifact::EvidenceObligation o;
+                o.id = "derived";
+                o.goal = goal;
+                o.proof = proof;
+                d.obligations.push_back(std::move(o));
+                batch.add(cppl::replay::document(d), verdict == DefinitionVerdict::Proven, origin,
+                          verdict == DefinitionVerdict::Refused);
+                ++counts.at(static_cast<std::size_t>(verdict));
+            });
+    };
+    for (const auto& path : corpus(root / "kernel_definitions"))
+        emit(read(path), path.string());
+    for (unsigned rank = 0; rank <= k::kMaxExpandedRank; ++rank) {
+        const auto n = static_cast<std::uint8_t>(rank);
+        const std::array<std::uint8_t, 7> sample{n, 0, 255, 131, n, 8, 16};
+        emit(sample, "derived rank " + std::to_string(rank));
+    }
+    if (std::ranges::find(counts, 0U) != counts.end())
+        throw std::runtime_error("missing derived verdict");
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -151,6 +187,11 @@ int main(int argc, char** argv) {
     try {
         const fs::path root(argv[1]);
         Batch batch(argv[2]);
+        if (argc == 4 && std::string_view(argv[3]) == "definitions") {
+            definitions(batch, root);
+            batch.flush();
+            return 0;
+        }
         if (argc == 4) {
             const std::string shard_text(argv[3]);
             std::size_t end = 0;
@@ -190,6 +231,7 @@ int main(int argc, char** argv) {
             std::cout << batch.total() << " stress differential samples exported\n";
             return 0;
         }
+        definitions(batch, root);
         // Same seed formula and sample counts as model_oracle_test.cpp.
         for (const auto& [mode, seed, count] : {std::tuple{gen::Mode::Derivation, std::uint64_t{1}, 6000U},
                                                 std::tuple{gen::Mode::Arithmetic, std::uint64_t{2}, 3000U},
