@@ -1,0 +1,2 @@
+From CppL Require NativeKernelLivePublication.
+Print Assumptions NativeKernelLivePublication.live_exit.

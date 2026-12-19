@@ -8,11 +8,5 @@ Print Assumptions NativeKernelNestedQueries.enter_nested.
 Print Assumptions NativeKernelNestedQueries.nested_case.
 Print Assumptions NativeKernelNestedQueries.every_nested_frame.
 
-From CppL Require NativeKernelLiveEntry.
-Print Assumptions NativeKernelLiveEntry.nested_source.
-Print Assumptions NativeKernelLiveEntry.nested_at_zero.
-
 From CppL Require NativeKernelLivePublication.
-Print Assumptions NativeKernelLivePublication.live_exit.
-Print Assumptions NativeKernelLivePublication.completed_live_check.
 Print Assumptions NativeKernelLivePublication.live_publication.
