@@ -1,0 +1,8 @@
+From CppL Require NativeX86ResultCases.
+
+Print Assumptions NativeX86ResultCases.publishes_minus_one.
+Print Assumptions NativeX86ResultCases.wrong_discriminator.
+Print Assumptions NativeX86ResultCases.wrong_displacement.
+Print Assumptions NativeX86ResultCases.missing_high_store.
+Print Assumptions NativeX86ResultCases.missing_tag_rejected.
+Print Assumptions NativeX86ResultCases.reserved_extension_rejected.

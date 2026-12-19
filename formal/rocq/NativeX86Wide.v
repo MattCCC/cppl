@@ -27,6 +27,11 @@ Definition operand (rex m : Z) (tail : list Z) :=
     let extra := if rex =? 0x49 then 8 else 0 in
     if (m / 64 =? 0) && negb ((rm =? 4) || (rm =? 5)) then
       Some ((m / 8 mod 8, rm + extra, 0), tail)
+    else if (m / 64 =? 0) && (rm =? 4) then
+      match tail with
+      | 0x24 :: xs => Some ((m / 8 mod 8, rm + extra, 0), xs)
+      | _ => None
+      end
     else if (m / 64 =? 1) then
       let rest := if rm =? 4 then
                     match tail with 0x24 :: xs => xs | _ => [] end

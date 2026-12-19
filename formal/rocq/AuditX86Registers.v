@@ -1,0 +1,7 @@
+From CppL Require NativeX86Registers.
+
+Print Assumptions NativeX86Registers.stored_registers.
+Print Assumptions NativeX86Registers.direct_registers.
+Print Assumptions NativeX86Registers.loop_exit_registers.
+Print Assumptions NativeX86Registers.empty_registers.
+Print Assumptions NativeX86Registers.successful_stores.
