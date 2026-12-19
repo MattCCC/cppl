@@ -130,6 +130,9 @@ decides nothing about a proof: each finding restates a record of the compiler's,
 under a code that keeps its meaning. What follows `--` is given to every
 compile, as a build would give it.
 
+`cppl-mcp` offers the same to a coding agent as `cppl_lint`, one source at a time
+([README](../cppl-mcp/README.md)).
+
 It exits 0 when no finding is an error and the warnings are within the budget,
 1 otherwise, and 2 when the command line, the configuration or a source is
 wrong. Findings come in one order however the sources are named, and the same

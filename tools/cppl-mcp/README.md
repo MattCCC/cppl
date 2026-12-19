@@ -39,6 +39,7 @@ The server speaks protocol revisions 2025-11-25 and 2025-06-18.
 | `cppl_prove` | `path`, `standard` | how each obligation ended |
 | `cppl_explain` | `path`, `standard`, `obligation` | the goal, hypotheses and counterexample of each unresolved obligation, or of one |
 | `cppl_trust_report` | `path`, `standard` | the trust report of the compile, or its summary when it is long |
+| `cppl_lint` | `path`, `standard` | the source's findings, as `cppl-dev lint --format=json` writes them |
 | `cppl_format` | `path` | the file as `cppl-format` writes it |
 | `cppl_capabilities` | | the start of `STATUS.md` |
 | `cppl_search_docs` | `query`, `document` | the lines of the documents that contain a text |
@@ -49,6 +50,17 @@ or `c++23`. A tool that fails, and a compile that refuses the source, answers wi
 
 A source is compiled alone, with no other option. A project that needs include
 paths, macros or verification interfaces has to be checked by its own build.
+
+`cppl_lint` lints one source as `cppl-dev lint` does
+([Linting](../cppl-dev/README.md#linting)) and answers with its `cppl-lint` document
+under `lint`, with `isError` set when the lint fails: an error finding, or warnings
+past the budget. The workspace's `cppl-lint.json`, when there is one, sets levels, the
+warning budget and suppressions; one that is not a file of the workspace, or that the
+linter refuses, fails the call. Since one source is linted and not the project, a
+configured suppression of files the run did not look at is left out instead of
+reported unused, and a Law or proof only another source uses is reported unused. A
+document longer than a reply carries keeps its first findings and counts the rest in
+`findings_left_out`.
 
 ## What it can and cannot do
 
