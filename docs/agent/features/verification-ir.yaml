@@ -60,6 +60,9 @@ implementation:
     - compiler/obligations/src/contracts_conditions.cpp
     - tools/cppl-vir/verify.cpp
     - tools/cppl-vir/resources.cpp
+    - tools/cppl-vir/resource_link.cpp
+    - tools/cppl-vir/goals.cpp
+    - tools/cppl-vir/binding.cpp
 
 tests:
   unit:
@@ -70,6 +73,9 @@ tests:
     - tests/e2e/verified_calls.sh
     - tests/e2e/vir_interchange.sh
     - tools/cppl-vir/standalone.cmake
+    - tools/cppl-vir/binding.cmake
+    - tools/cppl-vir/examples/ownership.cmake
+    - tools/cppl-vir/examples/kernel-goals.cmake
   negative:
     - tests/negative/verified_calls.sh
     - tests/fuzz/vir_wire.cpp

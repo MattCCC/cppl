@@ -116,6 +116,11 @@ mismatch or truncation as rejection. Never publish a failed artifact.
 | `verify` | module | [Result](schema/result.json) with claims, premises, foreign inventory, diagnostics and obligations |
 | `evidence` | module | Existing canonical C++L evidence for independent `cppl-recheck` |
 | `resources --evidence FILE` | canonical resource certificate | [Resource judgment](schema/resources.json) and its assumptions |
+| `resource-exports --evidence FILE` | canonical resource certificate | [Imported summaries and effect counts](schema/resource-exports.json) |
+| `link-resources --unit CERT EVIDENCE ...` | [Pinned graph](schema/resource-link.json) | [Replayed units and checked edges](schema/resource-graph.json) |
+| `export-goals NAMESPACE` | closed Law evidence | [Portable kernel questions](schema/goals.json) |
+| `prove-goals [--proof FILE]...` | [Questions](schema/goals.json) | [Closed proofs](schema/proven-goals.json) |
+| `bind-c`, `bind-cpp`, `bind-cppl` | source and explicit files described below | [Source and object replay report](schema/binding.json) |
 | `pack [--evidence FILE]` | standalone provider module | [Package](schema/package.json) containing statements, bodies and checked Law proofs |
 | `lower-cppl LABEL NAMESPACE` | C++L text | A module of supported elaborated Laws and verified functions |
 | `lower-c LABEL SIDECAR`, `lower-cpp LABEL SIDECAR` | C17 or C++20 text | A module constructed from Clang and [sidecar contracts](schema/contracts.json) |
@@ -288,6 +293,76 @@ Each instance names its imported Law in `dependencies`. Use a single
 provider for any one universal statement in the argument form. Requesting
 multiple indistinguishable candidates is rejected.
 
+## Submit a kernel proposition
+
+The [product example](examples/kernel-goals.cmake) creates a question
+about a pair of integers. A producer can use any closed proposition and
+reachable definitions supported by the installed kernel and evidence
+codec. This includes propositions over products and indexed values.
+Supply the current verifier digest, a namespace, a frontend label and
+one to 64 named goals with source coordinates. Each `question` is the
+canonical text of one [portable question](../../compiler/artifact/include/cppl/artifact/portable.hpp).
+Use empty display fields, zero coordinates, no premises and the writer's
+empty proof slot `(trusted)`. This marker supplies no fact to proof search.
+The verifier checks formation and reconstructs the exact question before
+search. `export-goals` projects questions from checked Law-only compiler
+evidence. It drops the original proof after checking it.
+
+~~~sh
+vir=build/vir/bin/cppl-vir
+work=$(mktemp -d)
+cmake "-DVIR=$vir" "-DOUT=$work" -P tools/cppl-vir/examples/kernel-goals.cmake
+"$vir" prove-goals < "$work/goals.json"
+"$vir" prove-goals --proof "$work/pair.proof" < "$work/reuse.json"
+build/vir/bin/cppl-recheck "$work/consumer.proof"
+~~~
+
+Use `by: null` for search or supply a qualified `law` and SHA-256 `digest`
+of the exact bytes in a previous answer's `proof` field. Preserve its
+final newline when extracting it, for example with `jq -jr`. Supply each
+proof once. A failed import never falls back to search. Each answer has
+its own independently replayable proof and no premises. Each request and
+each proof file is bounded to 2 MiB. Up to eight proof files may be
+provided. The total proof output budget is 16 MiB. An unsuccessful search
+reports `UNRESOLVED` and publishes no partial answers.
+
+## Reproduce the lowering and native object
+
+The [binding example](binding.cmake) exercises all three source adapters.
+Use the adapter build and its configured Clang. Use `input.c` or
+`input.cpp` as the compilation basename, the default host target and
+the flags below. The source label is independent of the basename.
+
+~~~sh
+vir=build/dev/bin/cppl-vir
+work=$(mktemp -d)
+cp tools/cppl-vir/examples/minimum.c "$work/input.c"
+jq '.imports = {} | .obligations = []' tools/cppl-vir/examples/minimum.json > "$work/spec"
+"$vir" lower-c minimum.c "$work/spec" < "$work/input.c" > "$work/model"
+"$vir" evidence < "$work/model" > "$work/proof"
+clang --no-default-config -x c -std=c17 -nostdinc -Werror -O0 -c "$work/input.c" -o "$work/input.o"
+"$vir" bind-c minimum.c "$work/spec" "$work/model" "$work/proof" "$work/input.o" < "$work/input.c"
+~~~
+
+Use `bind-cpp` with `-x c++ -std=c++20` for C++. Put any `--import FILE`
+arguments before the label. For C++L use
+`bind-cppl LABEL NAMESPACE MODULE EVIDENCE` and supply the source on stdin.
+All three commands compare the entire normalized lowering, replay the
+fresh proof and require the exact bytes produced by `cppl-vir evidence`.
+Claims must be nonvacuous and free of trusted premises. For C and C++
+the unit must consist of non-inline external definitions. The verifier
+compiles in private storage, compares the full object (up to 2 MiB)
+and checks each strong symbol with the driver's configured LLVM tools.
+The report pins the source bytes, metadata, evidence and object. A change
+to the source that leaves its model and object unchanged still changes
+the source digest. Compare the returned digests against your build inputs.
+
+The result records reproducibility under the selected tools. It assumes
+correct translation by the adapter and compiler. It does not prove a
+translation theorem, authorize erasure, validate a library or prove which
+object a linker or loader will select. Keep the ordinary native link
+checks. C++L replay covers the source lowering only.
+
 ## Whole-module archives
 
 Use the [C++ API](../../vir/include/cppl/vir/archive.hpp) with the
@@ -363,6 +438,36 @@ logical evidence identifies the facts available for discharges. It does
 not show that the resource program and a separate JSON function describe
 the same execution. The examples require no logical discharges. No
 certificate grants a permission to a JSON module or verifies native code.
+
+### Transfer ownership contracts across modules
+
+The [ownership example](examples/ownership.cmake) runs as part of the
+resource example above. A caller gives another module a pointer with
+its provenance, a chunk at generation zero and a release token. It
+recovers them on return. Run the following in the same example directory.
+
+~~~sh
+"$bin/cppl-vir" resource-exports --evidence "$work/logical" < "$work/keep.cert"
+"$bin/cppl-vir" link-resources --unit "$work/caller.cert" "$work/logical" \
+    --unit "$work/keep.cert" "$work/logical" < "$work/link.json"
+~~~
+
+Copy the exported canonical `(imports ...)` section into the consumer's
+certificate. The export envelope has no function bodies and grants no
+authority by itself. Counts summarize effects for display. Linking
+compares the complete imported summary with the provider's checked
+contract after accounting for the difference in origin. This covers
+logical and ghost parameters, regions, live places, permissions,
+ownership, results and both normal and exceptional outcomes.
+
+Pin the root and every provider by SHA-256 of the certificate bytes.
+Each binds its own evidence. Supply one to eight providers within a
+combined 16 MiB input budget including evidence. All must use the same
+configuration and definition context. Order on the command line does
+not affect the result. Unresolved imports, duplicate definitions, cycles,
+unreachable providers and changes to effects are rejected. The result
+retains each unit's assumptions, including every imported summary.
+Linking cannot promote a conditional judgment (MEM-022).
 
 ## Implementation boundary and limits
 

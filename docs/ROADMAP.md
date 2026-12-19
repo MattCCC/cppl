@@ -251,10 +251,12 @@ proposal, as RFC 0032 states.
 
 The [portable VIR tool](../tools/cppl-vir/README.md) supports standalone
 verification of scalar models, loop contracts and closed mathematical Laws.
-Resource certificates have a separate replay interface. Connecting a
-frontend's model to its source and built implementation, transporting
-resource effects through JSON calls and extending coverage to other
-execution models remain open.
+External producers can submit closed kernel goals and link resource
+certificates carrying ownership and lifetime effects. Source adapters
+can reproduce models and proofs. For supported C17 and C++20 definitions
+they can compare the generated object and symbols. Proving arbitrary
+frontend translations correct and validating deployment of the final
+linked application remain separate tasks.
 
 **Exit criteria.**
 

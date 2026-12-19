@@ -971,9 +971,19 @@ The normal generator, automation, kernel, evidence recorder, independent
 inventory comparison and trust closure process the entire linked module.
 The portable proof reader matches each imported Law against a fresh goal.
 Imported function bodies go through contract generation again. No native
-interface or object binding is minted from this transport. The document
+interface or object binding is minted from a JSON submission alone. The document
 digest identifies the submitted input, including provenance. The statement
 digest identifies the portable core question and its definitions.
+
+The closed goal interface accepts that same kernel question. It checks
+formation, regenerates the canonical question, then submits either a
+search candidate or an exact imported proof for independent replay.
+The resource linker replays each unit in its own evidence context and
+matches complete imported summaries to checked definitions. Each unit
+retains its own assumptions. Source replay is available only in the
+adapter build. It lowers the source again, compares the complete model
+and evidence, and for C and C++ uses the compiler driver's object reader
+to check strong symbols in a byte-identical fresh compilation.
 
 ---
 
