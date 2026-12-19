@@ -2,6 +2,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 context() { bash scripts/cppl-context "$@"; }
+context math | grep -Eq '^[1-9][0-9]* laws$'
+context math square | grep -Fx 'integers.hpp math_Z_square_nonneg'
+context math math_Z_square_nonneg --detail | grep -F 'proves ((0 <= (a * a)))'
+context math math_ | grep -Fx 'Next page --offset 12'
+if context math square --detail; then exit 1; fi
+if output=$(context math square --budget 5) || [[ -n $output ]]; then exit 1; fi
 context locks | grep -Eq '^tools/formal/audit/specification.lock [1-9][0-9]*$'
 context locks BoundedKernel.bounded_kernel_sound | grep -E ' BoundedKernel\.bounded_kernel_sound$'
 context locks Certificate.add_coeff --detail | grep -Eq ' Certificate\.add_coeff [a-f0-9]{64}$'

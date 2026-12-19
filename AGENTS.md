@@ -43,6 +43,12 @@ Use `bash scripts/cppl-context locks TOPIC` or `mutations TOPIC`, then
 `--detail` with an exact ID. Start diff review with `git diff --stat`
 and inspect relevant hunks in small batches. Keep validation inputs intact.
 
+For math laws start with `bash scripts/cppl-context math TOPIC`. Use
+`--detail` with one exact math_ ID or `--replay DIR` for unpublished
+candidate names. Avoid dumping library.ir, environment dumps, generated
+headers, replay tables or their raw diffs. Compare batches with counts,
+IDs and bounded samples. Always validate full inputs.
+
 For Rocq read .agents/skills/cppl-rocq/SKILL.md and start with
 `bash scripts/cppl-context rocq changed`. Use the Rocq scheduler for .v files.
 
