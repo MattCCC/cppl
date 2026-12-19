@@ -1,0 +1,5 @@
+From CppL Require NativeWideInvocation.
+
+Print Assumptions NativeWideInvocation.return_to_caller.
+Print Assumptions NativeWideInvocation.empty_invocation.
+Print Assumptions NativeWideInvocation.every_constant_invocation.
