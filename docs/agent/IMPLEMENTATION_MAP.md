@@ -10,6 +10,14 @@ behavior.
 
 ## Component vocabulary
 
+[Grammar coverage](GRAMMAR_COVERAGE.tsv) follows each EBNF production in
+`docs/GRAMMAR.md` from recognition and AST nodes through semantic analysis,
+VIR, verification and erasure. Each stage cites a source path and an
+identifier. The last field records the reviewed right-hand side, including
+alternatives and optional syntax. The memory profile rows apply only within
+that profile. Use `cppl-spec-rules grammar` to detect drift and
+`ctest -L grammar` in the build tree to run the cited suites.
+
 ```text
 frontend        compiler/frontend/          recognition, projection, syntax
 elaboration     compiler/elaboration/       formal elaboration
@@ -489,7 +497,9 @@ RFC 0026, RFC 0036; `TRUST.md` §5.1.
 | bridge | Read `$Z` and `$N` as the integer type of width 0; read each declared operator as the exact operation, a literal operand at the domain; read `@Z(x)` and `@N(x)` as conversions; refuse any other machine operand, cast into a domain or cast out of one. | `clang/src/domains.cpp`, `clang/src/types.cpp`, `clang/src/expressions.cpp`, `clang/src/ghost.cpp` |
 | obligations | Lower both domains to `int(0, signed)`; owe no machine condition at width 0; owe `b <= a` for `@N` subtraction and `0 <= x` for `@N(x)`; suppose `0 <= n` of an `@N` binder or parameter. Read a collection through observations, suppose and owe its finiteness and the membership of its elements, keys and values, owe the bound or key of `at`, and state equality extensionally. | `compiler/obligations/src/generate_terms.cpp`, `compiler/obligations/src/definedness.cpp`, `compiler/obligations/src/contracts_membership.cpp`, `compiler/obligations/src/generate_propositions.cpp`, `compiler/obligations/src/math_collections.hpp` |
 | automation | Never decide a goal over `@Z` by enumerating values. | `compiler/automation/src/arithmetic.cpp` |
-| Automatic induction | Search positive goals including both sides of a disjunction. Submit the selected introduction, base and step for kernel checking (INDUCT-005, PROOFSRC-004). | `compiler/automation/src/arithmetic.cpp` (`inductive_evidence`, `Prover::search`) |
+| Collection arguments | Match each occurrence to its resolved family and exact argument positions. Shift earlier binder references under every lookup quantifier (REFINE-015, DEP-006, CXXTYPE-015). | `compiler/frontend/src/indexed_binders.cpp`, `clang/src/domains.cpp`, `clang/src/refinements.cpp`, `compiler/obligations/src/contracts_membership.cpp` |
+| Index substitution | Resolve statement boundaries using `selection_head` and `for_parts`. Evaluate scalar updates in the computation type and convert back to the declared type (REFINE-015, ARITH-003). | `clang/src/refinement_indices.hpp`, `clang/src/statements.cpp`, `clang/src/conversions.cpp` |
+| Automatic induction | Search positive goals including both sides of a disjunction and the instantiated body of an existential. Submit the selected introduction, base and step for kernel checking (INDUCT-005, PROOFSRC-004). | `compiler/automation/src/arithmetic.cpp` (`inductive_evidence`, `Prover::search`), `compiler/automation/src/witnesses.cpp` |
 
 ### Required behavior
 
@@ -931,7 +941,7 @@ cleanup and rethrow in a function-try-block.
 | --- | --- | --- |
 | recognizer | Read `verified` before a constructor of the class it stands in, after any specifiers, with its clauses before the mem-initializers; refuse a function-try-block where written. | `compiler/frontend/src/recognizer_state.hpp` (`try_verified`), `compiler/frontend/src/recognizer_scan.cpp`, `compiler/frontend/src/recognizer_functions.cpp` (`mem_initializers_end`) |
 | bridge | Refuse what construction does that is not modeled (`constructor_refusal`); plan the initialization in C++ order, mem-initializers by declaration order, a braced list of a class or array member leaf by leaf (`collect_leaves`), constant default member initializers, the body's writes, and the summary of what it initializes (`plan_construction`); lower it with each member's flag false at entry (`lower_construction`, `extract_body`); owe each member of the summary assigned at every return (`completed`); lower `T t(a);`, `T t{a};`, `T t = T(a);` and `T t;` as a call on `t`'s places whose members outside the summary keep a flag false (`provided_construction`, `lower_constructed`), and a temporary the same constructor makes as an object standing in its expression (`lower_temporary`). | `clang/src/constructors.cpp`, `clang/src/constructions.cpp`, `clang/src/constructed_objects.cpp`, `clang/src/lowering.cpp`, `clang/src/declarations.cpp`, `clang/src/signature.cpp`, `clang/src/access.cpp`, `clang/src/bridge.cpp` |
-| elaboration | Refuse a precondition that reads a member and a postcondition that reads one the construction leaves indeterminate; refuse a constructor that calls a function that may end by an exception (`may_throw`, `first_throwing_call`). | `compiler/elaboration/src/elaborate_contracts.cpp`, `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/throwing.cpp` |
+| elaboration | Refuse a precondition, entry observation or measure component that reads a member before initialization. Refuse a postcondition that reads an indeterminate member. Check exceptional exits (`may_throw`, `first_throwing_call`). | `compiler/elaboration/src/elaborate_contracts.cpp`, `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/throwing.cpp` |
 | obligations | Suppose no refinement of the object's places at entry; state an uninitialized read by where it stands. | `compiler/obligations/src/contracts_build.cpp`, `compiler/obligations/src/definedness.cpp` |
 | kernel, erasure | Unchanged: a constructor erases to itself, mem-initializers included. | — |
 

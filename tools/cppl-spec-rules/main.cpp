@@ -1,3 +1,5 @@
+#include "grammar.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -808,6 +810,7 @@ void print_usage() {
                  "commands:\n"
                  "  assign [--dry-run]      insert IDs into unlabelled normative statements\n"
                  "  check [--allow-gaps]    validate uniqueness and citations\n"
+                 "  grammar [TABLE]         check production and pipeline coverage\n"
                  "  report [--all]          rule -> implementation -> test coverage\n"
                  "  extract RULE-ID...      print the normative text for given rules\n"
                  "  extract --feature=NAME  print every rule for a feature manifest\n";
@@ -861,6 +864,21 @@ int run(int argc, char** argv) {
     }
     if (command == "check") {
         return command_check(spec_path, repo, allow_gaps);
+    }
+    if (command == "grammar") {
+        const auto lines = read_lines(spec_path);
+        if (!lines || positional.size() > 1) {
+            std::cerr << "grammar requires a readable specification and at most one coverage table\n";
+            return 2;
+        }
+        std::set<std::string> ids;
+        for (const Rule& rule : parse_rules(*lines)) {
+            ids.insert(rule.id);
+        }
+        return check_grammar(repo,
+                             positional.empty() ? repo / "docs/agent/GRAMMAR_COVERAGE.tsv"
+                                                : std::filesystem::path(positional.front()),
+                             ids);
     }
     if (command == "report") {
         return command_report(spec_path, repo, show_all);

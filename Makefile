@@ -27,6 +27,7 @@ agent-preflight:
 	$(CMAKE) -P cmake/ci/CheckAgentContext.cmake
 	$(CMAKE) -P cmake/ci/CheckFileLength.cmake
 	$(BUILD_DIR)/bin/cppl-spec-rules check
+	$(BUILD_DIR)/bin/cppl-spec-rules grammar
 	bash scripts/test-mutations.sh --check-anchors
 	CPPL_SPEC_RULES="$(BUILD_DIR)/bin/cppl-spec-rules" bash scripts/test-agent-context.sh
 
@@ -304,6 +305,7 @@ ci-affected:
 spec-rules-check: configure
 	$(CMAKE) --build $(BUILD_DIR) --target cppl-spec-rules $(BUILD_JOBS)
 	$(BUILD_DIR)/bin/cppl-spec-rules check
+	$(BUILD_DIR)/bin/cppl-spec-rules grammar
 
 ## format: Apply formatting
 format: configure

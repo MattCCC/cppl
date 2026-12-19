@@ -1382,6 +1382,43 @@ cppl_add_script_test(integration_signalled_compiler integration/signalled_compil
 cppl_add_script_test(integration_report_streams integration/report_streams.sh)
 cppl_add_script_test(integration_driver_inputs integration/driver_inputs.sh)
 
+add_test(NAME architecture_grammar_coverage
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/architecture_grammar_coverage"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/grammar_coverage.sh"
+                 "$<TARGET_FILE:cppl-spec-rules>" "${CMAKE_SOURCE_DIR}" "${CPPL_TEST_WORK}/architecture_grammar_coverage")
+set_tests_properties(architecture_grammar_coverage PROPERTIES
+    LABELS "architecture;script;grammar"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
+
+# Run the exact suites cited by the coverage table with ctest -L grammar.
+# Verify registration in the active configuration as well as in the sources.
+function(cppl_grammar_tests table)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${table}")
+    file(STRINGS "${table}" rows)
+    set(suites)
+    foreach(row IN LISTS rows)
+        if(row MATCHES "^production\t")
+            continue()
+        endif()
+        string(REPLACE "\t" ";" fields "${row}")
+        list(GET fields 9 positive)
+        list(GET fields 10 negative)
+        string(REPLACE "," ";" positive "${positive}")
+        string(REPLACE "," ";" negative "${negative}")
+        list(TRANSFORM positive PREPEND e2e_)
+        list(TRANSFORM negative PREPEND negative_)
+        list(APPEND suites ${positive} ${negative})
+    endforeach()
+    list(REMOVE_DUPLICATES suites)
+    foreach(suite IN LISTS suites)
+        if(NOT TEST "${suite}")
+            message(FATAL_ERROR "Unregistered grammar regression ${suite}")
+        endif()
+        set_property(TEST "${suite}" APPEND PROPERTY LABELS grammar)
+    endforeach()
+endfunction()
+cppl_grammar_tests("${CMAKE_SOURCE_DIR}/docs/agent/GRAMMAR_COVERAGE.tsv")
+
 add_test(NAME architecture_dependency_boundaries
          COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/dependency_boundaries.sh"
                  "${CMAKE_SOURCE_DIR}/kernel" "$<TARGET_FILE:cppl_kernel>")

@@ -5,6 +5,14 @@ unverified claim about the implementation.
 
 ## Citing rules from tests
 
+The [production matrix](GRAMMAR_COVERAGE.tsv) names positive and negative
+suites for each EBNF production. CMake resolves them to registered tests
+and labels them `grammar`. Run `ctest --test-dir build/dev -L grammar
+--no-tests=error --output-on-failure`. The selection includes
+`architecture_grammar_coverage`, which corrupts the mapping in scratch
+storage and checks each refusal. A passing inventory measures traceability.
+The suites exercise behavior and have their own results.
+
 Tests cite rule IDs so coverage is attributable and survives specification
 edits:
 
@@ -141,6 +149,9 @@ Manifest: `features/refinement-types.yaml`
 
 | Required case | Category | Status |
 | --- | --- | --- |
+| Record families and shadowing | positive, negative, adversarial, erasure, mutation | `e2e/dependent_signatures.sh` and `negative/dependent_signatures.sh` check a composed alias, immutable indices, shadowing, membership through calls and writes and an altered imported signature (DEP-002, DEP-006, DEP-007, TUBOUND-004). |
+| Substituted constant indices | positive, negative, erasure, mutation | `e2e/refinement_index_resolution.sh` checks braced values, promoted updates, narrowing, header initialization, loop scopes and the common computation type against C++ constant evaluation (REFINE-015, ARITH-003). |
+| Record membership under quantifiers | positive, negative, mutation | `e2e/quantified_propositions.sh` and `negative/quantified_propositions.sh` check nested refined fields, witness membership and division definedness (FORALL-001, EXISTS-001, SPECEXPR-002). |
 | Conditional indices | proof, negative, ABI | covered — dependent binders and results use bounds computed by a pure function or a conditional. Tests reject capture, unchecked membership, a lost parent predicate and a wrong bit mask. The erased program accepts ordinary base values with no implicit checks (`e2e/dependent_signatures.sh`, `negative/dependent_signatures.sh`, `fixtures/conditional_indices.cpp`, DEP-006, REFINE-027). |
 | Local initialization | positive, negative | covered — a local owes its predicate at initialization and inside a loop, and one declared without an initializer is read only where its path assigned it, while a refined one is refused (`negative/refinement_types.sh` citing `REFINE-008`, `REFINE-010`, `REFINEOBL-002`, `e2e/refinement_flow.sh`, `negative/verified_locals.sh`, `e2e/uninitialized_locals.sh` and `negative/uninitialized_locals.sh` citing `DEFINEDBEHAVIOR-010`) |
 | Parameter crossing | positive, negative | covered — a refined parameter is an entry fact, and a plain argument crosses into one at the call only where the caller's precondition proves the predicate (`e2e/refinement_flow.sh`) |
@@ -347,6 +358,8 @@ Manifest: `features/mathematical-integers.yaml`
 
 | Required case | Category | Status |
 | --- | --- | --- |
+| Indexed collection arguments | positive, negative, unit, erasure, mutation | `e2e/integer_domains.sh` and `negative/integer_domains.sh` check repeated and namespace-qualified applications, symbolic bounds under nested lookups, shadowing, proof reuse, equality and witness membership. `negative/integer_domains_adversarial.sh` checks false bounds, invalid index domains, narrowing, mutable indices and nested references. `unit/collection_membership_test.cpp` checks malformed bindings and rejection of an index domain that reads a selected element (CXXTYPE-006, CXXTYPE-015, CXXTYPE-016, DEP-006). |
+| Witnesses under binders | positive, negative, unit, mutation | `unit/arithmetic_test.cpp`, `e2e/existential.sh` and `negative/existential.sh` check linked equations, a signed quotient and remainder, induction after instantiation, rejection without a base case, dependent nested calls and the entry snapshot across a loop (EXISTS-004, INDUCT-005, LOOP-009). |
 | Exact arithmetic | positive, unit | covered — `z < z + 1`, a constant past every width, negation, remainder bounds, an existential witness, a proof by computation and contracts stated over `@Z` (`fixtures/integer_domains.cpp`, `e2e/integer_domains.sh` citing `CXXTYPE-011`, `CXXTYPE-014`); the kernel's folds, translation and verdicts at `z` (`kernel/integer_domain_test.cpp`, the `z` rows of `kernel/*_edges.tsv`, `kernel/model_oracle_test.cpp`); each check is mutation-checked (`integers-*` in `scripts/test-mutations.sh`) |
 | Naturals | positive, negative, adversarial | covered — binders suppose nonnegativity; an unproven subtraction or `@N(x)`, a negative literal, and a claim about `@N` used at `@N(z)` of an arbitrary integer are refused (`negative/integer_domains.sh` citing `CXXTYPE-012`; `domains-natural-*`) |
 | No implicit conversion | negative | covered — a machine operand, a cast into a domain and a cast out of one are refused (`negative/integer_domains.sh` citing `CXXTYPE-007`; `domains-no-implicit-conversion`) |
@@ -397,6 +410,7 @@ Manifest: `features/termination.yaml`
 
 | Required case | Category | Status |
 | --- | --- | --- |
+| Constructor entry | positive, negative, erasure, mutation | `e2e/constructors.sh` and `negative/constructors.sh` cover a parameter measure and refused receiver reads, including an inherited field in a later component (CONTRACT-011, CLASS-019, TERMINATION-008). |
 | Ordered clauses and conditional values | positive, negative, interaction, erasure, mutation | `unit_recognizer_test` and `unit_draft_recognition_test` check clause order. `e2e_verified_calls` and `negative_verified_calls` check preconditions after substitution, stale versions, preservation on continue, and calls to partial contracts (CONTRACT-003, VERIFIED-014, VERIFIED-025, LOOP-002, CORRECT-006). |
 | Loop measures | positive, negative | covered — single and lexicographic measures, nested loops, a ghost measure; a lexicographic list whose second part grows, a `continue` that skips the step; comparing with `>=` in place of equality is mutation-checked (`fixtures/termination.cpp`, `negative/termination.sh`, `negative/verified_loops.sh` citing `LOOP-006`, `TERMINATION-005`; `lexicographic-first-stays`) |
 | Other loop forms | positive, negative | covered — `do` loops owe their invariant before the body first runs and are left where the condition fails after a body; a `for` without a condition is left by `break`; deciding a `do` loop's exit is mutation-checked (`fixtures/termination.cpp`, `negative/termination.sh` citing `LOOP-001`, `LOOP-003`; `do-loop-exit-decided`) |
