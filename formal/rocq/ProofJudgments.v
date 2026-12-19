@@ -78,6 +78,15 @@ Section Open.
 Context {G : list ty} {H : list (prop * nat)}.
 Local Abbreviation D := (derivation G H).
 
+(* A propositional identity between indices must not block computation of
+   the evidence projection when its proof is opaque. *)
+Definition restate {P Q} (p : D P) (same : P = Q) : D Q.
+Proof.
+  refine {| term_of := term_of p |}.
+  - rewrite <- same. exact (formed p).
+  - rewrite <- same. exact (accepted p).
+Defined.
+
 Definition hypothesis (P : prop) (V : valid signature G P = true) :
     derivation G ((P, length G) :: H) P.
 Proof.
@@ -214,9 +223,9 @@ Proof.
     cbn [app length] in S. unfold motive. cbn [valid]. rewrite F, S, R.
     cbn [teq]. now rewrite ty_eqb_refl. }
   assert (body : D (pinst b 0 motive)).
-  { unfold motive. cbn [pinst]. rewrite inst_shift. exact (reflexive R). }
+  { refine (restate (reflexive R) _). unfold motive. cbn [pinst]. now rewrite inst_shift. }
   pose proof (transport eq motive V body) as result.
-  unfold motive in result. cbn [pinst] in result. now rewrite inst_shift in result.
+  refine (restate result _). unfold motive. cbn [pinst]. now rewrite inst_shift.
 Defined.
 
 Definition transitivity {T a b c} (ab : D (PEq T a b)) (bc : D (PEq T b c)) : D (PEq T a c).
@@ -230,10 +239,9 @@ Proof.
     rewrite (type_of_ok signature (c_sig_ok C) b G T (teq_true _ _ B)), E.
     cbn [teq]. now rewrite ty_eqb_refl. }
   assert (body : D (pinst b 0 motive)).
-  { unfold motive. cbn [pinst inst Nat.eqb]. rewrite shift_zero, inst_shift. exact bc. }
+  { refine (restate bc _). unfold motive. cbn [pinst inst Nat.eqb]. now rewrite shift_zero, inst_shift. }
   pose proof (transport ab motive V body) as result.
-  unfold motive in result. cbn [pinst inst Nat.eqb] in result.
-  now rewrite shift_zero, inst_shift in result.
+  refine (restate result _). unfold motive. cbn [pinst inst Nat.eqb]. now rewrite shift_zero, inst_shift.
 Defined.
 
 Definition unsigned_induction {w Q} (V : valid signature G (PAll (TInt w false) Q) = true)
@@ -264,6 +272,6 @@ Proof.
   - cbn [type_of nth_error]. now rewrite W.
   - (* Under the existential, the surrounding value moves to depth one.
        Substitution must bring every occurrence back to its original depth. *)
-    rewrite (pinst_rebind B 0). exact (hypothesis B V).
+    refine (restate (hypothesis B V) _). now rewrite (pinst_rebind B 0).
 Defined.
 End Judgments.
