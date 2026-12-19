@@ -1,0 +1,36 @@
+From CppL Require NativeKernelEvidenceQueries.
+Print Assumptions NativeKernelEvidenceQueries.away_local.
+Print Assumptions NativeKernelEvidenceQueries.proof_locals.
+Print Assumptions NativeKernelEvidenceQueries.validate_among_premises.
+Print Assumptions NativeKernelEvidenceQueries.nested_call.
+Print Assumptions NativeKernelEvidenceQueries.invoke_query.
+
+From CppL Require NativeKernelQueryFrame.
+Print Assumptions NativeKernelQueryFrame.original_query_frame.
+
+From CppL Require NativeKernelRecursiveUniversal.
+Print Assumptions NativeKernelRecursiveUniversal.query_case_all_elim.
+
+From CppL Require NativeKernelRecursiveImplication.
+Print Assumptions NativeKernelRecursiveImplication.query_case_imp_elim.
+
+From CppL Require NativeKernelRecursiveEliminations.
+Print Assumptions NativeKernelRecursiveEliminations.query_case_and_elim.
+
+From CppL Require NativeKernelRecursiveExistential.
+Print Assumptions NativeKernelRecursiveExistential.query_case_exists_elim.
+
+From CppL Require NativeKernelRecursiveOrE.
+Print Assumptions NativeKernelRecursiveOrE.query_case_or_elim.
+
+From CppL Require NativeKernelRecursiveWitness.
+Print Assumptions NativeKernelRecursiveWitness.query_case_exists_intro.
+
+From CppL Require NativeKernelRecursiveCond.
+Print Assumptions NativeKernelRecursiveCond.query_case_cond.
+
+From CppL Require NativeKernelRecursiveTransport.
+Print Assumptions NativeKernelRecursiveTransport.query_case_equality_elim.
+
+From CppL Require NativeKernelRecursiveLin.
+Print Assumptions NativeKernelRecursiveLin.query_case_lin.
