@@ -83,6 +83,7 @@ depends_on:
 implementation:
   elaboration:
     - compiler/elaboration/src/elaborate_statements.cpp
+    - compiler/elaboration/src/elaborate_proofs.cpp
     - compiler/elaboration/src/elaborate_contracts.cpp
   vir:
     - vir/include/cppl/vir/module.hpp
@@ -137,6 +138,9 @@ tests:
     - tests/fixtures/negative/trusted_law_unstated.cpp
     - tests/fixtures/negative/trusted_law_in_a_cycle.cpp
     - tests/fixtures/negative/trusted_memory_law_named.cpp
+    - tests/fixtures/negative/trusted_memory_and_proof.cpp
+    - tests/fixtures/negative/trusted_memory_and_logical_law.cpp
+    - tests/fixtures/negative/trusted_memory_overloaded.cpp
     - tests/fixtures/negative/memory_law_untrusted.cpp
     - tests/fixtures/negative/memory_proposition_proof.cpp
     - tests/fixtures/negative/twins/provenance_matrix.cpp
@@ -144,6 +148,7 @@ tests:
     - tests/fixtures/negative/twins/provenance_matrix_cross_tu_middle.cpp
     - tests/fixtures/negative/twins/provenance_matrix_cross_tu_client.cpp
   unit:
+    - tests/unit/contracts_test.cpp
     - tests/unit/trust_closure_test.cpp
     - tests/unit/trust_report_test.cpp
     - tests/unit/verdict_test.cpp
@@ -182,6 +187,8 @@ required_test_categories:
   - one trusted law named twice, or directly and through a proof, is one dependency
   - every proven claim listed with its identity, assumption-free claims included
   - a trusted memory proposition is reported TRUSTED and unused, and naming one is refused
+  - ambiguous global evidence includes every trusted memory declaration after local lookup
+  - dependent memory Law domains constrain extents and require defined indices even without a count
   - erasure
 
 completion_requires:

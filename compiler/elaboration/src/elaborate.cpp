@@ -767,11 +767,6 @@ Result elaborate(const Request& request, diagnostics::Engine& engine) {
             continue;
         }
         if (function != nullptr && !function->capabilities.empty()) {
-            if (!specification.dependent_parameters.empty()) {
-                report(engine, diagnostics::Category::UnsupportedSemantics, declaration.range.begin,
-                       "a report-only memory law cannot erase a dependent parameter domain");
-                continue;
-            }
             elaborate_memory_assumption(request, specification, declaration, *function, next_expression_id, result,
                                         engine);
             continue;

@@ -19,7 +19,6 @@
 #include <functional>
 #include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <variant>
@@ -323,6 +322,12 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
         // makes this proof relative to it (SPEC.md TRUSTED-006).
         const auto trusted = laws.trusted.find(statement.reference);
         const auto ordinary = laws.ordinary.find(statement.reference);
+        const auto memory = laws.memory.find(statement.reference);
+        if (!evidence && memory != laws.memory.end() &&
+            (memory->second > 1 || trusted != laws.trusted.end() || declared.contains(statement.reference))) {
+            ambiguous("proof or trusted law");
+            return std::nullopt;
+        }
         if (!evidence.has_value() && trusted != laws.trusted.end()) {
             if (declared.contains(statement.reference) || trusted->second.size() != 1) {
                 ambiguous("proof or trusted law");
@@ -342,7 +347,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
         // PROOFSRC-005). One proved where it is declared is a proof of its own
         // name, found below.
         if (!evidence.has_value() && ordinary != laws.ordinary.end() && !declared.contains(statement.reference)) {
-            if (ordinary->second.size() != 1 || laws.memory.contains(statement.reference)) {
+            if (ordinary->second.size() != 1 || memory != laws.memory.end()) {
                 ambiguous("proof or law");
                 return std::nullopt;
             }
@@ -357,7 +362,7 @@ std::optional<std::vector<vir::ProofStep>> convert_statements(
             // assumption, but a capability is not a proposition any proof
             // goal can be, so no statement can use it (SPEC.md TRUSTED-003,
             // TRUSTED-008, RFC 0014 §10).
-            if (target == declared.end() && laws.memory.contains(statement.reference)) {
+            if (target == declared.end() && memory != laws.memory.end()) {
                 report(engine, diagnostics::Category::Elaboration, statement.location,
                        "trusted law '" + statement.reference +
                            "' admits a memory proposition, which no proof statement can use",

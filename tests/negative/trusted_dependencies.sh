@@ -67,6 +67,10 @@ grep -qF "trusted_law_only_where_named.cpp:32:13" "$run/trusted_law_only_where_n
 # Which assumption a proof rests on is never chosen by preference.
 refuse trusted_law_and_proof_share_a_name "'shared' names more than one proof or trusted law"
 refuse trusted_law_overloaded "'overloaded' names more than one proof or trusted law"
+# SPEC: TRUSTED-003, TRUSTED-009. Check name uniqueness across both channels.
+refuse trusted_memory_and_proof "'shared' names more than one proof or trusted law"
+refuse trusted_memory_and_logical_law "'shared' names more than one proof or trusted law"
+refuse trusted_memory_overloaded "'shared' names more than one proof or trusted law"
 
 # SPEC: TRUSTED-005 (TRUST.md 2.10)
 # An assumption the formal core cannot state is not supposed in its place.

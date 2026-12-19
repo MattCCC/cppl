@@ -22,7 +22,6 @@
 #include <functional>
 #include <map>
 #include <optional>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -309,8 +308,9 @@ inline std::optional<vir::Expr> convert_projected(const Request& request, std::s
 struct NamedLaws {
     std::map<std::string, std::vector<const vir::Law*>> trusted;
     std::map<std::string, std::vector<const vir::Law*>> ordinary;
-    // The trusted laws admitting a memory proposition, which no statement uses.
-    std::set<std::string> memory;
+    // Count declarations even though capabilities have no kernel proposition.
+    // Each contributes a candidate for evidence-name ambiguity (TRUSTED-009).
+    std::map<std::string, std::size_t> memory;
     // Each law by the identity Clang gave its declaration.
     const std::map<std::string, vir::LawId>& symbols;
 };

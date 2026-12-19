@@ -170,7 +170,12 @@ The producer has compile-time checks for the numeric tags of the central
 semantic enumerations; a reorder must trigger review of the wire decoder.
 Changes to the C++ schema must update its typed codecs and admission tests.
 
-Wire version 3 retains the textual inventory and evidence positions as empty
+Wire version 4 appends the ordered list of indexed parameter memberships
+to `VMemoryAssumption`. The decoder rejects a missing field even when the
+list would be empty. Structural admission gives no authority to use a
+memory permission. The language version and the kernel format are unchanged.
+
+Version 4 retains the version 3 textual inventory and evidence positions as empty
 diagnostic fields and adds the source/probe USR associations. The production
 pipeline still constructs, independently compares and rechecks the full
 evidence and inventory before publishing the capture. The evidence file

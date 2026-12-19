@@ -191,6 +191,9 @@ struct MemoryAssumption {
     std::optional<Expr> premise;
     std::vector<Capability> capabilities;
     source::SourceRange range;
+    // Ordered memberships of indexed parameters. Index definedness is owed
+    // before each membership and before the explicit premise is available.
+    std::vector<Expr> dependent_parameters = {};
 };
 
 // The written proof steps of GRAMMAR.md 5, resolved.

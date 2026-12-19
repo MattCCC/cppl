@@ -527,6 +527,8 @@ PipelineOutcome run_stages(const PipelineRequest& request, diagnostics::Engine& 
             record.variables.push_back({parameter.name, vir::describe(parameter.type)});
             record.binders.push_back(parameter.name + ": " + record.variables.back().type);
         }
+        for (const auto& membership : declaration.dependent_parameters)
+            record.hypotheses.push_back(vir::describe(membership));
         if (declaration.premise)
             record.hypotheses.push_back(vir::describe(*declaration.premise));
         for (const auto& access : declaration.capabilities) {

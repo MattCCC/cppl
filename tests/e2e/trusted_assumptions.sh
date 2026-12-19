@@ -67,6 +67,78 @@ reports an_assumption_is_accepted 'Laws trusted: +1'
 reports an_assumption_is_accepted 'assumed: +external_guarantee'
 reports an_assumption_is_accepted 'Trusted external axioms: +1'
 
+# SPEC: TRUSTED-003, TRUSTED-008, TRUSTED-009. The local proof binder wins
+# before global evidence lookup. Neither permission enters the proof.
+accept local_evidence <<'CPP'
+trusted law access_range(unsigned* p) proves (readable(p));
+trusted law access_range(int* p) proves (writable(p));
+proof local(unsigned x) proves (x == 0u -> x == 0u) {
+    assume access_range : x == 0u;
+    exact access_range;
+}
+CPP
+reports local_evidence 'Proof declarations proven: +1'
+reports local_evidence 'Unused trusted laws: +2'
+
+# SPEC: DEP-006, TRUSTED-003, TRUSTED-005, VERIFIED-044. The indexed
+# parameter restricts the count, independently of the external permission.
+accept indexed_access <<'CPP'
+type AtLeast(int n) = int where (n <= self);
+trusted law window(int lo, AtLeast<lo> count, unsigned* p)
+    expects (lo >= 0)
+    proves (readable(p, count));
+CPP
+reports indexed_access 'assumed: +window .*membership in AtLeast\(lo, count\).*lo >= 0.*readable\(p, count\)'
+reports indexed_access '^Laws trusted: +1$'
+reports indexed_access '^Laws proven: +0$'
+reports indexed_access '^Trust-dependent claims: +0$'
+reports indexed_access '^Unused trusted laws: +1$'
+"$run/indexed_access"
+
+# Keep the declaration, capability location and erased types fixed. Equivalent
+# parentheses leave the resolved domain alone. A different lower bound must
+# change the identity even when both declarations are well formed.
+window_identity() {
+    sed -nE 's/^  assumed: +window .*identity ([0-9a-f]{16}),.*/\1/p' "$run/indexed_access.log"
+}
+original=$(window_identity)
+test -n "$original"
+accept indexed_access <<'CPP'
+type AtLeast(int n) = int where (n <= self);
+trusted law window(int lo, AtLeast<(lo)> count, unsigned* p)
+    expects (lo >= 0)
+    proves (readable(p, count));
+CPP
+test "$(window_identity)" = "$original"
+accept indexed_access <<'CPP'
+type AtLeast(int n) = int where (n <= self);
+trusted law window(int lo, AtLeast<(lo / 2)> count, unsigned* p)
+    expects (lo >= 0)
+    proves (readable(p, count));
+CPP
+test -n "$(window_identity)"
+test "$(window_identity)" != "$original"
+
+refuse indexed_access_negative 'trusted memory law window extent 1' <<'CPP'
+type AtLeast(int n) = int where (n <= self);
+trusted law window(int lo, AtLeast<lo> count, unsigned* p)
+    proves (writable(p, count));
+CPP
+
+# No explicit premise or count can hide an undefined parameter index.
+refuse undefined_index 'trusted memory law window parameter domain' <<'CPP'
+type Index(unsigned n) = unsigned where (self < n);
+trusted law window(unsigned n, unsigned d, Index<(n / d)> i, unsigned* p)
+    proves (readable(p));
+CPP
+
+refuse later_premise 'trusted memory law window parameter domain' <<'CPP'
+type Index(unsigned n) = unsigned where (self < n);
+trusted law window(unsigned n, unsigned d, Index<(n / d)> i, unsigned* p)
+    expects (d != 0u)
+    proves (readable(p));
+CPP
+
 # SPEC: STATUSPROMO-001
 # It is an assumption, so it is never counted among the proven laws.
 reports an_assumption_is_accepted 'Laws proven: +0'

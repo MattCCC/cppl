@@ -226,7 +226,7 @@ void Writer::write(const vir::Law& x) {
 }
 
 void Writer::write(const vir::MemoryAssumption& x) {
-    record("VMemoryAssumption", x.name, x.parameters, x.premise, x.capabilities, x.range);
+    record("VMemoryAssumption", x.name, x.parameters, x.premise, x.capabilities, x.range, x.dependent_parameters);
 }
 
 void Writer::write(const vir::ProofRef& x) {

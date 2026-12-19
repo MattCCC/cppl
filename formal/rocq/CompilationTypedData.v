@@ -422,7 +422,7 @@ Inductive data_VLaw : Type :=
 .
 
 Inductive data_VMemoryAssumption : Type :=
-| make_VMemoryAssumption : string -> (list data_VParameter) -> (option data_VExpr) -> (list data_VCapability) -> data_Range -> data_VMemoryAssumption
+| make_VMemoryAssumption : string -> (list data_VParameter) -> (option data_VExpr) -> (list data_VCapability) -> data_Range -> (list data_VExpr) -> data_VMemoryAssumption
 .
 
 Inductive data_VProofRef : Type :=
@@ -1754,15 +1754,17 @@ Definition VLaw_dependent_parameters (x : data_VLaw) : (list data_VExpr) :=
   match x with make_VLaw _ _ _ _ _ _ _ _ _ f_dependent_parameters => f_dependent_parameters end.
 
 Definition VMemoryAssumption_name (x : data_VMemoryAssumption) : string :=
-  match x with make_VMemoryAssumption f_name _ _ _ _ => f_name end.
+  match x with make_VMemoryAssumption f_name _ _ _ _ _ => f_name end.
 Definition VMemoryAssumption_parameters (x : data_VMemoryAssumption) : (list data_VParameter) :=
-  match x with make_VMemoryAssumption _ f_parameters _ _ _ => f_parameters end.
+  match x with make_VMemoryAssumption _ f_parameters _ _ _ _ => f_parameters end.
 Definition VMemoryAssumption_premise (x : data_VMemoryAssumption) : (option data_VExpr) :=
-  match x with make_VMemoryAssumption _ _ f_premise _ _ => f_premise end.
+  match x with make_VMemoryAssumption _ _ f_premise _ _ _ => f_premise end.
 Definition VMemoryAssumption_capabilities (x : data_VMemoryAssumption) : (list data_VCapability) :=
-  match x with make_VMemoryAssumption _ _ _ f_capabilities _ => f_capabilities end.
+  match x with make_VMemoryAssumption _ _ _ f_capabilities _ _ => f_capabilities end.
 Definition VMemoryAssumption_range (x : data_VMemoryAssumption) : data_Range :=
-  match x with make_VMemoryAssumption _ _ _ _ f_range => f_range end.
+  match x with make_VMemoryAssumption _ _ _ _ f_range _ => f_range end.
+Definition VMemoryAssumption_dependent_parameters (x : data_VMemoryAssumption) : (list data_VExpr) :=
+  match x with make_VMemoryAssumption _ _ _ _ _ f_dependent_parameters => f_dependent_parameters end.
 
 Definition VProofRef_proof_value (x : data_VProofRef) : N :=
   match x with make_VProofRef f_proof_value => f_proof_value end.

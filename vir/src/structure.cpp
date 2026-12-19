@@ -183,7 +183,8 @@ class Check {
         }
         for (const auto& assumption : unit.memory_assumptions) {
             location_ = assumption.range.begin;
-            if (!signature(assumption.parameters) || !premise(assumption.premise))
+            if (!signature(assumption.parameters) || !expressions(assumption.dependent_parameters) ||
+                !premise(assumption.premise))
                 return error("invalid memory assumption");
             for (const auto& capability : assumption.capabilities) {
                 if (!expressions(capability.extent))

@@ -879,6 +879,14 @@ VIR does not own:
 
 # 17. VIR design properties
 
+For an indexed parameter of a trusted memory Law, `vir::MemoryAssumption`
+keeps the typed membership applications in parameter order, separately
+from the optional premise and the capabilities. An erased parameter type
+alone loses its index. Each application refers only to the parameter itself
+and earlier inputs. Its index obligations precede the membership guard.
+The same domain restricts the checks on the premise and the extents and
+contributes to the reported identity. The permission stays outside value logic.
+
 VIR must be:
 
 - strongly typed;

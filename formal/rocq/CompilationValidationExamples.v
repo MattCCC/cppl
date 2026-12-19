@@ -50,6 +50,28 @@ Proof. reflexivity. Qed.
 Example v33_legacy_call_refused :
   admit_VCall 64 (DRecord "VCall" (firstn 7 dependent_call_fields)) = None.
 Proof. reflexivity. Qed.
+(* Wire v4 must retain the ordered domain, including for a count-free Law.
+   These examples test structural transport only. *)
+Definition memory_range :=
+  DRecord "Range" [DRecord "Location" [DBytes []; DNat 1; DNat 1];
+                   DRecord "ByteSpan" [DNat 0; DNat 1]].
+Definition memory_membership :=
+  DRecord "VExpr" [DNat 1;
+    DRecord "VType" [DRecord "VProp" []; DList [];
+      DRecord "VRepresentation" [DBytes []; DBytes []; DList []; DNat 0; DList []; DBytes []]];
+    memory_range; DRecord "VCall" (firstn 8 dependent_call_fields ++ [DBool false])].
+Definition memory_fields := [DBytes []; DList []; DNone; DList []; memory_range].
+Example memory_domain_roundtrip :
+  option_map (fun law => List.length (VMemoryAssumption_dependent_parameters law))
+    (admit_VMemoryAssumption 64
+       (DRecord "VMemoryAssumption" (memory_fields ++ [DList [memory_membership]]))) = Some 1%nat.
+Proof. reflexivity. Qed.
+Example legacy_memory_domain_refused :
+  admit_VMemoryAssumption 64 (DRecord "VMemoryAssumption" memory_fields) = None.
+Proof. reflexivity. Qed.
+Example invalid_memory_domain_refused :
+  admit_VMemoryAssumption 64 (DRecord "VMemoryAssumption" (memory_fields ++ [DList [DNone]])) = None.
+Proof. reflexivity. Qed.
 Example malformed_goal_snapshot_refused :
   CompilationValidationEntry.goals 32 (DRecord "Compilation" []) = None.
 Proof. reflexivity. Qed.

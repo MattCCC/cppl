@@ -2037,6 +2037,13 @@ relative claim. No new axiom, kernel rule or source syntax is introduced.
 
 In this implementation a trusted Law admitting a memory proposition (`SPEC.md` TRUSTED-003) is recorded apart from Laws, because it has no kernel proposition: it is never lowered, never supposed as a premise and never counted as proven, and the trust report lists it `TRUSTED` with its location, a content-derived identity and what it admits. No statement can name one as evidence, so no claim rests on one and the report lists it as unused. Its identity covers its closed premises, the capability, the pointee or element type with its refinements, and the extent; a sized law owes, as ordinary obligations under its premises, that the extent is defined, of its type and nonnegative (`SPEC.md` VERIFIED-047), and a memory law whose premise, type or extent has no exact representation is refused. Only an explicit `trusted law` may state a memory proposition; an ordinary Law or a proof claiming one is refused. This adds no kernel rule, axiom or logical assumption beyond the one the author declares.
 
+An indexed parameter restricts a memory Law in the same order as it
+restricts an ordinary Law. The implementation checks index definedness
+before assuming membership, even for an unconditional single-object
+permission. The report retains the membership and the identity binds the
+resolved domain. Global evidence lookup counts every memory Law before
+it checks whether a unique candidate may be used (TRUSTED-009).
+
 ## 25.1 No hidden assumptions
 
 The following are forbidden as hidden assumption sources:
