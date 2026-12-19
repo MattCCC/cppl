@@ -3,6 +3,7 @@
    Earlier actuals stay outside all binders still to be instantiated. *)
 From Stdlib Require Import List Arith Lia ZArith.
 From CppL Require Import Syntax Typing Semantics Linear Certificate.
+From CppL Require Import EvidenceReplay OrderedModel.
 Import ListNotations.
 
 Fixpoint specialize_family (args : list term) (P : prop) :=
@@ -10,6 +11,22 @@ Fixpoint specialize_family (args : list term) (P : prop) :=
   | [] => P
   | a :: rest => specialize_family rest (pinst a (length rest) P)
   end.
+
+(* Partial application deliberately retains self, so the first index
+   crosses one more binder than the remaining index count. *)
+Fixpoint specialize_indices (args : list term) (P : prop) :=
+  match args with
+  | [] => P
+  | a :: rest => specialize_indices rest (pinst a (S (length rest)) P)
+  end.
+
+Theorem apply_then_member : forall args self P,
+  pinst self 0 (specialize_indices args P) = specialize_family (args ++ [self]) P.
+Proof.
+  induction args as [|a rest IH]; intros self P; [reflexivity|].
+  cbn [specialize_indices app specialize_family].
+  rewrite length_app. cbn [length]. rewrite Nat.add_1_r. apply IH.
+Qed.
 
 Theorem family_formation : forall sig,
   (forall d ps R, sig d = Some (ps,R) -> ty_ok R = true) ->
@@ -151,3 +168,67 @@ Proof.
       * exists (Z.of_nat n). split; [reflexivity|exact I].
       * constructor; [exact D|constructor].
 Qed.
+
+(* Build the actual step, zero and successor entries in admission order.
+   The checker stores the reverse list, with the most recent row first. *)
+Section Emitter.
+Local Open Scope nat_scope.
+Variable first : nat.
+Variable ps : list ty.
+Variable R : ty.
+Variable base step : term.
+
+Definition rank_body (k : nat) :=
+  match k with
+  | O => base
+  | S j => successor_body first (fun i => S first + i) (parameter_terms (length ps)) j
+  end.
+
+Fixpoint emit_rank (n : nat) : list replay_definition :=
+  match n with
+  | O => [ReplayDefinition first (ps ++ [TInt 0 true; R]) R step;
+          ReplayDefinition (S first) ps R base]
+  | S k => emit_rank k ++ [ReplayDefinition (S first + S k) ps R (rank_body (S k))]
+  end.
+
+Theorem emitted_lookup : forall n prefix,
+  let ds := rev (emit_rank n) ++ prefix in
+  replay_lookup ds first = Some (ReplayDefinition first (ps ++ [TInt 0 true; R]) R step) /\
+  forall k, k <= n -> replay_lookup ds (S first + k) =
+    Some (ReplayDefinition (S first + k) ps R (rank_body k)).
+Proof.
+  induction n as [|n IH]; intros prefix; cbv zeta.
+  - split.
+    + cbn [emit_rank rev app replay_lookup].
+      destruct (Nat.eqb_spec first (S first)) as [E|E]; [lia|]. now rewrite Nat.eqb_refl.
+    + intros k K. assert (k = 0) by lia. subst k. rewrite Nat.add_0_r.
+      cbn [emit_rank rev app replay_lookup]. now rewrite Nat.eqb_refl.
+  - cbn [emit_rank]. rewrite rev_app_distr. cbn [rev app replay_lookup].
+    destruct (IH prefix) as [A B]. split.
+    + destruct (Nat.eqb_spec first (S first + S n)) as [E|E]; [lia|]. exact A.
+    + intros k K. destruct (Nat.eqb_spec (S first + k) (S first + S n)) as [E|E].
+      * assert (k = S n) by lia. now subst k.
+      * apply B. lia.
+Qed.
+
+Theorem emitted_iteration : forall n prefix ds
+    (A : replay_admit [] (prefix ++ emit_rank n) = Some ds)
+    (M : model (admitted_context _ _ A)) args,
+  Forall2 (dom _ (m_interp _ M)) ps args ->
+  i_call _ (m_interp _ M) (S first + n) args =
+    by_rank _ (m_interp _ M) args base step n.
+Proof.
+  intros n prefix ds A M args Typed.
+  pose proof (replay_admit_order _ _ _ A) as E.
+  rewrite rev_app_distr, app_nil_r in E.
+  destruct (emitted_lookup n (rev prefix)) as [Step Rows].
+  rewrite <- E in Step, Rows.
+  apply (expanded_equations _ M ps R args base step first n Typed);
+    cbn [admitted_context c_sig c_body]; unfold replay_sig, replay_body.
+  - now rewrite Step.
+  - now rewrite Step.
+  - intros k K. now rewrite (Rows k K).
+  - specialize (Rows O (Nat.le_0_l n)). rewrite Nat.add_0_r in Rows. now rewrite Rows.
+  - intros k K. now rewrite (Rows (S k) K).
+Qed.
+End Emitter.
