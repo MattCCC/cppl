@@ -153,7 +153,7 @@ Theorem place_nodes_sound : forall n E bs ps,
   place_nodes E bs n = Some ps -> length ps = n /\ placement E bs ps.
 Proof.
   induction n as [|n IH]; intros E bs ps Run.
-  - injection Run as <-. auto.
+  - injection Run as <-. split; [reflexivity|exact I].
   - cbn [place_nodes] in Run. pose proof (first_gap_exact E bs) as First.
     destruct (first_gap E bs) as [p|]; [|discriminate].
     destruct (place_nodes _ _ _) as [rest|] eqn:Tail; [|discriminate].
