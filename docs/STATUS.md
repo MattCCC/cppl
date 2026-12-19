@@ -362,9 +362,10 @@ suite nor adding an entry to `Audit.v` is a completion certificate.
 ### Native kernel verification results
 
 The full native audit on `5db2cc4d` covered 7,686 theorems, 24 of 24 registered obligations and 771 specification definitions.
-Focused Rocq checks through `9e49ab91` closed 69 additional assumption queries
-for linear evaluation and expression storage. The statement registry at
-`0f7af86a` contains 7,755 entries. A new full audit is pending.
+Focused Rocq checks through `3c4bf7f1` closed 102 additional M7 queries
+for linear evaluation, expression storage and subtraction. The shared
+statement registry at `b6e18b33` contains 7,834 entries including 46
+separate additions. A new full audit is pending.
 The host comparison covered 2,157,408 states. The Rocq comparison covered 79,976 states and 192 rule verdicts.
 
 The [measured revisions and test conditions](evidence/1.2.0.md#native-kernel-checks)

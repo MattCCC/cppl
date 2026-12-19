@@ -819,10 +819,16 @@ under those reservations.
 and remaining reservations from a supplied image containing both
 expressions. It checks the capacity and alignment of donor nodes
 separately from the requirements for a map row. The theorem needs
-the two represented trees and the corresponding checker map. It
-does not establish that the image records every live allocation,
-that the host allocator makes the modeled decisions or that the
-enclosing callers always supply these representations.
+the two represented trees and the corresponding checker map.
+`observed_subtraction` constructs that map locally and connects a
+successful captured return to the projection. Every completed depth
+in the interpreter preserves the arguments, including on an exception.
+`placed_subtraction` uses a sufficient capacity test to rule out
+placement failure after a successful copy. These results still allow
+independent allocation failures. They do not establish that the image
+records every live allocation, that the host allocator makes the
+modeled decisions or that the enclosing callers always supply these
+representations.
 
 For the three typed maps in a Builder, `builder_lookups_at` relates the
 checker member lookup and tree search by row number. `compared_builder`
