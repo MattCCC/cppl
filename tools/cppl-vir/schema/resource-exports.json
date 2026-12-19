@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Portable VIR resource exports",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-vir-resource-exports-1" },
+    "verifier": { "$ref": "module.json#/$defs/digest" },
+    "unit": { "$ref": "resources.json" },
+    "definitions": { "$ref": "module.json#/$defs/digest" },
+    "effects": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/effects" }
+    },
+    "imports": { "type": "string" }
+  },
+  "required": ["format", "verifier", "unit", "definitions", "effects", "imports"],
+  "additionalProperties": false,
+  "$defs": {
+    "count": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "state": {
+      "type": "object",
+      "properties": {
+        "chunks": { "$ref": "#/$defs/count" },
+        "releaseTokens": { "$ref": "#/$defs/count" },
+        "guarded": { "$ref": "#/$defs/count" },
+        "provenance": { "$ref": "#/$defs/count" },
+        "extents": { "$ref": "#/$defs/count" },
+        "null": { "$ref": "#/$defs/count" }
+      },
+      "required": ["chunks", "releaseTokens", "guarded", "provenance", "extents", "null"],
+      "additionalProperties": false
+    },
+    "effects": {
+      "type": "object",
+      "properties": {
+        "symbol": { "type": "string" },
+        "implementation": { "type": "string" },
+        "pointerParameters": { "$ref": "#/$defs/count" },
+        "pointerResults": { "$ref": "#/$defs/count" },
+        "live": { "$ref": "#/$defs/count" },
+        "regions": { "$ref": "#/$defs/count" },
+        "freshRegions": { "$ref": "#/$defs/count" },
+        "pre": { "$ref": "#/$defs/state" },
+        "normal": { "$ref": "#/$defs/state" },
+        "exceptional": {
+          "oneOf": [
+            { "$ref": "#/$defs/state" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["symbol", "implementation", "pointerParameters", "pointerResults", "live", "regions", "freshRegions", "pre", "normal", "exceptional"],
+      "additionalProperties": false
+    }
+  }
+}

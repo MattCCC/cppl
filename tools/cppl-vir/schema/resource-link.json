@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Portable VIR resource link request",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-vir-resource-link-1" },
+    "verifier": { "$ref": "module.json#/$defs/digest" },
+    "configuration": {
+      "type": "string",
+      "minLength": 1
+    },
+    "root": { "$ref": "module.json#/$defs/digest" },
+    "providers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": { "$ref": "module.json#/$defs/digest" },
+      "uniqueItems": true
+    }
+  },
+  "required": ["format", "verifier", "configuration", "root", "providers"],
+  "additionalProperties": false
+}

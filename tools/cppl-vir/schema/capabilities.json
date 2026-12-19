@@ -11,6 +11,7 @@
     "verifier": { "$ref": "module.json#/$defs/digest" },
     "calculus": { "type": "string" },
     "certificate": { "const": "1" },
+    "resourceLink": { "const": "cppl-vir-resource-link-1" },
     "semantics": { "$ref": "module.json#/properties/semantics" },
     "capabilities": { "$ref": "module.json#/properties/capabilities" },
     "sourceAdapters": {

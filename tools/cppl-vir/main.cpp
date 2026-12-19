@@ -4,6 +4,7 @@
 #include "cppl/vir/archive.hpp"
 #include "cppl/vir/module.hpp"
 #include "decode.hpp"
+#include "resource_link.hpp"
 #include "wire.hpp"
 
 #ifdef CPPL_VIR_SOURCE_ADAPTERS
@@ -81,6 +82,8 @@ Output run(std::span<char*> args) {
                                "cppl-vir archive < standalone.json\n"
                                "cppl-vir inspect-archive < module.vir\n"
                                "cppl-vir resources --evidence FILE < certificate\n"
+                               "cppl-vir resource-exports --evidence FILE < certificate\n"
+                               "cppl-vir link-resources --unit CERT EVIDENCE [--unit CERT EVIDENCE]... < pins.json\n"
                                "cppl-vir capabilities\n"
                                "cppl-vir semantics"};
     const std::string_view command(args.front());
@@ -89,9 +92,27 @@ Output run(std::span<char*> args) {
         return {true, semantics().dump()};
     if (command == "capabilities" && args.empty())
         return capabilities();
-    if (command == "resources") {
+    if (command == "link-resources") {
+        std::vector<ResourceInput> units;
+        auto remaining = package_limit * dependency_limit;
+        while (!args.empty()) {
+            detail::require(args.size() >= 3 && std::string_view(args.front()) == "--unit" &&
+                                units.size() <= dependency_limit,
+                            "expected bounded --unit CERT EVIDENCE list");
+            auto cert = file(args[1], remaining);
+            remaining -= cert.size();
+            auto proof = file(args[2], remaining);
+            remaining -= proof.size();
+            units.push_back({std::move(cert), std::move(proof)});
+            args = args.subspan(3);
+        }
+        return link_resources(detail::parse(read(std::cin, module_limit), module_limit), units);
+    }
+    if (command == "resources" || command == "resource-exports") {
         detail::require(args.size() == 2 && std::string_view(args.front()) == "--evidence", "expected --evidence FILE");
         const auto evidence = file(args.back(), artifact::kMaxEvidenceBytes);
+        if (command == "resource-exports")
+            return resource_exports(read(std::cin, package_limit * dependency_limit), evidence);
         return resources(read(std::cin, artifact::kMaxCertificateBytes), evidence);
     }
     if (command == "inspect-archive" && args.empty())
