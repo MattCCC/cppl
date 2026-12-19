@@ -90,7 +90,8 @@ struct MissingCasesFix {
 [[nodiscard]] std::optional<MissingCasesFix> missing_cases_fix(const CaseSite& site, std::string_view text);
 
 // The labels `site` still admits at `offset`: every state the provider listed,
-// minus the ones this statement already has an arm for.
+// minus the ones this statement already has an arm for, spelled as the label or
+// as the alias the compiler matched to it.
 //
 // Each item carries the compiler's suggested names, so an accepted completion
 // inserts an arm whose binder count already matches the state's payload. A
