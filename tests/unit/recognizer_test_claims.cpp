@@ -14,6 +14,15 @@
 
 using namespace recognizer_test_detail;
 
+// SPEC: WORD-014. A name from an included or imported namespace can stand
+// on its own. Seeing another use of the namespace is unnecessary.
+CPPL_TEST(qualified_contradiction_is_an_ordinary_call) {
+    Recognized result;
+    recognize("verified void f() { contradiction::p(); }\n", result);
+    CPPL_CHECK(!result.engine.has_errors());
+    CPPL_CHECK(result.syntax.path_contradictions.empty());
+}
+
 // SPEC: VERIFIED-045, WORD-011
 CPPL_TEST(a_contradiction_statement_in_a_verified_body_is_a_claim) {
     Recognized result;

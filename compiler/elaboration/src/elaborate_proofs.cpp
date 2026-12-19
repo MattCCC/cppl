@@ -3,6 +3,7 @@
 #include "cppl/elaboration/elaborate.hpp"
 #include "cppl/frontend/projection.hpp"
 #include "cppl/frontend/syntax.hpp"
+#include "cppl/frontend/words.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/vir/expr.hpp"
 #include "cppl/vir/ids.hpp"
@@ -23,6 +24,44 @@
 namespace cppl::elaboration {
 
 namespace detail::elaborator {
+
+// WORD-006. Formal names can disappear before Clang parses the projection.
+// Check those identifiers at the unit's own language level. Ordinary value
+// names, types and proposition expressions still go through Clang.
+bool valid_proof_names(const Request& request, diagnostics::Engine& engine) {
+    bool valid = true;
+    const auto check = [&](const std::string& name, const source::SourceLocation& location) {
+        if (frontend::is_cpp_keyword(name, request.cplusplus)) {
+            report(engine, diagnostics::Category::CpplSyntax, location,
+                   "C++ keyword '" + name + "' cannot be a formal identifier (SPEC.md WORD-006)");
+            valid = false;
+        }
+    };
+    const auto visit = [&](const auto& self, const frontend::ProofStatement& step) -> void {
+        if (step.kind == frontend::ProofStatementKind::Assume || step.kind == frontend::ProofStatementKind::Let) {
+            check(step.reference, step.reference_location);
+        }
+        for (const auto& arm : step.arms) {
+            for (const auto& binder : arm.binders)
+                check(binder, arm.location);
+            for (const auto& inner : arm.statements)
+                self(self, inner);
+        }
+        for (const auto& inner : step.body)
+            self(self, inner);
+    };
+    for (const auto& law : request.syntax.laws)
+        check(law.name, law.name_location);
+    for (const auto& proof : request.syntax.proofs) {
+        if (!proof.inline_law)
+            check(proof.name, proof.name_location);
+        for (const auto& step : proof.statements)
+            visit(visit, step);
+    }
+    for (const auto& split : request.syntax.path_splits)
+        visit(visit, split.statement);
+    return valid;
+}
 
 // A refinement type declaration: the base type and the predicate, as Clang
 // resolved them (SPEC.md 17).

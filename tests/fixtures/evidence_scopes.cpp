@@ -6,13 +6,13 @@ proof same(unsigned x)
 {
     refl;
 }
-}
+} // namespace first
 
 namespace second {
 proof same(unsigned x)
     proves (x == x)
 {
-    exact ::first::same(x);
+    exact first::same(x);
 }
 
 namespace inside {
@@ -21,17 +21,17 @@ proof local(unsigned x)
 {
     apply same(x);
 }
-}
-}
+} // namespace inside
+} // namespace second
 
 namespace {
 proof internal(unsigned x)
     proves (x == x)
 {
-    let h : x == x = second::inside::local(x);
+    let h : x == x = ::second::inside::local(x);
     exact h;
 }
-}
+} // namespace
 
 inline namespace api {
 proof exported(unsigned x)
@@ -39,7 +39,7 @@ proof exported(unsigned x)
 {
     exact internal(x);
 }
-}
+} // namespace api
 
 proof caller(unsigned x)
     proves (x == x)

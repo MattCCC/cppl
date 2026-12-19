@@ -48,4 +48,9 @@ for standard in c++20 c++23; do
     "$run/written_proof_$standard" > /dev/null
 done
 
+# SPEC: WORD-006. This becomes a keyword in C++20.
+printf '%s\n' 'proof concept(unsigned x) proves (x == x) { refl; }' > "$run/pre20.cpp"
+"$CPPL" -std=c++17 -fsyntax-only "$run/pre20.cpp" --cppl-trust-report > "$run/pre20.report"
+grep -Eq '^Proof declarations proven: +1$' "$run/pre20.report"
+
 echo "the written proofs are checked by the kernel, erased, and the program runs"

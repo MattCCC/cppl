@@ -86,6 +86,9 @@ const FunctionRejection* Result::rejection(const vir::SymbolId& symbol) const {
 
 Result elaborate(const Request& request, diagnostics::Engine& engine) {
     Result result;
+    if (!detail::elaborator::valid_proof_names(request, engine)) {
+        return result;
+    }
     // A draft keeps what the compiler refuses, for an editor to say where the
     // author is. None of it has meaning, so one that reached elaboration is
     // refused whole rather than any of it read as C++L (ARCH-LSP-007).

@@ -320,6 +320,9 @@ LoopClauses try_loop_clauses(const TokenStream& stream, std::size_t index, std::
 // `;`, when the tokens have the statement's one shape, `contradiction name;` or
 // `contradiction name(arguments);` (GRAMMAR.md 5.6).
 std::optional<std::size_t> contradiction_statement_end(const std::vector<Token>& tokens, std::size_t index) {
+    if (names_a_scope(tokens, index)) {
+        return std::nullopt;
+    }
     const auto name = evidence_identifier(tokens, index + 1, tokens.size());
     if (!name || *name + 1 >= tokens.size()) {
         return std::nullopt;

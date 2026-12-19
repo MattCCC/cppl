@@ -9,7 +9,6 @@
 #include "cppl/lsp/protocol.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -20,26 +19,6 @@
 namespace cppl::lsp {
 
 namespace {
-
-// [lex.key] and the alternative tokens of [lex.digraph], as of C++23.
-constexpr auto kKeywords = std::to_array<std::string_view>({
-    "alignas",       "alignof",     "asm",       "auto",      "bool",         "break",
-    "case",          "catch",       "char",      "char8_t",   "char16_t",     "char32_t",
-    "class",         "concept",     "const",     "consteval", "constexpr",    "constinit",
-    "const_cast",    "continue",    "co_await",  "co_return", "co_yield",     "decltype",
-    "default",       "delete",      "do",        "double",    "dynamic_cast", "else",
-    "enum",          "explicit",    "export",    "extern",    "false",        "float",
-    "for",           "friend",      "goto",      "if",        "inline",       "int",
-    "long",          "mutable",     "namespace", "new",       "noexcept",     "nullptr",
-    "operator",      "private",     "protected", "public",    "register",     "reinterpret_cast",
-    "requires",      "return",      "short",     "signed",    "sizeof",       "static",
-    "static_assert", "static_cast", "struct",    "switch",    "template",     "this",
-    "thread_local",  "throw",       "true",      "try",       "typedef",      "typeid",
-    "typename",      "union",       "unsigned",  "using",     "virtual",      "void",
-    "volatile",      "wchar_t",     "while",     "and",       "and_eq",       "bitand",
-    "bitor",         "compl",       "not",       "not_eq",    "or",           "or_eq",
-    "xor",           "xor_eq",
-});
 
 bool starts_identifier(char character) {
     return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || character == '_';
@@ -83,7 +62,7 @@ std::optional<std::string> refuse_identifier(std::string_view name) {
     if (!starts_identifier(name.front()) || !std::ranges::all_of(name, continues_identifier)) {
         return "'" + std::string(name) + "' is not a C++ identifier";
     }
-    if (std::ranges::find(kKeywords, name) != kKeywords.end()) {
+    if (frontend::is_cpp_keyword(name, 202302)) {
         return "'" + std::string(name) + "' is a C++ keyword";
     }
     return std::nullopt;

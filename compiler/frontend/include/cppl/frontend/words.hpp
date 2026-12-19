@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <span>
 #include <string_view>
 
@@ -13,5 +14,8 @@ namespace cppl::frontend {
 [[nodiscard]] std::span<const std::string_view> cppl_words() noexcept;
 
 [[nodiscard]] bool is_cppl_word(std::string_view word) noexcept;
+
+// Standard keywords in names removed from the analysis projection.
+[[nodiscard]] bool is_cpp_keyword(std::string_view word, std::uint32_t cplusplus) noexcept;
 
 } // namespace cppl::frontend
