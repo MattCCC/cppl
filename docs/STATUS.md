@@ -413,11 +413,18 @@ modules remains open (MODULE-002). See [COMPATIBILITY.md](COMPATIBILITY.md).
 | VIR unsafe/trust annotations   | `IMPLEMENTED` |
 | VIR serialization              | `IMPLEMENTED` |
 | VIR deterministic hashing      | `IMPLEMENTED` |
+| Standalone VIR verification    | `IMPLEMENTED` |
+| Portable scalar loop bodies    | `IMPLEMENTED` |
+| Cross-frontend Law replay      | `IMPLEMENTED` |
+| Resource certificate replay    | `IMPLEMENTED` |
 
 The compiler checks module structure before generating obligations.
 [Validation and archive tests](evidence/tooling.md#verification-ir-and-archives)
 cover the supported in-memory and serialized models.
-See the [interchange tool](../tools/cppl-vir/README.md) for its accepted subset.
+The [interchange tool](../tools/cppl-vir/README.md) accepts typed models
+without a source parser. It checks resource certificates separately.
+Source correspondence remains `UNVERIFIED`. JSON functions cannot access
+caller storage or invoke unverified foreign implementations.
 
 # Contracts status
 

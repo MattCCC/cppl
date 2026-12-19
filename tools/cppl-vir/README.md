@@ -1,10 +1,33 @@
-# Portable scalar VIR and whole-module archives
+# Portable VIR, resource certificates and whole-module archives
 
 `cppl-vir` accepts a typed JSON model on standard input. A frontend can
 generate the document using its own parser and ordinary JSON tools. It
 needs no Clang cursor, C++L syntax tree, compiler ID or kernel term.
-Verification covers **only the submitted model**. Every verification result says
+Verification covers **only the submitted model**. Each module result says
 `"scope":"submitted-vir-only"` and `"sourceCorrespondence":"UNVERIFIED"`.
+
+## Build without a source frontend
+
+Use the project C++ toolchain and CMake with a separate build directory.
+The standalone configuration skips LibClang discovery, C++L parsing,
+elaboration, erasure and native code generation. It builds the same
+obligation generator, automation, proof kernel and resource checker.
+The source checkout still supplies the inputs to the version digest.
+
+~~~sh
+cmake -S . -B build/vir -G Ninja -DCPPL_VIR_ONLY=ON -DCPPL_BUILD_TESTS=ON
+cmake --build build/vir --target cppl-vir cppl-recheck
+ctest --test-dir build/vir -R '^vir_standalone' --output-on-failure
+build/vir/bin/cppl-vir capabilities
+build/vir/bin/cppl-vir verify < tools/cppl-vir/examples/countdown.json
+~~~
+
+The [capability document](schema/capabilities.json) lists the versions,
+module features, exact semantics, size limits and available source adapters.
+With `CPPL_VIR_ONLY=ON`, `sourceAdapters` is empty. Source commands are
+rejected. All other operations work in either build. A producer can use
+the compiler build for lowering and send the resulting bytes to a
+standalone verifier built from the same semantic sources.
 
 ## Run the examples
 
@@ -19,7 +42,7 @@ ctest --test-dir build/dev -R '^(unit_vir_test|unit_vir_archive_test|e2e_vir_int
 
 The following Bash session uses `jq` to read a package pin and a Node
 runtime with TypeScript type stripping for the billing example. Both are
-optional for the verifier. Use the same build for producers and consumers.
+optional for the verifier. Use matching verifier digests across builds.
 
 ~~~sh
 set -euo pipefail
@@ -83,10 +106,12 @@ mismatch or truncation as rejection. Never publish a failed artifact.
 
 | Operation | Input | Successful stdout |
 | --- | --- | --- |
+| `capabilities` | none | [Machine-readable interface description](schema/capabilities.json) |
 | `semantics` | none | The entire required semantic profile |
 | `canonical` | [module](schema/module.json) | Normalized JSON after structural, type, scope and import checks |
 | `verify` | module | [Result](schema/result.json) with claims, premises, foreign inventory, diagnostics and obligations |
 | `evidence` | module | Existing canonical C++L evidence for independent `cppl-recheck` |
+| `resources --evidence FILE` | canonical resource certificate | [Resource judgment](schema/resources.json) and its assumptions |
 | `pack [--evidence FILE]` | standalone provider module | [Package](schema/package.json) containing statements, bodies and checked Law proofs |
 | `lower-cppl LABEL NAMESPACE` | C++L text | A module of supported elaborated Laws and verified functions |
 | `lower-c LABEL SIDECAR`, `lower-cpp LABEL SIDECAR` | C17 or C++20 text | A module constructed from Clang and [sidecar contracts](schema/contracts.json) |
@@ -164,8 +189,26 @@ same-typed continuations. Boolean `and` and `or` short circuit. Resolve all
 implementation-defined choices before submission. Only pure value
 expressions are admitted. This profile has no memory, ownership, nullable
 values, references, lifetime effects, resource tokens, exceptional exits,
-concurrency, loops, recursion or unknown calls. Never omit those effects
+concurrency, recursion or unknown calls. Never omit those effects
 to make a program fit.
+
+### Loop bodies
+
+With `loops` and `branches`, a function body can be one
+[tail loop](examples/countdown.json). Each state tuple lists a fresh name,
+scalar type, initializer and update. Initializers see only function
+parameters. The Boolean `while` guard, invariants, measure, return expression
+and all updates see the same current tuple. On a true guard every update
+is evaluated before the next iteration, including updates whose values
+the result ignores. A false guard selects `return`.
+
+Supply one to eight state values and one to eight invariants. The generator
+checks each invariant initially and after a step. An unsigned integer or
+`N` expression in `decreases` requests a proof of descent. With
+`decreases: null`, callers must allow partial correctness. Inspect
+`claims[].total` for the status including callees. Place identities, versions
+and back edges are internal. No tuple member denotes a pointer or a
+caller-owned location.
 
 ### Declarations and trust
 
@@ -175,7 +218,7 @@ to make a program fit.
   with the same parameter types. An `assumption` has no proof. Local reuse
   goes through the compiler's ordinary proof and trust closure machinery.
 - A `function` has a scalar `returns`, a list of `requires`, an `ensures`
-  predicate with the reserved `result` binder and a return expression
+  predicate with the reserved `result` binder and an expression or loop
   `body`. A `call` may target only an earlier defined function in a body.
   Each call must establish the callee's preconditions.
 - An `external` has a declared ABI and `trust` of `trusted` or `unverified`.
@@ -209,6 +252,12 @@ their order, duplicate keys and JSON numbers are refused. Use the tool's
 canonical bytes when computing pins. The module digest includes labels,
 coordinates, capabilities and imports. Neither digest authenticates an
 author. Obtain expected pins through your own trusted distribution channel.
+
+The `verifier` field combines the compiler's semantic source digest with
+the interchange and JSON sources, schemas and tool build definition.
+Relative paths are sorted and CRLF is normalized to LF. Both build modes
+use the same inputs. A change to this identity requires a fresh package
+and consumer pin. It does not change the native compiler interface format.
 
 The stable Law name selects a candidate. The `statement` digest covers the
 existing portable core question and its reachable definitions. Equivalent
@@ -265,6 +314,36 @@ budget. The combined nesting limit is 64 for expressions, types, proof
 steps and bound indices. The reader rejects unknown tags, noncanonical
 numbers, malformed shapes and trailing data even with a recomputed hash.
 
+## Resource certificates
+
+The [external producer example](examples/resource.cmake) uses CMake and
+two program bodies from the resource corpus. It reads version information
+from the verifier and binds each certificate to the exact evidence bytes.
+The first program returns directly. The second calls an imported function.
+
+~~~sh
+bin=build/vir/bin
+work=$(mktemp -d)
+"$bin/cppl-vir" evidence < tools/cppl-vir/examples/countdown.json > "$work/logical"
+cmake "-DVIR=$bin/cppl-vir" "-DEVIDENCE=$work/logical" "-DOUT=$work" -P tools/cppl-vir/examples/resource.cmake
+"$bin/cppl-vir" resources --evidence "$work/logical" < "$work/conditional.certificate"
+"$bin/cppl-recheck" "$work/logical" --resource "$work/conditional.certificate"
+~~~
+
+Submit an existing [certificate](../../compiler/artifact/include/cppl/artifact/certificate.hpp)
+with at least one function. Evidence and certificate inputs are each
+limited to 64 MiB. Displayed identities and configuration use printable
+ASCII. Logical replay and the independent resource checker must both
+succeed. A `CHECKED` judgment has no resource assumptions. A `CONDITIONAL`
+judgment names each imported or asserted summary, trusted boundary or
+relative premise it uses. Reject it if the application requires closure.
+
+This operation covers only the program in the certificate. Binding its
+logical evidence identifies the facts available for discharges. It does
+not show that the resource program and a separate JSON function describe
+the same execution. The examples require no logical discharges. No
+certificate grants a permission to a JSON module or verifies native code.
+
 ## Implementation boundary and limits
 
 The codec assigns local VIR IDs and uses qualified identifiers as opaque
@@ -273,8 +352,8 @@ AST handle, object layout, place identity or permission through that key.
 The compiler still needs those details for its own storage and ABI models.
 `vir::check_structure` runs before the existing generator, automation,
 kernel, evidence replay, inventory comparison and trust closure. The tool
-supplies a minimal `elaboration::Result` and uses internal driver evidence
-helpers. The binary links the Clang adapters. External producers depend
+passes the resolved module and Law map to `obligations::generate_from_vir`.
+The native compiler keeps its existing adapter. External producers depend
 only on the transport. See [architecture](../../docs/ARCHITECTURE.md)
 and [trust](../../docs/TRUST.md). The decoder and reporting layer affect
 model correspondence. No artifact authorizes native linkage or erasure.
