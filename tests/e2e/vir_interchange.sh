@@ -2,6 +2,7 @@
 # SPEC: VERIFIED-001, VERIFIED-003, FORALL-001, PROOF-002, TU-004, LAW-007,
 # TRUSTED-002, TRUSTED-004, UNSAFE-003, CONTRACT-001, CONTRACT-002
 # SPEC: LOOP-005, LOOP-006, LOOP-007, TERMINATION-004, TERMINATION-006
+# SPEC: CASE-003, CASE-004, CASE-005, CASE-006, CASE-008, CASE-017, STDMODEL-003, STDMODEL-004, STDMODEL-005
 # SPEC: MEM-020, MEM-021, MEM-022
 set -euo pipefail
 tool="$CPPL_TOOL"
@@ -251,6 +252,30 @@ printf '%131073s' ' ' | refuse 'too large' verify
 printf '%s' '{"format":' | refuse 'error' verify
 printf '%s' '{"format":"a\u0000"}' | refuse 'wire strings' verify
 printf '%0130d' 0 | tr 0 '[' | refuse 'nested' verify
+sums="$examples/sums.json"
+"$tool" verify < "$sums" > "$work/sums.result"
+grep -Fq '"name":"decisions/choose"' "$work/sums.result"
+"$tool" evidence < "$sums" > "$work/sums.proof"
+"$(dirname "$1")/cppl-recheck" "$work/sums.proof"
+"$tool" bundle < "$sums" > "$work/sums.bundle"
+"$tool" replay < "$work/sums.bundle" > "$work/sums.replay"
+cmp "$work/sums.result" "$work/sums.replay"
+"$tool" pack --select present_identity < "$sums" > "$work/sums.pack"
+sed 's/"sums",//' "$sums" | refuse 'missing frontend capability sums' verify
+sed 's/"some","n","n"/"some","n","other"/' "$sums" | refuse UNRESOLVED verify
+sed 's/"some","n","n"/"some","x","x"/' "$sums" | refuse 'shadowed case binder' verify
+sed 's/"none",null,"other"/"none",null,"n"/' "$sums" | refuse 'unbound variable' verify
+sed 's/"none",null,"other"/"none","bad","bad"/' "$sums" | refuse 'wrong case binder' verify
+sed 's/"make","Maybe","none",null/"make","Maybe","none",["literal","u32","0"]/' "$sums" |
+    refuse 'wrong constructor payload' verify
+sed 's/"make","Maybe","some","n"/"make","Maybe","some",["literal","bool","0"]/' "$sums" |
+    refuse 'constructor payload type' verify
+sed 's/"make","Maybe","some","n"/"literal","Maybe","1"/' "$sums" | refuse 'constructor' verify
+sed 's/,\["valueless",null,\["literal","u32","0"\]\]//' "$sums" | refuse 'non-exhaustive' verify
+sed 's/"alternative<1>","right"/"alternative<0>","right"/' "$sums" | refuse 'duplicate sum arm' verify
+sed 's/"alternative<1>","right"/"alternative<2>","right"/' "$sums" | refuse 'unknown sum case' verify
+sed 's/"alternatives":\["u32","u32"\]/"alternatives":["u32","u32","u32"]/' "$sums" |
+    refuse 'non-exhaustive' verify
 loop="$examples/countdown.json"
 "$tool" verify < "$loop" > "$work/loop-result"
 grep -Fq '"origin":"loop invariant on entry"' "$work/loop-result"
