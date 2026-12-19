@@ -1,0 +1,7 @@
+From CppL Require NativeKernelSubtractionInputs.
+Print Assumptions NativeKernelSubtractionInputs.live_check_exact.
+Print Assumptions NativeKernelSubtractionInputs.whole_contents.
+Print Assumptions NativeKernelSubtractionInputs.scanned_roots.
+Print Assumptions NativeKernelSubtractionInputs.check_inputs_exact.
+Print Assumptions NativeKernelSubtractionInputs.subobject_is_not_whole.
+Print Assumptions NativeKernelSubtractionInputs.repeated_cell_refused.
