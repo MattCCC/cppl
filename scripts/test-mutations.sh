@@ -44,6 +44,13 @@ root=$(pwd)
 # A tab separates the fields, so the source strings may contain anything else.
 mutations=$(cat <<'MUTATIONS'
 reflexivity-equality	kernel/src/check.cpp	!(*lhs == *rhs)	false && (!(*lhs == *rhs))	^kernel_
+family-open-retain	kernel/derived/family.cpp	scope == Scope::OpenMember && deferred.any()	scope == Scope::OpenMember && deferred.none()	^kernel_definitions_test$
+family-open-convert	kernel/derived/family.cpp	node.op == PrimOp::Convert	node.op == PrimOp::Not	^kernel_definitions_test$
+family-checked-scope	kernel/derived/family.cpp	scope != Scope::Checked && actual.error()	scope != Scope::OpenDomain && actual.error()	^kernel_definitions_test$
+family-open-domain	kernel/derived/family.cpp	result.domain = std::move(*condition);	result.domain = Proposition::falsity();	^kernel_definitions_test$
+family-cumulative-work	kernel/derived/family.cpp	auto work = std::size_t{1} << 23;	auto work = std::size_t{1} << 26;	^kernel_definitions_test$
+family-type-payload	kernel/derived/structure.hpp	debit(value->identity.size(), remaining)	debit(0, remaining)	^kernel_definitions_test$
+recursion-row-budget	kernel/derived/recursion.cpp	remaining / (count + 2)	remaining / 2	^kernel_definitions_test$
 family-index-arity	kernel/derived/family.cpp	indices.size() != parameters.size() - 1	false	^kernel_definitions_test$
 family-arity-limit	kernel/derived/family.cpp	constexpr std::size_t kMaxParameters = 33;	constexpr std::size_t kMaxParameters = 34;	^kernel_definitions_test$
 family-member-arity	kernel/derived/family.cpp	arguments.size() != parameters.size()	false	^kernel_definitions_test$
@@ -2697,6 +2704,15 @@ occurrences() {
 }
 
 names=$(selected)
+# A request for only derived-definition entries needs no front end or
+# solver executables. Use the same scoped rebuild and control as the
+# full kernel run, preserving the exact CTest selections.
+if [ "$replay" = OFF ] && [ ${#only[@]} -gt 0 ] && [ "$proof_system" -eq 0 ]; then
+    proof_system=1
+    while IFS= read -r entry; do
+        case "$(spec_file "$entry")" in kernel/derived/*) ;; *) proof_system=0; break ;; esac
+    done <<< "$names"
+fi
 
 # An anchor is an exact source string, so ordinary reformatting of the code it
 # names silently stops that check from being tested. Saying so here costs a file
@@ -2888,6 +2904,11 @@ test_tools() {
 # step returns its own failure.
 control_inputs() {
     local clang
+    # A derived-only build omits the compiler. Always repeat its small
+    # control instead of fingerprinting a missing or stale executable.
+    if [ "$proof_system" -eq 1 ] && [ "$proof_tests" = '^kernel_definitions_test$' ]; then
+        return 1
+    fi
     (cd "$source_copy" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 "${hasher[@]}") || return 1
     (cd "$build" && find bin lib -type f -print0 | LC_ALL=C sort -z | xargs -0 "${hasher[@]}") || return 1
     cat "$build/CMakeCache.txt" || return 1
