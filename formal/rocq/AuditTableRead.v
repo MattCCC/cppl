@@ -1,0 +1,8 @@
+From CppL Require NativeKernelTableRead.
+Print Assumptions NativeKernelTableRead.height_check_exact.
+Print Assumptions NativeKernelTableRead.unique_cells_exact.
+Print Assumptions NativeKernelTableRead.same_terms_exact.
+Print Assumptions NativeKernelTableRead.scanned_keys.
+Print Assumptions NativeKernelTableRead.scanned_order.
+Print Assumptions NativeKernelTableRead.read_table_exact.
+Print Assumptions NativeKernelTableRead.clock_check_exact.
