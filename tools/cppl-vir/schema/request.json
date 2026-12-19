@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VIR JSON-RPC 2.0 request",
+  "type": "object",
+  "properties": {
+    "jsonrpc": { "const": "2.0" },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "method": { "type": "string" },
+    "params": { "type": "object" }
+  },
+  "required": ["jsonrpc", "id", "method", "params"],
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "properties": {
+        "method": {
+          "enum": ["capabilities", "cache.stats", "cache.clear"]
+        },
+        "params": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "method": {
+          "enum": ["verify", "pack", "evidence", "canonical", "graph", "bundle"]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "document": { "$ref": "module.json" },
+            "imports": {
+              "type": "array",
+              "minItems": 0,
+              "maxItems": 8,
+              "items": { "$ref": "package.json" }
+            }
+          },
+          "required": ["document", "imports"],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "method": {
+          "enum": ["replay"]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "bundle": { "$ref": "bundle.json" },
+            "digest": { "$ref": "module.json#/$defs/digest" }
+          },
+          "required": ["bundle", "digest"],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "method": {
+          "enum": ["verify-unit"]
+        },
+        "params": { "$ref": "unit.json" }
+      }
+    },
+    {
+      "properties": {
+        "method": {
+          "enum": ["prove-goals"]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "request": { "$ref": "goals.json" },
+            "proofs": {
+              "type": "array",
+              "minItems": 0,
+              "maxItems": 8,
+              "items": { "type": "string" }
+            }
+          },
+          "required": ["request", "proofs"],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "method": {
+          "enum": ["resources", "resource-exports"]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "certificate": { "type": "string" },
+            "evidence": { "type": "string" }
+          },
+          "required": ["certificate", "evidence"],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "method": {
+          "enum": ["link-resources"]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "request": { "$ref": "resource-link.json" },
+            "units": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 9,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "certificate": { "type": "string" },
+                  "evidence": { "type": "string" }
+                },
+                "required": ["certificate", "evidence"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["request", "units"],
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}

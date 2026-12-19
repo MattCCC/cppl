@@ -52,3 +52,38 @@ const repeated = { method: "verify", params: { document: algebra(), imports: [] 
 const [cold, warm, stats] = batch(tool, [repeated, repeated, { method: "cache.stats", params: {} }]) as [unknown, unknown, {checkedHits: string}];
 assert.deepEqual(warm, cold);
 assert.ok(Number(stats.checkedHits) > 0, JSON.stringify(stats));
+
+// Each edit changes a serialized field while the consumer pin stays fixed.
+// Follow the batch with an intact request to check recovery within a session.
+const vectors: string[] = [];
+function mutate(value: unknown): void {
+  if (!value || typeof value !== "object") return;
+  for (const [key, current] of Object.entries(value)) {
+    if (typeof current === "string" && current.length > 0) {
+      const owner = value as Record<string, unknown>;
+      owner[key] = current + "!";
+      vectors.push(JSON.stringify({ jsonrpc: "2.0", id: String(vectors.length), method: "replay",
+        params: { bundle: archive, digest: pin } }));
+      owner[key] = current;
+    } else mutate(current);
+  }
+}
+const pin = archive.digest;
+mutate(archive);
+assert.ok(vectors.length > 30);
+vectors.push(JSON.stringify({ jsonrpc: "2.0", id: "after", method: "replay",
+  params: { bundle: archive, digest: pin } }));
+const trial = spawnSync(tool, ["serve"], {
+  input: vectors.join("\n") + "\n", encoding: "utf8", maxBuffer: 8 * 1024 * 1024, timeout: 60000,
+});
+assert.equal(trial.status, 0, trial.stderr);
+const replies = trial.stdout.trimEnd().split("\n").map(line => JSON.parse(line));
+assert.equal(replies.length, vectors.length);
+const after = replies.pop();
+assert.equal(after.id, "after");
+assert.equal(after.result.success, true);
+replies.forEach((reply, index) => {
+  assert.equal(reply.id, String(index));
+  assert.equal(reply.error?.code, -32602);
+  assert.ok(!Object.hasOwn(reply, "result"));
+});
