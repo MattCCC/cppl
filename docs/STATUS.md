@@ -6056,7 +6056,7 @@ candidate of 1.2.1 exists yet. This table says where the work stands.
 | Semantic completeness of the core | The [Core language](#core-language-status) table records 52 implemented capabilities for the admitted subset and two outside the plan (WORD-003). The proof system and mechanized correspondence have separate open items. The release review against the specification is open. |
 | M5 and M6 | `PARTIAL`; their [closure record](#mathematical-foundation-status) is open. |
 | M7 | `PARTIAL`. Rocq proves refinement for the source interpreter. The [remaining work](#native-kernel-refinement-m7) includes execution order, container heaps and release validation. |
-| Mechanical verification in Rocq | `PARTIAL`. The soundness of the calculus, its normalizer, arithmetic and replay, models of the surrounding layers and the certification of the scalar fragment are stated and audited as theorems about models. `formal_*` passes on the development tree (26 tests); the audit of the release commit is open. |
+| Mechanical verification in Rocq | `PARTIAL`. The soundness of the calculus, its normalizer, arithmetic and replay, models of the surrounding layers and the certification of the scalar fragment are stated and audited as theorems about models. All 27 `formal_*` tests passed in the development run recorded below. The release audit remains open. |
 | Regression and adversarial tests | Open. Earlier [test runs](#test-runs) cover development builds. A later full mutation run reported surviving mutations and build errors. Targeted reruns cover a subset of those failures. A clean full run is outstanding. |
 | Compatibility, ABI, interoperability | The compiler compares analysed and erased declarations of exported verified functions (TCB-ABI-001). The [RFC 0032 matrix](#rfc-0032-acceptance-matrix) still needs macOS and iOS execution for the release. |
 | Performance | Open. `CI.md` defines the method of a comparison with an earlier release. By the maintainer's decision it was not run; the compiler's own cost was [measured and its slowest searches were made faster](#compile-time-and-memory) instead, on the development tree. |
@@ -6073,7 +6073,7 @@ is ticked by it. Host: Linux x86-64, Clang 22.1.8, Rocq in the pinned formal ima
 The native audit covers 7,525 theorems, 24 of 24 registered obligations and 771 specification definitions.
 The source checks, including ASan and UBSan, the semantics comparisons
 and `verify_native_obligations.sh --complete` passed on the native tree
-of `723d23d6`. The report lists 13 trusted dependencies outside these
+of `715c1ac8`. The report lists 13 trusted dependencies outside these
 statements.
 `Print Assumptions` reported `Closed under the global context` for
 refinement, termination, soundness and consistency of the captured checker
@@ -6099,7 +6099,7 @@ On the commit `098c4af9`, except where a row says otherwise.
 | `make asan-ubsan`, both sanitizers in one build | No failure in 518 tests, the same three skipped; no report. |
 | `make tsan`, the tests that use threads | 28 of 28 pass; no report. |
 | `make ci-fuzz`, 200000 inputs a target, on `30f534a7` | 13 of 13 searches end without a finding. |
-| `formal_*` in the pinned image | 26 of 26 pass. `tools/formal/verify_native_source.sh`, run on `c1126ba7`, whose model and kernel are the same, checks 3768 theorems and reports `M7 PARTIAL`. |
+| `formal_*` in the pinned image | All 27 passed on the development snapshot `c25d6192` before the rebase, including the replay snapshot and capture ledger tests. The `ci-formal` preset also passed 27 tests, including two architecture checks. |
 | Mutations of the newest code: updates, by-value parameters, constructor defaults, dependent indices, the refinement probes and the proof search | 78 entries of `scripts/test-mutations.sh`, each caught, on the trees that added them. The other entries, about 1450, were not run again. |
 
 An independent audit of compound updates and increments asks the compiler to prove the
