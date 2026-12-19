@@ -71,6 +71,11 @@ struct SubjectStates {
         // spelled with an alias of the label covers it. Meaningful only when
         // `coverage_known`.
         bool covered = false;
+        // The arm or omission the engine matched to this state, as written:
+        // the label itself, or an alias of it. Empty when none covers it or
+        // coverage is not known. An editor looks for it among the arms written
+        // now, so a state stays accounted for while that arm is still there.
+        std::string covered_by = {};
     };
     std::vector<State> states;
     // The engine matched every arm of the statement to a state and reached its
