@@ -77,6 +77,9 @@ implementation:
   clang:
     - clang/src/domains.cpp
     - clang/src/index_definitions.hpp
+    - clang/src/refinement_scope.hpp
+    - clang/src/refinement_indices.hpp
+    - clang/src/refinements.cpp
     - compiler/analysis/src/analyze.cpp
     - clang/src/types.cpp
     - clang/src/expressions.cpp

@@ -23,6 +23,57 @@ pure unsigned low(unsigned x) {
 pure unsigned select_limit(bool take, unsigned x) {
     return take ? x : 1u;
 }
+// SPEC: PURE-008, CLASS-012. A contract on one overload does not
+// guard the other. The discarded operand is never evaluated.
+verified pure constexpr unsigned limit(unsigned x)
+    expects (x > 5u)
+    ensures (result == x)
+{
+    return x;
+}
+verified pure constexpr unsigned limit(unsigned x, unsigned step)
+    ensures (result == x + step)
+{
+    return x + step;
+}
+struct Limits {
+    pure static unsigned next(unsigned x) {
+        return x + 1u;
+    }
+};
+verified unsigned skipped(Below<false ? limit(1u) : 4u> x)
+    ensures (result < 4u)
+{
+    return x;
+}
+template <typename T> constexpr unsigned offset(T x) {
+    return x + 1u;
+}
+constexpr unsigned choose(unsigned n) {
+    return n < 5u ? n : limit(n);
+}
+verified unsigned ordinary_template(Below<offset(3u)> x)
+    ensures (result < 4u)
+{
+    return x;
+}
+verified unsigned selected_path(Below<choose(3u)> x)
+    ensures (result < 3u)
+{
+    return x;
+}
+law static_limit(unsigned n, @Seq<Below<Limits::next(n)>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) < n + 1u);
+law verified_limit(unsigned n, @Seq<Below<limit(n, 3u)>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) < n + 3u);
+law overloaded_limit(@Seq<Below<limit(1u, 3u)>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) < 4u);
+law skipped_limit(@Seq<Below<false ? limit(1u) : 4u>> s)
+    expects (size(s) > 0)
+    proves (at(s, 0) < 4u);
 
 law simple(unsigned n, @Seq<Below<bound(n)>> s)
     expects (size(s) > 0)
@@ -48,5 +99,9 @@ law same_type(unsigned n, @Seq<Below<identity(n)>> s)
     proves (Eq<@Seq<Below<n>>>(s, s));
 
 int main() {
+    if (ordinary_template(3u) != 3u || selected_path(2u) != 2u)
+        return 1;
+    if (skipped(3u) != 3u || limit(6u) != 6u || limit(1u, 3u) != 4u || Limits::next(3u) != 4u)
+        return 1;
     return bound(3u) != 5u || combine(2u, 7u) != 5u || low(258u) != 2u || select_limit(false, 0u) != 1u;
 }

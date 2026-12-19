@@ -7,6 +7,7 @@
 #include "domains.hpp"
 #include "places.hpp"
 #include "refinement_indices.hpp"
+#include "refinement_scope.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -33,6 +34,54 @@ using bridge::take;
 namespace {
 
 using IndexBindings = refinement_indices::Bindings;
+
+// Clang may fold a call that violates a C++L precondition. Consult it
+// directly only when the expression cannot reach such a call. Otherwise
+// let the bounded interpreter check the path actually evaluated, including
+// calls under substitution and inside constexpr wrappers (PURE-008).
+struct IndexValues {
+    const RefinementScope& scope;
+    bool guarded = false;
+
+    bool may_apply_guard(CXCursor cursor, refinement_indices::Budget& budget, unsigned depth) const {
+        if (!budget.take(depth))
+            return true;
+        const auto kind = clang_getCursorKind(cursor);
+        if (kind == CXCursor_UnaryExpr || kind == CXCursor_SizeOfPackExpr)
+            return false;
+        if (kind == CXCursor_CallExpr) {
+            const auto callee = clang_getCursorReferenced(cursor);
+            const auto definition = clang_getCursorDefinition(callee);
+            const auto primary = clang_getSpecializedCursorTemplate(callee);
+            // A pointer's initializer is not its target's body. Only
+            // inspect an actual definition, including a concrete template
+            // specialization whose body Clang made available.
+            if (scope.guarded.contains(take(clang_getCursorUSR(callee))) || clang_Cursor_isNull(definition) ||
+                (!clang_Cursor_isNull(primary) && scope.guarded.contains(take(clang_getCursorUSR(primary)))) ||
+                !refinement_indices::constant_body(definition) || may_apply_guard(definition, budget, depth + 1))
+                return true;
+        }
+        return std::ranges::any_of(children_of(cursor),
+                                   [&](CXCursor child) { return may_apply_guard(child, budget, depth + 1); });
+    }
+
+    bool needs_check(CXCursor cursor) const {
+        refinement_indices::Budget budget;
+        return !scope.guarded.empty() && may_apply_guard(cursor, budget, 0);
+    }
+
+    std::optional<source::RefinementIndex> read(CXCursor cursor, const IndexBindings& bindings) {
+        const auto resolved = bindings.empty() ? refinement_indices::constant(cursor) : std::nullopt;
+        if (resolved && !needs_check(cursor))
+            return resolved;
+        refinement_indices::Budget budget{.scope = &scope};
+        const auto value = refinement_indices::evaluate(cursor, bindings, budget);
+        guarded |= budget.guarded_call || (resolved && !value);
+        if (resolved && value != resolved)
+            return std::nullopt;
+        return value;
+    }
+};
 
 CXCursor owning_alias_template(CXCursor alias) {
     const auto identity = clang_getCanonicalCursor(alias);
@@ -143,7 +192,8 @@ std::optional<std::pair<unsigned, unsigned>> index_extent(CXCursor cursor, CXFil
 // A default belongs to the target declaration, not to the source site using
 // it. Read its one expression after '=' and bind earlier parameters by their
 // canonical declarations. A missing cursor is a refusal, never an index of 0.
-std::optional<source::RefinementIndex> default_index(CXCursor parameter, const IndexBindings& bindings) {
+std::optional<source::RefinementIndex> default_index(CXCursor parameter, const IndexBindings& bindings,
+                                                     IndexValues& values) {
     const auto tokens = index_tokens(parameter);
     if (!tokens)
         return std::nullopt;
@@ -161,7 +211,7 @@ std::optional<source::RefinementIndex> default_index(CXCursor parameter, const I
             return std::nullopt;
         expression = child;
     }
-    return expression ? refinement_indices::evaluate(*expression, bindings) : std::nullopt;
+    return expression ? values.read(*expression, bindings) : std::nullopt;
 }
 
 struct ExactIndexApplication {
@@ -217,7 +267,7 @@ std::optional<CXCursor> written_family(CXCursor owner, CXType written, CXCursor 
 }
 
 ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_template, const IndexBindings& outer,
-                                              std::optional<CXCursor> occurrence) {
+                                              std::optional<CXCursor> occurrence, IndexValues& values) {
     if (clang_getCursorKind(alias_template) != CXCursor_TypeAliasTemplateDecl)
         return {};
     const auto identity = clang_getCanonicalCursor(alias_template);
@@ -282,7 +332,7 @@ ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_tem
         }
         if (!expression)
             return {true, std::nullopt};
-        const auto value = refinement_indices::evaluate(*expression, outer);
+        const auto value = values.read(*expression, outer);
         const auto type = refinement_indices::type(parameters[arguments.size()]);
         if (!value || !type || !refinement_indices::fits(*type, refinement_indices::exact(*value)))
             return {true, std::nullopt};
@@ -309,7 +359,7 @@ ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_tem
     IndexBindings local;
     for (std::size_t i = 0; i < parameters.size(); ++i) {
         if (i == arguments.size()) {
-            auto value = default_index(parameters[i], local);
+            auto value = default_index(parameters[i], local, values);
             const auto type = refinement_indices::type(parameters[i]);
             if (!value || !type || !refinement_indices::fits(*type, refinement_indices::exact(*value)))
                 return {true, std::nullopt};
@@ -320,7 +370,8 @@ ExactIndexApplication exact_index_application(CXCursor owner, CXCursor alias_tem
     return {true, std::move(arguments)};
 }
 
-std::vector<source::RefinementIndex> refinement_arguments(CXCursor declared, const IndexBindings& bindings = {}) {
+std::vector<source::RefinementIndex> refinement_arguments(CXCursor declared, IndexValues& values,
+                                                          const IndexBindings& bindings = {}) {
     std::vector<source::RefinementIndex> arguments;
     const CXCursor initializer = clang_Cursor_getVarDeclInitializer(declared);
     // In a member, variable or parameter, index arguments are written in the
@@ -345,13 +396,13 @@ std::vector<source::RefinementIndex> refinement_arguments(CXCursor declared, con
             continue;
         if (clang_isDeclaration(kind) || clang_isStatement(kind))
             break;
-        if (auto forwarded = refinement_indices::evaluate(child, bindings)) {
+        if (auto forwarded = values.read(child, bindings)) {
             arguments.push_back(*forwarded);
             continue;
         }
         // The independent Clang fallback is only for a nondependent
         // application. Never bypass a failed binding-aware evaluation.
-        if (!bindings.empty())
+        if (!bindings.empty() || values.needs_check(child))
             break;
         if (CXEvalResult evaluated = clang_Cursor_Evaluate(child)) {
             const bool integral = clang_EvalResult_getKind(evaluated) == CXEval_Int;
@@ -389,9 +440,9 @@ std::vector<source::RefinementIndex> refinement_arguments(CXCursor declared, con
 // values are not reachable through the type. They stand as the declaration's own
 // leading children, after the reference to the alias template, where Clang has
 // already evaluated them.
-std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
-    CXCursor declared, CXType written, const std::vector<Selection::Refinement>& known,
-    std::span<const CXCursor>* applications) {
+std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(CXCursor declared, CXType written,
+                                                                         const RefinementScope& known,
+                                                                         std::span<const CXCursor>* applications) {
     const auto fail = [](Category category, std::string message) {
         return std::unexpected(RefinementFailure{category, std::move(message)});
     };
@@ -400,7 +451,8 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
         return found;
     // Never use an enclosing collection's other index expressions as
     // arguments of this component. Each requires its own resolved reference.
-    auto arguments = applications ? std::vector<source::RefinementIndex>{} : refinement_arguments(declared);
+    IndexValues values{known};
+    auto arguments = applications ? std::vector<source::RefinementIndex>{} : refinement_arguments(declared, values);
     CXCursor argument_owner = declared;
     IndexBindings outer_bindings;
     std::vector<CXCursor> visited;
@@ -433,7 +485,11 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
                                 "missing collection argument reference (SPEC.md CXXTYPE-015, REFINE-015)");
                 *applications = applications->subspan(1);
             }
-            auto exact = exact_index_application(argument_owner, alias_template, outer_bindings, occurrence);
+            auto exact = exact_index_application(argument_owner, alias_template, outer_bindings, occurrence, values);
+            if (values.guarded)
+                return fail(Category::UnsupportedSemantics,
+                            "a constant refinement index cannot discharge a call precondition "
+                            "(SPEC.md PURE-008, DEP-009)");
             if (occurrence && !exact.resolved_reference)
                 return fail(Category::UnsupportedSemantics,
                             "collection argument does not resolve to its alias (SPEC.md CXXTYPE-015, REFINE-015)");
@@ -529,7 +585,7 @@ std::expected<std::vector<Refinement>, RefinementFailure> refinements_of(
         // names, spelling and argument position in another template are not
         // evidence of identity. Constant expressions still use Clang's evaluator.
         auto bindings = index_bindings(alias_template, arguments);
-        arguments = refinement_arguments(declaration, bindings);
+        arguments = refinement_arguments(declaration, values, bindings);
         argument_owner = declaration;
         outer_bindings = std::move(bindings);
     }
@@ -587,8 +643,7 @@ CXType written_element_type(CXType written) {
     return CXType{CXType_Invalid, {nullptr, nullptr}};
 }
 
-std::expected<Type, std::string> sequence_element(CXCursor declared, CXType written,
-                                                  const std::vector<Selection::Refinement>* known) {
+std::expected<Type, std::string> sequence_element(CXCursor declared, CXType written, const RefinementScope* known) {
     const CXType element = written_element_type(written);
     if (element.kind == CXType_Invalid) {
         return std::unexpected("its element type could not be read from how its type is written");
@@ -611,8 +666,7 @@ std::expected<Type, std::string> sequence_element(CXCursor declared, CXType writ
 // Both the definition and the call must be the ones projection emitted.
 // Compare the operand before Clang's implicit parameter conversion, so
 // the corresponding fact describes the value the program actually wrote.
-std::optional<std::string> validation_refusal(CXCursor call, CXCursor predicate,
-                                              const std::vector<Selection::Refinement>& known) {
+std::optional<std::string> validation_refusal(CXCursor call, CXCursor predicate, const RefinementScope& known) {
     const auto found = std::ranges::find(known, physical_offset(predicate), &Selection::Refinement::predicate_offset);
     if (found == known.end() || found->probe != take(clang_getCursorSpelling(predicate)) ||
         !std::ranges::binary_search(found->validation_calls, physical_offset(call)))

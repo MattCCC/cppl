@@ -1,9 +1,9 @@
 #pragma once
 
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "cppl/source/representation.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 #include "signature.hpp"
 
 #include <clang-c/Index.h>
@@ -84,8 +84,7 @@ struct ProductConstruction {
 // `known`: its type, or that of one nested in it, is written as a refinement,
 // which neither class states of what it holds, or how it is written could not be
 // read (SPEC.md STDMODEL-020).
-[[nodiscard]] std::optional<std::string> refined_component(CXType written,
-                                                           const std::vector<Selection::Refinement>& known,
+[[nodiscard]] std::optional<std::string> refined_component(CXType written, const RefinementScope& known,
                                                            unsigned depth = 0);
 
 } // namespace cppl::clangbridge::detail

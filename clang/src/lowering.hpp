@@ -10,6 +10,7 @@
 #include "cppl/source/representation.hpp"
 #include "effect_events.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
 #include "statements.hpp"
@@ -71,10 +72,10 @@ struct StatedCapability {
 // Whether `type` states a refinement over an object rather than over one scalar
 // (refined_objects.cpp).
 [[nodiscard]] bool refines_an_object(const Type& type, unsigned depth = 0);
-[[nodiscard]] std::expected<Type, std::string> receiver_object(CXCursor record,
-                                                               const std::vector<Selection::Refinement>* known);
-[[nodiscard]] std::expected<std::vector<Expr>, std::string> receiver_premises(
-    const Receiver& receiver, const std::vector<Selection::Refinement>* known, CXCursor at);
+[[nodiscard]] std::expected<Type, std::string> receiver_object(CXCursor record, const RefinementScope* known);
+[[nodiscard]] std::expected<std::vector<Expr>, std::string> receiver_premises(const Receiver& receiver,
+                                                                              const RefinementScope* known,
+                                                                              CXCursor at);
 
 struct BoundObject;
 
@@ -97,7 +98,7 @@ struct BodyLowering {
     // The projector's generated prefix, which every declaration it puts in a
     // body carries: loop clauses, contradiction blocks, instantiation markers.
     std::string invariant_prefix;
-    const std::vector<Selection::Refinement>* refinements = nullptr;
+    const RefinementScope* refinements = nullptr;
     // Each local, parameter and implicit object, and each object a pointer
     // parameter designates that the body writes a part of, whose type, or a
     // member's at some depth, states a refinement over a whole object rather
@@ -933,7 +934,7 @@ struct BodyLowering {
 std::size_t return_paths(const Expr& expression);
 
 void extract_body(Function& function, CXCursor cursor, const Signature& signature, const std::string& invariant_prefix,
-                  const std::vector<Selection::Refinement>& refinements, bool executable_state,
+                  const RefinementScope& refinements, bool executable_state,
                   const std::vector<StatedCapability>* capabilities, UnsafeEffects& unsafe_effects,
                   const std::vector<Selection::InvariantForm>& invariant_forms);
 

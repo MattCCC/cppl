@@ -191,7 +191,9 @@ namespace cppl::obligations {
 // Version 22 preserves dependent index scope and unsigned conversions into
 // mathematical domains, binds runtime validators to their declarations and
 // evaluates nested conditional closure effects on the selected path.
-inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-22";
+// Version 23 checks call preconditions before folding constant refinement
+// indices, including substitutions through aliases and their defaults.
+inline constexpr std::string_view kVerificationSemanticsVersion = "cppl-verification-23";
 
 // A contract another translation unit proved, offered to this one by the
 // verification interface that recorded it (SPEC.md TUBOUND-003).

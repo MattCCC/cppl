@@ -62,6 +62,8 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
             continue;
         for (const std::string& precondition : contract.precondition_names)
             request.selection.clause_owners.push_back({precondition, *offset});
+        for (const auto& membership : contract.dependent_parameters)
+            request.selection.clause_owners.push_back({membership.name, *offset});
     }
     for (const auto& declaration : projection.declaration_offsets)
         request.selection.offsets.push_back(declaration.analysis);

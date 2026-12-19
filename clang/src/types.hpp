@@ -4,6 +4,7 @@
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/representation.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 
 #include <clang-c/Index.h>
 #include <cstdint>
@@ -25,8 +26,7 @@ bool is_standard_template(CXType type, std::string_view name);
 std::int64_t enumerator_value(CXCursor enumerator, bool underlying_is_signed);
 
 Type convert_type(CXType type, unsigned depth = 0, ReferenceModel references = ReferenceModel::Opaque,
-                  const std::vector<Selection::Refinement>* known = nullptr,
-                  DestructorModel destructors = DestructorModel::Refused);
+                  const RefinementScope* known = nullptr, DestructorModel destructors = DestructorModel::Refused);
 
 std::optional<CXCursor> provided_destructor(CXCursor record);
 

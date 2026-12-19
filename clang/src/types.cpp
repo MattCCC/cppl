@@ -15,6 +15,7 @@
 #include "library_destruction.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
+#include "refinement_scope.hpp"
 #include "refinements.hpp"
 
 #include <algorithm>
@@ -514,8 +515,8 @@ std::int64_t enumerator_value(CXCursor enumerator, bool underlying_is_signed) {
 // refinements down is what lets the aggregate write path generate the member's
 // obligation from the member's declared type, at the one site every write
 // already uses.
-Type convert_type(CXType type, unsigned depth, ReferenceModel references,
-                  const std::vector<Selection::Refinement>* known, DestructorModel destructors) {
+Type convert_type(CXType type, unsigned depth, ReferenceModel references, const RefinementScope* known,
+                  DestructorModel destructors) {
     CXType canonical = clang_getCanonicalType(type);
     if (canonical.kind == CXType_LValueReference || canonical.kind == CXType_RValueReference) {
         if (references != ReferenceModel::Referent) {
@@ -617,7 +618,8 @@ Type convert_type(CXType type, unsigned depth, ReferenceModel references,
                     // One written inside the member's type is the base type in
                     // the specialization, and no storage here would state it.
                     if (clang_getCursorKind(origin) == CXCursor_FieldDecl) {
-                        if (const auto refined = refined_library_argument(origin, LibraryTemplates::Contents, *known)) {
+                        if (const auto refined =
+                                refined_library_argument(origin, LibraryTemplates::Contents, known->aliases)) {
                             // An erased predicate is a refusal of the type itself. Leaving
                             // a partial list of projections would change the field indices.
                             converted.kind = TypeKind::Unsupported;

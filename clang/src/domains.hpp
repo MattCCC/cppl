@@ -1,8 +1,8 @@
 #pragma once
 
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 #include "signature.hpp"
 
 #include <clang-c/Index.h>
@@ -19,7 +19,7 @@ std::optional<bool> mathematical_domain(CXType canonical);
 
 // The analysis-only collection templates, recovered by their resolved template
 // declaration rather than a substring of the printed C++ type.
-std::optional<Type> collection_type(CXType written, unsigned depth, const std::vector<Selection::Refinement>* known,
+std::optional<Type> collection_type(CXType written, unsigned depth, const RefinementScope* known,
                                     CXCursor owner = clang_getNullCursor(), const Signature* scope = nullptr);
 
 // A resolved call to a generated proof-only intrinsic, or an identity copy

@@ -153,6 +153,62 @@ type Below(unsigned limit) = unsigned where (self < limit);
 verified pure unsigned limited(unsigned x) expects (x > 0u) ensures (result == x) { return x; }
 law guarded(unsigned n, @Seq<Below<limited(n)>> s) proves (size(s) == size(s));
 CPP
+# SPEC: PURE-008, DEP-009, REFINE-015. A constexpr return value alone
+# cannot justify the call at these arguments. Exercise both entry points
+# to the interpreter and the nondependent Clang fallback independently.
+refuse constexpr_collection_guard "A call must owe no precondition" "DEP-009, PURE-008" <<'CPP'
+type Below(unsigned n) = unsigned where (self < n);
+verified pure constexpr unsigned limit(unsigned x) expects (x > 5u) ensures (result == x) { return x; }
+law invalid(@Seq<Below<limit(1u)>> s) proves (size(s) == size(s));
+CPP
+refuse constexpr_nested_guard "A call must owe no precondition" "DEP-009, PURE-008" <<'CPP'
+type Below(unsigned n) = unsigned where (self < n);
+verified pure constexpr unsigned limit(unsigned x) expects (x > 5u) ensures (result == x) { return x; }
+constexpr unsigned wrapper(unsigned n) { return limit(n); }
+law invalid(@Seq<Below<wrapper(1u)>> s) proves (size(s) == size(s));
+CPP
+refuse constexpr_alias_guard "a constant refinement index cannot discharge a call precondition" "PURE-008, DEP-009" <<'CPP'
+type Below(unsigned n) = unsigned where (self < n);
+verified pure constexpr unsigned limit(unsigned x) expects (x > 5u) ensures (result == x) { return x; }
+constexpr unsigned wrapper(unsigned n) { return limit(n); }
+template<unsigned N, unsigned B = wrapper(N)> using Bound = Below<B>;
+verified unsigned invalid(Bound<1u> n) ensures (result < 1u) { return n; }
+CPP
+refuse constexpr_direct_guard "a constant refinement index cannot discharge a call precondition" "PURE-008, DEP-009" <<'CPP'
+type Below(unsigned n) = unsigned where (self < n);
+verified pure constexpr unsigned limit(unsigned x) expects (x > 5u) ensures (result == x) { return x; }
+verified unsigned invalid(Below<limit(1u)> n) ensures (result < 1u) { return n; }
+CPP
+refuse constexpr_pointer_guard "a constant refinement index cannot discharge a call precondition" "PURE-008, DEP-009" <<'CPP'
+type Below(unsigned n) = unsigned where (self < n);
+verified pure constexpr unsigned limit(unsigned x) expects (x > 5u) ensures (result == x) { return x; }
+constexpr auto indirect = &limit;
+verified unsigned invalid(Below<indirect(1u)> n) ensures (result < 1u) { return n; }
+CPP
+refuse constexpr_template_guard "a constant refinement index cannot discharge a call precondition" "PURE-008, DEP-009" <<'CPP'
+type Below(unsigned n) = unsigned where (self < n);
+verified pure constexpr unsigned limit(unsigned x) expects (x > 5u) ensures (result == x) { return x; }
+template<class T> constexpr unsigned wrapper(T x) { return limit(x); }
+verified unsigned invalid(Below<wrapper(1u)> n) ensures (result < 1u) { return n; }
+CPP
+refuse constexpr_branch_guard "a constant refinement index cannot discharge a call precondition" "PURE-008, DEP-009" <<'CPP'
+type Below(unsigned n) = unsigned where (self < n);
+verified pure constexpr unsigned limit(unsigned x) expects (x > 5u) ensures (result == x) { return x; }
+constexpr unsigned choose(unsigned n) { return n < 5u ? n : limit(n); }
+verified unsigned invalid(Below<choose(5u)> n) ensures (result < 5u) { return n; }
+CPP
+refuse constexpr_refined_guard "A call must owe no precondition" "DEP-009, PURE-008" <<'CPP'
+type Below(unsigned n) = unsigned where (self < n);
+type Positive = unsigned where (self > 1u);
+using Input = Positive;
+verified pure constexpr unsigned limit(Input x) ensures (result == x) { return x; }
+law invalid(@Seq<Below<limit(1u)>> s) proves (size(s) == size(s));
+CPP
+refuse constexpr_dependent_guard "A call must owe no precondition" "DEP-009, PURE-008" <<'CPP'
+type Below(unsigned n) = unsigned where (self < n);
+verified pure constexpr unsigned limit(const unsigned n, const Below<n> p) ensures (result == n) { return n; }
+law invalid(@Seq<Below<limit(1u, 2u)>> s) proves (size(s) == size(s));
+CPP
 # Calling a partial definition on a nonzero argument does not make it
 # an unconditional definition. Even a discarded argument must be checked.
 refuse partial_index_body "a collection index requires a total pure definition" "ARITH-011" <<'CPP'

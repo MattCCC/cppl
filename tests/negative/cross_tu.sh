@@ -342,6 +342,14 @@ previous_semantics_case() {
         client.cpp --cppl-import-interface=previous_semantics.cppli --cppl-import-interface=middle.cppli
 }
 case_run previous_semantics_case
+# SPEC: TUBOUND-005, TUBOUND-013, PURE-008. Version 22 could fold a
+# guarded call in a constant index without checking its precondition.
+guarded_index_semantics_case() {
+    reseal library.cppli guarded_index.cppli 's/^semantics .*/semantics cppl-verification-22/'
+    refuse guarded_index "it was verified under other verification semantics: it records 'cppl-verification-22'" \
+        client.cpp --cppl-import-interface=guarded_index.cppli --cppl-import-interface=middle.cppli
+}
+case_run guarded_index_semantics_case
 other_verifier_case() {
     reseal library.cppli other_verifier.cppli 's/^verifier .*/verifier 0000000000000000000000000000000000000000000000000000000000000000/'
     refuse other_verifier "cannot use verification interface 'other_verifier.cppli': it was produced by a verifier built from other semantic sources" \

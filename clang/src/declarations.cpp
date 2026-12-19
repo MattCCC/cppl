@@ -6,12 +6,12 @@
 #include "continuation.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
-#include "cppl/clang/bridge.hpp"
 #include "cppl/source/representation.hpp"
 #include "decompositions.hpp"
 #include "defaulted_members.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
+#include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "refused_constructs.hpp"
 #include "sequences.hpp"
@@ -299,8 +299,7 @@ namespace {
 
 // The refinements the object `named` names is declared with, where its name or
 // its member's states them.
-std::expected<std::vector<Refinement>, std::string> declared_refinements(
-    CXCursor named, const std::vector<Selection::Refinement>& known) {
+std::expected<std::vector<Refinement>, std::string> declared_refinements(CXCursor named, const RefinementScope& known) {
     const CXCursorKind kind = clang_getCursorKind(named);
     if (kind != CXCursor_DeclRefExpr && kind != CXCursor_MemberRefExpr) {
         return std::vector<Refinement>{};

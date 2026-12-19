@@ -1679,8 +1679,12 @@ records the argument slot, the enclosing parameter position and its
 integral type. Membership lowering resolves that parameter in the current
 scope and shifts it under any additional lookup quantifiers.
 
-The bridge can expand a call in an index using a previously lowered
-standalone pure expression. It substitutes typed argument trees for the
+The bridge shares the refinement declarations and the identities of
+guarded functions across all type lookups in a translation unit.
+The constant evaluator checks calls on the selected path, including
+calls inside the bodies of constexpr functions and alias defaults.
+For symbolic bounds the bridge can expand a previously lowered pure
+expression without a guard. It substitutes typed argument trees for the
 definition's parameters and retains the definedness of computed arguments
 even when the body ignores them. The source adapter forwards the Clang
 USRs of all expanded definitions to obligation generation. After building

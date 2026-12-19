@@ -225,11 +225,12 @@ for standard in c++17 c++20 c++23; do
     fi
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/indexed.ii" -o "$run/indexed.erased"
     "$run/indexed.erased"
-    # SPEC: DEP-006, DEP-007, DEP-009, PURE-005, PURE-007, CXXTYPE-015.
+    # SPEC: DEP-006, DEP-007, DEP-009, PURE-005, PURE-007, PURE-008, CXXTYPE-015, REFINE-015, CLASS-012.
     "$CPPL" "-std=$standard" "$FIXTURES/collection_bound_calls.cpp" -o "$run/limits" \
         --cppl-trust-report "--cppl-emit-projection=$run/limits.ii" > "$run/limits.report"
-    grep -Eq '^Laws proven: +8$' "$run/limits.report"
-    grep -Eq '^  assumption-free: +8$' "$run/limits.report"
+    grep -Eq '^Laws proven: +12$' "$run/limits.report"
+    grep -Eq '^  assumption-free: +12$' "$run/limits.report"
+    grep -Eq '^Function contracts proven: +5$' "$run/limits.report"
     grep -Eq '^Unresolved obligations: +0$' "$run/limits.report"
     "$run/limits"
     if grep -Eq '@Seq|[$]indexed|__cppl_' "$run/limits.ii"; then
