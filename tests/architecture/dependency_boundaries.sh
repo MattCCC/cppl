@@ -6,40 +6,59 @@
 # editor tooling (ARCHITECTURE.md 56, 95; TRUST.md 5.4).
 set -euo pipefail
 
-KERNEL_SOURCE="$1"
-KERNEL_LIBRARY="$2"
+KERNEL_SOURCE="${1%/}"
+shift
+[[ -d "$KERNEL_SOURCE/src" && $# -gt 0 ]] || exit 1
 
-# 1. The kernel's sources include only their own headers and the standard library.
-foreign_includes=$(grep -rhoE '#include[[:space:]]+"[^"]+"' "$KERNEL_SOURCE" \
-    | grep -v 'cppl/kernel/' \
-    | while IFS= read -r directive; do
-        # A private header beside the kernel sources has no public include path.
-        header=${directive#*\"}
-        header=${header%\"}
-        [[ "$header" =~ ^[a-z_]+\.hpp$ && -f "$KERNEL_SOURCE/src/$header" ]] || printf '%s\n' "$directive"
-    done || true)
-if [ -n "$foreign_includes" ]; then
-    echo "the kernel includes headers from outside itself:" >&2
-    echo "$foreign_includes" >&2
+# 1. A private header must actually be beside its includer. The derived
+# producer sees the public kernel headers. The checker cannot see the
+# producer's headers, even though both public paths start with cppl/kernel/.
+links=$(find "$KERNEL_SOURCE" -type l -print)
+if [[ -n "$links" ]]; then
+    printf 'unexpected link in kernel sources:\n%s\n' "$links" >&2
     exit 1
 fi
+while IFS= read -r -d '' file; do
+    directory=${file%/*}
+    includes=$(grep -oE '#[[:blank:]]*include[[:blank:]]*("[^"]+"|<[^>]+>)' "$file" || [[ $? == 1 ]])
+    while IFS= read -r directive; do
+        [[ -n "$directive" ]] || continue
+        if [[ "$directive" == *'<'* && "$directive" != *'"'* ]]; then
+            # Standard library names have no path component.
+            [[ "$directive" != */* ]] && continue
+            header=${directive#*<}
+            header=${header%>}
+        else
+            header=${directive#*\"}
+            header=${header%\"}
+            if [[ "$header" =~ ^[a-z_]+\.hpp$ && -f "$directory/$header" &&
+                  ( "$directory" == "$KERNEL_SOURCE/src" || "$directory" == "$KERNEL_SOURCE/derived" ) ]]; then
+                continue
+            fi
+        fi
+        if [[ "$header" =~ ^cppl/kernel/[a-z_]+\.hpp$ ]]; then
+            [[ -f "$KERNEL_SOURCE/include/$header" ]] && continue
+            [[ "$file" == "$KERNEL_SOURCE"/derived/* && -f "$KERNEL_SOURCE/derived/include/$header" ]] && continue
+        fi
+        printf 'foreign kernel include in %s: %s\n' "${file#"$KERNEL_SOURCE"/}" "$directive" >&2
+        exit 1
+    done <<< "$includes"
+done < <(find "$KERNEL_SOURCE" -type f -print0)
 
-forbidden=$(grep -rlE '#include[[:space:]]+<clang-c/|#include[[:space:]]+"cppl/(vir|frontend|clang|diagnostics|driver|obligations|automation|elaboration|erasure)/' \
-    "$KERNEL_SOURCE" || true)
-if [ -n "$forbidden" ]; then
-    echo "the kernel includes a forbidden dependency:" >&2
-    echo "$forbidden" >&2
-    exit 1
-fi
-
-# 2. The built kernel resolves no symbol from any other C++L component.
-if [ -f "$KERNEL_LIBRARY" ]; then
-    undefined=$(nm -u "$KERNEL_LIBRARY" 2>/dev/null | grep -E 'ZN4cppl' | grep -vE 'ZN4cppl6kernel' || true)
+# 2. Inspect every requested archive. An absent archive or failed nm
+# invocation must never count as a successful dependency check.
+for library in "$@"; do
+    if [[ ! -f "$library" ]]; then
+        echo "no library at $library" >&2
+        exit 1
+    fi
+    symbols=$(nm -u -C "$library")
+    undefined=$(awk '{ original = $0; gsub(/cppl::kernel::/, "") } /cppl::/ { print original }' <<< "$symbols")
     if [ -n "$undefined" ]; then
-        echo "the kernel links against other C++L components:" >&2
+        echo "$library links against other C++L components:" >&2
         echo "$undefined" >&2
         exit 1
     fi
-fi
+done
 
 echo "the kernel depends on nothing but itself and the standard library"

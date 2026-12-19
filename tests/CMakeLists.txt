@@ -1457,8 +1457,17 @@ cppl_grammar_tests("${CMAKE_SOURCE_DIR}/docs/agent/GRAMMAR_COVERAGE.tsv")
 
 add_test(NAME architecture_dependency_boundaries
          COMMAND bash "${CPPL_BOUNDED}" bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/dependency_boundaries.sh"
-                 "${CMAKE_SOURCE_DIR}/kernel" "$<TARGET_FILE:cppl_kernel>")
+                 "${CMAKE_SOURCE_DIR}/kernel" "$<TARGET_FILE:cppl_kernel>" "$<TARGET_FILE:cppl_kernel_derived>")
 set_tests_properties(architecture_dependency_boundaries PROPERTIES
+    LABELS "architecture;script"
+    TIMEOUT ${CPPL_TEST_TIMEOUT})
+
+add_test(NAME architecture_kernel_boundary_fixtures
+         COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/architecture_kernel_boundary_fixtures"
+                 bash "${CMAKE_CURRENT_SOURCE_DIR}/architecture/kernel_boundary_fixtures.sh"
+                 "${CMAKE_CURRENT_SOURCE_DIR}/architecture/dependency_boundaries.sh"
+                 "${CPPL_TEST_WORK}/architecture_kernel_boundary_fixtures" "$<TARGET_FILE:cppl_kernel>")
+set_tests_properties(architecture_kernel_boundary_fixtures PROPERTIES
     LABELS "architecture;script"
     TIMEOUT ${CPPL_TEST_TIMEOUT})
 
