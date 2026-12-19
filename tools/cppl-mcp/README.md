@@ -55,12 +55,13 @@ paths, macros or verification interfaces has to be checked by its own build.
 ([Linting](../cppl-dev/README.md#linting)) and answers with its `cppl-lint` document
 under `lint`, with `isError` set when the lint fails: an error finding, or warnings
 past the budget. The workspace's `cppl-lint.json`, when there is one, sets levels, the
-warning budget and suppressions; one that is not a file of the workspace, or that the
-linter refuses, fails the call. Since one source is linted and not the project, a
-configured suppression of files the run did not look at is left out instead of
-reported unused, and a Law or proof only another source uses is reported unused. A
-document longer than a reply carries keeps its first findings and counts the rest in
-`findings_left_out`.
+warning budget and suppressions; one that cannot be looked at, is not a file of the
+workspace, or that the linter refuses, fails the call. One source is not the project:
+the rules judged only over the whole project, a Law or proof nothing uses and a
+suppression that matches nothing, are not reported, and the answer lists them under
+`not_checked`. `cppl-dev lint` over the project reports them. A document longer than a
+reply carries keeps its first findings and counts the rest in `findings_left_out`; one
+whose summary alone is longer fails the call.
 
 ## What it can and cannot do
 
