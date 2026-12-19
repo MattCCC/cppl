@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Check the entire Rocq input module against fresh optimized object code.
+# Supplying a build object requires it to match as well.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$root"
+source tools/formal/native_source_lib.sh
+[[ $# -le 1 ]] || { echo "usage: $0 [linear.cpp.o]" >&2; exit 2; }
+native_inventory "$root"
+symbol=_ZN4cppl6kernel12_GLOBAL__N_17Builder8subtractERKNS1_10ExpressionES5_
+disassemble() {
+    "${LLVM_OBJDUMP:-llvm-objdump}" -dr --line-numbers --disassemble-symbols="$symbol" "$1"
+}
+flags=(-D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
+    -I"$root/kernel/include" -O2 -g -DNDEBUG -std=c++23 -fstack-protector-strong
+    -fcf-protection=full -fPIE -fstack-clash-protection -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3)
+"${CXX:-clang++}" "${flags[@]}" -c "$root/kernel/src/linear.cpp" -o - |
+    disassemble - | bash tests/formal/native_wide_transport.sh "$symbol"
+if [[ $# == 1 ]]; then
+    [[ -f $1 && $1 != -* ]] || { echo "expected a regular build object" >&2; exit 2; }
+    disassemble "$1" | awk -v symbol="$symbol" -f tools/formal/native_wide.awk |
+        cmp - formal/rocq/NativeX86Bytes.v
+fi
+native_inventory "$root"
+printf '%s\n' 'Both inlined Wide subtractions match NativeX86Bytes.v (30 and 34 bytes).'
