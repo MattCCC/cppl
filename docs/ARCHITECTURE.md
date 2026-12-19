@@ -926,6 +926,22 @@ and carries the source position of the offending node when available.
 The path walk still checks versions, scope, coverage, matching declarations
 and the obligations of each access in context.
 
+### Whole-module serialization and deterministic hashing
+
+The optional [archive library](../vir/include/cppl/vir/archive.hpp) encodes
+every field of `vir::Module` in a fixed order. The writer and reader share
+[one schema](../vir/src/archive_fields.hpp), including the exact order of
+variant tags. Both check structure. The reader also bounds input, depth,
+storage and collection counts and checks the version, canonical encoding,
+SHA-256 and complete consumption. The digest covers provenance, identities,
+trust declarations, control flow, state, types and all nested proof steps.
+
+The `virDigest` in a verification report identifies the linked VIR. The
+archive format preserves compiler state for comparison and inspection.
+It carries no proof authority. Verification still starts with a source
+frontend or the checked submission protocol below. Neither the compiler's
+proof cache nor its kernel uses an archive as evidence.
+
 ### Portable scalar VIR
 
 [`cppl-vir`](../tools/cppl-vir/README.md) is a separate entry point. Its

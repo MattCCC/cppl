@@ -44,6 +44,9 @@ implementation:
     - vir/include/cppl/vir/module.hpp
     - vir/include/cppl/vir/expr.hpp
     - vir/src/structure.cpp
+    - vir/include/cppl/vir/archive.hpp
+    - vir/src/archive.cpp
+    - vir/src/archive_fields.hpp
     - tools/cppl-vir/wire.cpp
     - tools/cppl-vir/module.cpp
     - tools/cppl-vir/expressions.cpp
@@ -57,6 +60,7 @@ implementation:
 tests:
   unit:
     - tests/unit/vir_test.cpp
+    - tests/unit/vir_archive_test.cpp
     - tests/unit/contracts_test.cpp
   positive:
     - tests/e2e/verified_calls.sh
@@ -64,3 +68,4 @@ tests:
   negative:
     - tests/negative/verified_calls.sh
     - tests/fuzz/vir_wire.cpp
+    - tests/fuzz/vir_archive.cpp

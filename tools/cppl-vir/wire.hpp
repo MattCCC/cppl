@@ -64,5 +64,6 @@ struct Output {
 [[nodiscard]] json::Value native_module(const std::string& code, const std::string& file, const json::Value& contracts,
                                         bool cpp);
 [[nodiscard]] json::Value cppl_module(const std::string& code, const std::string& file, const std::string& name);
+[[nodiscard]] vir::Module archive_module(const std::string& code, const std::string& file);
 
 } // namespace cppl::interchange

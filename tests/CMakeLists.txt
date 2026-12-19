@@ -385,6 +385,9 @@ target_link_libraries(unit_frontend_property_test PRIVATE cppl_frontend cppl_era
 cppl_add_unit_test(unit_vir_test unit/vir_test.cpp)
 target_link_libraries(unit_vir_test PRIVATE cppl_vir)
 
+cppl_add_unit_test(unit_vir_archive_test unit/vir_archive_test.cpp)
+target_link_libraries(unit_vir_archive_test PRIVATE cppl_vir_archive)
+
 cppl_add_unit_test(unit_verdict_test unit/verdict_test.cpp)
 target_link_libraries(unit_verdict_test PRIVATE cppl_kernel cppl_obligations)
 
