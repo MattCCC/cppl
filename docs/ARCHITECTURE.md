@@ -834,6 +834,13 @@ independent checking and adversarial testing.
 
 The logical kernel operates on the formal core, not on C++ source.
 
+`kernel/derived` builds propositions and ordered definitions from the
+formal core (RFC 0040). The obligations target links this library to
+expand dependent membership and index requirements. Both it and the
+standalone rechecker depend on the kernel. The kernel and rechecker
+have no dependency on the expansion library. Only the ordinary core
+inputs cross the artifact boundary.
+
 ---
 
 # 16. Verification IR mission

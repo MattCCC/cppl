@@ -2,6 +2,7 @@
 // parameters and result carry, and the calls each path makes.
 
 #include "contracts_conditions.hpp"
+#include "cppl/kernel/derived.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
@@ -32,7 +33,6 @@ namespace cppl::obligations::detail {
 using contracts::close;
 using contracts::Conditions;
 using contracts::postcondition_at;
-using contracts::specialize;
 
 namespace contracts {
 
@@ -383,7 +383,11 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
             arguments.push_back(kernel::Term::primitive(kernel::PrimOp::Convert, declared.integer_type(), {value}));
         }
         if (stated->index_requirements) {
-            auto domain = specialize(*stated->index_requirements, stated->parameters, arguments);
+            auto expanded =
+                kernel::expand_membership(program.context, stated->parameters, *stated->index_requirements, arguments);
+            if (!expanded)
+                return std::unexpected(Failure{expanded.error().detail, {}, {}});
+            auto domain = std::move(*expanded);
             if (keys == 0) {
                 conjoin(std::move(domain));
             } else {
@@ -399,7 +403,10 @@ static std::expected<std::optional<kernel::Proposition>, Failure> membership_imp
                 domains = conjoined(std::move(domains), std::move(outer));
             }
         }
-        conjoin(specialize(stated->predicate, stated->parameters, arguments));
+        auto member = kernel::expand_membership(program.context, stated->parameters, stated->predicate, arguments);
+        if (!member)
+            return std::unexpected(Failure{member.error().detail, {}, {}});
+        conjoin(std::move(*member));
     }
     return required;
 }

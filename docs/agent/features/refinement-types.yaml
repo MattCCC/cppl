@@ -70,8 +70,12 @@ implementation:
   elaboration:
     - compiler/elaboration/src/elaborate_contracts.cpp
   obligations:
+    - compiler/obligations/src/contracts_membership.cpp
     - compiler/obligations/src/generate_propositions.cpp
     - compiler/obligations/src/contracts_build.cpp
+  kernel:
+    - kernel/derived/include/cppl/kernel/derived.hpp
+    - kernel/derived/family.cpp
   analysis:
     - compiler/analysis/src/analyze.cpp
   automation:
@@ -107,6 +111,9 @@ interactions:
   - overload erasure
 
 tests:
+  unit:
+    - tests/kernel/definitions_test.cpp
+    - tests/unit/evidence_test.cpp
   e2e:
     - tests/e2e/refinement_types.sh
     - tests/e2e/refinement_flow.sh

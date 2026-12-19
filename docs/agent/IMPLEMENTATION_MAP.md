@@ -49,6 +49,7 @@ Normative sources: `REFINE-*` (SPEC §17), `REFINEOBL-*` (Annex I), `DEP-*`
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
+| kernel | Form fixed-carrier families and specialize their predicate at the resolved indices and value. Keep the index requirements separate from the membership premise (DEP-007, DEP-009). | `kernel/derived/family.cpp`, `compiler/obligations/src/contracts_membership.cpp`, `compiler/obligations/src/generate_propositions.cpp` |
 | frontend | Recognize refinement declarations, `self`, indexed refinements. Keep the words contextual. | `compiler/frontend/src/recognizer_laws.cpp`, `compiler/frontend/src/projection_refinements.cpp`, `compiler/frontend/include/cppl/frontend/syntax.hpp` |
 | places | Designate storage: a root plus a path of projections. One access resolver, one read, one write. | `vir/include/cppl/vir/place.hpp`, `clang/src/places.hpp` (`Local`, `ResolvedAccess`), `clang/src/access.cpp` (`resolve_access`, `read_place`), `clang/src/writes.cpp` (`BodyLowering::write`) |
 | capabilities | Carry `readable`/`writable` as context hypotheses, never as kernel propositions. Gate every dereference. | `vir/include/cppl/vir/capability.hpp`, `compiler/frontend/src/formal_projection.cpp` (`capability_form`), `clang/src/formed_places.cpp` (`resolve_storage`) |
@@ -585,6 +586,7 @@ Normative sources: `TERMINATION-001`–`TERMINATION-008` (SPEC §22),
 
 | Component | Responsibility | Paths |
 | --- | --- | --- |
+| kernel | Check base and successor equations under their own binders and admit only decreasing rows at concrete natural ranks (TERMINATION-002, TERMINATION-007). | `kernel/derived/recursion.cpp`, `formal/rocq/DerivedDefinitions.v`, `formal/rocq/OrderedModel.v` |
 | recognizer | Read `decreases` on loops and verified functions; split a measure into its lexicographic components; refuse an empty component. | `compiler/frontend/src/recognizer.cpp` (`measure_components`) |
 | projection | A measure declaration per loop component at the head of its body; a probe function of the parameters per function component. | `compiler/frontend/src/projection_declarations.cpp`, `compiler/frontend/src/projection_paths.cpp` |
 | bridge | Read every measure component in the loop head's scope; lower `do` loops, deciding at each iteration's end, and `for` without a condition. | `clang/src/loops.cpp` (`lower_loop`, `end_iteration`) |
@@ -1587,7 +1589,7 @@ a measure, a proof's        applying one: refused by name
 argument
 a validation                of a refinement whose predicate applies one:
                             refused by name
-a recursive definition      never admitted, so unfolding ends
+a recursive C++ function    never admitted as an unfolding definition
 a member                    static, reading its implicit object, or taking an
                             explicit object: a definition alike
 a clause's member call      on the implicit object or a by-value parameter;

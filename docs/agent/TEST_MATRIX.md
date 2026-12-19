@@ -161,6 +161,7 @@ Manifest: `features/refinement-types.yaml`
 
 | Required case | Category | Status |
 | --- | --- | --- |
+| Family application | positive, negative, adversarial, mutation | `kernel_definitions_test` checks nested scopes, unused arguments, malformed bodies, exhaustive byte membership and wide wrap boundaries. `unit_evidence_test` and `fuzz_kernel_definitions_replay` exercise a computed index (DEP-001, DEP-007, DEP-009). |
 | Record families and shadowing | positive, negative, adversarial, erasure, mutation | `e2e/dependent_signatures.sh` and `negative/dependent_signatures.sh` check a composed alias, immutable indices, shadowing, membership through calls and writes and an altered imported signature (DEP-002, DEP-006, DEP-007, TUBOUND-004). |
 | Substituted constant indices | positive, negative, erasure, mutation | `e2e/refinement_index_resolution.sh` checks braced values, promoted updates, narrowing, header initialization, loop scopes and the common computation type against C++ constant evaluation (REFINE-015, ARITH-003). |
 | Record membership under quantifiers | positive, negative, mutation | `e2e/quantified_propositions.sh` and `negative/quantified_propositions.sh` check nested refined fields, witness membership and division definedness (FORALL-001, EXISTS-001, SPECEXPR-002). |
@@ -424,6 +425,7 @@ Manifest: `features/termination.yaml`
 
 | Required case | Category | Status |
 | --- | --- | --- |
+| Structural recursion | positive, negative, adversarial, mutation | `kernel_definitions_test` covers every supported rank, malformed steps, ID exhaustion and rollback. `unit_evidence_test` rejects changed and cyclic rows after serialization (TERMINATION-002, TERMINATION-007). |
 | Constructor entry | positive, negative, erasure, mutation | `e2e/constructors.sh` and `negative/constructors.sh` cover a parameter measure and refused receiver reads, including an inherited field in a later component (CONTRACT-011, CLASS-019, TERMINATION-008). |
 | Ordered clauses and conditional values | positive, negative, interaction, erasure, mutation | `unit_recognizer_test` and `unit_draft_recognition_test` check clause order. `e2e_verified_calls` and `negative_verified_calls` check preconditions after substitution, stale versions, preservation on continue, and calls to partial contracts (CONTRACT-003, VERIFIED-014, VERIFIED-025, LOOP-002, CORRECT-006). |
 | Loop measures | positive, negative | covered — single and lexicographic measures, nested loops, a ghost measure; a lexicographic list whose second part grows, a `continue` that skips the step; comparing with `>=` in place of equality is mutation-checked (`fixtures/termination.cpp`, `negative/termination.sh`, `negative/verified_loops.sh` citing `LOOP-006`, `TERMINATION-005`; `lexicographic-first-stays`) |

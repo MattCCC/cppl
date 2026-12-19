@@ -391,7 +391,9 @@ remains; what exists already is in `STATUS.md`.
 
 Not scheduled, because `SPEC.md` defines no semantics for them: induction over signed
 machine integers, pointer structures, recursive objects and collections (`SPEC.md`
-INDUCT-004), and type families in the kernel. Each needs an RFC first.
+INDUCT-004), and families whose runtime carrier varies with a symbolic
+index (DEP-007). RFC 0040 covers fixed carriers and structural recursion
+by expansion into the existing kernel calculus.
 
 ---
 
