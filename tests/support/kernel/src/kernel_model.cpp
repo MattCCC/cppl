@@ -7,6 +7,7 @@
 #include "cppl/testing/host_float.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -170,7 +171,7 @@ namespace {
 // equal to 0, and the remainder `x` less the quotient times the divisor. A
 // result beyond 128 bits is unknown. Representability and negation are not
 // primitives of `@Z`, so they have no value there.
-std::optional<Wide> integer_primitive(k::PrimOp op, const std::vector<Value>& operands) {
+std::optional<Wide> integer_primitive(k::PrimOp op, std::span<const Value> operands) {
     Wide out = 0;
     if (op == k::PrimOp::Convert) {
         return operands.size() == 1 ? std::optional{operands[0]} : std::nullopt;
@@ -289,7 +290,12 @@ std::vector<Value> float_samples(k::FloatFormat format) {
 } // namespace
 
 std::optional<Value> Evaluator::evaluate(const k::Term& term, std::span<const Value> environment, std::size_t depth) {
-    if (++spent_ > model_.budget || depth > kMaxDepth) {
+    if (spent_ == model_.budget) {
+        exhausted_ = true;
+        return std::nullopt;
+    }
+    ++spent_;
+    if (depth > kMaxDepth) {
         return std::nullopt;
     }
 
@@ -380,90 +386,89 @@ std::optional<Value> Evaluator::evaluate(const k::Term& term, std::span<const Va
                 }
                 return Wide{node.bits};
 
-            } else if constexpr (std::is_same_v<Node, k::FloatPrim>) {
-                std::vector<Value> operands;
-                for (const k::Term& argument : node.arguments) {
-                    auto evaluated = evaluate(argument, environment, depth + 1);
+            } else {
+                static_assert(std::is_same_v<Node, k::Prim> || std::is_same_v<Node, k::FloatPrim>);
+                // Select is ternary. All other primitives take one or two
+                // arguments. Keep operands on the stack across assignments.
+                std::array<Value, 3> buffer{};
+                if (node.arguments.size() > buffer.size())
+                    return std::nullopt;
+                auto operands = std::span{buffer}.first(node.arguments.size());
+                for (std::size_t i = 0; i < operands.size(); ++i) {
+                    auto evaluated = evaluate(node.arguments[i], environment, depth + 1);
                     if (!evaluated) {
                         return std::nullopt;
                     }
-                    operands.push_back(*evaluated);
+                    operands[i] = *evaluated;
                 }
-                return host_primitive(node, operands);
-
-            } else {
-                static_assert(std::is_same_v<Node, k::Prim>);
-                const k::IntType& type = node.type;
-                if (!supported(type) && !mathematical(type)) {
+                if constexpr (std::is_same_v<Node, k::FloatPrim>) {
+                    return host_primitive(node, operands);
+                } else {
+                    const k::IntType& type = node.type;
+                    if (!supported(type) && !mathematical(type))
+                        return std::nullopt;
+                    const auto binary = [&]() {
+                        return operands.size() == 2;
+                    };
+                    const bool ordered = node.op == k::PrimOp::Equal || node.op == k::PrimOp::NotEqual ||
+                                         node.op == k::PrimOp::Less || node.op == k::PrimOp::LessEqual ||
+                                         node.op == k::PrimOp::Greater || node.op == k::PrimOp::GreaterEqual ||
+                                         node.op == k::PrimOp::Select;
+                    if (mathematical(type) && !ordered) {
+                        return integer_primitive(node.op, operands);
+                    }
+                    switch (node.op) {
+                        case k::PrimOp::AddWrap:
+                            return binary() ? std::optional{machine::add(type, operands[0], operands[1])}
+                                            : std::nullopt;
+                        case k::PrimOp::SubWrap:
+                            return binary() ? std::optional{machine::subtract(type, operands[0], operands[1])}
+                                            : std::nullopt;
+                        case k::PrimOp::MulWrap:
+                            return binary() ? std::optional{machine::multiply(type, operands[0], operands[1])}
+                                            : std::nullopt;
+                        case k::PrimOp::Equal:
+                            return binary() ? std::optional{Wide{operands[0] == operands[1] ? 1 : 0}} : std::nullopt;
+                        case k::PrimOp::NotEqual:
+                            return binary() ? std::optional{Wide{operands[0] != operands[1] ? 1 : 0}} : std::nullopt;
+                        case k::PrimOp::Less:
+                            return binary() ? std::optional{Wide{operands[0] < operands[1] ? 1 : 0}} : std::nullopt;
+                        case k::PrimOp::LessEqual:
+                            return binary() ? std::optional{Wide{operands[0] <= operands[1] ? 1 : 0}} : std::nullopt;
+                        case k::PrimOp::Greater:
+                            return binary() ? std::optional{Wide{operands[0] > operands[1] ? 1 : 0}} : std::nullopt;
+                        case k::PrimOp::GreaterEqual:
+                            return binary() ? std::optional{Wide{operands[0] >= operands[1] ? 1 : 0}} : std::nullopt;
+                        case k::PrimOp::Not:
+                            if (operands.size() != 1 || !is_boolean_value(operands[0])) {
+                                return std::nullopt;
+                            }
+                            return Wide{1} - operands[0];
+                        case k::PrimOp::Select:
+                            if (operands.size() != 3 || !is_boolean_value(operands[0])) {
+                                return std::nullopt;
+                            }
+                            return operands[0] == 1 ? operands[1] : operands[2];
+                        case k::PrimOp::AddFits:
+                        case k::PrimOp::SubFits:
+                        case k::PrimOp::MulFits:
+                            return binary()
+                                       ? std::optional{Wide{machine::fits(type, node.op, operands[0], operands[1])}}
+                                       : std::nullopt;
+                        case k::PrimOp::Quotient:
+                            return binary() ? std::optional{machine::quotient(type, operands[0], operands[1])}
+                                            : std::nullopt;
+                        case k::PrimOp::Remainder:
+                            return binary() ? std::optional{machine::remainder(operands[0], operands[1])}
+                                            : std::nullopt;
+                        case k::PrimOp::Convert:
+                            if (operands.size() != 1) {
+                                return std::nullopt;
+                            }
+                            return machine::wrap(type, operands[0]);
+                    }
                     return std::nullopt;
                 }
-                std::vector<Value> operands;
-                operands.reserve(node.arguments.size());
-                for (const k::Term& argument : node.arguments) {
-                    auto evaluated = evaluate(argument, environment, depth + 1);
-                    if (!evaluated) {
-                        return std::nullopt;
-                    }
-                    operands.push_back(*evaluated);
-                }
-                const auto binary = [&]() {
-                    return operands.size() == 2;
-                };
-                const bool ordered = node.op == k::PrimOp::Equal || node.op == k::PrimOp::NotEqual ||
-                                     node.op == k::PrimOp::Less || node.op == k::PrimOp::LessEqual ||
-                                     node.op == k::PrimOp::Greater || node.op == k::PrimOp::GreaterEqual ||
-                                     node.op == k::PrimOp::Select;
-                if (mathematical(type) && !ordered) {
-                    return integer_primitive(node.op, operands);
-                }
-                switch (node.op) {
-                    case k::PrimOp::AddWrap:
-                        return binary() ? std::optional{machine::add(type, operands[0], operands[1])} : std::nullopt;
-                    case k::PrimOp::SubWrap:
-                        return binary() ? std::optional{machine::subtract(type, operands[0], operands[1])}
-                                        : std::nullopt;
-                    case k::PrimOp::MulWrap:
-                        return binary() ? std::optional{machine::multiply(type, operands[0], operands[1])}
-                                        : std::nullopt;
-                    case k::PrimOp::Equal:
-                        return binary() ? std::optional{Wide{operands[0] == operands[1] ? 1 : 0}} : std::nullopt;
-                    case k::PrimOp::NotEqual:
-                        return binary() ? std::optional{Wide{operands[0] != operands[1] ? 1 : 0}} : std::nullopt;
-                    case k::PrimOp::Less:
-                        return binary() ? std::optional{Wide{operands[0] < operands[1] ? 1 : 0}} : std::nullopt;
-                    case k::PrimOp::LessEqual:
-                        return binary() ? std::optional{Wide{operands[0] <= operands[1] ? 1 : 0}} : std::nullopt;
-                    case k::PrimOp::Greater:
-                        return binary() ? std::optional{Wide{operands[0] > operands[1] ? 1 : 0}} : std::nullopt;
-                    case k::PrimOp::GreaterEqual:
-                        return binary() ? std::optional{Wide{operands[0] >= operands[1] ? 1 : 0}} : std::nullopt;
-                    case k::PrimOp::Not:
-                        if (operands.size() != 1 || !is_boolean_value(operands[0])) {
-                            return std::nullopt;
-                        }
-                        return Wide{1} - operands[0];
-                    case k::PrimOp::Select:
-                        if (operands.size() != 3 || !is_boolean_value(operands[0])) {
-                            return std::nullopt;
-                        }
-                        return operands[0] == 1 ? operands[1] : operands[2];
-                    case k::PrimOp::AddFits:
-                    case k::PrimOp::SubFits:
-                    case k::PrimOp::MulFits:
-                        return binary() ? std::optional{Wide{machine::fits(type, node.op, operands[0], operands[1])}}
-                                        : std::nullopt;
-                    case k::PrimOp::Quotient:
-                        return binary() ? std::optional{machine::quotient(type, operands[0], operands[1])}
-                                        : std::nullopt;
-                    case k::PrimOp::Remainder:
-                        return binary() ? std::optional{machine::remainder(operands[0], operands[1])} : std::nullopt;
-                    case k::PrimOp::Convert:
-                        if (operands.size() != 1) {
-                            return std::nullopt;
-                        }
-                        return machine::wrap(type, operands[0]);
-                }
-                return std::nullopt;
             }
         },
         term.node);
@@ -535,10 +540,52 @@ std::vector<Value> Evaluator::domain(const k::Type& type, bool& exhaustive) cons
 
 namespace {
 
+// Independent of the kernel's substitution code. A call reads its caller
+// only through the actual arguments. Descending under a quantifier shifts
+// the variable being tracked, including in an existential's body.
+bool reads(const k::Term& term, std::size_t target) {
+    return std::visit(
+        [target](const auto& node) {
+            using Node = std::decay_t<decltype(node)>;
+            if constexpr (std::is_same_v<Node, k::Var>)
+                return node.index.value == target;
+            else if constexpr (requires { node.arguments; })
+                return std::ranges::any_of(node.arguments,
+                                           [target](const auto& child) { return reads(child, target); });
+            else {
+                static_assert(std::is_same_v<Node, k::Literal> || std::is_same_v<Node, k::FloatLiteral>);
+                return false;
+            }
+        },
+        term.node);
+}
+
+bool reads(const k::Proposition& proposition, std::size_t target) {
+    return std::visit(
+        [target](const auto& node) {
+            using Node = std::decay_t<decltype(node)>;
+            if constexpr (std::is_same_v<Node, k::Eq>)
+                return reads(node.lhs, target) || reads(node.rhs, target);
+            else if constexpr (std::is_same_v<Node, k::Forall> || std::is_same_v<Node, k::Exists>)
+                return reads(*node.body, target + 1);
+            else if constexpr (std::is_same_v<Node, k::Implies>)
+                return reads(*node.premise, target) || reads(*node.conclusion, target);
+            else if constexpr (std::is_same_v<Node, k::And> || std::is_same_v<Node, k::Or>)
+                return reads(*node.left, target) || reads(*node.right, target);
+            else {
+                static_assert(std::is_same_v<Node, k::Falsity>);
+                return false;
+            }
+        },
+        proposition.node);
+}
+
+} // namespace
+
 // Keep allocations local to a single traversal. A nested quantifier is
 // visited once per assignment of the outer variables. Its finite domain
 // stays fixed, but its environment must be refreshed on every visit.
-class TruthEvaluation {
+class Evaluator::TruthEvaluation {
   public:
     explicit TruthEvaluation(Evaluator& evaluator) : evaluator_(evaluator) {}
 
@@ -549,6 +596,7 @@ class TruthEvaluation {
         std::vector<Value> values;
         std::vector<Value> extended;
         bool exhaustive = false;
+        bool independent = false;
     };
 
     Truth quantify(const k::Type& binder, const k::Proposition& body, std::span<const Value> environment,
@@ -557,18 +605,35 @@ class TruthEvaluation {
         // Inserting a nested frame must leave the outer frame valid.
         auto [position, fresh] = frames_.try_emplace(&binder);
         auto& frame = position->second;
-        if (fresh)
+        if (fresh) {
             frame.values = evaluator_.domain(binder, frame.exhaustive);
+            frame.independent = frame.values.size() > 1 && !reads(body, 0);
+        }
         frame.extended.resize(environment.size() + 1);
         std::ranges::copy(environment, frame.extended.begin());
         bool certain = frame.exhaustive;
-        for (const Value value : frame.values) {
-            frame.extended.back() = value;
+        for (std::size_t i = 0; i < frame.values.size(); ++i) {
+            frame.extended.back() = frame.values[i];
+            const auto before = evaluator_.spent_;
             const auto result = truth(body, frame.extended);
             if (result == decisive)
                 return decisive;
             if (result == Truth::Unknown)
                 certain = false;
+            if (evaluator_.exhausted())
+                return Truth::Unknown;
+            if (frame.independent) {
+                // Every remaining complete iteration follows the same
+                // path. Charge each of them. Evaluate a final incomplete
+                // iteration normally, including its short circuits.
+                const auto cost = evaluator_.spent_ - before;
+                if (cost == 0)
+                    break;
+                const auto repeats = (evaluator_.model_.budget - evaluator_.spent_) / cost;
+                const auto skip = std::min<std::uint64_t>(repeats, frame.values.size() - i - 1);
+                evaluator_.spent_ += skip * cost;
+                i += static_cast<std::size_t>(skip);
+            }
         }
         if (!certain)
             return Truth::Unknown;
@@ -579,7 +644,7 @@ class TruthEvaluation {
     std::map<const k::Type*, Frame> frames_;
 };
 
-Truth TruthEvaluation::truth(const k::Proposition& proposition, std::span<const Value> environment) {
+Truth Evaluator::TruthEvaluation::truth(const k::Proposition& proposition, std::span<const Value> environment) {
     if (evaluator_.exhausted()) {
         return Truth::Unknown;
     }
@@ -649,8 +714,6 @@ Truth TruthEvaluation::truth(const k::Proposition& proposition, std::span<const 
     }
     return Truth::Unknown;
 }
-
-} // namespace
 
 Truth Evaluator::truth(const k::Proposition& proposition, std::span<const Value> environment) {
     return TruthEvaluation(*this).truth(proposition, environment);
