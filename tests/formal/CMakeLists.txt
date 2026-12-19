@@ -5,7 +5,8 @@ set_tests_properties(architecture_coq_replay_boundary PROPERTIES LABELS "archite
 
 # Opt-in is explicit: when enabled a missing tool or any disagreement fails.
 add_executable(cppl-formal-samples EXCLUDE_FROM_ALL samples.cpp ../fuzz/kernel_certificate.cpp)
-target_include_directories(cppl-formal-samples PRIVATE "$<TARGET_PROPERTY:cppl_testing,INTERFACE_INCLUDE_DIRECTORIES>")
+target_include_directories(cppl-formal-samples PRIVATE ../support/definitions
+    "$<TARGET_PROPERTY:cppl_testing,INTERFACE_INCLUDE_DIRECTORIES>")
 target_link_libraries(cppl-formal-samples PRIVATE cppl_replay_wire cppl_kernel_testing cppl_kernel_derived cppl_refutation cppl_project_options)
 if(CPPL_BUILD_COQ_REPLAY)
     # A fuzz build's project_options carry fuzzer-no-link, exactly as with the

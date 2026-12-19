@@ -1,6 +1,7 @@
 // M5 differential inputs, from the existing generator and the exact native
 // fuzz corpus choices. No independent generator or proof algorithm is added.
 #include "cppl/artifact/evidence.hpp"
+#include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/derived.hpp"
@@ -268,6 +269,12 @@ int main(int argc, char** argv) {
             throw std::runtime_error("differential corpus not exercised");
         std::cout << batch.total() << " differential samples exported\n";
         return 0;
+    } catch (const k::InvalidBoxAccess&) {
+        std::cerr << "sample export encountered an empty proof component\n";
+        return 1;
+    } catch (const k::SubstitutionOverflow&) {
+        std::cerr << "sample export exceeded the substitution limit\n";
+        return 1;
     } catch (const std::exception& e) {
         std::cerr << "sample export failed: " << e.what() << '\n';
         return 1;

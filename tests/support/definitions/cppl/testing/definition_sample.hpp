@@ -20,9 +20,9 @@
 #include <vector>
 
 namespace cppl::testing {
-enum class DefinitionVerdict { Proven, Rejected, Refused };
+enum class DefinitionVerdict : std::uint8_t { Proven, Rejected, Refused };
 
-// Decode the same bounded grammar for persistent fuzzing and extracted
+// Decode one bounded grammar for persistent fuzzing and extracted
 // replay. The recurrence oracle uses ordinary integers, independently of
 // substitution and normalization. No generated step duplicates a subtree.
 template <class Observe> void exercise_definition(std::span<const std::uint8_t> bytes, Observe observe) {
@@ -45,14 +45,14 @@ template <class Observe> void exercise_definition(std::span<const std::uint8_t> 
     const auto var = [](std::uint32_t slot) {
         return T::variable(k::VarIndex{slot});
     };
-    const auto op = [](T a, T b, bool minus) {
+    const auto op = [](const T& a, const T& b, bool minus) {
         return T::primitive(minus ? k::PrimOp::SubWrap : k::PrimOp::AddWrap, k::kMathInteger, {a, b});
     };
     const auto controls = bytes.subspan(4, std::min<std::size_t>(bytes.size() - 4, 12));
     auto step = op(var(0), op(var(1), number(delta), false), false);
     for (const auto c : controls) {
         const auto operand = (c & 2U) ? var(2) : (c & 4U) ? var(1) : number(c);
-        step = op(std::move(step), operand, (c & 1U) != 0);
+        step = op(step, operand, (c & 1U) != 0);
     }
     k::RecursiveDefinition definition{{z}, z, var(0), step};
     k::Context context;

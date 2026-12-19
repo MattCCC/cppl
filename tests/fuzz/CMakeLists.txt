@@ -172,6 +172,8 @@ cppl_add_fuzz_target(kernel_proof LIBRARIES cppl_kernel_testing MAX_LEN 1024)
 cppl_add_fuzz_target(kernel_arithmetic LIBRARIES cppl_kernel_testing MAX_LEN 1024)
 cppl_add_fuzz_target(kernel_terms LIBRARIES cppl_kernel_testing MAX_LEN 512)
 cppl_add_fuzz_target(kernel_definitions LIBRARIES cppl_kernel_derived MAX_LEN 16)
+target_include_directories(fuzz_kernel_definitions_input PRIVATE ../support/definitions)
+cppl_check_headers(fuzz_kernel_definitions_input ../support/definitions)
 cppl_add_fuzz_target(kernel_certificate LIBRARIES cppl_kernel_testing cppl_refutation MAX_LEN 512)
 
 cppl_claim_test_memory()
