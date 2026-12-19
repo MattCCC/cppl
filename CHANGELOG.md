@@ -795,6 +795,13 @@ Each is `PROTOTYPE` or `PARTIAL`; `docs/STATUS.md` states the exact limits.
   `negative_clamped_values`; `docs/TRUST.md` TCB-LIB-015).
 
 ### Fixes
+
+- Fixed a soundness defect in 1.2.0 development builds. A quantified
+  collection bound could refer to the wrong parameter after inserting
+  a result or copying the entry state. For example, the compiler could
+  prove that an element of `@Seq<Below<k>>` was less than an unrelated
+  `n`. Regenerate evidence produced by affected builds. Version 1.1.0
+  lacked this feature (DEP-009, `negative_quantified_propositions`).
 - A record-valued refinement family could lose its predicate when Clang
   returned the underlying record declaration. The bridge now follows
   the alias and requires the predicate at each crossing (REFINE-015).
