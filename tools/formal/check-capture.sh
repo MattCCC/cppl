@@ -3,14 +3,20 @@
 # claim without a candidate is accounted for, never made into a proof.
 set -euo pipefail
 export LC_ALL=C
-[[ $# == 3 ]] || exit 2
+[[ $# == 3 || $# == 4 ]] || exit 2
 capture=$1 emitter=$2 checker=$3
+jobs=${4-1}
+[[ $jobs =~ ^[1-9][0-9]*$ ]] || exit 2
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
 fail() { echo "M5 capture: $*" >&2; exit 1; }
 [[ -d $capture && ! -L $capture ]] || fail 'missing capture directory'
 shopt -s nullglob dotglob
 records=("$capture"/*)
 (( ${#records[@]} > 0 )) || fail 'no native verification calls observed'
+processors=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
+[[ $processors =~ ^[1-9][0-9]{0,8}$ ]] || processors=1
+if (( ${#jobs} > 9 || jobs > processors )); then jobs=$processors; fi
+if (( jobs > ${#records[@]} )); then jobs=${#records[@]}; fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/cppl-capture-check.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -27,8 +33,8 @@ bounded_output() (
     fi
     exec "$@"
 )
-calls=0 total=0 checked=0 assumed=0 no_candidate=0 instances=0 auxiliary_total=0
-for record in "${records[@]}"; do
+check_record() {
+    local record=$1
     [[ -d $record && ! -L $record && -f $record/complete && ! -L $record/complete ]] || fail "incomplete verification: $record"
     read -r all candidates trusted skipped standalone auxiliary batches extra < "$record/complete" || fail 'invalid completion record'
     [[ -z $extra ]] || fail 'extra completion fields'
@@ -107,6 +113,42 @@ for record in "${records[@]}"; do
         -f "$root/tools/formal/capture-inputs.awk" "$work/wires" > "$work/actual-inputs" || fail 'invalid input framing'
     cmp -s "$record/inputs" "$work/actual-inputs" || fail "input ledger differs from replay: $record"
     (( observed == candidates+trusted+standalone+auxiliary && observed_trusted == trusted )) || fail "capture count mismatch: $record"
+}
+
+# Each verification has independent inputs. Preserve the order of its
+# batches, with private scratch files and unchanged child resource limits.
+# Publish a receipt only after every comparison for that verification.
+check_range() {
+    local lane=$1 index scratch=$work
+    local work="$scratch/worker-$lane"
+    mkdir "$work"
+    for ((index=lane; index<${#records[@]}; index+=jobs)); do
+        check_record "${records[index]}"
+        printf '%d %d %d %d %d %d %d\n' "$index" "$all" "$candidates" "$trusted" \
+            "$skipped" "$standalone" "$auxiliary" > "$scratch/checked-$index"
+    done
+}
+pids=()
+for ((lane=0; lane<jobs; lane++)); do
+    check_range "$lane" &
+    pids+=("$!")
+done
+failed=0
+for pid in "${pids[@]}"; do
+    wait "$pid" || failed=1
+done
+(( failed == 0 )) || fail 'verification replay failed'
+
+# Account in the original order. Check that the input set is still the
+# one enumerated before replay and that every worker supplied its results.
+current=("$capture"/*)
+(( ${#current[@]} == ${#records[@]} )) || fail 'capture set changed during replay'
+calls=0 total=0 checked=0 assumed=0 no_candidate=0 instances=0 auxiliary_total=0
+for ((index=0; index<${#records[@]}; index++)); do
+    [[ ${current[index]} == "${records[index]}" ]] || fail 'capture set changed during replay'
+    read -r ordinal all candidates trusted skipped standalone auxiliary extra < "$work/checked-$index" ||
+        fail "missing verification receipt: $index"
+    [[ $ordinal == "$index" && -n $auxiliary && -z $extra ]] || fail "invalid verification receipt: $index"
     calls=$((calls+1)); total=$((total+all)); checked=$((checked+candidates))
     assumed=$((assumed+trusted)); no_candidate=$((no_candidate+skipped)); instances=$((instances+standalone)); auxiliary_total=$((auxiliary_total+auxiliary))
 done

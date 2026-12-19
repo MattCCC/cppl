@@ -98,6 +98,10 @@ if [[ -n $doc ]]; then
     printf '%b' "$(printf '%s' "$bytes" | sed 's/../\\x&/g')" > "$report"
     set -- "$report"
 fi
+if [[ -n ${CPPL_PROTOCOL_ADD_RECORD:-} ]]; then mkdir -p "$CPPL_PROTOCOL_ADD_RECORD"; fi
+if [[ -n ${CPPL_PROTOCOL_MOVE_RECORD:-} && -d $CPPL_PROTOCOL_MOVE_RECORD ]]; then
+    mv "$CPPL_PROTOCOL_MOVE_RECORD" "$CPPL_PROTOCOL_MOVE_RECORD-renamed"
+fi
 case "${CPPL_PROTOCOL_CORRUPT:-}" in
     relative) sed 's/^RELATIVE 0 "assumption"$/RELATIVE 0 "another"/' "$1" ;;
     trusted) sed 's/^TRUSTED 1 "assumption"$/TRUSTED 1 "another"/' "$1" ;;
@@ -176,6 +180,34 @@ printf 'PROVEN 0\nREJECTED 1\nTRUSTED 2 "assumption"\nCOMPLETE 3\n' > "$record/b
 awk -v expected=3 -f "$root/tools/formal/capture-inputs.awk" "$work/fixture.wire" > "$record/inputs"
 "$check" "$records" "$emitter" "$checker" > "$work/ok"
 grep -qx 'M5 COMPLETE calls=1 obligations=4 checked=2 trusted=1 no_candidate=1 written_checks=0 auxiliary_checks=0' "$work/ok"
+# Uneven partitions include a call without any candidate. A single worker
+# may legitimately see no candidate even when the entire run has many.
+parallel=$(mktemp -d "$work/parallel.XXXXXXXX")
+for name in b c d e; do cp -R "$record" "$parallel/$name"; done
+mkdir "$parallel/a"
+printf '1 0 0 1 0 0 0\n' > "$parallel/a/complete"
+printf 'NATIVE SKIPPED 0 "nobody"\n' > "$parallel/a/observations"
+: > "$parallel/a/inputs"
+for jobs in 1 2 5 10; do
+    "$check" "$parallel" "$emitter" "$checker" "$jobs" > "$work/parallel.out"
+    grep -qx 'M5 COMPLETE calls=5 obligations=17 checked=8 trusted=4 no_candidate=5 written_checks=0 auxiliary_checks=0' "$work/parallel.out"
+done
+refuse_parallel() {
+    if "$check" "$parallel" "$emitter" "$checker" "$1" > "$work/failed.out" 2> "$work/failed.err"; then
+        echo "accepted invalid capture with $1 workers" >&2; exit 1
+    fi
+    [[ ! -s $work/failed.out ]]
+}
+for jobs in 0 01 -1 wrong; do refuse_parallel "$jobs"; done
+: > "$parallel/d/batch-0.expected"
+refuse_parallel 2
+grep -q 'reference disagreement' "$work/failed.err"
+cp "$record/batch-0.expected" "$parallel/d/batch-0.expected"
+# Change an already replayed call, preserving the total number of calls.
+CPPL_PROTOCOL_MOVE_RECORD="$parallel/a" refuse_parallel 1
+grep -q 'capture set changed' "$work/failed.err"
+CPPL_PROTOCOL_ADD_RECORD="$parallel/z" refuse_parallel 2
+grep -q 'capture set changed' "$work/failed.err"
 refuse() {
     if "$check" "$records" "$emitter" "$checker" > "$work/reject.out" 2> "$work/reject.err"; then
         echo "capture protocol accepted $1" >&2; exit 1

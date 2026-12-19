@@ -21,4 +21,4 @@ export CPPL_REPLAY_CAPTURE_DIR="$capture/records"
 ctest --test-dir "$build" --parallel "$jobs" --no-tests=error --output-on-failure \
     -E '^formal_coq_' | tee "$capture/ctest.log"
 unset CPPL_REPLAY_CAPTURE_DIR
-"$root/tools/formal/check-capture.sh" "$capture/records" "$build/bin/cppl-coq-replay" "$build/bin/cppl-coq-checker" | tee "$capture/result"
+"$root/tools/formal/check-capture.sh" "$capture/records" "$build/bin/cppl-coq-replay" "$build/bin/cppl-coq-checker" "$jobs" | tee "$capture/result"
