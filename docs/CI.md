@@ -1035,9 +1035,15 @@ build just their targets in a configured development tree. The replay
 includes the saved slow quantifier cases.
 
 ```sh
-cmake --build build/dev --target kernel_model_oracle_test kernel_definitions_test fuzz_kernel_proof
-ctest --test-dir build/dev -R '^(kernel_model_oracle_test|kernel_definitions_test|fuzz_kernel_proof_replay)$' --output-on-failure
+cmake --build build/dev --target kernel_model_oracle_test kernel_definitions_test kernel_definition_allocation_test unit_evidence_test fuzz_kernel_proof fuzz_kernel_definitions
+ctest --test-dir build/dev -R '^(kernel_model_oracle_test|kernel_definitions_test|kernel_definition_allocation_test|unit_evidence_test|fuzz_kernel_(proof|definitions)_replay)$' --output-on-failure
 ```
+
+With reference replay enabled, `formal_coq_definitions` compares the
+definition corpus and every supported rank against the extracted checker.
+For the scoped native mutation run use
+`bash scripts/test-mutations.sh --proof-system` ([selection and failure
+conditions](MUTATION_TESTING.md#1-what-a-run-does)).
 
 For a short local search in a configured fuzz tree, use a separate
 working corpus. This leaves the CI run count and corpus unchanged.

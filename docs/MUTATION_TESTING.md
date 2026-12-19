@@ -37,6 +37,15 @@ states no results: a run's numbers belong to the run.
 5. **Rebuilds the unmutated copy** at the end, so no mutated compiler is left
    runnable.
 
+`bash scripts/test-mutations.sh --proof-system` selects every native
+entry under `kernel/`, including multiline replacements. It builds the
+targets selected by the entries, runs their combined control and requires
+every mutation to be caught. A survivor, exemption, build error, missing
+target or test infrastructure error fails this run. Use `--list` to see
+the selection or `--check-anchors` to check it without compiling. An
+explicit `--only` selection confined to `kernel/derived/` also uses the
+scoped build.
+
 ## 2. Writing an entry
 
 An entry is one line of five tab-separated fields in `scripts/test-mutations.sh`:

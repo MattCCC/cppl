@@ -409,6 +409,10 @@ followed by consecutive row IDs. Exhaustion of the uint32 ID space,
 any collision or any refused admission leaves the original context and
 revision intact. A successful expansion commits once. Ordinary
 normalization budgets still apply, including on nested applications.
+Before allocating rows, the builder budgets 2^20 units for the copied
+context, both equations and all generated signatures and bodies. Nodes
+and bytes of names each cost one unit. New equation terms have maximum
+depth 256.
 
 For `apply_family`, let P be a membership proposition under at most
 32 indices and one carrier binder (DEP-001, DEP-007). The checker
@@ -417,12 +421,24 @@ This establishes no instance of P. Each actual index must have the
 declared type in the caller's context, including unused indices. Remove
 binders outermost first with section 8 substitution at the number of
 remaining binders. The result is a carrier and its predicate under
-one binder. `expand_membership` is the open-scope operation used while
-building obligations. It expands the value slot too, relying on the
-producer for argument typing and on the kernel for the final closed goal.
-The input trees have maximum depth 256. The predicate node count times
-the sum of actual node counts may not exceed 2^20. A missing component,
-an index overflow or a failed formation check refuses expansion.
+one binder. `expand_membership` also checks and substitutes the value.
+Both operations take the enclosing types in outermost-first order.
+
+When the compiler is still constructing the enclosing binders,
+`lowering::open_membership` checks closed arguments immediately. For
+open arguments the enclosing kernel check must see an occurrence at
+the declared type. If the predicate drops the argument or uses it
+only in positions such as the source of a conversion, the builder
+conjoins a typed reflexive equality on that argument. This keeps the
+type check inside the member's scope. Index domains stay separate so
+they can be required even for an empty collection.
+
+The input trees have maximum depth 256. The predicate size times the
+sum of actual sizes may not exceed 2^20. Sizes include embedded type
+nodes and nominal name bytes. An additional budget of 2^23 units per
+expansion accounts for closure, intermediate substitutions and retained
+type checks. The bounds are conservative. A missing component, index
+overflow or failed formation check refuses expansion.
 
 ---
 
@@ -1143,11 +1159,20 @@ proves nothing about soundness (`TRUST.md` TCB-TEST-001).
   from fixed seeds. The derivation run requires acceptance and rejection
   of damaged evidence for each of the nineteen rules. The structural run
   checks every proof constructor at the root of a candidate for a false goal.
+  Per rule the oracle reports accepted derivations, rejected roots,
+  damaged steps refused and the split between confirmed and inconclusive
+  model results. A separate Boolean evaluator enumerates all assignments
+  and checks the optimized evaluator's truth, exhaustion and remaining
+  budget. The definition tests also enumerate introduction proofs over
+  two Boolean variables and both literals, with malformed counterparts.
 - **Fuzz targets.** `tests/fuzz/kernel_proof`, `kernel_arithmetic` and
   `kernel_terms` run the same oracle on derivations, arithmetic and terms
   decoded from bytes; `kernel_certificate` gives the certificate checker
   systems and certificates decoded directly from bytes and searches a box of
-  integer points for one an accepted certificate should have excluded. Every
+  integer points for one an accepted certificate should have excluded.
+  `kernel_definitions` varies the recursive step and nested predicates.
+  The extracted checker independently replays the resulting rows and
+  evidence in `formal_coq_definitions`. Every
   build replays each corpus, and CI's Fuzzing job searches under AddressSanitizer
   and UndefinedBehaviorSanitizer (`docs/CI.md`, "Fuzzing").
 - **Mutation testing.** `scripts/test-mutations.sh` disables one check of the
@@ -1231,9 +1256,15 @@ the context. `parameter_values` proves that the generated variables
 recover the parameters in declaration order. Given the signatures and
 bodies for the step, base and successor rows, `expanded_equations`
 proves that the last call equals direct iteration of the original
-base and step bodies. `AuditOrderedModel.v` checks the assumptions of these
-results. The correspondence of the C++ expansion to those rows and
-arguments remains a separate implementation obligation.
+base and step bodies. `emit_rank` constructs the list in admission order.
+`emitted_lookup` proves that every generated row is present with the
+specified body. `emitted_iteration` derives iteration from successful
+admission of that list after an arbitrary prefix. `apply_then_member`
+proves that retaining self for a second substitution gives the same
+predicate as applying the full argument list. `AuditOrderedModel.v`
+checks the assumptions of these results. The correspondence of the C++
+expansion to those rows and arguments remains a separate implementation
+obligation.
 
 `Exists(T, P)` (`PEx` in `Syntax.v`) holds when some value of the domain
 `Forall(T, P)` ranges over satisfies `P`. Its two rules are in `chk` as

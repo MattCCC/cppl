@@ -76,11 +76,13 @@ Guarded natural induction and keyed observations (RFC 0036) are exercised
 by `kernel_induction_test`, `kernel_integer_domain_test` and the model
 oracle. [RFC 0040](../rfcs/0040-derived-kernel-definitions.md) describes the
 two derived operations. `apply_family` checks the declaration and actual
-index types. The obligation generator expands membership in an open
-scope with `expand_membership`, preserving the separate domain conditions
-and the two membership checks for equality. It still owes a proof of
-the resulting closed goal. `kernel_definitions_test` checks capture under
-mixed binders, mistyped unused arguments and malformed predicates.
+index types. `expand_membership` checks the value as well. In a scope
+still under construction, `lowering::open_membership` retains typed
+equalities for open arguments that would otherwise lose their type
+checks. The obligation generator preserves separate domain conditions
+and both membership checks for equality. The kernel checks the closed
+goal. `kernel_definitions_test` checks capture under mixed binders,
+mistyped unused arguments, conversions and malformed predicates.
 
 `define_recursive` checks the base and successor even at rank zero.
 Its predecessor result is the only recursive reference. The kernel
@@ -88,7 +90,11 @@ admits the generated definitions in ascending rank order. Tests compare
 every rank through 128 with independent iteration and check atomic
 failure on a late ID collision. `unit_evidence_test` rechecks a family
 indexed by a recursive result after serialization and rejects an altered
-base and a cycle. The checker uses its existing nineteen rules throughout.
+base and a cycle. A known-answer test fixes the serialized bytes and
+normal form of a wrapping successor. `kernel_definition_allocation_test`
+injects allocation failures in each builder and checks for leaks, partial
+publication and invalidation of prior evidence. The checker uses its
+existing nineteen rules throughout.
 
 The [Rocq model](../KERNEL.md#17-mechanization-plan) proves soundness for
 all nineteen rules, including normalization and arithmetic. For any
@@ -99,8 +105,9 @@ requires identical values. Every result in a replayed document has
 the prescribed meaning in the same model. No position can report
 `PROVEN` for `False`. `DerivedDefinitions.v` proves formation,
 substitution semantics, soundness of accepted instances, parameter
-order and agreement of the admitted rows with direct iteration of
-the base and step bodies. All seventeen entries in
+order, equivalence of staged and full application, and agreement of
+the emitted list after admission with direct iteration of the base
+and step bodies. All twenty entries in
 `AuditOrderedModel.v` are closed under the global context. The C++ checker
 remains in the logical TCB pending [native correspondence](../STATUS.md#native-kernel-refinement-m7).
 
