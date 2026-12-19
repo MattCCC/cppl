@@ -101,6 +101,8 @@ Value dispatch(Cache& cache, const std::string& method, const Value& params) {
         return response(method == "resources" ? resources(certificate, evidence)
                                               : resource_exports(certificate, evidence));
     }
+    if (method == "verify-unit")
+        return response(verify_unit(params));
     if (method == "link-resources") {
         detail::fields(params, {"request", "units"});
         std::vector<ResourceInput> units;
@@ -163,7 +165,7 @@ Value rpc(Cache& cache, std::string_view input) {
         if (method != "capabilities" && method != "verify" && method != "canonical" && method != "pack" &&
             method != "evidence" && method != "graph" && method != "bundle" && method != "replay" &&
             method != "prove-goals" && method != "resources" && method != "resource-exports" &&
-            method != "link-resources" && method != "cache.stats" && method != "cache.clear")
+            method != "link-resources" && method != "verify-unit" && method != "cache.stats" && method != "cache.clear")
             return error(-32601, "Method not found");
         envelope = true;
         const auto result = dispatch(cache, method, detail::canonical(field(message, "params")));

@@ -80,6 +80,21 @@ sed 's/4:pair/4:cost/g' "$work/reuse.json" |
 sed 's/(var 0)/(var 1)/' "$work/goals.json" | refuse 'ill-typed' prove-goals
 sed 's/(trusted)/(proof (refl))/' "$work/goals.json" | refuse 'cannot contain evidence' prove-goals
 cmake "-DVIR=$tool" "-DEVIDENCE=$work/evidence" "-DOUT=$work" -P "$examples/resource.cmake"
+"$tool" bundle < "$seed" > "$work/solo"
+sed -e 's/11:sample\/noop/17:portable\/identity/' -e "s/8:sha256:0/71:sha256:$vir_digest/" \
+    "$work/nothing.certificate" > "$work/paired.cert"
+{
+    printf '{"format":"cppl-vir-unit-1","configuration":"external","bundle":%s,"certificate":"' "$(cat "$work/solo")"
+    awk '{printf "%s\\n",$0}' "$work/paired.cert"
+    printf '"}\n'
+} > "$work/unit.json"
+"$tool" verify-unit < "$work/unit.json" > "$work/paired"
+grep -Fq '"executionCorrespondence":"UNVERIFIED"' "$work/paired"
+grep -Fq '"assurance":"CHECKED"' "$work/paired"
+sed 's|17:portable/identity|17:portable/different|' "$work/unit.json" | refuse 'certificate' verify-unit
+sed 's|17:portable/identity|17:portable/anotherX|' "$work/unit.json" | refuse 'unit symbol' verify-unit
+sed 's/"configuration":"external"/"configuration":"unrelated"/' "$work/unit.json" |
+    refuse 'configuration mismatch' verify-unit
 "$(dirname "$1")/cppl-recheck" "$work/evidence" --resource "$work/conditional.certificate"
 refuse 'nonempty resource certificate' resources --evidence "$work/evidence" < "$work/first"
 refuse 'kernel replay' resources --evidence "$work/first" < "$work/nothing.certificate"

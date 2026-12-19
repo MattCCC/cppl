@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Logical module and resource certificate",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-vir-unit-1" },
+    "bundle": { "$ref": "bundle.json" },
+    "certificate": { "type": "string" },
+    "configuration": { "type": "string" }
+  },
+  "required": ["format", "bundle", "certificate", "configuration"],
+  "additionalProperties": false
+}

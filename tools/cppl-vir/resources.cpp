@@ -63,6 +63,7 @@ Output capabilities() {
                {"resourceLink", "cppl-vir-resource-link-1"},
                {"goals", "cppl-vir-goals-1"},
                {"bundle", "cppl-vir-bundle-2"},
+               {"unit", "cppl-vir-unit-1"},
                {"graph", "cppl-vir-graph-1"},
                {"rpc", "2.0"},
                {"abi", "1"},

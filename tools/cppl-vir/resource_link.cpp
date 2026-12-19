@@ -149,6 +149,51 @@ Output resource_exports(std::string_view bytes, std::string_view evidence) {
     return {true, report.dump()};
 }
 
+// A common logical context and exact inventory permit joint transport.
+// Neither checker establishes a simulation between these two programs.
+Output verify_unit(const Value& input) {
+    detail::fields(input, {"format", "bundle", "certificate", "configuration"});
+    require(field(input, "format").as_string() == "cppl-vir-unit-1", "unknown unit version");
+    const auto& archive = field(input, "bundle");
+    const auto& digest = field(archive, "digest").as_string();
+    const auto proof = replay_bundle(archive, digest, false);
+    if (!proof.success)
+        return proof;
+    const auto logical = json::parse(proof.text);
+    const auto& configuration = field(input, "configuration").as_string();
+    const auto& certificate = field(input, "certificate").as_string();
+    const auto& evidence = field(archive, "evidence").as_string();
+    auto exports = resource_exports(certificate, evidence);
+    if (!exports.success)
+        return exports;
+    const auto resources = json::parse(exports.text);
+    const auto& unit = field(resources, "unit");
+    require(!configuration.empty() && field(unit, "configuration").as_string() == configuration,
+            "unit configuration mismatch");
+    const auto& document = field(archive, "document");
+    const auto prefix = field(document, "module").as_string() + "/";
+    const auto implementation = "sha256:" + field(logical, "virDigest").as_string();
+    std::set<std::string> uncovered;
+    for (const auto& entry : field(document, "declarations").as_array())
+        if (field(entry, "kind").as_string() == "function")
+            uncovered.insert(prefix + field(entry, "name").as_string());
+    for (const auto& summary : field(unit, "functions").as_array())
+        require(field(summary, "implementation").as_string() == implementation &&
+                    uncovered.erase(field(summary, "symbol").as_string()) == 1,
+                "unit symbol or implementation mismatch");
+    require(uncovered.empty(), "missing resource function");
+    const Value report = Object{{"format", "cppl-vir-unit-result-1"},
+                                {"success", true},
+                                {"scope", "two-submitted-models"},
+                                {"sourceCorrespondence", "UNVERIFIED"},
+                                {"executionCorrespondence", "UNVERIFIED"},
+                                {"digest", fingerprint(input)},
+                                {"bundle", digest},
+                                {"logical", logical},
+                                {"resources", resources}};
+    return {true, report.dump()};
+}
+
 Output link_resources(const Value& request, std::span<const ResourceInput> inputs) {
     const auto units = replay(request, inputs);
     const auto& root = field(request, "root").as_string();

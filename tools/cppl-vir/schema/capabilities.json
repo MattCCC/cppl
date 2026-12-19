@@ -14,6 +14,7 @@
     "resourceLink": { "const": "cppl-vir-resource-link-1" },
     "goals": { "const": "cppl-vir-goals-1" },
     "bundle": { "const": "cppl-vir-bundle-2" },
+    "unit": { "const": "cppl-vir-unit-1" },
     "graph": { "const": "cppl-vir-graph-1" },
     "rpc": { "const": "2.0" },
     "abi": { "const": "1" },

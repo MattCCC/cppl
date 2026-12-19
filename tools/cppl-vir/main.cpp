@@ -117,6 +117,7 @@ Output run(std::span<char*> args) {
                 "cppl-vir inspect-archive < module.vir\n"
                 "cppl-vir verify-archive [--import FILE]... MODULE < module.vir\n"
                 "cppl-vir bundle [--import FILE]... < module.json\n"
+                "cppl-vir verify-unit < unit.json\n"
                 "cppl-vir replay|unbundle [--expect DIGEST] < bundle.json\n"
                 "cppl-vir resources --evidence FILE < certificate\n"
                 "cppl-vir resource-exports --evidence FILE < certificate\n"
@@ -132,6 +133,8 @@ Output run(std::span<char*> args) {
         return {true, semantics().dump()};
     if (command == "capabilities" && args.empty())
         return capabilities();
+    if (command == "verify-unit" && args.empty())
+        return verify_unit(detail::parse(read(std::cin, bundle_limit), bundle_limit));
     if (command == "replay" || command == "unbundle") {
         detail::require(args.empty() || (args.size() == 2 && std::string_view(args[0]) == "--expect" &&
                                          std::string_view(args[1]).size() == 64),

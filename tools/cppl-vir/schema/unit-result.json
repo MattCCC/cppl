@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Independent judgments under the same evidence",
+  "type": "object",
+  "properties": {
+    "format": { "const": "cppl-vir-unit-result-1" },
+    "success": { "const": true },
+    "scope": { "const": "two-submitted-models" },
+    "sourceCorrespondence": { "const": "UNVERIFIED" },
+    "executionCorrespondence": { "const": "UNVERIFIED" },
+    "digest": { "$ref": "module.json#/$defs/digest" },
+    "bundle": { "$ref": "module.json#/$defs/digest" },
+    "logical": { "$ref": "result.json" },
+    "resources": { "$ref": "resource-exports.json" }
+  },
+  "required": ["format", "success", "scope", "sourceCorrespondence", "executionCorrespondence", "digest", "bundle", "logical", "resources"],
+  "additionalProperties": false
+}
