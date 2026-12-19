@@ -1,0 +1,13 @@
+From CppL Require NativeKernelConversionQueries.
+Print Assumptions NativeKernelConversionQueries.original_operand_call.
+Print Assumptions NativeKernelConversionQueries.finite_from_calls.
+Print Assumptions NativeKernelConversionQueries.infinite_from_calls.
+Print Assumptions NativeKernelConversionQueries.conversion_from_calls.
+
+From CppL Require NativeKernelBuilderQueries.
+Print Assumptions NativeKernelBuilderQueries.bound_from_order.
+Print Assumptions NativeKernelBuilderQueries.recursive_builder.
+Print Assumptions NativeKernelBuilderQueries.receiver_budget.
+Print Assumptions NativeKernelBuilderQueries.recursive_values.
+Print Assumptions NativeKernelBuilderQueries.exhausted_dispatch.
+Print Assumptions NativeKernelBuilderQueries.short_conversion.
