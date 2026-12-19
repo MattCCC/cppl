@@ -1,0 +1,4 @@
+From CppL Require NativeKernelObservedSubtract.
+Print Assumptions NativeKernelObservedSubtract.observed_subtraction.
+Print Assumptions NativeKernelObservedSubtract.no_undefined_subtraction.
+Print Assumptions NativeKernelObservedSubtract.successful_results_identical.
