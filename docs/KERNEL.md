@@ -2705,6 +2705,32 @@ suffix check leaves open the possibility of using gaps. If the total
 occupied bytes plus the new nodes exceed the address space,
 `capacity_exhausted` rules out even a fragmented placement.
 
+`scan_operands` checks the initialized roots of both arguments, their
+scalar bytes and allocated blocks. Two references to the same cell
+share a single image after both generation checks. Equal expressions
+in different cells require separate storage. The scan rejects moves
+and requires strictly increasing row keys. It accepts subobjects
+selected by valid paths. Given a live caller stack, `retries_safe`
+preserves these checks and the caller memory through every finite
+sequence of completed calls, including allocation exceptions.
+
+For whole expressions, `check_inputs` also checks the stack, reads
+both source tables and checks the donor node layout. `follow_tree`
+follows owning links with a budget from the observed row count. The
+right subtree gets the budget left by the left subtree. The reader
+checks parent links, exact field types, AVL balance and heights,
+unique ownership and equality of the in-order rows with the decoded
+expression. Separate tables cannot share a descendant. A shared
+argument requires one table address and one tree.
+
+`checked_execution` derives the captured result and preserves the
+input check. On a successful return, `checked_replay` compares the
+result with the copy and subtraction model using the recovered
+trees. `replay_at_call` does this at the caller clock of any successful
+retry. Each comparison starts from the same source heap snapshot.
+`consistent_successes` proves equal payloads across two modeled
+platforms for the same argument values and caller memory.
+
 `NativeKernelOrderedTableBuilder.v` derives lookup for `variables_`,
 `values_` and `divisions_` from the Builder state. The tree comparison
 uses the finite set of row keys and the query, with equality checked on
