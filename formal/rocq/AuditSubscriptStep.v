@@ -1,0 +1,5 @@
+From CppL Require NativeKernelSubscriptStep.
+
+Print Assumptions NativeKernelSubscriptStep.index_after_insert.
+Print Assumptions NativeKernelSubscriptStep.compare_subscript.
+Print Assumptions NativeKernelSubscriptStep.subscript_step.
