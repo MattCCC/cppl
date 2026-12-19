@@ -261,10 +261,10 @@ CXX=clang++ LLVM_OBJDUMP=llvm-objdump bash tools/formal/verify_native_wide.sh \
     build/dev/kernel/CMakeFiles/cppl_kernel.dir/src/linear.cpp.o
 ```
 
-The command compares four byte ranges and their symbol offsets with
-`NativeX86Bytes.v` and checks twelve transport mutations. A layout or
-code generation change requires inspecting the new instructions and
-rechecking the proofs.
+The command compares eight byte ranges and their symbol offsets with
+`NativeX86Bytes.v`. It also checks the PLT32 relocation to the table
+clone and eighteen transport mutations. A layout or code generation
+change requires inspecting the new instructions and rechecking the proofs.
 The native obligations audit checks the Rocq execution proofs separately.
 See [the scope of the comparison](KERNEL.md#source-bound-native-kernel-verification).
 

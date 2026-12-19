@@ -1778,10 +1778,26 @@ stores at 388 transfer the table root from the stack and the constant
 from the two live registers to the result, then set the success byte.
 The trace ends at 407 before the stack check. `result_frame` proves
 that these stores preserve all other bytes, including padding.
-`all_constant_pairs` constructs byte and interpreter inputs for every
-pair of signed 128-bit values with empty tables. The [host
-check](CI.md#native-kernel-refinement-checks-m7) binds the byte lists to
-one build configuration. The [entry conditions and remaining
+`every_constant_invocation` extends this path to method entry and,
+on success, through the stack check and return. It constructs inputs
+for every pair of signed 128-bit constants with empty tables on one
+aligned layout. `empty_clone` follows the relocated call to the null
+owner case, writes the empty table root and resumes the caller at 44.
+`saved_return` checks the guard against the saved word. `return_to_caller`
+recovers the return address, the result pointer, the stack pointer and
+the four registers saved by the method. For an in-range difference,
+`constant_method` also proves that the interpreted method returns the
+exact result without an exception, even on a platform that refuses
+all allocation. `constant_method_complete_inputs` supplies the input
+memory for each pair. On overflow the machine proof ends at the branch
+to the handler. Constructing the error and any resulting allocation
+failure still require a machine proof.
+
+The arithmetic and instruction references are the
+[Clang checked arithmetic builtins](https://clang.llvm.org/docs/LanguageExtensions.html#checked-arithmetic-builtins)
+and the [Intel instruction set manual](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html).
+The [host check](CI.md#native-kernel-refinement-checks-m7) binds the
+byte lists to one build configuration. The [entry conditions and remaining
 trust](TRUST.md#55-native-kernel-correspondence-m7) limit this comparison.
 
 `NativeCxxPermutations.v` gives each argument its source position.
