@@ -7,6 +7,7 @@ From CppL Require Import Syntax Semantics Normalize Certificate Linear LinearFue
   NativeKernelLinearRanges NativeKernelLinearConstraints NativeKernelLinearTranslation NativeKernelLinearMembers
   NativeKernelLinearVariable NativeKernelLinearStatic NativeKernelLinearWrap NativeKernelLinearSteps NativeKernelLinearDivisionModel
   NativeKernelLiteral NativeKernelLinearRemainder.
+From CppL Require Import NativeKernelBuilderTargets.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -27,15 +28,15 @@ Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : platf
 Hypothesis compare_ok : compare_refines.
 Hypothesis literal_ok : literal_integer_refines.
 
-Lemma division_level : forall r, beneath (variable_at_level ds L G refuse) r -> beneath (value_at_level ds L G refuse) r ->
-  division_at_level ds L G refuse r.
+Lemma division_from_calls : forall variables values r, beneath (variable_via ds L G variables) r ->
+  beneath (value_via ds L G values) r -> division_via ds L G (division_dispatch refuse variables values) r.
 Proof.
-  intros r Xok Vok N n c0 St b o w s x y B C0 BA Do Bb Abb Ok Fx Fy.
-  change (wp (kernel refuse (here "Builder::define_division" 0) (RLoc (at_cell c0) :: [b]))
+  intros variables values r Xok Vok N n c0 St b o w s x y B C0 BA Do Bb Abb Ok Fx Fy.
+  change (wp (division_code refuse variables values (RLoc (at_cell c0)) b)
     (ends_well ds L G N n c0 r RUnit (fun v St' =>
       v = VUnit /\ eventually (fun l => Linear.define_division (signature_of ds) (body_of ds) G (S (max_term_depth L)) l St w s x y) St'))
     (ends_badly N n c0 r) (State N n)).
-  enter. unfold located. cbv beta iota.
+  unfold division_code, located. cbv beta iota.
   eapply (member_reference ds L G refuse); [exact B | exact C0 | exact BA | exact Bb | exact Abb | reflexivity | reflexivity |].
   intros M2 m2 p2 B2 C2 L2 W2 BA2 R2 F2. clear b Bb Abb BA N n B C0 L2 W2.
   eapply (member_scope ds L G refuse); [reflexivity | exact B2 | exact C2 | exact BA2 | apply refuses_text |].
@@ -63,7 +64,7 @@ Proof.
   { pose proof (Kb (S g) _ _ _ _ _ _ _ (parts_div _ _ _ _ _ _ _ w s qt Ps Hf Fw Fq)) as P3. unfold CONT. unfold enc_builder, enc_system in P3.
     rewrite map_insert_at in P3. subst vars. exact P3. }
   clearbody CONT. renew.
-  eapply (wp_member ds L G); [eapply (Xok _ _ c0 _ _ _ w s [qt]);
+  eapply (wp_method ds L G); [eapply (Xok _ _ c0 _ _ _ w s [qt]);
     [below_tac | lia | builder_here | gives_tac | part_apart | exact Ok | right; reflexivity | exact Logic.I | discriminate | vm_compute; reflexivity | cbn [every]; tauto] | | |].
   all: called.
   all: try solve [raised].
@@ -74,7 +75,7 @@ Proof.
   all: folded_term ORem w s x y.
   assert (Fr : term_fits (Prim ORem w s [x; y])) by (cbn [term_fits every List.length]; split; [exact Fw | split; [vm_compute; reflexivity | tauto]]).
   remember (Prim ORem w s [x; y]) as mt eqn:Emt.
-  eapply (wp_member ds L G); [eapply (Xok _ _ c0 _ _ _ w s [mt]);
+  eapply (wp_method ds L G); [eapply (Xok _ _ c0 _ _ _ w s [mt]);
     [below_tac | lia | builder_here | gives_tac | part_apart | exact Ok | right; reflexivity | exact Logic.I | discriminate | vm_compute; reflexivity | cbn [every]; tauto] | | |].
   all: called.
   all: try solve [raised].
@@ -82,7 +83,7 @@ Proof.
   match goal with H : variable_good _ _ _ _ _ _ _ _ _ |- _ => destruct H as (q2 & -> & Q2) end.
   match goal with H : builder_at _ c0 _ _ _ _ ?S9 |- _ => rename S9 into S2 end.
   builder_run. all: try solve [raised]. all: try solve [exfalso; cbn [List.length map] in *; lia].
-  eapply (wp_member ds L G); [eapply (Vok _ _ c0 _ _ x _ w s);
+  eapply (wp_method ds L G); [eapply (Vok _ _ c0 _ _ x _ w s);
     [below_tac | lia | builder_here | cbn [gives]; own_fetch | part_apart | exact Fx | gives_tac | part_apart | exact Fw] | | |].
   all: called.
   all: try solve [raised].
@@ -148,7 +149,7 @@ Proof.
   1: remember (Lit w' s' v) as y in *.
   2: pose proof (Ny w s) as Other.
   2: rewrite <- Ey in *.
-  all: eapply (wp_member ds L G); [eapply (Vok _ _ c0 _ _ y _ w s);
+  all: eapply (wp_method ds L G); [eapply (Vok _ _ c0 _ _ y _ w s);
     [below_tac | lia | builder_here | cbn [gives]; own_fetch | part_apart | exact Fy | gives_tac | part_apart | exact Fw] | | |].
   all: called. all: try solve [raised | builder_run; first [errs | raised]].
   all: match goal with H : value_good _ _ _ _ _ _ _ _ _ |- _ => destruct H as (_ & ry & ky & ey & -> & Hy & Rfy & Kfy & Vy) end.
@@ -162,5 +163,15 @@ Proof.
   all: returned; split; [reflexivity|].
   all: eapply (division_unknown _ _ _ _ _ _ _ _ _ S1 q1 S2 q2 S3 ex S4 ey);
     [rewrite <- Eqt; exact Hf | exact Other | rewrite <- Eqt; exact Q1 | rewrite <- Emt; exact Q2 | exact Vx | exact Vy | destruct s; reflexivity].
+Qed.
+
+Lemma division_level : forall r, beneath (variable_at_level ds L G refuse) r -> beneath (value_at_level ds L G refuse) r ->
+  division_at_level ds L G refuse r.
+Proof.
+  intros r Xok Vok N n c0 St b o w s x y B C0 BA Do Bb Abb Ok Fx Fy.
+  unfold member_call_at. apply wp_enter. rewrite <- original_division_code.
+  exact (division_from_calls (kernel refuse (here "Builder::variable" 0))
+    (kernel refuse (here "Builder::value" 0)) r Xok Vok
+    N n c0 St b o w s x y B C0 BA Do Bb Abb Ok Fx Fy).
 Qed.
 End Division_of.

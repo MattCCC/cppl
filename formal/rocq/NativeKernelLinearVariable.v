@@ -5,6 +5,7 @@ From CppL Require Import Syntax Semantics Normalize Certificate Linear LinearFue
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelCells NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelLinearState NativeKernelLinear NativeKernelLinearValues
   NativeKernelLinearRanges NativeKernelLinearConstraints NativeKernelLinearTranslation NativeKernelLinearMembers.
+From CppL Require Import NativeKernelBuilderTargets.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -43,14 +44,15 @@ Variables (ds : list definition) (L : core_limits) (G : list ty) (refuse : platf
 Hypothesis compare_ok : compare_refines.
 Hypothesis render_ok : render_factors_refines.
 
-Lemma variable_level : forall r, beneath (conversion_at_level ds L G refuse) r -> beneath (division_at_level ds L G refuse) r ->
-  variable_at_level ds L G refuse r.
+Lemma variable_from_calls : forall conversion divide bounds r,
+  beneath (conversion_via ds L G conversion) r -> beneath (division_via ds L G divide) r ->
+  bound_via ds L G bounds -> variable_via ds L G (variable_dispatch refuse conversion divide bounds) r.
 Proof.
-  intros r Cok Dok N n c0 St a b w s fs B C0 BA A Ap Ok Bb Abb Nf Lf Ff.
-  change (wp (kernel refuse (here "Builder::variable" 0) (RLoc (at_cell c0) :: [a; b]))
+  intros conversion divide bounds r Cok Dok Bound N n c0 St a b w s fs B C0 BA A Ap Ok Bb Abb Nf Lf Ff.
+  change (wp (variable_code refuse conversion divide bounds (RLoc (at_cell c0)) a b)
     (ends_well ds L G N n c0 r (RInt (KU 32)) (variable_good ds L G St w s fs))
     (ends_badly N n c0 r) (State N n)).
-  enter. unfold located. cbv beta iota.
+  unfold variable_code, located. cbv beta iota.
   eapply (member_reference ds L G refuse); [exact B | exact C0 | exact BA | exact A | exact Ap | reflexivity | reflexivity |].
   intros M1 m1 p1 B1 C1 L1 W1 BA1 R1 F1.
   eapply (member_terms ds L G refuse); [exact B1 | exact C1 | exact BA1 | exact (gives_terms_away _ _ _ _ _ W1 Abb Bb) | exact Nf | exact Ff | exact Abb |].
@@ -92,7 +94,7 @@ Proof.
       rewrite (enc_vars_snoc St hints _ _ Hl), <- Ev. reflexivity. }
     assert (Fi : fits_index (List.length (svars St))) by (unfold fits_index; numerals; lia).
     clearbody CONT. renew. remember (List.length (svars St)) as ix eqn:Eix. clear D Kb Ps Vt Xt Dt Rt TF HF Kin Ev Nv Bv Hl G0 Cv e.
-    eapply (wp_member ds L G); [eapply (bound_at ds L G _ _ c0 r' S2 _ (evar ix) _ w s);
+    eapply (wp_method ds L G); [eapply (Bound _ _ c0 r' S2 _ (evar ix) _ w s);
       [below_tac | lia | builder_here | | gives_tac | exact R1 | exact Ok] | | |].
     { exists [(ix, 1%Z)], 0%Z. split; [gives_tac|]. split; [cbn [apart root at_cell]; lia|].
       split; [apply same_equiv, evar_same | split; [apply evar_rows_fit; exact Fi | unfold fits_wide; cbn; lia]]. }
@@ -123,7 +125,7 @@ Proof.
       by (rewrite (proj1 (bound_tables S2 (evar ix) w s)); unfold S2; cbn [svars with_varmap with_var]; rewrite length_app; cbn [List.length]; lia).
     all: destruct fs as [|f1 [|f2 fs]]; cbn [List.length] in D; try lia; destruct po; cbn [op_number] in *; try lia.
     { destruct pts as [|x1 [|x2 pts]]; cbn [List.length] in *; try lia. cbn [every] in Fpt.
-      eapply (wp_member ds L G); [eapply (Cok _ _ c0 _ _ ix _ w s x1);
+      eapply (wp_method ds L G); [eapply (Cok _ _ c0 _ _ ix _ w s x1);
         [below_tac | lia | builder_here | gives_tac | apart_here | exact Fi | lia | cbn [gives]; own_fetch | apart_here | exact Ok | tauto] | | |].
       all: called.
       3: solve [raised]. 2: solve [builder_run; first [errs | raised]].
@@ -132,7 +134,7 @@ Proof.
         cbn beta iota; rewrite Nat.eqb_refl, Bool.eqb_reflx; cbn [andb]; fold S2; rewrite (X l') by lia; reflexivity end. }
     all: destruct pts as [|x1 [|x2 [|x3 pts]]]; cbn [List.length] in *; try lia; cbn [every] in Fpt.
     all: match goal with K1 : Prim ?o _ _ _ = _ |- _ => 
-      eapply (wp_member ds L G); [eapply (Dok _ _ c0 _ _ o w s x1 x2);
+      eapply (wp_method ds L G); [eapply (Dok _ _ c0 _ _ o w s x1 x2);
         [below_tac | lia | builder_here | reflexivity | cbn [gives]; own_fetch | apart_here | exact Ok | tauto | tauto] | | |] end.
       all: called.
     all: try solve [raised].
@@ -140,5 +142,15 @@ Proof.
     all: rewrite Z.mod_small by (unfold fits_index in Fi; numerals; lia); returned; exists ix; split; [reflexivity|].
     all: match goal with X : eventually _ _ |- _ => destruct X as (l0 & X); exists (S l0); model_new; unfold variable_registered; rewrite <- Eix;
         cbn beta iota; rewrite Nat.eqb_refl, Bool.eqb_reflx; cbn [andb is_division]; fold S2; rewrite (X l') by lia; reflexivity end.
+Qed.
+
+Lemma variable_level : forall r, beneath (conversion_at_level ds L G refuse) r -> beneath (division_at_level ds L G refuse) r ->
+  variable_at_level ds L G refuse r.
+Proof.
+  intros r Cok Dok N n c0 St a b w s fs B C0 BA A Ap Ok Bb Abb Nf Lf Ff.
+  unfold member_call_at. apply wp_enter. rewrite <- original_variable_code.
+  exact (variable_from_calls (kernel refuse (here "Builder::define_conversion" 0))
+    (kernel refuse (here "Builder::define_division" 0)) _ r Cok Dok (original_bound ds L G refuse)
+    N n c0 St a b w s fs B C0 BA A Ap Ok Bb Abb Nf Lf Ff).
 Qed.
 End Variables_of.
