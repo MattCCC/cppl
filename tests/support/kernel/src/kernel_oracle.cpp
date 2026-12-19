@@ -212,6 +212,7 @@ std::optional<std::string> examine(const Sample& sample, Statistics& statistics,
         return "the kernel's verdict is not deterministic" + show(sample);
     }
     if (!first) {
+        ++statistics.rejected_roots.at(sample.proof.node.index());
         if (second.error().kind != first.error().kind || second.error().detail != first.error().detail) {
             return "the kernel's rejection is not deterministic" + show(sample);
         }
@@ -235,12 +236,6 @@ std::optional<std::string> examine(const Sample& sample, Statistics& statistics,
 
     std::array<bool, kRuleCount> seen{};
     count_rules(sample.proof, seen);
-    for (std::size_t index = 0; index < kRuleCount; ++index) {
-        if (seen[index]) {
-            ++statistics.rules[index];
-        }
-    }
-
     bool decided = false;
     for (const Model& model : kModels) {
         Evaluator evaluator(sample.context, model);
@@ -254,6 +249,12 @@ std::optional<std::string> examine(const Sample& sample, Statistics& statistics,
     }
     if (decided) {
         ++statistics.decided[mode];
+    }
+    for (std::size_t index = 0; index < kRuleCount; ++index) {
+        if (seen[index]) {
+            ++statistics.rules[index];
+            ++(decided ? statistics.confirmed : statistics.inconclusive)[index];
+        }
     }
     return std::nullopt;
 }

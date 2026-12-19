@@ -61,7 +61,11 @@ void report(const oracle::Statistics& statistics) {
                   << statistics.accepted[mode] << " accepted, " << statistics.decided[mode] << " decided true\n";
     }
     for (std::size_t rule = 0; rule < oracle::kRuleCount; ++rule) {
-        std::cout << "  " << oracle::rule_name(rule) << ": " << statistics.rules[rule] << '\n';
+        CPPL_CHECK(statistics.rules[rule] == statistics.confirmed[rule] + statistics.inconclusive[rule]);
+        std::cout << "  " << oracle::rule_name(rule) << "  " << statistics.rules[rule] << " accepted, "
+                  << statistics.confirmed[rule] << " decided true, " << statistics.inconclusive[rule]
+                  << " inconclusive, " << statistics.rejected_roots[rule] << " rejected roots, "
+                  << statistics.corruptions_refused[rule] << " damaged steps refused\n";
     }
 }
 
@@ -358,6 +362,96 @@ CPPL_TEST(byte_choices_are_total_and_deterministic) {
             const auto b = gen::generate(second, static_cast<gen::Mode>(mode));
             CPPL_CHECK(a.goal == b.goal);
             CPPL_CHECK(a.proof == b.proof);
+        }
+    }
+}
+
+// Exhaust the Boolean fragment with two variables, both literals, every
+// equality and one binary connective. The reference takes operand indices,
+// never a kernel term. It charges every equality, even for unused binders.
+namespace {
+struct BitFormula {
+    unsigned a;
+    unsigned b;
+    unsigned c;
+    unsigned d;
+    unsigned connective;
+    unsigned quantifiers;
+
+    bool evaluate(bool x, bool y, unsigned& fuel, bool& exhausted) const {
+        const std::array values{false, true, x, y};
+        const auto atom = [&](unsigned i, unsigned j) {
+            if (fuel < 2) {
+                // A last remaining node pays for the left operand.
+                fuel = 0;
+                exhausted = true;
+                return false;
+            }
+            fuel -= 2;
+            return values.at(i) == values.at(j);
+        };
+        if (connective == 0)
+            return atom(a, b) && atom(c, d);
+        if (connective == 1)
+            return atom(a, b) || atom(c, d);
+        return !atom(a, b) || atom(c, d);
+    }
+
+    Truth reference(unsigned& fuel, bool& exhausted) const {
+        const bool some_x = (quantifiers & 1U) != 0;
+        const bool some_y = (quantifiers & 2U) != 0;
+        for (bool x : {false, true}) {
+            bool inner = !some_y;
+            for (bool y : {false, true}) {
+                const auto result = evaluate(x, y, fuel, exhausted);
+                if (exhausted)
+                    return Truth::Unknown;
+                if (result == some_y) {
+                    inner = some_y;
+                    break;
+                }
+            }
+            if (inner == some_x)
+                return some_x ? Truth::True : Truth::False;
+        }
+        return some_x ? Truth::False : Truth::True;
+    }
+};
+} // namespace
+
+CPPL_TEST(optimized_quantifiers_match_explicit_truth_tables_and_exact_fuel) {
+    const k::Context context;
+    using P = k::Proposition;
+    const k::Type bit{k::kBoolean};
+    const std::array terms{k::Term::literal(k::kBoolean, 0), k::Term::literal(k::kBoolean, 1),
+                           k::Term::variable(k::VarIndex{1}), k::Term::variable(k::VarIndex{0})};
+    const auto quantify = [&](bool some, P body) {
+        return some ? P::exists(bit, std::move(body)) : P::for_all(bit, std::move(body));
+    };
+    for (unsigned code = 0; code < 256; ++code) {
+        const auto a = code % 4, b = (code / 4) % 4, c = (code / 16) % 4, d = code / 64;
+        const auto left = P::equality(bit, terms[a], terms[b]);
+        const auto right = P::equality(bit, terms[c], terms[d]);
+        const std::array pairs{P::conjunction(left, right), P::disjunction(left, right), P::implication(left, right)};
+        for (unsigned op = 0; op < 3; ++op) {
+            for (unsigned q = 0; q < 4; ++q) {
+                const BitFormula formula{a, b, c, d, op, q};
+                const auto goal = quantify((q & 1U) != 0, quantify((q & 2U) != 0, pairs[op]));
+                for (unsigned limit = 0; limit <= 17; ++limit) {
+                    model::Model settings;
+                    settings.budget = limit;
+                    model::Evaluator fast(context, settings);
+                    unsigned fuel = limit;
+                    bool exhausted = false;
+                    const auto expected = formula.reference(fuel, exhausted);
+                    CPPL_CHECK(fast.truth(goal) == expected);
+                    CPPL_CHECK(fast.exhausted() == exhausted);
+                    // Probe residual fuel even when both verdicts agree.
+                    for (unsigned i = 0; i < fuel; ++i)
+                        CPPL_CHECK(fast.value(terms[0], {}).has_value());
+                    CPPL_CHECK(!fast.value(terms[0], {}));
+                }
+            }
         }
     }
 }
