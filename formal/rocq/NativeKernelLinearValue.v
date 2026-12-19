@@ -8,6 +8,7 @@ From CppL Require Import Syntax Semantics Normalize Certificate Linear LinearFue
   NativeKernelLinearVariable NativeKernelLinearStatic NativeKernelLinearWrap NativeKernelLinearSteps
   NativeKernelLinearValueModel.
 From CppL Require NativeKernelPolynomial.
+From CppL Require Import NativeKernelBuilderTargets.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope string_scope.
@@ -72,13 +73,14 @@ Hypothesis normal_ok : normalize_refines.
 Hypothesis compare_ok : compare_refines.
 Hypothesis value_ok : value_of_refines.
 
-Lemma value_level : forall r, beneath (variable_at_level ds L G refuse) r -> value_at_level ds L G refuse r.
+Lemma value_from_calls : forall variables bounds r, beneath (variable_via ds L G variables) r ->
+  bound_via ds L G bounds -> value_via ds L G (value_dispatch refuse variables bounds) r.
 Proof.
-  intros r Vok N n c0 St a t b w s B C0 BA A Ap Ft Bb Abb Fw.
-  change (wp (kernel refuse (here "Builder::value" 0) (RLoc (at_cell c0) :: [a; b]))
+  intros variables bounds r Vok Bound N n c0 St a t b w s B C0 BA A Ap Ft Bb Abb Fw.
+  change (wp (value_code refuse variables bounds (RLoc (at_cell c0)) a b)
     (ends_well ds L G N n c0 r (RClass C_Expression) (value_good ds L G St t w s))
     (ends_badly N n c0 r) (State N n)).
-  enter. unfold located. cbv beta iota.
+  unfold value_code, located. cbv beta iota.
   eapply (member_reference ds L G refuse); [exact B | exact C0 | exact BA | exact A | exact Ap | reflexivity | reflexivity |].
   intros M1 m1 p1 B1 C1 L1 W1 BA1 R1 F1.
   eapply (member_reference ds L G refuse); [exact B1 | exact C1 | exact BA1 | exact (gives_away _ _ _ _ _ W1 Abb Bb) | exact Abb | reflexivity | reflexivity |].
@@ -139,7 +141,7 @@ Proof.
     apply (wp_tested _ true); [value_run; split; reflexivity|]. value_run.
     cbn [every fst snd] in Fm. destruct Fm as ((Lfs & Tfs & _) & _).
     clear Kb Ps Vt Xt Dt Rt TF HF Fl Hl Nv.
-    eapply (wp_member ds L G); [eapply (Vok _ _ c0 _ _ _ w s fs);
+    eapply (wp_method ds L G); [eapply (Vok _ _ c0 _ _ _ w s fs);
       [below_tac | lia | builder_here | gives_tac | part_apart | exact Ok | left; cbn [gives]; own_fetch | part_apart
       | exact (Nm fs 1%Z (or_introl eq_refl)) | exact Lfs | exact Tfs] | | |].
     all: called.
@@ -213,7 +215,7 @@ Proof.
   all: lazymatch goal with
     | |- forall s0 : state, _ => idtac
     | |- wp _ _ _ _ =>
-        eapply (wp_member ds L G); [eapply (Vok _ _ c0 _ _ _ w s fs);
+        eapply (wp_method ds L G); [eapply (Vok _ _ c0 _ _ _ w s fs);
           [below_tac | lia | builder_here | gives_tac | part_apart | exact Ok | left; cbn [gives]; element_fetch | part_apart
           | exact (Nm fs cf Hin) | exact Lfs | exact Tfs] | | |] end.
   all: lazymatch goal with |- forall s0 : state, _ => idtac | |- _ => called end.
@@ -316,7 +318,7 @@ Proof.
   all: loop_run. all: try solve [raised].
   all: change (- 2 ^ Z.of_nat w)%Z with (- modulus w)%Z; rewrite ?(convert_wide _ Fm2), ?(wide_wrap (- modulus w)) by exact Fm2; rewrite ?insert_terms, ?insert_last.
   clearbody currentN. clear CONT.
-  eapply (wp_member ds L G); [eapply (bound_at ds L G _ _ c0 r' (with_var S1 v0) _ e1 _ w s);
+  eapply (wp_method ds L G); [eapply (Bound _ _ c0 r' (with_var S1 v0) _ e1 _ w s);
     [below_tac | lia | builder_here | | gives_tac | part_apart | exact Ok] | | |].
   { do 2 eexists. split; [cbn [gives]; own_fetch|]. split; [part_apart|]. split; [apply same_equiv; exact X1 | split; [exact Rf2 | exact Fkz]]. }
   all: called.
@@ -337,5 +339,14 @@ Proof.
   recorded_as (with_value S2 w s u e1) hints3 vt3 xt3 dt3 rt3 Pn.
   returned. split; [exact Ok|]. do 2 eexists. exists e1.
   split; [| split; [exact X1 | split; [exact Rf2 | split; [exact Fkz | exists l1; exact V1]]]]. reflexivity.
+Qed.
+
+Lemma value_level : forall r, beneath (variable_at_level ds L G refuse) r -> value_at_level ds L G refuse r.
+Proof.
+  intros r Vok N n c0 St a t b w s B C0 BA A Ap Ft Bb Abb Fw.
+  unfold member_call_at. apply wp_enter. rewrite <- original_value_code.
+  exact (value_from_calls (kernel refuse (here "Builder::variable" 0))
+    _ r Vok (original_bound ds L G refuse)
+    N n c0 St a t b w s B C0 BA A Ap Ft Bb Abb Fw).
 Qed.
 End Value_of.

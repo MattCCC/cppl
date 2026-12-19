@@ -1,0 +1,15 @@
+From CppL Require NativeKernelBuilderTargets.
+Print Assumptions NativeKernelBuilderTargets.original_bound.
+Print Assumptions NativeKernelBuilderTargets.wp_method.
+Print Assumptions NativeKernelBuilderTargets.original_variable_code.
+Print Assumptions NativeKernelBuilderTargets.original_value_code.
+Print Assumptions NativeKernelBuilderTargets.original_division_code.
+
+From CppL Require NativeKernelLinearVariable.
+Print Assumptions NativeKernelLinearVariable.variable_from_calls.
+
+From CppL Require NativeKernelLinearValue.
+Print Assumptions NativeKernelLinearValue.value_from_calls.
+
+From CppL Require NativeKernelLinearDivision.
+Print Assumptions NativeKernelLinearDivision.division_from_calls.
