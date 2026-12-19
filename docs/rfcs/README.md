@@ -237,6 +237,7 @@ how well the implementation is tested, is in [STATUS.md](../STATUS.md).
 | [0036](0036-guarded-induction-and-keyed-observations.md) | Guarded natural induction and keyed observations | Accepted, prototype |
 | [0038](0038-trusted-memory-use.md) | Using a trusted memory Law at a program point | Draft |
 | [0039](0039-specification-consistency.md) | Contract, storage and erasure consistency | Proposed and applied for review |
+| [0040](0040-derived-kernel-definitions.md) | Dependent families and structural recursion by expansion | Proposed and applied for review |
 
 ---
 

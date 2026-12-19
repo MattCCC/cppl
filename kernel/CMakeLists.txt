@@ -27,4 +27,12 @@ target_link_libraries(cppl_kernel PRIVATE cppl_project_options)
 add_library(cppl::kernel ALIAS cppl_kernel)
 
 # Each header is analyzed on its own (cmake/HeaderChecks.cmake).
-cppl_check_headers(cppl_kernel)
+cppl_check_headers(cppl_kernel include src)
+
+# Derived operations produce ordinary definitions and propositions. The
+# checker and the independent rechecker have no dependency on this target.
+add_library(cppl_kernel_derived STATIC derived/family.cpp derived/recursion.cpp)
+target_include_directories(cppl_kernel_derived PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/derived/include>)
+target_link_libraries(cppl_kernel_derived PUBLIC cppl_kernel PRIVATE cppl_project_options)
+cppl_check_headers(cppl_kernel_derived derived)

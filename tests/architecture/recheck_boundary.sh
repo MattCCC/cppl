@@ -23,6 +23,12 @@ sources=("$ROOT"/tools/cppl-recheck/*.cpp
 allowed='cppl/kernel/[a-z_]+\.hpp|cppl/resource/(models/)?[a-z_]+\.hpp|cppl/artifact/(evidence|certificate)\.hpp'
 allowed+='|cppl/source/digest\.hpp|(evidence|certificate)_(names|reader|writer)\.hpp'
 foreign=$(grep -hoE '#include[[:space:]]+"[^"]+"' "${sources[@]}" | grep -vE "\"($allowed)\"" || true)
+# RFC 0040. Derived operations construct the obligations being checked.
+# They share the kernel namespace but belong only on the producer side.
+if grep -nE '#include[[:space:]]+[<"]cppl/kernel/derived\.hpp[>"]' "${sources[@]}"; then
+    echo "the rechecker includes the derived definition builder" >&2
+    exit 1
+fi
 if [ -n "$foreign" ]; then
     echo "the rechecker includes headers outside the kernel, the resource checker and the formats:" >&2
     echo "$foreign" >&2
@@ -32,6 +38,10 @@ fi
 # 2. The built tool defines the kernel's check and the resource checker's, and
 #    no symbol of any other C++L component but the digest.
 symbols=$(nm -C --defined-only "$RECHECK")
+if grep -Eq 'cppl::kernel::(apply_family|expand_membership|define_recursive)\(' <<< "$symbols"; then
+    echo "the rechecker links the derived definition builder" >&2
+    exit 1
+fi
 if ! grep -q 'cppl::kernel::check(' <<< "$symbols"; then
     echo "the rechecker does not link the kernel's check" >&2
     exit 1
