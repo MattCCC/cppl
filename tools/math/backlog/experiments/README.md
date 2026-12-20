@@ -4,6 +4,16 @@ These files contain diagnostic results only. They are never input to
 the renderer, the proof driver or the kernel. A timeout does not say
 whether the law is provable. Every new import needs fresh proof evidence.
 
+## Dictionary lookup
+
+`dictionary.tsv.gz` records six kernel failures before changing how
+optional payload equality is guarded. Five passed an alternative form.
+`dictionary-branch.tsv.gz` records a further failure after branching on
+the first lookup. The retry modes found no applicable change. Testing
+absence at the insertion key and branching on both lookups allowed all
+85 distinct candidates to pass fresh replay. Both archives describe
+older expressions and are retained for diagnosis.
+
 ## Quantifier positions and scalar predicates
 
 The probes in `quantifier-probes.tsv.gz` started from rejections at

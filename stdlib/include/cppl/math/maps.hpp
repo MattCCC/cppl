@@ -82,3 +82,131 @@ law math_Option_or_eq_some_iff(@Map<@Z,@Z> m2, @Z k2, @Map<@Z,@Z> m3, @Z k3, @Z 
 law math_Option_or_of_isSome(@Map<@Z,@Z> m2, @Z k2, @Map<@Z,@Z> m3, @Z k3)
     expects (contains(m2, k2))
     proves (((contains(m2, k2) || contains(m3, k3)) ? (contains(m2, k2) && ((contains(m2, k2) ? at(m2, k2) : at(m3, k3)) == at(m2, k2))) : (!contains(m2, k2))));
+
+law math_Option_std_ExtHashMap_2econtains_5fcongr(@Map<@Z,@Z> m5, @Z k8, @Z k9)
+    expects ((k8 == k9))
+    proves (((contains(m5, k8) -> (contains(m5, k9))) && (contains(m5, k9) -> (contains(m5, k8)))));
+
+law math_Option_std_ExtHashMap_2egetD_5fcongr(@Map<@Z,@Z> m5, @Z k8, @Z k9, @Z v10)
+    expects ((k8 == k9))
+    proves (((contains(m5, k8) ? at(m5, k8) : v10) == (contains(m5, k9) ? at(m5, k9) : v10)));
+
+law math_Option_std_ExtHashMap_2egetD_5feq_5ffallback(@Map<@Z,@Z> m5, @Z k8, @Z v9)
+    expects ((!contains(m5, k8)))
+    proves (((contains(m5, k8) ? at(m5, k8) : v9) == v9));
+
+law math_Option_std_ExtHashMap_2egetD_5ferase(@Map<@Z,@Z> m5, @Z k8, @Z k9, @Z v10)
+    proves (((((!(k9 == k8)) && contains(m5, k9)) ? at(m5, k9) : v10) == ((k8 == k9) ? v10 : (contains(m5, k9) ? at(m5, k9) : v10))));
+
+law math_Option_std_ExtHashMap_2egetD_5ffilter_5fof_5fgetKey_3f_5feq_5fsome(@Map<@Z,@Z> m5, @Map<@Z,@Set<@Z>> p8, @Z k9, @Z k10, @Z v11)
+    expects ((contains(m5, k9) && (k9 == k10)))
+    proves ((((contains(m5, k9) && (contains(p8, k9) && contains(at(p8, k9), at(m5, k9)))) ? at(m5, k9) : v11) == ((contains(m5, k9) && (contains(p8, k10) && contains(at(p8, k10), at(m5, k9)))) ? at(m5, k9) : v11)));
+
+law math_Option_std_ExtHashMap_2egetD_5finsert(@Map<@Z,@Z> m5, @Z k8, @Z k9, @Z v10, @Z v11)
+    proves (((((k9 == k8) || contains(m5, k9)) ? ((k9 == k8) ? v11 : at(m5, k9)) : v10) == ((k8 == k9) ? v11 : (contains(m5, k9) ? at(m5, k9) : v10))));
+
+law math_Option_std_ExtHashMap_2egetD_5finsertIfNew(@Map<@Z,@Z> m5, @Z k8, @Z k9, @Z v10, @Z v11)
+    proves (((((k9 == k8) || contains(m5, k9)) ? (((k9 == k8) && (!contains(m5, k8))) ? v11 : at(m5, k9)) : v10) == (((k8 == k9) && (!contains(m5, k8))) ? v11 : (contains(m5, k9) ? at(m5, k9) : v10))));
+
+law math_Option_std_ExtHashMap_2egetElem_3f_5fcongr(@Map<@Z,@Z> m5, @Z k8, @Z k9)
+    expects ((k8 == k9))
+    proves ((contains(m5, k8) ? (contains(m5, k9) ? (at(m5, k8) == at(m5, k9)) : false) : (!contains(m5, k9))));
+
+law math_Option_std_ExtHashMap_2egetElem_3f_5ferase(@Map<@Z,@Z> m5, @Z k8, @Z k9)
+    proves ((((!(k9 == k8)) && contains(m5, k9)) ? (((k8 == k9) ? false : contains(m5, k9)) ? (at(m5, k9) == ((k8 == k9) ? @Z(0) : at(m5, k9))) : false) : (!((k8 == k9) ? false : contains(m5, k9)))));
+
+law math_Option_std_ExtHashMap_2egetElem_5feq_5fgetD(@Map<@Z,@Z> m5, @Z k8, @Z v9)
+    expects (contains(m5, k8))
+    proves ((at(m5, k8) == (contains(m5, k8) ? at(m5, k8) : v9)));
+
+law math_Option_std_ExtHashMap_2egetKeyD_5fcongr(@Map<@Z,@Z> m5, @Z k8, @Z k9, @Z k10)
+    expects ((k8 == k9))
+    proves (((contains(m5, k8) ? k8 : k10) == (contains(m5, k9) ? k9 : k10)));
+
+law math_Option_std_ExtHashMap_2egetKeyD_5feq_5ffallback(@Map<@Z,@Z> m5, @Z k8, @Z k9)
+    expects ((!contains(m5, k8)))
+    proves (((contains(m5, k8) ? k8 : k9) == k9));
+
+law math_Option_std_ExtHashMap_2egetKeyD_5ferase(@Map<@Z,@Z> m5, @Z k8, @Z k9, @Z k10)
+    proves (((((!(k9 == k8)) && contains(m5, k9)) ? k9 : k10) == ((k8 == k9) ? k10 : (contains(m5, k9) ? k9 : k10))));
+
+law math_Option_std_ExtHashMap_2egetKey_3f_5fcongr(@Map<@Z,@Z> m5, @Z k8, @Z k9)
+    expects ((k8 == k9))
+    proves ((contains(m5, k8) ? (contains(m5, k9) ? (k8 == k9) : false) : (!contains(m5, k9))));
+
+law math_Option_std_ExtHashMap_2egetKey_3f_5ferase(@Map<@Z,@Z> m5, @Z k8, @Z k9)
+    proves ((((!(k9 == k8)) && contains(m5, k9)) ? (((k8 == k9) ? false : contains(m5, k9)) ? (k9 == ((k8 == k9) ? @Z(0) : k9)) : false) : (!((k8 == k9) ? false : contains(m5, k9)))));
+
+law math_Option_std_ExtHashMap_2egetKey_5feq_5fgetKeyD(@Map<@Z,@Z> m5, @Z k8, @Z k9)
+    expects (contains(m5, k8))
+    proves ((k8 == (contains(m5, k8) ? k8 : k9)));
+
+law math_Option_std_ExtHashSet_2econtains_5fcongr(@Set<@Z> m4, @Z k7, @Z k8)
+    expects ((k7 == k8))
+    proves (((contains(m4, k7) -> (contains(m4, k8))) && (contains(m4, k8) -> (contains(m4, k7)))));
+
+law math_Option_std_ExtHashSet_2econtains_5fof_5fcontains_5finsert_27(@Set<@Z> m4, @Z k7, @Z k8)
+    expects ((((k8 == k7) || contains(m4, k8)) && (!((k7 == k8) && (!contains(m4, k7))))))
+    proves (contains(m4, k8));
+
+law math_Option_std_ExtHashSet_2egetD_5fcongr(@Set<@Z> m4, @Z k7, @Z k8, @Z k9)
+    expects ((k7 == k8))
+    proves (((contains(m4, k7) ? k7 : k9) == (contains(m4, k8) ? k8 : k9)));
+
+law math_Option_std_ExtHashSet_2egetD_5feq_5ffallback(@Set<@Z> m4, @Z k7, @Z k8)
+    expects ((!contains(m4, k7)))
+    proves (((contains(m4, k7) ? k7 : k8) == k8));
+
+law math_Option_std_ExtHashSet_2egetD_5ferase(@Set<@Z> m4, @Z k7, @Z k8, @Z k9)
+    proves (((((!(k8 == k7)) && contains(m4, k8)) ? k8 : k9) == ((k7 == k8) ? k9 : (contains(m4, k8) ? k8 : k9))));
+
+law math_Option_std_ExtHashSet_2egetD_5finsert(@Set<@Z> m4, @Z k7, @Z k8, @Z k9)
+    proves (((((k8 == k7) || contains(m4, k8)) ? k8 : k9) == (((k7 == k8) && (!contains(m4, k7))) ? k7 : (contains(m4, k8) ? k8 : k9))));
+
+law math_Option_std_ExtHashSet_2eget_3f_5fcongr(@Set<@Z> m4, @Z k7, @Z k8)
+    expects ((k7 == k8))
+    proves ((contains(m4, k7) ? (contains(m4, k8) ? (k7 == k8) : false) : (!contains(m4, k8))));
+
+law math_Option_std_ExtHashSet_2eget_3f_5ferase(@Set<@Z> m4, @Z k7, @Z k8)
+    proves ((((!(k8 == k7)) && contains(m4, k8)) ? (((k7 == k8) ? false : contains(m4, k8)) ? (k8 == ((k7 == k8) ? @Z(0) : k8)) : false) : (!((k7 == k8) ? false : contains(m4, k8)))));
+
+law math_Option_std_ExtHashSet_2eget_3f_5finsert(@Set<@Z> m4, @Z k7, @Z k8)
+    proves ((((k8 == k7) || contains(m4, k8)) ? ((((k7 == k8) && (!contains(m4, k7))) ? true : contains(m4, k8)) ? (k8 == (((k7 == k8) && (!contains(m4, k7))) ? k7 : k8)) : false) : (!(((k7 == k8) && (!contains(m4, k7))) ? true : contains(m4, k8)))));
+
+law math_Option_std_ExtHashSet_2eget_5feq_5fgetD(@Set<@Z> m4, @Z k7, @Z k8)
+    expects (contains(m4, k7))
+    proves ((k7 == (contains(m4, k7) ? k7 : k8)));
+
+law math_Option_std_HashMap_2econtains_5fof_5fisEmpty(@Map<@Z,@Z> m5, @Z k8)
+    expects ((forall (@Z key) { (!contains(m5, key)) }))
+    proves ((!contains(m5, k8)));
+
+law math_Option_std_HashMap_2egetD_5fof_5fisEmpty(@Map<@Z,@Z> m5, @Z k8, @Z v9)
+    expects ((forall (@Z key) { (!contains(m5, key)) }))
+    proves (((contains(m5, k8) ? at(m5, k8) : v9) == v9));
+
+law math_Option_std_HashMap_2egetKeyD_5fof_5fisEmpty(@Map<@Z,@Z> m5, @Z k8, @Z k9)
+    expects ((forall (@Z key) { (!contains(m5, key)) }))
+    proves (((contains(m5, k8) ? k8 : k9) == k9));
+
+law math_Option_std_HashSet_2econtains_5fof_5fisEmpty(@Set<@Z> m4, @Z k7)
+    expects ((forall (@Z key) { (!contains(m4, key)) }))
+    proves ((!contains(m4, k7)));
+
+law math_Option_std_HashSet_2egetD_5fof_5fisEmpty(@Set<@Z> m4, @Z k7, @Z k8)
+    expects ((forall (@Z key) { (!contains(m4, key)) }))
+    proves (((contains(m4, k7) ? k7 : k8) == k8));
+
+law math_Option_std_TreeMap_2eisEmpty_5feq_5ffalse_5fof_5fisEmpty_5ferase_5feq_5ffalse(@Map<@Z,@Z> m4, @Z k6)
+    expects ((!(forall (@Z key) { (!((!(key == k6)) && contains(m4, key))) })))
+    proves ((!(forall (@Z key) { (!contains(m4, key)) })));
+
+law math_Option_std_TreeMap_2eisEmpty_5feq_5fisEmpty_5ferase_5fand_5fnot_5fcontains(@Map<@Z,@Z> m4, @Z k6)
+    proves ((((forall (@Z key) { (!contains(m4, key)) }) -> ((forall (@Z key) { (!((!(key == k6)) && contains(m4, key))) }) && (!contains(m4, k6)))) && (((forall (@Z key) { (!((!(key == k6)) && contains(m4, key))) }) && (!contains(m4, k6))) -> (forall (@Z key) { (!contains(m4, key)) }))));
+
+law math_Option_std_TreeSet_2eisEmpty_5feq_5ffalse_5fof_5fisEmpty_5ferase_5feq_5ffalse(@Set<@Z> m3, @Z k5)
+    expects ((!(forall (@Z key) { (!((!(key == k5)) && contains(m3, key))) })))
+    proves ((!(forall (@Z key) { (!contains(m3, key)) })));
+
+law math_Option_std_TreeSet_2eisEmpty_5feq_5fisEmpty_5ferase_5fand_5fnot_5fcontains(@Set<@Z> m3, @Z k5)
+    proves ((((forall (@Z key) { (!contains(m3, key)) }) -> ((forall (@Z key) { (!((!(key == k5)) && contains(m3, key))) }) && (!contains(m3, k5)))) && (((forall (@Z key) { (!((!(key == k5)) && contains(m3, key))) }) && (!contains(m3, k5))) -> (forall (@Z key) { (!contains(m3, key)) }))));

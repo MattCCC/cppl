@@ -94,6 +94,10 @@ awk -F '\t' '
             print $0 > "list.ir"
             next
         }
+        if ($2=="lean" && $3~/^Std\.(Ext)?(Tree|Hash)(Map|Set)\./){
+            print $0 > "dictionary.ir"
+            next
+        }
         if ($2=="lean" && $3~/^(Option|Function)\./ && $5~/^[phs]:[^ ]+ u:[^ ]+ /){
             if($3~/^(Function|Option)\.qualified_[a-zA-Z0-9_]*$/)exit 10
             print $0 > "maps.ir"

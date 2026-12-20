@@ -232,6 +232,14 @@ grep -q 'bound-proof' pred-proof.err
 grep -F 'math_Z_fdiv_eq_ediv_of_dvd(' laws | grep -Fq '((a % b) < 0) != (b < 0)'
 bash "$here/list-tests/check.sh"
 bash "$here/decoder-tests/check.sh"
+# A payload read cannot substitute another parameter for its membership proof.
+awk -F '\t' '$3=="Std.ExtHashMap.getElem_eq_getD" {
+    if(!sub(/v:0 a:9 c:Std.ExtHashMap.getD@/,"v:1 a:9 c:Std.ExtHashMap.getD@"))exit 2
+    print
+}' dictionary.ir > wrong-proof.ir
+bash "$here/family.sh" dictionary wrong-proof.ir wrong-proof > wrong-proof.out
+grep -q 'decode-lookup-proof$' wrong-proof/unsupported
+[[ ! -s wrong-proof.out ]]
 # A namespace alone cannot establish the domain. Reject a lookalike
 # inductive and retain the established route for primary modules.
 awk -F '\t' -f "$here/direct.awk" -f - /dev/null <<'AWK'
