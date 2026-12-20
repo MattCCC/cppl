@@ -1,0 +1,4 @@
+From CppL Require NativeKernelBuilderSearch.
+Print Assumptions NativeKernelBuilderSearch.iterator_position.
+Print Assumptions NativeKernelBuilderSearch.checked_lookup.
+Print Assumptions NativeKernelBuilderSearch.builder_storage_search.
