@@ -3,6 +3,30 @@
 These modules contribute declarations to the C++L headers. The versions,
 licenses and modifications are recorded in [NOTICE.md](NOTICE.md).
 
+### Init.Data.Nat.Simproc
+
+> Copyright (c) 2023 Lean FRO. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Joe Hendrix
+
+### Init.Omega.Int
+
+> Copyright (c) 2023 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Kim Morrison
+
+### Std.Tactic.BVDecide.Normalize.Bool
+
+> Copyright (c) 2024 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Henrik Böving
+
+### Std.Tactic.BVDecide.Normalize.Equal
+
+> Copyright (c) 2024 Lean FRO, LLC. All rights reserved.
+> Released under Apache 2.0 license as described in the file LICENSE.
+> Authors: Henrik Böving
+
 ### Init.Data.List.Nat.Modify
 
 > Copyright (c) 2014 Parikshit Khanna. All rights reserved.

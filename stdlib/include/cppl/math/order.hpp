@@ -22,6 +22,27 @@ law math_Nat_add_max_distr_r(@N n, @N m, @N p)
 law math_Nat_add_min_distr_r(@N n, @N m, @N p)
     proves (((((n + p) <= (m + p)) ? (n + p) : (m + p)) == (((n <= m) ? n : m) + p)));
 
+law math_Nat_compare_antisym(@N n, @N m)
+    proves ((((m < n) ? (0 - @Z(1)) : ((n < m) ? @Z(1) : @Z(0))) == (0 - ((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))))));
+
+law math_Nat_compare_eq_iff(@N n, @N m)
+    proves ((((((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == @Z(0)) -> (n == m)) && ((n == m) -> (((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == @Z(0)))));
+
+law math_Nat_compare_ge_iff(@N x, @N y)
+    proves ((((!(((x < y) ? (0 - @Z(1)) : ((y < x) ? @Z(1) : @Z(0))) == (0 - @Z(1)))) -> (y <= x)) && ((y <= x) -> (!(((x < y) ? (0 - @Z(1)) : ((y < x) ? @Z(1) : @Z(0))) == (0 - @Z(1)))))));
+
+law math_Nat_compare_gt_iff(@N x, @N y)
+    proves ((((((x < y) ? (0 - @Z(1)) : ((y < x) ? @Z(1) : @Z(0))) == @Z(1)) -> (y < x)) && ((y < x) -> (((x < y) ? (0 - @Z(1)) : ((y < x) ? @Z(1) : @Z(0))) == @Z(1)))));
+
+law math_Nat_compare_le_iff(@N n, @N m)
+    proves ((((!(((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == @Z(1))) -> (n <= m)) && ((n <= m) -> (!(((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == @Z(1))))));
+
+law math_Nat_compare_lt_iff(@N n, @N m)
+    proves ((((((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == (0 - @Z(1))) -> (n < m)) && ((n < m) -> (((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == (0 - @Z(1))))));
+
+law math_Nat_compare_succ(@N n, @N m)
+    proves (((((n + 1) < (m + 1)) ? (0 - @Z(1)) : (((m + 1) < (n + 1)) ? @Z(1) : @Z(0))) == ((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0)))));
+
 law math_Nat_dist_add_add_left(@N k, @N n, @N m)
     proves (((((k + n) < (k + m)) ? ((k + m) - (k + n)) : ((k + n) - (k + m))) == ((n < m) ? (m - n) : (n - m))));
 
@@ -56,6 +77,12 @@ law math_Nat_emod_pos_of_not_dvd(@N a, @N b)
 law math_Nat_eq_of_dist_eq_zero(@N n, @N m)
     expects ((((n < m) ? (m - n) : (n - m)) == 0))
     proves ((n == m));
+
+law math_Nat_ext_Lean_dOmega_dInt_demod_uofNat_unonneg(@N x, @Z y)
+    proves ((0 <= ((y == 0) ? @Z(x) : (((@Z(x) % y) < 0) ? ((y < 0) ? ((@Z(x) % y) - y) : ((@Z(x) % y) + y)) : (@Z(x) % y)))));
+
+law math_Nat_ext_Nat_ddist_dtriangle_uinequality(@N n, @N m, @N k)
+    proves ((((n < k) ? (k - n) : (n - k)) <= (((n < m) ? (m - n) : (n - m)) + ((m < k) ? (k - m) : (m - k)))));
 
 law math_Nat_max_assoc(@N m, @N n, @N p)
     proves ((((m >= ((n >= p) ? n : p)) ? m : ((n >= p) ? n : p)) == ((((m >= n) ? m : n) >= p) ? ((m >= n) ? m : n) : p)));
@@ -225,6 +252,9 @@ law math_Z_abs_sub_triangle(@Z n, @Z m)
 law math_Z_abs_triangle(@Z n, @Z m)
     proves (((((n + m) < 0) ? (0 - (n + m)) : (n + m)) <= (((n < 0) ? (0 - n) : n) + ((m < 0) ? (0 - m) : m))));
 
+law math_Z_add_compare_mono_l(@Z n, @Z m, @Z p)
+    proves (((((n + m) < (n + p)) ? (0 - @Z(1)) : (((n + p) < (n + m)) ? @Z(1) : @Z(0))) == ((m < p) ? (0 - @Z(1)) : ((p < m) ? @Z(1) : @Z(0)))));
+
 law math_Z_add_max_distr_r(@Z n, @Z m, @Z p)
     proves (((((n + p) >= (m + p)) ? (n + p) : (m + p)) == (((n >= m) ? n : m) + p)));
 
@@ -233,6 +263,30 @@ law math_Z_add_min_distr_r(@Z n, @Z m, @Z p)
 
 law math_Z_bmod_two_eq(@Z x)
     proves (((((@Z(2) == 0) ? x : (((((x % @Z(2)) < 0) ? ((x % @Z(2)) + @Z(2)) : (x % @Z(2))) < ((@Z(2) + 1) / 2)) ? (((x % @Z(2)) < 0) ? ((x % @Z(2)) + @Z(2)) : (x % @Z(2))) : ((((x % @Z(2)) < 0) ? ((x % @Z(2)) + @Z(2)) : (x % @Z(2))) - @Z(2)))) == (0 - @Z(1))) || (((@Z(2) == 0) ? x : (((((x % @Z(2)) < 0) ? ((x % @Z(2)) + @Z(2)) : (x % @Z(2))) < ((@Z(2) + 1) / 2)) ? (((x % @Z(2)) < 0) ? ((x % @Z(2)) + @Z(2)) : (x % @Z(2))) : ((((x % @Z(2)) < 0) ? ((x % @Z(2)) + @Z(2)) : (x % @Z(2))) - @Z(2)))) == 0)));
+
+law math_Z_compare_antisym(@Z n, @Z m)
+    proves ((((m < n) ? (0 - @Z(1)) : ((n < m) ? @Z(1) : @Z(0))) == (0 - ((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))))));
+
+law math_Z_compare_eq_iff(@Z n, @Z m)
+    proves ((((((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == @Z(0)) -> (n == m)) && ((n == m) -> (((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == @Z(0)))));
+
+law math_Z_compare_ge_iff(@Z x, @Z y)
+    proves ((((!(((x < y) ? (0 - @Z(1)) : ((y < x) ? @Z(1) : @Z(0))) == (0 - @Z(1)))) -> (y <= x)) && ((y <= x) -> (!(((x < y) ? (0 - @Z(1)) : ((y < x) ? @Z(1) : @Z(0))) == (0 - @Z(1)))))));
+
+law math_Z_compare_gt_iff(@Z x, @Z y)
+    proves ((((((x < y) ? (0 - @Z(1)) : ((y < x) ? @Z(1) : @Z(0))) == @Z(1)) -> (y < x)) && ((y < x) -> (((x < y) ? (0 - @Z(1)) : ((y < x) ? @Z(1) : @Z(0))) == @Z(1)))));
+
+law math_Z_compare_le_iff(@Z n, @Z m)
+    proves ((((!(((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == @Z(1))) -> (n <= m)) && ((n <= m) -> (!(((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == @Z(1))))));
+
+law math_Z_compare_lt_iff(@Z n, @Z m)
+    proves ((((((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == (0 - @Z(1))) -> (n < m)) && ((n < m) -> (((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == (0 - @Z(1))))));
+
+law math_Z_compare_opp(@Z n, @Z m)
+    proves (((((0 - n) < (0 - m)) ? (0 - @Z(1)) : (((0 - m) < (0 - n)) ? @Z(1) : @Z(0))) == ((m < n) ? (0 - @Z(1)) : ((n < m) ? @Z(1) : @Z(0)))));
+
+law math_Z_compare_sub(@Z n, @Z m)
+    proves ((((n < m) ? (0 - @Z(1)) : ((m < n) ? @Z(1) : @Z(0))) == (((n - m) < 0) ? (0 - @Z(1)) : ((0 < (n - m)) ? @Z(1) : @Z(0)))));
 
 law math_Z_div_exact(@Z a, @Z b)
     expects ((!(b == 0)))

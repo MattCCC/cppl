@@ -2,14 +2,14 @@
 
 ## Decoder handoff across namespaces
 
-The scalar survey covers 11,964 declarations in the deferred queue. Start
+The scalar survey covers 11,964 declarations in the original deferred queue. Start
 with the largest groups, then replay an exact token in pages. The last
 argument is optional. The fourth and fifth arguments are limit and offset.
 
 ```sh
 bash tools/math/backlog.sh survey
-bash tools/math/backlog.sh survey instance lean 128 0 'c:instPowNat@[0]'
-bash tools/math/backlog.sh survey instance lean 128 128 'c:instPowNat@[0]'
+bash tools/math/backlog.sh survey instance lean 128 0 'c:Fin'
+bash tools/math/backlog.sh survey instance lean 128 128 'c:Fin'
 bash tools/math/backlog.sh survey operation stdlib 32 0
 ```
 

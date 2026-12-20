@@ -29,7 +29,7 @@ awk -F '\t' '
     $3~/^IntervalInt\./ {print > "interval.ir"; next}
     $3~/^BitVec\./ {print > "bitvec.ir"; next}
     {print}' "$here/library.ir" > arithmetic.ir
-awk -v rejected="$run/domain.err" -f "$here/decode.awk" arithmetic.ir > trees
+awk -v rejected="$run/domain.err" -f "$here/direct.awk" -f "$here/decode.awk" arithmetic.ir > trees
 awk -v exact="$here/exact-subtraction.txt" -v rejected="$run/translation.err" -f "$here/translate.awk" trees > translated
 for source in finset bitvec list fin interval; do
     awk -v rejected="$run/$source.err" -f "$here/$source.awk" "$source.ir" >> translated
@@ -140,6 +140,13 @@ awk -F '\t' '$3=="Int.isUnit_mul_self" {sub(/c:Int.instMonoid/,"c:Wrong.monoid")
 awk -v rejected=wrong-unit.err -f "$here/decode.awk" wrong-unit.ir > wrong-unit.out
 grep -q 'instance' wrong-unit.err
 [[ ! -s wrong-unit.out ]]
+awk -F '\t' '$3=="Stdlib.Arith.PeanoNat.Nat.compare_eq_iff" {
+    if(!sub(/comparison:0:1/,"comparison:0:4"))exit 2
+    print
+}' arithmetic.ir > wrong-tag.ir
+awk -v rejected=wrong-tag.err -f "$here/decode.awk" wrong-tag.ir > wrong-tag.out
+grep -q 'term' wrong-tag.err
+[[ ! -s wrong-tag.out ]]
 # A value binder cannot replace the proof required by Fin.pred.
 awk -F '\t' '$3=="Fin.succAbove_pred_of_le" {
     sub(/c:Fin.pred v:4 v:2 v:0/,"c:Fin.pred v:4 v:2 v:2");print

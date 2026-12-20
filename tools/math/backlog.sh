@@ -64,7 +64,7 @@ case ${1:-summary} in
         bash "$here/stats.sh" "$replay" >&2
         work=$(mktemp -d "$dir/queue.XXXXXXXX")
         cd "$dir"
-        awk -f "$db/index.awk" "$here/library.ir" *.ir *.unsupported *.refused aliases \
+        awk -f "$here/direct.awk" -f "$db/index.awk" "$here/library.ir" *.ir *.unsupported *.refused aliases \
             "$replay/review" "$replay/rejected" | sort > "$work/records.tsv"
         awk 'BEGIN{OFS="\t"} NF!=3 || $3!="namespace" {exit 2}
             {print "deferred","namespace",$1,$2,"-","-"}' other | sort > "$work/deferred.tsv"
@@ -172,7 +172,7 @@ case ${1:-summary} in
         (cd "$input" && sha256sum --quiet -c "$here/environments.sha256")
         gzip -dc "$db/records.tsv.gz" "$db/deferred.tsv.gz" > queue
         gzip -dc "$cache/$hash.ir.gz" |
-            awk -f "$db/frontier.awk" queue - "$input/math-rocq.ir" "$input/math-boot.ir" "$input/math-public.ir"
+            awk -f "$here/direct.awk" -f "$db/frontier.awk" queue - "$input/math-rocq.ir" "$input/math-boot.ir" "$input/math-public.ir"
         cut -f1-4 frontier.tsv | sort | uniq -c | sort -rn > groups
         awk -F '\t' '{n[$1,$3]++} END{for(k in n){split(k,a,SUBSEP);print a[1],a[2],n[k]}}' frontier.tsv |
             sort >&2

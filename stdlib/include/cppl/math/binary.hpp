@@ -17,6 +17,14 @@ law math_Pos_add_xO_pred_double(@N p, @N q)
     expects ((0 < p) && (0 < q))
     proves ((((2 * (p + q)) - 1) == ((2 * p) + ((2 * q) - 1))));
 
+law math_Pos_compare_xI_xI(@N p, @N q)
+    expects ((0 < p) && (0 < q))
+    proves ((((((2 * p) + 1) < ((2 * q) + 1)) ? (0 - @Z(1)) : ((((2 * q) + 1) < ((2 * p) + 1)) ? @Z(1) : @Z(0))) == ((p < q) ? (0 - @Z(1)) : ((q < p) ? @Z(1) : @Z(0)))));
+
+law math_Pos_mul_compare_mono_l(@N p, @N q, @N r)
+    expects ((0 < p) && (0 < q) && (0 < r))
+    proves (((((p * q) < (p * r)) ? (0 - @Z(1)) : (((p * r) < (p * q)) ? @Z(1) : @Z(0))) == ((q < r) ? (0 - @Z(1)) : ((r < q) ? @Z(1) : @Z(0)))));
+
 law math_Pos_mul_sub_distr_l(@N p, @N q, @N r)
     expects ((0 < p) && (0 < q) && (0 < r) && (r < q))
     proves (((p * ((q <= r) ? @N(1) : (q - r))) == (((p * q) <= (p * r)) ? @N(1) : ((p * q) - (p * r)))));
@@ -60,6 +68,14 @@ law math_Pos_sub_add(@N p, @N q)
 law math_Pos_sub_add_distr(@N p, @N q, @N r)
     expects ((0 < p) && (0 < q) && (0 < r) && ((q + r) < p))
     proves ((((p <= (q + r)) ? @N(1) : (p - (q + r))) == ((((p <= q) ? @N(1) : (p - q)) <= r) ? @N(1) : (((p <= q) ? @N(1) : (p - q)) - r))));
+
+law math_Pos_sub_compare_mono_l(@N p, @N q, @N r)
+    expects ((0 < p) && (0 < q) && (0 < r) && (q < p) && (r < p))
+    proves ((((((p <= q) ? @N(1) : (p - q)) < ((p <= r) ? @N(1) : (p - r))) ? (0 - @Z(1)) : ((((p <= r) ? @N(1) : (p - r)) < ((p <= q) ? @N(1) : (p - q))) ? @Z(1) : @Z(0))) == ((r < q) ? (0 - @Z(1)) : ((q < r) ? @Z(1) : @Z(0)))));
+
+law math_Pos_sub_compare_mono_r(@N p, @N q, @N r)
+    expects ((0 < p) && (0 < q) && (0 < r) && (p < q) && (p < r))
+    proves ((((((q <= p) ? @N(1) : (q - p)) < ((r <= p) ? @N(1) : (r - p))) ? (0 - @Z(1)) : ((((r <= p) ? @N(1) : (r - p)) < ((q <= p) ? @N(1) : (q - p))) ? @Z(1) : @Z(0))) == ((q < r) ? (0 - @Z(1)) : ((r < q) ? @Z(1) : @Z(0)))));
 
 law math_Pos_sub_decr(@N n, @N m)
     expects ((0 < n) && (0 < m) && (m < n))

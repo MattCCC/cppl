@@ -4,6 +4,11 @@ BEGIN {
     FS="\t"
     nat="i:Corelib.Init.Datatypes.nat:0"
     ztype="i:Corelib.Numbers.BinNums.Z:0"
+    comparison="i:Corelib.Init.Datatypes.comparison:0"
+    ordering["c:Ordering.eq"]=ordering["k:Corelib.Init.Datatypes.comparison:0:1"]="cmpEq"
+    ordering["c:Ordering.lt"]=ordering["k:Corelib.Init.Datatypes.comparison:0:2"]="cmpLt"
+    ordering["c:Ordering.gt"]=ordering["k:Corelib.Init.Datatypes.comparison:0:3"]="cmpGt"
+    unary["c:Ordering.swap"]=unary["c:Corelib.Init.Datatypes.CompOpp"]="swapCmp"
     numbers="Corelib.Numbers.BinNums."
     posType="i:" numbers "positive:0"
     binType="i:" numbers "N:0"
@@ -15,6 +20,8 @@ BEGIN {
     booltype="i:Corelib.Init.Datatypes.bool:0"
     zn="Stdlib.ZArith.BinInt.Z."
     nn="Stdlib.Arith.PeanoNat.Nat."
+    binary["c:" zn "compare"]=binary["c:" nn "compare"]="compare"
+    binary["c:" pn "compare"]=binary["c:" bn "compare"]="compare"
     split("add sub mul max min le lt",both," ")
     for (i in both) {
         f=both[i]
@@ -145,8 +152,14 @@ function leanOp(f,arity,    cls,domain,inst,z,boolean) {
     if (!boolean && arity==6 && f=="c:HPow.hPow@[0%2C%200%2C%200]") {
         take(domain); take("c:Nat"); take(domain)
         take("a:3"); take("c:instHPow@[0%2C%200]"); take(domain); take("c:Nat")
-        take("a:2"); take("c:Monoid.toNatPow@[0]"); take(domain)
-        take(z?"c:Int.instMonoid":"c:Nat.instMonoid")
+        take("a:2")
+        if(tokens[cursor]=="c:instPowNat@[0]"){
+            cursor++;take(domain)
+            take(z?"c:Int.instNatPow":"c:instNatPowNat")
+        }else{
+            take("c:Monoid.toNatPow@[0]"); take(domain)
+            take(z?"c:Int.instMonoid":"c:Nat.instMonoid")
+        }
         return "power"
     }
     if (arity==4 && (f=="c:Min.min@[0]" || f=="c:Max.max@[0]")) {
@@ -173,6 +186,7 @@ function leanOp(f,arity,    cls,domain,inst,z,boolean) {
 function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
     if (error || depth>32 || cursor>total) return reject("depth")
     token=tokens[cursor++]
+    if(token in ordering)return ordering[token]
     if (lean && token~/^p:/) {
         # A nondependent nested implication. An actual use of the bound
         # proof is rejected by the variable case below.
@@ -280,11 +294,19 @@ function expr(depth,    token,idx,f,arity,op,l,r,n,b,ty) {
         return expr(depth+1)
     }
     if (arity==1 && f in unary) return "(" unary[f] " " expr(depth+1) ")"
+    if (lean && arity==4 && f=="c:Ord.compare@[0]"){
+        ty=tokens[cursor++]
+        if(ty!="c:Int" && ty!="c:Nat")return reject("comparison-domain")
+        take(ty=="c:Int"?"c:instOrdInt":"c:instOrdNat")
+        l=expr(depth+1);r=expr(depth+1)
+        return "(compare " l " " r ")"
+    }
     if (arity==3 && (f=="i:Corelib.Init.Logic.eq:0" || f=="c:Eq@[1]" || f=="c:Ne@[1]")) {
         ty=tokens[cursor++]
         # Lean Prop has proof irrelevance and propositional extensionality.
         # Equality here is logical equivalence, never equality of proof terms.
         if (lean && ty=="u:0") op="iff"
+        else if (ty==(lean?"c:Ordering":comparison)) op="@eq Z"
         else if (ty==nat || ty=="c:Nat" || ty==posType || ty==binType) op="@eq nat"
         else if (ty==ztype || ty=="c:Int") op="@eq Z"
         else if (ty==booltype || ty=="c:Bool") op="@eq bool"
@@ -364,6 +386,7 @@ function decode(    args,hyp,v,a,b,goal,ty) {
             next
         }
     }
+    else if (lean && directID!="") id=directID
     else if (lean && id~/^(Nat|Int|Bool)\./) sub(/^Int\./,"Z.",id)
     else { print $2,$3,"namespace" > rejected; next }
     error=""

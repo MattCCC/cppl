@@ -69,6 +69,8 @@ awk -F '\t' '
         }
         if ($3~/^(Nat|Int|Bool|Stdlib\.Bool\.Bool|Stdlib\.Arith\.PeanoNat\.Nat|Stdlib\.ZArith\.Znat\.(Z2Nat|Zabs2Nat|Nat2Z)|Stdlib\.ZArith\.BinInt\.Z|mathcomp\.boot\.ssrnat)\.[a-zA-Z0-9_]+$/)
             print $0 > (source ".ir")
+        else if(source=="lean" && $5~/^[phs]:[^ ]+ c:(Nat|Bool|Int) /)
+            print $0 > "scalars.d1"
         else print source, $3, "namespace" > "other"
     }
     END {
@@ -78,6 +80,7 @@ awk -F '\t' '
         print "body_references",bodies > "counts"
     }' "$here/library.ir" "$src/math-rocq.ir" "$src/math-boot.ir" "$src/math-public.ir" "$src/math-special.ir" "$src/math-interval.ir" "$src/math-boolean.ir" "$src/math-lattice.ir"
 sort matched | cmp - "$here/library.ir"
+awk -F '\t' -v dispatch=1 -f "$here/direct.awk" scalars.d1
 awk -f "$here/dependencies.awk" "$here/library.ir" > dependency-order
 bash "$here/propose.sh"
 wc -l other *.unsupported *.refused aliases candidates >&2
