@@ -11,7 +11,7 @@ not close a row. A dash means no independently verified result recorded.
 | A3 SCHEMA-004,066 | Opaque proposition tokens | evidence_schema.cpp | structural_substitution | prop_compose | undecided | typed-law-structural | one.ev | Structural fragment |
 | A4 SCHEMA-002 | Substitution through a binder | Substitution::apply | instantiate_checked | typed_application_reconstructs_a_simultaneous_substitution_without_capture | escaped slot | typed-law-depth | one.ev | Partial |
 | B1 SCHEMA-004,066 | All coordinates required | Reduction::equality | binary_congruence | binary_congruence | invalid_identity, wrong_tail | typed-law-argument | one.ev | Structural fragment |
-| B2 SCHEMA-004 | lambda and higher-order arguments specialized | typed beta reduction | substitution | composition | capture | swap actuals | — | Open |
+| B2 SCHEMA-004,022 | Typed lexical lambdas, predicate and function arguments | infer, Substitution::rewrite | weaken_lookup, beta_actual, beta_captured | composed, capture, higher, curry | changed captured variable, wrong arity, eta | typed-law-beta, typed-law-capture | closures.ev | Structural fragment |
 | B3 SCHEMA-004 | operation field loses dictionary identity | nominal projections | field typing | dictionary reuse | wrong instance | change field | — | Open |
 | B4 SCHEMA-003,009 | family, Pi and Sigma specialized | dependent telescope | instantiation | dependent pair | stale index | omit index | — | Open |
 | B5 SCHEMA-010,011 | subtype and Fin guards projected | dependent domains | transport | sized cast | reverse proof | drop guard | — | Open |

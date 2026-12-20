@@ -832,3 +832,25 @@ CPPL_TEST(typed_application_reconstructs_a_simultaneous_substitution_without_cap
     CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(sort 0)", "(sort 1)"), {*first}));
     CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(ref 2)))", "(ref 1)))"), {*first}));
 }
+
+CPPL_TEST(typed_beta_preserves_the_outer_slot_and_both_actuals_under_a_quantifier) {
+    const auto prior = artifact::reduce_schema(
+        "schema1 (law 0 (context 0 (fn 0 (natural 0) (natural 0) (natural 0)) (natural 0)) (given 0) "
+        "(all 0 (natural 0) (eq 0 (call 0 (ref 1) (ref 2)) (call 0 (ref 1) (ref 2)))) (direct 0))",
+        {});
+    CPPL_CHECK(prior.has_value());
+    // At depth two, pair(a,b) = combine(b,a,captured). Its parameters
+    // move under the caller's quantifier. The captured slot stays at 1.
+    const std::string use =
+        "schema1 (law 0 (context 0 (fn 0 (natural 0) (natural 0) (natural 0) (natural 0)) (natural 0)) "
+        "(given 0) (all 0 (natural 0) (eq 0 (call 0 (ref 2) (ref 1) (ref 1)) (call 0 (ref 2) (ref 1) (ref 1)))) "
+        "(forall_elim 0 (d" +
+        prior->identity +
+        " 0) (lambda 0 (params 0 (natural 0) (natural 0)) (call 0 (ref 3) (ref 2) (ref 1))) (ref 1)))";
+    CPPL_CHECK(artifact::reduce_schema(use, {*prior}));
+    for (const auto& bad : {"(ref 2) (ref 3) (ref 1)", "(ref 3) (ref 2) (ref 3)", "(ref 3) (ref 2) (ref 4)"})
+        CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(ref 3) (ref 2) (ref 1)", bad), {*prior}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(params 0 (natural 0)", "(params 0 (integer 0)"), {*prior}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(params 0 (natural 0)", "(params 0"), {*prior}));
+    CPPL_CHECK(!artifact::reduce_schema(replaced(use, "(lambda 0", "(lambda 1"), {*prior}));
+}

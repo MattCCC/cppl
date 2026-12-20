@@ -110,8 +110,8 @@ bool structural(const Node& n) {
     if (n.form == Form::Type && n.text != "@Fn" && n.text != "@Type" && n.text != "@Prop" && n.text != "@N" &&
         n.text != "@Z" && n.text != "@Level")
         return false;
-    if (n.form == Form::Conditional || n.form == Form::Match || n.form == Form::Member || n.form == Form::Lambda ||
-        n.form == Form::Family || (n.form == Form::Apply && n.text.starts_with("@")))
+    if (n.form == Form::Conditional || n.form == Form::Match || n.form == Form::Member || n.form == Form::Family ||
+        (n.form == Form::Apply && n.text.starts_with("@")))
         return false;
     return std::ranges::all_of(n.parts, structural);
 }
@@ -176,15 +176,18 @@ struct Encode {
     }
 
     N expr(const Node& n) {
-        if (n.form == Form::Forall || n.form == Form::Exists) {
+        if (n.form == Form::Forall || n.form == Form::Exists || n.form == Form::Lambda) {
             const auto prior = *this;
             std::vector<N> types;
+            check(!n[0].parts.empty(), n, "empty mathematical binding list");
             for (const auto& binder : n[0].parts)
                 types.push_back(bind(binder));
             auto body = expr(n[1]);
+            *this = prior;
+            if (n.form == Form::Lambda)
+                return {"lambda", 0, {N{"params", 0, std::move(types)}, std::move(body)}};
             for (auto it = types.rbegin(); it != types.rend(); ++it)
                 body = N{n.form == Form::Forall ? "all" : "some", 0, {*it, std::move(body)}};
-            *this = prior;
             return body;
         }
         if (n.form == Form::Name) {
@@ -296,9 +299,10 @@ void TypedLaws::add(const frontend::TokenStream& stream, const Node& law, const 
                 else if (actual.form == Form::Type || actual.text == "bool")
                     edge.parts.push_back(encoder.type(actual));
                 else {
-                    check(actual.form == Form::Name && encoder.slots.contains(actual.text), actual,
-                          "expected a bound parametric argument");
-                    edge.parts.push_back({"ref", encoder.index(actual)});
+                    check(structural(actual), actual, "unsupported mathematical argument");
+                    if (actual.form == Form::Name && actual.text != "true" && actual.text != "false")
+                        check(encoder.slots.contains(actual.text), actual, "expected a bound parametric argument");
+                    edge.parts.push_back(encoder.expr(actual));
                 }
             }
         }
