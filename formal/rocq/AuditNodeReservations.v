@@ -1,0 +1,7 @@
+From CppL Require NativeKernelNodeReservations.
+Print Assumptions NativeKernelNodeReservations.node_can_enter.
+Print Assumptions NativeKernelNodeReservations.node_can_exit.
+Print Assumptions NativeKernelNodeReservations.place_reservations.
+Print Assumptions NativeKernelNodeReservations.placement_from_reservations.
+Print Assumptions NativeKernelNodeReservations.temporary_nodes.
+Print Assumptions NativeKernelNodeReservations.no_reservations.
