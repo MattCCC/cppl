@@ -74,9 +74,9 @@ They introduce no surface language rules.
   operation or dictionary and field. Substitution along an equality
   path requires the original application and equality of every argument.
   This transports the proposition without inspecting its truth value.
-  SCHEMA-031 excludes finite indices from function signatures, pair
-  components and quantified values, even at a literal zero bound. A
-  direct finite parameter retains its strict bound as a premise.
+  [RFC 0052](0052-finite-index-domains.md) retains finite indices
+  throughout ordinary value positions. Check the full body before
+  eliminating a quantifier over the empty finite domain.
   The caller checks the resulting formula and the ordinary kernel checks
   the actual choices in the proof. A failed search establishes nothing.
 * A helper table contains the reachable declarations in dependency order.

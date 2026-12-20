@@ -1138,8 +1138,15 @@ MUST agree at each use. A dependent pair parameter denotes its first
 component followed by its second, whose type may refer to the first.
 Projections must retain their exact component types.
 
-[SCHEMA-010] A finite index below n is a natural with the strict bound
-as a premise. A subtype parameter denotes its carrier restricted by the
+[SCHEMA-010] In any context where n has type `@N`, `@Fin<n>` denotes
+the naturals strictly below n. Form the bound in the preceding scope.
+Substitute earlier arguments in the bound before checking an index.
+Every value i of this type supplies `value(i) < n`, including a result
+of a call or projection. A universal binder assumes the bound and an
+existential witness must satisfy it together with its property. At zero
+the universal is true and the existential false. Check the body even
+when the domain is empty. No bound supplies an index by itself.
+A subtype parameter denotes its carrier restricted by the
 given predicate. Its projection retains the predicate as a premise.
 Natural to integer conversion is exact. A decision reflects a decidable
 quantifier-free scalar condition as a Boolean. A conditional with branch
@@ -1401,12 +1408,14 @@ element is an unrestricted scalar or another such sequence. Set elements,
 map keys and map values are unrestricted scalars. A sized sequence has an
 unrestricted sequence carrier and a fixed natural length index. The
 subtype binder is scalar. Call an unrestricted scalar, such a collection,
-a sized sequence or a declared inductive type an ordinary value type
+a sized sequence, a finite index `@Fin<n>` or a declared inductive type an ordinary value type
 in this profile. These are the value types admitted in quantifiers,
 dictionary fields, type substitutions at level zero, family results,
 function signatures and pair components. The second component of a
-pair may depend on the first. Only direct schema parameters may also
-bind finite indices, subtypes, dependent pairs, quotient values and
+pair may depend on the first. Finite indices retain their bounds in
+all ordinary value positions, including arguments and results of
+dependent callables. Observe them through `value` under SCHEMA-029.
+Only direct schema parameters may also bind subtypes, dependent pairs, quotient values and
 dependent functions. SCHEMA-036 specifies a lift's special binding.
 A dependent callable takes one or more ordinary value binders and
 returns an ordinary value or proposition. Its lambda must have the
