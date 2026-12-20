@@ -1,0 +1,5 @@
+From CppL Require NativeKernelRowCopy.
+Print Assumptions NativeKernelRowCopy.copy_possible.
+Print Assumptions NativeKernelRowCopy.copy_refused.
+Print Assumptions NativeKernelRowCopy.copy_checked.
+Print Assumptions NativeKernelRowCopy.source_and_copy.
