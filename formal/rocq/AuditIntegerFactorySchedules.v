@@ -1,0 +1,6 @@
+From CppL Require NativeKernelIntegerFactorySchedules.
+Print Assumptions NativeKernelIntegerFactorySchedules.no_zero_args.
+Print Assumptions NativeKernelIntegerFactorySchedules.no_zero_scan.
+Print Assumptions NativeKernelIntegerFactorySchedules.allow_all_atoms.
+Print Assumptions NativeKernelIntegerFactorySchedules.guarded_site.
+Print Assumptions NativeKernelIntegerFactorySchedules.int_schedules.
